@@ -1057,7 +1057,7 @@
     },
     "packages/vault-sync": {
       "name": "@brains/vault-sync",
-      "version": "0.2.0-alpha.808",
+      "version": "0.2.0-alpha.809",
       "dependencies": {
         "@brains/utils": "workspace:*",
       },
