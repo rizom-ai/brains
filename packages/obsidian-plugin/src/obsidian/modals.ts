@@ -4,7 +4,7 @@ import type {
   FileNote,
   FirstSyncPlan,
   OpenConflict,
-} from "../engine";
+} from "@brains/vault-sync";
 import { titleOf } from "./capture";
 import { compareVersions, type ComparedLine } from "./compare";
 
