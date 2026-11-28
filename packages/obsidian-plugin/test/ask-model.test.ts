@@ -1,0 +1,124 @@
+import { describe, expect, it } from "bun:test";
+import {
+  answered,
+  asked,
+  decided,
+  failed,
+  newConversation,
+  type AskTurn,
+} from "../src/obsidian/ask-model";
+
+const turn = (overrides: Partial<AskTurn> = {}): AskTurn => ({
+  conversation: "ask-1",
+  text: "You steep it.",
+  sources: [],
+  confirmations: [],
+  ...overrides,
+});
+
+/**
+ * The Ask panel's conversation: what was asked, what the brain said, and
+ * the changes that wait for a yes or a no.
+ */
+describe("a conversation with the brain", () => {
+  it("starts empty, in no conversation yet", () => {
+    expect(newConversation()).toEqual({
+      conversation: undefined,
+      waiting: false,
+      entries: [],
+    });
+  });
+
+  it("shows the question at once and waits for the brain", () => {
+    const model = asked(newConversation(), "What about tea?");
+
+    expect(model.waiting).toBe(true);
+    expect(model.entries).toEqual([{ by: "you", text: "What about tea?" }]);
+  });
+
+  it("takes the brain's answer and the conversation it was in", () => {
+    const model = answered(
+      asked(newConversation(), "What about tea?"),
+      turn({
+        sources: [{ title: "Tea", path: "tea.md" }],
+        confirmations: [{ id: "a1", summary: "Create a link?" }],
+      }),
+    );
+
+    expect(model.waiting).toBe(false);
+    expect(model.conversation).toBe("ask-1");
+    expect(model.entries[1]).toEqual({
+      by: "brain",
+      text: "You steep it.",
+      sources: [{ title: "Tea", path: "tea.md" }],
+      confirmations: [
+        { id: "a1", summary: "Create a link?", state: "waiting" },
+      ],
+    });
+  });
+
+  it("shows a turn that failed as the brain's error", () => {
+    const model = answered(
+      asked(newConversation(), "Hello?"),
+      turn({ text: "", error: "The model did not answer." }),
+    );
+
+    expect(model.entries[1]).toMatchObject({
+      by: "brain",
+      text: "",
+      error: "The model did not answer.",
+    });
+  });
+
+  it("says why when the brain could not be asked, and stops waiting", () => {
+    const model = failed(
+      asked(newConversation(), "Hello?"),
+      "Your brain cannot be reached.",
+    );
+
+    expect(model.waiting).toBe(false);
+    expect(model.entries[1]).toEqual({
+      by: "plugin",
+      text: "Your brain cannot be reached.",
+    });
+    // The conversation is still the one it was.
+    expect(model.conversation).toBeUndefined();
+  });
+
+  it("marks a change as approved or declined, and waits for what follows", () => {
+    const waitingOn = answered(
+      asked(newConversation(), "Save it"),
+      turn({
+        confirmations: [
+          { id: "a1", summary: "Create a link?" },
+          { id: "a2", summary: "Publish it?" },
+        ],
+      }),
+    );
+
+    const model = decided(waitingOn, "a1", true);
+
+    expect(model.waiting).toBe(true);
+    const [, brain] = model.entries;
+    expect(brain?.by === "brain" && brain.confirmations).toEqual([
+      { id: "a1", summary: "Create a link?", state: "approved" },
+      { id: "a2", summary: "Publish it?", state: "waiting" },
+    ]);
+    expect(decided(waitingOn, "a2", false).entries[1]).toMatchObject({
+      confirmations: [
+        { id: "a1", state: "waiting" },
+        { id: "a2", state: "declined" },
+      ],
+    });
+  });
+
+  it("leaves the model it was given as it was", () => {
+    const before = asked(newConversation(), "One");
+    const snapshot = JSON.stringify(before);
+
+    answered(before, turn());
+    failed(before, "x");
+
+    expect(JSON.stringify(before)).toBe(snapshot);
+  });
+});
