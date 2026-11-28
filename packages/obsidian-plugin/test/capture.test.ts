@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { capturedNote, titleOf } from "../src/obsidian/capture";
+import { capturedNote, linkOf, titleOf } from "../src/obsidian/capture";
 
 /**
  * Quick capture: a piece of text becomes a note at the top of the vault,
@@ -31,6 +31,26 @@ describe("the title a captured text gets", () => {
   it("is nothing for text that says nothing", () => {
     expect(titleOf("   \n\n")).toBe("");
     expect(titleOf("---")).toBe("");
+  });
+});
+
+describe("a captured text that is a link", () => {
+  it("is told when the text is one address and nothing else", () => {
+    expect(linkOf("https://example.com/tea")).toBe("https://example.com/tea");
+    expect(linkOf("  http://example.com/a?b=c#d \n")).toBe(
+      "http://example.com/a?b=c#d",
+    );
+  });
+
+  it("is not a link when it says more, or is no address", () => {
+    expect(linkOf("Read https://example.com/tea")).toBeUndefined();
+    expect(
+      linkOf("https://example.com/a https://example.com/b"),
+    ).toBeUndefined();
+    expect(linkOf("example.com")).toBeUndefined();
+    expect(linkOf("ftp://example.com/file")).toBeUndefined();
+    expect(linkOf("https://")).toBeUndefined();
+    expect(linkOf("")).toBeUndefined();
   });
 });
 

@@ -31,6 +31,24 @@ export function titleOf(text: string): string {
   return (space > 0 ? cut.slice(0, space) : cut.slice(0, TITLE_LENGTH)).trim();
 }
 
+/**
+ * The address a captured text is, when it is one web address and nothing
+ * else: the brain saves that as a link, fetched and described, not as a
+ * note holding an address.
+ */
+export function linkOf(text: string): string | undefined {
+  const candidate = text.trim();
+  if (candidate === "" || /\s/.test(candidate)) return undefined;
+  try {
+    const url = new URL(candidate);
+    const web = url.protocol === "https:" || url.protocol === "http:";
+    return web && url.hostname !== "" ? candidate : undefined;
+  } catch {
+    // Not an address.
+    return undefined;
+  }
+}
+
 /** A title as a file name: nothing a file name cannot hold, no dots at its ends. */
 function fileNameOf(title: string): string {
   return title

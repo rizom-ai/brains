@@ -1,29 +1,6 @@
-/** A source of an answer: a file of the vault, an address, or just a name. */
-export interface AskSource {
-  title: string;
-  /** Its file, as a path in the vault, when the brain names one. */
-  path?: string;
-  url?: string;
-  excerpt?: string;
-}
+import type { AskConfirmation, AskSource, AskTurn } from "@brains/vault-sync";
 
-/** A change the brain waits to make until the person says yes or no. */
-export interface AskConfirmation {
-  id: string;
-  summary: string;
-  preview?: string;
-}
-
-/** What the brain answered to one question or one yes-or-no. */
-export interface AskTurn {
-  /** The conversation it was in, to name for the next question. */
-  conversation: string;
-  text: string;
-  /** Set when the turn failed in the brain. */
-  error?: string;
-  sources: AskSource[];
-  confirmations: AskConfirmation[];
-}
+export type { AskConfirmation, AskSource, AskTurn };
 
 export type ShownConfirmation = AskConfirmation & {
   state: "waiting" | "approved" | "declined";

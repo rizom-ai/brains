@@ -92,6 +92,70 @@ export type PublishOutcome =
   /** Nothing that could be read as an answer. */
   | { status: "unavailable" };
 
+type AskSourceSchema = z.ZodObject<{
+  title: z.ZodString;
+  path: z.ZodOptional<z.ZodString>;
+  url: z.ZodOptional<z.ZodString>;
+  excerpt: z.ZodOptional<z.ZodString>;
+}>;
+
+const askSourceSchema: AskSourceSchema = z.object({
+  title: z.string(),
+  /** Its file, as a path below the drive's root, when the brain names one. */
+  path: z.string().min(1).optional(),
+  url: z.string().min(1).optional(),
+  excerpt: z.string().optional(),
+});
+
+/** A source of an answer: a file, an address, or just a name. */
+export type AskSource = z.output<AskSourceSchema>;
+
+type AskConfirmationSchema = z.ZodObject<{
+  id: z.ZodString;
+  summary: z.ZodString;
+  preview: z.ZodOptional<z.ZodString>;
+}>;
+
+const askConfirmationSchema: AskConfirmationSchema = z.object({
+  id: z.string().min(1),
+  summary: z.string(),
+  preview: z.string().optional(),
+});
+
+/** A change the brain waits to make until the person says yes or no. */
+export type AskConfirmation = z.output<AskConfirmationSchema>;
+
+type AskTurnSchema = z.ZodObject<{
+  conversation: z.ZodString;
+  text: z.ZodString;
+  error: z.ZodOptional<z.ZodString>;
+  sources: z.ZodArray<AskSourceSchema>;
+  confirmations: z.ZodArray<AskConfirmationSchema>;
+}>;
+
+const askTurnSchema: AskTurnSchema = z.object({
+  /** The conversation it was in, to name for the next question. */
+  conversation: z.string().min(1),
+  text: z.string(),
+  /** Set when the turn failed in the brain. */
+  error: z.string().optional(),
+  sources: z.array(askSourceSchema),
+  confirmations: z.array(askConfirmationSchema),
+});
+
+/** What the brain answered to one question or one yes-or-no. */
+export type AskTurn = z.output<AskTurnSchema>;
+
+/** What came back from asking the brain. */
+export type AskOutcome =
+  | { status: "ok"; turn: AskTurn }
+  /** The brain's own sentence on why not. */
+  | { status: "refused"; reason: string }
+  /** A brain from before it could be asked. */
+  | { status: "unsupported" }
+  /** Nothing that could be read as an answer. */
+  | { status: "unavailable" };
+
 /** The app password is wrong, revoked or expired. */
 export class DriveAuthError extends Error {
   constructor() {
@@ -354,6 +418,47 @@ export class DriveClient {
     const parsed = relatedAnswerSchema.safeParse(jsonOf(textOf(response.body)));
     if (!parsed.success) return undefined;
     return parsed.data.indexed ? parsed.data.related : "unindexed";
+  }
+
+  /** One of the brain's ask calls: a JSON body sent, a turn read back. */
+  private async askCall(path: string, body: unknown): Promise<AskOutcome> {
+    const response = await this.send(
+      "POST",
+      path,
+      { "Content-Type": "application/json" },
+      bytesOf(JSON.stringify(body)),
+    );
+    if (response.status === 404 || response.status === 405) {
+      return { status: "unsupported" };
+    }
+    if (response.status === 200) {
+      const parsed = askTurnSchema.safeParse(jsonOf(textOf(response.body)));
+      return parsed.success
+        ? { status: "ok", turn: parsed.data }
+        : { status: "unavailable" };
+    }
+    const reason = textOf(response.body).trim();
+    return response.status < 500 && reason !== ""
+      ? { status: "refused", reason }
+      : { status: "unavailable" };
+  }
+
+  /** Ask the brain a question, in a conversation and about a file when named. */
+  ask(input: {
+    question: string;
+    conversation?: string;
+    path?: string;
+  }): Promise<AskOutcome> {
+    return this.askCall(".brain/ask", input);
+  }
+
+  /** Say yes or no to a change the brain waits to make. */
+  answerAsk(input: {
+    conversation: string;
+    approval: string;
+    confirmed: boolean;
+  }): Promise<AskOutcome> {
+    return this.askCall(".brain/ask/confirm", input);
   }
 
   /** Ask the brain to publish the entry a file is, now. */

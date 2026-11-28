@@ -95,3 +95,73 @@
   margin-bottom: var(--size-4-2);
   resize: vertical;
 }
+
+/* The Ask panel: the conversation above, the question box below. */
+.rizom-brain-ask {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.rizom-brain-ask-log {
+  flex: 1 1 auto;
+  overflow-y: auto;
+}
+
+.rizom-brain-ask-entry {
+  margin-bottom: var(--size-4-3);
+  user-select: text;
+}
+
+.rizom-brain-ask-you {
+  padding: var(--size-4-2);
+  border-radius: var(--radius-s);
+  background-color: var(--background-modifier-hover);
+  white-space: pre-wrap;
+}
+
+.rizom-brain-ask-plugin,
+.rizom-brain-ask-error {
+  color: var(--text-error);
+}
+
+.rizom-brain-ask-source {
+  padding: var(--size-2-1) 0;
+  font-size: var(--font-ui-small);
+}
+
+.rizom-brain-ask-confirm {
+  margin-top: var(--size-4-2);
+  padding: var(--size-4-2);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+}
+
+.rizom-brain-ask-form {
+  flex: none;
+  padding-top: var(--size-4-2);
+}
+
+.rizom-brain-ask-box {
+  width: 100%;
+  resize: vertical;
+}
+
+.rizom-brain-ask-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-4-2);
+  margin-top: var(--size-4-1);
+}
+
+.rizom-brain-ask-about {
+  font-size: var(--font-ui-small);
+}
+
+.rizom-brain-ask-buttons {
+  display: flex;
+  gap: var(--size-4-2);
+  margin-top: var(--size-4-1);
+}
