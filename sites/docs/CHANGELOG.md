@@ -1,5 +1,12 @@
 # @rizom/site-docs
 
+## 0.2.0-alpha.254
+
+### Patch Changes
+
+- Updated dependencies [[`127222c`](https://github.com/rizom-ai/brains/commit/127222c3e8256a3e650355284a87cfe7b7673bc4)]:
+  - @rizom/site@0.2.0-alpha.248
+
 ## 0.2.0-alpha.253
 
 ### Patch Changes
