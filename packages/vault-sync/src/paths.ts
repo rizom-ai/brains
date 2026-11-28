@@ -119,9 +119,14 @@ export function conflictCopyPath(path: string, at: Date): string {
     .slice(0, path.length - extension.length)
     .split("/")
     .join(" - ");
+  return `${CONFLICTS_FOLDER}/${stem} ${stampOf(at)}${extension}`;
+}
+
+/** A moment as a file name may hold it, in local time: `2026-11-28 09.30.15`. */
+export function stampOf(at: Date): string {
   const pad = (value: number): string => String(value).padStart(2, "0");
-  const stamp =
+  return (
     `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())} ` +
-    `${pad(at.getHours())}.${pad(at.getMinutes())}.${pad(at.getSeconds())}`;
-  return `${CONFLICTS_FOLDER}/${stem} ${stamp}${extension}`;
+    `${pad(at.getHours())}.${pad(at.getMinutes())}.${pad(at.getSeconds())}`
+  );
 }
