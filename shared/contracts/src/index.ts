@@ -417,6 +417,22 @@ export {
   type PublishRequestResponse,
 } from "./publish-request";
 export {
+  ASKED_ENTRY_MAX_LENGTH,
+  agentAskConfirmContract,
+  agentAskConfirmRequestSchema,
+  agentAskConfirmResponseSchema,
+  agentAskContract,
+  agentAskRequestSchema,
+  agentAskResponseSchema,
+  askedEntrySchema,
+  askerSchema,
+  type AgentAskConfirmRequest,
+  type AgentAskRequest,
+  type AgentAskResponse,
+  type AskedEntry,
+  type Asker,
+} from "./agent-ask";
+export {
   generateExecuteContract,
   generateReportFailureContract,
   generateReportSuccessContract,
