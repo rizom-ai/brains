@@ -1101,6 +1101,283 @@
         gap: 8px;
       }
 
+      /* site */
+      .sitehead {
+        display: flex;
+        align-items: baseline;
+        gap: 14px;
+      }
+      .sitehead .domain {
+        font-size: 14px;
+        color: var(--ink-subtle);
+      }
+      .sitehead .acts {
+        margin-left: auto;
+        display: flex;
+        gap: 8px;
+        align-self: center;
+      }
+      .sitehero {
+        display: grid;
+        grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+        gap: 28px;
+        margin-top: 22px;
+      }
+      .frame {
+        border: 1px solid var(--rule);
+        border-radius: 12px;
+        overflow: hidden;
+        background: var(--paper);
+      }
+      .frame .bar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 12px;
+        border-bottom: 1px solid var(--rule);
+        font: 12px var(--mono);
+        color: var(--ink-subtle);
+      }
+      .frame .bar .tag {
+        margin-left: auto;
+        font-family: var(--ui);
+        color: var(--brain);
+        background: var(--brain-soft);
+        border-radius: 999px;
+        padding: 1px 9px;
+      }
+      .frame .minisite {
+        border: 0;
+        border-radius: 0;
+        height: 250px;
+      }
+      .status-line {
+        font: 500 21px/1.3 var(--display);
+        margin: 2px 0 14px;
+      }
+      .changed {
+        list-style: none;
+        margin: 0 0 14px;
+        padding: 0;
+      }
+      .changed li {
+        display: flex;
+        gap: 10px;
+        align-items: baseline;
+        padding: 9px 0;
+        border-bottom: 1px solid var(--rule);
+        font-size: 14px;
+      }
+      .changed li small {
+        margin-left: auto;
+        color: var(--ink-subtle);
+        font-size: 12.5px;
+      }
+      .builds {
+        margin-top: 30px;
+      }
+      .builds h6,
+      .tsec h6 {
+        font: 600 12px var(--mono);
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--ink-subtle);
+        margin: 0 0 8px;
+      }
+      .build {
+        display: grid;
+        grid-template-columns: 14px 1fr auto;
+        gap: 10px;
+        align-items: baseline;
+        padding: 9px 0;
+        border-bottom: 1px solid var(--rule);
+        font-size: 14px;
+      }
+      .build small {
+        color: var(--ink-subtle);
+        font-size: 12.5px;
+      }
+      .build .why {
+        grid-column: 2 / -1;
+        color: var(--err);
+        font-size: 13px;
+        margin: 0;
+      }
+      .technical {
+        margin-top: 18px;
+        font-size: 13.5px;
+        color: var(--ink-subtle);
+      }
+
+      /* traffic */
+      .tsentence {
+        font: 500 26px/1.25 var(--display);
+        max-width: 640px;
+        margin: 14px 0 4px;
+      }
+      .tnote {
+        font-size: 13px;
+        color: var(--ink-subtle);
+      }
+      .chart {
+        margin-top: 18px;
+        border: 1px solid var(--rule);
+        border-radius: 12px;
+        padding: 16px 18px 10px;
+        background: var(--paper);
+      }
+      .chart svg {
+        display: block;
+        width: 100%;
+        height: 150px;
+      }
+      .chart .axis {
+        display: flex;
+        justify-content: space-between;
+        font: 11.5px var(--mono);
+        color: var(--ink-subtle);
+        margin-top: 6px;
+      }
+      .tcols {
+        display: grid;
+        grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+        gap: 32px;
+        margin-top: 26px;
+      }
+      .trow {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 120px 52px;
+        gap: 12px;
+        align-items: center;
+        padding: 8px 0;
+        border-bottom: 1px solid var(--rule);
+        font-size: 14px;
+      }
+      .trow .meter {
+        height: 6px;
+        border-radius: 3px;
+        background: var(--paper-muted);
+        overflow: hidden;
+      }
+      .trow .meter i {
+        display: block;
+        height: 100%;
+        background: var(--brain);
+      }
+      .trow b {
+        font: 500 13px var(--mono);
+        text-align: right;
+      }
+      .trow .ent {
+        font-weight: 500;
+      }
+      .countries {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 6px;
+      }
+
+      /* chat page */
+      .chatapp {
+        display: grid;
+        grid-template-columns: 280px minmax(0, 1fr);
+        min-height: 100%;
+      }
+      .convs {
+        border-right: 1px solid var(--rule);
+        background: var(--paper-soft);
+        display: flex;
+        flex-direction: column;
+      }
+      .convs .top {
+        display: flex;
+        gap: 8px;
+        padding: 16px;
+        border-bottom: 1px solid var(--rule);
+      }
+      .convs .search {
+        flex: 1;
+        border: 1px solid var(--rule);
+        border-radius: 999px;
+        padding: 6px 12px;
+        font-size: 13px;
+        color: var(--ink-subtle);
+        background: var(--paper);
+      }
+      .convs h6 {
+        font: 600 11.5px var(--mono);
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--ink-subtle);
+        margin: 14px 16px 4px;
+      }
+      .conv {
+        display: block;
+        padding: 9px 16px;
+        border-left: 2px solid transparent;
+      }
+      .conv.on {
+        background: var(--paper);
+        border-left-color: var(--accent);
+      }
+      .conv b {
+        display: block;
+        font-size: 14px;
+        font-weight: 500;
+      }
+      .conv small {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        font-size: 12px;
+        color: var(--ink-subtle);
+        margin-top: 2px;
+      }
+      .room {
+        display: flex;
+        flex-direction: column;
+        min-height: 100%;
+      }
+      .room-head {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 14px 28px;
+        border-bottom: 1px solid var(--rule);
+      }
+      .room-head b {
+        font-size: 15px;
+      }
+      .room .thread {
+        padding: 24px 28px;
+        max-width: 760px;
+        width: 100%;
+        margin: 0 auto;
+        gap: 22px;
+      }
+      .room .msg-brain {
+        font: 400 16.5px/1.6 var(--display);
+      }
+      .room .msg-brain .who {
+        font-family: var(--ui);
+      }
+      .room .room-compose {
+        max-width: 760px;
+        width: calc(100% - 56px);
+        margin: 0 auto 20px;
+      }
+      .room .room-compose .box {
+        border: 1px solid var(--rule);
+        border-radius: 14px;
+        background: var(--paper);
+        padding: 12px 14px;
+        font-size: 15px;
+        color: var(--ink-subtle);
+        display: flex;
+        align-items: center;
+      }
+
       /* asking about a selection */
       .sel {
         background: var(--brain-soft);
@@ -1868,6 +2145,9 @@
         <a href="#list">Posts</a>
         <a href="#palette">⌘K</a>
         <a href="#publish">Publish</a>
+        <a href="#site">Site</a>
+        <a href="#traffic">Traffic</a>
+        <a href="#chat">Chat</a>
         <a href="#phone">On a phone</a>
       </nav>
       <div class="seg" role="group" aria-label="Theme">
@@ -3627,6 +3907,500 @@
     </section>
 
     <!-- ======================= PHONE ======================= -->
+    <!-- ======================= SITE ======================= -->
+    <section class="screen" id="site">
+      <div class="screen-caption">
+        <div>
+          <h2>Site</h2>
+          <p class="replaces">
+            Replaces the summary sentence over tables of build settings, with
+            Open preview and Build preview twice.
+          </p>
+        </div>
+        <ul>
+          <li>
+            The site leads: the preview as you'd see it, and in one sentence how
+            it stands against the live site.
+          </li>
+          <li>
+            What changed since the live version is a list of entries, each a
+            link to open it.
+          </li>
+          <li>Build preview and Publish site appear once, in the head.</li>
+          <li>
+            Builds are a short history with lights; a failure says why. Routes,
+            rebuild timing and environments fold under Technical.
+          </li>
+        </ul>
+      </div>
+      <div class="stage">
+        <div class="app">
+          <aside class="side">
+            <div class="brainid">
+              <span class="mark">A</span>
+              <span><b>Alex Chen</b><small>alex.example.com</small></span>
+            </div>
+            <div class="side-actions">
+              <div class="finder">
+                <svg class="i"><use href="#i-search" /></svg>Search or do…<kbd
+                  >⌘K</kbd
+                >
+              </div>
+            </div>
+            <nav class="nav">
+              <a
+                ><svg class="i"><use href="#i-home" /></svg>Home</a
+              >
+              <a
+                ><svg class="i"><use href="#i-library" /></svg>Library</a
+              >
+              <a class="on" style="background: none; box-shadow: none"
+                ><svg class="i"><use href="#i-publish" /></svg>Publish</a
+              >
+              <a class="sub">Board</a>
+              <a class="sub on">Site</a>
+              <a class="sub">Channels</a>
+              <a class="sub">Traffic</a>
+              <a
+                ><svg class="i"><use href="#i-chat" /></svg>Chat</a
+              >
+              <a
+                ><svg class="i"><use href="#i-brain" /></svg>Brain</a
+              >
+            </nav>
+            <div class="side-foot">
+              <span class="avatar">AC</span>Alex Chen<span
+                class="muted"
+                style="margin-left: auto"
+                >Admin</span
+              >
+            </div>
+          </aside>
+          <main class="main">
+            <div class="pad" style="padding-top: 30px">
+              <div class="sitehead">
+                <h3 class="page">Site</h3>
+                <span class="domain">alex.example.com ↗</span>
+                <div class="acts">
+                  <button class="btn" type="button">Build preview</button>
+                  <button class="btn primary" type="button">
+                    Publish site…
+                  </button>
+                </div>
+              </div>
+              <div class="sitehero">
+                <div class="frame">
+                  <div class="bar">
+                    preview.alex.example.com<span class="tag">Preview</span>
+                  </div>
+                  <div class="minisite">
+                    <i style="width: 40%"></i>
+                    <div class="hero"></div>
+                    <div class="cols"><b></b><b></b><b></b></div>
+                  </div>
+                </div>
+                <div>
+                  <p class="status-line">
+                    The preview is 3 changes ahead of your live site.
+                  </p>
+                  <ul class="changed">
+                    <li>
+                      <span class="light accent"></span>
+                      <span class="ent"
+                        >Urban Sensing Networks and the Data Commons</span
+                      >
+                      <small>new post</small>
+                    </li>
+                    <li>
+                      <span class="light brain"></span>
+                      <span class="ent">About</span><small>edited</small>
+                    </li>
+                    <li>
+                      <span class="light brain"></span>
+                      <span class="ent">Resilience Is Not Redundancy</span>
+                      <small>new cover</small>
+                    </li>
+                  </ul>
+                  <span class="muted" style="font-size: 13.5px">
+                    Open preview ↗ · Open live site ↗
+                  </span>
+                </div>
+              </div>
+              <div class="builds">
+                <h6>Builds</h6>
+                <div class="build">
+                  <span class="light ok"></span>
+                  <span>Preview built · 31 pages</span>
+                  <small>2 minutes ago</small>
+                </div>
+                <div class="build">
+                  <span class="light err"></span>
+                  <span>Preview failed</span>
+                  <small>Yesterday, 16:20</small>
+                  <p class="why">
+                    The image on “Event Sourcing for Sustainability Metrics” is
+                    missing. Fixed since.
+                  </p>
+                </div>
+                <div class="build">
+                  <span class="light ok"></span>
+                  <span>Published · 29 pages</span>
+                  <small>20 Nov</small>
+                </div>
+              </div>
+              <p class="technical">
+                ▸ Technical: routes, automatic rebuild, environments
+              </p>
+            </div>
+          </main>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= TRAFFIC ======================= -->
+    <section class="screen" id="traffic">
+      <div class="screen-caption">
+        <div>
+          <h2>Traffic</h2>
+          <p class="replaces">
+            Replaces four numbers and four tables of equal weight.
+          </p>
+        </div>
+        <ul>
+          <li>
+            One sentence says how the period went, against the one before.
+          </li>
+          <li>
+            One chart, with the busiest day marked; the period is a choice in
+            the head.
+          </li>
+          <li>
+            Most read are your entries, by title, each opening the entry. Pages
+            that aren't entries follow, by path.
+          </li>
+          <li>
+            Where readers came from and their countries are bars and chips, not
+            tables.
+          </li>
+        </ul>
+      </div>
+      <div class="stage">
+        <div class="app">
+          <aside class="side">
+            <div class="brainid">
+              <span class="mark">A</span>
+              <span><b>Alex Chen</b><small>alex.example.com</small></span>
+            </div>
+            <div class="side-actions">
+              <div class="finder">
+                <svg class="i"><use href="#i-search" /></svg>Search or do…<kbd
+                  >⌘K</kbd
+                >
+              </div>
+            </div>
+            <nav class="nav">
+              <a
+                ><svg class="i"><use href="#i-home" /></svg>Home</a
+              >
+              <a
+                ><svg class="i"><use href="#i-library" /></svg>Library</a
+              >
+              <a class="on" style="background: none; box-shadow: none"
+                ><svg class="i"><use href="#i-publish" /></svg>Publish</a
+              >
+              <a class="sub">Board</a>
+              <a class="sub">Site</a>
+              <a class="sub">Channels</a>
+              <a class="sub on">Traffic</a>
+              <a
+                ><svg class="i"><use href="#i-chat" /></svg>Chat</a
+              >
+              <a
+                ><svg class="i"><use href="#i-brain" /></svg>Brain</a
+              >
+            </nav>
+            <div class="side-foot">
+              <span class="avatar">AC</span>Alex Chen<span
+                class="muted"
+                style="margin-left: auto"
+                >Admin</span
+              >
+            </div>
+          </aside>
+          <main class="main">
+            <div class="pad" style="padding-top: 30px">
+              <div class="sitehead">
+                <h3 class="page">Traffic</h3>
+                <div class="acts">
+                  <div class="seg">
+                    <button type="button" aria-pressed="false">7 days</button
+                    ><button type="button" aria-pressed="true">30 days</button
+                    ><button type="button" aria-pressed="false">90 days</button>
+                  </div>
+                </div>
+              </div>
+              <p class="tsentence">
+                1,240 readers in the last 30 days, 12% more than the month
+                before.
+              </p>
+              <span class="tnote"
+                >Counted without cookies or personal data.</span
+              >
+              <div class="chart">
+                <svg
+                  viewBox="0 0 600 150"
+                  preserveAspectRatio="none"
+                  aria-label="Pageviews per day"
+                >
+                  <polyline
+                    points="0.0,115.4 20.7,103.1 41.4,109.3 62.1,94.9 82.8,78.5 103.4,86.7 124.1,101.1 144.8,90.8 165.5,72.4 186.2,56.0 206.9,62.1 227.6,80.6 248.3,88.8 269.0,76.5 289.7,66.2 310.3,49.8 331.0,33.4 351.7,43.7 372.4,60.1 393.1,68.3 413.8,53.9 434.5,41.6 455.2,15.0 475.9,27.3 496.6,45.7 517.2,58.0 537.9,64.2 558.6,51.9 579.3,37.5 600.0,21.1"
+                    fill="none"
+                    stroke="var(--brain)"
+                    stroke-width="2"
+                    vector-effect="non-scaling-stroke"
+                  />
+                  <circle cx="455.2" cy="15.0" r="4" fill="var(--accent)" />
+                </svg>
+                <div class="axis">
+                  <span>29 Oct</span><span>Busiest: 20 Nov, 61 views</span
+                  ><span>27 Nov</span>
+                </div>
+              </div>
+              <div class="tcols">
+                <div class="tsec">
+                  <h6>Most read</h6>
+                  <div class="trow">
+                    <span class="ent">Resilience Is Not Redundancy</span
+                    ><span class="meter"><i style="width: 100%"></i></span
+                    ><b>412</b>
+                  </div>
+                  <div class="trow">
+                    <span class="ent"
+                      >Event Sourcing for Sustainability Metrics</span
+                    ><span class="meter"><i style="width: 64%"></i></span
+                    ><b>263</b>
+                  </div>
+                  <div class="trow">
+                    <span class="ent">City Pulse</span
+                    ><span class="meter"><i style="width: 31%"></i></span
+                    ><b>128</b>
+                  </div>
+                  <h6 style="margin-top: 18px">Other pages</h6>
+                  <div class="trow">
+                    <span>/ (home)</span
+                    ><span class="meter"><i style="width: 45%"></i></span
+                    ><b>186</b>
+                  </div>
+                  <div class="trow">
+                    <span>/about</span
+                    ><span class="meter"><i style="width: 12%"></i></span
+                    ><b>49</b>
+                  </div>
+                </div>
+                <div class="tsec">
+                  <h6>Where readers came from</h6>
+                  <div class="trow">
+                    <span>linkedin.com</span
+                    ><span class="meter"><i style="width: 100%"></i></span
+                    ><b>38%</b>
+                  </div>
+                  <div class="trow">
+                    <span>Direct</span
+                    ><span class="meter"><i style="width: 71%"></i></span
+                    ><b>27%</b>
+                  </div>
+                  <div class="trow">
+                    <span>news.ycombinator.com</span
+                    ><span class="meter"><i style="width: 40%"></i></span
+                    ><b>15%</b>
+                  </div>
+                  <div class="trow">
+                    <span>Search</span
+                    ><span class="meter"><i style="width: 29%"></i></span
+                    ><b>11%</b>
+                  </div>
+                  <h6 style="margin-top: 18px">Countries</h6>
+                  <div class="countries">
+                    <span class="chip">Netherlands 34%</span
+                    ><span class="chip">Germany 18%</span
+                    ><span class="chip">United States 16%</span
+                    ><span class="chip">Taiwan 9%</span
+                    ><span class="chip">11 more</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </main>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= CHAT ======================= -->
+    <section class="screen" id="chat">
+      <div class="screen-caption">
+        <div>
+          <h2>Chat</h2>
+          <p class="replaces">
+            Replaces a lone thread with its conversations behind a History
+            button.
+          </p>
+        </div>
+        <ul>
+          <li>
+            Conversations stay in view, by day; one about an entry carries its
+            title.
+          </li>
+          <li>
+            The thread reads like the Ask panel: your brain's answers in the
+            manuscript face, entries it names as links, sources as chips.
+          </li>
+          <li>
+            The head says what a conversation is about, and opens the entry.
+          </li>
+          <li>
+            On a phone the conversations are their own screen; the thread opens
+            over them.
+          </li>
+        </ul>
+      </div>
+      <div class="stage">
+        <div class="app">
+          <aside class="side">
+            <div class="brainid">
+              <span class="mark">A</span>
+              <span><b>Alex Chen</b><small>alex.example.com</small></span>
+            </div>
+            <div class="side-actions">
+              <div class="finder">
+                <svg class="i"><use href="#i-search" /></svg>Search or do…<kbd
+                  >⌘K</kbd
+                >
+              </div>
+            </div>
+            <nav class="nav">
+              <a
+                ><svg class="i"><use href="#i-home" /></svg>Home</a
+              >
+              <a
+                ><svg class="i"><use href="#i-library" /></svg>Library</a
+              >
+              <a
+                ><svg class="i"><use href="#i-publish" /></svg>Publish</a
+              >
+
+              <a class="on"
+                ><svg class="i"><use href="#i-chat" /></svg>Chat</a
+              >
+              <a
+                ><svg class="i"><use href="#i-brain" /></svg>Brain</a
+              >
+            </nav>
+            <div class="side-foot">
+              <span class="avatar">AC</span>Alex Chen<span
+                class="muted"
+                style="margin-left: auto"
+                >Admin</span
+              >
+            </div>
+          </aside>
+          <main class="main" style="padding: 0">
+            <div class="chatapp">
+              <div class="convs">
+                <div class="top">
+                  <span class="search">Search conversations</span>
+                  <button class="btn sm" type="button">New</button>
+                </div>
+                <h6>Today</h6>
+                <a class="conv on"
+                  ><b>Is the provenance argument sound?</b
+                  ><small
+                    ><span
+                      class="light brain"
+                      style="width: 6px; height: 6px"
+                    ></span
+                    >Urban Sensing Networks…</small
+                  ></a
+                >
+                <a class="conv"
+                  ><b>What did I publish last month?</b
+                  ><small>2 hours ago</small></a
+                >
+                <h6>This week</h6>
+                <a class="conv"
+                  ><b>Draft a newsletter intro</b><small>Tuesday</small></a
+                >
+                <a class="conv"
+                  ><b>Summarize the inbox</b><small>Monday</small></a
+                >
+              </div>
+              <div class="room">
+                <div class="room-head">
+                  <b>Is the provenance argument sound?</b>
+                  <span class="ctx"
+                    >About: Urban Sensing Networks and the Data Commons</span
+                  >
+                  <span class="muted" style="margin-left: auto; font-size: 13px"
+                    >Open entry ↗</span
+                  >
+                </div>
+                <div class="thread">
+                  <div class="msg-you">
+                    Does the post's argument about provenance hold up?
+                  </div>
+                  <div class="msg-brain">
+                    <div class="who">
+                      <span
+                        class="light brain"
+                        style="width: 7px; height: 7px"
+                      ></span
+                      >Your brain
+                    </div>
+                    <p>
+                      It holds, but the post asserts it without showing it. You
+                      already made the case in
+                      <a class="ent"
+                        >Event Sourcing for Sustainability Metrics</a
+                      >; a sentence linking it in “What a commons needs” would
+                      carry the point.
+                    </p>
+                    <div class="sources">
+                      <span class="chip"
+                        >Event Sourcing for Sustainability Metrics</span
+                      ><span class="chip">City Pulse</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="room-compose" style="margin-top: auto">
+                  <div class="starters" style="margin: 0 0 8px">
+                    <span>Draft that sentence</span
+                    ><span>Find a counterexample</span>
+                  </div>
+                  <div class="box">
+                    Ask about this post…<button
+                      class="iconbtn"
+                      type="button"
+                      style="
+                        margin-left: auto;
+                        background: var(--brain);
+                        color: var(--on-accent);
+                        width: 28px;
+                        height: 28px;
+                      "
+                      aria-label="Send"
+                    >
+                      <svg class="i" style="width: 15px">
+                        <use href="#i-send" />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </main>
+        </div>
+      </div>
+    </section>
+
     <section class="screen" id="phone">
       <div class="screen-caption">
         <div>
