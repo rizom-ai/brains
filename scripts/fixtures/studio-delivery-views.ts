@@ -66,6 +66,8 @@ export function fixtureStudio(
 
 export async function createDeliveryViewFixtures(
   state?: StudioStudyState,
+  /** The fixture server's origin, read when a view is asked for. */
+  origin?: () => string,
 ): Promise<{
   site: () => Promise<unknown>;
   publishing: () => Promise<unknown>;
@@ -103,7 +105,10 @@ export async function createDeliveryViewFixtures(
       const snapshot: SiteWorkspaceSnapshot = {
         site: {
           title: "Rover collective",
-          previewUrl: "https://preview.example.com",
+          // A fixed page the fixture server serves, so the capture is stable.
+          previewUrl: origin
+            ? `${origin()}/fixture-site/`
+            : "https://preview.example.com",
           liveUrl: "https://example.com",
         },
         automation: {
@@ -153,6 +158,29 @@ export async function createDeliveryViewFixtures(
             ][index] ?? `Note ${index - 7}`,
           path: index === 0 ? "/" : `/notes/${index}/`,
         })),
+        changes: {
+          total: 3,
+          entries: [
+            {
+              entityType: "post",
+              id: "urban-sensing",
+              title: "Urban Sensing Networks and the Data Commons",
+              change: "new",
+            },
+            {
+              entityType: "note",
+              id: "about",
+              title: "About",
+              change: "edited",
+            },
+            {
+              entityType: "post",
+              id: "resilience",
+              title: "Resilience Is Not Redundancy",
+              change: "edited",
+            },
+          ],
+        },
       };
       if (state === "empty")
         return {
@@ -160,6 +188,7 @@ export async function createDeliveryViewFixtures(
           site: { title: snapshot.site.title },
           recentBuilds: [],
           routes: [],
+          changes: { total: 0, entries: [] },
           environments: snapshot.environments.map(({ environment }) => ({
             environment,
             publication: { state: "not-published" },
@@ -216,6 +245,8 @@ export async function createDeliveryViewFixtures(
       siteContext.jobs,
     ),
     requestBuild: (): void => {},
+    entityReads: siteContext.entityService,
+    displayTitle: (entity): string => entity.id,
   }).registerStudioWorkspace();
 
   const context = createServicePluginContext(shell, "content-pipeline");

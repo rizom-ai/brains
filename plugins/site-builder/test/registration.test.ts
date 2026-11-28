@@ -238,7 +238,8 @@ describe("the site-builder package's registered surface", () => {
         rendererName: "DeclarativeOperatorWorkspace",
         priority: 50,
         permission: "trusted",
-        entityTypes: [],
+        // The site entries its changes link to, by the caller.
+        entityTypes: expect.any(Function),
         urlQuery: undefined,
         aliases: undefined,
         actions: "function",

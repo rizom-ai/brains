@@ -214,6 +214,9 @@ async function setUpSiteBuilder(
     requestBuild: (environment): void => {
       rebuilds.requestBuild(environment);
     },
+    entityReads: runtime.entityReads,
+    displayTitle: (entity): string | undefined =>
+      runtime.entityShapes.displayTitle(entity),
   });
 
   if (config.autoRebuild) {

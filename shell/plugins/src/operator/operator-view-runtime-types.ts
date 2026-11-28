@@ -6,6 +6,7 @@ import type {
   OperatorMeterBlock,
   OperatorMeterItem,
   OperatorNoticeBlock,
+  OperatorWebpageBlock,
   OperatorProgressBlock,
   OperatorScalar,
   OperatorSeriesBlock,
@@ -88,6 +89,7 @@ export type RuntimeOperatorStatsBlock = OperatorStatsBlock;
 export type RuntimeOperatorKeyValueItem = OperatorKeyValueItem;
 export type RuntimeOperatorKeyValuesBlock = OperatorKeyValuesBlock;
 export type RuntimeOperatorNoticeBlock = OperatorNoticeBlock;
+export type RuntimeOperatorWebpageBlock = OperatorWebpageBlock;
 export type RuntimeOperatorTextBlock = OperatorTextBlock;
 
 export interface RuntimeOperatorGroupItem {
@@ -509,6 +511,7 @@ export type RuntimeStudioOperatorPanelBlock =
   | RuntimeOperatorStatsBlock
   | RuntimeOperatorKeyValuesBlock
   | RuntimeOperatorNoticeBlock
+  | RuntimeOperatorWebpageBlock
   | RuntimeOperatorTextBlock
   | RuntimeOperatorGroupBlock
   | RuntimeOperatorFlowBlock

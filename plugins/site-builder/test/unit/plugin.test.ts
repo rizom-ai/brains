@@ -328,52 +328,30 @@ describe("SiteBuilderTestPlugin", () => {
     expect(initialWorkspace).toMatchObject({
       view: {
         title: "Site",
+        // Publishing is the page's one head action.
+        primaryAction: { label: "Publish site" },
         blocks: [
-          // The site at a glance leads; build details wait below it.
+          // The site leads: how it stands, and what to do about it.
           {
-            id: "site-summary",
-            label: "Your site",
-            blocks: [
-              { type: "notice", id: "site-summary-text" },
-              { type: "actions", id: "site-summary-actions" },
+            type: "columns",
+            id: "site-hero",
+            aside: [
+              { type: "notice", id: "site-headline" },
+              { type: "links", id: "site-links" },
+              { type: "actions", id: "site-preview-actions" },
             ],
           },
+          { type: "card", id: "site-builds", label: "Builds" },
+          // Build settings and routes fold away under Technical.
           {
-            type: "tabs",
+            type: "card",
+            id: "site-technical",
             label: "Technical",
-            tabs: ["preview", "production"].map((id) => ({
-              id,
-              blocks: [
-                {
-                  type: "columns",
-                  primary: [
-                    { id: `site-${id}-card`, presentation: "section" },
-                    { id: `${id}-render-details`, presentation: "disclosure" },
-                    {
-                      id: "site-routes",
-                      label: "Configured routes",
-                      presentation: "disclosure",
-                    },
-                    { id: "site-recent-builds", label: "Recent builds" },
-                  ],
-                  aside: [
-                    { id: "site-automation-card" },
-                    { id: "site-automation-links", presentation: "disclosure" },
-                  ],
-                },
-              ],
-            })),
+            presentation: "disclosure",
           },
         ],
       },
     });
-    expect(JSON.stringify(initialWorkspace)).toContain(
-      '"type":"tabs","id":"site-environments"',
-    );
-    expect(JSON.stringify(initialWorkspace)).toContain(
-      '"defaultTab":"preview"',
-    );
-    expect(initialWorkspace).not.toHaveProperty("view.primaryAction");
     expect(findTableById(initialWorkspace, "routes")).toMatchObject({
       rows: [
         {
@@ -398,18 +376,10 @@ describe("SiteBuilderTestPlugin", () => {
     expect(previewWorkspace).toMatchObject({
       view: {
         blocks: [
-          { id: "site-summary" },
+          { id: "site-hero" },
           { type: "progress", id: "preview-build" },
-          {
-            type: "tabs",
-            tabs: [
-              {
-                id: "preview",
-                blocks: [{ type: "columns", id: "site-body" }],
-              },
-              { id: "production" },
-            ],
-          },
+          { id: "site-builds" },
+          { id: "site-technical" },
         ],
       },
     });

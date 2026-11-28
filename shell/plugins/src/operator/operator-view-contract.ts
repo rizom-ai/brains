@@ -173,6 +173,49 @@ export const operatorNoticeBlockSchema: z.ZodObject<
   .strict();
 export type OperatorNoticeBlock = z.output<typeof operatorNoticeBlockSchema>;
 
+/** A web address a page may show: http or https, nothing a browser would run. */
+const operatorWebAddressSchema = z
+  .string()
+  .max(2_048)
+  .refine((value) => {
+    try {
+      const url = new URL(value);
+      return url.protocol === "https:" || url.protocol === "http:";
+    } catch {
+      return false;
+    }
+  }, "Expected an http or https address");
+
+/**
+ * A web page shown as it renders, such as a site's preview beside its status.
+ * The host draws it as a picture of the page, not a place to browse: the
+ * address opens it for that.
+ */
+export const operatorWebpageBlockSchema: z.ZodObject<
+  {
+    type: z.ZodLiteral<"webpage">;
+    id: z.ZodOptional<z.ZodString>;
+    title: z.ZodString;
+    url: z.ZodString;
+    caption: z.ZodOptional<z.ZodString>;
+    tag: z.ZodOptional<z.ZodString>;
+  },
+  z.core.$strict
+> = z
+  .object({
+    type: z.literal("webpage"),
+    id: operatorIdentifierSchema.optional(),
+    /** What the page is, for people who cannot see it. */
+    title: operatorLabelSchema,
+    url: operatorWebAddressSchema,
+    /** A line above the page, such as its address. */
+    caption: operatorLabelSchema.optional(),
+    /** A word beside the caption, such as "Preview". */
+    tag: operatorLabelSchema.optional(),
+  })
+  .strict();
+export type OperatorWebpageBlock = z.output<typeof operatorWebpageBlockSchema>;
+
 export const operatorTextBlockSchema: z.ZodObject<
   {
     type: z.ZodLiteral<"text">;
@@ -904,6 +947,7 @@ export type OperatorPanelBlock<
   | OperatorStatsBlock
   | OperatorKeyValuesBlock
   | OperatorNoticeBlock
+  | OperatorWebpageBlock
   | OperatorTextBlock
   | OperatorGroupBlock
   | OperatorFlowBlock
