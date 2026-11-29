@@ -431,11 +431,13 @@ describe("the Board workspace", () => {
     expect(view).not.toContain("most recently finished");
   });
 
-  it("offers a New card form on the board", async () => {
+  // The board's one primary action, in the head, as every page has it.
+  it("offers New card as the board's primary action", async () => {
     const registration = await registered(await brain([]));
     const view = JSON.stringify(await registration.dataProvider(niels, {}));
 
-    expect(view).toContain('"actionId":"create"');
+    expect(view).toMatch(/"primaryAction":\{"actionId":"create"/);
+    expect(view).not.toContain('"id":"new-card"');
     expect(view).toContain('"label":"New card"');
     expect(view).toContain('"presentation":"disclosure"');
   });

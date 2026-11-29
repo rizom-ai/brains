@@ -10,7 +10,8 @@ import type {
   RuntimeStudioOperatorViewStatus,
 } from "@brains/sdk/internal/service-runtime";
 import type { UserPermissionLevel } from "@brains/sdk/interfaces";
-import type { ReactElement, ReactNode } from "react";
+import { useState, type ReactElement, type ReactNode } from "react";
+import { usePublishPhoneBar } from "./phone-bar";
 import type { StudioWorkspaceInfo } from "./api";
 import {
   editorClassName as editorClass,
@@ -62,10 +63,32 @@ export function StudioPageHead(props: {
   /** Edits the title in place of the heading's text, as a document does. */
   readonly titleEditor?: ReactNode;
   readonly navigation?: ReactNode;
+  /** Where the page sits under; on a phone, the top bar's way back. */
+  readonly back?: { readonly label: string; readonly onBack: () => void };
   readonly appearance?: "document";
 }): ReactElement {
   const metadata = props.model.metadata?.slice(0, 4) ?? [];
   const totals = props.model.totals.slice(0, 4);
+  const [owner] = useState(() => Symbol("page head"));
+  // On a phone the top bar carries the page's name, way back and action.
+  const barred = props.appearance !== "document";
+  usePublishPhoneBar(
+    owner,
+    barred
+      ? {
+          title: props.model.title,
+          ...(props.back ? { back: props.back } : {}),
+          ...(props.action ? { action: props.action } : {}),
+        }
+      : null,
+  );
+  // What stays in the page on a phone, once the bar has the rest.
+  const phoneEmpty =
+    metadata.length === 0 &&
+    !props.model.status &&
+    totals.length === 0 &&
+    !props.model.facts?.length &&
+    !props.control;
 
   if (props.appearance === "document") {
     return (
@@ -105,9 +128,15 @@ export function StudioPageHead(props: {
   }
   return (
     <header
-      className={editorClass("studio-page-head", s.root)}
+      className={editorClass(
+        "studio-page-head",
+        s.root,
+        s.phoneBarred,
+        phoneEmpty && s.phoneHidden,
+      )}
       aria-description={props.model.description}
       data-studio-page-head="true"
+      data-studio-head-barred=""
       data-has-status={props.model.status ? "true" : "false"}
       data-has-totals={totals.length > 0 ? "true" : "false"}
     >
@@ -124,16 +153,12 @@ export function StudioPageHead(props: {
         )}
       >
         <div {...stylex.props(s.copy)}>
-          <h1 {...stylex.props(s.title)}>
+          <h1 {...stylex.props(s.title, s.phoneHidden)}>
             {props.titleEditor ?? props.model.title}
           </h1>
           {metadata.length > 0 && (
             <div
-              className={editorClass(
-                "studio-page-head-metadata",
-                s.metadata,
-                Boolean(props.action) && s.phoneHidden,
-              )}
+              className={editorClass("studio-page-head-metadata", s.metadata)}
             >
               {metadata.map((item, index) => (
                 <span
@@ -194,7 +219,11 @@ export function StudioPageHead(props: {
         )}
         {props.action && (
           <div
-            className={editorClass("studio-page-head-action", s.action)}
+            className={editorClass(
+              "studio-page-head-action",
+              s.action,
+              s.phoneHidden,
+            )}
             data-studio-primary-action="true"
             data-operator-action-popover=""
           >

@@ -204,7 +204,15 @@ async function checkPhonePageHead(
   width: number,
   dimensions: DocumentDimensions,
 ): Promise<void> {
-  const head = await elementBounds(page, ".studio-page-head");
+  // On a phone the top bar carries the title; what stays of the head (facts,
+  // switches) starts the page, and a head with nothing left is not drawn.
+  const shown = await evaluatePage(page, () => {
+    const element = document.querySelector(".studio-page-head");
+    return element !== null && getComputedStyle(element).display !== "none";
+  });
+  const head = shown
+    ? await elementBounds(page, ".studio-page-head")
+    : { x: 0, y: 0, width: 0, height: 0 };
   if (!head || head.y > 132) {
     const chrome = await evaluatePage(page, () =>
       [
@@ -230,16 +238,20 @@ async function checkPhonePageHead(
     surface === "studio-library" ||
     surface.startsWith("studio-administration-invitations");
   if (expectsPrimaryAction) {
-    const action = await elementBounds(page, ".studio-page-head-action");
+    // The page's one action sits in the phone's top bar, on screen.
+    const action = await elementBounds(page, "[data-studio-phone-action]");
+    const bar = await elementBounds(page, ".studio-chrome");
     if (
       !action ||
-      action.y < head.y - 1 ||
-      action.y + action.height > head.y + head.height + 1 ||
+      !bar ||
+      action.width === 0 ||
+      action.y < bar.y - 1 ||
+      action.y + action.height > bar.y + bar.height + 1 ||
       action.x < 11 ||
       action.x + action.width > dimensions.clientWidth - 11
     ) {
       throw new Error(
-        `Studio primary action escaped the phone page head: ${JSON.stringify(action)}`,
+        `Studio primary action is not in the phone top bar: ${JSON.stringify(action)}`,
       );
     }
   }
@@ -279,6 +291,19 @@ function pageHeadingInsets(): void {
     "[data-studio-editor], [data-studio-library], .studio-workspace-frame, .studio-chat-workspace, .account-shell",
   );
   if (!head || !frame) return;
+  // On a phone the top bar names the page; its head keeps only what is left.
+  if (innerWidth <= 640 && head.hasAttribute("data-studio-head-barred")) {
+    const named = document.querySelector(".studio-chrome-page");
+    if (
+      !named ||
+      getComputedStyle(named).display === "none" ||
+      !named.textContent.trim()
+    )
+      throw new Error("The phone top bar does not name the page");
+    if (getComputedStyle(head.querySelector("h1") ?? head).display !== "none")
+      throw new Error("A phone page names itself twice");
+    return;
+  }
   const box = head.getBoundingClientRect();
   const parent = frame.getBoundingClientRect();
   const inset = innerWidth <= 640 ? 20 : 36;

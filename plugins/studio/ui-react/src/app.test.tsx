@@ -1164,7 +1164,10 @@ it.each([1440, 390])(
         },
         "browse",
       );
-      const headAction = doc.querySelector("[data-studio-library-new]");
+      // On a phone the action moves to the top bar; the head drops its own.
+      const headAction = doc
+        .querySelector("[data-studio-library-new]")
+        ?.closest("[data-studio-primary-action]");
       if (!headAction) throw new Error("Missing collection head action");
       expect(window.getComputedStyle(headAction).display === "none").toBe(
         width === 390,

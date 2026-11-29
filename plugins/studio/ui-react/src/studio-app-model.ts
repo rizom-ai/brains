@@ -15,7 +15,6 @@ import {
   studioAccessRequirement,
   type StudioPageHeadModel,
 } from "./studio-page-head";
-import { folderLabel } from "./studio-hierarchy";
 import {
   entityPublicationState,
   entityTitle,
@@ -269,7 +268,6 @@ export interface StudioAppModel
   systemDesign: SystemEditorCopy | undefined;
   editing: boolean;
   hierarchyKind: "page" | "folder";
-  folderContext: string;
   syncPending: boolean;
   publicationWorkspace: StudioWorkspaceInfo | undefined;
   pageEnd: number;
@@ -306,16 +304,6 @@ export function deriveStudioAppModel(
   const systemDesign = systemEditorCopy(selectedEntityType);
   const hierarchyKind = activeType?.hierarchy.kind ?? "folder";
   const syncPending = props.syncStatus?.git?.hasChanges === true;
-  const folderContext =
-    props.collectionQuery.prefix
-      ?.map(
-        (segment, index) =>
-          props.collectionTrail?.[index] ?? folderLabel(segment),
-      )
-      .join(" / ") ??
-    activeType?.label ??
-    entityType ??
-    "Collection";
   return {
     activeType,
     activeWorkspace,
@@ -339,7 +327,6 @@ export function deriveStudioAppModel(
       props.editor.mode.kind !== "browse",
     ...deriveEditorCapabilities(props, activeType),
     hierarchyKind,
-    folderContext,
     ...deriveEditorHead(props, {
       activeType,
       activeWorkspace,

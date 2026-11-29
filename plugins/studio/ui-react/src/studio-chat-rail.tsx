@@ -2,7 +2,8 @@
 import { Button, NativeSelect } from "@brains/app-ui-react";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
 import { type ChatSession } from "@brains/contracts/chat";
-import { type ReactElement } from "react";
+import { useState, type ReactElement } from "react";
+import { usePublishPhoneBar } from "./phone-bar";
 import {
   StudioCollectionBar,
   StudioCollectionPager,
@@ -31,6 +32,25 @@ export function SessionRail(props: {
 }): ReactElement {
   // Read once per render: the browser's clock and zone, as the reader has them.
   const now = Date.now();
+  const newButton = (
+    <Button
+      className="studio-chat-new"
+      type="button"
+      size="sm"
+      aria-label="New conversation"
+      onClick={props.onNew}
+    >
+      New
+    </Button>
+  );
+  // On a phone, while the conversations are the screen, the top bar is theirs.
+  const [owner] = useState(() => Symbol("conversations"));
+  usePublishPhoneBar(
+    owner,
+    props.phoneHidden === true
+      ? null
+      : { title: "Conversations", action: newButton },
+  );
   return (
     <aside
       className={chatClass(
@@ -46,7 +66,13 @@ export function SessionRail(props: {
           chatLayout.sessionControls,
         )}
       >
-        <div className={chatClass("", chatLayout.railHead)}>
+        <div
+          className={chatClass(
+            "",
+            chatLayout.railHead,
+            chatLayout.phoneGoneFlex,
+          )}
+        >
           <h2 className={chatClass("", chatLayout.railTitle)}>Conversations</h2>
           <Button
             className="studio-chat-new"

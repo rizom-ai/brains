@@ -28,6 +28,7 @@ import { studioArea } from "./studio-areas";
 import { TypeSwitcher } from "./studio-type-navigation";
 import { studioDocumentTitle } from "./studio-document-title";
 import { clearDrafts } from "./draft-store";
+import { usePhoneBar } from "./phone-bar";
 
 function clearBrowserDrafts(principalId: string): void {
   try {
@@ -118,9 +119,17 @@ export function StudioChrome(props: {
     : null;
   const accountCurrent =
     props.navigation?.activeWorkspaceId === STUDIO_ACCOUNT_WORKSPACE_ID;
+  // On a phone the open page puts its way back, name and action here.
+  const bar = usePhoneBar();
+  // Where a collection is: its section, then its name ("Brain · Agents").
+  // Workspaces such as Administration and Chat are named alone.
+  const section =
+    area && props.navigation?.activeEntityType
+      ? `${area.charAt(0).toUpperCase()}${area.slice(1)}`
+      : "";
   const location =
-    area && ["library", "work", "system"].includes(area)
-      ? `${area.charAt(0).toUpperCase()}${area.slice(1)} · ${props.contextLabel}`
+    section && section !== props.contextLabel
+      ? `${section} · ${props.contextLabel}`
       : props.contextLabel;
 
   return (
@@ -152,6 +161,7 @@ export function StudioChrome(props: {
           "studio-chrome-brand",
           chrome.brand,
           typographyStyles.eyebrow,
+          bar?.back !== undefined && chrome.phoneGone,
         )}
         href={studioPath}
         // On a phone only the mark shows, so the link names itself.
@@ -204,10 +214,36 @@ export function StudioChrome(props: {
         </div>
       ) : null}
 
-      <div className={navClass("studio-chrome-location", chrome.location)}>
+      <div
+        className={navClass(
+          "studio-chrome-location",
+          chrome.location,
+          bar?.back !== undefined && chrome.barFromStart,
+        )}
+        data-studio-phone-bar=""
+      >
+        {bar?.back && (
+          <button
+            type="button"
+            className={navClass("studio-chrome-back", chrome.back)}
+            aria-label={`Back to ${bar.back.label}`}
+            onClick={bar.back.onBack}
+          >
+            <span aria-hidden="true">‹</span>
+          </button>
+        )}
+        {bar?.title && (
+          <h1 className={navClass("studio-chrome-page", chrome.pageTitle)}>
+            {bar.title}
+          </h1>
+        )}
         {props.onContextClick ? (
           <button
-            className={navClass("", chrome.locationText)}
+            className={navClass(
+              "studio-chrome-location-text",
+              chrome.locationText,
+              bar?.title !== undefined && chrome.phoneGone,
+            )}
             type="button"
             onClick={props.onContextClick}
             aria-label={`Back to ${props.contextLabel}`}
@@ -215,13 +251,31 @@ export function StudioChrome(props: {
             {location}
           </button>
         ) : (
-          <strong className={navClass("", chrome.locationText)}>
+          <strong
+            className={navClass(
+              "studio-chrome-location-text",
+              chrome.locationText,
+              bar?.title !== undefined && chrome.phoneGone,
+            )}
+          >
             {location}
           </strong>
         )}
       </div>
 
       <div className={navClass("studio-chrome-tools", chrome.tools)}>
+        {bar?.action && (
+          <div
+            className={navClass(
+              "studio-chrome-phone-action",
+              chrome.phoneAction,
+            )}
+            data-studio-phone-action=""
+            data-operator-action-popover=""
+          >
+            {bar.action}
+          </div>
+        )}
         <button
           className={navClass(
             "command-chip studio-chrome-command",
@@ -249,7 +303,12 @@ export function StudioChrome(props: {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
-              className={navClass("studio-chrome-identity", chrome.identity)}
+              className={navClass(
+                "studio-chrome-identity",
+                chrome.identity,
+                // Under a page with a way back, the bar is the page's alone.
+                bar?.back !== undefined && chrome.phoneGone,
+              )}
               type="button"
               aria-label={`${displayName} account menu`}
               aria-current={accountCurrent ? "page" : undefined}

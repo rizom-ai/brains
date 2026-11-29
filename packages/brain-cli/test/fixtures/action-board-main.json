@@ -7,42 +7,6 @@
         "description": "Action items from the team's conversations.",
         "blocks": [
           {
-            "type": "action",
-            "id": "new-card",
-            "actionId": "create",
-            "label": "New card",
-            "input": {
-              "assigneeId": ""
-            },
-            "form": {
-              "presentation": "disclosure",
-              "submitLabel": "Add to To do",
-              "fields": [
-                {
-                  "name": "title",
-                  "label": "Title",
-                  "control": "text",
-                  "required": true
-                },
-                {
-                  "name": "text",
-                  "label": "Details",
-                  "control": "textarea",
-                  "required": false
-                }
-              ]
-            },
-            "result": {
-              "title": "New card",
-              "fields": [
-                {
-                  "name": "status",
-                  "label": "Outcome"
-                }
-              ]
-            }
-          },
-          {
             "type": "detail",
             "id": "board-detail",
             "queryKey": "card",
@@ -480,7 +444,41 @@
               ]
             }
           }
-        ]
+        ],
+        "primaryAction": {
+          "actionId": "create",
+          "label": "New card",
+          "input": {
+            "assigneeId": ""
+          },
+          "form": {
+            "presentation": "disclosure",
+            "submitLabel": "Add to To do",
+            "fields": [
+              {
+                "name": "title",
+                "label": "Title",
+                "control": "text",
+                "required": true
+              },
+              {
+                "name": "text",
+                "label": "Details",
+                "control": "textarea",
+                "required": false
+              }
+            ]
+          },
+          "result": {
+            "title": "New card",
+            "fields": [
+              {
+                "name": "status",
+                "label": "Outcome"
+              }
+            ]
+          }
+        }
       }
     },
     "inboxBefore": [
@@ -615,42 +613,6 @@
         "title": "Board",
         "description": "Action items from the team's conversations.",
         "blocks": [
-          {
-            "type": "action",
-            "id": "new-card",
-            "actionId": "create",
-            "label": "New card",
-            "input": {
-              "assigneeId": ""
-            },
-            "form": {
-              "presentation": "disclosure",
-              "submitLabel": "Add to To do",
-              "fields": [
-                {
-                  "name": "title",
-                  "label": "Title",
-                  "control": "text",
-                  "required": true
-                },
-                {
-                  "name": "text",
-                  "label": "Details",
-                  "control": "textarea",
-                  "required": false
-                }
-              ]
-            },
-            "result": {
-              "title": "New card",
-              "fields": [
-                {
-                  "name": "status",
-                  "label": "Outcome"
-                }
-              ]
-            }
-          },
           {
             "type": "detail",
             "id": "board-detail",
@@ -943,7 +905,41 @@
               ]
             }
           }
-        ]
+        ],
+        "primaryAction": {
+          "actionId": "create",
+          "label": "New card",
+          "input": {
+            "assigneeId": ""
+          },
+          "form": {
+            "presentation": "disclosure",
+            "submitLabel": "Add to To do",
+            "fields": [
+              {
+                "name": "title",
+                "label": "Title",
+                "control": "text",
+                "required": true
+              },
+              {
+                "name": "text",
+                "label": "Details",
+                "control": "textarea",
+                "required": false
+              }
+            ]
+          },
+          "result": {
+            "title": "New card",
+            "fields": [
+              {
+                "name": "status",
+                "label": "Outcome"
+              }
+            ]
+          }
+        }
       }
     },
     "boardAdmin": {
@@ -951,42 +947,6 @@
         "title": "Board",
         "description": "Action items from the team's conversations.",
         "blocks": [
-          {
-            "type": "action",
-            "id": "new-card",
-            "actionId": "create",
-            "label": "New card",
-            "input": {
-              "assigneeId": ""
-            },
-            "form": {
-              "presentation": "disclosure",
-              "submitLabel": "Add to To do",
-              "fields": [
-                {
-                  "name": "title",
-                  "label": "Title",
-                  "control": "text",
-                  "required": true
-                },
-                {
-                  "name": "text",
-                  "label": "Details",
-                  "control": "textarea",
-                  "required": false
-                }
-              ]
-            },
-            "result": {
-              "title": "New card",
-              "fields": [
-                {
-                  "name": "status",
-                  "label": "Outcome"
-                }
-              ]
-            }
-          },
           {
             "type": "detail",
             "id": "board-detail",
@@ -1596,7 +1556,41 @@
               ]
             }
           }
-        ]
+        ],
+        "primaryAction": {
+          "actionId": "create",
+          "label": "New card",
+          "input": {
+            "assigneeId": ""
+          },
+          "form": {
+            "presentation": "disclosure",
+            "submitLabel": "Add to To do",
+            "fields": [
+              {
+                "name": "title",
+                "label": "Title",
+                "control": "text",
+                "required": true
+              },
+              {
+                "name": "text",
+                "label": "Details",
+                "control": "textarea",
+                "required": false
+              }
+            ]
+          },
+          "result": {
+            "title": "New card",
+            "fields": [
+              {
+                "name": "status",
+                "label": "Outcome"
+              }
+            ]
+          }
+        }
       }
     },
     "boardOpen": {
@@ -1604,42 +1598,6 @@
         "title": "Board",
         "description": "Action items from the team's conversations.",
         "blocks": [
-          {
-            "type": "action",
-            "id": "new-card",
-            "actionId": "create",
-            "label": "New card",
-            "input": {
-              "assigneeId": ""
-            },
-            "form": {
-              "presentation": "disclosure",
-              "submitLabel": "Add to To do",
-              "fields": [
-                {
-                  "name": "title",
-                  "label": "Title",
-                  "control": "text",
-                  "required": true
-                },
-                {
-                  "name": "text",
-                  "label": "Details",
-                  "control": "textarea",
-                  "required": false
-                }
-              ]
-            },
-            "result": {
-              "title": "New card",
-              "fields": [
-                {
-                  "name": "status",
-                  "label": "Outcome"
-                }
-              ]
-            }
-          },
           {
             "type": "detail",
             "id": "board-detail",
@@ -2314,7 +2272,41 @@
               ]
             }
           }
-        ]
+        ],
+        "primaryAction": {
+          "actionId": "create",
+          "label": "New card",
+          "input": {
+            "assigneeId": ""
+          },
+          "form": {
+            "presentation": "disclosure",
+            "submitLabel": "Add to To do",
+            "fields": [
+              {
+                "name": "title",
+                "label": "Title",
+                "control": "text",
+                "required": true
+              },
+              {
+                "name": "text",
+                "label": "Details",
+                "control": "textarea",
+                "required": false
+              }
+            ]
+          },
+          "result": {
+            "title": "New card",
+            "fields": [
+              {
+                "name": "status",
+                "label": "Outcome"
+              }
+            ]
+          }
+        }
       }
     },
     "boardTrack": {
@@ -2375,42 +2367,6 @@
                 }
               }
             ]
-          },
-          {
-            "type": "action",
-            "id": "new-card",
-            "actionId": "create",
-            "label": "New card",
-            "input": {
-              "assigneeId": ""
-            },
-            "form": {
-              "presentation": "disclosure",
-              "submitLabel": "Add to To do",
-              "fields": [
-                {
-                  "name": "title",
-                  "label": "Title",
-                  "control": "text",
-                  "required": true
-                },
-                {
-                  "name": "text",
-                  "label": "Details",
-                  "control": "textarea",
-                  "required": false
-                }
-              ]
-            },
-            "result": {
-              "title": "New card",
-              "fields": [
-                {
-                  "name": "status",
-                  "label": "Outcome"
-                }
-              ]
-            }
           },
           {
             "type": "detail",
@@ -2704,7 +2660,41 @@
               ]
             }
           }
-        ]
+        ],
+        "primaryAction": {
+          "actionId": "create",
+          "label": "New card",
+          "input": {
+            "assigneeId": ""
+          },
+          "form": {
+            "presentation": "disclosure",
+            "submitLabel": "Add to To do",
+            "fields": [
+              {
+                "name": "title",
+                "label": "Title",
+                "control": "text",
+                "required": true
+              },
+              {
+                "name": "text",
+                "label": "Details",
+                "control": "textarea",
+                "required": false
+              }
+            ]
+          },
+          "result": {
+            "title": "New card",
+            "fields": [
+              {
+                "name": "status",
+                "label": "Outcome"
+              }
+            ]
+          }
+        }
       }
     }
   },

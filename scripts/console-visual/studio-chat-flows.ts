@@ -76,7 +76,11 @@ async function verifyConversationHead(page: Bun.WebView): Promise<void> {
 /** On a phone the conversations are their own screen; elsewhere, in view. */
 async function showConversations(page: Bun.WebView): Promise<void> {
   const phone = await evaluatePage(page, () => window.innerWidth <= 640);
-  if (phone) await clickSelector(page, ".studio-chat-back");
+  if (phone)
+    await clickSelector(
+      page,
+      '[data-studio-phone-bar] button[aria-label="Back to Conversations"]',
+    );
   await waitForPage("the conversations are in view", () =>
     evaluatePage(page, () => {
       const list = document.querySelector(".studio-chat-session-picker");

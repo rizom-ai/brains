@@ -16,12 +16,9 @@ export const hierarchyStyles: Record<
   | "value"
   | "error"
   | "context"
-  | "mobileBar"
-  | "withMobileBar"
   | "destinationFrame"
   | "creationBody"
-  | "creationBodySplit"
-  | "desktopCreateAction",
+  | "creationBodySplit",
   stylex.StyleXStyles
 > = stylex.create({
   trail: {
@@ -156,35 +153,5 @@ export const hierarchyStyles: Record<
     fontSize: 10,
     color: "var(--console-text-muted)",
     marginTop: 4,
-  },
-  desktopCreateAction: {
-    display: { default: "inline-flex", "@media (max-width: 640px)": "none" },
-  },
-  mobileBar: {
-    display: "none",
-    "@media (max-width: 640px)": {
-      display: "flex",
-      position: "fixed",
-      bottom: 0,
-      left: 0,
-      right: 0,
-      padding: "12px 16px calc(12px + env(safe-area-inset-bottom))",
-      gap: 12,
-      justifyContent: "space-between",
-      alignItems: "center",
-      backgroundColor: "var(--console-frame)",
-      borderTopWidth: 1,
-      borderTopStyle: "solid",
-      borderTopColor: "var(--console-rule-strong)",
-      zIndex: 24,
-      fontFamily: "var(--console-mono)",
-      fontSize: 10,
-    },
-  },
-  withMobileBar: {
-    paddingBottom: {
-      default: 34,
-      "@media (max-width: 640px)": "calc(100px + env(safe-area-inset-bottom))",
-    },
   },
 });

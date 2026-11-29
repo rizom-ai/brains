@@ -5,6 +5,11 @@ type ChromeStyle =
   | "skip"
   | "brand"
   | "phoneHidden"
+  | "phoneGone"
+  | "barFromStart"
+  | "back"
+  | "pageTitle"
+  | "phoneAction"
   | "studio"
   | "mark"
   | "slash"
@@ -72,6 +77,47 @@ export const chromeStyles: Record<ChromeStyle, stylex.StyleXStyles> =
     // On a phone the tab bar carries the sections; the header keeps the mark.
     phoneHidden: {
       display: { default: null, "@media (max-width: 900px)": "none" },
+    },
+    // Gone on a phone, where the open page's bar takes its place.
+    phoneGone: {
+      display: { default: null, "@media (max-width: 640px)": "none" },
+    },
+    // With a way back, the page's bar starts where the mark was.
+    barFromStart: {
+      gridColumn: { default: null, "@media (max-width: 640px)": "1 / 3" },
+    },
+    back: {
+      display: { default: "none", "@media (max-width: 640px)": "inline-grid" },
+      placeItems: "center",
+      flexShrink: 0,
+      width: 44,
+      height: 44,
+      marginInlineStart: -12,
+      padding: 0,
+      borderWidth: 0,
+      backgroundColor: "transparent",
+      color: "var(--console-text)",
+      fontSize: 28,
+      lineHeight: 1,
+      cursor: "pointer",
+    },
+    pageTitle: {
+      display: { default: "none", "@media (max-width: 640px)": "block" },
+      minWidth: 0,
+      margin: 0,
+      overflow: "hidden",
+      textOverflow: "ellipsis",
+      whiteSpace: "nowrap",
+      fontFamily: "var(--console-ui)",
+      fontSize: 16,
+      fontWeight: 600,
+      color: "var(--console-text)",
+    },
+    phoneAction: {
+      display: { default: "none", "@media (max-width: 640px)": "flex" },
+      alignItems: "center",
+      gap: 4,
+      minWidth: 0,
     },
     studio: { font: "inherit" },
     mark: {
