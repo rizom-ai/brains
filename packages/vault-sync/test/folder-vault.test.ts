@@ -1,10 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import {
+  chmodSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
+  statSync,
+  symlinkSync,
   utimesSync,
   writeFileSync,
 } from "node:fs";
@@ -45,6 +49,10 @@ describe("a folder as a vault", () => {
     ]);
   });
 
+  it("is empty while the folder is not there yet", async () => {
+    expect(await new FolderVault(join(root, "new")).listFiles()).toEqual([]);
+  });
+
   it("reads, writes with its folders, and tells a file's size and time", async () => {
     const vault = new FolderVault(root);
 
@@ -68,6 +76,19 @@ describe("a folder as a vault", () => {
 
     expect(await vault.listFiles()).toEqual(["tea.md"]);
     expect(existsSync(join(root, ".tea.md.rizom-brain"))).toBe(false);
+  });
+
+  it("writes many files into one folder at once", async () => {
+    const vault = new FolderVault(root);
+    const names = ["a", "b", "c", "d", "e", "f"];
+
+    await Promise.all(
+      names.map((name) => vault.write(`post/${name}.md`, bytes(name))),
+    );
+
+    expect(await vault.listFiles()).toEqual(
+      names.map((name) => `post/${name}.md`),
+    );
   });
 
   it("replaces a text only while it still holds what was expected", async () => {
@@ -140,6 +161,68 @@ describe("a folder as a vault", () => {
   });
 });
 
+describe("a folder as a vault, at its edges", () => {
+  it("follows a linked note: listed, and written through to where it points", async () => {
+    const elsewhere = mkdtempSync(join(tmpdir(), "folder-vault-elsewhere-"));
+    writeFileSync(join(elsewhere, "tea.md"), "# Mine\n");
+    symlinkSync(join(elsewhere, "tea.md"), join(root, "tea.md"));
+    const vault = new FolderVault(root);
+
+    expect(await vault.listFiles()).toEqual(["tea.md"]);
+    await vault.write("tea.md", bytes("# Brain\n"));
+
+    expect(lstatSync(join(root, "tea.md")).isSymbolicLink()).toBe(true);
+    expect(readFileSync(join(elsewhere, "tea.md"), "utf8")).toBe("# Brain\n");
+    rmSync(elsewhere, { recursive: true, force: true });
+  });
+
+  it("follows a linked folder once, even when it links back to itself", async () => {
+    const papers = mkdtempSync(join(tmpdir(), "folder-vault-papers-"));
+    writeFileSync(join(papers, "x.pdf"), "MINE");
+    symlinkSync(papers, join(root, "document"));
+    symlinkSync(root, join(papers, "loop"));
+
+    expect(await new FolderVault(root).listFiles()).toEqual(["document/x.pdf"]);
+    rmSync(papers, { recursive: true, force: true });
+  });
+
+  it("keeps a file's permissions when it writes a new version", async () => {
+    edit("tea.md", "# Tea\n");
+    chmodSync(join(root, "tea.md"), 0o600);
+
+    await new FolderVault(root).write("tea.md", bytes("# Brain\n"));
+
+    expect(statSync(join(root, "tea.md")).mode & 0o777).toBe(0o600);
+  });
+
+  it("refuses a path that would leave the folder", async () => {
+    const vault = new FolderVault(root);
+
+    const paths = ["../evil.md", "post/../../evil.md", "x\\..\\evil.md", ""];
+    const failures = await Promise.all(
+      paths.map((path) =>
+        vault.write(path, bytes("x")).then(
+          () => undefined,
+          (error: unknown) => error,
+        ),
+      ),
+    );
+
+    for (const failure of failures) {
+      expect(String(failure)).toContain("not in the folder");
+    }
+    expect(existsSync(join(root, "..", "evil.md"))).toBe(false);
+  });
+
+  it("is not busy with a file whose time is ahead of the clock", () => {
+    const now = longAgo.getTime();
+    edit("tea.md", "# Tea\n", new Date(now + 3_600_000));
+
+    expect(
+      new FolderVault(root, { now: (): number => now }).isBusy("tea.md"),
+    ).toBe(false);
+  });
+});
 describe("the sync state of a folder", () => {
   it("starts empty, and is kept in the folder's hidden state folder", async () => {
     const store = folderStateStore(root);

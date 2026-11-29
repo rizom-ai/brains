@@ -28,6 +28,10 @@ import { runEval } from "./commands/eval";
 import { pin } from "./commands/pin";
 import { resolveRemoteUrl, resolveToken } from "./lib/remote-config";
 import { diagnostics } from "./commands/diagnostics";
+import { runVault } from "./commands/vault";
+import { defaultCredentialsFile } from "./lib/vault-credentials";
+import { terminalVaultIo } from "./lib/vault-terminal";
+import { fetchHttp } from "@brains/vault-sync/folder";
 import { runCertBootstrap } from "./commands/cert-bootstrap";
 import { runSecretsPush } from "./commands/secrets-push";
 import { runSshKeyBootstrap } from "./commands/ssh-key-bootstrap";
@@ -521,6 +525,49 @@ const toolCommand: BrainCommand = defineCommand({
   },
 });
 
+const vaultCommand: BrainCommand = defineCommand({
+  name: "vault",
+  usage: "<folder>",
+  description: "Keep a folder of files in step with a brain",
+  flags: {
+    address: {
+      type: "string",
+      placeholder: "<brain>",
+      description: "The brain the folder syncs with, the first time",
+    },
+    once: { type: "boolean", description: "Sync once, then exit" },
+    yes: {
+      type: "boolean",
+      description: "Say yes to the first sync's plan",
+    },
+  },
+  run: async ({ args, flags }, cwd): Promise<CommandResult> => {
+    const folder = args[0];
+    if (!folder) {
+      return {
+        success: false,
+        message:
+          "Usage: brain vault <folder> [--address <brain>] --once [--yes]",
+      };
+    }
+    const address = getStringFlag(flags, "address");
+    return runVault(
+      resolve(cwd, folder),
+      {
+        once: getBooleanFlag(flags, "once") === true,
+        yes: getBooleanFlag(flags, "yes") === true,
+        ...(address ? { address } : {}),
+      },
+      {
+        fetch: fetchHttp,
+        io: terminalVaultIo(),
+        env: process.env,
+        credentialsFile: defaultCredentialsFile(process.env),
+      },
+    );
+  },
+});
+
 const helpCommand: BrainCommand = defineCommand({
   name: "help",
   description: "Show this help message",
@@ -580,6 +627,7 @@ export const commands: readonly CommandDefinition<string, CommandResult>[] = [
   assetsVerify,
   assetsReconcile,
   toolCommand,
+  vaultCommand,
   helpCommand,
   versionCommand,
 ];

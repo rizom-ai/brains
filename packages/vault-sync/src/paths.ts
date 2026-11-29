@@ -65,7 +65,12 @@ export function placementOf(
 ): Placement {
   const segments = path.split("/");
   const [first] = segments;
-  if (first === undefined || segments.some((name) => name.startsWith("."))) {
+  // A hidden name is the vault's own; a backslash is a folder on Windows,
+  // so a name holding one could reach outside the vault there.
+  if (
+    first === undefined ||
+    segments.some((name) => name.startsWith(".") || /[\\\0]/.test(name))
+  ) {
     return { kind: "ignored" };
   }
   // The engine's own copies of versions that lost, and the editor's own
