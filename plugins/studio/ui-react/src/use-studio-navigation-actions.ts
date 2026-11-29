@@ -256,6 +256,21 @@ export function useStudioNavigationActions(
             ),
           );
           return;
+        case "inbox-track-action-item":
+          // The Board reads these and offers the card, prefilled.
+          history.push(
+            workspaceUrlHref(
+              studioWorkspacePath(studioBasePath, "action-board:board"),
+              {
+                trackSource: launch.sourceId,
+                trackType: launch.entityType,
+                trackId: launch.entityId,
+                trackTitle: launch.title.slice(0, 160),
+                trackSummary: (launch.summary ?? "").slice(0, 500),
+              },
+            ),
+          );
+          return;
         case "inbox-open-entity":
           openWorkspaceEntity(launch.entityType, launch.entityId);
           return;

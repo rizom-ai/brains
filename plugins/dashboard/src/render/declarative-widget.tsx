@@ -103,6 +103,7 @@ function launchHref(
     case "inbox-open-entity":
     case "inbox-discuss-in-chat":
     case "inbox-capture-note":
+    case "inbox-track-action-item":
     case "ask-in-chat":
       return undefined;
   }

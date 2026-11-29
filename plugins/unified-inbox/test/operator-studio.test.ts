@@ -178,6 +178,15 @@ async function setup(options?: {
     applies: ({ item: candidate }) => candidate.entityRef !== undefined,
     resolve: () => ({ href: "/private/create/path" }),
   });
+  followUps.registerKind("action-board", {
+    kind: "track-as-action-item",
+    label: "Track as action item",
+    priority: 15,
+    mode: "universal",
+    permissionLevel: "trusted",
+    applies: ({ item: candidate }) => candidate.entityRef !== undefined,
+    resolve: () => ({ href: "/private/board/path" }),
+  });
   followUps.registerKind("conversation-memory", {
     kind: "open-in-memory",
     label: "Open in Memory",
@@ -318,6 +327,21 @@ describe("unified inbox Studio registration", () => {
     });
     expect(JSON.stringify(workspace)).toContain('"entityType":"person"');
     expect(JSON.stringify(workspace)).not.toContain("/access/people");
+  });
+
+  it("offers to track an item on the Board, as the Board's follow-up says", async () => {
+    const fixture = await setup();
+
+    const opened = JSON.stringify(
+      await fixture.workspace.dataProvider(admin, {
+        selected: "mail-items:mail-1",
+      }),
+    );
+
+    expect(opened).toContain(
+      '{"label":"Track as action item","target":{"kind":"launch","launch":{"target":"inbox-track-action-item","sourceId":"mail-items","title":"Time-sensitive request","summary":"A content-safe routing summary.","entityType":"mail-item","entityId":"mail-1"}}}',
+    );
+    expect(opened).not.toContain("/private/");
   });
 
   it("opens Memory where an item says its entries are", async () => {

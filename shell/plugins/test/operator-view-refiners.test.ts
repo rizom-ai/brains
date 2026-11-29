@@ -262,6 +262,37 @@ describe("asking in Chat from a view", () => {
   });
 });
 
+describe("tracking an Inbox item on the Board from a view", () => {
+  const track: unknown = {
+    blocks: [
+      {
+        type: "links",
+        items: [
+          {
+            label: "Track as action item",
+            target: {
+              launch: {
+                target: "inbox-track-action-item",
+                sourceId: "mail-items",
+                title: "Time-sensitive request",
+                entityType: "mail-item",
+                entityId: "mail-1",
+              },
+            },
+          },
+        ],
+      },
+    ],
+  };
+
+  it("is a link a Studio view may offer, and the dashboard may not", () => {
+    expect(parseStudioViewSource(track).success).toBe(true);
+    const result = safeParseRuntimeDashboardOperatorView(track);
+    if (result.success) throw new Error("Expected the view to be rejected");
+    expect(result.issues[0]?.message).toContain("only in Studio workspaces");
+  });
+});
+
 describe("opening Memory from a view", () => {
   const memory = (launch: Record<string, unknown>): unknown => ({
     blocks: [

@@ -247,6 +247,34 @@ describe("useStudioNavigationActions", () => {
     );
   });
 
+  it("opens the Board to track an Inbox item as a card", async () => {
+    const harness = await renderActions();
+
+    await act(async () =>
+      harness.actions().openWorkspaceLaunch({
+        target: "inbox-track-action-item",
+        sourceId: "mail-items",
+        title: "Time-sensitive request",
+        summary: "A routing summary.",
+        entityType: "mail-item",
+        entityId: "mail-1",
+      }),
+    );
+
+    expect(decodeURIComponent(harness.history.location.pathname)).toBe(
+      "/studio/workspaces/action-board:board",
+    );
+    expect(
+      Object.fromEntries(new URLSearchParams(harness.history.location.search)),
+    ).toEqual({
+      trackSource: "mail-items",
+      trackType: "mail-item",
+      trackId: "mail-1",
+      trackTitle: "Time-sensitive request",
+      trackSummary: "A routing summary.",
+    });
+  });
+
   it("opens Memory on the channel and the entry a launch names", async () => {
     const harness = await renderActions();
 

@@ -62,6 +62,15 @@ export type RuntimeOperatorLaunchIntent =
       readonly entityType: string;
       readonly entityId: string;
     }
+  /** Opens the Board to track an Inbox item as a card. */
+  | {
+      readonly target: "inbox-track-action-item";
+      readonly sourceId: string;
+      readonly title: string;
+      readonly summary?: string | undefined;
+      readonly entityType: string;
+      readonly entityId: string;
+    }
   | {
       readonly target: "inbox-discuss-in-chat";
       readonly sourceId: string;
