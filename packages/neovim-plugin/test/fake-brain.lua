@@ -100,7 +100,7 @@ for line in io.stdin:lines() do
       out:write(vim.json.encode(conflicts))
       out:close()
     end
-    send({ type = "conflicts", conflicts = conflicts })
+    send({ type = "conflicts", conflicts = conflicts, id = command.type == "conflicts" and command.id or nil })
   elseif command.type == "stop" then
     break
   end

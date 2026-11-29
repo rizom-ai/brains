@@ -197,43 +197,144 @@ test("tells of a move to a name a buffer has already, and handles the rest of th
   end)
 end)
 
-test("counts the conflicts waiting, and opens one beside the brain's version", function()
+--- Set up conflicts for the stand-in: each its file (the brain's) and copy (yours).
+local function conflicts_waiting(list)
   vim.fn.mkdir(folder .. "/Conflicts", "p")
-  local brains = assert(io.open(folder .. "/mug.md", "w"))
-  brains:write("# Mug, the brain's\n")
-  brains:close()
-  local mine = assert(io.open(folder .. "/Conflicts/mug 2026.md", "w"))
-  mine:write("# Mug, mine\n")
-  mine:close()
+  for _, conflict in ipairs(list) do
+    for _, side in ipairs({ { conflict.path, conflict.brains }, { conflict.copy, conflict.mine } }) do
+      local out = assert(io.open(folder .. "/" .. side[1], "w"))
+      out:write(side[2])
+      out:close()
+    end
+    conflict.brains, conflict.mine = nil, nil
+  end
   local listed = assert(io.open(folder .. "/.rizom-brain/conflicts.json", "w"))
-  listed:write(vim.json.encode({ { path = "mug.md", copy = "Conflicts/mug 2026.md", flavor = "text" } }))
+  listed:write(vim.json.encode(list))
   listed:close()
-  vim.cmd("only")
+end
 
-  vim.cmd("Brain conflicts")
-  wait_for("the diff", function()
-    return #vim.api.nvim_list_wins() == 2 and vim.wo.diff
-  end)
-  assert(brain.status():find("1 conflict", 1, true), brain.status())
+local function tab_names()
   local names = {}
-  for _, window in ipairs(vim.api.nvim_list_wins()) do
+  for _, window in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
     table.insert(names, vim.fn.fnamemodify(vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(window)), ":t"))
   end
-  table.sort(names)
-  assert(vim.deep_equal(names, { "mug 2026.md", "mug.md" }), vim.inspect(names))
+  return names
+end
+
+local function settles(copy)
+  local found = {}
+  for _, line in ipairs(received(folder)) do
+    if line.type == "settle" and line.copy == copy then
+      table.insert(found, line)
+    end
+  end
+  return found
+end
+
+test("counts the conflicts waiting, and opens one in a tab of its own, yours on the left", function()
+  conflicts_waiting({
+    { path = "mug.md", copy = "Conflicts/mug 1.md", flavor = "text", seen = "abc", brains = "# Mug, the brain's\n", mine = "# Mug, mine\n" },
+  })
+  vim.o.splitright = true
+  local tabs = #vim.api.nvim_list_tabpages()
+  vim.cmd("Brain conflicts")
+  wait_for("the diff", function()
+    return #vim.api.nvim_list_tabpages() == tabs + 1 and vim.wo.diff
+  end)
+  assert(brain.status():find("1 conflict", 1, true), brain.status())
+  -- Even with 'splitright': yours on the left, as the message says.
+  assert(vim.deep_equal(tab_names(), { "mug 1.md", "mug.md" }), vim.inspect(tab_names()))
+  vim.o.splitright = false
 end)
 
-test("keeps your version of a conflict, and closes its copy", function()
+test("keeps your version as you merged it, and closes the conflict's tab", function()
+  local tabs = #vim.api.nvim_list_tabpages()
+  -- In your version's window, a change merged in and not saved yet.
+  vim.cmd("wincmd t")
+  vim.api.nvim_buf_set_lines(0, -1, -1, false, { "Merged." })
   vim.cmd("Brain keep mine")
-  wait_for("the copy closed", function()
-    return #vim.api.nvim_list_wins() == 1
+  wait_for("the tab closed", function()
+    return #vim.api.nvim_list_tabpages() == tabs - 1
   end)
   wait_for("the file read again", function()
-    return vim.fn.getbufline(folder .. "/mug.md", 1)[1] == "# Mug, mine"
+    return vim.fn.getbufline(folder .. "/mug.md", 2)[1] == "Merged."
   end)
-  assert(not vim.wo.diff, "the diff is still on")
+  assert(settles("Conflicts/mug 1.md")[1].seen == "abc", "seen was not handed back")
   wait_for("no conflict counted", function()
     return not brain.status():find("conflict", 1, true)
+  end)
+end)
+
+test("does not keep your version while the file holds unsaved changes", function()
+  conflicts_waiting({
+    { path = "jug.md", copy = "Conflicts/jug 1.md", flavor = "text", brains = "# Jug\n", mine = "# Jug, mine\n" },
+  })
+  brain.conflicts()
+  wait_for("the diff", function()
+    return vim.tbl_contains(tab_names(), "jug 1.md")
+  end)
+  vim.cmd("wincmd l")
+  vim.api.nvim_buf_set_lines(0, -1, -1, false, { "Pushed over, not saved." })
+  vim.cmd("Brain keep mine")
+  vim.wait(300)
+  assert(#settles("Conflicts/jug 1.md") == 0, "a settle was sent")
+  assert(told("Save or undo your changes to jug.md first"), "not told why")
+  vim.cmd("set nomodified")
+  vim.cmd("Brain keep brain")
+  wait_for("settled", function()
+    return #settles("Conflicts/jug 1.md") == 1
+  end)
+end)
+
+test("settles the conflict shown when two wait on one file", function()
+  conflicts_waiting({
+    { path = "pot.md", copy = "Conflicts/pot 1.md", flavor = "text", brains = "# Pot\n", mine = "# Pot, first\n" },
+    { path = "pot.md", copy = "Conflicts/pot 2.md", flavor = "text", brains = "# Pot\n", mine = "# Pot, second\n" },
+  })
+  local picked = vim.ui.select
+  vim.ui.select = function(items, options, on_choice)
+    table.insert(asked, options.prompt)
+    local labels = vim.tbl_map(options.format_item or tostring, items)
+    assert(labels[1] ~= labels[2], "the two look the same: " .. vim.inspect(labels))
+    on_choice(items[2])
+  end
+  brain.conflicts()
+  wait_for("the diff", function()
+    return vim.tbl_contains(tab_names(), "pot 2.md")
+  end)
+  vim.ui.select = picked
+  -- From the file's window, not the copy's.
+  vim.cmd("wincmd l")
+  vim.cmd("Brain keep brain")
+  wait_for("settled", function()
+    return #settles("Conflicts/pot 2.md") == 1
+  end)
+  assert(#settles("Conflicts/pot 1.md") == 0, "settled the other one")
+  wait_for("one conflict left", function()
+    return brain.status():find("1 conflict", 1, true) ~= nil
+  end)
+  vim.cmd("only")
+  vim.cmd("edit " .. folder .. "/pot.md")
+  vim.cmd("Brain keep brain")
+  wait_for("settled", function()
+    return #settles("Conflicts/pot 1.md") == 1
+  end)
+end)
+
+test("does not open a conflict that is not text, and keeps a version of it", function()
+  vim.fn.mkdir(folder .. "/image", "p")
+  conflicts_waiting({
+    { path = "image/cup.png", copy = "Conflicts/image - cup 1.png", flavor = "file", brains = "PNG brain", mine = "PNG mine" },
+  })
+  local tabs = #vim.api.nvim_list_tabpages()
+  brain.conflicts()
+  wait_for("told where it is", function()
+    return told("image/cup.png is not text")
+  end)
+  assert(#vim.api.nvim_list_tabpages() == tabs, "it was opened")
+  vim.cmd("Brain keep mine")
+  wait_for("settled", function()
+    return #settles("Conflicts/image - cup 1.png") == 1
   end)
 end)
 
@@ -242,7 +343,7 @@ test("stops when asked, and says so", function()
   wait_for("stopped", function()
     return brain.state() == "stopped"
   end)
-  assert(brain.status() == "Brain: stopped", brain.status())
+  assert(brain.status():find("^Brain: stopped") ~= nil, brain.status())
   assert(has(received(folder), { type = "stop" }), "no stop was sent")
 end)
 

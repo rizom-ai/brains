@@ -253,6 +253,11 @@ export class FolderVault implements SyncVault {
     }
   }
 
+  /** Whether an editor holds unsaved changes for the file. */
+  holdsUnsaved(path: string): boolean {
+    return this.unsaved.has(path);
+  }
+
   /** The files an editor holds unsaved changes for, replacing what it said before. */
   setUnsaved(paths: readonly string[]): void {
     this.unsaved = new Set(paths);

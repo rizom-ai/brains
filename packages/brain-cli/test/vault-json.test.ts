@@ -350,6 +350,103 @@ describe("brain vault --json, through trouble", () => {
 });
 
 describe("brain vault --json and conflicts", () => {
+  /** A run with one conflict on tea.md waiting: yours in the copy, the brain's in the file. */
+  async function withConflict(): Promise<{
+    other: ReturnType<typeof editor>;
+    running: ReturnType<typeof runVault>;
+    conflict: { path: string; copy: string; seen?: string | undefined };
+  }> {
+    await brain.write("note", "tea", "# Tea\n");
+    const first = editor();
+    const firstRun = jsonRun(first);
+    await until(() => states(first.events).includes("in-step"));
+    first.close();
+    await firstRun.running;
+    writeFileSync(join(folder, "tea.md"), "# Tea\n\nMine.\n");
+    const longAgo = new Date(Date.now() - 60_000);
+    utimesSync(join(folder, "tea.md"), longAgo, longAgo);
+    await brain.write("note", "tea", "# Tea\n\nThe brain's.\n");
+    const other = editor();
+    const { running } = jsonRun(other);
+    const waiting = (): unknown[] =>
+      ofType(other.events, "conflicts").flatMap((event) =>
+        z.array(z.unknown()).parse(event["conflicts"]),
+      );
+    await until(() => waiting().length > 0);
+    const [conflict] = z
+      .array(
+        z.object({
+          path: z.string(),
+          copy: z.string(),
+          seen: z.string().optional(),
+        }),
+      )
+      .parse(waiting());
+    if (!conflict) throw new Error("No conflict was told");
+    return { other, running, conflict };
+  }
+
+  it("replaces nothing when the file changed since the conflict was shown", async () => {
+    const { other, running, conflict } = await withConflict();
+    expect(conflict.seen).toBeString();
+    writeFileSync(join(folder, "tea.md"), "# Tea\n\nMerged by hand.\n");
+
+    other.send({
+      type: "settle",
+      copy: conflict.copy,
+      keep: "mine",
+      seen: conflict.seen,
+    });
+    await until(() => ofType(other.events, "settled").length > 0);
+    other.close();
+    await running;
+
+    expect(ofType(other.events, "settled")[0]).toMatchObject({
+      done: false,
+      reason: "changed",
+    });
+    expect(readFileSync(join(folder, "tea.md"), "utf8")).toContain(
+      "Merged by hand.",
+    );
+  }, 40_000);
+
+  it("does not put your version into a file the editor holds unsaved", async () => {
+    const { other, running, conflict } = await withConflict();
+    other.send({ type: "unsaved", paths: ["tea.md"] });
+
+    other.send({
+      type: "settle",
+      copy: conflict.copy,
+      keep: "mine",
+      seen: conflict.seen,
+    });
+    await until(() => ofType(other.events, "settled").length > 0);
+    other.close();
+    await running;
+
+    expect(ofType(other.events, "settled")[0]).toMatchObject({
+      done: false,
+      reason: "unsaved",
+    });
+    expect(readFileSync(join(folder, "tea.md"), "utf8")).toContain(
+      "The brain's.",
+    );
+  }, 40_000);
+
+  it("answers a settle of a conflict that no longer waits", async () => {
+    const { other, running } = await withConflict();
+
+    other.send({ type: "settle", copy: "Conflicts/none.md", keep: "brain" });
+    await until(() => ofType(other.events, "settled").length > 0);
+    other.close();
+    await running;
+
+    expect(ofType(other.events, "settled")[0]).toMatchObject({
+      done: false,
+      reason: "gone",
+    });
+  }, 40_000);
+
   it("tells the conflicts waiting, and settles one with the editor's choice", async () => {
     await brain.write("note", "tea", "# Tea\n");
     const first = editor();

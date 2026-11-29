@@ -11,13 +11,15 @@ const vaultCommandSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("saved"), path: z.string() }),
   /** Compare everything now. */
   z.object({ type: z.literal("sync") }),
-  /** Tell the conflicts waiting for a choice. */
-  z.object({ type: z.literal("conflicts") }),
+  /** Tell the conflicts waiting for a choice; `id` comes back with the answer. */
+  z.object({ type: z.literal("conflicts"), id: z.number().optional() }),
   /** Keep one version of a conflict, by its copy. */
   z.object({
     type: z.literal("settle"),
     copy: z.string(),
     keep: z.enum(["brain", "mine"]),
+    /** What the file held as the conflict was shown, as told. */
+    seen: z.string().optional(),
   }),
   z.object({ type: z.literal("stop") }),
 ]);
@@ -61,9 +63,9 @@ export function jsonVaultIo(
     }
     if (command.type === "unsaved") commands.unsaved(command.paths);
     else if (command.type === "saved") commands.saved(command.path);
-    else if (command.type === "conflicts") commands.conflicts();
+    else if (command.type === "conflicts") commands.conflicts(command.id);
     else if (command.type === "settle") {
-      commands.settle(command.copy, command.keep);
+      commands.settle(command.copy, command.keep, command.seen);
     } else commands.sync();
   };
 
@@ -110,7 +112,12 @@ export function jsonVaultIo(
       plan: (plan): void => send({ type: "plan", ...plan }),
       report: (report): void => send({ type: "report", ...report }),
       state: (state): void => send({ type: "state", state }),
-      conflicts: (conflicts): void => send({ type: "conflicts", conflicts }),
+      conflicts: (conflicts, id): void =>
+        send({
+          type: "conflicts",
+          conflicts,
+          ...(id === undefined ? {} : { id }),
+        }),
       settled: (settled): void => send({ type: "settled", ...settled }),
     },
     listen: (listening): (() => void) => {
