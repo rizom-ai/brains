@@ -14,6 +14,7 @@ import {
   OperatorRendererHostContext,
 } from "./operator-view-host";
 import type {
+  OperatorOpenDetail,
   OperatorViewQuery,
   OperatorViewComponents,
   PresentedActionResult,
@@ -42,6 +43,8 @@ export interface OperatorViewRendererProps {
   components?: OperatorViewComponents | undefined;
   /** Studio may render the normalized head while this renderer keeps the body. */
   renderHead?: boolean | undefined;
+  /** Told when an item's detail opens and closes, to carry its way back. */
+  onDetailChange?: ((detail: OperatorOpenDetail | null) => void) | undefined;
 }
 
 export function OperatorViewRenderer(
@@ -84,6 +87,7 @@ export function OperatorViewRenderer(
         resolveLink: props.resolveLink,
         onExternalLaunch: props.onExternalLaunch,
         onDetachedActionResult: setActionReceipt,
+        onDetailChange: props.onDetailChange,
         renderAllTabs: props.renderAllTabs === true,
         components,
       }}

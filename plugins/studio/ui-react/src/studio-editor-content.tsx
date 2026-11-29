@@ -95,6 +95,7 @@ export function StudioEditorProperties({
       )}
       aria-label={sheet ? "Details" : undefined}
       data-studio-details-sheet={sheet ? "" : undefined}
+      data-studio-sheet={sheet ? "" : undefined}
     >
       {sheet && onCloseSheet && (
         <header {...stylex.props(content.sheetHead)}>

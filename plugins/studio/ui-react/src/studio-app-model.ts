@@ -218,7 +218,12 @@ export function deriveEditorHead(
     : undefined;
   const heading =
     mode.kind === "edit"
-      ? (singletonLabel ?? entityTitle(mode.entity))
+      ? (singletonLabel ??
+        // A record named for its type alone (SWOT) is called by the type.
+        entityTitle(
+          mode.entity,
+          mode.entity.id === entityType ? typeEntryLabel : undefined,
+        ))
       : mode.kind === "create"
         ? (singletonLabel ?? `New ${sentenceLabel(typeEntryLabel)}`)
         : typeLabel;

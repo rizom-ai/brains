@@ -20,12 +20,13 @@ export const imageDetailsStyles: Record<
     gap: 14,
     margin: "0 0 12px",
   },
+  // A thumbnail beside the grid; on a phone's sheet, as wide as its fields.
   preview: {
-    justifySelf: "start",
-    width: "auto",
+    justifySelf: { default: "start", "@media (max-width: 640px)": "stretch" },
+    width: { default: "auto", "@media (max-width: 640px)": "100%" },
     maxWidth: "100%",
     height: "auto",
-    maxHeight: 160,
+    maxHeight: { default: 160, "@media (max-width: 640px)": "40dvh" },
     objectFit: "contain",
     borderRadius: 4,
     borderWidth: 1,

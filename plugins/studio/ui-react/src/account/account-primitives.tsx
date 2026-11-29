@@ -54,13 +54,22 @@ export function AccountAccessItem(props: {
 
 export function AccountDetailSection(props: {
   title: string;
+  /** The tab already names it: the heading is read, not shown again. */
+  titleHidden?: boolean;
   description?: string;
   children: ReactNode;
 }): ReactElement {
   return (
     <section className={cx("account-detail-section", s.section)}>
       <div className="account-section-label">
-        <h3 className={cx("", s.heading, typographyStyles.section)}>
+        <h3
+          className={cx(
+            "",
+            s.heading,
+            typographyStyles.section,
+            props.titleHidden === true && s.headingHidden,
+          )}
+        >
           {props.title}
         </h3>
         {props.description ? (

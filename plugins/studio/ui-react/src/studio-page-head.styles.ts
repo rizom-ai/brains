@@ -71,6 +71,9 @@ export const headStyles: Record<
     alignItems: "baseline",
     gap: 12,
     minWidth: 0,
+    // As tall as an action, so a head keeps its height whether a tab offers
+    // one or not, and tabs under it do not move.
+    minHeight: 44,
   },
   copy: {
     display: "flex",
@@ -111,11 +114,21 @@ export const headStyles: Record<
     letterSpacing: "inherit",
     lineHeight: "inherit",
     "::placeholder": { color: "var(--console-text-muted)" },
-    outline: {
+    // An emptied required title reads as invalid, as a field does.
+    outlineWidth: {
       default: null,
-      ":focus-visible": "2px solid var(--console-accent)",
-      // An emptied required title reads as invalid, as a field does.
-      ":user-invalid": "2px solid var(--console-err)",
+      ":focus-visible": 2,
+      ":user-invalid": 2,
+    },
+    outlineStyle: {
+      default: null,
+      ":focus-visible": "solid",
+      ":user-invalid": "solid",
+    },
+    outlineColor: {
+      default: null,
+      ":focus-visible": "var(--console-accent)",
+      ":user-invalid": "var(--console-err)",
     },
     // Outside, as on a link: the title has no padding to keep an inset ring off
     // its glyphs.
@@ -228,10 +241,17 @@ export const headStyles: Record<
         ":has([data-operator-action-result])": "auto",
       },
       padding: { default: null, ":has([data-operator-action-result])": 12 },
-      border: {
+      borderWidth: {
         default: null,
-        ":has([data-operator-action-result])":
-          "1px solid var(--console-rule-strong)",
+        ":has([data-operator-action-result])": 1,
+      },
+      borderStyle: {
+        default: null,
+        ":has([data-operator-action-result])": "solid",
+      },
+      borderColor: {
+        default: null,
+        ":has([data-operator-action-result])": "var(--console-rule-strong)",
       },
       backgroundColor: {
         default: null,

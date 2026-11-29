@@ -35,7 +35,7 @@ export function AccountProfileTab(
     : undefined;
   return (
     <>
-      <AccountDetailSection title="Profile">
+      <AccountDetailSection title="Profile" titleHidden>
         <div
           className={accountClass("account-identity", accountLayout.identity)}
         >
@@ -148,6 +148,7 @@ export function AccountIdentitiesTab(
   return (
     <AccountDetailSection
       title="Linked identities"
+      titleHidden
       description="How this brain recognizes messages from you. These are your identities, not services configured for the whole brain."
     >
       {channels.length === 0 ? (

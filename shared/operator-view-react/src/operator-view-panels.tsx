@@ -174,6 +174,20 @@ function DetailBlock(
     delete next[block.queryKey];
     onQueryChange(next);
   };
+  // A host with its own bar carries the way back while a detail is open.
+  const { onDetailChange } = useContext(OperatorRendererHostContext);
+  const closeRef = useRef(closeItem);
+  closeRef.current = closeItem;
+  const openTitle = open?.title ?? "";
+  useEffect(() => {
+    onDetailChange?.(
+      requested === undefined
+        ? null
+        : { title: openTitle, close: (): void => closeRef.current() },
+    );
+  }, [onDetailChange, requested, openTitle]);
+  useEffect(() => (): void => onDetailChange?.(null), [onDetailChange]);
+  const hostedBack = onDetailChange !== undefined;
 
   const master =
     block.master.type === "list" ? (
@@ -232,14 +246,21 @@ function DetailBlock(
         >
           {open ? (
             <>
-              <button
-                type="button"
-                {...stylex.props(detail.back)}
-                data-detail-back=""
-                onClick={closeItem}
+              {/* Where the host's bar carries the way back, a phone does not
+                  show it twice; the wrapper hides it whatever else matches. */}
+              <span
+                {...stylex.props(hostedBack && detail.hostedBackWrap)}
+                data-detail-back-wrap=""
               >
-                ← Back
-              </button>
+                <button
+                  type="button"
+                  {...stylex.props(detail.back)}
+                  data-detail-back=""
+                  onClick={closeItem}
+                >
+                  ← Back
+                </button>
+              </span>
               <h2
                 {...stylex.props(detail.heading)}
                 ref={headingRef}
@@ -264,14 +285,21 @@ function DetailBlock(
             </>
           ) : (
             <>
-              <button
-                type="button"
-                {...stylex.props(detail.back)}
-                data-detail-back=""
-                onClick={closeItem}
+              {/* Where the host's bar carries the way back, a phone does not
+                  show it twice; the wrapper hides it whatever else matches. */}
+              <span
+                {...stylex.props(hostedBack && detail.hostedBackWrap)}
+                data-detail-back-wrap=""
               >
-                ← Back
-              </button>
+                <button
+                  type="button"
+                  {...stylex.props(detail.back)}
+                  data-detail-back=""
+                  onClick={closeItem}
+                >
+                  ← Back
+                </button>
+              </span>
               <p {...stylex.props(rendererLayout.empty)} aria-live="polite">
                 {pending ? "Loading…" : block.empty}
               </p>

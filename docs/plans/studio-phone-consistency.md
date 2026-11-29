@@ -47,16 +47,17 @@ Today: the navigation sheet, the palette, the refine and delete dialogs, Ask, th
 
 ## Phase 5: screen by screen
 
-- **Brain entries:** agents, skills and SWOTs show their name as the title and in their collection's rows, not the type ("agent").
-- **Collections:** the entry count sits in the same place on every collection (Prompts shows none; Library and Agents differ).
+- **Brain entries:** agents and skills are called by their name where they keep one, not their id; a record named for its type alone (SWOT) is called by the type's label.
+- **Collections:** the entry count sits in the head on every collection (phase 1 let it show on a phone).
 - **Images:** a chosen image opens as a sheet, not below the whole grid; the preview is as wide as the fields; the chosen tile's outline stays inside it.
 - **Account:** tabs fit on one row or scroll, and each tab doesn't repeat its own name as a heading.
 - **Administration:** the head keeps its height on every tab.
-- **Board and Publishing:** column borders are one weight all round.
+- **Board and Publishing:** a column's edge is one weight all round; only a column with a tone marks its top.
+- **Text blocks** (a card's text, notes, a message) read in the interface face; verbatim output keeps mono.
 - **Inbox and Board details:** open as their own screen at the gutter, not as a card inside the list.
-- **Chat:** search and Filter stay on one row; the list has no search when there is nothing to search; the active row's bar stays inside the gutter.
+- **Chat:** search and Filter stay on one row when Filter opens; the list has no search when there is nothing to search.
 - **Traffic:** each share bar sits under its own row; the dark climate's quieter day bars stay visible.
-- **Content sync:** the top bar and tab bar stay when the page scrolls.
+- **Long screens:** the top bar stays when the page scrolls (the Studio frame was capped at the screen's height, so the sticky bar left with it).
 - **Chat attachments:** Open and Download are buttons without underlines.
 
 ## Phase 6: the dashboard
@@ -80,5 +81,5 @@ Today: the navigation sheet, the palette, the refine and delete dialogs, Ask, th
 - The phone editor already opened on the writing; the captures showed Properties because their flows open it.
 
 - Section heads (sans, semibold) and small group labels (mono capitals: Chat's days, Members, chart captions) are two roles the mockups themselves use, not one style drawn two ways.
-- Chat's conversations have no separators between rows, as the mockup draws them.
+- Chat's conversations have no separators between rows, and the open one's bar sits at the screen's edge, as the mockup draws them.
 - The navigation capture with a collapsed rail is identical to the open one on a phone, because collapsing is a desktop control. The phone capture of it is dropped instead.

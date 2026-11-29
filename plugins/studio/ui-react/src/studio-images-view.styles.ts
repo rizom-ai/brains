@@ -50,18 +50,27 @@ export const imagesViewStyles: Record<
     font: "inherit",
     textAlign: "left",
     cursor: "pointer",
-    outline: {
+    outlineWidth: {
       default: null,
-      ":focus-visible": "2px solid var(--console-accent)",
+      ":focus-visible": 2,
+    },
+    outlineStyle: {
+      default: null,
+      ":focus-visible": "solid",
+    },
+    outlineColor: {
+      default: null,
+      ":focus-visible": "var(--console-accent)",
     },
     outlineOffset: 2,
     borderRadius: 6,
   },
+  // The chosen image is ringed inside, the size of its neighbours.
   cardPicked: {
     outlineWidth: 2,
     outlineStyle: "solid",
     outlineColor: "var(--console-accent)",
-    outlineOffset: 2,
+    outlineOffset: -2,
   },
   thumb: {
     display: "block",
@@ -117,9 +126,17 @@ export const imagesViewStyles: Record<
     fontSize: 13,
     fontWeight: 600,
     cursor: "pointer",
-    outline: {
+    outlineWidth: {
       default: null,
-      ":has(:focus-visible)": "2px solid var(--console-accent)",
+      ":has(:focus-visible)": 2,
+    },
+    outlineStyle: {
+      default: null,
+      ":has(:focus-visible)": "solid",
+    },
+    outlineColor: {
+      default: null,
+      ":has(:focus-visible)": "var(--console-accent)",
     },
     outlineOffset: 2,
   },
@@ -129,9 +146,40 @@ export const imagesViewStyles: Record<
     opacity: 0,
     cursor: "pointer",
   },
+  // Beside the grid on a desk; on a phone, a sheet pulled up over it.
   details: {
-    position: { default: "sticky", "@media (max-width: 900px)": "static" },
-    top: 18,
+    position: {
+      default: "sticky",
+      "@media (max-width: 900px)": "static",
+      "@media (max-width: 640px)": "fixed",
+    },
+    top: { default: 18, "@media (max-width: 640px)": "auto" },
+    left: { default: null, "@media (max-width: 640px)": 0 },
+    right: { default: null, "@media (max-width: 640px)": 0 },
+    bottom: { default: null, "@media (max-width: 640px)": 0 },
+    zIndex: { default: null, "@media (max-width: 640px)": 60 },
+    maxHeight: { default: null, "@media (max-width: 640px)": "85dvh" },
+    overflowY: { default: null, "@media (max-width: 640px)": "auto" },
+    overscrollBehavior: {
+      default: null,
+      "@media (max-width: 640px)": "contain",
+    },
+    paddingInline: { default: null, "@media (max-width: 640px)": 16 },
+    paddingBottom: {
+      default: null,
+      "@media (max-width: 640px)": "calc(24px + env(safe-area-inset-bottom))",
+    },
+    borderTopLeftRadius: { default: null, "@media (max-width: 640px)": 16 },
+    borderTopRightRadius: { default: null, "@media (max-width: 640px)": 16 },
+    backgroundColor: {
+      default: null,
+      "@media (max-width: 640px)": "var(--console-card)",
+    },
+    boxShadow: {
+      default: null,
+      "@media (max-width: 640px)":
+        "0 0 0 100vmax color-mix(in srgb, var(--console-text) 32%, transparent)",
+    },
     minWidth: 0,
   },
 });

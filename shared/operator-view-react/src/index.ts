@@ -103,6 +103,7 @@ export type {
   OperatorDisclosureProps,
   OperatorTabsProps,
   OperatorViewComponents,
+  OperatorOpenDetail,
   OperatorViewQuery,
 } from "./operator-view-host";
 export { OperatorActionButton } from "./operator-view-actions";

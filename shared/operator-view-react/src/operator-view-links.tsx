@@ -14,6 +14,8 @@ export function OperatorLink(props: {
   target: RuntimeOperatorLinkTarget;
   children: ReactNode;
   emphasis?: "normal" | "title" | "quiet" | "action" | undefined;
+  /** The link opens its whole row, which draws the target and focus. */
+  stretch?: boolean | undefined;
   onOpenEntity: (entityType: string, id: string) => void;
   onLaunch: (launch: RuntimeOperatorLaunchIntent) => void;
 }): ReactElement {
@@ -27,6 +29,7 @@ export function OperatorLink(props: {
         href={resolvedHref ?? (target.kind === "external" ? target.href : "")}
         external={target.kind === "external"}
         emphasis={props.emphasis}
+        stretch={props.stretch}
       >
         {props.children}
       </OperatorTextLink>
@@ -36,7 +39,7 @@ export function OperatorLink(props: {
       <OperatorTextLink
         onClick={() => openDetail(target.itemId)}
         emphasis={props.emphasis}
-        stretch={props.emphasis === "title"}
+        stretch={props.stretch ?? props.emphasis === "title"}
       >
         {props.children}
       </OperatorTextLink>
@@ -51,6 +54,7 @@ export function OperatorLink(props: {
           : props.onOpenEntity(target.entityType, target.id)
       }
       emphasis={props.emphasis}
+      stretch={props.stretch}
     >
       {props.children}
     </OperatorTextLink>

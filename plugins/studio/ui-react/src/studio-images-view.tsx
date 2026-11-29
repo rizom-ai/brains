@@ -7,6 +7,7 @@ import { useStudioApi } from "./studio-api-context";
 import { StudioEntityImage } from "./studio-entity-image";
 import { StudioImageDetails } from "./studio-image-details";
 import { imagesViewStyles as styles } from "./studio-images-view.styles";
+import { editorContentStyles as sheet } from "./studio-editor-content.styles";
 import { StudioPageHead } from "./studio-page-head";
 import { headStyles } from "./studio-page-head.styles";
 import { libraryStyles } from "./studio-library.styles";
@@ -136,9 +137,22 @@ export function StudioImagesView(props: {
           <aside
             ref={panel}
             data-studio-image-panel=""
+            data-studio-sheet=""
             aria-label="Image details"
             {...stylex.props(styles.details)}
           >
+            {/* On a phone the details are a sheet over the grid, put away
+                with Done; beside the grid they need no head of their own. */}
+            <header {...stylex.props(sheet.sheetHead)}>
+              <h2 {...stylex.props(sheet.sheetTitle)}>Image</h2>
+              <button
+                type="button"
+                {...stylex.props(sheet.sheetDone)}
+                onClick={() => setPicked(null)}
+              >
+                Done
+              </button>
+            </header>
             <StudioImageDetails
               imageId={picked}
               {...(props.onOpen && { onOpen: props.onOpen })}

@@ -6,6 +6,7 @@ import {
   entityRowExcerpt,
   entityRowStatus,
   optionLabel,
+  entityTitle,
   sentenceLabel,
 } from "./ui-utils";
 
@@ -108,5 +109,28 @@ describe("a Library row's status and date", () => {
       kind: "edited",
       iso: "2026-11-27T08:00:00.000Z",
     });
+  });
+});
+
+// Agents and skills keep their name in a name field, not a title: a Brain
+// entry is called by it rather than by its id.
+describe("an entry's title", () => {
+  const entry = (
+    id: string,
+    frontmatter: Record<string, unknown>,
+  ): EntitySummary => ({
+    id,
+    entityType: "agent",
+    frontmatter,
+    updated: "2026-07-10T10:32:00.000Z",
+  });
+
+  it("is its title, then its name, then the given fallback, then its id", () => {
+    expect(entityTitle(entry("a", { title: "T", name: "N" }))).toBe("T");
+    expect(
+      entityTitle(entry("fieldwork", { name: "Fieldwork Collective" })),
+    ).toBe("Fieldwork Collective");
+    expect(entityTitle(entry("swot", {}), "SWOT")).toBe("SWOT");
+    expect(entityTitle(entry("swot", {}))).toBe("swot");
   });
 });

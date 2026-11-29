@@ -32,6 +32,12 @@ export function SessionRail(props: {
 }): ReactElement {
   // Read once per render: the browser's clock and zone, as the reader has them.
   const now = Date.now();
+  const searchable =
+    props.sessions.length > 0 ||
+    props.search !== "" ||
+    props.view.query !== "" ||
+    props.view.archived ||
+    props.view.offset > 0;
   const newButton = (
     <Button
       className="studio-chat-new"
@@ -85,39 +91,43 @@ export function SessionRail(props: {
             New
           </Button>
         </div>
-        <StudioCollectionBar
-          label="Conversation search and filters"
-          searchLabel="Search conversations"
-          search={props.search}
-          onSearch={props.onSearch}
-          filterLabel="Filter"
-          filterCount={props.view.archived ? 1 : 0}
-          filtered={Boolean(props.view.query) || props.view.archived}
-          onClear={() => {
-            props.onSearch("");
-            props.onView({
-              ...props.view,
-              query: "",
-              archived: false,
-              offset: 0,
-            });
-          }}
-        >
-          <NativeSelect
-            aria-label="Show conversations"
-            value={props.view.archived ? "archived" : "active"}
-            onChange={(event) =>
+        {/* Nothing to search until there is a conversation, or a search or
+            filter is already in play. */}
+        {searchable && (
+          <StudioCollectionBar
+            label="Conversation search and filters"
+            searchLabel="Search conversations"
+            search={props.search}
+            onSearch={props.onSearch}
+            filterLabel="Filter"
+            filterCount={props.view.archived ? 1 : 0}
+            filtered={Boolean(props.view.query) || props.view.archived}
+            onClear={() => {
+              props.onSearch("");
               props.onView({
                 ...props.view,
-                archived: event.target.value === "archived",
+                query: "",
+                archived: false,
                 offset: 0,
-              })
-            }
+              });
+            }}
           >
-            <option value="active">Active conversations</option>
-            <option value="archived">Archived conversations</option>
-          </NativeSelect>
-        </StudioCollectionBar>
+            <NativeSelect
+              aria-label="Show conversations"
+              value={props.view.archived ? "archived" : "active"}
+              onChange={(event) =>
+                props.onView({
+                  ...props.view,
+                  archived: event.target.value === "archived",
+                  offset: 0,
+                })
+              }
+            >
+              <option value="active">Active conversations</option>
+              <option value="archived">Archived conversations</option>
+            </NativeSelect>
+          </StudioCollectionBar>
+        )}
         {props.error && (
           <p role="alert">
             {props.error}{" "}
