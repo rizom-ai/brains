@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { WebpageBlock } from "./operator-webpage";
 import { SeriesBlock } from "./operator-series";
 import { TimelineBlock } from "./operator-timeline";
 import { OperatorCard } from "./operator-card";
@@ -66,6 +67,8 @@ function PanelBlock(
       return <KeyValuesBlock block={props.block} />;
     case "notice":
       return <NoticeBlock block={props.block} />;
+    case "webpage":
+      return <WebpageBlock block={props.block} />;
     case "text":
       return <TextBlock block={props.block} />;
     case "group":

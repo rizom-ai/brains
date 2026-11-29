@@ -1,5 +1,15 @@
 # @rizom/site-thefourth
 
+## 0.2.0-alpha.17
+
+### Patch Changes
+
+- [#1096](https://github.com/rizom-ai/brains/pull/1096) [`127222c`](https://github.com/rizom-ai/brains/commit/127222c3e8256a3e650355284a87cfe7b7673bc4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A site now accepts sections that bring their own drawing per language; until now `defineSite` refused them. The Fourth's homepage gets its Chinese drawing from Sam's design: Act II sets the old copy beside the locked good copy, Act III puts its claim beside a card of the worlds, Act IV titles its cards and hangs each quote under its client, and Chinese pages drop the italics and tight tracking. The header and menu gloss each page in Chinese, and the language switch names the language being read first. Act IV's cards lie on their tilted grid again on every homepage, where the inner pages' stack had flattened them into a column.
+
+- [#1099](https://github.com/rizom-ai/brains/pull/1099) [`3787b65`](https://github.com/rizom-ai/brains/commit/3787b6530d06751e2704f3d872fc9dab3a65d00b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Fourth's inner pages get their Chinese drawings from Sam's design. What, Who and How open on a lit stage (red, mustard, mint) with their own drawing and a bar of the page's parts that stays at the top; What's index carries the cycle of steps and English names; How tells its story as a track of four steps, compares the usual four windows with one team, shows one creator as a platform sees them and as ContentDNA does, and closes on three circles round a promise. About and Let's talk drop the italics and tight tracking. Each page has a Chinese title and description. Who's worlds and What's services are stored as copy the brain can read back: one section per world, and the services listed beside their steps.
+- Updated dependencies [[`127222c`](https://github.com/rizom-ai/brains/commit/127222c3e8256a3e650355284a87cfe7b7673bc4)]:
+  - @rizom/site@0.2.0-alpha.248
+
 ## 0.2.0-alpha.16
 
 ### Patch Changes

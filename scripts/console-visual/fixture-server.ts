@@ -57,7 +57,12 @@ export async function startFixtureServer(): Promise<FixtureServer> {
     STUDY_STATE,
   );
   const workViews = await createWorkViewFixtures(STUDY_STATE, FIXED_NOW);
-  const deliveryViews = await createDeliveryViewFixtures(STUDY_STATE);
+  // The server's origin, known once it listens; the site preview points at it.
+  let origin = "";
+  const deliveryViews = await createDeliveryViewFixtures(
+    STUDY_STATE,
+    () => origin,
+  );
   const syncView = await createSyncViewFixture(STUDY_STATE);
   const board = await createBoardFixture(FIXED_NOW);
   const state: FixtureServerState = {
@@ -103,8 +108,9 @@ export async function startFixtureServer(): Promise<FixtureServer> {
       return new Response(getErrorMessage(error), { status: 500 });
     },
   });
+  origin = `http://127.0.0.1:${server.port}`;
   return {
-    origin: `http://127.0.0.1:${server.port}`,
+    origin,
     state,
     async stop(): Promise<void> {
       routes.releasePendingUploads();

@@ -1,5 +1,11 @@
 # @rizom/site
 
+## 0.2.0-alpha.248
+
+### Patch Changes
+
+- [#1096](https://github.com/rizom-ai/brains/pull/1096) [`127222c`](https://github.com/rizom-ai/brains/commit/127222c3e8256a3e650355284a87cfe7b7673bc4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A site now accepts sections that bring their own drawing per language; until now `defineSite` refused them. The Fourth's homepage gets its Chinese drawing from Sam's design: Act II sets the old copy beside the locked good copy, Act III puts its claim beside a card of the worlds, Act IV titles its cards and hangs each quote under its client, and Chinese pages drop the italics and tight tracking. The header and menu gloss each page in Chinese, and the language switch names the language being read first. Act IV's cards lie on their tilted grid again on every homepage, where the inner pages' stack had flattened them into a column.
+
 ## 0.2.0-alpha.247
 
 ### Patch Changes

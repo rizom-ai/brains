@@ -1,5 +1,16 @@
 # @rizom/brain
 
+## 0.2.0-alpha.810
+
+### Minor Changes
+
+- [#1106](https://github.com/rizom-ai/brains/pull/1106) [`b7ef250`](https://github.com/rizom-ai/brains/commit/b7ef2508ab1bb5ecd4d1679cc58fe60da493a89c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On a phone, Studio's sections are a tab bar along the bottom, replacing the Browse sheet.
+
+  - Home, Library, Publish, Chat and Brain each open their first page; the tab of the section you are in is marked, and a light shows when anything in it needs you.
+  - Tapping the tab you are in opens that section's other pages in a short sheet, with counts and what needs you.
+  - An open entry keeps its own bar and way back, so the tab bar steps aside while editing.
+  - The header keeps the brand mark where Browse was.
+
 ## 0.2.0-alpha.809
 
 ### Minor Changes

@@ -1,5 +1,13 @@
 # @rizom/site-rizom-ai
 
+## 0.2.0-alpha.298
+
+### Patch Changes
+
+- [#1103](https://github.com/rizom-ai/brains/pull/1103) [`0d8278c`](https://github.com/rizom-ai/brains/commit/0d8278cdf14e8f5c05cf02d3dc4cd226b5130c29) Thanks [@yeehaa123](https://github.com/yeehaa123)! - rizom.ai sends its readers to rizom.work: the bar's Work link and the footer's practice column (For hubs, For teams, Talk to us) point there, and rizom.ai no longer has a /work page or its drawing. The bar's call to action is "Get started", to the quick start, instead of "Book an audit". The room's section templates stay registered while its copy is still in the content repo.
+- Updated dependencies [[`127222c`](https://github.com/rizom-ai/brains/commit/127222c3e8256a3e650355284a87cfe7b7673bc4)]:
+  - @rizom/site@0.2.0-alpha.248
+
 ## 0.2.0-alpha.297
 
 ### Patch Changes

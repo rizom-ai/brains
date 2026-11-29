@@ -7,7 +7,6 @@ import {
   settleVisualCapture,
 } from "./capture";
 import {
-  activateWorkspaceTab,
   clickSelector,
   clickText,
   evaluatePage,
@@ -208,55 +207,52 @@ export async function exerciseContentSync({
 /** Preview and production keep their links, details, and confirmations. */
 export async function exerciseStudioSite(page: Bun.WebView): Promise<void> {
   await waitForText(page, "Build preview");
+  // The site leads: its preview drawn as a page, and how it stands.
+  await waitForPage("the site preview loads", () =>
+    evaluatePage(page, () =>
+      performance
+        .getEntriesByType("resource")
+        .some((entry) => entry.name.endsWith("/fixture-site/")),
+    ),
+  );
   await evaluatePage(page, () => {
-    const controls = document.querySelector("[data-card-controls]");
-    const link = controls?.querySelector("a");
-    if (link?.getAttribute("href") !== "https://preview.example.com")
-      throw new Error("Published state lost its preview link");
-    if (window.innerWidth <= 640 && link.getBoundingClientRect().height < 44)
-      throw new Error("Preview link lost its phone touch target");
+    const frame = document.querySelector("[data-operator-webpage] iframe");
+    if (!frame?.getAttribute("src")?.endsWith("/fixture-site/"))
+      throw new Error("The site preview is not drawn from the preview address");
+    const text = document.body.textContent;
+    if (!text.includes("The preview is 3 changes ahead of your live site."))
+      throw new Error("The headline does not count the changes");
+    if (!text.includes("Urban Sensing Networks and the Data Commons"))
+      throw new Error("The changes since the live site are not listed");
     for (const details of document.querySelectorAll(
       ".declarative-card:is(details)",
     ))
       if (details.hasAttribute("open"))
-        throw new Error("Supporting Site details should start folded");
+        throw new Error("Technical should start folded");
   });
-  await clickText(page, "summary", "Render details");
-  await waitForPage("retained render details", () =>
-    evaluatePage(page, () =>
-      [...document.querySelectorAll("details[open]")].some(
-        (node) =>
-          node.textContent.includes("Last successful render") &&
-          node.textContent.includes("build-20260711163352-preview"),
-      ),
-    ),
-  );
-  await clickText(page, "summary", "Render details");
-  await clickText(page, "summary", "Configured routes");
+  // Build settings and routes wait under Technical.
+  await clickText(page, "summary", "Technical");
   await evaluatePage(page, () => {
-    const routes = [...document.querySelectorAll("details[open]")].find(
-      (node) => node.textContent.includes("Configured routes"),
+    const technical = [...document.querySelectorAll("details[open]")].find(
+      (node) => node.textContent.includes("Last successful render"),
     );
+    if (!technical?.textContent.includes("build-20260711163352-preview"))
+      throw new Error("Technical lost the render details");
     if (
-      routes?.querySelectorAll("tbody tr").length !== 8 ||
-      !routes.textContent.includes("23 further routes")
+      technical.querySelectorAll("tbody tr").length !== 8 ||
+      !technical.textContent.includes("23 further routes")
     )
-      throw new Error(
-        "Configured routes lost their bounded preview or remainder",
-      );
+      throw new Error("Technical lost the bounded routes and their remainder");
   });
-  await clickText(page, "summary", "Configured routes");
-  await activateWorkspaceTab(page, "Production");
-  await waitForText(page, "Build production");
-  await clickText(page, "button", "Build production");
+  await clickText(page, "summary", "Technical");
+  // Publishing is the head's one action, and it asks first.
+  await clickText(page, "button", "Publish site");
   await waitForText(page, "Build and publish the production site now?");
   await clickText(
     page,
     '[role="dialog"] button, [role="alertdialog"] button',
     "Cancel",
   );
-  await waitForText(page, "Published at");
-  await activateWorkspaceTab(page, "Preview");
   await waitForText(page, "Build preview");
 }
 
