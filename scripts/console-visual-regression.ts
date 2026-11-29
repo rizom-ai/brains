@@ -235,6 +235,7 @@ try {
           (async (): Promise<void> => {
             fixtureServer.state.reviewingSystem = plan.reviewingSystem;
             fixtureServer.state.refining = plan.refining;
+            fixtureServer.state.remembering = plan.remembering;
             const page = await openCapturePage(
               viewport,
               browserBackend,

@@ -28,6 +28,8 @@ export function consoleSurfaces(): string[] {
     "studio-board",
     "studio-board-open",
     "studio-board-focus",
+    "studio-memory",
+    "studio-memory-open",
     "studio-inbox-open",
     "studio-administration",
     "studio-administration-invitations",
@@ -95,6 +97,8 @@ const WORKSPACE_SURFACES: Partial<Record<string, string>> = {
   "studio-board": "action-board:board",
   "studio-board-open": "action-board:board",
   "studio-board-focus": "action-board:board",
+  "studio-memory": "conversation-memory:memory",
+  "studio-memory-open": "conversation-memory:memory",
   "studio-inbox-open": "unified-inbox:inbox",
 };
 
@@ -125,6 +129,8 @@ export interface SurfacePlan {
   reviewingSystem: boolean;
   /** Refine surfaces offer Refine on the fixture collection. */
   refining: boolean;
+  /** Memory surfaces show a brain that keeps decisions and insights. */
+  remembering: boolean;
   systemCollection: boolean;
   systemType: string;
   isDashboard: boolean;
@@ -177,18 +183,21 @@ export function planSurface(
   const workspaceQuery =
     surface === "studio-board-open"
       ? "&card=partner-update"
-      : surface === "studio-inbox-open"
-        ? "&selected=email%3Afield-notes"
-        : surface.startsWith("studio-administration-invitations")
-          ? `&tab=invitations`
-          : surface === "studio-administration-audit"
-            ? `&tab=audit`
-            : surface.startsWith("studio-chat") && studyState !== "empty"
-              ? `&session=responsive`
-              : "";
+      : surface === "studio-memory-open"
+        ? "&selected=keep-the-company-field"
+        : surface === "studio-inbox-open"
+          ? "&selected=email%3Afield-notes"
+          : surface.startsWith("studio-administration-invitations")
+            ? `&tab=invitations`
+            : surface === "studio-administration-audit"
+              ? `&tab=audit`
+              : surface.startsWith("studio-chat") && studyState !== "empty"
+                ? `&session=responsive`
+                : "";
   return {
     reviewingSystem,
     refining: surface.startsWith("studio-refine"),
+    remembering: surface.startsWith("studio-memory"),
     systemCollection,
     systemType,
     isDashboard,

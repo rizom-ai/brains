@@ -13,6 +13,10 @@ The package owns four conversation-derived entity types:
 
 In a chat space the brain is configured for, the channel pickup turns new messages into action items and decisions, and into insights when `captureInsights` is set: a job per conversation, woken by each stored message, reads the messages past a bookmark in runtime state and writes what it finds under ids derived from the source message. A later message that overturns a decision the pickup wrote and nobody has edited marks it `superseded` and names the decision that replaced it. What a batch added is announced in the space in one notice, each line with an Undo; an Undo takes back a card the board has not touched or a decision nobody has edited, and the pickup never writes it again. A decision can also be recorded by hand through `system_create`, at `shared` or `restricted` visibility. Nothing writes summaries; stored ones remain available to retrieval, agent context, dashboards, templates and datasources.
 
+## Memory in Studio
+
+The package registers a Studio page, Memory, under Home beside the Board, open to trusted members. It lists the decisions and insights the reader may see, newest first, those that still hold unless everything is asked for, filtered by kind and channel. An entry opens with its text, who decided or stated it, where it came from, whether it still holds, and what it replaced or was replaced by.
+
 ## Summary schema
 
 Each summary entry contains:

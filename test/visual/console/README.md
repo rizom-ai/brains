@@ -1,6 +1,6 @@
 # Console visual regression
 
-The committed baselines cover Dashboard, Chat (plain conversation and the card-states session), the Studio library and editor, Account, Administration, Inbox, Content sync, Site, Publishing, and a populated Board at 1440×1000, 768×1024, and 390×844 in both console climates. Studio workspaces are also captured at 1024×900, where the section navigation leaves them the narrowest desktop content width.
+The committed baselines cover Dashboard, Chat (plain conversation and the card-states session), the Studio library and editor, Account, Administration, Inbox, Content sync, Site, Publishing, a populated Board, and Memory (the list and an entry opened) at 1440×1000, 768×1024, and 390×844 in both console climates. Studio workspaces are also captured at 1024×900, where the section navigation leaves them the narrowest desktop content width.
 
 The harness drives Chromium through `Bun.WebView`. Build the two client assets, provide a Chromium executable, then run the comparison:
 

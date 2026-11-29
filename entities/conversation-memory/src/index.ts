@@ -11,6 +11,10 @@ export {
   registerConversationMemoryAgentContext,
 } from "./lib/agent-context-provider";
 export { ConversationMemoryRetriever } from "./lib/conversation-memory-retriever";
+export {
+  MEMORY_WORKSPACE_ID,
+  registerMemoryWorkspace,
+} from "./lib/studio/memory-workspace";
 export { composeSummaryBody, parseSummaryBody } from "./lib/summary-body";
 
 export type {
