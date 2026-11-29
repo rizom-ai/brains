@@ -2476,8 +2476,8 @@
     <header class="review-head">
       <strong>Decisions and insights in Studio</strong>
       <nav class="review-index">
-        <a href="#stand">Where we stand</a>
-        <a href="#record">Recent</a>
+        <a href="#catchup">Catching up</a>
+        <a href="#lookup">Looking something up</a>
         <a href="#entry">One entry</a>
         <a href="#review">With a review step</a>
         <a href="#inbox">The Inbox</a>
@@ -2494,7 +2494,7 @@
     </header>
 
     <section class="intro">
-      <h1>What the team decided and found out, as a record</h1>
+      <h1>What the team decided and found out</h1>
       <p>
         These mockups go with
         <a href="./conversation-insights.md">the insights plan</a>. The brain
@@ -2503,40 +2503,43 @@
         today, read and edited like notes.
       </p>
       <p>
-        The first screen shows the page organized by what holds now, each matter
-        with how the team got there. The second is the same entries as a dated
-        list. A further screen draws the alternative of a review step, and
-        another what reaches the Inbox. People and content are illustrative.
+        People open this page for two reasons: to catch up on what the team
+        decided while they were away, and to look up what was decided about
+        something. The first two screens draw the page for those two. A further
+        screen draws the alternative of a review step, and another what reaches
+        the Inbox. People and content are illustrative.
       </p>
     </section>
 
-    <section class="screen" id="stand">
+    <section class="screen" id="catchup">
       <div class="screen-caption">
         <div>
           <span class="option pick">Recommended</span>
-          <h2>Memory, where we stand</h2>
+          <h2>Memory, to catch up</h2>
           <p class="replaces">
             Replaces the Decision and Insight file lists in the Library.
           </p>
         </div>
         <ul>
-          <li>The page opens on what holds now, not on what was said last.</li>
           <li>
-            Each matter is headed by the decision or insight that stands, in its
-            own words. Nothing invents a subject for it.
+            The page opens on what is new since you were last here, so a day
+            away takes a minute to catch up on.
           </li>
           <li>
-            Under it is how the team got there: what was found in the same
-            conversation, what it replaced, and the work that follows, read from
-            the Board.
+            New entries are grouped by channel and marked; opening the page is
+            what marks them seen.
           </li>
           <li>
-            An overturned entry is no row of its own. It is a step in the matter
-            that replaced it.
+            The search box is the second thing on the page, for the day you come
+            with a question.
           </li>
           <li>
-            Recent keeps the same entries by date, for the question of what
-            happened this week.
+            Everything earlier follows by date. What was overturned is not
+            listed: it is kept with what replaced it.
+          </li>
+          <li>
+            Nothing waits for approval. The channel was told when each was
+            picked up, and Undo was there.
           </li>
         </ul>
       </div>
@@ -2563,7 +2566,7 @@
               >
               <a class="sub">Inbox</a>
               <a class="sub">Board<span class="count">6</span></a>
-              <a class="sub on">Memory</a>
+              <a class="sub on">Memory<span class="count">3</span></a>
               <a
                 ><svg class="i"><use href="#i-library" /></svg>Library</a
               >
@@ -2589,125 +2592,122 @@
             <div class="pad" style="padding-top: 30px">
               <div class="listhead">
                 <h3 class="page">Memory</h3>
-                <span class="n">#product</span>
-                <div class="seg viewseg" role="group" aria-label="View">
-                  <button type="button" aria-pressed="true">
-                    Where we stand
-                  </button>
-                  <button type="button" aria-pressed="false">Recent</button>
-                </div>
-                <button
-                  class="btn primary"
-                  type="button"
-                  style="margin-left: 12px"
-                >
+                <span class="n">What your channels decided and found out</span>
+                <button class="btn primary" type="button">
                   <svg class="i" style="width: 15px"><use href="#i-plus" /></svg
                   >Record
                 </button>
               </div>
-              <p class="standing">
-                Four things hold. One of them changed today.
-              </p>
-              <div class="matters">
-                <div>
-                  <article class="matter">
-                    <div class="holds">
-                      <span class="kind decision">Decision</span>
-                      <span>Holds since today</span
-                      ><span style="margin-left: auto"
-                        >Jo and Niels · #product</span
-                      >
-                    </div>
-                    <h4>Keep the company field on the sign-up form</h4>
-                    <p>
-                      Invoicing needs the company name, so the field stays. It
-                      becomes optional for freelancers.
-                    </p>
-                    <ul class="thread">
-                      <li>
-                        <span class="light brain"></span>
-                        <span
-                          ><span class="how"
-                            >Found in the same conversation</span
-                          ><b>The mail server dropped last week's sign-ups</b
-                          ><small>Insight · Niels, today 13:48</small></span
-                        >
-                      </li>
-                      <li class="gone">
-                        <span class="light hollow"></span>
-                        <span
-                          ><span class="how">Replaced</span
-                          ><b>Drop the company field from the sign-up form</b
-                          ><small
-                            >Decision of 24 Nov, with the insight it rested
-                            on</small
-                          ></span
-                        >
-                      </li>
-                      <li>
-                        <span class="box"></span>
-                        <span
-                          ><span class="how">Still to do</span
-                          ><b>Fix bounce handling on the mail server</b
-                          ><small
-                            >On the Board · Niels, doing, due Friday</small
-                          ></span
-                        >
-                      </li>
-                    </ul>
-                  </article>
-                </div>
-                <div>
-                  <article class="matter">
-                    <div class="holds">
-                      <span class="kind decision">Decision</span>
-                      <span>Holds since yesterday</span
-                      ><span style="margin-left: auto">Niels · #product</span>
-                    </div>
-                    <h4>Send the newsletter every two weeks</h4>
-                    <p>
-                      Weekly took a full day. From December it goes out every
-                      other Thursday.
-                    </p>
-                    <ul class="thread">
-                      <li>
-                        <span class="box"></span>
-                        <span
-                          ><span class="how">Still to do</span
-                          ><b>Move the schedule and tell subscribers</b
-                          ><small>On the Board · Jo, to do</small></span
-                        >
-                      </li>
-                    </ul>
-                  </article>
-                  <article class="matter">
-                    <div class="holds">
-                      <span class="kind decision">Decision</span>
-                      <span>Holds since 25 Nov</span
-                      ><span style="margin-left: auto">Recorded by Mira</span>
-                    </div>
-                    <h4>No discount codes before the January launch</h4>
-                    <p>
-                      Early sign-ups get the founder rate instead, which needs
-                      no code.
-                    </p>
-                    <div style="height: 10px"></div>
-                  </article>
-                  <article class="matter">
-                    <div class="holds">
-                      <span class="kind insight">Insight</span>
-                      <span>Holds since 21 Nov</span
-                      ><span style="margin-left: auto">Mira · #product</span>
-                    </div>
-                    <h4>Teams that invite a second person in week one stay</h4>
-                    <p>
-                      Of the twelve accounts that left in October, eleven never
-                      invited anyone.
-                    </p>
-                    <div style="height: 10px"></div>
-                  </article>
-                </div>
+              <p class="standing">Three new since you were here on Thursday.</p>
+              <div
+                class="search"
+                style="
+                  margin-top: 18px;
+                  height: 48px;
+                  display: flex;
+                  align-items: center;
+                  gap: 10px;
+                  padding: 0 16px;
+                  border: 1px solid var(--rule);
+                  border-radius: 12px;
+                  background: var(--paper-soft);
+                  color: var(--ink-subtle);
+                  font-size: 16px;
+                "
+              >
+                <svg class="i" style="width: 18px">
+                  <use href="#i-search" /></svg
+                >What did we decide about…<span
+                  class="muted"
+                  style="margin-left: auto; font-size: 13px"
+                  >or ask the brain</span
+                >
               </div>
+              <div class="daygroup">New in #product</div>
+              <a class="mrow">
+                <span class="light accent"></span>
+                <div>
+                  <div class="kind decision">Decision</div>
+                  <div class="t">
+                    Keep the company field on the sign-up form
+                  </div>
+                  <p class="x">
+                    Invoicing needs the company name, so the field stays. It
+                    becomes optional for freelancers.
+                  </p>
+                  <div class="meta">
+                    <span>Decided by Jo and Niels</span><span>#product</span
+                    ><span class="chip draft">New</span
+                    ><span class="replaced"
+                      >replaces <b>Drop the company field</b></span
+                    >
+                  </div>
+                </div>
+                <div class="when">Today, 14:02<small>picked up</small></div>
+              </a>
+              <a class="mrow">
+                <span class="light brain"></span>
+                <div>
+                  <div class="kind insight">Insight</div>
+                  <div class="t">
+                    The mail server dropped last week's sign-ups
+                  </div>
+                  <p class="x">
+                    Confirmation mails bounced all week, so people who signed up
+                    never got in. It was not the form.
+                  </p>
+                  <div class="meta">
+                    <span>Stated by Niels</span><span>#product</span
+                    ><span class="chip draft">New</span>
+                  </div>
+                </div>
+                <div class="when">Today, 13:48<small>picked up</small></div>
+              </a>
+              <a class="mrow">
+                <span class="light accent"></span>
+                <div>
+                  <div class="kind decision">Decision</div>
+                  <div class="t">Send the newsletter every two weeks</div>
+                  <p class="x">
+                    Weekly took a full day. From December it goes out every
+                    other Thursday.
+                  </p>
+                  <div class="meta">
+                    <span>Decided by Niels</span><span>#product</span
+                    ><span class="chip draft">New</span>
+                  </div>
+                </div>
+                <div class="when">Yesterday<small>picked up</small></div>
+              </a>
+              <div class="daygroup">Earlier</div>
+              <a class="mrow">
+                <span class="light accent"></span>
+                <div>
+                  <div class="kind decision">Decision</div>
+                  <div class="t">
+                    No discount codes before the January launch
+                  </div>
+
+                  <div class="meta">
+                    <span>Recorded by Mira</span><span>by hand, in Chat</span>
+                  </div>
+                </div>
+                <div class="when">25 Nov<small>recorded</small></div>
+              </a>
+              <a class="mrow">
+                <span class="light brain"></span>
+                <div>
+                  <div class="kind insight">Insight</div>
+                  <div class="t">
+                    Teams that invite a second person in week one stay
+                  </div>
+
+                  <div class="meta">
+                    <span>Stated by Mira</span><span>#product</span>
+                  </div>
+                </div>
+                <div class="when">21 Nov<small>picked up</small></div>
+              </a>
             </div>
             <span class="urlhint">team.example.com/studio/home/memory</span>
           </main>
@@ -2715,41 +2715,40 @@
       </div>
       <dl class="supplied">
         <dt>Stored today</dt>
-        <dd>what replaced what, and each entry's people, channel and time.</dd>
+        <dd>
+          every entry with its people, channel, time and what it replaced.
+        </dd>
         <dt>Needs adding</dt>
         <dd>
-          a link between entries picked up from the same stretch of
-          conversation, and from a decision to the cards made with it. Grouping
-          separate conversations by subject is not part of this.
+          when each person last opened the page, to know what is new for them.
         </dd>
       </dl>
     </section>
 
-    <section class="screen" id="record">
+    <section class="screen" id="lookup">
       <div class="screen-caption">
         <div>
-          <span class="option">Second view</span>
-          <h2>Recent, the same entries by date</h2>
-          <p class="replaces">
-            The list alone, as first drawn. Here it is the page's second view.
-          </p>
+          <span class="option pick">Recommended</span>
+          <h2>Memory, to look something up</h2>
+          <p class="replaces">The same page after a search.</p>
         </div>
         <ul>
           <li>
-            Decisions and insights in one list, newest first, each with who said
-            it and where.
+            The answer leads with what holds now, not with the best-matching
+            words.
           </li>
           <li>
-            What was overturned stays, struck through, and names what replaced
-            it.
+            Under it is how the team got there: what was found in the same
+            conversation, what it replaced, and the work that follows, read from
+            the Board.
           </li>
           <li>
-            It answers what happened this week. It leaves you to work out what
-            holds now, and what belongs together.
+            Entries that no longer hold come last, struck through, so an old
+            decision is never mistaken for the current one.
           </li>
           <li>
-            Nothing waits for approval. The channel was told when it was picked
-            up, and Undo was there.
+            Ask the brain carries the question into Chat for anything a search
+            cannot answer.
           </li>
         </ul>
       </div>
@@ -2808,95 +2807,89 @@
                   >Record
                 </button>
               </div>
-              <div class="filters" style="margin-top: 18px">
-                <div class="seg" role="group" aria-label="Kind">
-                  <button type="button" aria-pressed="true">All 14</button>
-                  <button type="button" aria-pressed="false">
-                    Decisions 9
-                  </button>
-                  <button type="button" aria-pressed="false">Insights 5</button>
-                </div>
-                <div class="search">
-                  <svg class="i" style="width: 16px">
-                    <use href="#i-search" /></svg
-                  >Search what was decided or found
-                </div>
-                <div class="sort">
-                  #product<svg class="i" style="width: 15px">
-                    <use href="#i-down" /></svg
-                  >Still holds<svg class="i" style="width: 15px">
-                    <use href="#i-down" />
-                  </svg>
-                </div>
+              <div
+                class="search"
+                style="
+                  margin-top: 18px;
+                  height: 48px;
+                  display: flex;
+                  align-items: center;
+                  gap: 10px;
+                  padding: 0 16px;
+                  border: 1px solid var(--rule);
+                  border-radius: 12px;
+                  background: var(--paper-soft);
+                  color: var(--ink-subtle);
+                  font-size: 16px;
+                  color: var(--ink);
+                "
+              >
+                <svg class="i" style="width: 18px">
+                  <use href="#i-search" /></svg
+                >sign-up form<span
+                  class="muted"
+                  style="margin-left: auto; font-size: 13px"
+                  >3 entries</span
+                >
               </div>
-              <div class="daygroup">This week</div>
-              <a class="mrow hover">
-                <span class="light accent"></span>
-                <div>
-                  <div class="kind decision">Decision</div>
-                  <div class="t">
-                    Keep the company field on the sign-up form
+              <div style="display: flex; align-items: end; gap: 16px">
+                <p class="standing" style="max-width: 44ch; flex: 1">
+                  One decision about this holds. It changed today.
+                </p>
+                <button class="btn brain" type="button">
+                  <svg class="i" style="width: 15px">
+                    <use href="#i-sparkle" /></svg
+                  >Ask the brain about this
+                </button>
+              </div>
+              <div style="max-width: 720px; margin-top: 16px">
+                <article class="matter">
+                  <div class="holds">
+                    <span class="kind decision">Decision</span>
+                    <span>Holds since today</span
+                    ><span style="margin-left: auto"
+                      >Jo and Niels · #product</span
+                    >
                   </div>
-                  <p class="x">
+                  <h4>Keep the company field on the sign-up form</h4>
+                  <p>
                     Invoicing needs the company name, so the field stays. It
                     becomes optional for freelancers.
                   </p>
-                  <div class="meta">
-                    <span>Decided by Jo and Niels</span><span>#product</span>
-                  </div>
-                </div>
-                <div class="when">Today, 14:02<small>picked up</small></div>
-              </a>
-              <a class="mrow">
-                <span class="light brain"></span>
-                <div>
-                  <div class="kind insight">Insight</div>
-                  <div class="t">
-                    The mail server dropped last week's sign-ups
-                  </div>
-                  <p class="x">
-                    Confirmation mails bounced all week, so people who signed up
-                    never got in. It was not the form.
-                  </p>
-                  <div class="meta">
-                    <span>Stated by Niels</span><span>#product</span>
-                  </div>
-                </div>
-                <div class="when">Today, 13:48<small>picked up</small></div>
-              </a>
-              <a class="mrow">
-                <span class="light accent"></span>
-                <div>
-                  <div class="kind decision">Decision</div>
-                  <div class="t">Send the newsletter every two weeks</div>
-                  <p class="x">
-                    Weekly took a full day. From December it goes out every
-                    other Thursday.
-                  </p>
-                  <div class="meta">
-                    <span>Decided by Niels</span><span>#product</span>
-                  </div>
-                </div>
-                <div class="when">Yesterday<small>edited by Jo</small></div>
-              </a>
-              <a class="mrow">
-                <span class="light accent"></span>
-                <div>
-                  <div class="kind decision">Decision</div>
-                  <div class="t">
-                    No discount codes before the January launch
-                  </div>
-                  <p class="x">
-                    Early sign-ups get the founder rate instead, which needs no
-                    code.
-                  </p>
-                  <div class="meta">
-                    <span>Recorded by Mira</span><span>by hand, in Chat</span>
-                  </div>
-                </div>
-                <div class="when">25 Nov<small>recorded</small></div>
-              </a>
-              <div class="daygroup">Overturned</div>
+                  <ul class="thread">
+                    <li>
+                      <span class="light brain"></span>
+                      <span
+                        ><span class="how">Found in the same conversation</span
+                        ><b>The mail server dropped last week's sign-ups</b
+                        ><small>Insight · Niels, today 13:48</small></span
+                      >
+                    </li>
+                    <li class="gone">
+                      <span class="light hollow"></span>
+                      <span
+                        ><span class="how">Replaced</span
+                        ><b>Drop the company field from the sign-up form</b
+                        ><small
+                          >Decision of 24 Nov, with the insight it rested
+                          on</small
+                        ></span
+                      >
+                    </li>
+                    <li>
+                      <span class="box"></span>
+                      <span
+                        ><span class="how">Still to do</span
+                        ><b>Fix bounce handling on the mail server</b
+                        ><small
+                          >On the Board · Niels, doing, due Friday</small
+                        ></span
+                      >
+                    </li>
+                  </ul>
+                </article>
+              </div>
+              <div class="daygroup">No longer holds</div>
               <a class="mrow gone">
                 <span class="light hollow"></span>
                 <div>
@@ -2906,11 +2899,7 @@
                   </div>
 
                   <div class="meta">
-                    <span>Decided by Jo and Niels</span><span>#product</span
-                    ><span class="replaced"
-                      >→ replaced by
-                      <b>Keep the company field on the sign-up form</b></span
-                    >
+                    <span>Decided by Jo and Niels</span><span>#product</span>
                   </div>
                 </div>
                 <div class="when">24 Nov<small>superseded today</small></div>
@@ -2924,27 +2913,25 @@
                   </div>
 
                   <div class="meta">
-                    <span>Stated by Niels</span><span>#product</span
-                    ><span class="replaced"
-                      >→ replaced by
-                      <b>The mail server dropped last week's sign-ups</b></span
-                    >
+                    <span>Stated by Niels</span><span>#product</span>
                   </div>
                 </div>
                 <div class="when">24 Nov<small>superseded today</small></div>
               </a>
             </div>
-            <span class="urlhint">team.example.com/studio/home/memory</span>
+            <span class="urlhint"
+              >team.example.com/studio/home/memory?q=sign-up+form</span
+            >
           </main>
         </div>
       </div>
       <dl class="supplied">
-        <dt>Studio draws</dt>
-        <dd>the page, the list, the filters and the struck-through rows.</dd>
-        <dt>conversation-memory supplies</dt>
+        <dt>Stored today</dt>
+        <dd>search over both types, and what replaced what.</dd>
+        <dt>Needs adding</dt>
         <dd>
-          its section, the two kinds, each entry's people, channel and standing,
-          and what replaced what.
+          a link between entries picked up from the same stretch of
+          conversation, and from a decision to the cards made with it.
         </dd>
       </dl>
     </section>
