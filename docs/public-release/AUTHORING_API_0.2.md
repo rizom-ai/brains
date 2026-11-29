@@ -388,6 +388,7 @@ Types:
 - `OperatorColumnsBlock`
 - `OperatorEntityCatalogDefinition`
 - `OperatorQueryReader`
+- `OperatorReading`
 - `OperatorRegionBlock`
 - `OperatorView`
 - `OperatorViewBlock`

@@ -690,7 +690,7 @@ export function createDeclarativeStudioWorkspaceRegistration<
     const runtimeContext = await contextFor(actor, combinedSignal, rawQuery);
     let rawData: unknown;
     try {
-      rawData = await executor.load(runtimeContext);
+      rawData = await executor.load({ ...runtimeContext, reading: "page" });
     } catch (error) {
       if (combinedSignal.aborted) {
         throw combinedSignal.reason ?? error;
@@ -785,11 +785,11 @@ export function createDeclarativeStudioWorkspaceRegistration<
     signal: AbortSignal,
   ): Promise<z.output<typeof definition.data>> {
     const context = await contextFor(actor, signal, undefined);
-    const raw = await Promise.resolve(executor.load(context)).catch(
-      (error: unknown): never => {
-        throw callbackFailure(identity, "data loader failed", error);
-      },
-    );
+    const raw = await Promise.resolve(
+      executor.load({ ...context, reading: "navigation" }),
+    ).catch((error: unknown): never => {
+      throw callbackFailure(identity, "data loader failed", error);
+    });
     return parseOperatorData(definition.data, raw, identity);
   }
 

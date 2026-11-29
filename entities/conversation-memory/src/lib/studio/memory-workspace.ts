@@ -59,6 +59,8 @@ const entryShape = {
   origin: z.string(),
   at: z.string(),
   status: z.enum(["active", "superseded"]),
+  /** Recorded since the reader was last here. */
+  fresh: z.boolean(),
 };
 
 const entrySchema = z.object(entryShape);
@@ -70,6 +72,10 @@ const relatedSchema = z.object({
 
 const dataSchema = z.object({
   query: memoryQuerySchema,
+  /** When the reader was last here, once they have been here before. */
+  since: z.string().optional(),
+  /** How much that holds was recorded since then, whatever the filters. */
+  fresh: z.number(),
   /** How many of each kind hold, whatever kind is asked for. */
   kinds: z.object({ decision: z.number(), insight: z.number() }),
   /** The channels what holds came from, by name. */
@@ -114,7 +120,12 @@ function peopleOf(claim: Claim): string | undefined {
   return said ?? named("Mentioned by", claim.metadata.mentionedBy ?? []);
 }
 
-function entryOf(claim: Claim): Entry {
+/** Whether a claim was recorded after the reader was last here. */
+function isFresh(claim: Claim, since: string | undefined): boolean {
+  return since !== undefined && claim.created > since;
+}
+
+function entryOf(claim: Claim, since: string | undefined): Entry {
   const { channelId, channelName, timeRange, status } = claim.metadata;
   const people = peopleOf(claim);
   return {
@@ -128,6 +139,7 @@ function entryOf(claim: Claim): Entry {
     // When it was said, or when it was recorded by hand.
     at: timeRange?.end ?? claim.created,
     status,
+    fresh: isFresh(claim, since),
   };
 }
 
@@ -142,12 +154,14 @@ function related(claim: Claim): z.output<typeof relatedSchema> {
 /**
  * What the Memory page shows a reader: the decisions and insights they may
  * see, newest first, those that hold unless everything is asked for, with
- * the entry they opened and what it replaced or was replaced by.
+ * the entry they opened and what it replaced or was replaced by. What was
+ * recorded after `since` is marked and counted as new to them.
  */
 async function loadMemory(
   deps: { entityService: Pick<MemoryEntityService, "listEntities"> },
   visibilityScope: ContentVisibility,
   query: MemoryQuery,
+  since: string | undefined,
 ): Promise<MemoryData> {
   const options = {
     filter: { visibilityScope },
@@ -174,7 +188,7 @@ async function loadMemory(
     .filter(
       (claim) => !query.channel || claim.metadata.channelId === query.channel,
     )
-    .map(entryOf)
+    .map((claim) => entryOf(claim, since))
     .sort((a, b) => b.at.localeCompare(a.at));
 
   const channels = [
@@ -197,6 +211,8 @@ async function loadMemory(
     : undefined;
   return {
     query,
+    ...(since !== undefined ? { since } : {}),
+    fresh: holding.filter((claim) => isFresh(claim, since)).length,
     kinds: {
       decision: holding.filter(
         (claim) => claim.entityType === DECISION_ENTITY_TYPE,
@@ -210,7 +226,7 @@ async function loadMemory(
     ...(opened
       ? {
           selected: {
-            ...entryOf(opened),
+            ...entryOf(opened, since),
             replaces: claims
               .filter((claim) => claim.metadata.supersededBy === opened.id)
               .map(related),
@@ -219,6 +235,38 @@ async function loadMemory(
         }
       : {}),
   };
+}
+
+/** How long a reader may look around before coming back counts as a new visit. */
+const VISIT_MS = 30 * 60 * 1000;
+
+/**
+ * A member's visits to the page: when they were last here, and the visit
+ * before that, which is the line between what they have seen and what is
+ * new to them while they look around.
+ */
+const visitSchema: z.ZodObject<{
+  since: z.ZodISODateTime;
+  visitedAt: z.ZodISODateTime;
+}> = z.object({
+  since: z.iso.datetime(),
+  visitedAt: z.iso.datetime(),
+});
+
+type Visit = z.output<typeof visitSchema>;
+
+/**
+ * The visit a page view makes of the one before it. A first visit finds
+ * nothing new. Coming back later, what was recorded since the last visit is
+ * new; a view soon after another is the same visit, so what was new stays
+ * marked while the reader filters and opens entries.
+ */
+function visiting(previous: Visit | null, now: Date): Visit {
+  const visitedAt = now.toISOString();
+  if (!previous) return { since: visitedAt, visitedAt };
+  return now.getTime() - Date.parse(previous.visitedAt) > VISIT_MS
+    ? { since: previous.visitedAt, visitedAt }
+    : { since: previous.since, visitedAt };
 }
 
 const KIND_LABEL: Record<Kind, string> = {
@@ -253,11 +301,21 @@ const memoryWorkspace = defineStudioWorkspace({
   query: memoryQuerySchema,
   data: dataSchema,
   actions: [],
+  badge: ({ data }) => data.fresh,
   view: ({ data }) => {
     const { selected } = data;
     return {
       title: "Memory",
       description: "What your channels decided and found out.",
+      ...(data.fresh > 0 && data.since
+        ? {
+            status: {
+              label: `${data.fresh} new`,
+              detail: `since you were here on ${formatShortDate(data.since)}`,
+              tone: "warn" as const,
+            },
+          }
+        : {}),
       blocks: [
         {
           type: "query",
@@ -324,6 +382,9 @@ const memoryWorkspace = defineStudioWorkspace({
                 ],
                 at: entry.at,
                 badges: [
+                  ...(entry.fresh
+                    ? [{ label: "New", tone: "good" as const }]
+                    : []),
                   {
                     label: KIND_LABEL[entry.kind],
                     tone:
@@ -441,26 +502,43 @@ const memoryWorkspace = defineStudioWorkspace({
 /** The Memory page's id among Studio's workspaces. */
 export const MEMORY_WORKSPACE_ID = "conversation-memory:memory";
 
-/** Registers the Memory page; a no-op where Studio does not run. */
+/**
+ * Registers the Memory page; a no-op where Studio does not run. The page
+ * remembers when each member last opened it, in runtime state: a page view
+ * is a visit, and the navigation counting its badge is not.
+ */
 export async function registerMemoryWorkspace(
-  runtime: Pick<ServiceRuntime, "studio">,
+  runtime: Pick<ServiceRuntime, "studio" | "classRuntimeState">,
   context: {
     readonly entityService: Pick<MemoryEntityService, "listEntities">;
   },
+  options: { now?: () => Date } = {},
 ): Promise<string | undefined> {
   const { studio } = runtime;
   if (!studio.isAvailable()) return undefined;
+  const visits = runtime.classRuntimeState.scoped({
+    namespace: "conversation-memory.memory-page",
+    schema: visitSchema,
+  });
   return studio.register(
     studio.source({
       definition: memoryWorkspace,
       bind: (bindingContext) =>
         memoryWorkspace.bind(bindingContext, {
-          load: ({ caller, query }) => {
+          load: async ({ caller, query, reading }) => {
             if (!caller) throw new Error("Memory requires a signed-in member");
+            const previous = await visits.get(caller.actor.id);
+            const visit =
+              reading === "page"
+                ? visiting(previous, options.now?.() ?? new Date())
+                : undefined;
+            if (visit) await visits.set(caller.actor.id, visit);
             return loadMemory(
               context,
               permissionToVisibilityScope(caller.permission),
               query.get(memoryQuerySchema),
+              // The navigation counts what the reader has not seen at all.
+              visit ? visit.since : previous?.visitedAt,
             );
           },
           actions: [],

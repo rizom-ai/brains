@@ -191,6 +191,7 @@ describe("public operator definitions", () => {
         query: {
           get: (schema) => schema.parse({}),
         },
+        reading: "page",
       }),
     ).toEqual({ count: 4 });
     expect(widget).not.toHaveProperty("load");

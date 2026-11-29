@@ -12,6 +12,7 @@ import {
   type DashboardWidgetDefinition,
   type OperatorCaller,
   type OperatorQueryReader,
+  type OperatorReading,
   type OperatorView,
   type StudioWorkspaceDefinition,
   type StudioWorkspaceView,
@@ -106,6 +107,11 @@ export function prepareArchive(
     summary: `${caller.actor.displayName ?? caller.actor.id} archives a reading`,
     revision: caller.permission,
   };
+}
+
+/** Whether a read of the archive is a person's visit to it. */
+export function isArchiveVisit(reading: OperatorReading): boolean {
+  return reading === "page";
 }
 
 const archiveQuery = z.object({ shelf: z.string().optional() });

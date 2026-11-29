@@ -45,6 +45,7 @@ export type {
 export type {
   OperatorCaller,
   OperatorQueryReader,
+  OperatorReading,
 } from "../operator/operator-context-contract";
 export { defineWorkspaceAction } from "../operator/workspace-action-definition-contract";
 export type {

@@ -102,7 +102,14 @@ const ENTRIES: ReadonlyArray<{
   },
 ];
 
-/** Seed decisions and insights, then read the production Memory workspace. */
+/** The reader was last here on the 27th and comes back on the 28th. */
+const LAST_VISIT = "2026-11-27T12:00:00.000Z";
+const THIS_VISIT = "2026-11-28T15:00:00.000Z";
+
+/**
+ * Seed decisions and insights, then read the production Memory workspace as
+ * a member who has been here before, so what was recorded since is new.
+ */
 export async function createMemoryFixture(): Promise<
   (query: Record<string, string>) => Promise<unknown>
 > {
@@ -132,6 +139,7 @@ export async function createMemoryFixture(): Promise<
   }
   const context = createServicePluginContext(shell, "conversation-memory");
   let registration: StudioWorkspaceRegistration | undefined;
+  let clock = LAST_VISIT;
   await registerMemoryWorkspace(
     {
       studio: {
@@ -144,8 +152,10 @@ export async function createMemoryFixture(): Promise<
         },
         unregister: async () => true,
       },
+      classRuntimeState: shell.getRuntimeState(),
     },
     { entityService },
+    { now: () => new Date(clock) },
   );
   const workspace = registration;
   if (!workspace) throw new Error("Memory fixture did not register");
@@ -157,5 +167,7 @@ export async function createMemoryFixture(): Promise<
     visibilityScope: "restricted",
     isAnchor: false,
   };
+  await workspace.dataProvider(actor, {});
+  clock = THIS_VISIT;
   return (query) => workspace.dataProvider(actor, query);
 }

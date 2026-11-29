@@ -1,15 +1,11 @@
 import { beforeEach, describe, expect, it } from "bun:test";
-import {
-  createBuiltInStudioWorkspaceRegistration,
-  type StudioWorkspaceActor,
-  type StudioWorkspaceRegistration,
+import type {
+  StudioWorkspaceActor,
+  StudioWorkspaceRegistration,
 } from "@brains/plugins";
-import {
-  createPluginHarness,
-  createServicePluginContext,
-} from "@brains/plugins/test";
+import { createPluginHarness } from "@brains/plugins/test";
 import { z } from "@brains/utils/zod";
-import { registerMemoryWorkspace } from "../../../src/lib/studio/memory-workspace";
+import { registeredMemory } from "./registered-memory";
 import { installConversationMemory } from "../../conversation-memory-plugins";
 
 const PRODUCT = {
@@ -150,26 +146,7 @@ describe("the Memory page", () => {
   beforeEach(async () => {
     harness = createPluginHarness({ dataDir: "/tmp/test-memory-workspace" });
     await installConversationMemory(harness);
-    const context = createServicePluginContext(
-      harness.getMockShell(),
-      "conversation-memory",
-    );
-    registration = undefined;
-    await registerMemoryWorkspace(
-      {
-        studio: {
-          isAvailable: () => true,
-          source: (input) =>
-            createBuiltInStudioWorkspaceRegistration({ ...input, context }),
-          register: async (registered): Promise<string> => {
-            registration = { ...registered, pluginId: "conversation-memory" };
-            return "/studio/workspaces/conversation-memory%3Amemory";
-          },
-          unregister: async () => true,
-        },
-      },
-      { entityService: harness.getEntityService() },
-    );
+    registration = await registeredMemory(harness);
   });
 
   describe("with what a team decided and found", () => {
