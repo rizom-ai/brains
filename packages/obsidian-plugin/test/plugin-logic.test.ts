@@ -1,7 +1,6 @@
 import { describe, expect, it } from "bun:test";
-import { emptyState } from "@brains/vault-sync";
+import { emptyState, fullSyncDue } from "@brains/vault-sync";
 import { acceptConnect } from "../src/obsidian/connect";
-import { fullSyncDue } from "../src/obsidian/schedule";
 import {
   addressKey,
   parsePluginData,

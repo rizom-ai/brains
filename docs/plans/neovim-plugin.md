@@ -2,7 +2,7 @@
 
 ## Status
 
-Phase 1 shipped (#1101): the engine is `@brains/vault-sync`. Phase 2 in progress.
+Phases 1 and 2 shipped: the engine is `@brains/vault-sync` (#1101), and `brain vault <folder> --once` syncs a folder (#1110). Phase 3 in progress.
 
 ## Background
 
@@ -78,7 +78,7 @@ start
 
 ### Renames
 
-Obsidian reports a rename; a folder watcher sees a file go and another appear. A file that appears within two seconds of one going, with the hash the engine last recorded for the one that went, is a rename. Otherwise it is a delete and a new file. A rename of a file that was also changed is a delete and a new file: the brain loses the note's history for it, nothing else.
+Obsidian reports a rename; a folder watcher or a file manager leaves a file gone and another new. The engine pairs those itself when it compares: a note at the top of the vault that the brain still holds unchanged and that is gone, and exactly one new, non-empty note with the hash recorded for it, is renamed in the brain as a rename the editor told of is, and an open conflict follows it. The brain renames notes only, so other files moved stay a delete and a new file. A rename the brain refuses is undone in the vault and the vault is listed again; one it cannot make yet waits, and neither half is compared until it is made. Pairing at the compare, not on the watcher's events, needs no timing: both halves are seen together, a folder moved whole is paired file by file, and `--once` finds renames made between runs. A note that was also changed, or one of two gone notes with the same text, is a delete and a new file.
 
 ### Neovim plugin
 
@@ -100,8 +100,8 @@ Each phase is one PR.
 
 1. **Extract the engine.** `packages/vault-sync` holds the engine and its tests. The `_obsidian/` files become the `generated` hook; `SyncVault` loses its template-folder methods. The Obsidian plugin behaves as before and its build still bundles the engine.
 2. **`brain vault --once`.** A vault on disk, credentials from the environment or the credentials file, the first-sync plan on the terminal with `--yes` to apply, one full sync, then exit with a status. Tests run the engine against a temporary folder and an in-process drive.
-3. **`brain vault` keeps running.** Change feed, folder watcher for saves and deletes, 30-minute full compare, clean stop on a signal.
-4. **Renames from the watcher.** Gone-and-appeared with the same hash becomes `noteRenamed`.
+3. **`brain vault` keeps running.** Change feed, folder watcher for saves and deletes, renames paired by the engine, 30-minute full compare, clean stop on a signal.
+4. **Renames.** Folded into phase 3, and made by the engine at each compare: following without them turned a move into a deletion in the brain.
 5. **`--json` and the Neovim walking skeleton.** The message protocol; the plugin starts the job, shows the status, sends saves, reloads changed buffers, and asks the first-sync question with `vim.ui.select`.
 6. **Deletes asked in Neovim.** More than five deletions, or files gone while nothing was running, are asked with `vim.ui.select`.
 7. **Conflicts in Neovim.** `:Brain conflicts`, the diff split, settling a conflict (the drive's `DELETE /dav/.brain/conflicts/<id>`).

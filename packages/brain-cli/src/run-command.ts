@@ -16,7 +16,7 @@ import {
   type FlagDefinitions,
   type ParsedCliArgs,
 } from "@brains/deploy-support/cli-kit";
-import { spawnBunRunner } from "./lib/spawn-bun-runner";
+import { runtimeSignalProcess, spawnBunRunner } from "./lib/spawn-bun-runner";
 import pkg from "../package.json" with { type: "json" };
 import { scaffold, type ScaffoldOptions } from "./commands/init";
 import { promptInitOptions, isInteractive } from "./lib/init-prompts";
@@ -31,7 +31,7 @@ import { diagnostics } from "./commands/diagnostics";
 import { runVault } from "./commands/vault";
 import { defaultCredentialsFile } from "./lib/vault-credentials";
 import { terminalVaultIo } from "./lib/vault-terminal";
-import { fetchHttp } from "@brains/vault-sync/folder";
+import { abortableFetch } from "@brains/vault-sync/folder";
 import { runCertBootstrap } from "./commands/cert-bootstrap";
 import { runSecretsPush } from "./commands/secrets-push";
 import { runSshKeyBootstrap } from "./commands/ssh-key-bootstrap";
@@ -547,11 +547,21 @@ const vaultCommand: BrainCommand = defineCommand({
       return {
         success: false,
         message:
-          "Usage: brain vault <folder> [--address <brain>] --once [--yes]",
+          "Usage: brain vault <folder> [--address <brain>] [--once] [--yes]",
       };
     }
     const address = getStringFlag(flags, "address");
-    return runVault(
+    // The first Ctrl+C or stop from the system ends the run cleanly, its
+    // requests included; a second one ends the process at once.
+    const stop = new AbortController();
+    const stopNow = (): void => {
+      runtimeSignalProcess.removeListener("SIGINT", stopNow);
+      runtimeSignalProcess.removeListener("SIGTERM", stopNow);
+      stop.abort();
+    };
+    runtimeSignalProcess.on("SIGINT", stopNow);
+    runtimeSignalProcess.on("SIGTERM", stopNow);
+    const result = await runVault(
       resolve(cwd, folder),
       {
         once: getBooleanFlag(flags, "once") === true,
@@ -559,12 +569,16 @@ const vaultCommand: BrainCommand = defineCommand({
         ...(address ? { address } : {}),
       },
       {
-        fetch: fetchHttp,
+        fetch: abortableFetch(stop.signal),
         io: terminalVaultIo(),
         env: process.env,
         credentialsFile: defaultCredentialsFile(process.env),
+        signal: stop.signal,
       },
     );
+    runtimeSignalProcess.removeListener("SIGINT", stopNow);
+    runtimeSignalProcess.removeListener("SIGTERM", stopNow);
+    return result;
   },
 });
 

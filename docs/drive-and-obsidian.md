@@ -128,18 +128,23 @@ With the plugin, `.obsidian` is the local vault's own folder and is not synced. 
 
 ## A folder on disk: `brain vault`
 
-`brain vault` keeps a plain folder in step with the brain, for any editor, with the same engine as the Obsidian plugin and the same layout (see What it syncs). For now it syncs once and exits:
+`brain vault` keeps a plain folder in step with the brain, for any editor, with the same engine as the Obsidian plugin and the same layout (see What it syncs):
 
 ```sh
-brain vault ~/brain --address yourbrain.example --once
+brain vault ~/brain --address yourbrain.example
 ```
 
-- Name the brain the first time; once a sync with it worked, the folder keeps it, and later runs need only `brain vault ~/brain --once`. A folder syncs with one brain.
+It makes the first sync, then keeps following until you stop it with Ctrl+C. Changes made in the brain arrive within a moment, and a file you save goes up once you have stopped typing in it for two seconds. Everything is also compared every 30 minutes, or every five while the brain cannot be asked for changes. With `--once` it syncs once and exits, for a script or a timer.
+
+- Name the brain the first time; once a sync with it worked, the folder keeps it, and later runs need only `brain vault ~/brain`. A folder syncs with one brain, and with one `brain vault` at a time.
 - The first sync shows what it will download, send up and replace, and starts on a yes. `--yes` says yes without asking.
 - The app password comes from `BRAIN_VAULT_USERNAME` and `BRAIN_VAULT_PASSWORD`, or is asked for on a terminal and kept in `~/.config/rizom-brain/credentials.json`, readable by you only. Create it in **Account → Drive** with "may save changes".
-- The folder's sync record is in `.rizom-brain/` inside it. When that record cannot be read, `brain vault` stops and says so rather than guessing the brain. A file deleted because the brain deleted it goes to `.rizom-brain/trash/`. Files gone from the folder are deleted in the brain only after you confirm on a terminal.
-- Hidden files and folders, such as `.git`, are never synced. A linked file or folder is followed: a new version is written where the link leads, and the link stays.
-- It exits with 0 when the folder is in step, 1 when the brain cannot be reached or the folder cannot be written, and 2 when something waits for you: an address, an app password, or a yes, including deletions waiting for one.
+- The folder's sync record is in `.rizom-brain/` inside it. When that record cannot be read, `brain vault` stops and says so rather than guessing the brain. A file deleted because the brain deleted it goes to `.rizom-brain/trash/`.
+- A note renamed in the folder, while `brain vault` follows or between runs, is renamed in the brain, which keeps the entry: a note the brain still has unchanged is gone, and one new note holds the same text. A note changed as well as renamed, an empty note, or one of two with the same text becomes a new entry instead, and the old one counts as deleted; so does any other file moved, which the brain does not move. A rename the brain refuses is undone in the folder.
+- A file you delete while `brain vault` follows is deleted in the brain. Files that went missing while it was not running, or more than five at once, are deleted in the brain only after you confirm on a terminal.
+- Hidden files and folders, such as `.git`, are never synced. A linked file or folder is followed: a new version is written where the link leads, and the link stays. Changes inside a linked folder are found at the next full compare.
+- While following, a brain that cannot be reached, or does not show its drive for a moment, is asked again; what was saved meanwhile goes up once it answers. Deletions waiting for a yes are asked once, on a terminal, and syncing goes on while the question is open.
+- It exits with 0 when the folder is in step or following was stopped, 1 when the brain cannot be reached or the folder cannot be written, 2 when something waits for you (an address, an app password, or a yes; with `--once`, deletions waiting for one too), and 130 when Ctrl+C stopped it before the folder was in step. A second Ctrl+C ends it at once.
 
 ## Related docs
 

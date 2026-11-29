@@ -4,13 +4,15 @@ import {
   readdir,
   readFile,
   realpath,
+  link,
   rename,
+  rm,
   stat,
   utimes,
   writeFile,
 } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
-import { statSync } from "node:fs";
+import { statSync, watch } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { stampOf } from "../paths";
 import {
@@ -31,6 +33,13 @@ export const FOLDER_STATE_DIR = ".rizom-brain";
 
 /** How long after the person saved a file it counts as being typed in. */
 export const BUSY_MS = 2_000;
+
+/**
+ * How long after this vault trashed a file, or moved it away, its being gone is
+ * its own: longer than a heard path waits (BUSY_MS and a half second) before
+ * it is looked at.
+ */
+const OWN_REMOVAL_MS = BUSY_MS + 3_000;
 
 /** Whether an error is the file system saying there is nothing at a path. */
 function missing(error: unknown): boolean {
@@ -77,6 +86,8 @@ export class FolderVault implements SyncVault {
   private readonly now: () => number;
   /** The time of each file as this vault last wrote it, so its own writes are not the person's. */
   private readonly written = new Map<string, number>();
+  /** Until when each path's being gone is this vault's own doing. */
+  private readonly removedUntil = new Map<string, number>();
   /** Files an editor holds unsaved changes for. */
   private unsaved: ReadonlySet<string> = new Set();
 
@@ -214,6 +225,19 @@ export class FolderVault implements SyncVault {
     }
   }
 
+  private removing(path: string): void {
+    this.removedUntil.set(path, this.now() + OWN_REMOVAL_MS);
+  }
+
+  /** Whether a path gone a moment ago was trashed or moved away by this vault, not the person. */
+  isOwnRemoval(path: string): boolean {
+    const until = this.removedUntil.get(path);
+    if (until === undefined) return false;
+    if (until >= this.now()) return true;
+    this.removedUntil.delete(path);
+    return false;
+  }
+
   /** The files an editor holds unsaved changes for, replacing what it said before. */
   setUnsaved(paths: readonly string[]): void {
     this.unsaved = new Set(paths);
@@ -223,6 +247,8 @@ export class FolderVault implements SyncVault {
   async trash(path: string): Promise<void> {
     // Checked first: the trash takes the same path inside its own folder.
     const from = this.at(path);
+    // Marked before and after: a watcher may tell of it while it happens.
+    this.removing(path);
     const to = join(
       this.root,
       FOLDER_STATE_DIR,
@@ -236,20 +262,33 @@ export class FolderVault implements SyncVault {
     } catch (error) {
       if (!missing(error)) throw error;
     }
+    this.removing(path);
     this.written.delete(path);
   }
 
   /** Move a file, making its folders. Links to it are the editor's to update. */
   async rename(from: string, to: string): Promise<void> {
     await mkdir(dirname(this.at(to)), { recursive: true });
+    this.removing(from);
     await rename(this.at(from), this.at(to));
     const written = this.written.get(from);
     this.written.delete(from);
     if (written !== undefined) this.written.set(to, written);
+    this.removing(from);
   }
 
   async exists(path: string): Promise<boolean> {
     return (await this.stat(path)) !== undefined;
+  }
+
+  /** Whether a folder is at a path. */
+  async isFolder(path: string): Promise<boolean> {
+    try {
+      return (await stat(this.at(path))).isDirectory();
+    } catch (error) {
+      if (missing(error)) return false;
+      throw error;
+    }
   }
 }
 
@@ -294,23 +333,182 @@ export function folderStateStore(root: string): StateStore {
 }
 
 /**
- * A request with the runtime's own `fetch`, for Bun and Node. Throws only
- * when the brain cannot be reached, as the drive client expects.
+ * Requests with the runtime's own `fetch`, for Bun and Node, each stopped
+ * when `signal` is: a held ask for changes then ends at once instead of
+ * keeping the process waiting. Throws only when the brain cannot be reached
+ * or the request was stopped, as the drive client expects.
  */
-export const fetchHttp: HttpFetch = async (request) => {
-  const response = await fetch(request.url, {
-    method: request.method,
-    headers: request.headers,
-    // Copied into a buffer of its own, the body type `fetch` takes.
-    ...(request.body ? { body: new Uint8Array(request.body) } : {}),
-  });
-  const headers: Record<string, string> = {};
-  response.headers.forEach((value, name) => {
-    headers[name.toLowerCase()] = value;
-  });
-  return {
-    status: response.status,
-    headers,
-    body: new Uint8Array(await response.arrayBuffer()),
+export function abortableFetch(signal?: AbortSignal): HttpFetch {
+  return async (request) => {
+    const response = await fetch(request.url, {
+      method: request.method,
+      headers: request.headers,
+      // Copied into a buffer of its own, the body type `fetch` takes.
+      ...(request.body ? { body: new Uint8Array(request.body) } : {}),
+      ...(signal ? { signal } : {}),
+    });
+    const headers: Record<string, string> = {};
+    response.headers.forEach((value, name) => {
+      headers[name.toLowerCase()] = value;
+    });
+    return {
+      status: response.status,
+      headers,
+      body: new Uint8Array(await response.arrayBuffer()),
+    };
   };
+}
+
+/** Requests with the runtime's own `fetch`, never stopped from outside. */
+export const fetchHttp: HttpFetch = abortableFetch();
+
+/** A folder being watched, until it is closed. */
+export interface FolderWatch {
+  close(): void;
+}
+
+/**
+ * Tell of every path in a folder that was saved, made, moved or deleted, as
+ * the vault names it, and of the folder itself changing (deleted or moved),
+ * when the watch can no longer name a path in it. Hidden paths are not told
+ * of. A folder reached through a link is not watched: a full compare finds
+ * its changes.
+ */
+export function watchFolder(
+  root: string,
+  on: { onPath(path: string): void; onRoot(): void },
+): FolderWatch {
+  const watcher = watch(root, { recursive: true }, (_event, name) => {
+    // No name: the folder itself was deleted or moved.
+    if (typeof name !== "string" || name === "") {
+      on.onRoot();
+      return;
+    }
+    const path = name.split(sep).join("/");
+    if (path.split("/").some((part) => part.startsWith("."))) return;
+    on.onPath(path);
+  });
+  // A watch that fails (the folder gone under it) is the folder changing too.
+  watcher.on("error", () => on.onRoot());
+  return { close: (): void => watcher.close() };
+}
+
+/** Whether a process with this id is running. */
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    // Another person's process is running too; only "no such process" is gone.
+    return !(
+      error instanceof Error &&
+      "code" in error &&
+      error.code === "ESRCH"
+    );
+  }
+}
+
+/** What a file system says when it makes no hard links: FAT, exFAT, many shares. */
+const NO_LINKS: ReadonlySet<string> = new Set([
+  "EPERM",
+  "ENOTSUP",
+  "EOPNOTSUPP",
+  "ENOSYS",
+  "EXDEV",
+]);
+
+/** The folders this process holds. */
+const heldHere = new Set<string>();
+
+const holderIn = async (path: string): Promise<number | undefined> => {
+  const text = await readFile(path, "utf8").catch((error: unknown) => {
+    if (missing(error)) return "";
+    throw error;
+  });
+  const pid = Number.parseInt(text, 10);
+  return Number.isInteger(pid) ? pid : undefined;
 };
+
+/**
+ * Hold a folder for one sync at a time: two at once would each keep their
+ * own record of it. A lock left by a process that is gone is taken over, and
+ * so is one with this process's id that this process does not hold, as after
+ * a restart in a container, where the id comes round again.
+ */
+export async function lockFolder(
+  root: string,
+  /** How a file is linked; the file system's, unless a test stands in. */
+  options: { link?: (existing: string, made: string) => Promise<void> } = {},
+): Promise<{ release(): Promise<void> } | { heldBy: number }> {
+  const linkFile = options.link ?? link;
+  const key = resolve(root);
+  const path = join(root, FOLDER_STATE_DIR, "lock");
+  await mkdir(dirname(path), { recursive: true });
+  /** Made whole with this process's id in it, or not at all. */
+  const take = async (): Promise<boolean> => {
+    const temporary = join(dirname(path), `lock.${randomUUID()}`);
+    await writeFile(temporary, `${process.pid}\n`);
+    try {
+      await linkFile(temporary, path);
+      return true;
+    } catch (error) {
+      const code =
+        error instanceof Error && "code" in error ? error.code : undefined;
+      if (code === "EEXIST") return false;
+      if (!NO_LINKS.has(String(code))) throw error;
+      // A drive with no hard links: made with its id in one write instead.
+      try {
+        await writeFile(path, `${process.pid}\n`, { flag: "wx" });
+        return true;
+      } catch (made) {
+        if (made instanceof Error && "code" in made && made.code === "EEXIST") {
+          return false;
+        }
+        throw made;
+      }
+    } finally {
+      await rm(temporary, { force: true });
+    }
+  };
+  const held = (): { release(): Promise<void> } => {
+    heldHere.add(key);
+    return {
+      release: async (): Promise<void> => {
+        heldHere.delete(key);
+        await rm(path, { force: true });
+      },
+    };
+  };
+  const live = (pid: number): boolean =>
+    pid === process.pid ? heldHere.has(key) : alive(pid);
+
+  if (await take()) return held();
+  const holder = await holderIn(path);
+  if (holder !== undefined && live(holder)) return { heldBy: holder };
+  // Moved aside first, so of two taking it over only one finds it.
+  const aside = `${path}.${randomUUID()}`;
+  try {
+    await rename(path, aside);
+  } catch (error) {
+    if (!missing(error)) throw error;
+  }
+  const moved = await holderIn(aside);
+  if (moved !== undefined && moved !== holder) {
+    // Another taker's fresh lock was moved: it goes back, unless a lock is
+    // there again already.
+    await linkFile(aside, path).catch(async (error: unknown) => {
+      const code =
+        error instanceof Error && "code" in error ? error.code : undefined;
+      if (!NO_LINKS.has(String(code))) return;
+      await writeFile(path, `${moved}\n`, { flag: "wx" }).catch(
+        () => undefined,
+      );
+    });
+    await rm(aside, { force: true });
+    return { heldBy: moved };
+  }
+  await rm(aside, { force: true });
+  if (await take()) return held();
+  const taker = await holderIn(path);
+  return { heldBy: taker ?? 0 };
+}

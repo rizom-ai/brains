@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from "bun:test";
 import { DriveOfflineError, DriveClient } from "../src";
-import { fetchHttp } from "../src/folder";
+import { abortableFetch, fetchHttp } from "../src/folder";
 
 /** A server that answers with what it was sent. */
 const server = Bun.serve({
@@ -43,5 +43,30 @@ describe("a request with the runtime's fetch", () => {
     );
 
     expect(failure).toBeInstanceOf(DriveOfflineError);
+  });
+});
+
+describe("a request stopped from outside", () => {
+  it("ends at once, so a held ask does not keep the process waiting", async () => {
+    const holding = Bun.serve({
+      port: 0,
+      fetch: () => new Promise<Response>(() => undefined),
+    });
+    const stop = new AbortController();
+    const started = Date.now();
+    const asked = abortableFetch(stop.signal)({
+      url: `http://localhost:${holding.port}/dav/.brain/changes?wait=25`,
+      method: "GET",
+      headers: {},
+    }).then(
+      () => "answered",
+      () => "stopped",
+    );
+
+    stop.abort();
+
+    expect(await asked).toBe("stopped");
+    expect(Date.now() - started).toBeLessThan(1_000);
+    await holding.stop(true);
   });
 });
