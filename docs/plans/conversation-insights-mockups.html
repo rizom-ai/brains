@@ -2242,6 +2242,106 @@
         margin: 6px 0 10px;
         padding-left: 18px;
       }
+
+      /* ---------- memory: where we stand ---------- */
+      .standing {
+        font: 440 25px/1.25 var(--display);
+        letter-spacing: -0.01em;
+        margin: 14px 0 0;
+        max-width: 34ch;
+      }
+      .viewseg {
+        margin-left: auto;
+      }
+      .matters {
+        display: grid;
+        grid-template-columns: 1.15fr 1fr;
+        gap: 18px;
+        margin-top: 20px;
+        align-items: start;
+      }
+      .matters > div {
+        display: grid;
+        gap: 18px;
+      }
+      .matter {
+        border: 1px solid var(--rule);
+        border-radius: 14px;
+        padding: 16px 20px 6px;
+        background: var(--paper-soft);
+      }
+      .matter .holds {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        font-size: 12.5px;
+        color: var(--ink-subtle);
+      }
+      .matter h4 {
+        font: 520 22px/1.2 var(--display);
+        letter-spacing: -0.01em;
+        margin: 6px 0 6px;
+        font-variation-settings: "SOFT" 50;
+      }
+      .matter > p {
+        margin: 0 0 14px;
+        color: var(--ink-muted);
+        font-size: 14px;
+      }
+      .thread {
+        list-style: none;
+        margin: 0;
+        padding: 12px 0 0;
+        border-top: 1px solid var(--rule);
+      }
+      .thread li {
+        display: grid;
+        grid-template-columns: 14px 1fr;
+        gap: 12px;
+        padding-bottom: 11px;
+        position: relative;
+        font-size: 14px;
+      }
+      .thread li:not(:last-child)::before {
+        content: "";
+        position: absolute;
+        left: 5.5px;
+        top: 15px;
+        bottom: -3px;
+        width: 1px;
+        background: var(--rule);
+      }
+      .thread li > .light,
+      .thread li > .box {
+        margin-top: 5px;
+      }
+      .thread .box {
+        width: 12px;
+        height: 12px;
+        border: 1.5px solid var(--ink-subtle);
+        border-radius: 3px;
+      }
+      .thread .how {
+        display: block;
+        font: 600 10.5px var(--ui);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--ink-subtle);
+        margin-bottom: 1px;
+      }
+      .thread small {
+        display: block;
+        color: var(--ink-subtle);
+        font-size: 12.5px;
+      }
+      .thread li.gone b {
+        font-weight: 400;
+        text-decoration: line-through;
+        color: var(--ink-subtle);
+      }
+      .thread b {
+        font-weight: 500;
+      }
     </style>
   </head>
   <body>
@@ -2376,7 +2476,8 @@
     <header class="review-head">
       <strong>Decisions and insights in Studio</strong>
       <nav class="review-index">
-        <a href="#record">The record</a>
+        <a href="#stand">Where we stand</a>
+        <a href="#record">Recent</a>
         <a href="#entry">One entry</a>
         <a href="#review">With a review step</a>
         <a href="#inbox">The Inbox</a>
@@ -2402,40 +2503,254 @@
         today, read and edited like notes.
       </p>
       <p>
-        The question is whether they should look like the Inbox. The first two
-        screens and the last two show them as a record you read, under Home
-        beside the Board. The third shows the alternative, a review step, so the
-        two can be compared. People and content are illustrative.
+        The first screen shows the page organized by what holds now, each matter
+        with how the team got there. The second is the same entries as a dated
+        list. A further screen draws the alternative of a review step, and
+        another what reaches the Inbox. People and content are illustrative.
       </p>
     </section>
 
-    <section class="screen" id="record">
+    <section class="screen" id="stand">
       <div class="screen-caption">
         <div>
           <span class="option pick">Recommended</span>
-          <h2>Memory, a record you read</h2>
+          <h2>Memory, where we stand</h2>
           <p class="replaces">
             Replaces the Decision and Insight file lists in the Library.
           </p>
         </div>
         <ul>
+          <li>The page opens on what holds now, not on what was said last.</li>
           <li>
-            One page under Home, beside the Board: the Board holds what people
-            took on, Memory what the team settled and found out.
+            Each matter is headed by the decision or insight that stands, in its
+            own words. Nothing invents a subject for it.
           </li>
           <li>
-            Decisions and insights sit in one list, newest first, each with who
-            said it and where.
+            Under it is how the team got there: what was found in the same
+            conversation, what it replaced, and the work that follows, read from
+            the Board.
+          </li>
+          <li>
+            An overturned entry is no row of its own. It is a step in the matter
+            that replaced it.
+          </li>
+          <li>
+            Recent keeps the same entries by date, for the question of what
+            happened this week.
+          </li>
+        </ul>
+      </div>
+      <div class="stage">
+        <div class="app">
+          <aside class="side">
+            <div class="brainid">
+              <span class="mark">N</span>
+              <span><b>Northside Team</b><small>team.example.com</small></span>
+            </div>
+            <div class="side-actions">
+              <div class="finder">
+                <svg class="i"><use href="#i-search" /></svg>Search or do…<kbd
+                  >⌘K</kbd
+                >
+              </div>
+              <button class="newbtn" type="button" aria-label="New">
+                <svg class="i"><use href="#i-plus" /></svg>
+              </button>
+            </div>
+            <nav class="nav">
+              <a
+                ><svg class="i"><use href="#i-home" /></svg>Home</a
+              >
+              <a class="sub">Inbox</a>
+              <a class="sub">Board<span class="count">6</span></a>
+              <a class="sub on">Memory</a>
+              <a
+                ><svg class="i"><use href="#i-library" /></svg>Library</a
+              >
+              <a
+                ><svg class="i"><use href="#i-publish" /></svg>Publish</a
+              >
+              <a
+                ><svg class="i"><use href="#i-chat" /></svg>Chat</a
+              >
+              <a
+                ><svg class="i"><use href="#i-brain" /></svg>Brain</a
+              >
+            </nav>
+            <div class="side-foot">
+              <span class="avatar">MO</span>Mira Okafor<span
+                class="muted"
+                style="margin-left: auto"
+                >Trusted</span
+              >
+            </div>
+          </aside>
+          <main class="main">
+            <div class="pad" style="padding-top: 30px">
+              <div class="listhead">
+                <h3 class="page">Memory</h3>
+                <span class="n">#product</span>
+                <div class="seg viewseg" role="group" aria-label="View">
+                  <button type="button" aria-pressed="true">
+                    Where we stand
+                  </button>
+                  <button type="button" aria-pressed="false">Recent</button>
+                </div>
+                <button
+                  class="btn primary"
+                  type="button"
+                  style="margin-left: 12px"
+                >
+                  <svg class="i" style="width: 15px"><use href="#i-plus" /></svg
+                  >Record
+                </button>
+              </div>
+              <p class="standing">
+                Four things hold. One of them changed today.
+              </p>
+              <div class="matters">
+                <div>
+                  <article class="matter">
+                    <div class="holds">
+                      <span class="kind decision">Decision</span>
+                      <span>Holds since today</span
+                      ><span style="margin-left: auto"
+                        >Jo and Niels · #product</span
+                      >
+                    </div>
+                    <h4>Keep the company field on the sign-up form</h4>
+                    <p>
+                      Invoicing needs the company name, so the field stays. It
+                      becomes optional for freelancers.
+                    </p>
+                    <ul class="thread">
+                      <li>
+                        <span class="light brain"></span>
+                        <span
+                          ><span class="how"
+                            >Found in the same conversation</span
+                          ><b>The mail server dropped last week's sign-ups</b
+                          ><small>Insight · Niels, today 13:48</small></span
+                        >
+                      </li>
+                      <li class="gone">
+                        <span class="light hollow"></span>
+                        <span
+                          ><span class="how">Replaced</span
+                          ><b>Drop the company field from the sign-up form</b
+                          ><small
+                            >Decision of 24 Nov, with the insight it rested
+                            on</small
+                          ></span
+                        >
+                      </li>
+                      <li>
+                        <span class="box"></span>
+                        <span
+                          ><span class="how">Still to do</span
+                          ><b>Fix bounce handling on the mail server</b
+                          ><small
+                            >On the Board · Niels, doing, due Friday</small
+                          ></span
+                        >
+                      </li>
+                    </ul>
+                  </article>
+                </div>
+                <div>
+                  <article class="matter">
+                    <div class="holds">
+                      <span class="kind decision">Decision</span>
+                      <span>Holds since yesterday</span
+                      ><span style="margin-left: auto">Niels · #product</span>
+                    </div>
+                    <h4>Send the newsletter every two weeks</h4>
+                    <p>
+                      Weekly took a full day. From December it goes out every
+                      other Thursday.
+                    </p>
+                    <ul class="thread">
+                      <li>
+                        <span class="box"></span>
+                        <span
+                          ><span class="how">Still to do</span
+                          ><b>Move the schedule and tell subscribers</b
+                          ><small>On the Board · Jo, to do</small></span
+                        >
+                      </li>
+                    </ul>
+                  </article>
+                  <article class="matter">
+                    <div class="holds">
+                      <span class="kind decision">Decision</span>
+                      <span>Holds since 25 Nov</span
+                      ><span style="margin-left: auto">Recorded by Mira</span>
+                    </div>
+                    <h4>No discount codes before the January launch</h4>
+                    <p>
+                      Early sign-ups get the founder rate instead, which needs
+                      no code.
+                    </p>
+                    <div style="height: 10px"></div>
+                  </article>
+                  <article class="matter">
+                    <div class="holds">
+                      <span class="kind insight">Insight</span>
+                      <span>Holds since 21 Nov</span
+                      ><span style="margin-left: auto">Mira · #product</span>
+                    </div>
+                    <h4>Teams that invite a second person in week one stay</h4>
+                    <p>
+                      Of the twelve accounts that left in October, eleven never
+                      invited anyone.
+                    </p>
+                    <div style="height: 10px"></div>
+                  </article>
+                </div>
+              </div>
+            </div>
+            <span class="urlhint">team.example.com/studio/home/memory</span>
+          </main>
+        </div>
+      </div>
+      <dl class="supplied">
+        <dt>Stored today</dt>
+        <dd>what replaced what, and each entry's people, channel and time.</dd>
+        <dt>Needs adding</dt>
+        <dd>
+          a link between entries picked up from the same stretch of
+          conversation, and from a decision to the cards made with it. Grouping
+          separate conversations by subject is not part of this.
+        </dd>
+      </dl>
+    </section>
+
+    <section class="screen" id="record">
+      <div class="screen-caption">
+        <div>
+          <span class="option">Second view</span>
+          <h2>Recent, the same entries by date</h2>
+          <p class="replaces">
+            The list alone, as first drawn. Here it is the page's second view.
+          </p>
+        </div>
+        <ul>
+          <li>
+            Decisions and insights in one list, newest first, each with who said
+            it and where.
           </li>
           <li>
             What was overturned stays, struck through, and names what replaced
             it.
           </li>
           <li>
+            It answers what happened this week. It leaves you to work out what
+            holds now, and what belongs together.
+          </li>
+          <li>
             Nothing waits for approval. The channel was told when it was picked
             up, and Undo was there.
           </li>
-          <li>Record adds one by hand, as asking the brain in chat does.</li>
         </ul>
       </div>
       <div class="stage">
