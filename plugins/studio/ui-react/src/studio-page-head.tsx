@@ -100,6 +100,7 @@ export function StudioPageHead(props: {
           Boolean(props.action) && s.hasAction,
           s.documentInset,
           layout.head,
+          !props.titleEditor && s.phoneHidden,
         )}
         data-studio-page-head="true"
         data-has-status="false"
@@ -108,7 +109,7 @@ export function StudioPageHead(props: {
         {props.navigation ? (
           <nav
             aria-label="Collection navigation"
-            {...stylex.props(s.navigation)}
+            {...stylex.props(s.navigation, s.phoneHidden)}
           >
             {props.navigation}
           </nav>
@@ -119,7 +120,13 @@ export function StudioPageHead(props: {
           </h1>
         </div>
         {props.action ? (
-          <div className={editorClass("studio-page-head-action", s.action)}>
+          <div
+            className={editorClass(
+              "studio-page-head-action",
+              s.action,
+              s.phoneHidden,
+            )}
+          >
             {props.action}
           </div>
         ) : null}

@@ -161,7 +161,7 @@ export function StudioChrome(props: {
           "studio-chrome-brand",
           chrome.brand,
           typographyStyles.eyebrow,
-          bar?.back !== undefined && chrome.phoneGone,
+          bar?.back !== undefined && chrome.brandGone,
         )}
         href={studioPath}
         // On a phone only the mark shows, so the link names itself.
@@ -307,7 +307,7 @@ export function StudioChrome(props: {
                 "studio-chrome-identity",
                 chrome.identity,
                 // Under a page with a way back, the bar is the page's alone.
-                bar?.back !== undefined && chrome.phoneGone,
+                bar?.back !== undefined && chrome.identityGone,
               )}
               type="button"
               aria-label={`${displayName} account menu`}

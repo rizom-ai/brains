@@ -102,6 +102,27 @@ export function StudioEditorSaveBar(
           }
         />
       </div>
+      {presentation === "split" && (
+        // On a phone, Details is pulled up over the writing from here.
+        <Button
+          type="button"
+          variant="ghost"
+          className="studio-details-toggle"
+          xstyle={layout.detailsToggle}
+          aria-pressed={props.mobilePane === "details"}
+          onClick={() =>
+            props.setMobilePane(
+              props.mobilePane === "details"
+                ? props.bodyMode === "source"
+                  ? "write"
+                  : "preview"
+                : "details",
+            )
+          }
+        >
+          Details
+        </Button>
+      )}
       {props.ask && mode.kind === "edit" && props.model.canAssist && (
         <StudioAskToggle ask={props.ask} placement="bar" />
       )}

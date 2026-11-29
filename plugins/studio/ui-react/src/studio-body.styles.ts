@@ -5,6 +5,7 @@ type BodyStyle =
   | "toolbar"
   | "modes"
   | "inlineModes"
+  | "splitMode"
   | "metadata"
   | "panes"
   | "split"
@@ -22,9 +23,16 @@ export const bodyStyles: Record<BodyStyle, stylex.StyleXStyles> = stylex.create(
       borderBottom: "1px solid var(--console-rule-strong)",
       backgroundColor: "transparent",
       minHeight: 0,
-      "@media (max-width: 640px)": { minHeight: 44, padding: "7px 14px" },
+      "@media (max-width: 640px)": { minHeight: 44, padding: "7px 16px" },
     },
-    modes: { display: { default: null, "@media (max-width: 640px)": "none" } },
+    // On a phone the body switches between Source and Preview by its tabs.
+    modes: {
+      display: { default: null, "@media (max-width: 640px)": "inline-flex" },
+    },
+    // Side by side does not fit a phone.
+    splitMode: {
+      display: { default: null, "@media (max-width: 640px)": "none" },
+    },
     inlineModes: {
       display: { default: null, "@media (max-width: 640px)": "inline-flex" },
     },

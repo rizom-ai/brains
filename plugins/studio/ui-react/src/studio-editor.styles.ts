@@ -6,8 +6,6 @@ type EditorStyle =
   | "publication"
   | "propertiesHead"
   | "propertiesLabel"
-  | "mobileModes"
-  | "paneTrigger"
   | "pipeline";
 export const editorStyles: Record<EditorStyle, stylex.StyleXStyles> =
   stylex.create({
@@ -48,37 +46,6 @@ export const editorStyles: Record<EditorStyle, stylex.StyleXStyles> =
     propertiesLabel: {
       color: "var(--console-text-muted)",
       margin: 0,
-    },
-    mobileModes: {
-      display: "none",
-      "@media (max-width: 640px)": {
-        display: "flex",
-        gridColumn: "1 / -1",
-        gridRow: "2",
-        alignItems: "center",
-        justifyContent: "space-between",
-        padding: "0 16px",
-        borderBottomWidth: "1px",
-        borderBottomStyle: "solid",
-        borderBottomColor: "var(--console-rule)",
-        backgroundColor: "var(--console-card-soft)",
-      },
-    },
-    paneTrigger: {
-      display: "inline-flex",
-      alignItems: "center",
-      gap: "7px",
-      minHeight: "44px",
-      padding: 0,
-      borderWidth: 0,
-      backgroundColor: "transparent",
-      color:
-        "color-mix(in srgb, var(--console-text-muted) 70%, var(--console-text))",
-      cursor: "pointer",
-      ":focus-visible": {
-        outline: "2px solid var(--console-accent)",
-        outlineOffset: "2px",
-      },
     },
     pipeline: {
       "--console-bg": "var(--console-text)",

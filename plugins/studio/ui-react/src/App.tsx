@@ -228,8 +228,10 @@ export function App(): ReactElement {
   }, [creating]);
   const [mobilePane, setMobilePane] = useState<MobileEditorPane>("details");
   const preferredMobilePane = useRef<MobileEditorPane | null>(null);
+  // The next entry opens on the writing as it was last read; Details is a
+  // sheet pulled up when needed, never where an entry opens.
   const selectMobilePane = useCallback((pane: MobileEditorPane): void => {
-    preferredMobilePane.current = pane;
+    if (pane !== "details") preferredMobilePane.current = pane;
     setMobilePane(pane);
   }, []);
   const queryClient = useQueryClient();

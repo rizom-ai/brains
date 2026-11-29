@@ -126,7 +126,9 @@ describe("compiled editor surface contracts", () => {
   it("ships native pane state and safe-area rules", () => {
     expect(compiledStyles).toMatch(/@media\s*\(max-width:\s*900px\)/);
     expect(compiledStyles).toMatch(/@media\s*\(max-width:\s*640px\)/);
-    expect(compiledStyles).toContain("[data-mobile-pane=details]");
+    // On a phone the writing panes hide Details; Details is a sheet over them.
+    expect(compiledStyles).toContain("[data-mobile-pane=write]");
+    expect(compiledStyles).toContain("[data-mobile-pane=preview]");
     expect(compiledStyles).toContain("[data-mobile-pane=write]");
     expect(compiledStyles).toContain("[data-mobile-pane=preview]");
     expect(compiledStyles).toContain("env(safe-area-inset-bottom)");
@@ -1574,7 +1576,10 @@ describe("capability-aware Studio controls", () => {
     expect(compiledStyles).not.toMatch(
       /\.studio-editor-head-save \{[^}]*display: none/,
     );
-    expect(edit).toContain('aria-label="Editor view"');
+    // A phone switches Source and Preview by the body's tabs, and pulls
+    // Details up from the bar, rather than choosing panes from a menu.
+    expect(edit).not.toContain('aria-label="Editor view"');
+    expect(edit).toContain("studio-details-toggle");
     expect(edit).not.toContain('class="studio-mobile-mode"');
   });
 

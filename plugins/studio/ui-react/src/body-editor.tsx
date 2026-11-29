@@ -267,6 +267,7 @@ export function BodyEditor(props: {
             ).map((candidate) => (
               <TabsTrigger
                 key={candidate}
+                {...(candidate === "split" ? stylex.props(s.splitMode) : {})}
                 value={candidate}
                 id={`${panelId}-${candidate}`}
                 aria-controls={panelId}

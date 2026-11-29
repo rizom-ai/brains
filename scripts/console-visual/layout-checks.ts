@@ -291,6 +291,8 @@ function pageHeadingInsets(): void {
     "[data-studio-editor], [data-studio-library], .studio-workspace-frame, .studio-chat-workspace, .account-shell",
   );
   if (!head || !frame) return;
+  // A head with nothing left on a phone (a singleton) is not drawn there.
+  if (getComputedStyle(head).display === "none") return;
   // On a phone the top bar names the page; its head keeps only what is left.
   if (innerWidth <= 640 && head.hasAttribute("data-studio-head-barred")) {
     const named = document.querySelector(".studio-chrome-page");
@@ -327,8 +329,9 @@ function pageHeadingInsets(): void {
     getComputedStyle(title).fontWeight !== "600"
   )
     throw new Error("Page heading display scale diverged");
+  // On a phone the action is in the top bar; the head keeps none to place.
   const action = head.querySelector(".studio-page-head-action");
-  if (action) {
+  if (action && getComputedStyle(action).display !== "none") {
     const control = action.getBoundingClientRect();
     const heading = title.getBoundingClientRect();
     if (
@@ -617,8 +620,15 @@ async function checkStudioEditorLayout(
     )
       throw new Error("Stacked body modes must remain available on phones");
   } else {
-    const modes = await elementDisplay(page, ".studio-mobile-tabs");
-    if (width <= 640 !== (modes !== "none"))
+    // Source and Preview are the body's own tabs at every width; on a phone
+    // the bottom bar pulls Details up over the writing.
+    const modes = await elementDisplay(page, '[aria-label="Editor body view"]');
+    const details = await elementDisplay(page, ".studio-details-toggle");
+    if (
+      modes === "none" ||
+      modes === "missing" ||
+      width <= 640 !== (details !== "none" && details !== "missing")
+    )
       throw new Error(`Studio responsive mode mismatch at ${width}px`);
   }
   if (width <= 900) {

@@ -8,7 +8,10 @@ type ContentStyle =
   | "disclosure"
   | "summary"
   | "summaryDescription"
-  | "disclosedFields";
+  | "disclosedFields"
+  | "sheetHead"
+  | "sheetTitle"
+  | "sheetDone";
 export const editorContentStyles: Record<ContentStyle, stylex.StyleXStyles> =
   stylex.create({
     editor: {
@@ -84,5 +87,40 @@ export const editorContentStyles: Record<ContentStyle, stylex.StyleXStyles> =
         outline: "2px solid var(--console-accent)",
         outlineOffset: 2,
       },
+    },
+    // The sheet's head stays at its top while its fields scroll.
+    sheetHead: {
+      position: "sticky",
+      top: 0,
+      zIndex: 1,
+      // Only a phone pulls Details up as a sheet; beside a document it is not.
+      display: { default: "none", "@media (max-width: 640px)": "flex" },
+      alignItems: "center",
+      justifyContent: "space-between",
+      minHeight: 52,
+      marginBottom: 8,
+      backgroundColor: "inherit",
+      borderBottomWidth: 1,
+      borderBottomStyle: "solid",
+      borderBottomColor: "var(--console-rule)",
+    },
+    sheetTitle: {
+      margin: 0,
+      fontFamily: "var(--console-ui)",
+      fontSize: 16,
+      fontWeight: 600,
+      color: "var(--console-text)",
+    },
+    sheetDone: {
+      minHeight: 44,
+      minWidth: 44,
+      paddingInline: 12,
+      borderWidth: 0,
+      backgroundColor: "transparent",
+      color: "var(--console-accent-text)",
+      fontFamily: "var(--console-ui)",
+      fontSize: 15,
+      fontWeight: 600,
+      cursor: "pointer",
     },
   });
