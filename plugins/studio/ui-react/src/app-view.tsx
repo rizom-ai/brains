@@ -30,6 +30,7 @@ import {
 } from "./studio-navigation.styles";
 
 import type { MobileEditorPane, StudioAppViewProps } from "./app-view-props";
+import { STUDIO_MEDIA_PAGES } from "./grouping-url-query";
 import { deriveStudioAppModel, workspaceRailBadges } from "./studio-app-model";
 
 import { StudioEditorPane } from "./studio-editor-pane";
@@ -191,8 +192,8 @@ export function StudioAppView(props: StudioAppViewProps): ReactElement {
       data-view={
         props.groupingView
           ? "grouping"
-          : props.imagesView
-            ? "images"
+          : props.mediaView
+            ? (props.media?.active ?? "images")
             : activeWorkspaceId
               ? "workspace"
               : editing
@@ -204,7 +205,8 @@ export function StudioAppView(props: StudioAppViewProps): ReactElement {
         pageTitle={editing ? model.editorHead.title : undefined}
         contextLabel={
           props.groupReturnLabel ??
-          (props.images?.active ? "Images" : undefined) ??
+          STUDIO_MEDIA_PAGES.find((page) => page.key === props.media?.active)
+            ?.label ??
           props.groupings?.items.find(
             (grouping) => grouping.key === props.groupings?.active,
           )?.label ??
@@ -212,11 +214,11 @@ export function StudioAppView(props: StudioAppViewProps): ReactElement {
         }
         navigation={{
           groupings: props.groupings,
-          images: props.images,
+          media: props.media,
           types,
           workspaces,
           activeEntityType:
-            activeWorkspaceId || props.groupings?.active || props.images?.active
+            activeWorkspaceId || props.groupings?.active || props.media?.active
               ? null
               : entityType,
           activeWorkspaceId,
@@ -241,12 +243,12 @@ export function StudioAppView(props: StudioAppViewProps): ReactElement {
             renderMode="desktop"
             focus={editing}
             groupings={props.groupings}
-            images={props.images}
+            media={props.media}
             types={types}
             active={
               activeWorkspaceId ||
               props.groupings?.active ||
-              props.images?.active
+              props.media?.active
                 ? null
                 : entityType
             }
@@ -258,7 +260,7 @@ export function StudioAppView(props: StudioAppViewProps): ReactElement {
           />
         </aside>
         {props.groupingView ??
-          props.imagesView ??
+          props.mediaView ??
           props.homeView ??
           (activeWorkspaceId ? (
             <StudioWorkspacePane {...props} model={model} />

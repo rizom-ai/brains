@@ -8,10 +8,7 @@ import type {
 } from "@brains/sdk/internal/service-runtime";
 import type { EntityIdPath } from "@brains/sdk/internal/entity-runtime";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
-import type {
-  GroupingNavigation,
-  ImagesNavigation,
-} from "./grouping-url-query";
+import type { GroupingNavigation, MediaNavigation } from "./grouping-url-query";
 import type {
   AgentTarget,
   StudioWorkspaceInfo,
@@ -39,9 +36,9 @@ export type MobileEditorPane = "details" | "write" | "preview";
 export interface StudioAppViewProps {
   groupings?: GroupingNavigation | undefined;
   groupingView?: ReactNode;
-  /** The Images page and its place in navigation. */
-  images?: ImagesNavigation | undefined;
-  imagesView?: ReactNode;
+  /** The media pages and their place in navigation. */
+  media?: MediaNavigation | undefined;
+  mediaView?: ReactNode;
   /** Home, drawn by the host in place of a workspace's declarative view. */
   homeView?: ReactNode;
   groupReturnLabel?: string | undefined;

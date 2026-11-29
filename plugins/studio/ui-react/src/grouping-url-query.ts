@@ -8,16 +8,36 @@ export interface GroupingNavigation {
   onSelect: (key: string) => void;
 }
 
-/** The Images page, listed with the Library. */
-export interface ImagesNavigation {
-  active: boolean;
-  onSelect: () => void;
+/** A page for one kind of stored file, listed with the Library. */
+export type StudioMediaPage = "images" | "documents";
+
+export const STUDIO_MEDIA_PAGES: ReadonlyArray<{
+  key: StudioMediaPage;
+  label: string;
+  path: (basePath: string) => string;
+}> = [
+  { key: "images", label: "Images", path: studioImagesPath },
+  {
+    key: "documents",
+    label: "Documents",
+    path: (basePath) => studioDocumentsPath(basePath),
+  },
+];
+
+/** The media pages and which one is open. */
+export interface MediaNavigation {
+  active: StudioMediaPage | null;
+  onSelect: (page: StudioMediaPage) => void;
 }
 import {
   studioGroupingQuerySchema,
   type StudioGroupingQuery,
 } from "../../src/grouping-query";
-import { parseStudioPath } from "../../src/studio-paths";
+import {
+  parseStudioPath,
+  studioDocumentsPath,
+  studioImagesPath,
+} from "../../src/studio-paths";
 
 export function groupingQuery(search: string): StudioGroupingQuery {
   const parsed = studioGroupingQuerySchema.safeParse(

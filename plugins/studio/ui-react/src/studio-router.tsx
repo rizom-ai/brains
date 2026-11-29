@@ -127,10 +127,15 @@ export function createStudioRouter(
             getParentRoute: () => rootRoute,
             path: "images",
           });
+          const documentsRoute = createRoute({
+            getParentRoute: () => rootRoute,
+            path: "documents",
+          });
           return rootRoute.addChildren([
             indexRoute,
             groupingRoute,
             imagesRoute,
+            documentsRoute,
             collectionRoute,
             entityRoute,
             workspaceRoute,
@@ -166,11 +171,16 @@ export function createStudioRouter(
             getParentRoute: () => studioRoute,
             path: "images",
           });
+          const documentsRoute = createRoute({
+            getParentRoute: () => studioRoute,
+            path: "documents",
+          });
           return rootRoute.addChildren([
             studioRoute.addChildren([
               indexRoute,
               groupingRoute,
               imagesRoute,
+              documentsRoute,
               collectionRoute,
               entityRoute,
               workspaceRoute,

@@ -512,6 +512,7 @@ describe("what a create route is given", () => {
       create: {
         fromUpload: {
           mediaTypes: ["text/markdown", "text/plain"],
+          maxBytes: 2_000_000,
           resolve: async ({ input }) =>
             input.from?.kind === "upload"
               ? {
@@ -531,6 +532,8 @@ describe("what a create route is given", () => {
         .getEntityRegistry()
         .getUploadSaveHandler("text/markdown");
       expect(registration?.entityType).toBe("memo");
+      // The type's own size limit goes with the claim.
+      expect(registration?.maxBytes).toBe(2_000_000);
       expect(
         harness.getEntityRegistry().getUploadSaveHandler("image/png"),
       ).toBeUndefined();

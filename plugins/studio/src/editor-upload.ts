@@ -10,7 +10,22 @@ import { jsonResponse } from "./editor-response";
 import type { StudioContext } from "./studio-context";
 
 const UPLOAD_FORM_FIELD = "file";
-const UPLOAD_MAX_BYTES = 10 * 1024 * 1024;
+const MB = 1024 * 1024;
+/** What a type takes unless it names its own limit. */
+const UPLOAD_DEFAULT_MAX_BYTES = 10 * MB;
+/** The most Studio takes for any type; a type's own limit stays under it. */
+const UPLOAD_CEILING_BYTES = 25 * MB;
+/** Room for the form's boundaries and headers around the file. */
+const MULTIPART_ALLOWANCE_BYTES = 64 * 1024;
+
+function tooLarge(limitBytes: number): Response {
+  return jsonResponse(
+    {
+      error: `This file is too large: the limit is ${Math.floor(limitBytes / MB)} MB.`,
+    },
+    413,
+  );
+}
 
 export async function handleUpload(
   context: StudioContext,
@@ -20,8 +35,12 @@ export async function handleUpload(
   recordAuditEvent: EditorRouteOptions["recordAuditEvent"],
 ): Promise<Response> {
   const declaredSize = Number(request.headers.get("content-length"));
-  if (Number.isFinite(declaredSize) && declaredSize > UPLOAD_MAX_BYTES) {
-    return jsonResponse({ error: "Upload too large" }, 400);
+  // Refused before the body is read: no type takes more than the ceiling.
+  if (
+    Number.isFinite(declaredSize) &&
+    declaredSize > UPLOAD_CEILING_BYTES + MULTIPART_ALLOWANCE_BYTES
+  ) {
+    return tooLarge(UPLOAD_CEILING_BYTES);
   }
 
   let form: FormData;
@@ -35,9 +54,6 @@ export async function handleUpload(
   if (!(file instanceof File)) {
     return jsonResponse({ error: "Missing upload file" }, 400);
   }
-  if (file.size > UPLOAD_MAX_BYTES) {
-    return jsonResponse({ error: "Upload too large" }, 400);
-  }
 
   const registration = context.entities.getUploadSaveHandler(file.type);
   if (!registration) {
@@ -46,6 +62,11 @@ export async function handleUpload(
       415,
     );
   }
+  const limit = Math.min(
+    registration.maxBytes ?? UPLOAD_DEFAULT_MAX_BYTES,
+    UPLOAD_CEILING_BYTES,
+  );
+  if (file.size > limit) return tooLarge(limit);
   const actionError = requireEntityAction(
     context,
     registration.entityType,

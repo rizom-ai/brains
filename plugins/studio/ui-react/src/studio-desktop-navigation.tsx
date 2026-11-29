@@ -3,14 +3,14 @@ import type { ReactElement } from "react";
 import {
   studioCollectionPath,
   studioGroupingPath,
-  studioImagesPath,
 } from "../../src/studio-paths";
 import { isPlainLinkClick } from "./link-click";
 import { getStudioRouterBasePath, studioWorkspaceHref } from "./studio-router";
 import type { EntityTypeInfo, StudioWorkspaceInfo } from "./api";
-import type {
-  GroupingNavigation,
-  ImagesNavigation,
+import {
+  STUDIO_MEDIA_PAGES,
+  type GroupingNavigation,
+  type MediaNavigation,
 } from "./grouping-url-query";
 import type { StudioArea } from "./studio-areas";
 import {
@@ -137,7 +137,7 @@ export function DesktopNavigation(props: {
   active: string | null;
   onSelect: (entityType: string) => void;
   groupings?: GroupingNavigation | undefined;
-  images?: ImagesNavigation | undefined;
+  media?: MediaNavigation | undefined;
   activeWorkspace?: string | null | undefined;
   workspaceBadges?: Record<string, number> | undefined;
   onSelectWorkspace?: ((workspaceId: string) => void) | undefined;
@@ -245,17 +245,17 @@ export function DesktopNavigation(props: {
                 ))}
               </LeafGroup>
             ) : null}
-            {props.images ? (
+            {props.media ? (
               <LeafGroup label="Media">
-                {[
+                {STUDIO_MEDIA_PAGES.map((page) => (
                   <LeafLink
-                    key="images"
-                    label="Images"
-                    active={props.images.active}
-                    href={studioImagesPath(basePath)}
-                    onSelect={props.images.onSelect}
-                  />,
-                ]}
+                    key={page.key}
+                    label={page.label}
+                    active={props.media?.active === page.key}
+                    href={page.path(basePath)}
+                    onSelect={() => props.media?.onSelect(page.key)}
+                  />
+                ))}
               </LeafGroup>
             ) : null}
             {workspaceGroup("Pages", model.libraryWorkspaces)}

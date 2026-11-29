@@ -4,7 +4,7 @@ Last updated: 2026-11-29
 
 ## Status
 
-Proposed. Documents get the treatment images got in Studio, the brain keeps the EPUBs it makes, and it reads the documents people upload. Six phases, each shippable alone.
+Phase 1, the Documents page, is built; phases 2–6 are proposed. Documents get the treatment images got in Studio, the brain keeps the EPUBs it makes, and it reads the documents people upload. Six phases, each shippable alone.
 
 ## Why
 

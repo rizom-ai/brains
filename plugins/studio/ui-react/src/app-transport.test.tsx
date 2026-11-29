@@ -711,6 +711,71 @@ describe("Studio App transport", () => {
     );
   });
 
+  it("opens the brain's documents at their own address, on the one named", async () => {
+    const requests: string[] = [];
+    const api = new StudioApi({
+      basePath: "/studio",
+      fetch: async (input): Promise<Response> => {
+        const url = new URL(String(input), "http://brain.test");
+        requests.push(`${url.pathname}${url.search}`);
+        if (url.pathname.endsWith("/types"))
+          return Response.json({ types: [], workspaces: [] });
+        if (url.pathname.endsWith("/document-library"))
+          return Response.json({
+            total: 1,
+            documents: [
+              {
+                id: "field-report",
+                title: "Field report",
+                format: "PDF",
+                updated: "2026-07-01T00:00:00.000Z",
+              },
+            ],
+          });
+        if (url.pathname.endsWith("/document-details"))
+          return Response.json({
+            id: "field-report",
+            title: "Field report",
+            format: "PDF",
+            filename: "field-report.pdf",
+            updated: "2026-07-01T00:00:00.000Z",
+            contentHash: "hash",
+            usedIn: [],
+          });
+        return Response.json({ directorySync: false, git: null });
+      },
+    });
+    const history = createMemoryHistory({
+      // A link to the entry, as search, the palette and other pages make.
+      initialEntries: ["/studio/entities/document/field-report"],
+    });
+    const router = createStudioRouter("/studio", App, history);
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={createStudioQueryClient()}>
+          <StudioApiProvider api={api}>
+            <RouterProvider router={router} />
+          </StudioApiProvider>
+        </QueryClientProvider>,
+      ),
+    );
+    await waitFor(
+      () => document.querySelector("[data-studio-document-details]") !== null,
+    );
+    expect(history.location.pathname).toBe("/studio/documents");
+    expect(history.location.search).toBe("?id=field-report");
+    expect(
+      document.querySelector("[data-studio-documents] h1")?.textContent,
+    ).toBe("Documents");
+    expect(
+      document
+        .querySelector('[data-studio-document="field-report"]')
+        ?.getAttribute("aria-pressed"),
+    ).toBe("true");
+    // The document is never read as an editor entry.
+    expect(requests.some((entry) => entry.includes("/entities?"))).toBe(false);
+  });
+
   it("opens an entry ready to write in, with Preview beside it", async () => {
     const entity = {
       id: "field-notes",

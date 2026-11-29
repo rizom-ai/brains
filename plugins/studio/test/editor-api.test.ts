@@ -2853,3 +2853,399 @@ describe("studio image details", () => {
     expect(response.status).toBe(409);
   });
 });
+
+describe("studio documents", () => {
+  const pdf = Buffer.from("%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF\n");
+
+  const usePayloadSchema = z.object({
+    usedIn: z.array(z.object({ entityType: z.string(), id: z.string() })),
+  });
+
+  async function documentShell(): Promise<{
+    shell: MockShell;
+    plugin: StudioPlugin;
+    cookie: string;
+    ref: string;
+  }> {
+    const shell = createEditorTestShell();
+    shell.getEntityRegistry().registerEntityType(
+      "document",
+      baseEntitySchema,
+      new TestAdapter({
+        entityType: "document",
+        frontmatterSchema: z.object({}),
+        hasBody: false,
+      }),
+    );
+    const { ref } = await shell.getEntityService().stageAsset(pdf);
+    const store = async (
+      id: string,
+      updated: string,
+      metadata: Record<string, unknown>,
+      visibility: "public" | "private" = "public",
+    ): Promise<void> => {
+      await shell.getEntityService().createEntity({
+        entity: {
+          id,
+          entityType: "document",
+          content: ref,
+          metadata: { mimeType: "application/pdf", ...metadata },
+          visibility,
+          created: updated,
+          updated,
+        },
+      });
+    };
+    await store("field-report", "2026-07-01T00:00:00.000Z", {
+      title: "Field report",
+      filename: "field-report.pdf",
+      pageCount: 12,
+      sizeBytes: pdf.byteLength,
+    });
+    await store("harbor-deck-carousel", "2026-07-03T00:00:00.000Z", {
+      filename: "harbor-deck.pdf",
+      sourceEntityType: "post",
+      sourceEntityId: "hello-world",
+    });
+    await seedPost(shell);
+    const plugin = await registerPlugin(shell);
+    return { shell, plugin, cookie: await createSessionCookie(shell), ref };
+  }
+
+  it("serves the Documents page from the Studio shell", async () => {
+    const { plugin } = await documentShell();
+
+    expect(findRoute(plugin, "/studio/documents").handler).toBe(
+      findRoute(plugin, "/studio/images").handler,
+    );
+  });
+
+  it("lists the brain's documents, newest first, with their format and facts", async () => {
+    const { plugin, cookie } = await documentShell();
+
+    const response = await findRoute(
+      plugin,
+      "/studio/api/document-library",
+    ).handler(apiRequest("/studio/api/document-library?limit=10", { cookie }));
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      total: 2,
+      documents: [
+        {
+          id: "harbor-deck-carousel",
+          title: "harbor-deck.pdf",
+          format: "PDF",
+          updated: "2026-07-03T00:00:00.000Z",
+        },
+        {
+          id: "field-report",
+          title: "Field report",
+          format: "PDF",
+          pageCount: 12,
+          sizeBytes: pdf.byteLength,
+          updated: "2026-07-01T00:00:00.000Z",
+        },
+      ],
+    });
+  });
+
+  it("requires an auth session to list documents", async () => {
+    const { plugin } = await documentShell();
+
+    const response = await findRoute(
+      plugin,
+      "/studio/api/document-library",
+    ).handler(apiRequest("/studio/api/document-library"));
+
+    expect(response.status).toBe(401);
+  });
+
+  it("streams a document's file to view in the browser", async () => {
+    const { plugin, cookie } = await documentShell();
+
+    const response = await findRoute(plugin, "/studio/api/document").handler(
+      apiRequest("/studio/api/document?id=field-report", { cookie }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Content-Type")).toBe("application/pdf");
+    expect(response.headers.get("Content-Disposition")).toStartWith(
+      'inline; filename="field-report.pdf"',
+    );
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(Buffer.from(await response.arrayBuffer())).toEqual(pdf);
+  });
+
+  it("serves a document as a download under its filename", async () => {
+    const { plugin, cookie } = await documentShell();
+
+    const response = await findRoute(plugin, "/studio/api/document").handler(
+      apiRequest("/studio/api/document?id=field-report&download=1", {
+        cookie,
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Content-Disposition")).toStartWith(
+      'attachment; filename="field-report.pdf"',
+    );
+  });
+
+  it("answers 404 for a document that is not there", async () => {
+    const { plugin, cookie } = await documentShell();
+
+    const response = await findRoute(plugin, "/studio/api/document").handler(
+      apiRequest("/studio/api/document?id=missing", { cookie }),
+    );
+
+    expect(response.status).toBe(404);
+  });
+
+  it("reads a document's title, facts and version", async () => {
+    const { plugin, cookie } = await documentShell();
+
+    const response = await findRoute(
+      plugin,
+      "/studio/api/document-details",
+    ).handler(
+      apiRequest("/studio/api/document-details?id=field-report", { cookie }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      id: "field-report",
+      title: "Field report",
+      format: "PDF",
+      filename: "field-report.pdf",
+      pageCount: 12,
+      sizeBytes: pdf.byteLength,
+      updated: "2026-07-01T00:00:00.000Z",
+      contentHash: expect.any(String),
+      usedIn: [],
+    });
+  });
+
+  it("names the posts that attach a document", async () => {
+    const { shell, plugin, cookie } = await documentShell();
+    const write = async (
+      id: string,
+      frontmatter: string,
+      body: string,
+    ): Promise<void> => {
+      await shell.getEntityService().createEntity({
+        entity: {
+          id,
+          entityType: "post",
+          content: `---\ntitle: ${id}\n${frontmatter}---\n\n${body}\n`,
+          metadata: { title: id },
+          visibility: "public",
+          created: "2026-07-01T00:00:00.000Z",
+          updated: "2026-07-01T00:00:00.000Z",
+        },
+      });
+    };
+    await write("launch-post", "documentIds:\n  - field-report\n", "Launch.");
+    // A mention in prose is not an attachment.
+    await write("aside", "", "See field-report for the numbers.");
+
+    const response = await findRoute(
+      plugin,
+      "/studio/api/document-details",
+    ).handler(
+      apiRequest("/studio/api/document-details?id=field-report", { cookie }),
+    );
+    const { usedIn } = usePayloadSchema.parse(await response.json());
+
+    expect(usedIn.map((use) => `${use.entityType}/${use.id}`)).toEqual([
+      "post/launch-post",
+    ]);
+  });
+
+  it("names the entry a rendered document was made from", async () => {
+    const { plugin, cookie } = await documentShell();
+
+    const response = await findRoute(
+      plugin,
+      "/studio/api/document-details",
+    ).handler(
+      apiRequest("/studio/api/document-details?id=harbor-deck-carousel", {
+        cookie,
+      }),
+    );
+
+    expect(await response.json()).toMatchObject({
+      madeFrom: { entityType: "post", id: "hello-world", title: "Hello World" },
+    });
+  });
+
+  it("saves a document's title, keeping the file and its facts", async () => {
+    const { shell, plugin, cookie, ref } = await documentShell();
+    const read = await findRoute(
+      plugin,
+      "/studio/api/document-details",
+    ).handler(
+      apiRequest("/studio/api/document-details?id=field-report", { cookie }),
+    );
+    const { contentHash } = z
+      .object({ contentHash: z.string() })
+      .parse(await read.json());
+
+    const response = await findRoute(
+      plugin,
+      "/studio/api/document-details",
+      "PUT",
+    ).handler(
+      apiRequest("/studio/api/document-details", {
+        cookie,
+        method: "PUT",
+        body: {
+          id: "field-report",
+          title: "Field report, spring",
+          baseContentHash: contentHash,
+        },
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    const stored = await shell.getEntityService().getEntityRaw({
+      entityType: "document",
+      id: "field-report",
+      visibilityScope: "restricted",
+      source: true,
+    });
+    expect(stored?.content).toBe(ref);
+    expect(stored?.metadata).toMatchObject({
+      title: "Field report, spring",
+      filename: "field-report.pdf",
+      pageCount: 12,
+      mimeType: "application/pdf",
+    });
+  });
+
+  it("refuses a save made against an older version of the document", async () => {
+    const { plugin, cookie } = await documentShell();
+
+    const response = await findRoute(
+      plugin,
+      "/studio/api/document-details",
+      "PUT",
+    ).handler(
+      apiRequest("/studio/api/document-details", {
+        cookie,
+        method: "PUT",
+        body: { id: "field-report", title: "Other", baseContentHash: "stale" },
+      }),
+    );
+
+    expect(response.status).toBe(409);
+  });
+});
+
+describe("studio upload limits", () => {
+  const MB = 1024 * 1024;
+  const fileOf = (bytes: number, type: string, name: string): File =>
+    new File([new Uint8Array(bytes)], name, { type });
+
+  async function limitShell(): Promise<{
+    plugin: StudioPlugin;
+    cookie: string;
+    stored: string[];
+  }> {
+    const shell = createEditorTestShell();
+    const cookie = await createSessionCookie(shell);
+    const stored: string[] = [];
+    const handler =
+      (entityType: string) =>
+      async (): Promise<{
+        success: true;
+        data: { entityId: string; status: "created" };
+      }> => {
+        stored.push(entityType);
+        return { success: true, data: { entityId: "new", status: "created" } };
+      };
+    shell.getEntityRegistry().registerUploadSaveHandler({
+      entityType: "image",
+      mediaTypes: ["image/*"],
+      handler: handler("image"),
+    });
+    shell.getEntityRegistry().registerUploadSaveHandler({
+      entityType: "document",
+      mediaTypes: ["application/pdf"],
+      maxBytes: 25 * MB,
+      handler: handler("document"),
+    });
+    return { plugin: await registerPlugin(shell), cookie, stored };
+  }
+
+  const upload = async (
+    plugin: StudioPlugin,
+    cookie: string,
+    file: File,
+  ): Promise<Response> =>
+    findRoute(plugin, "/studio/api/upload", "POST").handler(
+      uploadRequest({ cookie, file }),
+    );
+
+  it("takes a file up to its type's own limit", async () => {
+    const { plugin, cookie, stored } = await limitShell();
+
+    const response = await upload(
+      plugin,
+      cookie,
+      fileOf(12 * MB, "application/pdf", "report.pdf"),
+    );
+
+    expect(response.status).toBe(201);
+    expect(stored).toEqual(["document"]);
+  });
+
+  it("refuses a file over its type's limit with 413 and the limit", async () => {
+    const { plugin, cookie, stored } = await limitShell();
+
+    const response = await upload(
+      plugin,
+      cookie,
+      fileOf(12 * MB, "image/png", "photo.png"),
+    );
+
+    expect(response.status).toBe(413);
+    expect(await response.json()).toEqual({
+      error: "This file is too large: the limit is 10 MB.",
+    });
+    expect(stored).toEqual([]);
+  });
+
+  it("refuses a request over the largest limit before reading it", async () => {
+    const { plugin, cookie, stored } = await limitShell();
+    const request = uploadRequest({
+      cookie,
+      file: fileOf(1, "application/pdf", "report.pdf"),
+    });
+    request.headers.set("Content-Length", String(40 * MB));
+
+    const response = await findRoute(
+      plugin,
+      "/studio/api/upload",
+      "POST",
+    ).handler(request);
+
+    expect(response.status).toBe(413);
+    expect(await response.json()).toEqual({
+      error: "This file is too large: the limit is 25 MB.",
+    });
+    expect(stored).toEqual([]);
+  });
+
+  it("says what is accepted when no type takes the file", async () => {
+    const { plugin, cookie } = await limitShell();
+
+    const response = await upload(
+      plugin,
+      cookie,
+      fileOf(8, "application/zip", "bundle.zip"),
+    );
+
+    expect(response.status).toBe(415);
+  });
+});

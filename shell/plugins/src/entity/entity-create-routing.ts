@@ -240,6 +240,7 @@ export class EntityCreateRouter {
       context.entities.registerUploadSaveHandler({
         entityType: this.entityType,
         mediaTypes: [...mediaTypes],
+        maxBytes: routing.fromUpload?.maxBytes,
         handler: createUploadSaveHandler(
           this.entityType,
           interceptCreate,

@@ -1,9 +1,10 @@
 /** @jsxImportSource react */
 import type { ReactElement } from "react";
 import type { EntityTypeInfo, StudioWorkspaceInfo } from "./api";
-import type {
-  GroupingNavigation,
-  ImagesNavigation,
+import {
+  STUDIO_MEDIA_PAGES,
+  type GroupingNavigation,
+  type MediaNavigation,
 } from "./grouping-url-query";
 import { phoneTabs, type PhoneTabGroup } from "./phone-tabs";
 import { StudioTabBar } from "./studio-tab-bar";
@@ -21,18 +22,17 @@ import type { NavigationModel } from "./studio-navigation-model";
 import {
   studioCollectionPath,
   studioGroupingPath,
-  studioImagesPath,
 } from "../../src/studio-paths";
 import { getStudioRouterBasePath, studioWorkspaceHref } from "./studio-router";
 
-const MOBILE_IMAGES_VALUE = "page:images";
+const MOBILE_MEDIA_PREFIX = "page:";
 
 export interface MobileNavigationProps {
   types: EntityTypeInfo[];
   active: string | null;
   onSelect: (entityType: string) => void;
   groupings?: GroupingNavigation | undefined;
-  images?: ImagesNavigation | undefined;
+  media?: MediaNavigation | undefined;
   activeWorkspace?: string | null | undefined;
   workspaceBadges?: Record<string, number> | undefined;
   onSelectWorkspace?: ((workspaceId: string) => void) | undefined;
@@ -103,14 +103,12 @@ export function MobileNavigation(props: MobileNavigationProps): ReactElement {
           href: studioGroupingPath(basePath, grouping.key),
           label: grouping.label,
         })),
-        ...(props.images
-          ? [
-              {
-                value: MOBILE_IMAGES_VALUE,
-                href: studioImagesPath(basePath),
-                label: "Images",
-              },
-            ]
+        ...(props.media
+          ? STUDIO_MEDIA_PAGES.map((page) => ({
+              value: `${MOBILE_MEDIA_PREFIX}${page.key}`,
+              href: page.path(basePath),
+              label: page.label,
+            }))
           : []),
         ...libraryWorkspaces.map(mobileWorkspaceOption),
         // Types with nothing in them yet come last.
@@ -141,8 +139,8 @@ export function MobileNavigation(props: MobileNavigationProps): ReactElement {
       ],
     },
   ].filter((group) => group.options.length > 0);
-  const activeMobileView = props.images?.active
-    ? MOBILE_IMAGES_VALUE
+  const activeMobileView = props.media?.active
+    ? `${MOBILE_MEDIA_PREFIX}${props.media.active}`
     : props.groupings?.active
       ? `${MOBILE_GROUPING_PREFIX}${props.groupings.active}`
       : props.active
@@ -151,8 +149,11 @@ export function MobileNavigation(props: MobileNavigationProps): ReactElement {
           ? `${MOBILE_WORKSPACE_PREFIX}${props.activeWorkspace}`
           : "";
   const selectMobileView = (value: string): void => {
-    if (value === MOBILE_IMAGES_VALUE) {
-      props.images?.onSelect();
+    const mediaPage = STUDIO_MEDIA_PAGES.find(
+      (page) => value === `${MOBILE_MEDIA_PREFIX}${page.key}`,
+    );
+    if (mediaPage) {
+      props.media?.onSelect(mediaPage.key);
       return;
     }
     const selection = studioMobileSelection(value);

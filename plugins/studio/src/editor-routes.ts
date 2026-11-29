@@ -60,6 +60,12 @@ import {
 import { handleResolveConflict } from "./editor-conflicts";
 import { handleUpload } from "./editor-upload";
 import {
+  handleGetDocumentDetails,
+  handleGetDocumentFile,
+  handleListDocuments,
+  handleUpdateDocumentDetails,
+} from "./editor-document-details";
+import {
   handleGetImageDetails,
   handleListImages,
   handleUpdateImageDetails,
@@ -343,6 +349,12 @@ export function createEditorRoutes(
       handler: serveShell,
     },
     {
+      path: `${normalizedBase}/documents`,
+      method: "GET",
+      public: true,
+      handler: serveShell,
+    },
+    {
       path: `${normalizedBase}/workspaces`,
       match: "prefix",
       method: "GET",
@@ -504,6 +516,53 @@ export function createEditorRoutes(
         const requestDenied = requireSameOriginJson(request);
         if (requestDenied) return requestDenied;
         return handleUpdateImageDetails(
+          getContext(),
+          request,
+          access,
+          options.recordAuditEvent,
+        );
+      },
+    },
+    {
+      path: apiPath("document"),
+      method: "GET",
+      public: true,
+      handler: async (request): Promise<Response> => {
+        const access = await requireTrustedAccess(request);
+        if (access instanceof Response) return access;
+        return handleGetDocumentFile(getContext(), request, access);
+      },
+    },
+    {
+      path: apiPath("document-library"),
+      method: "GET",
+      public: true,
+      handler: async (request): Promise<Response> => {
+        const access = await requireTrustedAccess(request);
+        if (access instanceof Response) return access;
+        return handleListDocuments(getContext(), request, access);
+      },
+    },
+    {
+      path: apiPath("document-details"),
+      method: "GET",
+      public: true,
+      handler: async (request): Promise<Response> => {
+        const access = await requireTrustedAccess(request);
+        if (access instanceof Response) return access;
+        return handleGetDocumentDetails(getContext(), request, access);
+      },
+    },
+    {
+      path: apiPath("document-details"),
+      method: "PUT",
+      public: true,
+      handler: async (request): Promise<Response> => {
+        const access = await requireTrustedAccess(request);
+        if (access instanceof Response) return access;
+        const requestDenied = requireSameOriginJson(request);
+        if (requestDenied) return requestDenied;
+        return handleUpdateDocumentDetails(
           getContext(),
           request,
           access,

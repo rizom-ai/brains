@@ -138,6 +138,30 @@ function apiRouteRequests(): RouteRequest[] {
         }),
     },
     {
+      routePath: "/studio/api/document",
+      request: (cookie) =>
+        request("/studio/api/document?id=example", { cookie }),
+    },
+    {
+      routePath: "/studio/api/document-library",
+      request: (cookie) => request("/studio/api/document-library", { cookie }),
+    },
+    {
+      routePath: "/studio/api/document-details",
+      request: (cookie) =>
+        request("/studio/api/document-details?id=example", { cookie }),
+    },
+    {
+      routePath: "/studio/api/document-details",
+      method: "PUT",
+      request: (cookie) =>
+        request("/studio/api/document-details", {
+          cookie,
+          method: "PUT",
+          body: {},
+        }),
+    },
+    {
       routePath: "/studio/api/destination",
       method: "POST",
       request: (cookie) =>

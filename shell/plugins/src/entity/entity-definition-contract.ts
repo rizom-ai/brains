@@ -1239,7 +1239,8 @@ export type AnyEntityJobDeclaration =
  *
  * - `fromPrompt`: described in words.
  * - `fromUpload`: an uploaded file. `mediaTypes` also claims those uploads
- *   from the upload endpoint, through the same route.
+ *   from the upload endpoint, through the same route; `maxBytes` is the
+ *   largest file the type takes there.
  * - `fromAttachment`: another entity's attachment, such as a rendered PDF.
  * - `fromContent`: the content itself, pasted or taken from a message.
  */
@@ -1250,6 +1251,7 @@ export interface EntityCreateRouting<
   readonly fromUpload?:
     | (EntityCreateRoute<TMetadataSchema> & {
         readonly mediaTypes?: readonly string[] | undefined;
+        readonly maxBytes?: number | undefined;
       })
     | undefined;
   readonly fromAttachment?: EntityCreateRoute<TMetadataSchema> | undefined;

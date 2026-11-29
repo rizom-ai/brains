@@ -29,7 +29,7 @@ export interface DeclarativeWorkspaceActionInput {
   action: RuntimeOperatorActionControl;
 }
 
-export interface UploadImageResult {
+export interface UploadFileResult {
   entityId: string;
   jobId?: string;
 }
@@ -61,7 +61,18 @@ export function runDeclarativeWorkspaceAction(
 export function uploadImage(
   api: StudioApi,
   file: File,
-): Promise<UploadImageResult> {
+): Promise<UploadFileResult> {
+  return api.uploadFile(file);
+}
+
+/** Upload a file to the Documents page; anything but a PDF is turned away. */
+export async function uploadDocument(
+  api: StudioApi,
+  file: File,
+): Promise<UploadFileResult> {
+  // The upload route would file another type under its own page.
+  if (file.type !== "application/pdf")
+    throw new Error("Documents takes PDF files.");
   return api.uploadFile(file);
 }
 
