@@ -126,6 +126,21 @@ When the drive is opened directly as a vault, Obsidian keeps its settings, open 
 
 With the plugin, `.obsidian` is the local vault's own folder and is not synced. The plugin stores its app password and sync record in its `data.json` there, unencrypted like any plugin's settings; revoke the app password in **Account → Drive** if a device is lost.
 
+## A folder on disk: `brain vault`
+
+`brain vault` keeps a plain folder in step with the brain, for any editor, with the same engine as the Obsidian plugin and the same layout (see What it syncs). For now it syncs once and exits:
+
+```sh
+brain vault ~/brain --address yourbrain.example --once
+```
+
+- Name the brain the first time; once a sync with it worked, the folder keeps it, and later runs need only `brain vault ~/brain --once`. A folder syncs with one brain.
+- The first sync shows what it will download, send up and replace, and starts on a yes. `--yes` says yes without asking.
+- The app password comes from `BRAIN_VAULT_USERNAME` and `BRAIN_VAULT_PASSWORD`, or is asked for on a terminal and kept in `~/.config/rizom-brain/credentials.json`, readable by you only. Create it in **Account → Drive** with "may save changes".
+- The folder's sync record is in `.rizom-brain/` inside it. When that record cannot be read, `brain vault` stops and says so rather than guessing the brain. A file deleted because the brain deleted it goes to `.rizom-brain/trash/`. Files gone from the folder are deleted in the brain only after you confirm on a terminal.
+- Hidden files and folders, such as `.git`, are never synced. A linked file or folder is followed: a new version is written where the link leads, and the link stays.
+- It exits with 0 when the folder is in step, 1 when the brain cannot be reached or the folder cannot be written, and 2 when something waits for you: an address, an app password, or a yes, including deletions waiting for one.
+
 ## Related docs
 
 - [Studio](./studio.md)
