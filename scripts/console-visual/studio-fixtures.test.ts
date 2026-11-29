@@ -37,6 +37,7 @@ describe("studioWorkspaces", () => {
       "content-pipeline:publishing",
       "action-board:board",
       "site-builder:site",
+      "analytics:traffic",
       "directory-sync:sync",
       "admin:administration",
       "studio:account",

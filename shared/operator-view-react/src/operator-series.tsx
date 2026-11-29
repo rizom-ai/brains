@@ -28,6 +28,9 @@ function reading(point: SeriesPoint, unit: string | undefined): string {
 export function SeriesBlock(props: { block: SeriesBlock }): ReactElement {
   const { label, unit, points } = props.block;
   const peak = Math.max(0, ...points.map((point) => point.value ?? 0));
+  // The first point to reach the peak is the one marked and named.
+  const busiest =
+    peak > 0 ? points.find((point) => point.value === peak) : undefined;
   const first = points[0];
   const last = points[points.length - 1];
   const width = points.length * COLUMN;
@@ -56,6 +59,7 @@ export function SeriesBlock(props: { block: SeriesBlock }): ReactElement {
               data-series-point={point.id}
               data-missing={point.value === null ? "true" : undefined}
               data-tone={point.tone}
+              data-series-peak={point === busiest ? "" : undefined}
             >
               <title>{reading(point, unit)}</title>
               {point.marker && (
@@ -85,7 +89,11 @@ export function SeriesBlock(props: { block: SeriesBlock }): ReactElement {
                 />
               ) : (
                 <rect
-                  {...stylex.props(s.bar, toneFill(point.tone))}
+                  {...stylex.props(
+                    s.bar,
+                    point === busiest && s.busiest,
+                    toneFill(point.tone),
+                  )}
                   x={x + (COLUMN - BAR) / 2}
                   y={chartHeight - height}
                   width={BAR}
@@ -99,9 +107,9 @@ export function SeriesBlock(props: { block: SeriesBlock }): ReactElement {
       <div {...stylex.props(s.axis)} data-series-axis="">
         <span>{first?.label}</span>
         <span {...stylex.props(s.peak)}>
-          {flat
+          {flat || !busiest
             ? `no ${unit ?? "values"}`
-            : `peak ${peak}${unit ? ` ${unit}` : ""}`}
+            : `Busiest: ${busiest.label}, ${peak}${unit ? ` ${unit}` : ""}`}
         </span>
         <span>{last?.label}</span>
       </div>

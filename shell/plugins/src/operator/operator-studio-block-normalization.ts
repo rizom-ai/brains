@@ -116,6 +116,7 @@ export function normalizeStudioBlock(
           id: block.id,
           empty: block.empty,
           ...(block.presentation ? { presentation: block.presentation } : {}),
+          ...(block.unit ? { unit: block.unit } : {}),
           ...(block.filter ? { filter: block.filter } : {}),
           items,
         },

@@ -162,6 +162,7 @@ export function safeParseRuntimeStudioOperatorView(
       ...(primaryAction.controls[0]
         ? { primaryAction: primaryAction.controls[0] }
         : {}),
+      ...(parsed.data.headQuery ? { headQuery: parsed.data.headQuery } : {}),
       blocks: Object.freeze(blocks),
     }),
   };

@@ -217,6 +217,10 @@ const listPresentationSchema = z.enum([
   "attention",
   "activity",
   "log",
+  // Counts as bars against the largest, rows still opening what they name.
+  "ranked",
+  // Short labels with their counts, side by side.
+  "chips",
 ]);
 const listBlockObjectSchema = z
   .object({
@@ -224,6 +228,8 @@ const listBlockObjectSchema = z
     id: identifierSchema,
     empty: shortTextSchema,
     presentation: listPresentationSchema.optional(),
+    /** What each count counts, written after it, such as "%". */
+    unit: labelSchema.optional(),
     filter: listFilterSchema.optional(),
     items: z.array(listItemSchema).max(MAX_LIST_ITEMS),
   })
@@ -807,6 +813,8 @@ const studioViewSourceSchema = z
       .max(6)
       .optional(),
     primaryAction: sourceActionControlSchema.optional(),
+    // One choice shown as a switch in the head, such as a period.
+    headQuery: queryControlSchema.optional(),
     blocks: z
       .array(
         z.union([

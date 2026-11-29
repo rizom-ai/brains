@@ -9,6 +9,7 @@ import { renderDashboardPageHtml } from "@brains/dashboard";
 import type { studioAssetManifestSchema } from "../../plugins/studio/src/ui-assets";
 import type { createAdministrationFixture } from "../fixtures/studio-administration";
 import type { createDeliveryViewFixtures } from "../fixtures/studio-delivery-views";
+import type { createTrafficViewFixture } from "../fixtures/studio-traffic-view";
 import type { createBoardFixture } from "../fixtures/studio-board";
 import type { createSyncViewFixture } from "../fixtures/studio-sync-view";
 import { systemFixtures } from "../fixtures/studio-system";
@@ -58,6 +59,7 @@ export interface FixtureRouteContext {
   administration: Awaited<ReturnType<typeof createAdministrationFixture>>;
   workViews: Awaited<ReturnType<typeof createWorkViewFixtures>>;
   deliveryViews: Awaited<ReturnType<typeof createDeliveryViewFixtures>>;
+  traffic: Awaited<ReturnType<typeof createTrafficViewFixture>>;
   syncView: Awaited<ReturnType<typeof createSyncViewFixture>>;
   board: Awaited<ReturnType<typeof createBoardFixture>>;
 }
@@ -413,6 +415,10 @@ export function createFixtureRoutes(
       (url): Promise<unknown> => context.board(workspaceQuery(url)),
     ],
     ["site-builder:site", (): Promise<unknown> => context.deliveryViews.site()],
+    [
+      "analytics:traffic",
+      (url): Promise<unknown> => context.traffic(workspaceQuery(url)),
+    ],
     [
       "content-pipeline:publishing",
       (): Promise<unknown> => context.deliveryViews.publishing(),

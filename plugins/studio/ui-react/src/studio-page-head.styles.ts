@@ -9,6 +9,7 @@ export const headStyles: Record<
   | "documentInset"
   | "row"
   | "hasAction"
+  | "control"
   | "copy"
   | "title"
   | "titleInput"
@@ -56,6 +57,13 @@ export const headStyles: Record<
   },
   navigation: { gridColumn: "1 / -1" },
   hasAction: { gridTemplateColumns: "minmax(0, 1fr) auto" },
+  // Beside the title; on a phone, its own line under it.
+  control: {
+    alignSelf: "center",
+    justifySelf: "end",
+    minWidth: 0,
+    "@media (max-width: 640px)": { gridColumn: "1 / -1", justifySelf: "start" },
+  },
   row: {
     display: "grid",
     gridTemplateColumns: "minmax(0, 1fr)",

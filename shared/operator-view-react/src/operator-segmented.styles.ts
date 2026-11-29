@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 
 export const segmentedStyles: Record<
-  "group" | "button" | "attention",
+  "group" | "flush" | "button" | "attention",
   stylex.StyleXStyles
 > = stylex.create({
   group: {
@@ -20,6 +20,8 @@ export const segmentedStyles: Record<
     borderRadius: 8,
     backgroundColor: "color-mix(in srgb, var(--console-card) 62%, transparent)",
   },
+  // In a head, where the row sets the spacing.
+  flush: { marginBottom: 0 },
   attention: {
     color: {
       default: "var(--console-warn)",

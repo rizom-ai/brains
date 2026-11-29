@@ -4,6 +4,7 @@ import { getErrorMessage } from "@brains/utils/error";
 import { studioAssetManifestSchema } from "../../plugins/studio/src/ui-assets";
 import { createAdministrationFixture } from "../fixtures/studio-administration";
 import { createDeliveryViewFixtures } from "../fixtures/studio-delivery-views";
+import { createTrafficViewFixture } from "../fixtures/studio-traffic-view";
 import { createBoardFixture } from "../fixtures/studio-board";
 import { createSyncViewFixture } from "../fixtures/studio-sync-view";
 import { createWorkViewFixtures } from "../fixtures/studio-work-views";
@@ -63,6 +64,7 @@ export async function startFixtureServer(): Promise<FixtureServer> {
     STUDY_STATE,
     () => origin,
   );
+  const traffic = await createTrafficViewFixture();
   const syncView = await createSyncViewFixture(STUDY_STATE);
   const board = await createBoardFixture(FIXED_NOW);
   const state: FixtureServerState = {
@@ -78,6 +80,7 @@ export async function startFixtureServer(): Promise<FixtureServer> {
     administration,
     workViews,
     deliveryViews,
+    traffic,
     syncView,
     board,
   });

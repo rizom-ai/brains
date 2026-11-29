@@ -136,14 +136,16 @@ export interface RuntimeOperatorQueryOption {
   readonly count?: number | undefined;
 }
 
+export interface RuntimeOperatorQueryControl {
+  readonly key: string;
+  readonly label: string;
+  readonly value?: string | undefined;
+  readonly allLabel?: string | undefined;
+  readonly options: readonly RuntimeOperatorQueryOption[];
+}
+
 export interface RuntimeOperatorQueryDefinition {
-  readonly controls: readonly {
-    readonly key: string;
-    readonly label: string;
-    readonly value?: string | undefined;
-    readonly allLabel?: string | undefined;
-    readonly options: readonly RuntimeOperatorQueryOption[];
-  }[];
+  readonly controls: readonly RuntimeOperatorQueryControl[];
   readonly pagination?:
     | {
         readonly offset: number;
@@ -209,7 +211,15 @@ export interface RuntimeOperatorListBlock {
   readonly id: string;
   readonly empty: string;
   readonly presentation?:
-    "standard" | "editorial" | "attention" | "activity" | "log" | undefined;
+    | "standard"
+    | "editorial"
+    | "attention"
+    | "activity"
+    | "log"
+    | "ranked"
+    | "chips"
+    | undefined;
+  readonly unit?: string | undefined;
   readonly filter?: RuntimeOperatorListFilter | undefined;
   readonly items: readonly RuntimeOperatorListItem[];
 }
@@ -612,6 +622,7 @@ export interface RuntimeStudioOperatorView {
   readonly status?: RuntimeStudioOperatorViewStatus | undefined;
   readonly facts?: readonly RuntimeStudioOperatorViewFact[] | undefined;
   readonly primaryAction?: RuntimeOperatorActionControl | undefined;
+  readonly headQuery?: RuntimeOperatorQueryControl | undefined;
   readonly blocks: readonly RuntimeStudioOperatorBlock[];
 }
 

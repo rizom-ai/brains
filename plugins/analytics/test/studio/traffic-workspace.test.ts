@@ -156,16 +156,42 @@ describe("the Traffic workspace", () => {
     expect(registration.permission).toBe("admin");
   });
 
-  it("shows the period's figures, the daily chart with publishing marked, and what drew readers", async () => {
+  it("says in one sentence how the period went, the period a switch in the head", async () => {
+    const registration = await registered(await brain());
+    const data = await registration.dataProvider(adminActor);
+    const view = JSON.stringify(data);
+
+    expect(view).toContain('"title":"27 readers in the last 30 days."');
+    expect(view).toContain(
+      '"headQuery":{"key":"days","label":"Period","value":"30"',
+    );
+    expect(view).toContain('"label":"30 days"');
+    // The owner's own visits are named, not counted.
+    expect(view).toContain(
+      "Your own 4 views of Studio and sign-in are left out.",
+    );
+  });
+
+  it("charts the days with publishing marked, then what was read and where readers came from", async () => {
     const registration = await registered(await brain());
     const view = JSON.stringify(await registration.dataProvider(adminActor));
 
     expect(view).toContain('"type":"series"');
     expect(view).toContain('"marker":"Published: Essay A"');
-    expect(view).toContain('"label":"Pageviews"');
-    expect(view).toContain('"title":"Essay A"');
+    // Most read are entries by title, each opening the entry.
+    expect(view).toContain(
+      '{"id":"post:a","title":"Essay A","count":34,"link":{',
+    );
     expect(view).toContain('"entityType":"post"');
-    expect(view).toContain('"title":"www.linkedin.com"');
+    // Pages that are not entries follow, by path; the home page by name.
+    expect(view).toContain('{"id":"/","title":"/ (home)","count":15}');
+    expect(view).not.toContain('"title":"/essays/a"');
+    // Where readers came from, as shares; countries by name.
+    expect(view).toContain(
+      '{"id":"www.linkedin.com","title":"www.linkedin.com","count":19}',
+    );
+    expect(view).toContain('"title":"Taiwan"');
+    expect(view).toContain('"presentation":"chips"');
     // The owner's own pages are not what readers read.
     expect(view).not.toContain('"title":"/studio"');
   });
@@ -205,7 +231,7 @@ describe("the Traffic workspace", () => {
       await registration.dataProvider(adminActor, { days: "all" }),
     );
 
-    expect(all).toContain('"allLabel":"All recorded days"');
+    expect(all).toContain('"allLabel":"All"');
     expect(all).toContain('"description":"1 Oct – 11 Oct"');
     expect(all).toContain('"id":"2026-10-01"');
     expect(all).not.toContain('"id":"2026-09-30"');

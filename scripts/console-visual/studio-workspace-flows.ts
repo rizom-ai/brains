@@ -256,6 +256,37 @@ export async function exerciseStudioSite(page: Bun.WebView): Promise<void> {
   await waitForText(page, "Build preview");
 }
 
+/** Traffic: the period a switch in the head, and what readers read. */
+export async function exerciseStudioTraffic(page: Bun.WebView): Promise<void> {
+  await waitForText(
+    page,
+    "1,240 readers in the last 30 days, 12% more than the month before.",
+  );
+  await evaluatePage(page, () => {
+    const pressed = document.querySelector(
+      '[data-studio-page-head] [data-query-switch="days"] [aria-pressed="true"]',
+    );
+    if (pressed?.textContent !== "30 days")
+      throw new Error("The period is not a switch in the head, on 30 days");
+    const peak = document.querySelector("[data-series-peak]");
+    if (peak?.getAttribute("data-series-point") !== "2026-11-20")
+      throw new Error("The busiest day is not marked");
+    const read = document.querySelector('[data-ranked-row="post:resilience"]');
+    if (!read?.querySelector("a, button"))
+      throw new Error("Most read entries do not open the entry");
+    const chips = [...document.querySelectorAll("[data-chip]")].map(
+      (chip) => chip.textContent,
+    );
+    if (chips[0] !== "Netherlands 34%" || chips.at(-1) !== "11 more")
+      throw new Error(`Countries are not chips by name: ${chips.join(", ")}`);
+  });
+  // Every recorded day is its own choice, not the default again.
+  await clickText(page, "[data-query-switch] button", "All");
+  await waitForText(page, "readers since");
+  await clickText(page, "[data-query-switch] button", "30 days");
+  await waitForText(page, "1,240 readers in the last 30 days");
+}
+
 /** Publishing attention, failure review, queue options, and queue tabs. */
 export async function exerciseStudioPublishing(
   page: Bun.WebView,
