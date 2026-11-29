@@ -126,6 +126,16 @@ const launchIntentSchema = z.union([
     .strict(),
   z
     .object({
+      target: z.literal("inbox-track-action-item"),
+      sourceId: identifierSchema,
+      title: shortTextSchema,
+      summary: z.string().trim().min(1).max(1_000).optional(),
+      entityType: identifierSchema,
+      entityId: identifierSchema,
+    })
+    .strict(),
+  z
+    .object({
       target: z.literal("inbox-discuss-in-chat"),
       sourceId: identifierSchema,
       itemId: z.string().trim().min(1).max(300),

@@ -189,6 +189,20 @@ function entryFollowUps(entry: InboxEntry): InboxLink[] {
           },
         },
       });
+    } else if (followUp.kind === "track-as-action-item" && entityRef) {
+      links.push({
+        label: followUp.label,
+        target: {
+          launch: {
+            target: "inbox-track-action-item",
+            sourceId: entry.source.sourceId,
+            title: entry.item.title,
+            ...(entry.item.summary ? { summary: entry.item.summary } : {}),
+            entityType: entityRef.entityType,
+            entityId: entityRef.entityId,
+          },
+        },
+      });
     } else if (followUp.kind === "capture-as-note" && entityRef) {
       links.push({
         label: followUp.label,

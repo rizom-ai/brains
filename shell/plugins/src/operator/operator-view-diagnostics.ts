@@ -53,6 +53,7 @@ function inspectAuthorLinkTarget(
     isUnknownRecord(launch) &&
     (launch["target"] === "inbox-open-entity" ||
       launch["target"] === "inbox-capture-note" ||
+      launch["target"] === "inbox-track-action-item" ||
       launch["target"] === "inbox-discuss-in-chat" ||
       launch["target"] === "ask-in-chat")
   ) {
