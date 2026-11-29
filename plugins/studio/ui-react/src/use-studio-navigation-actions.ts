@@ -245,6 +245,17 @@ export function useStudioNavigationActions(
             studioWorkspacePath(studioBasePath, "action-board:board"),
           );
           return;
+        case "memory":
+          history.push(
+            workspaceUrlHref(
+              studioWorkspacePath(studioBasePath, "conversation-memory:memory"),
+              {
+                ...(launch.channel ? { channel: launch.channel } : {}),
+                ...(launch.selected ? { selected: launch.selected } : {}),
+              },
+            ),
+          );
+          return;
         case "inbox-open-entity":
           openWorkspaceEntity(launch.entityType, launch.entityId);
           return;

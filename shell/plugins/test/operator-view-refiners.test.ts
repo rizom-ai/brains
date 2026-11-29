@@ -262,6 +262,33 @@ describe("asking in Chat from a view", () => {
   });
 });
 
+describe("opening Memory from a view", () => {
+  const memory = (launch: Record<string, unknown>): unknown => ({
+    blocks: [
+      {
+        type: "links",
+        items: [
+          {
+            label: "Open in Memory",
+            target: { launch: { target: "memory", ...launch } },
+          },
+        ],
+      },
+    ],
+  });
+
+  it("is a link a view may offer, on a channel and an entry or on neither", () => {
+    expect(parseStudioViewSource(memory({})).success).toBe(true);
+    expect(
+      parseStudioViewSource(
+        memory({ channel: "discord:guild:product", selected: "d-42-1" }),
+      ).success,
+    ).toBe(true);
+    expect(parseDashboardView(memory({})).success).toBe(true);
+    expect(parseStudioViewSource(memory({ page: 2 })).success).toBe(false);
+  });
+});
+
 describe("the studio view's query refinements", () => {
   const controls = [
     { key: "status", label: "Status", options: [] },

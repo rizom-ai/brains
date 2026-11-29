@@ -246,4 +246,28 @@ describe("useStudioNavigationActions", () => {
       "/studio/workspaces/action-board:board",
     );
   });
+
+  it("opens Memory on the channel and the entry a launch names", async () => {
+    const harness = await renderActions();
+
+    await act(async () =>
+      harness.actions().openWorkspaceLaunch({
+        target: "memory",
+        channel: "discord:guild:product",
+        selected: "product-decision-42-1",
+      }),
+    );
+
+    expect(decodeURIComponent(harness.history.location.pathname)).toBe(
+      "/studio/workspaces/conversation-memory:memory",
+    );
+    const search = new URLSearchParams(harness.history.location.search);
+    expect(search.get("channel")).toBe("discord:guild:product");
+    expect(search.get("selected")).toBe("product-decision-42-1");
+
+    await act(async () =>
+      harness.actions().openWorkspaceLaunch({ target: "memory" }),
+    );
+    expect(harness.history.location.search).toBe("");
+  });
 });

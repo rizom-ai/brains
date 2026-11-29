@@ -15,6 +15,9 @@ import type { ChannelNotice } from "./pickup";
 
 const POST = "post";
 
+/** The follow-up that opens Memory on a notice's channel and first entry. */
+export const OPEN_IN_MEMORY = "open-in-memory";
+
 /** An item names its notice and its conversation: "<key>@<conversationId>". */
 function itemId(conversationId: string, notice: ChannelNotice): string {
   return `${notice.key}@${conversationId}`;
@@ -71,6 +74,8 @@ export function channelNoticeInboxSource(deps: ChannelNoticeDeps): InboxSource {
         conversations.map(async (conversation) =>
           (await untold(deps, conversation)).map((notice): InboxItem => {
             const count = notice.cards.length;
+            // The first decision or insight it covers; cards are on the Board.
+            const entry = notice.cards.find((card) => card.kind);
             return {
               id: itemId(conversation.id, notice),
               title: `${placeOf(conversation)} was not told about ${count} ${count === 1 ? "entry" : "entries"}`,
@@ -78,6 +83,19 @@ export function channelNoticeInboxSource(deps: ChannelNoticeDeps): InboxSource {
                 "The brain could not post its notice in the channel, so nobody there has seen what it picked up or could undo it.",
               receivedAt: notice.failedAt ?? new Date(0).toISOString(),
               urgency: "normal",
+              ...(entry
+                ? {
+                    followUps: [
+                      {
+                        kind: OPEN_IN_MEMORY,
+                        context: {
+                          channel: conversation.channelId,
+                          selected: entry.id,
+                        },
+                      },
+                    ],
+                  }
+                : {}),
               actions: [{ id: POST, label: "Post the notice" }],
             };
           }),

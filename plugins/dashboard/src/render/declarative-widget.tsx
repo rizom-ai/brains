@@ -89,6 +89,17 @@ function launchHref(
       return workspaceHref(paths.studioPath, "analytics:traffic");
     case "board":
       return workspaceHref(paths.studioPath, "action-board:board");
+    case "memory": {
+      const query = new URLSearchParams({
+        ...(launch.channel ? { channel: launch.channel } : {}),
+        ...(launch.selected ? { selected: launch.selected } : {}),
+      }).toString();
+      const href = workspaceHref(
+        paths.studioPath,
+        "conversation-memory:memory",
+      );
+      return query ? `${href}?${query}` : href;
+    }
     case "inbox-open-entity":
     case "inbox-discuss-in-chat":
     case "inbox-capture-note":

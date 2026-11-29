@@ -147,6 +147,9 @@ function entryActions(entry: InboxEntry): {
   });
 }
 
+/** The follow-up an item declares to say where its entries are in Memory. */
+const OPEN_IN_MEMORY = "open-in-memory";
+
 /** Where an item can be taken next, once it has been read. */
 function entryFollowUps(entry: InboxEntry): InboxLink[] {
   const entityRef = entry.item.entityRef;
@@ -169,6 +172,11 @@ function entryFollowUps(entry: InboxEntry): InboxLink[] {
             label: entry.item.title,
           },
         },
+      });
+    } else if (followUp.kind === OPEN_IN_MEMORY && entry.memory) {
+      links.push({
+        label: followUp.label,
+        target: { launch: { target: "memory", ...entry.memory } },
       });
     } else if (followUp.kind === "open-entity" && entityRef) {
       links.push({

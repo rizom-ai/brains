@@ -293,6 +293,15 @@ const inboxContactHrefSchema: z.ZodString = z
   .max(2_048)
   .refine(isSafeSameOriginPath, { message: "Invalid contact target" });
 
+/** Where an item says its entries are in Memory. */
+export const inboxMemoryPlaceSchema: z.ZodObject<
+  { channel: z.ZodOptional<z.ZodString>; selected: z.ZodOptional<z.ZodString> },
+  z.core.$strip
+> = z.object({
+  channel: z.string().trim().min(1).max(300).optional(),
+  selected: z.string().trim().min(1).max(300).optional(),
+});
+
 type InboxWorkspaceEntrySchema = z.ZodObject<
   {
     source: typeof inboxSourceMetadataSchema;
@@ -300,6 +309,7 @@ type InboxWorkspaceEntrySchema = z.ZodObject<
     detailAvailable: z.ZodBoolean;
     contactHref: z.ZodOptional<typeof inboxContactHrefSchema>;
     followUps: z.ZodArray<typeof resolvedInboxFollowUpSchema>;
+    memory: z.ZodOptional<typeof inboxMemoryPlaceSchema>;
   },
   z.core.$strict
 >;
@@ -311,6 +321,7 @@ export const inboxWorkspaceEntrySchema: InboxWorkspaceEntrySchema =
     detailAvailable: z.boolean(),
     contactHref: inboxContactHrefSchema.optional(),
     followUps: z.array(resolvedInboxFollowUpSchema).max(100),
+    memory: inboxMemoryPlaceSchema.optional(),
   });
 
 type InboxWorkspaceSnapshotSchema = z.ZodObject<

@@ -44,6 +44,12 @@ export type RuntimeOperatorLaunchIntent =
   | { readonly target: "site" }
   | { readonly target: "traffic" }
   | { readonly target: "board" }
+  /** Opens Memory, on a channel's entries and one of them when named. */
+  | {
+      readonly target: "memory";
+      readonly channel?: string | undefined;
+      readonly selected?: string | undefined;
+    }
   | {
       readonly target: "inbox-open-entity";
       readonly entityType: string;
