@@ -227,7 +227,7 @@ export async function verifyDirectStudioNavigation(
         .querySelector('.studio-area-link[aria-pressed="true"]')
         ?.getAttribute("aria-label") ?? null,
     location: document
-      .querySelector(".studio-chrome-location")
+      .querySelector(".studio-chrome-location-text")
       ?.textContent.trim(),
     leaf: document.querySelector(".studio-leaf-rail") !== null,
     mainWidth: Math.round(

@@ -21,15 +21,16 @@ export const chatLayout: Record<
   | "conversations"
   | "conversationsHidden"
   | "threadHidden"
-  | "phoneOnly"
   | "railEmpty"
   | "railHead"
+  | "phoneGoneFlex"
   | "railTitle"
   | "dayLabel"
   | "sessionNote"
   | "brainMark"
   | "about"
   | "openEntry"
+  | "openEntryIcon"
   | "starters"
   | "starter"
   | "answer"
@@ -224,8 +225,9 @@ export const chatLayout: Record<
   threadHidden: {
     display: { default: "flex", "@media (max-width: 640px)": "none" },
   },
-  phoneOnly: {
-    display: { default: "none", "@media (max-width: 640px)": "inline-flex" },
+  // A head the phone's top bar replaces.
+  phoneGoneFlex: {
+    display: { default: "flex", "@media (max-width: 640px)": "none" },
   },
   railHead: {
     display: "flex",
@@ -310,6 +312,13 @@ export const chatLayout: Record<
       ":hover": "var(--console-text)",
     },
     textDecoration: "none",
+  },
+  openEntryIcon: {
+    justifyContent: "center",
+    minWidth: 44,
+    paddingInline: 0,
+    fontSize: 18,
+    color: "var(--console-text)",
   },
   starters: {
     display: "flex",

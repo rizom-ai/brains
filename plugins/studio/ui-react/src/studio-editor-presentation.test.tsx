@@ -137,9 +137,15 @@ for (const width of [1440, 768, 390])
           width <= 640 ? "26px" : "36px",
         );
         expect(window.getComputedStyle(title).fontWeight).toBe("600");
-        expect(window.getComputedStyle(head).borderBottomWidth).toBe("2px");
+        // On a phone the top bar carries a page's title, so its head drops
+        // the rule; the editor keeps its title, and its rule, in the page.
+        const barred =
+          width <= 640 && head.hasAttribute("data-studio-head-barred");
+        expect(window.getComputedStyle(head).borderBottomWidth).toBe(
+          barred ? "0px" : "2px",
+        );
         expect(window.getComputedStyle(head).paddingBottom).toBe(
-          width <= 640 ? "16px" : "18px",
+          barred ? "4px" : width <= 640 ? "16px" : "18px",
         );
       }
       const inset = doc.querySelector("[data-head-inset]");

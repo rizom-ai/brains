@@ -11,11 +11,10 @@ The direction is the mockup's, where it says something. Elsewhere it is the patt
 The mockup's phone screens have one bar at the top: the page's name, a back chevron on a screen under another, and the page's one primary action on the right ("Publish…", "+" on Posts). Today a phone shows the name in the top bar and again as a large serif title under it, with the back link and the primary action in a second head below.
 
 - On a phone, the page head's title, back link and primary action move into the top bar. The large serif title and its rule are dropped there; descriptions, facts and switches stay in the page.
-- The back link becomes a 44px chevron in the top bar, wherever there is one: entries, collection members, singletons under Brain (Style Guide, Anchor profile, Brain character, Site info), Inbox and Board details, the chat thread.
+- The back link becomes a 44px chevron in the top bar: the chat thread now; entries and singletons with the editor in phase 2; Inbox and Board details in phase 5, where they become screens of their own.
 - The primary action is an accent-filled button in the top bar on every screen: Save changes, Publish site, Sync now, Add a person, New card, New conversation, and New field note (missing on a phone today).
 - The top bar's label names the section as Library does ("Brain · Agents", not "Agents").
 - The chat thread loses its second bar: the conversation's title, Open entry and ••• go in the top bar.
-- Account marks the Brain tab active.
 
 ## Phase 2: the editor opens on the writing
 
@@ -73,5 +72,8 @@ Today: the navigation sheet, the palette, the refine and delete dialogs, Ask, th
 - "3 / 4 online" stays green while the card says it needs attention.
 
 ## Not changed
+
+- Account lights no tab: it is not one of the five sections, and the avatar marks it as the page you are on.
+- Save changes is outlined until there is something to save, then filled. The captures have nothing unsaved.
 
 - The navigation capture with a collapsed rail is identical to the open one on a phone, because collapsing is a desktop control. The phone capture of it is dropped instead.

@@ -72,7 +72,6 @@ export function StudioLibraryPane(
     systemDesign,
     canCreate,
     hierarchyKind,
-    folderContext,
     collectionLabel,
     entryLabel,
     pageEnd,
@@ -109,12 +108,7 @@ export function StudioLibraryPane(
   const target = activeType?.refinesInto;
   return (
     <main
-      className={editorClass(
-        "",
-        library.listing,
-        headStyles.inset,
-        (canCreate || picking) && hierarchy.withMobileBar,
-      )}
+      className={editorClass("", library.listing, headStyles.inset)}
       data-studio-library=""
       aria-busy={entityListLoading}
       onKeyDown={(event) => {
@@ -144,18 +138,12 @@ export function StudioLibraryPane(
           picking ? (
             // The page keeps one action: while entries are picked it is Refine.
             <>
-              <Button
-                type="button"
-                variant="ghost"
-                xstyle={hierarchy.desktopCreateAction}
-                onClick={refine.clear}
-              >
+              <Button type="button" variant="ghost" onClick={refine.clear}>
                 Cancel
               </Button>
               <Button
                 type="button"
                 data-studio-library-refine=""
-                xstyle={hierarchy.desktopCreateAction}
                 onClick={refine.ask}
               >
                 {refineLabel}
@@ -167,7 +155,6 @@ export function StudioLibraryPane(
                 type="button"
                 disabled={!canCreate || !schema}
                 data-studio-library-new=""
-                xstyle={hierarchy.desktopCreateAction}
                 onClick={startCreate}
               >
                 New {sentenceLabel(entryLabel)}
@@ -284,34 +271,6 @@ export function StudioLibraryPane(
               )}
           </StudioStatus>
         )}
-      {picking ? (
-        // On a phone the page's action sits in the action bar.
-        <div
-          data-studio-refine-action
-          className={editorClass("", hierarchy.mobileBar)}
-        >
-          <Button type="button" variant="ghost" onClick={refine.clear}>
-            Cancel
-          </Button>
-          <Button type="button" onClick={refine.ask}>
-            {refineLabel}
-          </Button>
-        </div>
-      ) : (
-        canCreate && (
-          <div
-            data-studio-folder-action
-            className={editorClass("", hierarchy.mobileBar)}
-          >
-            <span>
-              Creating in <strong>{folderContext}</strong>
-            </span>
-            <Button type="button" onClick={startCreate} disabled={!schema}>
-              New {sentenceLabel(entryLabel)}
-            </Button>
-          </div>
-        )
-      )}
       {refine.asking && props.entityType && target && (
         <RefineDialog
           entityType={props.entityType}

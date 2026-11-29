@@ -6,7 +6,8 @@ import {
   DialogTitle,
 } from "@brains/app-ui-react";
 import type { ChatCard } from "@brains/contracts/chat";
-import { useRef, type ReactElement } from "react";
+import { useRef, useState, type ReactElement } from "react";
+import { usePublishPhoneBar } from "./phone-bar";
 import type { StudioChatStreamState } from "./chat-workspace-model";
 import { ConversationContext } from "./studio-chat-context-panel";
 import { CHAT_UPLOAD_GUIDANCE } from "./studio-chat-contracts";
@@ -33,6 +34,8 @@ export function StudioChatThreadHead(props: {
   deletion: ChatDelete;
   contextCards: ChatCard[];
   progress: StudioChatStreamState["progress"];
+  /** Whether a phone shows the thread rather than the conversations. */
+  phoneShown: boolean;
   /** Studio's address for an entry, which the head opens. */
   entryHref: (entityType: string, entityId: string) => string;
   onOpenEntry: (href: string) => void;
@@ -52,28 +55,77 @@ export function StudioChatThreadHead(props: {
   const entryHref = entry
     ? props.entryHref(entry.entityType, entry.entityId)
     : undefined;
+  const title =
+    currentSession?.title ??
+    (props.sessionId ? "Conversation" : "New conversation");
+  // In the phone bar the link is its mark alone, named for what it does.
+  const openEntryLink = (compact: boolean): ReactElement | null =>
+    entryHref !== undefined ? (
+      <a
+        href={entryHref}
+        className={chatClass(
+          "studio-chat-open-entry",
+          chatLayout.openEntry,
+          compact && chatLayout.openEntryIcon,
+        )}
+        aria-label={compact ? "Open entry" : undefined}
+        onClick={(event) => {
+          if (!isPlainLinkClick(event)) return;
+          event.preventDefault();
+          props.onOpenEntry(entryHref);
+        }}
+      >
+        {compact ? <span aria-hidden="true">↗</span> : "Open entry ↗"}
+      </a>
+    ) : null;
+  const detailsButton = (
+    <Button
+      type="button"
+      variant="ghost"
+      xstyle={chatLayout.toolbarButton}
+      aria-label="Conversation details and options"
+      aria-haspopup="dialog"
+      aria-expanded={detailsOpen}
+      onClick={() => setDetailsOpen(true)}
+    >
+      •••
+    </Button>
+  );
+  // On a phone the top bar is the thread's head, leading back to the list.
+  const [owner] = useState(() => Symbol("chat thread"));
+  usePublishPhoneBar(
+    owner,
+    props.phoneShown
+      ? {
+          title,
+          back: {
+            label: "Conversations",
+            onBack: (): void => setConversationsOpen(true),
+          },
+          action: (
+            <>
+              {openEntryLink(true)}
+              {detailsButton}
+            </>
+          ),
+        }
+      : null,
+  );
 
   return (
     <>
       <header
-        className={chatClass("studio-chat-thread-head", chatLayout.threadHead)}
+        className={chatClass(
+          "studio-chat-thread-head",
+          chatLayout.threadHead,
+          chatLayout.phoneGoneFlex,
+        )}
       >
-        <Button
-          type="button"
-          variant="ghost"
-          className="studio-chat-back"
-          xstyle={[chatLayout.toolbarButton, chatLayout.phoneOnly]}
-          aria-label="Conversations"
-          onClick={() => setConversationsOpen(true)}
-        >
-          ‹
-        </Button>
         <h1
           className={chatClass("studio-chat-session-heading", chatLayout.title)}
           title={currentSession?.title}
         >
-          {currentSession?.title ??
-            (props.sessionId ? "Conversation" : "New conversation")}
+          {title}
         </h1>
         {about && (
           <span
@@ -86,35 +138,8 @@ export function StudioChatThreadHead(props: {
         <div
           className={chatClass("studio-chat-head-actions", chatLayout.toolbar)}
         >
-          {entryHref && (
-            <a
-              href={entryHref}
-              className={chatClass(
-                "studio-chat-open-entry",
-                chatLayout.openEntry,
-              )}
-              onClick={(event) => {
-                if (!isPlainLinkClick(event)) return;
-                event.preventDefault();
-                props.onOpenEntry(entryHref);
-              }}
-            >
-              Open entry ↗
-            </a>
-          )}
-          <span ref={detailsTrigger}>
-            <Button
-              type="button"
-              variant="ghost"
-              xstyle={chatLayout.toolbarButton}
-              aria-label="Conversation details and options"
-              aria-haspopup="dialog"
-              aria-expanded={detailsOpen}
-              onClick={() => setDetailsOpen(true)}
-            >
-              •••
-            </Button>
-          </span>
+          {openEntryLink(false)}
+          <span ref={detailsTrigger}>{detailsButton}</span>
         </div>
       </header>
       <Dialog
@@ -128,7 +153,14 @@ export function StudioChatThreadHead(props: {
           aria-describedby={undefined}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
-            detailsTrigger.current?.querySelector("button")?.focus();
+            // Back to whichever ••• opened it: the head's, or the phone bar's.
+            const triggers = document.querySelectorAll<HTMLButtonElement>(
+              '[aria-label="Conversation details and options"]',
+            );
+            (
+              [...triggers].find((button) => button.offsetParent !== null) ??
+              detailsTrigger.current?.querySelector("button")
+            )?.focus();
           }}
         >
           <DialogTitle>Conversation details</DialogTitle>

@@ -223,9 +223,9 @@ describe("profile navigation", () => {
     ["studio:account", "Account"],
   ])("does not invent a parent breadcrumb for %s", async (id, label) => {
     await renderChrome(id, label);
-    expect(document.querySelector(".studio-chrome-location")?.textContent).toBe(
-      label,
-    );
+    expect(
+      document.querySelector(".studio-chrome-location-text")?.textContent,
+    ).toBe(label);
   });
 });
 

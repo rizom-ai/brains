@@ -17,6 +17,7 @@ export const headStyles: Record<
   | "titleIssue"
   | "metadata"
   | "phoneHidden"
+  | "phoneBarred"
   | "statusDetail"
   | "facts"
   | "fact"
@@ -164,6 +165,11 @@ export const headStyles: Record<
   phoneHidden: {
     minWidth: 0,
     "@media (max-width: 640px)": { display: "none" },
+  },
+  // On a phone the top bar carries the title, so the head drops its rule.
+  phoneBarred: {
+    borderBottomWidth: { default: 2, "@media (max-width: 640px)": 0 },
+    paddingBottom: { default: 18, "@media (max-width: 640px)": 4 },
   },
   statusDetail: {
     color: "var(--console-text-muted)",

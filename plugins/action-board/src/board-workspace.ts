@@ -400,6 +400,22 @@ const boardWorkspace = defineStudioWorkspace({
   view: ({ data }) => ({
     title: "Board",
     description: "Action items from the team's conversations.",
+    // The board's one primary action, in the head as every page has it.
+    primaryAction: {
+      action: createAction,
+      label: "New card",
+      input: unassignable(data.members),
+      form: {
+        presentation: "disclosure" as const,
+        submitLabel: "Add to To do",
+        fields: {
+          title: { label: "Title", control: "text" as const },
+          text: { label: "Details", control: "textarea" as const },
+          ...assigneeField(data.members),
+        },
+      },
+      result: createResult,
+    },
     blocks: [
       ...(data.projects ? projectBlocks(data.projects) : []),
       ...(data.track
@@ -454,23 +470,6 @@ const boardWorkspace = defineStudioWorkspace({
             },
           ]
         : []),
-      {
-        type: "action" as const,
-        id: "new-card",
-        action: createAction,
-        label: "New card",
-        input: unassignable(data.members),
-        form: {
-          presentation: "disclosure" as const,
-          submitLabel: "Add to To do",
-          fields: {
-            title: { label: "Title", control: "text" as const },
-            text: { label: "Details", control: "textarea" as const },
-            ...assigneeField(data.members),
-          },
-        },
-        result: createResult,
-      },
       {
         type: "detail",
         id: "board-detail",

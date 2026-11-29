@@ -335,6 +335,7 @@ export function StudioChatWorkspace(
                     entryHref(props.studioBasePath, entityType, entityId)
                   }
                   onOpenEntry={(href) => props.navigate(href)}
+                  phoneShown={!chatSessions.conversationsOpen}
                 />
                 <div
                   ref={threadScrollRef}
