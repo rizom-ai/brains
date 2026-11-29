@@ -68,7 +68,9 @@ export const detailStyles: Record<
     color: "var(--console-accent-text)",
     cursor: "pointer",
     ":focus-visible": {
-      outline: "2px solid var(--console-accent)",
+      outlineWidth: 2,
+      outlineStyle: "solid",
+      outlineColor: "var(--console-accent)",
       outlineOffset: 2,
     },
   },

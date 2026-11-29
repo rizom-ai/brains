@@ -9,8 +9,10 @@ export const collectionMemberStyles: Record<
   section: {
     marginTop: 40,
     paddingTop: 20,
-    paddingInline: 26,
-    borderTop: "1px solid var(--console-rule)",
+    paddingInline: { default: 26, "@media (max-width: 640px)": 16 },
+    borderTopWidth: 1,
+    borderTopStyle: "solid",
+    borderTopColor: "var(--console-rule)",
   },
   head: {
     display: "flex",

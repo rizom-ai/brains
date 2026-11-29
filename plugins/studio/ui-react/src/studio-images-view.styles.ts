@@ -58,7 +58,9 @@ export const imagesViewStyles: Record<
     borderRadius: 6,
   },
   cardPicked: {
-    outline: "2px solid var(--console-accent)",
+    outlineWidth: 2,
+    outlineStyle: "solid",
+    outlineColor: "var(--console-accent)",
     outlineOffset: 2,
   },
   thumb: {

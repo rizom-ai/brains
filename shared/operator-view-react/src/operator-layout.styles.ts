@@ -145,12 +145,14 @@ export const layoutStyles: Record<
     borderBottomColor: "var(--console-rule)",
     paddingBottom: { default: 0, ":is([open])": 16 },
   },
+  // A fold reads as Studio's other folds: a semibold line a finger tall.
   comfortableSummary: {
     boxSizing: "border-box",
     minHeight: 48,
-    padding: "16px 0",
-    fontSize: 12,
-    color: "var(--console-text-muted)",
+    padding: "14px 0",
+    fontSize: 14,
+    fontWeight: 600,
+    color: "var(--console-text)",
   },
   attentionSummary: {
     fontSize: 18,

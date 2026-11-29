@@ -78,6 +78,12 @@ export const paletteStyles: Record<
   // smaller size alone marks it as secondary.
   sub: { fontSize: 12, color: "var(--console-text)" },
   kbd: {
+    // A shortcut is a desktop hint; a phone has no keyboard to hand.
+    display: {
+      default: null,
+      "@media (pointer: coarse)": "none",
+      "@media (max-width: 640px)": "none",
+    },
     marginInlineStart: "auto",
     fontFamily: "var(--console-mono)",
     fontSize: 11,

@@ -17,6 +17,7 @@ export const recordStyles: Record<
   | "link"
   | "titleLink"
   | "quietLink"
+  | "rowAction"
   | "stretchedLink",
   stylex.StyleXStyles
 > = stylex.create({
@@ -119,6 +120,13 @@ export const recordStyles: Record<
   },
   titleLink: {
     color: { default: "inherit", ":hover": "var(--console-accent-dim)" },
+  },
+  // A row's own action (Open in editor, Move, Done) is a finger's width on a
+  // phone, as quiet links are; a title's target is its whole row.
+  rowAction: {
+    display: { default: null, "@media (max-width: 640px)": "inline-flex" },
+    alignItems: { default: null, "@media (max-width: 640px)": "center" },
+    minHeight: { default: null, "@media (max-width: 640px)": 44 },
   },
   quietLink: {
     color: {

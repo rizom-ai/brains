@@ -143,7 +143,9 @@ export const chromeStyles: Record<
   focus: {
     outlineOffset: 2,
     ":focus-visible": {
-      outline: "2px solid var(--console-accent)",
+      outlineWidth: 2,
+      outlineStyle: "solid",
+      outlineColor: "var(--console-accent)",
       outlineOffset: 2,
     },
   },

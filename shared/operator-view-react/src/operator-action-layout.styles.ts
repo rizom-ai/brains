@@ -25,7 +25,9 @@ export const actionLayoutStyles: Record<
     textAlign: "start",
     ":hover": { textDecorationLine: "underline" },
     ":focus-visible": {
-      outline: "2px solid var(--console-accent)",
+      outlineWidth: 2,
+      outlineStyle: "solid",
+      outlineColor: "var(--console-accent)",
       outlineOffset: 2,
     },
     ":disabled": { opacity: 0.5, cursor: "not-allowed" },

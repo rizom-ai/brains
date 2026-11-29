@@ -97,7 +97,12 @@ export const homeStyles: Record<
     marginLeft: "auto",
     fontSize: 11,
     color: "var(--console-text-dim)",
-    display: { default: "inline", "@media (pointer: coarse)": "none" },
+    // Keyboard hints mean nothing where there is no keyboard to hand.
+    display: {
+      default: "inline",
+      "@media (pointer: coarse)": "none",
+      "@media (max-width: 640px)": "none",
+    },
   },
   composerNote: {
     marginTop: 8,

@@ -212,7 +212,7 @@ for (const width of [1440, 768, 390])
         width <= 640 ? "27px" : "30px",
       );
       expect(window.getComputedStyle(preview).paddingLeft).toBe(
-        width <= 640 ? "18px" : width <= 900 ? "24px" : "34px",
+        width <= 640 ? "16px" : width <= 900 ? "24px" : "34px",
       );
       expect(code.textContent).toBe("code");
       expect(window.getComputedStyle(code).fontSize).toBe("12.5px");

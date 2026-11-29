@@ -84,8 +84,9 @@ export const saveStyles: Record<SaveStyle, stylex.StyleXStyles> = stylex.create(
       maxWidth: 430,
       marginInline: 0,
       padding: "12px 14px",
-      border:
-        "1px solid color-mix(in srgb, var(--console-warn) 45%, transparent)",
+      borderWidth: 1,
+      borderStyle: "solid",
+      borderColor: "color-mix(in srgb, var(--console-warn) 45%, transparent)",
       borderRadius: 8,
       backgroundColor:
         "color-mix(in srgb, var(--console-warn) 7%, var(--console-card))",

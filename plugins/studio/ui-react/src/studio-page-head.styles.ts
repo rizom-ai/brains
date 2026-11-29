@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 
 const WIDE_INSET = 36;
-const PHONE_INLINE_INSET = 20;
+const PHONE_INLINE_INSET = 16;
 const PHONE_TOP_INSET = 24;
 export const headStyles: Record<
   | "root"

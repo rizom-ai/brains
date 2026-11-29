@@ -6,7 +6,9 @@ import {
   DropdownMenuTrigger,
   buttonClassName,
 } from "@brains/app-ui-react";
+import * as stylex from "@stylexjs/stylex";
 import type { ReactElement } from "react";
+import { editorContentStyles as content } from "./studio-editor-content.styles";
 import type { StudioAppViewProps } from "./app-view-props";
 import { derivePipeline, PipelineStations } from "./editor-status";
 
@@ -42,7 +44,8 @@ export function StudioSyncDetails(
   if (!syncStatus?.directorySync) return null;
   return (
     <details data-studio-sync-details="">
-      <summary>Sync details</summary>
+      {/* Folds read alike: the same summary as Properties. */}
+      <summary {...stylex.props(content.summary)}>Sync details</summary>
       <PipelineStations
         view={derivePipeline({
           save: props.editor.save,
