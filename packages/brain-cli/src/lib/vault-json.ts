@@ -11,6 +11,14 @@ const vaultCommandSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("saved"), path: z.string() }),
   /** Compare everything now. */
   z.object({ type: z.literal("sync") }),
+  /** Tell the conflicts waiting for a choice. */
+  z.object({ type: z.literal("conflicts") }),
+  /** Keep one version of a conflict, by its copy. */
+  z.object({
+    type: z.literal("settle"),
+    copy: z.string(),
+    keep: z.enum(["brain", "mine"]),
+  }),
   z.object({ type: z.literal("stop") }),
 ]);
 
@@ -53,7 +61,10 @@ export function jsonVaultIo(
     }
     if (command.type === "unsaved") commands.unsaved(command.paths);
     else if (command.type === "saved") commands.saved(command.path);
-    else commands.sync();
+    else if (command.type === "conflicts") commands.conflicts();
+    else if (command.type === "settle") {
+      commands.settle(command.copy, command.keep);
+    } else commands.sync();
   };
 
   void (async (): Promise<void> => {
@@ -99,6 +110,8 @@ export function jsonVaultIo(
       plan: (plan): void => send({ type: "plan", ...plan }),
       report: (report): void => send({ type: "report", ...report }),
       state: (state): void => send({ type: "state", state }),
+      conflicts: (conflicts): void => send({ type: "conflicts", conflicts }),
+      settled: (settled): void => send({ type: "settled", ...settled }),
     },
     listen: (listening): (() => void) => {
       commands = listening;

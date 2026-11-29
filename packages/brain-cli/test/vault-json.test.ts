@@ -179,6 +179,8 @@ describe("brain vault --json, as an editor runs it", () => {
       unsaved: () => undefined,
       saved: () => undefined,
       sync: () => undefined,
+      conflicts: () => undefined,
+      settle: () => undefined,
     });
 
     other.send({ type: "dance" });
@@ -345,6 +347,66 @@ describe("brain vault --json, through trouble", () => {
     expect(states(other.events)).toContain("retrying");
     expect(states(other.events.slice(before))).toContain("in-step");
   }, 30_000);
+});
+
+describe("brain vault --json and conflicts", () => {
+  it("tells the conflicts waiting, and settles one with the editor's choice", async () => {
+    await brain.write("note", "tea", "# Tea\n");
+    const first = editor();
+    const firstRun = jsonRun(first);
+    await until(() => states(first.events).includes("in-step"));
+    first.close();
+    await firstRun.running;
+    // Changed in both places while nothing ran.
+    writeFileSync(join(folder, "tea.md"), "# Tea\n\nMine.\n");
+    const longAgo = new Date(Date.now() - 60_000);
+    utimesSync(join(folder, "tea.md"), longAgo, longAgo);
+    await brain.write("note", "tea", "# Tea\n\nThe brain's.\n");
+
+    const other = editor();
+    const { running } = jsonRun(other);
+    await until(() =>
+      ofType(other.events, "conflicts").some(
+        (event) => z.array(z.unknown()).parse(event["conflicts"]).length > 0,
+      ),
+    );
+    const told = ofType(other.events, "conflicts").find(
+      (event) => z.array(z.unknown()).parse(event["conflicts"]).length > 0,
+    );
+    const [conflict] = z
+      .array(
+        z.object({ path: z.string(), copy: z.string(), flavor: z.string() }),
+      )
+      .parse(told?.["conflicts"]);
+    expect(conflict?.path).toBe("tea.md");
+    expect(readFileSync(join(folder, "tea.md"), "utf8")).toContain(
+      "The brain's.",
+    );
+
+    other.send({ type: "settle", copy: conflict?.copy, keep: "mine" });
+    await until(() => ofType(other.events, "settled").length > 0);
+    await until(async () =>
+      ((await brain.get("note", "tea"))?.content ?? "").includes("Mine."),
+    );
+    const before = other.events.length;
+    other.send({ type: "conflicts" });
+    await until(
+      () => ofType(other.events.slice(before), "conflicts").length > 0,
+    );
+    other.close();
+    await running;
+
+    expect(ofType(other.events, "settled")[0]).toMatchObject({
+      path: "tea.md",
+      keep: "mine",
+      done: true,
+    });
+    expect(readFileSync(join(folder, "tea.md"), "utf8")).toContain("Mine.");
+    expect(existsSync(join(folder, conflict?.copy ?? ""))).toBe(false);
+    expect(
+      ofType(other.events.slice(before), "conflicts")[0]?.["conflicts"],
+    ).toEqual([]);
+  }, 40_000);
 });
 
 describe("lines of a stream", () => {

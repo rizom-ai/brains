@@ -197,6 +197,46 @@ test("tells of a move to a name a buffer has already, and handles the rest of th
   end)
 end)
 
+test("counts the conflicts waiting, and opens one beside the brain's version", function()
+  vim.fn.mkdir(folder .. "/Conflicts", "p")
+  local brains = assert(io.open(folder .. "/mug.md", "w"))
+  brains:write("# Mug, the brain's\n")
+  brains:close()
+  local mine = assert(io.open(folder .. "/Conflicts/mug 2026.md", "w"))
+  mine:write("# Mug, mine\n")
+  mine:close()
+  local listed = assert(io.open(folder .. "/.rizom-brain/conflicts.json", "w"))
+  listed:write(vim.json.encode({ { path = "mug.md", copy = "Conflicts/mug 2026.md", flavor = "text" } }))
+  listed:close()
+  vim.cmd("only")
+
+  vim.cmd("Brain conflicts")
+  wait_for("the diff", function()
+    return #vim.api.nvim_list_wins() == 2 and vim.wo.diff
+  end)
+  assert(brain.status():find("1 conflict", 1, true), brain.status())
+  local names = {}
+  for _, window in ipairs(vim.api.nvim_list_wins()) do
+    table.insert(names, vim.fn.fnamemodify(vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(window)), ":t"))
+  end
+  table.sort(names)
+  assert(vim.deep_equal(names, { "mug 2026.md", "mug.md" }), vim.inspect(names))
+end)
+
+test("keeps your version of a conflict, and closes its copy", function()
+  vim.cmd("Brain keep mine")
+  wait_for("the copy closed", function()
+    return #vim.api.nvim_list_wins() == 1
+  end)
+  wait_for("the file read again", function()
+    return vim.fn.getbufline(folder .. "/mug.md", 1)[1] == "# Mug, mine"
+  end)
+  assert(not vim.wo.diff, "the diff is still on")
+  wait_for("no conflict counted", function()
+    return not brain.status():find("conflict", 1, true)
+  end)
+end)
+
 test("stops when asked, and says so", function()
   brain.stop()
   wait_for("stopped", function()

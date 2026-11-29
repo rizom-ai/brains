@@ -29,6 +29,10 @@ local run = {
   pending = "",
   -- What the brain said of the first sync, shown with its question.
   plan = nil,
+  -- The conflicts waiting for a choice, as brain last told them.
+  conflicts = {},
+  -- Whether the next list of conflicts is to be shown to pick from.
+  pick_next = false,
   timer = nil,
 }
 
@@ -195,6 +199,39 @@ local told = {
   end,
 }
 
+--- Open a conflict: the brain's version, in the file, beside yours, in the copy.
+local function show_conflict(conflict)
+  vim.cmd("edit " .. vim.fn.fnameescape(config.folder .. "/" .. conflict.path))
+  vim.cmd("vertical diffsplit " .. vim.fn.fnameescape(config.folder .. "/" .. conflict.copy))
+  notify(
+    "Left: yours, from " .. conflict.copy .. ". Right: the brain's. :Brain keep mine or :Brain keep brain."
+  )
+end
+
+--- After a conflict was settled: the file read again, the copy closed.
+local function after_settled(event)
+  local copy = buffer_for(event.copy)
+  if copy then
+    for _, window in ipairs(vim.fn.win_findbuf(copy)) do
+      if #vim.api.nvim_list_wins() > 1 then
+        vim.api.nvim_win_close(window, true)
+      end
+    end
+    pcall(vim.api.nvim_buf_delete, copy, { force = true })
+  end
+  local file = buffer_for(event.path)
+  if file then
+    for _, window in ipairs(vim.fn.win_findbuf(file)) do
+      vim.api.nvim_win_call(window, function()
+        vim.cmd("diffoff")
+      end)
+    end
+    if not vim.bo[file].modified then
+      read_again(file)
+    end
+  end
+end
+
 local handlers = {
   state = function(event)
     run.state = event.state
@@ -245,6 +282,36 @@ local handlers = {
       notify(event.message, event.exitCode == 0 and vim.log.levels.INFO or vim.log.levels.WARN)
     end
     vim.cmd("redrawstatus")
+  end,
+  conflicts = function(event)
+    run.conflicts = event.conflicts or {}
+    vim.cmd("redrawstatus")
+    if not run.pick_next then
+      return
+    end
+    run.pick_next = false
+    if #run.conflicts == 0 then
+      notify("No conflicts wait for a choice.")
+      return
+    end
+    vim.ui.select(run.conflicts, {
+      prompt = "Which conflict?",
+      format_item = function(conflict)
+        return conflict.path
+      end,
+    }, function(conflict)
+      if conflict then
+        show_conflict(conflict)
+      end
+    end)
+  end,
+  settled = function(event)
+    if event.done then
+      after_settled(event)
+      notify(event.path .. ": " .. (event.keep == "mine" and "your version" or "the brain's version") .. " kept.")
+    else
+      notify(event.path .. " changed after the conflict was shown; nothing was replaced. Look again with :Brain conflicts.", vim.log.levels.WARN)
+    end
   end,
   refused = function(event)
     notify("brain vault refused: " .. event.line, vim.log.levels.ERROR)
@@ -309,6 +376,8 @@ function M.start()
   run.state = "starting"
   run.pending = ""
   run.plan = nil
+  run.conflicts = {}
+  run.pick_next = false
   last_unsaved = nil
   -- This run, so an earlier one's exit, heard late, leaves it alone.
   local this = {}
@@ -380,6 +449,32 @@ function M.sync()
   M.send({ type = "sync" })
 end
 
+--- Pick a conflict waiting for a choice, and open it beside the brain's version.
+function M.conflicts()
+  if not run.job then
+    notify("Brain is not running: :Brain start first.", vim.log.levels.WARN)
+    return
+  end
+  run.pick_next = true
+  M.send({ type = "conflicts" })
+end
+
+--- Keep one version of the conflict in the current window: "brain" or "mine".
+function M.keep(which)
+  if which ~= "brain" and which ~= "mine" then
+    notify("Keep which version: :Brain keep mine or :Brain keep brain", vim.log.levels.ERROR)
+    return
+  end
+  local path = vault_path(vim.api.nvim_buf_get_name(0))
+  for _, conflict in ipairs(run.conflicts) do
+    if conflict.path == path or conflict.copy == path then
+      M.send({ type = "settle", copy = conflict.copy, keep = which })
+      return
+    end
+  end
+  notify("No conflict waits on this file. :Brain conflicts lists them.", vim.log.levels.WARN)
+end
+
 local shown = {
   off = "",
   starting = "Brain: starting",
@@ -391,9 +486,14 @@ local shown = {
   failed = "Brain: stopped, see :messages",
 }
 
---- Where the run is, for the statusline.
+--- Where the run is, for the statusline, with the conflicts waiting.
 function M.status()
-  return shown[run.state] or ("Brain: " .. run.state)
+  local status = shown[run.state] or ("Brain: " .. run.state)
+  local waiting = #run.conflicts
+  if waiting == 0 or status == "" then
+    return status
+  end
+  return status .. (waiting == 1 and ", 1 conflict" or string.format(", %d conflicts", waiting))
 end
 
 --- Where the run is, by name.

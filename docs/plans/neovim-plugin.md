@@ -2,7 +2,7 @@
 
 ## Status
 
-Phases 1 to 4 shipped: the engine is `@brains/vault-sync` (#1101), `brain vault <folder> --once` syncs a folder (#1110), and `brain vault` follows the brain, with renames paired by the engine (#1112). Phase 5 in progress.
+Phases 1 to 6 shipped: the engine is `@brains/vault-sync` (#1101), `brain vault <folder> --once` syncs a folder (#1110), `brain vault` follows the brain, with renames paired by the engine (#1112), and the Neovim plugin runs `brain vault --json`, deletions asked in Neovim included (#1113). Phase 7 in progress.
 
 ## Background
 
