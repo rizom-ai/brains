@@ -133,7 +133,7 @@ Plans:
 - [email-reply-drafts.md](./plans/email-reply-drafts.md) — a reply the brain writes on request is saved into the mailbox's Drafts folder and sent from the mail program; the brain never sends a reply, and the dormant send backend is removed.
 - [whatsapp-interface.md](./plans/whatsapp-interface.md) — WhatsApp direct messages and groups through our own Baileys adapter in `@brains/chat`: unofficial, on a dedicated number.
 - [matrix-messaging.md](./plans/matrix-messaging.md) — the brain's own Matrix homeserver at its domain, live on smoke and rizom-team; a passkey sign-in on a deployed brain remains.
-- [neovim-plugin.md](./plans/neovim-plugin.md) — the Obsidian plugin's sync engine moved into a package of its own, a `brain vault <folder>` command that keeps a folder in step with the brain, and a Rizom Brain plugin for Neovim on top of it.
+- [neovim-plugin.md](./plans/neovim-plugin.md) — the Obsidian plugin's sync engine in a package of its own, `brain vault <folder>` keeping a folder in step with the brain, and a Rizom Brain plugin for Neovim on top of it, all shipped; publishing the Neovim plugin waits for the owner's yes.
 - [brain-web-chat-sdk-adapter.md](./plans/brain-web-chat-sdk-adapter.md) — parked strategy for deeper Chat SDK semantic alignment.
 - [chat-interface-forms-modals.md](./plans/chat-interface-forms-modals.md) — parked transport-neutral structured forms.
 - [message-feedback.md](./plans/message-feedback.md) — parked transport-neutral response feedback pending a real sink.

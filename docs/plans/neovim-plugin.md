@@ -2,7 +2,7 @@
 
 ## Status
 
-Phases 1 to 7 shipped: the engine is `@brains/vault-sync` (#1101), `brain vault <folder> --once` syncs a folder (#1110), `brain vault` follows the brain, with renames paired by the engine (#1112), and the Neovim plugin runs `brain vault --json`, deletions asked in Neovim included (#1113), and conflicts shown as a diff and settled in Neovim (#1115). Phase 8 in progress.
+Phases 1 to 8 shipped: the engine is `@brains/vault-sync` (#1101), `brain vault <folder> --once` syncs a folder (#1110), `brain vault` follows the brain, with renames paired by the engine (#1112), and the Neovim plugin runs `brain vault --json`, deletions asked in Neovim included (#1113), conflicts shown as a diff and settled in Neovim (#1115), and Connect for `brain vault` in the browser, with Studio's card for it (#1118; deployed brains have the card after a release and a fleet bump). Phase 9, publishing, waits for the owner's yes.
 
 ## Background
 
@@ -106,7 +106,7 @@ Each phase is one PR.
 6. **Deletes asked in Neovim.** More than five deletions, or files gone while nothing was running, are asked with `vim.ui.select`.
 7. **Conflicts in Neovim.** `:Brain conflicts`, the diff split, settling a conflict (the drive's `DELETE /dav/.brain/conflicts/<id>`).
 8. **Connect.** `brain vault connect` and Studio's local callback; `:Brain connect`. Needs a brain release before a deployed brain has it.
-9. **Publishing.** A public repository for the Neovim plugin, installable with lazy.nvim, and the docs page `docs/drive-and-obsidian.md` gaining `brain vault` and Neovim. Creating the repository and the first release need the owner's yes.
+9. **Publishing.** A public repository for the Neovim plugin, installable with lazy.nvim, with a release of its own from this repository, as the Obsidian plugin has (`rizom-ai/obsidian-rizom-brain`). The docs already have `brain vault` and Neovim. Creating the repository and the first release need the owner's yes.
 
 ## Open questions
 
