@@ -852,7 +852,7 @@ html {
 @media (max-width: 720px){.x1yfacwp.x1yfacwp:not(#\\#):not(#\\#){grid-column:2}}
 @media (min-width: 420.01px) and (max-width: 720px){.xbzj6x0.xbzj6x0:not(#\\#):not(#\\#){grid-column:2}}
 @media (max-width: 720px){.x9zojqa.x9zojqa:not(#\\#):not(#\\#){grid-row:2}}
-@media (max-width: 640px){.x1qa1qnr.x1qa1qnr:not(#\\#):not(#\\#){padding-inline:18px}}
+@media (max-width: 640px){.xn3xmfv.xn3xmfv:not(#\\#):not(#\\#){padding-inline:16px}}
 @media (prefers-reduced-motion: reduce){.x9kvfbb.x9kvfbb:not(#\\#):not(#\\#){transition:none}}
 @media (min-width: 641px){.x8wqbq1.x8wqbq1:is([data-operator-action-popover] *):not(#\\#):not(#\\#){border-color:var(--console-rule-strong)}}
 @media (min-width: 641px){.x1ga0ivm.x1ga0ivm:is([data-operator-action-popover] *):not(#\\#):not(#\\#){border-radius:9px}}

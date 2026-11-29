@@ -109,7 +109,10 @@ test("compiled native form fields preserve validation, defaults and secret suppr
           width === 390 ? "44px" : "38px",
         );
         expect(window.getComputedStyle(field).fontFamily).toBe("Barlow");
-        expect(window.getComputedStyle(field).fontSize).toBe("12px");
+        // Under 16px a phone zooms in on focus.
+        expect(window.getComputedStyle(field).fontSize).toBe(
+          width === 390 ? "16px" : "12px",
+        );
         expect(field.closest("label")).not.toBeNull();
       }
       expect(name.hasAttribute("required")).toBe(true);

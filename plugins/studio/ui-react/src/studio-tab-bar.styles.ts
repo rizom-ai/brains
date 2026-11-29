@@ -14,10 +14,6 @@ export const tabBarStyles: Record<
   | "icon"
   | "light"
   | "space"
-  | "overlay"
-  | "sheet"
-  | "sheetHead"
-  | "sheetTitle"
   | "sheetList"
   | "option"
   | "optionActive"
@@ -85,45 +81,14 @@ export const tabBarStyles: Record<
       },
     },
   },
-  overlay: {
-    position: "fixed",
-    inset: 0,
-    zIndex: 58,
-    backgroundColor:
-      "color-mix(in srgb, var(--console-frame) 55%, transparent)",
-  },
-  sheet: {
-    position: "fixed",
-    insetInline: 0,
-    bottom: `calc(${BAR_HEIGHT} + env(safe-area-inset-bottom))`,
-    zIndex: 59,
-    maxHeight: "70dvh",
-    display: "flex",
-    flexDirection: "column",
-    borderTopWidth: 1,
-    borderTopStyle: "solid",
-    borderTopColor: "var(--console-rule-strong)",
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
-    backgroundColor: "var(--console-card)",
-    color: "var(--console-text)",
-    fontFamily: "var(--console-ui)",
-    outlineStyle: "none",
-  },
-  sheetHead: {
-    paddingBlock: 14,
-    paddingInline: 16,
-    borderBottomWidth: 1,
-    borderBottomStyle: "solid",
-    borderBottomColor: "var(--console-rule)",
-  },
-  sheetTitle: { margin: 0, fontSize: 15, fontWeight: 600 },
+  // Inside the shared sheet: each option's text lines up with the title.
   sheetList: {
     overflowY: "auto",
     overscrollBehavior: "contain",
-    margin: 0,
-    paddingBlock: 6,
-    paddingInline: 8,
+    marginBlock: 0,
+    marginInline: -8,
+    paddingBlock: 0,
+    paddingInline: 0,
     listStyle: "none",
   },
   option: {
