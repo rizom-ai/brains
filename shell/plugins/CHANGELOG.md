@@ -1,5 +1,36 @@
 # @brains/plugins
 
+## 0.2.0-alpha.811
+
+### Minor Changes
+
+- [#1107](https://github.com/rizom-ai/brains/pull/1107) [`1a339c7`](https://github.com/rizom-ai/brains/commit/1a339c72e4ecf6554503ccb51479d73bfd9e592b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Site leads with the site itself.
+
+  - The preview is drawn beside how it stands against the live site ("The preview is 3 changes ahead of your live site."), with the entries changed since the last publish listed as links that open them.
+  - Publish site is the page's one head action; Build preview sits beside the preview it rebuilds.
+  - Builds are a short history in words with lights; builds that changed nothing are left out. Routes, rebuild timing and environment details fold under Technical.
+  - A new `webpage` view block shows a web page as it renders: drawn at a desktop width and scaled into its frame, sandboxed apart from Studio and out of the tab order. Only http and https addresses are accepted.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.811
+  - @brains/content-formatters@0.2.0-alpha.811
+  - @brains/contracts@0.2.0-alpha.811
+  - @brains/site-composition@0.2.0-alpha.811
+  - @brains/utils@0.2.0-alpha.811
+  - @brains/ai-service@0.2.0-alpha.811
+  - @brains/content-service@0.2.0-alpha.811
+  - @brains/conversation-service@0.2.0-alpha.811
+  - @brains/entity-service@0.2.0-alpha.811
+  - @brains/identity-service@0.2.0-alpha.811
+  - @brains/job-queue@0.2.0-alpha.811
+  - @brains/mcp-service@0.2.0-alpha.811
+  - @brains/messaging-service@0.2.0-alpha.811
+  - @brains/recurring-checks@0.2.0-alpha.811
+  - @brains/runtime-state@0.2.0-alpha.811
+  - @brains/templates@0.2.0-alpha.811
+
 ## 0.2.0-alpha.810
 
 ### Patch Changes
