@@ -346,3 +346,63 @@ describe("waiting for the brain's changes", () => {
     expect(watcher.state()).toBe("stopped");
   });
 });
+
+describe("a watcher started after a sync", () => {
+  it("compares everything once it has its first cursor, when asked to", async () => {
+    synced = await fresh();
+    await connect(synced);
+    let resets = 0;
+    watcher = new ChangeWatcher({
+      drive: new DriveClient(
+        {
+          address: "https://brain.example",
+          username: USERNAME,
+          password: PASSWORD,
+        },
+        (request) => brainOf().fetch(request),
+      ),
+      waitSeconds: 1,
+      onChange: (): void => undefined,
+      onReset: (): void => {
+        resets += 1;
+      },
+      compareAtFirstCursor: true,
+    });
+
+    watcher.start();
+    await Bun.sleep(300);
+
+    expect(resets).toBe(1);
+  });
+
+  it("does not, unless asked to", async () => {
+    synced = await fresh();
+    await connect(synced);
+    let resets = 0;
+    watcher = new ChangeWatcher({
+      drive: new DriveClient(
+        {
+          address: "https://brain.example",
+          username: USERNAME,
+          password: PASSWORD,
+        },
+        (request) => brainOf().fetch(request),
+      ),
+      waitSeconds: 1,
+      onChange: (): void => undefined,
+      onReset: (): void => {
+        resets += 1;
+      },
+    });
+
+    watcher.start();
+    await Bun.sleep(300);
+
+    expect(resets).toBe(0);
+  });
+});
+
+function brainOf(): Synced["brain"] {
+  if (!synced) throw new Error("No brain opened");
+  return synced.brain;
+}

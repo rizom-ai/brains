@@ -88,6 +88,8 @@ export class FolderVault implements SyncVault {
   private readonly written = new Map<string, number>();
   /** Until when each path's being gone is this vault's own doing. */
   private readonly removedUntil = new Map<string, number>();
+  /** The time of each file as an editor last said it saved it: not being typed in. */
+  private readonly savedAt = new Map<string, number>();
   /** Files an editor holds unsaved changes for. */
   private unsaved: ReadonlySet<string> = new Set();
 
@@ -216,9 +218,11 @@ export class FolderVault implements SyncVault {
     try {
       const { mtimeMs } = statSync(this.at(path));
       if (this.written.get(path) === mtimeMs) return false;
-      // A time ahead of the clock tells nothing of when it was saved.
-      const age = this.now() - mtimeMs;
-      return age >= 0 && age < BUSY_MS;
+      if (this.savedAt.get(path) === mtimeMs) return false;
+      // Within two seconds either way: a file's time is finer than the
+      // clock's milliseconds, so one saved just now can be a little ahead.
+      // One far ahead of the clock tells nothing of when it was saved.
+      return Math.abs(this.now() - mtimeMs) < BUSY_MS;
     } catch (error) {
       if (missing(error)) return false;
       throw error;
@@ -236,6 +240,17 @@ export class FolderVault implements SyncVault {
     if (until >= this.now()) return true;
     this.removedUntil.delete(path);
     return false;
+  }
+
+  /** An editor saved this file: as it is now, it is not being typed in. */
+  settled(path: string): void {
+    // Saved: its changes are on disk, not held in the editor any more.
+    this.unsaved = new Set([...this.unsaved].filter((held) => held !== path));
+    try {
+      this.savedAt.set(path, statSync(this.at(path)).mtimeMs);
+    } catch (error) {
+      if (!missing(error)) throw error;
+    }
   }
 
   /** The files an editor holds unsaved changes for, replacing what it said before. */

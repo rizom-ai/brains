@@ -6,3 +6,4 @@ export {
   type TestBrain,
 } from "./brain";
 export { connect, fresh, stored, type Synced } from "./setup";
+export { serveBrain, type ServedBrain } from "./serve";

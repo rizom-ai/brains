@@ -1,0 +1,138 @@
+import { z } from "@brains/utils/zod";
+import type { VaultCommands, VaultIo } from "../commands/vault";
+
+/** What an editor sends a running `brain vault --json`, one JSON object a line. */
+const vaultCommandSchema = z.discriminatedUnion("type", [
+  /** The answer to a question asked by id. */
+  z.object({ type: z.literal("answer"), id: z.number(), yes: z.boolean() }),
+  /** The files the editor holds unsaved changes for: left alone until saved. */
+  z.object({ type: z.literal("unsaved"), paths: z.array(z.string()) }),
+  /** A file the editor just saved: sent now, not after the pause for typing. */
+  z.object({ type: z.literal("saved"), path: z.string() }),
+  /** Compare everything now. */
+  z.object({ type: z.literal("sync") }),
+  z.object({ type: z.literal("stop") }),
+]);
+
+type VaultCommand = z.output<typeof vaultCommandSchema>;
+
+/**
+ * `brain vault` for an editor: what it says goes out as JSON lines, its
+ * questions are asked by id and answered by the editor, and the editor's
+ * commands come in as JSON lines. When the editor closes the input, the run
+ * stops, as Ctrl+C stops it on a terminal.
+ */
+export function jsonVaultIo(
+  lines: AsyncIterable<string>,
+  write: (line: string) => void,
+  /** Stop the run: the editor closed its side, or said stop. */
+  onStop: () => void,
+): VaultIo {
+  const send = (event: Record<string, unknown>): void =>
+    write(JSON.stringify(event));
+  const asked = new Map<number, (yes: boolean) => void>();
+  let nextId = 1;
+  let commands: VaultCommands | undefined;
+  /** Commands that came before anything listened: sent on once it does. */
+  const early: VaultCommand[] = [];
+
+  const dispatch = (command: VaultCommand): void => {
+    if (command.type === "answer") {
+      asked.get(command.id)?.(command.yes);
+      asked.delete(command.id);
+      return;
+    }
+    // A stop is heard at once, even during the first sync.
+    if (command.type === "stop") {
+      onStop();
+      return;
+    }
+    if (!commands) {
+      early.push(command);
+      return;
+    }
+    if (command.type === "unsaved") commands.unsaved(command.paths);
+    else if (command.type === "saved") commands.saved(command.path);
+    else commands.sync();
+  };
+
+  void (async (): Promise<void> => {
+    try {
+      for await (const line of lines) {
+        if (line.trim() === "") continue;
+        const parsed = vaultCommandSchema.safeParse(jsonOrNothing(line));
+        if (parsed.success) dispatch(parsed.data);
+        else send({ type: "refused", line });
+      }
+    } catch {
+      // The input closed under the loop, as when the run let go of it: closed.
+    }
+    for (const answer of asked.values()) answer(false);
+    asked.clear();
+    onStop();
+  })();
+
+  return {
+    interactive: true,
+    out: (text): void => send({ type: "message", text }),
+    confirm: (question, signal): Promise<boolean> =>
+      new Promise((answer) => {
+        if (signal?.aborted) {
+          answer(false);
+          return;
+        }
+        const id = nextId++;
+        asked.set(id, answer);
+        signal?.addEventListener(
+          "abort",
+          () => {
+            asked.delete(id);
+            answer(false);
+          },
+          { once: true },
+        );
+        send({ type: "ask", id, question });
+      }),
+    // An app password is typed on a terminal, not into an editor's job.
+    askLogin: async () => undefined,
+    events: {
+      plan: (plan): void => send({ type: "plan", ...plan }),
+      report: (report): void => send({ type: "report", ...report }),
+      state: (state): void => send({ type: "state", state }),
+    },
+    listen: (listening): (() => void) => {
+      commands = listening;
+      for (const command of early.splice(0)) dispatch(command);
+      return (): void => {
+        commands = undefined;
+      };
+    },
+  };
+}
+
+function jsonOrNothing(line: string): unknown {
+  try {
+    return JSON.parse(line);
+  } catch {
+    // Not JSON: refused like any line that is no command.
+    return undefined;
+  }
+}
+
+/** Lines of a byte stream, as they come. */
+export async function* linesOf(
+  stream: AsyncIterable<Uint8Array | string>,
+): AsyncIterable<string> {
+  const decoder = new TextDecoder();
+  let pending = "";
+  for await (const chunk of stream) {
+    pending +=
+      typeof chunk === "string"
+        ? chunk
+        : decoder.decode(chunk, { stream: true });
+    const parts = pending.split("\n");
+    pending = parts.pop() ?? "";
+    yield* parts;
+  }
+  if (pending !== "") yield pending;
+}

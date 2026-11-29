@@ -1,0 +1,18 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "test": {
+      "dependsOn": ["^build", "build"],
+      "inputs": [
+        "lua/**",
+        "plugin/**",
+        "test/**",
+        "package.json",
+        "turbo.json",
+        "$TURBO_ROOT$/packages/brain-cli/src/**",
+        "$TURBO_ROOT$/packages/vault-sync/src/**"
+      ]
+    }
+  }
+}

@@ -411,6 +411,30 @@ function following(
 }
 
 describe("brain vault <folder>, following through trouble", () => {
+  it("brings a change the brain made between the first sync and the first ask for changes", async () => {
+    await brain.write("note", "tea", "# Tea\n");
+    const stop = new AbortController();
+    let held: (() => void) | undefined;
+    const running = following(stop, script, async (request) => {
+      // The first ask for changes waits until the brain has changed.
+      if (request.url.includes("/.brain/changes") && held === undefined) {
+        await new Promise<void>((resolveHeld) => {
+          held = resolveHeld;
+        });
+      }
+      return brain.fetch(request);
+    });
+    await until(() => held !== undefined);
+
+    await brain.write("note", "coffee", "# Coffee\n");
+    held?.();
+    await until(() => existsSync(join(folder, "coffee.md")));
+    stop.abort();
+    await running;
+
+    expect(existsSync(join(folder, "coffee.md"))).toBe(true);
+  }, 30_000);
+
   it("moves the brain's entry when a file is moved in the folder, rather than deleting it", async () => {
     await brain.write("note", "tea", "# Tea\n");
     const stop = new AbortController();

@@ -1,0 +1,78 @@
+-- A stand-in for `brain vault <folder> --json`, run with `nvim -l`: it plans
+-- and asks the first sync, "downloads" tea.md on a yes, and keeps every
+-- line it is sent in .rizom-brain/received for the tests to read.
+
+local folder = arg[2]
+
+local function send(event)
+  io.stdout:write(vim.json.encode(event) .. "\n")
+  io.stdout:flush()
+end
+
+local function keep(line)
+  vim.fn.mkdir(folder .. "/.rizom-brain", "p")
+  local file = assert(io.open(folder .. "/.rizom-brain/received", "a"))
+  file:write(line .. "\n")
+  file:close()
+end
+
+send({ type = "state", state = "syncing" })
+send({ type = "plan", download = { "tea.md" }, upload = {}, replace = {}, agreed = {}, localOnly = {} })
+send({ type = "ask", id = 1, question = "Make the first sync?" })
+
+for line in io.stdin:lines() do
+  keep(line)
+  local command = vim.json.decode(line)
+  if command.type == "answer" and command.id == 1 and command.yes then
+    local file = assert(io.open(folder .. "/tea.md", "w"))
+    file:write("# Tea\n\nFrom the brain.\n")
+    file:close()
+    send({
+      type = "report",
+      status = "synced",
+      downloaded = { "tea.md" },
+      uploaded = {},
+      moved = {},
+      deletedInBrain = {},
+      trashed = {},
+      notices = {},
+      issues = {},
+      localOnly = {},
+    })
+    send({ type = "state", state = "in-step" })
+  elseif command.type == "sync" then
+    -- What the test set up for this sync: files renamed or written, then a report.
+    local next_file = folder .. "/.rizom-brain/next.json"
+    local scripted = io.open(next_file)
+    if scripted then
+      local plan = vim.json.decode(scripted:read("*a"))
+      scripted:close()
+      os.remove(next_file)
+      for _, move in ipairs(plan.renames or {}) do
+        os.rename(folder .. "/" .. move.from, folder .. "/" .. move.to)
+      end
+      for path, text in pairs(plan.writes or {}) do
+        local written = assert(io.open(folder .. "/" .. path, "w"))
+        written:write(text)
+        written:close()
+      end
+      send(vim.tbl_extend("force", {
+        type = "report",
+        status = "synced",
+        downloaded = {},
+        uploaded = {},
+        moved = {},
+        deletedInBrain = {},
+        trashed = {},
+        notices = {},
+        issues = {},
+        localOnly = {},
+      }, plan.report or {}))
+    end
+  elseif command.type == "stop" then
+    break
+  end
+end
+
+send({ type = "state", state = "stopped" })
+send({ type = "done", exitCode = 0 })

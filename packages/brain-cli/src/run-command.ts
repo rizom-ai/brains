@@ -31,6 +31,7 @@ import { diagnostics } from "./commands/diagnostics";
 import { runVault } from "./commands/vault";
 import { defaultCredentialsFile } from "./lib/vault-credentials";
 import { terminalVaultIo } from "./lib/vault-terminal";
+import { jsonVaultIo, linesOf } from "./lib/vault-json";
 import { abortableFetch } from "@brains/vault-sync/folder";
 import { runCertBootstrap } from "./commands/cert-bootstrap";
 import { runSecretsPush } from "./commands/secrets-push";
@@ -536,6 +537,10 @@ const vaultCommand: BrainCommand = defineCommand({
       description: "The brain the folder syncs with, the first time",
     },
     once: { type: "boolean", description: "Sync once, then exit" },
+    json: {
+      type: "boolean",
+      description: "Talk to an editor: JSON lines on standard input and output",
+    },
     yes: {
       type: "boolean",
       description: "Say yes to the first sync's plan",
@@ -547,10 +552,11 @@ const vaultCommand: BrainCommand = defineCommand({
       return {
         success: false,
         message:
-          "Usage: brain vault <folder> [--address <brain>] [--once] [--yes]",
+          "Usage: brain vault <folder> [--address <brain>] [--once] [--yes] [--json]",
       };
     }
     const address = getStringFlag(flags, "address");
+    const json = getBooleanFlag(flags, "json") === true;
     // The first Ctrl+C or stop from the system ends the run cleanly, its
     // requests included; a second one ends the process at once.
     const stop = new AbortController();
@@ -570,7 +576,13 @@ const vaultCommand: BrainCommand = defineCommand({
       },
       {
         fetch: abortableFetch(stop.signal),
-        io: terminalVaultIo(),
+        io: json
+          ? jsonVaultIo(
+              linesOf(process.stdin),
+              (line) => process.stdout.write(`${line}\n`),
+              stopNow,
+            )
+          : terminalVaultIo(),
         env: process.env,
         credentialsFile: defaultCredentialsFile(process.env),
         signal: stop.signal,
@@ -578,6 +590,17 @@ const vaultCommand: BrainCommand = defineCommand({
     );
     runtimeSignalProcess.removeListener("SIGINT", stopNow);
     runtimeSignalProcess.removeListener("SIGTERM", stopNow);
+    if (json) {
+      process.stdout.write(
+        `${JSON.stringify({
+          type: "done",
+          exitCode: result.success ? 0 : (result.exitCode ?? 1),
+          ...(result.message ? { message: result.message } : {}),
+        })}\n`,
+      );
+      // Read no more: the editor's end of the pipe may stay open.
+      process.stdin.destroy();
+    }
     return result;
   },
 });
