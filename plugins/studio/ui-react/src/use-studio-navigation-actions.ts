@@ -17,7 +17,10 @@ import {
 } from "../../src/chat-workspace";
 import { type FieldAssistState } from "./entity-fields";
 import { type SaveState } from "./editor-workflow";
-import { createStudioChatHandoffState } from "../../src/chat-handoff-contract";
+import {
+  createStudioChatHandoffState,
+  createStudioChatQuestionState,
+} from "../../src/chat-handoff-contract";
 import { type StudioWorkspaceQuery } from "./queries";
 import {
   replaceWorkspaceUrlQuery,
@@ -155,6 +158,23 @@ export function useStudioNavigationActions(
     [history, studioBasePath, workspaces],
   );
 
+  const askInChat = useCallback(
+    (question: string): void => {
+      if (
+        workspaces.some(
+          (workspace) =>
+            workspace.rendererName === STUDIO_CHAT_WORKSPACE_RENDERER,
+        )
+      ) {
+        history.push(
+          studioChatWorkspacePath(studioBasePath),
+          createStudioChatQuestionState(question),
+        );
+      }
+    },
+    [history, studioBasePath, workspaces],
+  );
+
   const openWorkspaceLaunch = useCallback(
     (launch: RuntimeOperatorLaunchIntent): void => {
       switch (launch.target) {
@@ -238,9 +258,13 @@ export function useStudioNavigationActions(
           return;
         case "inbox-discuss-in-chat":
           discussInboxInChat(launch.sourceId, launch.itemId, launch.label);
+          return;
+        case "ask-in-chat":
+          askInChat(launch.question);
       }
     },
     [
+      askInChat,
       captureInboxAsNote,
       studioBasePath,
       discussInboxInChat,

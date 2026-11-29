@@ -559,7 +559,9 @@ export type OperatorLaunchIntent =
       readonly sourceId: string;
       readonly itemId: string;
       readonly label: string;
-    };
+    }
+  /** Opens Chat with a question in the composer, for the person to send. */
+  | { readonly target: "ask-in-chat"; readonly question: string };
 
 export interface OperatorCatalogEntityLinkTarget {
   readonly catalog: OperatorEntityCatalogDefinition;
@@ -1116,7 +1118,10 @@ export type DashboardOperatorLaunchIntent = Exclude<
   OperatorLaunchIntent,
   {
     readonly target:
-      "inbox-open-entity" | "inbox-capture-note" | "inbox-discuss-in-chat";
+      | "inbox-open-entity"
+      | "inbox-capture-note"
+      | "inbox-discuss-in-chat"
+      | "ask-in-chat";
   }
 >;
 

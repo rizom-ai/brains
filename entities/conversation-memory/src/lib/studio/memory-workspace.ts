@@ -730,6 +730,26 @@ const memoryWorkspace = defineStudioWorkspace({
               }
             : {}),
         },
+        // What a search cannot answer goes to Chat, as the question asked.
+        ...(data.query.q?.trim()
+          ? [
+              {
+                type: "links" as const,
+                id: "memory-ask",
+                items: [
+                  {
+                    label: "Ask the brain about this",
+                    target: {
+                      launch: {
+                        target: "ask-in-chat" as const,
+                        question: data.query.q.trim(),
+                      },
+                    },
+                  },
+                ],
+              },
+            ]
+          : []),
       ],
     };
   },

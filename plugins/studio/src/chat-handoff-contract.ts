@@ -31,6 +31,38 @@ export function createStudioChatHandoffState(
   };
 }
 
+interface StudioChatQuestionState {
+  readonly studioChatQuestion: {
+    readonly version: 1;
+    readonly question: string;
+  };
+}
+
+const QUESTION_LIMIT = 500;
+
+/** A question to put in Chat's composer, for the person to send. */
+export function createStudioChatQuestionState(
+  question: string,
+): StudioChatQuestionState {
+  return { studioChatQuestion: { version: 1, question: question.trim() } };
+}
+
+export function readStudioChatQuestionState(value: unknown): string | null {
+  if (typeof value !== "object" || value === null) return null;
+  const candidate = Reflect.get(value, "studioChatQuestion");
+  if (typeof candidate !== "object" || candidate === null) return null;
+  const question = Reflect.get(candidate, "question");
+  if (
+    Reflect.get(candidate, "version") !== 1 ||
+    typeof question !== "string" ||
+    question.trim().length === 0 ||
+    question.length > QUESTION_LIMIT
+  ) {
+    return null;
+  }
+  return question.trim();
+}
+
 export function readStudioChatHandoffState(
   value: unknown,
 ): StudioChatHandoff | null {

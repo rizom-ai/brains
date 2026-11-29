@@ -125,6 +125,12 @@ const launchIntentSchema = z.union([
       label: z.string().trim().min(1).max(160),
     })
     .strict(),
+  z
+    .object({
+      target: z.literal("ask-in-chat"),
+      question: z.string().trim().min(1).max(500),
+    })
+    .strict(),
 ]);
 
 function catalogEntityLinkTarget(input: {

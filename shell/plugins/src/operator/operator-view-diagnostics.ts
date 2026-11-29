@@ -53,7 +53,8 @@ function inspectAuthorLinkTarget(
     isUnknownRecord(launch) &&
     (launch["target"] === "inbox-open-entity" ||
       launch["target"] === "inbox-capture-note" ||
-      launch["target"] === "inbox-discuss-in-chat")
+      launch["target"] === "inbox-discuss-in-chat" ||
+      launch["target"] === "ask-in-chat")
   ) {
     issues.push({
       path: [...path, "launch", "target"],
