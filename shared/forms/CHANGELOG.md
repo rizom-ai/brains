@@ -1,5 +1,16 @@
 # @brains/forms
 
+## 0.2.0-alpha.820
+
+### Patch Changes
+
+- Updated dependencies [[`6706e59`](https://github.com/rizom-ai/brains/commit/6706e595caeec513970f926893998d7dd059bd55)]:
+  - @brains/console-theme@0.2.0-alpha.820
+  - @brains/sdk@0.2.0-alpha.820
+  - @brains/contracts@0.2.0-alpha.820
+  - @brains/site-composition@0.2.0-alpha.820
+  - @brains/utils@0.2.0-alpha.820
+
 ## 0.2.0-alpha.819
 
 ### Patch Changes

@@ -1,5 +1,20 @@
 # @brains/conversation-memory
 
+## 0.2.0-alpha.820
+
+### Patch Changes
+
+- [#1122](https://github.com/rizom-ai/brains/pull/1122) [`c748fb0`](https://github.com/rizom-ai/brains/commit/c748fb0c402ade994f9815b0f85868e7db136932) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A search in Memory offers "Ask the brain about this", which opens Chat with the question in the composer for the person to send. A Studio workspace link can do the same through the `ask-in-chat` launch, which carries a `question`.
+- Updated dependencies []:
+  - @rizom/brain-ui@0.2.0-alpha.820
+  - @brains/dashboard@0.2.0-alpha.820
+  - @brains/sdk@0.2.0-alpha.820
+  - @brains/action-items@0.2.0-alpha.820
+  - @brains/content-formatters@0.2.0-alpha.820
+  - @brains/contracts@0.2.0-alpha.820
+  - @brains/utils@0.2.0-alpha.820
+  - @brains/conversation-service@0.2.0-alpha.820
+
 ## 0.2.0-alpha.819
 
 ### Patch Changes

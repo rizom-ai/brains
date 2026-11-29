@@ -1,5 +1,24 @@
 # @brains/operator-view-react
 
+## 0.2.0-alpha.820
+
+### Minor Changes
+
+- [#1121](https://github.com/rizom-ai/brains/pull/1121) [`6706e59`](https://github.com/rizom-ai/brains/commit/6706e595caeec513970f926893998d7dd059bd55) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio on a phone shares one set of foundations.
+
+  - One 16px gutter on every phone screen, as the mockups set (pages, the editor, Brain's pages, the preview, collection members, the chat composer, the tab bar's sheet).
+  - No scrollbars drawn on a phone, so a page's right edge and the tab bar stay put between screens.
+  - A finger's width for row actions (Open in editor, Move, Done, Review…), the header's mark and tag removal; small buttons read at the same size as the rest.
+  - Folds read alike: Properties, Sync details and folded cards are one ruled row with a semibold summary.
+  - Borders and outlines written as a shorthand never drew. Tag chips have their border again, the rule under Source and Preview runs the full width, quotes have their accent bar, and focus rings are the accent ring rather than the browser's. A test keeps them written longhand.
+  - Filter and sort is on in the accent, as Compact is; keyboard hints are hidden on a phone; the editor's footer rule is the same hairline in both climates; Brain's fields sit closer together.
+
+### Patch Changes
+
+- Updated dependencies [[`6706e59`](https://github.com/rizom-ai/brains/commit/6706e595caeec513970f926893998d7dd059bd55)]:
+  - @brains/app-ui-react@0.2.0-alpha.820
+  - @brains/sdk@0.2.0-alpha.820
+
 ## 0.2.0-alpha.819
 
 ### Patch Changes
