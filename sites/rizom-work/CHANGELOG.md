@@ -1,5 +1,11 @@
 # @rizom/site-rizom-work
 
+## 0.2.0-alpha.239
+
+### Patch Changes
+
+- [#1116](https://github.com/rizom-ai/brains/pull/1116) [`4aca376`](https://github.com/rizom-ai/brains/commit/4aca376843a3c468889fc624490130a5b4640def) Thanks [@yeehaa123](https://github.com/yeehaa123)! - rizom.work's team offer starts with the Knowledge Audit: €5,000, three weeks of interviews and a half-day mapping workshop, a map the organization keeps whether or not it goes further, and a fee that counts in full toward a Brain. Its button books an audit through the contact form, and the partners chapter speaks of audits.
+
 ## 0.2.0-alpha.238
 
 ### Patch Changes
