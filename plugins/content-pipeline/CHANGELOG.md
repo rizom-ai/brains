@@ -1,5 +1,14 @@
 # @brains/content-pipeline
 
+## 0.2.0-alpha.818
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.818
+  - @brains/contracts@0.2.0-alpha.818
+  - @brains/utils@0.2.0-alpha.818
+
 ## 0.2.0-alpha.817
 
 ### Patch Changes

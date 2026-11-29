@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.818
+
+### Patch Changes
+
+- [#1118](https://github.com/rizom-ai/brains/pull/1118) [`7f1381d`](https://github.com/rizom-ai/brains/commit/7f1381d535c40842ed8eea9294ae208669745069) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain vault` connects to a brain the way Obsidian does: with `--connect`, or on a terminal when no app password is kept, the brain opens in the browser on Account → Drive, and once you confirm there, Studio hands `brain vault` an app password of its own. It waits on this computer only (`127.0.0.1`, a free port), and the password goes over in a form post, never in an address. In Neovim, `:Brain connect` does it. Studio's Connect card now takes requests from Obsidian and from `brain vault`.
+
 ## 0.2.0-alpha.817
 
 ### Minor Changes
