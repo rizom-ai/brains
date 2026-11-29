@@ -1,5 +1,20 @@
 # @brains/document-plugin
 
+## 0.2.0-alpha.825
+
+### Minor Changes
+
+- [#1129](https://github.com/rizom-ai/brains/pull/1129) [`ff3596f`](https://github.com/rizom-ai/brains/commit/ff3596f31013f1b0a2da9670f640255f967b0f5d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio has a Documents page under Library › Media: the brain's PDFs as a list, upload from the page, and each one opened with its file, an editable title, its facts, the posts that attach it and the entry it was made from. A document's address opens there instead of the editor. Uploads take up to 25 MB for documents, record their page count, and an entity's `create.fromUpload` may name its own `maxBytes`.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.825
+  - @brains/document@0.2.0-alpha.825
+  - @brains/contracts@0.2.0-alpha.825
+  - @brains/media-renderer@0.2.0-alpha.825
+  - @brains/utils@0.2.0-alpha.825
+
 ## 0.2.0-alpha.824
 
 ### Patch Changes

@@ -1,5 +1,19 @@
 # @brains/site-personal
 
+## 0.2.0-alpha.825
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/blog@0.2.0-alpha.825
+  - @brains/sdk@0.2.0-alpha.825
+  - @brains/profile@0.2.0-alpha.825
+  - @brains/site-info@0.2.0-alpha.825
+  - @brains/site-engine@0.2.0-alpha.825
+  - @rizom/brain-ui@0.2.0-alpha.825
+  - @brains/site-composition@0.2.0-alpha.825
+  - @brains/utils@0.2.0-alpha.825
+
 ## 0.2.0-alpha.824
 
 ### Patch Changes

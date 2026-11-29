@@ -1,5 +1,15 @@
 # @rizom/brain
 
+## 0.2.0-alpha.825
+
+### Minor Changes
+
+- [#1129](https://github.com/rizom-ai/brains/pull/1129) [`ff3596f`](https://github.com/rizom-ai/brains/commit/ff3596f31013f1b0a2da9670f640255f967b0f5d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio has a Documents page under Library › Media: the brain's PDFs as a list, upload from the page, and each one opened with its file, an editable title, its facts, the posts that attach it and the entry it was made from. A document's address opens there instead of the editor. Uploads take up to 25 MB for documents, record their page count, and an entity's `create.fromUpload` may name its own `maxBytes`.
+
+### Patch Changes
+
+- [#1130](https://github.com/rizom-ai/brains/pull/1130) [`c6f7d98`](https://github.com/rizom-ai/brains/commit/c6f7d98b45e8fb4b1c4275d91cc31bdfd928a52b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A deploy rebuilds the production site even when the brain's startup import had a failure. Before, one file the import could not read meant the startup content never settled, so production kept the pages the previous version built while preview, which builds on content changes, moved on. The site is now built again from stored content, and the failure is logged. The directory-sync status reports the last startup import (when it ran, whether it succeeded, what it imported and failed) and the open issues with their paths, kept apart from the recent runs that periodic syncs push it out of.
+
 ## 0.2.0-alpha.824
 
 ### Minor Changes

@@ -1,5 +1,19 @@
 # @brains/directory-sync
 
+## 0.2.0-alpha.825
+
+### Patch Changes
+
+- [#1130](https://github.com/rizom-ai/brains/pull/1130) [`c6f7d98`](https://github.com/rizom-ai/brains/commit/c6f7d98b45e8fb4b1c4275d91cc31bdfd928a52b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A deploy rebuilds the production site even when the brain's startup import had a failure. Before, one file the import could not read meant the startup content never settled, so production kept the pages the previous version built while preview, which builds on content changes, moved on. The site is now built again from stored content, and the failure is logged. The directory-sync status reports the last startup import (when it ran, whether it succeeded, what it imported and failed) and the open issues with their paths, kept apart from the recent runs that periodic syncs push it out of.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.825
+  - @brains/image@0.2.0-alpha.825
+  - @brains/document@0.2.0-alpha.825
+  - @brains/entity-placement@0.2.0-alpha.825
+  - @brains/content-formatters@0.2.0-alpha.825
+  - @brains/contracts@0.2.0-alpha.825
+  - @brains/utils@0.2.0-alpha.825
+
 ## 0.2.0-alpha.824
 
 ### Patch Changes
