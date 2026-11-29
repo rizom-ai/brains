@@ -1,5 +1,20 @@
 # @brains/ai-service
 
+## 0.2.0-alpha.819
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.819
+  - @brains/document@0.2.0-alpha.819
+  - @brains/utils@0.2.0-alpha.819
+  - @brains/conversation-service@0.2.0-alpha.819
+  - @brains/entity-service@0.2.0-alpha.819
+  - @brains/identity-service@0.2.0-alpha.819
+  - @brains/mcp-service@0.2.0-alpha.819
+  - @brains/messaging-service@0.2.0-alpha.819
+  - @brains/templates@0.2.0-alpha.819
+
 ## 0.2.0-alpha.818
 
 ### Patch Changes

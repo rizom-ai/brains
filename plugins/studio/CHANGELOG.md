@@ -1,5 +1,27 @@
 # @brains/studio
 
+## 0.2.0-alpha.819
+
+### Minor Changes
+
+- [#1120](https://github.com/rizom-ai/brains/pull/1120) [`0486d53`](https://github.com/rizom-ai/brains/commit/0486d53ce932c784da722bf5f290154a299b3fc0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On a phone, the editor is the writing with Details pulled up when needed.
+
+  - The top bar leads back to the collection and holds Save and the document menu. The back link and actions no longer take a row of their own above the title.
+  - Source and Preview are the body's own tabs, as on every other width, instead of a Properties / Source / Preview menu.
+  - Details opens as a sheet over the writing from the bottom bar, beside Ask, and Done puts it away. Opening Details is no longer remembered as where the next entry opens.
+  - Brain's single pages (Style Guide, Anchor profile, Brain character, Site info) are pages, not open entries: the tab bar stays below them, and their name is in the top bar instead of repeated as a title.
+  - Fixed: a page with a way back made the desktop brand mark wrap, and Details' sheet styles reached the desktop inspector.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.819
+  - @brains/app-ui-react@0.2.0-alpha.819
+  - @brains/console-theme@0.2.0-alpha.819
+  - @brains/contracts@0.2.0-alpha.819
+  - @brains/operator-view-react@0.2.0-alpha.819
+  - @brains/utils@0.2.0-alpha.819
+
 ## 0.2.0-alpha.818
 
 ### Patch Changes

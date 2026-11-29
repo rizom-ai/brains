@@ -1,5 +1,12 @@
 # @brains/test-utils
 
+## 0.2.0-alpha.819
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.819
+
 ## 0.2.0-alpha.818
 
 ### Patch Changes
