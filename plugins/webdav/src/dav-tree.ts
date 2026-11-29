@@ -298,6 +298,19 @@ export class DavTree {
     }
   }
 
+  /** The path of the file an entity is, if the caller may see it as one. */
+  async pathOf(entityType: string, id: string): Promise<string | undefined> {
+    if (!this.reader.getEntityTypes().includes(entityType)) return undefined;
+    const entity = await this.reader.getEntityRaw({
+      entityType,
+      id,
+      visibilityScope: this.scope,
+      source: true,
+    });
+    const file = entity ? await this.fileOf(entity) : undefined;
+    return file?.segments.join("/");
+  }
+
   /** The entity whose file is at a path, if the caller may see it. */
   async entityAt(
     segments: string[],

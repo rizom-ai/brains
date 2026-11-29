@@ -1,5 +1,8 @@
 import { memoryKeptStore } from "../src/dav-kept";
 import type {
+  AgentAskConfirmRequest,
+  AgentAskRequest,
+  AgentResponse,
   PublishRequest,
   RecordConflictRequest,
   ResolveConflictRequest,
@@ -68,11 +71,22 @@ export interface FakeBrain {
     | "conflictPending"
     | "resolveConflict"
     | "publish"
+    | "ask"
+    | "confirmAsk"
     | "shapes"
     | "changes"
   >;
   /** Losing saves the drive handed over to be kept. */
   conflicts: RecordConflictRequest[];
+  /** What the drive asked the agent, and the yes or no it passed on. */
+  asked: AgentAskRequest[];
+  askConfirmed: AgentAskConfirmRequest[];
+  /** What the agent answers a turn with. */
+  agentSays: AgentResponse;
+  /** Why the chat interface refuses, when it does. */
+  askRefusal: string | undefined;
+  /** Whether an interface that holds the agent runs on this brain. */
+  chatAvailable: boolean;
   /** What the drive asked the publishing pipeline to publish. */
   publishAsked: PublishRequest[];
   /** Why the pipeline refuses to publish, when it does. */
@@ -160,6 +174,14 @@ export function fakeBrain(
     audit: [],
     beforeNextUpdate: undefined,
     nearest,
+    asked: [],
+    askConfirmed: [],
+    agentSays: {
+      text: "You steep it.",
+      usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 },
+    },
+    askRefusal: undefined,
+    chatAvailable: true,
     publishAsked: [],
     publishRefusal: undefined,
     publishingAvailable: true,
@@ -184,6 +206,23 @@ export function fakeBrain(
       },
       conflictPending: async (conflictId): Promise<boolean> =>
         !resolved.has(conflictId),
+      ask: async (request) => {
+        if (!brain.chatAvailable) return undefined;
+        brain.asked.push(request);
+        return brain.askRefusal === undefined
+          ? {
+              conversationId: request.conversationId ?? "ask-new",
+              response: brain.agentSays,
+            }
+          : { message: brain.askRefusal };
+      },
+      confirmAsk: async (request) => {
+        if (!brain.chatAvailable) return undefined;
+        brain.askConfirmed.push(request);
+        return brain.askRefusal === undefined
+          ? { response: brain.agentSays }
+          : { message: brain.askRefusal };
+      },
       publish: async (request) => {
         if (!brain.publishingAvailable) return undefined;
         brain.publishAsked.push(request);

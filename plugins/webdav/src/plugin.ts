@@ -1,5 +1,7 @@
 import {
   CONFLICT_ENTITY_TYPE,
+  agentAskConfirmContract,
+  agentAskContract,
   publishRequestContract,
   recordConflictContract,
   resolveConflictContract,
@@ -145,6 +147,27 @@ const service = defineServicePlugin({
           );
           return answer.status === "answered"
             ? answer.data.conflictId
+            : undefined;
+        },
+        // Unanswered when no interface that holds the agent runs here.
+        ask: async (request) => {
+          const answer = await runtime.messaging.request(
+            agentAskContract,
+            request,
+          );
+          if (answer.status === "answered") return answer.data;
+          return answer.status === "failed"
+            ? { message: answer.error.message }
+            : undefined;
+        },
+        confirmAsk: async (request) => {
+          const answer = await runtime.messaging.request(
+            agentAskConfirmContract,
+            request,
+          );
+          if (answer.status === "answered") return answer.data;
+          return answer.status === "failed"
+            ? { message: answer.error.message }
             : undefined;
         },
         // Unanswered when no publishing pipeline runs here.

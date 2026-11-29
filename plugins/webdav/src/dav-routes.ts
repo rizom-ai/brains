@@ -5,6 +5,7 @@ import type {
   ResolveConflictRequest,
 } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
+import { askConfirm, askTurn, type AskDeps } from "./dav-ask";
 import { memoryMountBases, type MountBases } from "./dav-mounts";
 import type { KeptStore } from "./dav-kept";
 import type { MountView } from "./dav-saves";
@@ -81,6 +82,10 @@ export interface DavRoutesOptions {
   publish?: (
     request: PublishRequest,
   ) => Promise<PublishRequestResponse | { message: string } | undefined>;
+  /** One turn with the brain's agent, for a sync client's person. */
+  ask?: AskDeps["ask"];
+  /** Their yes or no to a change the agent waits to make. */
+  confirmAsk?: AskDeps["confirmAsk"];
   /** The brain's types, as a sync client writes templates, fileClasses and bases from them. */
   shapes?: VaultShapeSource;
   /** Which types changed, for sync clients that wait to be told. */
@@ -115,6 +120,10 @@ const publishBodySchema: z.ZodObject<{ path: z.ZodString }> = z.object({
   /** The file, as a path below the drive's root. */
   path: z.string().min(1).max(MAX_PATH_LENGTH),
 });
+
+/** Where a sync client's person asks the brain, and answers what it waits on. */
+const ASK_PATH = ".brain/ask";
+const ASK_CONFIRM_PATH = ".brain/ask/confirm";
 
 /** Where a sync client asks which entries are nearest to one. */
 const RELATED_PATH = [".brain", "related"];
@@ -759,12 +768,20 @@ function tooLargeCall(): Response {
 }
 
 /**
- * Publish the entry a file is, for a sync client whose person chose to. The
- * publishing pipeline decides whether it may be published and by them; its
- * reason, when it refuses, is the person's to read.
+ * What a sync client's person does beyond files: ask the brain, answer what
+ * it waits on, publish. Nothing else is a POST, and none of it is there for
+ * a desktop's mount.
  */
 async function post(server: DavServer, dav: DavRequest): Promise<Response> {
-  if (!dav.sync || dav.path?.segments.join("/") !== PUBLISH_PATH.join("/")) {
+  const path = dav.sync ? dav.path?.segments.join("/") : undefined;
+  const askDeps = (): AskDeps => ({
+    tree: dav.tree,
+    grant: dav.grant,
+    ask: server.options.ask,
+    confirmAsk: server.options.confirmAsk,
+  });
+  const calls = [ASK_PATH, ASK_CONFIRM_PATH, PUBLISH_PATH.join("/")];
+  if (path === undefined || !calls.includes(path)) {
     return new Response("The drive takes no POST here", {
       status: 405,
       headers: { Allow: "OPTIONS, PROPFIND" },
@@ -772,6 +789,21 @@ async function post(server: DavServer, dav: DavRequest): Promise<Response> {
   }
   const sent = await jsonBody(dav.request);
   if (sent === TOO_LARGE) return tooLargeCall();
+  if (path === ASK_PATH) return askTurn(askDeps(), sent);
+  if (path === ASK_CONFIRM_PATH) return askConfirm(askDeps(), sent);
+  return publishEntry(server, dav, sent);
+}
+
+/**
+ * Publish the entry a file is, for a sync client whose person chose to. The
+ * publishing pipeline decides whether it may be published and by them; its
+ * reason, when it refuses, is the person's to read.
+ */
+async function publishEntry(
+  server: DavServer,
+  dav: DavRequest,
+  sent: unknown,
+): Promise<Response> {
   const body = publishBodySchema.safeParse(sent);
   if (!body.success) {
     return new Response('Name the file: { "path": "…" }', { status: 400 });

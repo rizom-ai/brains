@@ -12,6 +12,9 @@ export {
   type DriveEntry,
   type HttpFetch,
   type HttpRequest,
+  type AskConfirmation,
+  type AskSource,
+  type AskTurn,
   type HttpResponse,
   type RelatedEntry,
 } from "./drive-client";
@@ -30,6 +33,7 @@ export {
   type FileNote,
   type FirstSyncPlan,
   type Notice,
+  type AskAnswer,
   type OpenConflict,
   type PublishAnswer,
   type RelatedAnswer,

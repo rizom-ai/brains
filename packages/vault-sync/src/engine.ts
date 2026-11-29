@@ -4,6 +4,8 @@ import {
   DriveOfflineError,
   DriveUnavailableError,
   type DriveClient,
+  type AskOutcome,
+  type AskTurn,
   type PutOptions,
   type RelatedEntry,
 } from "./drive-client";
@@ -78,6 +80,15 @@ export type RelatedAnswer =
   | { status: "old-brain" }
   /** The brain keeps no index of meaning, so it has nothing to tell by. */
   | { status: "no-index" }
+  | { status: "offline" | "unavailable" | "signed-out" };
+
+/** What came of asking the brain a question, or answering what it waits on. */
+export type AskAnswer =
+  | { status: "ok"; turn: AskTurn }
+  /** The brain's own sentence on why not. */
+  | { status: "refused"; reason: string }
+  /** The brain is from before it could be asked. */
+  | { status: "old-brain" }
   | { status: "offline" | "unavailable" | "signed-out" };
 
 /** What came of asking the brain to publish a file's entry. */
@@ -410,6 +421,60 @@ export class SyncEngine {
       }
       throw error;
     }
+  }
+
+  /** An ask call's outcome, with the drive's failures as statuses. */
+  private async asking(call: () => Promise<AskOutcome>): Promise<AskAnswer> {
+    try {
+      const outcome = await call();
+      return outcome.status === "unsupported"
+        ? { status: "old-brain" }
+        : outcome;
+    } catch (error) {
+      if (error instanceof DriveOfflineError) return { status: "offline" };
+      if (error instanceof DriveAuthError) return { status: "signed-out" };
+      if (
+        error instanceof DriveUnavailableError ||
+        error instanceof DriveMissingError
+      ) {
+        return { status: "unavailable" };
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Ask the brain a question: in the conversation named, when there is one,
+   * and about the file named, when the brain holds it. This waits on
+   * nothing else: it is not queued behind a sync.
+   */
+  async ask(input: {
+    question: string;
+    conversation?: string;
+    path?: string;
+  }): Promise<AskAnswer> {
+    const { path, ...rest } = input;
+    return this.asking(async () => {
+      // About a file only when the brain holds it.
+      const held =
+        path !== undefined &&
+        (await this.store.load()).paths[path] !== undefined
+          ? path
+          : undefined;
+      return this.drive.ask({
+        ...rest,
+        ...(held !== undefined && { path: held }),
+      });
+    });
+  }
+
+  /** Say yes or no to a change the brain waits to make. */
+  answerAsk(input: {
+    conversation: string;
+    approval: string;
+    confirmed: boolean;
+  }): Promise<AskAnswer> {
+    return this.asking(() => this.drive.answerAsk(input));
   }
 
   /**

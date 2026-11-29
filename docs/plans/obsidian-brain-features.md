@@ -27,7 +27,7 @@ Five things, each usable on its own:
 
 ## Non-goals
 
-- No editing through chat. A turn asked from Obsidian reads; it changes nothing in the brain, and anything the agent would need a confirmation for is refused.
+- No change without a yes. A turn asked from Obsidian can make changes in the brain, as any chat with it can; each one waits in the panel until the person approves or declines it.
 - No chat history browser. The panel holds one conversation per vault, which can be started over.
 - No scheduling or queue management from Obsidian. Publish is now, or not.
 - No capture of files, images or audio. Text and links.
@@ -38,15 +38,16 @@ Five things, each usable on its own:
 
 ### Where the calls go
 
-The plugin's calls stay on the drive, under `/dav/.brain/`, authenticated by the app password as every drive request is. The drive gains `POST` for paths under `.brain/` only; a `POST` anywhere else is refused as before. Every call is for sync clients (`X-Brain-Sync: 1`), acts as the person behind the app password, and reads at that person's visibility scope. A read-only app password may ask and read; it may not capture or publish.
+The plugin's calls stay on the drive, under `/dav/.brain/`, authenticated by the app password as every drive request is. The drive gains `POST` for paths under `.brain/` only; a `POST` anywhere else is refused as before. Every call is for sync clients (`X-Brain-Sync: 1`), acts as the person behind the app password, and reads at that person's visibility scope. Asking, answering a waiting change and publishing need an app password that may save; a read-only one may read what relates to a note.
 
-This widens what an app password can do: it could already read and write every file its person may; it can now also ask the agent, which reads the same entries. It cannot make the agent act.
+This widens what an app password can do: it could already read and write every file its person may; it can now also ask the agent, which reads the same entries. The agent acts for it only after a yes in the panel.
 
-| Call                                                   | What it does                               | Brain side                                                                                                                                       |
-| ------------------------------------------------------ | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `GET .brain/related?path=…&limit=…`                    | the entries nearest to the entry at a path | `entityReads.nearestToEntity`, scoped; each result as its drive path and title                                                                   |
-| `POST .brain/publish` `{ path }`                       | publish an entry now                       | a new contract `publish:request` in `@brains/contracts`, answered by `plugins/content-pipeline` with the checks of `publishing_manage`'s publish |
-| `POST .brain/ask` `{ question, path?, conversation? }` | one turn, answered with text and sources   | a new contract `agent:ask` in `@brains/contracts`, answered by `interfaces/web-chat`, which runs `agent.chat` as that person, read-only          |
+| Call                                                              | What it does                                                    | Brain side                                                                                                                                       |
+| ----------------------------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET .brain/related?path=…&limit=…`                               | the entries nearest to the entry at a path                      | `entityReads.nearestToEntity`, scoped; each result as its drive path and title                                                                   |
+| `POST .brain/publish` `{ path }`                                  | publish an entry now                                            | a new contract `publish:request` in `@brains/contracts`, answered by `plugins/content-pipeline` with the checks of `publishing_manage`'s publish |
+| `POST .brain/ask` `{ question, path?, conversation? }`            | one turn, answered with text, sources and the changes that wait | a new contract `agent:ask` in `@brains/contracts`, answered by `interfaces/web-chat`, which runs `agent.chat` as that person                     |
+| `POST .brain/ask/confirm` `{ conversation, approval, confirmed }` | a yes or no to a waiting change                                 | `agent:ask-confirm`, answered by `interfaces/web-chat` with `agent.confirmPendingAction`                                                         |
 
 A brain without a call answers 404 or 405. The plugin then shows that feature as needing a newer brain, once, and leaves the rest working; a feature is never half-shown.
 
@@ -75,9 +76,10 @@ A view in the right sidebar: a question box, the conversation above it, and "Abo
 
 - The plugin posts the question, the open note's path when asked about it, and the conversation id the brain gave it before.
 - The drive resolves the person and sends `agent:ask`. Web Chat answers it: it runs one `agent.chat` turn as that person with interface type `obsidian`, in the named conversation or a new one, with the entry as context when a path was given.
-- The turn is read-only: tools that write are not offered, and a pending confirmation is answered as declined.
+- What the agent would change waits: the answer names each pending change by its summary, the panel shows it with Approve and Decline, and the person's answer goes back through `.brain/ask/confirm` to `agent:ask-confirm`. A change's arguments stay in the brain.
+- A captured text that is one web address is asked as "Save this link": the brain's create pipeline fetches and describes it, after the person approves.
 - The answer is the text and the sources card: each source as its drive path, title and excerpt. The plugin renders the text as markdown and each source as a link that opens the file.
-- The answer arrives whole. Web Chat's own stream delivers the text in one piece today; the panel shows that the brain is thinking, and can be cancelled.
+- The answer arrives whole. Web Chat's own stream delivers the text in one piece today; the panel shows that the brain is thinking.
 
 ## Phases
 
@@ -91,5 +93,5 @@ Each phase ships on its own, tests first, as one pull request with a plugin rele
 
 ## Open points
 
-- Whether a read-only turn can be had by configuration of `agent.chat`, or needs a tool filter added to it. Settled at the start of phase 5 by reading the agent service.
+- How long a turn may take before the host or Obsidian gives up on the request. A long turn has not been run end to end.
 - Whether Obsidian's review accepts decorating the file list by its DOM. Other listed plugins do; if it is refused, marks move to the status bar and a view.

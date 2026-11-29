@@ -13,6 +13,8 @@ import {
   type AgentResponse,
   STUDIO_ENTRY_CONTEXT_SOURCE,
   parseStudioEntryContextItemId,
+  agentAskConfirmContract,
+  agentAskContract,
   studioEntryContextContract,
   type StudioEntryContext,
 } from "@brains/contracts";
@@ -62,6 +64,11 @@ import {
   handleRemoteAgentConfirmRequest as handleRemoteAgentConfirmRoute,
   type RemoteAgentHandlerDeps,
 } from "./remote-agent-handlers";
+import {
+  answerAsk,
+  answerAskConfirm,
+  type AskHandlerDeps,
+} from "./ask-handlers";
 import {
   createUIMessageStream,
   createUIMessageStreamResponse,
@@ -209,6 +216,14 @@ class WebChatHost {
   /** What the class did when it registered, but the guest-maintenance daemon. */
   async register(): Promise<void> {
     const context = this.runtime;
+    // A person who reached the brain a way that holds no agent, such as
+    // their notes app through the drive, asks through here.
+    context.answer(agentAskContract, ({ request }) =>
+      answerAsk(request, this.askDeps()),
+    );
+    context.answer(agentAskConfirmContract, ({ request }) =>
+      answerAskConfirm(request, this.askDeps()),
+    );
     const model = (await context.identity.getAppInfo()).ai.model;
     this.guestPolicy =
       this.injectedGuestPolicy ?? resolveGuestPreset(this.config.guest, model);
@@ -804,6 +819,31 @@ class WebChatHost {
           routePath: createChatApiPaths(this.config.apiPath).uploads,
         }),
     });
+  }
+
+  private askDeps(): AskHandlerDeps {
+    return {
+      agent: this.runtime.agent,
+      createId: () => this.createId("ask"),
+      ensureConversation: (
+        conversationId,
+        interfaceType,
+        channelName,
+        access,
+      ) =>
+        this.ensureBrowserConversation(
+          conversationId,
+          interfaceType,
+          channelName,
+          access,
+        ),
+      requireExistingConversation: (conversationId, interfaceType, access) =>
+        this.requireExistingBrowserConversation(
+          conversationId,
+          interfaceType,
+          access,
+        ),
+    };
   }
 
   private remoteAgentDeps(): RemoteAgentHandlerDeps {

@@ -20,6 +20,7 @@ import {
   MIN_BRAIN_VERSION,
   SyncEngine,
   mergePartial,
+  type AskAnswer,
   type FileNote,
   type HttpFetch,
   type SyncReport,
@@ -27,7 +28,8 @@ import {
 } from "@brains/vault-sync";
 import { acceptConnect, originOf, type PendingConnect } from "./connect";
 import { getErrorMessage } from "@brains/utils/error";
-import { capturedNote } from "./capture";
+import { ASK_VIEW, AskView } from "./ask-view";
+import { capturedNote, linkOf } from "./capture";
 import { explorerMarks } from "./explorer-marks";
 import { FileListMarks } from "./file-list-marks";
 import { RELATED_VIEW, RelatedView } from "./related-view";
@@ -185,6 +187,26 @@ export default class RizomBrainPlugin extends Plugin {
       RELATED_VIEW,
       (leaf) =>
         new RelatedView(leaf, async (path) => this.getEngine()?.related(path)),
+    );
+    this.registerView(
+      ASK_VIEW,
+      (leaf) =>
+        new AskView(leaf, {
+          ask: async (input): Promise<AskAnswer | undefined> =>
+            this.getEngine()?.ask(input),
+          answer: async (input): Promise<AskAnswer | undefined> =>
+            this.getEngine()?.answerAsk(input),
+        }),
+    );
+    this.addCommand({
+      id: "ask",
+      name: "Ask your brain",
+      callback: () => void this.showAsk(),
+    });
+    this.addRibbonIcon(
+      "message-circle-question",
+      "Ask your brain",
+      () => void this.showAsk(),
     );
     this.addCommand({
       id: "show-related",
@@ -593,6 +615,23 @@ export default class RizomBrainPlugin extends Plugin {
    */
   capture(text: string): void {
     new CaptureModal(this.app, text, (captured, title) => {
+      // A web address alone is a link: the brain fetches and describes it,
+      // and asks before it saves it.
+      const link = linkOf(captured);
+      if (link !== undefined) {
+        void this.showAsk()
+          .then((view) => view?.put(`Save this link: ${link}`))
+          .then((sent) => {
+            // Nothing is dropped without a word.
+            if (sent !== true) {
+              new Notice(
+                `The link was not sent: your brain is still answering, or the Ask panel could not open. Try again in a moment. ${link}`,
+                0,
+              );
+            }
+          });
+        return;
+      }
       const note = capturedNote(
         captured,
         title,
@@ -682,6 +721,17 @@ export default class RizomBrainPlugin extends Plugin {
     } finally {
       working.hide();
     }
+  }
+
+  /** Open the Ask panel in the right sidebar, and hand it back. */
+  async showAsk(): Promise<AskView | undefined> {
+    const { workspace } = this.app;
+    const open = workspace.getLeavesOfType(ASK_VIEW)[0];
+    const leaf = open ?? workspace.getRightLeaf(false);
+    if (!leaf) return undefined;
+    if (!open) await leaf.setViewState({ type: ASK_VIEW, active: true });
+    await workspace.revealLeaf(leaf);
+    return leaf.view instanceof AskView ? leaf.view : undefined;
   }
 
   /** Open the panel of related entries in the right sidebar. */
