@@ -131,7 +131,6 @@ Plans:
 - [studio-grouping-definitions.md](./plans/studio-grouping-definitions.md) — document-owned groupings with convention-first type exclusions, shipped and deployed to smoke; live smoke acceptance remains.
 - [operator-console-pwa.md](./plans/operator-console-pwa.md) — optional network-first installable shell without an offline-authoring claim.
 - [email-reply-drafts.md](./plans/email-reply-drafts.md) — a reply the brain writes on request is saved into the mailbox's Drafts folder and sent from the mail program; the brain never sends a reply, and the dormant send backend is removed.
-- [obsidian-brain-features.md](./plans/obsidian-brain-features.md) — the brain inside Obsidian: file marks, related notes, quick capture, publish and Ask, through calls on the drive beside the sync the plugin already does.
 - [whatsapp-interface.md](./plans/whatsapp-interface.md) — WhatsApp direct messages and groups through our own Baileys adapter in `@brains/chat`: unofficial, on a dedicated number.
 - [matrix-messaging.md](./plans/matrix-messaging.md) — the brain's own Matrix homeserver at its domain, live on smoke and rizom-team; a passkey sign-in on a deployed brain remains.
 - [neovim-plugin.md](./plans/neovim-plugin.md) — the Obsidian plugin's sync engine moved into a package of its own, a `brain vault <folder>` command that keeps a folder in step with the brain, and a Rizom Brain plugin for Neovim on top of it.

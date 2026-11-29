@@ -26,7 +26,7 @@ A folder on disk that stays in step with the brain, the way an Obsidian vault do
 - No `_obsidian/` files outside Obsidian.
 - No sync of files outside the brain's structure. As in Obsidian, notes sit at the root, every other type in its own folder, and anything else stays local.
 - No Lua sync logic. The Neovim plugin talks to `brain vault`; it does not reach the drive itself.
-- None of [obsidian-brain-features.md](./obsidian-brain-features.md) for Neovim in this plan. Its drive calls (related notes, capture, publish, Ask) go into the shared drive client once phase 1 lands, so a later Neovim plan can use them.
+- None of the Obsidian plugin's brain features (file marks, related notes, quick capture, publish, Ask) for Neovim in this plan. Their drive calls are in the shared drive client and engine (`@brains/vault-sync`), so a later Neovim plan can use them.
 
 ## Design
 
