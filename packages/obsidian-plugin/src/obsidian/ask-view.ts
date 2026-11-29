@@ -5,12 +5,15 @@ import {
   type WorkspaceLeaf,
 } from "obsidian";
 import type { AskAnswer } from "@brains/vault-sync";
+import { getErrorMessage } from "@brains/utils/error";
+import { safeLink, safeMarkdown } from "./safe-markdown";
 import {
   answered,
   asked,
   decided,
   failed,
   newConversation,
+  undecided,
   type AskEntry,
   type AskModel,
   type AskSource,
@@ -76,15 +79,31 @@ export class AskView extends ItemView {
     this.render();
   }
 
-  /** Ask a question as if it were typed here, from a command. */
-  async put(question: string): Promise<void> {
+  /**
+   * Ask a question as if it were typed here, from a command. False when
+   * the brain is still answering the one before: nothing was asked.
+   */
+  async put(question: string): Promise<boolean> {
+    if (this.model.waiting) return false;
     await this.send(question, undefined);
+    return true;
   }
 
   /** The note the next question would be about, when one is open. */
   private openNote(): TFile | null {
     const file = this.app.workspace.getActiveFile();
     return file?.extension === "md" ? file : null;
+  }
+
+  /** Reach the brain; a failure on the way is an answer the panel can show. */
+  private async reach(
+    call: () => Promise<AskAnswer | undefined>,
+  ): Promise<AskAnswer | string | undefined> {
+    try {
+      return await call();
+    } catch (error) {
+      return `Something went wrong: ${getErrorMessage(error)}`;
+    }
   }
 
   private async send(
@@ -98,11 +117,13 @@ export class AskView extends ItemView {
     this.model = asked(this.model, text);
     this.render();
     this.took(
-      await this.brain.ask({
-        question: text,
-        ...(conversation !== undefined && { conversation }),
-        ...(about && { path: about.path }),
-      }),
+      await this.reach(() =>
+        this.brain.ask({
+          question: text,
+          ...(conversation !== undefined && { conversation }),
+          ...(about && { path: about.path }),
+        }),
+      ),
     );
   }
 
@@ -114,22 +135,30 @@ export class AskView extends ItemView {
     if (conversation === undefined || this.model.waiting) return;
     this.model = decided(this.model, confirmation.id, confirmed);
     this.render();
-    this.took(
-      await this.brain.answer({
+    const answer = await this.reach(() =>
+      this.brain.answer({
         conversation,
         approval: confirmation.id,
         confirmed,
       }),
     );
+    // Not heard: the change still waits in the brain, so it can be
+    // answered again here.
+    if (typeof answer !== "object" || answer.status !== "ok") {
+      this.model = undecided(this.model, confirmation.id);
+    }
+    this.took(answer);
   }
 
   /** Show what came back from the brain, whichever way it went. */
-  private took(answer: AskAnswer | undefined): void {
-    if (!answer) {
+  private took(answer: AskAnswer | string | undefined): void {
+    if (answer === undefined) {
       this.model = failed(
         this.model,
         "Connect to your brain in the Rizom Brain settings first.",
       );
+    } else if (typeof answer === "string") {
+      this.model = failed(this.model, answer);
     } else if (answer.status === "ok") {
       this.model = answered(this.model, answer.turn);
     } else if (answer.status === "refused") {
@@ -213,7 +242,14 @@ export class AskView extends ItemView {
       return;
     }
     if (entry.text !== "") {
-      void MarkdownRenderer.render(this.app, entry.text, block, "", this);
+      // Made safe first: the answer may quote an entry someone else wrote.
+      void MarkdownRenderer.render(
+        this.app,
+        safeMarkdown(entry.text),
+        block,
+        "",
+        this,
+      );
     }
     if (entry.error !== undefined) {
       block.createDiv({ text: entry.error, cls: "rizom-brain-ask-error" });
@@ -230,7 +266,8 @@ export class AskView extends ItemView {
 
   private source(container: HTMLElement, source: AskSource): void {
     const row = container.createDiv({ cls: "rizom-brain-ask-source" });
-    const { path, url } = source;
+    const { path } = source;
+    const url = safeLink(source.url);
     if (path !== undefined && this.app.vault.getAbstractFileByPath(path)) {
       const link = row.createEl("a", { text: source.title });
       link.addEventListener("click", (event) => {

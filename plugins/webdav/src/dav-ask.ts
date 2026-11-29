@@ -1,5 +1,6 @@
 import {
   ASKED_ENTRY_MAX_LENGTH,
+  ASK_ID_MAX_LENGTH,
   type AgentAskConfirmRequest,
   type AgentAskRequest,
   type AgentAskResponse,
@@ -13,6 +14,15 @@ import type { DavTree } from "./dav-tree";
 /** The way in a sync client's turns are recorded under. */
 const INTERFACE_TYPE = "obsidian";
 const CHANNEL_NAME = "Obsidian";
+
+/** The longest path a question names. */
+const MAX_PATH_LENGTH = 1024;
+
+/**
+ * What a client is told of a turn that failed: that it did. The brain's own
+ * error can name hosts and keys, and stays in the brain.
+ */
+const TURN_FAILED = "Your brain could not answer this.";
 
 /** What the interface that holds the agent answered, or why it refused. */
 type Refusable<T> = T | { message: string } | undefined;
@@ -39,9 +49,9 @@ const askBodySchema: z.ZodObject<{
 }> = z.object({
   question: z.string().min(1).max(8_000),
   /** The conversation to continue, as an earlier answer named it. */
-  conversation: z.string().min(1).optional(),
+  conversation: z.string().min(1).max(ASK_ID_MAX_LENGTH).optional(),
   /** The file the person has open, as a path below the drive's root. */
-  path: z.string().min(1).optional(),
+  path: z.string().min(1).max(MAX_PATH_LENGTH).optional(),
 });
 
 const confirmBodySchema: z.ZodObject<{
@@ -49,8 +59,8 @@ const confirmBodySchema: z.ZodObject<{
   approval: z.ZodString;
   confirmed: z.ZodBoolean;
 }> = z.object({
-  conversation: z.string().min(1),
-  approval: z.string().min(1),
+  conversation: z.string().min(1).max(ASK_ID_MAX_LENGTH),
+  approval: z.string().min(1).max(ASK_ID_MAX_LENGTH),
   confirmed: z.boolean(),
 });
 
@@ -136,7 +146,7 @@ async function answerOf(
   const body = {
     conversation,
     text: response.text,
-    ...(response.error !== undefined && { error: response.error }),
+    ...(response.error !== undefined && { error: TURN_FAILED }),
     sources,
     confirmations,
   };

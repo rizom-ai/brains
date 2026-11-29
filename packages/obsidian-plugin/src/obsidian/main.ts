@@ -619,9 +619,17 @@ export default class RizomBrainPlugin extends Plugin {
       // and asks before it saves it.
       const link = linkOf(captured);
       if (link !== undefined) {
-        void this.showAsk().then((view) =>
-          view?.put(`Save this link: ${link}`),
-        );
+        void this.showAsk()
+          .then((view) => view?.put(`Save this link: ${link}`))
+          .then((sent) => {
+            // Nothing is dropped without a word.
+            if (sent !== true) {
+              new Notice(
+                `The link was not sent: your brain is still answering, or the Ask panel could not open. Try again in a moment. ${link}`,
+                0,
+              );
+            }
+          });
         return;
       }
       const note = capturedNote(

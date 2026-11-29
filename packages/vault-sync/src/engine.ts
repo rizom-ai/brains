@@ -454,14 +454,18 @@ export class SyncEngine {
     path?: string;
   }): Promise<AskAnswer> {
     const { path, ...rest } = input;
-    // About a file only when the brain holds it.
-    const held =
-      path !== undefined && (await this.store.load()).paths[path] !== undefined
-        ? path
-        : undefined;
-    return this.asking(() =>
-      this.drive.ask({ ...rest, ...(held !== undefined && { path: held }) }),
-    );
+    return this.asking(async () => {
+      // About a file only when the brain holds it.
+      const held =
+        path !== undefined &&
+        (await this.store.load()).paths[path] !== undefined
+          ? path
+          : undefined;
+      return this.drive.ask({
+        ...rest,
+        ...(held !== undefined && { path: held }),
+      });
+    });
   }
 
   /** Say yes or no to a change the brain waits to make. */

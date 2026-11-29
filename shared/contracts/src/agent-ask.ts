@@ -34,6 +34,9 @@ type AskedEntrySchema = z.ZodObject<{
   content: z.ZodString;
 }>;
 
+/** The longest conversation or approval id a turn names. */
+export const ASK_ID_MAX_LENGTH = 200;
+
 /** The longest text of an open entry handed to a turn. */
 export const ASKED_ENTRY_MAX_LENGTH = 100_000;
 
@@ -73,7 +76,7 @@ export const agentAskRequestSchema: AgentAskRequestSchema = z.object({
   channelName: z.string().min(1),
   question: z.string().min(1).max(8_000),
   /** The conversation to continue; a new one when absent. */
-  conversationId: z.string().min(1).optional(),
+  conversationId: z.string().min(1).max(ASK_ID_MAX_LENGTH).optional(),
   entry: askedEntrySchema.optional(),
 });
 
@@ -118,8 +121,8 @@ export const agentAskConfirmRequestSchema: AgentAskConfirmRequestSchema =
     asker: askerSchema,
     interfaceType: z.string().min(1),
     channelName: z.string().min(1),
-    conversationId: z.string().min(1),
-    approvalId: z.string().min(1),
+    conversationId: z.string().min(1).max(ASK_ID_MAX_LENGTH),
+    approvalId: z.string().min(1).max(ASK_ID_MAX_LENGTH),
     confirmed: z.boolean(),
   });
 

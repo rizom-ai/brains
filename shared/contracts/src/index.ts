@@ -418,6 +418,7 @@ export {
 } from "./publish-request";
 export {
   ASKED_ENTRY_MAX_LENGTH,
+  ASK_ID_MAX_LENGTH,
   agentAskConfirmContract,
   agentAskConfirmRequestSchema,
   agentAskConfirmResponseSchema,

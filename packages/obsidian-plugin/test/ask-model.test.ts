@@ -5,6 +5,7 @@ import {
   decided,
   failed,
   newConversation,
+  undecided,
   type AskTurn,
 } from "../src/obsidian/ask-model";
 
@@ -109,6 +110,27 @@ describe("a conversation with the brain", () => {
         { id: "a1", state: "waiting" },
         { id: "a2", state: "declined" },
       ],
+    });
+  });
+
+  it("lets a yes or no be given again when the brain did not hear it", () => {
+    const waitingOn = answered(
+      asked(newConversation(), "Save it"),
+      turn({ confirmations: [{ id: "a1", summary: "Create a link?" }] }),
+    );
+
+    const model = failed(
+      undecided(decided(waitingOn, "a1", true), "a1"),
+      "Your brain cannot be reached.",
+    );
+
+    expect(model.waiting).toBe(false);
+    expect(model.entries[1]).toMatchObject({
+      confirmations: [{ id: "a1", state: "waiting" }],
+    });
+    expect(model.entries.at(-1)).toEqual({
+      by: "plugin",
+      text: "Your brain cannot be reached.",
     });
   });
 

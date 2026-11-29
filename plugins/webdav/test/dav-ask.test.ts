@@ -174,9 +174,13 @@ describe("asking the brain through the drive", () => {
     });
   });
 
-  it("passes on a failed turn's error", async () => {
+  it("says a turn failed, and not what the brain's error was", async () => {
     const brain = library();
-    brain.agentSays = { text: "", error: "The model did not answer.", usage };
+    brain.agentSays = {
+      text: "",
+      error: "401 from api.example.com with key sk-abc",
+      usage,
+    };
     const dav = drive(brain);
 
     const response = await dav("POST", "/dav/.brain/ask", {
@@ -186,7 +190,7 @@ describe("asking the brain through the drive", () => {
 
     expect(await response.json()).toMatchObject({
       text: "",
-      error: "The model did not answer.",
+      error: "Your brain could not answer this.",
     });
   });
 
@@ -204,6 +208,53 @@ describe("asking the brain through the drive", () => {
     expect(await response.text()).toBe(
       "There is no such conversation of yours.",
     );
+  });
+
+  it("takes a small body, and short names only", async () => {
+    const brain = library();
+    const dav = drive(brain);
+
+    const big = await dav("POST", "/dav/.brain/ask", {
+      as: laptop,
+      headers: SYNC,
+      body: JSON.stringify({ question: "Hi", pad: "x".repeat(70_000) }),
+    });
+    const longConversation = await dav("POST", "/dav/.brain/ask", {
+      as: laptop,
+      ...post({ question: "Hi", conversation: "c".repeat(300) }),
+    });
+    const longApproval = await dav("POST", "/dav/.brain/ask/confirm", {
+      as: laptop,
+      ...post({
+        conversation: "ask-7",
+        approval: "a".repeat(300),
+        confirmed: true,
+      }),
+    });
+
+    expect(big.status).toBe(413);
+    expect(longConversation.status).toBe(400);
+    expect(longApproval.status).toBe(400);
+    expect(brain.asked).toEqual([]);
+    expect(brain.askConfirmed).toEqual([]);
+  });
+
+  it("cannot be locked away from others", async () => {
+    const brain = library();
+    const dav = drive(brain);
+
+    const locked = await dav("LOCK", "/dav/.brain/ask", {
+      as: { user: "desktop" },
+      headers: { timeout: "Second-600" },
+      body: "<lockinfo/>",
+    });
+    const response = await dav("POST", "/dav/.brain/ask", {
+      as: laptop,
+      ...post({ question: "Hello?" }),
+    });
+
+    expect(locked.status).toBe(403);
+    expect(response.status).toBe(200);
   });
 
   it("needs a question", async () => {

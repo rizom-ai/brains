@@ -70,6 +70,26 @@ export function failed(model: AskModel, reason: string): AskModel {
   };
 }
 
+/** A change as it is shown once its state is this. */
+function shownAs(
+  model: AskModel,
+  approval: string,
+  state: ShownConfirmation["state"],
+): AskEntry[] {
+  return model.entries.map((entry) =>
+    entry.by === "brain"
+      ? {
+          ...entry,
+          confirmations: entry.confirmations.map((confirmation) =>
+            confirmation.id === approval
+              ? { ...confirmation, state }
+              : confirmation,
+          ),
+        }
+      : entry,
+  );
+}
+
 /** The person said yes or no to a change; the brain is told. */
 export function decided(
   model: AskModel,
@@ -79,20 +99,14 @@ export function decided(
   return {
     ...model,
     waiting: true,
-    entries: model.entries.map((entry) =>
-      entry.by === "brain"
-        ? {
-            ...entry,
-            confirmations: entry.confirmations.map((confirmation) =>
-              confirmation.id === approval
-                ? {
-                    ...confirmation,
-                    state: confirmed ? "approved" : "declined",
-                  }
-                : confirmation,
-            ),
-          }
-        : entry,
-    ),
+    entries: shownAs(model, approval, confirmed ? "approved" : "declined"),
   };
+}
+
+/**
+ * The brain did not hear a yes or no: the change still waits in the brain,
+ * so it waits here again, to be answered once more.
+ */
+export function undecided(model: AskModel, approval: string): AskModel {
+  return { ...model, entries: shownAs(model, approval, "waiting") };
 }
