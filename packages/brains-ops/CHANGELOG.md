@@ -1,5 +1,9 @@
 # @brains/ops
 
+## 0.2.0-alpha.822
+
+No changes in this release.
+
 ## 0.2.0-alpha.821
 
 No changes in this release.

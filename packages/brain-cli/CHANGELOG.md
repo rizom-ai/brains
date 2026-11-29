@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.822
+
+### Patch Changes
+
+- [#1126](https://github.com/rizom-ai/brains/pull/1126) [`c10e1ba`](https://github.com/rizom-ai/brains/commit/c10e1baf57657e7e68c95b2f31108a58991f211f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's Inbox offers "Track as action item" on an opened item again. The Board registered the follow-up, but the Inbox had no link for it and left it out.
+
 ## 0.2.0-alpha.821
 
 ### Minor Changes

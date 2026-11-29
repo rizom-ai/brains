@@ -1,5 +1,13 @@
 # @brains/unified-inbox
 
+## 0.2.0-alpha.822
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.822
+  - @brains/utils@0.2.0-alpha.822
+
 ## 0.2.0-alpha.821
 
 ### Patch Changes
