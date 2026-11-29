@@ -1,5 +1,27 @@
 # @brains/plugins
 
+## 0.2.0-alpha.823
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.823
+  - @brains/content-formatters@0.2.0-alpha.823
+  - @brains/contracts@0.2.0-alpha.823
+  - @brains/site-composition@0.2.0-alpha.823
+  - @brains/utils@0.2.0-alpha.823
+  - @brains/ai-service@0.2.0-alpha.823
+  - @brains/content-service@0.2.0-alpha.823
+  - @brains/conversation-service@0.2.0-alpha.823
+  - @brains/entity-service@0.2.0-alpha.823
+  - @brains/identity-service@0.2.0-alpha.823
+  - @brains/job-queue@0.2.0-alpha.823
+  - @brains/mcp-service@0.2.0-alpha.823
+  - @brains/messaging-service@0.2.0-alpha.823
+  - @brains/recurring-checks@0.2.0-alpha.823
+  - @brains/runtime-state@0.2.0-alpha.823
+  - @brains/templates@0.2.0-alpha.823
+
 ## 0.2.0-alpha.822
 
 ### Patch Changes

@@ -1,5 +1,15 @@
 # @brains/quiz
 
+## 0.2.0-alpha.823
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.823
+  - @brains/content-formatters@0.2.0-alpha.823
+  - @brains/forms@0.2.0-alpha.823
+  - @brains/utils@0.2.0-alpha.823
+
 ## 0.2.0-alpha.822
 
 ### Patch Changes
