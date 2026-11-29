@@ -40,5 +40,6 @@ What to look for:
 
 ## Open questions
 
+- **Studio.** Decisions and insights are two file lists in the Library, read and edited like notes. [The mockups](./conversation-insights-mockups.html) propose one page for both under Home, beside the Board: a record with who said it, where, and what replaced what, an entry that opens on the messages that settled it, and an Inbox item only when the channel could not be told. They also draw the alternative, a review step in which each picked-up entry is kept or dismissed. Which of the two is undecided, as is the page's name.
 - **Stored summaries on disk.** A summary is read-only through the action tools, but directory sync imports an edited summary file whose body still parses. Whether sync should refuse changes to system-maintained types is undecided.
 - **`decision-record` in `team-posture-capabilities.md`.** That parked item describes decision logs with rationale. Whether it is still a separate type now that decisions are picked up and recorded by hand is undecided.

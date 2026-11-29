@@ -1,0 +1,3334 @@
+<!doctype html>
+<html lang="en" data-theme="paper">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Decisions and insights in Studio — mockups</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT@0,9..144,300..800,30..100;1,9..144,300..800,30..100&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500&display=swap"
+    />
+    <style>
+      :root {
+        --paper: #f4ede0;
+        --paper-soft: #faf4e6;
+        --paper-muted: #ebe2cb;
+        --paper-deep: #e3d9bf;
+        --ink: #18132a;
+        --ink-muted: #443c54;
+        --ink-subtle: #756c80;
+        --rule: #ddd2c4;
+        --accent: #b8410c;
+        --accent-soft: color-mix(in srgb, #b8410c 11%, transparent);
+        --brain: #4b2a63;
+        --brain-soft: color-mix(in srgb, #4b2a63 9%, transparent);
+        --ok: #2f6b4a;
+        --ok-soft: color-mix(in srgb, #2f6b4a 12%, transparent);
+        --err: #a3261d;
+        --err-soft: color-mix(in srgb, #a3261d 10%, transparent);
+        --on-accent: #fff8ee;
+        --shadow: 0 18px 50px -24px rgb(24 19 42 / 0.35);
+        --display: "Fraunces", "Times New Roman", serif;
+        --ui: "IBM Plex Sans", system-ui, sans-serif;
+        --mono: "JetBrains Mono", ui-monospace, monospace;
+      }
+      [data-theme="night"] {
+        --paper: #0a0819;
+        --paper-soft: #14112b;
+        --paper-muted: #110e24;
+        --paper-deep: #1b1638;
+        --ink: #faf4e6;
+        --ink-muted: rgb(251 247 239 / 0.72);
+        --ink-subtle: rgb(251 247 239 / 0.48);
+        --rule: rgb(255 255 255 / 0.11);
+        --accent: #ff8b3d;
+        --accent-soft: color-mix(in srgb, #ff8b3d 14%, transparent);
+        --brain: #a99fe0;
+        --brain-soft: color-mix(in srgb, #8c82c8 16%, transparent);
+        --ok: #6fcf97;
+        --ok-soft: color-mix(in srgb, #6fcf97 13%, transparent);
+        --err: #ff7a6b;
+        --err-soft: color-mix(in srgb, #ff7a6b 13%, transparent);
+        --on-accent: #0a0819;
+        --shadow: 0 24px 60px -20px rgb(0 0 0 / 0.7);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font: 15px/1.55 var(--ui);
+        -webkit-font-smoothing: antialiased;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+      }
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      svg.i {
+        width: 18px;
+        height: 18px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.6;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        flex: none;
+      }
+
+      /* ---------- review page ---------- */
+      .review-head {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        display: flex;
+        gap: 24px;
+        align-items: center;
+        padding: 14px 32px;
+        background: color-mix(in srgb, var(--paper) 92%, transparent);
+        backdrop-filter: blur(10px);
+        border-bottom: 1px solid var(--rule);
+      }
+      .review-head strong {
+        font: 600 15px var(--ui);
+        flex: none;
+        white-space: nowrap;
+      }
+      .review-index {
+        display: flex;
+        gap: 4px;
+        flex-wrap: wrap;
+        flex: 1;
+      }
+      .review-index a {
+        color: var(--ink-muted);
+        text-decoration: none;
+        padding: 5px 10px;
+        border-radius: 999px;
+        font-size: 13.5px;
+      }
+      .review-index a:hover {
+        background: var(--paper-muted);
+        color: var(--ink);
+      }
+      .seg {
+        display: inline-flex;
+        border: 1px solid var(--rule);
+        border-radius: 999px;
+        padding: 2px;
+        gap: 2px;
+      }
+      .seg button {
+        border: 0;
+        background: none;
+        padding: 4px 12px;
+        border-radius: 999px;
+        font-size: 13px;
+        color: var(--ink-muted);
+        cursor: pointer;
+      }
+      .seg button[aria-pressed="true"] {
+        background: var(--ink);
+        color: var(--paper);
+      }
+      .intro {
+        max-width: 1280px;
+        margin: 0 auto;
+        padding: 56px 32px 8px;
+      }
+      .intro h1 {
+        font: 520 46px/1.05 var(--display);
+        letter-spacing: -0.02em;
+        margin: 0 0 16px;
+        font-variation-settings: "SOFT" 60;
+      }
+      .intro p {
+        max-width: 68ch;
+        color: var(--ink-muted);
+        margin: 0 0 10px;
+        font-size: 16.5px;
+      }
+      .screen {
+        max-width: 1280px;
+        margin: 0 auto;
+        padding: 64px 32px 24px;
+        scroll-margin-top: 60px;
+      }
+      .screen-caption {
+        display: grid;
+        grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
+        gap: 40px;
+        margin-bottom: 24px;
+      }
+      .screen-caption h2 {
+        font: 520 30px/1.15 var(--display);
+        letter-spacing: -0.015em;
+        margin: 0 0 6px;
+      }
+      .screen-caption .replaces {
+        color: var(--ink-subtle);
+        font-size: 14px;
+        margin: 0;
+      }
+      .screen-caption ul {
+        margin: 4px 0 0;
+        padding-left: 18px;
+        color: var(--ink-muted);
+        columns: 2;
+        column-gap: 40px;
+      }
+      .screen-caption li {
+        margin-bottom: 6px;
+        break-inside: avoid;
+      }
+      .stage {
+        position: relative;
+        width: 100%;
+        height: calc(800px * var(--s, 1));
+      }
+      .stage > .app {
+        position: absolute;
+        left: 0;
+        top: 0;
+        transform: scale(var(--s, 1));
+        transform-origin: top left;
+      }
+      .phones {
+        display: flex;
+        gap: 28px;
+        flex-wrap: wrap;
+        align-items: flex-start;
+      }
+      .phone-wrap {
+        width: calc(390px * 0.78);
+        height: calc(844px * 0.78);
+        position: relative;
+      }
+      .phone-wrap > .phone {
+        position: absolute;
+        transform: scale(0.78);
+        transform-origin: top left;
+      }
+      .phone-wrap + p,
+      .phone-label {
+        font-size: 13.5px;
+        color: var(--ink-subtle);
+        margin: 10px 0 0;
+        max-width: calc(390px * 0.78);
+      }
+      @media (max-width: 860px) {
+        .screen-caption {
+          grid-template-columns: 1fr;
+          gap: 12px;
+        }
+        .screen-caption ul {
+          columns: 1;
+        }
+        .review-index {
+          display: none;
+        }
+        .intro h1 {
+          font-size: 34px;
+        }
+        .screen,
+        .intro {
+          padding-inline: 16px;
+        }
+      }
+
+      /* ---------- app frame ---------- */
+      .app {
+        width: 1280px;
+        height: 800px;
+        display: flex;
+        overflow: hidden;
+        border-radius: 14px;
+        border: 1px solid var(--rule);
+        background: var(--paper);
+        box-shadow: var(--shadow);
+        position: relative;
+      }
+      .side {
+        width: 248px;
+        flex: none;
+        background: var(--paper-muted);
+        border-right: 1px solid var(--rule);
+        display: flex;
+        flex-direction: column;
+        padding: 16px 12px;
+        gap: 14px;
+      }
+      .brainid {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 2px 6px;
+      }
+      .mark {
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        border: 1.5px solid var(--accent);
+        color: var(--accent);
+        display: grid;
+        place-items: center;
+        font: 560 15px var(--display);
+        flex: none;
+      }
+      .brainid b {
+        display: block;
+        font-weight: 600;
+        font-size: 14px;
+        line-height: 1.2;
+      }
+      .brainid small {
+        color: var(--ink-subtle);
+        font-size: 12px;
+      }
+      .side-actions {
+        display: flex;
+        gap: 6px;
+      }
+      .finder {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 36px;
+        padding: 0 10px;
+        border-radius: 9px;
+        background: var(--paper-soft);
+        border: 1px solid var(--rule);
+        color: var(--ink-subtle);
+        font-size: 13.5px;
+      }
+      .finder kbd,
+      kbd {
+        margin-left: auto;
+        font: 500 11px var(--mono);
+        color: var(--ink-subtle);
+        border: 1px solid var(--rule);
+        border-radius: 5px;
+        padding: 1px 5px;
+      }
+      .newbtn {
+        width: 36px;
+        height: 36px;
+        border-radius: 9px;
+        border: 0;
+        background: var(--accent);
+        color: var(--on-accent);
+        display: grid;
+        place-items: center;
+      }
+      .nav {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+      }
+      .nav a {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        height: 34px;
+        padding: 0 8px;
+        border-radius: 8px;
+        color: var(--ink-muted);
+        text-decoration: none;
+        font-size: 14px;
+      }
+      .nav a.on {
+        background: var(--paper-soft);
+        color: var(--ink);
+        font-weight: 600;
+        box-shadow: 0 1px 0 var(--rule);
+      }
+      .nav .sub {
+        height: 30px;
+        padding-left: 36px;
+        font-size: 13.5px;
+      }
+      .nav .count {
+        margin-left: auto;
+        font-size: 12px;
+        color: var(--ink-subtle);
+        font-variant-numeric: tabular-nums;
+      }
+      .nav .more {
+        color: var(--ink-subtle);
+      }
+      .side-foot {
+        margin-top: auto;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 6px 0;
+        border-top: 1px solid var(--rule);
+        font-size: 13px;
+        color: var(--ink-muted);
+      }
+      .avatar {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        background: var(--paper-deep);
+        display: grid;
+        place-items: center;
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--ink);
+        flex: none;
+      }
+
+      /* lights */
+      .light {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--ink-subtle);
+        flex: none;
+        display: inline-block;
+      }
+      .light.accent {
+        background: var(--accent);
+        box-shadow: 0 0 0 4px var(--accent-soft);
+      }
+      .light.brain {
+        background: var(--brain);
+        box-shadow: 0 0 0 4px var(--brain-soft);
+      }
+      .light.ok {
+        background: var(--ok);
+        box-shadow: 0 0 0 4px var(--ok-soft);
+      }
+      .light.err {
+        background: var(--err);
+        box-shadow: 0 0 0 4px var(--err-soft);
+        animation: breathe 2.6s ease-in-out infinite;
+      }
+      .light.hollow {
+        background: transparent;
+        border: 1.5px solid var(--ink-subtle);
+      }
+      @keyframes breathe {
+        50% {
+          box-shadow: 0 0 0 7px var(--err-soft);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .light.err {
+          animation: none;
+        }
+      }
+
+      /* rail (collapsed sidebar) */
+      .rail {
+        width: 60px;
+        flex: none;
+        background: var(--paper-muted);
+        border-right: 1px solid var(--rule);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 16px 0;
+        gap: 6px;
+      }
+      .rail .mark {
+        margin-bottom: 10px;
+      }
+      .rail a {
+        width: 38px;
+        height: 38px;
+        border-radius: 9px;
+        display: grid;
+        place-items: center;
+        color: var(--ink-muted);
+        position: relative;
+      }
+      .rail a.on {
+        background: var(--paper-soft);
+        color: var(--ink);
+        box-shadow: 0 1px 0 var(--rule);
+      }
+      .rail a .light {
+        position: absolute;
+        top: 7px;
+        right: 7px;
+        width: 6px;
+        height: 6px;
+      }
+
+      /* buttons */
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        height: 34px;
+        padding: 0 14px;
+        border-radius: 999px;
+        border: 1px solid var(--rule);
+        background: var(--paper-soft);
+        font-size: 13.5px;
+        font-weight: 500;
+        color: var(--ink);
+        white-space: nowrap;
+      }
+      .btn.primary {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--on-accent);
+      }
+      .btn.quiet {
+        background: none;
+        border-color: transparent;
+        color: var(--ink-muted);
+      }
+      .btn.brain {
+        color: var(--brain);
+        border-color: color-mix(in srgb, var(--brain) 35%, transparent);
+        background: var(--brain-soft);
+      }
+      .btn.sm {
+        height: 28px;
+        padding: 0 11px;
+        font-size: 12.5px;
+      }
+      .iconbtn {
+        width: 34px;
+        height: 34px;
+        border-radius: 9px;
+        border: 1px solid transparent;
+        background: none;
+        display: grid;
+        place-items: center;
+        color: var(--ink-muted);
+      }
+      .iconbtn.on {
+        background: var(--paper-muted);
+        color: var(--ink);
+        border-color: var(--rule);
+      }
+
+      .main {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        position: relative;
+      }
+      .pad {
+        padding: 36px 48px;
+      }
+      .crumb {
+        font-size: 13px;
+        color: var(--ink-subtle);
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      h3.page {
+        font: 520 40px/1.05 var(--display);
+        letter-spacing: -0.02em;
+        margin: 0;
+        font-variation-settings: "SOFT" 50;
+      }
+      .sectionh {
+        font: 600 14px var(--ui);
+        margin: 0 0 12px;
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+      }
+      .sectionh span {
+        font-weight: 400;
+        color: var(--ink-subtle);
+        font-size: 13px;
+      }
+      .muted {
+        color: var(--ink-subtle);
+      }
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 22px;
+        padding: 0 9px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 500;
+        border: 1px solid var(--rule);
+        color: var(--ink-muted);
+        white-space: nowrap;
+      }
+      .chip.draft {
+        color: var(--accent);
+        border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+        background: var(--accent-soft);
+      }
+      .chip.pub {
+        color: var(--ok);
+        border-color: color-mix(in srgb, var(--ok) 35%, transparent);
+        background: var(--ok-soft);
+      }
+      .chip.fail {
+        color: var(--err);
+        border-color: color-mix(in srgb, var(--err) 35%, transparent);
+        background: var(--err-soft);
+      }
+      .chip.queue {
+        color: var(--brain);
+        border-color: color-mix(in srgb, var(--brain) 35%, transparent);
+        background: var(--brain-soft);
+      }
+      .path {
+        font: 12px var(--mono);
+        color: var(--ink-subtle);
+      }
+      .dest {
+        display: inline-grid;
+        place-items: center;
+        width: 20px;
+        height: 20px;
+        border-radius: 5px;
+        border: 1px solid var(--rule);
+        font: 600 10px var(--ui);
+        color: var(--ink-muted);
+      }
+
+      /* ---------- Home ---------- */
+      .today {
+        padding: 40px 56px 0;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+      }
+      .today .date {
+        font-size: 13.5px;
+        color: var(--ink-subtle);
+      }
+      .today .lede {
+        font: 440 34px/1.2 var(--display);
+        letter-spacing: -0.015em;
+        margin: 8px 0 24px;
+        max-width: 24ch;
+        font-variation-settings: "SOFT" 80;
+      }
+      .composer {
+        border: 1px solid var(--rule);
+        background: var(--paper-soft);
+        border-radius: 16px;
+        padding: 16px 18px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        max-width: 860px;
+      }
+      .composer .ph {
+        font: 400 18px var(--display);
+        color: var(--ink-subtle);
+        font-style: italic;
+      }
+      .composer .row {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      .composer .row .hint {
+        margin-left: auto;
+        font-size: 12px;
+        color: var(--ink-subtle);
+      }
+      .today-grid {
+        display: grid;
+        grid-template-columns: 1.25fr 1fr;
+        gap: 48px;
+        margin-top: 34px;
+      }
+      .need {
+        display: grid;
+        grid-template-columns: 14px 1fr auto;
+        gap: 4px 14px;
+        align-items: start;
+        padding: 14px 0;
+        border-top: 1px solid var(--rule);
+      }
+      .need .light {
+        margin-top: 7px;
+      }
+      .need b {
+        font-weight: 600;
+        font-size: 15px;
+        display: block;
+      }
+      .need p {
+        margin: 2px 0 0;
+        color: var(--ink-muted);
+        font-size: 13.5px;
+        max-width: 52ch;
+      }
+      .need .acts {
+        display: flex;
+        gap: 6px;
+        align-self: center;
+      }
+      .cont {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .card {
+        border: 1px solid var(--rule);
+        border-radius: 12px;
+        padding: 14px 16px;
+        background: var(--paper-soft);
+      }
+      .card .t {
+        font: 500 18px/1.25 var(--display);
+        margin: 4px 0 4px;
+      }
+      .card .m {
+        font-size: 12.5px;
+        color: var(--ink-subtle);
+        display: flex;
+        gap: 10px;
+        align-items: center;
+      }
+      .published {
+        margin-top: 26px;
+      }
+      .pubrow {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 9px 0;
+        border-top: 1px solid var(--rule);
+        font-size: 14px;
+      }
+      .pubrow .t {
+        font-family: var(--display);
+        font-size: 16px;
+        flex: 1;
+      }
+      .statusline {
+        margin-top: auto;
+        padding: 14px 0 18px;
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        font-size: 13px;
+        color: var(--ink-subtle);
+        border-top: 1px solid var(--rule);
+      }
+      .statusline a {
+        color: var(--ink-muted);
+        margin-left: auto;
+      }
+
+      /* ---------- editor ---------- */
+      .ed {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+      }
+      .edbar {
+        height: 60px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 0 16px 0 24px;
+        border-bottom: 1px solid var(--rule);
+      }
+      .edbar .back {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        color: var(--ink-muted);
+        font-size: 13.5px;
+      }
+      .lights {
+        display: flex;
+        align-items: center;
+        gap: 0;
+        margin: 0 auto;
+        font-size: 12.5px;
+        color: var(--ink-subtle);
+      }
+      .lights .step {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+      }
+      .lights .step.now {
+        color: var(--ink);
+        font-weight: 600;
+      }
+      .lights .wire {
+        width: 44px;
+        height: 1px;
+        background: var(--rule);
+        margin: 0 10px;
+      }
+      .saved {
+        font-size: 12.5px;
+        color: var(--ink-subtle);
+        margin-right: 4px;
+      }
+      .edbody {
+        flex: 1;
+        display: flex;
+        min-height: 0;
+      }
+      .manuscript {
+        flex: 1;
+        overflow: hidden;
+        padding: 52px 0 0;
+        position: relative;
+      }
+      .ms {
+        width: 640px;
+        margin: 0 auto;
+      }
+      .ms .kind {
+        font-size: 13px;
+        color: var(--ink-subtle);
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        margin-bottom: 10px;
+      }
+      .ms h4 {
+        font: 520 44px/1.08 var(--display);
+        letter-spacing: -0.02em;
+        margin: 0 0 26px;
+        font-variation-settings: "SOFT" 40;
+      }
+      .ms h4.empty {
+        color: var(--ink-subtle);
+        font-style: italic;
+        font-weight: 400;
+      }
+      .ms p {
+        font: 400 18.5px/1.72 var(--display);
+        font-variation-settings:
+          "opsz" 14,
+          "SOFT" 30;
+        margin: 0 0 18px;
+        color: var(--ink);
+      }
+      .ms h5 {
+        font: 560 25px/1.25 var(--display);
+        margin: 30px 0 12px;
+        position: relative;
+      }
+      .ms h5::before {
+        content: "##";
+        position: absolute;
+        left: -40px;
+        top: 4px;
+        font: 400 14px var(--mono);
+        color: var(--ink-subtle);
+        opacity: 0.6;
+      }
+      .ms blockquote {
+        margin: 0 0 18px;
+        padding-left: 18px;
+        border-left: 2px solid var(--accent);
+        font: italic 400 18.5px/1.6 var(--display);
+        color: var(--ink-muted);
+      }
+      .ms .caret {
+        display: inline-block;
+        width: 2px;
+        height: 1.1em;
+        background: var(--accent);
+        vertical-align: -0.15em;
+        margin-left: 1px;
+      }
+      .ms .link {
+        color: var(--accent);
+        text-decoration: underline;
+        text-decoration-thickness: 1px;
+        text-underline-offset: 3px;
+      }
+      .ms .ph {
+        color: var(--ink-subtle);
+        font-style: italic;
+      }
+      .wordcount {
+        position: absolute;
+        bottom: 14px;
+        right: 22px;
+        font: 11.5px var(--mono);
+        color: var(--ink-subtle);
+      }
+      .fade {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 90px;
+        background: linear-gradient(transparent, var(--paper));
+        pointer-events: none;
+      }
+
+      .inspector {
+        width: 330px;
+        flex: none;
+        border-left: 1px solid var(--rule);
+        background: var(--paper-soft);
+        overflow: hidden;
+        padding: 20px 22px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      .ig h6 {
+        font: 600 13.5px var(--ui);
+        margin: 0 0 10px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .field {
+        margin-bottom: 12px;
+      }
+      .field label {
+        display: flex;
+        justify-content: space-between;
+        font-size: 12.5px;
+        color: var(--ink-muted);
+        margin-bottom: 5px;
+      }
+      .input {
+        min-height: 36px;
+        border: 1px solid var(--rule);
+        border-radius: 8px;
+        background: var(--paper);
+        padding: 7px 10px;
+        font-size: 13.5px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .input.need {
+        border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+        min-height: 62px;
+        align-items: flex-start;
+        color: var(--ink-subtle);
+        display: block;
+        padding-top: 8px;
+      }
+      .req {
+        color: var(--accent);
+        font-size: 12px;
+      }
+      .tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        background: var(--paper-muted);
+        border-radius: 6px;
+        padding: 2px 8px;
+        font-size: 12.5px;
+      }
+      .toggle {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 13.5px;
+        padding: 5px 0;
+      }
+      .sw {
+        width: 30px;
+        height: 18px;
+        border-radius: 999px;
+        background: var(--accent);
+        position: relative;
+        flex: none;
+      }
+      .sw::after {
+        content: "";
+        position: absolute;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: var(--on-accent);
+        top: 2px;
+        right: 2px;
+      }
+      .sw.off {
+        background: var(--rule);
+      }
+      .sw.off::after {
+        right: auto;
+        left: 2px;
+      }
+      .cover-empty {
+        height: 74px;
+        border: 1.5px dashed color-mix(in srgb, var(--accent) 55%, transparent);
+        border-radius: 10px;
+        display: grid;
+        place-items: center;
+        font-size: 13px;
+        color: var(--accent);
+      }
+      .disclose {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 13.5px;
+        color: var(--ink-muted);
+        padding: 10px 0;
+        border-top: 1px solid var(--rule);
+      }
+      .disclose .path {
+        margin-left: auto;
+      }
+
+      /* chat dock */
+      .dock {
+        width: 400px;
+        flex: none;
+        border-left: 1px solid var(--rule);
+        background: var(--paper-soft);
+        display: flex;
+        flex-direction: column;
+      }
+      .dock-head {
+        padding: 14px 18px;
+        border-bottom: 1px solid var(--rule);
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .dock-head b {
+        font-size: 14px;
+      }
+      .ctx {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        color: var(--brain);
+        background: var(--brain-soft);
+        border-radius: 999px;
+        padding: 2px 10px;
+      }
+      .thread {
+        flex: 1;
+        padding: 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+        overflow: hidden;
+      }
+      .msg-you {
+        align-self: flex-end;
+        background: var(--paper-muted);
+        border-radius: 14px 14px 4px 14px;
+        padding: 10px 14px;
+        font-size: 14px;
+        max-width: 88%;
+      }
+      .msg-brain {
+        font-size: 14px;
+        color: var(--ink);
+      }
+      .msg-brain .who {
+        font-size: 12px;
+        color: var(--brain);
+        font-weight: 600;
+        margin-bottom: 6px;
+        display: flex;
+        gap: 6px;
+        align-items: center;
+      }
+      .msg-brain p {
+        margin: 0 0 10px;
+      }
+      .proposal {
+        border: 1px solid color-mix(in srgb, var(--brain) 30%, transparent);
+        border-radius: 12px;
+        padding: 12px 14px;
+        background: var(--paper);
+        margin: 4px 0 10px;
+      }
+      .proposal small {
+        font-size: 12px;
+        color: var(--ink-subtle);
+        display: block;
+        margin-bottom: 4px;
+      }
+      .proposal q {
+        font: 400 15.5px/1.5 var(--display);
+        display: block;
+        quotes: none;
+      }
+      .proposal .row {
+        display: flex;
+        gap: 6px;
+        margin-top: 10px;
+      }
+      .ent {
+        color: var(--ink);
+        text-decoration: none;
+        border-bottom: 1px solid
+          color-mix(in srgb, var(--accent) 60%, transparent);
+        font-weight: 500;
+      }
+      .sources {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .dock-compose {
+        margin: 0 14px 14px;
+        border: 1px solid var(--rule);
+        border-radius: 12px;
+        background: var(--paper);
+        padding: 10px 12px;
+        font-size: 14px;
+        color: var(--ink-subtle);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      /* site */
+      .sitehead {
+        display: flex;
+        align-items: baseline;
+        gap: 14px;
+      }
+      .sitehead .domain {
+        font-size: 14px;
+        color: var(--ink-subtle);
+      }
+      .sitehead .acts {
+        margin-left: auto;
+        display: flex;
+        gap: 8px;
+        align-self: center;
+      }
+      .sitehero {
+        display: grid;
+        grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+        gap: 28px;
+        margin-top: 22px;
+      }
+      .frame {
+        border: 1px solid var(--rule);
+        border-radius: 12px;
+        overflow: hidden;
+        background: var(--paper);
+      }
+      .frame .bar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 12px;
+        border-bottom: 1px solid var(--rule);
+        font: 12px var(--mono);
+        color: var(--ink-subtle);
+      }
+      .frame .bar .tag {
+        margin-left: auto;
+        font-family: var(--ui);
+        color: var(--brain);
+        background: var(--brain-soft);
+        border-radius: 999px;
+        padding: 1px 9px;
+      }
+      .frame .minisite {
+        border: 0;
+        border-radius: 0;
+        height: 250px;
+      }
+      .status-line {
+        font: 500 21px/1.3 var(--display);
+        margin: 2px 0 14px;
+      }
+      .changed {
+        list-style: none;
+        margin: 0 0 14px;
+        padding: 0;
+      }
+      .changed li {
+        display: flex;
+        gap: 10px;
+        align-items: baseline;
+        padding: 9px 0;
+        border-bottom: 1px solid var(--rule);
+        font-size: 14px;
+      }
+      .changed li small {
+        margin-left: auto;
+        color: var(--ink-subtle);
+        font-size: 12.5px;
+      }
+      .builds {
+        margin-top: 30px;
+      }
+      .builds h6,
+      .tsec h6 {
+        font: 600 12px var(--mono);
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--ink-subtle);
+        margin: 0 0 8px;
+      }
+      .build {
+        display: grid;
+        grid-template-columns: 14px 1fr auto;
+        gap: 10px;
+        align-items: baseline;
+        padding: 9px 0;
+        border-bottom: 1px solid var(--rule);
+        font-size: 14px;
+      }
+      .build small {
+        color: var(--ink-subtle);
+        font-size: 12.5px;
+      }
+      .build .why {
+        grid-column: 2 / -1;
+        color: var(--err);
+        font-size: 13px;
+        margin: 0;
+      }
+      .technical {
+        margin-top: 18px;
+        font-size: 13.5px;
+        color: var(--ink-subtle);
+      }
+
+      /* traffic */
+      .tsentence {
+        font: 500 26px/1.25 var(--display);
+        max-width: 640px;
+        margin: 14px 0 4px;
+      }
+      .tnote {
+        font-size: 13px;
+        color: var(--ink-subtle);
+      }
+      .chart {
+        margin-top: 18px;
+        border: 1px solid var(--rule);
+        border-radius: 12px;
+        padding: 16px 18px 10px;
+        background: var(--paper);
+      }
+      .chart svg {
+        display: block;
+        width: 100%;
+        height: 150px;
+      }
+      .chart .axis {
+        display: flex;
+        justify-content: space-between;
+        font: 11.5px var(--mono);
+        color: var(--ink-subtle);
+        margin-top: 6px;
+      }
+      .tcols {
+        display: grid;
+        grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+        gap: 32px;
+        margin-top: 26px;
+      }
+      .trow {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 120px 52px;
+        gap: 12px;
+        align-items: center;
+        padding: 8px 0;
+        border-bottom: 1px solid var(--rule);
+        font-size: 14px;
+      }
+      .trow .meter {
+        height: 6px;
+        border-radius: 3px;
+        background: var(--paper-muted);
+        overflow: hidden;
+      }
+      .trow .meter i {
+        display: block;
+        height: 100%;
+        background: var(--brain);
+      }
+      .trow b {
+        font: 500 13px var(--mono);
+        text-align: right;
+      }
+      .trow .ent {
+        font-weight: 500;
+      }
+      .countries {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 6px;
+      }
+
+      /* chat page */
+      .chatapp {
+        display: grid;
+        grid-template-columns: 280px minmax(0, 1fr);
+        min-height: 100%;
+      }
+      .convs {
+        border-right: 1px solid var(--rule);
+        background: var(--paper-soft);
+        display: flex;
+        flex-direction: column;
+      }
+      .convs .top {
+        display: flex;
+        gap: 8px;
+        padding: 16px;
+        border-bottom: 1px solid var(--rule);
+      }
+      .convs .search {
+        flex: 1;
+        border: 1px solid var(--rule);
+        border-radius: 999px;
+        padding: 6px 12px;
+        font-size: 13px;
+        color: var(--ink-subtle);
+        background: var(--paper);
+      }
+      .convs h6 {
+        font: 600 11.5px var(--mono);
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--ink-subtle);
+        margin: 14px 16px 4px;
+      }
+      .conv {
+        display: block;
+        padding: 9px 16px;
+        border-left: 2px solid transparent;
+      }
+      .conv.on {
+        background: var(--paper);
+        border-left-color: var(--accent);
+      }
+      .conv b {
+        display: block;
+        font-size: 14px;
+        font-weight: 500;
+      }
+      .conv small {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        font-size: 12px;
+        color: var(--ink-subtle);
+        margin-top: 2px;
+      }
+      .room {
+        display: flex;
+        flex-direction: column;
+        min-height: 100%;
+      }
+      .room-head {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 14px 28px;
+        border-bottom: 1px solid var(--rule);
+      }
+      .room-head b {
+        font-size: 15px;
+      }
+      .room .thread {
+        padding: 24px 28px;
+        max-width: 760px;
+        width: 100%;
+        margin: 0 auto;
+        gap: 22px;
+      }
+      .room .msg-brain {
+        font: 400 16.5px/1.6 var(--display);
+      }
+      .room .msg-brain .who {
+        font-family: var(--ui);
+      }
+      .room .room-compose {
+        max-width: 760px;
+        width: calc(100% - 56px);
+        margin: 0 auto 20px;
+      }
+      .room .room-compose .box {
+        border: 1px solid var(--rule);
+        border-radius: 14px;
+        background: var(--paper);
+        padding: 12px 14px;
+        font-size: 15px;
+        color: var(--ink-subtle);
+        display: flex;
+        align-items: center;
+      }
+
+      /* asking about a selection */
+      .sel {
+        background: var(--brain-soft);
+        box-shadow: 0 0 0 2px var(--brain-soft);
+        border-radius: 3px;
+      }
+      .ctx .clear {
+        margin-left: 2px;
+        opacity: 0.7;
+      }
+      .who-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 18px;
+        border-bottom: 1px solid var(--rule);
+        font-size: 12px;
+        color: var(--ink-subtle);
+      }
+      .who-pick {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        border: 1px solid var(--rule);
+        border-radius: 999px;
+        padding: 3px 10px;
+        background: var(--paper);
+        color: var(--ink);
+        font-size: 12.5px;
+      }
+      .who-pick .caret {
+        opacity: 0.6;
+      }
+      #ask-selection .dock {
+        position: relative;
+      }
+      .menu-pop {
+        position: absolute;
+        top: 100px;
+        left: 70px;
+        z-index: 2;
+        width: 240px;
+        border: 1px solid var(--rule);
+        border-radius: 12px;
+        background: var(--paper);
+        box-shadow: 0 12px 28px rgba(0, 0, 0, 0.12);
+        padding: 6px;
+        font-size: 13px;
+      }
+      .menu-pop div {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 7px 10px;
+        border-radius: 8px;
+      }
+      .menu-pop div.on {
+        background: var(--paper-muted);
+      }
+      .menu-pop small {
+        margin-left: auto;
+        color: var(--ink-subtle);
+        font-size: 11.5px;
+      }
+      .quote-sel {
+        font: 400 14px/1.5 var(--display);
+        color: var(--ink-subtle);
+        border-left: 2px solid var(--brain-soft);
+        padding-left: 10px;
+        margin: 0 0 6px;
+      }
+      .msg-peer .who {
+        color: var(--ink);
+      }
+      .starters {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+        margin: 0 14px 8px;
+      }
+      .starters span {
+        font-size: 12.5px;
+        border: 1px solid var(--rule);
+        border-radius: 999px;
+        padding: 3px 10px;
+        background: var(--paper);
+      }
+
+      /* ---------- list ---------- */
+      .listhead {
+        display: flex;
+        align-items: flex-end;
+        gap: 14px;
+      }
+      .listhead .n {
+        color: var(--ink-subtle);
+        font-size: 14px;
+        margin-bottom: 6px;
+      }
+      .listhead .btn {
+        margin-left: auto;
+      }
+      .filters {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        margin: 22px 0 6px;
+      }
+      .filters .search {
+        width: 280px;
+        height: 34px;
+        border: 1px solid var(--rule);
+        border-radius: 999px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 12px;
+        color: var(--ink-subtle);
+        font-size: 13.5px;
+        background: var(--paper-soft);
+      }
+      .filters .sort {
+        margin-left: auto;
+        font-size: 13px;
+        color: var(--ink-muted);
+        display: flex;
+        gap: 6px;
+        align-items: center;
+      }
+      .lrow {
+        display: grid;
+        grid-template-columns: 112px 1fr auto;
+        gap: 20px;
+        align-items: center;
+        padding: 16px 0;
+        border-bottom: 1px solid var(--rule);
+        color: inherit;
+        text-decoration: none;
+      }
+      .lrow.hover {
+        background: linear-gradient(90deg, var(--paper-soft), transparent 85%);
+        margin-inline: -14px;
+        padding-inline: 14px;
+        border-radius: 10px;
+      }
+      .thumb {
+        width: 112px;
+        height: 72px;
+        border-radius: 8px;
+        overflow: hidden;
+        background: var(--paper-deep);
+        position: relative;
+      }
+      .thumb svg {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      .thumb.none {
+        display: grid;
+        place-items: center;
+        color: var(--accent);
+        border: 1.5px dashed color-mix(in srgb, var(--accent) 45%, transparent);
+        background: none;
+        font-size: 12px;
+      }
+      .lrow .t {
+        font: 500 21px/1.25 var(--display);
+        margin: 0 0 4px;
+        letter-spacing: -0.005em;
+      }
+      .lrow .x {
+        color: var(--ink-muted);
+        font-size: 14px;
+        margin: 0 0 8px;
+        max-width: 70ch;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .lrow .meta {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        font-size: 12.5px;
+        color: var(--ink-subtle);
+      }
+      .lrow .when {
+        text-align: right;
+        font-size: 13px;
+        color: var(--ink-muted);
+      }
+      .lrow .when small {
+        display: block;
+        color: var(--ink-subtle);
+        font-size: 12px;
+      }
+      .urlhint {
+        position: absolute;
+        left: 0;
+        bottom: 0;
+        font: 11.5px var(--mono);
+        background: var(--paper-deep);
+        color: var(--ink-muted);
+        padding: 4px 10px;
+        border-top-right-radius: 6px;
+      }
+
+      /* ---------- palette ---------- */
+      .scrim {
+        position: absolute;
+        inset: 0;
+        background: color-mix(in srgb, var(--paper) 55%, transparent);
+        backdrop-filter: blur(3px);
+        z-index: 5;
+      }
+      .palette {
+        position: absolute;
+        z-index: 6;
+        left: 50%;
+        top: 92px;
+        transform: translateX(-50%);
+        width: 620px;
+        background: var(--paper-soft);
+        border: 1px solid var(--rule);
+        border-radius: 16px;
+        box-shadow: var(--shadow);
+        overflow: hidden;
+      }
+      .palette .q {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 16px 18px;
+        border-bottom: 1px solid var(--rule);
+        font-size: 17px;
+      }
+      .palette .q .caret {
+        width: 1.5px;
+        height: 20px;
+        background: var(--accent);
+      }
+      .pgroup {
+        padding: 8px 8px 4px;
+      }
+      .pgroup > span {
+        display: block;
+        font-size: 12px;
+        color: var(--ink-subtle);
+        padding: 4px 10px 6px;
+      }
+      .pitem {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 8px 10px;
+        border-radius: 9px;
+        font-size: 14px;
+      }
+      .pitem.on {
+        background: var(--accent-soft);
+      }
+      .pitem .k {
+        margin-left: auto;
+        font-size: 12px;
+        color: var(--ink-subtle);
+      }
+      .pitem .ty {
+        font-size: 12px;
+        color: var(--ink-subtle);
+      }
+      .pfoot {
+        display: flex;
+        gap: 16px;
+        padding: 10px 18px;
+        border-top: 1px solid var(--rule);
+        font-size: 12px;
+        color: var(--ink-subtle);
+      }
+
+      /* ---------- publish board ---------- */
+      .tabs {
+        display: flex;
+        gap: 22px;
+        border-bottom: 1px solid var(--rule);
+        margin: 18px 0 20px;
+        font-size: 14px;
+        color: var(--ink-muted);
+      }
+      .tabs span {
+        padding: 8px 0;
+      }
+      .tabs .on {
+        color: var(--ink);
+        font-weight: 600;
+        box-shadow: inset 0 -2px 0 var(--accent);
+      }
+      .sitecard {
+        display: grid;
+        grid-template-columns: 250px 1fr auto;
+        gap: 24px;
+        align-items: center;
+        border: 1px solid var(--rule);
+        border-radius: 14px;
+        padding: 14px;
+        background: var(--paper-soft);
+      }
+      .minisite {
+        height: 140px;
+        border-radius: 8px;
+        overflow: hidden;
+        border: 1px solid var(--rule);
+        background: #f6efe2;
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+      }
+      .minisite i {
+        display: block;
+        height: 6px;
+        border-radius: 3px;
+        background: #d7ccb9;
+      }
+      .minisite .hero {
+        height: 30px;
+        width: 70%;
+        background: #1f1a33;
+        border-radius: 3px;
+        margin: 6px 0 4px;
+      }
+      .minisite .cols {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        gap: 6px;
+        flex: 1;
+      }
+      .minisite .cols b {
+        border-radius: 4px;
+        background: #e6dcc8;
+      }
+      .minisite .cols b:first-child {
+        background: #c96a35;
+      }
+      .sitecard h6 {
+        font: 500 21px/1.25 var(--display);
+        margin: 0 0 6px;
+      }
+      .sitecard ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        font-size: 13.5px;
+        color: var(--ink-muted);
+      }
+      .sitecard li {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        padding: 2px 0;
+      }
+      .sitecard .acts {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        align-self: start;
+      }
+      .board {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 14px;
+        margin-top: 22px;
+        position: relative;
+      }
+      .board::before {
+        content: "";
+        position: absolute;
+        top: 12px;
+        left: 6px;
+        right: 6px;
+        height: 1px;
+        background: var(--rule);
+      }
+      .col h6 {
+        font: 600 13.5px var(--ui);
+        margin: 0 0 12px;
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        position: relative;
+        background: var(--paper);
+        width: max-content;
+        padding-right: 10px;
+      }
+      .col h6 span {
+        color: var(--ink-subtle);
+        font-weight: 400;
+      }
+      .bcard {
+        border: 1px solid var(--rule);
+        border-radius: 11px;
+        padding: 11px 13px;
+        background: var(--paper-soft);
+        margin-bottom: 9px;
+      }
+      .bcard .t {
+        font: 500 15.5px/1.3 var(--display);
+        margin: 4px 0 8px;
+      }
+      .bcard .m {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        color: var(--ink-subtle);
+      }
+      .bcard .m .dest {
+        width: 18px;
+        height: 18px;
+      }
+      .bcard.fail {
+        border-color: color-mix(in srgb, var(--err) 45%, transparent);
+      }
+      .bcard .why {
+        font-size: 12.5px;
+        color: var(--err);
+        margin: -2px 0 8px;
+      }
+      .bcard .ty {
+        font-size: 11.5px;
+        color: var(--ink-subtle);
+      }
+
+      /* ---------- action board ---------- */
+      .kanban {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 14px;
+        margin-top: 20px;
+      }
+      .kcol {
+        background: var(--paper-muted);
+        border-radius: 14px;
+        padding: 12px;
+        min-height: 520px;
+      }
+      .kcol h6 {
+        font: 600 13.5px var(--ui);
+        margin: 2px 4px 12px;
+        display: flex;
+        gap: 8px;
+        align-items: baseline;
+      }
+      .kcol h6 span {
+        color: var(--ink-subtle);
+        font-weight: 400;
+      }
+      .kcard {
+        background: var(--paper-soft);
+        border: 1px solid var(--rule);
+        border-radius: 11px;
+        padding: 11px 13px;
+        margin-bottom: 9px;
+      }
+      .kcard .t {
+        font: 500 15.5px/1.3 var(--display);
+        margin: 0 0 8px;
+      }
+      .kcard .src {
+        font-size: 12px;
+        color: var(--ink-subtle);
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        margin-bottom: 8px;
+      }
+      .kcard .foot {
+        white-space: nowrap;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        font-size: 12px;
+        color: var(--ink-subtle);
+      }
+      .kcard .foot .avatar {
+        width: 22px;
+        height: 22px;
+        font-size: 9.5px;
+        margin-left: auto;
+      }
+      .kcard .note {
+        font-size: 12.5px;
+        color: var(--ink-muted);
+        border-left: 2px solid var(--err);
+        padding-left: 8px;
+        margin: 0 0 8px;
+      }
+      .kcard.lift {
+        box-shadow: var(--shadow);
+        border-color: color-mix(in srgb, var(--accent) 40%, var(--rule));
+      }
+      .kcard .moves {
+        display: flex;
+        gap: 6px;
+        margin-top: 10px;
+      }
+      .kadd {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        font-size: 13px;
+        color: var(--ink-subtle);
+        padding: 6px 4px;
+      }
+      .supplied {
+        display: grid;
+        grid-template-columns: max-content 1fr;
+        gap: 4px 16px;
+        margin: 16px 0 0;
+        font-size: 13.5px;
+        color: var(--ink-muted);
+        max-width: 900px;
+      }
+      .supplied dt {
+        font-weight: 600;
+        color: var(--ink);
+      }
+      .supplied dd {
+        margin: 0;
+      }
+
+      /* ---------- phone ---------- */
+      .phone {
+        width: 390px;
+        height: 844px;
+        border-radius: 34px;
+        border: 1px solid var(--rule);
+        background: var(--paper);
+        overflow: hidden;
+        box-shadow: var(--shadow);
+        display: flex;
+        flex-direction: column;
+        position: relative;
+      }
+      .ptop {
+        height: 56px;
+        flex: none;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 0 14px;
+        border-bottom: 1px solid var(--rule);
+        margin-top: 18px;
+      }
+      .ptop .title {
+        font-weight: 600;
+        font-size: 15px;
+        flex: 1;
+      }
+      .pbody {
+        flex: 1;
+        overflow: hidden;
+        padding: 20px 20px 0;
+        position: relative;
+      }
+      .ptab {
+        height: 74px;
+        flex: none;
+        display: flex;
+        justify-content: space-around;
+        align-items: flex-start;
+        padding-top: 10px;
+        border-top: 1px solid var(--rule);
+        background: var(--paper-muted);
+        font-size: 11px;
+        color: var(--ink-subtle);
+      }
+      .ptab a {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 3px;
+        position: relative;
+      }
+      .ptab a.on {
+        color: var(--accent);
+        font-weight: 600;
+      }
+      .ptab .light {
+        position: absolute;
+        top: -2px;
+        right: 2px;
+        width: 6px;
+        height: 6px;
+      }
+      .pbar {
+        flex: none;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        padding: 10px 14px 26px;
+        border-top: 1px solid var(--rule);
+        background: var(--paper-soft);
+      }
+      .sheet {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 560px;
+        background: var(--paper-soft);
+        border-radius: 22px 22px 0 0;
+        border-top: 1px solid var(--rule);
+        box-shadow: 0 -20px 50px -20px rgb(0 0 0 / 0.3);
+        padding: 10px 20px;
+        z-index: 3;
+      }
+      .sheet .grab {
+        width: 40px;
+        height: 4px;
+        border-radius: 2px;
+        background: var(--rule);
+        margin: 0 auto 14px;
+      }
+
+      /* ---------- memory: decisions and insights ---------- */
+      .mrow {
+        display: grid;
+        grid-template-columns: 18px 1fr auto;
+        gap: 4px 16px;
+        align-items: start;
+        padding: 8px 0;
+        border-bottom: 1px solid var(--rule);
+        color: inherit;
+        text-decoration: none;
+      }
+      .mrow.hover {
+        background: linear-gradient(90deg, var(--paper-soft), transparent 85%);
+        margin-inline: -14px;
+        padding-inline: 14px;
+        border-radius: 10px;
+      }
+      .mrow > .light {
+        margin-top: 9px;
+      }
+      .mrow .t {
+        font: 500 20px/1.25 var(--display);
+        margin: 0 0 3px;
+        letter-spacing: -0.005em;
+      }
+      .mrow .x {
+        color: var(--ink-muted);
+        font-size: 14px;
+        margin: 0 0 6px;
+        max-width: 74ch;
+      }
+      .mrow .meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 12px;
+        align-items: center;
+        font-size: 12.5px;
+        color: var(--ink-subtle);
+      }
+      .mrow .when {
+        text-align: right;
+        font-size: 13px;
+        color: var(--ink-muted);
+        white-space: nowrap;
+      }
+      .mrow .when small {
+        display: block;
+        color: var(--ink-subtle);
+        font-size: 12px;
+      }
+      .mrow.gone .t {
+        text-decoration: line-through;
+        text-decoration-thickness: 1px;
+        color: var(--ink-subtle);
+      }
+      .mrow.gone .x {
+        color: var(--ink-subtle);
+      }
+      .kind {
+        font: 600 11px var(--ui);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--ink-subtle);
+      }
+      .kind.decision {
+        color: var(--accent);
+      }
+      .kind.insight {
+        color: var(--brain);
+      }
+      .replaced {
+        display: inline-flex;
+        gap: 6px;
+        align-items: center;
+        color: var(--ink-muted);
+      }
+      .replaced b {
+        font-weight: 500;
+        color: var(--ink);
+      }
+      .daygroup {
+        font: 600 12px var(--ui);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--ink-subtle);
+        margin: 20px 0 0;
+      }
+      .entry {
+        display: grid;
+        grid-template-columns: 1fr 320px;
+        gap: 48px;
+        margin-top: 22px;
+      }
+      .entry h3 {
+        font: 520 36px/1.1 var(--display);
+        letter-spacing: -0.02em;
+        margin: 8px 0 14px;
+        font-variation-settings: "SOFT" 50;
+      }
+      .entry .lede {
+        font-size: 17px;
+        line-height: 1.6;
+        color: var(--ink);
+        max-width: 60ch;
+        margin: 0 0 26px;
+      }
+      .said {
+        border-left: 2px solid var(--rule);
+        padding: 2px 0 2px 16px;
+        margin: 0 0 12px;
+      }
+      .said.settles {
+        border-left-color: var(--accent);
+      }
+      .said .who {
+        font-size: 12.5px;
+        color: var(--ink-subtle);
+        margin-bottom: 2px;
+      }
+      .said .who b {
+        color: var(--ink);
+        font-weight: 600;
+      }
+      .said p {
+        margin: 0;
+        color: var(--ink-muted);
+      }
+      .facts {
+        border: 1px solid var(--rule);
+        border-radius: 14px;
+        padding: 18px 20px;
+        background: var(--paper-soft);
+        align-self: start;
+      }
+      .facts h6 {
+        font: 600 11px var(--ui);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--ink-subtle);
+        margin: 18px 0 8px;
+      }
+      .facts h6:first-child {
+        margin-top: 0;
+      }
+      .facts .line {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        font-size: 14px;
+        margin-bottom: 6px;
+      }
+      .facts .line .avatar {
+        flex: none;
+      }
+      .chain {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      .chain li {
+        display: grid;
+        grid-template-columns: 14px 1fr;
+        gap: 12px;
+        font-size: 14px;
+        padding-bottom: 14px;
+        position: relative;
+      }
+      .chain li:not(:last-child)::before {
+        content: "";
+        position: absolute;
+        left: 5.5px;
+        top: 14px;
+        bottom: -2px;
+        width: 1px;
+        background: var(--rule);
+      }
+      .chain li .light {
+        margin-top: 5px;
+      }
+      .chain li small {
+        display: block;
+        color: var(--ink-subtle);
+        font-size: 12.5px;
+      }
+      .chain li.gone b {
+        font-weight: 400;
+        text-decoration: line-through;
+        color: var(--ink-subtle);
+      }
+      .review {
+        border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+        background: var(--accent-soft);
+        border-radius: 14px;
+        padding: 16px 20px 6px;
+        margin-top: 20px;
+      }
+      .review .need:first-of-type {
+        border-top: 0;
+      }
+      .review .need .acts {
+        display: flex;
+        gap: 6px;
+      }
+      .option {
+        display: inline-block;
+        font: 600 11px var(--ui);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        padding: 3px 9px;
+        border-radius: 999px;
+        border: 1px solid var(--rule);
+        color: var(--ink-muted);
+        margin-bottom: 8px;
+      }
+      .option.pick {
+        color: var(--ok);
+        border-color: color-mix(in srgb, var(--ok) 40%, transparent);
+        background: var(--ok-soft);
+      }
+      .discord {
+        max-width: 620px;
+        border: 1px solid var(--rule);
+        border-radius: 12px;
+        padding: 14px 18px;
+        background: var(--paper-soft);
+        font-size: 14px;
+      }
+      .discord .bot {
+        font-weight: 600;
+      }
+      .discord .bot small {
+        font-weight: 400;
+        color: var(--ink-subtle);
+        margin-left: 6px;
+      }
+      .discord ul {
+        margin: 6px 0 10px;
+        padding-left: 18px;
+      }
+    </style>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <symbol id="i-home" viewBox="0 0 24 24">
+        <path d="M4 11 12 4.5l8 6.5" />
+        <path d="M6.5 9.5V19.5h11V9.5" />
+        <path d="M10.5 19.5v-5h3v5" />
+      </symbol>
+      <symbol id="i-library" viewBox="0 0 24 24">
+        <path d="M5 4.5h3.5v15H5zM10.5 4.5H14v15h-3.5z" />
+        <path d="m16 5.2 3.2-.8 2.6 14.6-3.2.8z" />
+      </symbol>
+      <symbol id="i-board" viewBox="0 0 24 24">
+        <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
+        <path d="M9.5 4.5v15M15 4.5v15" />
+      </symbol>
+      <symbol id="i-write" viewBox="0 0 24 24">
+        <path d="M4 20h4L19 9l-4-4L4 16v4Z" />
+        <path d="m13.5 6.5 4 4" />
+      </symbol>
+      <symbol id="i-publish" viewBox="0 0 24 24">
+        <path d="M12 15V4M7.5 8.5 12 4l4.5 4.5" />
+        <path d="M5 14v5h14v-5" />
+      </symbol>
+      <symbol id="i-chat" viewBox="0 0 24 24">
+        <path
+          d="M5 18.5V6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v7a2.5 2.5 0 0 1-2.5 2.5H9l-4 2.5Z"
+        />
+      </symbol>
+      <symbol id="i-brain" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="2.2" />
+        <circle cx="5" cy="7" r="1.6" />
+        <circle cx="19" cy="6" r="1.6" />
+        <circle cx="18" cy="18" r="1.6" />
+        <circle cx="6" cy="18" r="1.6" />
+        <path
+          d="M6.4 7.8 10.2 11M17.7 7 13.7 10.8M16.8 16.9 13.6 13.4M7.3 16.9l3.1-3.4"
+        />
+      </symbol>
+      <symbol id="i-search" viewBox="0 0 24 24">
+        <circle cx="11" cy="11" r="6" />
+        <path d="m20 20-4.5-4.5" />
+      </symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24">
+        <path d="M12 5v14M5 12h14" />
+      </symbol>
+      <symbol id="i-back" viewBox="0 0 24 24">
+        <path d="M15 5 8 12l7 7" />
+      </symbol>
+      <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
+      <symbol id="i-right" viewBox="0 0 24 24">
+        <path d="m9 6 6 6-6 6" />
+      </symbol>
+      <symbol id="i-panel" viewBox="0 0 24 24">
+        <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
+        <path d="M14.5 4.5v15" />
+      </symbol>
+      <symbol id="i-more" viewBox="0 0 24 24">
+        <circle cx="6" cy="12" r="1" />
+        <circle cx="12" cy="12" r="1" />
+        <circle cx="18" cy="12" r="1" />
+      </symbol>
+      <symbol id="i-x" viewBox="0 0 24 24">
+        <path d="M6 6l12 12M18 6 6 18" />
+      </symbol>
+      <symbol id="i-note" viewBox="0 0 24 24">
+        <path d="M6 3.5h8l4 4v13H6z" />
+        <path d="M14 3.5v4h4M9 12h6M9 15.5h4" />
+      </symbol>
+      <symbol id="i-post" viewBox="0 0 24 24">
+        <rect x="4" y="4" width="16" height="16" rx="2" />
+        <path d="M8 9h8M8 12.5h8M8 16h5" />
+      </symbol>
+      <symbol id="i-image" viewBox="0 0 24 24">
+        <rect x="3.5" y="5" width="17" height="14" rx="2" />
+        <circle cx="9" cy="10" r="1.6" />
+        <path d="m20.5 16-5-5-9 8" />
+      </symbol>
+      <symbol id="i-globe" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="8" />
+        <path
+          d="M4 12h16M12 4c2.5 2.5 2.5 13.5 0 16M12 4c-2.5 2.5-2.5 13.5 0 16"
+        />
+      </symbol>
+      <symbol id="i-sync" viewBox="0 0 24 24">
+        <path
+          d="M19 8a7.5 7.5 0 0 0-13.4-1.5M5 4v3h3M5 16a7.5 7.5 0 0 0 13.4 1.5M19 20v-3h-3"
+        />
+      </symbol>
+      <symbol id="i-sparkle" viewBox="0 0 24 24">
+        <path
+          d="M12 4c.6 4.2 2.8 6.4 7 7-4.2.6-6.4 2.8-7 7-.6-4.2-2.8-6.4-7-7 4.2-.6 6.4-2.8 7-7Z"
+        />
+      </symbol>
+      <symbol id="i-send" viewBox="0 0 24 24">
+        <path d="M12 19V5M6 11l6-6 6 6" />
+      </symbol>
+      <symbol id="i-cal" viewBox="0 0 24 24">
+        <rect x="4" y="5" width="16" height="15" rx="2" />
+        <path d="M4 10h16M9 3v4M15 3v4" />
+      </symbol>
+      <symbol id="i-person" viewBox="0 0 24 24">
+        <circle cx="12" cy="8.5" r="3.5" />
+        <path d="M5 20c1-4 4-5.5 7-5.5s6 1.5 7 5.5" />
+      </symbol>
+      <symbol id="i-inbox" viewBox="0 0 24 24">
+        <path d="M4 13.5 6.5 5h11l2.5 8.5V19H4z" />
+        <path d="M4 13.5h5l1 2h4l1-2h5" />
+      </symbol>
+      <symbol id="i-list" viewBox="0 0 24 24">
+        <path
+          d="M9 6.5h11M9 12h11M9 17.5h11M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01"
+        />
+      </symbol>
+      <symbol id="i-rows" viewBox="0 0 24 24">
+        <rect x="4" y="4.5" width="16" height="6" rx="1.5" />
+        <rect x="4" y="13.5" width="16" height="6" rx="1.5" />
+      </symbol>
+      <symbol id="contour" viewBox="0 0 112 72">
+        <rect width="112" height="72" fill="currentColor" opacity=".12" />
+        <g fill="none" stroke="currentColor" stroke-width="1" opacity=".55">
+          <path d="M-6 52c18-14 30-6 46-16s24-30 48-24 30 6 34 4" />
+          <path d="M-6 62c20-12 36-4 52-14s26-26 46-20 22 10 30 6" />
+          <path d="M-6 42c14-12 26-8 40-18S56 0 78-2s28 8 36 4" />
+          <path d="M-6 72c22-10 38-2 56-12s30-20 46-16 16 8 22 6" />
+        </g>
+        <circle cx="78" cy="22" r="3" fill="currentColor" />
+      </symbol>
+    </svg>
+
+    <header class="review-head">
+      <strong>Decisions and insights in Studio</strong>
+      <nav class="review-index">
+        <a href="#record">The record</a>
+        <a href="#entry">One entry</a>
+        <a href="#review">With a review step</a>
+        <a href="#inbox">The Inbox</a>
+        <a href="#phone">On a phone</a>
+      </nav>
+      <div class="seg" role="group" aria-label="Theme">
+        <button type="button" data-theme-set="paper" aria-pressed="true">
+          Light
+        </button>
+        <button type="button" data-theme-set="night" aria-pressed="false">
+          Dark
+        </button>
+      </div>
+    </header>
+
+    <section class="intro">
+      <h1>What the team decided and found out, as a record</h1>
+      <p>
+        These mockups go with
+        <a href="./conversation-insights.md">the insights plan</a>. The brain
+        picks decisions and insights up from team channels and announces them
+        there with an Undo. In Studio they are two file lists in the Library
+        today, read and edited like notes.
+      </p>
+      <p>
+        The question is whether they should look like the Inbox. The first two
+        screens and the last two show them as a record you read, under Home
+        beside the Board. The third shows the alternative, a review step, so the
+        two can be compared. People and content are illustrative.
+      </p>
+    </section>
+
+    <section class="screen" id="record">
+      <div class="screen-caption">
+        <div>
+          <span class="option pick">Recommended</span>
+          <h2>Memory, a record you read</h2>
+          <p class="replaces">
+            Replaces the Decision and Insight file lists in the Library.
+          </p>
+        </div>
+        <ul>
+          <li>
+            One page under Home, beside the Board: the Board holds what people
+            took on, Memory what the team settled and found out.
+          </li>
+          <li>
+            Decisions and insights sit in one list, newest first, each with who
+            said it and where.
+          </li>
+          <li>
+            What was overturned stays, struck through, and names what replaced
+            it.
+          </li>
+          <li>
+            Nothing waits for approval. The channel was told when it was picked
+            up, and Undo was there.
+          </li>
+          <li>Record adds one by hand, as asking the brain in chat does.</li>
+        </ul>
+      </div>
+      <div class="stage">
+        <div class="app">
+          <aside class="side">
+            <div class="brainid">
+              <span class="mark">N</span>
+              <span><b>Northside Team</b><small>team.example.com</small></span>
+            </div>
+            <div class="side-actions">
+              <div class="finder">
+                <svg class="i"><use href="#i-search" /></svg>Search or do…<kbd
+                  >⌘K</kbd
+                >
+              </div>
+              <button class="newbtn" type="button" aria-label="New">
+                <svg class="i"><use href="#i-plus" /></svg>
+              </button>
+            </div>
+            <nav class="nav">
+              <a
+                ><svg class="i"><use href="#i-home" /></svg>Home</a
+              >
+              <a class="sub">Inbox</a>
+              <a class="sub">Board<span class="count">6</span></a>
+              <a class="sub on">Memory</a>
+              <a
+                ><svg class="i"><use href="#i-library" /></svg>Library</a
+              >
+              <a
+                ><svg class="i"><use href="#i-publish" /></svg>Publish</a
+              >
+              <a
+                ><svg class="i"><use href="#i-chat" /></svg>Chat</a
+              >
+              <a
+                ><svg class="i"><use href="#i-brain" /></svg>Brain</a
+              >
+            </nav>
+            <div class="side-foot">
+              <span class="avatar">MO</span>Mira Okafor<span
+                class="muted"
+                style="margin-left: auto"
+                >Trusted</span
+              >
+            </div>
+          </aside>
+          <main class="main">
+            <div class="pad" style="padding-top: 30px">
+              <div class="listhead">
+                <h3 class="page">Memory</h3>
+                <span class="n">What your channels decided and found out</span>
+                <button class="btn primary" type="button">
+                  <svg class="i" style="width: 15px"><use href="#i-plus" /></svg
+                  >Record
+                </button>
+              </div>
+              <div class="filters" style="margin-top: 18px">
+                <div class="seg" role="group" aria-label="Kind">
+                  <button type="button" aria-pressed="true">All 14</button>
+                  <button type="button" aria-pressed="false">
+                    Decisions 9
+                  </button>
+                  <button type="button" aria-pressed="false">Insights 5</button>
+                </div>
+                <div class="search">
+                  <svg class="i" style="width: 16px">
+                    <use href="#i-search" /></svg
+                  >Search what was decided or found
+                </div>
+                <div class="sort">
+                  #product<svg class="i" style="width: 15px">
+                    <use href="#i-down" /></svg
+                  >Still holds<svg class="i" style="width: 15px">
+                    <use href="#i-down" />
+                  </svg>
+                </div>
+              </div>
+              <div class="daygroup">This week</div>
+              <a class="mrow hover">
+                <span class="light accent"></span>
+                <div>
+                  <div class="kind decision">Decision</div>
+                  <div class="t">
+                    Keep the company field on the sign-up form
+                  </div>
+                  <p class="x">
+                    Invoicing needs the company name, so the field stays. It
+                    becomes optional for freelancers.
+                  </p>
+                  <div class="meta">
+                    <span>Decided by Jo and Niels</span><span>#product</span>
+                  </div>
+                </div>
+                <div class="when">Today, 14:02<small>picked up</small></div>
+              </a>
+              <a class="mrow">
+                <span class="light brain"></span>
+                <div>
+                  <div class="kind insight">Insight</div>
+                  <div class="t">
+                    The mail server dropped last week's sign-ups
+                  </div>
+                  <p class="x">
+                    Confirmation mails bounced all week, so people who signed up
+                    never got in. It was not the form.
+                  </p>
+                  <div class="meta">
+                    <span>Stated by Niels</span><span>#product</span>
+                  </div>
+                </div>
+                <div class="when">Today, 13:48<small>picked up</small></div>
+              </a>
+              <a class="mrow">
+                <span class="light accent"></span>
+                <div>
+                  <div class="kind decision">Decision</div>
+                  <div class="t">Send the newsletter every two weeks</div>
+                  <p class="x">
+                    Weekly took a full day. From December it goes out every
+                    other Thursday.
+                  </p>
+                  <div class="meta">
+                    <span>Decided by Niels</span><span>#product</span>
+                  </div>
+                </div>
+                <div class="when">Yesterday<small>edited by Jo</small></div>
+              </a>
+              <a class="mrow">
+                <span class="light accent"></span>
+                <div>
+                  <div class="kind decision">Decision</div>
+                  <div class="t">
+                    No discount codes before the January launch
+                  </div>
+                  <p class="x">
+                    Early sign-ups get the founder rate instead, which needs no
+                    code.
+                  </p>
+                  <div class="meta">
+                    <span>Recorded by Mira</span><span>by hand, in Chat</span>
+                  </div>
+                </div>
+                <div class="when">25 Nov<small>recorded</small></div>
+              </a>
+              <div class="daygroup">Overturned</div>
+              <a class="mrow gone">
+                <span class="light hollow"></span>
+                <div>
+                  <div class="kind decision">Decision</div>
+                  <div class="t">
+                    Drop the company field from the sign-up form
+                  </div>
+
+                  <div class="meta">
+                    <span>Decided by Jo and Niels</span><span>#product</span
+                    ><span class="replaced"
+                      >→ replaced by
+                      <b>Keep the company field on the sign-up form</b></span
+                    >
+                  </div>
+                </div>
+                <div class="when">24 Nov<small>superseded today</small></div>
+              </a>
+              <a class="mrow gone">
+                <span class="light hollow"></span>
+                <div>
+                  <div class="kind insight">Insight</div>
+                  <div class="t">
+                    Freelancers leave the sign-up form at the company field
+                  </div>
+
+                  <div class="meta">
+                    <span>Stated by Niels</span><span>#product</span
+                    ><span class="replaced"
+                      >→ replaced by
+                      <b>The mail server dropped last week's sign-ups</b></span
+                    >
+                  </div>
+                </div>
+                <div class="when">24 Nov<small>superseded today</small></div>
+              </a>
+            </div>
+            <span class="urlhint">team.example.com/studio/home/memory</span>
+          </main>
+        </div>
+      </div>
+      <dl class="supplied">
+        <dt>Studio draws</dt>
+        <dd>the page, the list, the filters and the struck-through rows.</dd>
+        <dt>conversation-memory supplies</dt>
+        <dd>
+          its section, the two kinds, each entry's people, channel and standing,
+          and what replaced what.
+        </dd>
+      </dl>
+    </section>
+
+    <section class="screen" id="entry">
+      <div class="screen-caption">
+        <div>
+          <span class="option pick">Recommended</span>
+          <h2>One entry, opened</h2>
+          <p class="replaces">
+            Replaces the frontmatter-and-markdown editor as the first thing you
+            see.
+          </p>
+        </div>
+        <ul>
+          <li>
+            It opens as something to read: what was decided, then the messages
+            that settled it.
+          </li>
+          <li>
+            The side says who, where and when, and whether it still holds.
+          </li>
+          <li>
+            What it replaced is a short path, in the lights the Publish board
+            uses.
+          </li>
+          <li>
+            It says whether it is still as the brain wrote it. Until someone
+            edits it, Remove takes it back, as Undo does in the channel.
+          </li>
+          <li>
+            Edit opens the ordinary editor. After an edit the brain never
+            changes it again.
+          </li>
+        </ul>
+      </div>
+      <div class="stage">
+        <div class="app">
+          <aside class="side">
+            <div class="brainid">
+              <span class="mark">N</span>
+              <span><b>Northside Team</b><small>team.example.com</small></span>
+            </div>
+            <div class="side-actions">
+              <div class="finder">
+                <svg class="i"><use href="#i-search" /></svg>Search or do…<kbd
+                  >⌘K</kbd
+                >
+              </div>
+              <button class="newbtn" type="button" aria-label="New">
+                <svg class="i"><use href="#i-plus" /></svg>
+              </button>
+            </div>
+            <nav class="nav">
+              <a
+                ><svg class="i"><use href="#i-home" /></svg>Home</a
+              >
+              <a class="sub">Inbox</a>
+              <a class="sub">Board<span class="count">6</span></a>
+              <a class="sub on">Memory</a>
+              <a
+                ><svg class="i"><use href="#i-library" /></svg>Library</a
+              >
+              <a
+                ><svg class="i"><use href="#i-publish" /></svg>Publish</a
+              >
+              <a
+                ><svg class="i"><use href="#i-chat" /></svg>Chat</a
+              >
+              <a
+                ><svg class="i"><use href="#i-brain" /></svg>Brain</a
+              >
+            </nav>
+            <div class="side-foot">
+              <span class="avatar">MO</span>Mira Okafor<span
+                class="muted"
+                style="margin-left: auto"
+                >Trusted</span
+              >
+            </div>
+          </aside>
+          <main class="main">
+            <div class="pad" style="padding-top: 30px">
+              <div class="crumb">
+                <svg class="i" style="width: 15px"><use href="#i-back" /></svg
+                >Memory
+              </div>
+              <div class="entry">
+                <div>
+                  <div class="kind decision">Decision</div>
+                  <h3>Keep the company field on the sign-up form</h3>
+                  <p class="lede">
+                    Invoicing needs the company name, so the field stays. It
+                    becomes optional for freelancers.
+                  </p>
+                  <h4 class="sectionh">
+                    Where it was settled <span>#product, today</span>
+                  </h4>
+                  <div class="said">
+                    <div class="who"><b>Niels</b> · 13:58</div>
+                    <p>
+                      Finance says we need the company name for invoicing after
+                      all.
+                    </p>
+                  </div>
+                  <div class="said settles">
+                    <div class="who"><b>Jo</b> · 14:02 · settles it</div>
+                    <p>
+                      OK, then we keep the company field, but make it optional.
+                    </p>
+                  </div>
+                  <div class="said">
+                    <div class="who"><b>Niels</b> · 14:03</div>
+                    <p>Agreed.</p>
+                  </div>
+                  <div style="display: flex; gap: 8px; margin-top: 22px">
+                    <button class="btn" type="button">Edit</button>
+                    <button class="btn quiet" type="button">
+                      Open in Discord
+                    </button>
+                    <button
+                      class="btn quiet"
+                      type="button"
+                      style="margin-left: auto; color: var(--err)"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                </div>
+                <aside class="facts">
+                  <h6>Standing</h6>
+                  <ul class="chain">
+                    <li>
+                      <span class="light accent"></span>
+                      <span
+                        ><b>Keep the company field</b
+                        ><small>Holds since today</small></span
+                      >
+                    </li>
+                    <li class="gone">
+                      <span class="light hollow"></span>
+                      <span
+                        ><b>Drop the company field</b
+                        ><small>24 Nov, overturned today</small></span
+                      >
+                    </li>
+                  </ul>
+                  <h6>Decided by</h6>
+                  <div class="line"><span class="avatar">JV</span>Jo</div>
+                  <div class="line"><span class="avatar">NW</span>Niels</div>
+                  <h6>Came from</h6>
+                  <div class="line">
+                    <svg class="i" style="width: 15px">
+                      <use href="#i-chat" /></svg
+                    >#product, picked up by the brain
+                  </div>
+                  <div class="line muted" style="font-size: 13px">
+                    As the brain wrote it. Nobody has edited it.
+                  </div>
+                  <h6>Seen by</h6>
+                  <div class="line">Everyone trusted in this brain</div>
+                </aside>
+              </div>
+            </div>
+            <span class="urlhint"
+              >team.example.com/studio/home/memory/keep-the-company-field</span
+            >
+          </main>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" id="review">
+      <div class="screen-caption">
+        <div>
+          <span class="option">Alternative</span>
+          <h2>Memory, with a review step</h2>
+          <p class="replaces">
+            The same page, if each picked-up entry had to be confirmed.
+          </p>
+        </div>
+        <ul>
+          <li>
+            New entries wait at the top until someone keeps or dismisses them.
+          </li>
+          <li>The sidebar counts them and Home lists them under Needs you.</li>
+          <li>It catches a wrong entry before anyone relies on it.</li>
+          <li>
+            It costs a click per entry, from someone who may not have been in
+            the conversation, and the count grows whenever nobody looks.
+          </li>
+          <li>
+            The channel's Undo already does this job at the moment the entry is
+            made.
+          </li>
+        </ul>
+      </div>
+      <div class="stage">
+        <div class="app">
+          <aside class="side">
+            <div class="brainid">
+              <span class="mark">N</span>
+              <span><b>Northside Team</b><small>team.example.com</small></span>
+            </div>
+            <div class="side-actions">
+              <div class="finder">
+                <svg class="i"><use href="#i-search" /></svg>Search or do…<kbd
+                  >⌘K</kbd
+                >
+              </div>
+              <button class="newbtn" type="button" aria-label="New">
+                <svg class="i"><use href="#i-plus" /></svg>
+              </button>
+            </div>
+            <nav class="nav">
+              <a
+                ><svg class="i"><use href="#i-home" /></svg>Home<span
+                  class="count"
+                  ><span class="light accent"></span></span
+              ></a>
+              <a class="sub">Inbox</a>
+              <a class="sub">Board<span class="count">6</span></a>
+              <a class="sub on">Memory<span class="count">3</span></a>
+              <a
+                ><svg class="i"><use href="#i-library" /></svg>Library</a
+              >
+              <a
+                ><svg class="i"><use href="#i-publish" /></svg>Publish</a
+              >
+              <a
+                ><svg class="i"><use href="#i-chat" /></svg>Chat</a
+              >
+              <a
+                ><svg class="i"><use href="#i-brain" /></svg>Brain</a
+              >
+            </nav>
+            <div class="side-foot">
+              <span class="avatar">MO</span>Mira Okafor<span
+                class="muted"
+                style="margin-left: auto"
+                >Trusted</span
+              >
+            </div>
+          </aside>
+          <main class="main">
+            <div class="pad" style="padding-top: 30px">
+              <div class="listhead">
+                <h3 class="page">Memory</h3>
+                <span class="n">What your channels decided and found out</span>
+                <button class="btn primary" type="button">
+                  <svg class="i" style="width: 15px"><use href="#i-plus" /></svg
+                  >Record
+                </button>
+              </div>
+              <div class="review">
+                <h4 class="sectionh">
+                  To review <span>3 picked up since yesterday</span>
+                </h4>
+                <div class="need">
+                  <span class="light accent"></span>
+                  <div>
+                    <b>Decision: Keep the company field on the sign-up form</b>
+                    <p>
+                      Jo and Niels in #product, today 14:02. Replaces an earlier
+                      decision.
+                    </p>
+                  </div>
+                  <div class="acts">
+                    <button class="btn sm primary" type="button">Keep</button
+                    ><button class="btn sm" type="button">Edit</button
+                    ><button class="btn sm quiet" type="button">Dismiss</button>
+                  </div>
+                </div>
+                <div class="need">
+                  <span class="light brain"></span>
+                  <div>
+                    <b>Insight: The mail server dropped last week's sign-ups</b>
+                    <p>
+                      Niels in #product, today 13:48. Replaces an earlier
+                      insight.
+                    </p>
+                  </div>
+                  <div class="acts">
+                    <button class="btn sm primary" type="button">Keep</button
+                    ><button class="btn sm" type="button">Edit</button
+                    ><button class="btn sm quiet" type="button">Dismiss</button>
+                  </div>
+                </div>
+                <div class="need">
+                  <span class="light accent"></span>
+                  <div>
+                    <b>Decision: Send the newsletter every two weeks</b>
+                    <p>Niels in #product, yesterday.</p>
+                  </div>
+                  <div class="acts">
+                    <button class="btn sm primary" type="button">Keep</button
+                    ><button class="btn sm" type="button">Edit</button
+                    ><button class="btn sm quiet" type="button">Dismiss</button>
+                  </div>
+                </div>
+              </div>
+              <div class="filters" style="margin-top: 18px">
+                <div class="seg" role="group" aria-label="Kind">
+                  <button type="button" aria-pressed="true">All 14</button>
+                  <button type="button" aria-pressed="false">
+                    Decisions 9
+                  </button>
+                  <button type="button" aria-pressed="false">Insights 5</button>
+                </div>
+                <div class="search">
+                  <svg class="i" style="width: 16px">
+                    <use href="#i-search" /></svg
+                  >Search what was decided or found
+                </div>
+                <div class="sort">
+                  #product<svg class="i" style="width: 15px">
+                    <use href="#i-down" /></svg
+                  >Still holds<svg class="i" style="width: 15px">
+                    <use href="#i-down" />
+                  </svg>
+                </div>
+              </div>
+              <div class="daygroup">Kept</div>
+              <a class="mrow">
+                <span class="light accent"></span>
+                <div>
+                  <div class="kind decision">Decision</div>
+                  <div class="t">
+                    No discount codes before the January launch
+                  </div>
+                  <p class="x">
+                    Early sign-ups get the founder rate instead, which needs no
+                    code.
+                  </p>
+                  <div class="meta">
+                    <span>Recorded by Mira</span><span>by hand, in Chat</span>
+                  </div>
+                </div>
+                <div class="when">25 Nov<small>recorded</small></div>
+              </a>
+            </div>
+            <span class="urlhint">team.example.com/studio/home/memory</span>
+          </main>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" id="inbox">
+      <div class="screen-caption">
+        <div>
+          <span class="option pick">Recommended</span>
+          <h2>What does reach the Inbox</h2>
+          <p class="replaces">Only the case where the channel was not told.</p>
+        </div>
+        <ul>
+          <li>
+            The brain announces what it picked up in the channel, each line with
+            an Undo. That notice is the review.
+          </li>
+          <li>
+            If the notice could not be posted, nobody was told and nobody could
+            undo, so it becomes an Inbox item.
+          </li>
+          <li>
+            Posting it again clears the item. Nothing else about decisions or
+            insights lands here.
+          </li>
+        </ul>
+      </div>
+      <div class="stage">
+        <div class="app">
+          <aside class="side">
+            <div class="brainid">
+              <span class="mark">N</span>
+              <span><b>Northside Team</b><small>team.example.com</small></span>
+            </div>
+            <div class="side-actions">
+              <div class="finder">
+                <svg class="i"><use href="#i-search" /></svg>Search or do…<kbd
+                  >⌘K</kbd
+                >
+              </div>
+              <button class="newbtn" type="button" aria-label="New">
+                <svg class="i"><use href="#i-plus" /></svg>
+              </button>
+            </div>
+            <nav class="nav">
+              <a
+                ><svg class="i"><use href="#i-home" /></svg>Home<span
+                  class="count"
+                  ><span class="light accent"></span></span
+              ></a>
+              <a class="sub on">Inbox<span class="count">1</span></a>
+              <a class="sub">Board<span class="count">6</span></a>
+              <a class="sub">Memory</a>
+              <a
+                ><svg class="i"><use href="#i-library" /></svg>Library</a
+              >
+              <a
+                ><svg class="i"><use href="#i-publish" /></svg>Publish</a
+              >
+              <a
+                ><svg class="i"><use href="#i-chat" /></svg>Chat</a
+              >
+              <a
+                ><svg class="i"><use href="#i-brain" /></svg>Brain</a
+              >
+            </nav>
+            <div class="side-foot">
+              <span class="avatar">MO</span>Mira Okafor<span
+                class="muted"
+                style="margin-left: auto"
+                >Trusted</span
+              >
+            </div>
+          </aside>
+          <main class="main">
+            <div class="pad" style="padding-top: 30px">
+              <div class="listhead">
+                <h3 class="page">Inbox</h3>
+                <span class="n">1 thing needs you</span>
+              </div>
+              <div class="need" style="margin-top: 22px">
+                <span class="light err"></span>
+                <div>
+                  <b>#product was not told about 2 entries</b>
+                  <p>
+                    The brain recorded a decision and an insight today but could
+                    not post its notice in Discord. They are in Memory; nobody
+                    in the channel has seen them.
+                  </p>
+                </div>
+                <div style="display: flex; gap: 6px">
+                  <button class="btn sm primary" type="button">
+                    Post the notice</button
+                  ><button class="btn sm" type="button">Open in Memory</button>
+                </div>
+              </div>
+              <h4 class="sectionh" style="margin-top: 40px">
+                What the channel normally sees
+              </h4>
+              <div class="discord">
+                <div class="bot">
+                  Northside Brain<small>in #product, 14:03</small>
+                </div>
+                <b>Picked up from this channel</b>
+                <ul>
+                  <li>Decision: Keep the company field on the sign-up form</li>
+                  <li>
+                    Superseded:
+                    <s>Drop the company field from the sign-up form</s>
+                  </li>
+                  <li>Insight: The mail server dropped last week's sign-ups</li>
+                </ul>
+                <button class="btn sm" type="button">
+                  Undo: Keep the company field…
+                </button>
+                <button class="btn sm" type="button">
+                  Undo: The mail server dropped…
+                </button>
+              </div>
+            </div>
+            <span class="urlhint">team.example.com/studio/home/inbox</span>
+          </main>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" id="phone">
+      <div class="screen-caption">
+        <div>
+          <span class="option pick">Recommended</span>
+          <h2>On a phone</h2>
+          <p class="replaces">The same record, one column.</p>
+        </div>
+        <ul>
+          <li>Memory is reached from Home, as Inbox and the Board are.</li>
+          <li>Kind, title, who and when; the text is one tap away.</li>
+          <li>An entry opens on what was decided, then the messages.</li>
+        </ul>
+      </div>
+      <div class="phones">
+        <div>
+          <div class="phone-wrap">
+            <div class="phone">
+              <div class="ptop">
+                <button class="iconbtn" type="button" aria-label="Back">
+                  <svg class="i"><use href="#i-back" /></svg></button
+                ><span class="title">Memory</span
+                ><button class="iconbtn" type="button" aria-label="Record">
+                  <svg class="i"><use href="#i-plus" /></svg>
+                </button>
+              </div>
+              <div class="pbody">
+                <div class="seg" role="group" aria-label="Kind">
+                  <button type="button" aria-pressed="true">All</button>
+                  <button type="button" aria-pressed="false">Decisions</button>
+                  <button type="button" aria-pressed="false">Insights</button>
+                </div>
+                <div class="daygroup" style="margin-top: 18px">This week</div>
+                <a
+                  class="mrow"
+                  style="grid-template-columns: 14px 1fr; gap: 4px 12px"
+                >
+                  <span class="light accent"></span>
+                  <div>
+                    <div class="kind decision">Decision</div>
+                    <div class="t" style="font-size: 17px">
+                      Keep the company field on the sign-up form
+                    </div>
+                    <div class="meta">
+                      <span>Jo and Niels</span><span>Today</span>
+                    </div>
+                  </div>
+                </a>
+                <a
+                  class="mrow"
+                  style="grid-template-columns: 14px 1fr; gap: 4px 12px"
+                >
+                  <span class="light brain"></span>
+                  <div>
+                    <div class="kind insight">Insight</div>
+                    <div class="t" style="font-size: 17px">
+                      The mail server dropped last week's sign-ups
+                    </div>
+                    <div class="meta"><span>Niels</span><span>Today</span></div>
+                  </div>
+                </a>
+                <a
+                  class="mrow"
+                  style="grid-template-columns: 14px 1fr; gap: 4px 12px"
+                >
+                  <span class="light accent"></span>
+                  <div>
+                    <div class="kind decision">Decision</div>
+                    <div class="t" style="font-size: 17px">
+                      Send the newsletter every two weeks
+                    </div>
+                    <div class="meta">
+                      <span>Niels</span><span>Yesterday</span>
+                    </div>
+                  </div>
+                </a>
+                <a
+                  class="mrow"
+                  style="grid-template-columns: 14px 1fr; gap: 4px 12px"
+                >
+                  <span class="light accent"></span>
+                  <div>
+                    <div class="kind decision">Decision</div>
+                    <div class="t" style="font-size: 17px">
+                      No discount codes before the January launch
+                    </div>
+                    <div class="meta">
+                      <span>Mira, by hand</span><span>25 Nov</span>
+                    </div>
+                  </div>
+                </a>
+                <div class="daygroup">Overturned</div>
+                <a
+                  class="mrow gone"
+                  style="grid-template-columns: 14px 1fr; gap: 4px 12px"
+                >
+                  <span class="light hollow"></span>
+                  <div>
+                    <div class="kind decision">Decision</div>
+                    <div class="t" style="font-size: 17px">
+                      Drop the company field from the sign-up form
+                    </div>
+                    <div class="meta">
+                      <span>Jo and Niels</span><span>24 Nov</span>
+                    </div>
+                  </div>
+                </a>
+              </div>
+              <nav class="ptab">
+                <a class="on"
+                  ><svg class="i"><use href="#i-home" /></svg>Home</a
+                >
+                <a
+                  ><svg class="i"><use href="#i-library" /></svg>Library</a
+                >
+                <a
+                  ><svg class="i"><use href="#i-publish" /></svg>Publish</a
+                >
+                <a
+                  ><svg class="i"><use href="#i-chat" /></svg>Chat</a
+                >
+                <a
+                  ><svg class="i"><use href="#i-brain" /></svg>Brain</a
+                >
+              </nav>
+            </div>
+          </div>
+          <p class="phone-label">Memory</p>
+        </div>
+        <div>
+          <div class="phone-wrap">
+            <div class="phone">
+              <div class="ptop">
+                <button class="iconbtn" type="button" aria-label="Back">
+                  <svg class="i"><use href="#i-back" /></svg></button
+                ><span class="title">Decision</span
+                ><button class="iconbtn" type="button" aria-label="More">
+                  <svg class="i"><use href="#i-more" /></svg>
+                </button>
+              </div>
+              <div class="pbody">
+                <div class="kind decision">Decision</div>
+                <p
+                  style="font: 520 26px/1.15 var(--display); margin: 6px 0 12px"
+                >
+                  Keep the company field on the sign-up form
+                </p>
+                <p style="color: var(--ink-muted); margin: 0 0 20px">
+                  Invoicing needs the company name, so the field stays. It
+                  becomes optional for freelancers.
+                </p>
+                <ul class="chain" style="margin-bottom: 8px">
+                  <li>
+                    <span class="light accent"></span>
+                    <span
+                      ><b>Holds since today</b
+                      ><small>Jo and Niels, #product</small></span
+                    >
+                  </li>
+                  <li class="gone">
+                    <span class="light hollow"></span>
+                    <span
+                      ><b>Drop the company field</b
+                      ><small>24 Nov, overturned today</small></span
+                    >
+                  </li>
+                </ul>
+                <h4 class="sectionh">Where it was settled</h4>
+                <div class="said">
+                  <div class="who"><b>Niels</b> · 13:58</div>
+                  <p>
+                    Finance says we need the company name for invoicing after
+                    all.
+                  </p>
+                </div>
+                <div class="said settles">
+                  <div class="who"><b>Jo</b> · 14:02 · settles it</div>
+                  <p>
+                    OK, then we keep the company field, but make it optional.
+                  </p>
+                </div>
+                <div style="display: flex; gap: 8px; margin-top: 18px">
+                  <button class="btn sm" type="button">Edit</button>
+                  <button
+                    class="btn sm quiet"
+                    type="button"
+                    style="color: var(--err)"
+                  >
+                    Remove
+                  </button>
+                </div>
+              </div>
+              <nav class="ptab">
+                <a class="on"
+                  ><svg class="i"><use href="#i-home" /></svg>Home</a
+                >
+                <a
+                  ><svg class="i"><use href="#i-library" /></svg>Library</a
+                >
+                <a
+                  ><svg class="i"><use href="#i-publish" /></svg>Publish</a
+                >
+                <a
+                  ><svg class="i"><use href="#i-chat" /></svg>Chat</a
+                >
+                <a
+                  ><svg class="i"><use href="#i-brain" /></svg>Brain</a
+                >
+              </nav>
+            </div>
+          </div>
+          <p class="phone-label">One entry</p>
+        </div>
+      </div>
+    </section>
+    <div style="height: 80px"></div>
+
+    <script>
+      const stages = [...document.querySelectorAll(".stage")];
+      function fit() {
+        for (const stage of stages)
+          stage.style.setProperty("--s", Math.min(1, stage.clientWidth / 1280));
+      }
+      addEventListener("resize", fit);
+      fit();
+      for (const button of document.querySelectorAll("[data-theme-set]")) {
+        button.addEventListener("click", () => {
+          document.documentElement.dataset.theme = button.dataset.themeSet;
+          for (const other of document.querySelectorAll("[data-theme-set]"))
+            other.setAttribute("aria-pressed", String(other === button));
+        });
+      }
+    </script>
+  </body>
+</html>
