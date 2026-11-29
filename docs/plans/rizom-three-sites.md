@@ -37,7 +37,7 @@ Three sites, each speaking for one party, and no docs subdomain.
 | Site               | Speaks for               | Holds                                                                                          | Accent    |
 | ------------------ | ------------------------ | ---------------------------------------------------------------------------------------------- | --------- |
 | `rizom.ai`         | the open-source platform | the Brain, its documentation (replacing `docs.rizom.ai`), Ask the network, the quick start     | brass     |
-| `rizom.work`       | Rizom B.V.               | hub Brains, team Brains and their setups, partners, contact                                    | ruby-soft |
+| `rizom.work`       | Rizom B.V.               | hub Brains, team Brains starting with the Knowledge Audit, partners, contact                   | ruby-soft |
 | `rizom.foundation` | the Rizom Foundation     | Common Sense, members' writing (curated), the commons, events, founding supporters, governance | moss      |
 
 `docs.rizom.ai` disappears: its pages move to `rizom.ai/docs/*` and `rizom.ai/guides/*` and the subdomain redirects there.
@@ -80,7 +80,7 @@ The cost is two more brains to run: servers, certificates, content repos and upg
 
 Content, for Jan Hein and the board:
 
-- prices for hub Brains, member Brains, setups and the monthly fee (a B.V. decision);
+- prices for hub Brains, member Brains, team Brains and the monthly fee (a B.V. decision; the Knowledge Audit is €5,000);
 - client references, with consent;
 - which team members appear on `rizom.work`, in which roles;
 - whether `rizom.ai` keeps a `/writing` index for product writing.
@@ -110,7 +110,7 @@ If Phase 1 cannot ship by mid-December, the founding-supporters section goes on 
 
 ### Phase 2 — `rizom.work`
 
-The same steps for `@rizom/site-rizom-work`, `rizom-ai/rizom-work-content` and `users/rizom-work.yaml`, with the hub and team offer replacing the Knowledge Audit, the team-memory science moved in from today's homepage, contact topics `hub` and `team`, the zone 301 removed and `rizom.ai/work*` redirected to `rizom.work`. Of today's `work` sections only the opening and the problem keep their place; the science, hubs, teams, public bodies, partners and contact chapters are new. "Book an audit" leaves the `rizom.ai` bar. The mockup's organism spec becomes the package's `work-organism.tsx`.
+The same steps for `@rizom/site-rizom-work`, `rizom-ai/rizom-work-content` and `users/rizom-work.yaml`, with the hub and team offer, the team offer starting with the Knowledge Audit (€5,000, three weeks, standing on its own and counted in full toward a Brain; decided 2026-11-29), the team-memory science moved in from today's homepage, contact topics `hub` and `team`, the zone 301 removed and `rizom.ai/work*` redirected to `rizom.work`. Of today's `work` sections only the opening and the problem keep their place; the science, hubs, teams, public bodies, partners and contact chapters are new. "Book an audit" leaves the `rizom.ai` bar. The mockup's organism spec becomes the package's `work-organism.tsx`.
 
 ### Phase 3 — `rizom.ai` becomes platform and docs
 
