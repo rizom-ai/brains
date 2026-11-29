@@ -1,5 +1,21 @@
 # @rizom/brain
 
+## 0.2.0-alpha.816
+
+### Patch Changes
+
+- [#1115](https://github.com/rizom-ai/brains/pull/1115) [`4d09106`](https://github.com/rizom-ai/brains/commit/4d091069be133cdf0f495b21cffcb2ee8dfcf7a2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain vault --json` tells an editor the conflicts waiting for a choice, as it starts and whenever a sync makes or settles one, and settles one on the editor's word: `{"type":"settle","copy":…,"keep":"mine"|"brain"}`. The Neovim plugin shows a conflict as a diff with `:Brain conflicts` and settles it with `:Brain keep mine` or `:Brain keep brain`.
+
+- [#1114](https://github.com/rizom-ai/brains/pull/1114) [`6497481`](https://github.com/rizom-ai/brains/commit/649748167d481e9f6f6dadb297f50f354ca77684) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio gets a Memory page under Home, beside the Board, for trusted members. It lists what the brain's channels decided and found out, newest first, filtered by kind, channel and whether it still holds. An entry opens with its text, who decided or stated it, where it came from, and what it replaced or was replaced by. The page marks what was recorded since each member was last there and counts it in the navigation.
+
+  An entry shows how the team got there: what it replaced, and the insights, decisions and cards picked up from the same stretch of conversation.
+
+  A pickup notice that could not be posted in its channel becomes an Inbox item, cleared by posting it.
+
+  Memory can be searched: the answer leads with what holds and ends with what no longer does. A Studio workspace's query block takes an optional `search`, one text field written to the query when the person submits it.
+
+  A Studio workspace's loader is told why its data is read (`reading`: `"page"` when a person opened the workspace, `"navigation"` when the host counts its badge or lists its attention), so a workspace that remembers a visit records one only for the page.
+
 ## 0.2.0-alpha.815
 
 ### Patch Changes

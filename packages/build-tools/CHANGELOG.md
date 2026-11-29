@@ -1,5 +1,9 @@
 # @brains/build-tools
 
+## 0.2.0-alpha.816
+
+No changes in this release.
+
 ## 0.2.0-alpha.815
 
 No changes in this release.
