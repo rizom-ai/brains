@@ -143,10 +143,13 @@ export type DirectorySyncIssue = z.output<typeof directorySyncIssueSchema>;
 const storedStatusSchema: z.ZodObject<{
   activeRun: z.ZodOptional<typeof activeDirectorySyncRunSchema>;
   recentRuns: z.ZodArray<typeof recentDirectorySyncRunSchema>;
+  lastStartupRun: z.ZodOptional<typeof recentDirectorySyncRunSchema>;
   issues: z.ZodArray<typeof directorySyncIssueSchema>;
 }> = z.object({
   activeRun: activeDirectorySyncRunSchema.optional(),
   recentRuns: z.array(recentDirectorySyncRunSchema).max(5),
+  // Kept apart from the five recent runs, which periodic syncs push it out of.
+  lastStartupRun: recentDirectorySyncRunSchema.optional(),
   issues: z.array(directorySyncIssueSchema),
 });
 export type DirectorySyncOperationSnapshot = z.output<
@@ -695,6 +698,7 @@ export class DirectorySyncOperationStatusService {
       recent,
       ...status.recentRuns.filter((run) => run.id !== recent.id),
     ].slice(0, 5);
+    if (recent.source === "startup") status.lastStartupRun = recent;
   }
 
   private prependIssue(
