@@ -148,9 +148,9 @@ It makes the first sync, then keeps following until you stop it with Ctrl+C. Cha
 
 ### In Neovim
 
-The Rizom Brain plugin for Neovim, in `packages/neovim-plugin` of the brains repository, runs `brain vault <folder> --json` while you write: it starts when you open a file in the folder, asks the first sync in Neovim, sends a file up when you save it, leaves files with unsaved changes alone, reads a buffer again when the brain changed its file, takes a buffer along when the brain moved its file, and tells of conflicts. `:Brain status`, `:Brain sync` and `:Brain stop`; `require("rizom-brain").status()` for the statusline. Its README has the setup.
+The Rizom Brain plugin for Neovim, in `packages/neovim-plugin` of the brains repository, runs `brain vault <folder> --json` while you write: it starts when you open a file in the folder, asks the first sync in Neovim, sends a file up when you save it, leaves files with unsaved changes alone, reads a buffer again when the brain changed its file, takes a buffer along when the brain moved its file, and tells of conflicts. `:Brain conflicts` shows a conflict as a diff of your version and the brain's, and `:Brain keep mine` or `:Brain keep brain` settles it. `:Brain status`, `:Brain sync` and `:Brain stop`; `require("rizom-brain").status()` for the statusline. Its README has the setup.
 
-With `--json`, `brain vault` speaks JSON lines with any editor that runs it: what it plans, reports and asks goes out on standard output, and answers, saves, the files held unsaved, `sync` and `stop` come in on standard input. Closing the input stops it.
+With `--json`, `brain vault` speaks JSON lines with any editor that runs it: what it plans, reports and asks goes out on standard output, and answers, saves, the files held unsaved, `sync`, `conflicts`, `settle` and `stop` come in on standard input. The conflicts waiting are told once it follows the brain and after every sync; `settle` hands back the `seen` it was told, so a file changed since is not replaced. Closing the input stops it.
 
 ## Related docs
 

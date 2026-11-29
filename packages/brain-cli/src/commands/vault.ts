@@ -61,6 +61,27 @@ export interface VaultEvents {
   plan(plan: FirstSyncPlan): void;
   report(report: SyncReport): void;
   state(state: VaultState): void;
+  /** The conflicts waiting for a choice: the brain's version in the file, the person's in the copy. */
+  conflicts(conflicts: VaultConflict[], id?: number): void;
+  /** A conflict settled, or not: `done` false when its file changed after it was shown. */
+  settled(settled: {
+    /** Absent when the conflict was no longer waiting. */
+    path?: string;
+    copy: string;
+    keep: "brain" | "mine";
+    done: boolean;
+    /** Why it was not done: the file changed since it was shown, the editor holds it unsaved, or the conflict is gone. */
+    reason?: "changed" | "unsaved" | "gone";
+  }): void;
+}
+
+/** A conflict as an editor shows it. */
+export interface VaultConflict {
+  path: string;
+  copy: string;
+  flavor: "text" | "file";
+  /** What the file held when this was told, by its hash: handed back to settle, so a file changed since is not replaced. */
+  seen?: string;
 }
 
 /** What an editor asks of a run that follows the brain. */
@@ -71,6 +92,10 @@ export interface VaultCommands {
   saved(path: string): void;
   /** Compare everything now. */
   sync(): void;
+  /** Tell the conflicts waiting for a choice; `id` comes back with the answer. */
+  conflicts(id?: number): void;
+  /** Keep one version of a conflict, by its copy, as it was shown (`seen`). */
+  settle(copy: string, keep: "brain" | "mine", seen?: string): void;
 }
 
 export interface VaultDeps {
@@ -309,7 +334,11 @@ export async function runVault(
   const brainOf = { folder, key, brain, credentials };
   // The editor is heard from the start: a file it holds unsaved is left
   // alone by the first sync too.
-  const relay: Relay = { savedEarly: new Set(), syncEarly: false };
+  const relay: Relay = {
+    savedEarly: new Set(),
+    syncEarly: false,
+    settleEarly: [],
+  };
   const unlisten = deps.io.listen?.({
     unsaved: (paths): void => vault.setUnsaved(paths),
     saved: (path): void => {
@@ -321,6 +350,12 @@ export async function runVault(
     sync: (): void => {
       if (relay.sync) relay.sync();
       else relay.syncEarly = true;
+    },
+    // Conflicts are told and settled while following; following tells them as it starts.
+    conflicts: (id): void => relay.conflicts?.(id),
+    settle: (copy, keep, seen): void => {
+      if (relay.settle) relay.settle(copy, keep, seen);
+      else relay.settleEarly.push({ copy, keep, ...(seen ? { seen } : {}) });
     },
   });
   try {
@@ -522,6 +557,10 @@ const AWAY_LONGEST_MS = 60_000;
 interface Relay {
   saved?(path: string): void;
   sync?(): void;
+  conflicts?(id?: number): void;
+  settle?(copy: string, keep: "brain" | "mine", seen?: string): void;
+  /** Settled before following started: settled once it does. */
+  settleEarly: { copy: string; keep: "brain" | "mine"; seen?: string }[];
   /** Saved before following started: sent once it does. */
   savedEarly: Set<string>;
   /** A sync asked for before following started. */
@@ -686,6 +725,9 @@ async function follow(
     }
     showReport(io, report);
     if (report.decision) consider(report.decision);
+    // After every sync: one may have made, settled or moved a conflict, or
+    // found its copy deleted by hand.
+    running.relay.conflicts?.();
   };
 
   /** Run engine work after the work before it, and tell what came of it. */
@@ -838,9 +880,69 @@ async function follow(
     settle(path).catch(() => retryLater());
   };
   running.relay.sync = full;
+  /** Tell an editor the conflicts waiting for a choice. */
+  const tellConflicts = (id?: number): void => {
+    if (!deps.io.events) return;
+    void run(async () => {
+      const open = await engine.openConflicts();
+      deps.io.events?.conflicts(
+        open.map(({ path, copy, flavor, seen }) => ({
+          path,
+          copy,
+          flavor,
+          ...(seen ? { seen } : {}),
+        })),
+        id,
+      );
+    });
+  };
+  running.relay.conflicts = tellConflicts;
+  running.relay.settle = (copy, keep, seen): void => {
+    void run(async () => {
+      const fresh = (await engine.openConflicts()).find(
+        (conflict) => conflict.copy === copy,
+      );
+      if (!fresh) {
+        deps.io.events?.settled({ copy, keep, done: false, reason: "gone" });
+        return;
+      }
+      const { path } = fresh;
+      // The person's version goes into a file the editor holds unsaved: not.
+      if (keep === "mine" && vault.holdsUnsaved(path)) {
+        deps.io.events?.settled({
+          path,
+          copy,
+          keep,
+          done: false,
+          reason: "unsaved",
+        });
+        return;
+      }
+      // As the editor was shown it: a file changed since is not replaced.
+      const shown = seen === undefined ? fresh : { ...fresh, seen };
+      const report = await engine.settleConflict(shown, keep);
+      const changed = report.notices.some(
+        (notice) => notice.kind === "conflict-changed",
+      );
+      deps.io.events?.settled({
+        path,
+        copy,
+        keep,
+        done: !changed,
+        ...(changed ? { reason: "changed" as const } : {}),
+      });
+      return report;
+    });
+    tellConflicts();
+  };
+  tellConflicts();
   // What the editor saved or asked for while the first sync ran.
   for (const path of running.relay.savedEarly) running.relay.saved(path);
   running.relay.savedEarly.clear();
+  for (const early of running.relay.settleEarly) {
+    running.relay.settle(early.copy, early.keep, early.seen);
+  }
+  running.relay.settleEarly = [];
   if (running.relay.syncEarly) full();
   running.relay.syncEarly = false;
 
@@ -851,6 +953,8 @@ async function follow(
   await over;
   delete running.relay.saved;
   delete running.relay.sync;
+  delete running.relay.conflicts;
+  delete running.relay.settle;
   watching.close();
   follower.stop();
   clearInterval(every);

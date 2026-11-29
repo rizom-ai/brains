@@ -13,6 +13,12 @@ local actions = {
   sync = function(brain)
     brain.sync()
   end,
+  conflicts = function(brain)
+    brain.conflicts()
+  end,
+  keep = function(brain, which)
+    brain.keep(which)
+  end,
   status = function(brain)
     local status = brain.status()
     vim.notify(status ~= "" and status or "Brain: not started", vim.log.levels.INFO, { title = "Brain" })
@@ -22,14 +28,17 @@ local actions = {
 vim.api.nvim_create_user_command("Brain", function(command)
   local action = actions[command.fargs[1] or "status"]
   if not action then
-    vim.notify("Brain: start, stop, sync or status", vim.log.levels.ERROR, { title = "Brain" })
+    vim.notify("Brain: start, stop, sync, status, conflicts or keep", vim.log.levels.ERROR, { title = "Brain" })
     return
   end
-  action(require("rizom-brain"))
+  action(require("rizom-brain"), command.fargs[2])
 end, {
-  nargs = "?",
-  complete = function()
-    return { "start", "stop", "sync", "status" }
+  nargs = "*",
+  complete = function(_, line)
+    if line:match("^%s*Brain%s+keep%s+") then
+      return { "mine", "brain" }
+    end
+    return { "start", "stop", "sync", "status", "conflicts", "keep" }
   end,
-  desc = "Rizom Brain: start, stop, sync or status",
+  desc = "Rizom Brain: start, stop, sync, status, conflicts, keep mine|brain",
 })

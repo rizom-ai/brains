@@ -26,6 +26,7 @@ Opening a file in the folder starts it. The first sync asks before it does anyth
 ## Use
 
 - `:Brain status`, `:Brain sync` (compare everything now), `:Brain stop`, `:Brain start`.
+- `:Brain conflicts`: pick a conflict waiting for a choice, and see it in a tab of its own: your version on the left, the brain's on the right, as a diff. Merge into either side as you like. `:Brain keep mine` keeps the left side, saved first if you changed it, and `:Brain keep brain` the right; the other goes, the tab closes, and the file is read again unless its buffer holds unsaved changes. Keeping yours waits while the file holds unsaved changes, and nothing is replaced when the file changed since the conflict was shown. A file that is not text is not opened: where each version is is told, and `:Brain keep` works the same. The statusline counts the conflicts waiting.
 - In the statusline: `require("rizom-brain").status()`, which reads "Brain: starting", "Brain: syncing", "Brain: in step", "Brain: away", "Brain: a sync failed, retrying", "Brain: stopped", or "Brain: stopped, see :messages" when it ended with something to say.
 - Files with unsaved changes are left alone until saved: a change from the brain to such a file waits.
 

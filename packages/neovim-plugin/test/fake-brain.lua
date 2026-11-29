@@ -69,6 +69,38 @@ for line in io.stdin:lines() do
         localOnly = {},
       }, plan.report or {}))
     end
+  elseif command.type == "conflicts" or command.type == "settle" then
+    -- The conflicts the test set up, in .rizom-brain/conflicts.json.
+    local listed_file = folder .. "/.rizom-brain/conflicts.json"
+    local listed = io.open(listed_file)
+    local conflicts = listed and vim.json.decode(listed:read("*a")) or {}
+    if listed then
+      listed:close()
+    end
+    if command.type == "settle" then
+      local left = {}
+      for _, conflict in ipairs(conflicts) do
+        if conflict.copy == command.copy then
+          if command.keep == "mine" then
+            local copy = assert(io.open(folder .. "/" .. conflict.copy))
+            local mine = copy:read("*a")
+            copy:close()
+            local file = assert(io.open(folder .. "/" .. conflict.path, "w"))
+            file:write(mine)
+            file:close()
+          end
+          os.remove(folder .. "/" .. conflict.copy)
+          send({ type = "settled", path = conflict.path, copy = conflict.copy, keep = command.keep, done = true })
+        else
+          table.insert(left, conflict)
+        end
+      end
+      conflicts = left
+      local out = assert(io.open(listed_file, "w"))
+      out:write(vim.json.encode(conflicts))
+      out:close()
+    end
+    send({ type = "conflicts", conflicts = conflicts, id = command.type == "conflicts" and command.id or nil })
   elseif command.type == "stop" then
     break
   end

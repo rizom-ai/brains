@@ -29,6 +29,11 @@ local run = {
   pending = "",
   -- What the brain said of the first sync, shown with its question.
   plan = nil,
+  -- The conflicts waiting for a choice, as brain last told them.
+  conflicts = {},
+  -- The id of the ask for conflicts whose answer is shown to pick from.
+  pick_id = nil,
+  asked_conflicts = 0,
   timer = nil,
 }
 
@@ -195,6 +200,89 @@ local told = {
   end,
 }
 
+-- The tab each conflict is shown in, by its copy.
+local conflict_tabs = {}
+
+--- The windows that are not floating: closing the last of them is refused.
+local function plain_windows()
+  return vim.tbl_filter(function(window)
+    return vim.api.nvim_win_get_config(window).relative == ""
+  end, vim.api.nvim_list_wins())
+end
+
+--- Open a conflict in a tab of its own: yours, from the copy, on the left;
+--- the brain's, in the file, on the right. A file that is not text is not
+--- opened: where each version is is told instead.
+local function show_conflict(conflict)
+  run.shown = conflict
+  if conflict.flavor ~= "text" then
+    notify(
+      conflict.path
+        .. " is not text: the brain's version is in the file, yours in "
+        .. conflict.copy
+        .. ". Look at both outside Neovim, then :Brain keep mine or :Brain keep brain."
+    )
+    return
+  end
+  vim.cmd("tabnew")
+  vim.cmd("edit " .. vim.fn.fnameescape(config.folder .. "/" .. conflict.path))
+  vim.cmd("leftabove vertical diffsplit " .. vim.fn.fnameescape(config.folder .. "/" .. conflict.copy))
+  conflict_tabs[conflict.copy] = vim.api.nvim_get_current_tabpage()
+  notify(
+    "Left: yours, from "
+      .. conflict.copy
+      .. ". Right: the brain's, in "
+      .. conflict.path
+      .. ". :Brain keep mine or :Brain keep brain."
+  )
+end
+
+--- After a conflict was settled: its tab closed, the copy gone, the file read again.
+local function after_settled(event)
+  if run.shown and run.shown.copy == event.copy then
+    run.shown = nil
+  end
+  local tab = conflict_tabs[event.copy]
+  conflict_tabs[event.copy] = nil
+  if tab and vim.api.nvim_tabpage_is_valid(tab) and #vim.api.nvim_list_tabpages() > 1 then
+    vim.cmd("tabclose " .. vim.api.nvim_tabpage_get_number(tab))
+  end
+  local copy = buffer_for(event.copy)
+  if copy then
+    for _, window in ipairs(vim.fn.win_findbuf(copy)) do
+      if #plain_windows() > 1 and vim.api.nvim_win_is_valid(window) then
+        vim.api.nvim_win_close(window, true)
+      end
+    end
+    pcall(vim.api.nvim_buf_delete, copy, { force = true })
+  end
+  local file = buffer_for(event.path)
+  if file then
+    for _, window in ipairs(vim.fn.win_findbuf(file)) do
+      vim.api.nvim_win_call(window, function()
+        vim.cmd("diffoff")
+      end)
+    end
+    if vim.bo[file].modified then
+      notify(event.path .. " holds changes not saved: it was not read again.", vim.log.levels.WARN)
+    else
+      read_again(file)
+    end
+  end
+end
+
+local not_settled = {
+  changed = function(event)
+    return event.path .. " changed after the conflict was shown: nothing was replaced. Look again with :Brain conflicts."
+  end,
+  unsaved = function(event)
+    return "Save or undo your changes to " .. event.path .. " first: keeping your version replaces the file."
+  end,
+  gone = function()
+    return "That conflict no longer waits. :Brain conflicts lists the ones that do."
+  end,
+}
+
 local handlers = {
   state = function(event)
     run.state = event.state
@@ -245,6 +333,38 @@ local handlers = {
       notify(event.message, event.exitCode == 0 and vim.log.levels.INFO or vim.log.levels.WARN)
     end
     vim.cmd("redrawstatus")
+  end,
+  conflicts = function(event)
+    run.conflicts = event.conflicts or {}
+    vim.cmd("redrawstatus")
+    -- Only the answer to :Brain conflicts is picked from, not a list told meanwhile.
+    if event.id == nil or event.id ~= run.pick_id then
+      return
+    end
+    run.pick_id = nil
+    if #run.conflicts == 0 then
+      notify("No conflicts wait for a choice.")
+      return
+    end
+    vim.ui.select(run.conflicts, {
+      prompt = "Which conflict?",
+      format_item = function(conflict)
+        return conflict.path .. "  (yours: " .. conflict.copy .. ")"
+      end,
+    }, function(conflict)
+      if conflict then
+        show_conflict(conflict)
+      end
+    end)
+  end,
+  settled = function(event)
+    if event.done then
+      after_settled(event)
+      notify(event.path .. ": " .. (event.keep == "mine" and "your version" or "the brain's version") .. " kept.")
+      return
+    end
+    local why = not_settled[event.reason] or not_settled.changed
+    notify(why(event), vim.log.levels.WARN)
   end,
   refused = function(event)
     notify("brain vault refused: " .. event.line, vim.log.levels.ERROR)
@@ -309,6 +429,9 @@ function M.start()
   run.state = "starting"
   run.pending = ""
   run.plan = nil
+  run.conflicts = {}
+  run.pick_id = nil
+  run.shown = nil
   last_unsaved = nil
   -- This run, so an earlier one's exit, heard late, leaves it alone.
   local this = {}
@@ -380,6 +503,78 @@ function M.sync()
   M.send({ type = "sync" })
 end
 
+--- Pick a conflict waiting for a choice, and open it beside the brain's version.
+function M.conflicts()
+  if not run.job then
+    notify("Brain is not running: :Brain start first.", vim.log.levels.WARN)
+    return
+  end
+  run.asked_conflicts = run.asked_conflicts + 1
+  run.pick_id = run.asked_conflicts
+  M.send({ type = "conflicts", id = run.pick_id })
+end
+
+--- The conflict meant from the current window: its copy, the one shown, or
+--- the only one on its file. Several on its file: none, with why.
+local function conflict_here()
+  local path = vault_path(vim.api.nvim_buf_get_name(0))
+  for _, conflict in ipairs(run.conflicts) do
+    if conflict.copy == path then
+      return conflict
+    end
+  end
+  local shown = run.shown
+  if shown and (shown.path == path or shown.flavor ~= "text") then
+    for _, conflict in ipairs(run.conflicts) do
+      if conflict.copy == shown.copy then
+        return conflict
+      end
+    end
+  end
+  local on_file = vim.tbl_filter(function(conflict)
+    return conflict.path == path
+  end, run.conflicts)
+  if #on_file == 1 then
+    return on_file[1]
+  end
+  if #on_file > 1 then
+    return nil, "Several conflicts wait on " .. path .. ": open the one you mean with :Brain conflicts."
+  end
+  return nil, "No conflict waits on this file. :Brain conflicts lists them."
+end
+
+--- Keep one version of the conflict in the current window: "brain" or "mine".
+function M.keep(which)
+  if which ~= "brain" and which ~= "mine" then
+    notify("Keep which version: :Brain keep mine or :Brain keep brain", vim.log.levels.ERROR)
+    return
+  end
+  local conflict, why = conflict_here()
+  if not conflict then
+    notify(why, vim.log.levels.WARN)
+    return
+  end
+  if which == "mine" then
+    local file = buffer_for(conflict.path)
+    if file and vim.bo[file].modified then
+      notify(
+        "Save or undo your changes to " .. conflict.path .. " first: keeping your version replaces the file.",
+        vim.log.levels.WARN
+      )
+      return
+    end
+    -- What you merged into your version counts: it is saved first. Copies
+    -- in Conflicts/ are never synced.
+    local copy = buffer_for(conflict.copy)
+    if copy and vim.bo[copy].modified then
+      vim.api.nvim_buf_call(copy, function()
+        vim.cmd("silent write")
+      end)
+    end
+  end
+  M.send({ type = "settle", copy = conflict.copy, keep = which, seen = conflict.seen })
+end
+
 local shown = {
   off = "",
   starting = "Brain: starting",
@@ -391,9 +586,14 @@ local shown = {
   failed = "Brain: stopped, see :messages",
 }
 
---- Where the run is, for the statusline.
+--- Where the run is, for the statusline, with the conflicts waiting.
 function M.status()
-  return shown[run.state] or ("Brain: " .. run.state)
+  local status = shown[run.state] or ("Brain: " .. run.state)
+  local waiting = #run.conflicts
+  if waiting == 0 or status == "" then
+    return status
+  end
+  return status .. (waiting == 1 and ", 1 conflict" or string.format(", %d conflicts", waiting))
 end
 
 --- Where the run is, by name.
