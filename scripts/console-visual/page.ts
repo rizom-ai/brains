@@ -456,6 +456,23 @@ function networkRequestFromEvent(
   return { requestId: data.requestId };
 }
 
+function framedDocument(event: Event, pageUrl: string): boolean {
+  if (!("data" in event)) return false;
+  const data: unknown = event.data;
+  if (typeof data !== "object" || data === null) return false;
+  const type = "type" in data ? data.type : undefined;
+  const request = "request" in data ? data.request : undefined;
+  const requestUrl =
+    typeof request === "object" && request !== null && "url" in request
+      ? request.url
+      : undefined;
+  return (
+    type === "Document" &&
+    typeof requestUrl === "string" &&
+    requestUrl !== pageUrl
+  );
+}
+
 export async function navigateToNetworkIdle(
   page: Bun.WebView,
   url: string,
@@ -466,6 +483,10 @@ export async function navigateToNetworkIdle(
   page.addEventListener("Network.requestWillBeSent", (event: Event) => {
     const request = networkRequestFromEvent(event);
     if (!request) return;
+    // A framed page, such as a site preview, loads in its own process, so its
+    // document never reports finishing here; the flow that shows it waits
+    // for it instead.
+    if (framedDocument(event, url)) return;
     activeRequests.add(request.requestId);
     lastActivity = performance.now();
   });

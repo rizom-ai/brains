@@ -1,4 +1,5 @@
 import {
+  defineEntityCatalog,
   defineStudioWorkspace,
   defineWorkspaceAction,
   type OperatorRegionBlock,
@@ -7,8 +8,10 @@ import {
 import { defineEntity } from "@brains/sdk/entities";
 import type {
   ServiceClassMessaging,
+  ServiceRuntime,
   ServiceStudio,
 } from "@brains/sdk/internal/service-runtime";
+import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 import type { RouteRegistry } from "@brains/site-engine";
 import { z } from "@brains/utils/zod";
 import type { SiteBuilderConfig } from "../config";
@@ -25,7 +28,12 @@ import {
 } from "./site-publication-status";
 import { resolveSiteMetadata } from "./site-metadata";
 import { publicationFacts, renderDetailFacts } from "./site-workspace-facts";
-import { recentBuildItems } from "./recent-build-items";
+import {
+  buildHistory,
+  siteChanges,
+  siteHeadline,
+  type SiteEntryCandidate,
+} from "./site-overview";
 
 export const siteWorkspaceActionSchema: z.ZodDiscriminatedUnion<
   [
@@ -54,6 +62,34 @@ const buildEnvironmentSchema: z.ZodObject<
   ...siteBuildEnvironmentStatusSchema.shape,
   publication: sitePublicationStatusSchema,
 });
+const siteChangesSchema: z.ZodObject<{
+  total: z.ZodNumber;
+  entries: z.ZodArray<
+    z.ZodObject<{
+      entityType: z.ZodString;
+      id: z.ZodString;
+      title: z.ZodString;
+      change: z.ZodEnum<{ new: "new"; edited: "edited" }>;
+    }>
+  >;
+}> = z.object({
+  total: z.number().int().nonnegative(),
+  entries: z.array(
+    z.object({
+      entityType: z.string().min(1),
+      id: z.string().min(1),
+      title: z.string(),
+      change: z.enum(["new", "edited"]),
+    }),
+  ),
+});
+
+/** The entries a site shows, which its changes link to in Studio. */
+const siteEntries = defineEntityCatalog({
+  id: "site-entries",
+  label: "Site entries",
+});
+
 const siteWorkspaceDataSchema: z.ZodObject<{
   site: z.ZodObject<{
     title: z.ZodString;
@@ -70,6 +106,7 @@ const siteWorkspaceDataSchema: z.ZodObject<{
   routes: z.ZodArray<
     z.ZodObject<{ id: z.ZodString; path: z.ZodString; title: z.ZodString }>
   >;
+  changes: typeof siteChangesSchema;
 }> = z.object({
   site: z.object({
     title: z.string().min(1),
@@ -86,6 +123,7 @@ const siteWorkspaceDataSchema: z.ZodObject<{
   routes: z.array(
     z.object({ id: z.string().min(1), path: z.string(), title: z.string() }),
   ),
+  changes: siteChangesSchema,
 });
 
 export type SiteWorkspaceSnapshot = z.output<typeof siteWorkspaceDataSchema>;
@@ -117,7 +155,6 @@ const buildProductionAction = defineWorkspaceAction({
 type SiteActionDefinition =
   typeof buildPreviewAction | typeof buildProductionAction;
 type SiteRegionBlock = OperatorRegionBlock<SiteActionDefinition>;
-type SiteCardBlock = Extract<SiteRegionBlock, { type: "card" }>;
 
 /** How many routes the workspace shows before summarising the remainder. */
 const ROUTE_PREVIEW_COUNT = 8;
@@ -180,186 +217,12 @@ function buildFailureNotice(
   ];
 }
 
-function environmentCard(
-  environment: SiteWorkspaceSnapshot["environments"][number],
-  href: string | undefined,
-): SiteCardBlock {
-  const isPreview = environment.environment === "preview";
-  const publication = environment.publication;
-  return {
-    type: "card",
-    id: `site-${environment.environment}-card`,
-    label:
-      publication.state === "published"
-        ? "Published"
-        : publication.state === "unreadable"
-          ? "Publication unavailable"
-          : "Not published yet",
-    presentation: "section",
-    metadata: [isPreview ? "Preview" : "Production"],
-    tone: publication.state === "unreadable" ? "warn" : "neutral",
-    blocks: [
-      {
-        type: "key-values",
-        id: `${environment.environment}-facts`,
-        items: publicationFacts(publication),
-      },
-      ...(href
-        ? [
-            {
-              type: "links" as const,
-              id: `${environment.environment}-open`,
-              items: [
-                {
-                  label: isPreview ? "Open preview" : "Open live site",
-                  target: { external: href },
-                },
-              ],
-            },
-          ]
-        : []),
-      {
-        type: "actions",
-        id: `${environment.environment}-actions`,
-        items: [
-          isPreview
-            ? {
-                action: buildPreviewAction,
-                input: {},
-                disabled: Boolean(environment.active),
-              }
-            : {
-                action: buildProductionAction,
-                input: {},
-                disabled: Boolean(environment.active),
-              },
-        ],
-      },
-    ],
-  };
-}
-
-type SiteEnvironment = SiteWorkspaceSnapshot["environments"][number];
-
-function publishedAt(
-  environment: SiteEnvironment | undefined,
-): number | undefined {
-  return environment?.publication.state === "published"
-    ? Date.parse(environment.publication.publishedAt)
-    : undefined;
-}
-
-/** How the preview stands against the live site, in one sentence. */
-function siteSummaryText(environments: readonly SiteEnvironment[]): string {
-  const preview = environments.find((item) => item.environment === "preview");
-  const production = environments.find(
-    (item) => item.environment === "production",
-  );
-  const previewAt = publishedAt(preview);
-  const liveAt = publishedAt(production);
-  if (production && liveAt === undefined) return "Your site is not live yet.";
-  if (previewAt !== undefined && liveAt !== undefined && previewAt > liveAt)
-    return "The preview has changes your live site does not have yet.";
-  if (previewAt === undefined && preview)
-    return "Build a preview to see your site before it goes live.";
-  return "Your live site matches the preview.";
-}
-
-/**
- * The site at a glance: how the preview stands against the live site, the
- * two ways to look at it, and the two things to do. Build details wait under
- * Technical.
- */
-function siteSummaryCard(data: SiteWorkspaceSnapshot): SiteCardBlock {
-  const active = data.environments.some((environment) => environment.active);
-  const hasPreview = data.environments.some(
-    (environment) => environment.environment === "preview",
-  );
-  const hasProduction = data.environments.some(
-    (environment) => environment.environment === "production",
-  );
-  return {
-    type: "card",
-    id: "site-summary",
-    label: "Your site",
-    presentation: "section",
-    blocks: [
-      {
-        type: "notice",
-        id: "site-summary-text",
-        text: siteSummaryText(data.environments),
-      },
-      ...(data.site.previewUrl || data.site.liveUrl
-        ? [
-            {
-              type: "links" as const,
-              id: "site-summary-open",
-              items: [
-                ...(data.site.previewUrl
-                  ? [
-                      {
-                        label: "Open preview",
-                        target: { external: data.site.previewUrl },
-                      },
-                    ]
-                  : []),
-                ...(data.site.liveUrl
-                  ? [
-                      {
-                        label: "Open live site",
-                        target: { external: data.site.liveUrl },
-                      },
-                    ]
-                  : []),
-              ],
-            },
-          ]
-        : []),
-      {
-        type: "actions",
-        id: "site-summary-actions",
-        items: [
-          ...(hasPreview
-            ? [{ action: buildPreviewAction, input: {}, disabled: active }]
-            : []),
-          ...(hasProduction
-            ? [
-                {
-                  action: buildProductionAction,
-                  label: "Publish site",
-                  input: {},
-                  disabled: active,
-                },
-              ]
-            : []),
-        ],
-      },
-    ],
-  };
-}
-
-function renderDetailsCard(
-  environment: SiteWorkspaceSnapshot["environments"][number],
-): SiteCardBlock {
-  return {
-    type: "card",
-    id: `${environment.environment}-render-details`,
-    label: "Render details",
-    presentation: "disclosure",
-    blocks: [
-      {
-        type: "key-values",
-        items: renderDetailFacts(environment),
-      },
-    ],
-  };
-}
-
 const siteWorkspace = defineStudioWorkspace({
   id: "site",
   label: "Site",
   permission: "trusted",
   section: "publish",
+  entityCatalog: siteEntries,
   data: siteWorkspaceDataSchema,
   actions: [buildPreviewAction, buildProductionAction],
   refresh: ({ data }) =>
@@ -367,6 +230,32 @@ const siteWorkspace = defineStudioWorkspace({
       ? 1_000
       : undefined,
   view: ({ data }) => {
+    const active = data.environments.some((environment) => environment.active);
+    const hasPreview = data.environments.some(
+      (environment) => environment.environment === "preview",
+    );
+    const hasProduction = data.environments.some(
+      (environment) => environment.environment === "production",
+    );
+    const shown = data.site.previewUrl ?? data.site.liveUrl;
+    const headline = siteHeadline(
+      data.environments.map((environment) => ({
+        environment: environment.environment,
+        publishedAt:
+          environment.publication.state === "published"
+            ? environment.publication.publishedAt
+            : undefined,
+      })),
+      data.changes.total,
+    );
+    const live = data.environments.find(
+      (environment) => environment.environment === "production",
+    )?.publication;
+    // When the live site last changed, under the sentence that compares it.
+    const liveSince =
+      live?.state === "published"
+        ? `Last published ${new Date(live.publishedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}.`
+        : "Publishing puts the preview on your live site.";
     const links: Extract<OperatorViewBlock, { type: "links" }>["items"] = [
       ...(data.site.previewUrl
         ? [
@@ -377,138 +266,184 @@ const siteWorkspace = defineStudioWorkspace({
           ]
         : []),
       ...(data.site.liveUrl
-        ? [
-            {
-              label: "Open live site",
-              target: { external: data.site.liveUrl },
-            },
-          ]
+        ? [{ label: "Open live site", target: { external: data.site.liveUrl } }]
         : []),
       {
         label: "Edit site settings",
         target: { entity: siteInfoEntity, id: "site-info" },
       },
     ];
-    const routeRemainder: Extract<OperatorViewBlock, { type: "notice" }>[] =
-      data.routes.length > ROUTE_PREVIEW_COUNT
-        ? [
-            {
-              type: "notice",
-              id: "routes-remainder",
-              text: `${data.routes.length - ROUTE_PREVIEW_COUNT} further routes are configured.`,
-            },
-          ]
-        : [];
-    const routesCard: SiteCardBlock = {
-      type: "card",
-      id: "site-routes",
-      label: "Configured routes",
-      presentation: "disclosure",
-      metadata: [`${data.routes.length} configured`],
-      blocks: [
-        {
-          type: "table",
-          id: "routes",
-          empty: "No site routes are configured.",
-          columns: [
-            { key: "title", label: "Route" },
-            { key: "path", label: "Path" },
-          ],
-          rows: data.routes.slice(0, ROUTE_PREVIEW_COUNT).map((route) => ({
-            id: route.id,
-            cells: { title: route.title, path: route.path },
-            compact: { title: route.title, metadata: [route.path] },
-          })),
-        },
-        ...routeRemainder,
+    const routesTable: Extract<OperatorViewBlock, { type: "table" }> = {
+      type: "table",
+      id: "routes",
+      empty: "No site routes are configured.",
+      columns: [
+        { key: "title", label: "Route" },
+        { key: "path", label: "Path" },
       ],
+      rows: data.routes.slice(0, ROUTE_PREVIEW_COUNT).map((route) => ({
+        id: route.id,
+        cells: { title: route.title, path: route.path },
+        compact: { title: route.title, metadata: [route.path] },
+      })),
     };
     return {
       title: "Site",
+      ...(data.site.liveUrl
+        ? { facts: [{ label: new URL(data.site.liveUrl).host }] }
+        : {}),
+      ...(hasProduction
+        ? {
+            primaryAction: {
+              action: buildProductionAction,
+              label: "Publish site",
+              input: {},
+              disabled: active,
+            },
+          }
+        : {}),
       blocks: [
-        siteSummaryCard(data),
+        {
+          type: "columns",
+          id: "site-hero",
+          primary: shown
+            ? [
+                {
+                  type: "webpage",
+                  id: "site-page",
+                  title: `${data.site.previewUrl ? "Preview" : "Live site"} of ${data.site.title}`,
+                  url: shown,
+                  caption: new URL(shown).hostname,
+                  tag: data.site.previewUrl ? "Preview" : "Live",
+                },
+              ]
+            : [],
+          aside: [
+            {
+              type: "notice",
+              id: "site-headline",
+              title: headline,
+              text: liveSince,
+            },
+            ...(data.changes.entries.length > 0
+              ? [
+                  {
+                    type: "list" as const,
+                    id: "site-changes",
+                    presentation: "activity" as const,
+                    empty: "Nothing has changed since the live site.",
+                    items: data.changes.entries.map((entry) => ({
+                      id: `${entry.entityType}:${entry.id}`,
+                      title: entry.title,
+                      metadata: [
+                        entry.change === "new"
+                          ? `new ${entry.entityType}`
+                          : "edited",
+                      ],
+                      tone:
+                        entry.change === "new"
+                          ? ("good" as const)
+                          : ("neutral" as const),
+                      link: {
+                        catalog: siteEntries,
+                        entityType: entry.entityType,
+                        id: entry.id,
+                      },
+                    })),
+                  },
+                ]
+              : []),
+            { type: "links", id: "site-links", items: links },
+            ...(hasPreview
+              ? [
+                  {
+                    type: "actions" as const,
+                    id: "site-preview-actions",
+                    items: [
+                      {
+                        action: buildPreviewAction,
+                        input: {},
+                        disabled: active,
+                      },
+                    ],
+                  },
+                ]
+              : []),
+          ],
+        },
         ...data.environments.flatMap((environment) => [
           ...buildFailureNotice(environment),
           ...(environment.active ? [activeBuildProgress(environment)] : []),
         ]),
         {
-          type: "tabs",
-          id: "site-environments",
-          // Build details, routes and automation, behind the summary.
+          type: "card",
+          id: "site-builds",
+          label: "Builds",
+          blocks: [
+            {
+              type: "list",
+              id: "site-build-history",
+              presentation: "activity",
+              empty: "No site builds have completed yet.",
+              items: buildHistory(data.recentBuilds),
+            },
+          ],
+        },
+        {
+          type: "card",
+          id: "site-technical",
           label: "Technical",
-          defaultTab: "preview",
-          tabs: data.environments.map((environment) => ({
-            id: environment.environment,
-            label:
-              environment.environment === "preview" ? "Preview" : "Production",
-            blocks: [
-              {
-                type: "columns",
-                id: "site-body",
-                primary: [
-                  environmentCard(
-                    environment,
-                    environment.environment === "preview"
-                      ? data.site.previewUrl
-                      : data.site.liveUrl,
-                  ),
-                  renderDetailsCard(environment),
-                  routesCard,
+          presentation: "disclosure",
+          metadata: ["Routes, automatic rebuild, environments"],
+          blocks: [
+            ...data.environments.map(
+              (
+                environment,
+              ): Extract<OperatorViewBlock, { type: "key-values" }> => ({
+                type: "key-values",
+                id: `${environment.environment}-render-details`,
+                items: [
                   {
-                    type: "card",
-                    id: "site-recent-builds",
-                    label: "Recent builds",
-                    blocks: [
-                      {
-                        type: "list",
-                        id: "recent-builds",
-                        presentation: "activity",
-                        empty: "No site builds have completed yet.",
-                        items: recentBuildItems(
-                          data.recentBuilds,
-                          environment.environment,
-                        ),
-                      },
-                    ],
+                    label: "Environment",
+                    value:
+                      environment.environment === "preview"
+                        ? "Preview"
+                        : "Live site",
                   },
+                  ...publicationFacts(environment.publication),
+                  ...renderDetailFacts(environment),
                 ],
-                aside: [
+              }),
+            ),
+            {
+              type: "key-values",
+              id: "automation",
+              items: [
+                {
+                  label: "Automatic rebuild",
+                  value: data.automation.autoRebuild,
+                },
+                {
+                  label: "Debounce",
+                  value: `${data.automation.debounceMs} ms`,
+                },
+                {
+                  label: "Default environment",
+                  value: data.automation.defaultEnvironment,
+                },
+              ],
+            },
+            routesTable,
+            ...(data.routes.length > ROUTE_PREVIEW_COUNT
+              ? [
                   {
-                    type: "card",
-                    id: "site-automation-card",
-                    label: "Automation",
-                    blocks: [
-                      {
-                        type: "key-values",
-                        id: "automation",
-                        items: [
-                          {
-                            label: "Automatic rebuild",
-                            value: data.automation.autoRebuild,
-                          },
-                          {
-                            label: "Debounce",
-                            value: `${data.automation.debounceMs} ms`,
-                          },
-                          {
-                            label: "Default environment",
-                            value: data.automation.defaultEnvironment,
-                          },
-                        ],
-                      },
-                    ],
+                    type: "notice" as const,
+                    id: "routes-remainder",
+                    text: `${data.routes.length - ROUTE_PREVIEW_COUNT} further routes are configured.`,
                   },
-                  {
-                    type: "card",
-                    id: "site-automation-links",
-                    label: "Site links",
-                    presentation: "disclosure",
-                    blocks: [{ type: "links", id: "site-links", items: links }],
-                  },
-                ],
-              },
-            ],
-          })),
+                ]
+              : []),
+          ],
         },
       ],
     };
@@ -526,7 +461,17 @@ export interface SiteWorkspaceProviderOptions {
   routeRegistry: RouteRegistry;
   statusService: SiteBuildStatusService;
   requestBuild: (environment: SiteBuildEnvironment) => void;
+  /** The brain's entries, read for what changed since the live site. */
+  entityReads: Pick<
+    ServiceRuntime["entityReads"],
+    "getEntityTypes" | "getEntityTypeConfig" | "listEntities"
+  >;
+  /** An entry's title as Studio shows it. */
+  displayTitle: (entity: BaseEntity) => string | undefined;
 }
+
+/** How many of each type's latest entries are read for changes. */
+const CHANGE_CANDIDATES_PER_TYPE = 20;
 
 export class SiteWorkspaceProvider {
   private readonly options: SiteWorkspaceProviderOptions;
@@ -534,6 +479,42 @@ export class SiteWorkspaceProvider {
 
   constructor(options: SiteWorkspaceProviderOptions) {
     this.options = options;
+  }
+
+  /** The types whose entries a site shows: content, kept as text. */
+  siteEntryTypes(): string[] {
+    const { entityReads } = this.options;
+    return entityReads.getEntityTypes().filter((type) => {
+      const config = entityReads.getEntityTypeConfig(type);
+      return config.classification !== "system" && !config.binaryStorage;
+    });
+  }
+
+  /** Public entries, the latest of each site type, as changes are read from. */
+  private async changeCandidates(): Promise<SiteEntryCandidate[]> {
+    const { entityReads, displayTitle } = this.options;
+    const lists = await Promise.all(
+      this.siteEntryTypes().map((entityType) =>
+        entityReads
+          .listEntities({
+            entityType,
+            options: {
+              limit: CHANGE_CANDIDATES_PER_TYPE,
+              sortFields: [{ field: "updated", direction: "desc" }],
+              filter: { visibility: "public" },
+            },
+          })
+          // A type that cannot be read adds no changes; the page still shows.
+          .catch((): BaseEntity[] => []),
+      ),
+    );
+    return lists.flat().map((entity) => ({
+      entityType: entity.entityType,
+      id: entity.id,
+      title: displayTitle(entity) ?? entity.id,
+      created: entity.created,
+      updated: entity.updated,
+    }));
   }
 
   async getSnapshot(): Promise<SiteWorkspaceSnapshot> {
@@ -545,13 +526,19 @@ export class SiteWorkspaceProvider {
       routeRegistry,
       statusService,
     } = this.options;
-    const [metadata, status, previewPublication, productionPublication] =
-      await Promise.all([
-        resolveSiteMetadata(messaging, config.siteInfo),
-        statusService.getSnapshot(),
-        readSitePublicationStatus(config.previewOutputDir, "preview"),
-        readSitePublicationStatus(config.productionOutputDir, "production"),
-      ]);
+    const [
+      metadata,
+      status,
+      previewPublication,
+      productionPublication,
+      candidates,
+    ] = await Promise.all([
+      resolveSiteMetadata(messaging, config.siteInfo),
+      statusService.getSnapshot(),
+      readSitePublicationStatus(config.previewOutputDir, "preview"),
+      readSitePublicationStatus(config.productionOutputDir, "production"),
+      this.changeCandidates(),
+    ]);
     return siteWorkspaceDataSchema.parse({
       site: {
         title: metadata.title,
@@ -576,6 +563,12 @@ export class SiteWorkspaceProvider {
         path: route.path,
         title: route.title,
       })),
+      changes: siteChanges(
+        candidates,
+        productionPublication.state === "published"
+          ? productionPublication.publishedAt
+          : undefined,
+      ),
     });
   }
 
@@ -589,6 +582,7 @@ export class SiteWorkspaceProvider {
           authorize: ({ caller, permissions }) =>
             caller?.permission === "admin" ||
             permissions.allows(siteInfoEntity, "update"),
+          listEntityTypes: () => this.siteEntryTypes(),
           load: () => this.getSnapshot(),
           actions: [
             buildPreviewAction.bind(context, ({ permissions }) => {

@@ -609,6 +609,23 @@ export function createFixtureRoutes(
         })
       : undefined;
 
+  const fixtureSite: FixtureRoute = (_request, url) =>
+    url.pathname === "/fixture-site/"
+      ? new Response(
+          `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Rover collective</title><style>
+body{margin:0;font:16px/1.5 Georgia,serif;background:#f7f1e8;color:#1f1a33}
+header{display:flex;justify-content:space-between;padding:28px 64px;font:600 15px system-ui,sans-serif}
+.hero{padding:72px 64px 56px}.hero h1{font-size:64px;line-height:1.05;margin:0 0 18px;max-width:900px}
+.hero p{font-size:22px;max-width:720px;margin:0;color:#4b4560}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;padding:0 64px}
+.cards div{height:220px;border-radius:14px;background:#e8dfd0}.cards div:first-child{background:#c96a35}
+</style></head><body><header><span>Rover collective</span><span>Notes · Essays · About</span></header>
+<section class="hero"><h1>Notes from the rhizome</h1><p>Field notes on calm software, slow publishing and the commons.</p></section>
+<section class="cards"><div></div><div></div><div></div></section></body></html>`,
+          { headers: { "content-type": "text/html; charset=utf-8" } },
+        )
+      : undefined;
+
   const consoleJump: FixtureRoute = (_request, url) =>
     url.pathname === "/api/console/jump" ? json({ groups: [] }) : undefined;
 
@@ -678,6 +695,7 @@ export function createFixtureRoutes(
     home,
     syncStatus,
     consoleJump,
+    fixtureSite,
     studioPalette,
   ];
 
