@@ -107,7 +107,9 @@ export const navigationStyles: Record<NavigationStyle, stylex.StyleXStyles> =
       fontFamily: "var(--console-mono)",
       fontSize: "11px",
       ":focus-visible": {
-        outline: "2px solid var(--console-accent)",
+        outlineWidth: 2,
+        outlineStyle: "solid",
+        outlineColor: "var(--console-accent)",
         outlineOffset: "-2px",
       },
     },
@@ -124,7 +126,9 @@ export const navigationStyles: Record<NavigationStyle, stylex.StyleXStyles> =
       "::-webkit-details-marker": { display: "none" },
       ":hover": { backgroundColor: "var(--console-card)" },
       ":focus-visible": {
-        outline: "2px solid var(--console-accent)",
+        outlineWidth: 2,
+        outlineStyle: "solid",
+        outlineColor: "var(--console-accent)",
         outlineOffset: "-2px",
       },
     },
@@ -265,7 +269,9 @@ export const navigationStyles: Record<NavigationStyle, stylex.StyleXStyles> =
       },
       ":disabled": { cursor: "default", opacity: 0.38 },
       ":focus-visible": {
-        outline: "2px solid var(--console-accent)",
+        outlineWidth: 2,
+        outlineStyle: "solid",
+        outlineColor: "var(--console-accent)",
         outlineOffset: "-2px",
       },
     },
@@ -348,7 +354,9 @@ export const navigationStyles: Record<NavigationStyle, stylex.StyleXStyles> =
         color: "var(--console-text)",
       },
       ":focus-visible": {
-        outline: "2px solid var(--console-accent)",
+        outlineWidth: 2,
+        outlineStyle: "solid",
+        outlineColor: "var(--console-accent)",
         outlineOffset: "-2px",
       },
     },
@@ -392,7 +400,9 @@ export const navigationStyles: Record<NavigationStyle, stylex.StyleXStyles> =
       cursor: "pointer",
       "@media (max-width: 900px)": { display: "inline-flex" },
       ":focus-visible": {
-        outline: "2px solid var(--console-accent)",
+        outlineWidth: 2,
+        outlineStyle: "solid",
+        outlineColor: "var(--console-accent)",
         outlineOffset: "-2px",
       },
     },
@@ -453,7 +463,11 @@ export const navigationStyles: Record<NavigationStyle, stylex.StyleXStyles> =
       cursor: "pointer",
       fontSize: "15px",
       ":hover": { color: "var(--console-text)" },
-      ":focus-visible": { outline: "2px solid var(--console-accent)" },
+      ":focus-visible": {
+        outlineWidth: 2,
+        outlineStyle: "solid",
+        outlineColor: "var(--console-accent)",
+      },
     },
     mobileGroup: { marginBottom: "16px", scrollMarginTop: "12px" },
     mobileLink: {
@@ -478,7 +492,9 @@ export const navigationStyles: Record<NavigationStyle, stylex.StyleXStyles> =
         color: "var(--console-text)",
       },
       ":focus-visible": {
-        outline: "2px solid var(--console-accent)",
+        outlineWidth: 2,
+        outlineStyle: "solid",
+        outlineColor: "var(--console-accent)",
         outlineOffset: "-2px",
       },
     },

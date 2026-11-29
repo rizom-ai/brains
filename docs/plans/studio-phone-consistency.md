@@ -31,14 +31,14 @@ The mockup's phone screens have one bar at the top: the page's name, a back chev
 - **Gutters:** 16px on every phone screen, as the mockup sets. Today pages use 20, the editor 18, Chat 12 to 18, sheets 19, the dashboard 14 to 16; fields inside an open disclosure sit at 36 to 40.
 - **Scrollbars:** none drawn on a phone. A classic scrollbar pulls the right edge in by 15px and shifts the tab bar between screens.
 - **Touch targets:** 44px for every control: row actions (Open in editor, Move, Queue, Done, Review, Details, Manage person…), disclosure summaries, ⋯, ×, tag ×, the composer's +, pagination, checkboxes, palette rows, the header's R mark and avatar.
-- **Section labels:** one style, sans 600 with a muted count, as the mockup's section heads. Today there are also mono uppercase labels (Members, Properties, Preview, chart captions, Chat's days, palette groups) and grey column heads.
+- **Borders and outlines:** StyleX drops a shorthand border or outline, so 45 of them never drew: tag chips without a border, the rule under Source and Preview cut short, quotes without their bar, focus rings falling back to the browser's. They are written longhand, and a test keeps them so.
 - **Disclosures:** one style for every fold (Properties, Sync details, Repository details, External brains…), at the gutter, with full-width fields inside.
 - **Focus:** one accent ring with rounded corners, drawn inside the control.
 - **Buttons:** one label size and weight per role. Pressed toggles (Filter and sort, Compact) share the accent "on" state. No trailing → on some buttons and not their neighbors.
 - **Fields:** labels, inputs and selects look the same in a sheet as on a page, with 16px text (smaller text zooms the page on iOS). Field spacing tightens (about 50px between fields today).
 - **Tags:** bordered chips with a 44px ×; Add tag is a plain bordered control, not a dashed oval.
 - **Footer:** the rule above Saved / Ask is the same hairline in both climates.
-- **Lists:** row titles in one face, row actions in one place and weight, hairline separators everywhere (Chat's list has none), readable text in the UI face rather than mono.
+- **Lists:** row actions a finger's height on a phone.
 - **Desktop-only hints** (⌘↵, ⌘J) are not shown on a phone.
 
 ## Phase 4: one sheet for everything that opens over a page
@@ -77,4 +77,6 @@ Today: the navigation sheet, the palette, the refine and delete dialogs, Ask, th
 - A read-only entry has no Ask: Ask needs the assist capability, which read-only types do not have.
 - The phone editor already opened on the writing; the captures showed Properties because their flows open it.
 
+- Section heads (sans, semibold) and small group labels (mono capitals: Chat's days, Members, chart captions) are two roles the mockups themselves use, not one style drawn two ways.
+- Chat's conversations have no separators between rows, as the mockup draws them.
 - The navigation capture with a collapsed rail is identical to the open one on a phone, because collapsing is a desktop control. The phone capture of it is dropped instead.

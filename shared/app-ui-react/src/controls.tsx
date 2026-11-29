@@ -152,17 +152,19 @@ const styles = stylex.create({
     paddingInline: 0,
     ":hover": { textDecoration: "underline" },
   },
+  // On a phone every button reads alike and is a finger tall, whatever
+  // size it is on a desk.
   sizeXs: {
     borderRadius: "6px",
-    fontSize: "11px",
+    fontSize: { default: "11px", "@media (max-width: 640px)": "13px" },
     gap: "5px",
-    minHeight: "28px",
+    minHeight: { default: "28px", "@media (max-width: 640px)": "44px" },
     paddingBlock: "5px",
     paddingInline: "9px",
   },
   sizeSm: {
-    fontSize: "12px",
-    minHeight: "32px",
+    fontSize: { default: "12px", "@media (max-width: 640px)": "13px" },
+    minHeight: { default: "32px", "@media (max-width: 640px)": "44px" },
     paddingBlock: "6px",
     paddingInline: "11px",
   },

@@ -39,7 +39,9 @@ export const collectionControlStyles: Record<
   },
   controls: {
     paddingBlock: 14,
-    borderBottom: "1px solid var(--console-rule)",
+    borderBottomWidth: 1,
+    borderBottomStyle: "solid",
+    borderBottomColor: "var(--console-rule)",
     fontFamily: "var(--console-ui)",
     fontSize: 13,
     color: "var(--console-text-muted)",
@@ -76,9 +78,15 @@ export const collectionControlStyles: Record<
     listStyle: "none",
     cursor: "pointer",
     "::-webkit-details-marker": { display: "none" },
+    // The same accent ring as every other control, not the browser's own.
+    outlineStyle: { default: "none", ":focus-visible": "solid" },
+    outlineWidth: 2,
+    outlineColor: "var(--console-accent)",
+    outlineOffset: 2,
   },
+  // On, as a pressed toggle beside it (Compact) is on.
   open: {
-    borderColor: "var(--console-rule-accent)",
+    borderColor: "var(--console-accent)",
     color: "var(--console-text)",
   },
   // A panel rather than a stacked block, so opening filters never pushes the

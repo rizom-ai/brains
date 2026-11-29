@@ -64,7 +64,9 @@ export const editorLayoutStyles: Record<LayoutStyle, stylex.StyleXStyles> =
       minHeight: 0,
       minWidth: 0,
       overflowY: "auto",
-      borderLeft: "1px solid var(--console-rule-strong)",
+      borderLeftWidth: 1,
+      borderLeftStyle: "solid",
+      borderLeftColor: "var(--console-rule-strong)",
       // On a phone the panes decide whether Properties show.
       display: {
         default: null,
@@ -169,10 +171,8 @@ export const editorLayoutStyles: Record<LayoutStyle, stylex.StyleXStyles> =
         minHeight: 56,
         padding: "6px 12px calc(6px + env(safe-area-inset-bottom))",
       },
-      borderTopColor: {
-        default: "var(--console-rule)",
-        ":is([data-climate=instrument] *)": "var(--console-accent)",
-      },
+      // The same hairline as every other rule, in either climate.
+      borderTopColor: "var(--console-rule)",
       backgroundColor: {
         default: "var(--console-card)",
         ":is([data-climate=instrument] *)": "var(--console-card-soft)",

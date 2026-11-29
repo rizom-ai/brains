@@ -98,6 +98,9 @@ export function OperatorTextLink(props: LinkProps): ReactElement {
     props.stretch && s.stretchedLink,
     props.emphasis === "title" && s.titleLink,
     props.emphasis === "quiet" && s.quietLink,
+    (props.emphasis === undefined || props.emphasis === "normal") &&
+      !props.stretch &&
+      s.rowAction,
   );
   const className = `declarative-inline-link operator-inline-link ${compiled.className ?? ""}`;
   const link =

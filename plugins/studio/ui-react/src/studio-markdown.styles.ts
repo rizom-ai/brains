@@ -64,7 +64,9 @@ export const markdownStyles: Record<MarkdownStyle, stylex.StyleXStyles> =
       fontStyle: "italic",
     },
     quote: {
-      borderLeft: "2px solid var(--console-accent)",
+      borderLeftWidth: 2,
+      borderLeftStyle: "solid",
+      borderLeftColor: "var(--console-accent)",
       padding: "2px 0 2px 18px",
       margin: "18px 0",
       color: "var(--console-text-dim)",

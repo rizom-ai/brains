@@ -308,7 +308,7 @@ function pageHeadingInsets(): void {
   }
   const box = head.getBoundingClientRect();
   const parent = frame.getBoundingClientRect();
-  const inset = innerWidth <= 640 ? 20 : 36;
+  const inset = innerWidth <= 640 ? 16 : 36;
   const left = box.left - parent.left - frame.clientLeft + frame.scrollLeft;
   const right = frame.clientWidth - left - box.width;
   const top = box.top - parent.top - frame.clientTop + frame.scrollTop;
