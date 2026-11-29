@@ -4,7 +4,7 @@ Last updated: 2026-11-25
 
 ## Status
 
-**rizom.foundation is live (2026-11-28). The code for all three sites is written.** Merged:
+**rizom.foundation and rizom.work are live (2026-11-28/29); rizom.ai links them.** Merged:
 
 - the story pages fit a phone and the reading thread stays out of the footer on `rizom.ai` ([#1038](https://github.com/rizom-ai/brains/pull/1038));
 - `@rizom/site-rizom-ai` exports the story page, the drawing builder and the shared chrome ([#1039](https://github.com/rizom-ai/brains/pull/1039));
@@ -12,11 +12,11 @@ Last updated: 2026-11-25
 - `rizom.ai` can carry the documentation at `/docs`, `/docs/<slug>` and `/guides/<slug>` once its brain has the `docs` and `guides` plugins ([#1042](https://github.com/rizom-ai/brains/pull/1042));
 - `@rizom/site-rizom-work`, checked the same way ([#1041](https://github.com/rizom-ai/brains/pull/1041)); on npm as `0.2.0-alpha.236`;
 - the hub site links `rizom.work` and `rizom.foundation` ([#1043](https://github.com/rizom-ai/brains/pull/1043));
-- `rizom.ai`'s bar and footer link `rizom.foundation`, and it has no `/foundation` page of its own ([#1095](https://github.com/rizom-ai/brains/pull/1095)); not yet deployed to rizom.ai.
+- `rizom.ai`'s bar and footer link `rizom.foundation` and `rizom.work`, its call to action is "Get started", and it has no `/foundation` or `/work` page of its own ([#1095](https://github.com/rizom-ai/brains/pull/1095), [#1103](https://github.com/rizom-ai/brains/pull/1103)); deployed as site `0.2.0-alpha.298` (rover-pilot #375).
 
-Deployed: the `rizom-foundation` brain at `rizom.foundation` (rover-pilot #368), with content in the private `rizom-ai/rizom-foundation-content`. The zone's old redirect is removed, and `rizom.ai/foundation*` redirects to `rizom.foundation` at Cloudflare.
+Deployed: the `rizom-foundation` brain at `rizom.foundation` (rover-pilot #368) and the `rizom-work` brain at `rizom.work` (rover-pilot #372), with content in the private `rizom-ai/rizom-foundation-content` and `rizom-ai/rizom-work-content`. `rizom.ai/foundation*` and `rizom.ai/work*` redirect to the two sites at Cloudflare.
 
-Still to do, all of it needing decisions, accounts or a deploy: the ANBI page, the newsletter and the Foundation's ATProto account (Phase 1); rizom.work's content repo, rover-pilot user, certificate and redirects (Phase 2); deploying #1095 to rizom.ai; `rizom.ai`'s new home, its bar and footer, the docs plugins on its brain, the docs sync and retiring docs.rizom.ai (Phase 3); and in `rizom-content`, the science sentence and the brand book's "one brain, one site".
+Still to do, all of it needing decisions, accounts or a deploy: the ANBI page, the newsletter and the Foundation's ATProto account (Phase 1); the homepage copy in `rizom-content` that still offers "Book an audit" (Phase 2); `rizom.ai`'s new home, its bar and footer, the docs plugins on its brain, the docs sync and retiring docs.rizom.ai (Phase 3); and in `rizom-content`, the science sentence and the brand book's "one brain, one site".
 
 The static mockups are the visual and content contract for this plan:
 
