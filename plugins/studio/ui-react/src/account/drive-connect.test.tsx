@@ -139,6 +139,21 @@ describe("connecting brain vault", () => {
     ).toBeUndefined();
   });
 
+  it("refuses a request from brain vault without its code, or with one that is not brain vault's", () => {
+    const withCode = (code: string | undefined): unknown =>
+      parseDriveConnect(
+        `?connect=vault&state=ab12cd34ef56${code === undefined ? "" : `&code=${code}`}&callback=${encodeURIComponent(callback)}`,
+      );
+
+    expect(withCode("ABC-234")).toBeDefined();
+    expect(withCode(undefined)).toBeUndefined();
+    expect(withCode("")).toBeUndefined();
+    expect(withCode("abc-234")).toBeUndefined();
+    expect(withCode("ABC234")).toBeUndefined();
+    expect(withCode("AB0-234")).toBeUndefined();
+    expect(withCode("<b>x</b>")).toBeUndefined();
+  });
+
   it("hands over only an app password named brain vault that may save", () => {
     const secret = { username: "dav-k3x9", password: "secret" };
     const listed = [{ ...created, label: "brain vault" }];

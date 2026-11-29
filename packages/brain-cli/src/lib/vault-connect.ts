@@ -18,6 +18,12 @@ export interface ConnectDeps {
   /** Open an address in the person's browser. */
   openUrl(url: string): Promise<void>;
   out(line: string): void;
+  /**
+   * Whether the brain takes an app password. One it does not take is
+   * refused and the wait goes on: a post from someone else on this computer,
+   * who read where brain vault waits, hands nothing it can use.
+   */
+  verify?(login: VaultLogin): Promise<boolean>;
   /** Stops the waiting, as Ctrl+C does. */
   signal?: AbortSignal;
   waitMs?: number;
@@ -30,9 +36,12 @@ export interface ConnectDeps {
  * the brain posts a new app password back. Nothing when it is not answered
  * in time, or stopped.
  *
- * The browser is opened at a one-time address here that sends it on to the
- * brain, so the request's state is never in a command line other users of
- * this computer can read.
+ * The browser is opened at an address here that sends it on to the brain,
+ * so the state is not in the brain's address in a command line. That
+ * address is in one, though: someone else on this computer can read it and
+ * post an app password first. One the brain does not take is refused;
+ * one that works is someone's own on that brain, which the card's "do not if
+ * you did not just run it" is left to guard against.
  */
 export async function connectInBrowser(
   /** The brain's address, as the person reads it: no `/dav/`. */
@@ -48,17 +57,15 @@ export async function connectInBrowser(
   });
   const account = encodeURIComponent("studio:account");
   const drive = `${brain}/studio/workspaces/${account}?section=drive`;
-  let started = false;
   let askUrl = "";
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
     fetch: async (request) => {
       const { pathname } = new URL(request.url);
-      // Once: whoever opens it first is sent on; a second open is refused.
+      // Every browser that opens it while brain vault waits: the default one
+      // may not be the one signed in to the brain.
       if (request.method === "GET" && pathname === start) {
-        if (started) return new Response(null, { status: 410 });
-        started = true;
         return Response.redirect(askUrl, 302);
       }
       if (request.method !== "POST") return new Response(null, { status: 404 });
@@ -73,7 +80,14 @@ export async function connectInBrowser(
       if (field("state") !== state || !username || !password) {
         return new Response(null, { status: 400 });
       }
-      answer?.({ username, password });
+      const login = { username, password };
+      if (deps.verify && !(await deps.verify(login))) {
+        return new Response(
+          "The brain did not take that app password. brain vault waits on.",
+          { status: 400 },
+        );
+      }
+      answer?.(login);
       // Back to the brain: reloading that page posts nothing again.
       return Response.redirect(drive, 303);
     },

@@ -93,13 +93,14 @@ describe("connecting brain vault in the browser", () => {
     expect(told).toContain(`port ${callback.port}`);
   });
 
-  it("opens the browser at an address here that holds no state, and sends it on once", async () => {
+  it("opens the browser at an address here that holds no state, and sends on every browser that opens it", async () => {
     let opening = "";
     let second = 0;
     const login = connectInBrowser("https://brain.example", {
       openUrl: async (url): Promise<void> => {
         opening = url;
         const first = await sentOn(url);
+        // A second browser, as when the default is not the one signed in.
         second = (await fetch(url, { redirect: "manual" })).status;
         await fetch(first.callback, {
           method: "POST",
@@ -118,7 +119,7 @@ describe("connecting brain vault in the browser", () => {
     expect(new URL(opening).hostname).toBe("127.0.0.1");
     expect(opening).not.toContain("state");
     expect(opening).not.toContain("&");
-    expect(second).toBe(410);
+    expect(second).toBe(302);
   });
 
   it("answers the post by sending the browser back to the brain, so a reload posts nothing", async () => {
@@ -157,6 +158,37 @@ describe("connecting brain vault in the browser", () => {
     expect(login).toBeUndefined();
     await browser.done();
     expect(browser.posted[0]?.status).toBe(400);
+  });
+
+  it("refuses an app password the brain does not take, and waits on for one it does", async () => {
+    const tried: string[] = [];
+    let refused = 0;
+    const login = await connectInBrowser("https://brain.example", {
+      out: () => undefined,
+      verify: async ({ username }): Promise<boolean> => {
+        tried.push(username);
+        return username === "dav-good";
+      },
+      openUrl: async (url): Promise<void> => {
+        const sent = await sentOn(url);
+        const post = (username: string): Promise<Response> =>
+          fetch(sent.callback, {
+            method: "POST",
+            redirect: "manual",
+            body: new URLSearchParams({
+              state: sent.state,
+              username,
+              password: "pw",
+            }),
+          });
+        refused = (await post("dav-planted")).status;
+        await post("dav-good");
+      },
+    });
+
+    expect(refused).toBe(400);
+    expect(tried).toEqual(["dav-planted", "dav-good"]);
+    expect(login).toEqual({ username: "dav-good", password: "pw" });
   });
 
   it("stops waiting when it is stopped", async () => {

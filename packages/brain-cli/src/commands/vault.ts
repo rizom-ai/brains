@@ -258,6 +258,19 @@ async function login(
     const connected = await connectInBrowser(brain, {
       openUrl,
       out: (line): void => deps.io.out(line),
+      // Taken only when the brain takes it.
+      verify: async (offered): Promise<boolean> => {
+        try {
+          await new DriveClient(
+            { address: brain, ...offered },
+            deps.fetch,
+          ).list("");
+          return true;
+        } catch {
+          // Refused, away or not a drive: not an app password to keep.
+          return false;
+        }
+      },
       ...(deps.signal ? { signal: deps.signal } : {}),
     });
     if (connected) return connected;
