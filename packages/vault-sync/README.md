@@ -1,6 +1,6 @@
 # @brains/vault-sync
 
-The sync engine that keeps a folder of files in step with a brain through its drive (`plugins/webdav`). The Rizom Brain plugin for Obsidian runs it; `brain sync` and the Neovim plugin are planned on it (`docs/plans/neovim-plugin.md`).
+The sync engine that keeps a folder of files in step with a brain through its drive (`plugins/webdav`). The Rizom Brain plugin for Obsidian runs it, and so does `brain vault` (`packages/brain-cli`), which the Neovim plugin (`packages/neovim-plugin`, published as `rizom-ai/rizom-brain.nvim`) runs. `docs/drive-and-obsidian.md` describes both for people who use them.
 
 The brain's structure leads: notes are the files at the top of the folder, every other entry sits in the folder of its type, and anything else stays local. A version is told by the brain's ETag and a hash of the file, never by size or time. An edit made in both places is never lost: the brain's version goes into the folder and the other is kept as a conflict.
 
