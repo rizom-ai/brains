@@ -3,6 +3,7 @@ import {
   parseDashboardView,
   parseStudioViewSource,
 } from "../src/operator/operator-view-schemas";
+import { safeParseRuntimeDashboardOperatorView } from "../src/operator/operator-view-runtime";
 
 /**
  * Dashboard and Studio views declare the same list, table, matrix, tabs, and
@@ -231,6 +232,33 @@ describe("the studio list and matrix extending the dashboard shapes", () => {
       success: true,
       data: { blocks },
     });
+  });
+});
+
+describe("asking in Chat from a view", () => {
+  const ask = (question: string): unknown => ({
+    blocks: [
+      {
+        type: "links",
+        items: [
+          {
+            label: "Ask the brain about this",
+            target: { launch: { target: "ask-in-chat", question } },
+          },
+        ],
+      },
+    ],
+  });
+
+  it("is a link a Studio view may offer, carrying the question", () => {
+    expect(parseStudioViewSource(ask("company field")).success).toBe(true);
+    expect(parseStudioViewSource(ask("  ")).success).toBe(false);
+  });
+
+  it("is not offered on the dashboard, which has no Chat", () => {
+    const result = safeParseRuntimeDashboardOperatorView(ask("company field"));
+    if (result.success) throw new Error("Expected the view to be rejected");
+    expect(result.issues[0]?.message).toContain("only in Studio workspaces");
   });
 });
 

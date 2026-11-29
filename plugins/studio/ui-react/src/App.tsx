@@ -73,7 +73,10 @@ import {
   initialEditorWorkflowState,
 } from "./editor-workflow";
 import { useStudioApi } from "./studio-api-context";
-import { readStudioChatHandoffState } from "../../src/chat-handoff-contract";
+import {
+  readStudioChatHandoffState,
+  readStudioChatQuestionState,
+} from "../../src/chat-handoff-contract";
 import { readErrorMessage } from "./read-error";
 import { useGroupingSuggestions } from "./use-grouping-suggestions";
 
@@ -562,6 +565,7 @@ export function App(): ReactElement {
             types={types}
             workspaces={workspaces}
             handoff={readStudioChatHandoffState(routeState)}
+            question={readStudioChatQuestionState(routeState)}
             navigate={(href, options) => {
               // Acknowledged internal transitions keep drafts intact; work is not abandoned.
               router.history.push(href, undefined, {

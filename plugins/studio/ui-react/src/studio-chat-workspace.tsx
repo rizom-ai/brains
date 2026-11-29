@@ -39,6 +39,7 @@ import { useChatUploads } from "./use-chat-uploads";
 import { useChatArchive } from "./use-chat-archive";
 import { useChatDelete } from "./use-chat-delete";
 import { useChatHandoff } from "./use-chat-handoff";
+import { useChatQuestion } from "./use-chat-question";
 import { useChatThread } from "./use-chat-thread";
 import { useChatNavigationState } from "./use-chat-navigation-state";
 import { TypeSwitcher } from "./studio-type-navigation";
@@ -64,6 +65,8 @@ export interface StudioChatWorkspaceProps {
   types: EntityTypeInfo[];
   workspaces: StudioWorkspaceInfo[];
   handoff: StudioChatHandoff | null;
+  /** A question carried in from another page, to put in the composer. */
+  question?: string | null;
   navigate: (href: string, options?: { preserveWork?: boolean }) => void;
   selectEntityType: (entityType: string) => void;
   selectWorkspace: (workspaceId: string) => void;
@@ -153,6 +156,11 @@ export function StudioChatWorkspace(
     setDraft,
     setError,
     navigateToSession,
+  });
+  useChatQuestion({
+    question: props.question,
+    sessionId: props.sessionId,
+    setDraft,
   });
   // Text or uploads in the composer, which restoring a failed request would replace.
   const composerHasContent = Boolean(draft) || uploads.length > 0;

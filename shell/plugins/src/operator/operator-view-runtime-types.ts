@@ -61,7 +61,9 @@ export type RuntimeOperatorLaunchIntent =
       readonly sourceId: string;
       readonly itemId: string;
       readonly label: string;
-    };
+    }
+  /** Opens Chat with a question in the composer, for the person to send. */
+  | { readonly target: "ask-in-chat"; readonly question: string };
 
 export type RuntimeOperatorLinkTarget =
   | { readonly kind: "external"; readonly href: string }

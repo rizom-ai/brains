@@ -92,6 +92,7 @@ function launchHref(
     case "inbox-open-entity":
     case "inbox-discuss-in-chat":
     case "inbox-capture-note":
+    case "ask-in-chat":
       return undefined;
   }
 }

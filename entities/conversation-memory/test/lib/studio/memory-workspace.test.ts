@@ -75,36 +75,43 @@ const pageSchema = z.object({
       .object({ label: z.string(), detail: z.string().optional() })
       .loose()
       .optional(),
-    blocks: z.tuple([
-      z.looseObject({
-        type: z.literal("query"),
-        search: z
-          .object({
-            key: z.string(),
-            label: z.string(),
-            value: z.string().optional(),
-            placeholder: z.string().optional(),
-          })
-          .optional(),
-        controls: z.array(controlSchema),
-      }),
-      z.looseObject({
-        type: z.literal("detail"),
-        queryKey: z.string(),
-        master: z.looseObject({
-          type: z.literal("list"),
-          empty: z.string(),
-          items: z.array(itemSchema),
+    blocks: z
+      .tuple([
+        z.looseObject({
+          type: z.literal("query"),
+          search: z
+            .object({
+              key: z.string(),
+              label: z.string(),
+              value: z.string().optional(),
+              placeholder: z.string().optional(),
+            })
+            .optional(),
+          controls: z.array(controlSchema),
         }),
-        open: z
-          .object({
-            forId: z.string(),
-            title: z.string(),
-            blocks: z.array(z.looseObject({ type: z.string() })),
-          })
-          .optional(),
-      }),
-    ]),
+        z.looseObject({
+          type: z.literal("detail"),
+          queryKey: z.string(),
+          master: z.looseObject({
+            type: z.literal("list"),
+            empty: z.string(),
+            items: z.array(itemSchema),
+          }),
+          open: z
+            .object({
+              forId: z.string(),
+              title: z.string(),
+              blocks: z.array(z.looseObject({ type: z.string() })),
+            })
+            .optional(),
+        }),
+      ])
+      .rest(
+        z.looseObject({
+          type: z.literal("links"),
+          items: z.array(z.object({ label: z.string(), target: z.unknown() })),
+        }),
+      ),
   }),
 });
 
@@ -135,6 +142,8 @@ describe("the Memory page", () => {
   async function page(query: Record<string, string> = {}): Promise<{
     filters: z.output<typeof controlSchema>[];
     search: z.output<typeof pageSchema>["view"]["blocks"][0]["search"];
+    /** What the page offers after its answer. */
+    after: Array<{ label: string; target: unknown }>;
     status: string | undefined;
     items: z.output<typeof itemSchema>[];
     empty: string;
@@ -144,8 +153,9 @@ describe("the Memory page", () => {
     const { view } = pageSchema.parse(
       await registration.dataProvider(mira, query),
     );
-    const [filters, detail] = view.blocks;
+    const [filters, detail, ...rest] = view.blocks;
     return {
+      after: rest.flatMap((block) => block.items),
       filters: filters.controls,
       search: filters.search,
       status: view.status
@@ -516,6 +526,21 @@ describe("the Memory page", () => {
       expect(
         await ids({ q: "sign-ups", channel: "discord:guild:product" }),
       ).toEqual(["keep-the-field", "drop-the-field"]);
+    });
+
+    it("offers to ask the brain what a search cannot answer", async () => {
+      await finding("keep-the-field");
+
+      expect((await page({ q: " company field " })).after).toEqual([
+        {
+          label: "Ask the brain about this",
+          target: {
+            kind: "launch",
+            launch: { target: "ask-in-chat", question: "company field" },
+          },
+        },
+      ]);
+      expect((await page()).after).toEqual([]);
     });
 
     it("says so when nothing was decided or found about it", async () => {
