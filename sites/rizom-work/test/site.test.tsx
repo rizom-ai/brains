@@ -74,14 +74,26 @@ describe("rizom.work", () => {
     const html = renderHome();
     expect(html.match(/<ol class="steps">/g)).toHaveLength(2);
     expect(html).toContain("<b>A sponsor and a Brain for the hub.</b>");
-    expect(html).toContain("<b>A setup at a fixed price.</b>");
+    expect(html).toContain("<b>The Knowledge Audit, €5,000.</b>");
     expect(html.match(/class="cta" href="\/contact\?topic=/g)).toHaveLength(2);
   });
 
-  test("names no price, no client and no team member: those are not decided", () => {
+  test("every team Brain starts with the Knowledge Audit, which stands on its own", () => {
     const html = renderHome();
-    expect(html).not.toMatch(/€|EUR/);
-    expect(html).not.toContain("Knowledge Audit");
+    expect(html).toContain(
+      "Every team Brain starts <em>with a Knowledge Audit.</em>",
+    );
+    expect(html).toContain("whether or not you go further");
+    expect(html).toContain("the fee counts in full toward a Brain");
+    expect(html).toMatch(
+      /<a class="cta" href="\/contact\?topic=The%20Knowledge%20Audit[^"]*">Book an audit<\/a>/,
+    );
+  });
+
+  test("names only the audit's price, and no client or team member: the rest is not decided", () => {
+    const html = renderHome();
+    expect(html.match(/€/g)).toHaveLength(1);
+    expect(html).not.toMatch(/EUR|per month|\/month/);
   });
 
   test("the copy is in American spelling", () => {

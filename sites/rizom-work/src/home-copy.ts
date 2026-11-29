@@ -2,6 +2,8 @@ import type { JsonObject } from "@rizom/site";
 
 const HUB_TOPIC =
   "/contact?topic=A%20Brain%20for%20a%20hub.%20Which%20hub%2C%20and%20how%20many%20members%3A";
+const AUDIT_TOPIC =
+  "/contact?topic=The%20Knowledge%20Audit.%20Team%20size%2C%20and%20what%20you'd%20like%20mapped%3A";
 const TEAM_TOPIC =
   "/contact?topic=A%20team%20Brain.%20Team%20size%2C%20and%20what%20you'd%20like%20mapped%3A";
 
@@ -78,20 +80,20 @@ export const homeCopy: Record<string, JsonObject> = {
   },
   teams: {
     cap: "For teams and organizations",
-    headline: "Every team Brain starts *with a setup.*",
+    headline: "Every team Brain starts *with a Knowledge Audit.*",
     intro:
       "A team Brain holds what the organization knows, why it decided what it did and whom to ask, and keeps that knowledge when people move on.",
     steps: [
       {
-        title: "A setup at a fixed price.",
-        text: "The first weeks map where the organization's knowledge sits, who knows what and where it leaks, and seed the Brain with what that turns up.",
+        title: "The Knowledge Audit, €5,000.",
+        text: "Three weeks of interviews and a half-day mapping workshop show where the organization's knowledge sits, who knows what and where it leaks. You keep the map and the changes it points to, whether or not you go further, and the fee counts in full toward a Brain.",
       },
       {
         title: "Then the organization chooses.",
-        text: "Continue on a monthly fee for hosting and upkeep, run the Brain itself, or stop and keep what the setup produced.",
+        text: "A team Brain seeded from what the audit found, on a monthly fee for hosting and upkeep; run the Brain yourself; or stop and keep the map.",
       },
     ],
-    cta: { label: "Talk to us about a team Brain", href: TEAM_TOPIC },
+    cta: { label: "Book an audit", href: AUDIT_TOPIC },
   },
   public: {
     cap: "Public bodies",
@@ -109,11 +111,11 @@ export const homeCopy: Record<string, JsonObject> = {
     kinds: [
       {
         name: "Advisers",
-        text: "Consultancies and grant advisers bring their clients in and stay involved in the setup. A setup can often be funded from the subsidies they apply for.",
+        text: "Consultancies and grant advisers bring their clients in and stay involved in the audit. An audit can often be funded from the subsidies they apply for.",
       },
       {
         name: "Certified partners",
-        text: "Practitioners certified by the Foundation deliver setups on the standard split: a share to whoever brought the organization in, a share to whoever does the work, and 25% to the commons.",
+        text: "Practitioners certified by the Foundation deliver audits on the standard split: a share to whoever brought the organization in, a share to whoever does the work, and 25% to the commons.",
       },
     ],
   },
