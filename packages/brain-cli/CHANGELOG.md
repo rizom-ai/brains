@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.815
+
+### Patch Changes
+
+- [#1113](https://github.com/rizom-ai/brains/pull/1113) [`9af234a`](https://github.com/rizom-ai/brains/commit/9af234a1f878a3467dda6f3efbd46082517db632) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain vault` no longer misses a change made in the brain right after its first sync: once it starts asking the brain for changes, it compares everything once, so a change made in between arrives within a moment instead of at the next half-hourly compare.
+
+- [#1113](https://github.com/rizom-ai/brains/pull/1113) [`5c9ecb4`](https://github.com/rizom-ai/brains/commit/5c9ecb4230427dc1de5ae2223a9d1323d0b526d1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain vault <folder> --json` talks to an editor in JSON lines: what it plans, reports and asks goes out on standard output, and answers, saved files, files held unsaved, `sync` and `stop` come in on standard input. A file the editor says it saved goes up at once, and a file it holds unsaved is left alone. The Rizom Brain plugin for Neovim, in `packages/neovim-plugin`, runs it.
+
 ## 0.2.0-alpha.814
 
 ### Patch Changes
