@@ -31,26 +31,32 @@ export interface ChatSessions {
   sessionControls: ChatSessionControls;
   sessionsLoading: boolean;
   navigateToSession: (conversationId?: string, preserveWork?: boolean) => void;
-  sessionPickerOpen: boolean;
-  setSessionPickerOpen: (open: boolean) => void;
+  /**
+   * On a phone, whether the conversations are the screen shown: so when Chat
+   * opens with none open, until one is chosen or started.
+   */
+  conversationsOpen: boolean;
+  setConversationsOpen: (open: boolean) => void;
   detailsOpen: boolean;
   setDetailsOpen: (open: boolean) => void;
-  /** Collapse the picker and the details panel without navigating. */
+  /** Collapse the details panel without navigating. */
   closeDisclosures: () => void;
   /** Rename the open session; rejects when the server does not apply it. */
   renameCurrent: (title: string) => Promise<void>;
 }
 
 /**
- * The session list behind Studio Chat: its search, paging and the two
- * disclosures that open over it. The current session is resolved from any
+ * The session list beside Studio Chat: its search, paging, the phone's
+ * conversations screen and the details that open over a conversation. The current session is resolved from any
  * cached page, because a conversation opened by id may not be on the page the
  * rail is showing.
  */
 export function useChatSessions(input: ChatSessionsInput): ChatSessions {
   const { chatClient, queryClient, sessionId, studioBasePath, navigate } =
     input;
-  const [sessionPickerOpen, setSessionPickerOpen] = useState(false);
+  const [conversationsOpen, setConversationsOpen] = useState(
+    sessionId === null,
+  );
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [sessionSearch, setSessionSearch] = useState("");
   const [sessionView, setSessionView] = useState<SessionView>({
@@ -85,7 +91,6 @@ export function useChatSessions(input: ChatSessionsInput): ChatSessions {
       .find((session) => session.id === sessionId);
 
   const closeDisclosures = useCallback((): void => {
-    setSessionPickerOpen(false);
     setDetailsOpen(false);
   }, []);
 
@@ -94,6 +99,7 @@ export function useChatSessions(input: ChatSessionsInput): ChatSessions {
       navigate(studioChatWorkspacePath(studioBasePath, conversationId), {
         preserveWork,
       });
+      setConversationsOpen(false);
       closeDisclosures();
     },
     [navigate, studioBasePath, closeDisclosures],
@@ -132,8 +138,8 @@ export function useChatSessions(input: ChatSessionsInput): ChatSessions {
     },
     sessionsLoading: sessionsQuery.isPending,
     navigateToSession,
-    sessionPickerOpen,
-    setSessionPickerOpen,
+    conversationsOpen,
+    setConversationsOpen,
     detailsOpen,
     setDetailsOpen,
     closeDisclosures,

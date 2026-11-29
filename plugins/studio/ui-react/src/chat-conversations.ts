@@ -1,0 +1,108 @@
+import type { ChatSession } from "@brains/contracts/chat";
+import {
+  STUDIO_ENTRY_CONTEXT_SOURCE,
+  parseStudioEntryContextItemId,
+} from "@brains/contracts/studio-entry-context";
+
+type Conversation = Pick<ChatSession, "lastActiveAt" | "contextHandoff">;
+
+const DAY = 24 * 60 * 60 * 1000;
+
+/** The calendar day of a moment, where the reader is, as `YYYY-MM-DD`. */
+function dayOf(at: number, timeZone: string | undefined): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(at);
+}
+
+/** Whole days between two calendar days. */
+function daysBetween(earlier: string, later: string): number {
+  return Math.round((Date.parse(later) - Date.parse(earlier)) / DAY);
+}
+
+type DayLabel = "Today" | "Yesterday" | "This week" | "Earlier";
+
+function dayLabel(at: number, now: number, timeZone?: string): DayLabel {
+  const ago = daysBetween(dayOf(at, timeZone), dayOf(now, timeZone));
+  if (ago <= 0) return "Today";
+  if (ago === 1) return "Yesterday";
+  if (ago < 7) return "This week";
+  return "Earlier";
+}
+
+/** Conversations by the day they were last active, newest first. */
+export function groupConversations<T extends Conversation>(
+  sessions: readonly T[],
+  now: number,
+  timeZone?: string,
+): Array<{ label: DayLabel; sessions: T[] }> {
+  const newest = [...sessions].sort((a, b) =>
+    b.lastActiveAt.localeCompare(a.lastActiveAt),
+  );
+  return (["Today", "Yesterday", "This week", "Earlier"] as const)
+    .map((label) => ({
+      label,
+      sessions: newest.filter(
+        (session) =>
+          dayLabel(Date.parse(session.lastActiveAt), now, timeZone) === label,
+      ),
+    }))
+    .filter((group) => group.sessions.length > 0);
+}
+
+/** The Studio entry a conversation is about, when it is about one. */
+export function conversationEntry(
+  session: Conversation,
+): { entityType: string; entityId: string; title: string } | null {
+  const handoff = session.contextHandoff;
+  if (handoff?.sourceId !== STUDIO_ENTRY_CONTEXT_SOURCE) return null;
+  const entry = parseStudioEntryContextItemId(handoff.itemId);
+  return entry ? { ...entry, title: handoff.titleSeed } : null;
+}
+
+/** Under a conversation's title: the entry it is about, or when it was. */
+export function conversationNote(
+  session: Conversation,
+  now: number,
+  timeZone?: string,
+): { kind: "entry" | "time"; text: string } {
+  const entry = conversationEntry(session);
+  if (entry) return { kind: "entry", text: entry.title };
+  const at = Date.parse(session.lastActiveAt);
+  if (Number.isNaN(at)) return { kind: "time", text: "" };
+  const minutes = Math.floor((now - at) / 60_000);
+  const label = dayLabel(at, now, timeZone);
+  if (label === "Today") {
+    if (minutes < 1) return { kind: "time", text: "Just now" };
+    if (minutes < 60)
+      return {
+        kind: "time",
+        text: `${minutes} ${minutes === 1 ? "minute" : "minutes"} ago`,
+      };
+    const hours = Math.floor(minutes / 60);
+    return {
+      kind: "time",
+      text: `${hours} ${hours === 1 ? "hour" : "hours"} ago`,
+    };
+  }
+  if (label === "Yesterday") return { kind: "time", text: "Yesterday" };
+  if (label === "This week")
+    return {
+      kind: "time",
+      text: new Intl.DateTimeFormat("en-GB", {
+        weekday: "long",
+        timeZone,
+      }).format(at),
+    };
+  return {
+    kind: "time",
+    text: new Intl.DateTimeFormat("en-GB", {
+      day: "numeric",
+      month: "short",
+      timeZone,
+    }).format(at),
+  };
+}

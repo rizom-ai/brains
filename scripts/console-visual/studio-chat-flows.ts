@@ -21,9 +21,10 @@ import {
 import { verifyCollectionFiltersFit } from "./studio-checks";
 
 /**
- * Chat before its capture: the conversation renders, then the default
- * surface renames it, browses history, and reads details without losing the
- * draft; the other Chat surfaces open history or context sources.
+ * Chat before its capture: the conversation renders beside the others, then
+ * the default surface renames it, searches and filters the conversations, and
+ * reads details without losing the draft; the other Chat surfaces show the
+ * conversations screen or the context sources.
  */
 export async function exerciseStudioChat(
   visualCase: VisualCase,
@@ -31,15 +32,10 @@ export async function exerciseStudioChat(
   const { page, surface } = visualCase;
   await waitForText(page, "And the Studio?");
   await waitForSelector(page, ".studio-chat-upload");
+  await verifyConversationHead(page);
   if (surface === "studio-chat") await renameConversation(page);
-  if (surface === "studio-chat") await browseConversationHistory(visualCase);
-  if (surface === "studio-chat-sessions") {
-    await clickText(
-      page,
-      ".studio-chat-session-picker-trigger button",
-      "History",
-    );
-  }
+  if (surface === "studio-chat") await browseConversations(visualCase);
+  if (surface === "studio-chat-sessions") await showConversations(page);
   if (surface === "studio-chat") await verifyDetailsKeepDraft(page);
   if (surface === "studio-chat-context") {
     await clickSelector(
@@ -53,6 +49,40 @@ export async function exerciseStudioChat(
       "Sources and attachments",
     );
   }
+}
+
+/** The head says what the conversation is about, and opens the entry. */
+async function verifyConversationHead(page: Bun.WebView): Promise<void> {
+  await waitForSelector(page, ".studio-chat-open-entry");
+  await evaluatePage(page, () => {
+    const open = document.querySelector(".studio-chat-open-entry");
+    if (!open?.getAttribute("href")?.endsWith("/entities/posts/field-notes"))
+      throw new Error("Open entry does not lead to the entry");
+    const note = document.querySelector(
+      '.studio-chat-session[aria-current="true"] .studio-chat-session-note',
+    );
+    if (note?.textContent !== "Notes from the rhizome")
+      throw new Error("The conversation's row does not carry its entry");
+    const days = [
+      ...document.querySelectorAll(".studio-chat-session-list h3"),
+    ].map((heading) => heading.textContent);
+    if (days.join(",") !== "Yesterday,This week")
+      throw new Error(
+        `Conversations are not grouped by day: ${days.join(",")}`,
+      );
+  });
+}
+
+/** On a phone the conversations are their own screen; elsewhere, in view. */
+async function showConversations(page: Bun.WebView): Promise<void> {
+  const phone = await evaluatePage(page, () => window.innerWidth <= 640);
+  if (phone) await clickSelector(page, ".studio-chat-back");
+  await waitForPage("the conversations are in view", () =>
+    evaluatePage(page, () => {
+      const list = document.querySelector(".studio-chat-session-picker");
+      return list !== null && getComputedStyle(list).display !== "none";
+    }),
+  );
 }
 
 async function renameConversation(page: Bun.WebView): Promise<void> {
@@ -69,21 +99,18 @@ async function renameConversation(page: Bun.WebView): Promise<void> {
   await clickSelector(page, '[role="dialog"] [data-slot="dialog-close"]');
 }
 
-/** Searches, filters, and archives history, then reopens the conversation. */
-async function browseConversationHistory({
+/** Searches, filters, and archives the conversations, then reopens one. */
+async function browseConversations({
   page,
   viewport,
   climate,
 }: VisualCase): Promise<void> {
-  await clickSelector(page, ".studio-chat-session-picker-trigger button");
-  await waitForSelector(page, '[role="dialog"] .studio-chat-session-picker');
+  await showConversations(page);
   await fillLabel(page, "Search conversations", "Verdigris");
   await waitForPage("session search filters results", () =>
     evaluatePage(
       page,
-      () =>
-        document.querySelectorAll('[role="dialog"] .studio-chat-session')
-          .length === 1,
+      () => document.querySelectorAll(".studio-chat-session").length === 1,
     ),
   );
   await fillLabel(page, "Search conversations", "");
@@ -98,46 +125,35 @@ async function browseConversationHistory({
   const filtersName = `studio-chat-filters-${viewport.width}x${viewport.height}-${climate}`;
   await auditStudioAccessibility(page, filtersName);
   await recordVisualCapture(`${filtersName}.png`, await screenshot(page));
-  await evaluatePage(page, () => {
-    const select = document.querySelector<HTMLSelectElement>(
-      '[role="dialog"] select',
+  const choose = (value: string): Promise<void> =>
+    evaluatePageWith(
+      page,
+      (next) => {
+        const select = document.querySelector<HTMLSelectElement>(
+          ".studio-chat-session-controls select",
+        );
+        if (!select) throw new Error("Missing archive selector");
+        select.value = next;
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+      },
+      value,
     );
-    if (!select) throw new Error("Missing archive selector");
-    select.value = "archived";
-    select.dispatchEvent(new Event("change", { bubbles: true }));
-  });
+  await choose("archived");
   await waitForText(page, "Archived review");
-  await evaluatePage(page, () => {
-    const select = document.querySelector<HTMLSelectElement>(
-      '[role="dialog"] select',
-    );
-    if (!select) throw new Error("Missing archive selector");
-    select.value = "active";
-    select.dispatchEvent(new Event("change", { bubbles: true }));
-  });
+  await choose("active");
   await waitForText(page, "Responsive console audit");
   await clickText(
     page,
     ".studio-chat-session-picker .studio-chat-session",
     "Responsive console audit",
   );
-  let restored = false;
-  for (let attempt = 0; attempt < 30; attempt++) {
-    restored = await evaluatePage(
-      page,
-      () =>
-        !document.querySelector('[role="dialog"]') &&
-        document.activeElement?.matches(
-          ".studio-chat-session-picker-trigger button",
-        ) === true,
-    );
-    if (restored) break;
-    await Bun.sleep(25);
-  }
-  if (!restored)
-    throw new Error(
-      "Session selection did not close the dialog and restore focus",
-    );
+  // Choosing a conversation shows it: over the list on a phone.
+  await waitForPage("the chosen conversation is shown", () =>
+    evaluatePage(page, () => {
+      const thread = document.querySelector(".studio-chat-thread");
+      return thread !== null && getComputedStyle(thread).display !== "none";
+    }),
+  );
 }
 
 async function verifyDetailsKeepDraft(page: Bun.WebView): Promise<void> {

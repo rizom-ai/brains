@@ -211,13 +211,21 @@ describe("useChatSessions", () => {
     expect(harness.sessions().currentSession?.title).toBe("Session a");
   });
 
-  it("navigates to a session and closes the disclosures", async () => {
+  // On a phone the conversations are their own screen: Chat opens on them
+  // with nothing open, and over a conversation that is.
+  it("opens on the conversations only when no conversation is open", async () => {
+    expect((await renderSessions()).sessions().conversationsOpen).toBe(true);
+    expect(
+      (await renderSessions({ sessionId: "a" })).sessions().conversationsOpen,
+    ).toBe(false);
+  });
+
+  it("navigates to a session, closing the conversations and the details", async () => {
     const harness = await renderSessions();
     await act(async () => {
-      harness.sessions().setSessionPickerOpen(true);
       harness.sessions().setDetailsOpen(true);
     });
-    expect(harness.sessions().sessionPickerOpen).toBe(true);
+    expect(harness.sessions().conversationsOpen).toBe(true);
 
     await act(async () => harness.sessions().navigateToSession("b", true));
 
@@ -225,20 +233,19 @@ describe("useChatSessions", () => {
     expect(harness.navigations).toEqual([
       [`${STUDIO_CHAT_ROUTE_PATH}?session=b`, { preserveWork: true }],
     ]);
-    expect(harness.sessions().sessionPickerOpen).toBe(false);
+    expect(harness.sessions().conversationsOpen).toBe(false);
     expect(harness.sessions().detailsOpen).toBe(false);
   });
 
-  it("closes both disclosures on demand", async () => {
+  it("closes the details on demand, leaving the conversations where they are", async () => {
     const harness = await renderSessions();
     await act(async () => {
-      harness.sessions().setSessionPickerOpen(true);
       harness.sessions().setDetailsOpen(true);
     });
 
     await act(async () => harness.sessions().closeDisclosures());
 
-    expect(harness.sessions().sessionPickerOpen).toBe(false);
+    expect(harness.sessions().conversationsOpen).toBe(true);
     expect(harness.sessions().detailsOpen).toBe(false);
     expect(harness.navigations).toEqual([]);
   });
