@@ -133,6 +133,44 @@ describe("publishing the entry a file is", () => {
     expect(brain.publishAsked).toEqual([]);
   });
 
+  it("cannot be locked away from others", async () => {
+    const brain = library();
+    const dav = drive(brain);
+
+    const locked = await dav("LOCK", "/dav/.brain/publish", {
+      as: { user: "desktop" },
+      headers: { timeout: "Second-600" },
+      body: "<lockinfo/>",
+    });
+    const response = await dav("POST", "/dav/.brain/publish", {
+      as: laptop,
+      ...publish("post/tea.md"),
+    });
+
+    // The drive's own calls are not files: there is nothing to lock.
+    expect(locked.status).toBe(403);
+    expect(response.status).toBe(200);
+  });
+
+  it("takes a small body only", async () => {
+    const brain = library();
+    const dav = drive(brain);
+
+    const response = await dav("POST", "/dav/.brain/publish", {
+      as: laptop,
+      headers: SYNC,
+      body: JSON.stringify({ path: "post/tea.md", pad: "x".repeat(70_000) }),
+    });
+    const longPath = await dav("POST", "/dav/.brain/publish", {
+      as: laptop,
+      ...publish(`post/${"a".repeat(2_000)}.md`),
+    });
+
+    expect(response.status).toBe(413);
+    expect(longPath.status).toBe(400);
+    expect(brain.publishAsked).toEqual([]);
+  });
+
   it("is the only thing a POST does, and only for a sync client", async () => {
     const brain = library();
     const dav = drive(brain);

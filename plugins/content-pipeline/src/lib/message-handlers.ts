@@ -76,6 +76,12 @@ async function handlePublishRequest(
       publicMessage: truncateText(reason, 300),
       cause,
     });
+  // The publish action in chat is an admin's tool; this is that action.
+  if (request.permissionLevel !== "admin") {
+    throw new SdkError("permission_denied", {
+      publicMessage: "Only an admin publishes from here.",
+    });
+  }
   try {
     context.permissions.assertEntityActionAllowed(
       request.entityType,
@@ -94,7 +100,14 @@ async function handlePublishRequest(
   const outcome = await deps.publishExecutor
     .publish({ entityType: request.entityType, id: request.id })
     .catch((error: unknown) => {
-      throw refused(getErrorMessage(error, "It could not be published"), error);
+      // What a provider threw is for the log, not for the asker: it can
+      // name hosts and credentials.
+      deps.logger.error("A requested publish failed", {
+        entityType: request.entityType,
+        id: request.id,
+        error: getErrorMessage(error),
+      });
+      throw refused("It could not be published.", error);
     });
   if ("error" in outcome) throw refused(outcome.error);
   const { url } = outcome.result;

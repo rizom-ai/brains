@@ -87,6 +87,13 @@ export type PublishAnswer =
   | { status: "refused"; reason: string }
   /** The file is the vault's only, or has not gone up yet. */
   | { status: "not-in-brain" }
+  /**
+   * The person's version lost to a newer one in the brain: what the brain
+   * holds is not what they see, so nothing was asked. The conflict waits.
+   */
+  | { status: "conflict" }
+  /** What the person changed could not be sent first, so nothing was asked. */
+  | { status: "unsent"; reason: string }
   /** The brain is from before it could be asked. */
   | { status: "old-brain" }
   | { status: "offline" | "unavailable" | "signed-out" };
@@ -418,7 +425,35 @@ export class SyncEngine {
         await this.replayRenames(context);
         await this.uploadChanged(context, path);
         // Asked only for a file the brain holds, as the version here.
-        if (!context.state.paths[path]) return;
+        const known = context.state.paths[path];
+        if (!known) return;
+        const { notices, issues, localOnly } = context.report;
+        if (
+          notices.some(
+            (notice) => notice.kind === "conflict" && notice.path === path,
+          )
+        ) {
+          answer = { status: "conflict" };
+          return;
+        }
+        const refused = [...issues, ...localOnly].find(
+          (note) => note.path === path,
+        );
+        if (refused) {
+          answer = { status: "unsent", reason: refused.reason };
+          return;
+        }
+        // Typed in while it went up: the brain holds an earlier text.
+        const now = (await this.vault.exists(path))
+          ? await sha256Hex(await this.vault.read(path))
+          : undefined;
+        if (now !== known.hash) {
+          answer = {
+            status: "unsent",
+            reason: "The file changed while it was being sent.",
+          };
+          return;
+        }
         const outcome = await this.drive.publish(path);
         answer =
           outcome.status === "unsupported" ? { status: "old-brain" } : outcome;

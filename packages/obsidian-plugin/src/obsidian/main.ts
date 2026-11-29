@@ -640,11 +640,12 @@ export default class RizomBrainPlugin extends Plugin {
     try {
       const answer = await this.serially(() => engine.publish(file.path));
       const said: Record<
-        Exclude<typeof answer.status, "published" | "refused">,
+        Exclude<typeof answer.status, "published" | "refused" | "unsent">,
         string
       > = {
         "not-in-brain":
           "This file is not in your brain, so it cannot be published.",
+        conflict: `${file.basename} was also changed in your brain, so nothing was published. Settle the conflict first, then publish.`,
         "old-brain":
           "Your brain is from before it could publish from here. Update it to use this.",
         offline: "Your brain cannot be reached. Nothing was published.",
@@ -665,9 +666,17 @@ export default class RizomBrainPlugin extends Plugin {
           `Your brain did not publish ${file.basename}: ${answer.reason}`,
           0,
         );
+      } else if (answer.status === "unsent") {
+        new Notice(
+          `Nothing was published: what you changed in ${file.basename} could not be sent first. ${answer.reason}`,
+          0,
+        );
       } else {
         new Notice(said[answer.status], 10_000);
       }
+      // Whatever came of it, a save may have gone up or lost on the way.
+      void this.countConflicts();
+      this.markFilesSoon();
     } catch (error) {
       new Notice(`Publishing failed: ${getErrorMessage(error)}`, 10_000);
     } finally {

@@ -99,6 +99,13 @@ const DEFAULT_CHANGES_WAIT = 25;
  */
 const CONFLICTS_PATH = [".brain", "conflicts"];
 
+/** The drive's own calls live below this name; none of them is a file. */
+const BRAIN_FOLDER = ".brain";
+/** The largest body one of them takes: a path, a question, a yes or no. */
+const MAX_CALL_BYTES = 64 * 1024;
+/** The longest path one of them names. */
+const MAX_PATH_LENGTH = 1024;
+
 /**
  * Where a sync client's person publishes the entry a file is: a POST naming
  * the file. The only thing a POST does on the drive.
@@ -106,7 +113,7 @@ const CONFLICTS_PATH = [".brain", "conflicts"];
 const PUBLISH_PATH = [".brain", "publish"];
 const publishBodySchema: z.ZodObject<{ path: z.ZodString }> = z.object({
   /** The file, as a path below the drive's root. */
-  path: z.string().min(1),
+  path: z.string().min(1).max(MAX_PATH_LENGTH),
 });
 
 /** Where a sync client asks which entries are nearest to one. */
@@ -734,12 +741,21 @@ async function holdSave(
 
 /** What the body of a request says, when it is JSON. */
 async function jsonBody(request: Request): Promise<unknown> {
+  const bytes = await readBody(request, MAX_CALL_BYTES);
+  if (!bytes) return TOO_LARGE;
   try {
-    return JSON.parse(await request.text());
+    return JSON.parse(new TextDecoder().decode(bytes));
   } catch {
     // Not JSON: the caller's schema refuses undefined.
     return undefined;
   }
+}
+
+/** A body larger than one of the drive's own calls takes. */
+const TOO_LARGE = Symbol("too large");
+
+function tooLargeCall(): Response {
+  return new Response("The request is too large", { status: 413 });
 }
 
 /**
@@ -754,7 +770,9 @@ async function post(server: DavServer, dav: DavRequest): Promise<Response> {
       headers: { Allow: "OPTIONS, PROPFIND" },
     });
   }
-  const body = publishBodySchema.safeParse(await jsonBody(dav.request));
+  const sent = await jsonBody(dav.request);
+  if (sent === TOO_LARGE) return tooLargeCall();
+  const body = publishBodySchema.safeParse(sent);
   if (!body.success) {
     return new Response('Name the file: { "path": "…" }', { status: 400 });
   }
@@ -1047,6 +1065,11 @@ async function backUp(
 async function lock(server: DavServer, dav: DavRequest): Promise<Response> {
   const { path } = dav;
   if (!path || path.segments.length === 0) return notFound();
+  // The drive's own calls are not files: a lock there would only keep
+  // other people from asking, settling and publishing.
+  if (path.segments[0] === BRAIN_FOLDER) {
+    return forbidden("There is nothing to lock here");
+  }
   const userId = dav.grant.principal.userId;
   const seconds = requestedLockSeconds(dav.request.headers.get("timeout"));
   const ifHeader = dav.request.headers.get("if");

@@ -77,6 +77,41 @@ describe("publishing the entry a file is", () => {
     );
   });
 
+  it("publishes nothing when the person's change lost to a newer version", async () => {
+    synced = await withTea();
+    await synced.brain.write("note", "tea", "# Tea\n\nFrom Studio.\n");
+    synced.vault.setText("tea.md", "# Tea\n\nFrom Obsidian.\n");
+    const asked = answering(synced, () => answer(200, { published: true }));
+
+    const result = await synced.engine.publish("tea.md");
+
+    // What would be published is not what the person sees: they settle
+    // the conflict first.
+    expect(result).toEqual({ status: "conflict" });
+    expect(asked).toEqual([]);
+    expect(await synced.engine.openConflicts()).toHaveLength(1);
+  });
+
+  it("publishes nothing when the brain did not take the person's change", async () => {
+    synced = await withTea();
+    synced.vault.setText("tea.md", "# Tea\n\nThree minutes.\n");
+    const made = synced;
+    const reachable = made.brain.fetch;
+    made.brain.fetch = async (request): Promise<HttpResponse> =>
+      request.method === "PUT"
+        ? answer(422, "The note is not valid")
+        : reachable(request);
+    const asked = answering(synced, () => answer(200, { published: true }));
+
+    const result = await synced.engine.publish("tea.md");
+
+    expect(result).toEqual({
+      status: "unsent",
+      reason: "The note is not valid",
+    });
+    expect(asked).toEqual([]);
+  });
+
   it("passes on the brain's reason when it refuses", async () => {
     synced = await withTea();
     answering(synced, () => answer(409, "Missing required fields: excerpt"));

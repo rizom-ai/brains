@@ -120,11 +120,35 @@ describe("a request to publish an entry now", () => {
     expect(published).toEqual([]);
   });
 
-  it("refuses a person who may not publish", async () => {
-    expect(await refusal("tea", "public")).toMatchObject({
+  it("is for an admin, as the publish action in chat is", async () => {
+    expect(await refusal("tea", "trusted")).toMatchObject({
       success: false,
-      error: "Only trusted people publish here",
+      error: "Only an admin publishes from here.",
     });
+    expect(published).toEqual([]);
+  });
+
+  it("says no more than that it failed when the provider throws", async () => {
+    await harness.sendMessage(publishRegisterContract.name, {
+      entityType: "post",
+      provider: {
+        name: "site",
+        publish: async () => {
+          throw new Error("ECONNREFUSED 10.0.0.7:5432 with token abc123");
+        },
+      },
+    });
+
+    const answer = await refusal("tea");
+
+    expect(answer).toMatchObject({
+      success: false,
+      error: "It could not be published.",
+    });
+  });
+
+  it("refuses a person who may not publish", async () => {
+    expect(await refusal("tea", "public")).toMatchObject({ success: false });
     expect(published).toEqual([]);
     const entity = await harness
       .getEntityService()

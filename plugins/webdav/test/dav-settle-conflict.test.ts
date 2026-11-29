@@ -128,6 +128,24 @@ describe("a sync client settling a conflict its person decided", () => {
     expect(brain.settled).toEqual([]);
   });
 
+  it("cannot be locked away from the person whose conflict it is", async () => {
+    const { brain, dav, conflictId } = await withConflict();
+
+    const locked = await dav("LOCK", settle(conflictId), {
+      as: { user: "desktop" },
+      headers: { timeout: "Second-600" },
+      body: "<lockinfo/>",
+    });
+    const response = await dav("DELETE", settle(conflictId), {
+      as: laptop,
+      headers: SYNC,
+    });
+
+    expect(locked.status).toBe(403);
+    expect(response.status).toBe(204);
+    expect(brain.settled).toHaveLength(1);
+  });
+
   it("names one conflict, and nothing above or below it", async () => {
     const { brain, dav, conflictId } = await withConflict();
 
