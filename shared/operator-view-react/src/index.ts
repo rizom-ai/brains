@@ -3,6 +3,7 @@ export {
   OperatorSegmentedGroup,
   OperatorSegmentedButton,
 } from "./operator-segmented";
+export { OperatorQuerySwitch } from "./operator-ranked";
 export {
   OperatorTabStrip,
   OperatorTabButton,

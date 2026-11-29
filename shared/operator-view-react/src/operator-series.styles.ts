@@ -8,6 +8,7 @@ export const seriesStyles: Record<
   | "hit"
   | "marker"
   | "bar"
+  | "busiest"
   | "missing"
   | "axis"
   | "peak",
@@ -47,6 +48,8 @@ export const seriesStyles: Record<
     },
     transition: "fill 120ms ease",
   },
+  // The busiest point stands out at full strength.
+  busiest: { fill: "var(--console-accent)" },
   missing: {
     fill: "none",
     stroke: "var(--console-rule-strong)",
@@ -56,7 +59,8 @@ export const seriesStyles: Record<
     display: "flex",
     justifyContent: "space-between",
     gap: "12px",
-    color: "var(--console-text-faint)",
+    // Dates are read, not decoration: muted, not faint, in every climate.
+    color: "var(--console-text-muted)",
     fontFamily: "var(--console-mono)",
     fontSize: "10px",
     letterSpacing: "0.06em",

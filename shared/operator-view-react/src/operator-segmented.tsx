@@ -5,9 +5,12 @@ import { styledProps } from "./styled-props";
 
 /** Hosts own roles, selection, counts, and interactions; native ARIA drives paint. */
 export function OperatorSegmentedGroup(
-  props: ComponentProps<"div">,
+  props: ComponentProps<"div"> & { flush?: boolean | undefined },
 ): ReactElement {
-  return <div {...styledProps(props, s.group)} />;
+  const { flush, ...attributes } = props;
+  return (
+    <div {...styledProps(attributes, s.group, flush === true && s.flush)} />
+  );
 }
 export function OperatorSegmentedButton(
   props: ComponentProps<"button"> & { emphasis?: "attention" | undefined },

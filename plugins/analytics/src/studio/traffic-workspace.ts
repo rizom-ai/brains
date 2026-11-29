@@ -13,7 +13,7 @@ import { addDays } from "../lib/iso-week";
 import { readStoredDays } from "../lib/traffic-days";
 import type { TrafficReports } from "../reports/traffic-reports";
 import type { createTrafficByEntityReport } from "../reports/traffic-by-entity";
-import { changeCaption } from "../lib/change-caption";
+import { countryName, shares, trafficHeadline } from "../lib/traffic-headline";
 
 export interface TrafficWorkspaceReports extends TrafficReports {
   byEntity: ReturnType<typeof createTrafficByEntityReport>;
@@ -90,24 +90,24 @@ const dataSchema = z.object({
   series: seriesSchema,
   pieces: byEntitySchema,
 });
-type TrafficWorkspaceData = z.output<typeof dataSchema>;
 
 const publishedWork = defineEntityCatalog({
   id: "traffic-published-work",
   label: "Published work",
 });
 
-function busiestDay(
-  points: TrafficWorkspaceData["series"]["points"],
-): { label: string; pageviews: number } | undefined {
-  return points.reduce<{ label: string; pageviews: number } | undefined>(
-    (best, point) =>
-      point.pageviews !== null && point.pageviews > (best?.pageviews ?? 0)
-        ? { label: shortDate(point.period), pageviews: point.pageviews }
-        : best,
-    undefined,
-  );
+/** A path as a reader knows it: the home page by name. */
+function pageTitle(path: string): string {
+  return path === "/" ? "/ (home)" : path;
 }
+
+/** A path without its trailing slash, so `/a/` and `/a` are one page. */
+function samePath(path: string): string {
+  return path.length > 1 ? path.replace(/\/+$/, "") : path;
+}
+
+/** How many countries show by name before the rest are counted. */
+const COUNTRIES_SHOWN = 4;
 
 const trafficWorkspace = defineStudioWorkspace({
   id: "traffic",
@@ -129,8 +129,28 @@ const trafficWorkspace = defineStudioWorkspace({
           : [],
       ),
     );
-    const busiest = busiestDay(series.points);
     const read = pieces.entities.filter((piece) => piece.pageviews > 0);
+    const entryPaths = new Set(
+      pieces.entities.map((piece) => samePath(piece.path)),
+    );
+    const otherPages = overview.topPaths.filter(
+      (page) => !entryPaths.has(samePath(page.path)),
+    );
+    const referrerShares = shares(
+      overview.referrers.map((referrer) => ({
+        id: referrer.host,
+        count: referrer.visits,
+      })),
+      overview.visits,
+    );
+    const countryShares = shares(
+      overview.countries.map((country) => ({
+        id: country.country,
+        count: country.visits,
+      })),
+      overview.visits,
+    );
+    const moreCountries = countryShares.length - COUNTRIES_SHOWN;
     const gaps = [
       ...(overview.missingDays.length > 0
         ? [
@@ -146,52 +166,31 @@ const trafficWorkspace = defineStudioWorkspace({
     return {
       title: "Traffic",
       description: `${shortDate(overview.range.startDate)} – ${shortDate(overview.range.endDate)}`,
+      headQuery: {
+        key: "days",
+        label: "Period",
+        value: data.days === "all" ? undefined : data.days,
+        allLabel: "All",
+        options: RANGES.map((days) => ({ value: days, label: `${days} days` })),
+      },
       blocks: [
         {
-          type: "stats",
-          id: "traffic-figures",
-          items: [
-            {
-              label: "Pageviews",
-              value: overview.pageviews,
-              caption: changeCaption(overview.change.pageviews),
-            },
-            {
-              label: "Visits",
-              value: overview.visits,
-              caption: changeCaption(overview.change.visits),
-            },
-            ...(busiest
+          type: "notice",
+          id: "traffic-headline",
+          title: trafficHeadline({
+            period: data.days,
+            visits: overview.visits,
+            change: overview.change.visits,
+            startDate: overview.range.startDate,
+          }),
+          text: [
+            "Counted without cookies or personal data.",
+            ...(overview.ownerPageviews > 0
               ? [
-                  {
-                    label: "Busiest day",
-                    value: busiest.label,
-                    caption: `${busiest.pageviews} pageviews`,
-                  },
+                  `Your own ${overview.ownerPageviews.toLocaleString("en-GB")} ${overview.ownerPageviews === 1 ? "view" : "views"} of Studio and sign-in are left out.`,
                 ]
               : []),
-            {
-              label: "Your own pages",
-              value: overview.ownerPageviews,
-              caption: "Studio and sign-in, kept out of the lists",
-            },
-          ],
-        },
-        {
-          type: "query",
-          id: "traffic-range",
-          controls: [
-            {
-              key: "days",
-              label: "Period",
-              value: data.days === "all" ? undefined : data.days,
-              allLabel: "All recorded days",
-              options: RANGES.map((days) => ({
-                value: days,
-                label: `Last ${days} days`,
-              })),
-            },
-          ],
+          ].join(" "),
         },
         ...(gaps.length > 0
           ? [
@@ -233,11 +232,11 @@ const trafficWorkspace = defineStudioWorkspace({
                 {
                   type: "list",
                   id: "traffic-pieces",
+                  presentation: "ranked",
                   empty: "No published piece was read in this period.",
-                  items: read.slice(0, 10).map((piece) => ({
+                  items: read.slice(0, 8).map((piece) => ({
                     id: `${piece.entityType}:${piece.id}`,
                     title: piece.title,
-                    description: piece.path,
                     count: piece.pageviews,
                     link: {
                       catalog: publishedWork,
@@ -251,16 +250,17 @@ const trafficWorkspace = defineStudioWorkspace({
             {
               type: "card",
               id: "traffic-pages-section",
-              label: "Top pages",
+              label: "Other pages",
               presentation: "section",
               blocks: [
                 {
                   type: "list",
                   id: "traffic-pages",
-                  empty: "No pages read in this period.",
-                  items: overview.topPaths.map((page) => ({
+                  presentation: "ranked",
+                  empty: "No other pages read in this period.",
+                  items: otherPages.slice(0, 6).map((page) => ({
                     id: page.path,
-                    title: page.path,
+                    title: pageTitle(page.path),
                     count: page.pageviews,
                   })),
                 },
@@ -271,17 +271,19 @@ const trafficWorkspace = defineStudioWorkspace({
             {
               type: "card",
               id: "traffic-referrers-section",
-              label: "Referrers",
+              label: "Where readers came from",
               presentation: "section",
               blocks: [
                 {
                   type: "list",
                   id: "traffic-referrers",
+                  presentation: "ranked",
+                  unit: "%",
                   empty: "No referrers in this period.",
-                  items: overview.referrers.map((referrer) => ({
-                    id: referrer.host,
-                    title: referrer.host,
-                    count: referrer.visits,
+                  items: referrerShares.map((referrer) => ({
+                    id: referrer.id,
+                    title: referrer.id === "(direct)" ? "Direct" : referrer.id,
+                    count: referrer.share,
                   })),
                 },
               ],
@@ -295,12 +297,21 @@ const trafficWorkspace = defineStudioWorkspace({
                 {
                   type: "list",
                   id: "traffic-countries",
+                  presentation: "chips",
+                  unit: "%",
                   empty: "No countries in this period.",
-                  items: overview.countries.map((country) => ({
-                    id: country.country,
-                    title: country.country,
-                    count: country.visits,
-                  })),
+                  items: [
+                    ...countryShares
+                      .slice(0, COUNTRIES_SHOWN)
+                      .map((country) => ({
+                        id: country.id,
+                        title: countryName(country.id),
+                        count: country.share,
+                      })),
+                    ...(moreCountries > 0
+                      ? [{ id: "more", title: `${moreCountries} more` }]
+                      : []),
+                  ],
                 },
               ],
             },

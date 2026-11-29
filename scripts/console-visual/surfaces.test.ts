@@ -53,6 +53,7 @@ describe("planSurface", () => {
     ["studio-inbox", "/studio/workspaces/unified-inbox%3Ainbox"],
     ["studio-content-sync", "/studio/workspaces/directory-sync%3Async"],
     ["studio-site", "/studio/workspaces/site-builder%3Asite"],
+    ["studio-traffic", "/studio/workspaces/analytics%3Atraffic"],
     ["studio-publishing", "/studio/workspaces/content-pipeline%3Apublishing"],
     ["studio-board", "/studio/workspaces/action-board%3Aboard"],
     [

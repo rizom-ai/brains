@@ -3,6 +3,7 @@ import { Button } from "@brains/app-ui-react";
 import {
   OperatorActionButton,
   OperatorViewRenderer,
+  OperatorQuerySwitch,
 } from "@brains/operator-view-react";
 import type { ReactElement } from "react";
 import { workspaceClassName } from "./studio-workspace.styles";
@@ -49,6 +50,19 @@ export function StudioWorkspacePane(
       )}
       <StudioPageHead
         model={declarativeHead}
+        {...(declarativeWorkspaceData.view.headQuery && activeWorkspaceId
+          ? {
+              control: (
+                <OperatorQuerySwitch
+                  control={declarativeWorkspaceData.view.headQuery}
+                  query={workspaceQuery}
+                  onQueryChange={(query) =>
+                    onWorkspaceQueryChange(activeWorkspaceId, query, query)
+                  }
+                />
+              ),
+            }
+          : {})}
         {...(declarativeHead.primaryAction
           ? {
               action: (

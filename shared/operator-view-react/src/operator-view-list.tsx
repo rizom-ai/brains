@@ -30,6 +30,7 @@ import {
 import { OperatorLink } from "./operator-view-links";
 import { Actions } from "./operator-view-actions";
 import { LogList } from "./operator-log";
+import { ChipList, RankedList } from "./operator-ranked";
 
 export type RuntimeListItem = Extract<
   RuntimeStudioOperatorPanelBlock,
@@ -38,10 +39,11 @@ export type RuntimeListItem = Extract<
 
 export function ListItems(props: {
   items: readonly RuntimeListItem[];
-  presentation?: Extract<
-    RuntimeStudioOperatorPanelBlock,
-    { type: "list" }
-  >["presentation"];
+  /** Ranked and chip lists draw their own rows. */
+  presentation?: Exclude<
+    Extract<RuntimeStudioOperatorPanelBlock, { type: "list" }>["presentation"],
+    "ranked" | "chips"
+  >;
   onAction: (action: RuntimeOperatorActionControl) => Promise<unknown>;
   onOpenEntity: (entityType: string, id: string) => void;
   onLaunch: (launch: RuntimeOperatorLaunchIntent) => void;
@@ -258,6 +260,20 @@ export function ListBlock(props: {
       )}
       {items.length === 0 ? (
         <p {...stylex.props(rendererLayout.empty)}>{props.block.empty}</p>
+      ) : props.block.presentation === "ranked" ? (
+        <RankedList
+          items={items}
+          unit={props.block.unit}
+          onOpenEntity={props.onOpenEntity}
+          onLaunch={props.onLaunch}
+        />
+      ) : props.block.presentation === "chips" ? (
+        <ChipList
+          items={items}
+          unit={props.block.unit}
+          onOpenEntity={props.onOpenEntity}
+          onLaunch={props.onLaunch}
+        />
       ) : props.block.presentation === "log" ? (
         <LogList
           items={items}

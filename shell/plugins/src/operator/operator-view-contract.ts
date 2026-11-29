@@ -761,7 +761,16 @@ export interface OperatorListBlock<
   readonly empty: string;
   /** Reading hierarchy, independent of the workspace or transport rendering it. */
   readonly presentation?:
-    "standard" | "editorial" | "attention" | "activity" | "log" | undefined;
+    | "standard"
+    | "editorial"
+    | "attention"
+    | "activity"
+    | "log"
+    | "ranked"
+    | "chips"
+    | undefined;
+  /** What each count counts, written after it, such as "%". */
+  readonly unit?: string | undefined;
   readonly filter?: OperatorListFilter | undefined;
   readonly items: readonly OperatorListItem<TAction>[];
 }
@@ -1078,6 +1087,8 @@ export interface OperatorView<
   readonly status?: OperatorViewStatus | undefined;
   /** The one host-positioned action; in-flow actions remain in blocks. */
   readonly primaryAction?: OperatorActionControl<TAction> | undefined;
+  /** One choice shown as a switch in the head, such as a period. */
+  readonly headQuery?: OperatorQuerySelectControl | undefined;
   readonly blocks: readonly OperatorViewBlock<TAction>[];
 }
 

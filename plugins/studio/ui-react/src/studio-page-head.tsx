@@ -57,6 +57,8 @@ export function studioAccessRequirement(
 export function StudioPageHead(props: {
   readonly model: StudioPageHeadModel;
   readonly action?: ReactNode;
+  /** A choice beside the title, such as a period, before any action. */
+  readonly control?: ReactNode;
   /** Edits the title in place of the heading's text, as a document does. */
   readonly titleEditor?: ReactNode;
   readonly navigation?: ReactNode;
@@ -118,7 +120,7 @@ export function StudioPageHead(props: {
         className={editorClass(
           "studio-page-head-title-row",
           s.row,
-          Boolean(props.action) && s.hasAction,
+          Boolean(props.action ?? props.control) && s.hasAction,
         )}
       >
         <div {...stylex.props(s.copy)}>
@@ -185,6 +187,11 @@ export function StudioPageHead(props: {
             </dl>
           )}
         </div>
+        {props.control && (
+          <div {...stylex.props(s.control)} data-studio-head-control="">
+            {props.control}
+          </div>
+        )}
         {props.action && (
           <div
             className={editorClass("studio-page-head-action", s.action)}

@@ -83,6 +83,7 @@ import {
   exerciseStudioPublishing,
   exerciseStudioRefine,
   exerciseStudioSite,
+  exerciseStudioTraffic,
 } from "./console-visual/studio-workspace-flows";
 import {
   type SurfacePlan,
@@ -126,6 +127,7 @@ async function exerciseSurface(
   if (surface === "studio-history") await waitForText(page, "What happened");
   if (surface === "studio-content-sync") await exerciseContentSync(visualCase);
   if (surface === "studio-site") await exerciseStudioSite(page);
+  if (surface === "studio-traffic") await exerciseStudioTraffic(page);
   if (surface === "studio-publishing") await exerciseStudioPublishing(page);
   if (
     surface === "studio-content-sync" ||

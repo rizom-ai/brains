@@ -473,6 +473,16 @@ export function studioWorkspaces(badges: {
       entityTypes: [],
     },
     {
+      id: "analytics:traffic",
+      section: "publish",
+      pluginId: "analytics",
+      label: "Traffic",
+      rendererName: "DeclarativeOperatorWorkspace",
+      priority: 60,
+      permission: "admin",
+      entityTypes: [],
+    },
+    {
       id: "directory-sync:sync",
       section: "brain",
       pluginId: "directory-sync",
