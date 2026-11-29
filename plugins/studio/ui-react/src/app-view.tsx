@@ -223,7 +223,8 @@ export function StudioAppView(props: StudioAppViewProps): ReactElement {
           workspaceBadges,
           selectEntityType,
           selectWorkspace,
-          editing,
+          // A singleton is a page of its own: the tab bar stays below it.
+          editing: editing && !model.entitySchema.isSingleton,
         }}
       />
       <div

@@ -1,7 +1,15 @@
 /** @jsxImportSource react */
 import * as stylex from "@stylexjs/stylex";
 import { Button } from "@brains/app-ui-react";
-import { useEffect, useRef, type FormEvent, type ReactElement } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactElement,
+} from "react";
+import { usePublishPhoneBar } from "./phone-bar";
 import type { StudioAppViewProps } from "./app-view-props";
 import { BodyEditor } from "./body-editor";
 import {
@@ -20,7 +28,6 @@ import {
 import { editorContentStyles as contentLayout } from "./studio-editor-content.styles";
 import { StudioEditorFields } from "./studio-editor-fields";
 import { editorLayoutStyles as layout } from "./studio-editor-layout.styles";
-import { StudioEditorPaneMenu } from "./studio-editor-pane-menu";
 import { StudioEditorSaveBar } from "./studio-editor-save-bar";
 import { StudioAskToggle } from "./studio-ask-toggle";
 import {
@@ -152,6 +159,59 @@ export function StudioEditorPane(
   }
 
   const formRef = useRef<HTMLFormElement>(null);
+  // The phone's top bar holds Save outside the form, so it names the form.
+  const formId = useId();
+  const editable = canEdit || presentation === "split";
+  const saveButton = (
+    <Button
+      type="submit"
+      form={formId}
+      className="studio-editor-head-save"
+      variant={hasUnsavedChanges ? "default" : "outline"}
+      title={`${creating ? "Create" : "Save changes"} (Ctrl+S or ⌘S)`}
+      aria-keyshortcuts="Control+s Meta+s"
+      disabled={saveBlocked}
+      {...(saveBlockReason && {
+        "aria-describedby": STUDIO_SAVE_REASON_ID,
+      })}
+    >
+      {saveState.kind === "saving"
+        ? creating
+          ? "Creating…"
+          : "Saving…"
+        : creating
+          ? "Create"
+          : "Save changes"}
+    </Button>
+  );
+  const documentMenu =
+    mode.kind === "edit" &&
+    !entitySchema.isSingleton &&
+    props.model.canDelete ? (
+      <StudioDocumentMenu
+        onDelete={() => dispatchEditor({ type: "deleteRequested" })}
+      />
+    ) : null;
+  // On a phone the top bar leads back to the collection and holds Save; a
+  // singleton is a page of its own, named there, with the tab bar below.
+  const returnLabel = props.groupReturnLabel ?? collectionLabel;
+  const [barOwner] = useState(() => Symbol("editor"));
+  usePublishPhoneBar(barOwner, {
+    title: entitySchema.isSingleton ? editorHead.title : returnLabel,
+    ...(!entitySchema.isSingleton
+      ? { back: { label: returnLabel, onBack: backToList } }
+      : {}),
+    ...(editable
+      ? {
+          action: (
+            <>
+              {saveButton}
+              {documentMenu}
+            </>
+          ),
+        }
+      : {}),
+  });
   // The shortcuts work wherever focus is while the entry is open, so Ctrl/⌘+S
   // never falls through to the browser's "Save page".
   useEffect(() => {
@@ -206,6 +266,7 @@ export function StudioEditorPane(
         event.preventDefault();
         if (!saveBlocked) save();
       }}
+      id={formId}
       ref={formRef}
     >
       <FieldIssueSource value={saveState.kind === "error" ? "save" : "check"}>
@@ -219,15 +280,14 @@ export function StudioEditorPane(
                 type="button"
                 variant="ghost"
                 onClick={backToList}
-                aria-label={`Back to ${props.groupReturnLabel ?? collectionLabel}`}
+                aria-label={`Back to ${returnLabel}`}
               >
-                <span aria-hidden="true">←</span> Back to{" "}
-                {props.groupReturnLabel ?? collectionLabel}
+                <span aria-hidden="true">←</span> Back to {returnLabel}
               </Button>
             ) : undefined
           }
           action={
-            canEdit || presentation === "split" ? (
+            editable ? (
               <>
                 {props.ask && mode.kind === "edit" && canAssist && (
                   <StudioAskToggle ask={props.ask} placement="head" />
@@ -246,34 +306,8 @@ export function StudioEditorPane(
                     Details
                   </Button>
                 )}
-                <Button
-                  type="submit"
-                  className="studio-editor-head-save"
-                  variant={hasUnsavedChanges ? "default" : "outline"}
-                  title={`${creating ? "Create" : "Save changes"} (Ctrl+S or ⌘S)`}
-                  aria-keyshortcuts="Control+s Meta+s"
-                  disabled={saveBlocked}
-                  {...(saveBlockReason && {
-                    "aria-describedby": STUDIO_SAVE_REASON_ID,
-                  })}
-                >
-                  {saveState.kind === "saving"
-                    ? creating
-                      ? "Creating…"
-                      : "Saving…"
-                    : creating
-                      ? "Create"
-                      : "Save changes"}
-                </Button>
-                {mode.kind === "edit" &&
-                  !entitySchema.isSingleton &&
-                  props.model.canDelete && (
-                    <StudioDocumentMenu
-                      onDelete={() =>
-                        dispatchEditor({ type: "deleteRequested" })
-                      }
-                    />
-                  )}
+                {saveButton}
+                {documentMenu}
               </>
             ) : undefined
           }
@@ -351,14 +385,6 @@ export function StudioEditorPane(
               />
             </div>
           )}
-          {presentation === "split" && (
-            <StudioEditorPaneMenu
-              pane={mobilePane}
-              hasBody={entitySchema.hasBody}
-              onPane={setMobilePane}
-              onBodyMode={setBodyMode}
-            />
-          )}
           <StudioEditorContent presentation={presentation}>
             {systemDesign && (
               <p
@@ -372,6 +398,11 @@ export function StudioEditorPane(
               key={editorDocumentKey(selectedEntityType, mode)}
               presentation={presentation}
               hidden={inspecting && inspectorHidden}
+              // On a phone, Details is a sheet pulled up over the writing.
+              sheet={presentation === "split" && mobilePane === "details"}
+              onCloseSheet={() =>
+                setMobilePane(bodyMode === "source" ? "write" : "preview")
+              }
               summaryDescription={
                 systemDesign
                   ? entitySchema.fields
@@ -465,7 +496,14 @@ export function StudioEditorPane(
                   onChange={(nextBody) =>
                     dispatchEditor({ type: "bodyChanged", body: nextBody })
                   }
-                  onModeChange={setBodyMode}
+                  onModeChange={(nextMode) => {
+                    setBodyMode(nextMode);
+                    // A phone opens the next entry the way this one was read.
+                    if (presentation === "split" && nextMode !== "split")
+                      setMobilePane(
+                        nextMode === "source" ? "write" : "preview",
+                      );
+                  }}
                   readOnly={!canEdit}
                   documentTitle={titleField ? titleValue : editorHead.title}
                   onSelectionChange={props.ask?.setSelection}

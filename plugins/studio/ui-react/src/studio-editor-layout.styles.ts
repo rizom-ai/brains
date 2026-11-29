@@ -10,6 +10,8 @@ type LayoutStyle =
   | "pipeline"
   | "inspectorToggle"
   | "colophonHidden"
+  | "detailsSheet"
+  | "detailsToggle"
   | "saveState"
   | "compactStatus"
   | "compactValue";
@@ -48,7 +50,7 @@ export const editorLayoutStyles: Record<LayoutStyle, stylex.StyleXStyles> =
       minHeight: 0,
       minWidth: 0,
       "@media (max-width: 640px)": {
-        gridTemplateRows: "auto 44px minmax(0, 1fr) auto",
+        gridTemplateRows: "auto minmax(0, 1fr) auto",
         overflow: "hidden",
       },
     },
@@ -82,9 +84,36 @@ export const editorLayoutStyles: Record<LayoutStyle, stylex.StyleXStyles> =
         paddingRight: 20,
       },
       "@media (max-width: 640px)": {
-        gridRow: "3",
-        padding: "18px 18px 88px",
+        gridRow: "2",
+        padding: "18px 16px 88px",
         borderLeftWidth: 0,
+      },
+    },
+    // On a phone, Details pulled up over the writing as a sheet.
+    detailsSheet: {
+      position: { default: null, "@media (max-width: 640px)": "fixed" },
+      left: { default: null, "@media (max-width: 640px)": 0 },
+      right: { default: null, "@media (max-width: 640px)": 0 },
+      bottom: { default: null, "@media (max-width: 640px)": 0 },
+      zIndex: { default: null, "@media (max-width: 640px)": 60 },
+      maxHeight: { default: null, "@media (max-width: 640px)": "85dvh" },
+      // Beside a document the inspector keeps its own scroll and padding.
+      overflowY: { default: "auto", "@media (max-width: 640px)": "auto" },
+      overscrollBehavior: {
+        default: null,
+        "@media (max-width: 640px)": "contain",
+      },
+      borderTopLeftRadius: { default: null, "@media (max-width: 640px)": 16 },
+      borderTopRightRadius: { default: null, "@media (max-width: 640px)": 16 },
+      paddingTop: { default: 26, "@media (max-width: 640px)": 0 },
+      paddingBottom: {
+        default: 60,
+        "@media (max-width: 640px)": "calc(24px + env(safe-area-inset-bottom))",
+      },
+      boxShadow: {
+        default: null,
+        "@media (max-width: 640px)":
+          "0 0 0 100vmax color-mix(in srgb, var(--console-text) 32%, transparent)",
       },
     },
     fullWidthProperties: {
@@ -104,12 +133,9 @@ export const editorLayoutStyles: Record<LayoutStyle, stylex.StyleXStyles> =
       "@media (min-width: 901px)": { overflow: "hidden" },
       "@media (max-width: 640px)": {
         gridColumn: "1",
-        gridRow: "3",
+        gridRow: "2",
         overflowY: "auto",
-        display: {
-          default: "flex",
-          ":is([data-studio-editor][data-mobile-pane=details] > *)": "none",
-        },
+        display: "flex",
       },
     },
     // An inspector put away beside a document; phones switch panes instead.
@@ -136,9 +162,9 @@ export const editorLayoutStyles: Record<LayoutStyle, stylex.StyleXStyles> =
       },
       "@media (max-width: 640px)": {
         gridColumn: "1",
-        gridRow: "4",
+        gridRow: "3",
         display: "grid",
-        gridTemplateColumns: "minmax(0, 1fr) auto",
+        gridTemplateColumns: "minmax(0, 1fr) auto auto",
         gap: 10,
         minHeight: 56,
         padding: "6px 12px calc(6px + env(safe-area-inset-bottom))",
@@ -151,6 +177,10 @@ export const editorLayoutStyles: Record<LayoutStyle, stylex.StyleXStyles> =
         default: "var(--console-card)",
         ":is([data-climate=instrument] *)": "var(--console-card-soft)",
       },
+    },
+    detailsToggle: {
+      display: { default: "none", "@media (max-width: 640px)": "inline-flex" },
+      minHeight: 44,
     },
     saveState: {
       display: "flex",

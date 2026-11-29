@@ -130,9 +130,7 @@ export async function exerciseStudioEditor({
     await waitForSelector(page, "[data-studio-preview]");
   }
   if (viewport.width <= 640) {
-    await pointerDownSelector(page, ".studio-mobile-tabs button");
-    await clickText(page, '[role="menuitem"]', "Preview");
-    await waitForSelector(page, '[data-mobile-pane="preview"]');
+    await choosePhoneBodyTab(page, "Preview", "preview");
   }
   await runPageChecks(page, [
     codeTokensHighlighted,
@@ -174,8 +172,7 @@ export async function exerciseStudioEditor({
     `studio-markdown-${viewport.width}x${viewport.height}-${climate}.png`,
   );
   if (viewport.width <= 640) {
-    await pointerDownSelector(page, ".studio-mobile-tabs button");
-    await clickText(page, '[role="menuitem"]', "Properties");
+    await pullUpPhoneDetails(page);
   }
   await clickText(page, "summary", "Sync details");
   await evaluatePage(page, () => {
@@ -189,6 +186,9 @@ export async function exerciseStudioEditor({
       throw new Error("Sync diagnostics must remain visible on every viewport");
   });
   await clickText(page, "summary", "Sync details");
+  // On a phone the capture shows the writing: Details goes back down.
+  if (viewport.width <= 640)
+    await clickText(page, "[data-studio-details-sheet] button", "Done");
 }
 
 // Page checks: serialized into the page, so each is self-contained.
@@ -359,9 +359,7 @@ export async function exerciseStudioInvalid({
 }: VisualCase): Promise<void> {
   await fillLabel(page, "Title", "Notes from the rhizome!!");
   if (viewport.width <= 640) {
-    await pointerDownSelector(page, ".studio-mobile-tabs button");
-    await clickText(page, '[role="menuitem"]', "Source");
-    await waitForSelector(page, '[data-mobile-pane="write"]');
+    await choosePhoneBodyTab(page, "Source", "write");
   }
   await clickSelector(page, studioSaveSelector);
   await waitForSelector(page, '[aria-invalid="true"]');
@@ -386,9 +384,7 @@ export async function exerciseStudioInvalid({
   });
   await fillLabel(page, "Title", "");
   if (viewport.width <= 640) {
-    await pointerDownSelector(page, ".studio-mobile-tabs button");
-    await clickText(page, '[role="menuitem"]', "Preview");
-    await waitForSelector(page, '[data-mobile-pane="preview"]');
+    await choosePhoneBodyTab(page, "Preview", "preview");
     await clickSelector(page, studioSaveSelector);
     // The title is the heading, in view on every pane: validation focuses it
     // where it is instead of switching to Properties.
@@ -418,9 +414,7 @@ export async function exerciseStudioUpload({
 }: VisualCase): Promise<void> {
   // A phone opens on the writing; a cover is added from Properties.
   if (viewport.width <= 640) {
-    await pointerDownSelector(page, ".studio-mobile-tabs button");
-    await clickText(page, '[role="menuitem"]', "Properties");
-    await waitForSelector(page, '[data-mobile-pane="details"]');
+    await pullUpPhoneDetails(page);
   }
   for (const name of ["retry-cover.png", "verdigris-board.png"]) {
     const selected = await evaluatePageWith(
@@ -474,10 +468,15 @@ export async function captureEditorProperties({
   viewport,
   climate,
 }: VisualCase): Promise<void> {
-  if (viewport.width <= 640) {
-    await pointerDownSelector(page, 'button[aria-label="Editor view"]');
-    await clickText(page, '[role="menuitem"]', "Properties");
-  }
+  // The main capture may have left Details up already.
+  if (
+    viewport.width <= 640 &&
+    !(await evaluatePage(
+      page,
+      () => document.querySelector("[data-studio-details-sheet]") !== null,
+    ))
+  )
+    await pullUpPhoneDetails(page);
   await evaluatePage(page, () => {
     const properties = document.querySelector<HTMLElement>(
       "[data-studio-properties]",
@@ -613,4 +612,34 @@ export async function exerciseStudioPalette({
   await waitForSelector(page, "[data-studio-palette]");
   await waitForSelector(page, '[data-palette-item="ask-entry"]');
   await waitForText(page, "Home");
+}
+
+/** A phone reads the body as Source or Preview by the body's own tabs. */
+async function choosePhoneBodyTab(
+  page: Bun.WebView,
+  label: "Source" | "Preview",
+  pane: "write" | "preview",
+): Promise<void> {
+  await evaluatePageWith(
+    page,
+    (name) => {
+      Array.from(
+        document.querySelectorAll(
+          '[aria-label="Editor body view"] [role="tab"]',
+        ),
+      )
+        .find((tab) => tab.textContent.trim() === name)
+        ?.dispatchEvent(
+          new MouseEvent("mousedown", { bubbles: true, button: 0 }),
+        );
+    },
+    label,
+  );
+  await waitForSelector(page, `[data-mobile-pane="${pane}"]`);
+}
+
+/** A phone pulls Details up over the writing from the bottom bar. */
+async function pullUpPhoneDetails(page: Bun.WebView): Promise<void> {
+  await clickSelector(page, ".studio-details-toggle");
+  await waitForSelector(page, "[data-studio-details-sheet]");
 }

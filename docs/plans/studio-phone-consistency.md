@@ -24,7 +24,6 @@ The mockup's phone screens have one bar at the top: the page's name, a back chev
 - Source and Preview open on the same tab for every type: Source when the body is empty, Preview otherwise. Their divider runs the full width.
 - Code blocks and tables in the preview scroll inside their own box instead of running past the right edge.
 - An invalid title keeps wrapping instead of becoming a clipped one-line input.
-- A read-only entry keeps Ask in its footer.
 - The save conflict opens as a sheet with bordered buttons instead of a card over the text.
 
 ## Phase 3: shared foundations
@@ -75,5 +74,7 @@ Today: the navigation sheet, the palette, the refine and delete dialogs, Ask, th
 
 - Account lights no tab: it is not one of the five sections, and the avatar marks it as the page you are on.
 - Save changes is outlined until there is something to save, then filled. The captures have nothing unsaved.
+- A read-only entry has no Ask: Ask needs the assist capability, which read-only types do not have.
+- The phone editor already opened on the writing; the captures showed Properties because their flows open it.
 
 - The navigation capture with a collapsed rail is identical to the open one on a phone, because collapsing is a desktop control. The phone capture of it is dropped instead.

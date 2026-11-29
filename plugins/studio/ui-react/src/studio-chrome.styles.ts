@@ -6,6 +6,8 @@ type ChromeStyle =
   | "brand"
   | "phoneHidden"
   | "phoneGone"
+  | "brandGone"
+  | "identityGone"
   | "barFromStart"
   | "back"
   | "pageTitle"
@@ -82,9 +84,19 @@ export const chromeStyles: Record<ChromeStyle, stylex.StyleXStyles> =
     phoneGone: {
       display: { default: null, "@media (max-width: 640px)": "none" },
     },
-    // With a way back, the page's bar starts where the mark was.
+    brandGone: {
+      display: { default: "flex", "@media (max-width: 640px)": "none" },
+    },
+    identityGone: {
+      display: { default: "grid", "@media (max-width: 640px)": "none" },
+    },
+    // With a way back, the page's bar starts where the mark was, its back
+    // and name read from the start as one.
     barFromStart: {
       gridColumn: { default: null, "@media (max-width: 640px)": "1 / 3" },
+      justifyContent: { default: null, "@media (max-width: 640px)": "start" },
+      alignItems: { default: null, "@media (max-width: 640px)": "center" },
+      gap: { default: null, "@media (max-width: 640px)": 0 },
     },
     back: {
       display: { default: "none", "@media (max-width: 640px)": "inline-grid" },

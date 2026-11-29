@@ -45,6 +45,8 @@ export function StudioEditorProperties({
   children,
   summaryDescription,
   hidden = false,
+  sheet = false,
+  onCloseSheet,
 }: {
   presentation: StudioEditorPresentation;
   reveal: boolean;
@@ -52,6 +54,9 @@ export function StudioEditorProperties({
   summaryDescription?: string | undefined;
   /** Put away beside the document; phones still show it as a pane. */
   hidden?: boolean;
+  /** On a phone, pulled up over the writing as a sheet. */
+  sheet?: boolean;
+  onCloseSheet?: (() => void) | undefined;
 }): ReactElement {
   const ref = useRef<HTMLDetailsElement>(null);
   useLayoutEffect(() => {
@@ -86,8 +91,23 @@ export function StudioEditorProperties({
         presentation === "form" && layout.fullWidthProperties,
         presentation === "form" && content.properties,
         hidden && layout.colophonHidden,
+        sheet && layout.detailsSheet,
       )}
+      aria-label={sheet ? "Details" : undefined}
+      data-studio-details-sheet={sheet ? "" : undefined}
     >
+      {sheet && onCloseSheet && (
+        <header {...stylex.props(content.sheetHead)}>
+          <h2 {...stylex.props(content.sheetTitle)}>Details</h2>
+          <button
+            type="button"
+            {...stylex.props(content.sheetDone)}
+            onClick={onCloseSheet}
+          >
+            Done
+          </button>
+        </header>
+      )}
       {children}
     </aside>
   );
