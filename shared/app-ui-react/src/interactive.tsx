@@ -62,7 +62,8 @@ const styles = stylex.create({
       maxHeight: "min(88dvh, 760px)",
       maxWidth: "none",
       paddingBlockEnd: "calc(20px + env(safe-area-inset-bottom))",
-      paddingInline: "18px",
+      // The phone gutter, as every screen behind it has.
+      paddingInline: "16px",
       top: "auto",
       transform: "none",
       width: "100%",

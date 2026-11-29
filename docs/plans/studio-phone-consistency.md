@@ -43,7 +43,7 @@ The mockup's phone screens have one bar at the top: the page's name, a back chev
 
 ## Phase 4: one sheet for everything that opens over a page
 
-Today: the navigation sheet, the palette, the refine and delete dialogs, Ask, the save conflict, chat details and the invitation form each look different (backdrop, close, title, padding). On a phone they become one bottom sheet: blurred backdrop, a title, one 44px close, actions as bordered buttons. The delete dialog's decorative × in a disk goes, since it reads as a close.
+Today: the navigation sheet, the palette, the refine and delete dialogs, Ask, the save conflict, chat details and the invitation form each look different (backdrop, close, title, padding). On a phone they become one bottom sheet: blurred backdrop, a title, one 44px close, actions as bordered buttons, the 16px gutter, and fields as they read on a page (16px text, so a phone does not zoom). The section sheet from the tab bar moves onto it. The delete dialog's decorative × becomes ⌫, since a × reads as a close.
 
 ## Phase 5: screen by screen
 
@@ -71,6 +71,8 @@ Today: the navigation sheet, the palette, the refine and delete dialogs, Ask, th
 - "3 / 4 online" stays green while the card says it needs attention.
 
 ## Not changed
+
+- Ask and the command palette stay full screen on a phone: both are typed into, and a sheet would leave them under the keyboard. Their close is the same 44px control.
 
 - Account lights no tab: it is not one of the five sections, and the avatar marks it as the page you are on.
 - Save changes is outlined until there is something to save, then filled. The captures have nothing unsaved.

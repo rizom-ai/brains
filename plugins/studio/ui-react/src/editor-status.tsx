@@ -233,7 +233,7 @@ export function DeleteDialog(props: {
 }): ReactElement {
   return (
     <ConfirmDialog
-      mark="×"
+      mark="⌫"
       title="Delete this entry?"
       titleId="delete-title"
       cancelLabel="Keep entry"

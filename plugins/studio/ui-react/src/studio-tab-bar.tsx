@@ -1,7 +1,7 @@
 /** @jsxImportSource react */
 import * as stylex from "@stylexjs/stylex";
 import { useRef, useState, type ReactElement } from "react";
-import { Dialog as DialogPrimitive } from "radix-ui";
+import { Dialog, DialogContent, DialogTitle } from "@brains/app-ui-react";
 import { isPlainLinkClick } from "./link-click";
 import type { PhoneTab, PhoneTabOption } from "./phone-tabs";
 import { StudioAreaMark } from "./studio-desktop-navigation";
@@ -69,65 +69,56 @@ export function StudioTabBar(props: {
           </a>
         ))}
       </nav>
-      <DialogPrimitive.Root
+      {/* A section's pages, in the sheet every overlay on a phone shares. */}
+      <Dialog
         open={sheet !== null}
         onOpenChange={(open) => {
           if (!open) setSheet(null);
         }}
       >
-        <DialogPrimitive.Portal>
-          <DialogPrimitive.Overlay {...stylex.props(s.overlay)} />
-          <DialogPrimitive.Content
-            {...stylex.props(s.sheet)}
-            className={`studio-tab-sheet ${stylex.props(s.sheet).className ?? ""}`}
-            aria-describedby={undefined}
-            onCloseAutoFocus={(event) => {
-              event.preventDefault();
-              returnFocus.current?.focus();
-            }}
-          >
-            <div {...stylex.props(s.sheetHead)}>
-              <DialogPrimitive.Title {...stylex.props(s.sheetTitle)}>
-                {sheet?.label}
-              </DialogPrimitive.Title>
-            </div>
-            <ul {...stylex.props(s.sheetList)}>
-              {sheet?.options.map((option) => {
-                const current = option.value === props.activeValue;
-                return (
-                  <li key={option.value}>
-                    <a
-                      href={option.href}
-                      {...stylex.props(s.option, current && s.optionActive)}
-                      aria-current={current ? "page" : undefined}
-                      aria-label={option.accessibleLabel}
-                      data-studio-tab-option={option.value}
-                      onClick={(event) => {
-                        if (!isPlainLinkClick(event)) return;
-                        event.preventDefault();
-                        choose(option);
-                      }}
-                    >
-                      {option.label}
-                      {(option.attention ?? 0) > 0 ? (
-                        <span
-                          {...stylex.props(s.optionCount, s.optionAttention)}
-                        >
-                          {option.attention} need you
-                        </span>
-                      ) : option.tally !== undefined ? (
-                        <span {...stylex.props(s.optionCount)}>
-                          {option.tally}
-                        </span>
-                      ) : null}
-                    </a>
-                  </li>
-                );
-              })}
-            </ul>
-          </DialogPrimitive.Content>
-        </DialogPrimitive.Portal>
-      </DialogPrimitive.Root>
+        <DialogContent
+          className="studio-tab-sheet"
+          aria-describedby={undefined}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            returnFocus.current?.focus();
+          }}
+        >
+          <DialogTitle>{sheet?.label}</DialogTitle>
+          <ul {...stylex.props(s.sheetList)}>
+            {sheet?.options.map((option) => {
+              const current = option.value === props.activeValue;
+              return (
+                <li key={option.value}>
+                  <a
+                    href={option.href}
+                    {...stylex.props(s.option, current && s.optionActive)}
+                    aria-current={current ? "page" : undefined}
+                    aria-label={option.accessibleLabel}
+                    data-studio-tab-option={option.value}
+                    onClick={(event) => {
+                      if (!isPlainLinkClick(event)) return;
+                      event.preventDefault();
+                      choose(option);
+                    }}
+                  >
+                    {option.label}
+                    {(option.attention ?? 0) > 0 ? (
+                      <span {...stylex.props(s.optionCount, s.optionAttention)}>
+                        {option.attention} need you
+                      </span>
+                    ) : option.tally !== undefined ? (
+                      <span {...stylex.props(s.optionCount)}>
+                        {option.tally}
+                      </span>
+                    ) : null}
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
