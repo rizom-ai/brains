@@ -1,5 +1,24 @@
 # @brains/operator-view-react
 
+## 0.2.0-alpha.812
+
+### Minor Changes
+
+- [#1109](https://github.com/rizom-ai/brains/pull/1109) [`dfac03d`](https://github.com/rizom-ai/brains/commit/dfac03d683045ff29739080e53cfb802c8a39dff) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Traffic reads as a page, not four tables.
+
+  - One sentence says how the period went against the one before ("1,240 readers in the last 30 days, 12% more than the month before."), with your own visits named and left out.
+  - The period is a switch in the head: 7, 30 or 90 days, or All. All now really covers every recorded day; it used to fall back to 30.
+  - The chart marks its busiest day and names it under the bars.
+  - Most read lists your entries by title, each opening the entry; other pages follow by path. Where readers came from shows as shares, and countries as chips by name.
+  - Views can put one choice in the head (`headQuery`), and lists gain `ranked` (bars that keep their links) and `chips` presentations, with an optional count `unit`.
+  - The dates under a chart are muted rather than faint, so they stay readable in the dark climate.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.812
+  - @brains/app-ui-react@0.2.0-alpha.812
+
 ## 0.2.0-alpha.811
 
 ### Minor Changes

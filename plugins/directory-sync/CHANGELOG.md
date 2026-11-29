@@ -1,5 +1,18 @@
 # @brains/directory-sync
 
+## 0.2.0-alpha.812
+
+### Patch Changes
+
+- Updated dependencies [[`bcc97a0`](https://github.com/rizom-ai/brains/commit/bcc97a0dec23b6c283bbec9ffe365490c4ef2662), [`d23cae4`](https://github.com/rizom-ai/brains/commit/d23cae458380fee94c98efd06f25c297f5b86635)]:
+  - @brains/contracts@0.2.0-alpha.812
+  - @brains/sdk@0.2.0-alpha.812
+  - @brains/content-formatters@0.2.0-alpha.812
+  - @brains/image@0.2.0-alpha.812
+  - @brains/document@0.2.0-alpha.812
+  - @brains/entity-placement@0.2.0-alpha.812
+  - @brains/utils@0.2.0-alpha.812
+
 ## 0.2.0-alpha.811
 
 ### Patch Changes

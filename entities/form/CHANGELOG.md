@@ -1,5 +1,14 @@
 # @brains/form
 
+## 0.2.0-alpha.812
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.812
+  - @brains/forms@0.2.0-alpha.812
+  - @brains/utils@0.2.0-alpha.812
+
 ## 0.2.0-alpha.811
 
 ### Patch Changes
