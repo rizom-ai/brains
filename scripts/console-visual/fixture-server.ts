@@ -6,6 +6,7 @@ import { createAdministrationFixture } from "../fixtures/studio-administration";
 import { createDeliveryViewFixtures } from "../fixtures/studio-delivery-views";
 import { createTrafficViewFixture } from "../fixtures/studio-traffic-view";
 import { createBoardFixture } from "../fixtures/studio-board";
+import { createMemoryFixture } from "../fixtures/studio-memory";
 import { createSyncViewFixture } from "../fixtures/studio-sync-view";
 import { createWorkViewFixtures } from "../fixtures/studio-work-views";
 import {
@@ -67,9 +68,11 @@ export async function startFixtureServer(): Promise<FixtureServer> {
   const traffic = await createTrafficViewFixture();
   const syncView = await createSyncViewFixture(STUDY_STATE);
   const board = await createBoardFixture(FIXED_NOW);
+  const memory = await createMemoryFixture();
   const state: FixtureServerState = {
     reviewingSystem: false,
     refining: false,
+    remembering: false,
     lastSystemSave: undefined,
   };
   const routes = createFixtureRoutes({
@@ -83,6 +86,7 @@ export async function startFixtureServer(): Promise<FixtureServer> {
     traffic,
     syncView,
     board,
+    memory,
   });
   const server = Bun.serve({
     port: 0,

@@ -224,7 +224,9 @@ describe("posting a channel's notices", () => {
     });
 
     expect(await postPendingNotices(notices, ROOM)).toBe(0);
-    expect((await notices.bookmarks.get(ROOM))?.notices).toEqual([pending]);
+    expect((await notices.bookmarks.get(ROOM))?.notices).toEqual([
+      { ...pending, failedAt: NOW.toISOString() },
+    ]);
   });
 
   it("posts every conversation's pending notices on start", async () => {

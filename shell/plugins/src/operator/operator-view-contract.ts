@@ -470,7 +470,19 @@ export interface OperatorQuerySelectControl {
   readonly options: readonly OperatorQueryOption[];
 }
 
+/**
+ * Free text in the query: one field, written to the URL when the person
+ * submits it, beside the choices. An emptied field leaves the query.
+ */
+export interface OperatorQuerySearchControl {
+  readonly key: string;
+  readonly label: string;
+  readonly value?: string | undefined;
+  readonly placeholder?: string | undefined;
+}
+
 export interface OperatorQueryDefinition {
+  readonly search?: OperatorQuerySearchControl | undefined;
   readonly controls: readonly OperatorQuerySelectControl[];
   readonly pagination?:
     | {

@@ -56,6 +56,7 @@ describe("planSurface", () => {
     ["studio-traffic", "/studio/workspaces/analytics%3Atraffic"],
     ["studio-publishing", "/studio/workspaces/content-pipeline%3Apublishing"],
     ["studio-board", "/studio/workspaces/action-board%3Aboard"],
+    ["studio-memory", "/studio/workspaces/conversation-memory%3Amemory"],
     [
       "studio-administration-invitations-form",
       "/studio/workspaces/admin%3Aadministration",
@@ -98,6 +99,25 @@ describe("planSurface", () => {
       route: "/studio/workspaces/action-board%3Aboard",
       workspaceQuery: "&card=partner-update",
     });
+  });
+
+  it("opens Memory on a brain that keeps decisions and insights, and no other surface", () => {
+    expect(planSurface("studio-memory", undefined)).toMatchObject({
+      route: "/studio/workspaces/conversation-memory%3Amemory",
+      workspaceQuery: "",
+      remembering: true,
+    });
+    // With an entry open, so what it replaced is captured.
+    expect(planSurface("studio-memory-open", undefined)).toMatchObject({
+      workspaceQuery: "&selected=visual-product-decision-42-1",
+      remembering: true,
+    });
+    // After a search, so what holds is captured ahead of what no longer does.
+    expect(planSurface("studio-memory-search", undefined)).toMatchObject({
+      workspaceQuery: "&q=company+field",
+      remembering: true,
+    });
+    expect(planSurface("studio-board", undefined).remembering).toBe(false);
   });
 
   it("names the reviewed System type, single document or collection", () => {

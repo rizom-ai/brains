@@ -446,8 +446,13 @@ Use `DashboardOperatorView` blocks for Dashboard data and `StudioWorkspaceView`
 blocks for authenticated Studio operations. Studio-only capabilities include:
 
 - a Zod query schema read through `query.get(schema)`, with the host owning URL
-  parsing and controls; the schema must accept `{}` and provide its initial
+  parsing and controls: choices, and one optional free-text `search` written
+  to the query when the person submits it; the schema must accept `{}` and provide its initial
   defaults so the workspace has a canonical base URL state;
+- `reading` in the loader's context, which says why the data is read: `"page"`
+  when a person opened the workspace, `"navigation"` when the host counts its
+  badge or lists its attention without anyone having opened it; a workspace
+  that remembers a visit records one only for the page;
 - immutable caller-filtered action and entity catalogs;
 - `publishesEntityTypes: true`, which makes the workspace the target of the
   Studio editor's publication actions for the entity types it covers; it

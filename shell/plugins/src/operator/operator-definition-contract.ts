@@ -21,6 +21,7 @@ import type {
   OperatorBindingBrand,
   OperatorBindingContext,
   OperatorQueryReader,
+  OperatorReading,
   OperatorSchema,
 } from "./operator-context-contract";
 import type {
@@ -234,6 +235,7 @@ export interface StudioWorkspaceDefinition<
       readonly load: (
         context: OperatorBaseContext<TConfig, TState, TAccountSettings> & {
           readonly query: OperatorQueryReader;
+          readonly reading: OperatorReading;
         },
       ) => z.input<TDataSchema> | Promise<z.input<TDataSchema>>;
       readonly listEntityTypes?:
@@ -287,6 +289,7 @@ interface StudioWorkspaceExecutor<
   readonly load: (
     context: OperatorBaseContext<TConfig, TState, TAccountSettings> & {
       readonly query: OperatorQueryReader;
+      readonly reading: OperatorReading;
     },
   ) => z.input<TDefinition["data"]> | Promise<z.input<TDefinition["data"]>>;
   readonly listEntityTypes?:

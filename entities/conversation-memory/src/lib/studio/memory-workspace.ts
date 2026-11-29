@@ -1,0 +1,787 @@
+import {
+  ACTION_ITEM_ENTITY_TYPE,
+  actionItemSchema,
+  actionItemTitle,
+  channelLabel,
+  flatId,
+  formatShortDate,
+  type ActionItemStatus,
+  type MemoryActorReference,
+} from "@brains/action-items";
+import { defineStudioWorkspace } from "@brains/sdk/services";
+import { permissionToVisibilityScope } from "@brains/sdk/internal/interface-runtime";
+import type {
+  ContentVisibility,
+  ServiceRuntime,
+} from "@brains/sdk/internal/service-runtime";
+import { firstSentence } from "@brains/utils/string-utils";
+import { z } from "@brains/utils/zod";
+import { actionItem, decision, insight } from "../../memory-entities";
+import {
+  decisionSchema,
+  insightSchema,
+  type DecisionEntity,
+  type InsightEntity,
+} from "../../schemas/conversation-memory";
+import { DECISION_ENTITY_TYPE, INSIGHT_ENTITY_TYPE } from "../constants";
+import type { MemoryEntityService } from "../memory-context";
+import { sourcePositionOf } from "../channel-pickup/messages";
+import { headingAndText } from "../channel-pickup/own-claims";
+
+/** How many entries of each kind the page reads, newest first. */
+const KIND_LIMIT = 200;
+/** How many entries a search answers with. */
+const SEARCH_LIMIT = 50;
+
+const kindSchema = z.enum(["decision", "insight"]);
+type Kind = z.output<typeof kindSchema>;
+
+const standingSchema = z.enum(["holds", "all"]);
+
+/**
+ * The page's URL state. Not strict: Studio keeps its own keys in the query
+ * too. An empty value is a select's "all".
+ */
+const memoryQuerySchema: z.ZodObject<{
+  q: z.ZodOptional<z.ZodString>;
+  kind: z.ZodOptional<z.ZodString>;
+  channel: z.ZodOptional<z.ZodString>;
+  standing: z.ZodOptional<z.ZodString>;
+  selected: z.ZodOptional<z.ZodString>;
+}> = z.object({
+  q: z.string().optional(),
+  kind: z.string().optional(),
+  channel: z.string().optional(),
+  standing: z.string().optional(),
+  selected: z.string().optional(),
+});
+
+type MemoryQuery = z.output<typeof memoryQuerySchema>;
+
+const entryShape = {
+  id: z.string(),
+  kind: kindSchema,
+  title: z.string(),
+  text: z.string(),
+  /** Who decided or stated it, in words; none when nobody is named. */
+  people: z.string().optional(),
+  /** The channel it came from, or that it was recorded by hand. */
+  origin: z.string(),
+  at: z.string(),
+  status: z.enum(["active", "superseded"]),
+  /** Recorded since the reader was last here. */
+  fresh: z.boolean(),
+  /** What it overturned, by title, when it overturned something. */
+  replaced: z.string().optional(),
+};
+
+const entrySchema = z.object(entryShape);
+const relatedSchema = z.object({
+  id: z.string(),
+  kind: kindSchema,
+  title: z.string(),
+});
+
+const dataSchema = z.object({
+  query: memoryQuerySchema,
+  /** When the reader was last here, once they have been here before. */
+  since: z.string().optional(),
+  /** How much that holds was recorded since then, whatever the filters. */
+  fresh: z.number(),
+  /** What a search found: how much of it holds, and how much no longer does. */
+  found: z.object({ holds: z.number(), gone: z.number() }).optional(),
+  /** How many of each kind hold, whatever kind is asked for. */
+  kinds: z.object({ decision: z.number(), insight: z.number() }),
+  /** The channels what holds came from, by name. */
+  channels: z.array(
+    z.object({ value: z.string(), label: z.string(), count: z.number() }),
+  ),
+  entries: z.array(entrySchema),
+  selected: z
+    .object({
+      ...entryShape,
+      /** What this entry overturned. */
+      replaces: z.array(relatedSchema),
+      /**
+       * What else the brain picked up from the same stretch of the
+       * conversation: decisions and insights that hold, and the cards made.
+       */
+      alongside: z.array(
+        z.object({
+          id: z.string(),
+          kind: z.enum(["decision", "insight", "action-item"]),
+          title: z.string(),
+          /** A card's place on the board, and who it is for. */
+          standing: z.string().optional(),
+          owner: z.string().optional(),
+        }),
+      ),
+      /** What overturned this entry. */
+      replacedBy: relatedSchema.optional(),
+    })
+    .optional(),
+});
+
+type MemoryData = z.output<typeof dataSchema>;
+type Entry = z.output<typeof entrySchema>;
+
+type Claim = DecisionEntity | InsightEntity;
+
+const claimSchema: z.ZodUnion<[typeof decisionSchema, typeof insightSchema]> =
+  z.union([decisionSchema, insightSchema]);
+
+const names = new Intl.ListFormat("en", { type: "conjunction" });
+
+function named(
+  verb: string,
+  people: readonly MemoryActorReference[],
+): string | undefined {
+  const known = people.flatMap(({ displayName }) =>
+    displayName ? [displayName] : [],
+  );
+  return known.length > 0 ? `${verb} ${names.format(known)}` : undefined;
+}
+
+/** Who decided or stated a claim; who mentioned it when nobody did. */
+function peopleOf(claim: Claim): string | undefined {
+  const said =
+    claim.entityType === DECISION_ENTITY_TYPE
+      ? named("Decided by", claim.metadata.decidedBy ?? [])
+      : named("Stated by", claim.metadata.statedBy ?? []);
+  return said ?? named("Mentioned by", claim.metadata.mentionedBy ?? []);
+}
+
+/** Whether a claim was recorded after the reader was last here. */
+function isFresh(claim: Claim, since: string | undefined): boolean {
+  return since !== undefined && claim.created > since;
+}
+
+function entryOf(
+  claim: Claim,
+  since: string | undefined,
+  replaced: ReadonlyMap<string, string>,
+): Entry {
+  const { channelId, channelName, timeRange, status } = claim.metadata;
+  const people = peopleOf(claim);
+  return {
+    id: claim.id,
+    kind: claim.entityType,
+    ...headingAndText(claim.content),
+    ...(people ? { people } : {}),
+    origin: channelId
+      ? channelLabel(channelName, channelId)
+      : "Recorded by hand",
+    // When it was said, or when it was recorded by hand.
+    at: timeRange?.end ?? claim.created,
+    status,
+    fresh: isFresh(claim, since),
+    ...(replaced.has(claim.id) ? { replaced: replaced.get(claim.id) } : {}),
+  };
+}
+
+function related(claim: Claim): z.output<typeof relatedSchema> {
+  return {
+    id: claim.id,
+    kind: claim.entityType,
+    title: headingAndText(claim.content).title,
+  };
+}
+
+/** How far apart two messages may be and still be one stretch of conversation. */
+const STRETCH = 20;
+
+const CARD_STANDING: Record<ActionItemStatus, string> = {
+  open: "To do",
+  doing: "Doing",
+  blocked: "Blocked",
+  done: "Done",
+  dropped: "Dropped",
+};
+
+/** The message a picked-up claim came from; none for one recorded by hand. */
+function positionOf(claim: Claim): number | undefined {
+  const { conversationId } = claim.metadata;
+  return conversationId
+    ? sourcePositionOf(claim.id, `${flatId(conversationId, claim.entityType)}-`)
+    : undefined;
+}
+
+/**
+ * What else the brain picked up from the same stretch of the conversation
+ * as an entry: the decisions and insights that hold, then the cards made
+ * that are still on the board. Read from the ids the pickup gives, which
+ * name the conversation and the message, so nothing more is stored for it.
+ */
+async function pickedUpAlongside(
+  deps: { entityService: Pick<MemoryEntityService, "listEntities"> },
+  visibilityScope: ContentVisibility,
+  opened: Claim,
+  holding: readonly Claim[],
+): Promise<NonNullable<MemoryData["selected"]>["alongside"]> {
+  const { conversationId } = opened.metadata;
+  const position = positionOf(opened);
+  if (!conversationId || position === undefined) return [];
+  const near = (other: number | undefined): boolean =>
+    other !== undefined && Math.abs(other - position) <= STRETCH;
+  const claims = holding
+    .filter(
+      (claim) =>
+        claim.id !== opened.id &&
+        claim.metadata.conversationId === conversationId &&
+        near(positionOf(claim)),
+    )
+    .map((claim) => ({ ...related(claim) }));
+  const cards = await deps.entityService.listEntities(
+    {
+      entityType: ACTION_ITEM_ENTITY_TYPE,
+      options: {
+        filter: { metadata: { conversationId }, visibilityScope },
+        limit: KIND_LIMIT,
+      },
+    },
+    actionItemSchema,
+  );
+  const cardPrefix = `${flatId(conversationId, "message")}-`;
+  return [
+    ...claims,
+    ...cards
+      .filter(
+        (card) =>
+          card.metadata.status !== "dropped" &&
+          near(sourcePositionOf(card.id, cardPrefix)),
+      )
+      .map((card) => {
+        const owner = card.metadata.assignedTo?.[0]?.name;
+        return {
+          id: card.id,
+          kind: "action-item" as const,
+          title: actionItemTitle(card),
+          standing: CARD_STANDING[card.metadata.status],
+          ...(owner ? { owner } : {}),
+        };
+      }),
+  ];
+}
+
+/**
+ * What the Memory page shows a reader: the decisions and insights they may
+ * see, newest first, those that hold unless everything is asked for, with
+ * the entry they opened and what it replaced or was replaced by. What was
+ * recorded after `since` is marked and counted as new to them. A search
+ * answers with what holds first, best match first, then what no longer
+ * holds, so an old decision is never read as the current one.
+ */
+async function loadMemory(
+  deps: {
+    entityService: Pick<MemoryEntityService, "listEntities" | "search">;
+  },
+  visibilityScope: ContentVisibility,
+  query: MemoryQuery,
+  since: string | undefined,
+): Promise<MemoryData> {
+  const options = {
+    filter: { visibilityScope },
+    sortFields: [{ field: "created" as const, direction: "desc" as const }],
+    limit: KIND_LIMIT,
+  };
+  const [decisions, insights] = await Promise.all([
+    deps.entityService.listEntities(
+      { entityType: DECISION_ENTITY_TYPE, options },
+      decisionSchema,
+    ),
+    deps.entityService.listEntities(
+      { entityType: INSIGHT_ENTITY_TYPE, options },
+      insightSchema,
+    ),
+  ]);
+  const claims: Claim[] = [...decisions, ...insights];
+  const holding = claims.filter((claim) => claim.metadata.status === "active");
+
+  // What each entry overturned, by the title of what it overturned.
+  const replaced = new Map(
+    claims.flatMap((claim) =>
+      claim.metadata.supersededBy
+        ? [
+            [
+              claim.metadata.supersededBy,
+              headingAndText(claim.content).title,
+            ] as const,
+          ]
+        : [],
+    ),
+  );
+
+  const kind = kindSchema.safeParse(query.kind).data;
+  const everything = standingSchema.safeParse(query.standing).data === "all";
+  const narrowed = (candidates: readonly Claim[]): Claim[] =>
+    candidates
+      .filter((claim) => !kind || claim.entityType === kind)
+      .filter(
+        (claim) => !query.channel || claim.metadata.channelId === query.channel,
+      );
+  const asked = query.q?.trim();
+  const matches = asked
+    ? narrowed(
+        (
+          await deps.entityService.search(
+            {
+              query: asked,
+              options: {
+                types: [DECISION_ENTITY_TYPE, INSIGHT_ENTITY_TYPE],
+                limit: SEARCH_LIMIT,
+                visibilityScope,
+              },
+            },
+            claimSchema,
+          )
+        ).map((result) => result.entity),
+      )
+    : undefined;
+  const holds = (claim: Claim): boolean => claim.metadata.status === "active";
+  const shown = matches
+    ? [
+        ...matches.filter(holds),
+        ...matches.filter((claim) => !holds(claim)),
+      ].map((claim) => entryOf(claim, since, replaced))
+    : narrowed(everything ? claims : holding)
+        .map((claim) => entryOf(claim, since, replaced))
+        .sort((a, b) => b.at.localeCompare(a.at));
+
+  const channels = [
+    ...holding
+      .reduce((byChannel, { metadata }) => {
+        if (!metadata.channelId) return byChannel;
+        const known = byChannel.get(metadata.channelId);
+        return byChannel.set(metadata.channelId, {
+          value: metadata.channelId,
+          label: channelLabel(metadata.channelName, metadata.channelId),
+          count: (known?.count ?? 0) + 1,
+        });
+      }, new Map<string, MemoryData["channels"][number]>())
+      .values(),
+  ].sort((a, b) => a.label.localeCompare(b.label));
+
+  const opened = claims.find((claim) => claim.id === query.selected);
+  const replacedBy = opened
+    ? claims.find((claim) => claim.id === opened.metadata.supersededBy)
+    : undefined;
+  return {
+    query,
+    ...(since !== undefined ? { since } : {}),
+    fresh: holding.filter((claim) => isFresh(claim, since)).length,
+    ...(matches
+      ? {
+          found: {
+            holds: matches.filter(holds).length,
+            gone: matches.filter((claim) => !holds(claim)).length,
+          },
+        }
+      : {}),
+    kinds: {
+      decision: holding.filter(
+        (claim) => claim.entityType === DECISION_ENTITY_TYPE,
+      ).length,
+      insight: holding.filter(
+        (claim) => claim.entityType === INSIGHT_ENTITY_TYPE,
+      ).length,
+    },
+    channels,
+    entries: shown,
+    ...(opened
+      ? {
+          selected: {
+            ...entryOf(opened, since, replaced),
+            replaces: claims
+              .filter((claim) => claim.metadata.supersededBy === opened.id)
+              .map(related),
+            alongside: await pickedUpAlongside(
+              deps,
+              visibilityScope,
+              opened,
+              holding,
+            ),
+            ...(replacedBy ? { replacedBy: related(replacedBy) } : {}),
+          },
+        }
+      : {}),
+  };
+}
+
+/** How long a reader may look around before coming back counts as a new visit. */
+const VISIT_MS = 30 * 60 * 1000;
+
+/**
+ * A member's visits to the page: when they were last here, and the visit
+ * before that, which is the line between what they have seen and what is
+ * new to them while they look around.
+ */
+const visitSchema: z.ZodObject<{
+  since: z.ZodISODateTime;
+  visitedAt: z.ZodISODateTime;
+}> = z.object({
+  since: z.iso.datetime(),
+  visitedAt: z.iso.datetime(),
+});
+
+type Visit = z.output<typeof visitSchema>;
+
+/**
+ * The visit a page view makes of the one before it. A first visit finds
+ * nothing new. Coming back later, what was recorded since the last visit is
+ * new; a view soon after another is the same visit, so what was new stays
+ * marked while the reader filters and opens entries.
+ */
+function visiting(previous: Visit | null, now: Date): Visit {
+  const visitedAt = now.toISOString();
+  if (!previous) return { since: visitedAt, visitedAt };
+  return now.getTime() - Date.parse(previous.visitedAt) > VISIT_MS
+    ? { since: previous.visitedAt, visitedAt }
+    : { since: previous.since, visitedAt };
+}
+
+const KIND_LABEL: Record<Kind, string> = {
+  decision: "Decision",
+  insight: "Insight",
+};
+
+const day = new Intl.DateTimeFormat("en-US", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+function entityOf(kind: Kind): typeof decision | typeof insight {
+  return kind === "insight" ? insight : decision;
+}
+
+/**
+ * Memory, under Home beside the Board: what the brain's channels decided and
+ * found out, read as a record. Nothing here waits for approval; the channel
+ * was told when each entry was picked up.
+ */
+const memoryWorkspace = defineStudioWorkspace({
+  id: "memory",
+  label: "Memory",
+  description: "What your channels decided and found out.",
+  priority: 16,
+  permission: "trusted",
+  section: "home",
+  entities: [decision, insight],
+  query: memoryQuerySchema,
+  data: dataSchema,
+  actions: [],
+  badge: ({ data }) => data.fresh,
+  view: ({ data }) => {
+    const { selected } = data;
+    return {
+      title: "Memory",
+      description: "What your channels decided and found out.",
+      ...(data.found && data.found.holds + data.found.gone > 0
+        ? {
+            status: {
+              label: `${data.found.holds} ${data.found.holds === 1 ? "holds" : "hold"}`,
+              ...(data.found.gone > 0
+                ? {
+                    detail: `and ${data.found.gone} no longer ${data.found.gone === 1 ? "does" : "do"}`,
+                  }
+                : {}),
+              tone: "neutral" as const,
+            },
+          }
+        : !data.found && data.fresh > 0 && data.since
+          ? {
+              status: {
+                label: `${data.fresh} new`,
+                detail: `since you were here on ${formatShortDate(data.since)}`,
+                tone: "warn" as const,
+              },
+            }
+          : {}),
+      blocks: [
+        {
+          type: "query",
+          id: "memory-filters",
+          search: {
+            key: "q",
+            label: "Search",
+            ...(data.query.q ? { value: data.query.q } : {}),
+            placeholder: "What did we decide about…",
+          },
+          controls: [
+            {
+              key: "kind",
+              label: "Kind",
+              value: kindSchema.safeParse(data.query.kind).data,
+              allLabel: "Decisions and insights",
+              options: [
+                {
+                  value: "decision",
+                  label: "Decisions",
+                  count: data.kinds.decision,
+                },
+                {
+                  value: "insight",
+                  label: "Insights",
+                  count: data.kinds.insight,
+                },
+              ],
+            },
+            {
+              key: "channel",
+              label: "Channel",
+              value: data.query.channel === "" ? undefined : data.query.channel,
+              allLabel: "All channels",
+              options: data.channels,
+            },
+            // A search answers with what holds and what no longer does, so it
+            // offers no choice between them.
+            ...(data.query.q?.trim()
+              ? []
+              : [
+                  {
+                    key: "standing",
+                    label: "Standing",
+                    value:
+                      standingSchema.safeParse(data.query.standing).data ??
+                      "holds",
+                    options: [
+                      { value: "holds", label: "Still holds" },
+                      { value: "all", label: "Everything" },
+                    ],
+                  },
+                ]),
+          ],
+        },
+        {
+          type: "detail",
+          id: "memory-entries",
+          queryKey: "selected",
+          empty: "Open an entry to see where it came from.",
+          master: {
+            type: "list",
+            id: "memory-list",
+            presentation: "editorial",
+            empty: data.query.q?.trim()
+              ? `Nothing was decided or found about “${data.query.q.trim()}”.`
+              : "Nothing here yet. Decisions and insights appear as your channels reach them.",
+            items: data.entries.map((entry) => {
+              const description = firstSentence(entry.text);
+              return {
+                id: entry.id,
+                title: entry.title,
+                ...(description ? { description } : {}),
+                metadata: [
+                  ...(entry.people ? [entry.people] : []),
+                  entry.origin,
+                  formatShortDate(entry.at),
+                  ...(entry.replaced ? [`Replaced “${entry.replaced}”`] : []),
+                ],
+                at: entry.at,
+                badges: [
+                  ...(entry.fresh
+                    ? [{ label: "New", tone: "good" as const }]
+                    : []),
+                  {
+                    label: KIND_LABEL[entry.kind],
+                    tone:
+                      entry.kind === "decision"
+                        ? ("warn" as const)
+                        : ("neutral" as const),
+                  },
+                  ...(entry.status === "superseded"
+                    ? [{ label: "Overturned", tone: "neutral" as const }]
+                    : []),
+                ],
+                link: { detail: { itemId: entry.id } },
+              };
+            }),
+          },
+          ...(selected
+            ? {
+                open: {
+                  forId: selected.id,
+                  title: selected.title,
+                  blocks: [
+                    ...(selected.text
+                      ? [
+                          {
+                            // Prose, as a notice draws it; a text block is
+                            // set as preformatted output.
+                            type: "notice" as const,
+                            id: "memory-entry-text",
+                            text: selected.text,
+                          },
+                        ]
+                      : []),
+                    {
+                      type: "key-values" as const,
+                      id: "memory-entry-facts",
+                      items: [
+                        {
+                          label: "Standing",
+                          value:
+                            selected.status === "active"
+                              ? "Holds"
+                              : selected.replacedBy
+                                ? `Overturned by “${selected.replacedBy.title}”`
+                                : "Overturned",
+                        },
+                        ...(selected.people
+                          ? [
+                              {
+                                label: KIND_LABEL[selected.kind],
+                                value: selected.people,
+                              },
+                            ]
+                          : []),
+                        { label: "Came from", value: selected.origin },
+                        {
+                          label: "When",
+                          value: day.format(new Date(selected.at)),
+                        },
+                      ],
+                    },
+                    ...(selected.replaces.length > 0
+                      ? [
+                          {
+                            type: "list" as const,
+                            id: "memory-entry-replaces",
+                            empty: "It replaced nothing.",
+                            items: selected.replaces.map((replaced) => ({
+                              id: replaced.id,
+                              title: replaced.title,
+                              badges: [
+                                { label: "Replaced", tone: "neutral" as const },
+                              ],
+                              link: {
+                                entity: entityOf(replaced.kind),
+                                id: replaced.id,
+                              },
+                            })),
+                          },
+                        ]
+                      : []),
+                    ...(selected.alongside.length > 0
+                      ? [
+                          {
+                            type: "card" as const,
+                            id: "memory-entry-alongside",
+                            label: "From the same conversation",
+                            blocks: [
+                              {
+                                type: "list" as const,
+                                id: "memory-entry-alongside-list",
+                                empty: "Nothing else was picked up there.",
+                                items: selected.alongside.map((other) => ({
+                                  id: other.id,
+                                  title: other.title,
+                                  ...(other.owner
+                                    ? { metadata: [other.owner] }
+                                    : {}),
+                                  badges: [
+                                    {
+                                      label:
+                                        other.kind === "action-item"
+                                          ? (other.standing ?? "To do")
+                                          : KIND_LABEL[other.kind],
+                                      tone: "neutral" as const,
+                                    },
+                                  ],
+                                  link: {
+                                    entity:
+                                      other.kind === "action-item"
+                                        ? actionItem
+                                        : entityOf(other.kind),
+                                    id: other.id,
+                                  },
+                                })),
+                              },
+                            ],
+                          },
+                        ]
+                      : []),
+                    {
+                      type: "links" as const,
+                      id: "memory-entry-links",
+                      items: [
+                        {
+                          label: "Edit",
+                          target: {
+                            entity: entityOf(selected.kind),
+                            id: selected.id,
+                          },
+                        },
+                        ...(selected.replacedBy
+                          ? [
+                              {
+                                label: `Open “${selected.replacedBy.title}”`,
+                                target: {
+                                  entity: entityOf(selected.replacedBy.kind),
+                                  id: selected.replacedBy.id,
+                                },
+                              },
+                            ]
+                          : []),
+                      ],
+                    },
+                  ],
+                },
+              }
+            : {}),
+        },
+      ],
+    };
+  },
+});
+
+/** The Memory page's id among Studio's workspaces. */
+export const MEMORY_WORKSPACE_ID = "conversation-memory:memory";
+
+/**
+ * Registers the Memory page; a no-op where Studio does not run. The page
+ * remembers when each member last opened it, in runtime state: a page view
+ * is a visit, and the navigation counting its badge is not.
+ */
+export async function registerMemoryWorkspace(
+  runtime: Pick<ServiceRuntime, "studio" | "classRuntimeState">,
+  context: {
+    readonly entityService: Pick<
+      MemoryEntityService,
+      "listEntities" | "search"
+    >;
+  },
+  options: { now?: () => Date } = {},
+): Promise<string | undefined> {
+  const { studio } = runtime;
+  if (!studio.isAvailable()) return undefined;
+  const visits = runtime.classRuntimeState.scoped({
+    namespace: "conversation-memory.memory-page",
+    schema: visitSchema,
+  });
+  return studio.register(
+    studio.source({
+      definition: memoryWorkspace,
+      bind: (bindingContext) =>
+        memoryWorkspace.bind(bindingContext, {
+          load: async ({ caller, query, reading }) => {
+            if (!caller) throw new Error("Memory requires a signed-in member");
+            const previous = await visits.get(caller.actor.id);
+            const visit =
+              reading === "page"
+                ? visiting(previous, options.now?.() ?? new Date())
+                : undefined;
+            if (visit) await visits.set(caller.actor.id, visit);
+            return loadMemory(
+              context,
+              permissionToVisibilityScope(caller.permission),
+              query.get(memoryQuerySchema),
+              // The navigation counts what the reader has not seen at all.
+              visit ? visit.since : previous?.visitedAt,
+            );
+          },
+          actions: [],
+        }),
+    }),
+  );
+}

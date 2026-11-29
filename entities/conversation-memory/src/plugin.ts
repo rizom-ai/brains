@@ -27,6 +27,10 @@ import {
   registerChannelActionItems,
 } from "./lib/channel-pickup/register";
 import { memoryContextOf } from "./lib/memory-context";
+import {
+  MEMORY_WORKSPACE_ID,
+  registerMemoryWorkspace,
+} from "./lib/studio/memory-workspace";
 import { SUMMARY_PLUGIN_ID } from "./lib/constants";
 
 /**
@@ -83,6 +87,18 @@ export const conversationMemoryPackage: ServicePackageDefinition<
       registerConversationMemoryAgentContext(runtime, context);
 
       registerMemoryEvalHandlers(runtime, context);
+
+      // Studio runs in the web process, which alone has a ready phase.
+      let memoryPage = false;
+      runtime.ready(async () => {
+        memoryPage =
+          (await registerMemoryWorkspace(runtime, context)) !== undefined;
+      });
+      setupContext.lifecycle.onCleanup(async () => {
+        if (!memoryPage) return;
+        await runtime.studio.unregister(MEMORY_WORKSPACE_ID);
+        memoryPage = false;
+      });
       return {};
     },
   }),

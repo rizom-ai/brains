@@ -59,6 +59,7 @@ type ChannelNoticeSchema = z.ZodObject<{
     }>
   >;
   postingAt: z.ZodOptional<z.ZodString>;
+  failedAt: z.ZodOptional<z.ZodString>;
   postedMessageId: z.ZodOptional<z.ZodString>;
 }>;
 
@@ -90,6 +91,8 @@ const channelNoticeSchema: ChannelNoticeSchema = z.object({
   ),
   /** When a drain started posting it; a fresh one makes others skip it. */
   postingAt: z.string().optional(),
+  /** When a post last failed; the channel has not been told since. */
+  failedAt: z.string().optional(),
   /** Set once the chat interface has posted it. */
   postedMessageId: z.string().min(1).optional(),
 });

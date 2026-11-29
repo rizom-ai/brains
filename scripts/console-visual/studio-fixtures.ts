@@ -410,6 +410,8 @@ export const cardMessages = [
 export function studioWorkspaces(badges: {
   overview: number;
   administration: number;
+  /** Whether the brain keeps decisions and insights, and so has Memory. */
+  remembering?: boolean;
 }): Array<Record<string, unknown>> {
   return [
     {
@@ -468,6 +470,21 @@ export function studioWorkspaces(badges: {
       urlQuery: true,
       entityTypes: [],
     },
+    ...(badges.remembering
+      ? [
+          {
+            id: "conversation-memory:memory",
+            section: "home",
+            pluginId: "conversation-memory",
+            label: "Memory",
+            rendererName: "DeclarativeOperatorWorkspace",
+            priority: 46,
+            permission: "trusted",
+            urlQuery: true,
+            entityTypes: [],
+          },
+        ]
+      : []),
     {
       id: "site-builder:site",
       section: "publish",

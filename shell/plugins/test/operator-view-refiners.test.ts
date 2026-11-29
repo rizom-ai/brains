@@ -251,6 +251,44 @@ describe("the studio view's query refinements", () => {
     ]);
   });
 
+  it("takes a search beside the choices, for free text", () => {
+    expect(
+      parseStudioViewSource({
+        blocks: [
+          {
+            type: "query",
+            id: "q",
+            search: {
+              key: "q",
+              label: "Search",
+              value: "sign-up form",
+              placeholder: "What did we decide about…",
+            },
+            controls: [{ key: "status", label: "Status", options: [] }],
+          },
+        ],
+      }).success,
+    ).toBe(true);
+  });
+
+  it("rejects a search that takes a choice's key", () => {
+    expect(
+      issuesFor(parseStudioViewSource, [
+        {
+          type: "query",
+          id: "q",
+          search: { key: "status", label: "Search" },
+          controls: [{ key: "status", label: "Status", options: [] }],
+        },
+      ]),
+    ).toEqual([
+      {
+        path: ["blocks", 0, "search", "key"],
+        message: 'Query key "status" is duplicated',
+      },
+    ]);
+  });
+
   it("rejects repeated table query keys", () => {
     const table = {
       type: "table",

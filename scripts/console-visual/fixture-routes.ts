@@ -11,6 +11,7 @@ import type { createAdministrationFixture } from "../fixtures/studio-administrat
 import type { createDeliveryViewFixtures } from "../fixtures/studio-delivery-views";
 import type { createTrafficViewFixture } from "../fixtures/studio-traffic-view";
 import type { createBoardFixture } from "../fixtures/studio-board";
+import type { createMemoryFixture } from "../fixtures/studio-memory";
 import type { createSyncViewFixture } from "../fixtures/studio-sync-view";
 import { systemFixtures } from "../fixtures/studio-system";
 import type { StudioStudyState } from "../fixtures/studio-study-state";
@@ -40,6 +41,11 @@ export interface FixtureServerState {
   reviewingSystem: boolean;
   /** Refine surfaces offer Refine on the fixture collection. */
   refining: boolean;
+  /**
+   * Memory surfaces list the Memory page under Home. Every other surface
+   * shows a brain without it, so the page's arrival moved no other baseline.
+   */
+  remembering: boolean;
   /** The last save of a System entity, to verify its exact payload. */
   lastSystemSave:
     { frontmatter?: Record<string, unknown>; body?: string } | undefined;
@@ -62,6 +68,7 @@ export interface FixtureRouteContext {
   traffic: Awaited<ReturnType<typeof createTrafficViewFixture>>;
   syncView: Awaited<ReturnType<typeof createSyncViewFixture>>;
   board: Awaited<ReturnType<typeof createBoardFixture>>;
+  memory: Awaited<ReturnType<typeof createMemoryFixture>>;
 }
 
 export interface FixtureRoutes {
@@ -389,7 +396,11 @@ export function createFixtureRoutes(
     const administration = await context.administration.badge();
     return json({
       types: typeList,
-      workspaces: studioWorkspaces({ overview, administration }),
+      workspaces: studioWorkspaces({
+        overview,
+        administration,
+        remembering: state.remembering,
+      }),
     });
   };
 
@@ -413,6 +424,10 @@ export function createFixtureRoutes(
     [
       "action-board:board",
       (url): Promise<unknown> => context.board(workspaceQuery(url)),
+    ],
+    [
+      "conversation-memory:memory",
+      (url): Promise<unknown> => context.memory(workspaceQuery(url)),
     ],
     ["site-builder:site", (): Promise<unknown> => context.deliveryViews.site()],
     [

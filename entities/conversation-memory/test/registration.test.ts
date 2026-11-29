@@ -8,6 +8,8 @@ import {
   conversationMessageAddedChannel,
   dashboardWidgetRegisterContract,
   jobProgressChannel,
+  studioWorkspaceRegisterContract,
+  studioWorkspaceUnregisterContract,
   type Plugin,
   type PluginCapabilities,
 } from "@brains/plugins";
@@ -236,5 +238,78 @@ describe("the conversation-memory package's registered surface", () => {
       [agentContextContract.name]: 0,
       [spaceNoticeActionContract.name]: 0,
     });
+  });
+});
+
+describe("notices a channel never got", () => {
+  it("reach the Inbox, in the main process only", async () => {
+    const shell = createMockShell();
+    await registerAll(shell, createConversationMemoryPlugins());
+    shell.getInboxRegistry().finalize();
+    expect(
+      shell.getInboxRegistry().getSource("channel-notices")?.displayName,
+    ).toBe("Channel notices");
+
+    const worker = createMockShell();
+    await registerAll(worker, createConversationMemoryPlugins(), {
+      executionOnly: true,
+    });
+    worker.getInboxRegistry().finalize();
+    expect(worker.getInboxRegistry().getSource("channel-notices")).toBe(
+      undefined,
+    );
+  });
+});
+
+describe("the Memory page in Studio", () => {
+  async function studio(options: { executionOnly?: boolean } = {}): Promise<{
+    plugins: Plugin[];
+    events: string[];
+  }> {
+    const shell = createMockShell();
+    const events: string[] = [];
+    const bus = shell.getMessageBus();
+    bus.subscribe<{ id: string }, { workspaceUrl: string }>(
+      studioWorkspaceRegisterContract.name,
+      async (message) => {
+        events.push(`workspace ${message.payload.id}`);
+        return {
+          success: true,
+          data: { workspaceUrl: `/studio/workspaces/${message.payload.id}` },
+        };
+      },
+    );
+    bus.subscribe<{ workspaceId: string }>(
+      studioWorkspaceUnregisterContract.name,
+      async (message) => {
+        events.push(`unregister ${message.payload.workspaceId}`);
+        return { success: true };
+      },
+    );
+    const plugins = createConversationMemoryPlugins();
+    await registerAll(shell, plugins, options);
+    return { plugins, events };
+  }
+
+  it("is shown once the brain is ready and taken off when it shuts down", async () => {
+    const brain = await studio();
+    expect(brain.events).toEqual([]);
+
+    for (const plugin of brain.plugins) await plugin.ready?.();
+    for (const plugin of brain.plugins) await plugin.shutdown?.();
+
+    expect(brain.events).toEqual([
+      "workspace conversation-memory:memory",
+      "unregister conversation-memory:memory",
+    ]);
+  });
+
+  it("is not registered by a worker, which serves no Studio", async () => {
+    const worker = await studio({ executionOnly: true });
+
+    for (const plugin of worker.plugins) await plugin.ready?.();
+    for (const plugin of worker.plugins) await plugin.shutdown?.();
+
+    expect(worker.events).toEqual([]);
   });
 });

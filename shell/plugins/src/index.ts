@@ -418,6 +418,7 @@ export {
   type OperatorCapabilityDefinition,
   type OperatorEntityCatalogDefinition,
   type OperatorQueryReader,
+  type OperatorReading,
   type OperatorView,
   type OperatorCardBlock,
   type OperatorColumnsBlock,

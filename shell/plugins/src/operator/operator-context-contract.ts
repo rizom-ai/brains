@@ -37,6 +37,14 @@ export interface OperatorCaller {
   readonly isAnchor: boolean;
 }
 
+/**
+ * Why a workspace's data is read: for the page a person opened, or for the
+ * navigation, which counts the page's badge and lists what needs the person
+ * without anyone having opened it. A loader that remembers a visit records
+ * one only for the page.
+ */
+export type OperatorReading = "page" | "navigation";
+
 export interface OperatorQueryReader {
   /** Read the host-validated query through the exact schema declared by the workspace. */
   get<TSchema extends OperatorSchema>(schema: TSchema): z.output<TSchema>;
