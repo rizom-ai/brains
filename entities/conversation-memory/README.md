@@ -15,7 +15,7 @@ In a chat space the brain is configured for, the channel pickup turns new messag
 
 ## Memory in Studio
 
-The package registers a Studio page, Memory, under Home beside the Board, open to trusted members. It lists the decisions and insights the reader may see, newest first, those that still hold unless everything is asked for, filtered by kind and channel. An entry opens with its text, who decided or stated it, where it came from, whether it still holds, and what it replaced or was replaced by. The page remembers when each member last opened it: what was recorded since is marked New and counted beside Memory in the navigation, and stays marked while the member looks around on the same visit.
+The package registers a Studio page, Memory, under Home beside the Board, open to trusted members. It lists the decisions and insights the reader may see, newest first, those that still hold unless everything is asked for, filtered by kind and channel. An entry opens with its text, who decided or stated it, where it came from, whether it still holds, and what it replaced or was replaced by. A search answers with what holds first, best match first, then what no longer holds. The page remembers when each member last opened it: what was recorded since is marked New and counted beside Memory in the navigation, and stays marked while the member looks around on the same visit.
 
 ## Summary schema
 

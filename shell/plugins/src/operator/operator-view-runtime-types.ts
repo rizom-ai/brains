@@ -144,7 +144,15 @@ export interface RuntimeOperatorQueryControl {
   readonly options: readonly RuntimeOperatorQueryOption[];
 }
 
+export interface RuntimeOperatorQuerySearch {
+  readonly key: string;
+  readonly label: string;
+  readonly value?: string | undefined;
+  readonly placeholder?: string | undefined;
+}
+
 export interface RuntimeOperatorQueryDefinition {
+  readonly search?: RuntimeOperatorQuerySearch | undefined;
   readonly controls: readonly RuntimeOperatorQueryControl[];
   readonly pagination?:
     | {

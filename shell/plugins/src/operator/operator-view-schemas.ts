@@ -92,8 +92,17 @@ const queryControlSchema = z
     options: z.array(queryOptionSchema).max(100),
   })
   .strict();
+const querySearchSchema = z
+  .object({
+    key: queryKeySchema,
+    label: labelSchema,
+    value: z.string().max(200).optional(),
+    placeholder: labelSchema.optional(),
+  })
+  .strict();
 const queryDefinitionSchema = z
   .object({
+    search: querySearchSchema.optional(),
     controls: z.array(queryControlSchema).max(20),
     pagination: z
       .object({
@@ -111,10 +120,20 @@ function refineQueryControls(
   query: z.output<typeof queryDefinitionSchema>,
   context: OperatorIssueContext,
 ): void {
-  addDuplicateIssues(context, query.controls, (control) => control.key, {
-    label: "Query key",
-    path: ["controls", "key"],
-  });
+  const keys = addDuplicateIssues(
+    context,
+    query.controls,
+    (control) => control.key,
+    { label: "Query key", path: ["controls", "key"] },
+  );
+  // The search writes one key of the same query as the choices.
+  if (query.search && keys.has(query.search.key)) {
+    context.addIssue({
+      code: "custom",
+      message: `Query key "${query.search.key}" is duplicated`,
+      path: ["search", "key"],
+    });
+  }
 }
 
 const queryBlockSchema = queryDefinitionSchema

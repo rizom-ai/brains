@@ -47,15 +47,14 @@ Decisions and insights are two file lists in the Library, read and edited like n
 
 An entry opens on what was decided and where it came from, not on its frontmatter. Nothing waits for approval: the channel was told when each entry was picked up, and Undo was there. The mockups also draw a review step, in which each picked-up entry is kept or dismissed; it is not built.
 
-The page is a Studio workspace registered by conversation-memory (`lib/studio/memory-workspace.ts`, `section: "home"`, open to trusted members), drawn with the host's blocks as the Board is. It lists decisions and insights by date, filtered by kind, channel and standing, and an entry opens with its text, its people, where it came from, whether it still holds, and what it replaced or was replaced by. It remembers when each member last opened it, in runtime state, and marks and counts what was recorded since; the host tells a loader whether a person opened the page or the navigation is counting its badge (`reading`), and only the first is a visit.
+The page is a Studio workspace registered by conversation-memory (`lib/studio/memory-workspace.ts`, `section: "home"`, open to trusted members), drawn with the host's blocks as the Board is. It lists decisions and insights by date, filtered by kind, channel and standing, and an entry opens with its text, its people, where it came from, whether it still holds, and what it replaced or was replaced by. It remembers when each member last opened it, in runtime state, and marks and counts what was recorded since; the host tells a loader whether a person opened the page or the navigation is counting its badge (`reading`), and only the first is a visit. A search, a text field the host's query block gained for it, answers with what holds first and what no longer holds last.
 
 ### Phases
 
 Each phase is one capability with its tests, on one pull request.
 
-1. **Looking something up.** A text search control, which the host's query block does not have, and an answer that leads with what holds.
-2. **How the team got there.** The pickup stores which entries it picked up from the same stretch of conversation, and which cards it made with a decision; an entry and a search answer show that path.
-3. **When the channel was not told.** A notice that could not be posted becomes an Inbox item, cleared by posting it.
+1. **How the team got there.** The pickup stores which entries it picked up from the same stretch of conversation, and which cards it made with a decision; an entry and a search answer show that path.
+2. **When the channel was not told.** A notice that could not be posted becomes an Inbox item, cleared by posting it.
 
 ## Open questions
 

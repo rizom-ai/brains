@@ -24,6 +24,8 @@ import { headingAndText } from "../channel-pickup/own-claims";
 
 /** How many entries of each kind the page reads, newest first. */
 const KIND_LIMIT = 200;
+/** How many entries a search answers with. */
+const SEARCH_LIMIT = 50;
 
 const kindSchema = z.enum(["decision", "insight"]);
 type Kind = z.output<typeof kindSchema>;
@@ -35,11 +37,13 @@ const standingSchema = z.enum(["holds", "all"]);
  * too. An empty value is a select's "all".
  */
 const memoryQuerySchema: z.ZodObject<{
+  q: z.ZodOptional<z.ZodString>;
   kind: z.ZodOptional<z.ZodString>;
   channel: z.ZodOptional<z.ZodString>;
   standing: z.ZodOptional<z.ZodString>;
   selected: z.ZodOptional<z.ZodString>;
 }> = z.object({
+  q: z.string().optional(),
   kind: z.string().optional(),
   channel: z.string().optional(),
   standing: z.string().optional(),
@@ -76,6 +80,8 @@ const dataSchema = z.object({
   since: z.string().optional(),
   /** How much that holds was recorded since then, whatever the filters. */
   fresh: z.number(),
+  /** What a search found: how much of it holds, and how much no longer does. */
+  found: z.object({ holds: z.number(), gone: z.number() }).optional(),
   /** How many of each kind hold, whatever kind is asked for. */
   kinds: z.object({ decision: z.number(), insight: z.number() }),
   /** The channels what holds came from, by name. */
@@ -98,6 +104,9 @@ type MemoryData = z.output<typeof dataSchema>;
 type Entry = z.output<typeof entrySchema>;
 
 type Claim = DecisionEntity | InsightEntity;
+
+const claimSchema: z.ZodUnion<[typeof decisionSchema, typeof insightSchema]> =
+  z.union([decisionSchema, insightSchema]);
 
 const names = new Intl.ListFormat("en", { type: "conjunction" });
 
@@ -155,10 +164,14 @@ function related(claim: Claim): z.output<typeof relatedSchema> {
  * What the Memory page shows a reader: the decisions and insights they may
  * see, newest first, those that hold unless everything is asked for, with
  * the entry they opened and what it replaced or was replaced by. What was
- * recorded after `since` is marked and counted as new to them.
+ * recorded after `since` is marked and counted as new to them. A search
+ * answers with what holds first, best match first, then what no longer
+ * holds, so an old decision is never read as the current one.
  */
 async function loadMemory(
-  deps: { entityService: Pick<MemoryEntityService, "listEntities"> },
+  deps: {
+    entityService: Pick<MemoryEntityService, "listEntities" | "search">;
+  },
   visibilityScope: ContentVisibility,
   query: MemoryQuery,
   since: string | undefined,
@@ -183,13 +196,39 @@ async function loadMemory(
 
   const kind = kindSchema.safeParse(query.kind).data;
   const everything = standingSchema.safeParse(query.standing).data === "all";
-  const shown = (everything ? claims : holding)
-    .filter((claim) => !kind || claim.entityType === kind)
-    .filter(
-      (claim) => !query.channel || claim.metadata.channelId === query.channel,
-    )
-    .map((claim) => entryOf(claim, since))
-    .sort((a, b) => b.at.localeCompare(a.at));
+  const narrowed = (candidates: readonly Claim[]): Claim[] =>
+    candidates
+      .filter((claim) => !kind || claim.entityType === kind)
+      .filter(
+        (claim) => !query.channel || claim.metadata.channelId === query.channel,
+      );
+  const asked = query.q?.trim();
+  const matches = asked
+    ? narrowed(
+        (
+          await deps.entityService.search(
+            {
+              query: asked,
+              options: {
+                types: [DECISION_ENTITY_TYPE, INSIGHT_ENTITY_TYPE],
+                limit: SEARCH_LIMIT,
+                visibilityScope,
+              },
+            },
+            claimSchema,
+          )
+        ).map((result) => result.entity),
+      )
+    : undefined;
+  const holds = (claim: Claim): boolean => claim.metadata.status === "active";
+  const shown = matches
+    ? [
+        ...matches.filter(holds),
+        ...matches.filter((claim) => !holds(claim)),
+      ].map((claim) => entryOf(claim, since))
+    : narrowed(everything ? claims : holding)
+        .map((claim) => entryOf(claim, since))
+        .sort((a, b) => b.at.localeCompare(a.at));
 
   const channels = [
     ...holding
@@ -213,6 +252,14 @@ async function loadMemory(
     query,
     ...(since !== undefined ? { since } : {}),
     fresh: holding.filter((claim) => isFresh(claim, since)).length,
+    ...(matches
+      ? {
+          found: {
+            holds: matches.filter(holds).length,
+            gone: matches.filter((claim) => !holds(claim)).length,
+          },
+        }
+      : {}),
     kinds: {
       decision: holding.filter(
         (claim) => claim.entityType === DECISION_ENTITY_TYPE,
@@ -307,19 +354,37 @@ const memoryWorkspace = defineStudioWorkspace({
     return {
       title: "Memory",
       description: "What your channels decided and found out.",
-      ...(data.fresh > 0 && data.since
+      ...(data.found && data.found.holds + data.found.gone > 0
         ? {
             status: {
-              label: `${data.fresh} new`,
-              detail: `since you were here on ${formatShortDate(data.since)}`,
-              tone: "warn" as const,
+              label: `${data.found.holds} ${data.found.holds === 1 ? "holds" : "hold"}`,
+              ...(data.found.gone > 0
+                ? {
+                    detail: `and ${data.found.gone} no longer ${data.found.gone === 1 ? "does" : "do"}`,
+                  }
+                : {}),
+              tone: "neutral" as const,
             },
           }
-        : {}),
+        : !data.found && data.fresh > 0 && data.since
+          ? {
+              status: {
+                label: `${data.fresh} new`,
+                detail: `since you were here on ${formatShortDate(data.since)}`,
+                tone: "warn" as const,
+              },
+            }
+          : {}),
       blocks: [
         {
           type: "query",
           id: "memory-filters",
+          search: {
+            key: "q",
+            label: "Search",
+            ...(data.query.q ? { value: data.query.q } : {}),
+            placeholder: "What did we decide about…",
+          },
           controls: [
             {
               key: "kind",
@@ -346,16 +411,23 @@ const memoryWorkspace = defineStudioWorkspace({
               allLabel: "All channels",
               options: data.channels,
             },
-            {
-              key: "standing",
-              label: "Standing",
-              value:
-                standingSchema.safeParse(data.query.standing).data ?? "holds",
-              options: [
-                { value: "holds", label: "Still holds" },
-                { value: "all", label: "Everything" },
-              ],
-            },
+            // A search answers with what holds and what no longer does, so it
+            // offers no choice between them.
+            ...(data.query.q?.trim()
+              ? []
+              : [
+                  {
+                    key: "standing",
+                    label: "Standing",
+                    value:
+                      standingSchema.safeParse(data.query.standing).data ??
+                      "holds",
+                    options: [
+                      { value: "holds", label: "Still holds" },
+                      { value: "all", label: "Everything" },
+                    ],
+                  },
+                ]),
           ],
         },
         {
@@ -367,8 +439,9 @@ const memoryWorkspace = defineStudioWorkspace({
             type: "list",
             id: "memory-list",
             presentation: "editorial",
-            empty:
-              "Nothing here yet. Decisions and insights appear as your channels reach them.",
+            empty: data.query.q?.trim()
+              ? `Nothing was decided or found about “${data.query.q.trim()}”.`
+              : "Nothing here yet. Decisions and insights appear as your channels reach them.",
             items: data.entries.map((entry) => {
               const description = firstSentence(entry.text);
               return {
@@ -510,7 +583,10 @@ export const MEMORY_WORKSPACE_ID = "conversation-memory:memory";
 export async function registerMemoryWorkspace(
   runtime: Pick<ServiceRuntime, "studio" | "classRuntimeState">,
   context: {
-    readonly entityService: Pick<MemoryEntityService, "listEntities">;
+    readonly entityService: Pick<
+      MemoryEntityService,
+      "listEntities" | "search"
+    >;
   },
   options: { now?: () => Date } = {},
 ): Promise<string | undefined> {

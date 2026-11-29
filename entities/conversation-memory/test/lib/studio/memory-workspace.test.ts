@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "bun:test";
+import { beforeEach, describe, expect, it, spyOn } from "bun:test";
 import type {
   StudioWorkspaceActor,
   StudioWorkspaceRegistration,
@@ -71,9 +71,21 @@ const controlSchema = z.looseObject({
 const pageSchema = z.object({
   view: z.looseObject({
     title: z.string(),
+    status: z
+      .object({ label: z.string(), detail: z.string().optional() })
+      .loose()
+      .optional(),
     blocks: z.tuple([
       z.looseObject({
         type: z.literal("query"),
+        search: z
+          .object({
+            key: z.string(),
+            label: z.string(),
+            value: z.string().optional(),
+            placeholder: z.string().optional(),
+          })
+          .optional(),
         controls: z.array(controlSchema),
       }),
       z.looseObject({
@@ -122,6 +134,8 @@ describe("the Memory page", () => {
   /** The page as Studio asks for it, with the query in its URL. */
   async function page(query: Record<string, string> = {}): Promise<{
     filters: z.output<typeof controlSchema>[];
+    search: z.output<typeof pageSchema>["view"]["blocks"][0]["search"];
+    status: string | undefined;
     items: z.output<typeof itemSchema>[];
     empty: string;
     open: z.output<typeof pageSchema>["view"]["blocks"][1]["open"];
@@ -133,6 +147,10 @@ describe("the Memory page", () => {
     const [filters, detail] = view.blocks;
     return {
       filters: filters.controls,
+      search: filters.search,
+      status: view.status
+        ? [view.status.label, view.status.detail].filter(Boolean).join(" ")
+        : undefined,
       items: detail.master.items,
       empty: detail.master.empty,
       open: detail.open,
@@ -380,6 +398,131 @@ describe("the Memory page", () => {
           ],
         },
       ]);
+    });
+  });
+
+  describe("looking something up", () => {
+    beforeEach(async () => {
+      await stored({
+        id: "drop-the-field",
+        entityType: "decision",
+        title: "Drop the company field",
+        text: "Freelancers have no company name to give.",
+        metadata: {
+          ...PRODUCT,
+          timeRange: at("2026-11-24"),
+          status: "superseded",
+          supersededBy: "keep-the-field",
+        },
+      });
+      await stored({
+        id: "keep-the-field",
+        entityType: "decision",
+        title: "Keep the company field",
+        text: "Invoicing needs the company name.",
+        metadata: { ...PRODUCT, timeRange: at("2026-11-28"), status: "active" },
+      });
+      await stored({
+        id: "mail-server",
+        entityType: "insight",
+        title: "The mail server dropped the sign-ups",
+        text: "Confirmation mails bounced all week.",
+        metadata: { ...OPS, timeRange: at("2026-11-27"), status: "active" },
+      });
+    });
+
+    /** What the brain's search finds, best match first. */
+    async function finding(
+      ...ids: string[]
+    ): Promise<ReturnType<typeof spyOn>> {
+      const service = harness.getEntityService();
+      const everything = [
+        ...(await service.listEntities({
+          entityType: "decision",
+          options: { filter: { visibilityScope: "restricted" } },
+        })),
+        ...(await service.listEntities({
+          entityType: "insight",
+          options: { filter: { visibilityScope: "restricted" } },
+        })),
+      ];
+      return spyOn(service, "search").mockResolvedValue(
+        ids.flatMap((id, index) => {
+          const entity = everything.find((candidate) => candidate.id === id);
+          return entity ? [{ entity, score: 1 - index / 10, excerpt: "" }] : [];
+        }),
+      );
+    }
+
+    it("offers a search for what was decided or found", async () => {
+      expect((await page()).search).toEqual({
+        key: "q",
+        label: "Search",
+        placeholder: "What did we decide about…",
+      });
+      expect((await page({ q: "company field" })).search?.value).toBe(
+        "company field",
+      );
+    });
+
+    it("answers with what holds first, then what no longer holds", async () => {
+      const search = await finding(
+        "drop-the-field",
+        "mail-server",
+        "keep-the-field",
+      );
+
+      const answer = await page({ q: "company field" });
+
+      expect(search).toHaveBeenCalledWith(
+        {
+          query: "company field",
+          options: {
+            types: ["decision", "insight"],
+            limit: 50,
+            visibilityScope: "shared",
+          },
+        },
+        expect.anything(),
+      );
+      expect(answer.items.map((item) => item.id)).toEqual([
+        "mail-server",
+        "keep-the-field",
+        "drop-the-field",
+      ]);
+      expect(answer.items.at(-1)?.badges).toEqual([
+        { label: "Decision", tone: "warn" },
+        { label: "Overturned", tone: "neutral" },
+      ]);
+      expect(answer.status).toBe("2 hold and 1 no longer does");
+      // It shows both, so it offers no choice between them.
+      expect(answer.filters.map((filter) => filter.key)).toEqual([
+        "kind",
+        "channel",
+      ]);
+    });
+
+    it("keeps the kind and channel a search is narrowed to", async () => {
+      await finding("drop-the-field", "mail-server", "keep-the-field");
+
+      expect(await ids({ q: "sign-ups", kind: "insight" })).toEqual([
+        "mail-server",
+      ]);
+      expect(
+        await ids({ q: "sign-ups", channel: "discord:guild:product" }),
+      ).toEqual(["keep-the-field", "drop-the-field"]);
+    });
+
+    it("says so when nothing was decided or found about it", async () => {
+      await finding();
+
+      const answer = await page({ q: "holiday rota" });
+
+      expect(answer.items).toEqual([]);
+      expect(answer.empty).toBe(
+        "Nothing was decided or found about “holiday rota”.",
+      );
+      expect(answer.status).toBeUndefined();
     });
   });
 

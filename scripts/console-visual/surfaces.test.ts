@@ -112,6 +112,11 @@ describe("planSurface", () => {
       workspaceQuery: "&selected=keep-the-company-field",
       remembering: true,
     });
+    // After a search, so what holds is captured ahead of what no longer does.
+    expect(planSurface("studio-memory-search", undefined)).toMatchObject({
+      workspaceQuery: "&q=company+field",
+      remembering: true,
+    });
     expect(planSurface("studio-board", undefined).remembering).toBe(false);
   });
 

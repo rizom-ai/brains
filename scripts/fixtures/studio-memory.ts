@@ -137,6 +137,22 @@ export async function createMemoryFixture(): Promise<
       },
     });
   }
+  // The fixture brain has no index: a search finds the entries about the
+  // company field, the overturned decision as the best match.
+  const found = (
+    await Promise.all(
+      ["drop-the-company-field", "keep-the-company-field"].map((id) =>
+        entityService.getEntity({
+          entityType: "decision",
+          id,
+          visibilityScope: "restricted",
+        }),
+      ),
+    )
+  ).flatMap((entity, index) =>
+    entity ? [{ entity, score: 1 - index / 10, excerpt: "" }] : [],
+  );
+  Object.assign(entityService, { search: async () => found });
   const context = createServicePluginContext(shell, "conversation-memory");
   let registration: StudioWorkspaceRegistration | undefined;
   let clock = LAST_VISIT;
