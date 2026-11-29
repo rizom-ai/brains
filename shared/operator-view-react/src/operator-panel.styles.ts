@@ -28,9 +28,16 @@ export const panelStyles: Record<
     containerType: "inline-size",
   },
   tight: {
-    padding: { default: "14px 18px 16px", "@media (max-width: 640px)": 12 },
+    // On a phone every card insets its content alike.
+    padding: { default: "14px 18px 16px", "@media (max-width: 640px)": 14 },
   },
-  flushBottom: { padding: "16px 18px 0", overflow: "hidden" },
+  flushBottom: {
+    padding: {
+      default: "16px 18px 0",
+      "@media (max-width: 640px)": "14px 14px 0",
+    },
+    overflow: "hidden",
+  },
   fullWidth: { gridColumn: "1 / -1" },
   neutralWash: {
     backgroundImage:
@@ -52,7 +59,8 @@ export const panelStyles: Record<
     marginBottom: { default: 12, "@media (max-width: 640px)": 10 },
   },
   title: {
-    minWidth: 0,
+    flexShrink: 0,
+    whiteSpace: "nowrap",
     fontFamily: "var(--console-mono)",
     fontSize: 10.5,
     fontWeight: 500,
@@ -62,8 +70,11 @@ export const panelStyles: Record<
   },
   source: {
     minWidth: 0,
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
     fontFamily: "var(--console-mono)",
-    fontSize: { default: 10, "@media (max-width: 640px)": 8.5 },
+    fontSize: 10,
     letterSpacing: "0.04em",
     color: "var(--console-text-faint)",
   },

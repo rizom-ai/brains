@@ -261,7 +261,8 @@ exports[`renderDashboardPageHtml renders the anonymous card without restricted-a
   --console-text: var(--color-text);
   --console-text-dim: var(--color-text-muted);
   --console-text-muted: var(--color-text-light);
-  --console-text-faint: var(--color-border);
+  /* Text, not a rule: readable, as the muted text is. */
+  --console-text-faint: var(--color-text-light);
   --console-accent: var(--color-accent);
   --console-secondary: var(--color-secondary);
   --console-ok: var(--color-success);
@@ -289,7 +290,8 @@ exports[`renderDashboardPageHtml renders the anonymous card without restricted-a
   --console-text: var(--color-text);
   --console-text-dim: var(--color-text-muted);
   --console-text-muted: var(--color-text-light);
-  --console-text-faint: var(--color-border);
+  /* Text, not a rule: readable, as the muted text is. */
+  --console-text-faint: var(--color-text-light);
   --console-accent: var(--color-accent);
   --console-secondary: var(--color-secondary);
   --console-ok: var(--color-success);
@@ -671,22 +673,26 @@ html {
 .x1sjuclm:not(#\\#){padding:clamp(24px,4vw,48px) 0 60px}
 .x10e8r38:is([data-matrix-cell] li:last-child):not(#\\#){padding:14px 0 4px}
 .x1xukwvs:is([data-matrix-cell] li):not(#\\#){padding:14px 0}
+@media (max-width: 720px){.x1ylu0n6.x1ylu0n6:not(#\\#){inset:12px 14px auto}}
+@media (max-width: 640px){.xhfrcb4.xhfrcb4:not(#\\#){margin:0 -14px}}
 @media (max-width: 720px){.x1yemgb7.x1yemgb7:not(#\\#){margin:0}}
 @media (max-width: 640px){.x1xnq73d.x1xnq73d:not(#\\#){padding:0 10px}}
 @media (max-width: 720px){.xe3jge6.xe3jge6:not(#\\#){padding:0 10px}}
 @media (max-width: 640px){.x1bf66pj.x1bf66pj:not(#\\#){padding:0}}
 @media (max-width: 900px){.xb1114b.xb1114b:not(#\\#){padding:0}}
-@media (max-width: 640px){.xfc0hut.xfc0hut:not(#\\#){padding:12px 0 40px}}
-@media (max-width: 640px){.xg8tid0.xg8tid0:not(#\\#){padding:12px 14px 0}}
-@media (max-width: 640px){.x10erhnk.x10erhnk:not(#\\#){padding:12px}}
+@media (max-width: 720px){.xga62wz.xga62wz:not(#\\#){padding:10px 10px}}
+@media (max-width: 640px){.xt2c793.xt2c793:not(#\\#){padding:12px 14px 14px}}
+@media (max-width: 640px){.x15jgdp2.x15jgdp2:not(#\\#){padding:12px 16px 0}}
 @media (min-width: 641px){.x1ffza42.x1ffza42:not(#\\#){padding:12px}}
-@media (max-width: 640px){.x1pnj9ld.x1pnj9ld:not(#\\#){padding:14px 14px 30px}}
+@media (max-width: 640px){.xk35see.xk35see:not(#\\#){padding:14px 14px 0}}
+@media (max-width: 640px){.x10rxooz.x10rxooz:not(#\\#){padding:14px 16px calc(24px + env(safe-area-inset-bottom))}}
 @media (max-width: 640px){.xqqny65.xqqny65:not(#\\#){padding:14px}}
-@media (max-width: 640px){.x11h1smq.x11h1smq:not(#\\#){padding:18px 14px 0}}
+@media (max-width: 640px){.xv6hiwc.xv6hiwc:not(#\\#){padding:16px}}
+@media (max-width: 640px){.x1u696hd.x1u696hd:not(#\\#){padding:18px 16px 0}}
 @media (max-width: 640px){.xwn745a.xwn745a:not(#\\#){padding:18px}}
 @media (max-width: 900px){.x1cb063g.x1cb063g:not(#\\#){padding:20px 18px 28px}}
 @media (max-width: 640px){.x1ab9136.x1ab9136:not(#\\#){padding:8px 2px 10px}}
-@media (max-width: 640px){.xrutqb.xrutqb:not(#\\#){padding:max(4px,env(safe-area-inset-top)) 12px 4px}}
+@media (max-width: 640px){.x1kclkpy.x1kclkpy:not(#\\#){padding:max(4px,env(safe-area-inset-top)) 16px 4px}}
 @media (min-width: 641px){.x17vqpdp.x17vqpdp:is([data-operator-action-popover] *):not(#\\#){padding:16px}}
 .xqbhmck:not(#\\#):not(#\\#){background-position:calc(100% - 15px) calc(50% - 2px),calc(100% - 10px) calc(50% - 2px)}
 .x2xzz1h:not(#\\#):not(#\\#){border-color:color-mix(in srgb,currentColor 24%,transparent)}
@@ -799,6 +805,7 @@ html {
 .x17qtykl:not(#\\#):not(#\\#){padding-inline:20px}
 .x1q4txso:not(#\\#):not(#\\#){padding-inline:9px}
 .x1ku5rj1:not(#\\#):not(#\\#){place-items:center}
+.xexsw6k:not(#\\#):not(#\\#){scroll-snap-type:none}
 .x1hl2dhg:not(#\\#):not(#\\#){text-decoration:none}
 .x5gjymy:not(#\\#):not(#\\#){transition:background-color .12s ease,border-color .12s ease,color .12s ease,opacity .12s ease,transform .12s ease}
 .x1oagamk:not(#\\#):not(#\\#){transition:background-color .12s ease,border-color .12s ease}
@@ -855,6 +862,7 @@ html {
 @media (min-width: 420.01px) and (max-width: 720px){.xbzj6x0.xbzj6x0:not(#\\#):not(#\\#){grid-column:2}}
 @media (max-width: 720px){.x9zojqa.x9zojqa:not(#\\#):not(#\\#){grid-row:2}}
 @media (max-width: 640px){.xn3xmfv.xn3xmfv:not(#\\#):not(#\\#){padding-inline:16px}}
+@media (max-width: 720px){.x1qihdmq.x1qihdmq:not(#\\#):not(#\\#){scroll-snap-type:x mandatory}}
 @media (prefers-reduced-motion: reduce){.x9kvfbb.x9kvfbb:not(#\\#):not(#\\#){transition:none}}
 @media (min-width: 641px){.x8wqbq1.x8wqbq1:is([data-operator-action-popover] *):not(#\\#):not(#\\#){border-color:var(--console-rule-strong)}}
 @media (min-width: 641px){.x1ga0ivm.x1ga0ivm:is([data-operator-action-popover] *):not(#\\#):not(#\\#){border-radius:9px}}
@@ -1200,6 +1208,7 @@ html {
 .x1n2onr6:not(#\\#):not(#\\#):not(#\\#){position:relative}
 .x1uhb9sk:not(#\\#):not(#\\#):not(#\\#){position:static}
 .x288g5:not(#\\#):not(#\\#):not(#\\#){resize:vertical}
+.x1q22t7g:not(#\\#):not(#\\#):not(#\\#){scroll-snap-align:none}
 .xosa0jh:not(#\\#):not(#\\#):not(#\\#){scrollbar-width:auto}
 .x1rohswg:not(#\\#):not(#\\#):not(#\\#){scrollbar-width:none}
 .xnq1ati:not(#\\#):not(#\\#):not(#\\#){stroke-dasharray:1}
@@ -1432,7 +1441,6 @@ html {
 @media (max-width: 640px){.x1kth5g4.x1kth5g4:not(#\\#):not(#\\#):not(#\\#){font-size:25px}}
 @media (max-width: 900px){.x1mg0i68.x1mg0i68:not(#\\#):not(#\\#):not(#\\#){font-size:27px}}
 @media (max-width: 720px){.x1ogbdcq.x1ogbdcq:not(#\\#):not(#\\#):not(#\\#){font-size:6.5px}}
-@media (max-width: 640px){.xbewnxd.xbewnxd:not(#\\#):not(#\\#):not(#\\#){font-size:8.5px}}
 @media (max-width: 640px){.x155ir8z.x155ir8z:not(#\\#):not(#\\#):not(#\\#){font-size:9px}}
 @media (max-width: 640px){.x1i2bv8g.x1i2bv8g:not(#\\#):not(#\\#):not(#\\#){font-size:clamp(27px,8.5vw,36px)}}
 @media (max-width: 640px){.x5z33oq.x5z33oq:not(#\\#):not(#\\#):not(#\\#){grid-template-columns:1fr 1fr}}
@@ -1450,6 +1458,7 @@ html {
 @media (max-width: 640px){.x1s9bmkn.x1s9bmkn:not(#\\#):not(#\\#):not(#\\#){justify-content:space-between}}
 @media (max-width: 640px){.x13bdqmg.x13bdqmg:not(#\\#):not(#\\#):not(#\\#){line-height:1.03}}
 @media (max-width: 720px){.x1u6zlfl.x1u6zlfl:not(#\\#):not(#\\#):not(#\\#){line-height:1.4}}
+@media (max-width: 640px){.x1kgx2uh.x1kgx2uh:not(#\\#):not(#\\#):not(#\\#){mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent)}}
 @media (prefers-reduced-motion: reduce){.x16dpw5u.x16dpw5u:not(#\\#):not(#\\#):not(#\\#){opacity:1}}
 @media (max-width: 640px){.x1iqbltf.x1iqbltf:not(#\\#):not(#\\#):not(#\\#){order:3}}
 @media (max-width: 640px){.x3y8eqj.x3y8eqj:not(#\\#):not(#\\#):not(#\\#){overscroll-behavior-inline:auto}}
@@ -1458,12 +1467,11 @@ html {
 @media (max-width: 640px){.x1nck5sx.x1nck5sx:not(#\\#):not(#\\#):not(#\\#){position:absolute}}
 @media (max-width: 720px){.xget08e.xget08e:not(#\\#):not(#\\#):not(#\\#){position:absolute}}
 @media (min-width: 641px){.x14c6fbn.x14c6fbn:not(#\\#):not(#\\#):not(#\\#){position:static}}
+@media (max-width: 720px){.xfp4zri.xfp4zri:not(#\\#):not(#\\#):not(#\\#){scroll-snap-align:center}}
 @media (max-width: 640px){.x1668a04.x1668a04:not(#\\#):not(#\\#):not(#\\#){scrollbar-width:auto}}
 @media (max-width: 900px){.xsbd0l1.xsbd0l1:not(#\\#):not(#\\#):not(#\\#){scrollbar-width:none}}
 @media (prefers-reduced-motion: reduce){.x1nwy2jz.x1nwy2jz:not(#\\#):not(#\\#):not(#\\#){stroke-dashoffset:0}}
 @media (max-width: 640px){.x1mji7za.x1mji7za:not(#\\#):not(#\\#):not(#\\#){transform:none}}
-@media (max-width: 720px){.x1d7nh58.x1d7nh58:not(#\\#):not(#\\#):not(#\\#){transform:translateX(-15%)}}
-@media (max-width: 720px){.x22pbl2.x22pbl2:not(#\\#):not(#\\#):not(#\\#){transform:translateX(-18%)}}
 @media (prefers-reduced-motion: reduce){.x12w9bfk.x12w9bfk:not(#\\#):not(#\\#):not(#\\#){transition-duration:0s}}
 @media (prefers-reduced-motion: reduce){.x4wkmsb.x4wkmsb:not(#\\#):not(#\\#):not(#\\#){transition-property:none}}
 @media (max-width: 640px){.x1i1s3md.x1i1s3md:not(#\\#):not(#\\#):not(#\\#){white-space:normal}}
@@ -1760,8 +1768,10 @@ html {
 @media (max-width: 640px){.x126n28w.x126n28w:not(#\\#):not(#\\#):not(#\\#):not(#\\#){min-height:var(--console-touch)}}
 @media (max-width: 640px){.x1wkdlc4.x1wkdlc4:not(#\\#):not(#\\#):not(#\\#):not(#\\#){min-width:44px}}
 @media (max-width: 640px){.x160ygfx.x160ygfx:not(#\\#):not(#\\#):not(#\\#):not(#\\#){min-width:var(--console-touch)}}
+@media (max-width: 720px){.xtrsdaw.xtrsdaw:not(#\\#):not(#\\#):not(#\\#):not(#\\#){overflow-x:auto}}
 @media (max-width: 900px){.xm9l3w6.xm9l3w6:not(#\\#):not(#\\#):not(#\\#):not(#\\#){overflow-x:auto}}
 @media (max-width: 640px){.xdayf2q.xdayf2q:not(#\\#):not(#\\#):not(#\\#):not(#\\#){overflow-x:visible}}
+@media (max-width: 720px){.x119uwrm.x119uwrm:not(#\\#):not(#\\#):not(#\\#):not(#\\#){overflow-y:hidden}}
 @media (max-width: 640px){.x1yy75ev.x1yy75ev:not(#\\#):not(#\\#):not(#\\#):not(#\\#){padding-bottom:0}}
 @media (max-width: 640px){.xu4eg61.xu4eg61:not(#\\#):not(#\\#):not(#\\#):not(#\\#){padding-bottom:10px}}
 @media (max-width: 640px){.x1ckun3f.x1ckun3f:not(#\\#):not(#\\#):not(#\\#):not(#\\#){padding-bottom:8px}}
@@ -1772,13 +1782,14 @@ html {
 @media (max-width: 640px){.x33yvzk.x33yvzk:not(#\\#):not(#\\#):not(#\\#):not(#\\#){padding-right:0}}
 @media (max-width: 720px){.x1jt3kna.x1jt3kna:not(#\\#):not(#\\#):not(#\\#):not(#\\#){padding-right:11px}}
 @media (max-width: 640px){.x2egep.x2egep:not(#\\#):not(#\\#):not(#\\#):not(#\\#){padding-top:10px}}
+@media (max-width: 720px){.x116fg1i.x116fg1i:not(#\\#):not(#\\#):not(#\\#):not(#\\#){padding-top:34px}}
 @media (max-width: 640px){.xugsc6q.xugsc6q:not(#\\#):not(#\\#):not(#\\#):not(#\\#){padding-top:var(--operator-sections-padding-top,24px)}}
 @media (max-width: 640px){.xz59zry.xz59zry:not(#\\#):not(#\\#):not(#\\#):not(#\\#){top:4px}}
 @media (max-width: 640px){.xl7365u.xl7365u:not(#\\#):not(#\\#):not(#\\#):not(#\\#){top:auto}}
 @media (max-width: 640px){.x1dbdljh.x1dbdljh:not(#\\#):not(#\\#):not(#\\#):not(#\\#){width:100%}}
-@media (max-width: 720px){.x1w3b8m9.x1w3b8m9:not(#\\#):not(#\\#):not(#\\#):not(#\\#){width:140%}}
-@media (max-width: 720px){.xn7okfr.xn7okfr:not(#\\#):not(#\\#):not(#\\#):not(#\\#){width:155%}}
+@media (max-width: 640px){.xwq8cf5.xwq8cf5:not(#\\#):not(#\\#):not(#\\#):not(#\\#){width:100vw}}
 @media (max-width: 720px){.x1dtpofi.x1dtpofi:not(#\\#):not(#\\#):not(#\\#):not(#\\#){width:1px}}
+@media (max-width: 720px){.xxb82z2.xxb82z2:not(#\\#):not(#\\#):not(#\\#):not(#\\#){width:200%}}
 @media (max-width: 640px){.xjjy2jw.xjjy2jw:not(#\\#):not(#\\#):not(#\\#):not(#\\#){width:26px}}
 @media (max-width: 640px){.xzy26m8.xzy26m8:not(#\\#):not(#\\#):not(#\\#):not(#\\#){width:44px}}
 @media (max-width: 420px){.xbfdvwu.xbfdvwu:not(#\\#):not(#\\#):not(#\\#):not(#\\#){width:54px}}
@@ -1815,6 +1826,7 @@ html {
 .xeqdbg4:not(#\\#):not(#\\#):not(#\\#):not(#\\#):not(#\\#):not(#\\#)::-webkit-progress-value{border-radius:999px}
 .x1fo1fc9:not(#\\#):not(#\\#):not(#\\#):not(#\\#):not(#\\#):not(#\\#)::before{border-style:solid}
 .xz8fyzm:not(#\\#):not(#\\#):not(#\\#):not(#\\#):not(#\\#):not(#\\#)::before{border-width:1px}
+.xpj7erv:not(#\\#):not(#\\#):not(#\\#):not(#\\#):not(#\\#):not(#\\#)::after{flex:0 0 16px}
 .xl5i350:not(#\\#):not(#\\#):not(#\\#):not(#\\#):not(#\\#):not(#\\#)::before{flex:1}
 .x15h7rrt:not(#\\#):not(#\\#):not(#\\#):not(#\\#):not(#\\#):not(#\\#):not(#\\#)::before{background-color:currentColor}
 .x1h2yhso:not(#\\#):not(#\\#):not(#\\#):not(#\\#):not(#\\#):not(#\\#):not(#\\#)::-webkit-progress-value{background-color:var(--console-accent)}
@@ -1911,7 +1923,7 @@ html {
                 ],
                 [
                   "class",
-                  "public-header x1n2onr6 xzkaem6 x78zum5 xcr9lap x6s0dn4 x1qughib x1665zp3 x1yel030 xso031l x1q0q8m5 xna4lh4 x1xlsm2u xdnb5l2 xrutqb xd9d3ul",
+                  "public-header x1n2onr6 xzkaem6 x78zum5 xcr9lap x6s0dn4 x1qughib x1665zp3 x1yel030 xso031l x1q0q8m5 xna4lh4 x1xlsm2u xdnb5l2 x1kclkpy xd9d3ul",
                 ],
               ],
               "children": [
@@ -2063,7 +2075,7 @@ html {
               "attributes": [
                 [
                   "class",
-                  "console x1n2onr6 x1vjfegm xh8yej3 x19bbpc0 x1sjuclm xfc0hut",
+                  "console x1n2onr6 x1vjfegm xh8yej3 x19bbpc0 x1sjuclm x1bf66pj",
                 ],
                 [
                   "data-component",
@@ -2075,7 +2087,7 @@ html {
                   "attributes": [
                     [
                       "class",
-                      "frame x10fmqn2 xgqnoi5 x19bbpc0 x1dd94t5 x178xt8z xso031l x1y0btm7 x8tuc8h xe0pwq x171z6dy xs1s249 x13ymtvt x1q4ynmn x17i0p7j xb3r6kr xkv9d8c x13hqkim xlc8tcj x1vbiuae",
+                      "frame x10fmqn2 xwq8cf5 xgqnoi5 x19bbpc0 x1dd94t5 x178xt8z xso031l x1y0btm7 x8tuc8h xe0pwq x171z6dy xs1s249 x13ymtvt x1q4ynmn x17i0p7j xb3r6kr xkv9d8c x13hqkim xlc8tcj x1vbiuae",
                     ],
                     [
                       "data-ui-tabs",
@@ -2095,7 +2107,7 @@ html {
                       "attributes": [
                         [
                           "class",
-                          "masthead x78zum5 xeuugli xuk3077 x1665zp3 xjpj6cu xvabu7y x13osz58 xp7j7s0 x1dbyxhg x11h1smq",
+                          "masthead x78zum5 xeuugli xuk3077 x1665zp3 xjpj6cu xvabu7y x13osz58 xp7j7s0 x1dbyxhg x1u696hd",
                         ],
                       ],
                       "children": [
@@ -2146,7 +2158,7 @@ html {
                         ],
                         [
                           "class",
-                          "dashboard-tabs x78zum5 xeuugli xuk3077 x195vfkc x6vc9w5 xg8tid0 xso031l x1q0q8m5 xna4lh4 xxsmavh xm9l3w6 xbfx0k3 xsbd0l1 xfk6m8",
+                          "dashboard-tabs x78zum5 xeuugli xuk3077 x195vfkc x6vc9w5 x15jgdp2 x1kgx2uh x1s928wv xpj7erv xso031l x1q0q8m5 xna4lh4 xxsmavh xm9l3w6 xbfx0k3 xsbd0l1 xfk6m8",
                         ],
                         [
                           "role",
@@ -2375,7 +2387,7 @@ html {
                       "attributes": [
                         [
                           "class",
-                          "canvas xor4a8r xqqny65",
+                          "canvas xor4a8r xv6hiwc",
                         ],
                       ],
                       "children": [
@@ -2443,7 +2455,7 @@ html {
                                               "attributes": [
                                                 [
                                                   "class",
-                                                  "xeuugli xa9opjo x1s31vzs xk50ysn xa7ig63 xtvhhri x1ar3pfp",
+                                                  "x2lah0s xuxw1ft xa9opjo x1s31vzs xk50ysn xa7ig63 xtvhhri x1ar3pfp",
                                                 ],
                                               ],
                                               "children": [
@@ -2460,7 +2472,7 @@ html {
                                               "attributes": [
                                                 [
                                                   "class",
-                                                  "xeuugli xa9opjo x1k6wstc xbewnxd x1vyo3qp x1v3krkk",
+                                                  "xeuugli xb3r6kr xlyipyv xuxw1ft xa9opjo x1k6wstc x1vyo3qp x1v3krkk",
                                                 ],
                                               ],
                                               "children": [
@@ -2575,7 +2587,7 @@ html {
                                               "attributes": [
                                                 [
                                                   "class",
-                                                  "xeuugli xa9opjo x1s31vzs xk50ysn xa7ig63 xtvhhri x1ar3pfp",
+                                                  "x2lah0s xuxw1ft xa9opjo x1s31vzs xk50ysn xa7ig63 xtvhhri x1ar3pfp",
                                                 ],
                                               ],
                                               "children": [
@@ -2635,7 +2647,7 @@ html {
                                               "attributes": [
                                                 [
                                                   "class",
-                                                  "xeuugli xa9opjo x1s31vzs xk50ysn xa7ig63 xtvhhri x1ar3pfp",
+                                                  "x2lah0s xuxw1ft xa9opjo x1s31vzs xk50ysn xa7ig63 xtvhhri x1ar3pfp",
                                                 ],
                                               ],
                                               "children": [
@@ -2652,7 +2664,7 @@ html {
                                               "attributes": [
                                                 [
                                                   "class",
-                                                  "xeuugli xa9opjo x1k6wstc xbewnxd x1vyo3qp x1v3krkk",
+                                                  "xeuugli xb3r6kr xlyipyv xuxw1ft xa9opjo x1k6wstc x1vyo3qp x1v3krkk",
                                                 ],
                                               ],
                                               "children": [
@@ -2712,7 +2724,7 @@ html {
                                               "attributes": [
                                                 [
                                                   "class",
-                                                  "xeuugli xa9opjo x1s31vzs xk50ysn xa7ig63 xtvhhri x1ar3pfp",
+                                                  "x2lah0s xuxw1ft xa9opjo x1s31vzs xk50ysn xa7ig63 xtvhhri x1ar3pfp",
                                                 ],
                                               ],
                                               "children": [
@@ -2729,7 +2741,7 @@ html {
                                               "attributes": [
                                                 [
                                                   "class",
-                                                  "xeuugli xa9opjo x1k6wstc xbewnxd x1vyo3qp x1v3krkk",
+                                                  "xeuugli xb3r6kr xlyipyv xuxw1ft xa9opjo x1k6wstc x1vyo3qp x1v3krkk",
                                                 ],
                                               ],
                                               "children": [
@@ -2845,7 +2857,7 @@ html {
                                   "attributes": [
                                     [
                                       "class",
-                                      "card map-card x18s3upu xmkeg23 x1y0btm7 x8tuc8h x1q4ynmn x1olvxk8 x1n2onr6 xeuugli x193iq5w xj0a0fe xdy16ns x12h1iku xng7wty x10erhnk",
+                                      "card map-card x18s3upu xmkeg23 x1y0btm7 x8tuc8h x1q4ynmn x1olvxk8 x1n2onr6 xeuugli x193iq5w xj0a0fe xdy16ns x12h1iku xng7wty xqqny65",
                                     ],
                                   ],
                                   "children": [
@@ -2861,7 +2873,7 @@ html {
                                           "attributes": [
                                             [
                                               "class",
-                                              "xeuugli xa9opjo x1s31vzs xk50ysn xa7ig63 xtvhhri x1ar3pfp",
+                                              "x2lah0s xuxw1ft xa9opjo x1s31vzs xk50ysn xa7ig63 xtvhhri x1ar3pfp",
                                             ],
                                           ],
                                           "children": [
@@ -2878,7 +2890,7 @@ html {
                                           "attributes": [
                                             [
                                               "class",
-                                              "xeuugli xa9opjo x1k6wstc xbewnxd x1vyo3qp x1v3krkk",
+                                              "xeuugli xb3r6kr xlyipyv xuxw1ft xa9opjo x1k6wstc x1vyo3qp x1v3krkk",
                                             ],
                                           ],
                                           "children": [
@@ -2916,7 +2928,7 @@ html {
                                           "attributes": [
                                             [
                                               "class",
-                                              "x78zum5 x3ieub6 xeuugli x1ghz6dp x5b5r1n xe3jge6 xs1s249 x32b0ac x3a9l4s xj0a0fe",
+                                              "x78zum5 x3ieub6 xeuugli x1ghz6dp x5b5r1n xga62wz xs1s249 x32b0ac x3a9l4s xj0a0fe",
                                             ],
                                           ],
                                           "children": [
@@ -2976,7 +2988,7 @@ html {
                                           "attributes": [
                                             [
                                               "class",
-                                              "x78zum5 x3ieub6 xeuugli x1ghz6dp x5b5r1n xe3jge6 xs1s249 x32b0ac x3a9l4s xj0a0fe",
+                                              "x78zum5 x3ieub6 xeuugli x1ghz6dp x5b5r1n xga62wz xs1s249 x32b0ac x3a9l4s xj0a0fe",
                                             ],
                                           ],
                                           "children": [
@@ -3036,7 +3048,7 @@ html {
                                           "attributes": [
                                             [
                                               "class",
-                                              "x78zum5 x3ieub6 xeuugli x1ghz6dp x5b5r1n xe3jge6 xs1s249 x32b0ac x3a9l4s xj0a0fe",
+                                              "x78zum5 x3ieub6 xeuugli x1ghz6dp x5b5r1n xga62wz xs1s249 x32b0ac x3a9l4s xj0a0fe",
                                             ],
                                           ],
                                           "children": [
@@ -3446,7 +3458,7 @@ html {
                                   "attributes": [
                                     [
                                       "class",
-                                      "card map-card x18s3upu xmkeg23 x1y0btm7 x8tuc8h x1q4ynmn x1olvxk8 x1n2onr6 xeuugli x193iq5w xj0a0fe xdy16ns x12h1iku xng7wty x10erhnk",
+                                      "card map-card x18s3upu xmkeg23 x1y0btm7 x8tuc8h x1q4ynmn x1olvxk8 x1n2onr6 xeuugli x193iq5w xj0a0fe xdy16ns x12h1iku xng7wty xqqny65",
                                     ],
                                   ],
                                   "children": [
@@ -3462,7 +3474,7 @@ html {
                                           "attributes": [
                                             [
                                               "class",
-                                              "xeuugli xa9opjo x1s31vzs xk50ysn xa7ig63 xtvhhri x1ar3pfp",
+                                              "x2lah0s xuxw1ft xa9opjo x1s31vzs xk50ysn xa7ig63 xtvhhri x1ar3pfp",
                                             ],
                                           ],
                                           "children": [
@@ -3479,7 +3491,7 @@ html {
                                           "attributes": [
                                             [
                                               "class",
-                                              "xeuugli xa9opjo x1k6wstc xbewnxd x1vyo3qp x1v3krkk",
+                                              "xeuugli xb3r6kr xlyipyv xuxw1ft xa9opjo x1k6wstc x1vyo3qp x1v3krkk",
                                             ],
                                           ],
                                           "children": [
@@ -3751,7 +3763,7 @@ html {
                                           "attributes": [
                                             [
                                               "class",
-                                              "card system-health-card x18s3upu xmkeg23 x1y0btm7 x8tuc8h x1q4ynmn x1olvxk8 x1n2onr6 xeuugli x193iq5w xj0a0fe xdy16ns x12h1iku x1m5bfbp xb3r6kr x1osaytk",
+                                              "card system-health-card x18s3upu xmkeg23 x1y0btm7 x8tuc8h x1q4ynmn x1olvxk8 x1n2onr6 xeuugli x193iq5w xj0a0fe xdy16ns x12h1iku x1m5bfbp xk35see xb3r6kr x1osaytk",
                                             ],
                                           ],
                                           "children": [
@@ -3767,7 +3779,7 @@ html {
                                                   "attributes": [
                                                     [
                                                       "class",
-                                                      "xeuugli xa9opjo x1s31vzs xk50ysn xa7ig63 xtvhhri x1ar3pfp",
+                                                      "x2lah0s xuxw1ft xa9opjo x1s31vzs xk50ysn xa7ig63 xtvhhri x1ar3pfp",
                                                     ],
                                                   ],
                                                   "children": [
@@ -3784,7 +3796,7 @@ html {
                                                   "attributes": [
                                                     [
                                                       "class",
-                                                      "xeuugli xa9opjo x1k6wstc xbewnxd x1vyo3qp x1v3krkk",
+                                                      "xeuugli xb3r6kr xlyipyv xuxw1ft xa9opjo x1k6wstc x1vyo3qp x1v3krkk",
                                                     ],
                                                   ],
                                                   "children": [
@@ -3941,7 +3953,7 @@ html {
                                               "attributes": [
                                                 [
                                                   "class",
-                                                  "xrvj5dj x185a7wo x57k0db x17y8zlc x178xt8z x13fuv20 xvg7k2t xe04znv",
+                                                  "xrvj5dj x185a7wo x57k0db x17y8zlc xhfrcb4 x178xt8z x13fuv20 xvg7k2t xe04znv",
                                                 ],
                                                 [
                                                   "data-stats-placement",
@@ -3957,7 +3969,7 @@ html {
                                                   "attributes": [
                                                     [
                                                       "class",
-                                                      "xeuugli x16euas4 xe0pwq x1e5dqpa x1n97idq x19ypqd9 xz6lizu x972fbf xnc2tav x6gzigo x13fuv20 xvg7k2t xj0a0fe",
+                                                      "xeuugli x16euas4 xt2c793 xe0pwq x1e5dqpa x1n97idq x19ypqd9 xz6lizu x972fbf xnc2tav x6gzigo x13fuv20 xvg7k2t xj0a0fe",
                                                     ],
                                                     [
                                                       "data-tone",
@@ -4025,7 +4037,7 @@ html {
                                                   "attributes": [
                                                     [
                                                       "class",
-                                                      "xeuugli x16euas4 xe0pwq x1e5dqpa x1n97idq x19ypqd9 xz6lizu x972fbf xnc2tav x6gzigo x13fuv20 xvg7k2t xj0a0fe",
+                                                      "xeuugli x16euas4 xt2c793 xe0pwq x1e5dqpa x1n97idq x19ypqd9 xz6lizu x972fbf xnc2tav x6gzigo x13fuv20 xvg7k2t xj0a0fe",
                                                     ],
                                                     [
                                                       "data-tone",
@@ -4071,7 +4083,7 @@ html {
                                                       "attributes": [
                                                         [
                                                           "class",
-                                                          "x1rg5ohu x1fylewd xa9opjo xlp3en2 x9pfba7 xtvhhri x19k5i5u",
+                                                          "x1rg5ohu x1fylewd xa9opjo xlp3en2 x9pfba7 xtvhhri x1ra7g20",
                                                         ],
                                                       ],
                                                       "children": [
@@ -4093,7 +4105,7 @@ html {
                                                   "attributes": [
                                                     [
                                                       "class",
-                                                      "xeuugli x16euas4 xe0pwq x1e5dqpa x1n97idq x19ypqd9 xz6lizu x972fbf xnc2tav x6gzigo x13fuv20 xvg7k2t xj0a0fe",
+                                                      "xeuugli x16euas4 xt2c793 xe0pwq x1e5dqpa x1n97idq x19ypqd9 xz6lizu x972fbf xnc2tav x6gzigo x13fuv20 xvg7k2t xj0a0fe",
                                                     ],
                                                     [
                                                       "data-tone",
@@ -4139,7 +4151,7 @@ html {
                                                       "attributes": [
                                                         [
                                                           "class",
-                                                          "x1rg5ohu x1fylewd xa9opjo xlp3en2 x9pfba7 xtvhhri x19k5i5u",
+                                                          "x1rg5ohu x1fylewd xa9opjo xlp3en2 x9pfba7 xtvhhri x1ra7g20",
                                                         ],
                                                       ],
                                                       "children": [
@@ -4187,7 +4199,7 @@ html {
                                                   "attributes": [
                                                     [
                                                       "class",
-                                                      "xeuugli xa9opjo x1s31vzs xk50ysn xa7ig63 xtvhhri x1ar3pfp",
+                                                      "x2lah0s xuxw1ft xa9opjo x1s31vzs xk50ysn xa7ig63 xtvhhri x1ar3pfp",
                                                     ],
                                                   ],
                                                   "children": [
@@ -4204,7 +4216,7 @@ html {
                                                   "attributes": [
                                                     [
                                                       "class",
-                                                      "xeuugli xa9opjo x1k6wstc xbewnxd x1vyo3qp x1v3krkk",
+                                                      "xeuugli xb3r6kr xlyipyv xuxw1ft xa9opjo x1k6wstc x1vyo3qp x1v3krkk",
                                                     ],
                                                   ],
                                                   "children": [
@@ -4413,7 +4425,7 @@ html {
                                                   "attributes": [
                                                     [
                                                       "class",
-                                                      "xeuugli xa9opjo x1s31vzs xk50ysn xa7ig63 xtvhhri x1ar3pfp",
+                                                      "x2lah0s xuxw1ft xa9opjo x1s31vzs xk50ysn xa7ig63 xtvhhri x1ar3pfp",
                                                     ],
                                                   ],
                                                   "children": [
@@ -4430,7 +4442,7 @@ html {
                                                   "attributes": [
                                                     [
                                                       "class",
-                                                      "xeuugli xa9opjo x1k6wstc xbewnxd x1vyo3qp x1v3krkk",
+                                                      "xeuugli xb3r6kr xlyipyv xuxw1ft xa9opjo x1k6wstc x1vyo3qp x1v3krkk",
                                                     ],
                                                   ],
                                                   "children": [
@@ -4452,7 +4464,7 @@ html {
                                               "attributes": [
                                                 [
                                                   "class",
-                                                  "x27jn57 x1wh94ac x7a106z x1ghz6dp xeuugli x13fuv20 xltl5i9 x78zum5 xdt5ytf x972fbf",
+                                                  "x27jn57 x1wh94ac x1ghz6dp xeuugli x13fuv20 xltl5i9 x78zum5 xdt5ytf x1qjc9v5 x972fbf",
                                                 ],
                                                 [
                                                   "data-facts",
@@ -4846,7 +4858,7 @@ html {
                                                   "attributes": [
                                                     [
                                                       "class",
-                                                      "xeuugli xa9opjo x1s31vzs xk50ysn xa7ig63 xtvhhri x1ar3pfp",
+                                                      "x2lah0s xuxw1ft xa9opjo x1s31vzs xk50ysn xa7ig63 xtvhhri x1ar3pfp",
                                                     ],
                                                   ],
                                                   "children": [
@@ -4863,7 +4875,7 @@ html {
                                                   "attributes": [
                                                     [
                                                       "class",
-                                                      "xeuugli xa9opjo x1k6wstc xbewnxd x1vyo3qp x1v3krkk",
+                                                      "xeuugli xb3r6kr xlyipyv xuxw1ft xa9opjo x1k6wstc x1vyo3qp x1v3krkk",
                                                     ],
                                                   ],
                                                   "children": [
@@ -5387,7 +5399,7 @@ html {
                                                   "attributes": [
                                                     [
                                                       "class",
-                                                      "xeuugli xa9opjo x1s31vzs xk50ysn xa7ig63 xtvhhri x1ar3pfp",
+                                                      "x2lah0s xuxw1ft xa9opjo x1s31vzs xk50ysn xa7ig63 xtvhhri x1ar3pfp",
                                                     ],
                                                   ],
                                                   "children": [
@@ -5404,7 +5416,7 @@ html {
                                                   "attributes": [
                                                     [
                                                       "class",
-                                                      "xeuugli xa9opjo x1k6wstc xbewnxd x1vyo3qp x1v3krkk",
+                                                      "xeuugli xb3r6kr xlyipyv xuxw1ft xa9opjo x1k6wstc x1vyo3qp x1v3krkk",
                                                     ],
                                                   ],
                                                   "children": [
@@ -5426,7 +5438,7 @@ html {
                                               "attributes": [
                                                 [
                                                   "class",
-                                                  "x27jn57 x1wh94ac x7a106z x1ghz6dp xeuugli x13fuv20 xltl5i9 x78zum5 xdt5ytf x972fbf",
+                                                  "x27jn57 x1wh94ac x1ghz6dp xeuugli x13fuv20 xltl5i9 x78zum5 xdt5ytf x1qjc9v5 x972fbf",
                                                 ],
                                                 [
                                                   "data-facts",
@@ -5739,7 +5751,7 @@ html {
                                                   "attributes": [
                                                     [
                                                       "class",
-                                                      "xeuugli xa9opjo x1s31vzs xk50ysn xa7ig63 xtvhhri x1ar3pfp",
+                                                      "x2lah0s xuxw1ft xa9opjo x1s31vzs xk50ysn xa7ig63 xtvhhri x1ar3pfp",
                                                     ],
                                                   ],
                                                   "children": [
@@ -5756,7 +5768,7 @@ html {
                                                   "attributes": [
                                                     [
                                                       "class",
-                                                      "xeuugli xa9opjo x1k6wstc xbewnxd x1vyo3qp x1v3krkk",
+                                                      "xeuugli xb3r6kr xlyipyv xuxw1ft xa9opjo x1k6wstc x1vyo3qp x1v3krkk",
                                                     ],
                                                   ],
                                                   "children": [
@@ -5892,7 +5904,7 @@ html {
                                                   "attributes": [
                                                     [
                                                       "class",
-                                                      "xeuugli xa9opjo x1s31vzs xk50ysn xa7ig63 xtvhhri x1ar3pfp",
+                                                      "x2lah0s xuxw1ft xa9opjo x1s31vzs xk50ysn xa7ig63 xtvhhri x1ar3pfp",
                                                     ],
                                                   ],
                                                   "children": [
@@ -5973,7 +5985,7 @@ html {
                           "attributes": [
                             [
                               "class",
-                              "colophon xeuugli xg87l8a x1glq3gq x1pnj9ld x178xt8z x13fuv20 xvg7k2t xbslqsl x78zum5 x1qughib x1pha0wt x1pftkvw x1q0g3np x1g3ag0e xaobbuh xa9opjo x1k6wstc x11fj6oh xtvhhri x1v3krkk",
+                              "colophon xeuugli xg87l8a x1glq3gq x10rxooz x178xt8z x13fuv20 xvg7k2t xbslqsl x78zum5 x1qughib x1pha0wt x1pftkvw x1q0g3np x1g3ag0e xaobbuh xa9opjo x1k6wstc x11fj6oh xtvhhri x1v3krkk",
                             ],
                           ],
                           "children": [
@@ -6239,6 +6251,18 @@ html {
     });
   }
 
+  // A map wider than a phone pans; it opens on its centre the first time it
+  // can be measured (a hidden tab cannot), then keeps where it was left.
+  function centreMaps(root) {
+    root.querySelectorAll("[data-map-pan], .proximity-pan").forEach(function (pan) {
+      if (pan.hasAttribute("data-map-centred")) return;
+      var overflow = pan.scrollWidth - pan.clientWidth;
+      if (pan.clientWidth === 0 || overflow <= 0) return;
+      pan.scrollLeft = overflow / 2;
+      pan.setAttribute("data-map-centred", "");
+    });
+  }
+
   function setupTabs(root) {
     var tabs = ownedBy(root, "[data-ui-tab]", "[data-ui-tabs]");
     var panels = ownedBy(root, "[data-ui-panel]", "[data-ui-tabs]");
@@ -6279,6 +6303,7 @@ html {
         panel.classList.toggle("is-active", active);
         panel.toggleAttribute("hidden", !active);
       });
+      centreMaps(document);
 
       if (useHash && updateHash && window.history && window.history.pushState) {
         window.history.pushState(null, "", "#" + value);
@@ -6570,6 +6595,7 @@ html {
     document.querySelectorAll("[data-knowledge-atlas]"),
   );
   knowledgeAtlasRoots.forEach(setupKnowledgeAtlas);
+  centreMaps(document);
 })();"
 ,
                 },

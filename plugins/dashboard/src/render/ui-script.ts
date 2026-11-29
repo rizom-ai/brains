@@ -5,6 +5,18 @@ export const DASHBOARD_UI_SCRIPT = `(function () {
     });
   }
 
+  // A map wider than a phone pans; it opens on its centre the first time it
+  // can be measured (a hidden tab cannot), then keeps where it was left.
+  function centreMaps(root) {
+    root.querySelectorAll("[data-map-pan], .proximity-pan").forEach(function (pan) {
+      if (pan.hasAttribute("data-map-centred")) return;
+      var overflow = pan.scrollWidth - pan.clientWidth;
+      if (pan.clientWidth === 0 || overflow <= 0) return;
+      pan.scrollLeft = overflow / 2;
+      pan.setAttribute("data-map-centred", "");
+    });
+  }
+
   function setupTabs(root) {
     var tabs = ownedBy(root, "[data-ui-tab]", "[data-ui-tabs]");
     var panels = ownedBy(root, "[data-ui-panel]", "[data-ui-tabs]");
@@ -45,6 +57,7 @@ export const DASHBOARD_UI_SCRIPT = `(function () {
         panel.classList.toggle("is-active", active);
         panel.toggleAttribute("hidden", !active);
       });
+      centreMaps(document);
 
       if (useHash && updateHash && window.history && window.history.pushState) {
         window.history.pushState(null, "", "#" + value);
@@ -336,4 +349,5 @@ export const DASHBOARD_UI_SCRIPT = `(function () {
     document.querySelectorAll("[data-knowledge-atlas]"),
   );
   knowledgeAtlasRoots.forEach(setupKnowledgeAtlas);
+  centreMaps(document);
 })();`;

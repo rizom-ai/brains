@@ -165,19 +165,20 @@ export function SystemPanel({
                     label: "Public surfaces",
                     value: `${onlineCount} / ${surfaces.length}`,
                     caption: "online",
-                    captionTone: "good",
+                    // A caption is green only while its value is.
+                    captionTone: healthy ? "good" : "warn",
                   },
                   {
                     label: "Knowledge map",
                     value: hasKnowledgeMap ? "Current" : "Waiting",
                     caption: "projection",
-                    captionTone: "good",
+                    captionTone: hasKnowledgeMap ? "good" : "warn",
                   },
                   {
                     label: "Network map",
                     value: hasNetworkMap ? "Current" : "Waiting",
                     caption: "directory",
-                    captionTone: "good",
+                    captionTone: hasNetworkMap ? "good" : "warn",
                   },
                 ]}
               />

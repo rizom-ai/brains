@@ -21,11 +21,14 @@ export const frameStyles: Record<
     margin: "0 auto",
     padding: {
       default: "clamp(24px, 4vw, 48px) 0 60px",
-      "@media (max-width: 640px)": "12px 0 40px",
+      "@media (max-width: 640px)": 0,
     },
   },
   frame: {
-    width: "min(1280px, 96vw)",
+    width: {
+      default: "min(1280px, 96vw)",
+      "@media (max-width: 640px)": "100vw",
+    },
     minHeight: 560,
     margin: "0 auto",
     backgroundColor: "var(--console-frame)",
@@ -47,7 +50,7 @@ export const frameStyles: Record<
       },
     },
   },
-  canvas: { padding: { default: 26, "@media (max-width: 640px)": 14 } },
+  canvas: { padding: { default: 26, "@media (max-width: 640px)": 16 } },
   sections: {
     display: "grid",
     gap: { default: 42, "@media (max-width: 640px)": 24 },
@@ -79,7 +82,8 @@ export const frameStyles: Record<
     marginTop: 32,
     padding: {
       default: "18px 26px 60px",
-      "@media (max-width: 640px)": "14px 14px 30px",
+      "@media (max-width: 640px)":
+        "14px 16px calc(24px + env(safe-area-inset-bottom))",
     },
     borderTopWidth: 1,
     borderTopStyle: "solid",
