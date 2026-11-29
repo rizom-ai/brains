@@ -4,7 +4,7 @@ Last updated: 2026-11-28
 
 ## Status
 
-Built, not yet tried. In a configured chat space the channel pickup (`entities/conversation-memory/src/lib/channel-pickup`) turns new messages into action items and decisions, and into insights when a brain sets `captureInsights`. The setting is off by default. What remains is a trial on the team brain and the decision it informs: whether insight capture becomes a default.
+In progress. Capture is built and on trial; the Studio page is being built. In a configured chat space the channel pickup (`entities/conversation-memory/src/lib/channel-pickup`) turns new messages into action items and decisions, and into insights when a brain sets `captureInsights`. The setting is off by default. What remains is a trial on the team brain and the decision it informs: whether insight capture becomes a default.
 
 ## The model
 
@@ -38,8 +38,28 @@ What to look for:
 - guesses recorded as findings;
 - findings the team relied on that were not recorded.
 
+## Studio
+
+Decisions and insights are two file lists in the Library, read and edited like notes. They get one page, Memory, under Home beside the Board, drawn in [the mockups](./conversation-insights-mockups.html). People open it for two reasons, and the page is built for those two:
+
+- **To catch up.** It opens on what is new since the reader was last there, by channel, with everything earlier below by date.
+- **To look something up.** A search answers with what holds now, then how the team got there (what was found in the same conversation, what it replaced, the work that follows), and last what no longer holds.
+
+An entry opens on what was decided and where it came from, not on its frontmatter. Nothing waits for approval: the channel was told when each entry was picked up, and Undo was there. The mockups also draw a review step, in which each picked-up entry is kept or dismissed; it is not built.
+
+The page is a Studio workspace registered by conversation-memory (`section: "home"`, open to trusted members), drawn with the host's blocks as the Board is.
+
+### Phases
+
+Each phase is one capability with its tests, on one pull request.
+
+1. **The page.** Memory under Home: decisions and insights by date, filtered by kind and channel; an entry opens with its text, its people, where it came from, whether it still holds, and what it replaced or was replaced by.
+2. **New since you were last here.** When each member last opened the page, kept in runtime state; new entries marked and counted beside Memory in the sidebar.
+3. **Looking something up.** A text search control, which the host's query block does not have, and an answer that leads with what holds.
+4. **How the team got there.** The pickup stores which entries it picked up from the same stretch of conversation, and which cards it made with a decision; an entry and a search answer show that path.
+5. **When the channel was not told.** A notice that could not be posted becomes an Inbox item, cleared by posting it.
+
 ## Open questions
 
-- **Studio.** Decisions and insights are two file lists in the Library, read and edited like notes. [The mockups](./conversation-insights-mockups.html) propose one page for both under Home, beside the Board, for the two reasons people open it. To catch up, it opens on what is new since the reader was last there, by channel, with everything earlier below by date. To look something up, a search answers with what holds now, how the team got there (what was found in the same conversation, what it replaced, the work that follows), and last what no longer holds. An entry opens on the messages that settled it, and the Inbox gets an item only when the channel could not be told. Three things this needs are not stored: when each person last opened the page, a link between entries picked up from the same stretch of conversation, and a link from a decision to the cards made with it. The mockups also draw the alternative of a review step, in which each picked-up entry is kept or dismissed. Whether to add a review step, and the page's name, are undecided.
 - **Stored summaries on disk.** A summary is read-only through the action tools, but directory sync imports an edited summary file whose body still parses. Whether sync should refuse changes to system-maintained types is undecided.
 - **`decision-record` in `team-posture-capabilities.md`.** That parked item describes decision logs with rationale. Whether it is still a separate type now that decisions are picked up and recorded by hand is undecided.
