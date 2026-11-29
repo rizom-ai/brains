@@ -11,14 +11,15 @@ import type { StudioChatStreamState } from "./chat-workspace-model";
 import { ConversationContext } from "./studio-chat-context-panel";
 import { CHAT_UPLOAD_GUIDANCE } from "./studio-chat-contracts";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
-import { SessionRail } from "./studio-chat-rail";
+import { isPlainLinkClick } from "./link-click";
+import { conversationEntry } from "./chat-conversations";
 import { StudioChatSessionRename } from "./studio-chat-session-rename";
 import type { ChatSessions } from "./use-chat-sessions";
 import type { ChatDelete } from "./use-chat-delete";
 
 /**
- * The conversation's title and toolbar, with the two dialogs they open: the
- * session history and the details of the open conversation.
+ * The conversation's title, what it is about, and its details. On a phone it
+ * leads back to the conversations it opened over.
  */
 export function StudioChatThreadHead(props: {
   sessionId: string | null;
@@ -32,28 +33,41 @@ export function StudioChatThreadHead(props: {
   deletion: ChatDelete;
   contextCards: ChatCard[];
   progress: StudioChatStreamState["progress"];
+  /** Studio's address for an entry, which the head opens. */
+  entryHref: (entityType: string, entityId: string) => string;
+  onOpenEntry: (href: string) => void;
 }): ReactElement {
   const {
     currentSession,
     archivedSession,
-    sessions,
-    sessionControls,
-    sessionsLoading,
-    navigateToSession,
-    sessionPickerOpen,
-    setSessionPickerOpen,
+    setConversationsOpen,
     detailsOpen,
     setDetailsOpen,
     renameCurrent,
   } = props.sessions;
   const detailsTrigger = useRef<HTMLSpanElement>(null);
-  const sessionPickerTrigger = useRef<HTMLSpanElement>(null);
+  const entry = currentSession ? conversationEntry(currentSession) : null;
+  const about =
+    entry?.title ?? currentSession?.contextHandoff?.titleSeed ?? undefined;
+  const entryHref = entry
+    ? props.entryHref(entry.entityType, entry.entityId)
+    : undefined;
 
   return (
     <>
       <header
         className={chatClass("studio-chat-thread-head", chatLayout.threadHead)}
       >
+        <Button
+          type="button"
+          variant="ghost"
+          className="studio-chat-back"
+          xstyle={[chatLayout.toolbarButton, chatLayout.phoneOnly]}
+          aria-label="Conversations"
+          onClick={() => setConversationsOpen(true)}
+        >
+          ‹
+        </Button>
         <h1
           className={chatClass("studio-chat-session-heading", chatLayout.title)}
           title={currentSession?.title}
@@ -61,34 +75,33 @@ export function StudioChatThreadHead(props: {
           {currentSession?.title ??
             (props.sessionId ? "Conversation" : "New conversation")}
         </h1>
+        {about && (
+          <span
+            className={chatClass("studio-chat-about", chatLayout.about)}
+            data-studio-chat-about=""
+          >
+            About: {about}
+          </span>
+        )}
         <div
           className={chatClass("studio-chat-head-actions", chatLayout.toolbar)}
         >
-          <span
-            ref={sessionPickerTrigger}
-            className="studio-chat-session-picker-trigger"
-          >
-            <Button
-              type="button"
-              variant="ghost"
-              xstyle={chatLayout.toolbarButton}
-              aria-haspopup="dialog"
-              aria-expanded={sessionPickerOpen}
-              onClick={() => setSessionPickerOpen(true)}
+          {entryHref && (
+            <a
+              href={entryHref}
+              className={chatClass(
+                "studio-chat-open-entry",
+                chatLayout.openEntry,
+              )}
+              onClick={(event) => {
+                if (!isPlainLinkClick(event)) return;
+                event.preventDefault();
+                props.onOpenEntry(entryHref);
+              }}
             >
-              History
-            </Button>
-          </span>
-          <Button
-            type="button"
-            variant="ghost"
-            xstyle={chatLayout.toolbarButton}
-            aria-label="New conversation"
-            title="New conversation"
-            onClick={() => navigateToSession()}
-          >
-            +
-          </Button>
+              Open entry ↗
+            </a>
+          )}
           <span ref={detailsTrigger}>
             <Button
               type="button"
@@ -104,25 +117,6 @@ export function StudioChatThreadHead(props: {
           </span>
         </div>
       </header>
-      <Dialog open={sessionPickerOpen} onOpenChange={setSessionPickerOpen}>
-        <DialogContent
-          aria-describedby={undefined}
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
-            sessionPickerTrigger.current?.querySelector("button")?.focus();
-          }}
-        >
-          <DialogTitle>Conversations</DialogTitle>
-          <SessionRail
-            {...sessionControls}
-            activeSessionId={props.sessionId}
-            loading={sessionsLoading}
-            sessions={sessions}
-            onNew={() => navigateToSession()}
-            onSelect={navigateToSession}
-          />
-        </DialogContent>
-      </Dialog>
       <Dialog
         open={detailsOpen}
         onOpenChange={(open) => {

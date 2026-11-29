@@ -77,6 +77,8 @@ export function ChatTurn(props: {
   ) => Promise<void>;
   /** Who answered, where it is not this brain's Chat ("City Pulse"). */
   speaker?: string | undefined;
+  /** On the Chat page, your brain's answers read in the manuscript face. */
+  reading?: "manuscript" | undefined;
   /**
    * Beside an open entry, text an answer proposes for one of its fields is a
    * card that applies it to the draft, instead of a code block.
@@ -97,6 +99,13 @@ export function ChatTurn(props: {
       data-role={props.message.role}
     >
       <span className={chatClass("studio-chat-turn-label", chatLayout.speaker)}>
+        {props.message.role === "assistant" &&
+          (props.speaker ?? "Brain") === "Your brain" && (
+            <span
+              aria-hidden="true"
+              className={chatClass("", chatLayout.brainMark)}
+            />
+          )}
         {props.message.role === "user" ? "You" : (props.speaker ?? "Brain")}
       </span>
       <div
@@ -104,6 +113,9 @@ export function ChatTurn(props: {
           "studio-chat-turn-body",
           chatLayout.turnBody,
           props.message.role === "user" && chatLayout.userBody,
+          props.message.role === "assistant" &&
+            props.reading === "manuscript" &&
+            chatLayout.answer,
         )}
       >
         {split.proposals.map((proposal) => (

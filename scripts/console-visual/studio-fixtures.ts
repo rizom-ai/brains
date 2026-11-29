@@ -249,15 +249,21 @@ export const sessions = [
     lastActiveAt: "2026-07-10T12:04:00.000Z",
     contextHandoff: {
       version: 1,
-      sourceId: "unified-inbox",
-      itemId: "inbox-responsive-audit",
-      titleSeed: "Responsive console audit",
+      sourceId: "studio-entry",
+      itemId: "posts:field-notes",
+      titleSeed: "Notes from the rhizome",
     },
   },
   {
     id: "cards",
     title: "Verdigris export review",
     lastActiveAt: "2026-07-10T11:15:00.000Z",
+    contextHandoff: {
+      version: 1,
+      sourceId: "unified-inbox",
+      itemId: "inbox-verdigris-export",
+      titleSeed: "Verdigris export review",
+    },
   },
   {
     id: "release",

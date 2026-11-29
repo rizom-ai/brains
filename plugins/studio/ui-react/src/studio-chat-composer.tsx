@@ -9,6 +9,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
   type ReactElement,
+  type ReactNode,
 } from "react";
 import { CHAT_UPLOAD_GUIDANCE } from "./studio-chat-contracts";
 import type { ChatUploadAttempt } from "./studio-chat-contracts";
@@ -32,6 +33,8 @@ export function Composer(props: {
   placeholder?: string | undefined;
   /** Whether files can be attached; Ask attaches only the selection. */
   allowFiles?: boolean | undefined;
+  /** What sits just above the composer, such as ways to start. */
+  above?: ReactNode;
 }): ReactElement {
   const keyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
     if (
@@ -50,6 +53,7 @@ export function Composer(props: {
           Jump to latest ↓
         </Button>
       )}
+      {props.above}
       <form
         className={chatClass("studio-chat-composer-form", chatLayout.form)}
         onSubmit={props.onSubmit}

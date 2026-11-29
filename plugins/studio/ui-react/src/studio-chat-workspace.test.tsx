@@ -51,11 +51,8 @@ async function openDetails(): Promise<void> {
   await settle();
 }
 
+/** The conversations stay in view beside the open one; wait for them. */
 async function openHistory(): Promise<void> {
-  click(
-    document.querySelector(".studio-chat-session-picker-trigger button"),
-    "History",
-  );
   await settle();
 }
 
@@ -1557,28 +1554,73 @@ describe("native Studio Chat workspace", () => {
     ).toBe("false");
   });
 
-  it("opens history on demand without replacing messages or drafts", async () => {
+  it("says which entry a conversation is about, and opens it", async () => {
+    const previous = chatFetch;
+    chatFetch = async (
+      input: RequestInfo | URL,
+      init?: RequestInit,
+    ): Promise<Response> => {
+      if (
+        new URL(String(input), "http://brain.test").pathname ===
+        "/api/chat/sessions"
+      )
+        return Response.json({
+          sessions: [
+            {
+              id: "conversation-1",
+              title: "Is the provenance argument sound?",
+              lastActiveAt: "2026-09-11T12:00:00Z",
+              contextHandoff: {
+                version: 1,
+                sourceId: "studio-entry",
+                itemId: "post:urban-sensing",
+                titleSeed: "Urban Sensing Networks",
+              },
+            },
+          ],
+        });
+      return previous(input, init);
+    };
+    await mountChat(new StudioChatDraftStore());
+    await settle();
+    await settle();
+    expect(
+      document.querySelector("[data-studio-chat-about]")?.textContent,
+    ).toBe("About: Urban Sensing Networks");
+    expect(
+      document.querySelector(".studio-chat-session-note")?.textContent,
+    ).toBe("Urban Sensing Networks");
+    const open = document.querySelector<HTMLAnchorElement>(
+      ".studio-chat-open-entry",
+    );
+    expect(open?.getAttribute("href")).toBe(
+      "/studio/entities/post/urban-sensing",
+    );
+    click(open, "Open entry");
+    expect(navigations).toContain("/studio/entities/post/urban-sensing");
+  });
+
+  it("keeps the conversations in view, choosing one keeping messages and drafts", async () => {
     const store = new StudioChatDraftStore();
     store.update(studioChatDraftKey("/api/chat", "conversation-1"), {
       text: "Keep this draft",
     });
     await mountChat(store);
-    await openHistory();
     await waitForSessions();
-    expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
-      "Conversations",
-    );
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(
+      document.querySelector('aside[aria-label="Conversations"]'),
+    ).not.toBeNull();
+    expect(
+      document.querySelector('.studio-chat-session[aria-current="true"]')
+        ?.textContent,
+    ).toContain("Launch narrative");
     const launch = [...document.querySelectorAll(".studio-chat-session")].find(
       (element) => element.textContent.includes("Launch narrative"),
     );
     click(launch, "Launch narrative session");
     await settle();
     expect(navigations).toContain("/chat?session=conversation-1");
-    expect(
-      document
-        .querySelector(".studio-chat-session-picker-trigger button")
-        ?.getAttribute("aria-expanded"),
-    ).toBe("false");
     expect(document.querySelector<HTMLTextAreaElement>("textarea")?.value).toBe(
       "Keep this draft",
     );

@@ -42,6 +42,17 @@ import { useChatHandoff } from "./use-chat-handoff";
 import { useChatThread } from "./use-chat-thread";
 import { useChatNavigationState } from "./use-chat-navigation-state";
 import { TypeSwitcher } from "./studio-type-navigation";
+import { SessionRail } from "./studio-chat-rail";
+
+/** Studio's address for an entry, under its base path. */
+function entryHref(
+  studioBasePath: string,
+  entityType: string,
+  entityId: string,
+): string {
+  const base = studioBasePath === "/" ? "" : studioBasePath.replace(/\/+$/, "");
+  return `${base}/entities/${encodeURIComponent(entityType)}/${encodeURIComponent(entityId)}`;
+}
 
 export interface StudioChatWorkspaceProps {
   apiPath?: string | undefined;
@@ -234,6 +245,16 @@ export function StudioChatWorkspace(
   };
 
   const workspaceBadges = workspaceRailBadges(props.workspaces);
+  // Ways to start sit above the composer while the conversation is empty.
+  const starters =
+    !historyFailed &&
+    (!props.sessionId || !historyOpening) &&
+    visibleMessages.length === 0
+      ? chatStarters({
+          types: props.types.map((type) => type.entityType),
+          workspaces: props.workspaces.map((workspace) => workspace.id),
+        })
+      : [];
 
   return (
     <StudioLinkNavigationProvider value={(href) => props.navigate(href)}>
@@ -283,8 +304,21 @@ export function StudioChatWorkspace(
             className={chatClass("studio-chat-workspace", chatLayout.frame)}
           >
             <div className={chatClass("studio-chat-room", chatLayout.room)}>
+              <SessionRail
+                {...chatSessions.sessionControls}
+                activeSessionId={props.sessionId}
+                loading={chatSessions.sessionsLoading}
+                sessions={chatSessions.sessions}
+                onNew={() => navigateToSession()}
+                onSelect={navigateToSession}
+                phoneHidden={!chatSessions.conversationsOpen}
+              />
               <section
-                className={chatClass("studio-chat-thread", chatLayout.thread)}
+                className={chatClass(
+                  "studio-chat-thread",
+                  chatLayout.thread,
+                  chatSessions.conversationsOpen && chatLayout.threadHidden,
+                )}
                 aria-label="Conversation"
               >
                 <StudioChatThreadHead
@@ -297,6 +331,10 @@ export function StudioChatWorkspace(
                   deletion={deletion}
                   contextCards={contextCards}
                   progress={stream?.progress ?? []}
+                  entryHref={(entityType, entityId) =>
+                    entryHref(props.studioBasePath, entityType, entityId)
+                  }
+                  onOpenEntry={(href) => props.navigate(href)}
                 />
                 <div
                   ref={threadScrollRef}
@@ -348,15 +386,7 @@ export function StudioChatWorkspace(
                     {!historyFailed &&
                     (!props.sessionId || !historyOpening) &&
                     visibleMessages.length === 0 ? (
-                      <ChatEmptyState
-                        starters={chatStarters({
-                          types: props.types.map((type) => type.entityType),
-                          workspaces: props.workspaces.map(
-                            (workspace) => workspace.id,
-                          ),
-                        })}
-                        onStart={setDraft}
-                      />
+                      <ChatEmptyState />
                     ) : null}
                     {visibleMessages.map((message) => (
                       <ChatTurn
@@ -364,6 +394,8 @@ export function StudioChatWorkspace(
                         message={message}
                         client={chatClient}
                         disabled={sending}
+                        speaker="Your brain"
+                        reading="manuscript"
                         onAction={runSuggestedAction}
                         onApproval={respondToApproval}
                       />
@@ -434,6 +466,29 @@ export function StudioChatWorkspace(
                   </div>
                 </div>
                 <Composer
+                  above={
+                    starters.length > 0 ? (
+                      <div
+                        data-studio-chat-starters=""
+                        className={chatClass(
+                          "studio-chat-starters",
+                          chatLayout.starters,
+                        )}
+                        aria-label="Ways to start"
+                      >
+                        {starters.map((starter) => (
+                          <button
+                            type="button"
+                            key={starter}
+                            className={chatClass("", chatLayout.starter)}
+                            onClick={() => setDraft(starter)}
+                          >
+                            {starter}
+                          </button>
+                        ))}
+                      </div>
+                    ) : undefined
+                  }
                   onJumpToLatest={showJumpToLatest ? jumpToLatest : undefined}
                   draft={draft}
                   sending={sending}

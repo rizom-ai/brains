@@ -18,6 +18,21 @@ export const chatLayout: Record<
   | "room"
   | "emptyConversation"
   | "picker"
+  | "conversations"
+  | "conversationsHidden"
+  | "threadHidden"
+  | "phoneOnly"
+  | "railEmpty"
+  | "railHead"
+  | "railTitle"
+  | "dayLabel"
+  | "sessionNote"
+  | "brainMark"
+  | "about"
+  | "openEntry"
+  | "starters"
+  | "starter"
+  | "answer"
   | "thread"
   | "threadHead"
   | "sessionList"
@@ -134,7 +149,7 @@ export const chatLayout: Record<
     display: "grid",
     gap: 8,
     minWidth: 0,
-    marginBottom: 12,
+    padding: "12px 12px 4px",
     fontSize: 12,
     color: "var(--console-text-muted)",
   },
@@ -178,9 +193,13 @@ export const chatLayout: Record<
     padding: 0,
     gap: 0,
   },
+  // The conversations beside the open one; on a phone, one or the other.
   room: {
     display: "grid",
-    gridTemplateColumns: "minmax(0,1fr)",
+    gridTemplateColumns: {
+      default: "minmax(260px, 320px) minmax(0,1fr)",
+      "@media (max-width: 640px)": "minmax(0,1fr)",
+    },
     gap: 0,
     flex: 1,
     minHeight: 0,
@@ -188,6 +207,139 @@ export const chatLayout: Record<
     overflow: "hidden",
   },
   emptyConversation: { margin: 0 },
+  conversations: {
+    display: "grid",
+    gridTemplateRows: "auto minmax(0,1fr)",
+    minHeight: 0,
+    minWidth: 0,
+    overflow: "hidden",
+    borderRightWidth: { default: 1, "@media (max-width: 640px)": 0 },
+    borderRightStyle: "solid",
+    borderRightColor: "var(--console-rule)",
+    backgroundColor: "color-mix(in srgb, var(--console-card) 45%, transparent)",
+  },
+  conversationsHidden: {
+    display: { default: "grid", "@media (max-width: 640px)": "none" },
+  },
+  threadHidden: {
+    display: { default: "flex", "@media (max-width: 640px)": "none" },
+  },
+  phoneOnly: {
+    display: { default: "none", "@media (max-width: 640px)": "inline-flex" },
+  },
+  railHead: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+    minWidth: 0,
+  },
+  railTitle: {
+    margin: 0,
+    fontFamily: "var(--console-ui)",
+    fontSize: 15,
+    fontWeight: 600,
+    color: "var(--console-text)",
+  },
+  railEmpty: {
+    margin: 0,
+    paddingBlock: 12,
+    paddingInline: 16,
+    fontFamily: "var(--console-ui)",
+    fontSize: 12,
+    lineHeight: 1.6,
+    color: "var(--console-text-muted)",
+  },
+  dayLabel: {
+    margin: "14px 16px 4px",
+    fontFamily: "var(--console-mono)",
+    fontSize: 11,
+    fontWeight: 600,
+    letterSpacing: "0.06em",
+    textTransform: "uppercase",
+    color: "var(--console-text-muted)",
+  },
+  sessionNote: {
+    display: "flex",
+    alignItems: "center",
+    gap: 6,
+    minWidth: 0,
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+    fontFamily: "var(--console-ui)",
+    fontSize: 12,
+    lineHeight: 1.5,
+    color: "var(--console-text-muted)",
+  },
+  // Your brain's mark: a small lit dot, as beside its answers.
+  brainMark: {
+    flexShrink: 0,
+    width: 6,
+    height: 6,
+    borderRadius: 999,
+    backgroundColor: "var(--console-accent)",
+    boxShadow:
+      "0 0 0 3px color-mix(in srgb, var(--console-accent) 22%, transparent)",
+  },
+  about: {
+    flexShrink: 1,
+    minWidth: 0,
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+    paddingBlock: 2,
+    paddingInline: 10,
+    borderRadius: 999,
+    fontFamily: "var(--console-ui)",
+    fontSize: 12,
+    color: "var(--console-accent-text)",
+    backgroundColor: "var(--console-accent-soft)",
+    display: { default: "inline-block", "@media (max-width: 640px)": "none" },
+  },
+  openEntry: {
+    display: "inline-flex",
+    alignItems: "center",
+    minHeight: 44,
+    paddingInline: 10,
+    whiteSpace: "nowrap",
+    fontFamily: "var(--console-ui)",
+    fontSize: 13,
+    color: {
+      default: "var(--console-text-muted)",
+      ":hover": "var(--console-text)",
+    },
+    textDecoration: "none",
+  },
+  starters: {
+    display: "flex",
+    flexWrap: "wrap",
+    gap: 6,
+    marginBottom: 8,
+  },
+  starter: {
+    minHeight: { default: 30, "@media (max-width: 640px)": 44 },
+    paddingBlock: 4,
+    paddingInline: 12,
+    borderWidth: 1,
+    borderStyle: "solid",
+    borderColor: "var(--console-rule-strong)",
+    borderRadius: 999,
+    backgroundColor: "var(--console-card)",
+    color: "var(--console-text)",
+    fontFamily: "var(--console-ui)",
+    fontSize: 13,
+    cursor: "pointer",
+  },
+  // Your brain's answers on the Chat page read in the manuscript face.
+  answer: {
+    fontFamily: "var(--console-display)",
+    // A text cut of the display face: light, at a reading optical size.
+    fontWeight: 380,
+    fontVariationSettings: '"SOFT" 50, "opsz" 30',
+    fontSize: { default: 17, "@media (max-width: 640px)": 16 },
+    lineHeight: 1.6,
+  },
   picker: {
     "--console-text-muted":
       "color-mix(in srgb, var(--color-text-light) 70%, var(--color-text))",
@@ -225,8 +377,8 @@ export const chatLayout: Record<
     whiteSpace: "nowrap",
     minWidth: 0,
     fontFamily: "var(--console-ui)",
-    fontSize: 13,
-    fontWeight: 400,
+    fontSize: 15,
+    fontWeight: 600,
     lineHeight: 1.5,
     color: "var(--console-text)",
   },
@@ -241,14 +393,14 @@ export const chatLayout: Record<
   },
   session: {
     display: "grid",
-    gap: 6,
+    gap: 2,
     width: "100%",
     minWidth: 0,
-    padding: "16px 0",
+    padding: { default: "9px 16px", "@media (max-width: 640px)": "12px 16px" },
     borderWidth: 0,
-    borderBottomWidth: 1,
+    borderLeftWidth: 2,
     borderStyle: "solid",
-    borderColor: "var(--console-rule)",
+    borderColor: "transparent",
     backgroundColor: "transparent",
     color: "var(--console-text)",
     textAlign: "left",
@@ -259,7 +411,10 @@ export const chatLayout: Record<
       outlineOffset: -2,
     },
   },
-  activeSession: { color: "var(--console-accent-text)" },
+  activeSession: {
+    borderLeftColor: "var(--console-accent)",
+    backgroundColor: "var(--console-frame)",
+  },
   sessionTitle: {
     fontFamily: "var(--console-ui)",
     fontSize: 14,
@@ -339,6 +494,9 @@ export const chatLayout: Record<
     minWidth: 0,
   },
   speaker: {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 6,
     paddingTop: 0,
     fontFamily: "var(--console-mono)",
     fontSize: 11,

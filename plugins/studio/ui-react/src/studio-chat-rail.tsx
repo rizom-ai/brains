@@ -1,7 +1,6 @@
 /** @jsxImportSource react */
 import { Button, NativeSelect } from "@brains/app-ui-react";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
-import { typographyStyles } from "./studio-typography.styles";
 import { type ChatSession } from "@brains/contracts/chat";
 import { type ReactElement } from "react";
 import {
@@ -9,7 +8,12 @@ import {
   StudioCollectionPager,
 } from "./studio-collection-controls";
 import type { SessionView } from "./studio-chat-contracts";
+import { conversationNote, groupConversations } from "./chat-conversations";
 
+/**
+ * The conversations beside the open one, by the day each was last active. A
+ * conversation about an entry carries the entry's title under its own.
+ */
 export function SessionRail(props: {
   sessions: ChatSession[];
   activeSessionId: string | null;
@@ -22,48 +26,39 @@ export function SessionRail(props: {
   onView: (view: SessionView) => void;
   onNew: () => void;
   onSelect: (id: string) => void;
+  /** Hidden on a phone while a conversation is open over it. */
+  phoneHidden?: boolean | undefined;
 }): ReactElement {
+  // Read once per render: the browser's clock and zone, as the reader has them.
+  const now = Date.now();
   return (
     <aside
-      className={chatClass("studio-chat-session-picker", chatLayout.picker)}
-      aria-label="Chat sessions"
+      className={chatClass(
+        "studio-chat-session-picker",
+        chatLayout.conversations,
+        props.phoneHidden === true && chatLayout.conversationsHidden,
+      )}
+      aria-label="Conversations"
     >
-      {
-        <header
-          className={chatClass(
-            "studio-chat-sessions-head",
-            chatLayout.threadHead,
-          )}
-        >
-          <div
-            className={chatClass("studio-chat-head-copy", chatLayout.headCopy)}
-          >
-            <h2
-              className={chatClass(
-                "studio-chat-sessions-title",
-                chatLayout.subheading,
-                typographyStyles.section,
-              )}
-            >
-              History
-            </h2>
-          </div>
-          <button
-            className={chatClass("studio-chat-new", chatLayout.button)}
-            type="button"
-            aria-label="New conversation"
-            onClick={props.onNew}
-          >
-            +
-          </button>
-        </header>
-      }
       <div
         className={chatClass(
           "studio-chat-session-controls",
           chatLayout.sessionControls,
         )}
       >
+        <div className={chatClass("", chatLayout.railHead)}>
+          <h2 className={chatClass("", chatLayout.railTitle)}>Conversations</h2>
+          <Button
+            className="studio-chat-new"
+            type="button"
+            variant="secondary"
+            size="sm"
+            aria-label="New conversation"
+            onClick={props.onNew}
+          >
+            New
+          </Button>
+        </div>
         <StudioCollectionBar
           label="Conversation search and filters"
           searchLabel="Search conversations"
@@ -97,7 +92,96 @@ export function SessionRail(props: {
             <option value="archived">Archived conversations</option>
           </NativeSelect>
         </StudioCollectionBar>
-        {(props.view.offset > 0 || props.sessions.length > 0) && (
+        {props.error && (
+          <p role="alert">
+            {props.error}{" "}
+            <Button type="button" variant="ghost" onClick={props.onRetry}>
+              Retry sessions
+            </Button>
+          </p>
+        )}
+      </div>
+      <div
+        className={chatClass(
+          "studio-chat-session-list",
+          chatLayout.sessionList,
+        )}
+      >
+        {props.loading ? (
+          <p className={chatClass("studio-chat-empty", chatLayout.railEmpty)}>
+            Loading conversations…
+          </p>
+        ) : null}
+        {!props.loading && !props.error && props.sessions.length === 0 ? (
+          <p className={chatClass("studio-chat-empty", chatLayout.railEmpty)}>
+            {props.view.query
+              ? "No conversations match this search."
+              : props.view.offset > 0
+                ? "No more conversations."
+                : props.view.archived
+                  ? "No archived conversations."
+                  : "No conversations yet."}
+          </p>
+        ) : null}
+        {groupConversations(props.sessions, now).map((group) => (
+          <section key={group.label} aria-label={group.label}>
+            <h3 className={chatClass("", chatLayout.dayLabel)}>
+              {group.label}
+            </h3>
+            {group.sessions.map((session) => {
+              const active = session.id === props.activeSessionId;
+              const note = conversationNote(session, now);
+              return (
+                <button
+                  className={chatClass(
+                    "studio-chat-session",
+                    chatLayout.session,
+                    active && chatLayout.activeSession,
+                  )}
+                  data-active={active ? "true" : "false"}
+                  aria-current={active ? "true" : undefined}
+                  type="button"
+                  key={session.id}
+                  onClick={() => props.onSelect(session.id)}
+                >
+                  <strong
+                    className={chatClass(
+                      "studio-chat-session-title",
+                      chatLayout.sessionTitle,
+                    )}
+                  >
+                    {session.title}
+                  </strong>
+                  <small
+                    className={chatClass(
+                      "studio-chat-session-note",
+                      chatLayout.sessionNote,
+                    )}
+                    data-note={note.kind}
+                  >
+                    {note.kind === "entry" ? (
+                      <>
+                        <span
+                          aria-hidden="true"
+                          className={chatClass("", chatLayout.brainMark)}
+                        />
+                        {note.text}
+                      </>
+                    ) : (
+                      <time
+                        dateTime={session.lastActiveAt}
+                        title={session.lastActiveAt}
+                      >
+                        {note.text}
+                      </time>
+                    )}
+                  </small>
+                </button>
+              );
+            })}
+          </section>
+        ))}
+        {(props.view.offset > 0 || props.sessions.length >= 25) && (
           <StudioCollectionPager
             label="Conversation pages"
             offset={props.view.offset}
@@ -115,86 +199,7 @@ export function SessionRail(props: {
             }
           />
         )}
-        {props.error && (
-          <p role="alert">
-            {props.error}{" "}
-            <Button type="button" variant="ghost" onClick={props.onRetry}>
-              Retry sessions
-            </Button>
-          </p>
-        )}
-      </div>
-      <div
-        className={chatClass(
-          "studio-chat-session-list",
-          chatLayout.sessionList,
-        )}
-      >
-        {props.loading ? (
-          <p className={chatClass("studio-chat-empty", chatLayout.empty)}>
-            Loading sessions…
-          </p>
-        ) : null}
-        {!props.loading && !props.error && props.sessions.length === 0 ? (
-          <p className={chatClass("studio-chat-empty", chatLayout.empty)}>
-            {props.view.query
-              ? "No conversations match this search."
-              : props.view.offset > 0
-                ? "No more conversations."
-                : props.view.archived
-                  ? "No archived conversations."
-                  : "No conversations yet."}
-          </p>
-        ) : null}
-        {props.sessions.map((session) => (
-          <button
-            className={chatClass(
-              "studio-chat-session",
-              chatLayout.session,
-              session.id === props.activeSessionId && chatLayout.activeSession,
-            )}
-            data-active={
-              session.id === props.activeSessionId ? "true" : "false"
-            }
-            type="button"
-            key={session.id}
-            onClick={() => props.onSelect(session.id)}
-          >
-            <strong
-              className={chatClass(
-                "studio-chat-session-title",
-                chatLayout.sessionTitle,
-              )}
-            >
-              {session.title}
-            </strong>
-            <time
-              className={chatClass(
-                "studio-chat-session-time",
-                chatLayout.timestamp,
-              )}
-              dateTime={session.lastActiveAt}
-              title={session.lastActiveAt}
-            >
-              {formatSessionTime(session.lastActiveAt)}
-            </time>
-          </button>
-        ))}
       </div>
     </aside>
   );
-}
-
-function formatSessionTime(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  return new Intl.DateTimeFormat(undefined, {
-    day: "numeric",
-    year:
-      date.getFullYear() === new Date().getFullYear() ? undefined : "numeric",
-    month: "short",
-    timeZoneName: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(date);
 }

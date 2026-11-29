@@ -504,18 +504,22 @@ async function checkStudioChatLayout(
   width: number,
   viewportHeight: number,
 ): Promise<void> {
-  const destinations = await elementDisplay(
+  // The conversations stay beside the open one; on a phone one screen shows
+  // at a time, the conversations or the one open over them.
+  const conversations = await elementDisplay(
     page,
-    ".studio-chat-session-picker-trigger",
+    ".studio-chat-session-picker",
   );
-  const sessions = await elementDisplay(page, ".studio-chat-sessions");
-  if (
-    destinations === "missing" ||
-    destinations === "none" ||
-    sessions !== "missing"
-  ) {
-    throw new Error(`Studio Chat must keep history on demand at ${width}px`);
+  const thread = await elementDisplay(page, ".studio-chat-thread");
+  const shown = [conversations, thread].filter(
+    (display) => display !== "missing" && display !== "none",
+  ).length;
+  if (conversations === "missing" || shown !== (width <= 640 ? 1 : 2)) {
+    throw new Error(
+      `Studio Chat must show ${width <= 640 ? "one screen" : "its conversations beside the open one"} at ${width}px`,
+    );
   }
+  if (thread === "none") return;
   const workspace = await elementBounds(page, ".studio-chat-room");
   const composer = await elementBounds(page, ".studio-chat-composer");
   const transcript = await elementBounds(page, ".studio-chat-thread-scroll");
