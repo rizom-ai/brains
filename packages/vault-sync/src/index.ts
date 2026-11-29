@@ -65,3 +65,5 @@ export {
   type FieldInfo,
   type VaultShape,
 } from "./shapes";
+export { UNWATCHED_MINUTES, fullSyncDue } from "./schedule";
+export { sha256Hex } from "./hash";

@@ -9,9 +9,13 @@ export function terminalVaultIo(): VaultIo {
   return {
     interactive,
     out: (line): void => console.log(line),
-    confirm: async (message): Promise<boolean> => {
+    confirm: async (message, signal): Promise<boolean> => {
       if (!interactive) return false;
-      const answer = await p.confirm({ message, initialValue: false });
+      const answer = await p.confirm({
+        message,
+        initialValue: false,
+        ...(signal ? { signal } : {}),
+      });
       // Cancelled with Ctrl+C: a no, so nothing is changed.
       return !p.isCancel(answer) && answer;
     },

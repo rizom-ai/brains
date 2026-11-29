@@ -3,6 +3,7 @@ import {
   chmodSync,
   existsSync,
   mkdirSync,
+  renameSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -21,6 +22,7 @@ import {
 } from "@brains/vault-sync/test";
 import { runVault, type VaultIo } from "../src/commands/vault";
 import { defaultCredentialsFile } from "../src/lib/vault-credentials";
+import { lockFolder } from "@brains/vault-sync/folder";
 
 const ADDRESS = "https://brain.example";
 
@@ -102,14 +104,6 @@ describe("brain vault <folder> --once", () => {
     expect(result.success).toBe(false);
     expect(result.exitCode).toBe(2);
     expect(result.message).toContain("--address");
-  });
-
-  it("says following the brain is not here yet without --once", async () => {
-    const result = await vault({ address: ADDRESS, once: false });
-
-    expect(result.success).toBe(false);
-    expect(result.exitCode).toBe(2);
-    expect(result.message).toContain("--once");
   });
 
   it("says where an app password comes from when there is none", async () => {
@@ -305,4 +299,315 @@ describe("where brain vault keeps app passwords", () => {
       "/.config/rizom-brain/credentials.json",
     );
   });
+});
+
+/** Wait until a condition holds, or give up after a while. */
+async function until(
+  holds: () => boolean | Promise<boolean>,
+  ms = 10_000,
+): Promise<void> {
+  const deadline = Date.now() + ms;
+  const tick = async (): Promise<void> => {
+    if ((await holds()) || Date.now() > deadline) return;
+    await Bun.sleep(50);
+    return tick();
+  };
+  await tick();
+}
+
+describe("brain vault <folder>, following the brain", () => {
+  it("keeps the folder in step both ways until it is stopped", async () => {
+    await brain.write("note", "tea", "# Tea\n");
+    const stop = new AbortController();
+    const running = runVault(
+      folder,
+      { address: ADDRESS, once: false, yes: true },
+      {
+        fetch: (request) => brain.fetch(request),
+        io: script,
+        env: loggedIn,
+        credentialsFile: credentialsFile(),
+        signal: stop.signal,
+      },
+    );
+    await until(() => existsSync(join(folder, "tea.md")));
+
+    await brain.write("note", "coffee", "# Coffee\n");
+    await until(() => existsSync(join(folder, "coffee.md")));
+    writeFileSync(join(folder, "tea.md"), "# Tea\n\nThree minutes.\n");
+    await until(async () =>
+      ((await brain.get("note", "tea"))?.content ?? "").includes(
+        "Three minutes.",
+      ),
+    );
+    stop.abort();
+    const result = await running;
+
+    expect(readFileSync(join(folder, "coffee.md"), "utf8")).toContain(
+      "# Coffee",
+    );
+    expect((await brain.get("note", "tea"))?.content).toContain(
+      "Three minutes.",
+    );
+    expect(result.success).toBe(true);
+    expect(existsSync(join(folder, ".rizom-brain", "lock"))).toBe(false);
+  }, 30_000);
+
+  it("deletes in the brain a file deleted in the folder while it follows", async () => {
+    await brain.write("note", "tea", "# Tea\n");
+    const stop = new AbortController();
+    const running = runVault(
+      folder,
+      { address: ADDRESS, once: false, yes: true },
+      {
+        fetch: (request) => brain.fetch(request),
+        io: script,
+        env: loggedIn,
+        credentialsFile: credentialsFile(),
+        signal: stop.signal,
+      },
+    );
+    await until(() => existsSync(join(folder, "tea.md")));
+
+    rmSync(join(folder, "tea.md"));
+    await until(async () => (await brain.get("note", "tea")) === null);
+    stop.abort();
+    await running;
+
+    expect(await brain.get("note", "tea")).toBeNull();
+  }, 30_000);
+
+  it("refuses a folder another brain vault is syncing", async () => {
+    mkdirSync(folder, { recursive: true });
+    const held = await lockFolder(folder);
+
+    const result = await vault({ address: ADDRESS, yes: true });
+
+    if ("release" in held) await held.release();
+    expect(result.exitCode).toBe(2);
+    expect(result.message).toContain(String(process.pid));
+  });
+});
+
+/** `brain vault <folder>` following until `stop` is aborted. */
+function following(
+  stop: AbortController,
+  io: VaultIo = script,
+  fetch: (
+    request: Parameters<TestBrain["fetch"]>[0],
+  ) => ReturnType<TestBrain["fetch"]> = (request) => brain.fetch(request),
+): ReturnType<typeof runVault> {
+  return runVault(
+    folder,
+    { address: ADDRESS, once: false, yes: true },
+    {
+      fetch,
+      io,
+      env: loggedIn,
+      credentialsFile: credentialsFile(),
+      signal: stop.signal,
+    },
+  );
+}
+
+describe("brain vault <folder>, following through trouble", () => {
+  it("moves the brain's entry when a file is moved in the folder, rather than deleting it", async () => {
+    await brain.write("note", "tea", "# Tea\n");
+    const stop = new AbortController();
+    const running = following(stop);
+    await until(() => existsSync(join(folder, "tea.md")));
+    await Bun.sleep(100);
+
+    renameSync(join(folder, "tea.md"), join(folder, "green-tea.md"));
+    await until(async () => (await brain.get("note", "green-tea")) !== null);
+    stop.abort();
+    await running;
+
+    expect(brain.requests.some((request) => request.startsWith("MOVE "))).toBe(
+      true,
+    );
+    expect(await brain.get("note", "tea")).toBeNull();
+    expect(await brain.get("note", "green-tea")).not.toBeNull();
+  }, 30_000);
+
+  it("keeps following after a sync the brain answered with an error", async () => {
+    await brain.write("note", "tea", "# Tea\n");
+    const stop = new AbortController();
+    let failing = false;
+    const running = following(stop, script, async (request) => {
+      // A type folder's listing fails: the root still answers.
+      if (
+        failing &&
+        request.method === "PROPFIND" &&
+        !request.url.endsWith("/dav/")
+      ) {
+        return { status: 500, headers: {}, body: new Uint8Array() };
+      }
+      return brain.fetch(request);
+    });
+    await until(() => existsSync(join(folder, "tea.md")));
+
+    failing = true;
+    // A folder made and gone again: a full compare, listing every folder.
+    mkdirSync(join(folder, "scratch"));
+    rmSync(join(folder, "scratch"), { recursive: true });
+    await until(() => printed().includes("A sync failed"));
+    failing = false;
+    writeFileSync(join(folder, "tea.md"), "# Tea\n\nThree minutes.\n");
+    await until(async () =>
+      ((await brain.get("note", "tea"))?.content ?? "").includes(
+        "Three minutes.",
+      ),
+    );
+    stop.abort();
+    const result = await running;
+
+    expect(result.success).toBe(true);
+    expect(printed()).toContain("A sync failed");
+    expect(existsSync(join(folder, ".rizom-brain", "lock"))).toBe(false);
+  }, 30_000);
+
+  it("stops at once while a deletion question is open", async () => {
+    const ids = ["a", "b", "c", "d", "e", "f"];
+    for (const id of ids) await brain.write("note", id, `# ${id}\n`);
+    await vault({ address: ADDRESS, yes: true });
+    for (const id of ids) rmSync(join(folder, `${id}.md`));
+    let asked = false;
+    const stop = new AbortController();
+    const running = following(stop, {
+      ...terminal(),
+      confirm: (_question, signal): Promise<boolean> => {
+        asked = true;
+        return new Promise((answer) => {
+          signal?.addEventListener("abort", () => answer(false));
+        });
+      },
+    });
+    await until(() => asked);
+
+    stop.abort();
+    const started = Date.now();
+    const result = await running;
+
+    expect(Date.now() - started).toBeLessThan(2_000);
+    expect(result.success).toBe(true);
+    expect(await brain.get("note", "a")).not.toBeNull();
+  }, 30_000);
+
+  it("sends up a save made while the brain was away once it answers again", async () => {
+    await brain.write("note", "tea", "# Tea\n");
+    const stop = new AbortController();
+    const running = following(stop);
+    await until(() => existsSync(join(folder, "tea.md")));
+
+    brain.online = false;
+    writeFileSync(join(folder, "tea.md"), "# Tea\n\nThree minutes.\n");
+    await Bun.sleep(3_500);
+    brain.online = true;
+    await until(
+      async () =>
+        printed().includes("answers again") &&
+        ((await brain.get("note", "tea"))?.content ?? "").includes(
+          "Three minutes.",
+        ),
+      35_000,
+    );
+    stop.abort();
+    await running;
+
+    expect(printed()).toContain("answers again");
+    expect((await brain.get("note", "tea"))?.content).toContain(
+      "Three minutes.",
+    );
+  }, 60_000);
+
+  it("stops following when the folder itself is deleted", async () => {
+    await brain.write("note", "tea", "# Tea\n");
+    const stop = new AbortController();
+    const running = following(stop);
+    await until(() => existsSync(join(folder, "tea.md")));
+
+    rmSync(folder, { recursive: true, force: true });
+    const result = await running;
+
+    expect(result.exitCode).toBe(2);
+    expect(result.message).toContain("is gone");
+  }, 30_000);
+
+  it("says it was stopped when --once is stopped before it is done", async () => {
+    const stop = new AbortController();
+    stop.abort();
+
+    const result = await runVault(
+      folder,
+      { address: ADDRESS, once: true, yes: true },
+      {
+        // As the real one: a stopped request ends without an answer.
+        fetch: async (request) => {
+          if (stop.signal.aborted)
+            throw new Error("The operation was aborted.");
+          return brain.fetch(request);
+        },
+        io: script,
+        env: loggedIn,
+        credentialsFile: credentialsFile(),
+        signal: stop.signal,
+      },
+    );
+
+    expect(result.exitCode).toBe(130);
+    expect(existsSync(join(folder, ".rizom-brain", "lock"))).toBe(false);
+  });
+
+  it("keeps following when a file it cannot read appears", async () => {
+    await brain.write("note", "tea", "# Tea\n");
+    const stop = new AbortController();
+    const running = following(stop);
+    await until(() => existsSync(join(folder, "tea.md")));
+
+    writeFileSync(join(folder, "secret.md"), "# Secret\n");
+    chmodSync(join(folder, "secret.md"), 0o000);
+    await Bun.sleep(4_000);
+    writeFileSync(join(folder, "tea.md"), "# Tea\n\nThree minutes.\n");
+    await until(async () =>
+      ((await brain.get("note", "tea"))?.content ?? "").includes(
+        "Three minutes.",
+      ),
+    );
+    stop.abort();
+    const result = await running;
+    chmodSync(join(folder, "secret.md"), 0o600);
+
+    expect(result.success).toBe(true);
+  }, 30_000);
+
+  it("keeps a move a move when the brain changes something at the same moment", async () => {
+    await brain.write("note", "tea", "# Tea\n");
+    const stop = new AbortController();
+    const running = following(stop);
+    await until(() => existsSync(join(folder, "tea.md")));
+    await Bun.sleep(100);
+
+    renameSync(join(folder, "tea.md"), join(folder, "green-tea.md"));
+    await Bun.sleep(1_200);
+    await brain.write("note", "coffee", "# Coffee\n");
+    await until(
+      async () =>
+        (await brain.get("note", "green-tea")) !== null &&
+        existsSync(join(folder, "coffee.md")),
+    );
+    await Bun.sleep(3_000);
+    stop.abort();
+    await running;
+
+    expect(brain.requests.some((request) => request.startsWith("MOVE "))).toBe(
+      true,
+    );
+    expect(
+      brain.requests.some((request) =>
+        request.startsWith("DELETE /dav/tea.md"),
+      ),
+    ).toBe(false);
+    expect(printed()).not.toContain("wait for a yes");
+  }, 30_000);
 });

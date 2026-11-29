@@ -12,6 +12,7 @@ import {
   ChangeFollower,
   type Watching,
   ChangeWatcher,
+  fullSyncDue,
   DriveAuthError,
   DriveClient,
   DriveMissingError,
@@ -42,7 +43,6 @@ import {
   FirstSyncModal,
 } from "./modals";
 import { BUSY_MS, ObsidianVault } from "./obsidian-vault";
-import { fullSyncDue } from "./schedule";
 import { obsidianFiles } from "../vault-files/vault-files";
 import {
   addressKey,

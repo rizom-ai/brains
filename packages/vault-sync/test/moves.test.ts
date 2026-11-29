@@ -1,0 +1,197 @@
+import { afterEach, describe, expect, it } from "bun:test";
+import type { HttpResponse } from "../src";
+import { connect, fresh, stored, type Synced } from "../src/test";
+
+let synced: Synced | undefined;
+afterEach(async () => synced?.brain.close());
+
+const moves = (made: Synced): string[] =>
+  made.brain.requests.filter((request) => request.startsWith("MOVE "));
+
+/**
+ * A file moved in the vault without the editor telling of it, as a folder
+ * watcher or a file manager does: one file gone, one with its content new.
+ */
+describe("a file moved in the vault without the editor telling", () => {
+  it("is moved in the brain, keeping the entry", async () => {
+    synced = await fresh();
+    await synced.brain.write("note", "tea", "# Tea\n");
+    await connect(synced);
+
+    await synced.vault.rename("tea.md", "green-tea.md");
+    const report = await synced.engine.sync();
+
+    expect(moves(synced)).toHaveLength(1);
+    expect(report.moved).toEqual([{ from: "tea.md", to: "green-tea.md" }]);
+    expect(await stored(synced, "tea")).toBeUndefined();
+    expect(await stored(synced, "green-tea")).toContain("# Tea");
+    expect(report.uploaded).toEqual([]);
+    expect(report.decision).toBeUndefined();
+  });
+
+  it("is moved when the editor noted it as deleted first", async () => {
+    synced = await fresh();
+    await synced.brain.write("note", "tea", "# Tea\n");
+    await connect(synced);
+
+    await synced.vault.rename("tea.md", "green-tea.md");
+    await synced.engine.noteDeleted("tea.md");
+    const report = await synced.engine.sync();
+
+    expect(report.moved).toEqual([{ from: "tea.md", to: "green-tea.md" }]);
+    expect(report.deletedInBrain).toEqual([]);
+    expect(await stored(synced, "green-tea")).toContain("# Tea");
+  });
+
+  it("is moved together with the others when a whole folder moves", async () => {
+    synced = await fresh();
+    await synced.brain.write("note", "tea", "# Tea\n");
+    await synced.brain.write("note", "coffee", "# Coffee\n");
+    await connect(synced);
+
+    await synced.vault.rename("tea.md", "drinks.md");
+    await synced.vault.rename("coffee.md", "beans.md");
+    const report = await synced.engine.sync();
+
+    expect(report.moved).toEqual([
+      { from: "coffee.md", to: "beans.md" },
+      { from: "tea.md", to: "drinks.md" },
+    ]);
+  });
+
+  it("is a deletion and a new entry when it was changed as well", async () => {
+    synced = await fresh();
+    await synced.brain.write("note", "tea", "# Tea\n");
+    await connect(synced);
+
+    await synced.vault.rename("tea.md", "green-tea.md");
+    synced.vault.setText("green-tea.md", "# Green tea\n");
+    const report = await synced.engine.sync();
+
+    expect(moves(synced)).toEqual([]);
+    expect(report.uploaded).toEqual(["green-tea.md"]);
+    expect(report.decision?.localMissing).toEqual(["tea.md"]);
+  });
+
+  it("is not paired when two files gone hold the same text", async () => {
+    synced = await fresh();
+    await synced.brain.write("note", "one", "# Same\n");
+    await synced.brain.write("note", "two", "# Same\n");
+    await connect(synced);
+
+    await synced.vault.rename("one.md", "three.md");
+    await synced.vault.trash("two.md");
+    const report = await synced.engine.sync();
+
+    expect(moves(synced)).toEqual([]);
+    expect(report.moved).toEqual([]);
+    expect(report.uploaded).toEqual(["three.md"]);
+  });
+
+  it("is not paired when the brain changed the entry meanwhile", async () => {
+    synced = await fresh();
+    await synced.brain.write("note", "tea", "# Tea\n");
+    await connect(synced);
+
+    await synced.vault.rename("tea.md", "green-tea.md");
+    await synced.brain.write("note", "tea", "# Tea\n\nFrom the brain.\n");
+    const report = await synced.engine.sync();
+
+    expect(moves(synced)).toEqual([]);
+    expect(report.moved).toEqual([]);
+    expect(synced.vault.text("tea.md")).toContain("From the brain.");
+  });
+
+  it("is not paired when it is not a note, which the brain cannot move: the vault keeps the move", async () => {
+    synced = await fresh();
+    await synced.brain.write("note", "tea", "# Tea\n");
+    await connect(synced);
+    await synced.vault.write(
+      "image/cup.png",
+      new Uint8Array([137, 80, 78, 71, 1]),
+    );
+    await synced.engine.sync();
+
+    await synced.vault.rename("image/cup.png", "image/mug.png");
+    const report = await synced.engine.sync();
+
+    expect(moves(synced)).toEqual([]);
+    expect(report.moved).toEqual([]);
+    expect(await synced.vault.exists("image/mug.png")).toBe(true);
+    expect(await synced.vault.exists("image/cup.png")).toBe(false);
+  });
+
+  it("is moved back, and nothing doubled, when the brain refuses the move", async () => {
+    synced = await fresh();
+    await synced.brain.write("note", "tea", "# Tea\n");
+    await connect(synced);
+    const answering = synced.brain.fetch;
+    synced.brain.fetch = async (request): Promise<HttpResponse> =>
+      request.method === "MOVE"
+        ? { status: 409, headers: {}, body: new TextEncoder().encode("Taken") }
+        : answering(request);
+
+    await synced.vault.rename("tea.md", "green-tea.md");
+    const report = await synced.engine.sync();
+
+    expect(report.moved).toEqual([]);
+    expect(await synced.vault.exists("tea.md")).toBe(true);
+    expect(await synced.vault.exists("green-tea.md")).toBe(false);
+    expect(await stored(synced, "green-tea")).toBeUndefined();
+    expect(report.decision).toBeUndefined();
+  });
+
+  it("is left for the next sync, and nothing doubled, when the brain cannot move it yet", async () => {
+    synced = await fresh();
+    await synced.brain.write("note", "tea", "# Tea\n");
+    await connect(synced);
+    const answering = synced.brain.fetch;
+    let failing = true;
+    synced.brain.fetch = async (request): Promise<HttpResponse> =>
+      request.method === "MOVE" && failing
+        ? { status: 500, headers: {}, body: new Uint8Array() }
+        : answering(request);
+
+    await synced.vault.rename("tea.md", "green-tea.md");
+    await synced.engine.sync();
+    expect(await stored(synced, "green-tea")).toBeUndefined();
+    failing = false;
+    const report = await synced.engine.sync();
+
+    expect(await stored(synced, "green-tea")).toContain("# Tea");
+    expect(await stored(synced, "tea")).toBeUndefined();
+    expect(await synced.vault.exists("green-tea.md")).toBe(true);
+    expect(report.decision).toBeUndefined();
+  });
+
+  it("takes an open conflict along to the new name", async () => {
+    synced = await fresh();
+    await synced.brain.write("note", "tea", "# Tea\n");
+    await connect(synced);
+    synced.vault.setText("tea.md", "# Tea\n\nMine.\n");
+    await synced.brain.write("note", "tea", "# Tea\n\nThe brain's.\n");
+    await synced.engine.sync();
+    expect(
+      (await synced.engine.openConflicts()).map((one) => one.path),
+    ).toEqual(["tea.md"]);
+
+    await synced.vault.rename("tea.md", "green-tea.md");
+    await synced.engine.sync();
+
+    expect(
+      (await synced.engine.openConflicts()).map((one) => one.path),
+    ).toEqual(["green-tea.md"]);
+  });
+
+  it("is not paired when the files are empty, which says nothing of being the same", async () => {
+    synced = await fresh();
+    await synced.brain.write("note", "a", "");
+    await connect(synced);
+
+    await synced.vault.trash("a.md");
+    synced.vault.setText("b.md", "");
+    const report = await synced.engine.sync();
+
+    expect(report.moved).toEqual([]);
+  });
+});

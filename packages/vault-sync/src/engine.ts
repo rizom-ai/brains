@@ -151,6 +151,8 @@ export interface SyncReport {
   firstSync?: FirstSyncPlan;
   downloaded: string[];
   uploaded: string[];
+  /** Files moved in the vault without the editor telling, moved in the brain too. */
+  moved: { from: string; to: string }[];
   deletedInBrain: string[];
   trashed: string[];
   notices: Notice[];
@@ -168,6 +170,7 @@ function newReport(status: SyncStatus = "synced"): SyncReport {
     status,
     downloaded: [],
     uploaded: [],
+    moved: [],
     deletedInBrain: [],
     trashed: [],
     notices: [],
@@ -1090,10 +1093,13 @@ export class SyncEngine {
   private async reconcile(
     context: Context,
     remote: Remote,
-    local: Map<string, LocalFile>,
+    scanned: Map<string, LocalFile>,
     /** Only these paths, when given: the rest was not listed. */
     inScope: (path: string) => boolean = (): boolean => true,
   ): Promise<void> {
+    const paired = await this.pairMoves(context, remote, scanned, inScope);
+    // A move the brain refused was undone in the vault: listed again.
+    const local = paired.rescan ? await this.scanLocal(context) : scanned;
     const { state } = context;
     const paths = [
       ...new Set([
@@ -1117,6 +1123,8 @@ export class SyncEngine {
     const downloads: { path: string; file: LocalFile | undefined }[] = [];
 
     for (const path of paths) {
+      // A move waiting for the brain: neither half is compared until it is made.
+      if (paired.waiting.has(path)) continue;
       const known = state.paths[path];
       const etag = remote.files.get(path);
       const file = local.get(path);
@@ -1199,6 +1207,97 @@ export class SyncEngine {
     if (decision.localMissing.length > 0 || decision.remoteGone.length > 0) {
       context.report.decision = decision;
     }
+  }
+
+  /**
+   * Files moved in the vault without the editor telling of it, as a folder
+   * watcher or a file manager leaves them: a file the brain and the vault
+   * agreed on is gone, and a new one holds the same content. Each such pair
+   * is moved in the brain, as a rename the editor told of is, so the entry
+   * is kept. Only a pair that matches one to one is moved, between places
+   * of the same kind, while the brain still holds the version that went.
+   */
+  private async pairMoves(
+    context: Context,
+    remote: Remote,
+    local: Map<string, LocalFile>,
+    inScope: (path: string) => boolean,
+  ): Promise<{
+    /** Both halves of moves the brain could not make yet. */
+    waiting: ReadonlySet<string>;
+    /** Whether a move was undone in the vault, so it must be listed again. */
+    rescan: boolean;
+  }> {
+    const none = { waiting: new Set<string>(), rescan: false };
+    const { state } = context;
+    const byHash = (
+      entries: readonly (readonly [string, string])[],
+    ): Map<string, string[]> => {
+      const grouped = new Map<string, string[]>();
+      for (const [path, hash] of entries) {
+        grouped.set(hash, [...(grouped.get(hash) ?? []), path]);
+      }
+      return grouped;
+    };
+    const gone = byHash(
+      Object.entries(state.paths)
+        .filter(
+          ([path, known]) =>
+            inScope(path) &&
+            !local.has(path) &&
+            remote.files.get(path) === known.etag,
+        )
+        .map(([path, known]) => [path, known.hash] as const),
+    );
+    const arrived = byHash(
+      [...local]
+        .filter(
+          ([path]) =>
+            inScope(path) &&
+            state.paths[path] === undefined &&
+            !remote.files.has(path),
+        )
+        // An empty file says nothing of being the same file.
+        .filter(([, file]) => file.size > 0)
+        .map(([path, file]) => [path, file.hash] as const),
+    );
+    const pairs = [...gone]
+      .flatMap(([hash, from]) => {
+        const to = arrived.get(hash);
+        const [one] = from;
+        const [other] = to ?? [];
+        return from.length === 1 && to?.length === 1 && one && other
+          ? [{ from: one, to: other }]
+          : [];
+      })
+      // The brain moves notes only; another file moved is a delete and a new one.
+      .filter(({ from, to }) => isNotePath(from) && isNotePath(to))
+      .sort((left, right) => left.from.localeCompare(right.from));
+    if (pairs.length === 0) return none;
+    for (const pair of pairs) {
+      state.renames.push(pair);
+      // Noted as deleted when it went: it moved instead.
+      state.deletes = state.deletes.filter((path) => path !== pair.from);
+    }
+    await this.replayRenames(context);
+    const waiting = new Set<string>();
+    let rescan = false;
+    for (const pair of pairs) {
+      const pending = state.renames.some(
+        (rename) => rename.from === pair.from && rename.to === pair.to,
+      );
+      if (pending) {
+        waiting.add(pair.from);
+        waiting.add(pair.to);
+      } else if (state.paths[pair.to] && !state.paths[pair.from]) {
+        context.report.moved.push(pair);
+        // A conflict waiting on the file is still about it under its new name.
+        state.conflicts = movedConflicts(state.conflicts, pair.from, pair.to);
+      } else {
+        rescan = true;
+      }
+    }
+    return { waiting, rescan };
   }
 
   /**
@@ -1629,4 +1728,9 @@ function imageFilesOf(paths: readonly string[]): Map<string, string> {
       )
       .map((path) => [stemOf(path), path]),
   );
+}
+
+/** A note at the top of the vault: the one kind of file the brain moves. */
+function isNotePath(path: string): boolean {
+  return !path.includes("/") && extensionOf(path) === ".md";
 }
