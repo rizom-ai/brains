@@ -5,6 +5,6 @@
     "composite": true,
     "types": ["node", "bun-types"]
   },
-  "include": ["test/**/*"],
+  "include": ["test/**/*", "scripts/**/*"],
   "exclude": ["node_modules"]
 }

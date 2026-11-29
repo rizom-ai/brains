@@ -4,6 +4,7 @@
   "version": "0.2.0-alpha.819",
   "devDependencies": {
     "@brains/typescript-config": "workspace:*",
+    "@brains/utils": "workspace:*",
     "@brains/vault-sync": "workspace:*",
     "@types/node": "^24.13.3",
     "bun-types": "^1.4.0",

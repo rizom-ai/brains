@@ -1,0 +1,57 @@
+*rizom-brain.txt*  Keep a folder in step with your Rizom brain
+
+==============================================================================
+CONTENTS                                                 *rizom-brain-contents*
+
+  1. Setup ........................................... |rizom-brain-setup|
+  2. Commands ........................................ |rizom-brain-commands|
+  3. Statusline ...................................... |rizom-brain-statusline|
+  4. Conflicts ....................................... |rizom-brain-conflicts|
+
+==============================================================================
+1. SETUP                                                    *rizom-brain-setup*
+
+The plugin runs `brain vault <folder> --json`, from `@rizom/brain`, as a job.
+>lua
+    require("rizom-brain").setup({
+      folder = "~/brain",          -- the folder kept in step
+      address = "yourname.rizom.ai", -- the first time only
+      cmd = { "brain" },           -- how `brain` is started
+      autostart = true,            -- start when a file in it is opened
+    })
+<
+Run |:Brain| connect once to get an app password in the browser.
+
+==============================================================================
+2. COMMANDS                                              *rizom-brain-commands*
+
+                                                                       *:Brain*
+:Brain status         Where it is.
+:Brain start          Start following the brain.
+:Brain stop           Stop following it.
+:Brain sync           Compare everything now.
+:Brain connect        Get a new app password, confirmed in the browser. The
+                      brain's Connect card shows a code and a port; connect
+                      only if both match what Neovim shows.
+:Brain conflicts      Pick a conflict and see it in a tab of its own.
+:Brain keep mine      Keep your version of the conflict shown.
+:Brain keep brain     Keep the brain's version of the conflict shown.
+
+==============================================================================
+3. STATUSLINE                                          *rizom-brain-statusline*
+
+`require("rizom-brain").status()` reads "Brain: in step", "Brain: syncing",
+"Brain: away", "Brain: a sync failed, retrying" or "Brain: stopped", with the
+conflicts waiting, as in "Brain: in step, 1 conflict".
+
+==============================================================================
+4. CONFLICTS                                            *rizom-brain-conflicts*
+
+When a note changed in both places, the brain's version goes into the file and
+yours into `Conflicts/`. |:Brain| conflicts opens one in a tab: yours on the
+left, the brain's on the right, as a diff. Merge into either side, then keep
+one with |:Brain| keep mine or keep brain: keeping yours saves what you merged
+into your side first. Keeping yours waits while the file holds unsaved
+changes, and nothing is replaced when the file changed since it was shown.
+
+ vim:tw=78:ts=8:ft=help:norl:

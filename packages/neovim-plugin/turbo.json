@@ -7,6 +7,10 @@
       "inputs": [
         "lua/**",
         "plugin/**",
+        "doc/**",
+        "public/**",
+        "scripts/**",
+        "release.json",
         "test/**",
         "package.json",
         "turbo.json",
