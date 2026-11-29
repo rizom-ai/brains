@@ -355,6 +355,30 @@ export interface ImageDetails {
   usedIn?: Array<{ entityType: string; id: string; title: string }>;
 }
 
+/** A document as the Documents view lists it. */
+export interface DocumentLibraryEntry {
+  id: string;
+  /** The title a person gave, or the file's name. */
+  title: string;
+  /** What the stored format is called: "PDF". */
+  format: string;
+  pageCount?: number;
+  sizeBytes?: number;
+  updated: string;
+}
+
+/** A document opened: its facts, what attaches it and what it was made from. */
+export interface DocumentDetails extends DocumentLibraryEntry {
+  /** The title a person gave; empty when there is none. */
+  title: string;
+  filename: string;
+  contentHash: string;
+  /** The entries that attach the document. */
+  usedIn: Array<{ entityType: string; id: string; title: string }>;
+  /** The entry a rendered document is a view of. */
+  madeFrom?: { entityType: string; id: string; title: string };
+}
+
 /** An image as the Images view lists it. */
 export interface ImageLibraryEntry {
   id: string;
@@ -589,6 +613,54 @@ export class StudioApi {
         body: JSON.stringify(input),
       },
     );
+  }
+
+  /** A page of the brain's documents, newest first. */
+  async fetchDocumentLibrary(page: {
+    offset: number;
+    limit: number;
+  }): Promise<{ total: number; documents: DocumentLibraryEntry[] }> {
+    return this.requestJson<{
+      total: number;
+      documents: DocumentLibraryEntry[];
+    }>(this.path(`document-library?offset=${page.offset}&limit=${page.limit}`));
+  }
+
+  /** A document's facts and version, what attaches it and its source. */
+  async fetchDocumentDetails(id: string): Promise<DocumentDetails> {
+    return this.requestJson<DocumentDetails>(
+      this.path(`document-details?id=${encodeURIComponent(id)}`),
+    );
+  }
+
+  /** Save a document's title; its file is left as stored. */
+  async saveDocumentDetails(input: {
+    id: string;
+    title: string;
+    baseContentHash: string;
+  }): Promise<{ entityId: string; skipped: boolean }> {
+    return this.requestJson<{ entityId: string; skipped: boolean }>(
+      this.path("document-details"),
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input),
+      },
+    );
+  }
+
+  /** A document's file to show, read through this scoped client. */
+  async fetchDocumentFile(id: string, signal: AbortSignal): Promise<Blob> {
+    const response = await this.request(
+      this.path(`document?id=${encodeURIComponent(id)}`),
+      { signal },
+    );
+    return response.blob();
+  }
+
+  /** Where a document's file downloads from, under its own name. */
+  documentDownloadPath(id: string): string {
+    return this.path(`document?id=${encodeURIComponent(id)}&download=1`);
   }
 
   async fetchEntity(entityType: string, id: string): Promise<EntityDetail> {

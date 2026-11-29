@@ -2,6 +2,7 @@ export type StudioPathTarget =
   | { kind: "home" }
   | { kind: "grouping"; grouping: string }
   | { kind: "images" }
+  | { kind: "documents" }
   | { kind: "collection"; entityType: string }
   | { kind: "entity"; entityType: string; id: string }
   | { kind: "workspace"; workspaceId: string }
@@ -32,6 +33,12 @@ export function studioGroupingPath(
 /** The page that shows the brain's images. */
 export function studioImagesPath(routePath: string): string {
   return `${normalizeStudioBasePath(routePath)}/images`;
+}
+
+/** The page that shows the brain's documents, opened on one when named. */
+export function studioDocumentsPath(routePath: string, id?: string): string {
+  const path = `${normalizeStudioBasePath(routePath)}/documents`;
+  return id === undefined ? path : `${path}?id=${encodeURIComponent(id)}`;
 }
 
 export function studioEntityPath(
@@ -78,6 +85,7 @@ export function parseStudioPath(
 
   try {
     if (relative === "/images") return { kind: "images" };
+    if (relative === "/documents") return { kind: "documents" };
     const groupingMatch = /^\/groups\/([^/]+)$/.exec(relative);
     if (groupingMatch?.[1])
       return {

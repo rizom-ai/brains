@@ -4,6 +4,7 @@ import {
   studioCollectionPath,
   studioCreatePath,
   studioEntityPath,
+  studioDocumentsPath,
   studioImagesPath,
   studioWorkspacePath,
   normalizeStudioBasePath,
@@ -33,6 +34,18 @@ describe("Studio canonical paths", () => {
     expect(studioChatWorkspacePath("/studio", "conversation/one")).toBe(
       "/chat?session=conversation%2Fone",
     );
+  });
+
+  it("has a page for the brain's documents, opened on one when named", () => {
+    expect(studioDocumentsPath("/studio")).toBe("/studio/documents");
+    expect(studioDocumentsPath("/")).toBe("/documents");
+    expect(studioDocumentsPath("/studio", "field report")).toBe(
+      "/studio/documents?id=field%20report",
+    );
+    expect(parseStudioPath("/studio/documents", "/studio")).toEqual({
+      kind: "documents",
+    });
+    expect(parseStudioPath("/documents", "/")).toEqual({ kind: "documents" });
   });
 
   it("has a page for the brain's images", () => {

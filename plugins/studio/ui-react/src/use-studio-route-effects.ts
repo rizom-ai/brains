@@ -1,5 +1,8 @@
 import { useEffect } from "react";
-import { studioWorkspacePath } from "../../src/studio-paths";
+import {
+  studioDocumentsPath,
+  studioWorkspacePath,
+} from "../../src/studio-paths";
 import type { StudioCollectionQuery } from "../../src/collection-query";
 import {
   resolveStudioHomePath,
@@ -160,7 +163,7 @@ export function useStudioRouteEffects(input: StudioRouteEffectsInput): void {
       return;
     }
 
-    if (routeTarget.kind === "images") {
+    if (routeTarget.kind === "images" || routeTarget.kind === "documents") {
       supersedeOpen();
       setActiveWorkspaceId(null);
       setEntityType(null);
@@ -199,6 +202,15 @@ export function useStudioRouteEffects(input: StudioRouteEffectsInput): void {
       }
       setActiveWorkspaceId(workspace.id);
       setEntityType(null);
+      return;
+    }
+
+    // A document opens on the Documents page, never as its stored reference.
+    if (
+      routeTarget.kind === "entity" &&
+      routeTarget.entityType === "document"
+    ) {
+      history.replace(studioDocumentsPath(studioBasePath, routeTarget.id));
       return;
     }
 

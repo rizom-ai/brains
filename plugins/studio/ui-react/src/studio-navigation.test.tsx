@@ -807,7 +807,7 @@ describe("area and leaf navigation", () => {
   });
 });
 
-it("lists the brain's images with the Library", async () => {
+it("lists the brain's images and documents with the Library", async () => {
   const opened: string[] = [];
   const renderImages = async (active: boolean): Promise<void> =>
     act(async () =>
@@ -819,7 +819,10 @@ it("lists the brain's images with the Library", async () => {
           workspaces={workspaces}
           workspaceBadges={{}}
           activeWorkspace={null}
-          images={{ active, onSelect: () => opened.push("images") }}
+          media={{
+            active: active ? "images" : null,
+            onSelect: (page) => opened.push(page),
+          }}
           onSelect={(id) => selected.push(id)}
           onSelectWorkspace={(id) => selected.push(id)}
         />,
@@ -832,7 +835,12 @@ it("lists the brain's images with the Library", async () => {
   expect(link?.getAttribute("href")).toBe("/studio/images");
   expect(leafText()).toContain("Media");
   await act(async () => link?.click());
-  expect(opened).toEqual(["images"]);
+  const documents = [
+    ...document.querySelectorAll<HTMLAnchorElement>(".studio-leaf-rail a"),
+  ].find((node) => node.textContent === "Documents");
+  expect(documents?.getAttribute("href")).toBe("/studio/documents");
+  await act(async () => documents?.click());
+  expect(opened).toEqual(["images", "documents"]);
   await renderImages(true);
   expect(
     document.querySelector('.studio-leaf-rail a[aria-current="page"]')

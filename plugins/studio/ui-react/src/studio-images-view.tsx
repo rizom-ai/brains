@@ -136,7 +136,7 @@ export function StudioImagesView(props: {
         {picked && (
           <aside
             ref={panel}
-            data-studio-image-panel=""
+            data-studio-media-panel=""
             data-studio-sheet=""
             aria-label="Image details"
             {...stylex.props(styles.details)}

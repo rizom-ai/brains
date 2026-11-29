@@ -535,6 +535,8 @@ export type UploadSaveHandler = (
 export interface UploadSaveHandlerRegistration {
   entityType: string;
   mediaTypes: string[];
+  /** The largest file the type takes; the endpoint's default when absent. */
+  maxBytes?: number | undefined;
   handler: UploadSaveHandler;
 }
 

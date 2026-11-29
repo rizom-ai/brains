@@ -1,6 +1,7 @@
 import {
   createPendingDocumentEntity,
   DOCUMENT_ASSET_MAX_BYTES,
+  countPdfPages,
   isPdfBytes,
   type documentMetadataSchema,
 } from "@brains/document";
@@ -175,6 +176,8 @@ async function routeUpload(context: EntityCreateContext): Promise<Resolution> {
   }
 
   const filename = upload.record.filename;
+  // Zero is "unknown": a count the file does not state is left out.
+  const pageCount = countPdfPages(upload.content);
   // The bytes are staged by the runtime and published with the record.
   return entityRuntime(context).stored({
     record: {
@@ -182,6 +185,7 @@ async function routeUpload(context: EntityCreateContext): Promise<Resolution> {
       metadata: {
         mimeType: "application/pdf",
         sizeBytes: upload.content.byteLength,
+        ...(pageCount > 0 && { pageCount }),
         filename,
         title,
         status: "draft",
@@ -208,6 +212,10 @@ async function routeUpload(context: EntityCreateContext): Promise<Resolution> {
 export const documentCreateRouting: EntityCreateRouting<
   typeof documentMetadataSchema
 > = {
-  fromUpload: { mediaTypes: ["application/pdf"], resolve: routeUpload },
+  fromUpload: {
+    mediaTypes: ["application/pdf"],
+    maxBytes: DOCUMENT_ASSET_MAX_BYTES,
+    resolve: routeUpload,
+  },
   fromAttachment: { resolve: routeAttachment },
 };

@@ -180,16 +180,37 @@ describe("useStudioRouteEffects", () => {
       );
     },
   );
-  it("opens the Images page with no type or workspace selected", async () => {
-    const harness = await renderEffects({
-      routeTarget: { kind: "images" },
-      activeWorkspaceId: "inbox",
-      entityType: "note",
-    });
-    expect(harness.activeWorkspaceIds.at(-1)).toBeNull();
-    expect(harness.entityTypes.at(-1)).toBeNull();
-    expect(harness.supersedes).toBe(1);
-    expect(harness.loadErrors.at(-1)).toBeNull();
+  it.each(["images", "documents"] as const)(
+    "opens the %s page with no type or workspace selected",
+    async (kind) => {
+      const harness = await renderEffects({
+        routeTarget: { kind },
+        activeWorkspaceId: "inbox",
+        entityType: "note",
+      });
+      expect(harness.activeWorkspaceIds.at(-1)).toBeNull();
+      expect(harness.entityTypes.at(-1)).toBeNull();
+      expect(harness.supersedes).toBe(1);
+      expect(harness.loadErrors.at(-1)).toBeNull();
+    },
+  );
+
+  it("opens a document on the Documents page, not in the editor", async () => {
+    const harness = await renderEffects(
+      {
+        routeTarget: {
+          kind: "entity",
+          entityType: "document",
+          id: "field report",
+        },
+      },
+      "/studio/entities/document/field%20report",
+    );
+
+    expect(harness.history.location.pathname).toBe("/studio/documents");
+    expect(harness.history.location.search).toBe("?id=field%20report");
+    // The editor never opens on the stored reference.
+    expect(harness.entityTypes).toEqual([]);
   });
 
   it("resolves a collection route to its entity type", async () => {

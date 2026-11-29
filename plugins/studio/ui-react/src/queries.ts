@@ -179,6 +179,9 @@ export async function invalidateAfterUpload(
 ): Promise<void> {
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: studioKeys.entities("image") }),
+    queryClient.invalidateQueries({
+      queryKey: studioKeys.entities("document"),
+    }),
     queryClient.invalidateQueries({ queryKey: studioKeys.navigation() }),
     queryClient.invalidateQueries({ queryKey: studioKeys.syncStatus() }),
   ]);

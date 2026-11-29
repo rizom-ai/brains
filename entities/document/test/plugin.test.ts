@@ -5,6 +5,8 @@ import { createPdfDataUrl } from "@brains/document";
 import { assetRefSchema } from "@brains/entity-service";
 import { documentPlugin, type DocumentEntityPlugin } from "./document-plugin";
 
+const uploadedPdf = "%PDF-1.4\n<< /Type /Pages /Count 3 >>\n%EOF\n";
+
 describe("DocumentPlugin", () => {
   it("registers the document entity type", () => {
     const plugin = documentPlugin();
@@ -47,6 +49,8 @@ describe("DocumentPlugin", () => {
       .getEntityRegistry()
       .getUploadSaveHandler("application/pdf");
     expect(registration?.entityType).toBe("document");
+    // Uploads may be as large as a stored document.
+    expect(registration?.maxBytes).toBe(25 * 1024 * 1024);
   });
 
   it("handles system_create document from a source attachment by enqueueing generation", async () => {
@@ -137,7 +141,7 @@ describe("DocumentPlugin", () => {
     const record = await store.save({
       filename: "brief.pdf",
       mediaType: "application/pdf",
-      content: Buffer.from("%PDF-1.4\n%EOF\n"),
+      content: Buffer.from(uploadedPdf),
     });
     const createSpy = spyOn(harness.getEntityService(), "createEntity");
     const registration = harness
@@ -185,7 +189,7 @@ describe("DocumentPlugin", () => {
     const ref = assetRefSchema.parse(entity?.content);
     expect(
       Buffer.from(await harness.getEntityService().readAsset(ref)).toString(),
-    ).toBe("%PDF-1.4\n%EOF\n");
+    ).toBe(uploadedPdf);
     expect(createSpy).toHaveBeenCalledWith(
       expect.objectContaining({
         stagedAsset: expect.objectContaining({ ref }),
@@ -195,7 +199,9 @@ describe("DocumentPlugin", () => {
       title: "Brief",
       filename: "brief.pdf",
       mimeType: "application/pdf",
-      sizeBytes: Buffer.byteLength("%PDF-1.4\n%EOF\n"),
+      sizeBytes: Buffer.byteLength(uploadedPdf),
+      // Counted from the file, as a PDF saved to the drive is.
+      pageCount: 3,
       attachmentType: "uploaded",
     });
     expect(entity?.visibility).toBe("shared");

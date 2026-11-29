@@ -23,7 +23,7 @@ export const imagesViewStyles: Record<
     display: "grid",
     gridTemplateColumns: {
       default: "minmax(0, 1fr)",
-      ":has(> [data-studio-image-panel])":
+      ":has(> [data-studio-media-panel])":
         "minmax(0, 1fr) clamp(300px, 26vw, 360px)",
       "@media (max-width: 900px)": "minmax(0, 1fr)",
     },

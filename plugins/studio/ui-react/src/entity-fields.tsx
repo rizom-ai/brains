@@ -19,7 +19,7 @@ import {
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState, type ReactElement } from "react";
 import type { FieldDescriptor, ValidationIssue } from "./api";
-import { uploadImage, type UploadImageResult } from "./mutations";
+import { uploadImage, type UploadFileResult } from "./mutations";
 import { invalidateAfterUpload } from "./queries";
 import { useStudioApi } from "./studio-api-context";
 import { StudioImageDetails } from "./studio-image-details";
@@ -79,7 +79,7 @@ function ImageField(props: {
   const queryClient = useQueryClient();
   const api = useStudioApi();
   const uploadMutation = useMutation({
-    mutationFn: (file: File): Promise<UploadImageResult> =>
+    mutationFn: (file: File): Promise<UploadFileResult> =>
       uploadImage(api, file),
     onSuccess: () => {
       void invalidateAfterUpload(queryClient);

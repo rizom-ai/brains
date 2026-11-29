@@ -4,6 +4,7 @@ import { useDraftRecovery } from "./use-draft-recovery";
 import type { AccountBootstrap } from "./account/account-view";
 import { StudioStatus } from "./studio-status";
 import { StudioGroupingView } from "./studio-groupings";
+import { StudioDocumentsView } from "./studio-documents-view";
 import { StudioImagesView } from "./studio-images-view";
 import { useRefineOutcome } from "./studio-refine";
 import {
@@ -39,6 +40,7 @@ import {
 import {
   studioCollectionPath,
   studioGroupingPath,
+  studioDocumentsPath,
   studioImagesPath,
   studioEntityPath,
   studioWorkspacePath,
@@ -608,6 +610,7 @@ export function App(): ReactElement {
   if (
     !activeGrouping &&
     routeTarget.kind !== "images" &&
+    routeTarget.kind !== "documents" &&
     !activeWorkspaceId &&
     (!entityType || (!schema && !visibleLoadError))
   ) {
@@ -625,6 +628,9 @@ export function App(): ReactElement {
     );
   }
 
+  const openEntry = (nextType: string, id: string): void =>
+    router.history.push(studioEntityPath(studioBasePath, nextType, id));
+
   return (
     <>
       {palette}
@@ -635,18 +641,30 @@ export function App(): ReactElement {
           onSelect: (key) =>
             router.history.push(studioGroupingPath(studioBasePath, key)),
         }}
-        images={{
-          active: routeTarget.kind === "images",
-          onSelect: () => router.history.push(studioImagesPath(studioBasePath)),
+        media={{
+          active:
+            routeTarget.kind === "images" || routeTarget.kind === "documents"
+              ? routeTarget.kind
+              : null,
+          onSelect: (page) =>
+            router.history.push(
+              page === "images"
+                ? studioImagesPath(studioBasePath)
+                : studioDocumentsPath(studioBasePath),
+            ),
         }}
-        imagesView={
+        mediaView={
           routeTarget.kind === "images" ? (
-            <StudioImagesView
-              onOpen={(nextType, id) =>
+            <StudioImagesView onOpen={openEntry} />
+          ) : routeTarget.kind === "documents" ? (
+            <StudioDocumentsView
+              documentId={new URLSearchParams(routeSearch).get("id")}
+              onPick={(id) =>
                 router.history.push(
-                  studioEntityPath(studioBasePath, nextType, id),
+                  studioDocumentsPath(studioBasePath, id ?? undefined),
                 )
               }
+              onOpen={openEntry}
             />
           ) : null
         }
