@@ -1,10 +1,10 @@
 # Plan: Insights from team channels
 
-Last updated: 2026-11-28
+Last updated: 2026-11-29
 
 ## Status
 
-In progress. Capture is built and on trial; the Studio page is being built. In a configured chat space the channel pickup (`entities/conversation-memory/src/lib/channel-pickup`) turns new messages into action items and decisions, and into insights when a brain sets `captureInsights`. The setting is off by default. What remains is a trial on the team brain and the decision it informs: whether insight capture becomes a default.
+In progress. Capture and the Studio page are built; capture of insights is on trial. In a configured chat space the channel pickup (`entities/conversation-memory/src/lib/channel-pickup`) turns new messages into action items and decisions, and into insights when a brain sets `captureInsights`. The setting is off by default. What remains is a trial on the team brain and the decision it informs: whether insight capture becomes a default.
 
 ## The model
 
@@ -49,11 +49,7 @@ An entry opens on what was decided and where it came from, not on its frontmatte
 
 The page is a Studio workspace registered by conversation-memory (`lib/studio/memory-workspace.ts`, `section: "home"`, open to trusted members), drawn with the host's blocks as the Board is. It lists decisions and insights by date, filtered by kind, channel and standing, and an entry opens with its text, its people, where it came from, whether it still holds, and what it replaced or was replaced by. It remembers when each member last opened it, in runtime state, and marks and counts what was recorded since; the host tells a loader whether a person opened the page or the navigation is counting its badge (`reading`), and only the first is a visit. A search, a text field the host's query block gained for it, answers with what holds first and what no longer holds last. A row says what its entry replaced, and an opened entry shows what else the brain picked up from the same stretch of conversation: the decisions and insights that hold and the cards made, within twenty messages. That is read from the ids the pickup writes, which name the conversation and the message, so the pickup stores nothing more for it.
 
-### Phases
-
-Each phase is one capability with its tests, on one pull request.
-
-1. **When the channel was not told.** A notice that could not be posted becomes an Inbox item, cleared by posting it.
+A notice that could not be posted is the one thing about decisions and insights that reaches the Inbox (`lib/channel-pickup/notice-inbox.ts`, source `channel-notices`): the item names the channel, shows what the notice would have said, and is cleared by posting it. The pickup still retries on the next batch and at startup.
 
 ## Open questions
 

@@ -160,7 +160,7 @@ export function withNotice(
 }
 
 /** Post one notice, claiming it first so a concurrent drain skips it. */
-async function postNotice(
+export async function postNotice(
   deps: ChannelNoticeDeps,
   conversation: Conversation,
   key: string,
@@ -211,14 +211,18 @@ async function postNotice(
   }
   // A failed post is not lost: the notice stays pending (its claim is
   // released below) and the next drain, on the next batch or start, retries.
+  // Until one succeeds it is marked failed, which the Inbox shows.
   const messageId = await deps
     .post(noticeRequest(conversation, notice))
     .catch(() => undefined);
   await updateBookmark(deps.bookmarks, conversation.id, (b) =>
-    withNotice(b, key, ({ postingAt: _postingAt, ...rest }) =>
-      messageId
-        ? { ...rest, cards: notice.cards, postedMessageId: messageId }
-        : rest,
+    withNotice(
+      b,
+      key,
+      ({ postingAt: _postingAt, failedAt: _failedAt, ...rest }) =>
+        messageId
+          ? { ...rest, cards: notice.cards, postedMessageId: messageId }
+          : { ...rest, failedAt: now.toISOString() },
     ),
   );
   return messageId !== undefined;
@@ -244,7 +248,7 @@ export async function postPendingNotices(
 }
 
 /** How many conversations a start-up drain looks at, newest active first. */
-const DRAIN_LIMIT = 500;
+export const DRAIN_LIMIT = 500;
 
 /** Post every conversation's pending notices, e.g. after a restart. */
 export async function postAllPendingNotices(

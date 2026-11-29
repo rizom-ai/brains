@@ -26,6 +26,7 @@ import {
   postPendingNotices,
   type ChannelNoticeDeps,
 } from "./notice";
+import { channelNoticeInboxSource } from "./notice-inbox";
 import {
   channelBookmarks,
   pickUpChannel,
@@ -47,6 +48,8 @@ import { undoNoticeCard } from "./undo";
 type ChannelRuntime = Pick<
   ServiceRuntime,
   | "classRuntimeState"
+  | "executionOnly"
+  | "inboxSource"
   | "assignableMembers"
   | "spaces"
   | "jobs"
@@ -179,7 +182,7 @@ export function channelPickupJobHandler(
  * lost wake-up only delays a batch. The web process, where the chat app
  * runs, posts each batch's notice when it hears the pickup finish, and at
  * startup whatever a restart left pending; an Undo on a notice takes its
- * card back.
+ * card back. A notice that could not be posted is an Inbox item until it is.
  */
 export function registerChannelActionItems(
   runtime: ChannelRuntime,
@@ -220,6 +223,10 @@ export function registerChannelActionItems(
       return posted.status === "answered" ? posted.data.messageId : undefined;
     },
   };
+  // A notice that could not be posted told nobody; the Inbox says so.
+  if (!runtime.executionOnly) {
+    runtime.inboxSource(channelNoticeInboxSource(notices));
+  }
   // Every plugin hears the click; only the notice's poster has new content.
   runtime.answer(
     spaceNoticeActionContract,

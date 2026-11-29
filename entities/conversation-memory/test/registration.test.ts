@@ -241,6 +241,26 @@ describe("the conversation-memory package's registered surface", () => {
   });
 });
 
+describe("notices a channel never got", () => {
+  it("reach the Inbox, in the main process only", async () => {
+    const shell = createMockShell();
+    await registerAll(shell, createConversationMemoryPlugins());
+    shell.getInboxRegistry().finalize();
+    expect(
+      shell.getInboxRegistry().getSource("channel-notices")?.displayName,
+    ).toBe("Channel notices");
+
+    const worker = createMockShell();
+    await registerAll(worker, createConversationMemoryPlugins(), {
+      executionOnly: true,
+    });
+    worker.getInboxRegistry().finalize();
+    expect(worker.getInboxRegistry().getSource("channel-notices")).toBe(
+      undefined,
+    );
+  });
+});
+
 describe("the Memory page in Studio", () => {
   async function studio(options: { executionOnly?: boolean } = {}): Promise<{
     plugins: Plugin[];

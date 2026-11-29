@@ -7,6 +7,8 @@ Studio gets a Memory page under Home, beside the Board, for trusted members. It 
 
 An entry shows how the team got there: what it replaced, and the insights, decisions and cards picked up from the same stretch of conversation.
 
+A pickup notice that could not be posted in its channel becomes an Inbox item, cleared by posting it.
+
 Memory can be searched: the answer leads with what holds and ends with what no longer does. A Studio workspace's query block takes an optional `search`, one text field written to the query when the person submits it.
 
 A Studio workspace's loader is told why its data is read (`reading`: `"page"` when a person opened the workspace, `"navigation"` when the host counts its badge or lists its attention), so a workspace that remembers a visit records one only for the page.
