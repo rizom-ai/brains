@@ -1,5 +1,20 @@
 # @brains/conversation-memory
 
+## 0.2.0-alpha.821
+
+### Patch Changes
+
+- [#1124](https://github.com/rizom-ai/brains/pull/1124) [`294fdcf`](https://github.com/rizom-ai/brains/commit/294fdcfc8e9809027d9b8c5765d04899b7185694) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Inbox item for a pickup notice that could not be posted offers "Open in Memory", which opens Memory on that channel with the notice's first decision or insight open. Views can link to Memory through the `memory` launch, optionally on a `channel` and a `selected` entry.
+- Updated dependencies []:
+  - @rizom/brain-ui@0.2.0-alpha.821
+  - @brains/dashboard@0.2.0-alpha.821
+  - @brains/sdk@0.2.0-alpha.821
+  - @brains/action-items@0.2.0-alpha.821
+  - @brains/content-formatters@0.2.0-alpha.821
+  - @brains/contracts@0.2.0-alpha.821
+  - @brains/utils@0.2.0-alpha.821
+  - @brains/conversation-service@0.2.0-alpha.821
+
 ## 0.2.0-alpha.820
 
 ### Patch Changes

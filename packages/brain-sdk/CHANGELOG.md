@@ -1,5 +1,17 @@
 # @brains/sdk
 
+## 0.2.0-alpha.821
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.821
+  - @brains/utils@0.2.0-alpha.821
+  - @brains/entity-service@0.2.0-alpha.821
+  - @brains/plugins@0.2.0-alpha.821
+  - @brains/scheduler@0.2.0-alpha.821
+  - @brains/templates@0.2.0-alpha.821
+
 ## 0.2.0-alpha.820
 
 ### Patch Changes
