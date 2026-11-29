@@ -112,7 +112,7 @@ export const tabBarStyles: Record<
   },
   sheetHead: {
     paddingBlock: 14,
-    paddingInline: 20,
+    paddingInline: 16,
     borderBottomWidth: 1,
     borderBottomStyle: "solid",
     borderBottomColor: "var(--console-rule)",
@@ -132,7 +132,7 @@ export const tabBarStyles: Record<
     gap: 10,
     width: "100%",
     minHeight: "var(--console-touch)",
-    paddingInline: 12,
+    paddingInline: 8,
     borderWidth: 0,
     borderRadius: 8,
     backgroundColor: "transparent",

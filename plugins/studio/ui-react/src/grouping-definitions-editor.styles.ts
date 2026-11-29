@@ -42,7 +42,9 @@ export const groupingDefinitionsEditorStyles: Record<
   readOnly: {
     display: "block",
     padding: "8px 10px",
-    border: "1px dashed var(--console-rule-strong)",
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: "var(--console-rule-strong)",
     borderRadius: 6,
     backgroundColor: "var(--console-card-soft)",
     fontFamily: "var(--console-mono)",

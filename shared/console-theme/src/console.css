@@ -313,3 +313,18 @@
     margin-left: 0;
   }
 }
+
+/*
+ * Phones draw no scrollbars: they overlay their own while scrolling, and a
+ * classic one pulls a page's right edge in and shifts the tab bar between
+ * screens that scroll and screens that do not. Component styles may set a
+ * thin bar; on a phone this rule wins over them.
+ */
+@media (max-width: 640px) {
+  * {
+    scrollbar-width: none !important;
+  }
+  *::-webkit-scrollbar {
+    display: none !important;
+  }
+}

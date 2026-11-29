@@ -120,7 +120,7 @@ for (const density of ["compact", "comfortable"] as const) {
       if (!summary) throw new Error("Missing disclosure trigger");
       if (density === "comfortable") {
         expect(window.getComputedStyle(summary).minHeight).toBe("48px");
-        expect(window.getComputedStyle(summary).padding).toBe("16px 0px");
+        expect(window.getComputedStyle(summary).padding).toBe("14px 0px");
         expect(window.getComputedStyle(details).borderBottomWidth).toBe("1px");
       }
       // The record title breaks a word only when it alone overflows, so a

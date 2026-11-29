@@ -86,7 +86,9 @@ export const chatLayout: Record<
     cursor: "zoom-in",
     minHeight: 44,
     ":focus-visible": {
-      outline: "2px solid var(--console-accent)",
+      outlineWidth: 2,
+      outlineStyle: "solid",
+      outlineColor: "var(--console-accent)",
       outlineOffset: 2,
     },
   },
@@ -416,7 +418,9 @@ export const chatLayout: Record<
     cursor: "pointer",
     ":hover": { color: "var(--console-accent-text)" },
     ":focus-visible": {
-      outline: "2px solid var(--console-accent)",
+      outlineWidth: 2,
+      outlineStyle: "solid",
+      outlineColor: "var(--console-accent)",
       outlineOffset: -2,
     },
   },
@@ -601,7 +605,7 @@ export const chatLayout: Record<
     padding: {
       default: "10px 24px 16px",
       "@media (max-width: 640px)":
-        "8px 10px calc(10px + env(safe-area-inset-bottom))",
+        "8px 16px calc(10px + env(safe-area-inset-bottom))",
     },
   },
   input: {
@@ -642,7 +646,9 @@ export const chatLayout: Record<
     color: "var(--console-text)",
     cursor: "pointer",
     ":focus-within": {
-      outline: "2px solid var(--console-accent)",
+      outlineWidth: 2,
+      outlineStyle: "solid",
+      outlineColor: "var(--console-accent)",
       outlineOffset: 2,
     },
   },
@@ -689,7 +695,9 @@ export const chatLayout: Record<
     fontSize: 12,
     cursor: "pointer",
     ":focus-visible": {
-      outline: "2px solid var(--console-accent)",
+      outlineWidth: 2,
+      outlineStyle: "solid",
+      outlineColor: "var(--console-accent)",
       outlineOffset: 2,
     },
     ":disabled": { opacity: 0.5, cursor: "default" },

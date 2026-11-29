@@ -560,6 +560,21 @@ exports[`renderDashboardPageHtml renders the anonymous card without restricted-a
   }
 }
 
+/*
+ * Phones draw no scrollbars: they overlay their own while scrolling, and a
+ * classic one pulls a page's right edge in and shifts the tab bar between
+ * screens that scroll and screens that do not. Component styles may set a
+ * thin bar; on a phone this rule wins over them.
+ */
+@media (max-width: 640px) {
+  * {
+    scrollbar-width: none !important;
+  }
+  *::-webkit-scrollbar {
+    display: none !important;
+  }
+}
+
 
 /* Document reset; component presentation is compiled in shared StyleX. */
 * {
@@ -613,10 +628,10 @@ html {
 .xe2wrrw:not(#\\#){padding:13px 12px}
 .xp0g775:not(#\\#){padding:13px 16px 15px}
 .x1vgkc3a:not(#\\#){padding:13px 6px 13px 0}
+.xrbbaph:not(#\\#){padding:14px 0}
 .xbxpdvy:not(#\\#){padding:14px 16px 16px}
 .xng7wty:not(#\\#){padding:14px 18px 16px}
 .x1k10g7g:not(#\\#){padding:15px 16px 16px}
-.x1g8o3q3:not(#\\#){padding:16px 0}
 .x1m5bfbp:not(#\\#){padding:16px 18px 0}
 .x1ctc5qj:not(#\\#){padding:16px 18px 18px}
 .x3sov96:not(#\\#){padding:18px 0}
@@ -802,7 +817,6 @@ html {
 .xps7s55:is([data-operator-card-body] *):not(#\\#):not(#\\#){gap:12px}
 .x1g79t40:is([data-operator-detail-pane] *):not(#\\#):not(#\\#){gap:16px}
 .xvtq9v3:is([data-operator-blocks] > [data-block=links] *):not(#\\#):not(#\\#){gap:18px}
-.x16dl9wz:focus-visible:not(#\\#):not(#\\#){outline:2px solid var(--console-accent)}
 .x1f1sp5:hover:not(:disabled):not(#\\#):not(#\\#){outline:none}
 .xcysz91:disabled:not(#\\#):not(#\\#){border-color:var(--console-rule-strong)}
 .xck444f:user-invalid:not(#\\#):not(#\\#){border-color:var(--console-err)}
@@ -1901,7 +1915,7 @@ html {
                   "attributes": [
                     [
                       "class",
-                      "x3nfvp2 xeuugli x2lwn1j x1c4ya5t x6s0dn4 x15gj94b x1otypdl xqvuw85 xkrqix3 x1hl8ikr x16dl9wz x7s97pk",
+                      "x3nfvp2 xeuugli x2lwn1j x1c4ya5t x6s0dn4 x15gj94b x1otypdl xqvuw85 xkrqix3 x1hl8ikr x784prv x9v5kkp xxh1od1 x7s97pk",
                     ],
                     [
                       "href",
@@ -1985,7 +1999,7 @@ html {
                       "attributes": [
                         [
                           "class",
-                          "public-header-sign-in x3nfvp2 xu0aao5 x1c4ya5t x6s0dn4 xl56j7k xu4hgxq xa9opjo x1k6wstc x155ir8z x1s688f xwhmn0f xkrqix3 xtvhhri x14ow2ja x1csxjeb x1xnq73d xmkeg23 x1y0btm7 x8tuc8h xqvuw85 x8bwlc1 xz2iokx x1hl8ikr x16dl9wz x7s97pk",
+                          "public-header-sign-in x3nfvp2 xu0aao5 x1c4ya5t x6s0dn4 xl56j7k xu4hgxq xa9opjo x1k6wstc x155ir8z x1s688f xwhmn0f xkrqix3 xtvhhri x14ow2ja x1csxjeb x1xnq73d xmkeg23 x1y0btm7 x8tuc8h xqvuw85 x8bwlc1 xz2iokx x1hl8ikr x784prv x9v5kkp xxh1od1 x7s97pk",
                         ],
                         [
                           "href",
@@ -2010,7 +2024,7 @@ html {
                         ],
                         [
                           "class",
-                          "public-header-climate xu0aao5 x1c4ya5t x6s0dn4 xl56j7k xu4hgxq xa9opjo x1k6wstc x155ir8z x1s688f xwhmn0f xkrqix3 xtvhhri x14ow2ja x14qfxbe xzy26m8 x1717udv xmkeg23 x1y0btm7 x8tuc8h xjbqb8w xgi1xjn x1ypdohk x8bwlc1 xz2iokx x3nfvp2 xkaaz9w x1hl8ikr x16dl9wz x7s97pk",
+                          "public-header-climate xu0aao5 x1c4ya5t x6s0dn4 xl56j7k xu4hgxq xa9opjo x1k6wstc x155ir8z x1s688f xwhmn0f xkrqix3 xtvhhri x14ow2ja x14qfxbe xzy26m8 x1717udv xmkeg23 x1y0btm7 x8tuc8h xjbqb8w xgi1xjn x1ypdohk x8bwlc1 xz2iokx x3nfvp2 xkaaz9w x1hl8ikr x784prv x9v5kkp xxh1od1 x7s97pk",
                         ],
                         [
                           "id",
@@ -2148,7 +2162,7 @@ html {
                             ],
                             [
                               "class",
-                              "dashboard-tab x3nfvp2 x6s0dn4 x2lah0s x167g77z xa9opjo xfifm61 x2ujxvm x1ar3pfp x1b28kx2 xlxy82 x1q0q8m5 x16stqrj xavs3du xkrqix3 xuxw1ft xhwcb5i xivsve2 x1xiyr0g x126n28w xtwf3lw x1ab9136 xxgfmko x1hl8ikr x16dl9wz x7s97pk",
+                              "dashboard-tab x3nfvp2 x6s0dn4 x2lah0s x167g77z xa9opjo xfifm61 x2ujxvm x1ar3pfp x1b28kx2 xlxy82 x1q0q8m5 x16stqrj xavs3du xkrqix3 xuxw1ft xhwcb5i xivsve2 x1xiyr0g x126n28w xtwf3lw x1ab9136 xxgfmko x1hl8ikr x784prv x9v5kkp xxh1od1 x7s97pk",
                             ],
                             [
                               "data-dashboard-tab-link",
@@ -2201,7 +2215,7 @@ html {
                             ],
                             [
                               "class",
-                              "dashboard-tab x3nfvp2 x6s0dn4 x2lah0s x167g77z xa9opjo xfifm61 x2ujxvm x1ar3pfp x1b28kx2 xlxy82 x1q0q8m5 x16stqrj xavs3du xkrqix3 xuxw1ft xhwcb5i xivsve2 x1xiyr0g x126n28w xtwf3lw x1ab9136 xxgfmko x1hl8ikr x16dl9wz x7s97pk",
+                              "dashboard-tab x3nfvp2 x6s0dn4 x2lah0s x167g77z xa9opjo xfifm61 x2ujxvm x1ar3pfp x1b28kx2 xlxy82 x1q0q8m5 x16stqrj xavs3du xkrqix3 xuxw1ft xhwcb5i xivsve2 x1xiyr0g x126n28w xtwf3lw x1ab9136 xxgfmko x1hl8ikr x784prv x9v5kkp xxh1od1 x7s97pk",
                             ],
                             [
                               "data-dashboard-tab-link",
@@ -2254,7 +2268,7 @@ html {
                             ],
                             [
                               "class",
-                              "dashboard-tab x3nfvp2 x6s0dn4 x2lah0s x167g77z xa9opjo xfifm61 x2ujxvm x1ar3pfp x1b28kx2 xlxy82 x1q0q8m5 x16stqrj xavs3du xkrqix3 xuxw1ft xhwcb5i xivsve2 x1xiyr0g x126n28w xtwf3lw x1ab9136 xxgfmko x1hl8ikr x16dl9wz x7s97pk",
+                              "dashboard-tab x3nfvp2 x6s0dn4 x2lah0s x167g77z xa9opjo xfifm61 x2ujxvm x1ar3pfp x1b28kx2 xlxy82 x1q0q8m5 x16stqrj xavs3du xkrqix3 xuxw1ft xhwcb5i xivsve2 x1xiyr0g x126n28w xtwf3lw x1ab9136 xxgfmko x1hl8ikr x784prv x9v5kkp xxh1od1 x7s97pk",
                             ],
                             [
                               "data-dashboard-tab-link",
@@ -2307,7 +2321,7 @@ html {
                             ],
                             [
                               "class",
-                              "dashboard-tab x3nfvp2 x6s0dn4 x2lah0s x167g77z xa9opjo xfifm61 x2ujxvm x1ar3pfp x1b28kx2 xlxy82 x1q0q8m5 x16stqrj xavs3du xkrqix3 xuxw1ft xhwcb5i xivsve2 x1xiyr0g x126n28w xtwf3lw x1ab9136 xxgfmko x1hl8ikr x16dl9wz x7s97pk",
+                              "dashboard-tab x3nfvp2 x6s0dn4 x2lah0s x167g77z xa9opjo xfifm61 x2ujxvm x1ar3pfp x1b28kx2 xlxy82 x1q0q8m5 x16stqrj xavs3du xkrqix3 xuxw1ft xhwcb5i xivsve2 x1xiyr0g x126n28w xtwf3lw x1ab9136 xxgfmko x1hl8ikr x784prv x9v5kkp xxh1od1 x7s97pk",
                             ],
                             [
                               "data-dashboard-tab-link",
