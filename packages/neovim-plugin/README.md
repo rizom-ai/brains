@@ -26,7 +26,7 @@ Opening a file in the folder starts it. The first sync asks before it does anyth
 ## Use
 
 - `:Brain status`, `:Brain sync` (compare everything now), `:Brain stop`, `:Brain start`.
-- In the statusline: `require("rizom-brain").status()`, which reads "Brain: in step", "Brain: syncing", "Brain: away" or "Brain: stopped".
+- In the statusline: `require("rizom-brain").status()`, which reads "Brain: starting", "Brain: syncing", "Brain: in step", "Brain: away", "Brain: a sync failed, retrying", "Brain: stopped", or "Brain: stopped, see :messages" when it ended with something to say.
 - Files with unsaved changes are left alone until saved: a change from the brain to such a file waits.
 
 ## Options

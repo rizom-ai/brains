@@ -251,6 +251,41 @@ describe("brain vault --json, through trouble", () => {
     );
   }, 30_000);
 
+  it("sends up a file saved while the first sync of a run waits for an answer", async () => {
+    const ids = ["a", "b", "c", "d", "e", "f"];
+    for (const id of ids) await brain.write("note", id, `# ${id}\n`);
+    await brain.write("note", "tea", "# Tea\n");
+    const first = editor();
+    const firstRun = jsonRun(first);
+    await until(() => states(first.events).includes("in-step"));
+    first.close();
+    await firstRun.running;
+    for (const id of ids) rmSync(join(folder, `${id}.md`));
+
+    const other = editor();
+    const { running } = jsonRun(other);
+    await until(() => ofType(other.events, "ask").length > 0);
+    writeFileSync(join(folder, "tea.md"), "# Tea\n\nSaved meanwhile.\n");
+    other.send({ type: "saved", path: "tea.md" });
+    await Bun.sleep(200);
+    other.send({
+      type: "answer",
+      id: ofType(other.events, "ask")[0]?.["id"],
+      yes: false,
+    });
+    await until(async () =>
+      ((await brain.get("note", "tea"))?.content ?? "").includes(
+        "Saved meanwhile.",
+      ),
+    );
+    other.close();
+    await running;
+
+    expect((await brain.get("note", "tea"))?.content).toContain(
+      "Saved meanwhile.",
+    );
+  }, 40_000);
+
   it("stops while the first sync's question is open, when told to", async () => {
     await brain.write("note", "tea", "# Tea\n");
     const other = editor();

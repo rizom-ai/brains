@@ -154,9 +154,14 @@ local function follow_move(move)
     )
     return
   end
-  vim.api.nvim_buf_call(buffer, function()
-    vim.cmd("silent keepalt file " .. vim.fn.fnameescape(config.folder .. "/" .. move.to))
+  local renamed = pcall(vim.api.nvim_buf_call, buffer, function()
+    vim.cmd("keepalt file " .. vim.fn.fnameescape(config.folder .. "/" .. move.to))
   end)
+  -- A buffer of that name is there already: told instead.
+  if not renamed then
+    notify(move.from .. " is now " .. move.to .. " in the brain.")
+    return
+  end
   read_again(buffer)
 end
 
@@ -256,7 +261,11 @@ local function on_line(line)
   end
   local handle = handlers[event.type]
   if handle then
-    handle(event)
+    -- One event that fails leaves the others to be handled.
+    local handled, err = pcall(handle, event)
+    if not handled then
+      notify("Brain: " .. event.type .. " could not be handled: " .. tostring(err), vim.log.levels.ERROR)
+    end
   end
 end
 

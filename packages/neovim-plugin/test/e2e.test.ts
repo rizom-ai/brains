@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -52,6 +52,7 @@ describe("Rizom Brain in Neovim, with brain vault and a brain", () => {
           RB_FOLDER: join(home, "notes"),
           RB_CLI: cli,
           RB_ADDRESS: served.address,
+          RB_ARRIVED: join(home, "arrived"),
           BRAIN_VAULT_USERNAME: USERNAME,
           BRAIN_VAULT_PASSWORD: PASSWORD,
           XDG_CONFIG_HOME: join(home, "config"),
@@ -60,7 +61,17 @@ describe("Rizom Brain in Neovim, with brain vault and a brain", () => {
         stderr: "pipe",
       },
     );
+    // Tell Neovim the moment the save is in the brain.
+    const opened = brain;
+    const watching = setInterval(() => {
+      void opened.get("note", "tea").then((entry) => {
+        if (entry?.content.includes("Written in Neovim.") && home) {
+          writeFileSync(join(home, "arrived"), "");
+        }
+      });
+    }, 50);
     const code = await nvim.exited;
+    clearInterval(watching);
     const said = await new Response(nvim.stderr).text();
 
     // Its notices go to standard error when headless; a failure says why there.

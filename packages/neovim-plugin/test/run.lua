@@ -175,6 +175,28 @@ test("reads again only the buffer of the very file the brain changed", function(
   vim.cmd("set nomodified")
 end)
 
+test("tells of a move to a name a buffer has already, and handles the rest of the report", function()
+  for _, name in ipairs({ "pot.md", "kettle.md", "cup.md" }) do
+    local made = assert(io.open(folder .. "/" .. name, "w"))
+    made:write("# " .. name .. "\n")
+    made:close()
+  end
+  -- Left open in a hidden buffer: a buffer of the move's name is there.
+  vim.cmd("edit " .. folder .. "/kettle.md")
+  vim.cmd("edit " .. folder .. "/cup.md")
+  vim.cmd("edit " .. folder .. "/pot.md")
+  next_sync({
+    writes = { ["cup.md"] = "# Cup, from the brain\n" },
+    report = { moved = { { from = "pot.md", to = "kettle.md" } }, downloaded = { "cup.md" } },
+  })
+  wait_for("the move told", function()
+    return told("pot.md is now kettle.md in the brain.")
+  end)
+  wait_for("cup.md read again", function()
+    return vim.fn.getbufline(folder .. "/cup.md", 1)[1] == "# Cup, from the brain"
+  end)
+end)
+
 test("stops when asked, and says so", function()
   brain.stop()
   wait_for("stopped", function()

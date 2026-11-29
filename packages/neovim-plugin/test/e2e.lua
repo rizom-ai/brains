@@ -42,9 +42,13 @@ vim.api.nvim_buf_set_lines(0, -1, -1, false, { "", "Written in Neovim." })
 -- Held unsaved first, as while typing: told within a second.
 vim.wait(1500)
 vim.cmd("write")
--- Shorter than the pause brain vault waits for typing to end: only the
--- plugin's word that the file was saved sends it up this soon.
-vim.wait(1000)
+-- Arrived in the brain sooner than the pause brain vault waits for typing
+-- to end: only the plugin's word that the file was saved sends it up so soon.
+if not vim.wait(2000, function()
+  return vim.uv.fs_stat(os.getenv("RB_ARRIVED")) ~= nil
+end, 20) then
+  fail("the save never reached the brain within two seconds")
+end
 
 brain.stop()
 if not vim.wait(5000, function()

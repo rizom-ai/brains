@@ -309,15 +309,19 @@ export async function runVault(
   const brainOf = { folder, key, brain, credentials };
   // The editor is heard from the start: a file it holds unsaved is left
   // alone by the first sync too.
-  const relay: Relay = {};
+  const relay: Relay = { savedEarly: new Set(), syncEarly: false };
   const unlisten = deps.io.listen?.({
     unsaved: (paths): void => vault.setUnsaved(paths),
     saved: (path): void => {
       // Saved, so not being typed in, and not unsaved any more.
       vault.settled(path);
-      relay.saved?.(path);
+      if (relay.saved) relay.saved(path);
+      else relay.savedEarly.add(path);
     },
-    sync: (): void => relay.sync?.(),
+    sync: (): void => {
+      if (relay.sync) relay.sync();
+      else relay.syncEarly = true;
+    },
   });
   try {
     deps.io.events?.state("syncing");
@@ -518,6 +522,10 @@ const AWAY_LONGEST_MS = 60_000;
 interface Relay {
   saved?(path: string): void;
   sync?(): void;
+  /** Saved before following started: sent once it does. */
+  savedEarly: Set<string>;
+  /** A sync asked for before following started. */
+  syncEarly: boolean;
 }
 
 /** A deletion decision by what it holds, so the same one is asked once. */
@@ -823,6 +831,11 @@ async function follow(
     settle(path).catch(() => retryLater());
   };
   running.relay.sync = full;
+  // What the editor saved or asked for while the first sync ran.
+  for (const path of running.relay.savedEarly) running.relay.saved(path);
+  running.relay.savedEarly.clear();
+  if (running.relay.syncEarly) full();
+  running.relay.syncEarly = false;
 
   const stop = (): void => end({ success: true });
   if (deps.signal?.aborted) stop();
