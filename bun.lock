@@ -984,7 +984,7 @@
     },
     "packages/neovim-plugin": {
       "name": "@brains/neovim-plugin",
-      "version": "0.2.0-alpha.813",
+      "version": "0.2.0-alpha.814",
       "devDependencies": {
         "@brains/typescript-config": "workspace:*",
         "@brains/vault-sync": "workspace:*",
