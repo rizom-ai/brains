@@ -6,6 +6,7 @@ type Name =
   | "column"
   | "section"
   | "heading"
+  | "headingHidden"
   | "description"
   | "access"
   | "role"
@@ -27,7 +28,11 @@ type Name =
   | "field"
   | "inlineActions";
 export const accountStyles: Record<Name, stylex.StyleXStyles> = stylex.create({
-  tabs: { flexWrap: "wrap" },
+  tabs: {
+    flexWrap: { default: "wrap", "@media (max-width: 640px)": "nowrap" },
+    overflowX: { default: null, "@media (max-width: 640px)": "auto" },
+    maxWidth: "100%",
+  },
   tabPanel: {
     minWidth: 0,
     maxWidth: "1040px",
@@ -135,6 +140,15 @@ export const accountStyles: Record<Name, stylex.StyleXStyles> = stylex.create({
     gridTemplateColumns: "minmax(0,1fr)",
     gap: "16px",
     padding: 0,
+  },
+  // Read by a screen reader, not shown: the tab already names it.
+  headingHidden: {
+    position: "absolute",
+    width: 1,
+    height: 1,
+    overflow: "hidden",
+    clipPath: "inset(50%)",
+    whiteSpace: "nowrap",
   },
   heading: {
     margin: 0,

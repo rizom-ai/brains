@@ -152,7 +152,7 @@ export const chatLayout: Record<
     display: "grid",
     gap: 8,
     minWidth: 0,
-    padding: "12px 12px 4px",
+    padding: "12px 16px 4px",
     fontSize: 12,
     color: "var(--console-text-muted)",
   },
@@ -454,9 +454,17 @@ export const chatLayout: Record<
   },
   contextBody: {
     display: "grid",
-    outline: {
+    outlineWidth: {
       default: null,
-      ":focus-visible": "2px solid var(--console-accent)",
+      ":focus-visible": 2,
+    },
+    outlineStyle: {
+      default: null,
+      ":focus-visible": "solid",
+    },
+    outlineColor: {
+      default: null,
+      ":focus-visible": "var(--console-accent)",
     },
     outlineOffset: -2,
     gap: 16,
@@ -480,9 +488,17 @@ export const chatLayout: Record<
   },
   threadScroll: {
     flex: 1,
-    outline: {
+    outlineWidth: {
       default: null,
-      ":focus-visible": "2px solid var(--console-accent)",
+      ":focus-visible": 2,
+    },
+    outlineStyle: {
+      default: null,
+      ":focus-visible": "solid",
+    },
+    outlineColor: {
+      default: null,
+      ":focus-visible": "var(--console-accent)",
     },
     outlineOffset: -2,
     minHeight: 0,
@@ -682,7 +698,11 @@ export const chatLayout: Record<
     color: "var(--console-text-muted)",
     overflowWrap: "anywhere",
   },
+  // A link drawn as a button (Open, Download) reads as one: no underline.
   button: {
+    display: "inline-flex",
+    alignItems: "center",
+    textDecoration: "none",
     minHeight: 44,
     padding: "8px 12px",
     borderWidth: 1,

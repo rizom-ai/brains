@@ -93,9 +93,17 @@ export const bodyStyles: Record<BodyStyle, stylex.StyleXStyles> = stylex.create(
     },
     preview: {
       minWidth: 0,
-      outline: {
+      outlineWidth: {
         default: null,
-        ":focus-visible": "2px solid var(--console-accent)",
+        ":focus-visible": 2,
+      },
+      outlineStyle: {
+        default: null,
+        ":focus-visible": "solid",
+      },
+      outlineColor: {
+        default: null,
+        ":focus-visible": "var(--console-accent)",
       },
       outlineOffset: -2,
       minHeight: 0,

@@ -39,7 +39,7 @@ export const seriesStyles: Record<
     fill: "transparent",
   },
   marker: {
-    fill: "var(--console-accent-soft)",
+    fill: "color-mix(in srgb, var(--console-accent) 22%, transparent)",
   },
   bar: {
     fill: {

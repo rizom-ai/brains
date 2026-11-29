@@ -165,9 +165,13 @@ export const rendererLayoutStyles: Record<
     borderWidth: 1,
     borderStyle: "solid",
     borderColor: "var(--console-rule-strong)",
-    borderTopWidth: 2,
+    // A column draws its edge alike all round; one with a tone marks it.
+    borderTopWidth: {
+      default: 1,
+      ':is([data-tone="good"], [data-tone="warn"], [data-tone="error"])': 2,
+    },
     borderTopColor: {
-      default: "var(--console-text-muted)",
+      default: "var(--console-rule-strong)",
       ':is([data-tone="good"])': "var(--console-ok)",
       ':is([data-tone="warn"])': "var(--console-warn)",
       ':is([data-tone="error"])': "var(--console-err)",

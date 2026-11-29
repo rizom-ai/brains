@@ -8,6 +8,8 @@ export function OperatorSource(props: {
   label?: string | undefined;
   truncated?: boolean | undefined;
   framed?: boolean | undefined;
+  /** Someone's words rather than verbatim output: the interface face. */
+  prose?: boolean | undefined;
   density: "compact" | "comfortable";
 }): ReactElement {
   const root = stylex.props(s.root, props.framed !== false && s.frame);
@@ -23,7 +25,9 @@ export function OperatorSource(props: {
           {props.label}
         </h3>
       )}
-      <pre {...stylex.props(s.text)}>{props.text}</pre>
+      <pre {...stylex.props(s.text, props.prose === true && s.prose)}>
+        {props.text}
+      </pre>
       {props.truncated && (
         <small {...stylex.props(s.caption)}>
           Source content was truncated by its provider.

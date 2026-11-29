@@ -66,8 +66,20 @@ export async function verifyAdministrationRecords(
     !inspection.text.includes("Confirm delivered")
   )
     throw new Error("Invitation review lost its manual delivery control");
-  if ((await elementDisplay(page, "[data-detail-back]")) !== "none") {
+  const barBack = await elementDisplay(page, ".studio-chrome-back");
+  // Drawn, not merely styled: on a phone a hidden wrapper may hold it.
+  const paneBack = await evaluatePage(
+    page,
+    () =>
+      document.querySelector<HTMLElement>("[data-detail-back]")
+        ?.offsetParent !== null &&
+      document.querySelector("[data-detail-back]") !== null,
+  );
+  if (paneBack) {
     await clickText(page, "[data-detail-back]", "Back");
+  } else if (barBack !== "none" && barBack !== "missing") {
+    // On a phone the open item's way back is in the top bar.
+    await clickSelector(page, ".studio-chrome-back");
   } else {
     // Query edits replace the current URL; desktop inspection returns through
     // the local tabs rather than pretending browser Back closes the pane.

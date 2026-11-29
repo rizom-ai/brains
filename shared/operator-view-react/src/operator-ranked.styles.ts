@@ -21,7 +21,15 @@ export const rankedStyles: Record<
     gap: 14,
     minWidth: 0,
   },
-  row: { display: "grid", gap: 6, minWidth: 0 },
+  // The row is its link's target: a finger tall, its bar under its title.
+  row: {
+    position: "relative",
+    display: "grid",
+    gap: 6,
+    minWidth: 0,
+    minHeight: { default: null, "@media (max-width: 640px)": 44 },
+    alignContent: "center",
+  },
   line: {
     display: "flex",
     alignItems: "baseline",

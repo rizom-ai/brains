@@ -161,7 +161,14 @@ async function checkPhoneScrollOwnership(
         const overflowY = getComputedStyle(element).overflowY;
         return (
           (overflowY === "auto" || overflowY === "scroll") &&
-          element.scrollHeight > element.clientHeight + 1
+          element.scrollHeight > element.clientHeight + 1 &&
+          // A sheet pulled up over the page scrolls on its own, as a dialog does.
+          !(
+            element.closest("[data-studio-sheet]") &&
+            getComputedStyle(
+              element.closest<HTMLElement>("[data-studio-sheet]") ?? element,
+            ).position === "fixed"
+          )
         );
       })
       .map((element) => element.className.toString().slice(0, 60)),

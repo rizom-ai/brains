@@ -227,6 +227,12 @@ export const CSS_COMPONENTS: OperatorViewComponents = {
   Tabs: CssTabs,
 };
 
+/** An open item's detail, as a host's bar names and closes it. */
+export interface OperatorOpenDetail {
+  readonly title: string;
+  readonly close: () => void;
+}
+
 interface OperatorRendererHost {
   readonly resolveLink?:
     ((target: RuntimeOperatorLinkTarget) => string | undefined) | undefined;
@@ -234,6 +240,13 @@ interface OperatorRendererHost {
   readonly onExternalLaunch?: ((url: string) => void) | undefined;
   readonly onDetachedActionResult?:
     ((result: PresentedActionResult) => void) | undefined;
+  /**
+   * A host that carries the way back in its own bar (Studio on a phone) is
+   * told when an item's detail opens, and how to close it; the pane then
+   * leaves its own back to the host there.
+   */
+  readonly onDetailChange?:
+    ((detail: OperatorOpenDetail | null) => void) | undefined;
   readonly renderAllTabs: boolean;
   readonly components: OperatorViewComponents;
 }

@@ -97,6 +97,7 @@ export function TextBlock({
       text={block.text}
       truncated={block.truncated}
       density={components.density}
+      prose
     />
   );
 }

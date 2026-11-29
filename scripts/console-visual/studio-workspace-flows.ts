@@ -184,6 +184,15 @@ export async function exerciseContentSync({
     repository.scrollIntoView({ block: "start" });
     window.scrollBy(0, -64);
   });
+  // Scrolled well down a long screen, the top bar stays with the reader.
+  await evaluatePage(page, () => {
+    const bar = document.querySelector(".studio-chrome");
+    if (
+      window.scrollY > 200 &&
+      Math.abs(bar?.getBoundingClientRect().top ?? -1) > 1
+    )
+      throw new Error("The top bar scrolled away with the page");
+  });
   await evaluatePage(page, async () => {
     await document.fonts.ready;
   });

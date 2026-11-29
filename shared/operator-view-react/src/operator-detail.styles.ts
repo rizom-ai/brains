@@ -7,6 +7,7 @@ export const detailStyles: Record<
   | "pane"
   | "heading"
   | "back"
+  | "hostedBackWrap"
   | "body",
   stylex.StyleXStyles
 > = stylex.create({
@@ -30,14 +31,22 @@ export const detailStyles: Record<
     "@media (max-width: 900px)": { display: "none" },
     "@container operator (max-width: 900px)": { display: "none" },
   },
+  // On a phone the open item is a screen of its own, at the page's gutter.
   pane: {
     minWidth: 0,
-    padding: { default: 24, "@media (max-width: 640px)": 18 },
-    borderWidth: 1,
+    padding: { default: 24, "@media (max-width: 640px)": 0 },
+    borderWidth: { default: 1, "@media (max-width: 640px)": 0 },
     borderStyle: "solid",
     borderColor: "var(--console-rule)",
     borderRadius: 5,
-    backgroundColor: "var(--console-card)",
+    backgroundColor: {
+      default: "var(--console-card)",
+      "@media (max-width: 640px)": "transparent",
+    },
+  },
+  // Where the host's bar carries the way back, a phone does not repeat it.
+  hostedBackWrap: {
+    display: { default: "contents", "@media (max-width: 640px)": "none" },
   },
   heading: {
     margin: "0 0 20px",

@@ -36,7 +36,8 @@ function Title(props: ListProps & { item: ListItem }): ReactElement {
   return props.item.link ? (
     <OperatorLink
       target={props.item.link}
-      emphasis="quiet"
+      emphasis="title"
+      stretch
       onOpenEntity={props.onOpenEntity}
       onLaunch={props.onLaunch}
     >

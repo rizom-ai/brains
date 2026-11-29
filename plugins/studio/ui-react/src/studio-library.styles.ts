@@ -40,8 +40,23 @@ export const libraryStyles: Record<
       "color-mix(in srgb, var(--color-text-light) 70%, var(--color-text))",
     display: "flex",
     flexDirection: "column",
-    flex: 1,
-    minHeight: 0,
+    // A phone scrolls a reading screen as the page: the frame grows with what
+    // it holds, so the sticky top bar has room to stay. The editor keeps its
+    // screen-high frame, its bars fixed around panes that scroll.
+    flex: {
+      default: 1,
+      "@media (max-width: 640px)": {
+        default: "0 0 auto",
+        ":is([data-view=editor])": 1,
+      },
+    },
+    minHeight: {
+      default: 0,
+      "@media (max-width: 640px)": {
+        default: "100dvh",
+        ":is([data-view=editor])": 0,
+      },
+    },
     backgroundColor: "var(--console-frame)",
   },
   boot: { padding: 48 },

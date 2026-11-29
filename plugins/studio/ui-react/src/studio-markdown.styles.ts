@@ -149,9 +149,17 @@ export const markdownStyles: Record<MarkdownStyle, stylex.StyleXStyles> =
         ":focus-visible": "var(--console-accent-dim)",
       },
       cursor: "pointer",
-      outline: {
+      outlineWidth: {
         default: null,
-        ":focus-visible": "2px solid var(--console-accent)",
+        ":focus-visible": 2,
+      },
+      outlineStyle: {
+        default: null,
+        ":focus-visible": "solid",
+      },
+      outlineColor: {
+        default: null,
+        ":focus-visible": "var(--console-accent)",
       },
       outlineOffset: 2,
       "@media (max-width: 640px)": {
@@ -161,9 +169,17 @@ export const markdownStyles: Record<MarkdownStyle, stylex.StyleXStyles> =
     },
     codeScroller: {
       minWidth: 0,
-      outline: {
+      outlineWidth: {
         default: null,
-        ":focus-visible": "2px solid var(--console-accent-dim)",
+        ":focus-visible": 2,
+      },
+      outlineStyle: {
+        default: null,
+        ":focus-visible": "solid",
+      },
+      outlineColor: {
+        default: null,
+        ":focus-visible": "var(--console-accent-dim)",
       },
       outlineOffset: -2,
       overscrollBehaviorX: "contain",
@@ -229,9 +245,17 @@ export const markdownStyles: Record<MarkdownStyle, stylex.StyleXStyles> =
     },
     tableFrame: {
       width: "100%",
-      outline: {
+      outlineWidth: {
         default: null,
-        ":focus-visible": "2px solid var(--console-accent-dim)",
+        ":focus-visible": 2,
+      },
+      outlineStyle: {
+        default: null,
+        ":focus-visible": "solid",
+      },
+      outlineColor: {
+        default: null,
+        ":focus-visible": "var(--console-accent-dim)",
       },
       outlineOffset: -2,
       overscrollBehaviorX: "contain",
@@ -288,9 +312,17 @@ export const markdownStyles: Record<MarkdownStyle, stylex.StyleXStyles> =
       textUnderlineOffset: "0.18em",
       overflowWrap: "anywhere",
       borderRadius: 2,
-      outline: {
+      outlineWidth: {
+        default: 0,
+        ":focus-visible": 2,
+      },
+      outlineStyle: {
         default: "none",
-        ":focus-visible": "2px solid var(--console-accent)",
+        ":focus-visible": "solid",
+      },
+      outlineColor: {
+        default: null,
+        ":focus-visible": "var(--console-accent)",
       },
       outlineOffset: 2,
     },

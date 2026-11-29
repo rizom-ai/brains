@@ -4,8 +4,9 @@ import {
   OperatorActionButton,
   OperatorViewRenderer,
   OperatorQuerySwitch,
+  type OperatorOpenDetail,
 } from "@brains/operator-view-react";
-import type { ReactElement } from "react";
+import { useState, type ReactElement } from "react";
 import { workspaceClassName } from "./studio-workspace.styles";
 import { StudioStatus } from "./studio-status";
 import { STUDIO_OPERATOR_COMPONENTS } from "./app-controls";
@@ -29,6 +30,9 @@ export function StudioWorkspacePane(
     onWorkspaceQueryChange,
   } = props;
   const { declarativeHead } = props.model;
+  // An open item (an inbox message, a board card) is a screen of its own on a
+  // phone: the top bar leads back to the list it opened from.
+  const [detail, setDetail] = useState<OperatorOpenDetail | null>(null);
   return workspaceError && !declarativeWorkspaceData ? (
     <main className={workspaceClassName("")}>
       <StudioStatus tone="error">
@@ -50,6 +54,9 @@ export function StudioWorkspacePane(
       )}
       <StudioPageHead
         model={declarativeHead}
+        {...(detail
+          ? { back: { label: declarativeHead.title, onBack: detail.close } }
+          : {})}
         {...(declarativeWorkspaceData.view.headQuery && activeWorkspaceId
           ? {
               control: (
@@ -81,6 +88,7 @@ export function StudioWorkspacePane(
         data={declarativeWorkspaceData}
         components={STUDIO_OPERATOR_COMPONENTS}
         renderHead={false}
+        onDetailChange={setDetail}
         onOpenEntity={openWorkspaceEntity}
         onLaunch={openWorkspaceLaunch}
         onAction={performDeclarativeAction}

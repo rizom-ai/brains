@@ -5,10 +5,14 @@ import { capitalize } from "@brains/utils/string-utils";
 
 /** Prefer an authored title, then the supplied display fallback or durable ID. */
 export function entityTitle(entity: EntitySummary, fallback?: string): string {
-  const title = entity.frontmatter["title"];
   const projected = entity.displayTitle?.trim();
   if (projected) return projected;
-  if (typeof title === "string" && title.trim().length > 0) return title;
+  // An entry is called by its title, or by its name where it keeps one there
+  // (agents, skills), before the fallback and its id.
+  for (const field of ["title", "name"]) {
+    const value = entity.frontmatter[field];
+    if (typeof value === "string" && value.trim().length > 0) return value;
+  }
   return fallback?.length ? fallback : entity.id;
 }
 

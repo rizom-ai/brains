@@ -16,7 +16,7 @@ import {
   STUDIO_AI_TOOLS_SECTION,
   STUDIO_DRIVE_SECTION,
 } from "@brains/contracts";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AccountClient } from "./account-api";
 import {
   AccountIdentitiesTab,
@@ -112,6 +112,12 @@ export function AccountApp({
   });
   const { account: current, status, error, busy, confirmation } = actions;
   const [section, setSection] = useState(() => openingSection(bootstrap));
+  // On a phone the tabs scroll as one row: the open one is kept in view.
+  useEffect(() => {
+    document
+      .querySelector('.account-tabs [role="tab"][aria-selected="true"]')
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [section]);
   const title = current?.displayName ?? bootstrap.displayName;
 
   return (

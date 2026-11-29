@@ -56,9 +56,9 @@ export const collectionControlStyles: Record<
   },
   filters: {
     position: "static",
-    flexBasis: {
+    display: {
       default: null,
-      ":is([open])": { default: null, "@media (max-width: 640px)": "100%" },
+      ":is([open])": { default: null, "@media (max-width: 640px)": "contents" },
     },
   },
   summary: {
@@ -107,6 +107,7 @@ export const collectionControlStyles: Record<
     },
     insetInlineStart: 0,
     width: { default: 420, "@media (max-width: 640px)": "100%" },
+    flexBasis: { default: null, "@media (max-width: 640px)": "100%" },
     maxWidth: "100%",
     marginBlockStart: { default: 0, "@media (max-width: 640px)": 10 },
     padding: { default: 14, "@media (max-width: 640px)": 0 },
