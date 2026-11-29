@@ -77,6 +77,9 @@ export const factStyles: Record<
   referenceRoot: {
     display: "flex",
     flexDirection: "column",
+    // A column of rows each runs the full width; the grid's start would
+    // shrink every row to its text.
+    alignItems: "stretch",
     borderTopWidth: 0,
   },
   referenceRow: {

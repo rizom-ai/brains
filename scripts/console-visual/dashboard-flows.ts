@@ -184,7 +184,7 @@ async function verifyDeclarativeNetwork({
       graphic.getAttribute("viewBox") !== "0 0 980 560" ||
       Math.abs(
         graphic.getBoundingClientRect().width / frame.clientWidth -
-          (window.innerWidth <= 720 ? 1.55 : 1),
+          (window.innerWidth <= 720 ? 2 : 1),
       ) > 0.01 ||
       getComputedStyle(graphic).minHeight !==
         (window.innerWidth <= 720 ? "260px" : "360px") ||

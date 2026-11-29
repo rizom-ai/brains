@@ -15,7 +15,8 @@
   --console-text: var(--color-text);
   --console-text-dim: var(--color-text-muted);
   --console-text-muted: var(--color-text-light);
-  --console-text-faint: var(--color-border);
+  /* Text, not a rule: readable, as the muted text is. */
+  --console-text-faint: var(--color-text-light);
   --console-accent: var(--color-accent);
   --console-secondary: var(--color-secondary);
   --console-ok: var(--color-success);
@@ -43,7 +44,8 @@
   --console-text: var(--color-text);
   --console-text-dim: var(--color-text-muted);
   --console-text-muted: var(--color-text-light);
-  --console-text-faint: var(--color-border);
+  /* Text, not a rule: readable, as the muted text is. */
+  --console-text-faint: var(--color-text-light);
   --console-accent: var(--color-accent);
   --console-secondary: var(--color-secondary);
   --console-ok: var(--color-success);

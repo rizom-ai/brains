@@ -7,6 +7,7 @@ export const mapStyles: Record<
   | "ambient"
   | "canvas"
   | "coordinates"
+  | "pan"
   | "graphic"
   | "tallGraphic"
   | "empty"
@@ -51,6 +52,8 @@ export const mapStyles: Record<
   canvas: {
     position: "relative",
     minWidth: 0,
+    // On a phone the axis has its own band, so no label runs under it.
+    paddingTop: { default: 0, "@media (max-width: 720px)": 34 },
     minHeight: { default: 0, "@media (max-width: 720px)": 320 },
     overflow: "hidden",
     backgroundImage:
@@ -69,7 +72,10 @@ export const mapStyles: Record<
   coordinates: {
     position: "absolute",
     zIndex: 2,
-    inset: "15px 18px auto",
+    inset: {
+      default: "15px 18px auto",
+      "@media (max-width: 720px)": "12px 14px auto",
+    },
     display: "flex",
     justifyContent: "space-between",
     gap: 8,
@@ -80,26 +86,30 @@ export const mapStyles: Record<
     textTransform: "uppercase",
     overflowWrap: "anywhere",
   },
+  pan: {
+    position: "relative",
+    zIndex: 1,
+    minWidth: 0,
+    overflowX: { default: "visible", "@media (max-width: 720px)": "auto" },
+    overflowY: { default: "visible", "@media (max-width: 720px)": "hidden" },
+    overscrollBehaviorInline: "contain",
+    scrollSnapType: {
+      default: "none",
+      "@media (max-width: 720px)": "x mandatory",
+    },
+    scrollbarWidth: "none",
+  },
+  // Both maps share one phone scale, so their labels read alike (about 8px).
   graphic: {
     display: "block",
-    width: { default: "100%", "@media (max-width: 720px)": "155%" },
+    width: { default: "100%", "@media (max-width: 720px)": "200%" },
     height: "auto",
     minHeight: { default: 360, "@media (max-width: 720px)": 260 },
     maxWidth: { default: null, "@media (max-width: 720px)": "none" },
-    transform: {
-      default: "none",
-      "@media (max-width: 720px)": "translateX(-18%)",
-    },
+    scrollSnapAlign: { default: "none", "@media (max-width: 720px)": "center" },
   },
   tallGraphic: {
-    position: "relative",
-    zIndex: 1,
-    width: { default: "100%", "@media (max-width: 720px)": "140%" },
     minHeight: { default: 480, "@media (max-width: 720px)": 320 },
-    transform: {
-      default: "none",
-      "@media (max-width: 720px)": "translateX(-15%)",
-    },
   },
   empty: {
     display: "grid",
@@ -138,7 +148,8 @@ export const mapStyles: Record<
     flexDirection: "column-reverse",
     minWidth: 0,
     margin: 0,
-    padding: { default: "0 18px", "@media (max-width: 720px)": "0 10px" },
+    // Off the strip's rules: a figure never sits on a line.
+    padding: { default: "0 18px", "@media (max-width: 720px)": "10px 10px" },
     borderRightWidth: 1,
     borderRightStyle: "solid",
     borderRightColor: "var(--console-rule)",

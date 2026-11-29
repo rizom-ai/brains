@@ -387,422 +387,427 @@ export function ProximityMap({
       className={`proximity-field proximity-field--${surface}${dense ? " proximity-field--dense" : ""}`}
       data-proximity-map
     >
-      <svg
-        viewBox={surface === "site" ? SITE_VIEWBOX : `0 0 ${WIDTH} ${HEIGHT}`}
-        width="100%"
-        role="img"
-        aria-label="Semantic proximity of saved agents to this brain"
-      >
-        <defs>
-          <filter id={blurId} x="-60%" y="-60%" width="220%" height="220%">
-            <feGaussianBlur stdDeviation="2.6" />
-          </filter>
-          <radialGradient id={mistId}>
-            <stop
-              offset="0%"
-              stopColor="var(--console-secondary)"
-              stopOpacity="0.3"
-            />
-            <stop
-              offset="70%"
-              stopColor="var(--console-secondary)"
-              stopOpacity="0.11"
-            />
-            <stop
-              offset="100%"
-              stopColor="var(--console-secondary)"
-              stopOpacity="0"
-            />
-          </radialGradient>
-        </defs>
-
-        {strata.map((distance) => (
-          <g key={distance} data-proximity-ring={String(distance)}>
-            <circle
-              cx={CENTER_X}
-              cy={CENTER_Y}
-              r={radiusForDistance(distance, maxDistance)}
-              fill="none"
-              stroke="var(--console-rule)"
-              strokeWidth="1"
-            />
-            <text
-              className="proximity-strata-label"
-              x={CENTER_X + 4}
-              y={CENTER_Y - radiusForDistance(distance, maxDistance) - 5}
-            >
-              {distance.toFixed(1)}
-            </text>
-          </g>
-        ))}
-
-        {data.clusters.map((cluster, clusterIndex) => {
-          const geometry = clusterGeometry(cluster, positions);
-          if (!geometry) return null;
-          const paths = cluster.links.flatMap((link) => {
-            const firstPoint = positions.get(link.sourceId);
-            const secondPoint = positions.get(link.targetId);
-            return firstPoint && secondPoint
-              ? [weavePath(firstPoint, secondPoint, weaveRandom)]
-              : [];
-          });
-          const labelAbove = geometry.center.y < CENTER_Y;
-          return (
-            <g
-              key={cluster.label}
-              data-proximity-cluster={cluster.label}
-              data-proximity-cluster-id={`cluster-${clusterIndex}`}
-              data-proximity-cluster-label={cluster.label}
-              data-proximity-cluster-members={cluster.memberIds.length}
-              tabIndex={0}
-            >
-              <circle
-                className="proximity-cluster-mist"
-                cx={geometry.center.x}
-                cy={geometry.center.y}
-                r={geometry.radius}
-                fill={`url(#${mistId})`}
+      {/* On a narrow card the drawing pans, at a size its labels can be read. */}
+      <div className="proximity-pan">
+        <svg
+          viewBox={surface === "site" ? SITE_VIEWBOX : `0 0 ${WIDTH} ${HEIGHT}`}
+          width="100%"
+          role="img"
+          aria-label="Semantic proximity of saved agents to this brain"
+        >
+          <defs>
+            <filter id={blurId} x="-60%" y="-60%" width="220%" height="220%">
+              <feGaussianBlur stdDeviation="2.6" />
+            </filter>
+            <radialGradient id={mistId}>
+              <stop
+                offset="0%"
+                stopColor="var(--console-secondary)"
+                stopOpacity="0.3"
               />
-              <g className="proximity-cluster-weave">
-                {paths.map((path, index) => (
-                  <g key={index}>
-                    <path
-                      d={path}
-                      fill="none"
-                      stroke="var(--console-secondary)"
-                      strokeOpacity="0.22"
-                      strokeWidth="2.6"
-                      filter={blurRef}
-                    />
-                    <path
-                      d={path}
-                      fill="none"
-                      stroke="var(--console-secondary)"
-                      strokeOpacity="0.5"
-                      strokeWidth="0.9"
-                    />
-                  </g>
-                ))}
-              </g>
+              <stop
+                offset="70%"
+                stopColor="var(--console-secondary)"
+                stopOpacity="0.11"
+              />
+              <stop
+                offset="100%"
+                stopColor="var(--console-secondary)"
+                stopOpacity="0"
+              />
+            </radialGradient>
+          </defs>
+
+          {strata.map((distance) => (
+            <g key={distance} data-proximity-ring={String(distance)}>
+              <circle
+                cx={CENTER_X}
+                cy={CENTER_Y}
+                r={radiusForDistance(distance, maxDistance)}
+                fill="none"
+                stroke="var(--console-rule)"
+                strokeWidth="1"
+              />
               <text
-                className="proximity-cluster-label"
-                x={geometry.center.x}
-                y={Math.max(
-                  24,
-                  Math.min(
-                    HEIGHT - 24,
-                    labelAbove
-                      ? geometry.center.y - geometry.radius - 10
-                      : geometry.center.y + geometry.radius + 20,
-                  ),
-                )}
-                textAnchor="middle"
+                className="proximity-strata-label"
+                x={CENTER_X + 4}
+                y={CENTER_Y - radiusForDistance(distance, maxDistance) - 5}
               >
-                {cluster.label}
+                {distance.toFixed(1)}
               </text>
             </g>
-          );
-        })}
+          ))}
 
-        {layouts.map(({ node, path, rootlet }) => {
-          const archived = node.status === "archived";
-          const pending = node.status === "discovered";
-          const stroke = archived
-            ? "var(--console-text-faint)"
-            : "var(--console-accent)";
-          return (
-            <g key={`thread:${node.id}`}>
-              <path
-                id={
-                  node.status === "approved"
-                    ? `proximity-thread-${surface}-${node.id}`
-                    : undefined
-                }
-                d={path}
-                fill="none"
-                stroke={stroke}
-                strokeOpacity={archived ? 0.012 : pending ? 0.08 : 0.14}
-                strokeWidth="3.4"
-                filter={archived ? undefined : blurRef}
-              />
-              <path
-                d={path}
-                fill="none"
-                stroke={stroke}
-                strokeOpacity={archived ? 0.045 : pending ? 0.16 : 0.3}
-                strokeWidth={archived ? 0.65 : 1}
-                strokeDasharray={archived ? "1 8" : pending ? "3 5" : undefined}
-                strokeLinecap="round"
-              />
-              <path
-                d={rootlet}
-                fill="none"
-                stroke={stroke}
-                strokeOpacity={archived ? 0.012 : pending ? 0.06 : 0.12}
-                strokeWidth="0.6"
-              />
+          {data.clusters.map((cluster, clusterIndex) => {
+            const geometry = clusterGeometry(cluster, positions);
+            if (!geometry) return null;
+            const paths = cluster.links.flatMap((link) => {
+              const firstPoint = positions.get(link.sourceId);
+              const secondPoint = positions.get(link.targetId);
+              return firstPoint && secondPoint
+                ? [weavePath(firstPoint, secondPoint, weaveRandom)]
+                : [];
+            });
+            const labelAbove = geometry.center.y < CENTER_Y;
+            return (
+              <g
+                key={cluster.label}
+                data-proximity-cluster={cluster.label}
+                data-proximity-cluster-id={`cluster-${clusterIndex}`}
+                data-proximity-cluster-label={cluster.label}
+                data-proximity-cluster-members={cluster.memberIds.length}
+                tabIndex={0}
+              >
+                <circle
+                  className="proximity-cluster-mist"
+                  cx={geometry.center.x}
+                  cy={geometry.center.y}
+                  r={geometry.radius}
+                  fill={`url(#${mistId})`}
+                />
+                <g className="proximity-cluster-weave">
+                  {paths.map((path, index) => (
+                    <g key={index}>
+                      <path
+                        d={path}
+                        fill="none"
+                        stroke="var(--console-secondary)"
+                        strokeOpacity="0.22"
+                        strokeWidth="2.6"
+                        filter={blurRef}
+                      />
+                      <path
+                        d={path}
+                        fill="none"
+                        stroke="var(--console-secondary)"
+                        strokeOpacity="0.5"
+                        strokeWidth="0.9"
+                      />
+                    </g>
+                  ))}
+                </g>
+                <text
+                  className="proximity-cluster-label"
+                  x={geometry.center.x}
+                  y={Math.max(
+                    24,
+                    Math.min(
+                      HEIGHT - 24,
+                      labelAbove
+                        ? geometry.center.y - geometry.radius - 10
+                        : geometry.center.y + geometry.radius + 20,
+                    ),
+                  )}
+                  textAnchor="middle"
+                >
+                  {cluster.label}
+                </text>
+              </g>
+            );
+          })}
+
+          {layouts.map(({ node, path, rootlet }) => {
+            const archived = node.status === "archived";
+            const pending = node.status === "discovered";
+            const stroke = archived
+              ? "var(--console-text-faint)"
+              : "var(--console-accent)";
+            return (
+              <g key={`thread:${node.id}`}>
+                <path
+                  id={
+                    node.status === "approved"
+                      ? `proximity-thread-${surface}-${node.id}`
+                      : undefined
+                  }
+                  d={path}
+                  fill="none"
+                  stroke={stroke}
+                  strokeOpacity={archived ? 0.012 : pending ? 0.08 : 0.14}
+                  strokeWidth="3.4"
+                  filter={archived ? undefined : blurRef}
+                />
+                <path
+                  d={path}
+                  fill="none"
+                  stroke={stroke}
+                  strokeOpacity={archived ? 0.045 : pending ? 0.16 : 0.3}
+                  strokeWidth={archived ? 0.65 : 1}
+                  strokeDasharray={
+                    archived ? "1 8" : pending ? "3 5" : undefined
+                  }
+                  strokeLinecap="round"
+                />
+                <path
+                  d={rootlet}
+                  fill="none"
+                  stroke={stroke}
+                  strokeOpacity={archived ? 0.012 : pending ? 0.06 : 0.12}
+                  strokeWidth="0.6"
+                />
+              </g>
+            );
+          })}
+
+          {/* nutrient pulses — energy transfer along established connections */}
+          {pulseLayouts.map(({ node }, index) => (
+            <g
+              key={`pulse:${node.id}`}
+              className="proximity-pulse"
+              aria-hidden="true"
+            >
+              <circle r="3.2" fill="var(--console-accent)" opacity="0.3">
+                <animateMotion
+                  dur={`${5 + (index % 3) * 1.6}s`}
+                  begin={`${index * 1.9}s`}
+                  repeatCount="indefinite"
+                >
+                  <mpath href={`#proximity-thread-${surface}-${node.id}`} />
+                </animateMotion>
+              </circle>
+              <circle r="1.3" fill="var(--console-text)" opacity="0.9">
+                <animateMotion
+                  dur={`${5 + (index % 3) * 1.6}s`}
+                  begin={`${index * 1.9}s`}
+                  repeatCount="indefinite"
+                >
+                  <mpath href={`#proximity-thread-${surface}-${node.id}`} />
+                </animateMotion>
+              </circle>
             </g>
-          );
-        })}
+          ))}
 
-        {/* nutrient pulses — energy transfer along established connections */}
-        {pulseLayouts.map(({ node }, index) => (
-          <g
-            key={`pulse:${node.id}`}
-            className="proximity-pulse"
-            aria-hidden="true"
-          >
-            <circle r="3.2" fill="var(--console-accent)" opacity="0.3">
-              <animateMotion
-                dur={`${5 + (index % 3) * 1.6}s`}
-                begin={`${index * 1.9}s`}
-                repeatCount="indefinite"
+          {/* outward ripple — a soft blurred pass under a thin bright edge */}
+          <g className="proximity-ripple" aria-hidden="true">
+            {[
+              { width: 5, opacity: "0.1;0.07;0", blurred: true },
+              { width: 1.1, opacity: "0.38;0.22;0", blurred: false },
+            ].map((pass) => (
+              <circle
+                key={pass.width}
+                cx={CENTER_X}
+                cy={CENTER_Y}
+                fill="none"
+                stroke="var(--console-accent)"
+                strokeWidth={pass.width}
+                filter={pass.blurred ? blurRef : undefined}
               >
-                <mpath href={`#proximity-thread-${surface}-${node.id}`} />
-              </animateMotion>
-            </circle>
-            <circle r="1.3" fill="var(--console-text)" opacity="0.9">
-              <animateMotion
-                dur={`${5 + (index % 3) * 1.6}s`}
-                begin={`${index * 1.9}s`}
-                repeatCount="indefinite"
-              >
-                <mpath href={`#proximity-thread-${surface}-${node.id}`} />
-              </animateMotion>
-            </circle>
+                <animate
+                  attributeName="r"
+                  values={`${RIPPLE_R_START};${RIPPLE_R_END}`}
+                  dur={`${RIPPLE_PERIOD_S}s`}
+                  repeatCount="indefinite"
+                  calcMode="spline"
+                  keyTimes="0;1"
+                  keySplines="0.2 0 0.4 1"
+                />
+                <animate
+                  attributeName="stroke-opacity"
+                  values={pass.opacity}
+                  keyTimes="0;0.6;1"
+                  dur={`${RIPPLE_PERIOD_S}s`}
+                  repeatCount="indefinite"
+                />
+              </circle>
+            ))}
           </g>
-        ))}
 
-        {/* outward ripple — a soft blurred pass under a thin bright edge */}
-        <g className="proximity-ripple" aria-hidden="true">
-          {[
-            { width: 5, opacity: "0.1;0.07;0", blurred: true },
-            { width: 1.1, opacity: "0.38;0.22;0", blurred: false },
-          ].map((pass) => (
+          <g data-proximity-center={data.center.kind}>
             <circle
-              key={pass.width}
+              className="proximity-center-halo"
               cx={CENTER_X}
               cy={CENTER_Y}
-              fill="none"
-              stroke="var(--console-accent)"
-              strokeWidth={pass.width}
-              filter={pass.blurred ? blurRef : undefined}
+              r="26"
+              fill="var(--console-accent)"
+              opacity="0.1"
+              filter={blurRef}
+            />
+            <circle
+              cx={CENTER_X}
+              cy={CENTER_Y}
+              r="11"
+              fill="var(--console-accent)"
+              opacity="0.28"
+              filter={blurRef}
+            />
+            <circle
+              cx={CENTER_X}
+              cy={CENTER_Y}
+              r="4.6"
+              fill="var(--console-accent)"
+            />
+            <circle
+              cx={CENTER_X}
+              cy={CENTER_Y}
+              r="2"
+              fill="var(--console-text)"
+            />
+            <text
+              className="proximity-center-label"
+              x={CENTER_X}
+              y={CENTER_Y + 30}
             >
-              <animate
-                attributeName="r"
-                values={`${RIPPLE_R_START};${RIPPLE_R_END}`}
-                dur={`${RIPPLE_PERIOD_S}s`}
-                repeatCount="indefinite"
-                calcMode="spline"
-                keyTimes="0;1"
-                keySplines="0.2 0 0.4 1"
-              />
-              <animate
-                attributeName="stroke-opacity"
-                values={pass.opacity}
-                keyTimes="0;0.6;1"
-                dur={`${RIPPLE_PERIOD_S}s`}
-                repeatCount="indefinite"
-              />
-            </circle>
-          ))}
-        </g>
+              {proximityCenterLabel(data.center)}
+            </text>
+          </g>
 
-        <g data-proximity-center={data.center.kind}>
-          <circle
-            className="proximity-center-halo"
-            cx={CENTER_X}
-            cy={CENTER_Y}
-            r="26"
-            fill="var(--console-accent)"
-            opacity="0.1"
-            filter={blurRef}
-          />
-          <circle
-            cx={CENTER_X}
-            cy={CENTER_Y}
-            r="11"
-            fill="var(--console-accent)"
-            opacity="0.28"
-            filter={blurRef}
-          />
-          <circle
-            cx={CENTER_X}
-            cy={CENTER_Y}
-            r="4.6"
-            fill="var(--console-accent)"
-          />
-          <circle
-            cx={CENTER_X}
-            cy={CENTER_Y}
-            r="2"
-            fill="var(--console-text)"
-          />
-          <text
-            className="proximity-center-label"
-            x={CENTER_X}
-            y={CENTER_Y + 30}
-          >
-            {proximityCenterLabel(data.center)}
-          </text>
-        </g>
+          {layouts.map(({ node, point, labelX, labelY, labelAnchor }) => {
+            const clusterId = clusterIdByNode.get(node.id);
+            const shimmer =
+              node.status === "archived"
+                ? undefined
+                : rippleShimmerStyle(
+                    radiusForDistance(node.distance, maxDistance),
+                  );
+            return (
+              <g
+                className="proximity-agent"
+                key={node.id}
+                style={shimmer}
+                data-proximity-node={node.id}
+                data-proximity-node-cluster={clusterId}
+                data-proximity-name={node.name}
+                data-proximity-kind={node.kind}
+                data-proximity-status={node.status}
+                data-proximity-distance={node.distance.toFixed(2)}
+                data-proximity-tags={node.tags.join(", ")}
+                tabIndex={0}
+              >
+                <title>{`${node.name} · distance ${node.distance.toFixed(2)}${node.status === "discovered" ? " · pending review" : node.status === "archived" ? " · archived" : ""}`}</title>
+                {clusterId && (
+                  <circle
+                    cx={point.x}
+                    cy={point.y}
+                    r="15"
+                    fill="var(--console-secondary)"
+                    opacity="0.2"
+                    filter={blurRef}
+                  />
+                )}
+                <Bulb node={node} point={point} blurRef={blurRef} />
+                {Math.abs(labelY - point.y) > 7 && (
+                  <path
+                    className="proximity-label-leader"
+                    d={`M ${point.x + (labelAnchor === "start" ? 6 : -6)} ${point.y} L ${labelX + (labelAnchor === "start" ? -3 : 3)} ${labelY - 3}`}
+                    fill="none"
+                    stroke="var(--console-rule-strong)"
+                    strokeWidth="0.7"
+                  />
+                )}
+                <text
+                  className="proximity-node-label"
+                  x={labelX}
+                  y={labelY}
+                  textAnchor={labelAnchor}
+                >
+                  {node.name.toLowerCase()}
+                </text>
+              </g>
+            );
+          })}
 
-        {layouts.map(({ node, point, labelX, labelY, labelAnchor }) => {
-          const clusterId = clusterIdByNode.get(node.id);
-          const shimmer =
-            node.status === "archived"
-              ? undefined
-              : rippleShimmerStyle(
-                  radiusForDistance(node.distance, maxDistance),
-                );
-          return (
-            <g
-              className="proximity-agent"
-              key={node.id}
-              style={shimmer}
-              data-proximity-node={node.id}
-              data-proximity-node-cluster={clusterId}
-              data-proximity-name={node.name}
-              data-proximity-kind={node.kind}
-              data-proximity-status={node.status}
-              data-proximity-distance={node.distance.toFixed(2)}
-              data-proximity-tags={node.tags.join(", ")}
-              tabIndex={0}
-            >
-              <title>{`${node.name} · distance ${node.distance.toFixed(2)}${node.status === "discovered" ? " · pending review" : node.status === "archived" ? " · archived" : ""}`}</title>
-              {clusterId && (
+          {/* second-order sightings — hearsay at half light. Threads grow from
+            the introducing peers' roots, never from the center: reachable
+            through someone, not directly. */}
+          {sightingLayouts.map(({ sighting, point, viaPoints }) => {
+            const viaNames = sighting.viaIds
+              .map((viaId) => nodeNamesById.get(viaId) ?? viaId)
+              .join(" · ");
+            const onRight = point.x >= CENTER_X;
+            return (
+              <g
+                className="proximity-sighting"
+                key={`sighting:${sighting.id}`}
+                data-proximity-sighting={sighting.id}
+                data-proximity-name={sighting.name}
+                data-proximity-via={viaNames}
+                data-proximity-via-ids={sighting.viaIds.join(" ")}
+                data-proximity-distance={sighting.distance.toFixed(2)}
+                data-proximity-tags={sighting.tags.join(", ")}
+                tabIndex={0}
+              >
+                <title>{`${sighting.name} · second order · via ${viaNames} · distance ${sighting.distance.toFixed(2)}`}</title>
+                {viaPoints.map(({ viaId, from }) => {
+                  const dx = point.x - from.x;
+                  const dy = point.y - from.y;
+                  const length = Math.max(1, Math.hypot(dx, dy));
+                  const bow = (sightingRandom() - 0.5) * length * 0.5;
+                  const middle = {
+                    x: from.x + dx * 0.5 + (-dy / length) * bow,
+                    y: from.y + dy * 0.5 + (dx / length) * bow,
+                  };
+                  const d = `M ${from.x} ${from.y} Q ${middle.x} ${middle.y}, ${point.x} ${point.y}`;
+                  return (
+                    <g className="proximity-sighting-thread" key={viaId}>
+                      <path
+                        d={d}
+                        fill="none"
+                        stroke="var(--console-accent)"
+                        strokeOpacity="0.09"
+                        strokeWidth="2.4"
+                        filter={blurRef}
+                      />
+                      <path
+                        d={d}
+                        fill="none"
+                        stroke="var(--console-accent)"
+                        strokeOpacity="0.2"
+                        strokeWidth="0.8"
+                      />
+                    </g>
+                  );
+                })}
                 <circle
                   cx={point.x}
                   cy={point.y}
-                  r="15"
-                  fill="var(--console-secondary)"
-                  opacity="0.2"
+                  r="7.8"
+                  fill="var(--console-accent)"
+                  opacity="0.07"
                   filter={blurRef}
                 />
-              )}
-              <Bulb node={node} point={point} blurRef={blurRef} />
-              {Math.abs(labelY - point.y) > 7 && (
-                <path
-                  className="proximity-label-leader"
-                  d={`M ${point.x + (labelAnchor === "start" ? 6 : -6)} ${point.y} L ${labelX + (labelAnchor === "start" ? -3 : 3)} ${labelY - 3}`}
-                  fill="none"
-                  stroke="var(--console-rule-strong)"
-                  strokeWidth="0.7"
+                <circle
+                  cx={point.x}
+                  cy={point.y}
+                  r="3"
+                  fill="var(--console-accent)"
+                  opacity="0.5"
                 />
-              )}
-              <text
-                className="proximity-node-label"
-                x={labelX}
-                y={labelY}
-                textAnchor={labelAnchor}
-              >
-                {node.name.toLowerCase()}
-              </text>
-            </g>
-          );
-        })}
+                <text
+                  className="proximity-node-label"
+                  fillOpacity="0.55"
+                  x={point.x + (onRight ? 11 : -11)}
+                  y={point.y + 3}
+                  textAnchor={onRight ? "start" : "end"}
+                >
+                  {sighting.name.toLowerCase()}
+                </text>
+              </g>
+            );
+          })}
 
-        {/* second-order sightings — hearsay at half light. Threads grow from
-            the introducing peers' roots, never from the center: reachable
-            through someone, not directly. */}
-        {sightingLayouts.map(({ sighting, point, viaPoints }) => {
-          const viaNames = sighting.viaIds
-            .map((viaId) => nodeNamesById.get(viaId) ?? viaId)
-            .join(" · ");
-          const onRight = point.x >= CENTER_X;
-          return (
-            <g
-              className="proximity-sighting"
-              key={`sighting:${sighting.id}`}
-              data-proximity-sighting={sighting.id}
-              data-proximity-name={sighting.name}
-              data-proximity-via={viaNames}
-              data-proximity-via-ids={sighting.viaIds.join(" ")}
-              data-proximity-distance={sighting.distance.toFixed(2)}
-              data-proximity-tags={sighting.tags.join(", ")}
-              tabIndex={0}
-            >
-              <title>{`${sighting.name} · second order · via ${viaNames} · distance ${sighting.distance.toFixed(2)}`}</title>
-              {viaPoints.map(({ viaId, from }) => {
-                const dx = point.x - from.x;
-                const dy = point.y - from.y;
-                const length = Math.max(1, Math.hypot(dx, dy));
-                const bow = (sightingRandom() - 0.5) * length * 0.5;
-                const middle = {
-                  x: from.x + dx * 0.5 + (-dy / length) * bow,
-                  y: from.y + dy * 0.5 + (dx / length) * bow,
-                };
-                const d = `M ${from.x} ${from.y} Q ${middle.x} ${middle.y}, ${point.x} ${point.y}`;
-                return (
-                  <g className="proximity-sighting-thread" key={viaId}>
-                    <path
-                      d={d}
-                      fill="none"
-                      stroke="var(--console-accent)"
-                      strokeOpacity="0.09"
-                      strokeWidth="2.4"
-                      filter={blurRef}
-                    />
-                    <path
-                      d={d}
-                      fill="none"
-                      stroke="var(--console-accent)"
-                      strokeOpacity="0.2"
-                      strokeWidth="0.8"
-                    />
-                  </g>
-                );
-              })}
+          {Array.from({ length: 9 }, (_, index) => {
+            const random = seededRandom(900 + index);
+            return (
               <circle
-                cx={point.x}
-                cy={point.y}
-                r="7.8"
-                fill="var(--console-accent)"
-                opacity="0.07"
-                filter={blurRef}
+                key={index}
+                className="proximity-spore"
+                cx={46 + random() * (WIDTH - 92)}
+                cy={42 + random() * (HEIGHT - 84)}
+                r={0.7 + random() * 0.9}
+                fill={
+                  random() < 0.6
+                    ? "var(--console-secondary)"
+                    : "var(--console-accent)"
+                }
+                opacity="0.26"
+                style={{
+                  animationDelay: `-${(random() * 11).toFixed(1)}s`,
+                }}
               />
-              <circle
-                cx={point.x}
-                cy={point.y}
-                r="3"
-                fill="var(--console-accent)"
-                opacity="0.5"
-              />
-              <text
-                className="proximity-node-label"
-                fillOpacity="0.55"
-                x={point.x + (onRight ? 11 : -11)}
-                y={point.y + 3}
-                textAnchor={onRight ? "start" : "end"}
-              >
-                {sighting.name.toLowerCase()}
-              </text>
-            </g>
-          );
-        })}
-
-        {Array.from({ length: 9 }, (_, index) => {
-          const random = seededRandom(900 + index);
-          return (
-            <circle
-              key={index}
-              className="proximity-spore"
-              cx={46 + random() * (WIDTH - 92)}
-              cy={42 + random() * (HEIGHT - 84)}
-              r={0.7 + random() * 0.9}
-              fill={
-                random() < 0.6
-                  ? "var(--console-secondary)"
-                  : "var(--console-accent)"
-              }
-              opacity="0.26"
-              style={{
-                animationDelay: `-${(random() * 11).toFixed(1)}s`,
-              }}
-            />
-          );
-        })}
-      </svg>
+            );
+          })}
+        </svg>
+      </div>
 
       {surface === "dashboard" && (
         <>

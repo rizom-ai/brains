@@ -57,9 +57,13 @@
     transparent 99%
   );
 }
-.proximity-field > svg {
+.proximity-pan {
   position: relative;
   z-index: 1;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: none;
+}
+.proximity-pan > svg {
   display: block;
   width: 100%;
   height: auto;
@@ -306,10 +310,26 @@
     filter: none;
   }
 }
+/* A narrow card draws the map at the dashboard maps' phone scale and pans,
+   opening on its centre; labels grow to read at about 8px. */
 @container operator-panel (max-width: 700px) {
-  .proximity-field > svg {
-    width: 126%;
-    transform: translateX(-13%);
+  .proximity-pan {
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+  }
+  .proximity-pan > svg {
+    width: 200%;
+    max-width: none;
+    scroll-snap-align: center;
+  }
+  .proximity-node-label,
+  .proximity-center-label,
+  .proximity-cluster-label {
+    font-size: 12px;
+  }
+  .proximity-strata-label {
+    font-size: 11px;
   }
   .proximity-legend {
     max-width: 70%;

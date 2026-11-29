@@ -168,10 +168,11 @@ function frameGeometry(state: DashboardChromeState): void {
   if (
     Math.abs(
       frame.getBoundingClientRect().width -
-        Math.min(1280, window.innerWidth * 0.96),
+        // A phone runs the frame the full width, at Studio's 16px gutter.
+        (phone ? window.innerWidth : Math.min(1280, window.innerWidth * 0.96)),
     ) > 1 ||
     frameStyle.borderLeftWidth !== (phone ? "0px" : "1px") ||
-    getComputedStyle(canvas).paddingLeft !== (phone ? "14px" : "26px") ||
+    getComputedStyle(canvas).paddingLeft !== (phone ? "16px" : "26px") ||
     getComputedStyle(sections).gap !== (phone ? "24px" : "42px") ||
     getComputedStyle(footer).marginTop !== "32px"
   )
@@ -201,15 +202,9 @@ function panelInsets(): void {
   for (const card of cards) {
     const style = getComputedStyle(card);
     const edgeAligned = card.classList.contains("system-health-card");
-    const tight = card.classList.contains("map-card");
-    const bottom = edgeAligned
-      ? "0px"
-      : phone
-        ? tight
-          ? "12px"
-          : "14px"
-        : "16px";
-    const left = edgeAligned || !phone ? "18px" : tight ? "12px" : "14px";
+    // On a phone every card insets its content 14px.
+    const bottom = edgeAligned ? "0px" : phone ? "14px" : "16px";
+    const left = phone ? "14px" : "18px";
     const heading = card.querySelector(":scope > header");
     if (
       style.borderTopWidth !== "1px" ||
@@ -321,10 +316,20 @@ function knowledgeMapFraming(state: DashboardChromeState): void {
       (phoneMap ? "320px" : "480px") ||
     Math.abs(
       atlasGraphic.getBoundingClientRect().width / atlasCanvas.clientWidth -
-        (phoneMap ? 1.4 : 1),
+        (phoneMap ? 2 : 1),
     ) > 0.01
   )
     throw new Error("Map framing lost its responsive projection geometry");
+  // On a phone the map pans, opening on its centre rather than cropped.
+  const pan = atlasCanvas.querySelector<HTMLElement>("[data-map-pan]");
+  if (
+    phoneMap &&
+    (!pan ||
+      Math.abs(pan.scrollLeft - (pan.scrollWidth - pan.clientWidth) / 2) > 2)
+  )
+    throw new Error(
+      `The knowledge map did not open on its centre: ${pan?.scrollLeft} of ${pan ? pan.scrollWidth - pan.clientWidth : "none"}`,
+    );
   const paperMap =
     document.documentElement.getAttribute("data-climate") === "paper";
   if (
@@ -479,14 +484,25 @@ function networkVisualization(): void {
   if (!networkTab) throw new Error("Missing Network section");
   networkTab.click();
   const field = document.querySelector(".proximity-field");
-  const plot = field?.querySelector(":scope > svg");
+  const plot = field?.querySelector(":scope > .proximity-pan > svg");
   if (!field || !plot)
     throw new Error("Missing registered proximity visualization");
   const fieldWidth = field.getBoundingClientRect().width;
-  const expectedPlotWidth = fieldWidth * (fieldWidth <= 700 ? 1.26 : 1);
+  // A narrow card draws the map at the dashboard maps' phone scale and pans.
+  const narrow = fieldWidth <= 700;
+  const expectedPlotWidth = fieldWidth * (narrow ? 2 : 1);
   if (Math.abs(plot.getBoundingClientRect().width - expectedPlotWidth) > 1)
     throw new Error(
       "Registered visualization lost its shared panel container query",
+    );
+  const pan = field.querySelector<HTMLElement>(":scope > .proximity-pan");
+  if (
+    narrow &&
+    pan &&
+    Math.abs(pan.scrollLeft - (pan.scrollWidth - pan.clientWidth) / 2) > 2
+  )
+    throw new Error(
+      `A narrow network map did not open on its centre: ${pan.scrollLeft} of ${pan.scrollWidth - pan.clientWidth}`,
     );
 }
 

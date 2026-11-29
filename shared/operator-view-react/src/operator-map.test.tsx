@@ -96,14 +96,20 @@ for (const width of [1440, 768, 390]) {
       expect(window.getComputedStyle(single).minHeight).toBe(
         width <= 700 ? "260px" : "360px",
       );
+      // On a phone every map is drawn at one scale and pans.
       expect(window.getComputedStyle(tall).width).toBe(
-        width <= 700 ? "140%" : "100%",
+        width <= 700 ? "200%" : "100%",
       );
       expect(window.getComputedStyle(tall).minHeight).toBe(
         width <= 700 ? "320px" : "480px",
       );
       expect(window.getComputedStyle(standard).width).toBe(
-        width <= 700 ? "155%" : "100%",
+        width <= 700 ? "200%" : "100%",
+      );
+      const pan = standard.parentElement;
+      if (!pan) throw new Error("Missing map pan");
+      expect(window.getComputedStyle(pan).overflowX).toBe(
+        width <= 700 ? "auto" : "visible",
       );
       expect(window.getComputedStyle(standard).minHeight).toBe(
         width <= 700 ? "260px" : "360px",

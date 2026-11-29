@@ -50,37 +50,23 @@ for (const width of [1440, 768, 390]) {
         const css = window.getComputedStyle(panel);
         expect(css.borderTopWidth).toBe("1px");
         expect(css.borderRadius).toBe(width <= 640 ? "9px" : "10px");
+        // On a phone every card insets its content 14px.
         expect(css.paddingTop).toBe(
-          inset === "flush-bottom"
-            ? "16px"
-            : inset === "tight" && width <= 640
-              ? "12px"
-              : "14px",
+          inset === "flush-bottom" && width > 640 ? "16px" : "14px",
         );
         expect(css.paddingBottom).toBe(
-          inset === "flush-bottom"
-            ? "0px"
-            : width <= 640
-              ? inset === "tight"
-                ? "12px"
-                : "14px"
-              : "16px",
+          inset === "flush-bottom" ? "0px" : width <= 640 ? "14px" : "16px",
         );
-        expect(css.paddingLeft).toBe(
-          inset === "flush-bottom" || width > 640
-            ? "18px"
-            : inset === "tight"
-              ? "12px"
-              : "14px",
-        );
+        expect(css.paddingLeft).toBe(width <= 640 ? "14px" : "18px");
         expect(css.overflowWrap).toBe("anywhere");
         expect(window.getComputedStyle(header).marginBottom).toBe(
           width <= 640 ? "10px" : "12px",
         );
         expect(window.getComputedStyle(title).fontSize).toBe("10.5px");
-        expect(window.getComputedStyle(source).fontSize).toBe(
-          width <= 640 ? "8.5px" : "10px",
-        );
+        // The title keeps its line; the source is cut, not shrunk.
+        expect(window.getComputedStyle(title).whiteSpace).toBe("nowrap");
+        expect(window.getComputedStyle(source).fontSize).toBe("10px");
+        expect(window.getComputedStyle(source).textOverflow).toBe("ellipsis");
         expect(panel.getAttribute("data-source-id")).toBe("provider:content");
         expect(panel.getAttribute("aria-label")).toBe("Public content");
         expect(panel.querySelector("a")?.getAttribute("href")).toBe("/ask");

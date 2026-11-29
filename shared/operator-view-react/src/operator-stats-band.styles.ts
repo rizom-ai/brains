@@ -11,7 +11,8 @@ export const statsBandStyles: Record<
       default: "repeat(3,minmax(0,1fr))",
       "@media (max-width: 720px)": "minmax(0,1fr)",
     },
-    margin: "0 -18px",
+    // Runs to the card's edges, whatever its inset.
+    margin: { default: "0 -18px", "@media (max-width: 640px)": "0 -14px" },
     borderTopWidth: 1,
     borderTopStyle: "solid",
     borderTopColor: "var(--console-rule)",
@@ -20,7 +21,10 @@ export const statsBandStyles: Record<
   },
   item: {
     minWidth: 0,
-    padding: "12px 18px 14px",
+    padding: {
+      default: "12px 18px 14px",
+      "@media (max-width: 640px)": "12px 14px 14px",
+    },
     borderLeftWidth: {
       default: 1,
       ":first-child": 0,

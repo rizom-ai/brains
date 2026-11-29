@@ -38,7 +38,7 @@ export const chromeStyles: Record<
       "color-mix(in srgb, var(--console-frame) 94%, transparent)",
     "@media (max-width: 640px)": {
       minHeight: "calc(58px + env(safe-area-inset-top))",
-      padding: "max(4px, env(safe-area-inset-top)) 12px 4px",
+      padding: "max(4px, env(safe-area-inset-top)) 16px 4px",
       gap: 12,
     },
   },
@@ -159,7 +159,7 @@ export const chromeStyles: Record<
     "@media (max-width: 640px)": {
       alignItems: "center",
       gap: "8px 12px",
-      padding: "18px 14px 0",
+      padding: "18px 16px 0",
     },
   },
   title: {
@@ -199,8 +199,16 @@ export const chromeStyles: Record<
     gap: 2,
     padding: {
       default: "18px 26px 0",
-      "@media (max-width: 640px)": "12px 14px 0",
+      "@media (max-width: 640px)": "12px 16px 0",
     },
+    // Scrolled sideways on a narrow screen, the row ends at the gutter and
+    // fades out where more tabs wait.
+    maskImage: {
+      default: null,
+      "@media (max-width: 640px)":
+        "linear-gradient(to right, #000 calc(100% - 28px), transparent)",
+    },
+    "::after": { content: '""', flex: "0 0 16px" },
     borderBottomWidth: 1,
     borderBottomStyle: "solid",
     borderBottomColor: "var(--console-rule-strong)",

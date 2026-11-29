@@ -48,14 +48,18 @@ export function OperatorMapGraphic(
   props: ComponentProps<"svg"> & { presentation?: "tall" },
 ): ReactElement {
   const { presentation, ...attributes } = props;
+  // On a phone a map is drawn large enough to read its labels and pans
+  // sideways, opening on its centre, rather than being cropped.
   return (
-    <svg
-      {...styledProps(
-        attributes,
-        s.graphic,
-        presentation === "tall" && s.tallGraphic,
-      )}
-    />
+    <div {...stylex.props(s.pan)} data-map-pan="">
+      <svg
+        {...styledProps(
+          attributes,
+          s.graphic,
+          presentation === "tall" && s.tallGraphic,
+        )}
+      />
+    </div>
   );
 }
 
