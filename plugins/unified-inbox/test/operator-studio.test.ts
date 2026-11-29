@@ -83,6 +83,7 @@ const item: InboxItem = {
 };
 
 async function setup(options?: {
+  item?: InboxItem;
   failAction?: boolean;
   sourceUnavailable?: boolean;
   empty?: boolean;
@@ -129,7 +130,7 @@ async function setup(options?: {
     list: async () => {
       if (options?.sourceUnavailable)
         throw new Error("private mailbox failure");
-      return open && !options?.empty ? [item] : [];
+      return open && !options?.empty ? [options?.item ?? item] : [];
     },
     resolveDetail: async (_itemId, actor) => {
       detailActors.push(actor);
@@ -176,6 +177,16 @@ async function setup(options?: {
     permissionLevel: "trusted",
     applies: ({ item: candidate }) => candidate.entityRef !== undefined,
     resolve: () => ({ href: "/private/create/path" }),
+  });
+  followUps.registerKind("conversation-memory", {
+    kind: "open-in-memory",
+    label: "Open in Memory",
+    priority: 12,
+    mode: "declared",
+    permissionLevel: "trusted",
+    contextSchema: z.record(z.string(), z.string()),
+    applies: () => true,
+    resolve: () => ({ href: "/private/memory/path" }),
   });
   followUps.finalize();
   const plugin = createUnifiedInboxPlugin();
@@ -307,6 +318,44 @@ describe("unified inbox Studio registration", () => {
     });
     expect(JSON.stringify(workspace)).toContain('"entityType":"person"');
     expect(JSON.stringify(workspace)).not.toContain("/access/people");
+  });
+
+  it("opens Memory where an item says its entries are", async () => {
+    const fixture = await setup({
+      item: {
+        ...item,
+        followUps: [
+          {
+            kind: "open-in-memory",
+            context: {
+              channel: "discord:guild:product",
+              selected: "product-decision-42-1",
+            },
+          },
+        ],
+      },
+    });
+
+    const opened = JSON.stringify(
+      await fixture.workspace.dataProvider(admin, {
+        selected: "mail-items:mail-1",
+      }),
+    );
+
+    expect(opened).toContain(
+      '{"label":"Open in Memory","target":{"kind":"launch","launch":{"target":"memory","channel":"discord:guild:product","selected":"product-decision-42-1"}}}',
+    );
+    expect(opened).not.toContain("/private/");
+
+    // An item that declares nothing gets no way into Memory.
+    const plain = await setup();
+    expect(
+      JSON.stringify(
+        await plain.workspace.dataProvider(admin, {
+          selected: "mail-items:mail-1",
+        }),
+      ),
+    ).not.toContain('"target":"memory"');
   });
 
   it("keeps follow-ups out of the collection until an item is opened", async () => {

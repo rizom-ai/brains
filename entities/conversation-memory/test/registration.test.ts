@@ -259,6 +259,53 @@ describe("notices a channel never got", () => {
       undefined,
     );
   });
+
+  it("can be opened in Memory once Studio has the page", async () => {
+    const shell = createMockShell();
+    shell
+      .getMessageBus()
+      .subscribe<{ id: string }, { workspaceUrl: string }>(
+        studioWorkspaceRegisterContract.name,
+        async () => ({
+          success: true,
+          data: { workspaceUrl: "/studio/workspaces/memory" },
+        }),
+      );
+    const plugins = createConversationMemoryPlugins();
+    await registerAll(shell, plugins);
+    const followUps = shell.getInboxFollowUpRegistry();
+    followUps.finalize();
+    const untold = {
+      sourceId: "channel-notices",
+      actor: { permissionLevel: "admin" as const },
+      item: {
+        id: "40-45@room",
+        title: "#product was not told about 2 entries",
+        receivedAt: "2026-11-28T14:03:00.000Z",
+        urgency: "normal" as const,
+        followUps: [
+          {
+            kind: "open-in-memory",
+            context: { channel: "discord:guild:product", selected: "d-1" },
+          },
+        ],
+        actions: [],
+      },
+    };
+
+    // Studio has no Memory page yet, so there is nowhere to open.
+    expect(await followUps.resolve(untold)).toEqual([]);
+
+    for (const plugin of plugins) await plugin.ready?.();
+
+    expect(await followUps.resolve(untold)).toEqual([
+      {
+        kind: "open-in-memory",
+        label: "Open in Memory",
+        href: "/studio/workspaces/memory?channel=discord%3Aguild%3Aproduct&selected=d-1",
+      },
+    ]);
+  });
 });
 
 describe("the Memory page in Studio", () => {

@@ -103,6 +103,13 @@ const launchIntentSchema = z.union([
   z.object({ target: z.literal("board") }).strict(),
   z
     .object({
+      target: z.literal("memory"),
+      channel: z.string().trim().min(1).max(300).optional(),
+      selected: rowIdentifierSchema.optional(),
+    })
+    .strict(),
+  z
+    .object({
       target: z.literal("inbox-open-entity"),
       entityType: identifierSchema,
       entityId: identifierSchema,

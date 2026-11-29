@@ -99,8 +99,30 @@ describe("a notice the channel never got", () => {
           "The brain could not post its notice in the channel, so nobody there has seen what it picked up or could undo it.",
         receivedAt: NOW.toISOString(),
         urgency: "normal",
+        // Where its entries are in Memory: the channel, opened on the first.
+        followUps: [
+          {
+            kind: "open-in-memory",
+            context: { channel: "discord:guild-1:1466", selected: "d-1" },
+          },
+        ],
         actions: [{ id: "post", label: "Post the notice" }],
       },
+    ]);
+  });
+
+  it("offers no way into Memory for a notice about board cards alone", async () => {
+    const deps = channel(undefined);
+    await withPending(deps, {
+      key: "40-45",
+      cards: [{ id: "card-1", title: "Book the venue" }],
+    });
+    await postPendingNotices(deps, ROOM);
+
+    const items = await channelNoticeInboxSource(deps).list();
+
+    expect(items.map((item) => [item.title, item.followUps])).toEqual([
+      ["#product was not told about 1 entry", undefined],
     ]);
   });
 

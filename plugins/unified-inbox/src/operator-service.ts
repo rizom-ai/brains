@@ -20,7 +20,9 @@ import {
   type InboxSourceAvailability,
   type InboxWorkspaceQuery,
   type InboxWorkspaceSnapshot,
+  inboxMemoryPlaceSchema,
 } from "./schemas";
+import type { z } from "@brains/utils/zod";
 import { sha256Hex } from "@brains/utils/hash";
 
 type InboxSourceRegistry = ServiceRuntime["inbox"];
@@ -85,6 +87,7 @@ export class InboxOperatorService {
         item: entry.item,
         actor,
       }),
+      ...memoryPlace(entry.item),
     });
     const entries = await Promise.all(page.map(resolveEntry));
     const selection = query.selected
@@ -245,6 +248,24 @@ export class InboxOperatorService {
       available: !unavailable.has(source.sourceId),
     }));
   }
+}
+
+/**
+ * Where an item says its entries are in Memory: what it declared for the
+ * open-in-memory follow-up, which the page turns into a typed link.
+ */
+function memoryPlace(item: {
+  followUps?:
+    | readonly { kind: string; context: Readonly<Record<string, string>> }[]
+    | undefined;
+}): { memory?: z.output<typeof inboxMemoryPlaceSchema> } {
+  const declared = item.followUps?.find(
+    (followUp) => followUp.kind === "open-in-memory",
+  );
+  const place = declared
+    ? inboxMemoryPlaceSchema.safeParse(declared.context)
+    : undefined;
+  return place?.success ? { memory: place.data } : {};
 }
 
 function detailUnavailable(): InboxDetailOutcome {

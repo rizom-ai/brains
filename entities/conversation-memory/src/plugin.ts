@@ -32,6 +32,8 @@ import {
   registerMemoryWorkspace,
 } from "./lib/studio/memory-workspace";
 import { SUMMARY_PLUGIN_ID } from "./lib/constants";
+import { OPEN_IN_MEMORY } from "./lib/channel-pickup/notice-inbox";
+import { z } from "@brains/utils/zod";
 
 /**
  * Conversation memory: summaries, decisions and action items, read into
@@ -90,14 +92,37 @@ export const conversationMemoryPackage: ServicePackageDefinition<
 
       // Studio runs in the web process, which alone has a ready phase.
       let memoryPage = false;
+      /** Set once Studio has Memory; an untold notice's item links to it. */
+      let memoryUrl: string | undefined;
+      if (!runtime.executionOnly) {
+        runtime.inboxFollowUpKind({
+          kind: OPEN_IN_MEMORY,
+          label: "Open in Memory",
+          priority: 12,
+          mode: "declared",
+          permissionLevel: "trusted",
+          contextSchema: z.object({
+            channel: z.string().min(1),
+            selected: z.string().min(1),
+          }),
+          applies: () => memoryUrl !== undefined,
+          resolve: ({ context: place }) =>
+            memoryUrl && place
+              ? {
+                  href: `${memoryUrl}?${new URLSearchParams(place).toString()}`,
+                }
+              : undefined,
+        });
+      }
       runtime.ready(async () => {
-        memoryPage =
-          (await registerMemoryWorkspace(runtime, context)) !== undefined;
+        memoryUrl = await registerMemoryWorkspace(runtime, context);
+        memoryPage = memoryUrl !== undefined;
       });
       setupContext.lifecycle.onCleanup(async () => {
         if (!memoryPage) return;
         await runtime.studio.unregister(MEMORY_WORKSPACE_ID);
         memoryPage = false;
+        memoryUrl = undefined;
       });
       return {};
     },
