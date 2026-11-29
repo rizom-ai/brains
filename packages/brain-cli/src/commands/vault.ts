@@ -724,7 +724,14 @@ async function follow(
 
   const follower = new ChangeFollower({
     watch: (_key, onChange, onReset): Watching => {
-      const watcher = new ChangeWatcher({ drive, onChange, onReset });
+      // It synced before it began to watch: what changed in between is
+      // compared once the watcher has its first cursor.
+      const watcher = new ChangeWatcher({
+        drive,
+        onChange,
+        onReset,
+        compareAtFirstCursor: true,
+      });
       watcher.start();
       return watcher;
     },

@@ -20,6 +20,11 @@ export interface ChangeWatcherOptions {
   onChange: (types: string[]) => void;
   /** Changes may have been missed: compare everything. */
   onReset: () => void;
+  /**
+   * Compare everything once the first cursor is in. For a client that synced
+   * before it began to watch: a change made in between is in no answer.
+   */
+  compareAtFirstCursor?: boolean;
 }
 
 const MAX_RETRY_MS = 60_000;
@@ -55,7 +60,7 @@ export class ChangeWatcher {
     if (this.running) return;
     this.running = true;
     this.current = "watching";
-    void this.ask(undefined, false);
+    void this.ask(undefined, this.options.compareAtFirstCursor === true);
   }
 
   stop(): void {
