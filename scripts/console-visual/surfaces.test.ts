@@ -109,7 +109,7 @@ describe("planSurface", () => {
     });
     // With an entry open, so what it replaced is captured.
     expect(planSurface("studio-memory-open", undefined)).toMatchObject({
-      workspaceQuery: "&selected=keep-the-company-field",
+      workspaceQuery: "&selected=visual-product-decision-42-1",
       remembering: true,
     });
     // After a search, so what holds is captured ahead of what no longer does.

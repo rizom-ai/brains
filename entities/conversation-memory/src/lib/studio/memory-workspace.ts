@@ -1,6 +1,11 @@
 import {
+  ACTION_ITEM_ENTITY_TYPE,
+  actionItemSchema,
+  actionItemTitle,
   channelLabel,
+  flatId,
   formatShortDate,
+  type ActionItemStatus,
   type MemoryActorReference,
 } from "@brains/action-items";
 import { defineStudioWorkspace } from "@brains/sdk/services";
@@ -11,7 +16,7 @@ import type {
 } from "@brains/sdk/internal/service-runtime";
 import { firstSentence } from "@brains/utils/string-utils";
 import { z } from "@brains/utils/zod";
-import { decision, insight } from "../../memory-entities";
+import { actionItem, decision, insight } from "../../memory-entities";
 import {
   decisionSchema,
   insightSchema,
@@ -20,6 +25,7 @@ import {
 } from "../../schemas/conversation-memory";
 import { DECISION_ENTITY_TYPE, INSIGHT_ENTITY_TYPE } from "../constants";
 import type { MemoryEntityService } from "../memory-context";
+import { sourcePositionOf } from "../channel-pickup/messages";
 import { headingAndText } from "../channel-pickup/own-claims";
 
 /** How many entries of each kind the page reads, newest first. */
@@ -65,6 +71,8 @@ const entryShape = {
   status: z.enum(["active", "superseded"]),
   /** Recorded since the reader was last here. */
   fresh: z.boolean(),
+  /** What it overturned, by title, when it overturned something. */
+  replaced: z.string().optional(),
 };
 
 const entrySchema = z.object(entryShape);
@@ -94,6 +102,20 @@ const dataSchema = z.object({
       ...entryShape,
       /** What this entry overturned. */
       replaces: z.array(relatedSchema),
+      /**
+       * What else the brain picked up from the same stretch of the
+       * conversation: decisions and insights that hold, and the cards made.
+       */
+      alongside: z.array(
+        z.object({
+          id: z.string(),
+          kind: z.enum(["decision", "insight", "action-item"]),
+          title: z.string(),
+          /** A card's place on the board, and who it is for. */
+          standing: z.string().optional(),
+          owner: z.string().optional(),
+        }),
+      ),
       /** What overturned this entry. */
       replacedBy: relatedSchema.optional(),
     })
@@ -134,7 +156,11 @@ function isFresh(claim: Claim, since: string | undefined): boolean {
   return since !== undefined && claim.created > since;
 }
 
-function entryOf(claim: Claim, since: string | undefined): Entry {
+function entryOf(
+  claim: Claim,
+  since: string | undefined,
+  replaced: ReadonlyMap<string, string>,
+): Entry {
   const { channelId, channelName, timeRange, status } = claim.metadata;
   const people = peopleOf(claim);
   return {
@@ -149,6 +175,7 @@ function entryOf(claim: Claim, since: string | undefined): Entry {
     at: timeRange?.end ?? claim.created,
     status,
     fresh: isFresh(claim, since),
+    ...(replaced.has(claim.id) ? { replaced: replaced.get(claim.id) } : {}),
   };
 }
 
@@ -158,6 +185,82 @@ function related(claim: Claim): z.output<typeof relatedSchema> {
     kind: claim.entityType,
     title: headingAndText(claim.content).title,
   };
+}
+
+/** How far apart two messages may be and still be one stretch of conversation. */
+const STRETCH = 20;
+
+const CARD_STANDING: Record<ActionItemStatus, string> = {
+  open: "To do",
+  doing: "Doing",
+  blocked: "Blocked",
+  done: "Done",
+  dropped: "Dropped",
+};
+
+/** The message a picked-up claim came from; none for one recorded by hand. */
+function positionOf(claim: Claim): number | undefined {
+  const { conversationId } = claim.metadata;
+  return conversationId
+    ? sourcePositionOf(claim.id, `${flatId(conversationId, claim.entityType)}-`)
+    : undefined;
+}
+
+/**
+ * What else the brain picked up from the same stretch of the conversation
+ * as an entry: the decisions and insights that hold, then the cards made
+ * that are still on the board. Read from the ids the pickup gives, which
+ * name the conversation and the message, so nothing more is stored for it.
+ */
+async function pickedUpAlongside(
+  deps: { entityService: Pick<MemoryEntityService, "listEntities"> },
+  visibilityScope: ContentVisibility,
+  opened: Claim,
+  holding: readonly Claim[],
+): Promise<NonNullable<MemoryData["selected"]>["alongside"]> {
+  const { conversationId } = opened.metadata;
+  const position = positionOf(opened);
+  if (!conversationId || position === undefined) return [];
+  const near = (other: number | undefined): boolean =>
+    other !== undefined && Math.abs(other - position) <= STRETCH;
+  const claims = holding
+    .filter(
+      (claim) =>
+        claim.id !== opened.id &&
+        claim.metadata.conversationId === conversationId &&
+        near(positionOf(claim)),
+    )
+    .map((claim) => ({ ...related(claim) }));
+  const cards = await deps.entityService.listEntities(
+    {
+      entityType: ACTION_ITEM_ENTITY_TYPE,
+      options: {
+        filter: { metadata: { conversationId }, visibilityScope },
+        limit: KIND_LIMIT,
+      },
+    },
+    actionItemSchema,
+  );
+  const cardPrefix = `${flatId(conversationId, "message")}-`;
+  return [
+    ...claims,
+    ...cards
+      .filter(
+        (card) =>
+          card.metadata.status !== "dropped" &&
+          near(sourcePositionOf(card.id, cardPrefix)),
+      )
+      .map((card) => {
+        const owner = card.metadata.assignedTo?.[0]?.name;
+        return {
+          id: card.id,
+          kind: "action-item" as const,
+          title: actionItemTitle(card),
+          standing: CARD_STANDING[card.metadata.status],
+          ...(owner ? { owner } : {}),
+        };
+      }),
+  ];
 }
 
 /**
@@ -194,6 +297,20 @@ async function loadMemory(
   const claims: Claim[] = [...decisions, ...insights];
   const holding = claims.filter((claim) => claim.metadata.status === "active");
 
+  // What each entry overturned, by the title of what it overturned.
+  const replaced = new Map(
+    claims.flatMap((claim) =>
+      claim.metadata.supersededBy
+        ? [
+            [
+              claim.metadata.supersededBy,
+              headingAndText(claim.content).title,
+            ] as const,
+          ]
+        : [],
+    ),
+  );
+
   const kind = kindSchema.safeParse(query.kind).data;
   const everything = standingSchema.safeParse(query.standing).data === "all";
   const narrowed = (candidates: readonly Claim[]): Claim[] =>
@@ -225,9 +342,9 @@ async function loadMemory(
     ? [
         ...matches.filter(holds),
         ...matches.filter((claim) => !holds(claim)),
-      ].map((claim) => entryOf(claim, since))
+      ].map((claim) => entryOf(claim, since, replaced))
     : narrowed(everything ? claims : holding)
-        .map((claim) => entryOf(claim, since))
+        .map((claim) => entryOf(claim, since, replaced))
         .sort((a, b) => b.at.localeCompare(a.at));
 
   const channels = [
@@ -273,10 +390,16 @@ async function loadMemory(
     ...(opened
       ? {
           selected: {
-            ...entryOf(opened, since),
+            ...entryOf(opened, since, replaced),
             replaces: claims
               .filter((claim) => claim.metadata.supersededBy === opened.id)
               .map(related),
+            alongside: await pickedUpAlongside(
+              deps,
+              visibilityScope,
+              opened,
+              holding,
+            ),
             ...(replacedBy ? { replacedBy: related(replacedBy) } : {}),
           },
         }
@@ -452,6 +575,7 @@ const memoryWorkspace = defineStudioWorkspace({
                   ...(entry.people ? [entry.people] : []),
                   entry.origin,
                   formatShortDate(entry.at),
+                  ...(entry.replaced ? [`Replaced “${entry.replaced}”`] : []),
                 ],
                 at: entry.at,
                 badges: [
@@ -535,6 +659,45 @@ const memoryWorkspace = defineStudioWorkspace({
                                 id: replaced.id,
                               },
                             })),
+                          },
+                        ]
+                      : []),
+                    ...(selected.alongside.length > 0
+                      ? [
+                          {
+                            type: "card" as const,
+                            id: "memory-entry-alongside",
+                            label: "From the same conversation",
+                            blocks: [
+                              {
+                                type: "list" as const,
+                                id: "memory-entry-alongside-list",
+                                empty: "Nothing else was picked up there.",
+                                items: selected.alongside.map((other) => ({
+                                  id: other.id,
+                                  title: other.title,
+                                  ...(other.owner
+                                    ? { metadata: [other.owner] }
+                                    : {}),
+                                  badges: [
+                                    {
+                                      label:
+                                        other.kind === "action-item"
+                                          ? (other.standing ?? "To do")
+                                          : KIND_LABEL[other.kind],
+                                      tone: "neutral" as const,
+                                    },
+                                  ],
+                                  link: {
+                                    entity:
+                                      other.kind === "action-item"
+                                        ? actionItem
+                                        : entityOf(other.kind),
+                                    id: other.id,
+                                  },
+                                })),
+                              },
+                            ],
                           },
                         ]
                       : []),

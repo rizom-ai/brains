@@ -186,7 +186,7 @@ export function planSurface(
     surface === "studio-board-open"
       ? "&card=partner-update"
       : surface === "studio-memory-open"
-        ? "&selected=keep-the-company-field"
+        ? "&selected=visual-product-decision-42-1"
         : surface === "studio-memory-search"
           ? "&q=company+field"
           : surface === "studio-inbox-open"

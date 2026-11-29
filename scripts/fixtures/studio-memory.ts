@@ -6,6 +6,7 @@ import {
   type StudioWorkspaceRegistration,
 } from "@brains/plugins";
 import { createMockShell, registerAll } from "@brains/plugins/test";
+import { createActionItem } from "@brains/action-items";
 import {
   MEMORY_WORKSPACE_ID,
   conversationMemoryPackage,
@@ -30,6 +31,12 @@ function at(day: string): { start: string; end: string } {
   return { start: `${day}T13:58:00.000Z`, end: `${day}T14:02:00.000Z` };
 }
 
+/**
+ * The pickup's ids name the conversation and the message an entry came
+ * from, which is how the page knows what was said in the same stretch.
+ */
+const KEEP_THE_FIELD = "visual-product-decision-42-1";
+
 /** A short and a long title of each kind, one recorded by hand, one overturned. */
 const ENTRIES: ReadonlyArray<{
   id: string;
@@ -40,7 +47,7 @@ const ENTRIES: ReadonlyArray<{
   metadata: Record<string, unknown>;
 }> = [
   {
-    id: "keep-the-company-field",
+    id: KEEP_THE_FIELD,
     entityType: "decision",
     title: "Keep the company field on the sign-up form",
     text: "Invoicing needs the company name, so the field stays. It becomes optional for freelancers.",
@@ -53,7 +60,7 @@ const ENTRIES: ReadonlyArray<{
     },
   },
   {
-    id: "mail-server-dropped-sign-ups",
+    id: "visual-product-insight-40-1",
     entityType: "insight",
     title: "The mail server dropped last week's sign-ups",
     text: "Confirmation mails bounced all week, so people who signed up never got in. It was not the form.",
@@ -96,7 +103,7 @@ const ENTRIES: ReadonlyArray<{
       ...PRODUCT,
       timeRange: at("2026-11-24"),
       status: "superseded",
-      supersededBy: "keep-the-company-field",
+      supersededBy: KEEP_THE_FIELD,
       decidedBy: [person("Jo"), person("Niels")],
     },
   },
@@ -137,11 +144,30 @@ export async function createMemoryFixture(): Promise<
       },
     });
   }
+  // The work taken on in the same stretch of conversation as the decision.
+  await createActionItem(
+    { entityService, visibility: "shared" },
+    {
+      id: "visual-product-message-43-1",
+      projected: true,
+      title: "Fix bounce handling on the mail server",
+      text: "Fix bounce handling on the mail server.",
+      actor: { kind: "user", userId: "usr_niels" },
+      actorName: "Niels",
+      assignee: { name: "Niels", id: "user:usr_niels" },
+      origin: {
+        kind: "conversation",
+        conversationId: PRODUCT.conversationId,
+        interfaceType: "discord",
+        channelId: PRODUCT.channelId,
+      },
+    },
+  );
   // The fixture brain has no index: a search finds the entries about the
   // company field, the overturned decision as the best match.
   const found = (
     await Promise.all(
-      ["drop-the-company-field", "keep-the-company-field"].map((id) =>
+      ["drop-the-company-field", KEEP_THE_FIELD].map((id) =>
         entityService.getEntity({
           entityType: "decision",
           id,

@@ -249,7 +249,12 @@ describe("the Memory page", () => {
           id: "keep-the-field",
           title: "Keep the company field",
           description: "Invoicing needs the company name.",
-          metadata: ["Decided by Jo and Niels", "#product", "Nov 28"],
+          metadata: [
+            "Decided by Jo and Niels",
+            "#product",
+            "Nov 28",
+            "Replaced “Drop the company field”",
+          ],
           at: "2026-11-28T14:02:00.000Z",
           badges: [{ label: "Decision", tone: "warn" }],
           link: { kind: "detail", itemId: "keep-the-field" },
