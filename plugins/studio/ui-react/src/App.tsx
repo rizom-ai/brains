@@ -1,5 +1,5 @@
 /** @jsxImportSource react */
-import { parseObsidianConnect } from "./account/obsidian-connect";
+import { parseDriveConnect } from "./account/drive-connect";
 import { useDraftRecovery } from "./use-draft-recovery";
 import type { AccountBootstrap } from "./account/account-view";
 import { StudioStatus } from "./studio-status";
@@ -138,7 +138,7 @@ function accountBootstrap(
   const davUrl = root?.getAttribute("data-studio-dav-url") ?? undefined;
   const initialSection =
     new URLSearchParams(rawSearch).get("section") ?? undefined;
-  const connect = parseObsidianConnect(rawSearch);
+  const connect = parseDriveConnect(rawSearch);
   return {
     displayName,
     role,

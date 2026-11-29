@@ -16,6 +16,10 @@ local function keep(line)
   file:close()
 end
 
+-- Asked to connect: says where to confirm, as brain vault does.
+if vim.tbl_contains(arg, "--connect") then
+  send({ type = "message", text = "Confirm in your brain, in the browser: https://brain.example/studio/workspaces/studio%3Aaccount?connect=vault" })
+end
 send({ type = "state", state = "syncing" })
 send({ type = "plan", download = { "tea.md" }, upload = {}, replace = {}, agreed = {}, localOnly = {} })
 send({ type = "ask", id = 1, question = "Make the first sync?" })

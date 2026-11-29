@@ -26,6 +26,7 @@ import {
 } from "@brains/vault-sync/folder";
 import { getErrorMessage } from "@brains/utils/error";
 import type { CommandResult } from "../lib/command-result";
+import { connectInBrowser } from "../lib/vault-connect";
 import {
   loadLogin,
   saveLogin,
@@ -37,8 +38,12 @@ export interface VaultIo {
   /** Whether there is a person at a terminal to ask. */
   interactive: boolean;
   out(line: string): void;
-  /** A yes or no; false when nobody is there to answer, or `signal` stops the asking. */
-  confirm(question: string, signal?: AbortSignal): Promise<boolean>;
+  /** A yes or no; false when nobody is there to answer, or `signal` stops the asking. `initial` is the answer offered first. */
+  confirm(
+    question: string,
+    signal?: AbortSignal,
+    initial?: boolean,
+  ): Promise<boolean>;
   /** An app password typed by the person, or nothing. */
   askLogin(origin: string): Promise<VaultLogin | undefined>;
   /** For an editor: what a sync makes and plans, as data rather than text. */
@@ -103,6 +108,8 @@ export interface VaultDeps {
   io: VaultIo;
   env: Record<string, string | undefined>;
   credentialsFile: string;
+  /** Open an address in the browser, to connect; none, and brain vault never opens one. */
+  openUrl?: (url: string) => Promise<void>;
   /** Stops following the brain; absent with --once. */
   signal?: AbortSignal;
 }
@@ -114,6 +121,8 @@ export interface VaultOptions {
   once: boolean;
   /** Say yes to the first sync's plan. */
   yes?: boolean;
+  /** Get a new app password by confirming in the brain, in the browser. */
+  connect?: boolean;
 }
 
 /** Exit status when the person has something to do before it can sync. */
@@ -201,7 +210,7 @@ function stopped(report: SyncReport, brain: string): CommandResult | undefined {
       };
     case "signed-out":
       return needs(
-        `${brain} refused the app password. Create a new one in Studio's Drive section and set BRAIN_VAULT_USERNAME and BRAIN_VAULT_PASSWORD, or run brain vault on a terminal to enter it.`,
+        `${brain} refused the app password. Run brain vault with --connect to confirm a new one in the browser (:Brain connect in Neovim), or create one in Studio's Drive section and set BRAIN_VAULT_USERNAME and BRAIN_VAULT_PASSWORD.`,
       );
     case "no-drive":
       return needs(`${brain} has no drive. No files were changed.`);
@@ -215,17 +224,58 @@ function stopped(report: SyncReport, brain: string): CommandResult | undefined {
 }
 
 /** The app password: the environment's, the one kept, or one the person types. */
+/**
+ * The app password: the environment's, the one kept, one the brain hands
+ * over when the person confirms in the browser, or one the person types.
+ * With `connect`, a new one is fetched even when one is kept.
+ */
 async function login(
   key: string,
   brain: string,
+  options: VaultOptions,
   deps: VaultDeps,
 ): Promise<VaultLogin | undefined> {
   const username = deps.env["BRAIN_VAULT_USERNAME"];
   const password = deps.env["BRAIN_VAULT_PASSWORD"];
   if (username && password) return { username, password };
-  const kept = await loadLogin(deps.credentialsFile, key);
-  if (kept) return kept;
-  if (!deps.io.interactive) return undefined;
+  if (!options.connect) {
+    const kept = await loadLogin(deps.credentialsFile, key);
+    if (kept) return kept;
+  }
+  // A terminal, not an editor: an editor connects when the person asks it to.
+  const terminal = deps.io.interactive && !deps.io.events;
+  const { openUrl } = deps;
+  const inBrowser =
+    openUrl !== undefined &&
+    (options.connect === true ||
+      (terminal &&
+        (await deps.io.confirm(
+          "Connect in the browser? No: type an app password instead.",
+          deps.signal,
+          true,
+        ))));
+  if (inBrowser) {
+    const connected = await connectInBrowser(brain, {
+      openUrl,
+      out: (line): void => deps.io.out(line),
+      // Taken only when the brain takes it.
+      verify: async (offered): Promise<boolean> => {
+        try {
+          await new DriveClient(
+            { address: brain, ...offered },
+            deps.fetch,
+          ).list("");
+          return true;
+        } catch {
+          // Refused, away or not a drive: not an app password to keep.
+          return false;
+        }
+      },
+      ...(deps.signal ? { signal: deps.signal } : {}),
+    });
+    if (connected) return connected;
+  }
+  if (!terminal || deps.signal?.aborted) return undefined;
   return deps.io.askLogin(brain);
 }
 
@@ -311,10 +361,24 @@ export async function runVault(
     );
   }
 
-  const credentials = await login(key, brain, deps);
-  if (credentials === undefined) {
+  if (
+    options.connect &&
+    deps.env["BRAIN_VAULT_USERNAME"] &&
+    deps.env["BRAIN_VAULT_PASSWORD"]
+  ) {
     return needs(
-      `No app password for ${brain}. Create one in Studio's Drive section, then set BRAIN_VAULT_USERNAME and BRAIN_VAULT_PASSWORD, or run brain vault on a terminal to enter it.`,
+      "BRAIN_VAULT_USERNAME and BRAIN_VAULT_PASSWORD are set, and an app password from them comes first: unset them to connect in the browser.",
+    );
+  }
+  const credentials = await login(key, brain, options, deps);
+  if (credentials === undefined) {
+    if (options.connect && !deps.signal?.aborted) {
+      return needs(
+        `Nothing was confirmed in the browser for ${brain}. A brain from before Connect for brain vault shows no Connect card: create an app password in its Drive section, then set BRAIN_VAULT_USERNAME and BRAIN_VAULT_PASSWORD, or run brain vault on a terminal to enter it.`,
+      );
+    }
+    return needs(
+      `No app password for ${brain}. Run brain vault with --connect to confirm one in your brain, in the browser (:Brain connect in Neovim); or create one in Studio's Drive section, then set BRAIN_VAULT_USERNAME and BRAIN_VAULT_PASSWORD, or run brain vault on a terminal to enter it.`,
     );
   }
 

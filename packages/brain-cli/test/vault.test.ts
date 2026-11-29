@@ -72,7 +72,12 @@ const loggedIn = {
 };
 
 function vault(
-  options: { address?: string; once?: boolean; yes?: boolean } = {},
+  options: {
+    address?: string;
+    once?: boolean;
+    yes?: boolean;
+    connect?: boolean;
+  } = {},
   io: VaultIo = script,
   env: Record<string, string | undefined> = loggedIn,
 ): ReturnType<typeof runVault> {
@@ -172,6 +177,102 @@ describe("brain vault <folder> --once", () => {
     expect(statSync(credentialsFile()).mode & 0o777).toBe(0o600);
     const again = await vault({}, script, {});
     expect(again.success).toBe(true);
+  });
+
+  it("gets an app password by confirming in the browser with --connect, and keeps it", async () => {
+    await brain.write("note", "tea", "# Tea\n");
+    const opened: string[] = [];
+    const result = await runVault(
+      folder,
+      { address: ADDRESS, once: true, yes: true, connect: true },
+      {
+        fetch: (request) => brain.fetch(request),
+        io: script,
+        env: {},
+        credentialsFile: credentialsFile(),
+        // The person confirms; Studio posts the app password where brain vault waits.
+        openUrl: async (url): Promise<void> => {
+          opened.push(url);
+          // brain vault's one-time address sends the browser on to the brain.
+          const asked = new URL(
+            (await fetch(url, { redirect: "manual" })).headers.get(
+              "location",
+            ) ?? "",
+          );
+          opened.push(asked.href);
+          await fetch(asked.searchParams.get("callback") ?? "", {
+            method: "POST",
+            body: new URLSearchParams({
+              state: asked.searchParams.get("state") ?? "",
+              username: USERNAME,
+              password: PASSWORD,
+            }),
+          });
+        },
+      },
+    );
+
+    expect(result.success).toBe(true);
+    expect(opened[1]).toContain("connect=vault");
+    expect(existsSync(join(folder, "tea.md"))).toBe(true);
+    expect((await vault({}, script, {})).success).toBe(true);
+  });
+
+  it("types the app password on a terminal when the person says no to the browser", async () => {
+    let opened = false;
+    const result = await runVault(
+      folder,
+      { address: ADDRESS, once: true, yes: true },
+      {
+        fetch: (request) => brain.fetch(request),
+        io: terminal([false], { username: USERNAME, password: PASSWORD }),
+        env: {},
+        credentialsFile: credentialsFile(),
+        openUrl: async (): Promise<void> => {
+          opened = true;
+        },
+      },
+    );
+
+    expect(result.success).toBe(true);
+    expect(opened).toBe(false);
+  });
+
+  it("does not open the browser for an editor unless it asks to connect", async () => {
+    let opened = false;
+    const result = await runVault(
+      folder,
+      { address: ADDRESS, once: true, yes: true },
+      {
+        fetch: (request) => brain.fetch(request),
+        io: {
+          ...terminal(),
+          events: {
+            plan: () => undefined,
+            report: () => undefined,
+            state: () => undefined,
+            conflicts: () => undefined,
+            settled: () => undefined,
+          },
+        },
+        env: {},
+        credentialsFile: credentialsFile(),
+        openUrl: async (): Promise<void> => {
+          opened = true;
+        },
+      },
+    );
+
+    expect(result.exitCode).toBe(2);
+    expect(result.message).toContain("--connect");
+    expect(opened).toBe(false);
+  });
+
+  it("says --connect waits for BRAIN_VAULT_USERNAME and BRAIN_VAULT_PASSWORD to be unset", async () => {
+    const result = await vault({ address: ADDRESS, connect: true });
+
+    expect(result.exitCode).toBe(2);
+    expect(result.message).toContain("unset them");
   });
 
   it("says the app password was refused", async () => {

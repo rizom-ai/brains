@@ -19,13 +19,13 @@ Until it has a public repository, point your plugin manager at this folder. With
 }
 ```
 
-The app password is the one `brain vault` keeps: run `brain vault ~/brain --address yourbrain.example --once` on a terminal once to enter it, or set `BRAIN_VAULT_USERNAME` and `BRAIN_VAULT_PASSWORD` for Neovim.
+To connect, run `:Brain connect`: your brain opens in the browser on its Drive section. Its Connect card shows a code and a port; Neovim shows the same two, and you connect only if they match. `brain vault` then has an app password of its own and keeps it. Neovim does not connect on its own: without an app password, opening a file in the folder says so. Your brain needs a version with Connect for `brain vault`; with an older one, create an app password in the Drive section and run `brain vault ~/brain --address yourbrain.example --once` on a terminal once to enter it, or set `BRAIN_VAULT_USERNAME` and `BRAIN_VAULT_PASSWORD` for Neovim.
 
 Opening a file in the folder starts it. The first sync asks before it does anything, with what it will download, send up and replace.
 
 ## Use
 
-- `:Brain status`, `:Brain sync` (compare everything now), `:Brain stop`, `:Brain start`.
+- `:Brain status`, `:Brain sync` (compare everything now), `:Brain stop`, `:Brain start`, `:Brain connect` (a new app password, confirmed in the browser).
 - `:Brain conflicts`: pick a conflict waiting for a choice, and see it in a tab of its own: your version on the left, the brain's on the right, as a diff. Merge into either side as you like. `:Brain keep mine` keeps the left side, saved first if you changed it, and `:Brain keep brain` the right; the other goes, the tab closes, and the file is read again unless its buffer holds unsaved changes. Keeping yours waits while the file holds unsaved changes, and nothing is replaced when the file changed since the conflict was shown. A file that is not text is not opened: where each version is is told, and `:Brain keep` works the same. The statusline counts the conflicts waiting.
 - In the statusline: `require("rizom-brain").status()`, which reads "Brain: starting", "Brain: syncing", "Brain: in step", "Brain: away", "Brain: a sync failed, retrying", "Brain: stopped", or "Brain: stopped, see :messages" when it ended with something to say.
 - Files with unsaved changes are left alone until saved: a change from the brain to such a file waits.

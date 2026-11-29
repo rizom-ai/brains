@@ -26,7 +26,7 @@ import {
 } from "./account-tabs";
 import { AccountAiToolsTab } from "./account-ai-tools";
 import { AccountDriveTab } from "./account-drive";
-import type { ObsidianConnect } from "./obsidian-connect";
+import type { DriveConnect } from "./drive-connect";
 import { useAccountActions } from "./use-account-actions";
 import { useStudioApi } from "../studio-api-context";
 import { StudioPageHead, studioAccessRequirement } from "../studio-page-head";
@@ -43,7 +43,7 @@ export interface AccountBootstrap {
   /** Tab to open first, from the `section` query parameter. */
   initialSection?: string | undefined;
   /** Obsidian asked to connect to this brain: Drive opens with its card. */
-  connect?: ObsidianConnect | undefined;
+  connect?: DriveConnect | undefined;
 }
 
 const ACCOUNT_SECTIONS = [
