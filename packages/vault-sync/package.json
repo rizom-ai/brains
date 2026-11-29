@@ -23,6 +23,7 @@
   },
   "exports": {
     ".": "./src/index.ts",
+    "./folder": "./src/folder/index.ts",
     "./test": "./src/test/index.ts"
   },
   "private": true,

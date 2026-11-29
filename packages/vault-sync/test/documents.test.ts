@@ -167,3 +167,14 @@ describe("where a PDF belongs", () => {
     expect(placed.kind).toBe("local");
   });
 });
+
+describe("a path the brain lists", () => {
+  it("is never placed when a name in it holds a backslash, which Windows reads as a folder", () => {
+    const folders = new Set(["note", "post"]);
+
+    expect(placementOf("x\\..\\..\\evil.md", folders)).toEqual({
+      kind: "ignored",
+    });
+    expect(placementOf("post/a\\b.md", folders)).toEqual({ kind: "ignored" });
+  });
+});
