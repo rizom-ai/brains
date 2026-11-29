@@ -15,12 +15,12 @@ import { accountTimestamp } from "./account-format";
 import { AccountAccessItem, AccountDetailSection } from "./account-primitives";
 import { driveClients } from "./drive-clients";
 import {
-  CONNECT_LABEL,
-  ObsidianConnectCard,
+  DriveConnectCard,
+  connectLabel,
   connectPassword,
-  obsidianConnectLink,
-  type ObsidianConnect,
-} from "./obsidian-connect";
+  handOver,
+  type DriveConnect,
+} from "./drive-connect";
 import type { AccountActions } from "./use-account-actions";
 
 const LABEL_FIELD = "app-password-label";
@@ -52,12 +52,12 @@ export function AccountDriveTab(props: {
   davUrl: string;
   account: AuthAccountSnapshot;
   actions: AccountActions;
-  connect?: ObsidianConnect | undefined;
+  connect?: DriveConnect | undefined;
 }): ReactElement {
   const { account, actions, connect } = props;
   const { busy, createdAppPassword } = actions;
-  // Obsidian asked: the app password Connect creates goes to Obsidian, and
-  // is never shown here. Which password was shown when Connect was chosen,
+  // A client asked: the app password Connect creates goes to it, and is
+  // never shown here. Which password was shown when Connect was chosen,
   // so that one is never taken for it.
   const [connectingFrom, setConnectingFrom] = useState<
     string | null | undefined
@@ -68,11 +68,12 @@ export function AccountDriveTab(props: {
           createdAppPassword,
           connectingFrom,
           account.appPasswords,
+          connectLabel(connect),
         )
       : null;
   useEffect(() => {
     if (connect && handed) {
-      window.location.assign(obsidianConnectLink(connect.state, handed));
+      handOver(connect, handed);
     }
   }, [connect, handed]);
   const nowSeconds = Math.floor(Date.now() / 1000);
@@ -91,13 +92,13 @@ export function AccountDriveTab(props: {
         description="Mount this brain as a network drive. It shows the notes, posts and files you can see here, as folders and files, to open and edit on your computer."
       >
         {connect ? (
-          <ObsidianConnectCard
+          <DriveConnectCard
             connect={connect}
             created={handed}
             busy={busy || (connectingFrom !== undefined && handed === null)}
             onConnect={() => {
               setConnectingFrom(createdAppPassword?.username ?? null);
-              actions.createAppPassword(CONNECT_LABEL, "write");
+              actions.createAppPassword(connectLabel(connect), "write");
             }}
           />
         ) : null}

@@ -411,8 +411,9 @@ local function stop_timer()
   end
 end
 
---- Start following the brain, once.
-function M.start()
+--- Start following the brain, once. With `connect`, a new app password is
+--- fetched first, by confirming in the brain, in the browser.
+function M.start(options)
   if run.job then
     return
   end
@@ -425,6 +426,9 @@ function M.start()
   vim.list_extend(cmd, { "vault", config.folder, "--json" })
   if config.address then
     vim.list_extend(cmd, { "--address", config.address })
+  end
+  if options and options.connect then
+    table.insert(cmd, "--connect")
   end
   run.state = "starting"
   run.pending = ""
@@ -496,6 +500,12 @@ function M.stop()
       run.state = "stopped"
     end
   end
+end
+
+--- Connect to the brain: confirm a new app password in the browser.
+function M.connect()
+  M.stop()
+  M.start({ connect = true })
 end
 
 --- Compare everything now.

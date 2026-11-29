@@ -32,6 +32,7 @@ import { runVault } from "./commands/vault";
 import { defaultCredentialsFile } from "./lib/vault-credentials";
 import { terminalVaultIo } from "./lib/vault-terminal";
 import { jsonVaultIo, linesOf } from "./lib/vault-json";
+import { openInBrowser } from "./lib/vault-connect";
 import { abortableFetch } from "@brains/vault-sync/folder";
 import { runCertBootstrap } from "./commands/cert-bootstrap";
 import { runSecretsPush } from "./commands/secrets-push";
@@ -541,6 +542,11 @@ const vaultCommand: BrainCommand = defineCommand({
       type: "boolean",
       description: "Talk to an editor: JSON lines on standard input and output",
     },
+    connect: {
+      type: "boolean",
+      description:
+        "Get an app password by confirming in the brain, in the browser",
+    },
     yes: {
       type: "boolean",
       description: "Say yes to the first sync's plan",
@@ -552,7 +558,7 @@ const vaultCommand: BrainCommand = defineCommand({
       return {
         success: false,
         message:
-          "Usage: brain vault <folder> [--address <brain>] [--once] [--yes] [--json]",
+          "Usage: brain vault <folder> [--address <brain>] [--once] [--yes] [--connect] [--json]",
       };
     }
     const address = getStringFlag(flags, "address");
@@ -572,6 +578,7 @@ const vaultCommand: BrainCommand = defineCommand({
       {
         once: getBooleanFlag(flags, "once") === true,
         yes: getBooleanFlag(flags, "yes") === true,
+        connect: getBooleanFlag(flags, "connect") === true,
         ...(address ? { address } : {}),
       },
       {
@@ -585,6 +592,7 @@ const vaultCommand: BrainCommand = defineCommand({
           : terminalVaultIo(),
         env: process.env,
         credentialsFile: defaultCredentialsFile(process.env),
+        openUrl: openInBrowser,
         signal: stop.signal,
       },
     );

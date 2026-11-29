@@ -348,21 +348,37 @@ describe("Account surface", () => {
     it("opens on Drive with the Connect card when Obsidian asked to connect", () => {
       const html = render(account, {
         davUrl,
-        connect: { state: "ab12cd34ef56" },
+        connect: { client: "obsidian", state: "ab12cd34ef56" },
       });
       const visible = visiblePanel(html);
 
-      expect(visible).toContain("data-obsidian-connect");
+      expect(visible).toContain("data-drive-connect");
       expect(visible).toContain(">Connect Obsidian</button>");
       expect(visible).toContain(davUrl);
     });
 
-    it("shows no Connect card when Obsidian did not ask", () => {
+    it("opens on Drive with the Connect card when brain vault asked to connect", () => {
+      const html = render(account, {
+        davUrl,
+        connect: {
+          client: "vault",
+          state: "ab12cd34ef56",
+          callback: "http://127.0.0.1:53817/",
+          code: "ABC-234",
+        },
+      });
+      const visible = visiblePanel(html);
+
+      expect(visible).toContain('data-drive-connect="vault"');
+      expect(visible).toContain(">Connect brain vault</button>");
+    });
+
+    it("shows no Connect card when no client asked", () => {
       const visible = visiblePanel(
         render(account, { davUrl, initialSection: "drive" }),
       );
 
-      expect(visible).not.toContain("data-obsidian-connect");
+      expect(visible).not.toContain("data-drive-connect");
     });
 
     it("says how to use the brain in Obsidian", () => {
