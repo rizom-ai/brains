@@ -95,7 +95,7 @@ export function createDirectorySyncTools(
       }
 
       if (parsed.action === "status") {
-        return handleStatus(directorySync, gitSync);
+        return handleStatus(directorySync, gitSync, operationStatus);
       }
 
       if (!gitSync) {
@@ -186,6 +186,7 @@ async function handleSync(input: {
 async function handleStatus(
   directorySync: IDirectorySync,
   gitSync?: IGitSync,
+  operationStatus?: DirectorySyncOperationStatusService,
 ): Promise<ToolResult> {
   try {
     const syncStatus = await directorySync.getStatus();
@@ -195,6 +196,30 @@ async function handleStatus(
       lastSync: syncStatus.lastSync?.toISOString(),
       watching: syncStatus.watching,
     };
+
+    // The import a start ran and what it could not import: a failed startup
+    // import is otherwise visible only in the logs.
+    if (operationStatus) {
+      const snapshot = await operationStatus.getSnapshot();
+      const startup = snapshot.lastStartupRun;
+      data["lastStartupImport"] = startup
+        ? {
+            outcome: startup.outcome,
+            startedAt: startup.startedAt,
+            completedAt: startup.completedAt,
+            summary: startup.summary,
+            imported: startup.imported,
+            failed: startup.failed,
+            quarantined: startup.quarantined,
+          }
+        : null;
+      data["issues"] = snapshot.issues.map((issue) => ({
+        kind: issue.kind,
+        ...(issue.path ? { path: issue.path } : {}),
+        message: issue.message,
+        occurredAt: issue.occurredAt,
+      }));
+    }
 
     if (!gitSync) {
       data["git"] = { configured: false };

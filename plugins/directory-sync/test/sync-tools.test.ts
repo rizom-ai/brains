@@ -1,4 +1,8 @@
-import { createMockServicePluginContext } from "@brains/plugins/test";
+import {
+  createMockServicePluginContext,
+  createMockShell,
+} from "@brains/plugins/test";
+import { DirectorySyncOperationStatusService } from "../src/lib/directory-sync-operation-status";
 import { describe, it, expect, mock, beforeEach } from "bun:test";
 import { createDirectorySyncTools } from "../src/tools";
 import type {
@@ -611,6 +615,77 @@ describe("status tool", () => {
 
     expect(result.success).toBe(true);
     expect(result.data?.["git"]).toBeDefined();
+  });
+
+  // A deployed brain whose startup import failed kept its production site on
+  // the previous version's pages, and its status said nothing about the
+  // failure: the status reports the last startup import and the open issues.
+  it("reports the last startup import and the files it could not import", async () => {
+    const { directorySync } = createMockDirectorySync();
+    const operationStatus = new DirectorySyncOperationStatusService(
+      createMockShell().getRuntimeState(),
+      context.jobs,
+      context.logger,
+      "/data/brain",
+    );
+    const runId = await operationStatus.startRun("startup", "importing");
+    if (!runId) throw new Error("Expected a tracked run");
+    await operationStatus.failRun(
+      runId,
+      "Failed to import site-content/home/hero.md: unknown key",
+      "import",
+    );
+
+    const tools = createDirectorySyncTools(
+      directorySync,
+      context,
+      "directory-sync",
+      undefined,
+      operationStatus,
+    );
+    const result = parseToolResult(
+      await findTool(tools, "directory_sync").handler(
+        { action: "status" },
+        toolContext,
+      ),
+    );
+
+    expect(result.success).toBe(true);
+    expect(result.data?.["lastStartupImport"]).toMatchObject({
+      outcome: "failed",
+      summary: "Failed to import site-content/home/hero.md: unknown key",
+    });
+    expect(result.data?.["issues"]).toEqual([
+      expect.objectContaining({
+        kind: "import",
+        message: "Failed to import site-content/home/hero.md: unknown key",
+      }),
+    ]);
+  });
+
+  it("says when no startup import has been recorded", async () => {
+    const { directorySync } = createMockDirectorySync();
+    const operationStatus = new DirectorySyncOperationStatusService(
+      createMockShell().getRuntimeState(),
+      context.jobs,
+      context.logger,
+      "/data/brain",
+    );
+    const tools = createDirectorySyncTools(
+      directorySync,
+      context,
+      "directory-sync",
+      undefined,
+      operationStatus,
+    );
+    const result = parseToolResult(
+      await findTool(tools, "directory_sync").handler(
+        { action: "status" },
+        toolContext,
+      ),
+    );
+    expect(result.data?.["lastStartupImport"]).toBeNull();
+    expect(result.data?.["issues"]).toEqual([]);
   });
 
   it("should handle lastSync being undefined (never synced)", async () => {

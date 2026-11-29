@@ -15,6 +15,7 @@ import {
 } from "@brains/sdk/services";
 import {
   SYSTEM_CHANNELS,
+  initialSyncCompletedChannel,
   serviceRuntime,
   withJobHandlers,
   withStaticSiteOutput,
@@ -248,6 +249,17 @@ async function setUpSiteBuilder(
   // Rebuilt once startup content has settled, so a queued startup import
   // is in the site before it renders.
   runtime.listen(SYSTEM_CHANNELS.startupContentSettled, async () => {
+    await rebuildBuiltOutputs(config, rebuilds);
+  });
+
+  // A startup import that failed never settles the startup content, yet the
+  // renderer may have changed: build again from what is stored, so a deploy
+  // never leaves production on the pages the previous version built.
+  runtime.listen(initialSyncCompletedChannel, async ({ payload }) => {
+    if (payload.success) return;
+    logger.warn(
+      `Startup import failed (${payload.error}); building the site again from stored content`,
+    );
     await rebuildBuiltOutputs(config, rebuilds);
   });
 

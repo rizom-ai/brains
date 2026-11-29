@@ -18,6 +18,12 @@ import {
 // environment that already has an output is built again once the brain's
 // startup content has settled — never before a queued startup import is in —
 // and an environment never built stays untouched.
+/**
+ * A request that should not come cannot be waited for: give it the time a
+ * build request takes to reach the queue, then look.
+ */
+const longerThanABuildRequestTakes = (): Promise<void> => Bun.sleep(300);
+
 describe("the site builder at start", () => {
   let dir: string;
   let harness: ReturnType<typeof createPluginHarness<SiteBuilderTestPlugin>>;
@@ -110,6 +116,49 @@ describe("the site builder at start", () => {
       await writeFile(join(dir, env, "index.html"), "<html></html>");
     }
     expect(await start(2)).toEqual(["preview", "production"]);
+  });
+
+  // A startup import with one file it could not read never settles the
+  // startup content, so production kept the pages the previous version built
+  // while preview, which builds on content changes, moved on. The renderer
+  // changed all the same: the outputs are built again from what is stored.
+  it("builds every environment that has an output when the startup import failed", async () => {
+    for (const env of ["site-production", "site-preview"]) {
+      await mkdir(join(dir, env), { recursive: true });
+      await writeFile(join(dir, env, "index.html"), "<html></html>");
+    }
+    expect(await start(0, { settle: false })).toEqual([]);
+    await harness.sendMessage(SYSTEM_CHANNELS.initialSyncCompleted, {
+      success: false,
+      error: "1 file could not be imported",
+    });
+    const queue = harness.getMockShell().getJobQueueService();
+    await waitUntil(
+      async () =>
+        (await queue.getActiveJobs()).filter((job) =>
+          job.type.endsWith(":site-build"),
+        ).length === 2,
+      "the failed import to request both builds",
+    );
+  });
+
+  it("waits for the settled content after a startup import that succeeded", async () => {
+    await mkdir(join(dir, "site-production"), { recursive: true });
+    await writeFile(
+      join(dir, "site-production", "index.html"),
+      "<html></html>",
+    );
+    expect(await start(0, { settle: false })).toEqual([]);
+    await harness.sendMessage(SYSTEM_CHANNELS.initialSyncCompleted, {
+      success: true,
+    });
+    await longerThanABuildRequestTakes();
+    const queue = harness.getMockShell().getJobQueueService();
+    expect(
+      (await queue.getActiveJobs()).filter((job) =>
+        job.type.endsWith(":site-build"),
+      ),
+    ).toHaveLength(0);
   });
 
   // A page can render from runtime state that is not an entity, such as

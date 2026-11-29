@@ -37,6 +37,31 @@ function createService(
 }
 
 describe("DirectorySyncOperationStatusService", () => {
+  // Five recent runs are kept, and periodic syncs push a start's import out
+  // within minutes; the last startup import is kept on its own, so the status
+  // can still say how the brain's last start went.
+  it("keeps the last startup import after later runs push it out of the recent ones", async () => {
+    const service = createService(createContext());
+    const startup = await service.startRun("startup", "importing");
+    if (!startup) throw new Error("Expected a tracked run");
+    await service.failRun(startup, "1 file could not be imported", "import");
+    for (const _ of Array.from({ length: 6 })) {
+      const run = await service.startRun("periodic", "importing");
+      if (!run) throw new Error("Expected a tracked run");
+      await service.completeRun(run, "Nothing to import");
+    }
+
+    const snapshot = await service.getSnapshot();
+    expect(snapshot.recentRuns.some((run) => run.source === "startup")).toBe(
+      false,
+    );
+    expect(snapshot.lastStartupRun).toMatchObject({
+      source: "startup",
+      outcome: "failed",
+      summary: "1 file could not be imported",
+    });
+  });
+
   it("records bounded, relative quarantine attention and run metrics", async () => {
     const context = createContext();
     const service = createService(context);
