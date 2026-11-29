@@ -2,20 +2,23 @@ import { afterEach, describe, expect, it } from "bun:test";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { z } from "@brains/utils/zod";
 import {
   openBrain,
   PASSWORD,
+  serveBrain,
   USERNAME,
+  type ServedBrain,
   type TestBrain,
 } from "@brains/vault-sync/test";
 
 let brain: TestBrain | undefined;
-let server: ReturnType<typeof Bun.serve> | undefined;
+let server: ServedBrain | undefined;
 let home: string | undefined;
 afterEach(async () => {
   // The brain first: closing it answers the ask for changes it holds.
   await brain?.close();
-  await server?.stop(true);
+  await server?.stop();
   if (home) rmSync(home, { recursive: true, force: true });
 });
 
@@ -23,34 +26,9 @@ afterEach(async () => {
 async function servedBrain(): Promise<{ brain: TestBrain; address: string }> {
   const opened = await openBrain();
   brain = opened;
-  server = Bun.serve({
-    port: 0,
-    // As the brain's own host has it: the change feed holds an ask for 25 s.
-    idleTimeout: 255,
-    fetch: async (request) => {
-      const { pathname, search } = new URL(request.url);
-      const body = new Uint8Array(await request.arrayBuffer());
-      // A client that goes away is not waited for, as a real host does not.
-      const gone = new Promise<undefined>((resolveGone) => {
-        request.signal.addEventListener("abort", () => resolveGone(undefined));
-      });
-      const answer = await Promise.race([
-        opened.fetch({
-          url: `https://brain.example${pathname}${search}`,
-          method: request.method,
-          headers: Object.fromEntries(request.headers),
-          body,
-        }),
-        gone,
-      ]);
-      if (answer === undefined) return new Response(null, { status: 499 });
-      return new Response(new Uint8Array(answer.body), {
-        status: answer.status,
-        headers: answer.headers,
-      });
-    },
-  });
-  return { brain: opened, address: `http://localhost:${server.port}` };
+  const served = serveBrain(opened);
+  server = served;
+  return { brain: opened, address: served.address };
 }
 
 async function until(holds: () => boolean, ms = 15_000): Promise<void> {
@@ -110,4 +88,76 @@ describe("brain vault as a process", () => {
     expect(exitedIn).toBeLessThan(3_000);
     expect(existsSync(join(folder, ".rizom-brain", "lock"))).toBe(false);
   }, 60_000);
+
+  it("talks JSON lines with an editor, and ends when the editor closes its side", async () => {
+    const served = await servedBrain();
+    await served.brain.write("note", "tea", "# Tea\n");
+    home = mkdtempSync(join(tmpdir(), "brain-vault-process-"));
+    const folder = join(home, "notes");
+
+    const child = Bun.spawn(
+      [
+        "bun",
+        join(import.meta.dir, "..", "src", "index.ts"),
+        "vault",
+        folder,
+        "--address",
+        served.address,
+        "--json",
+      ],
+      {
+        cwd: home,
+        env: {
+          ...process.env,
+          BRAIN_VAULT_USERNAME: USERNAME,
+          BRAIN_VAULT_PASSWORD: PASSWORD,
+          XDG_CONFIG_HOME: join(home, "config"),
+        },
+        stdin: "pipe",
+        stdout: "pipe",
+        stderr: "pipe",
+      },
+    );
+    const events: Record<string, unknown>[] = [];
+    void (async (): Promise<void> => {
+      const decoder = new TextDecoder();
+      let pending = "";
+      for await (const chunk of child.stdout) {
+        pending += decoder.decode(chunk, { stream: true });
+        const lines = pending.split("\n");
+        pending = lines.pop() ?? "";
+        for (const line of lines) {
+          if (line.trim() !== "") {
+            events.push(eventOf(line));
+          }
+        }
+      }
+    })();
+    await until(() => events.some((event) => event["type"] === "ask"));
+    const ask = events.find((event) => event["type"] === "ask");
+    void child.stdin.write(
+      `${JSON.stringify({ type: "answer", id: ask?.["id"], yes: true })}\n`,
+    );
+    await until(() => existsSync(join(folder, "tea.md")));
+
+    // Told to stop, its input left open, as an editor that stays may leave it.
+    void child.stdin.write(`${JSON.stringify({ type: "stop" })}\n`);
+    const closed = Date.now();
+    const code = await child.exited;
+    const said = await new Response(child.stderr).text();
+    await Bun.sleep(50);
+
+    expect(said).toBe("");
+    expect(code).toBe(0);
+    expect(Date.now() - closed).toBeLessThan(3_000);
+    expect(events.find((event) => event["type"] === "done")).toEqual({
+      type: "done",
+      exitCode: 0,
+    });
+    expect(events.some((event) => event["type"] === "plan")).toBe(true);
+  }, 60_000);
 });
+
+/** A JSON line brain vault wrote: an object, whatever its fields. */
+const eventOf = (line: string): Record<string, unknown> =>
+  z.record(z.string(), z.unknown()).parse(JSON.parse(line));

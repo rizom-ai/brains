@@ -2,7 +2,7 @@
 
 ## Status
 
-Phases 1 and 2 shipped: the engine is `@brains/vault-sync` (#1101), and `brain vault <folder> --once` syncs a folder (#1110). Phase 3 in progress.
+Phases 1 to 4 shipped: the engine is `@brains/vault-sync` (#1101), `brain vault <folder> --once` syncs a folder (#1110), and `brain vault` follows the brain, with renames paired by the engine (#1112). Phase 5 in progress.
 
 ## Background
 

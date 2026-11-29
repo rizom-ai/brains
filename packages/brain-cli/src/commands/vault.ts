@@ -41,6 +41,36 @@ export interface VaultIo {
   confirm(question: string, signal?: AbortSignal): Promise<boolean>;
   /** An app password typed by the person, or nothing. */
   askLogin(origin: string): Promise<VaultLogin | undefined>;
+  /** For an editor: what a sync makes and plans, as data rather than text. */
+  events?: VaultEvents;
+  /** For an editor: hear its commands while following; returns how to stop hearing them. */
+  listen?(commands: VaultCommands): () => void;
+}
+
+/** Where a run of `brain vault` is, as an editor shows it. */
+export type VaultState =
+  | "syncing"
+  | "in-step"
+  | "away"
+  /** A sync failed, other than for the brain being away: tried again soon. */
+  | "retrying"
+  | "stopped";
+
+/** What an editor is told besides text. */
+export interface VaultEvents {
+  plan(plan: FirstSyncPlan): void;
+  report(report: SyncReport): void;
+  state(state: VaultState): void;
+}
+
+/** What an editor asks of a run that follows the brain. */
+export interface VaultCommands {
+  /** The files it holds unsaved changes for, replacing what it said before. */
+  unsaved(paths: string[]): void;
+  /** A file it just saved: sent now, not after the pause for typing. */
+  saved(path: string): void;
+  /** Compare everything now. */
+  sync(): void;
 }
 
 export interface VaultDeps {
@@ -84,6 +114,10 @@ const withReasons = (notes: readonly FileNote[]): string[] =>
   notes.map((note) => `${note.path}: ${note.reason}`);
 
 function showPlan(io: VaultIo, plan: FirstSyncPlan): void {
+  if (io.events) {
+    io.events.plan(plan);
+    return;
+  }
   io.out("The first sync of this folder will:");
   listed(io, "Download", plan.download);
   listed(io, "Send up", plan.upload);
@@ -110,6 +144,10 @@ function describeNotice(notice: Notice): string {
 }
 
 function showReport(io: VaultIo, report: SyncReport): void {
+  if (io.events) {
+    io.events.report(report);
+    return;
+  }
   listed(io, "Downloaded", report.downloaded);
   listed(io, "Sent up", report.uploaded);
   listed(io, "Deleted in the brain", report.deletedInBrain);
@@ -269,7 +307,20 @@ export async function runVault(
   const drive = new DriveClient({ address: named, ...credentials }, deps.fetch);
   const engine = new SyncEngine({ vault, drive, store });
   const brainOf = { folder, key, brain, credentials };
+  // The editor is heard from the start: a file it holds unsaved is left
+  // alone by the first sync too.
+  const relay: Relay = {};
+  const unlisten = deps.io.listen?.({
+    unsaved: (paths): void => vault.setUnsaved(paths),
+    saved: (path): void => {
+      // Saved, so not being typed in, and not unsaved any more.
+      vault.settled(path);
+      relay.saved?.(path);
+    },
+    sync: (): void => relay.sync?.(),
+  });
   try {
+    deps.io.events?.state("syncing");
     const first = await sync(engine, brainOf, options, deps);
     // Stopped before the folder was in step: it says so. Stopped after,
     // the run ends as a stop of following does.
@@ -295,6 +346,7 @@ export async function runVault(
         drive,
         vault,
         ...brainOf,
+        relay,
         ...(first.decided ? { decided: first.decided } : {}),
       },
       deps,
@@ -302,6 +354,7 @@ export async function runVault(
   } catch (error) {
     return failureOf(error, folder);
   } finally {
+    unlisten?.();
     await lock.release();
   }
 }
@@ -461,6 +514,12 @@ const TICK_MS = 5_000;
 const AWAY_FIRST_MS = 5_000;
 const AWAY_LONGEST_MS = 60_000;
 
+/** An editor's saves and syncs, heard from the start of a run, answered while it follows. */
+interface Relay {
+  saved?(path: string): void;
+  sync?(): void;
+}
+
 /** A deletion decision by what it holds, so the same one is asked once. */
 const decisionId = (decision: DeleteDecision): string =>
   JSON.stringify([decision.localMissing, decision.remoteGone]);
@@ -483,6 +542,8 @@ async function follow(
     brain: string;
     /** Asked or told at the first sync already. */
     decided?: DeleteDecision;
+    /** Where the editor's saves and syncs go while it follows. */
+    relay: Relay;
   },
   deps: VaultDeps,
 ): Promise<CommandResult> {
@@ -502,6 +563,7 @@ async function follow(
   const stopping = (): boolean => deps.signal?.aborted === true;
 
   io.out(`Following ${brain}. Stop with Ctrl+C.`);
+  deps.io.events?.state("in-step");
 
   const ended: { result?: CommandResult; done?: () => void } = {};
   const over = new Promise<void>((resolveOver) => {
@@ -512,6 +574,8 @@ async function follow(
     ended.result = result;
     ended.done?.();
   };
+  /** Whether following goes on: work can end it between two looks. */
+  const following = (): boolean => ended.result === undefined;
 
   let queue: Promise<void> = Promise.resolve();
   let lastFull = Date.now();
@@ -575,6 +639,7 @@ async function follow(
     awayNext = Date.now() + awayWait;
     if (away !== report.status) io.out(message);
     away = report.status;
+    deps.io.events?.state("away");
   };
 
   const handle = (report: SyncReport): void => {
@@ -603,11 +668,14 @@ async function follow(
       if (report.scope !== undefined) full();
     }
     lastFailure = undefined;
-    listed(
-      io,
-      "Moved in the brain",
-      report.moved.map(({ from, to }) => `${from} → ${to}`),
-    );
+    // An editor has the moves in the report itself.
+    if (!io.events) {
+      listed(
+        io,
+        "Moved in the brain",
+        report.moved.map(({ from, to }) => `${from} → ${to}`),
+      );
+    }
     showReport(io, report);
     if (report.decision) consider(report.decision);
   };
@@ -617,8 +685,12 @@ async function follow(
     queue = queue.then(async () => {
       if (ended.result) return;
       try {
+        deps.io.events?.state("syncing");
         const report = await work();
         if (report) handle(report);
+        if (away === undefined && following()) {
+          deps.io.events?.state("in-step");
+        }
       } catch (error) {
         if (stopping()) return;
         // One file that cannot be read, or a brain that answered with an
@@ -627,6 +699,7 @@ async function follow(
         if (message !== lastFailure) {
           io.out(`A sync failed (${message}). It is tried again in a minute.`);
         }
+        deps.io.events?.state("retrying");
         lastFailure = message;
         retryLater();
       }
@@ -742,11 +815,22 @@ async function follow(
     if (fullSyncDue(now, lastFull, FULL_SYNC_MINUTES, watching)) full();
   }, TICK_MS);
 
+  // An editor's commands: its unsaved files, a save it made, a sync, a stop.
+  running.relay.saved = (path): void => {
+    const waiting = timers.get(path);
+    if (waiting !== undefined) clearTimeout(waiting);
+    timers.delete(path);
+    settle(path).catch(() => retryLater());
+  };
+  running.relay.sync = full;
+
   const stop = (): void => end({ success: true });
   if (deps.signal?.aborted) stop();
   deps.signal?.addEventListener("abort", stop, { once: true });
 
   await over;
+  delete running.relay.saved;
+  delete running.relay.sync;
   watching.close();
   follower.stop();
   clearInterval(every);
@@ -758,6 +842,7 @@ async function follow(
   await queue;
   asking = false;
   for (const line of held.splice(0)) deps.io.out(line);
+  deps.io.events?.state("stopped");
   deps.io.out("Stopped.");
   return ended.result ?? { success: true };
 }

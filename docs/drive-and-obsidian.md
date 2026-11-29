@@ -146,6 +146,12 @@ It makes the first sync, then keeps following until you stop it with Ctrl+C. Cha
 - While following, a brain that cannot be reached, or does not show its drive for a moment, is asked again; what was saved meanwhile goes up once it answers. Deletions waiting for a yes are asked once, on a terminal, and syncing goes on while the question is open.
 - It exits with 0 when the folder is in step or following was stopped, 1 when the brain cannot be reached or the folder cannot be written, 2 when something waits for you (an address, an app password, or a yes; with `--once`, deletions waiting for one too), and 130 when Ctrl+C stopped it before the folder was in step. A second Ctrl+C ends it at once.
 
+### In Neovim
+
+The Rizom Brain plugin for Neovim, in `packages/neovim-plugin` of the brains repository, runs `brain vault <folder> --json` while you write: it starts when you open a file in the folder, asks the first sync in Neovim, sends a file up when you save it, leaves files with unsaved changes alone, reads a buffer again when the brain changed its file, takes a buffer along when the brain moved its file, and tells of conflicts. `:Brain status`, `:Brain sync` and `:Brain stop`; `require("rizom-brain").status()` for the statusline. Its README has the setup.
+
+With `--json`, `brain vault` speaks JSON lines with any editor that runs it: what it plans, reports and asks goes out on standard output, and answers, saves, the files held unsaved, `sync` and `stop` come in on standard input. Closing the input stops it.
+
 ## Related docs
 
 - [Studio](./studio.md)

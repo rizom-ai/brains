@@ -120,6 +120,20 @@ describe("a folder as a vault", () => {
     expect(vault.isBusy("mine.md")).toBe(false);
   });
 
+  it("is not busy with a file the editor says it saved, even a moment ago", async () => {
+    const vault = new FolderVault(root);
+    edit("tea.md", "# Tea\n");
+    expect(vault.isBusy("tea.md")).toBe(true);
+
+    vault.settled("tea.md");
+
+    expect(vault.isBusy("tea.md")).toBe(false);
+    // A save after that one is the person's again.
+    await Bun.sleep(20);
+    edit("tea.md", "# Tea, again\n");
+    expect(vault.isBusy("tea.md")).toBe(true);
+  });
+
   it("is busy with a file the editor holds unsaved changes for", () => {
     const vault = new FolderVault(root);
     edit("tea.md", "# Tea\n", longAgo);
@@ -212,6 +226,20 @@ describe("a folder as a vault, at its edges", () => {
       expect(String(failure)).toContain("not in the folder");
     }
     expect(existsSync(join(root, "..", "evil.md"))).toBe(false);
+  });
+
+  it("is busy with a file saved just now, its time a little ahead of the clock", () => {
+    edit("tea.md", "# Tea\n");
+    // A time with a fraction of a millisecond, as a file system keeps it.
+    const saved = (longAgo.getTime() + 0.75) / 1000;
+    utimesSync(join(root, "tea.md"), saved, saved);
+    const at = statSync(join(root, "tea.md")).mtimeMs;
+
+    expect(
+      new FolderVault(root, { now: (): number => Math.floor(at) }).isBusy(
+        "tea.md",
+      ),
+    ).toBe(true);
   });
 
   it("is not busy with a file whose time is ahead of the clock", () => {

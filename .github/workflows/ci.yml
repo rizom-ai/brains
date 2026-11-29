@@ -193,6 +193,19 @@ jobs:
             turbo-test-${{ runner.os }}-
             turbo-${{ runner.os }}-
 
+      # For the Neovim plugin's tests. The release publishes no checksums,
+      # so the archive is pinned as first downloaded.
+      - name: Install Neovim
+        env:
+          NVIM_VERSION: v0.11.4
+          NVIM_SHA256: a74740047e73b2b380d63a474282814063d10650cd6cc95efa16d1713c7e616c
+        run: |
+          curl -sSL -o "$RUNNER_TEMP/nvim.tar.gz" \
+            "https://github.com/neovim/neovim/releases/download/$NVIM_VERSION/nvim-linux-x86_64.tar.gz"
+          echo "$NVIM_SHA256  $RUNNER_TEMP/nvim.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/nvim.tar.gz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/nvim-linux-x86_64/bin" >> "$GITHUB_PATH"
+
       - name: Test core packages
         run: bunx turbo run test --concurrency="$(nproc)" --filter='!@rizom/site*' --filter='!@rizom/theme*'
 

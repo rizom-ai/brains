@@ -1,0 +1,333 @@
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { z } from "@brains/utils/zod";
+import {
+  openBrain,
+  PASSWORD,
+  USERNAME,
+  type TestBrain,
+} from "@brains/vault-sync/test";
+import { runVault } from "../src/commands/vault";
+import { jsonVaultIo, linesOf } from "../src/lib/vault-json";
+
+let brain: TestBrain;
+let home: string;
+let folder: string;
+
+beforeEach(async () => {
+  brain = await openBrain();
+  home = mkdtempSync(join(tmpdir(), "brain-vault-json-"));
+  folder = join(home, "notes");
+});
+afterEach(async () => {
+  await brain.close();
+  rmSync(home, { recursive: true, force: true });
+});
+
+/** An editor on the other end: lines it sends, and events it was sent. */
+function editor(): {
+  send(command: Record<string, unknown>): void;
+  close(): void;
+  events: Record<string, unknown>[];
+  input: AsyncIterable<string>;
+} {
+  const waiting: string[] = [];
+  let wake: (() => void) | undefined;
+  let closed = false;
+  const events: Record<string, unknown>[] = [];
+  /** The editor's lines as it sends them, until it closes. */
+  async function* input(): AsyncIterable<string> {
+    const line = waiting.shift();
+    if (line !== undefined) {
+      yield line;
+    } else {
+      if (closed) return;
+      await new Promise<void>((resolveWake) => {
+        wake = resolveWake;
+      });
+    }
+    yield* input();
+  }
+  return {
+    send: (command): void => {
+      waiting.push(JSON.stringify(command));
+      wake?.();
+    },
+    close: (): void => {
+      closed = true;
+      wake?.();
+    },
+    events,
+    input: input(),
+  };
+}
+
+async function until(
+  holds: () => boolean | Promise<boolean>,
+  ms = 10_000,
+): Promise<void> {
+  const deadline = Date.now() + ms;
+  const tick = async (): Promise<void> => {
+    if ((await holds()) || Date.now() > deadline) return;
+    await Bun.sleep(50);
+    return tick();
+  };
+  await tick();
+}
+
+const ofType = (
+  events: Record<string, unknown>[],
+  type: string,
+): Record<string, unknown>[] =>
+  events.filter((event) => event["type"] === type);
+
+describe("brain vault --json, as an editor runs it", () => {
+  it("plans and asks the first sync as data, follows, and stops when the editor goes", async () => {
+    await brain.write("note", "tea", "# Tea\n");
+    const other = editor();
+    const stop = new AbortController();
+    const io = jsonVaultIo(
+      other.input,
+      (line) => other.events.push(eventOf(line)),
+      () => stop.abort(),
+    );
+    const running = runVault(
+      folder,
+      { address: "https://brain.example", once: false },
+      {
+        fetch: (request) => brain.fetch(request),
+        io,
+        env: { BRAIN_VAULT_USERNAME: USERNAME, BRAIN_VAULT_PASSWORD: PASSWORD },
+        credentialsFile: join(home, "credentials.json"),
+        signal: stop.signal,
+      },
+    );
+
+    await until(() => ofType(other.events, "ask").length > 0);
+    const [plan] = ofType(other.events, "plan");
+    expect(plan?.["download"]).toEqual(["tea.md"]);
+    const [ask] = ofType(other.events, "ask");
+    other.send({ type: "answer", id: ask?.["id"], yes: true });
+    await until(() => existsSync(join(folder, "tea.md")));
+    await until(() =>
+      other.events.some(
+        (event) => event["type"] === "state" && event["state"] === "in-step",
+      ),
+    );
+
+    // Saved in the editor: sent at once, not after the pause for typing.
+    writeFileSync(join(folder, "tea.md"), "# Tea\n\nThree minutes.\n");
+    const saved = Date.now();
+    other.send({ type: "saved", path: "tea.md" });
+    await until(async () =>
+      ((await brain.get("note", "tea"))?.content ?? "").includes(
+        "Three minutes.",
+      ),
+    );
+    expect(Date.now() - saved).toBeLessThan(2_000);
+
+    // Held unsaved in the editor: the brain's change waits.
+    other.send({ type: "unsaved", paths: ["tea.md"] });
+    await Bun.sleep(100);
+    await brain.write("note", "tea", "# Tea\n\nFrom the brain.\n");
+    await Bun.sleep(1_500);
+    expect(readFileSync(join(folder, "tea.md"), "utf8")).not.toContain(
+      "From the brain.",
+    );
+    other.send({ type: "unsaved", paths: [] });
+    other.send({ type: "sync" });
+    await until(() =>
+      readFileSync(join(folder, "tea.md"), "utf8").includes("From the brain."),
+    );
+    expect(
+      ofType(other.events, "report").some((report) =>
+        z.array(z.string()).parse(report["downloaded"]).includes("tea.md"),
+      ),
+    ).toBe(true);
+
+    other.close();
+    const result = await running;
+
+    expect(result.success).toBe(true);
+    expect(
+      other.events.some(
+        (event) => event["type"] === "state" && event["state"] === "stopped",
+      ),
+    ).toBe(true);
+    expect(
+      ofType(other.events, "message").map((event) => event["text"]),
+    ).not.toContain("Downloaded (1):");
+  }, 40_000);
+
+  it("refuses a line that is no command, and goes on", async () => {
+    const other = editor();
+    const io = jsonVaultIo(
+      other.input,
+      (line) => other.events.push(eventOf(line)),
+      () => undefined,
+    );
+    io.listen?.({
+      unsaved: () => undefined,
+      saved: () => undefined,
+      sync: () => undefined,
+    });
+
+    other.send({ type: "dance" });
+    const asked = io.confirm("Make the first sync?");
+    await until(() => ofType(other.events, "ask").length > 0);
+    other.send({
+      type: "answer",
+      id: ofType(other.events, "ask")[0]?.["id"],
+      yes: true,
+    });
+
+    expect(await asked).toBe(true);
+    expect(ofType(other.events, "refused")).toHaveLength(1);
+    other.close();
+  });
+});
+
+/** brain vault --json for the folder, an editor on the other end. */
+function jsonRun(
+  other: ReturnType<typeof editor>,
+  fetch: (
+    request: Parameters<TestBrain["fetch"]>[0],
+  ) => ReturnType<TestBrain["fetch"]> = (request) => brain.fetch(request),
+): { running: ReturnType<typeof runVault>; stop: AbortController } {
+  const stop = new AbortController();
+  const io = jsonVaultIo(
+    other.input,
+    (line) => other.events.push(eventOf(line)),
+    () => stop.abort(),
+  );
+  const running = runVault(
+    folder,
+    { address: "https://brain.example", once: false, yes: true },
+    {
+      fetch,
+      io,
+      env: { BRAIN_VAULT_USERNAME: USERNAME, BRAIN_VAULT_PASSWORD: PASSWORD },
+      credentialsFile: join(home, "credentials.json"),
+      signal: stop.signal,
+    },
+  );
+  return { running, stop };
+}
+
+const states = (events: Record<string, unknown>[]): unknown[] =>
+  ofType(events, "state").map((event) => event["state"]);
+
+describe("brain vault --json, through trouble", () => {
+  it("leaves a file the editor holds unsaved alone from the first sync of a run on", async () => {
+    await brain.write("note", "tea", "# Tea\n");
+    const first = editor();
+    const firstRun = jsonRun(first);
+    await until(() => states(first.events).includes("in-step"));
+    first.close();
+    await firstRun.running;
+    // Saved long ago: only the editor's word keeps it from being written.
+    const longAgo = new Date(Date.now() - 60_000);
+    utimesSync(join(folder, "tea.md"), longAgo, longAgo);
+    await brain.write("note", "tea", "# Tea\n\nFrom the brain.\n");
+
+    const other = editor();
+    other.send({ type: "unsaved", paths: ["tea.md"] });
+    const { running } = jsonRun(other);
+    await until(() => states(other.events).includes("in-step"));
+    other.close();
+    await running;
+
+    expect(readFileSync(join(folder, "tea.md"), "utf8")).not.toContain(
+      "From the brain.",
+    );
+  }, 30_000);
+
+  it("stops while the first sync's question is open, when told to", async () => {
+    await brain.write("note", "tea", "# Tea\n");
+    const other = editor();
+    const stop = new AbortController();
+    const io = jsonVaultIo(
+      other.input,
+      (line) => other.events.push(eventOf(line)),
+      () => stop.abort(),
+    );
+    const running = runVault(
+      folder,
+      { address: "https://brain.example", once: false },
+      {
+        fetch: (request) => brain.fetch(request),
+        io,
+        env: { BRAIN_VAULT_USERNAME: USERNAME, BRAIN_VAULT_PASSWORD: PASSWORD },
+        credentialsFile: join(home, "credentials.json"),
+        signal: stop.signal,
+      },
+    );
+    await until(() => ofType(other.events, "ask").length > 0);
+
+    other.send({ type: "stop" });
+    const result = await running;
+    other.close();
+
+    expect(result.exitCode).not.toBe(1);
+    expect(existsSync(join(folder, "tea.md"))).toBe(false);
+  }, 30_000);
+
+  it("says it is retrying when a sync failed, and in step once one works", async () => {
+    await brain.write("note", "tea", "# Tea\n");
+    const other = editor();
+    let failing = false;
+    const { running } = jsonRun(other, async (request) => {
+      if (
+        failing &&
+        request.method === "PROPFIND" &&
+        !request.url.endsWith("/dav/")
+      ) {
+        return { status: 500, headers: {}, body: new Uint8Array() };
+      }
+      return brain.fetch(request);
+    });
+    await until(() => states(other.events).includes("in-step"));
+
+    failing = true;
+    other.send({ type: "sync" });
+    await until(() => states(other.events).includes("retrying"));
+    failing = false;
+    const before = other.events.length;
+    other.send({ type: "sync" });
+    await until(() => states(other.events.slice(before)).includes("in-step"));
+    other.close();
+    await running;
+
+    expect(states(other.events)).toContain("retrying");
+    expect(states(other.events.slice(before))).toContain("in-step");
+  }, 30_000);
+});
+
+describe("lines of a stream", () => {
+  it("are whole lines, however the bytes arrive", async () => {
+    async function* chunks(): AsyncIterable<Uint8Array> {
+      const encode = (text: string): Uint8Array =>
+        new TextEncoder().encode(text);
+      yield encode('{"type":"sy');
+      yield encode('nc"}\n{"type":"st');
+      yield encode('op"}\n');
+    }
+    const lines: string[] = [];
+    for await (const line of linesOf(chunks())) lines.push(line);
+
+    expect(lines).toEqual(['{"type":"sync"}', '{"type":"stop"}']);
+  });
+});
+
+/** A JSON line brain vault wrote: an object, whatever its fields. */
+const eventOf = (line: string): Record<string, unknown> =>
+  z.record(z.string(), z.unknown()).parse(JSON.parse(line));
