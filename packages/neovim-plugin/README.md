@@ -4,7 +4,7 @@ Keeps a folder in step with your brain while you write in Neovim. The plugin run
 
 ## Set up
 
-Until it has a public repository, point your plugin manager at this folder. With lazy.nvim:
+It is published as `rizom-ai/rizom-brain.nvim`, whose README (`public/README.md` here) has the setup from there. To run the code in this folder instead, point your plugin manager at it. With lazy.nvim:
 
 ```lua
 {
@@ -42,3 +42,7 @@ Opening a file in the folder starts it. The first sync asks before it does anyth
 ## Tests
 
 `bun run test` runs the plugin against a stand-in for `brain vault` (`test/run.lua`), then end to end against the real `brain vault` and a brain on a port (`test/e2e.test.ts`). It needs `nvim` on the path: Core CI installs a pinned Neovim for it, and a machine without one skips them with a note.
+
+## Releasing
+
+The public repository `rizom-ai/rizom-brain.nvim` holds `lua/`, `plugin/`, `doc/`, `public/README.md` as its README, and the license (`bun scripts/public-repo.ts` assembles them). Its "Release" workflow, started by hand, checks this repository out at a ref, runs this package's tests with Neovim, and publishes those files with a tag `v<version>` and a GitHub release. It has a dry run that lists what it would publish. The plugin has its own version line, in `release.json` with the oldest `@rizom/brain` and brains it needs; to release, raise `version` there, merge, and start that workflow.

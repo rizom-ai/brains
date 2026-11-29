@@ -1,0 +1,50 @@
+# Rizom Brain for Neovim
+
+Keep a folder of notes on your own computer in step with your Rizom brain while you write in Neovim. The folder is a plain folder: Neovim stays as fast as with any file, and it works offline; the brain's changes arrive in the folder, and what you save goes up.
+
+## What you need
+
+- Neovim 0.10 or later.
+- The `brain` command from `@rizom/brain` 0.2.0-alpha.819 or later: `bun add -g @rizom/brain`. The plugin runs `brain vault <folder> --json`, which does the syncing.
+- A Rizom brain at version 0.2.0-alpha.769 or later with its drive turned on, and an account on it. Connecting in the browser needs 0.2.0-alpha.819 or later; with an older brain, create an app password in its Drive section and enter it once on a terminal with `brain vault <folder> --address <brain> --once`.
+
+## Set it up
+
+With lazy.nvim:
+
+```lua
+{
+  "rizom-ai/rizom-brain.nvim",
+  version = "*",
+  opts = {
+    folder = "~/brain",
+    -- The first time only; the folder keeps it.
+    address = "yourname.rizom.ai",
+  },
+}
+```
+
+Then run `:Brain connect`. Your brain opens in the browser on its Drive section; its Connect card shows a code and a port, and Neovim shows the same two: connect only if they match. `brain vault` gets an app password of its own and keeps it.
+
+## What it does
+
+- Opening a file in the folder starts it. The first sync shows what it will download, send up and replace, and asks before it does anything.
+- Your folder mirrors your brain: notes at the top, other entries in a folder per type. Hidden files and folders, such as `.git`, are never synced.
+- `:w` sends the file up at once. A file with unsaved changes is left alone: a change from your brain to it waits.
+- A file your brain changed is read again in its buffer when the buffer holds no changes of its own. A file your brain moved takes its buffer along.
+- A note renamed in the folder is renamed in your brain, which keeps the entry.
+- A note deleted in the folder is deleted in your brain. Files that went missing while nothing ran, and more than five at once, wait for your yes.
+- When a note changed in both places, your brain's version goes into the file and yours into `Conflicts/`. `:Brain conflicts` shows them side by side in a tab, yours on the left; `:Brain keep mine` or `:Brain keep brain` settles it.
+- `:Brain status`, `:Brain sync`, `:Brain stop`, `:Brain start`. For the statusline: `require("rizom-brain").status()`. `:help rizom-brain` has the rest.
+
+## What it sends, stores and changes
+
+- **Network.** Only `brain vault` talks to your brain, at the address you set, and to nothing else. Connecting listens on `127.0.0.1` only, for the minutes it waits for you. No telemetry, no analytics.
+- **Stored on your computer.** The app password is kept in `~/.config/rizom-brain/credentials.json`, readable by you only. The record of what was synced is in `.rizom-brain/` inside the folder, with a trash of files your brain deleted. Revoke the app password in your brain, under Account, Drive, if a computer is lost.
+- **Changes outside your notes.** It writes `.rizom-brain/` and `Conflicts/` in the folder.
+
+## Source and license
+
+The source is in the brains repository, under `packages/neovim-plugin` (the plugin) and `packages/brain-cli` (`brain vault`): https://github.com/rizom-ai/brains. This repository holds the plugin as each release was made from there; a release is tagged with its version.
+
+Licensed under the AGPL, version 3. See `LICENSE`.
