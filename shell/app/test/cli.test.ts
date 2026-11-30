@@ -29,11 +29,16 @@ interface FakeIo extends CliIo {
   errored: string[];
 }
 
-function fakeIo(argv: string[], app: Partial<CliIo["app"]> = {}): FakeIo {
+function fakeIo(
+  argv: string[],
+  app: Partial<CliIo["app"]> = {},
+  env: CliIo["env"] = {},
+): FakeIo {
   const logged: string[] = [];
   const errored: string[] = [];
   return {
     argv,
+    env,
     logged,
     errored,
     log: (line): void => {
@@ -78,6 +83,26 @@ describe("handleCLI", () => {
     const code = await exitCodeOf(handleCLI(testConfig, undefined, io));
 
     expect(code).toBeNull();
+    expect(run).toHaveBeenCalledWith(testConfig);
+  });
+
+  it("says once, as it starts, which former variable names the brain still relies on", async () => {
+    const run = mock(async (): Promise<void> => undefined);
+    const io = fakeIo(
+      [],
+      { run },
+      {
+        SETUP_EMAIL_FROM: "brain@example.com",
+        SETUP_EMAIL_TO: "me@example.com",
+        MAIL_TO: "me@example.com",
+      },
+    );
+
+    await exitCodeOf(handleCLI(testConfig, undefined, io));
+
+    expect(io.errored).toEqual([
+      "SETUP_EMAIL_FROM is deprecated: name it MAIL_FROM. The former name stops working in 0.3.0.",
+    ]);
     expect(run).toHaveBeenCalledWith(testConfig);
   });
 

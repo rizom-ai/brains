@@ -57,9 +57,9 @@ env:
     - DISCORD_PUBLIC_KEY
     - DISCORD_APPLICATION_ID
     - ATPROTO_APP_PASSWORD
-    - SETUP_EMAIL_TO
-    - SETUP_EMAIL_API_KEY
-    - SETUP_EMAIL_FROM
+    - MAIL_TO
+    - MAIL_API_KEY
+    - MAIL_FROM
 
 # <% if (ENV['LOCAL_MODELS'] && !ENV['LOCAL_MODELS'].empty?) || ENV['MATRIX_ENABLED'] == 'true' %>
 accessories:

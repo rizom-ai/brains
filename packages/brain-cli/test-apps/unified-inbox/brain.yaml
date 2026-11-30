@@ -32,8 +32,8 @@ plugins:
     enabled: false
   email:
     transport: resend
-    apiKey: ${SETUP_EMAIL_API_KEY}
-    from: ${SETUP_EMAIL_FROM}
+    apiKey: ${MAIL_API_KEY}
+    from: ${MAIL_FROM}
     imap:
       host: imap.migadu.com
       port: 993
@@ -45,4 +45,4 @@ plugins:
   notifications:
     defaultRecipient:
       type: email
-      address: ${SETUP_EMAIL_TO}
+      address: ${MAIL_TO}

@@ -2,6 +2,8 @@
  * String utility functions
  */
 
+import { envValueOf } from "./env-aliases";
+
 const ENV_VAR_PATTERN = /\$\{[^}]+\}/g;
 
 type Environment = Readonly<Record<string, string | undefined>>;
@@ -21,9 +23,10 @@ export function interpolateEnvVar(
   let result = value;
   for (const match of matches) {
     const varName = match.slice(2, -1); // strip ${ and }
-    const envValue = env[varName];
-    // An empty variable is how deploy tooling passes an unset secret.
-    if (envValue === undefined || envValue === "") return undefined;
+    // An empty variable is how deploy tooling passes an unset secret; a
+    // renamed variable is read under either of its names.
+    const envValue = envValueOf(env, varName);
+    if (envValue === undefined) return undefined;
     result = result.replace(match, envValue);
   }
   return result;

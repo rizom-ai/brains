@@ -27,8 +27,8 @@ function renderUserBrainYaml(user: ResolvedUser, githubOrg: string): string {
           },
           email: {
             transport: "resend",
-            apiKey: "${SETUP_EMAIL_API_KEY}",
-            from: "${SETUP_EMAIL_FROM}",
+            apiKey: "${MAIL_API_KEY}",
+            from: "${MAIL_FROM}",
           },
         }
       : {}),

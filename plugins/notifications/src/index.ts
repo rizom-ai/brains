@@ -12,7 +12,7 @@ import {
 } from "@brains/sdk/services";
 import { serviceRuntime } from "@brains/sdk/internal/service-runtime";
 
-// An unset SETUP_EMAIL_TO drops `address` from brain.yaml during env
+// An unset MAIL_TO drops `address` from brain.yaml during env
 // interpolation, and deploy tooling may pass it as an empty string. A
 // recipient without an address means "no default recipient", not an invalid
 // plugin config — alerts then stay pending on the standard retry path.

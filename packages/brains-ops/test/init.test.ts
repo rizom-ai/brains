@@ -254,8 +254,8 @@ describe("initPilotRepo", () => {
     expect(envSchema).toContain("DISCORD_APPLICATION_ID=");
     expect(envSchema).toContain("ATPROTO_APP_PASSWORD=");
     expect(envSchema).not.toContain("ATPROTO_IDENTIFIER=");
-    expect(envSchema).toContain("SETUP_EMAIL_API_KEY=");
-    expect(envSchema).toContain("SETUP_EMAIL_FROM=");
+    expect(envSchema).toContain("MAIL_API_KEY=");
+    expect(envSchema).toContain("MAIL_FROM=");
     expect(envSchema).toContain("HCLOUD_TOKEN=");
     expect(envSchema).toContain("PRIVATE_KEY_PEM=");
 
@@ -761,8 +761,8 @@ describe("initPilotRepo", () => {
     expect(deployConfig).toContain("/opt/brain.yaml:/app/brain.yaml");
     expect(deployConfig).toContain("- ATPROTO_APP_PASSWORD");
     expect(deployConfig).not.toContain("- ATPROTO_IDENTIFIER");
-    expect(deployConfig).toContain("- SETUP_EMAIL_API_KEY");
-    expect(deployConfig).toContain("- SETUP_EMAIL_FROM");
+    expect(deployConfig).toContain("- MAIL_API_KEY");
+    expect(deployConfig).toContain("- MAIL_FROM");
     expect(deployConfig).not.toContain("MCP_AUTH_TOKEN");
 
     const preDeployHookPath = join(repo, ".kamal", "hooks", "pre-deploy");

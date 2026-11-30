@@ -382,8 +382,8 @@ Use this for browser/Studio-first users who should receive their own first-passk
    ```
 
 2. Configure these GitHub Secrets before deploy:
-   - `SETUP_EMAIL_API_KEY`
-   - `SETUP_EMAIL_FROM`
+   - `MAIL_API_KEY`
+   - `MAIL_FROM`
 
 3. Reconcile/deploy the user or cohort:
    - `bunx brains-ops onboard . <handle>`
@@ -398,7 +398,7 @@ Notes:
 
 - The setup URL is generated and sent by the running brain; operators should not scrape logs or SSH into the instance to retrieve it.
 - The auth service owns setup email dedupe. It should not resend for the same persisted setup token after restart, but should retry failed delivery and resend after token rotation.
-- `SETUP_EMAIL_FROM` is not marked required because fleets without email setup can omit it, but it is required for users with `setup.delivery: email`.
+- `MAIL_FROM` is not marked required because fleets without email setup can omit it, but it is required for users with `setup.delivery: email`.
 
 ## AT Protocol smoke/config checklist
 

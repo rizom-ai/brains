@@ -239,7 +239,7 @@ discord:
       fromYaml(await readFile(join(root, "users/alice/brain.yaml"), "utf8")),
     ).toEqual(
       fromYaml(
-        "brain: brain\nbundleContract: capability-bundles-v1\nkind: professional\ndomain: alice.rizom.ai\nbundles:\n  - core\n  - site\n  - publishing\n\nanchors: []\n\nplugins:\n  auth-service:\n    setupEmail: alice@example.com\n  notifications:\n    defaultRecipient:\n      type: email\n      address: alice@example.com\n  directory-sync:\n    git:\n      repo: rizom-ai/rover-alice-content\n      authToken: ${GIT_SYNC_TOKEN}\n  email:\n    transport: resend\n    apiKey: ${SETUP_EMAIL_API_KEY}\n    from: ${SETUP_EMAIL_FROM}\n",
+        "brain: brain\nbundleContract: capability-bundles-v1\nkind: professional\ndomain: alice.rizom.ai\nbundles:\n  - core\n  - site\n  - publishing\n\nanchors: []\n\nplugins:\n  auth-service:\n    setupEmail: alice@example.com\n  notifications:\n    defaultRecipient:\n      type: email\n      address: alice@example.com\n  directory-sync:\n    git:\n      repo: rizom-ai/rover-alice-content\n      authToken: ${GIT_SYNC_TOKEN}\n  email:\n    transport: resend\n    apiKey: ${MAIL_API_KEY}\n    from: ${MAIL_FROM}\n",
       ),
     );
   });
