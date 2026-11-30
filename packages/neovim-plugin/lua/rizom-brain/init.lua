@@ -1,60 +1,79 @@
--- Rizom Brain for Neovim: keeps a folder in step with a brain by running
--- `brain vault <folder> --json` as a job, and tells it what the editor knows:
--- the files saved, and the ones with unsaved changes. Files the brain changed
--- are read again when their buffer holds no changes of its own.
+-- Rizom Brain for Neovim: keeps folders in step with brains by running
+-- `brain vault <folder> --json` as a job for each, and tells it what the
+-- editor knows: the files saved, and the ones with unsaved changes. Files the
+-- brain changed are read again when their buffer holds no changes of its own.
 
 local M = {}
 
 local defaults = {
-  -- The folder kept in step with the brain.
-  folder = nil,
+  -- The folders kept in step, each with its brain:
+  --   { folder = "~/brain", address = "yourname.rizom.ai", name = "brain" }
+  -- The address is needed the first time only; the folder keeps it. The
+  -- name, shown when there are several, is the folder's own unless set.
+  vaults = {},
   -- How `brain` is started; the command and its first words.
   cmd = { "brain" },
-  -- The brain, the first time the folder is synced.
-  address = nil,
-  -- Start following when a file in the folder is opened.
+  -- Start following a folder when a file in it is opened.
   autostart = true,
 }
 
 local config = vim.deepcopy(defaults)
 
--- The folder as set, and where it really is when that is through a link:
--- Neovim names a buffer by where its file really is.
-local folders = {}
+-- The folders kept in step, in the order set, each with its run.
+local vaults = {}
 
-local run = {
-  job = nil,
-  -- Where the run is: off, starting, syncing, in-step, away, retrying, stopped, failed.
-  state = "off",
-  pending = "",
-  -- What the brain said of the first sync, shown with its question.
-  plan = nil,
-  -- The conflicts waiting for a choice, as brain last told them.
-  conflicts = {},
-  -- The id of the ask for conflicts whose answer is shown to pick from.
-  pick_id = nil,
-  asked_conflicts = 0,
-  timer = nil,
-}
-
-local function notify(text, level)
+local function notify(text, level, vault)
+  local title = (vault and #vaults > 1) and ("Brain " .. vault.name) or "Brain"
   vim.schedule(function()
-    vim.notify(text, level or vim.log.levels.INFO, { title = "Brain" })
+    vim.notify(text, level or vim.log.levels.INFO, { title = title })
   end)
 end
 
-local function find_folders()
-  folders = { config.folder }
-  local real = vim.uv.fs_realpath(config.folder)
-  if real and real ~= config.folder then
-    table.insert(folders, real)
+--- The folder as set, and where it really is when that is through a link:
+--- Neovim names a buffer by where its file really is.
+local function find_names(vault)
+  vault.names = { vault.folder }
+  local real = vim.uv.fs_realpath(vault.folder)
+  if real and real ~= vault.folder then
+    table.insert(vault.names, real)
   end
 end
 
---- A path as the vault names it, or nil when it is not the vault's: outside
---- the folder, or hidden.
-local function vault_path(file)
-  if not config.folder or file == nil or file == "" then
+local function new_vault(spec)
+  -- normalize expands ~ without reading [ or { in the name as a pattern.
+  local folder = (vim.fs.normalize(vim.fn.fnamemodify(vim.fs.normalize(spec.folder), ":p")):gsub("/$", ""))
+  local vault = {
+    folder = folder,
+    address = spec.address,
+    name = spec.name or vim.fs.basename(folder),
+    names = {},
+    job = nil,
+    -- Where the run is: off, starting, syncing, in-step, away, retrying, stopped, failed.
+    state = "off",
+    pending = "",
+    -- What the brain said of the first sync, shown with its question.
+    plan = nil,
+    -- The conflicts waiting for a choice, as brain last told them.
+    conflicts = {},
+    -- The id of the ask for conflicts whose answer is shown to pick from.
+    pick_id = nil,
+    asked_conflicts = 0,
+    -- The conflict shown last, and the tab each is shown in, by its copy.
+    shown = nil,
+    conflict_tabs = {},
+    timer = nil,
+    last_unsaved = nil,
+    -- The run, so an earlier one's exit, heard late, leaves it alone.
+    this = nil,
+  }
+  find_names(vault)
+  return vault
+end
+
+--- The vault a file is in, and its path as the vault names it; nil when it
+--- is in none, or hidden.
+local function vault_of(file)
+  if file == nil or file == "" then
     return nil
   end
   local full = vim.fs.normalize(vim.fn.fnamemodify(file, ":p"))
@@ -64,45 +83,56 @@ local function vault_path(file)
     table.insert(names, real)
   end
   for _, name in ipairs(names) do
-    for _, folder in ipairs(folders) do
-      local prefix = folder .. "/"
-      if name:sub(1, #prefix) == prefix then
-        local path = name:sub(#prefix + 1)
-        for part in path:gmatch("[^/]+") do
-          if part:sub(1, 1) == "." then
-            return nil
+    for _, vault in ipairs(vaults) do
+      for _, folder in ipairs(vault.names) do
+        local prefix = folder .. "/"
+        if name:sub(1, #prefix) == prefix then
+          local path = name:sub(#prefix + 1)
+          for part in path:gmatch("[^/]+") do
+            if part:sub(1, 1) == "." then
+              return nil
+            end
           end
+          return vault, path
         end
-        return path
       end
     end
   end
   return nil
 end
 
+--- A file's path as this vault names it, or nil when it is not this vault's.
+local function vault_path(vault, file)
+  local found, path = vault_of(file)
+  if found == vault then
+    return path
+  end
+  return nil
+end
+
 --- The loaded buffer of a vault path, matched by its whole name.
-local function buffer_for(path)
+local function buffer_for(vault, path)
   for _, buffer in ipairs(vim.api.nvim_list_bufs()) do
-    if vim.api.nvim_buf_is_loaded(buffer) and vault_path(vim.api.nvim_buf_get_name(buffer)) == path then
+    if vim.api.nvim_buf_is_loaded(buffer) and vault_path(vault, vim.api.nvim_buf_get_name(buffer)) == path then
       return buffer
     end
   end
   return nil
 end
 
---- Send one command to the running job.
-function M.send(command)
-  if run.job then
-    run.job:write(vim.json.encode(command) .. "\n")
+--- Send one command to a vault's running job.
+local function send(vault, command)
+  if vault.job then
+    vault.job:write(vim.json.encode(command) .. "\n")
   end
 end
 
 --- The files open with changes not saved yet, as the vault names them.
-local function unsaved_paths()
+local function unsaved_paths(vault)
   local paths = {}
   for _, buffer in ipairs(vim.api.nvim_list_bufs()) do
     if vim.api.nvim_buf_is_loaded(buffer) and vim.bo[buffer].modified then
-      local path = vault_path(vim.api.nvim_buf_get_name(buffer))
+      local path = vault_path(vault, vim.api.nvim_buf_get_name(buffer))
       if path then
         table.insert(paths, path)
       end
@@ -112,15 +142,17 @@ local function unsaved_paths()
   return paths
 end
 
-local last_unsaved = nil
-local function tell_unsaved()
-  local paths = unsaved_paths()
-  local key = table.concat(paths, "\n")
-  if key == last_unsaved then
+local function tell_unsaved(vault)
+  if not vault.job then
     return
   end
-  last_unsaved = key
-  M.send({ type = "unsaved", paths = paths })
+  local paths = unsaved_paths(vault)
+  local key = table.concat(paths, "\n")
+  if key == vault.last_unsaved then
+    return
+  end
+  vault.last_unsaved = key
+  send(vault, { type = "unsaved", paths = paths })
 end
 
 --- Read a buffer's file again, keeping where its windows look.
@@ -134,37 +166,38 @@ local function read_again(buffer)
 end
 
 --- A file the brain changed: read again, unless its buffer holds changes.
-local function reload(path)
-  local buffer = buffer_for(path)
+local function reload(vault, path)
+  local buffer = buffer_for(vault, path)
   if not buffer then
     return
   end
   if vim.bo[buffer].modified then
-    notify(path .. " changed in the brain; your unsaved changes are kept.", vim.log.levels.WARN)
+    notify(path .. " changed in the brain; your unsaved changes are kept.", vim.log.levels.WARN, vault)
     return
   end
   read_again(buffer)
 end
 
 --- A file the brain moved: its buffer goes along, unless it holds changes.
-local function follow_move(move)
-  local buffer = buffer_for(move.from)
+local function follow_move(vault, move)
+  local buffer = buffer_for(vault, move.from)
   if not buffer then
     return
   end
   if vim.bo[buffer].modified then
     notify(
       move.from .. " is now " .. move.to .. " in the brain; save your changes there with :saveas.",
-      vim.log.levels.WARN
+      vim.log.levels.WARN,
+      vault
     )
     return
   end
   local renamed = pcall(vim.api.nvim_buf_call, buffer, function()
-    vim.cmd("keepalt file " .. vim.fn.fnameescape(config.folder .. "/" .. move.to))
+    vim.cmd("keepalt file " .. vim.fn.fnameescape(vault.folder .. "/" .. move.to))
   end)
   -- A buffer of that name is there already: told instead.
   if not renamed then
-    notify(move.from .. " is now " .. move.to .. " in the brain.")
+    notify(move.from .. " is now " .. move.to .. " in the brain.", nil, vault)
     return
   end
   read_again(buffer)
@@ -200,9 +233,6 @@ local told = {
   end,
 }
 
--- The tab each conflict is shown in, by its copy.
-local conflict_tabs = {}
-
 --- The windows that are not floating: closing the last of them is refused.
 local function plain_windows()
   return vim.tbl_filter(function(window)
@@ -213,41 +243,45 @@ end
 --- Open a conflict in a tab of its own: yours, from the copy, on the left;
 --- the brain's, in the file, on the right. A file that is not text is not
 --- opened: where each version is is told instead.
-local function show_conflict(conflict)
-  run.shown = conflict
+local function show_conflict(vault, conflict)
+  vault.shown = conflict
   if conflict.flavor ~= "text" then
     notify(
       conflict.path
         .. " is not text: the brain's version is in the file, yours in "
         .. conflict.copy
-        .. ". Look at both outside Neovim, then :Brain keep mine or :Brain keep brain."
+        .. ". Look at both outside Neovim, then :Brain keep mine or :Brain keep brain.",
+      nil,
+      vault
     )
     return
   end
   vim.cmd("tabnew")
-  vim.cmd("edit " .. vim.fn.fnameescape(config.folder .. "/" .. conflict.path))
-  vim.cmd("leftabove vertical diffsplit " .. vim.fn.fnameescape(config.folder .. "/" .. conflict.copy))
-  conflict_tabs[conflict.copy] = vim.api.nvim_get_current_tabpage()
+  vim.cmd("edit " .. vim.fn.fnameescape(vault.folder .. "/" .. conflict.path))
+  vim.cmd("leftabove vertical diffsplit " .. vim.fn.fnameescape(vault.folder .. "/" .. conflict.copy))
+  vault.conflict_tabs[conflict.copy] = vim.api.nvim_get_current_tabpage()
   notify(
     "Left: yours, from "
       .. conflict.copy
       .. ". Right: the brain's, in "
       .. conflict.path
-      .. ". :Brain keep mine or :Brain keep brain."
+      .. ". :Brain keep mine or :Brain keep brain.",
+    nil,
+    vault
   )
 end
 
 --- After a conflict was settled: its tab closed, the copy gone, the file read again.
-local function after_settled(event)
-  if run.shown and run.shown.copy == event.copy then
-    run.shown = nil
+local function after_settled(vault, event)
+  if vault.shown and vault.shown.copy == event.copy then
+    vault.shown = nil
   end
-  local tab = conflict_tabs[event.copy]
-  conflict_tabs[event.copy] = nil
+  local tab = vault.conflict_tabs[event.copy]
+  vault.conflict_tabs[event.copy] = nil
   if tab and vim.api.nvim_tabpage_is_valid(tab) and #vim.api.nvim_list_tabpages() > 1 then
     vim.cmd("tabclose " .. vim.api.nvim_tabpage_get_number(tab))
   end
-  local copy = buffer_for(event.copy)
+  local copy = buffer_for(vault, event.copy)
   if copy then
     for _, window in ipairs(vim.fn.win_findbuf(copy)) do
       if #plain_windows() > 1 and vim.api.nvim_win_is_valid(window) then
@@ -256,7 +290,7 @@ local function after_settled(event)
     end
     pcall(vim.api.nvim_buf_delete, copy, { force = true })
   end
-  local file = buffer_for(event.path)
+  local file = buffer_for(vault, event.path)
   if file then
     for _, window in ipairs(vim.fn.win_findbuf(file)) do
       vim.api.nvim_win_call(window, function()
@@ -264,7 +298,7 @@ local function after_settled(event)
       end)
     end
     if vim.bo[file].modified then
-      notify(event.path .. " holds changes not saved: it was not read again.", vim.log.levels.WARN)
+      notify(event.path .. " holds changes not saved: it was not read again.", vim.log.levels.WARN, vault)
     else
       read_again(file)
     end
@@ -284,94 +318,100 @@ local not_settled = {
 }
 
 local handlers = {
-  state = function(event)
-    run.state = event.state
-    vim.cmd("redrawstatus")
+  state = function(vault, event)
+    vault.state = event.state
+    vim.cmd("redrawstatus!")
   end,
-  message = function(event)
-    notify(event.text)
+  message = function(vault, event)
+    notify(event.text, nil, vault)
   end,
-  plan = function(event)
-    run.plan = event
+  plan = function(vault, event)
+    vault.plan = event
   end,
-  ask = function(event)
-    -- The plan goes with the question it came with, the first sync's.
-    local prompt = event.question .. plan_summary(run.plan)
-    run.plan = nil
-    local job = run.job
+  ask = function(vault, event)
+    -- The plan goes with the question it came with, the first sync's; with
+    -- several folders, the question says which asks.
+    local asker = #vaults > 1 and (vault.name .. ": ") or ""
+    local prompt = asker .. event.question .. plan_summary(vault.plan)
+    vault.plan = nil
+    local job = vault.job
     vim.ui.select({ "Yes", "No" }, { prompt = prompt }, function(choice)
       -- A picker left open from a run that ended answers nothing.
-      if run.job ~= job then
+      if vault.job ~= job then
         return
       end
-      M.send({ type = "answer", id = event.id, yes = choice == "Yes" })
+      send(vault, { type = "answer", id = event.id, yes = choice == "Yes" })
     end)
   end,
-  report = function(event)
+  report = function(vault, event)
     for _, move in ipairs(event.moved or {}) do
-      follow_move(move)
+      follow_move(vault, move)
     end
     for _, path in ipairs(event.downloaded or {}) do
-      reload(path)
+      reload(vault, path)
     end
     for _, path in ipairs(event.trashed or {}) do
-      notify(path .. " was deleted in the brain; it is in .rizom-brain/trash.", vim.log.levels.WARN)
+      notify(path .. " was deleted in the brain; it is in .rizom-brain/trash.", vim.log.levels.WARN, vault)
     end
     for _, notice in ipairs(event.notices or {}) do
       local tell = told[notice.kind]
       if tell then
-        notify(tell(notice), vim.log.levels.WARN)
+        notify(tell(notice), vim.log.levels.WARN, vault)
       end
     end
     for _, issue in ipairs(event.issues or {}) do
-      notify(issue.path .. ": " .. issue.reason, vim.log.levels.WARN)
+      notify(issue.path .. ": " .. issue.reason, vim.log.levels.WARN, vault)
     end
   end,
-  done = function(event)
-    run.state = event.exitCode == 0 and "stopped" or "failed"
+  done = function(vault, event)
+    vault.state = event.exitCode == 0 and "stopped" or "failed"
     if event.message then
-      notify(event.message, event.exitCode == 0 and vim.log.levels.INFO or vim.log.levels.WARN)
+      notify(event.message, event.exitCode == 0 and vim.log.levels.INFO or vim.log.levels.WARN, vault)
     end
-    vim.cmd("redrawstatus")
+    vim.cmd("redrawstatus!")
   end,
-  conflicts = function(event)
-    run.conflicts = event.conflicts or {}
-    vim.cmd("redrawstatus")
+  conflicts = function(vault, event)
+    vault.conflicts = event.conflicts or {}
+    vim.cmd("redrawstatus!")
     -- Only the answer to :Brain conflicts is picked from, not a list told meanwhile.
-    if event.id == nil or event.id ~= run.pick_id then
+    if event.id == nil or event.id ~= vault.pick_id then
       return
     end
-    run.pick_id = nil
-    if #run.conflicts == 0 then
-      notify("No conflicts wait for a choice.")
+    vault.pick_id = nil
+    if #vault.conflicts == 0 then
+      notify("No conflicts wait for a choice.", nil, vault)
       return
     end
-    vim.ui.select(run.conflicts, {
+    vim.ui.select(vault.conflicts, {
       prompt = "Which conflict?",
       format_item = function(conflict)
         return conflict.path .. "  (yours: " .. conflict.copy .. ")"
       end,
     }, function(conflict)
       if conflict then
-        show_conflict(conflict)
+        show_conflict(vault, conflict)
       end
     end)
   end,
-  settled = function(event)
+  settled = function(vault, event)
     if event.done then
-      after_settled(event)
-      notify(event.path .. ": " .. (event.keep == "mine" and "your version" or "the brain's version") .. " kept.")
+      after_settled(vault, event)
+      notify(
+        event.path .. ": " .. (event.keep == "mine" and "your version" or "the brain's version") .. " kept.",
+        nil,
+        vault
+      )
       return
     end
     local why = not_settled[event.reason] or not_settled.changed
-    notify(why(event), vim.log.levels.WARN)
+    notify(why(event), vim.log.levels.WARN, vault)
   end,
-  refused = function(event)
-    notify("brain vault refused: " .. event.line, vim.log.levels.ERROR)
+  refused = function(vault, event)
+    notify("brain vault refused: " .. event.line, vim.log.levels.ERROR, vault)
   end,
 }
 
-local function on_line(line)
+local function on_line(vault, line)
   if line == "" then
     return
   end
@@ -382,160 +422,240 @@ local function on_line(line)
   local handle = handlers[event.type]
   if handle then
     -- One event that fails leaves the others to be handled.
-    local handled, err = pcall(handle, event)
+    local handled, err = pcall(handle, vault, event)
     if not handled then
-      notify("Brain: " .. event.type .. " could not be handled: " .. tostring(err), vim.log.levels.ERROR)
+      notify(event.type .. " could not be handled: " .. tostring(err), vim.log.levels.ERROR, vault)
     end
   end
 end
 
-local function on_stdout(_, data)
+local function on_stdout(vault, this, data)
   if not data then
     return
   end
-  run.pending = run.pending .. data
-  local lines = vim.split(run.pending, "\n", { plain = true })
-  run.pending = table.remove(lines)
+  vault.pending = vault.pending .. data
+  local lines = vim.split(vault.pending, "\n", { plain = true })
+  vault.pending = table.remove(lines)
   vim.schedule(function()
+    -- Handled later than heard: a run ended meanwhile says nothing to the next.
+    if vault.this ~= this then
+      return
+    end
     for _, line in ipairs(lines) do
-      on_line(line)
+      on_line(vault, line)
     end
   end)
 end
 
-local function stop_timer()
-  if run.timer then
-    run.timer:stop()
-    run.timer:close()
-    run.timer = nil
+local function stop_timer(vault)
+  if vault.timer then
+    vault.timer:stop()
+    vault.timer:close()
+    vault.timer = nil
   end
 end
 
---- Start following the brain, once. With `connect`, a new app password is
---- fetched first, by confirming in the brain, in the browser.
-function M.start(options)
-  if run.job then
+--- Start following a vault's brain, once. With `connect`, a new app password
+--- is fetched first, by confirming in the brain, in the browser.
+local function start(vault, options)
+  if vault.job then
     return
   end
-  if not config.folder then
-    notify("Set the folder first: require('rizom-brain').setup({ folder = '~/brain' })", vim.log.levels.ERROR)
-    return
-  end
-  find_folders()
+  find_names(vault)
   local cmd = vim.deepcopy(config.cmd)
-  vim.list_extend(cmd, { "vault", config.folder, "--json" })
-  if config.address then
-    vim.list_extend(cmd, { "--address", config.address })
+  vim.list_extend(cmd, { "vault", vault.folder, "--json" })
+  if vault.address then
+    vim.list_extend(cmd, { "--address", vault.address })
   end
   if options and options.connect then
     table.insert(cmd, "--connect")
   end
-  run.state = "starting"
-  run.pending = ""
-  run.plan = nil
-  run.conflicts = {}
-  run.pick_id = nil
-  run.shown = nil
-  last_unsaved = nil
-  -- This run, so an earlier one's exit, heard late, leaves it alone.
+  vault.state = "starting"
+  vault.pending = ""
+  vault.plan = nil
+  vault.conflicts = {}
+  vault.pick_id = nil
+  vault.shown = nil
+  vault.last_unsaved = nil
   local this = {}
-  run.this = this
+  vault.this = this
   local ok, job = pcall(vim.system, cmd, {
     stdin = true,
-    stdout = function(err, data)
-      if run.this == this then
-        on_stdout(err, data)
+    stdout = function(_, data)
+      if vault.this == this then
+        on_stdout(vault, this, data)
       end
     end,
     stderr = function() end,
     text = true,
   }, function()
     vim.schedule(function()
-      if run.this ~= this then
+      if vault.this ~= this then
         return
       end
-      run.job = nil
-      stop_timer()
-      if run.state ~= "failed" then
-        run.state = "stopped"
+      vault.job = nil
+      stop_timer(vault)
+      if vault.state ~= "failed" then
+        vault.state = "stopped"
       end
-      vim.cmd("redrawstatus")
+      vim.cmd("redrawstatus!")
     end)
   end)
   if not ok then
-    run.state = "failed"
-    notify("brain could not be started: " .. tostring(job), vim.log.levels.ERROR)
+    vault.state = "failed"
+    notify("brain could not be started: " .. tostring(job), vim.log.levels.ERROR, vault)
     return
   end
-  run.job = job
-  tell_unsaved()
+  vault.job = job
+  tell_unsaved(vault)
   -- Changes are not always told by an event: looked at every second too.
-  run.timer = vim.uv.new_timer()
-  run.timer:start(
+  vault.timer = vim.uv.new_timer()
+  vault.timer:start(
     1000,
     1000,
     vim.schedule_wrap(function()
-      if run.job then
-        tell_unsaved()
-      end
+      tell_unsaved(vault)
     end)
   )
 end
 
---- Stop following the brain, waiting a moment for it to finish.
-function M.stop()
-  local job = run.job
-  if not job then
-    return
+--- Ask a vault's job to stop; its job, to wait for, or nil when none ran.
+local function ask_to_stop(vault)
+  local job = vault.job
+  if job then
+    send(vault, { type = "stop" })
+    job:write(nil)
   end
-  M.send({ type = "stop" })
-  job:write(nil)
-  job:wait(3000)
+  return job
+end
+
+-- How long jobs asked to stop are waited for, together, before they are ended.
+local STOP_WAIT_MS = 3000
+
+--- Wait for a job asked to stop until the deadline, then count it stopped.
+local function finish_stop(vault, job, deadline)
+  job:wait(math.max(0, math.floor((deadline - vim.uv.hrtime()) / 1e6)))
   -- Done here, not only when its exit is heard: a start right after must start.
-  if run.job == job then
-    run.job = nil
-    run.this = nil
-    stop_timer()
-    if run.state ~= "failed" then
-      run.state = "stopped"
+  if vault.job == job then
+    vault.job = nil
+    vault.this = nil
+    stop_timer(vault)
+    if vault.state ~= "failed" then
+      vault.state = "stopped"
     end
   end
 end
 
---- Connect to the brain: confirm a new app password in the browser.
+local function stop(vault)
+  local job = ask_to_stop(vault)
+  if job then
+    finish_stop(vault, job, vim.uv.hrtime() + STOP_WAIT_MS * 1e6)
+  end
+end
+
+--- Stop every vault: all asked first, then waited for within one wait.
+local function stop_all()
+  local asked = {}
+  for _, vault in ipairs(vaults) do
+    local job = ask_to_stop(vault)
+    if job then
+      table.insert(asked, { vault, job })
+    end
+  end
+  local deadline = vim.uv.hrtime() + STOP_WAIT_MS * 1e6
+  for _, pair in ipairs(asked) do
+    finish_stop(pair[1], pair[2], deadline)
+  end
+end
+
+--- The vault meant here: the current buffer's, or the only one there is.
+local function vault_here()
+  local here = vault_of(vim.api.nvim_buf_get_name(0))
+  if here then
+    return here
+  end
+  if #vaults == 1 then
+    return vaults[1]
+  end
+  return nil
+end
+
+--- Act on the vault meant here; with several and none here, the one picked.
+local function with_vault(act)
+  local here = vault_here()
+  if here then
+    act(here)
+    return
+  end
+  if #vaults == 0 then
+    notify(
+      "Set a folder first: require('rizom-brain').setup({ vaults = { { folder = '~/brain' } } })",
+      vim.log.levels.ERROR
+    )
+    return
+  end
+  vim.ui.select(vaults, {
+    prompt = "Which folder?",
+    format_item = function(vault)
+      return vault.name .. "  (" .. vault.folder .. ")"
+    end,
+  }, function(vault)
+    if vault then
+      act(vault)
+    end
+  end)
+end
+
+--- Start following the brain of the folder meant here.
+function M.start()
+  with_vault(start)
+end
+
+--- Stop following the brain of the folder meant here, waiting a moment for it to finish.
+function M.stop()
+  with_vault(stop)
+end
+
+--- Connect the folder meant here to its brain: confirm a new app password in the browser.
 function M.connect()
-  M.stop()
-  M.start({ connect = true })
+  with_vault(function(vault)
+    stop(vault)
+    start(vault, { connect = true })
+  end)
 end
 
 --- Compare everything now.
 function M.sync()
-  M.send({ type = "sync" })
+  with_vault(function(vault)
+    send(vault, { type = "sync" })
+  end)
 end
 
 --- Pick a conflict waiting for a choice, and open it beside the brain's version.
 function M.conflicts()
-  if not run.job then
-    notify("Brain is not running: :Brain start first.", vim.log.levels.WARN)
-    return
-  end
-  run.asked_conflicts = run.asked_conflicts + 1
-  run.pick_id = run.asked_conflicts
-  M.send({ type = "conflicts", id = run.pick_id })
+  with_vault(function(vault)
+    if not vault.job then
+      notify("Brain is not running: :Brain start first.", vim.log.levels.WARN, vault)
+      return
+    end
+    vault.asked_conflicts = vault.asked_conflicts + 1
+    vault.pick_id = vault.asked_conflicts
+    send(vault, { type = "conflicts", id = vault.pick_id })
+  end)
 end
 
 --- The conflict meant from the current window: its copy, the one shown, or
 --- the only one on its file. Several on its file: none, with why.
-local function conflict_here()
-  local path = vault_path(vim.api.nvim_buf_get_name(0))
-  for _, conflict in ipairs(run.conflicts) do
+local function conflict_here(vault)
+  local path = vault_path(vault, vim.api.nvim_buf_get_name(0))
+  for _, conflict in ipairs(vault.conflicts) do
     if conflict.copy == path then
       return conflict
     end
   end
-  local shown = run.shown
+  local shown = vault.shown
   if shown and (shown.path == path or shown.flavor ~= "text") then
-    for _, conflict in ipairs(run.conflicts) do
+    for _, conflict in ipairs(vault.conflicts) do
       if conflict.copy == shown.copy then
         return conflict
       end
@@ -543,7 +663,7 @@ local function conflict_here()
   end
   local on_file = vim.tbl_filter(function(conflict)
     return conflict.path == path
-  end, run.conflicts)
+  end, vault.conflicts)
   if #on_file == 1 then
     return on_file[1]
   end
@@ -559,75 +679,140 @@ function M.keep(which)
     notify("Keep which version: :Brain keep mine or :Brain keep brain", vim.log.levels.ERROR)
     return
   end
-  local conflict, why = conflict_here()
-  if not conflict then
-    notify(why, vim.log.levels.WARN)
-    return
-  end
-  if which == "mine" then
-    local file = buffer_for(conflict.path)
-    if file and vim.bo[file].modified then
-      notify(
-        "Save or undo your changes to " .. conflict.path .. " first: keeping your version replaces the file.",
-        vim.log.levels.WARN
-      )
+  with_vault(function(vault)
+    local conflict, why = conflict_here(vault)
+    if not conflict then
+      notify(why, vim.log.levels.WARN, vault)
       return
     end
-    -- What you merged into your version counts: it is saved first. Copies
-    -- in Conflicts/ are never synced.
-    local copy = buffer_for(conflict.copy)
-    if copy and vim.bo[copy].modified then
-      vim.api.nvim_buf_call(copy, function()
-        vim.cmd("silent write")
-      end)
+    if which == "mine" then
+      local file = buffer_for(vault, conflict.path)
+      if file and vim.bo[file].modified then
+        notify(
+          "Save or undo your changes to " .. conflict.path .. " first: keeping your version replaces the file.",
+          vim.log.levels.WARN,
+          vault
+        )
+        return
+      end
+      -- What you merged into your version counts: it is saved first. Copies
+      -- in Conflicts/ are never synced.
+      local copy = buffer_for(vault, conflict.copy)
+      if copy and vim.bo[copy].modified then
+        vim.api.nvim_buf_call(copy, function()
+          vim.cmd("silent write")
+        end)
+      end
     end
-  end
-  M.send({ type = "settle", copy = conflict.copy, keep = which, seen = conflict.seen })
+    send(vault, { type = "settle", copy = conflict.copy, keep = which, seen = conflict.seen })
+  end)
 end
 
 local shown = {
-  off = "",
-  starting = "Brain: starting",
-  syncing = "Brain: syncing",
-  ["in-step"] = "Brain: in step",
-  away = "Brain: away",
-  retrying = "Brain: a sync failed, retrying",
-  stopped = "Brain: stopped",
-  failed = "Brain: stopped, see :messages",
+  starting = "starting",
+  syncing = "syncing",
+  ["in-step"] = "in step",
+  away = "away",
+  retrying = "a sync failed, retrying",
+  stopped = "stopped",
+  failed = "stopped, see :messages",
 }
 
---- Where the run is, for the statusline, with the conflicts waiting.
-function M.status()
-  local status = shown[run.state] or ("Brain: " .. run.state)
-  local waiting = #run.conflicts
-  if waiting == 0 or status == "" then
+--- A vault's run, as told: "Brain: in step", or with several folders, with its name.
+local function status_of(vault)
+  local label = #vaults > 1 and ("Brain " .. vault.name) or "Brain"
+  local word = vault.state == "off" and "not started" or (shown[vault.state] or vault.state)
+  local status = label .. ": " .. word
+  local waiting = #vault.conflicts
+  if waiting == 0 then
     return status
   end
   return status .. (waiting == 1 and ", 1 conflict" or string.format(", %d conflicts", waiting))
 end
 
---- Where the run is, by name.
+--- Where the run of the folder here is, for the statusline, with the
+--- conflicts waiting; nothing before it started. With one folder it shows
+--- everywhere; with several, nothing outside them.
+function M.status()
+  local vault = vault_here()
+  if not vault or vault.state == "off" then
+    return ""
+  end
+  return status_of(vault)
+end
+
+--- Where every folder's run is, one line each.
+function M.statuses()
+  return vim.tbl_map(status_of, vaults)
+end
+
+--- Where the run of the folder here is, by name.
 function M.state()
-  return run.state
+  local vault = vault_here()
+  return vault and vault.state or "off"
+end
+
+--- Whether one folder is the other, or inside it.
+local function within(folder, other)
+  return folder == other or folder:sub(1, #other + 1) == other .. "/"
 end
 
 function M.setup(options)
-  config = vim.tbl_deep_extend("force", vim.deepcopy(defaults), options or {})
+  options = options or {}
+  -- Set up again: what ran is stopped, and starts afresh.
+  stop_all()
+  config = vim.tbl_deep_extend("force", vim.deepcopy(defaults), options)
+  vaults = {}
   local group = vim.api.nvim_create_augroup("RizomBrain", { clear = true })
-  if not config.folder then
+  if options.folder then
+    notify(
+      "Set the folders as vaults: require('rizom-brain').setup({ vaults = { { folder = '"
+        .. options.folder
+        .. "', address = 'yourname.rizom.ai' } } })",
+      vim.log.levels.ERROR
+    )
+  end
+  for _, spec in ipairs(config.vaults) do
+    if type(spec) ~= "table" or type(spec.folder) ~= "string" then
+      notify("Each vault needs its folder: { folder = '~/brain' }", vim.log.levels.ERROR)
+    else
+      local vault = new_vault(spec)
+      local refused = nil
+      -- Where each folder really is counts too: through a link, two can be one.
+      for _, other in ipairs(vaults) do
+        for _, name in ipairs(vault.names) do
+          for _, other_name in ipairs(other.names) do
+            if refused then
+              break
+            elseif name == other_name then
+              refused = "it is the same folder as " .. other.folder
+            elseif within(name, other_name) then
+              refused = "it is inside " .. other.folder
+            elseif within(other_name, name) then
+              refused = "it holds " .. other.folder
+            end
+          end
+        end
+      end
+      if refused then
+        notify(vault.folder .. " is not kept in step: " .. refused .. ".", vim.log.levels.ERROR)
+      else
+        table.insert(vaults, vault)
+      end
+    end
+  end
+  if #vaults == 0 then
     return
   end
-  -- normalize expands ~ without reading [ or { in the name as a pattern.
-  config.folder = vim.fs.normalize(vim.fn.fnamemodify(vim.fs.normalize(config.folder), ":p")):gsub("/$", "")
-  find_folders()
   -- Every buffer, its path looked at: a folder's name can hold characters an
   -- autocommand pattern reads as its own.
   if config.autostart then
     vim.api.nvim_create_autocmd({ "BufReadPost", "BufNewFile" }, {
       group = group,
       callback = function(args)
-        if vault_path(args.file) then
-          M.start()
+        local vault = vault_of(args.file)
+        if vault then
+          start(vault)
         end
       end,
     })
@@ -635,24 +820,28 @@ function M.setup(options)
   vim.api.nvim_create_autocmd("BufWritePost", {
     group = group,
     callback = function(args)
-      local path = vault_path(args.file)
-      if not path then
+      local vault, path = vault_of(args.file)
+      if not vault then
         return
       end
       -- Not unsaved any more first, so the save is not taken for typing.
-      tell_unsaved()
-      M.send({ type = "saved", path = path })
+      tell_unsaved(vault)
+      send(vault, { type = "saved", path = path })
     end,
   })
   vim.api.nvim_create_autocmd({ "BufModifiedSet", "TextChanged", "InsertLeave", "BufDelete" }, {
     group = group,
     callback = function()
-      vim.schedule(tell_unsaved)
+      vim.schedule(function()
+        for _, vault in ipairs(vaults) do
+          tell_unsaved(vault)
+        end
+      end)
     end,
   })
   vim.api.nvim_create_autocmd("VimLeavePre", {
     group = group,
-    callback = M.stop,
+    callback = stop_all,
   })
 end
 

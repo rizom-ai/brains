@@ -12,8 +12,8 @@ const metadata = { name: packageJson.name, version: packageJson.version };
 
 /**
  * The quiz package's plugins, as the canonical brain composes it under
- * its class's plugin id and dependencies: the quiz-result type's
- * plugin, then the quiz service.
+ * its class's plugin id and dependencies: the quiz-result and quiz-report
+ * types' plugins, then the quiz service.
  */
 export function createQuizPlugins(config: QuizPluginConfig = {}): Plugin[] {
   return instantiatePluginPackageDefinition(
@@ -51,15 +51,13 @@ function asService(plugin: Plugin | undefined): QuizService {
 
 /** The quiz service alone, as the package installs it. */
 export function createQuizPlugin(config: QuizPluginConfig = {}): QuizService {
-  const [, plugin] = createQuizPlugins(config);
-  return asService(plugin);
+  return asService(createQuizPlugins(config).at(-1));
 }
 
-/** The package's two plugins, the service as a test drives it. */
+/** The package's types' plugins, and its service as a test drives it. */
 export function createQuizPluginPair(
   config: QuizPluginConfig = {},
-): [Plugin, QuizService] {
-  const [entity, service] = createQuizPlugins(config);
-  if (!entity) throw new Error("The package installs no quiz-result plugin");
-  return [entity, asService(service)];
+): [Plugin[], QuizService] {
+  const plugins = createQuizPlugins(config);
+  return [plugins.slice(0, -1), asService(plugins.at(-1))];
 }

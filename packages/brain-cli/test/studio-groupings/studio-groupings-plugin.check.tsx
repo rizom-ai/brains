@@ -312,14 +312,15 @@ test("member editing preserves image-like memberships, unclaimed fields and auth
       () =>
         document.querySelector('form[aria-label="Document editor"]') !== null,
     );
-    await ui.click("Preview");
+    // The writing draws the image from its own bytes, never its stored
+    // content.
     await waitForStudio(
-      () => document.querySelector("[data-studio-preview] img") !== null,
+      () =>
+        document
+          .querySelector(".cm-live-image img")
+          ?.getAttribute("src")
+          ?.startsWith("blob:") === true,
     );
-    // The preview shows the image's bytes, never its stored content.
-    expect(
-      document.querySelector("[data-studio-preview] img")?.getAttribute("src"),
-    ).toStartWith("blob:");
     expect(
       document.querySelector("[data-grouping-member]")?.textContent,
     ).toContain(literal);

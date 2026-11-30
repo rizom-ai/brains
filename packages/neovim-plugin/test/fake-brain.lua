@@ -16,13 +16,18 @@ local function keep(line)
   file:close()
 end
 
--- Asked to connect: says where to confirm, as brain vault does.
+-- Asked to connect: says where to confirm, as brain vault does, and then
+-- nothing more while it waits, as brain vault waits for the browser.
 if vim.tbl_contains(arg, "--connect") then
   send({ type = "message", text = "Confirm in your brain, in the browser: https://brain.example/studio/workspaces/studio%3Aaccount?connect=vault" })
+else
+  send({ type = "state", state = "syncing" })
+  send({ type = "plan", download = { "tea.md" }, upload = {}, replace = {}, agreed = {}, localOnly = {} })
+  send({ type = "ask", id = 1, question = "Make the first sync?" })
 end
-send({ type = "state", state = "syncing" })
-send({ type = "plan", download = { "tea.md" }, upload = {}, replace = {}, agreed = {}, localOnly = {} })
-send({ type = "ask", id = 1, question = "Make the first sync?" })
+-- In a folder named stubborn, it does not stop when asked, nor when its
+-- input closes: it is still there ten seconds later.
+local stubborn = vim.fs.basename(folder) == "stubborn"
 
 for line in io.stdin:lines() do
   keep(line)
@@ -105,9 +110,12 @@ for line in io.stdin:lines() do
       out:close()
     end
     send({ type = "conflicts", conflicts = conflicts, id = command.type == "conflicts" and command.id or nil })
-  elseif command.type == "stop" then
+  elseif command.type == "stop" and not stubborn then
     break
   end
+end
+if stubborn then
+  vim.uv.sleep(10000)
 end
 
 send({ type = "state", state = "stopped" })

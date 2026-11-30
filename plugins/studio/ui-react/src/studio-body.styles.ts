@@ -3,12 +3,9 @@ import * as stylex from "@stylexjs/stylex";
 type BodyStyle =
   | "root"
   | "toolbar"
-  | "modes"
-  | "inlineModes"
-  | "splitMode"
   | "metadata"
+  | "markdownToggle"
   | "panes"
-  | "split"
   | "source"
   | "preview";
 export const bodyStyles: Record<BodyStyle, stylex.StyleXStyles> = stylex.create(
@@ -27,23 +24,44 @@ export const bodyStyles: Record<BodyStyle, stylex.StyleXStyles> = stylex.create(
       minHeight: 0,
       "@media (max-width: 640px)": { minHeight: 44, padding: "7px 16px" },
     },
-    // On a phone the body switches between Source and Preview by its tabs.
-    modes: {
-      display: { default: null, "@media (max-width: 640px)": "inline-flex" },
-    },
-    // Side by side does not fit a phone.
-    splitMode: {
-      display: { default: null, "@media (max-width: 640px)": "none" },
-    },
-    inlineModes: {
-      display: { default: null, "@media (max-width: 640px)": "inline-flex" },
-    },
     metadata: {
-      marginLeft: { default: "auto", "@media (max-width: 640px)": 0 },
+      marginLeft: "auto",
       fontFamily: "var(--console-mono)",
       fontSize: { default: 11, "@media (max-width: 640px)": 9 },
       color: "var(--console-text-muted)",
       letterSpacing: 0,
+    },
+    // The quiet way to the plain Markdown: no box until it is pointed at,
+    // lit while the Markdown shows.
+    markdownToggle: {
+      display: "inline-grid",
+      placeItems: "center",
+      minWidth: { default: 32, "@media (max-width: 640px)": 44 },
+      height: { default: 28, "@media (max-width: 640px)": 44 },
+      padding: "0 6px",
+      borderWidth: 0,
+      borderRadius: 7,
+      backgroundColor: {
+        default: "transparent",
+        ":hover": "var(--console-rule)",
+        ':is([aria-pressed="true"])': "var(--console-rule)",
+      },
+      color: {
+        default: "var(--console-text-dim)",
+        ":hover": "var(--console-text)",
+        ':is([aria-pressed="true"])': "var(--console-accent-text)",
+      },
+      cursor: "pointer",
+      fontFamily: "var(--console-mono)",
+      fontSize: 12,
+      fontWeight: 600,
+      outlineWidth: { default: null, ":focus-visible": 2 },
+      outlineStyle: { default: null, ":focus-visible": "solid" },
+      outlineColor: {
+        default: null,
+        ":focus-visible": "var(--console-accent)",
+      },
+      outlineOffset: { default: null, ":focus-visible": "2px" },
     },
     panes: {
       display: "grid",
@@ -52,43 +70,11 @@ export const bodyStyles: Record<BodyStyle, stylex.StyleXStyles> = stylex.create(
       overflow: "hidden",
       "@media (max-width: 640px)": { height: "100%" },
     },
-    split: {
-      gridTemplateColumns: {
-        default: "1fr 1fr",
-        "@container (max-width: 720px)": "minmax(0, 1fr)",
-        "@media (max-width: 640px)": "1fr",
-      },
-      gridTemplateRows: {
-        default: null,
-        "@container (max-width: 720px)": "minmax(0, 1fr) minmax(0, 1fr)",
-        "@media (max-width: 640px)": "minmax(0, 1fr)",
-      },
-      overflowY: "hidden",
-    },
     source: {
       color: "var(--console-text)",
       backgroundColor: "transparent",
       minHeight: 0,
       minWidth: 0,
-      borderRightStyle: "solid",
-      borderRightColor: "var(--console-rule-strong)",
-      borderRightWidth: {
-        default: 0,
-        ":is([data-studio-split] *)": 1,
-        "@container (max-width: 720px)": {
-          default: 0,
-          ":is([data-studio-split] *)": 0,
-        },
-      },
-      borderBottomStyle: "solid",
-      borderBottomColor: "var(--console-rule)",
-      borderBottomWidth: {
-        default: 0,
-        "@container (max-width: 720px)": {
-          default: 0,
-          ":is([data-studio-split] *)": 1,
-        },
-      },
       "@media (max-width: 640px)": { minHeight: 0, height: "100%" },
     },
     preview: {
@@ -123,7 +109,6 @@ export const bodyStyles: Record<BodyStyle, stylex.StyleXStyles> = stylex.create(
         paddingBottom: 88,
         paddingLeft: 16,
         overflowY: "auto",
-        display: { default: null, ":is([data-studio-split] *)": "none" },
       },
     },
   },

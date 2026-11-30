@@ -41,7 +41,7 @@ import { FormDelivery, type FormAlertOutcome } from "./delivery";
 import { parseFormMarkdown } from "./form-markdown";
 import { formLanguages, localizeForm } from "./localize";
 import { FormHttpHandlers, previewOriginFor } from "./http";
-import { FormInboxSource } from "./inbox";
+import { FormInboxSource, type FormInboxActions } from "./inbox";
 import { FormIntake, type FormMaintenanceReport } from "./intake";
 import { formPageTemplate, formSitePages } from "./page";
 import {
@@ -76,6 +76,14 @@ export interface FormServiceOptions<E extends BaseEntity> {
   target: FormTarget<E>;
   forms: BuiltInForm[];
   overrides?: FormPolicyOverrides | undefined;
+  /** What the package does with a form's record once it is stored, such as
+   * queueing a job of its own; the queue holds ids, never submitted content. */
+  stored?: ((form: FormDefinition, id: string) => Promise<void>) | undefined;
+  /** What the package offers on its records in the Inbox, beside Done. */
+  inboxActions?: FormInboxActions<E> | undefined;
+  /** The package's own recovery, run with the engine's maintenance: at
+   * start and daily. A failure fails the maintenance. */
+  maintain?: ((signal: AbortSignal) => Promise<void>) | undefined;
 }
 
 /** What the engine runs on: a target package's service runtime, as the
@@ -192,7 +200,11 @@ export class FormService<E extends BaseEntity = BaseEntity> {
     if (declaresInbox(target) && !runtime.executionOnly)
       runtime.inboxSource(
         new FormInboxSource(
-          { entityService: entities, permissions: runtime.permissions },
+          {
+            entityService: entities,
+            permissions: runtime.permissions,
+            actions: this.options.inboxActions,
+          },
           target,
         ),
       );
@@ -526,6 +538,10 @@ export class FormService<E extends BaseEntity = BaseEntity> {
         messages: words.fields,
         language,
         enqueueNotification,
+        afterStored: this.options.stored
+          ? (id): Promise<void> =>
+              this.options.stored?.(definition, id) ?? Promise.resolve()
+          : undefined,
       });
       const http = new FormHttpHandlers(
         served,
@@ -729,6 +745,8 @@ export class FormService<E extends BaseEntity = BaseEntity> {
           uncertainWrites: 0,
         },
       );
+      signal.throwIfAborted();
+      await this.options.maintain?.(signal);
       signal.throwIfAborted();
       await this.maintenanceStatus.set("status", {
         at: Date.now(),

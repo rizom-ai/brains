@@ -63,6 +63,13 @@ Live preview, as Obsidian draws it, is chosen over rich text. Formatting renders
 
   This takes the editor's items from phases 7 and 9.
 
+Built in four PRs, each through to smoke:
+
+1. Live preview and the quiet Markdown toggle. The writing view draws headings, emphasis, links, quotes, bullets, checkboxes (tick to toggle), rules, fenced code in its language's colors and tables as tables. A table shows its Markdown while the cursor is in it. Read-only entries keep the rendered page. Split and Preview are gone; on a phone the panes are the writing and Details.
+2. The formatting bar, the `/` menu and the shortcuts.
+3. Images and links: paste, drop, the picker, links to entries.
+4. Details in plain words, and drafts that save as you type.
+
 Decided:
 
 - Drafts save as you type ("Saved just now"). A published entry changes on the site only through Publish.

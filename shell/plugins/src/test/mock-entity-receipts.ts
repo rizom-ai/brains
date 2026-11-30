@@ -16,8 +16,9 @@ type ReceiptMethods = Pick<
 >;
 
 /** The id, or the first of id-2, id-3, … no entity holds, as the real service resolves it. */
-function freeId(store: MockEntityStore, id: string): string {
-  const taken = (candidate: string): boolean => store.entities.has(candidate);
+function freeId(store: MockEntityStore, type: string, id: string): string {
+  const taken = (candidate: string): boolean =>
+    store.entities.has(store.entityKey(type, candidate));
   if (!taken(id)) return id;
   const suffix = Array.from({ length: 99 }, (_, index) => index + 2).find(
     (candidate) => !taken(`${id}-${candidate}`),
@@ -73,7 +74,9 @@ export function createMockReceiptMethods(
       const proposedId = proposed.id ?? crypto.randomUUID();
       const entity: BaseEntity = {
         ...proposed,
-        id: deduplicate ? freeId(store, proposedId) : proposedId,
+        id: deduplicate
+          ? freeId(store, proposed.entityType, proposedId)
+          : proposedId,
         contentHash: "",
         visibility: normalizeContentVisibility(proposed.visibility),
         created: proposed.created ?? now,
@@ -84,7 +87,9 @@ export function createMockReceiptMethods(
         contentHash: computeContentHash(canonical.content),
       });
       const assertCurrent = (): void => {
-        const current = store.entities.get(entity.id);
+        const current = store.entities.get(
+          store.entityKey(entity.entityType, entity.id),
+        );
         if (
           (operation === "create" && current) ||
           (operation === "update" &&
@@ -111,7 +116,10 @@ export function createMockReceiptMethods(
         entityType: entity.entityType,
         entityId: entity.id,
       };
-      store.entities.set(entity.id, structuredClone(entity));
+      store.entities.set(
+        store.entityKey(entity.entityType, entity.id),
+        structuredClone(entity),
+      );
       store.types.add(entity.entityType);
       store.markExportIntent(
         entity.entityType,

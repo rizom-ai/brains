@@ -1,5 +1,29 @@
 # @brains/series
 
+## 0.2.0-alpha.830
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.830
+  - @rizom/brain-ui@0.2.0-alpha.830
+  - @brains/atproto-contracts@0.2.0-alpha.830
+  - @brains/content-formatters@0.2.0-alpha.830
+  - @brains/contracts@0.2.0-alpha.830
+  - @brains/utils@0.2.0-alpha.830
+
+## 0.2.0-alpha.829
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.829
+  - @rizom/brain-ui@0.2.0-alpha.829
+  - @brains/atproto-contracts@0.2.0-alpha.829
+  - @brains/content-formatters@0.2.0-alpha.829
+  - @brains/contracts@0.2.0-alpha.829
+  - @brains/utils@0.2.0-alpha.829
+
 ## 0.2.0-alpha.828
 
 ### Patch Changes

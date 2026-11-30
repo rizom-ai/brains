@@ -1,13 +1,14 @@
 {
   "name": "@brains/quiz",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.828",
+  "version": "0.2.0-alpha.830",
   "description": "Quizzes on a Brain's site, their results kept as quiz-result records",
   "dependencies": {
     "@brains/content-formatters": "workspace:*",
     "@brains/forms": "workspace:*",
     "@brains/sdk": "workspace:*",
-    "@brains/utils": "workspace:*"
+    "@brains/utils": "workspace:*",
+    "@rizom/brain-ui": "workspace:*"
   },
   "devDependencies": {
     "@brains/contracts": "workspace:*",

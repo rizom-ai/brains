@@ -1,5 +1,32 @@
 # @brains/book
 
+## 0.2.0-alpha.830
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.830
+  - @rizom/brain-ui@0.2.0-alpha.830
+  - @brains/atproto-contracts@0.2.0-alpha.830
+  - @brains/contracts@0.2.0-alpha.830
+  - @brains/media-page-composer@0.2.0-alpha.830
+  - @brains/site-atlas@0.2.0-alpha.830
+  - @brains/utils@0.2.0-alpha.830
+
+## 0.2.0-alpha.829
+
+### Patch Changes
+
+- [#1136](https://github.com/rizom-ai/brains/pull/1136) [`3a85d0e`](https://github.com/rizom-ai/brains/commit/3a85d0e8d4e7f0dc46091964107060e2a76906a4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A book brain answers every question as its author. When no section of the imported works addresses a question, it no longer declines: it answers as the author would, reasoning from positions his works do hold, says plainly that no passage addresses the question directly, and quotes or cites only what a section it found contains.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.829
+  - @rizom/brain-ui@0.2.0-alpha.829
+  - @brains/atproto-contracts@0.2.0-alpha.829
+  - @brains/contracts@0.2.0-alpha.829
+  - @brains/media-page-composer@0.2.0-alpha.829
+  - @brains/site-atlas@0.2.0-alpha.829
+  - @brains/utils@0.2.0-alpha.829
+
 ## 0.2.0-alpha.828
 
 ### Patch Changes

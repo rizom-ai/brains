@@ -1,4 +1,4 @@
-*rizom-brain.txt*  Keep a folder in step with your Rizom brain
+*rizom-brain.txt*  Keep folders in step with your Rizom brains
 
 ==============================================================================
 CONTENTS                                                 *rizom-brain-contents*
@@ -11,22 +11,31 @@ CONTENTS                                                 *rizom-brain-contents*
 ==============================================================================
 1. SETUP                                                    *rizom-brain-setup*
 
-The plugin runs `brain vault <folder> --json`, from `@rizom/brain`, as a job.
+The plugin runs `brain vault <folder> --json`, from `@rizom/brain`, as a job
+for each folder. A folder syncs with one brain.
 >lua
     require("rizom-brain").setup({
-      folder = "~/brain",          -- the folder kept in step
-      address = "yourname.rizom.ai", -- the first time only
-      cmd = { "brain" },           -- how `brain` is started
-      autostart = true,            -- start when a file in it is opened
+      vaults = {
+        -- folder: kept in step; address: its brain, the first time only;
+        -- name: shown when there are several, the folder's own unless set
+        { folder = "~/brains/mine", address = "yourname.rizom.ai" },
+        { folder = "~/brains/team", address = "team.rizom.ai", name = "team" },
+      },
+      cmd = { "brain" },  -- how `brain` is started
+      autostart = true,   -- start a folder when a file in it is opened
     })
 <
-Run |:Brain| connect once to get an app password in the browser.
+A folder inside another, or set twice, is refused. Run |:Brain| connect in a
+file of each folder once, to get its app password in the browser.
 
 ==============================================================================
 2. COMMANDS                                              *rizom-brain-commands*
 
                                                                        *:Brain*
-:Brain status         Where it is.
+Each command acts on the folder of the file you are in. Outside the folders,
+with several set, it asks which one.
+
+:Brain status         Where it is; outside the folders, where each is.
 :Brain start          Start following the brain.
 :Brain stop           Stop following it.
 :Brain sync           Compare everything now.
@@ -40,9 +49,12 @@ Run |:Brain| connect once to get an app password in the browser.
 ==============================================================================
 3. STATUSLINE                                          *rizom-brain-statusline*
 
-`require("rizom-brain").status()` reads "Brain: in step", "Brain: syncing",
-"Brain: away", "Brain: a sync failed, retrying" or "Brain: stopped", with the
-conflicts waiting, as in "Brain: in step, 1 conflict".
+`require("rizom-brain").status()`, for the folder of the window's file, reads
+"Brain: in step", "Brain: syncing", "Brain: away", "Brain: a sync failed,
+retrying" or "Brain: stopped", with the conflicts waiting, as in "Brain: in
+step, 1 conflict". With one folder it shows in every window; with several it
+names the folder, as in "Brain team: in step", and is empty outside them.
+`require("rizom-brain").statuses()` lists every folder's, one each.
 
 ==============================================================================
 4. CONFLICTS                                            *rizom-brain-conflicts*

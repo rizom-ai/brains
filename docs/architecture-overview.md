@@ -196,7 +196,7 @@ Service plugins live in `plugins/` and provide tools, handlers, routes, orchestr
 | `plugins/onboarding`       | Canonical onboarding playbook bundle and its activation                                                   |
 | `plugins/playbooks`        | Runtime orchestration for chat-native playbook runs                                                       |
 | `plugins/profile`          | Anchor-profile extensions and the context-generated starter identity                                      |
-| `plugins/quiz`             | Quizzes defined in content on the forms engine, each one taken a restricted `quiz-result`                 |
+| `plugins/quiz`             | Quizzes on the forms engine: a restricted `quiz-result` each, and a `quiz-report` when asked              |
 | `plugins/site-builder`     | Static site build orchestration                                                                           |
 | `plugins/site-content`     | Site route/section discovery over the shell's generic content generation                                  |
 | `plugins/site-info`        | The `site-info` singleton and the site metadata it answers for                                            |

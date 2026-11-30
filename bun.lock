@@ -1511,6 +1511,7 @@
         "@brains/forms": "workspace:*",
         "@brains/sdk": "workspace:*",
         "@brains/utils": "workspace:*",
+        "@rizom/brain-ui": "workspace:*",
       },
       "devDependencies": {
         "@brains/contracts": "workspace:*",

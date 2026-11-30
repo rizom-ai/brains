@@ -82,13 +82,13 @@ const channels = [
 /**
  * What the quiz package registers, pinned as its quiz-result entity plugin
  * class and its quiz service class (the forms engine's FormPlugin)
- * registered it: the routes content's quizzes claim, the owner's alert
- * job, the daily maintenance, the intake's health and the Quiz results
- * Inbox source. It ships no form of its own, so it declares no page or
+ * registered it, with its reports beside them: the routes content's quizzes
+ * claim, the owner's alert job, the report job and its template, the daily
+ * maintenance, the intake's health and the Quiz results Inbox source. It ships no form of its own, so it declares no page or
  * endpoint.
  */
 describe("the quiz package's registered surface", () => {
-  it("is the quiz-result entity and the quiz service, with no tools", async () => {
+  it("is the quiz-result and quiz-report entities and the quiz service, with no tools", async () => {
     const { plugins, capabilities } = await installed();
     expect(
       plugins.map(({ id, type, packageName, dependencies }) => [
@@ -99,6 +99,7 @@ describe("the quiz package's registered surface", () => {
       ]),
     ).toEqual([
       ["quiz-result", "entity", "@brains/quiz", []],
+      ["quiz-report", "entity", "@brains/quiz", []],
       [
         "quiz",
         "service",
@@ -109,6 +110,7 @@ describe("the quiz package's registered surface", () => {
           "site-builder",
           "studio",
           "unified-inbox",
+          "quiz-report",
         ],
       ],
     ]);
@@ -129,6 +131,18 @@ describe("the quiz package's registered surface", () => {
       projectionSourceRole: "excluded",
     });
     expect(registry.getPersistValidator("quiz-result")).toBeFunction();
+  });
+
+  it("registers the quiz-report type the same way", async () => {
+    const { shell } = await installed();
+    const registry = shell.getEntityRegistry();
+    expect(registry.getEntityTypeConfig("quiz-report")).toMatchObject({
+      embeddable: false,
+      fullTextSearchable: false,
+      projectionSource: false,
+      projectionSourceRole: "excluded",
+    });
+    expect(registry.getPersistValidator("quiz-report")).toBeFunction();
   });
 
   it("serves the routes content's quizzes claim, public and on the preview host", async () => {
@@ -163,10 +177,11 @@ describe("the quiz package's registered surface", () => {
     ]);
   });
 
-  it("declares its template, alert job and maintenance, and announces it has no pages, in every process", async () => {
+  it("declares its templates, alert and report jobs and maintenance, and announces it has no pages, in every process", async () => {
     for (const executionOnly of [false, true]) {
       const brain = await installed({ executionOnly });
       expect([...brain.shell.getTemplates().keys()]).toContain("quiz:page");
+      expect([...brain.shell.getTemplates().keys()]).toContain("quiz:report");
       expect(brain.routeRegistrations).toEqual([
         { pluginId: "quiz", routes: [] },
       ]);
@@ -177,6 +192,7 @@ describe("the quiz package's registered surface", () => {
       ).toBe(1);
       expect(brain.handlers).toEqual([
         'quiz:notify {"executionTimeoutMs":60000}',
+        'quiz:report {"executionTimeoutMs":300000}',
       ]);
       expect(brain.shell.getRecurringCheck("quiz:maintenance")).toMatchObject({
         cadence: "daily",
@@ -219,12 +235,12 @@ describe("the quiz package's registered surface", () => {
 
   it("is not ready without the unified Inbox, and a worker never is", async () => {
     const main = await installed();
-    const service = main.plugins[1];
+    const service = main.plugins.at(-1);
     expect(await service?.ready?.().catch((error: unknown) => error)).toEqual(
       new Error("Quiz Inbox unavailable"),
     );
     const worker = await installed({ executionOnly: true });
-    expect(await worker.plugins[1]?.ready?.()).toBeUndefined();
+    expect(await worker.plugins.at(-1)?.ready?.()).toBeUndefined();
     for (const plugin of [...main.plugins, ...worker.plugins])
       await plugin.shutdown?.();
   });

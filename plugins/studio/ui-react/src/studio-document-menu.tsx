@@ -3,6 +3,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
   buttonClassName,
 } from "@brains/app-ui-react";
@@ -14,7 +15,9 @@ import { derivePipeline, PipelineStations } from "./editor-status";
 
 /** Actions on the open entry that are not its save, beside that save. */
 export function StudioDocumentMenu(props: {
-  onDelete: () => void;
+  /** The quiet way to the plain Markdown, and back; where there is a body. */
+  view?: { label: string; onToggle: () => void } | undefined;
+  onDelete?: (() => void) | undefined;
 }): ReactElement {
   return (
     <DropdownMenu>
@@ -25,9 +28,17 @@ export function StudioDocumentMenu(props: {
         •••
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem variant="destructive" onSelect={props.onDelete}>
-          Delete entry
-        </DropdownMenuItem>
+        {props.view && (
+          <DropdownMenuItem onSelect={props.view.onToggle}>
+            {props.view.label}
+          </DropdownMenuItem>
+        )}
+        {props.view && props.onDelete && <DropdownMenuSeparator />}
+        {props.onDelete && (
+          <DropdownMenuItem variant="destructive" onSelect={props.onDelete}>
+            Delete entry
+          </DropdownMenuItem>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );

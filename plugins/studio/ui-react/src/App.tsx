@@ -2,6 +2,7 @@
 import { OPEN_STUDIO_ASK_EVENT } from "./palette-events";
 import { applyClimateChoice } from "./studio-climate";
 import { setStudioCanAsk } from "./studio-ask-availability";
+import { readPreferredBodyMode } from "./studio-body-view";
 import { parseDriveConnect } from "./account/drive-connect";
 import { useDraftRecovery } from "./use-draft-recovery";
 import type { AccountBootstrap } from "./account/account-view";
@@ -227,13 +228,9 @@ export function App(): ReactElement {
   const [fieldAssistState, setFieldAssistState] = useState<FieldAssistState>({
     kind: "idle",
   });
-  // An entry opens ready to write in; Preview is one click away. A new entry
-  // starts in Source even after another was being previewed.
-  const [bodyMode, setBodyMode] = useState<BodyMode>("source");
-  const creating = editor.mode.kind === "create";
-  useEffect(() => {
-    if (creating) setBodyMode("source");
-  }, [creating]);
+  // An entry opens on the writing, or on its Markdown for someone who chose
+  // that: the choice is kept in this browser.
+  const [bodyMode, setBodyMode] = useState<BodyMode>(readPreferredBodyMode);
   const [mobilePane, setMobilePane] = useState<MobileEditorPane>("details");
   const preferredMobilePane = useRef<MobileEditorPane | null>(null);
   // The next entry opens on the writing as it was last read; Details is a
@@ -389,7 +386,6 @@ export function App(): ReactElement {
     preferredMobilePane,
     dispatchEditor,
     setMobilePane,
-    setBodyMode,
     setFieldAssistState,
   });
 

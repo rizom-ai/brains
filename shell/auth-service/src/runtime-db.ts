@@ -4,6 +4,7 @@ import { chmod, mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { drizzle, type LibSQLDatabase } from "drizzle-orm/libsql";
 import { migrate } from "drizzle-orm/libsql/migrator";
+import { readMigrationFiles } from "drizzle-orm/migrator";
 import { authRuntimeSchema } from "./runtime-schema";
 
 export type AuthRuntimeDB = LibSQLDatabase<typeof authRuntimeSchema>;
@@ -156,12 +157,7 @@ export class AuthRuntimeDatabase {
     try {
       if (this.replica) await client.sync();
       await this.configureConnection(client);
-      await migrate(db, {
-        migrationsFolder: resolveMigrationsFolder(
-          import.meta.url,
-          "auth-service",
-        ),
-      });
+      await migrateAlongsideOthers(client, db);
       await this.secureLocalDatabaseFile();
       this.active = { client, db, url: this.url };
     } catch (error) {
@@ -190,6 +186,49 @@ export class AuthRuntimeDatabase {
     const path = localPathFromFileUrl(this.url);
     if (path) await chmod(path, 0o600);
   }
+}
+
+/**
+ * Apply the auth migrations, as one of the processes that open this database.
+ * The web and worker processes each migrate it, and drizzle reads what is
+ * applied before it takes the write lock: of two that start together, the
+ * second's batch fails on the tables the first just made, and rolls back.
+ * When every migration is applied by then, another process did it and this
+ * one starts; otherwise its own failure stands.
+ */
+async function migrateAlongsideOthers(
+  client: Client,
+  db: AuthRuntimeDB,
+): Promise<void> {
+  const migrationsFolder = resolveMigrationsFolder(
+    import.meta.url,
+    "auth-service",
+  );
+  try {
+    await migrate(db, { migrationsFolder });
+  } catch (error) {
+    // Unreadable as well: the migration's own failure is the one to tell.
+    const appliedByAnother = await allApplied(client, migrationsFolder).catch(
+      () => false,
+    );
+    if (appliedByAnother) return;
+    throw error;
+  }
+}
+
+async function allApplied(
+  client: Client,
+  migrationsFolder: string,
+): Promise<boolean> {
+  const latest = Math.max(
+    ...readMigrationFiles({ migrationsFolder }).map(
+      (migration) => migration.folderMillis,
+    ),
+  );
+  const applied = await client.execute(
+    "SELECT MAX(created_at) AS latest FROM __drizzle_migrations",
+  );
+  return Number(applied.rows[0]?.["latest"] ?? 0) >= latest;
 }
 
 function isLocalFileUrl(url: string): boolean {

@@ -54,6 +54,17 @@ describe("contact requests as a form's target", () => {
         }),
       ),
     ).toBe('Form "work": a contact request always alerts its owner');
+    expect(
+      contactRequestTarget.refuse(
+        formDefinitionSchema.parse({
+          id: "work",
+          target: "contact-request",
+          title: "Work with us",
+          steps: [{ fields: [name, email] }],
+          report: { instructions: "Write a report." },
+        }),
+      ),
+    ).toBe('Form "work": a contact request has no report');
   });
 
   it("labels the alert's answers as the form asked them", () => {
@@ -63,6 +74,7 @@ describe("contact requests as a form's target", () => {
       receivedAt: Date.parse("2026-11-07T10:00:00.000Z"),
       notify: true,
       results: [],
+      scores: [],
     });
     const entity = contactRequestTarget.schema.parse({
       id: "work-1",

@@ -197,6 +197,43 @@ describe("AuthRuntimeDatabase", () => {
     }
   });
 
+  // The web and worker processes each open the same auth database, and
+  // either may be first on a fresh one or after an upgrade.
+  it("starts when another process migrates the same database at the same time", async () => {
+    const storageDir = await tempStorageDir();
+    const processes = Array.from(
+      { length: 4 },
+      () => new AuthRuntimeDatabase({ storageDir }),
+    );
+    // All of them connected before any migrates, as two processes can be.
+    const { promise: allConnected, resolve: connected } =
+      Promise.withResolvers<void>();
+    let waiting = processes.length;
+    for (const database of processes) {
+      const configure = database["configureConnection"].bind(database);
+      database["configureConnection"] = async (client): Promise<void> => {
+        await configure(client);
+        waiting -= 1;
+        if (waiting === 0) connected();
+        await allConnected;
+      };
+    }
+
+    const started = await Promise.allSettled(
+      processes.map((database) => database.start()),
+    );
+    try {
+      expect(started.map(({ status }) => status)).toEqual(
+        processes.map(() => "fulfilled"),
+      );
+      for (const database of processes) {
+        expect(await tableNames(database)).toEqual(currentAuthTableNames);
+      }
+    } finally {
+      await Promise.all(processes.map((database) => database.stop()));
+    }
+  });
+
   it("indexes active and historical identity claim lookups", async () => {
     const storageDir = await tempStorageDir();
     const database = new AuthRuntimeDatabase({ storageDir });

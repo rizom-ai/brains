@@ -320,6 +320,7 @@ type FormObjectSchema = z.ZodObject<
       >
     >;
     scoring: z.ZodOptional<FormScoringSchema>;
+    report: z.ZodOptional<FormReportSchema>;
     translations: z.ZodOptional<
       z.ZodRecord<typeof languageTagSchema, FormTranslationSchema>
     >;
@@ -337,6 +338,22 @@ const stepSchema: FormStepSchema = z.strictObject({
   /** What the step says before its fields. */
   intro: copySchema.optional(),
   fields: z.array(formFieldSchema).min(1).max(50),
+});
+type FormReportSchema = z.ZodObject<
+  { instructions: z.ZodString },
+  z.core.$strict
+>;
+/** A report written from each submission, for a target that writes them. */
+const reportSchema: FormReportSchema = z.strictObject({
+  /** How the owner wants it written, in their own words: what it covers,
+   * how each result is read, and its tone. */
+  instructions: z
+    .string()
+    .trim()
+    .min(1)
+    .max(20000)
+    // Long prose: Studio edits it as text, not on one line.
+    .meta({ studioWidget: "text" }),
 });
 const formObjectSchema: FormObjectSchema = z.strictObject({
   id: slugSchema,
@@ -369,6 +386,7 @@ const formObjectSchema: FormObjectSchema = z.strictObject({
   /** Its own admission limits, over the plugin's. */
   limits: formAdmissionPolicyShape.partial().optional(),
   scoring: scoringSchema.optional(),
+  report: reportSchema.optional(),
   /** Its words in each other language it is served in, at `/<lang>/<path>`. */
   translations: z.record(languageTagSchema, translationSchema).optional(),
 });

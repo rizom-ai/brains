@@ -67,6 +67,7 @@ export const quizResultAdapter: {
       receivedAt: frontmatter.receivedAt,
       status: frontmatter.status,
       notification: frontmatter.notification,
+      ...(frontmatter.report && { report: frontmatter.report }),
       contact: frontmatter.email !== undefined,
     };
   },

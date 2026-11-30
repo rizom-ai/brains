@@ -1,9 +1,18 @@
 /** @jsxImportSource react */
 import * as stylex from "@stylexjs/stylex";
 import { bodyStyles as s } from "./studio-body.styles";
-import { Tabs, TabsList, TabsTrigger } from "@brains/app-ui-react";
-import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
-import { markdown } from "@codemirror/lang-markdown";
+import {
+  HighlightStyle,
+  LanguageDescription,
+  LanguageSupport,
+  LRLanguage,
+  syntaxHighlighting,
+} from "@codemirror/language";
+import { parser as cssParser } from "@lezer/css";
+import { parser as htmlParser } from "@lezer/html";
+import { parser as javascriptParser } from "@lezer/javascript";
+import { parser as jsonParser } from "@lezer/json";
+import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import {
   Annotation,
   Compartment,
@@ -12,26 +21,12 @@ import {
 } from "@codemirror/state";
 import { EditorView, type ViewUpdate } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useRef,
-  type ReactElement,
-} from "react";
+import { useCallback, useEffect, useRef, type ReactElement } from "react";
 import { StudioMarkdown } from "./studio-markdown";
+import { livePreview, type LoadImage } from "./body-live-preview";
 
-export type BodyMode = "source" | "split" | "preview";
-const BODY_MODES: readonly BodyMode[] = ["source", "split", "preview"];
-
-function isBodyMode(value: string): value is BodyMode {
-  return value === "source" || value === "split" || value === "preview";
-}
-const BODY_MODE_LABELS: Record<BodyMode, string> = {
-  source: "Source",
-  split: "Split",
-  preview: "Preview",
-};
+/** The writing, drawn as it reads, or its plain Markdown. */
+export type BodyMode = "write" | "markdown";
 
 const externalDocumentSync = Annotation.define<boolean>();
 
@@ -74,17 +69,82 @@ const studioMarkdownHighlightStyle = HighlightStyle.define([
     textDecoration: "underline",
   },
   { tag: tags.quote, color: "var(--console-text-dim)" },
+  // Code reads in the colors the rendered page gives it.
+  {
+    tag: [tags.keyword, tags.bool, tags.null, tags.operator],
+    color: "color-mix(in srgb, var(--console-accent) 55%, var(--console-text))",
+  },
+  {
+    tag: [tags.string, tags.regexp],
+    color: "color-mix(in srgb, var(--console-ok) 55%, var(--console-text))",
+  },
+  {
+    tag: tags.number,
+    color: "color-mix(in srgb, var(--console-warn) 45%, var(--console-text))",
+  },
+  {
+    tag: tags.comment,
+    color:
+      "color-mix(in srgb, var(--console-text-dim) 70%, var(--console-text))",
+    fontStyle: "italic",
+  },
+  {
+    tag: [tags.typeName, tags.propertyName, tags.tagName, tags.attributeName],
+    fontWeight: "600",
+  },
+  // Marks (`#`, `**`, `>`) are faint where they show: they shape the
+  // writing, they are not the writing.
+  {
+    tag: tags.processingInstruction,
+    // Quiet, still readable: a list's numbers stay in view.
+    color: "var(--console-text-dim)",
+    fontFamily: "var(--console-mono)",
+    fontSize: "0.82em",
+    fontWeight: "400",
+  },
 ]);
 
+/** Fenced code is read in its own language, as the rendered page reads it. */
+const codeLanguages = (
+  [
+    [
+      "TypeScript",
+      ["ts", "typescript"],
+      javascriptParser.configure({ dialect: "ts" }),
+    ],
+    ["TSX", ["tsx"], javascriptParser.configure({ dialect: "ts jsx" })],
+    ["JavaScript", ["js", "javascript"], javascriptParser],
+    ["JSX", ["jsx"], javascriptParser.configure({ dialect: "jsx" })],
+    ["CSS", ["css"], cssParser],
+    ["HTML", ["html"], htmlParser],
+    ["JSON", ["json"], jsonParser],
+  ] as const
+).map(([name, alias, parser]) =>
+  LanguageDescription.of({
+    name,
+    alias: [...alias],
+    support: new LanguageSupport(LRLanguage.define({ parser })),
+  }),
+);
+
 const bodyEditorBaseExtensions: Extension[] = [
-  markdown(),
+  markdown({ base: markdownLanguage, codeLanguages }),
   syntaxHighlighting(studioMarkdownHighlightStyle),
   EditorView.lineWrapping,
-  EditorView.contentAttributes.of({
-    "aria-label": "Markdown source",
-    tabindex: "0",
-  }),
+  EditorView.contentAttributes.of({ tabindex: "0" }),
 ];
+
+function viewExtensions(
+  live: boolean,
+  loadImage: LoadImage | undefined,
+): Extension[] {
+  return live
+    ? [
+        livePreview(loadImage ? { loadImage } : {}),
+        EditorView.contentAttributes.of({ "aria-label": "Writing" }),
+      ]
+    : [EditorView.contentAttributes.of({ "aria-label": "Markdown source" })];
+}
 
 export interface SelectionRange {
   from: number;
@@ -112,16 +172,23 @@ function replaceBodyEditorDocument(view: EditorView, value: string): void {
 
 function CodeMirrorBodySource(props: {
   value: string;
+  /** The writing drawn as it reads; otherwise the plain Markdown. */
+  live: boolean;
+  /** Loads an image entry's bytes, to draw it in the writing. */
+  loadImage?: LoadImage | undefined;
   onChange: (value: string) => void;
   onSelectionChange?: (selection: SelectionRange | null) => void;
   readOnly: boolean;
 }): ReactElement {
-  const { value, onChange, onSelectionChange, readOnly } = props;
+  const { value, live, onChange, onSelectionChange, readOnly } = props;
+  const loadImageRef = useRef(props.loadImage);
   const hostRef = useRef<HTMLDivElement | null>(null);
   const viewRef = useRef<EditorView | null>(null);
   const initialValueRef = useRef(value);
   const initialReadOnlyRef = useRef(readOnly);
   const readOnlyCompartmentRef = useRef(new Compartment());
+  const viewCompartmentRef = useRef(new Compartment());
+  const initialLiveRef = useRef(live);
   const onChangeRef = useRef(onChange);
   const onSelectionChangeRef = useRef(onSelectionChange);
 
@@ -144,6 +211,9 @@ function CodeMirrorBodySource(props: {
     const view = new EditorView({
       parent: host,
       state: createBodyEditorState(initialValueRef.current, [
+        viewCompartmentRef.current.of(
+          viewExtensions(initialLiveRef.current, loadImageRef.current),
+        ),
         readOnlyCompartmentRef.current.of([
           EditorState.readOnly.of(initialReadOnlyRef.current),
           EditorView.editable.of(!initialReadOnlyRef.current),
@@ -205,6 +275,16 @@ function CodeMirrorBodySource(props: {
     });
   }, [readOnly]);
 
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    view.dispatch({
+      effects: viewCompartmentRef.current.reconfigure(
+        viewExtensions(live, loadImageRef.current),
+      ),
+    });
+  }, [live]);
+
   return (
     // CodeMirror's editable content carries the "Markdown source" name; a
     // name on this host div, which has no role, is not allowed.
@@ -212,9 +292,16 @@ function CodeMirrorBodySource(props: {
   );
 }
 
+/** The quiet way to the plain Markdown, and back to the writing. */
+export const MARKDOWN_TOGGLE_LABEL: Record<BodyMode, string> = {
+  write: "Show Markdown",
+  markdown: "Show the writing",
+};
+
 /**
- * Markdown body editor: CodeMirror 6 edits the literal bytes beside a
- * streamdown preview, behind a Source | Split | Preview segment control.
+ * Markdown body editor. It opens on the writing: CodeMirror draws the
+ * Markdown as it reads (live preview), the bytes untouched. The plain
+ * Markdown is one quiet step away, by M↓ or ⌘/.
  */
 export function BodyEditor(props: {
   value: string;
@@ -226,84 +313,57 @@ export function BodyEditor(props: {
     | ((selection: { from: number; to: number; text: string } | null) => void)
     | undefined;
   readOnly?: boolean;
-  /** Stacked editors own their mode controls at every viewport width. */
-  singlePane?: boolean;
   /** The document's title, which its preview need not repeat. */
   documentTitle?: string | undefined;
+  /** Loads an image entry's bytes, to draw it in the writing. */
+  loadImage?: LoadImage | undefined;
 }): ReactElement {
   const {
     value,
-    mode: requestedMode,
+    mode,
     onChange,
     onModeChange,
     onSelectionChange,
     readOnly = false,
-    singlePane = false,
   } = props;
-  const mode =
-    singlePane && requestedMode === "split"
-      ? readOnly
-        ? "preview"
-        : "source"
-      : requestedMode;
-  const panelId = useId();
-  const showSource = mode !== "preview";
-  const showPreview = mode !== "source";
+  const next: BodyMode = mode === "write" ? "markdown" : "write";
+  const words = value.trim() ? value.trim().split(/\s+/).length : 0;
   return (
-    <div {...stylex.props(s.root)}>
+    <div
+      {...stylex.props(s.root)}
+      data-body-mode={mode}
+      onKeyDown={(event) => {
+        // ⌘/ (Ctrl+/) switches between the writing and its Markdown.
+        if (
+          event.key === "/" &&
+          (event.metaKey || event.ctrlKey) &&
+          !event.altKey &&
+          !event.shiftKey
+        ) {
+          event.preventDefault();
+          onModeChange(next);
+        }
+      }}
+    >
       <header {...stylex.props(s.toolbar)}>
-        <Tabs
-          value={mode}
-          onValueChange={(value) => {
-            if (isBodyMode(value)) onModeChange(value);
-          }}
-        >
-          <TabsList
-            {...stylex.props(s.modes, singlePane && s.inlineModes)}
-            aria-label="Editor body view"
-          >
-            {BODY_MODES.filter(
-              (candidate) => !singlePane || candidate !== "split",
-            ).map((candidate) => (
-              <TabsTrigger
-                key={candidate}
-                {...(candidate === "split" ? stylex.props(s.splitMode) : {})}
-                value={candidate}
-                id={`${panelId}-${candidate}`}
-                aria-controls={panelId}
-              >
-                {BODY_MODE_LABELS[candidate]}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
         <span {...stylex.props(s.metadata)}>
-          {value.trim() ? value.trim().split(/\s+/).length.toLocaleString() : 0}{" "}
-          words
+          {words.toLocaleString()} {words === 1 ? "word" : "words"}
         </span>
+        <button
+          type="button"
+          {...stylex.props(s.markdownToggle)}
+          aria-pressed={mode === "markdown"}
+          aria-label="Markdown"
+          aria-keyshortcuts="Control+/ Meta+/"
+          title={`${MARKDOWN_TOGGLE_LABEL[mode]} (⌘/)`}
+          data-markdown-toggle=""
+          onClick={() => onModeChange(next)}
+        >
+          M↓
+        </button>
       </header>
-      <div
-        {...stylex.props(s.panes, showSource && showPreview && s.split)}
-        data-studio-split={showSource && showPreview ? "" : undefined}
-        id={panelId}
-        role="tabpanel"
-        aria-labelledby={`${panelId}-${mode}`}
-      >
-        {showSource && (
-          <CodeMirrorBodySource
-            value={value}
-            onChange={onChange}
-            onSelectionChange={(range) =>
-              onSelectionChange?.(
-                range
-                  ? { ...range, text: value.slice(range.from, range.to) }
-                  : null,
-              )
-            }
-            readOnly={readOnly}
-          />
-        )}
-        {showPreview && (
+      <div {...stylex.props(s.panes)}>
+        {readOnly && mode === "write" ? (
           <div
             {...stylex.props(s.preview)}
             data-studio-preview=""
@@ -318,6 +378,21 @@ export function BodyEditor(props: {
               {value}
             </StudioMarkdown>
           </div>
+        ) : (
+          <CodeMirrorBodySource
+            value={value}
+            live={mode === "write"}
+            loadImage={props.loadImage}
+            onChange={onChange}
+            onSelectionChange={(range) =>
+              onSelectionChange?.(
+                range
+                  ? { ...range, text: value.slice(range.from, range.to) }
+                  : null,
+              )
+            }
+            readOnly={readOnly}
+          />
         )}
       </div>
     </div>

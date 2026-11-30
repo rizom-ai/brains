@@ -92,7 +92,7 @@ function viewProps(
     },
     editor: initialEditorWorkflowState,
     fieldAssistState: { kind: "idle" },
-    bodyMode: "preview",
+    bodyMode: "write",
     mobilePane: "details",
     syncStatus: null,
     baselineCommit: null,
