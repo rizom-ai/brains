@@ -15,6 +15,7 @@ import {
 } from "@codemirror/view";
 
 type SyntaxNode = ReturnType<typeof syntaxTree>["topNode"];
+import { OPEN_WIKI_LINK_EVENT } from "./body-wikilink";
 
 /**
  * Live preview: the Markdown reads as it will be read. Marks (`**`, `#`,
@@ -32,6 +33,8 @@ export interface LiveMark {
   /** An image's address and words, to draw it. */
   src?: string;
   alt?: string;
+  /** What a link to an entry names, to follow it. */
+  target?: string;
 }
 
 const ENTITY_IMAGE = "entity://image/";
@@ -115,6 +118,23 @@ export function liveMarks(
         // Tables are drawn whole.
         case "Table":
           return false;
+        // A link to an entry reads as its words, or what it names.
+        case "WikiLink": {
+          if (isActive(node.from)) return false;
+          const target = node.getChild("WikiLinkTarget");
+          const words = node.getChild("WikiLinkWords");
+          if (!target) return false;
+          const shown = words ?? target;
+          hide(node.from, shown.from);
+          hide(shown.to, node.to);
+          marks.push({
+            from: shown.from,
+            to: shown.to,
+            kind: "link",
+            target: state.doc.sliceString(target.from, target.to),
+          });
+          return false;
+        }
         case "HeaderMark":
           if (parent?.startsWith("ATXHeading"))
             hide(node.from, node.to + followedBySpace(node.to));
@@ -322,7 +342,18 @@ function decorate(
           case "rule":
             return [rule.range(mark.from, mark.to)];
           case "link":
-            return mark.to > mark.from ? [link.range(mark.from, mark.to)] : [];
+            if (mark.to <= mark.from) return [];
+            return [
+              mark.target
+                ? Decoration.mark({
+                    class: "cm-live-link",
+                    attributes: {
+                      "data-wiki-target": mark.target,
+                      title: "⌘-click to open",
+                    },
+                  }).range(mark.from, mark.to)
+                : link.range(mark.from, mark.to),
+            ];
           case "quote":
             return [quote.range(mark.from)];
           case "code":
@@ -469,8 +500,30 @@ function drawTables(state: EditorState): DecorationSet {
 export function livePreview(
   options: { loadImage?: LoadImage } = {},
 ): Extension {
-  return [tables, livePreviewMarks(options.loadImage)];
+  return [tables, livePreviewMarks(options.loadImage), followLinks];
 }
+
+/** ⌘-click (Ctrl-click) on a link to an entry opens it; a plain click edits. */
+const followLinks = EditorView.domEventHandlers({
+  mousedown: (event, view): boolean => {
+    if (!(event.metaKey || event.ctrlKey) || event.button !== 0) return false;
+    const target =
+      event.target instanceof Element
+        ? event.target
+            .closest("[data-wiki-target]")
+            ?.getAttribute("data-wiki-target")
+        : null;
+    if (!target) return false;
+    event.preventDefault();
+    view.dom.dispatchEvent(
+      new CustomEvent(OPEN_WIKI_LINK_EVENT, {
+        bubbles: true,
+        detail: { target },
+      }),
+    );
+    return true;
+  },
+});
 
 function livePreviewMarks(load: LoadImage | undefined): Extension {
   return ViewPlugin.fromClass(

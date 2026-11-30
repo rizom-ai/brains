@@ -28,6 +28,9 @@ import { markdownStyles as s } from "./studio-markdown.styles";
 import { typographyStyles } from "./studio-typography.styles";
 import { codeTokens } from "./code-tokens";
 import { isPlainLinkClick } from "./link-click";
+import { WIKI_LINK_MARKER, wikiLinkRemarkPlugin } from "./markdown-wikilinks";
+import { getStudioRouterBasePath } from "./studio-router";
+import { useStudioApi } from "./studio-api-context";
 
 type MarkdownElementProps<Tag extends keyof React.JSX.IntrinsicElements> =
   ComponentProps<Tag> & { node?: unknown };
@@ -153,6 +156,8 @@ function entityImagePreviewPlugin(): (tree: unknown) => void {
 const previewRemarkPlugins = [
   ...Object.values(defaultRemarkPlugins),
   entityImagePreviewPlugin,
+  // Links to entries, [[type/id|words]], open their Studio page.
+  wikiLinkRemarkPlugin(getStudioRouterBasePath),
 ];
 
 function MarkdownImage({
@@ -205,9 +210,28 @@ function MarkdownLink({
 }: MarkdownElementProps<"a">): ReactElement {
   const [pending, setPending] = useState<string | null>(null);
   const titleId = useId();
-  const external = typeof href === "string" && EXTERNAL_LINK.test(href);
+  const wikiId =
+    typeof href === "string" && href.startsWith(WIKI_LINK_MARKER)
+      ? decodeURIComponent(href.slice(WIKI_LINK_MARKER.length))
+      : null;
+  const external =
+    wikiId === null && typeof href === "string" && EXTERNAL_LINK.test(href);
   const navigate = useStudioLinkNavigation();
+  const api = useStudioApi();
   const confirmFirst = (event: MouseEvent<HTMLAnchorElement>): void => {
+    // A short [[id]] names no type: its entry is found when followed.
+    if (wikiId !== null) {
+      event.preventDefault();
+      void api.fetchPalette(wikiId).then((palette) => {
+        const item = palette.groups
+          .find((group) => group.id === "entries")
+          ?.items.find((entry) => entry.id.endsWith(`:${wikiId}`));
+        if (!item) return;
+        if (navigate) navigate(item.href);
+        else window.location.assign(item.href);
+      });
+      return;
+    }
     // A Studio path opens in place where the page offers to.
     if (
       !external &&

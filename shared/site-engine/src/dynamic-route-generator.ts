@@ -339,6 +339,7 @@ export class DynamicRouteGenerator {
         },
       ],
       sourceEntityType: entityType,
+      sourceEntityId: entity.id,
     };
 
     try {

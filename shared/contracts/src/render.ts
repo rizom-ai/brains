@@ -19,6 +19,13 @@ export interface RenderedImageRef {
  */
 export type ImageRenderer = (image: RenderedImageRef) => string | undefined;
 
+/**
+ * Resolves what a link to an entry names (`type/id`, or a short `id`) to
+ * its page's address, or undefined where the entry has no page: the words
+ * are then shown without a link.
+ */
+export type WikiLinkResolver = (target: string) => string | undefined;
+
 /** Head metadata a page component contributes during SSR. */
 export interface HeadProps {
   title: string;

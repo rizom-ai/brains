@@ -20,6 +20,8 @@ import {
 import { writePreferredBodyMode } from "./studio-body-view";
 import { useStudioApi } from "./studio-api-context";
 import { imageWordsFromFile, type BodyImageSource } from "./body-images";
+import type { LinkableEntry } from "./body-link-picker";
+import { parseWikiTarget } from "./body-wikilink";
 import { uploadImage } from "./mutations";
 import {
   STUDIO_SAVE_REASON_ID,
@@ -194,6 +196,39 @@ export function StudioEditorPane(
     </Button>
   );
   const api = useStudioApi();
+  // Links to entries: found by Studio's search, opened in place. A short
+  // [[id]], as Obsidian users type it, is found by its id.
+  const openEntity = props.openEntity;
+  const bodyLinks = useMemo(() => {
+    const entriesFor = (query: string): Promise<LinkableEntry[]> =>
+      api.fetchPalette(query).then((palette) =>
+        (palette.groups.find((group) => group.id === "entries")?.items ?? [])
+          .map((item) => {
+            const split = item.id.indexOf(":");
+            return {
+              type: item.id.slice(0, split),
+              id: item.id.slice(split + 1),
+              title: item.title,
+              typeLabel: item.sub ?? "",
+            };
+          })
+          .filter((entry) => entry.type && entry.id),
+      );
+    return {
+      findEntries: entriesFor,
+      open: (target: string): void => {
+        const { type, id } = parseWikiTarget(target);
+        if (type) {
+          openEntity(id, type);
+          return;
+        }
+        void entriesFor(id).then((entries) => {
+          const found = entries.find((entry) => entry.id === id);
+          if (found) openEntity(found.id, found.type);
+        });
+      },
+    };
+  }, [api, openEntity]);
   // The brain's images, newest first, and upload: to add images to the writing.
   const bodyImages = useMemo(
     (): BodyImageSource => ({
@@ -543,6 +578,7 @@ export function StudioEditorPane(
                   // Images in the writing show their own bytes, as the page does.
                   loadImage={(id, signal) => api.fetchImagePreview(id, signal)}
                   images={bodyImages}
+                  links={bodyLinks}
                   readOnly={!canEdit}
                   documentTitle={titleField ? titleValue : editorHead.title}
                   onSelectionChange={props.ask?.setSelection}

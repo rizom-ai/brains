@@ -154,3 +154,41 @@ describe("markdownToHtml rendering contract", () => {
     );
   });
 });
+describe("links to entries", () => {
+  const pages: Record<string, string> = {
+    "post/notes": "/posts/notes-from-the-rhizome",
+  };
+  const resolve = (target: string): string | undefined => pages[target];
+
+  it("turns [[type/id|words]] into a link to the entry's page", () => {
+    expect(
+      markdownToHtml("See [[post/notes|the notes]].", {
+        wikiLinkResolver: resolve,
+      }),
+    ).toContain('<a href="/posts/notes-from-the-rhizome">the notes</a>');
+  });
+
+  it("leaves the words, not brackets, where an entry has no page", () => {
+    const html = markdownToHtml("See [[post/draft|a draft]] and [[gone]].", {
+      wikiLinkResolver: resolve,
+    });
+    expect(html).toContain("See a draft and gone.");
+    expect(html).not.toContain("[[");
+    // Without a resolver at all, the words still read.
+    expect(markdownToHtml("See [[post/notes|the notes]].")).toContain(
+      "See the notes.",
+    );
+  });
+
+  it("escapes the words, and leaves embeds and code alone", () => {
+    expect(
+      markdownToHtml("[[post/notes|<b>bold</b>]]", {
+        wikiLinkResolver: resolve,
+      }),
+    ).toContain("&lt;b&gt;bold&lt;/b&gt;");
+    expect(markdownToHtml("`[[post/notes]]`")).toContain(
+      "<code>[[post/notes]]</code>",
+    );
+    expect(markdownToHtml("![[wall.png]]")).toContain("![[wall.png]]");
+  });
+});

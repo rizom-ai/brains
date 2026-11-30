@@ -110,6 +110,7 @@ export const RouteDefinitionSchema: z.ZodObject<{
   fullscreen: z.ZodOptional<z.ZodBoolean>;
   pluginId: z.ZodOptional<z.ZodString>;
   sourceEntityType: z.ZodOptional<z.ZodString>;
+  sourceEntityId: z.ZodOptional<z.ZodString>;
   external: z.ZodOptional<z.ZodBoolean>;
   navigation: typeof NavigationMetadataSchema;
   translations: z.ZodOptional<
@@ -128,6 +129,8 @@ export const RouteDefinitionSchema: z.ZodObject<{
   fullscreen: z.boolean().optional(),
   pluginId: z.string().optional(),
   sourceEntityType: z.string().optional(),
+  /** The entry a detail page shows, for links to it by type and id. */
+  sourceEntityId: z.string().optional(),
   external: z.boolean().optional(),
   navigation: NavigationMetadataSchema,
   translations: z.record(languageTagSchema, routeTranslationSchema).optional(),

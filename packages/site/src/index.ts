@@ -136,6 +136,8 @@ export interface RouteDefinitionInput {
   fullscreen?: boolean | undefined;
   pluginId?: string | undefined;
   sourceEntityType?: string | undefined;
+  /** The entry a detail page shows, so links to it by type and id find it. */
+  sourceEntityId?: string | undefined;
   external?: boolean | undefined;
   navigation?: NavigationMetadataInput | undefined;
   /** The page's head and navigation label in the site's other languages. */
@@ -156,6 +158,8 @@ export interface RouteDefinition {
   fullscreen?: boolean | undefined;
   pluginId?: string | undefined;
   sourceEntityType?: string | undefined;
+  /** The entry a detail page shows, so links to it by type and id find it. */
+  sourceEntityId?: string | undefined;
   external?: boolean | undefined;
   navigation?: NavigationMetadata | undefined;
   translations?: Record<string, RouteTranslation> | undefined;
@@ -535,6 +539,7 @@ const routeInputSchema: Strict<{
   fullscreen: z.ZodOptional<z.ZodBoolean>;
   pluginId: z.ZodOptional<z.ZodString>;
   sourceEntityType: z.ZodOptional<z.ZodString>;
+  sourceEntityId: z.ZodOptional<z.ZodString>;
   external: z.ZodOptional<z.ZodBoolean>;
   navigation: z.ZodOptional<typeof navigationInputSchema>;
   translations: z.ZodOptional<
@@ -551,6 +556,7 @@ const routeInputSchema: Strict<{
   fullscreen: z.boolean().optional(),
   pluginId: z.string().optional(),
   sourceEntityType: z.string().optional(),
+  sourceEntityId: z.string().optional(),
   external: z.boolean().optional(),
   navigation: navigationInputSchema.optional(),
   translations: z.record(languageTagSchema, routeTranslationSchema).optional(),
