@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.838
+
+### Patch Changes
+
+- [#1156](https://github.com/rizom-ai/brains/pull/1156) [`5bb3df2`](https://github.com/rizom-ai/brains/commit/5bb3df25071f0aea97a3560b4d10656e26a82d30) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain's email goes out under its own name: a brain named The Fourth sends as `The Fourth <brain@example.com>`, whatever name the `from` setting carries. The `email` interface can also send through any SMTP relay: set `transport: smtp` with the relay's `host`, `port`, `user` and `password`. A temporary refusal is tried again, and a permanent one fails at once.
+
+- [#1155](https://github.com/rizom-ai/brains/pull/1155) [`404bae7`](https://github.com/rizom-ai/brains/commit/404bae7526dee2b6826ba9c8d240ff0b24cb0f17) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A stored public document is published, so a site visitor's Ask box can quote it, unless it is still rendering or its render failed. Documents uploaded through Studio or Chat were withheld before because their stored status, `draft`, read as unpublished. Entity types can declare the statuses that withhold a record with `withUnpublishedStatuses`.
+
 ## 0.2.0-alpha.837
 
 ### Minor Changes
