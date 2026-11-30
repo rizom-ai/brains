@@ -1,0 +1,1258 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Studio UX pass: mockups</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT@0,9..144,300..900,0..100;1,9..144,300..900,0..100&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      /* Studio's real tokens (shared/console-theme). */
+      .paper {
+        --bg: #f4ede0;
+        --bg-soft: #faf4e6;
+        --bg-muted: #ebe2cb;
+        --bg-deep: #e3d9bf;
+        --ink: #18132a;
+        --ink-muted: #443c54;
+        --ink-subtle: #756c80;
+        --rule: #ddd2c4;
+        --accent: #b8410c;
+        --accent-soft: rgb(184 65 12 / 0.1);
+        --secondary: #4b2a63;
+        --ok: #2f6b3a;
+        --strip: #18132a;
+        --strip-ink: #faf4e6;
+        --strip-muted: rgb(250 244 230 / 0.62);
+        --shadow: 0 18px 40px -22px rgb(60 40 20 / 0.35);
+      }
+      .dark {
+        --bg: #0a0819;
+        --bg-soft: #14112b;
+        --bg-muted: #1b1638;
+        --bg-deep: #05040f;
+        --ink: #faf4e6;
+        --ink-muted: rgb(251 247 239 / 0.72);
+        --ink-subtle: rgb(251 247 239 / 0.52);
+        --rule: rgb(255 255 255 / 0.12);
+        --accent: #ff8b3d;
+        --accent-soft: rgb(255 139 61 / 0.12);
+        --secondary: #8c82c8;
+        --ok: #7fd49a;
+        --strip: #05040f;
+        --strip-ink: #faf4e6;
+        --strip-muted: rgb(250 244 230 / 0.6);
+        --shadow: 0 20px 50px -20px rgb(0 0 0 / 0.8);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #d9d2c4;
+        color: #18132a;
+        font:
+          15px/1.5 "IBM Plex Sans",
+          system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 1320px;
+        margin: 0 auto;
+        padding: 40px 24px 120px;
+      }
+      h1 {
+        font:
+          560 40px/1.1 Fraunces,
+          serif;
+        font-variation-settings: "SOFT" 60;
+        margin: 0 0 8px;
+      }
+      h2 {
+        font:
+          560 28px/1.2 Fraunces,
+          serif;
+        margin: 64px 0 6px;
+      }
+      h3 {
+        font:
+          600 13px/1.4 "JetBrains Mono",
+          monospace;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: #5b5266;
+        margin: 28px 0 10px;
+      }
+      p.lede {
+        max-width: 72ch;
+        color: #443c54;
+        margin: 0 0 8px;
+      }
+      ul.why {
+        max-width: 80ch;
+        color: #443c54;
+        margin: 8px 0 0;
+        padding-left: 20px;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 20px;
+        align-items: flex-start;
+      }
+      .frame {
+        border-radius: 10px;
+        overflow: hidden;
+        box-shadow:
+          0 2px 0 rgb(0 0 0 / 0.06),
+          0 20px 40px -24px rgb(0 0 0 / 0.35);
+        background: var(--bg);
+        color: var(--ink);
+        position: relative;
+      }
+      .frame {
+        display: flex;
+        flex-direction: column;
+      }
+      .frame > .shell {
+        flex: 1;
+      }
+      .frame.desk {
+        width: 100%;
+        max-width: 1272px;
+        min-height: 300px;
+      }
+      .frame.phone {
+        width: 390px;
+        min-height: 360px;
+      }
+      .scroll {
+        overflow-x: auto;
+      }
+      .label {
+        font:
+          500 11px/1 "JetBrains Mono",
+          monospace;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: #6e6578;
+        margin: 0 0 6px;
+      }
+
+      /* Shared page scaffolding under each bar */
+      .shell {
+        display: grid;
+        grid-template-columns: 232px 1fr;
+        min-height: 252px;
+      }
+      .side {
+        background: var(--bg-muted);
+        border-right: 1px solid var(--rule);
+        padding: 16px 10px;
+      }
+      .side a {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 8px 10px;
+        border-radius: 8px;
+        color: var(--ink-muted);
+        text-decoration: none;
+        font-size: 14px;
+      }
+      .side a.on {
+        background: var(--bg-soft);
+        color: var(--ink);
+        box-shadow: inset 0 0 0 1px var(--rule);
+      }
+      .side a .n {
+        margin-left: auto;
+        font:
+          11px "JetBrains Mono",
+          monospace;
+        color: var(--ink-subtle);
+      }
+      .page {
+        padding: 28px 40px;
+      }
+      .page .t {
+        font:
+          560 34px/1.1 Fraunces,
+          serif;
+        font-variation-settings: "SOFT" 50;
+        margin: 0 0 6px;
+      }
+      .page .s {
+        color: var(--ink-subtle);
+        font-size: 14px;
+      }
+      .page .rowx {
+        margin-top: 22px;
+        border-top: 1px solid var(--rule);
+      }
+      .page .rowx div {
+        padding: 12px 0;
+        border-bottom: 1px solid var(--rule);
+        font:
+          540 17px Fraunces,
+          serif;
+        display: flex;
+        justify-content: space-between;
+      }
+      .page .rowx small {
+        font: 13px "IBM Plex Sans";
+        color: var(--ink-subtle);
+      }
+      .phonepage {
+        padding: 16px;
+      }
+      .phonepage .rowx div {
+        padding: 12px 0;
+        border-bottom: 1px solid var(--rule);
+        font:
+          540 17px Fraunces,
+          serif;
+      }
+      .phonepage .rowx small {
+        display: block;
+        font: 13px "IBM Plex Sans";
+        color: var(--ink-subtle);
+      }
+      .tabbar {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 58px;
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        border-top: 1px solid var(--rule);
+        background: var(--bg-muted);
+        font-size: 11px;
+        color: var(--ink-muted);
+        text-align: center;
+        padding-top: 9px;
+      }
+      .tabbar span.on {
+        color: var(--accent);
+        font-weight: 600;
+      }
+
+      /* Icons */
+      svg.i {
+        width: 18px;
+        height: 18px;
+        stroke: currentColor;
+        fill: none;
+        stroke-width: 1.7;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        flex: none;
+      }
+      .mark {
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        border: 1.5px solid var(--accent);
+        color: var(--accent);
+        font:
+          600 14px Fraunces,
+          serif;
+        flex: none;
+      }
+      .avatar {
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        background: var(--secondary);
+        color: #faf4e6;
+        font:
+          560 14px Fraunces,
+          serif;
+        flex: none;
+      }
+      .dark .avatar {
+        color: #0a0819;
+      }
+      .kbd {
+        font:
+          500 11px "JetBrains Mono",
+          monospace;
+        border: 1px solid var(--rule);
+        border-radius: 5px;
+        padding: 1px 6px;
+        color: var(--ink-subtle);
+      }
+      .iconbtn {
+        width: 44px;
+        height: 44px;
+        display: grid;
+        place-items: center;
+        border-radius: 10px;
+        color: var(--ink-muted);
+        border: 0;
+        background: none;
+      }
+
+      /* ---------- A: Path ---------- */
+      .A .bar {
+        height: 60px;
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        padding: 0 20px;
+        border-bottom: 1px solid var(--rule);
+        background: var(--bg-soft);
+      }
+      .A .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        text-decoration: none;
+        color: var(--ink);
+      }
+      .A .brand b {
+        font:
+          570 18px Fraunces,
+          serif;
+        font-variation-settings: "SOFT" 70;
+        letter-spacing: -0.01em;
+        white-space: nowrap;
+      }
+      .A .brand b i {
+        color: var(--accent);
+        font-variation-settings: "SOFT" 100;
+      }
+      .A .path {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 14px;
+        color: var(--ink-subtle);
+        min-width: 0;
+        padding-left: 18px;
+        border-left: 1px solid var(--rule);
+        white-space: nowrap;
+      }
+      .A .path .cur {
+        color: var(--ink);
+        font-weight: 600;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .A .path .sep {
+        opacity: 0.5;
+      }
+      .A .cmd {
+        margin-left: auto;
+        width: 380px;
+        height: 40px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 0 12px;
+        border-radius: 12px;
+        background: var(--bg);
+        border: 1px solid var(--rule);
+        color: var(--ink-subtle);
+        font-size: 14px;
+      }
+      .A .cmd .kbd {
+        margin-left: auto;
+      }
+      .A .live {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 34px;
+        padding: 0 12px;
+        border-radius: 999px;
+        background: var(--accent-soft);
+        color: var(--accent);
+        font-size: 13px;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .A .live::before {
+        content: "";
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: currentColor;
+      }
+      .A .me {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 4px 8px 4px 4px;
+        border-radius: 999px;
+        border: 1px solid var(--rule);
+        font-size: 14px;
+      }
+      .A .me svg {
+        width: 14px;
+        height: 14px;
+        color: var(--ink-subtle);
+      }
+      .A .shell .side .head {
+        display: none;
+      }
+      .A.phone .bar {
+        height: 56px;
+        gap: 4px;
+        padding: 0 6px;
+      }
+      .A.phone .back {
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        color: var(--accent);
+        font-size: 15px;
+        font-weight: 500;
+        min-width: 0;
+        padding: 0 6px;
+        height: 44px;
+      }
+      .A.phone .ttl {
+        flex: 1;
+        text-align: center;
+        font:
+          570 17px Fraunces,
+          serif;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .A.phone .avatar {
+        width: 32px;
+        height: 32px;
+        font-size: 13px;
+        margin: 0 6px;
+      }
+
+      /* ---------- B: Instrument strip ---------- */
+      .B .bar {
+        height: 48px;
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        padding: 0 16px;
+        background: var(--strip);
+        color: var(--strip-ink);
+        font:
+          500 12px "JetBrains Mono",
+          monospace;
+        letter-spacing: 0.04em;
+      }
+      .B .mark {
+        border-color: #ff8b3d;
+        color: #ff8b3d;
+        width: 26px;
+        height: 26px;
+        font-size: 12px;
+      }
+      .B .handle {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        white-space: nowrap;
+      }
+      .B .handle b {
+        font:
+          570 16px Fraunces,
+          serif;
+        letter-spacing: 0;
+        font-variation-settings: "SOFT" 70;
+      }
+      .B .handle b i {
+        color: #ff8b3d;
+      }
+      .B .crumbs {
+        color: var(--strip-muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .B .crumbs em {
+        color: var(--strip-ink);
+        font-style: normal;
+      }
+      .B .cmd {
+        margin-left: auto;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        height: 32px;
+        padding: 0 10px;
+        border-radius: 8px;
+        background: rgb(255 255 255 / 0.08);
+        color: var(--strip-muted);
+        width: 340px;
+      }
+      .B .cmd .kbd {
+        margin-left: auto;
+        color: var(--strip-muted);
+        border-color: rgb(255 255 255 / 0.18);
+      }
+      .B .sig {
+        display: flex;
+        gap: 14px;
+        color: var(--strip-muted);
+        white-space: nowrap;
+      }
+      .B .sig span::before {
+        content: "● ";
+        color: #7fd49a;
+      }
+      .B .sig span.warn::before {
+        color: #ff8b3d;
+      }
+      .B .iconbtn {
+        color: var(--strip-muted);
+        width: 36px;
+        height: 36px;
+      }
+      .B .avatar {
+        width: 30px;
+        height: 30px;
+        font-size: 12px;
+        background: #8c82c8;
+        color: #0a0819;
+      }
+      .B .under {
+        height: 52px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 0 40px 0 272px;
+        border-bottom: 1px solid var(--rule);
+        background: var(--bg);
+      }
+      .B .under .t2 {
+        font:
+          560 22px Fraunces,
+          serif;
+      }
+      .B .under .act {
+        margin-left: auto;
+        background: var(--accent);
+        color: #faf4e6;
+        border-radius: 9px;
+        padding: 8px 14px;
+        font: 600 13px "IBM Plex Sans";
+      }
+      .dark.B .under .act {
+        color: #0a0819;
+      }
+      .B.phone .bar {
+        height: 44px;
+        padding: 0 4px 0 12px;
+        gap: 8px;
+      }
+      .B.phone .under {
+        padding: 0 8px 0 4px;
+        height: 52px;
+      }
+      .B.phone .under .t2 {
+        font-size: 19px;
+        flex: 1;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+      .B.phone .bk {
+        color: var(--accent);
+        width: 44px;
+        height: 44px;
+        display: grid;
+        place-items: center;
+      }
+
+      /* ---------- C: Floating command ---------- */
+      .C .bar {
+        height: 68px;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 0 20px 0 0;
+        background: transparent;
+        position: relative;
+      }
+      .C .brandcol {
+        width: 232px;
+        height: 68px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 0 18px;
+        background: var(--bg-muted);
+        border-right: 1px solid var(--rule);
+      }
+      .C .brandcol b {
+        font:
+          570 17px Fraunces,
+          serif;
+        font-variation-settings: "SOFT" 70;
+        white-space: nowrap;
+      }
+      .C .brandcol b i {
+        color: var(--accent);
+      }
+      .C .loc {
+        font:
+          560 20px Fraunces,
+          serif;
+        padding-left: 20px;
+        white-space: nowrap;
+        min-width: 0;
+        flex: 0 1 auto;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .C .loc small {
+        font: 500 13px "IBM Plex Sans";
+        color: var(--ink-subtle);
+        margin-right: 8px;
+      }
+      .C .capsule {
+        flex: 0 0 400px;
+        margin-left: auto;
+        height: 44px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 0 8px 0 16px;
+        border-radius: 999px;
+        background: var(--bg-soft);
+        box-shadow:
+          var(--shadow),
+          inset 0 0 0 1px var(--rule);
+        color: var(--ink-subtle);
+        font-size: 14px;
+      }
+      .C .capsule .ask {
+        margin-left: auto;
+        background: var(--ink);
+        color: var(--bg);
+        border-radius: 999px;
+        padding: 6px 12px;
+        font-weight: 600;
+        font-size: 13px;
+      }
+      .C .right {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex: none;
+      }
+      .C .seg {
+        display: flex;
+        border: 1px solid var(--rule);
+        border-radius: 999px;
+        padding: 3px;
+      }
+      .C .seg span {
+        width: 32px;
+        height: 28px;
+        display: grid;
+        place-items: center;
+        border-radius: 999px;
+        color: var(--ink-subtle);
+      }
+      .C .seg span.on {
+        background: var(--bg-soft);
+        color: var(--ink);
+        box-shadow: inset 0 0 0 1px var(--rule);
+      }
+      .C .shell {
+        grid-template-columns: 232px 1fr;
+      }
+      .C .shell .side {
+        padding-top: 4px;
+      }
+      .C.phone .bar {
+        height: auto;
+        flex-wrap: wrap;
+        padding: 8px 10px 10px;
+        gap: 8px;
+      }
+      .C.phone .top {
+        display: flex;
+        align-items: center;
+        width: 100%;
+        gap: 4px;
+      }
+      .C.phone .loc {
+        flex: 1;
+        padding: 0;
+        text-align: center;
+        font-size: 18px;
+      }
+      .C.phone .capsule {
+        flex: 1 1 100%;
+        margin: 0;
+        height: 44px;
+      }
+
+      /* Account menu (shared design, drawn in A's language) */
+      .menu {
+        position: absolute;
+        right: 16px;
+        top: 64px;
+        width: 300px;
+        border-radius: 14px;
+        background: var(--bg-soft);
+        box-shadow:
+          var(--shadow),
+          inset 0 0 0 1px var(--rule);
+        padding: 8px;
+        z-index: 5;
+      }
+      .menu .who {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        padding: 10px 10px 14px;
+        border-bottom: 1px solid var(--rule);
+        margin-bottom: 6px;
+      }
+      .menu .who .avatar {
+        width: 44px;
+        height: 44px;
+        font-size: 17px;
+      }
+      .menu .who b {
+        display: block;
+        font:
+          560 17px Fraunces,
+          serif;
+      }
+      .menu .who small {
+        color: var(--ink-subtle);
+        font-size: 13px;
+      }
+      .menu .it {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-height: 44px;
+        padding: 0 10px;
+        border-radius: 9px;
+        font-size: 14px;
+        color: var(--ink);
+      }
+      .menu .it.hl {
+        background: var(--bg-muted);
+      }
+      .menu .it .end {
+        margin-left: auto;
+        color: var(--ink-subtle);
+        font-size: 12px;
+      }
+      .menu .it svg {
+        color: var(--ink-subtle);
+      }
+      .menu .sep {
+        height: 1px;
+        background: var(--rule);
+        margin: 6px 4px;
+      }
+      .menu .climate {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-height: 48px;
+        padding: 0 10px;
+        font-size: 14px;
+      }
+      .menu .climate .seg {
+        margin-left: auto;
+        display: flex;
+        border: 1px solid var(--rule);
+        border-radius: 999px;
+        padding: 3px;
+      }
+      .menu .climate .seg span {
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 12px;
+        color: var(--ink-subtle);
+      }
+      .menu .climate .seg span.on {
+        background: var(--bg);
+        color: var(--ink);
+        box-shadow: inset 0 0 0 1px var(--rule);
+      }
+      .menu .out {
+        color: #b3261e;
+      }
+      .dark .menu .out {
+        color: #fca5a5;
+      }
+      .sheetwrap {
+        position: absolute;
+        inset: 0;
+        background: rgb(10 8 25 / 0.4);
+      }
+      .sheet {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        border-radius: 18px 18px 0 0;
+        background: var(--bg-soft);
+        padding: 8px 12px 24px;
+        box-shadow: var(--shadow);
+      }
+      .sheet .grab {
+        width: 40px;
+        height: 4px;
+        border-radius: 4px;
+        background: var(--rule);
+        margin: 4px auto 10px;
+      }
+      .sheet .menu {
+        position: static;
+        width: auto;
+        box-shadow: none;
+        padding: 0;
+        background: none;
+      }
+
+      .now {
+        margin-top: 16px;
+      }
+      .now img {
+        width: 100%;
+        max-width: 1272px;
+        border-radius: 8px;
+        display: block;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Studio UX pass: mockups</h1>
+      <p class="lede">
+        Phase 2, the top bar and the account menu. Three directions for the bar,
+        each drawn at desktop width and on a phone, in paper and in the dark
+        climate. The account menu follows at the end, the same in all three.
+        Everything uses Studio's own tokens: the paper and night palettes,
+        amber, Fraunces, Plex Sans, JetBrains Mono.
+      </p>
+      <h3>What every direction fixes</h3>
+      <ul class="why">
+        <li>
+          Search and commands, and light and dark, can be reached at every
+          width, phones included.
+        </li>
+        <li>
+          The brain's name appears once, set as the dashboard sets it ("Rover
+          <i>Collective</i>"). "Studio" is no longer said twice, and the sidebar
+          loses its "STUDIO" head and "Commands" foot.
+        </li>
+        <li>
+          Where you are is a path: Library › Field notes › Notes from the
+          rhizome, not one word.
+        </li>
+        <li>
+          The account stays reachable on every page, back pages included. You
+          see a name, not mono initials.
+        </li>
+        <li>
+          Each icon button has a visible meaning: the climate switch is a
+          labeled control, not "◐".
+        </li>
+      </ul>
+
+      <!-- ================= A ================= -->
+      <h2>A. Path</h2>
+      <p class="lede">
+        A calm editorial bar. The brain's name in Fraunces, then the full path.
+        A wide command field takes the right, followed by what's waiting on the
+        site and you. Closest to today's Studio, with the hierarchy fixed.
+      </p>
+
+      <template id="A-desk">
+        <div class="bar">
+          <span class="brand"
+            ><span class="mark">R</span><b>Rover <i>Collective</i></b></span
+          >
+          <span class="path"
+            ><span>Library</span><span class="sep">›</span
+            ><span>Field notes</span><span class="sep">›</span
+            ><span class="cur">Notes from the rhizome</span></span
+          >
+          <span class="cmd"
+            ><svg class="i" viewBox="0 0 24 24">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" /></svg
+            >Search, open, or ask Rover<span class="kbd">⌘K</span></span
+          >
+          <span class="live">Site · 3 changes</span>
+          <span class="me"
+            ><span class="avatar">M</span>Mira<svg
+              class="i"
+              viewBox="0 0 24 24"
+            >
+              <path d="m6 9 6 6 6-6" /></svg
+          ></span>
+        </div>
+        <div class="shell">
+          <nav class="side">
+            <a>Home <span class="n">6</span></a
+            ><a class="on">Library</a><a>Publish</a><a>Chat</a
+            ><a>Brain <span class="n">1</span></a>
+          </nav>
+          <div class="page">
+            <div class="t">Notes from the rhizome</div>
+            <div class="s">Field note · Draft · edited 2 hours ago</div>
+          </div>
+        </div>
+      </template>
+      <template id="A-phone">
+        <div class="bar">
+          <span class="back"
+            ><svg class="i" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6" /></svg
+            >Field notes</span
+          >
+          <span class="ttl">Notes from the rhizome</span>
+          <span class="iconbtn"
+            ><svg class="i" viewBox="0 0 24 24">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" /></svg
+          ></span>
+          <span class="avatar">M</span>
+        </div>
+        <div class="phonepage">
+          <div class="rowx">
+            <div>Notes from the rhizome<small>Field note · Draft</small></div>
+          </div>
+        </div>
+      </template>
+
+      <h3>Desktop</h3>
+      <div class="scroll">
+        <div class="frame desk paper A" data-t="A-desk"></div>
+      </div>
+      <div class="scroll" style="margin-top: 16px">
+        <div class="frame desk dark A" data-t="A-desk"></div>
+      </div>
+      <h3>Phone: an entry, the bar carries the way back</h3>
+      <div class="row">
+        <div class="frame phone paper A" data-t="A-phone"></div>
+        <div class="frame phone dark A" data-t="A-phone"></div>
+      </div>
+
+      <!-- ================= B ================= -->
+      <h2>B. Instrument strip</h2>
+      <p class="lede">
+        A thin ink strip, the same in both climates, in the dashboard's
+        "working-proof" voice. The brain's name sits with the live signals
+        (site, sync) and the commands. The page's own title and action get a
+        quiet row beneath. Studio reads as an instrument, and the strip ties it
+        to the public dashboard.
+      </p>
+
+      <template id="B-desk">
+        <div class="bar">
+          <span class="handle"
+            ><span class="mark">R</span><b>Rover <i>Collective</i></b></span
+          >
+          <span class="crumbs"
+            >studio / library / field notes /
+            <em>notes from the rhizome</em></span
+          >
+          <span class="cmd"
+            ><svg class="i" viewBox="0 0 24 24">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" /></svg
+            >search or run a command<span class="kbd">⌘K</span></span
+          >
+          <span class="sig"
+            ><span class="warn">site: 3 waiting</span
+            ><span>synced 2m ago</span></span
+          >
+          <span class="iconbtn" title="Light and dark"
+            ><svg class="i" viewBox="0 0 24 24">
+              <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" /></svg
+          ></span>
+          <span class="avatar">M</span>
+        </div>
+        <div class="under">
+          <span class="t2">Notes from the rhizome</span
+          ><span class="act">Save changes</span>
+        </div>
+        <div class="shell" style="min-height: 200px">
+          <nav class="side">
+            <a>Home <span class="n">6</span></a
+            ><a class="on">Library</a><a>Publish</a><a>Chat</a
+            ><a>Brain <span class="n">1</span></a>
+          </nav>
+          <div class="page">
+            <div class="s">Field note · Draft · edited 2 hours ago</div>
+          </div>
+        </div>
+      </template>
+      <template id="B-phone">
+        <div class="bar">
+          <span class="handle"
+            ><span class="mark">R</span><b>Rover <i>Collective</i></b></span
+          >
+          <span style="margin-left: auto" class="iconbtn"
+            ><svg class="i" viewBox="0 0 24 24">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" /></svg
+          ></span>
+          <span class="avatar">M</span>
+        </div>
+        <div class="under">
+          <span class="bk"
+            ><svg class="i" viewBox="0 0 24 24">
+              <path d="m15 6-6 6 6 6" /></svg></span
+          ><span class="t2">Notes from the rhizome</span
+          ><span class="act">Save</span>
+        </div>
+        <div class="phonepage">
+          <div class="rowx">
+            <div>Field note · Draft<small>edited 2 hours ago</small></div>
+          </div>
+        </div>
+      </template>
+
+      <h3>Desktop</h3>
+      <div class="scroll">
+        <div class="frame desk paper B" data-t="B-desk"></div>
+      </div>
+      <div class="scroll" style="margin-top: 16px">
+        <div class="frame desk dark B" data-t="B-desk"></div>
+      </div>
+      <h3>Phone</h3>
+      <div class="row">
+        <div class="frame phone paper B" data-t="B-phone"></div>
+        <div class="frame phone dark B" data-t="B-phone"></div>
+      </div>
+
+      <!-- ================= C ================= -->
+      <h2>C. Floating command</h2>
+      <p class="lede">
+        The bar dissolves. The brain's name moves to the head of the sidebar,
+        the page title stands on the page's own ground, and one floating capsule
+        holds search, commands and Ask. Light and dark are a visible two-way
+        switch. The most open of the three, with the command at the center of
+        Studio.
+      </p>
+
+      <template id="C-desk">
+        <div class="bar">
+          <span class="brandcol"
+            ><span class="mark">R</span><b>Rover <i>Collective</i></b></span
+          >
+          <span class="loc"
+            ><small>Library › Field notes ›</small>Notes from the rhizome</span
+          >
+          <span class="capsule"
+            ><svg class="i" viewBox="0 0 24 24">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" /></svg
+            >Search, open, or ask<span class="kbd" style="margin-left: auto"
+              >⌘K</span
+            ><span class="ask">Ask</span></span
+          >
+          <span class="right">
+            <span class="seg"
+              ><span class="on"
+                ><svg class="i" viewBox="0 0 24 24">
+                  <circle cx="12" cy="12" r="4" />
+                  <path
+                    d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"
+                  /></svg></span
+              ><span
+                ><svg class="i" viewBox="0 0 24 24">
+                  <path
+                    d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"
+                  /></svg></span
+            ></span>
+            <span class="avatar">M</span>
+          </span>
+        </div>
+        <div class="shell">
+          <nav class="side">
+            <a>Home <span class="n">6</span></a
+            ><a class="on">Library</a><a>Publish</a><a>Chat</a
+            ><a>Brain <span class="n">1</span></a>
+          </nav>
+          <div class="page">
+            <div class="s">Field note · Draft · edited 2 hours ago</div>
+            <div class="rowx">
+              <div>
+                Summary <small>One line on what the rhizome gave us</small>
+              </div>
+            </div>
+          </div>
+        </div>
+      </template>
+      <template id="C-phone">
+        <div class="bar">
+          <span class="top"
+            ><span class="iconbtn" style="color: var(--accent)"
+              ><svg class="i" viewBox="0 0 24 24">
+                <path d="m15 6-6 6 6 6" /></svg></span
+            ><span class="loc">Notes from the rhizome</span
+            ><span
+              class="avatar"
+              style="
+                width: 32px;
+                height: 32px;
+                font-size: 13px;
+                margin-right: 6px;
+              "
+              >M</span
+            ></span
+          >
+          <span class="capsule"
+            ><svg class="i" viewBox="0 0 24 24">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" /></svg
+            >Search, open, or ask<span class="ask" style="margin-left: auto"
+              >Ask</span
+            ></span
+          >
+        </div>
+        <div class="phonepage">
+          <div class="rowx">
+            <div>Field note · Draft<small>edited 2 hours ago</small></div>
+          </div>
+        </div>
+      </template>
+
+      <h3>Desktop</h3>
+      <div class="scroll">
+        <div class="frame desk paper C" data-t="C-desk"></div>
+      </div>
+      <div class="scroll" style="margin-top: 16px">
+        <div class="frame desk dark C" data-t="C-desk"></div>
+      </div>
+      <h3>Phone</h3>
+      <div class="row">
+        <div class="frame phone paper C" data-t="C-phone"></div>
+        <div class="frame phone dark C" data-t="C-phone"></div>
+      </div>
+
+      <!-- ================= Account menu ================= -->
+      <h2>The account menu</h2>
+      <p class="lede">
+        The same in every direction. A dropdown on desktop and a sheet on a
+        phone. It names you and your brain, and holds what today has no home on
+        a phone: commands, light and dark, and the public pages, which now open
+        in a new tab. Sign out stays last and red.
+      </p>
+
+      <template id="menu">
+        <div class="who">
+          <span class="avatar">M</span
+          ><span><b>Mira Reyes</b><small>Admin · Rover Collective</small></span>
+        </div>
+        <div class="it hl">
+          <svg class="i" viewBox="0 0 24 24">
+            <circle cx="12" cy="8" r="4" />
+            <path d="M4 21a8 8 0 0 1 16 0" /></svg
+          >Your account<span class="end">→</span>
+        </div>
+        <div class="it">
+          <svg class="i" viewBox="0 0 24 24">
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.5-3.5" /></svg
+          >Search and commands<span class="end">⌘K</span>
+        </div>
+        <div class="climate">
+          <svg class="i" viewBox="0 0 24 24">
+            <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" /></svg
+          >Appearance<span class="seg"
+            ><span>Light</span><span class="on">Auto</span
+            ><span>Dark</span></span
+          >
+        </div>
+        <div class="sep"></div>
+        <div class="it">
+          <svg class="i" viewBox="0 0 24 24">
+            <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
+            <circle cx="12" cy="12" r="9" /></svg
+          >Public site<span class="end">new tab ↗</span>
+        </div>
+        <div class="it">
+          <svg class="i" viewBox="0 0 24 24">
+            <path d="M4 19V9M10 19V5M16 19v-7M22 19H2" /></svg
+          >Public dashboard<span class="end">new tab ↗</span>
+        </div>
+        <div class="sep"></div>
+        <div class="it out">
+          <svg class="i" viewBox="0 0 24 24">
+            <path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11" /></svg
+          >Sign out
+        </div>
+      </template>
+
+      <div class="row">
+        <div style="flex: 1 1 640px">
+          <h3>Desktop, open from the bar (direction A)</h3>
+          <div
+            class="frame desk paper A"
+            style="min-height: 470px"
+            data-t="A-desk"
+            data-menu="1"
+          ></div>
+        </div>
+        <div>
+          <h3>Phone, as a sheet</h3>
+          <div
+            class="frame phone dark A"
+            style="min-height: 640px"
+            data-t="A-phone"
+            data-sheet="1"
+          ></div>
+        </div>
+      </div>
+    </main>
+    <script>
+      document.querySelectorAll("[data-t]").forEach(function (frame) {
+        frame.appendChild(
+          document.getElementById(frame.dataset.t).content.cloneNode(true),
+        );
+        if (frame.dataset.menu) {
+          var m = document.createElement("div");
+          m.className = "menu";
+          m.appendChild(
+            document.getElementById("menu").content.cloneNode(true),
+          );
+          frame.appendChild(m);
+        }
+        if (frame.dataset.sheet) {
+          var w = document.createElement("div");
+          w.className = "sheetwrap";
+          var s = document.createElement("div");
+          s.className = "sheet";
+          var g = document.createElement("div");
+          g.className = "grab";
+          s.appendChild(g);
+          var m2 = document.createElement("div");
+          m2.className = "menu";
+          m2.appendChild(
+            document.getElementById("menu").content.cloneNode(true),
+          );
+          s.appendChild(m2);
+          w.appendChild(s);
+          frame.appendChild(w);
+        }
+      });
+    </script>
+  </body>
+</html>

@@ -23,6 +23,8 @@ Decisions:
 
 ## Phase 2: the top bar and the account menu (mockup)
 
+Besides the defects below, the bar gets a new visual design. The mockup draws three directions (A. Path, B. Instrument strip, C. Floating command) and one account menu; one direction is chosen before code.
+
 - On a phone and a tablet (≤900px) there is no command palette and no climate switch: both are hidden and nothing else opens them. `studio-chrome.styles.ts` (`command`, `climate`).
 - Under a page with a way back, the account button is hidden, so the account is reachable only from top-level pages.
 - The desktop bar says "ROVER COLLECTIVE / STUDIO" and the sidebar head says "STUDIO" again. The location is one word ("Home", "Account"), while a tablet shows "Library · Field notes".
