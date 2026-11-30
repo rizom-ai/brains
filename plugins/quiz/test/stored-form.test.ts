@@ -60,7 +60,42 @@ visibility: restricted
 - B
 `;
 
+const scored = next.replace(
+  "## Answers",
+  `## Scores
+
+### Fit
+
+- High fit: 3
+- Low: fit: 0
+
+## Answers`,
+);
+
 describe("a quiz result's document", () => {
+  it("keeps what every outcome scored in its body, and writes it back as read", () => {
+    const { frontmatter } = quizResultAdapter.parseContent(scored);
+    expect(frontmatter.scores).toEqual([
+      {
+        title: "Fit",
+        outcomes: [
+          { title: "High fit", points: 3 },
+          // A title with a colon of its own reads whole.
+          { title: "Low: fit", points: 0 },
+        ],
+      },
+    ]);
+    expect(
+      quizResultAdapter.parseContent(
+        quizResultAdapter.createContent(frontmatter),
+      ).frontmatter,
+    ).toEqual(frontmatter);
+    // A result written before scores were kept has none.
+    expect(quizResultAdapter.parseContent(next).frontmatter).not.toHaveProperty(
+      "scores",
+    );
+  });
+
   it("reads the same in either stored form, an answer that looks like a list included", () => {
     const read = quizResultAdapter.parseContent(current);
     expect(read.frontmatter.answers[0]?.value).toBe("- not a list");

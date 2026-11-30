@@ -725,12 +725,14 @@ Key frontmatter:
 - `name`, `email` (when given)
 - `status` (`new` or `handled`)
 - `notification` (`pending`, `sent`, `failed`, or `none`)
+- `report` (`pending`, `written`, `sent`, or `failed`), for a quiz that asks for a report
+- `scores` (each dimension's `title` and its `outcomes`, each a `title` and `points`)
 
-The file states `results` and `answers` in the body, under `## Results` and `## Answers`.
+The file states `results`, `scores` and `answers` in the body, under `## Results`, `## Scores` and `## Answers`.
 
 ### `quiz-report`
 
-A `quiz-report` is the report written from one quiz result, for a quiz whose form has a `report` block. The `@brains/quiz` capability writes it in a queued job from the result and the form's `report.instructions`; the model is never given the taker's name or email. It is always `restricted` and excluded from embeddings, full-text search, and projection inputs, and is filed under its quiz as `<result id>-report`. Its body is the report, which the owner edits in Studio.
+A `quiz-report` is the report written from one quiz result, for a quiz whose form has a `report` block. The `@brains/quiz` capability writes it in a queued job from the result and the form's `report.instructions`; the model is never given the taker's name or email. A taker who left an email is sent the report, and the result's `report` says where it stands. It is always `restricted` and excluded from embeddings, full-text search, and projection inputs, and is filed under its quiz as `<result id>-report`. Its body is the report, which the owner edits in Studio.
 
 Key frontmatter:
 

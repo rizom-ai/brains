@@ -4,7 +4,7 @@ import type { FormAdmission, FormDenialReason } from "./admission";
 import type { FormDefinition } from "./definition";
 import { FormRecords, type FormEntityService } from "./records";
 import { FormStorageSlots, type FormStorageOptions } from "./storage-slots";
-import { scoreAnswers, type FormResult } from "./score";
+import { resultsOf, tallyAnswers, type FormResult } from "./score";
 import type { FormSubmission, FormTarget } from "./target";
 import {
   FORM_FIELD_MESSAGES,
@@ -92,12 +92,14 @@ export class FormIntake<E extends BaseEntity = BaseEntity> {
       if (reservation.kind === "denied") return reservation;
       signal.throwIfAborted();
       const { id, receivedAt } = reservation;
+      const scores = tallyAnswers(this.deps.form, validation.answers);
       const submission: FormSubmission = {
         form: this.deps.form,
         answers: validation.answers,
         receivedAt,
         notify: this.deps.form.notify.enabled,
-        results: scoreAnswers(this.deps.form, validation.answers),
+        results: resultsOf(this.deps.form, scores),
+        scores,
         ...(this.deps.language ? { language: this.deps.language } : {}),
       };
       const record = this.deps.target.record(submission);

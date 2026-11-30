@@ -28,13 +28,15 @@ export type FormPluginConfig = z.input<typeof formPluginConfigSchema>;
 export interface FormPackageExtension {
   /** Called with a form's record once it is stored. */
   stored?: ((form: FormDefinition, id: string) => Promise<void>) | undefined;
+  /** Its own recovery, run with the engine's maintenance. */
+  maintain?: ((signal: AbortSignal) => Promise<void>) | undefined;
   /** Its own jobs, beside the owner's alert. */
   jobs?: FirstPartyJobHandler[] | undefined;
 }
 
 export interface FormPackageOptions<E extends BaseEntity> extends Omit<
   FormServiceOptions<E>,
-  "overrides" | "stored"
+  "overrides" | "stored" | "maintain"
 > {
   /** The service's plugin id, such as "contact". */
   id: string;
@@ -90,6 +92,7 @@ export function defineFormPackage<E extends BaseEntity>(
         forms: options.forms,
         overrides: context.config.intake,
         stored: extension.stored,
+        maintain: extension.maintain,
       });
       await forms.register(runtime);
       runtime.ready(() => forms.ready());

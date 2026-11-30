@@ -1597,6 +1597,11 @@
           "enum": ["pending", "sent", "failed", "none"],
           "studioWidget": "provenance"
         },
+        "report": {
+          "studioWidget": "provenance",
+          "type": "string",
+          "enum": ["pending", "written", "sent", "failed"]
+        },
         "name": {
           "studioWidget": "provenance",
           "type": "string",

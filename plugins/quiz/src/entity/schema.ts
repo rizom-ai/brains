@@ -17,6 +17,25 @@ const resultSchema: ResultSchema = z.strictObject({
   outcome: z.string(),
   outcomeTitle: z.string(),
 });
+type ScoreSchema = z.ZodObject<
+  {
+    title: z.ZodString;
+    outcomes: z.ZodArray<
+      z.ZodObject<{ title: z.ZodString; points: z.ZodNumber }, z.core.$strict>
+    >;
+  },
+  z.core.$strict
+>;
+/** What every outcome of one dimension scored, behind the result shown:
+ * the dimension and each outcome by the titles the taker would have seen. */
+const scoreSchema: ScoreSchema = z.strictObject({
+  title: z.string(),
+  outcomes: z
+    .array(
+      z.strictObject({ title: z.string(), points: z.number().int().min(0) }),
+    )
+    .max(50),
+});
 type AnswerSchema = z.ZodObject<
   {
     field: z.ZodString;
@@ -44,6 +63,23 @@ const notificationSchema: z.ZodEnum<{
   none: "none";
 }> = z.enum(["pending", "sent", "failed", "none"]);
 
+type ReportStateSchema = z.ZodEnum<{
+  pending: "pending";
+  written: "written";
+  sent: "sent";
+  failed: "failed";
+}>;
+/** Where a result's report stands, for a quiz that asks for one: owed,
+ * written with nobody to send it to, sent to its taker, or written and
+ * refused by the mail. */
+export const reportStateSchema: ReportStateSchema = z.enum([
+  "pending",
+  "written",
+  "sent",
+  "failed",
+]);
+export type QuizReportState = z.output<typeof reportStateSchema>;
+
 type QuizResultFrontmatterSchema = z.ZodObject<
   {
     quiz: z.ZodString;
@@ -52,9 +88,11 @@ type QuizResultFrontmatterSchema = z.ZodObject<
     receivedAt: z.ZodISODateTime;
     status: typeof statusSchema;
     notification: typeof notificationSchema;
+    report: z.ZodOptional<ReportStateSchema>;
     name: z.ZodOptional<z.ZodString>;
     email: z.ZodOptional<z.ZodEmail>;
     results: z.ZodArray<ResultSchema>;
+    scores: z.ZodOptional<z.ZodArray<ScoreSchema>>;
     answers: z.ZodArray<AnswerSchema>;
   },
   z.core.$strict
@@ -71,9 +109,17 @@ export const quizResultFrontmatterSchema: QuizResultFrontmatterSchema =
     receivedAt: z.iso.datetime().meta({ studioWidget: "provenance" }),
     status: statusSchema,
     notification: notificationSchema.meta({ studioWidget: "provenance" }),
+    /** A result of a quiz that asks for no report has none. */
+    report: reportStateSchema.optional().meta({ studioWidget: "provenance" }),
     name: z.string().max(200).optional().meta({ studioWidget: "provenance" }),
     email: z.email().max(254).optional().meta({ studioWidget: "provenance" }),
     results: z.array(resultSchema).max(20).meta({ studioWidget: "provenance" }),
+    /** A result written before scores were kept has none. */
+    scores: z
+      .array(scoreSchema)
+      .max(20)
+      .optional()
+      .meta({ studioWidget: "provenance" }),
     answers: z
       .array(answerSchema)
       .max(200)
@@ -89,6 +135,7 @@ type QuizResultMetadataSchema = z.ZodObject<{
   receivedAt: z.ZodISODateTime;
   status: typeof statusSchema;
   notification: typeof notificationSchema;
+  report: z.ZodOptional<ReportStateSchema>;
   contact: z.ZodBoolean;
 }>;
 export const quizResultMetadataSchema: QuizResultMetadataSchema = z.object({
@@ -97,6 +144,7 @@ export const quizResultMetadataSchema: QuizResultMetadataSchema = z.object({
   receivedAt: z.iso.datetime(),
   status: statusSchema,
   notification: notificationSchema,
+  report: reportStateSchema.optional(),
   /** Whether the taker left an email to be answered at. */
   contact: z.boolean(),
 });

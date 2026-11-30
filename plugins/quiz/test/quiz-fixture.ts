@@ -93,6 +93,8 @@ export async function quizBrain(
   plugin: QuizService;
   sent: ChannelDeliveryInput[];
   handlers: Map<string, JobHandler>;
+  /** Have the email transport refuse mail to an address. */
+  refuse: (recipient: string) => void;
 }> {
   const h = createPluginHarness({ domain: "brain.test" });
   const shell = h.getMockShell();
@@ -128,6 +130,7 @@ export async function quizBrain(
       createTestEntityAdapter("form"),
     );
   const sent: ChannelDeliveryInput[] = [];
+  const refused = new Set<string>();
   const channels = shell.getChannelRegistry();
   channels.registerDescriptor("test-email", {
     type: "email",
@@ -138,6 +141,8 @@ export async function quizBrain(
     channelType: "email",
     isAvailable: async () => true,
     send: async (message) => {
+      if (refused.has(message.recipient))
+        return { status: "failed", failureCode: "refused" };
       sent.push(message);
       return { status: "sent" };
     },
@@ -165,7 +170,15 @@ export async function quizBrain(
     },
   });
   await plugin.ready();
-  return { h, plugin, sent, handlers };
+  return {
+    h,
+    plugin,
+    sent,
+    handlers,
+    refuse: (recipient: string): void => {
+      refused.add(recipient);
+    },
+  };
 }
 
 export function routeFor(

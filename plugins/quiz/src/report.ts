@@ -5,6 +5,7 @@ import {
   type FormDefinition,
   type FormPackageExtension,
 } from "@brains/forms";
+import { notificationsSendContract } from "@brains/contracts";
 import { createTemplate } from "@brains/sdk/internal/presentation";
 import {
   classEntityServiceOf,
@@ -13,9 +14,16 @@ import {
   type ServiceRuntime,
 } from "@brains/sdk/internal/service-runtime";
 import { z } from "@brains/utils/zod";
+import { markdownToHtml } from "@rizom/brain-ui/internal";
 import { quizResultAdapter } from "./entity/adapter";
 import { quizReportMetadata, quizReportSchema } from "./entity/report-schema";
-import { quizResultSchema, type QuizResultFrontmatter } from "./entity/schema";
+import {
+  quizResultMetadataSchema,
+  quizResultSchema,
+  type QuizReportState,
+  type QuizResult,
+  type QuizResultFrontmatter,
+} from "./entity/schema";
 
 /** The report job and its template, under the quiz service's id. */
 const REPORT = "report";
@@ -56,15 +64,15 @@ export const quizReportTemplate: ReturnType<typeof createTemplate<ReportBody>> =
     requiredPermission: "public",
     basePrompt: `You write the report for one person's quiz result, for the quiz's owner to review and send.
 
-The context data holds the quiz's title, each result the taker was shown, and every question with the answer they chose. The instructions are the owner's own method for the report: follow them for what the report covers, how each result is read, and its tone.
+The context data holds the quiz's title, each result the taker was shown, what every outcome scored in each part when that was kept, and every question with the answer they chose. The instructions are the owner's own method for the report: follow them for what the report covers, how each result is read, and its tone.
 
 Use only the results and answers given. Never invent a score, a result or an answer, and never work the results out again. When the instructions ask for something the data does not hold, leave it out rather than guess.
 
 Write the report as markdown, in the language the quiz was taken in. Return only the required structured JSON.`,
   });
 
-/** What the model is given of a result: what was asked, answered and
- * shown, never who took it. */
+/** What the model is given of a result: what was asked, answered, scored
+ * and shown, never who took it. */
 function reportData(
   taken: QuizResultFrontmatter,
   form: FormDefinition,
@@ -84,6 +92,15 @@ function reportData(
         ...(body && { shown: body }),
       };
     }),
+    ...(taken.scores && {
+      scores: taken.scores.map((score) => ({
+        part: score.title,
+        outcomes: score.outcomes.map((outcome) => ({
+          result: outcome.title,
+          points: outcome.points,
+        })),
+      })),
+    }),
     answers: taken.answers.map((answer) => ({
       question: answer.label,
       answer: answer.value,
@@ -92,16 +109,25 @@ function reportData(
 }
 
 /**
- * Reports, for the quizzes that ask for one: a stored result of such a quiz
- * queues its report, and the job writes it from the result and the quiz's
- * instructions as a `quiz-report` filed under its quiz. A result whose
- * report exists, whose quiz asks for none, or that its owner deleted is
- * left alone, so a job that runs again writes nothing twice.
+ * Reports, for the quizzes that ask for one. A result of such a quiz is
+ * stored owing its report, and queues it; the job writes the report from the
+ * result and the quiz's instructions as a `quiz-report` filed under its
+ * quiz, emails it to a taker who left an address, and says on the result
+ * where the report stands. Only an owed report is worked on, so a job that
+ * runs again writes and sends nothing twice. Maintenance queues again what
+ * is still owed: a job that was never queued, or one that ran out of
+ * attempts.
  */
 export function quizReports(runtime: ServiceRuntime): FormPackageExtension {
   runtime.template(REPORT, quizReportTemplate);
   const entities = classEntityServiceOf(runtime);
   const scope = internalFullScope("quiz report writing");
+
+  const resultOf = (id: string): Promise<QuizResult | null> =>
+    entities.getEntity(
+      { entityType: "quiz-result", id, visibilityScope: scope },
+      quizResultSchema,
+    );
 
   /** The quiz as content defines it now, in the language it was taken in. */
   const quizOf = async (
@@ -119,22 +145,22 @@ export function quizReports(runtime: ServiceRuntime): FormPackageExtension {
       : form;
   };
 
-  const write = async (id: string, signal: AbortSignal): Promise<boolean> => {
-    const result = await entities.getEntity(
-      { entityType: "quiz-result", id, visibilityScope: scope },
-      quizResultSchema,
-    );
-    if (!result) return false;
+  /** The report's text: as already written, or written now. Nothing for a
+   * quiz that no longer asks for one. */
+  const written = async (
+    id: string,
+    taken: QuizResultFrontmatter,
+    signal: AbortSignal,
+  ): Promise<string | undefined> => {
     const report = quizReportId(id);
-    const written = await entities.getEntity(
+    const existing = await entities.getEntity(
       { entityType: "quiz-report", id: report, visibilityScope: scope },
       quizReportSchema,
     );
-    if (written) return false;
-    const taken = quizResultAdapter.parseContent(result.content).frontmatter;
+    if (existing) return existing.content;
     const form = await quizOf(taken);
-    if (!form?.report) return false;
-    const { body } = await runtime.ai.generate(
+    if (!form?.report) return undefined;
+    const generated = await runtime.ai.generate(
       {
         templateName: `${runtime.pluginId}:${REPORT}`,
         prompt: form.report.instructions,
@@ -144,13 +170,14 @@ export function quizReports(runtime: ServiceRuntime): FormPackageExtension {
       reportBodySchema,
       signal,
     );
-    if (body.trim() === "") throw new Error("Nothing was written");
+    const body = generated.body.trim();
+    if (body === "") throw new Error("Nothing was written");
     await entities.createEntity({
       entity: {
         id: report,
         entityType: "quiz-report",
         visibility: "restricted",
-        content: body.trim(),
+        content: body,
         metadata: quizReportMetadata({
           quiz: taken.quiz,
           ...(taken.quizTitle && { quizTitle: taken.quizTitle }),
@@ -161,24 +188,114 @@ export function quizReports(runtime: ServiceRuntime): FormPackageExtension {
       },
       options: { signal, conditionalWrite: { expectedRevision: null } },
     });
-    return true;
+    return body;
+  };
+
+  /** Email the report to its taker: sent, or refused for good. A fault on
+   * the way says nothing of the outcome, so the job is tried again; the
+   * transport sends one message per key. */
+  const send = async (
+    id: string,
+    taken: QuizResultFrontmatter,
+    email: string,
+    body: string,
+  ): Promise<"sent" | "failed"> => {
+    const result = await runtime.messaging.request(notificationsSendContract, {
+      recipient: { type: "email", address: email },
+      title: taken.quizTitle ?? taken.quiz,
+      // The report as written, for a reader without HTML, and rendered.
+      body,
+      html: `<!doctype html><html${taken.language ? ` lang="${taken.language}"` : ""}><body>${markdownToHtml(body)}</body></html>`,
+      sensitivity: "secret",
+      idempotencyKey: `quiz-report:${id}`,
+    });
+    if (result.status === "unavailable") return "failed";
+    if (result.status === "failed") throw new Error("Mail unconfirmed");
+    return result.data.status === "sent" ? "sent" : "failed";
+  };
+
+  /** Say on the result where its report stands; retried on a concurrent
+   * edit, such as its alert settling or the owner marking it done. */
+  const settle = async (
+    id: string,
+    state: QuizReportState,
+    signal: AbortSignal,
+    attempts = 4,
+  ): Promise<void> => {
+    if (attempts === 0) throw new Error("Quiz result unavailable");
+    signal.throwIfAborted();
+    const result = await resultOf(id);
+    if (!result) return;
+    const taken = quizResultAdapter.parseContent(result.content).frontmatter;
+    if (taken.report === state) return;
+    const updated = await entities.updateEntity({
+      entity: {
+        ...result,
+        content: quizResultAdapter.createContent({ ...taken, report: state }),
+        metadata: quizResultMetadataSchema.parse({
+          ...result.metadata,
+          report: state,
+        }),
+      },
+      options: { expectedContentHash: result.contentHash, signal },
+    });
+    if (updated.skipped) await settle(id, state, signal, attempts - 1);
+  };
+
+  const report = async (
+    id: string,
+    signal: AbortSignal,
+  ): Promise<QuizReportState | "none"> => {
+    const result = await resultOf(id);
+    if (!result) return "none";
+    const taken = quizResultAdapter.parseContent(result.content).frontmatter;
+    if (taken.report !== "pending") return taken.report ?? "none";
+    const body = await written(id, taken, signal);
+    if (body === undefined) return "pending";
+    const state = taken.email
+      ? await send(id, taken, taken.email, body)
+      : "written";
+    await settle(id, state, signal);
+    return state;
+  };
+
+  const enqueue = async (quiz: string, id: string): Promise<void> => {
+    await runtime.jobs.enqueue({
+      type: REPORT,
+      data: { id },
+      toolContext: null,
+      options: {
+        source: quiz,
+        metadata: { operationType: "content_operations", silent: true },
+        deduplication: "skip",
+        deduplicationKey: `${quiz}-report:${id}`,
+        maxRetries: REPORT_ATTEMPTS,
+      },
+    });
   };
 
   return {
     stored: async (form, id): Promise<void> => {
-      if (!form.report) return;
-      await runtime.jobs.enqueue({
-        type: REPORT,
-        data: { id },
-        toolContext: null,
-        options: {
-          source: form.id,
-          metadata: { operationType: "content_operations", silent: true },
-          deduplication: "skip",
-          deduplicationKey: `${form.id}-report:${id}`,
-          maxRetries: REPORT_ATTEMPTS,
+      if (form.report) await enqueue(form.id, id);
+    },
+    maintain: async (signal): Promise<void> => {
+      const owed = await entities.listEntities(
+        {
+          entityType: "quiz-result",
+          options: {
+            limit: 1000,
+            filter: {
+              visibilityScope: scope,
+              metadata: { report: "pending" },
+            },
+          },
         },
-      });
+        quizResultSchema,
+      );
+      signal.throwIfAborted();
+      await Promise.all(
+        owed.map((result) => enqueue(result.metadata.quiz, result.id)),
+      );
     },
     jobs: [
       firstPartyJobHandler({
@@ -187,7 +304,7 @@ export function quizReports(runtime: ServiceRuntime): FormPackageExtension {
         executionTimeoutMs: REPORT_TIMEOUT_MS,
         process: async ({ input, signal }) => {
           try {
-            return { written: await write(input.id, signal) };
+            return { report: await report(input.id, signal) };
           } catch {
             // A failure may quote what was answered: the queue's record of
             // it never does.

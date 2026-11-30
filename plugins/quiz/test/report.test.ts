@@ -4,7 +4,9 @@ import { CallbackProgressReporter } from "@brains/utils/progress";
 import {
   quizReportId,
   quizReportSchema,
+  quizResultAdapter,
   quizResultSchema,
+  quizResultTarget,
   type QuizReport,
 } from "../src";
 import { brandTest, quizBrain, take } from "./quiz-fixture";
@@ -63,6 +65,34 @@ async function reports(f: Fixture): Promise<QuizReport[]> {
   );
 }
 
+/** Where each result's report stands, as its result says. */
+async function owed(f: Fixture): Promise<Array<string | undefined>> {
+  const results = await f.h.getEntityService().listEntities(
+    {
+      entityType: "quiz-result",
+      options: { filter: { visibilityScope: "restricted" } },
+    },
+    quizResultSchema,
+  );
+  return results.map(
+    (result) =>
+      quizResultAdapter.parseContent(result.content).frontmatter.report,
+  );
+}
+
+/** The daily maintenance, as the brain runs it. */
+async function maintain(f: Fixture): Promise<void> {
+  await f.h
+    .getMockShell()
+    .getRecurringCheck("quiz:maintenance")
+    ?.run({ signal: new AbortController().signal });
+}
+
+/** The reports sent to takers, apart from the owner's alerts. */
+function mailed(f: Fixture): Fixture["sent"] {
+  return f.sent.filter((message) => message.recipient !== "owner@example.com");
+}
+
 describe("a quiz with a report", () => {
   it("writes each result's report by the quiz's own instructions, kept private beside the result", async () => {
     const f = await setup(reporting);
@@ -107,12 +137,120 @@ describe("a quiz with a report", () => {
               shown: "You look for what is next.",
             },
           ],
+          scores: [
+            {
+              part: "Identity",
+              outcomes: [
+                { result: "Seeking", points: 2 },
+                { result: "Play", points: 0 },
+              ],
+            },
+          ],
           answers: [{ question: "Who are you?", answer: "Seeking" }],
         },
       },
     ]);
     // Who took it is the owner's to know, never the model's.
     expect(JSON.stringify(asked)).not.toContain("ada@example.com");
+    await f.plugin.shutdown();
+  });
+
+  it("is emailed to a taker who left an address, once", async () => {
+    const f = await setup(reporting);
+    writer(f);
+    await take(f.plugin, "/brand-test", [
+      ["q1", "a"],
+      ["email", "ada@example.com"],
+    ]);
+    expect(await owed(f)).toEqual(["pending"]);
+    await work(f);
+    expect(await owed(f)).toEqual(["sent"]);
+    // The owner reads where it stands with the result, in the Inbox.
+    const [result] = await f.h.getEntityService().listEntities(
+      {
+        entityType: "quiz-result",
+        options: { filter: { visibilityScope: "restricted" } },
+      },
+      quizResultSchema,
+    );
+    if (!result) throw new Error("Missing result");
+    expect(quizResultTarget.inbox.detail(result)).toContain("Report: sent");
+    expect(
+      mailed(f).map(({ recipient, subject, text, html, sensitivity }) => ({
+        recipient,
+        subject,
+        text,
+        html,
+        sensitivity,
+      })),
+    ).toEqual([
+      {
+        recipient: "ada@example.com",
+        subject: "Brand test",
+        text: "## Diagnosis\n\nA curious brand.",
+        html: expect.stringMatching(
+          /^<!doctype html><html><body><h2[^>]*>Diagnosis<\/h2>\s*<p>A curious brand\.<\/p>\s*<\/body><\/html>$/,
+        ),
+        sensitivity: "secret",
+      },
+    ]);
+    // A job that runs again, and the next maintenance, send nothing more.
+    await work(f);
+    await maintain(f);
+    expect(await work(f)).toBe(1);
+    expect(mailed(f)).toHaveLength(1);
+    await f.plugin.shutdown();
+  });
+
+  it("is kept for the owner alone when its taker left no address", async () => {
+    const f = await setup(reporting);
+    writer(f);
+    await take(f.plugin, "/brand-test", [["q1", "a"]]);
+    await work(f);
+    expect(await owed(f)).toEqual(["written"]);
+    expect(mailed(f)).toEqual([]);
+    await f.plugin.shutdown();
+  });
+
+  it("is queued again by maintenance while it is owed", async () => {
+    const f = await setup(reporting);
+    writer(f, "  ");
+    await take(f.plugin, "/brand-test", [["q1", "a"]]);
+    await work(f).catch(() => undefined);
+    expect(await owed(f)).toEqual(["pending"]);
+    const queue = f.h.getMockShell().getJobQueueService();
+    const queued = spyOn(queue, "enqueue");
+    await maintain(f);
+    expect(
+      queued.mock.calls.map(([request]) => [request.type, request.data]),
+    ).toContainEqual([
+      "quiz:report",
+      { id: expect.stringMatching(/^brand-test:[a-f0-9]{64}$/) },
+    ]);
+    writer(f);
+    await work(f);
+    expect(await owed(f)).toEqual(["written"]);
+    expect(await reports(f)).toHaveLength(1);
+    await f.plugin.shutdown();
+  });
+
+  it("is kept, and marked failed, when its email is refused", async () => {
+    const f = await setup(reporting);
+    writer(f);
+    await take(f.plugin, "/brand-test", [
+      ["q1", "a"],
+      ["email", "ada@example.com"],
+    ]);
+    f.refuse("ada@example.com");
+    await work(f);
+    expect(await owed(f)).toEqual(["failed"]);
+    expect(await reports(f)).toHaveLength(1);
+    // Failed for good: maintenance does not queue it again.
+    const queued = spyOn(f.h.getMockShell().getJobQueueService(), "enqueue");
+    await maintain(f);
+    expect(
+      queued.mock.calls.filter(([request]) => request.type === "quiz:report"),
+    ).toEqual([]);
     await f.plugin.shutdown();
   });
 
@@ -168,8 +306,11 @@ describe("a quiz without a report", () => {
     const asked = writer(f);
     await take(f.plugin, "/brand-test", [["q1", "a"]]);
     expect(await work(f)).toBe(0);
+    await maintain(f);
+    expect(await work(f)).toBe(0);
     expect(asked).toEqual([]);
     expect(await reports(f)).toEqual([]);
+    expect(await owed(f)).toEqual([undefined]);
     await f.plugin.shutdown();
   });
 });

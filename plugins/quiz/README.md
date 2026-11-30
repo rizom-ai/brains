@@ -23,8 +23,13 @@ to its quiz never changes it:
 - `answers`: each answered question as the taker saw it (`field`, `label`, and
   the text given or the words of the options chosen);
 - `name` and `email` when the quiz asks for them and the taker gave them;
+- `scores`: what every outcome scored in each dimension, behind the results,
+  under the titles the taker would have seen; a result written before scores
+  were kept has none;
 - `status` (`new` or `handled`) and `notification` (`pending`, `sent`,
-  `failed`, or `none` for a quiz that sends no alert).
+  `failed`, or `none` for a quiz that sends no alert);
+- `report`, for a quiz that asks for one: `pending`, `written`, `sent` or
+  `failed`.
 
 Results are filed under their quiz (`<quiz>:<key>`), so Studio lists them by
 quiz. A result is a to-do in the "Quiz results" Inbox source only when its taker
@@ -48,26 +53,33 @@ report:
 `instructions` is the owner's method for that quiz's report, in their own
 words: what it covers, how each result is read, and its tone.
 
-- A result of such a quiz is stored → a `quiz:report` job is queued with the
-  result's id, never its content → the job writes a `quiz-report` from the
-  result and the instructions.
+- A result of such a quiz is stored with `report: pending` → a `quiz:report`
+  job is queued with the result's id, never its content → the job writes a
+  `quiz-report` from the result and the instructions.
+- The taker left an email → the report is emailed to them, as text and as
+  HTML, under the quiz's title → the result says `report: sent`. The mail
+  refuses it, or the brain has no notifications → `failed`, and the report is
+  kept. No email → `written`.
 - The model is given the quiz's title, the language it was taken in, each
-  result as shown with its outcome's text, and each question with its answer.
-  It is never given the taker's name or email.
+  result as shown with its outcome's text, what every outcome scored, and
+  each question with its answer. It is never given the taker's name or email.
 - The report is filed under its quiz as `<result id>-report`, restricted, and
   never embedded, indexed or used as a projection source. Its header names
   its `quiz`, `quizTitle`, `result`, `language` and `writtenAt`; its body is
   the report, the owner's to edit in Studio.
-- A report is written once: a job that runs again, a result its owner
-  deleted, and a quiz that no longer asks for one all write nothing.
-- A failed job is retried, and fails without quoting what was answered. The
-  result and the owner's alert do not depend on it.
+- Only an owed report is worked on: a job that runs again writes and sends
+  nothing twice, and a result its owner deleted is left alone.
+- A failed job is retried, and fails without quoting what was answered. What
+  is still `pending` is queued again at start and by the daily maintenance.
+  The result and the owner's alert do not depend on it.
+- The result's Inbox detail says where its report stands.
 
 How every report is written, whatever its quiz, is the prompt `quiz:report`,
 editable under Prompts.
 
-A quiz with a report sends each result's answers to the brain's AI provider.
-A quiz without one never does.
+A quiz with a report sends each result's answers to the brain's AI provider,
+and mails what the model wrote to the taker without the owner reading it
+first. A quiz without one does neither.
 
 ## Validation
 

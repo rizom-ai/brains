@@ -74,6 +74,7 @@ describe("contact requests as a form's target", () => {
       receivedAt: Date.parse("2026-11-07T10:00:00.000Z"),
       notify: true,
       results: [],
+      scores: [],
     });
     const entity = contactRequestTarget.schema.parse({
       id: "work-1",

@@ -85,6 +85,7 @@ describe("a quiz result", () => {
       receivedAt,
       notify: true,
       results: [{ dimension: "identity", outcome: "seeking" }],
+      scores: [{ dimension: "identity", outcome: "seeking", points: 2 }],
       language: "zh-TW",
     });
     const { frontmatter } = quizResultAdapter.parseContent(record.content);
@@ -105,6 +106,8 @@ describe("a quiz result", () => {
           outcomeTitle: "探索",
         },
       ],
+      // What each outcome scored, under the titles the taker saw.
+      scores: [{ title: "認同", outcomes: [{ title: "探索", points: 2 }] }],
       answers: [
         { field: "q1", label: "你是誰？", value: "探索" },
         // Its options are not translated: the taker saw them as written.
@@ -153,6 +156,7 @@ describe("a quiz result", () => {
       receivedAt,
       notify: false,
       results: [{ dimension: "identity", outcome: "play" }],
+      scores: [],
     });
     const { frontmatter } = quizResultAdapter.parseContent(record.content);
     expect(frontmatter).not.toHaveProperty("email");
@@ -175,6 +179,7 @@ describe("a quiz result", () => {
         receivedAt,
         notify: false,
         results: [],
+        scores: [],
       }),
     ).toBe(true);
     expect(
@@ -184,6 +189,7 @@ describe("a quiz result", () => {
         receivedAt,
         notify: false,
         results: [],
+        scores: [],
       }),
     ).toBe(false);
   });

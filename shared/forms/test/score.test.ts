@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { formDefinitionSchema, scoreAnswers } from "../src";
+import { formDefinitionSchema, scoreAnswers, tallyAnswers } from "../src";
 
 const outcomes = [
   { id: "seeking", title: "Seeking", body: "You look for what is next." },
@@ -53,6 +53,22 @@ const quiz = formDefinitionSchema.parse({
       { id: "audience", title: "Audience", outcomes },
     ],
   },
+});
+
+describe("a scored form's tallies", () => {
+  it("say what every outcome scored, in the form's order, zeros included", () => {
+    expect(tallyAnswers(quiz, { q1: "a", q2: ["a", "b", "c"] })).toEqual([
+      { dimension: "identity", outcome: "seeking", points: 2 },
+      { dimension: "identity", outcome: "play", points: 1 },
+      { dimension: "identity", outcome: "care", points: 1 },
+      { dimension: "expression", outcome: "seeking", points: 0 },
+      { dimension: "expression", outcome: "play", points: 0 },
+      { dimension: "expression", outcome: "care", points: 0 },
+      { dimension: "audience", outcome: "seeking", points: 0 },
+      { dimension: "audience", outcome: "play", points: 0 },
+      { dimension: "audience", outcome: "care", points: 1 },
+    ]);
+  });
 });
 
 describe("a scored form", () => {
