@@ -115,13 +115,12 @@ afterEach(async () => {
 });
 
 describe("System Properties disclosure", () => {
-  it("names the source textbox and keeps it keyboard-focusable in single-pane mode", async () => {
+  it("names the writing and the Markdown, and keeps both keyboard-focusable", async () => {
     await act(async () =>
       root.render(
         <BodyEditor
           value="Unchanged source"
-          mode="source"
-          singlePane
+          mode="markdown"
           onChange={() => {}}
           onModeChange={() => {}}
         />,
@@ -130,9 +129,23 @@ describe("System Properties disclosure", () => {
     const source = document.querySelector('.cm-content[role="textbox"]');
     expect(source?.getAttribute("aria-label")).toBe("Markdown source");
     expect(source?.getAttribute("tabindex")).toBe("0");
+    const toggle = document.querySelector("[data-markdown-toggle]");
+    expect(toggle?.getAttribute("aria-pressed")).toBe("true");
+    await act(async () =>
+      root.render(
+        <BodyEditor
+          value="Unchanged source"
+          mode="write"
+          onChange={() => {}}
+          onModeChange={() => {}}
+        />,
+      ),
+    );
     expect(
-      document.querySelectorAll('[aria-label="Editor body view"] [role="tab"]'),
-    ).toHaveLength(2);
+      document
+        .querySelector('.cm-content[role="textbox"]')
+        ?.getAttribute("aria-label"),
+    ).toBe("Writing");
   });
 
   function renderProperties(reveal: boolean): void {
@@ -235,8 +248,7 @@ describe("System grouped field editing", () => {
         </button>
         <BodyEditor
           value="# Existing guidance"
-          mode={preview ? "preview" : "source"}
-          singlePane
+          mode={preview ? "markdown" : "write"}
           onChange={() => {}}
           onModeChange={() => {}}
         />
@@ -531,8 +543,10 @@ describe("Studio App transport", () => {
     // A new entry starts where it is written, says it does not exist yet, and
     // says why it cannot be created before it has a file name.
     expect(
-      document.querySelector('[role="tab"][aria-selected="true"]')?.textContent,
-    ).toBe("Source");
+      document
+        .querySelector("[data-body-mode]")
+        ?.getAttribute("data-body-mode"),
+    ).toBe("write");
     expect(document.body.textContent).toContain("Not created yet");
     expect(document.body.textContent).not.toContain("Unsaved changes");
     expect(document.body.textContent).toContain(
@@ -780,7 +794,7 @@ describe("Studio App transport", () => {
     expect(requests.some((entry) => entry.includes("/entities?"))).toBe(false);
   });
 
-  it("opens an entry ready to write in, with Preview beside it", async () => {
+  it("opens an entry on the writing, its Markdown one quiet step away", async () => {
     const entity = {
       id: "field-notes",
       entityType: "post",
@@ -847,12 +861,17 @@ describe("Studio App transport", () => {
         </QueryClientProvider>,
       ),
     );
-    await waitFor(
-      () => document.querySelector('[role="tab"][aria-selected]') !== null,
-    );
+    await waitFor(() => document.querySelector("[data-body-mode]") !== null);
     expect(
-      document.querySelector('[role="tab"][aria-selected="true"]')?.textContent,
-    ).toBe("Source");
+      document
+        .querySelector("[data-body-mode]")
+        ?.getAttribute("data-body-mode"),
+    ).toBe("write");
+    expect(
+      document
+        .querySelector("[data-markdown-toggle]")
+        ?.getAttribute("aria-pressed"),
+    ).toBe("false");
     // ? lists the editor's keyboard shortcuts; typed into a field, it is text.
     const press = async (target: EventTarget): Promise<void> => {
       await act(async () => {

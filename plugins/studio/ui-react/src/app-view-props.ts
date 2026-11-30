@@ -31,7 +31,8 @@ import type {
 import type { StudioCollectionQuery } from "../../src/collection-query";
 import type { RefineNotice, RefineOutcome } from "./refine";
 
-export type MobileEditorPane = "details" | "write" | "preview";
+/** On a phone: the writing, or Details pulled up over it. */
+export type MobileEditorPane = "details" | "write";
 
 export interface StudioAppViewProps {
   groupings?: GroupingNavigation | undefined;

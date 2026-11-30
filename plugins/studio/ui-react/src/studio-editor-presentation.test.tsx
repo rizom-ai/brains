@@ -123,7 +123,8 @@ for (const width of [1440, 768, 390])
             value={
               "# Exact heading\n\nLiteral *emphasis* and `code`.\n\n```ts\nconst first = 1;\nconst second = 2;\n```"
             }
-            mode="preview"
+            mode="write"
+            readOnly
             onChange={() => {}}
             onModeChange={() => {}}
           />

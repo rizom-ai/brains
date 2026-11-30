@@ -626,14 +626,12 @@ async function checkStudioEditorLayout(
       properties.width < contentWidth - insets - 2
     )
       throw new Error("System Properties must use the available editor width");
-    if (
-      (await elementDisplay(page, '[aria-label="Editor body view"]')) === "none"
-    )
-      throw new Error("Stacked body modes must remain available on phones");
+    if ((await elementDisplay(page, "[data-markdown-toggle]")) === "none")
+      throw new Error("The Markdown toggle must remain available on phones");
   } else {
-    // Source and Preview are the body's own tabs at every width; on a phone
+    // The Markdown toggle is at the body's head at every width; on a phone
     // the bottom bar pulls Details up over the writing.
-    const modes = await elementDisplay(page, '[aria-label="Editor body view"]');
+    const modes = await elementDisplay(page, "[data-markdown-toggle]");
     const details = await elementDisplay(page, ".studio-details-toggle");
     if (
       modes === "none" ||

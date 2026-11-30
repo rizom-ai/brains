@@ -3,7 +3,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { studioCollectionPath, studioEntityPath } from "../../src/studio-paths";
 import type { StudioCollectionQuery } from "../../src/collection-query";
 import { type MobileEditorPane, mobileEditorEntry } from "./app-view";
-import type { BodyMode } from "./body-editor";
 import { createEditorDocument } from "./editor-document";
 import {
   consumeStudioCreatePrefill,
@@ -47,7 +46,6 @@ export interface EntityOpenerInput {
   preferredMobilePane: RefObject<MobileEditorPane | null>;
   dispatchEditor: Dispatch<EditorWorkflowAction>;
   setMobilePane: Dispatch<SetStateAction<MobileEditorPane>>;
-  setBodyMode: Dispatch<SetStateAction<BodyMode>>;
   setFieldAssistState: Dispatch<SetStateAction<FieldAssistState>>;
 }
 
@@ -100,7 +98,6 @@ export function useEntityOpener(input: EntityOpenerInput): EntityOpener {
     preferredMobilePane,
     dispatchEditor,
     setMobilePane,
-    setBodyMode,
     setFieldAssistState,
   } = input;
   // Primitives, so a refetched type list that changed nothing else does not
@@ -147,15 +144,8 @@ export function useEntityOpener(input: EntityOpenerInput): EntityOpener {
         const nextPane = mobileEditorEntry(
           loadedSchema,
           preferredMobilePane.current,
-          createMode && routeEntityId === null,
         );
         setMobilePane(nextPane);
-        if (
-          window.matchMedia("(max-width: 640px)").matches &&
-          nextPane !== "details"
-        ) {
-          setBodyMode(nextPane === "write" ? "source" : "preview");
-        }
         if (createMode && routeEntityId === null) {
           if (!canCreateType) {
             setLoadError(`Creating ${entityType} is not allowed.`);

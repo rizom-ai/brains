@@ -11,7 +11,13 @@ import {
 } from "react";
 import { usePublishPhoneBar } from "./phone-bar";
 import type { StudioAppViewProps } from "./app-view-props";
-import { BodyEditor } from "./body-editor";
+import {
+  BodyEditor,
+  MARKDOWN_TOGGLE_LABEL,
+  type BodyMode,
+} from "./body-editor";
+import { writePreferredBodyMode } from "./studio-body-view";
+import { useStudioApi } from "./studio-api-context";
 import {
   STUDIO_SAVE_REASON_ID,
   editorSaveBlockReason,
@@ -184,12 +190,30 @@ export function StudioEditorPane(
           : "Save changes"}
     </Button>
   );
+  const api = useStudioApi();
+  const changeBodyMode = (nextMode: BodyMode): void => {
+    setBodyMode(nextMode);
+    writePreferredBodyMode(nextMode);
+  };
+  const canDelete =
+    mode.kind === "edit" && !entitySchema.isSingleton && props.model.canDelete;
   const documentMenu =
-    mode.kind === "edit" &&
-    !entitySchema.isSingleton &&
-    props.model.canDelete ? (
+    canDelete || entitySchema.hasBody ? (
       <StudioDocumentMenu
-        onDelete={() => dispatchEditor({ type: "deleteRequested" })}
+        view={
+          entitySchema.hasBody
+            ? {
+                label: MARKDOWN_TOGGLE_LABEL[bodyMode],
+                onToggle: (): void =>
+                  changeBodyMode(bodyMode === "write" ? "markdown" : "write"),
+              }
+            : undefined
+        }
+        onDelete={
+          canDelete
+            ? (): void => dispatchEditor({ type: "deleteRequested" })
+            : undefined
+        }
       />
     ) : null;
   // On a phone the top bar leads back to the collection and holds Save; a
@@ -400,9 +424,7 @@ export function StudioEditorPane(
               hidden={inspecting && inspectorHidden}
               // On a phone, Details is a sheet pulled up over the writing.
               sheet={presentation === "split" && mobilePane === "details"}
-              onCloseSheet={() =>
-                setMobilePane(bodyMode === "source" ? "write" : "preview")
-              }
+              onCloseSheet={() => setMobilePane("write")}
               summaryDescription={
                 systemDesign
                   ? entitySchema.fields
@@ -492,18 +514,12 @@ export function StudioEditorPane(
                 <BodyEditor
                   value={body}
                   mode={bodyMode}
-                  singlePane={presentation !== "split"}
                   onChange={(nextBody) =>
                     dispatchEditor({ type: "bodyChanged", body: nextBody })
                   }
-                  onModeChange={(nextMode) => {
-                    setBodyMode(nextMode);
-                    // A phone opens the next entry the way this one was read.
-                    if (presentation === "split" && nextMode !== "split")
-                      setMobilePane(
-                        nextMode === "source" ? "write" : "preview",
-                      );
-                  }}
+                  onModeChange={changeBodyMode}
+                  // Images in the writing show their own bytes, as the page does.
+                  loadImage={(id, signal) => api.fetchImagePreview(id, signal)}
                   readOnly={!canEdit}
                   documentTitle={titleField ? titleValue : editorHead.title}
                   onSelectionChange={props.ask?.setSelection}

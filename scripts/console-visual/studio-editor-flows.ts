@@ -10,7 +10,6 @@ import {
 } from "./capture";
 import type { FixtureServerState } from "./fixture-routes";
 import {
-  activateWorkspaceTab,
   blurLabel,
   clickSelector,
   clickText,
@@ -26,36 +25,18 @@ import {
   waitForText,
   waitForVisualStability,
 } from "./page";
-import { entity } from "./studio-fixtures";
 import { verifyNativeDateFits } from "./studio-checks";
 
 const studioSaveSelector = ".studio-editor-head-save";
 
-/** Phone System editors switch body modes without hiding Properties. */
+/** Phone System editors show their Markdown and back without hiding Properties. */
 export async function exerciseSystemBodyModes(
   page: Bun.WebView,
 ): Promise<void> {
-  for (const label of ["Preview", "Source"]) {
-    await evaluatePage(page, () => {
-      document
-        .querySelector('[aria-label="Editor body view"]')
-        ?.scrollIntoView({ block: "center" });
-    });
-    await activateWorkspaceTab(page, label);
-    await waitForPage(`inline ${label} mode`, () =>
-      evaluatePageWith(
-        page,
-        (expected) => {
-          const selected = document.querySelector(
-            '[aria-label="Editor body view"] [aria-selected="true"]',
-          );
-          return selected?.textContent.trim() === expected;
-        },
-        label,
-      ),
-    );
+  for (const mode of ["markdown", "write"] as const) {
+    await showBodyMode(page, mode);
     if (!(await elementBounds(page, "[data-studio-properties]")))
-      throw new Error("Body mode changes must not hide System Properties");
+      throw new Error("Body view changes must not hide System Properties");
   }
   await evaluatePage(page, () => {
     const content = document.querySelector<HTMLElement>(
@@ -73,7 +54,7 @@ export async function exerciseStudioDelete({
   page,
 }: VisualCase): Promise<void> {
   await pointerDownSelector(page, 'button[aria-label="More document actions"]');
-  await clickSelector(page, '[role="menuitem"]');
+  await clickText(page, '[role="menuitem"]', "Delete entry");
   await waitForSelector(page, ".delete-modal");
 }
 
@@ -113,59 +94,18 @@ export async function exerciseStudioEditor({
   climate,
 }: VisualCase): Promise<void> {
   if (viewport.width > 900) await verifyEditorFocus(page);
-  // An entry opens in Source; the code and table checks read its Preview.
-  if (viewport.width > 640) {
-    // Radix tabs activate on mousedown, as a person's press does.
-    await evaluatePage(page, () => {
-      Array.from(
-        document.querySelectorAll(
-          '[aria-label="Editor body view"] [role="tab"]',
-        ),
-      )
-        .find((tab) => tab.textContent.trim() === "Preview")
-        ?.dispatchEvent(
-          new MouseEvent("mousedown", { bubbles: true, button: 0 }),
-        );
-    });
-    await waitForSelector(page, "[data-studio-preview]");
-  }
-  if (viewport.width <= 640) {
-    await choosePhoneBodyTab(page, "Preview", "preview");
-  }
-  await runPageChecks(page, [
-    codeTokensHighlighted,
-    codeTokensContrast,
-    interceptCodeCopies,
-  ]);
-  await clickSelector(page, '[data-streamdown="code-block-copy-button"]');
-  await waitForPage("code copied without line numbers or token markup", () =>
-    evaluatePageWith(
-      page,
-      (expected) => document.documentElement.dataset["copiedCode"] === expected,
-      entity.body.split("```ts\n")[1]?.split("\n```")[0] ?? "",
-    ),
-  );
-  await waitForPage("copy action restored", () =>
-    evaluatePage(
-      page,
-      () =>
-        document.querySelector('[data-streamdown="code-block-copy-button"]')
-          ?.innerHTML === document.documentElement.dataset["copyIcon"],
-    ),
-  );
-  await verifyMarkdownKeyboardScrolling(page);
+  // An entry opens on the writing, drawn as it reads.
+  await verifyLivePreview(page);
   await waitForVisualStability(page);
   await evaluatePage(page, () => {
-    document
-      .querySelectorAll<HTMLElement>(
-        '[data-streamdown="code-block-body"], [data-streamdown="table-wrapper"]',
-      )
-      .forEach((region) => {
-        region.scrollLeft = 0;
-        region.blur();
-      });
-    const preview = document.querySelector("[data-studio-preview]");
-    if (preview) preview.scrollTop = 0;
+    const content = document.querySelector<HTMLElement>(
+      "[data-studio-editor-content], .cm-scroller",
+    );
+    if (content) content.scrollTop = 0;
+    (document.activeElement as HTMLElement | null)?.blur();
+    // The editor pins its frame; nothing above it should stay scrolled.
+    window.scrollTo(0, 0);
+    document.scrollingElement?.scrollTo(0, 0);
   });
   await saveArtifactScreenshot(
     page,
@@ -193,27 +133,36 @@ export async function exerciseStudioEditor({
 
 // Page checks: serialized into the page, so each is self-contained.
 
-function codeTokensHighlighted(): void {
-  const keyword = document.querySelector<HTMLElement>(
-    '[data-code-token="keyword"]',
-  );
-  const plain = document.querySelector<HTMLElement>(
-    '[data-code-token="plain"]',
-  );
+function liveWritingDrawn(): void {
+  const writing = document.querySelector('.cm-content[aria-label="Writing"]');
+  if (!writing) throw new Error("The editor must open on the writing");
+  const text = writing.textContent;
+  if (text.includes("](https") || text.includes("## Responsive"))
+    throw new Error("Live preview left Markdown marks in the writing");
+  if (document.querySelectorAll(".cm-live-bullet").length < 3)
+    throw new Error("Live preview must draw bullets");
+  if (!document.querySelector(".cm-live-quote"))
+    throw new Error("Live preview must draw the quote");
+  if (document.querySelector(".cm-live-link")?.textContent !== "field notes")
+    throw new Error("Live preview must draw the link as its words");
+  const table = document.querySelector(".cm-live-table th");
+  if (table?.textContent !== "Surface")
+    throw new Error("Live preview must draw the table");
+  const code = [...document.querySelectorAll(".cm-live-code span")];
+  const line = document.querySelector(".cm-live-code");
   if (
-    !keyword ||
-    !plain ||
-    getComputedStyle(keyword).color === getComputedStyle(plain).color
+    !line ||
+    !code.some(
+      (span) => getComputedStyle(span).color !== getComputedStyle(line).color,
+    )
   )
-    throw new Error("Code tokens lost theme-aware highlighting");
+    throw new Error("Code in the writing lost its highlighting");
 }
 
-function codeTokensContrast(): void {
+function liveCodeContrast(): void {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 1;
-  const context = canvas.getContext("2d", {
-    willReadFrequently: true,
-  });
+  const context = canvas.getContext("2d", { willReadFrequently: true });
   if (!context) throw new Error("Cannot measure syntax contrast");
   const luminance = (pixel: Uint8ClampedArray): number => {
     const linear = (index: number): number => {
@@ -225,8 +174,9 @@ function codeTokensContrast(): void {
     return 0.2126 * linear(0) + 0.7152 * linear(1) + 0.0722 * linear(2);
   };
   for (const token of document.querySelectorAll<HTMLElement>(
-    "[data-code-token]",
+    ".cm-live-code span",
   )) {
+    if (!token.textContent.trim()) continue;
     const ancestors: Element[] = [];
     for (let node: Element | null = token; node; node = node.parentElement)
       ancestors.unshift(node);
@@ -247,62 +197,51 @@ function codeTokensContrast(): void {
         (Math.min(background, foreground) + 0.05) <
       4.5
     )
-      throw new Error(
-        `Insufficient ${token.dataset["codeToken"]} syntax contrast`,
-      );
+      throw new Error(`Insufficient code contrast for "${token.textContent}"`);
   }
 }
 
-/** Records clipboard writes and the copy icon, to verify the copy action. */
-function interceptCodeCopies(): void {
-  Object.defineProperty(navigator, "clipboard", {
-    configurable: true,
-    value: {
-      writeText: async (text: string): Promise<void> => {
-        document.documentElement.dataset["copiedCode"] = text;
-      },
-    },
+/**
+ * The writing reads as the page will: its marks drawn away off the cursor's
+ * line, its code in color, its table drawn; ⌘/ shows the Markdown and back.
+ */
+async function verifyLivePreview(page: Bun.WebView): Promise<void> {
+  await showBodyMode(page, "write");
+  await waitForSelector(page, ".cm-live-table");
+  await runPageChecks(page, [liveWritingDrawn, liveCodeContrast]);
+  await evaluatePage(page, () => {
+    document
+      .querySelector<HTMLElement>('.cm-content[aria-label="Writing"]')
+      ?.focus();
   });
-  const copy = document.querySelector(
-    '[data-streamdown="code-block-copy-button"]',
-  );
-  if (copy) document.documentElement.dataset["copyIcon"] = copy.innerHTML;
-}
-
-async function verifyMarkdownKeyboardScrolling(
-  page: Bun.WebView,
-): Promise<void> {
-  for (const slot of ["code-block-body", "table-wrapper"]) {
-    const overflowing = await evaluatePageWith(
-      page,
-      (name) => {
-        const region = document.querySelector<HTMLElement>(
-          `[data-streamdown="${name}"]`,
-        );
-        if (region?.tabIndex !== 0 || !region.getAttribute("aria-label"))
-          throw new Error("Markdown overflow is not keyboard accessible");
-        region.focus();
-        return region.scrollWidth > region.clientWidth;
-      },
-      slot,
+  await pressKey(page, {
+    key: "/",
+    code: "Slash",
+    windowsVirtualKeyCode: 191,
+    modifiers: 2,
+  });
+  await waitForSelector(page, '[data-body-mode="markdown"]');
+  await evaluatePage(page, () => {
+    const source = document.querySelector(
+      '.cm-content[aria-label="Markdown source"]',
     );
-    if (overflowing) {
-      await pressKey(page, {
-        key: "ArrowRight",
-        code: "ArrowRight",
-        windowsVirtualKeyCode: 39,
-      });
-      await waitForPage("markdown keyboard scrolling", () =>
-        evaluatePageWith(
-          page,
-          (name) =>
-            (document.querySelector(`[data-streamdown="${name}"]`)
-              ?.scrollLeft ?? 0) > 0,
-          slot,
-        ),
-      );
-    }
-  }
+    if (!source?.textContent.includes("```ts"))
+      throw new Error("The Markdown view must show the plain Markdown");
+  });
+  await showBodyMode(page, "write");
+  // Pressing the table opens its Markdown where it is.
+  await pointerDownSelector(page, ".cm-live-table");
+  await waitForPage("the table opens as Markdown", () =>
+    evaluatePage(page, () => document.querySelector(".cm-live-table") === null),
+  );
+  // Back to the top: the table is drawn again once the cursor leaves it.
+  await pressKey(page, {
+    key: "Home",
+    code: "Home",
+    windowsVirtualKeyCode: 36,
+    modifiers: 2,
+  });
+  await waitForSelector(page, ".cm-live-table");
 }
 
 /**
@@ -358,9 +297,7 @@ export async function exerciseStudioInvalid({
   viewport,
 }: VisualCase): Promise<void> {
   await fillLabel(page, "Title", "Notes from the rhizome!!");
-  if (viewport.width <= 640) {
-    await choosePhoneBodyTab(page, "Source", "write");
-  }
+  if (viewport.width <= 640) await showPhoneWriting(page);
   await clickSelector(page, studioSaveSelector);
   await waitForSelector(page, '[aria-invalid="true"]');
   await evaluatePage(page, () => {
@@ -384,7 +321,7 @@ export async function exerciseStudioInvalid({
   });
   await fillLabel(page, "Title", "");
   if (viewport.width <= 640) {
-    await choosePhoneBodyTab(page, "Preview", "preview");
+    await showPhoneWriting(page);
     await clickSelector(page, studioSaveSelector);
     // The title is the heading, in view on every pane: validation focuses it
     // where it is instead of switching to Properties.
@@ -395,7 +332,7 @@ export async function exerciseStudioInvalid({
           document.activeElement instanceof HTMLTextAreaElement &&
           document.activeElement.name === "title" &&
           !document.activeElement.validity.valid &&
-          document.querySelector('[data-mobile-pane="preview"]') !== null,
+          document.querySelector('[data-mobile-pane="write"]') !== null,
       ),
     );
   }
@@ -520,7 +457,6 @@ export async function captureSystemBody({
       .querySelector("[data-studio-editor-content] > section > header")
       ?.scrollIntoView({ block: "start" }),
   );
-  await activateWorkspaceTab(page, "Source");
   await settleVisualCapture(page);
   const bodyName = `${surface}-body-${viewport.width}x${viewport.height}-${climate}`;
   await auditStudioAccessibility(page, bodyName);
@@ -550,14 +486,8 @@ export async function verifySystemSavePayload(
     throw Error("Nested validation must focus its field");
   const summary = "A revised voice, kept only in this fixture.";
   await fillLabel(page, "Summary", summary);
-  for (const label of ["Preview", "Source"]) {
-    await evaluatePage(page, () =>
-      document
-        .querySelector('[aria-label="Editor body view"]')
-        ?.scrollIntoView({ block: "center" }),
-    );
-    await activateWorkspaceTab(page, label);
-  }
+  for (const mode of ["markdown", "write"] as const)
+    await showBodyMode(page, mode);
   await clickSelector(page, studioSaveSelector);
   const expected = {
     ...original.frontmatter,
@@ -614,28 +544,31 @@ export async function exerciseStudioPalette({
   await waitForText(page, "Home");
 }
 
-/** A phone reads the body as Source or Preview by the body's own tabs. */
-async function choosePhoneBodyTab(
+/** The writing, or its Markdown, by the quiet toggle at the body's head. */
+async function showBodyMode(
   page: Bun.WebView,
-  label: "Source" | "Preview",
-  pane: "write" | "preview",
+  mode: "write" | "markdown",
 ): Promise<void> {
   await evaluatePageWith(
     page,
-    (name) => {
-      Array.from(
-        document.querySelectorAll(
-          '[aria-label="Editor body view"] [role="tab"]',
-        ),
-      )
-        .find((tab) => tab.textContent.trim() === name)
-        ?.dispatchEvent(
-          new MouseEvent("mousedown", { bubbles: true, button: 0 }),
-        );
+    (wanted) => {
+      const body = document.querySelector("[data-body-mode]");
+      body?.scrollIntoView({ block: "nearest" });
+      if (body?.getAttribute("data-body-mode") !== wanted)
+        document.querySelector<HTMLElement>("[data-markdown-toggle]")?.click();
     },
-    label,
+    mode,
   );
-  await waitForSelector(page, `[data-mobile-pane="${pane}"]`);
+  await waitForSelector(page, `[data-body-mode="${mode}"]`);
+}
+
+/** A phone shows the writing: Details, if pulled up, goes back down. */
+async function showPhoneWriting(page: Bun.WebView): Promise<void> {
+  await evaluatePage(page, () => {
+    if (document.querySelector('[data-mobile-pane="details"]'))
+      document.querySelector<HTMLElement>(".studio-details-toggle")?.click();
+  });
+  await waitForSelector(page, '[data-mobile-pane="write"]');
 }
 
 /** A phone pulls Details up over the writing from the bottom bar. */
