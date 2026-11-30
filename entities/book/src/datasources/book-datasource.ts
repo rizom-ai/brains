@@ -286,28 +286,39 @@ async function sectionPage(
 export async function fetchBookData(
   query: unknown,
   reads: BookReads,
+  /** Whether a book's EPUB is kept, so its page may offer it. */
+  hasEpub: (bookId: string) => Promise<boolean> = async () => false,
 ): Promise<unknown> {
   const params = bookQuerySchema.parse(query);
   const id = params.query?.id;
   if (!id) return { books: await listBooks(reads, params.query) };
   if (params.entityType === "book-section") return sectionPage(id, reads);
   const book = await readBook(id, reads);
-  const [first, score] = await Promise.all([
+  const [first, score, epub] = await Promise.all([
     findSection(book.id, 1, reads),
     scoreOf(book.id, new Set(book.frontmatter.continuations), reads),
+    hasEpub(book.id),
   ]);
   const page: BookDetailPage = {
     book: fieldsOf(book),
     first: linkTo(first),
     score,
+    epub,
   };
   return page;
 }
 
-/** The book source as the brain registers it: `book:entities`. */
-export const bookDataSource: ServiceDataSourceDeclaration = {
-  id: "entities",
-  name: "Book Entity DataSource",
-  description: "Fetches books and their sections for reading",
-  fetch: (query, { corpus }) => fetchBookData(query, corpus),
-};
+/**
+ * The book source as the brain registers it: `book:entities`. A book's page
+ * offers its EPUB only when the build has one to carry.
+ */
+export function bookDataSource(
+  hasEpub: (bookId: string) => Promise<boolean>,
+): ServiceDataSourceDeclaration {
+  return {
+    id: "entities",
+    name: "Book Entity DataSource",
+    description: "Fetches books and their sections for reading",
+    fetch: (query, { corpus }) => fetchBookData(query, corpus, hasEpub),
+  };
+}

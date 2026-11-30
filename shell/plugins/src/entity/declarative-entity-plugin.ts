@@ -180,7 +180,11 @@ function mediaEntityReads(
     request: MediaEntityRequest,
     schema?: EntitySchema<T>,
   ): Promise<BaseEntity | T | null> {
-    const read = { entityType: request.entityType, id: request.id };
+    const read = {
+      entityType: request.entityType,
+      id: request.id,
+      ...definedFields({ source: request.source }),
+    };
     return schema
       ? entityService.getEntity(read, schema)
       : entityService.getEntity(read);
@@ -196,7 +200,16 @@ function mediaEntityReads(
   ): Promise<BaseEntity[] | T[]> {
     const read = {
       entityType: request.entityType,
-      options: definedFields({ limit: request.options?.limit }),
+      options: definedFields({
+        limit: request.options?.limit,
+        source: request.options?.source,
+        sortFields: request.options?.sortFields?.map(
+          ({ field, direction }) => ({ field, direction }),
+        ),
+        filter: request.options?.metadataPrefix && {
+          metadataPrefix: { ...request.options.metadataPrefix },
+        },
+      }),
     };
     return schema
       ? entityService.listEntities(read, schema)

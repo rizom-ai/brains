@@ -13,7 +13,8 @@ export type PublishMediaData =
   | {
       type: "document";
       data: Uint8Array;
-      mimeType: "application/pdf";
+      /** The provider names what it made: a PDF, or an EPUB. */
+      mimeType: "application/pdf" | "application/epub+zip";
       filename: string;
     }
   | {

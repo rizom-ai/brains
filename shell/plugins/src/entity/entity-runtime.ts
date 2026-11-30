@@ -305,6 +305,12 @@ export interface EntityRuntimeAttachments {
     readonly sourceEntityId: string;
     readonly attachmentType: string;
   }): Promise<PublishMediaData | undefined>;
+  /** The key the provider names for what its attachment depends on, if any. */
+  key(request: {
+    readonly sourceEntityType: string;
+    readonly sourceEntityId: string;
+    readonly attachmentType: string;
+  }): Promise<string | undefined>;
 }
 
 /** The reads an untyped view reads through. */
@@ -665,6 +671,7 @@ function unavailableJob(where: string): ContractJobRuntimeBinding {
     }),
     attachments: Object.freeze({
       resolve: unavailable("attachments", where),
+      key: unavailable("attachments", where),
     }),
     uploads: Object.freeze({
       read: unavailable("uploads", where),

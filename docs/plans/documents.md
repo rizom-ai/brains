@@ -4,7 +4,7 @@ Last updated: 2026-11-29
 
 ## Status
 
-Phases 1 to 3, the Documents page, declared origin and EPUB documents, are built; phases 4–6 are proposed. Documents get the treatment images got in Studio, the brain keeps the EPUBs it makes, and it reads the documents people upload. Six phases, each shippable alone.
+Phases 1 to 4, the Documents page, declared origin, EPUB documents and a book's kept EPUB, are built; phases 5 and 6 are proposed. Documents get the treatment images got in Studio, the brain keeps the EPUBs it makes, and it reads the documents people upload. Six phases, each shippable alone.
 
 ## Why
 
@@ -62,11 +62,15 @@ Flow: `.epub` saved → not a zip or no `mimetype` entry → refused with the re
 
 ### 4. A book's EPUB is kept
 
-- Rendering moves from the site build to a job: when a public book or one of its sections changes, `document:generate` renders its EPUB as a `rendered` document. The job is keyed by the hashes of the book and its sections, so a section edit renders again and an unchanged book does not. An attachment provider names the media type of what it returns, and the job counts pages or sections by that type.
-- The site build copies the stored EPUB to the book's path instead of rendering its own.
-- The document follows its book's visibility: a book made private takes its EPUB off the site at the next build and narrows the document.
+- **The book makes its EPUB; the build only carries it.** The book declares its EPUB as an attachment and watches its own changes, as topics and images watch theirs. A change to a public book or one of its sections asks `document:generate` for the EPUB; the queue skips an ask behind a pending one.
+- **The job decides whether anything changed.** An attachment provider may name what its output depends on (`key`); the book's names the hashes of the book and its sections. An unchanged key reuses the document; a changed one renders again over the same document, `<book>-epub`.
+- **A provider names the media type of what it returns,** and the job counts pages or sections by the bytes.
+- **The site build copies the kept EPUB to the book's path and renders nothing.** A book whose EPUB is not kept yet has none in that build, and its page offers no download; saving the EPUB is a content change, so the next build carries it.
+- **The document follows its book.** A book the public can no longer read has its EPUB withdrawn from them; a deleted book's EPUB is removed.
+- **At startup** every public book is asked for once, which covers books stored before their EPUBs were kept.
+- **A brain with books needs the document type.** `book` does not bring it: a brain composed with `book` adds `document` beside it. Without it, books have no EPUB and the brain says so at startup.
 
-Flow: book changes → job queued (deduplicated) → render fails → the previous document stays and the failure is reported on the book's Site status → the build serves the previous EPUB.
+Flow: book or section changes → ask queued (skipped behind a pending one) → key unchanged: document reused → key changed: rendered and saved over the same document → the save triggers a site build, which carries it. Render fails → the previous file stays in the document, which shows the failure on the Documents page, and the build goes on carrying the previous EPUB.
 
 ### 5. Reading documents
 
@@ -88,7 +92,7 @@ Flow: document stored → read job → no text layer (a scanned PDF): recorded a
 
 ## Order and risk
 
-Phases 1 and 2 stand alone and change no stored behavior beyond a field. Phase 3 touches every path that takes a file. Phase 4 moves work from the site build to a job and needs a fleet-wide check that every public book renders. Phase 5 adds a table and changes how the entity service writes the full-text row and builds excerpts, so it lands behind tests that cover existing types unchanged before documents use it.
+Phases 1 and 2 stand alone and change no stored behavior beyond a field. Phase 3 touches every path that takes a file. Phase 4 moves work from the site build to a job; the book brains must add `document` in the same fleet change that takes it, and each public book's EPUB is checked once after. Phase 5 adds a table and changes how the entity service writes the full-text row and builds excerpts, so it lands behind tests that cover existing types unchanged before documents use it.
 
 ## Open questions
 

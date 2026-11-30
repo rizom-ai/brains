@@ -90,12 +90,15 @@ export const bookDetailPageSchema: z.ZodObject<{
   book: typeof bookFieldsSchema;
   first: z.ZodNullable<typeof bookSectionLinkSchema>;
   score: z.ZodArray<typeof scoreEntrySchema>;
+  epub: z.ZodDefault<z.ZodBoolean>;
 }> = z.object({
   book: bookFieldsSchema,
   /** Where reading begins; null for a book without sections. */
   first: bookSectionLinkSchema.nullable(),
   /** Every section in reading order. */
   score: z.array(scoreEntrySchema),
+  /** Whether the book's EPUB is kept, so the build has one to offer. */
+  epub: z.boolean().default(false),
 });
 
 export type BookDetailPage = z.output<typeof bookDetailPageSchema>;

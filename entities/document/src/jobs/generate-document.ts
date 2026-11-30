@@ -1,11 +1,11 @@
 import { defineJobContract, type PublishMediaData } from "@brains/contracts";
 import {
-  countPdfPages,
   documentMetadataSchema,
   stageDocumentEntity,
   type DocumentMetadata,
   type StagedDocumentEntity,
 } from "@brains/document";
+import { describeDocumentBytes } from "@brains/document/files";
 import { renderPdf as defaultRenderPdf } from "@brains/media-renderer";
 import type { PdfRenderOptions } from "@brains/media-renderer";
 import type {
@@ -46,6 +46,9 @@ const documentGenerationJobSchemaShape: {
   filename: z.ZodOptional<z.ZodString>;
   dedupKey: z.ZodOptional<z.ZodString>;
   replace: z.ZodOptional<z.ZodBoolean>;
+  visibility: z.ZodOptional<
+    z.ZodEnum<{ public: "public"; shared: "shared"; restricted: "restricted" }>
+  >;
   pageCount: z.ZodOptional<z.ZodNumber>;
   maxPageCount: z.ZodOptional<z.ZodNumber>;
   maxBytes: z.ZodOptional<z.ZodNumber>;
@@ -65,6 +68,8 @@ const documentGenerationJobSchemaShape: {
   filename: z.string().min(1).optional(),
   dedupKey: z.string().min(1).optional(),
   replace: z.boolean().optional(),
+  // Who may read the document; the type's default when a request names none.
+  visibility: z.enum(["public", "shared", "restricted"]).optional(),
   pageCount: z.number().int().min(0).optional(),
   maxPageCount: z.number().int().positive().optional(),
   maxBytes: z.number().int().positive().optional(),
@@ -135,10 +140,11 @@ interface StoredDocument {
  * - An explicitly-provided `dedupKey` always wins (callers/tests that pin a
  *   stable identity).
  * - The `renderUrl` (preview) path keys on the URL.
- * - The attachment-derived path keys on the source entity's identity AND its
- *   current content hash, so editing the source re-renders rather than
- *   reusing a stale document. If the source entity (or its hash) can't be
- *   found, we fall back to the identity-only key.
+ * - The attachment-derived path keys on the source entity's identity AND
+ *   what its attachment is made from: the key its provider names, or the
+ *   source's current content hash when it names none. Editing what the
+ *   attachment depends on re-renders rather than reusing a stale document.
+ *   If neither can be found, we fall back to the identity-only key.
  *
  * The key intentionally covers only the source content; theme-mode and brand
  * are out of scope and are not expected to change at runtime.
@@ -154,6 +160,13 @@ async function getDedupKey(
     return `${data.attachmentType}:${data.sourceEntityType}:${data.sourceEntityId}:${data.renderUrl}`;
   }
   const base = `${data.attachmentType}:${data.sourceEntityType}:${data.sourceEntityId}:resolved-attachment`;
+  // A provider that depends on more than its source record names it all.
+  const named = await runtime.attachments.key({
+    sourceEntityType: data.sourceEntityType,
+    sourceEntityId: data.sourceEntityId,
+    attachmentType: data.attachmentType,
+  });
+  if (named !== undefined) return `${base}:${named}`;
   const source = await runtime.anyEntities.getEntity({
     entityType: data.sourceEntityType,
     id: data.sourceEntityId,
@@ -314,11 +327,15 @@ async function saveStagedDocument(
   document: DocumentDefinition,
   id: string,
   staged: StagedDocumentEntity,
+  visibility: DocumentGenerationJobData["visibility"],
 ): Promise<void> {
   await runtime.assets.save(
     document,
     id,
-    { metadata: documentMetadataSchema.parse(staged.entity.metadata) },
+    {
+      metadata: documentMetadataSchema.parse(staged.entity.metadata),
+      ...(visibility !== undefined && { visibility }),
+    },
     staged.stagedAsset,
   );
 }
@@ -423,18 +440,22 @@ export function generateDocumentJob(
         const pdf = attachment.data;
         if (pdf.byteLength > maxBytes) {
           throw new Error(
-            `Rendered PDF exceeds maxBytes=${maxBytes}: ${pdf.byteLength} bytes`,
+            `Rendered document exceeds maxBytes=${maxBytes}: ${pdf.byteLength} bytes`,
           );
         }
 
-        const measuredPageCount = countPdfPages(pdf);
-        if (measuredPageCount > maxPageCount) {
+        // The bytes say what was made: a PDF with its pages, or an EPUB with
+        // the sections of its spine. Only a PDF has a page limit.
+        const described = describeDocumentBytes(pdf);
+        if ((described.pageCount ?? 0) > maxPageCount) {
           throw new Error(
-            `Rendered PDF has ${measuredPageCount} pages, exceeding maxPageCount=${maxPageCount}`,
+            `Rendered PDF has ${described.pageCount} pages, exceeding maxPageCount=${maxPageCount}`,
           );
         }
         const pageCount =
-          measuredPageCount > 0 ? measuredPageCount : data.pageCount;
+          described.mimeType === "application/pdf"
+            ? (described.pageCount ?? data.pageCount)
+            : undefined;
 
         await progress.report({
           progress: 70,
@@ -456,6 +477,9 @@ export function generateDocumentJob(
             filename,
             ...(data.title && { title: data.title }),
             ...(pageCount !== undefined && { pageCount }),
+            ...(described.sectionCount !== undefined && {
+              sectionCount: described.sectionCount,
+            }),
             status: "draft",
             origin: "rendered",
             sourceEntityType: data.sourceEntityType,
@@ -464,7 +488,13 @@ export function generateDocumentJob(
             dedupKey,
           },
         );
-        await saveStagedDocument(runtime, document(), documentId, staged);
+        await saveStagedDocument(
+          runtime,
+          document(),
+          documentId,
+          staged,
+          data.visibility,
+        );
 
         if (data.targetEntityType && data.targetEntityId) {
           await attachDocumentToTarget(

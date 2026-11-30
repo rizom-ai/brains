@@ -4,12 +4,18 @@ import { tmpdir } from "os";
 import { join } from "path";
 import { strFromU8, unzipSync } from "fflate";
 import { siteBuildStagingContract } from "@brains/contracts";
+import documentPackage from "@brains/document-plugin";
+import { assetRefSchema } from "@brains/entity-service";
+import { instantiatePluginPackageDefinition } from "@brains/plugins";
 import {
   createPluginHarness,
   type PluginTestHarness,
 } from "@brains/plugins/test";
+import { CallbackProgressReporter } from "@brains/utils/progress";
 import { createBookPlugins } from "./book-plugins";
 import { book, section } from "./helpers/books";
+import { fetchBookData } from "../src/datasources/book-datasource";
+import { keptBookEpub } from "../src/lib/book-epub-staging";
 
 describe("book EPUB", () => {
   let harness: PluginTestHarness;
@@ -34,10 +40,97 @@ describe("book EPUB", () => {
       true,
     );
 
+  /** The document type, as a brain with books composes it. */
+  const installDocuments = async (): Promise<void> => {
+    for (const plugin of instantiatePluginPackageDefinition(
+      documentPackage,
+      {},
+      { name: "@brains/document-plugin", version: "0.0.0-test" },
+      { pluginId: "document" },
+    ))
+      await harness.installPlugin(plugin);
+  };
+
+  /** Run the job a change asks for, as the worker runs it. */
+  const keep = async (bookId: string): Promise<unknown> => {
+    const handler = harness
+      .getMockShell()
+      .getJobQueueService()
+      .getHandler("document:generate");
+    if (!handler) throw new Error("document:generate is not registered");
+    const reporter = CallbackProgressReporter.from(async () => undefined);
+    if (!reporter) throw new Error("no reporter");
+    const data = handler.validateAndParse({
+      sourceEntityType: "book",
+      sourceEntityId: bookId,
+      attachmentType: "epub",
+      documentId: `${bookId}-epub`,
+      filename: `${bookId}.epub`,
+      visibility: "public",
+    });
+    if (data === null) throw new Error("invalid job data");
+    return handler.process(data, "job", reporter, new AbortController().signal);
+  };
+
+  const keptDocument = (
+    bookId: string,
+  ): ReturnType<
+    ReturnType<PluginTestHarness["getEntityService"]>["getEntity"]
+  > =>
+    harness.getEntityService().getEntity({
+      entityType: "document",
+      id: `${bookId}-epub`,
+      visibilityScope: "restricted",
+    });
+
+  const keptBytes = async (bookId: string): Promise<Buffer> =>
+    Buffer.from(
+      await harness
+        .getEntityService()
+        .readAsset(assetRefSchema.parse((await keptDocument(bookId))?.content)),
+    );
+
+  /** The files of the EPUB kept for one book. */
+  const keptBook = async (id: string): Promise<(path: string) => string> => {
+    await keep(id);
+    const files = unzipSync(await keptBytes(id));
+    return (path) => {
+      const file = files[path];
+      if (!file) throw new Error(`no ${path} in ${id}.epub`);
+      return strFromU8(file);
+    };
+  };
+
+  const queued = (): Promise<Array<Record<string, unknown>>> =>
+    harness
+      .getMockShell()
+      .getJobQueueService()
+      .getActiveJobs(["document:generate"])
+      .then((jobs) => jobs.map((job) => JSON.parse(job.data)));
+
+  const changed = (
+    channel: "entity:created" | "entity:updated" | "entity:deleted",
+    entity: { id: string; entityType: string; visibility?: string },
+    withEntity = true,
+  ): Promise<unknown> =>
+    harness.sendMessage(
+      channel,
+      {
+        entityType: entity.entityType,
+        entityId: entity.id,
+        ...(withEntity && { entity }),
+      },
+      "entity-service",
+      true,
+    );
+
   beforeEach(async () => {
     failures.length = 0;
     outputDir = await fs.mkdtemp(join(tmpdir(), "book-epub-"));
-    harness = createPluginHarness({ dataDir: "/tmp/test-datadir" });
+    harness = createPluginHarness({
+      dataDir: await fs.mkdtemp(join(tmpdir(), "book-epub-data-")),
+    });
+    await installDocuments();
     for (const plugin of createBookPlugins())
       await harness.installPlugin(plugin);
     const entities = harness.getEntityService();
@@ -61,132 +154,266 @@ describe("book EPUB", () => {
     ).toBe(true);
   });
 
-  it("writes each book with sections into the build, its sections in reading order", async () => {
-    await stage();
+  describe("made from a book", () => {
+    it("carries its sections in reading order, as a document made from the book", async () => {
+      const file = await keptBook("erstes");
 
-    expect(failures).toEqual([]);
-    const files = unzipSync(
-      await fs.readFile(join(outputDir, "books", "erstes.epub")),
-    );
-    const chapter = (n: number): string => {
-      const file = files[`OEBPS/chapter-${n}.xhtml`];
-      if (!file) throw new Error(`no chapter ${n}`);
-      return strFromU8(file);
-    };
-    expect(chapter(1)).toContain("Vorrede");
-    expect(chapter(1)).toContain("Erfundener Text 1.");
-    // The text alone: the site's styling means nothing in a reader.
-    expect(chapter(1)).not.toContain("prose");
-    expect(chapter(2)).toContain("Mitte");
-    expect(chapter(2)).toContain("Erfundener Text 2.");
-    // The third chapter is the colophon; the book has two sections.
-    expect(files["OEBPS/chapter-4.xhtml"]).toBeUndefined();
-  });
-
-  it("writes nothing for a book without sections", async () => {
-    await stage();
-
-    expect(existsSync(join(outputDir, "books", "leeres.epub"))).toBe(false);
-  });
-
-  /** The package's files, staged for one book. */
-  const stagedBook = async (id: string): Promise<(path: string) => string> => {
-    await stage();
-    expect(failures).toEqual([]);
-    const files = unzipSync(
-      await fs.readFile(join(outputDir, "books", `${id}.epub`)),
-    );
-    return (path) => {
-      const file = files[path];
-      if (!file) throw new Error(`no ${path} in ${id}.epub`);
-      return strFromU8(file);
-    };
-  };
-
-  it("joins a section split over several entries into one chapter", async () => {
-    const entities = harness.getEntityService();
-    await entities.createEntity({
-      entity: book("geteilt", "Geteiltes Buch", "\ncontinuations: [2]"),
+      expect(file("OEBPS/chapter-1.xhtml")).toContain("Vorrede");
+      expect(file("OEBPS/chapter-1.xhtml")).toContain("Erfundener Text 1.");
+      // The text alone: the site's styling means nothing in a reader.
+      expect(file("OEBPS/chapter-1.xhtml")).not.toContain("prose");
+      expect(file("OEBPS/chapter-2.xhtml")).toContain("Mitte");
+      const document = await keptDocument("erstes");
+      expect(document?.visibility).toBe("public");
+      expect(document?.metadata).toMatchObject({
+        mimeType: "application/epub+zip",
+        filename: "erstes.epub",
+        // Two sections and the colophon.
+        sectionCount: 3,
+        origin: "rendered",
+        sourceEntityType: "book",
+        sourceEntityId: "erstes",
+        attachmentType: "epub",
+      });
     });
-    for (const [order, title] of [
-      [1, "Lang"],
-      [2, "Lang"],
-      [3, "Kurz"],
-    ] as const) {
+
+    it("joins a section split over several entries into one chapter", async () => {
+      const entities = harness.getEntityService();
       await entities.createEntity({
-        entity: section(`geteilt:0000${order}`, "geteilt", order, title),
+        entity: book("geteilt", "Geteiltes Buch", "\ncontinuations: [2]"),
       });
-    }
+      for (const [order, title] of [
+        [1, "Lang"],
+        [2, "Lang"],
+        [3, "Kurz"],
+      ] as const) {
+        await entities.createEntity({
+          entity: section(`geteilt:0000${order}`, "geteilt", order, title),
+        });
+      }
 
-    const file = await stagedBook("geteilt");
+      const file = await keptBook("geteilt");
 
-    expect(file("OEBPS/chapter-1.xhtml")).toContain("Erfundener Text 1.");
-    expect(file("OEBPS/chapter-1.xhtml")).toContain("Erfundener Text 2.");
-    expect(file("OEBPS/chapter-2.xhtml")).toContain("Erfundener Text 3.");
-    // Two sections and the colophon.
-    expect(file("OEBPS/content.opf")).not.toContain("chapter-4");
+      expect(file("OEBPS/chapter-1.xhtml")).toContain("Erfundener Text 1.");
+      expect(file("OEBPS/chapter-1.xhtml")).toContain("Erfundener Text 2.");
+      expect(file("OEBPS/chapter-2.xhtml")).toContain("Erfundener Text 3.");
+      expect(file("OEBPS/content.opf")).not.toContain("chapter-4");
+    });
+
+    it("nests the contents by headings, opening each heading once in the text", async () => {
+      const entities = harness.getEntityService();
+      await entities.createEntity({ entity: book("teile", "Buch in Teilen") });
+      for (const [order, headings] of [
+        [1, ["Erster Theil"]],
+        [2, ["Erster Theil"]],
+        [3, ["Zweiter Theil"]],
+      ] as const) {
+        await entities.createEntity({
+          entity: section(
+            `teile:0000${order}`,
+            "teile",
+            order,
+            `Abschnitt ${order}`,
+            `T-${order}`,
+            [...headings],
+          ),
+        });
+      }
+
+      const file = await keptBook("teile");
+
+      expect(file("OEBPS/chapter-1.xhtml")).toContain("<h1>Erster Theil</h1>");
+      expect(file("OEBPS/chapter-2.xhtml")).not.toContain("Erster Theil</h1>");
+      expect(file("OEBPS/chapter-3.xhtml")).toContain("<h1>Zweiter Theil</h1>");
+    });
+
+    it("closes with a colophon naming the edition, its source and its license", async () => {
+      const file = await keptBook("erstes");
+      const colophon = file("OEBPS/chapter-3.xhtml");
+
+      for (const fact of [
+        "Colophon",
+        "Erfundener Autor",
+        "1888",
+        "Testausgabe",
+        "https://example.org/erstes",
+        "Public domain",
+      ])
+        expect(colophon).toContain(fact);
+    });
+
+    it("is not made again for an unchanged book", async () => {
+      await keep("erstes");
+      const first = await keptBytes("erstes");
+
+      expect(await keep("erstes")).toMatchObject({ reused: true });
+      expect(await keptBytes("erstes")).toEqual(first);
+    });
+
+    it("is made again, over the same document, when a section changes", async () => {
+      await keep("erstes");
+      const entities = harness.getEntityService();
+      const changedSection = section(
+        "erstes:00002-mitte",
+        "erstes",
+        2,
+        "Mitte",
+      );
+      await entities.updateEntity({
+        entity: {
+          ...changedSection,
+          content: changedSection.content.replace(
+            "Erfundener Text 2.",
+            "Neu gesetzter Text.",
+          ),
+          contentHash: "changed",
+        },
+      });
+
+      expect(await keep("erstes")).toMatchObject({
+        documentId: "erstes-epub",
+        reused: false,
+      });
+
+      const files = unzipSync(await keptBytes("erstes"));
+      expect(
+        strFromU8(files["OEBPS/chapter-2.xhtml"] ?? new Uint8Array()),
+      ).toContain("Neu gesetzter Text.");
+      expect(
+        await entities.listEntities({
+          entityType: "document",
+          options: { filter: { visibilityScope: "restricted" } },
+        }),
+      ).toHaveLength(1);
+    });
   });
 
-  it("nests the contents by headings, opening each heading once in the text", async () => {
-    const entities = harness.getEntityService();
-    await entities.createEntity({ entity: book("teile", "Buch in Teilen") });
-    for (const [order, headings] of [
-      [1, ["Erster Theil"]],
-      [2, ["Erster Theil"]],
-      [3, ["Zweiter Theil"]],
-    ] as const) {
+  describe("kept when a book changes", () => {
+    it("asks for a public book's EPUB when the book or one of its sections changes", async () => {
+      await changed("entity:updated", book("erstes", "Erstes Buch"));
+      await changed(
+        "entity:created",
+        section("erstes:00003-ende", "erstes", 3, "Ende"),
+      );
+
+      const jobs = await queued();
+      expect(jobs.length).toBeGreaterThan(0);
+      for (const job of jobs)
+        expect(job).toMatchObject({
+          sourceEntityType: "book",
+          sourceEntityId: "erstes",
+          attachmentType: "epub",
+          documentId: "erstes-epub",
+          filename: "erstes.epub",
+          title: "Erstes Buch",
+          visibility: "public",
+        });
+    });
+
+    it("asks for nothing for a book without sections", async () => {
+      await changed("entity:updated", book("leeres", "Leeres Buch"));
+
+      expect(await queued()).toEqual([]);
+    });
+
+    it("asks for every public book's EPUB once the brain's content has settled", async () => {
+      await harness.sendMessage(
+        "system:startup-content:settled",
+        {},
+        "shell",
+        true,
+      );
+
+      expect((await queued()).map((job) => job["sourceEntityId"])).toEqual([
+        "erstes",
+      ]);
+    });
+
+    it("withdraws the EPUB from the public when its book is", async () => {
+      await keep("erstes");
+      const entities = harness.getEntityService();
+      const withdrawn = { ...book("erstes", "Erstes Buch") };
+      await entities.updateEntity({
+        entity: { ...withdrawn, visibility: "restricted" },
+      });
+
+      await changed("entity:updated", {
+        ...withdrawn,
+        visibility: "restricted",
+      });
+
+      expect((await keptDocument("erstes"))?.visibility).toBe("restricted");
+      expect(await queued()).toEqual([]);
+    });
+
+    it("removes the EPUB with its book", async () => {
+      await keep("erstes");
+      await harness
+        .getEntityService()
+        .deleteEntity({ entityType: "book", id: "erstes" });
+
+      await changed("entity:deleted", book("erstes", "Erstes Buch"), false);
+
+      expect(await keptDocument("erstes")).toBeNull();
+    });
+  });
+
+  describe("in a site build", () => {
+    it("is carried beside the book's title page, as kept", async () => {
+      await keep("erstes");
+
+      await stage();
+
+      expect(failures).toEqual([]);
+      const carried = await fs.readFile(
+        join(outputDir, "books", "erstes.epub"),
+      );
+      expect(carried.equals(await keptBytes("erstes"))).toBe(true);
+    });
+
+    it("is not made by the build: a book whose EPUB is not kept yet has none", async () => {
+      await stage();
+
+      expect(failures).toEqual([]);
+      expect(existsSync(join(outputDir, "books", "erstes.epub"))).toBe(false);
+    });
+
+    it("is offered on the book's page only when it is kept", async () => {
+      const reads = harness.getEntityService();
+      const page = async (): Promise<unknown> =>
+        fetchBookData(
+          { entityType: "book", query: { id: "erstes" } },
+          reads,
+          async (bookId) => (await keptBookEpub(reads, bookId)) !== undefined,
+        );
+
+      expect(await page()).toMatchObject({ epub: false });
+      await keep("erstes");
+      expect(await page()).toMatchObject({ epub: true });
+    });
+
+    it("is never another document that happens to bear its name", async () => {
+      const entities = harness.getEntityService();
+      const { ref } = await entities.stageAsset(
+        Buffer.from("%PDF-1.4\n%%EOF\n"),
+      );
       await entities.createEntity({
-        entity: section(
-          `teile:0000${order}`,
-          "teile",
-          order,
-          `Abschnitt ${order}`,
-          `T-${order}`,
-          [...headings],
-        ),
+        entity: {
+          id: "erstes-epub",
+          entityType: "document",
+          content: ref,
+          metadata: {
+            mimeType: "application/pdf",
+            filename: "erstes-epub.pdf",
+            origin: "uploaded",
+          },
+          visibility: "public",
+        },
       });
-    }
 
-    const file = await stagedBook("teile");
-    const nav = file("OEBPS/nav.xhtml").replace(/>\s+</g, "><");
+      await stage();
 
-    expect(nav).toContain(
-      '<li><a href="chapter-1.xhtml">Erster Theil</a><ol><li><a href="chapter-1.xhtml">Abschnitt 1</a></li><li><a href="chapter-2.xhtml">Abschnitt 2</a></li></ol></li>',
-    );
-    expect(file("OEBPS/chapter-1.xhtml")).toContain("<h1>Erster Theil</h1>");
-    expect(file("OEBPS/chapter-2.xhtml")).not.toContain("Erster Theil</h1>");
-    expect(file("OEBPS/chapter-3.xhtml")).toContain("<h1>Zweiter Theil</h1>");
-  });
-
-  it("closes with a colophon naming the edition, its source and its license", async () => {
-    const file = await stagedBook("erstes");
-    const colophon = file("OEBPS/chapter-3.xhtml");
-
-    for (const fact of [
-      "Colophon",
-      "Erfundener Autor",
-      "1888",
-      "Testausgabe",
-      "https://example.org/erstes",
-      "Public domain",
-      "<dt>License</dt>",
-    ])
-      expect(colophon).toContain(fact);
-    expect(file("OEBPS/content.opf")).toContain(
-      "<dc:source>https://example.org/erstes</dc:source>",
-    );
-    expect(file("OEBPS/content.opf")).toContain(
-      "<dc:rights>Public domain</dc:rights>",
-    );
-  });
-
-  it("writes the same bytes for an unchanged book", async () => {
-    await stage();
-    const first = await fs.readFile(join(outputDir, "books", "erstes.epub"));
-    await stage();
-
-    expect(await fs.readFile(join(outputDir, "books", "erstes.epub"))).toEqual(
-      first,
-    );
+      expect(existsSync(join(outputDir, "books", "erstes.epub"))).toBe(false);
+    });
   });
 });

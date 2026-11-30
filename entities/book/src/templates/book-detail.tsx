@@ -17,7 +17,10 @@ import {
 } from "./book-design";
 
 /** A book's title page. */
-export type BookDetailProps = BookDetailPage;
+/** A page's data; a page given no word on its EPUB offers none. */
+export type BookDetailProps = Omit<BookDetailPage, "epub"> & {
+  epub?: boolean | undefined;
+};
 
 /** A section set for reading. */
 export type BookSectionProps = BookSectionPage;
@@ -363,6 +366,7 @@ export const BookDetailTemplate = ({
   book,
   first,
   score,
+  epub,
 }: BookDetailProps): JSX.Element => (
   <article className="mx-auto grid w-full max-w-[76rem] gap-x-16 gap-y-12 px-4 py-14 md:grid-cols-[22rem_minmax(0,1fr)] md:py-20">
     <header>
@@ -380,13 +384,18 @@ export const BookDetailTemplate = ({
       <Source href={book.frontmatter.source} book={book} />
       {first && (
         <nav className="mt-10 flex justify-between gap-6 font-mono text-sm">
-          <a
-            href={`${bookHref(book)}.epub`}
-            download=""
-            className={bookClasses.link}
-          >
-            Download EPUB ↓
-          </a>
+          {/* Offered once the book's EPUB is kept; until then, no dead link. */}
+          {epub ? (
+            <a
+              href={`${bookHref(book)}.epub`}
+              download=""
+              className={bookClasses.link}
+            >
+              Download EPUB ↓
+            </a>
+          ) : (
+            <span />
+          )}
           <a href={sectionHref(first)} rel="next" className={bookClasses.link}>
             Begin reading →
           </a>
