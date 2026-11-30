@@ -8,9 +8,9 @@ import {
 
 /**
  * The report written from one quiz result, by the instructions its quiz
- * gives: the owner's to read, edit and send. It says what its taker
- * answered, so it is restricted to the owner and kept out of search,
- * embeddings and projections, as its result is.
+ * gives: emailed to a taker who left an address, and kept for the owner.
+ * It says what its taker answered, so it is restricted to the owner and
+ * kept out of search, embeddings and projections, as its result is.
  */
 export const quizReportEntity: EntityDefinition<
   "quiz-report",
@@ -19,7 +19,7 @@ export const quizReportEntity: EntityDefinition<
   defineEntity({
     type: "quiz-report",
     purpose:
-      "A restricted report written from one quiz result by the quiz's own instructions, for the owner to review. Never public knowledge.",
+      "A restricted report written from one quiz result by the quiz's own instructions, emailed to its taker and kept for the owner. Never public knowledge.",
     metadata: quizReportMetadataSchema,
     markdown: {
       decode: ({ content, frontmatter }) => ({

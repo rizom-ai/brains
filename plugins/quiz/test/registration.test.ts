@@ -182,6 +182,10 @@ describe("the quiz package's registered surface", () => {
       const brain = await installed({ executionOnly });
       expect([...brain.shell.getTemplates().keys()]).toContain("quiz:page");
       expect([...brain.shell.getTemplates().keys()]).toContain("quiz:report");
+      // The report goes to its taker unread, and the prompt says so.
+      expect(brain.shell.getTemplates().get("quiz:report")?.basePrompt).toMatch(
+        /^You write the report on one person's quiz result, for that person to read: it is emailed to them as you write it, with nobody reading it first\./,
+      );
       expect(brain.routeRegistrations).toEqual([
         { pluginId: "quiz", routes: [] },
       ]);
