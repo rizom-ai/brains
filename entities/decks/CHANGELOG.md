@@ -1,5 +1,20 @@
 # @brains/decks
 
+## 0.2.0-alpha.829
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.829
+  - @rizom/brain-ui@0.2.0-alpha.829
+  - @brains/atproto-contracts@0.2.0-alpha.829
+  - @brains/content-formatters@0.2.0-alpha.829
+  - @brains/contracts@0.2.0-alpha.829
+  - @brains/image@0.2.0-alpha.829
+  - @brains/media-page-composer@0.2.0-alpha.829
+  - @brains/site-composition@0.2.0-alpha.829
+  - @brains/utils@0.2.0-alpha.829
+
 ## 0.2.0-alpha.828
 
 ### Patch Changes
