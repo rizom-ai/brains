@@ -384,7 +384,7 @@ Public users can chat, but their platform attachments are not downloaded or pass
 
 ## Email
 
-The `email` interface, part of the `chat` bundle, sends the brain's email through [Resend](https://resend.com) and can read a mailbox over IMAP.
+The `email` interface, part of the `chat` bundle, sends the brain's email through [Resend](https://resend.com) or any SMTP relay, and can read a mailbox over IMAP.
 
 ### Outbound mail
 
@@ -411,6 +411,28 @@ plugins:
 ```
 
 All three may stay unset. Without `apiKey` or `from` the brain logs a warning and sends no mail: it logs the setup link instead, and invitations are shared as manual links.
+
+Every message goes out under the brain's own name, from its anchor profile, before the `from` address: a brain named The Fourth sends as `The Fourth <brain@example.com>`. A name written in `from` is used only while the brain has none.
+
+#### Through an SMTP relay
+
+Any provider that accepts SMTP can send instead of Resend. Set `transport: smtp` and the relay's `smtp` block; `from` must be an address the relay lets you send from:
+
+```yaml
+plugins:
+  email:
+    transport: smtp
+    from: brain@example.com
+    smtp:
+      host: smtp.example.com
+      port: 587 # STARTTLS, required; 465 for implicit TLS
+      user: ${SMTP_USER}
+      password: ${SMTP_PASSWORD}
+```
+
+Add the variables you reference to `.env.schema`, and to `env.secret` in `config/deploy.yml` for a deployed brain. Without `host` or `from`, the brain sends no mail, as above.
+
+A temporary refusal or a connection that never got through is tried twice more, a few seconds apart; a permanent refusal fails at once. Many cloud hosts block outbound ports 25 and 465, so a relay on 587 is the usual choice.
 
 ### Inbound mail
 

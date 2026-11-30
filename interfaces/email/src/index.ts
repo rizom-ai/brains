@@ -1,5 +1,6 @@
 import { createEmailInterface } from "./email-interface";
 
+export type { SmtpMessage, SmtpTransport, SmtpTransportFactory } from "./smtp";
 export {
   inboundEmailSchema,
   type InboundEmail,
@@ -28,7 +29,7 @@ export {
   type EmailSendResult,
 } from "./email-interface";
 
-/** The Email interface, with its real Resend and IMAP collaborators. */
+/** The Email interface, with its real Resend, SMTP and IMAP collaborators. */
 const emailInterface: ReturnType<typeof createEmailInterface> =
   createEmailInterface();
 

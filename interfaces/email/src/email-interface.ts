@@ -40,6 +40,13 @@ import {
   emailSourceLocatorSchema,
 } from "./source-locator-store";
 import { readEmailSource } from "./source-reader";
+import {
+  createSmtpTransport,
+  formatSender,
+  senderOf,
+  sendWithSmtp,
+  type SmtpTransportFactory,
+} from "./smtp";
 
 // Unset env vars interpolate to empty strings in brain.yaml; an optional
 // outbound setting left empty means "absent", not invalid — inbound-only
@@ -55,15 +62,33 @@ const optionalConfigString: z.ZodOptional<
   .or(z.string().min(1))
   .optional();
 
+type SmtpConfigSchema = z.ZodObject<{
+  host: typeof optionalConfigString;
+  port: z.ZodDefault<z.ZodCoercedNumber<unknown>>;
+  user: typeof optionalConfigString;
+  password: typeof optionalConfigString;
+}>;
+/** The relay an SMTP transport hands mail to. Port 587 takes STARTTLS,
+ * which is required; port 465 takes implicit TLS. */
+const smtpConfigSchema: SmtpConfigSchema = z.object({
+  host: optionalConfigString,
+  port: z.coerce.number().int().min(1).max(65_535).default(587),
+  user: optionalConfigString,
+  password: optionalConfigString,
+});
+
 export const emailConfigSchema: z.ZodObject<{
-  transport: z.ZodDefault<z.ZodLiteral<"resend">>;
+  transport: z.ZodDefault<z.ZodEnum<{ resend: "resend"; smtp: "smtp" }>>;
   apiKey: typeof optionalConfigString;
   from: typeof optionalConfigString;
+  smtp: z.ZodOptional<SmtpConfigSchema>;
   imap: z.ZodOptional<typeof emailImapConfigSchema>;
 }> = z.object({
-  transport: z.literal("resend").default("resend"),
+  transport: z.enum(["resend", "smtp"]).default("resend"),
   apiKey: optionalConfigString,
+  /** The address mail is sent from; the brain's name goes before it. */
   from: optionalConfigString,
+  smtp: smtpConfigSchema.optional(),
   imap: emailImapConfigSchema.optional(),
 });
 
@@ -144,6 +169,9 @@ export function shouldRedactDelivery(
 
 export interface EmailInterfaceDependencies {
   fetchImpl?: FetchLike;
+  smtpTransportFactory?: SmtpTransportFactory;
+  /** The wait before an SMTP send is tried again; it grows each time. */
+  retryDelayMs?: number;
   imapClientFactory?: InboundEmailClientFactory;
   inboundSleep?: InboundEmailSleep;
 }
@@ -177,6 +205,9 @@ export function createEmailInterface(
   dependencies: EmailInterfaceDependencies = {},
 ): EmailInterfaceDefinition {
   const fetchImpl = dependencies.fetchImpl ?? fetch;
+  const smtpTransportFactory =
+    dependencies.smtpTransportFactory ?? createSmtpTransport;
+  const retryDelayMs = dependencies.retryDelayMs ?? 1_000;
   const imapClientFactory =
     dependencies.imapClientFactory ?? createInboundEmailClient;
   const inboundSleep = dependencies.inboundSleep;
@@ -270,8 +301,9 @@ export function createEmailInterface(
   });
 
   /**
-   * The Email channel and its Resend sender. Registered in the worker too,
-   * so contact alerts and other background jobs can send email.
+   * The Email channel and its sender, over Resend or an SMTP relay.
+   * Registered in the worker too, so contact alerts and other background
+   * jobs can send email.
    */
   return withChannels(withListener, (context) => {
     const { config } = context;
@@ -285,14 +317,25 @@ export function createEmailInterface(
       },
       manualDelivery: true,
     };
-    if (!config.apiKey || !config.from) {
-      interfaceRuntime(context).logger.warn(
-        "Email interface transport is disabled because apiKey or from is missing",
+    const runtime = interfaceRuntime(context);
+    const transport = transportOf(config, {
+      fetchImpl,
+      smtpTransportFactory,
+      retryDelayMs,
+    });
+    if (!transport) {
+      runtime.logger.warn(
+        config.transport === "smtp"
+          ? "Email interface transport is disabled because the SMTP relay or from is missing"
+          : "Email interface transport is disabled because apiKey or from is missing",
       );
       return [{ descriptor }];
     }
-    const { logger } = interfaceRuntime(context);
-    const resend = { apiKey: config.apiKey, from: config.from, fetchImpl };
+    const { logger } = runtime;
+    // Every message is sent under the brain's own name, read at send time,
+    // so a renamed brain needs no restart.
+    const sender = (): { name: string; address: string } =>
+      senderOf(runtime.identity.getProfile().name, transport.from);
     // The one way to send email. Senders resolve this provider by channel
     // type rather than publishing to a transport-specific channel, so they
     // never need to know the transport exists.
@@ -302,7 +345,7 @@ export function createEmailInterface(
         delivery: {
           isAvailable: async (): Promise<boolean> => true,
           send: async (input: ChannelDeliveryInput) =>
-            deliver(resend, logger, input),
+            deliver(transport, sender(), logger, input),
         },
       },
     ];
@@ -367,13 +410,73 @@ async function readSource(
 }
 
 interface ResendTransport {
+  readonly kind: "resend";
   readonly apiKey: string;
   readonly from: string;
   readonly fetchImpl: FetchLike;
 }
 
+interface SmtpTransportConfig {
+  readonly kind: "smtp";
+  readonly from: string;
+  readonly send: (
+    message: Parameters<typeof sendWithSmtp>[1],
+  ) => Promise<EmailSendResult>;
+}
+
+type OutboundTransport = ResendTransport | SmtpTransportConfig;
+
+/** The configured way out, or none when a setting it needs is missing. */
+function transportOf(
+  config: EmailConfig,
+  dependencies: {
+    fetchImpl: FetchLike;
+    smtpTransportFactory: SmtpTransportFactory;
+    retryDelayMs: number;
+  },
+): OutboundTransport | undefined {
+  if (!config.from) return undefined;
+  if (config.transport === "resend")
+    return config.apiKey
+      ? {
+          kind: "resend",
+          apiKey: config.apiKey,
+          from: config.from,
+          fetchImpl: dependencies.fetchImpl,
+        }
+      : undefined;
+  const smtp = config.smtp;
+  if (!smtp?.host) return undefined;
+  const options = {
+    host: smtp.host,
+    port: smtp.port,
+    secure: smtp.port === 465,
+    ...(smtp.port === 465 ? {} : { requireTLS: true }),
+    auth: { user: smtp.user ?? "", pass: smtp.password ?? "" },
+  };
+  return {
+    kind: "smtp",
+    from: config.from,
+    // One connection per message: the brain sends little, and a held
+    // connection would outlive a relay that dropped it.
+    send: async (message): Promise<EmailSendResult> => {
+      const transport = dependencies.smtpTransportFactory(options);
+      try {
+        return await sendWithSmtp(
+          transport,
+          message,
+          dependencies.retryDelayMs,
+        );
+      } finally {
+        transport.close();
+      }
+    },
+  };
+}
+
 async function deliver(
-  resend: ResendTransport,
+  transport: OutboundTransport,
+  sender: { name: string; address: string },
   logger: InterfaceRuntime["logger"],
   input: ChannelDeliveryInput,
 ): Promise<
@@ -386,7 +489,7 @@ async function deliver(
   const secret = shouldRedactDelivery(input.sensitivity);
 
   try {
-    const result = await sendWithResend(resend, {
+    const message = {
       to: input.recipient,
       subject: input.subject,
       text: input.text,
@@ -397,7 +500,26 @@ async function deliver(
       // An address only: never a header line of its own.
       ...(input.replyTo ? { replyTo: z.email().parse(input.replyTo) } : {}),
       idempotencyKey: input.idempotencyKey,
-    });
+    };
+    const result =
+      transport.kind === "resend"
+        ? await sendWithResend(transport, formatSender(sender), message)
+        : await transport.send({
+            from: sender,
+            to: message.to,
+            subject: message.subject,
+            text: message.text,
+            ...(message.html ? { html: message.html } : {}),
+            ...(message.replyTo ? { replyTo: message.replyTo } : {}),
+            ...(message.threading
+              ? {
+                  headers: {
+                    "In-Reply-To": message.threading.inReplyTo,
+                    References: message.threading.references.join(" "),
+                  },
+                }
+              : {}),
+          });
     if (result.status === "sent")
       return {
         status: "sent" as const,
@@ -432,6 +554,7 @@ async function deliver(
 
 async function sendWithResend(
   resend: ResendTransport,
+  from: string,
   input: {
     to: string;
     subject: string;
@@ -452,7 +575,7 @@ async function sendWithResend(
         : {}),
     },
     body: JSON.stringify({
-      from: resend.from,
+      from,
       to: input.to,
       subject: input.subject,
       text: input.text,
