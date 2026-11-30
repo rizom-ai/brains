@@ -12,6 +12,10 @@ import { shortcutStyles } from "./studio-shortcuts.styles";
 
 const SHORTCUTS: ReadonlyArray<readonly [keys: string, action: string]> = [
   ["Ctrl+S or ⌘S", "Save changes"],
+  ["Ctrl+Z or ⌘Z", "Undo; with Shift, redo"],
+  ["Ctrl+B or ⌘B", "Bold"],
+  ["Ctrl+I or ⌘I", "Italic"],
+  ["/ at the start of a line", "Headings, lists and more"],
   ["Ctrl+\\ or ⌘\\", "Show or hide Details"],
   ["Ctrl+/ or ⌘/", "Show the writing or its Markdown"],
   ["Ctrl+K or ⌘K", "Search or do anything"],
