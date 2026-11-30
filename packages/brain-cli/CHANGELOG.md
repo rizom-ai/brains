@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.839
+
+### Patch Changes
+
+- [#1157](https://github.com/rizom-ai/brains/pull/1157) [`df5b886`](https://github.com/rizom-ai/brains/commit/df5b8867b9e5dd639a8d515e3ad3c3247cb4a2c4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain's contact address has one definition: the anchor profile's email, or else the address of its email link. The agent now knows that address when the profile lists it only among its links, and quiz reports are answered to it as before.
+
 ## 0.2.0-alpha.838
 
 ### Patch Changes
