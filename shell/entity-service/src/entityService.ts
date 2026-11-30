@@ -1,4 +1,5 @@
 import { internalFullScope } from "./internal-scope";
+import type { PublishGate } from "./published-condition";
 import type {
   AssetRef,
   AssetSource,
@@ -1285,7 +1286,7 @@ export class EntityService implements IEntityService {
    * "published" means belongs to the entity type — queries consult this
    * instead of the shell hardcoding every plugin's lifecycle vocabulary.
    */
-  private declaredPublishGates(): Record<string, string[]> {
+  private declaredPublishGates(): Record<string, PublishGate> {
     return Object.fromEntries(
       this.entityRegistry.getAllEntityTypes().flatMap((entityType) => {
         const statuses = this.publishedStatusesFor(entityType);
@@ -1294,11 +1295,15 @@ export class EntityService implements IEntityService {
     );
   }
 
-  private publishedStatusesFor(entityType: string): string[] | undefined {
+  private publishedStatusesFor(entityType: string): PublishGate | undefined {
     if (!this.entityRegistry.hasEntityType(entityType)) {
       return undefined;
     }
-    return this.entityRegistry.getAdapter(entityType).publishedStatuses;
+    const adapter = this.entityRegistry.getAdapter(entityType);
+    if (adapter.publishedStatuses) return adapter.publishedStatuses;
+    return adapter.unpublishedStatuses
+      ? { except: adapter.unpublishedStatuses }
+      : undefined;
   }
 
   public async getEntityCounts(

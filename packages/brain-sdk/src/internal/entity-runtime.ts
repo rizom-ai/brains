@@ -23,6 +23,7 @@ export {
   withDisplayTitle,
   withPersistValidator,
   withPublishedStatuses,
+  withUnpublishedStatuses,
   withUrlRoute,
   storedDocumentCodec,
   slugStatingFrontmatter,

@@ -82,7 +82,7 @@ Flow: book or section changes → ask queued (skipped behind a pending one) → 
 - **Search and Chat:** search excerpts come from the stored text. `system_search` carries the passages that match, `system_get` the text itself up to twenty excerpts' worth with a hint to search for the rest, and says when the file was read only to its limit.
 - **Studio:** the details panel shows "Text": read in full, "Read 200 of 340 pages", no text to read, could not be read, or not read yet.
 - **Existing documents:** at startup, every file an entry is found by that has no reading, or whose reading failed, is queued once.
-- **Visibility is unchanged:** search and Chat find a document only for callers who may read it.
+- **Visibility is unchanged:** search and Chat find a document only for callers who may read it. A public document is quotable by the site's guest Ask box: a document's status records the making of its file, so a stored one counts as published unless it is `pending` or `failed` (`withUnpublishedStatuses`), whether it was uploaded through Studio or Chat (`draft`) or synced without a status.
 
 Flow: document stored → reading queued → no text layer (a scanned PDF): recorded as no text, nothing indexed → over 200 pages: read to the limit, details say "Read 200 of 340 pages" → read fails: the failure is recorded unless the file was read before, the job retries, details say it could not be read, the next start asks again → otherwise indexed and embedded. In Studio Chat a cited document links to its details panel.
 
@@ -98,5 +98,4 @@ Phases 1 and 2 stand alone and change no stored behavior beyond a field. Phase 3
 
 ## Open questions
 
-- **Public documents in the guest Ask box.** Phase 5 makes a public document's text quotable by site visitors. Default: yes, as with public notes; a document can be made `shared` to keep it out.
-- **Image alt text through `searchText`.** The same hook could make images findable by their alt text. Default: a follow-up after phase 5.
+- **Image alt text through `readText`.** The same hook could make images findable by their alt text. Default: a follow-up.

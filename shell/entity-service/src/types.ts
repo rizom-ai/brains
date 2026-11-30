@@ -715,6 +715,15 @@ export interface EntityAdapter<
   publishedStatuses?: string[];
 
   /**
+   * Optional: the `metadata.status` values that do NOT count as published,
+   * for a type whose records are published unless they are, such as a
+   * document still rendering or one that failed. Every other status, and no
+   * status at all, counts as published. `publishedStatuses` wins when both
+   * are declared.
+   */
+  unpublishedStatuses?: string[];
+
+  /**
    * Optional: the type is found by the text read from its stored file, not
    * by its content, which for an asset-backed type is the file's reference.
    * Only an asset-backed type declares it.

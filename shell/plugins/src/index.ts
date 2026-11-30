@@ -1012,6 +1012,7 @@ export {
   withPersistValidator,
   type RecordPersistValidator,
   withPublishedStatuses,
+  withUnpublishedStatuses,
   type RecordDisplayTitle,
   withUrlRoute,
   storedDocumentCodec,
