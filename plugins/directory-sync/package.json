@@ -29,6 +29,7 @@
       "types": "./src/index.ts",
       "import": "./src/index.ts"
     },
+    "./broker-paths": "./src/broker-paths.ts",
     "./broker-runtime": "./src/broker-runtime.ts",
     "./env-schema": "./src/env-schema.ts"
   },

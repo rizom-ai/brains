@@ -68,12 +68,8 @@ export function getStandardConfig(): StandardConfig {
   return createStandardConfig(STANDARD_PATHS);
 }
 
-export const logLevelSchema: z.ZodEnum<{
-  debug: "debug";
-  info: "info";
-  warn: "warn";
-  error: "error";
-}> = z.enum(["debug", "info", "warn", "error"]);
+export { logLevelSchema } from "./log-level";
+import { logLevelSchema } from "./log-level";
 
 export { reasoningEffortSchema };
 

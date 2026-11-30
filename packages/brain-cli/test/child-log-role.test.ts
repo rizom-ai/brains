@@ -143,6 +143,10 @@ describe("a supervised child's log lines carry its role", () => {
       kill: (): boolean => true,
     });
 
+    let hostStarted = (): void => {};
+    const started = new Promise<void>((resolve) => {
+      hostStarted = resolve;
+    });
     const running = start(
       testDir,
       { chat: false },
@@ -151,10 +155,13 @@ describe("a supervised child's log lines carry its role", () => {
         processImpl,
         startHost: async () => {
           logOneLine(format, "checkout ready");
+          hostStarted();
           return { stop: async (): Promise<void> => {} };
         },
       },
     );
+    // The broker child loads its module first; stop it once it serves.
+    await started;
     await Bun.sleep(0);
     processImpl.emit("SIGTERM");
     expect(await running).toEqual({ success: true });

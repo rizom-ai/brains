@@ -7,7 +7,7 @@ import {
   trustedContentEntityActions,
 } from "./bundle-policy";
 
-export const CANONICAL_BUNDLE_CONTRACT = "capability-bundles-v1";
+export { CANONICAL_BUNDLE_CONTRACT } from "./bundle-contract";
 
 export const CORE_BUNDLE_ID = "core";
 export const MEDIA_BUNDLE_ID = "media";

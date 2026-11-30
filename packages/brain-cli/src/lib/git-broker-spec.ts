@@ -5,7 +5,7 @@ import {
   gitBrokerRuntimeDir,
   gitBrokerSocketPath,
   resolveCheckoutPath,
-} from "@brains/directory-sync";
+} from "@brains/directory-sync/broker-paths";
 import type { GitBrokerSpec } from "./process-supervisor";
 import type { BrainYamlConfig } from "./brain-yaml";
 

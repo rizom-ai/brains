@@ -2,7 +2,7 @@ import { spawn, type SpawnOptions } from "node:child_process";
 import {
   GIT_BROKER_CHECKOUT_ENV,
   GIT_BROKER_SOCKET_ENV,
-} from "@brains/directory-sync";
+} from "@brains/directory-sync/broker-paths";
 import type { CommandResult } from "./command-result";
 import { peerEventMessageSchema } from "./peer-event-message";
 import { supervisorConclusion } from "./shutdown-sequence";
@@ -31,6 +31,13 @@ export type BrainChildRole = "web" | "worker";
  * worker never execute Git themselves.
  */
 export type SupervisedChildRole = BrainChildRole | "git-broker";
+
+/**
+ * Every role `brain start` is started in by its supervisor: the supervised
+ * ones, and `migrate`, which runs the migrations once and exits before any
+ * of them starts.
+ */
+export type BrainStartChildRole = SupervisedChildRole | "migrate";
 
 /**
  * Present only for a Brain with Git configured. Its absence is what makes a
@@ -107,12 +114,18 @@ export function startWorkerHeartbeat(
 
 export function parseBrainChildRole(
   argv: readonly string[],
-): SupervisedChildRole | undefined {
+): BrainStartChildRole | undefined {
   const childArg = argv.find((arg) => arg.startsWith("--child="));
   if (!childArg) return undefined;
 
   const role = childArg.slice("--child=".length);
-  if (role === "web" || role === "worker" || role === "git-broker") return role;
+  if (
+    role === "web" ||
+    role === "worker" ||
+    role === "git-broker" ||
+    role === "migrate"
+  )
+    return role;
   throw new Error(`Invalid internal Brain child role "${role}"`);
 }
 

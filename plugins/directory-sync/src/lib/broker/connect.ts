@@ -14,11 +14,9 @@ import { BrokerGitSync } from "./git-sync-client";
  * checkout, which is the failure this whole design exists to remove.
  */
 
-/** Where the supervisor tells every role its checkout owner is listening. */
-export const GIT_BROKER_SOCKET_ENV = "BRAIN_GIT_BROKER_SOCKET";
+import { GIT_BROKER_SOCKET_ENV } from "./env";
 
-/** The absolute checkout path owned by that broker. */
-export const GIT_BROKER_CHECKOUT_ENV = "BRAIN_GIT_BROKER_CHECKOUT";
+export { GIT_BROKER_CHECKOUT_ENV, GIT_BROKER_SOCKET_ENV } from "./env";
 
 export interface ConnectGitSyncOptions {
   /** From `context.gitBrokerSocket`; absent when this Brain has no owner. */
