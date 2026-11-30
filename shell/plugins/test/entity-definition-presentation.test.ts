@@ -602,6 +602,8 @@ describe("declared feeds", () => {
         siteConfig,
         generateEntityUrl: (entityType: string, slug: string): string =>
           `/${entityType}s/${slug}`,
+        renderMarkdown: (markdown: string): string =>
+          `<p class="rendered">${markdown}</p>`,
         reportFailure: (detail: string): void => {
           failures.push(detail);
         },
@@ -644,6 +646,11 @@ describe("declared feeds", () => {
       // A production build leaves out what the type says is not ready.
       expect(xml).not.toContain("/bookmarks/third<");
       expect(xml).not.toContain("<copyright>");
+      // Each body as the site renders it, not its Markdown: readers show
+      // HTML.
+      expect(xml).toContain(
+        '<content:encoded><![CDATA[<p class="rendered">First page</p>]]></content:encoded>',
+      );
       expect(xml.endsWith("</rss>")).toBe(true);
     } finally {
       await harness.reset();

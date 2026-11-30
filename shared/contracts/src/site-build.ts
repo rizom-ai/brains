@@ -35,6 +35,7 @@ export const siteBuildRequestContract: BusContract<
 
 type EntityUrlGenerator = (entityType: string, slug: string) => string;
 type StagingFailureReporter = (detail: string) => void;
+type MarkdownRenderer = (markdown: string) => string;
 
 function isFunction(value: unknown): boolean {
   return typeof value === "function";
@@ -52,6 +53,7 @@ type SiteBuildStagingSchema = z.ZodObject<{
     themeMode: z.ZodOptional<z.ZodEnum<{ light: "light"; dark: "dark" }>>;
   }>;
   generateEntityUrl: z.ZodCustom<EntityUrlGenerator, EntityUrlGenerator>;
+  renderMarkdown: z.ZodCustom<MarkdownRenderer, MarkdownRenderer>;
   reportFailure: z.ZodCustom<StagingFailureReporter, StagingFailureReporter>;
 }>;
 
@@ -71,6 +73,12 @@ export const siteBuildStagingSchema: SiteBuildStagingSchema = z.object({
     themeMode: z.enum(["light", "dark"]).optional(),
   }),
   generateEntityUrl: z.custom<EntityUrlGenerator>(isFunction),
+  /**
+   * A body as this site renders it, for an artifact read away from the site
+   * (a feed): HTML, with links to entries and images resolved and every
+   * address absolute.
+   */
+  renderMarkdown: z.custom<MarkdownRenderer>(isFunction),
   /**
    * Report that an expected staged artifact could not be written.
    *

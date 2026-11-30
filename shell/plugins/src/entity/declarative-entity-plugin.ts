@@ -2112,7 +2112,10 @@ class DeclarativeEntityPlugin extends PluginCore<
         parseDefinitionEntity(this.definition, entity),
         build,
       );
-      return item ? [feedItemSchema.parse(item)] : [];
+      if (!item) return [];
+      // Readers show HTML: each body as the site renders it.
+      const parsed = feedItemSchema.parse(item);
+      return [{ ...parsed, content: payload.renderMarkdown(parsed.content) }];
     });
     if (items.length === 0) return;
 

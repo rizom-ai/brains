@@ -173,6 +173,7 @@ describe("the blog in the publish pipeline and the site build", () => {
         },
         generateEntityUrl: (_entityType: string, slug: string): string =>
           `/posts/${slug}`,
+        renderMarkdown: (markdown: string): string => markdown,
         reportFailure: (): void => {
           throw new Error("Did not expect a staging failure");
         },
@@ -220,6 +221,7 @@ describe("the blog in the publish pipeline and the site build", () => {
             },
             generateEntityUrl: (_entityType: string, slug: string): string =>
               `/posts/${slug}`,
+            renderMarkdown: (markdown: string): string => markdown,
             reportFailure: (detail: string): void => {
               failures.push(detail);
             },
