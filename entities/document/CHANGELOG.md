@@ -1,5 +1,16 @@
 # @brains/document-plugin
 
+## 0.2.0-alpha.829
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.829
+  - @brains/contracts@0.2.0-alpha.829
+  - @brains/document@0.2.0-alpha.829
+  - @brains/media-renderer@0.2.0-alpha.829
+  - @brains/utils@0.2.0-alpha.829
+
 ## 0.2.0-alpha.828
 
 ### Patch Changes
