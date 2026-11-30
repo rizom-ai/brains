@@ -1,5 +1,23 @@
 # @brains/studio
 
+## 0.2.0-alpha.831
+
+### Minor Changes
+
+- [#1143](https://github.com/rizom-ai/brains/pull/1143) [`c708da4`](https://github.com/rizom-ai/brains/commit/c708da45ee6e7e5d5c820340443758b68e62a305) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's editor gets its writing tools: a formatting bar (style, bold, italic, strikethrough, code, lists, checklist, quote, divider) beside the writing, and above the keyboard on a phone; a / menu at the start of a line for headings, lists, a checklist, a quote, code, a table or a divider; a small bar beside selected words (bold, italic, quote, Ask); ⌘B, ⌘I, ⌘E and ⌘⇧X; and undo and redo, which the editor did not have.
+
+### Patch Changes
+
+- [#1142](https://github.com/rizom-ai/brains/pull/1142) [`e685f5c`](https://github.com/rizom-ai/brains/commit/e685f5c8509e05b72559537b02d1dfa1afc3f480) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's upload answers a file its type refuses, such as a file that is not what its name says, with 422 and the reason instead of 500.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.831
+  - @brains/app-ui-react@0.2.0-alpha.831
+  - @brains/console-theme@0.2.0-alpha.831
+  - @brains/contracts@0.2.0-alpha.831
+  - @brains/document@0.2.0-alpha.831
+  - @brains/operator-view-react@0.2.0-alpha.831
+  - @brains/utils@0.2.0-alpha.831
+
 ## 0.2.0-alpha.830
 
 ### Minor Changes
