@@ -111,6 +111,14 @@ describe("the story shell", () => {
     expect(footer).not.toContain("docs.rizom.ai");
   });
 
+  test("the footer says the Rizom Foundation holds the open-source code", () => {
+    const html = renderChrome("/");
+    const footer = html.slice(html.indexOf("<footer"));
+    expect(footer).toContain(
+      "Open source, held by the Rizom Foundation. Runtime AGPL-3.0, SDK and contracts Apache-2.0.",
+    );
+  });
+
   test("the footer drops the network", () => {
     const html = renderChrome("/");
     const footer = html.slice(html.indexOf("<footer"));
