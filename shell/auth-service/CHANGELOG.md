@@ -1,5 +1,17 @@
 # @brains/auth-service
 
+## 0.2.0-alpha.830
+
+### Patch Changes
+
+- [#1139](https://github.com/rizom-ai/brains/pull/1139) [`03a1087`](https://github.com/rizom-ai/brains/commit/03a10871fec2f29242082102da5ca204d5a62ebf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The web and worker processes can open the auth database at the same moment, on a new brain or after an upgrade with a new auth migration. The one that lost used to fail with "table already exists", and its process came up without auth. It now sees the migrations the other process applied and starts.
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.830
+  - @brains/contracts@0.2.0-alpha.830
+  - @brains/db@0.2.0-alpha.830
+  - @brains/utils@0.2.0-alpha.830
+  - @brains/plugins@0.2.0-alpha.830
+
 ## 0.2.0-alpha.829
 
 ### Patch Changes

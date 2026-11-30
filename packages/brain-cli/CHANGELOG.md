@@ -1,5 +1,17 @@
 # @rizom/brain
 
+## 0.2.0-alpha.830
+
+### Minor Changes
+
+- [#1140](https://github.com/rizom-ai/brains/pull/1140) [`cd99d1d`](https://github.com/rizom-ai/brains/commit/cd99d1d0e49c5eecdacd6524ff12745469d3e04c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's editor opens on the writing, with live preview: headings, emphasis, links, quotes, lists, checklists, images, code and tables read as they will on the page, their Markdown marks showing faintly only on the line being written, and the file kept exactly as typed. The plain Markdown is one quiet step away: M↓ at the body's head, ⌘/, or "Show Markdown" in the ••• menu, remembered in this browser.
+
+### Patch Changes
+
+- [#1139](https://github.com/rizom-ai/brains/pull/1139) [`03a1087`](https://github.com/rizom-ai/brains/commit/03a10871fec2f29242082102da5ca204d5a62ebf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The web and worker processes can open the auth database at the same moment, on a new brain or after an upgrade with a new auth migration. The one that lost used to fail with "table already exists", and its process came up without auth. It now sees the migrations the other process applied and starts.
+
+- [#1134](https://github.com/rizom-ai/brains/pull/1134) [`d720673`](https://github.com/rizom-ai/brains/commit/d720673f51dc1b4c3034ae79f54bfa33fedf29cf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A quiz can have a report written from each result. Add a `report` block with your `instructions` to the quiz's form: your own method for the report, in your own words. Each time the quiz is taken, the brain writes a report from that result, in the language it was taken in, files it beside the result, and emails it to a taker who left an address, without your reading it first. A taker's reply reaches the address on your profile, and a result taken before the quiz had a report offers Send report in the Inbox. A result now keeps what every outcome scored, so a report can quote the numbers, and says where its report stands. The answers and results go to the brain's AI provider; the taker's name and email never do. How every report is written is the prompt `quiz:report`, editable under Prompts. A quiz without a `report` block behaves as before.
+
 ## 0.2.0-alpha.829
 
 ### Patch Changes

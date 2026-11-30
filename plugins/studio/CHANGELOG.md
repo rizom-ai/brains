@@ -1,5 +1,22 @@
 # @brains/studio
 
+## 0.2.0-alpha.830
+
+### Minor Changes
+
+- [#1140](https://github.com/rizom-ai/brains/pull/1140) [`cd99d1d`](https://github.com/rizom-ai/brains/commit/cd99d1d0e49c5eecdacd6524ff12745469d3e04c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's editor opens on the writing, with live preview: headings, emphasis, links, quotes, lists, checklists, images, code and tables read as they will on the page, their Markdown marks showing faintly only on the line being written, and the file kept exactly as typed. The plain Markdown is one quiet step away: M↓ at the body's head, ⌘/, or "Show Markdown" in the ••• menu, remembered in this browser.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.830
+  - @brains/app-ui-react@0.2.0-alpha.830
+  - @brains/console-theme@0.2.0-alpha.830
+  - @brains/contracts@0.2.0-alpha.830
+  - @brains/document@0.2.0-alpha.830
+  - @brains/operator-view-react@0.2.0-alpha.830
+  - @brains/utils@0.2.0-alpha.830
+
 ## 0.2.0-alpha.829
 
 ### Patch Changes
