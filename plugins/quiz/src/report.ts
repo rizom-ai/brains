@@ -6,7 +6,7 @@ import {
   type FormInboxAction,
   type FormPackageExtension,
 } from "@brains/forms";
-import { notificationsSendContract } from "@brains/contracts";
+import { contactEmailOf, notificationsSendContract } from "@brains/contracts";
 import { createTemplate } from "@brains/sdk/internal/presentation";
 import {
   classEntityServiceOf,
@@ -209,20 +209,11 @@ export function quizReports(
     email: string,
     body: string,
   ): Promise<"sent" | "failed"> => {
-    // A taker's answer goes to the owner, when their profile says where:
-    // its email, or the email among its links.
-    const profile = runtime.identity.getProfile();
-    const owner = z
-      .email()
-      .safeParse(
-        profile.email ??
-          profile.socialLinks
-            ?.find((link) => link.platform === "email")
-            ?.url.replace(/^mailto:/u, ""),
-      );
+    // A taker's answer goes to the brain's public contact, when it has one.
+    const owner = contactEmailOf(runtime.identity.getProfile());
     const result = await runtime.messaging.request(notificationsSendContract, {
       recipient: { type: "email", address: email },
-      ...(owner.success && { replyTo: owner.data }),
+      ...(owner && { replyTo: owner }),
       title: taken.quizTitle ?? taken.quiz,
       // The report as written, for a reader without HTML, and rendered.
       body,
