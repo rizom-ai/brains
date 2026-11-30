@@ -347,7 +347,13 @@ type FormReportSchema = z.ZodObject<
 const reportSchema: FormReportSchema = z.strictObject({
   /** How the owner wants it written, in their own words: what it covers,
    * how each result is read, and its tone. */
-  instructions: z.string().trim().min(1).max(20000),
+  instructions: z
+    .string()
+    .trim()
+    .min(1)
+    .max(20000)
+    // Long prose: Studio edits it as text, not on one line.
+    .meta({ studioWidget: "text" }),
 });
 const formObjectSchema: FormObjectSchema = z.strictObject({
   id: slugSchema,

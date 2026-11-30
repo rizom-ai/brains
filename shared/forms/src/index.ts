@@ -74,7 +74,11 @@ export type {
   FormTarget,
 } from "./target";
 export { FormInboxSource } from "./inbox";
-export type { FormInboxContext } from "./inbox";
+export type {
+  FormInboxAction,
+  FormInboxActions,
+  FormInboxContext,
+} from "./inbox";
 export { FormRecords } from "./records";
 export { FormIntake } from "./intake";
 export type {

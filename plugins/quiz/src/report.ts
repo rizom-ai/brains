@@ -3,6 +3,7 @@ import {
   localizeForm,
   parseFormMarkdown,
   type FormDefinition,
+  type FormInboxAction,
   type FormPackageExtension,
 } from "@brains/forms";
 import { notificationsSendContract } from "@brains/contracts";
@@ -30,6 +31,12 @@ const REPORT = "report";
 /** A model call with a long answer, beyond the queue's default. */
 const REPORT_TIMEOUT_MS = 5 * 60 * 1000;
 const REPORT_ATTEMPTS = 3;
+
+/** The owner's own request for a result's report, in the Inbox. */
+const SEND_REPORT: FormInboxAction = {
+  id: "send-report",
+  label: "Send report",
+};
 
 /** The queue holds a result's id only, never what its taker answered. */
 const reportJobSchema = z.strictObject({
@@ -118,7 +125,9 @@ function reportData(
  * is still owed: a job that was never queued, or one that ran out of
  * attempts.
  */
-export function quizReports(runtime: ServiceRuntime): FormPackageExtension {
+export function quizReports(
+  runtime: ServiceRuntime,
+): FormPackageExtension<QuizResult> {
   runtime.template(REPORT, quizReportTemplate);
   const entities = classEntityServiceOf(runtime);
   const scope = internalFullScope("quiz report writing");
@@ -200,8 +209,11 @@ export function quizReports(runtime: ServiceRuntime): FormPackageExtension {
     email: string,
     body: string,
   ): Promise<"sent" | "failed"> => {
+    // A taker's answer goes to the owner, when their profile says where.
+    const owner = z.email().safeParse(runtime.identity.getProfile().email);
     const result = await runtime.messaging.request(notificationsSendContract, {
       recipient: { type: "email", address: email },
+      ...(owner.success && { replyTo: owner.data }),
       title: taken.quizTitle ?? taken.quiz,
       // The report as written, for a reader without HTML, and rendered.
       body,
@@ -219,7 +231,7 @@ export function quizReports(runtime: ServiceRuntime): FormPackageExtension {
   const settle = async (
     id: string,
     state: QuizReportState,
-    signal: AbortSignal,
+    signal: AbortSignal = new AbortController().signal,
     attempts = 4,
   ): Promise<void> => {
     if (attempts === 0) throw new Error("Quiz result unavailable");
@@ -274,7 +286,47 @@ export function quizReports(runtime: ServiceRuntime): FormPackageExtension {
     });
   };
 
+  /** A result taken before its quiz asked for a report, or whose report
+   * the mail refused, can still have one sent: when the quiz asks for one
+   * now. Its taker left an address, or it would be no Inbox item. */
+  const wanting = async (
+    results: readonly QuizResult[],
+  ): Promise<QuizResult[]> => {
+    const asks = new Map<string, Promise<boolean>>();
+    const checked = await Promise.all(
+      results.map(async (result) => {
+        const taken = quizResultAdapter.parseContent(
+          result.content,
+        ).frontmatter;
+        if (taken.report !== undefined && taken.report !== "failed")
+          return undefined;
+        const asked =
+          asks.get(taken.quiz) ??
+          quizOf(taken).then(
+            (form) => form?.report !== undefined,
+            () => false,
+          );
+        asks.set(taken.quiz, asked);
+        return (await asked) ? result : undefined;
+      }),
+    );
+    return checked.flatMap((result) => (result ? [result] : []));
+  };
+
   return {
+    inbox: {
+      offered: async (results) =>
+        new Map(
+          (await wanting(results)).map((result) => [result.id, [SEND_REPORT]]),
+        ),
+      take: async (result, actionId): Promise<boolean> => {
+        if (actionId !== SEND_REPORT.id) return false;
+        if ((await wanting([result])).length === 0) return false;
+        await settle(result.id, "pending");
+        await enqueue(result.metadata.quiz, result.id);
+        return true;
+      },
+    },
     stored: async (form, id): Promise<void> => {
       if (form.report) await enqueue(form.id, id);
     },

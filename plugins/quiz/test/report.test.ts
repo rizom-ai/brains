@@ -1,5 +1,6 @@
 import { describe, expect, it, spyOn } from "bun:test";
 import notificationsPackage from "@brains/notifications";
+import type { InboxSource } from "@brains/plugins";
 import { CallbackProgressReporter } from "@brains/utils/progress";
 import {
   quizReportId,
@@ -310,6 +311,98 @@ describe("a quiz without a report", () => {
     expect(await work(f)).toBe(0);
     expect(asked).toEqual([]);
     expect(await reports(f)).toEqual([]);
+    expect(await owed(f)).toEqual([undefined]);
+    await f.plugin.shutdown();
+  });
+});
+
+describe("a report's email", () => {
+  it("is answered to the owner's own address, when their profile gives one", async () => {
+    const f = await setup(reporting);
+    writer(f);
+    spyOn(f.h.getMockShell(), "getProfile").mockReturnValue({
+      name: "Test Owner",
+      description: "Test profile for unit tests",
+      email: "sam@example.com",
+    });
+    await take(f.plugin, "/brand-test", [
+      ["q1", "a"],
+      ["email", "ada@example.com"],
+    ]);
+    await work(f);
+    expect(mailed(f).map(({ replyTo }) => replyTo)).toEqual([
+      "sam@example.com",
+    ]);
+    await f.plugin.shutdown();
+  });
+});
+
+const admin = { permissionLevel: "admin" as const };
+
+/** The quiz results' Inbox source, as the Inbox reads it. */
+function inbox(f: Fixture): InboxSource {
+  const registry = f.h.getMockShell().getInboxRegistry();
+  registry.finalize();
+  const source = registry.getSource("quiz-results");
+  if (!source) throw new Error("Missing quiz Inbox source");
+  return source;
+}
+
+describe("a result taken before its quiz asked for a report", () => {
+  it("has its report written and sent when the owner asks for it in the Inbox", async () => {
+    const f = await setup();
+    writer(f);
+    await take(f.plugin, "/brand-test", [
+      ["q1", "a"],
+      ["email", "ada@example.com"],
+    ]);
+    // A quiz that asks for no report offers none.
+    const source = inbox(f);
+    expect((await source.list()).map((item) => item.actions)).toEqual([
+      [{ id: "mark-handled", label: "Done" }],
+    ]);
+    // The owner gives the quiz its report.
+    const [form] = await f.h
+      .getEntityService()
+      .listEntities({ entityType: "form" });
+    if (!form) throw new Error("Missing form");
+    await f.h.getEntityService().updateEntity({
+      entity: { ...form, content: reporting },
+    });
+    const [item] = await source.list();
+    if (!item) throw new Error("Missing item");
+    expect(item.actions).toEqual([
+      { id: "mark-handled", label: "Done" },
+      { id: "send-report", label: "Send report" },
+    ]);
+    await source.act(item.id, "send-report", admin);
+    expect(await owed(f)).toEqual(["pending"]);
+    expect(await work(f)).toBe(1);
+    expect(await owed(f)).toEqual(["sent"]);
+    expect(mailed(f).map(({ recipient }) => recipient)).toEqual([
+      "ada@example.com",
+    ]);
+    // Sent, it is offered no more.
+    expect((await source.list()).map((entry) => entry.actions)).toEqual([
+      [{ id: "mark-handled", label: "Done" }],
+    ]);
+    await f.plugin.shutdown();
+  });
+
+  it("refuses the action for a result whose quiz asks for no report", async () => {
+    const f = await setup();
+    await take(f.plugin, "/brand-test", [
+      ["q1", "a"],
+      ["email", "ada@example.com"],
+    ]);
+    const source = inbox(f);
+    const [item] = await source.list();
+    if (!item) throw new Error("Missing item");
+    expect(
+      await source
+        .act(item.id, "send-report", admin)
+        .catch((error: unknown) => error),
+    ).toEqual(new Error("Invalid quiz inbox action"));
     expect(await owed(f)).toEqual([undefined]);
     await f.plugin.shutdown();
   });

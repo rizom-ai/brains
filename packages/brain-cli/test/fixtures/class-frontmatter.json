@@ -500,7 +500,8 @@
             "instructions": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 20000
+              "maxLength": 20000,
+              "studioWidget": "text"
             }
           },
           "required": ["instructions"],

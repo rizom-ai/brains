@@ -215,7 +215,7 @@ add:
 
 - A quiz is a form with `choice` or `choices` questions and optional `scoring`: dimensions with outcomes, where each option counts toward an outcome. Each dimension's highest-scoring outcome is its result, shown on the thanks page.
 - Each quiz taken is a restricted `quiz-result` entry, filed under its quiz, with the questions and answers as the taker saw them and the results as shown. Later edits to the quiz do not change it.
-- A quiz with a `report` block has a report written from each result, by the block's `instructions`: your own method for the report, in your own words. Each report is a restricted `quiz-report` entry beside its result, and is emailed to a taker who left an address, without your reading it first. Such a quiz sends each result's answers, never the taker's name or email, to the brain's AI provider.
+- A quiz with a `report` block has a report written from each result, by the block's `instructions`: your own method for the report, in your own words. Each report is a restricted `quiz-report` entry beside its result, and is emailed to a taker who left an address, without your reading it first; their reply reaches the address on your profile. A result taken before the quiz had a report offers **Send report** in the Inbox. Such a quiz sends each result's answers, never the taker's name or email, to the brain's AI provider.
 - A quiz may ask for `name` and `email`. A result whose taker left an email is a to-do in the Studio Inbox under **Quiz results**; every result is listed in Studio, by quiz.
 
 ## Forms

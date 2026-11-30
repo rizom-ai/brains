@@ -14,6 +14,7 @@ import {
 import { z } from "@brains/utils/zod";
 import { formPolicyOverridesSchema } from "./policy";
 import type { FormDefinition } from "./definition";
+import type { FormInboxActions } from "./inbox";
 import { FormService, type FormServiceOptions } from "./service";
 
 /** A target package's configuration: the values its owner wants different
@@ -25,7 +26,9 @@ export const formPluginConfigSchema: z.ZodObject<
 export type FormPluginConfig = z.input<typeof formPluginConfigSchema>;
 
 /** What a target package does beyond holding its forms' submissions. */
-export interface FormPackageExtension {
+export interface FormPackageExtension<E extends BaseEntity = BaseEntity> {
+  /** What it offers on its records in the Inbox, beside Done. */
+  inbox?: FormInboxActions<E> | undefined;
   /** Called with a form's record once it is stored. */
   stored?: ((form: FormDefinition, id: string) => Promise<void>) | undefined;
   /** Its own recovery, run with the engine's maintenance. */
@@ -36,7 +39,7 @@ export interface FormPackageExtension {
 
 export interface FormPackageOptions<E extends BaseEntity> extends Omit<
   FormServiceOptions<E>,
-  "overrides" | "stored" | "maintain"
+  "overrides" | "stored" | "maintain" | "inboxActions"
 > {
   /** The service's plugin id, such as "contact". */
   id: string;
@@ -45,7 +48,7 @@ export interface FormPackageOptions<E extends BaseEntity> extends Omit<
   /** The package's other types, made from its target's records. */
   entities?: EntityDefinition[] | undefined;
   /** Set up before the forms are served, on the service's own runtime. */
-  extend?: ((runtime: ServiceRuntime) => FormPackageExtension) | undefined;
+  extend?: ((runtime: ServiceRuntime) => FormPackageExtension<E>) | undefined;
 }
 
 /** What a target package holds once set up: its one form service and its
@@ -93,6 +96,7 @@ export function defineFormPackage<E extends BaseEntity>(
         overrides: context.config.intake,
         stored: extension.stored,
         maintain: extension.maintain,
+        inboxActions: extension.inbox,
       });
       await forms.register(runtime);
       runtime.ready(() => forms.ready());

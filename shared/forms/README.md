@@ -21,7 +21,7 @@ owns that type. The engine stores nothing itself. `@brains/contact` and
   option counts towards an outcome in a dimension with a `weight` (default 1),
   and each dimension's highest-scoring outcome is its result (a tie goes to the
   outcome listed first);
-- optional `report`: the owner's `instructions` for a report written from each
+- optional `report`: the owner's `instructions` (long text in Studio) for a report written from each
   submission, for a target that writes them (`quiz-result`); a target that
   writes none refuses the form;
 - `notify` (whether a submission emails the owner, and the email's title);
