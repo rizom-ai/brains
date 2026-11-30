@@ -1,5 +1,16 @@
 # @brains/contracts
 
+## 0.2.0-alpha.843
+
+### Minor Changes
+
+- [#1163](https://github.com/rizom-ai/brains/pull/1163) [`19896e0`](https://github.com/rizom-ai/brains/commit/19896e02417d44a40fb954ad2a67ffa23493e95b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Feeds carry each body as the site renders it: HTML, with links to entries resolved to their pages, images rendered, and every address absolute, instead of the Markdown source, which feed readers showed as `## ` headings and `[[…]]`. The site build hands extensions a `renderMarkdown` beside `generateEntityUrl`.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.843
+
 ## 0.2.0-alpha.842
 
 ### Patch Changes
