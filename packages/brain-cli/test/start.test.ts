@@ -171,47 +171,41 @@ describe("builtin process supervision", () => {
     ConsoleLogger.setProcessRole(undefined);
   });
 
-  it("spawns web then worker children instead of booting the parent runtime", async () => {
-    // Object.assign gives the intersection its own type, so the emitter
-    // genuinely carries these members instead of being asserted to.
-    const fakeProcess: EventEmitter & SignalProcess = Object.assign(
-      new EventEmitter(),
-      {
-        env: process.env,
-        kill: (): boolean => true,
-      },
-    );
-    const child: EventEmitter &
-      SpawnedProcess & { kill: ReturnType<typeof mock> } = Object.assign(
-      new EventEmitter(),
-      {
-        exitCode: null,
-        killed: false,
-        kill: mock((): boolean => true),
-      },
-    );
-    child.kill = mock(() => true);
-    const workerChild = Object.assign(new EventEmitter(), {
-      kill: mock((_signal?: number | NodeJS.Signals) => true),
+  /** A child process the test closes when it chooses. */
+  function fakeChild(): EventEmitter &
+    SpawnedProcess & { kill: ReturnType<typeof mock> } {
+    return Object.assign(new EventEmitter(), {
       exitCode: null,
       killed: false,
+      kill: mock((_signal?: number | NodeJS.Signals): boolean => true),
     });
-    const order: string[] = [];
-    let admitSpawn = (): void => {};
-    const spawned = new Promise<void>((resolve) => {
-      admitSpawn = resolve;
+  }
+
+  function fakeSignals(): EventEmitter & SignalProcess {
+    return Object.assign(new EventEmitter(), {
+      env: process.env,
+      kill: (): boolean => true,
     });
-    let spawnCount = 0;
-    const spawnImpl = mock(() => {
-      order.push("spawn");
-      admitSpawn();
-      spawnCount += 1;
-      return spawnCount === 1 ? child : workerChild;
+  }
+
+  it("migrates in a child that exits, then spawns web and worker, never loading the brain itself", async () => {
+    const fakeProcess = fakeSignals();
+    const migrateChild = fakeChild();
+    const webChild = fakeChild();
+    const workerChild = fakeChild();
+    const children = [migrateChild, webChild, workerChild];
+    const spawned: string[][] = [];
+    const spawnImpl = mock((_command: string, args: string[]) => {
+      spawned.push(args);
+      const next = children.shift();
+      if (!next) throw new Error("spawned once too often");
+      return next;
     });
-    const boot = mock(async (): Promise<void> => {
-      order.push("migrate");
-    });
+    const boot = mock(async (): Promise<void> => {});
     setBootFn(boot);
+    // The supervisor must never evaluate the brain's module graph.
+    const loadBrain = mock(async () => definition);
+    setCanonicalDefinition(loadBrain);
 
     const resultPromise = start(
       testDir,
@@ -224,56 +218,95 @@ describe("builtin process supervision", () => {
       },
     );
 
-    await spawned;
-    expect(spawnImpl).toHaveBeenCalledWith(
-      "bun",
-      ["/tmp/brain.js", "start", "--child=web"],
-      expect.objectContaining({
-        cwd: testDir,
-        stdio: ["inherit", "inherit", "inherit", "ipc"],
-      }),
-    );
-    expect(boot).toHaveBeenCalledWith(testDir, definition, {
-      chat: false,
-      operation: "migrate",
-    });
-    expect(order).toEqual(["migrate", "spawn"]);
+    await Bun.sleep(0);
+    expect(spawned).toEqual([
+      ["--no-orphans", "/tmp/brain.js", "start", "--child=migrate"],
+    ]);
+    migrateChild.emit("close", 0, null);
+    await Bun.sleep(0);
+    expect(spawned[1]).toEqual(["/tmp/brain.js", "start", "--child=web"]);
 
-    child.emit("message", { type: "runtime-ready" });
-    expect(spawnImpl).toHaveBeenLastCalledWith(
-      "bun",
-      ["/tmp/brain.js", "start", "--child=worker"],
-      expect.objectContaining({ cwd: testDir }),
-    );
-    expect(order).toEqual(["migrate", "spawn", "spawn"]);
-
+    webChild.emit("message", { type: "runtime-ready" });
+    expect(spawned[2]).toEqual(["/tmp/brain.js", "start", "--child=worker"]);
     workerChild.emit("message", { type: "worker-ready" });
     fakeProcess.emit("SIGTERM");
     workerChild.emit("close", null, "SIGTERM");
-    child.emit("close", null, "SIGTERM");
+    webChild.emit("close", null, "SIGTERM");
+
     expect(await resultPromise).toEqual({ success: true });
+    expect(boot).not.toHaveBeenCalled();
+    expect(loadBrain).not.toHaveBeenCalled();
   });
 
-  it("does not spawn the web child when parent migrations fail", async () => {
-    const spawnImpl = mock(() => {
-      throw new Error("must not spawn");
-    });
-    setBootFn(async () => {
-      throw new Error("migration failed");
-    });
+  it("does not spawn the web child when migrations fail", async () => {
+    const migrateChild = fakeChild();
+    const spawnImpl = mock(() => migrateChild);
 
-    const result = await start(
+    const resultPromise = start(
       testDir,
       { chat: false },
       {
         argv: ["start"],
         entrypointPath: "/tmp/brain.js",
         spawnImpl,
+        processImpl: fakeSignals(),
+      },
+    );
+    await Bun.sleep(0);
+    migrateChild.emit("close", 1, null);
+
+    const result = await resultPromise;
+    expect(result.success).toBe(false);
+    expect(result.message).toContain("migrations failed");
+    expect(spawnImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it("starts nothing more when it is stopped while migrating", async () => {
+    const fakeProcess = fakeSignals();
+    const migrateChild = fakeChild();
+    const spawnImpl = mock(() => migrateChild);
+
+    const resultPromise = start(
+      testDir,
+      { chat: false },
+      {
+        argv: ["start"],
+        entrypointPath: "/tmp/brain.js",
+        spawnImpl,
+        processImpl: fakeProcess,
+      },
+    );
+    await Bun.sleep(0);
+    fakeProcess.emit("SIGTERM");
+    expect(migrateChild.kill).toHaveBeenCalledWith("SIGTERM");
+    migrateChild.emit("close", null, "SIGTERM");
+
+    expect(await resultPromise).toEqual({ success: true });
+    expect(spawnImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it("runs the migrations as the migrate child, and exits", async () => {
+    const spawnImpl = mock(() => {
+      throw new Error("a migrate child spawns nothing");
+    });
+    const boot = mock(async (): Promise<void> => {});
+    setBootFn(boot);
+
+    const result = await start(
+      testDir,
+      { chat: false },
+      {
+        argv: ["start", "--child=migrate"],
+        entrypointPath: "/tmp/brain.js",
+        spawnImpl,
       },
     );
 
-    expect(result.success).toBe(false);
-    expect(result.message).toContain("migration failed");
+    expect(result).toEqual({ success: true });
+    expect(boot).toHaveBeenCalledWith(testDir, definition, {
+      chat: false,
+      operation: "migrate",
+    });
     expect(spawnImpl).not.toHaveBeenCalled();
   });
 

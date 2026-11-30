@@ -31,6 +31,7 @@ export interface StudioEntityService
       | "queryEntityHierarchy"
       | "deserializeEntity"
       | "openAsset"
+      | "fileTextOf"
     >,
     Pick<ServiceEntityWrites, "createEntity" | "updateEntity" | "deleteEntity">,
     Pick<
@@ -114,6 +115,8 @@ export function studioContextOf(runtime: ServiceRuntime): StudioContext {
         entityReads.deserializeEntity(markdown, type),
       // Previews stream the bytes of an image read at the caller's scope.
       openAsset: (ref) => entityReads.openAsset(ref),
+      // The details panel says how far a document read at its scope was read.
+      fileTextOf: (entity) => entityReads.fileTextOf(entity),
       createEntity: (request) => entityWrites.createEntity(request),
       updateEntity: (request) => entityWrites.updateEntity(request),
       deleteEntity: (request) => entityWrites.deleteEntity(request),

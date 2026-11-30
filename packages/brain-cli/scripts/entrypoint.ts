@@ -13,29 +13,47 @@
  * src/index.ts directly (no models registered, subprocess runner path).
  */
 
+// Passkey verification (@simplewebauthn/server, through @peculiar/x509) uses
+// tsyringe, which needs this polyfill evaluated before it. The order must not
+// depend on which module happens to be evaluated first.
+import "reflect-metadata";
+
 // ─── Register the canonical definition and built-in package refs ─────────
 
 import { setCanonicalDefinition } from "../src/lib/definition-registry";
 import { processPeerChannel } from "../src/lib/process-peer-channel";
-import canonicalBrain from "../src/model/canonical-brain";
-import { registerPackage } from "@brains/app";
 
-import defaultSite from "@brains/site-default";
-import organizationSite from "@brains/site-organization";
-import defaultTheme from "@rizom/theme-default";
-import rizomTheme from "@brains/theme-rizom";
-
-setCanonicalDefinition(canonicalBrain);
-
-registerPackage("@brains/site-default", defaultSite);
-registerPackage("@brains/site-organization", organizationSite);
-registerPackage("@rizom/theme-default", defaultTheme);
-registerPackage("@brains/theme-rizom", rizomTheme);
+// Loaded when a definition is first asked for: the brain's whole module graph
+// is evaluated only by a process that boots it, never by the supervisor or a
+// command such as `--version`.
+setCanonicalDefinition(async () => {
+  const [
+    { default: canonicalBrain },
+    { registerPackage },
+    { default: defaultSite },
+    { default: organizationSite },
+    { default: defaultTheme },
+    { default: rizomTheme },
+  ] = await Promise.all([
+    import("../src/model/canonical-brain"),
+    import("@brains/app"),
+    import("@brains/site-default"),
+    import("@brains/site-organization"),
+    import("@rizom/theme-default"),
+    import("@brains/theme-rizom"),
+  ]);
+  registerPackage("@brains/site-default", defaultSite);
+  registerPackage("@brains/site-organization", organizationSite);
+  registerPackage("@rizom/theme-default", defaultTheme);
+  registerPackage("@brains/theme-rizom", rizomTheme);
+  return canonicalBrain;
+});
 
 // ─── Register boot function ───────────────────────────────────────────────
 
 import { setBootFn, type BootedBrain } from "../src/lib/boot";
 import { startWorkerHeartbeat } from "../src/lib/process-supervisor";
+import { startPeriodicCollection } from "../src/lib/periodic-collection";
 import { readFileSync } from "fs";
 import { join } from "path";
 import { withProcessRole } from "@brains/utils/logger";
@@ -135,6 +153,8 @@ setBootFn(async (cwd, definition, flags): Promise<BootedBrain | void> => {
         sendSupervisorMessage(
           flags.childRole === "web" ? "runtime-ready" : "worker-ready",
         );
+        // An import burst's garbage would otherwise stay resident.
+        startPeriodicCollection();
         if (flags.childRole === "worker") {
           startWorkerHeartbeat((): void =>
             sendSupervisorMessage("worker-heartbeat"),

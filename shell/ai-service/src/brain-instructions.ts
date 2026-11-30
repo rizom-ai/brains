@@ -1,3 +1,4 @@
+import { contactEmailOf } from "@brains/contracts";
 import type { BrainCharacter, AnchorProfile } from "@brains/identity-service";
 import type { UserPermissionLevel } from "@brains/templates";
 import type { BrainAgentConfig, BrainCallOptions } from "./agent-types";
@@ -72,9 +73,10 @@ ${today}`;
 
   let profileSection = "";
   if (profile) {
+    const email = contactEmailOf(profile);
     const fields = [
       profile.name && `**Name:** ${profile.name}`,
-      profile.email && `**Email:** ${profile.email}`,
+      email && `**Email:** ${email}`,
       profile.website && `**Website:** ${profile.website}`,
       profile.description && `**Bio:** ${profile.description}`,
     ].filter(Boolean);

@@ -1,5 +1,185 @@
 # @brains/plugins
 
+## 0.2.0-alpha.839
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.839
+  - @brains/content-formatters@0.2.0-alpha.839
+  - @brains/contracts@0.2.0-alpha.839
+  - @brains/site-composition@0.2.0-alpha.839
+  - @brains/utils@0.2.0-alpha.839
+  - @brains/ai-service@0.2.0-alpha.839
+  - @brains/content-service@0.2.0-alpha.839
+  - @brains/conversation-service@0.2.0-alpha.839
+  - @brains/entity-service@0.2.0-alpha.839
+  - @brains/identity-service@0.2.0-alpha.839
+  - @brains/job-queue@0.2.0-alpha.839
+  - @brains/mcp-service@0.2.0-alpha.839
+  - @brains/messaging-service@0.2.0-alpha.839
+  - @brains/recurring-checks@0.2.0-alpha.839
+  - @brains/runtime-state@0.2.0-alpha.839
+  - @brains/templates@0.2.0-alpha.839
+
+## 0.2.0-alpha.838
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.838
+  - @brains/content-formatters@0.2.0-alpha.838
+  - @brains/contracts@0.2.0-alpha.838
+  - @brains/site-composition@0.2.0-alpha.838
+  - @brains/utils@0.2.0-alpha.838
+  - @brains/ai-service@0.2.0-alpha.838
+  - @brains/content-service@0.2.0-alpha.838
+  - @brains/conversation-service@0.2.0-alpha.838
+  - @brains/entity-service@0.2.0-alpha.838
+  - @brains/identity-service@0.2.0-alpha.838
+  - @brains/job-queue@0.2.0-alpha.838
+  - @brains/mcp-service@0.2.0-alpha.838
+  - @brains/messaging-service@0.2.0-alpha.838
+  - @brains/recurring-checks@0.2.0-alpha.838
+  - @brains/runtime-state@0.2.0-alpha.838
+  - @brains/templates@0.2.0-alpha.838
+
+## 0.2.0-alpha.837
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.837
+  - @brains/content-formatters@0.2.0-alpha.837
+  - @brains/contracts@0.2.0-alpha.837
+  - @brains/site-composition@0.2.0-alpha.837
+  - @brains/utils@0.2.0-alpha.837
+  - @brains/ai-service@0.2.0-alpha.837
+  - @brains/content-service@0.2.0-alpha.837
+  - @brains/conversation-service@0.2.0-alpha.837
+  - @brains/entity-service@0.2.0-alpha.837
+  - @brains/identity-service@0.2.0-alpha.837
+  - @brains/job-queue@0.2.0-alpha.837
+  - @brains/mcp-service@0.2.0-alpha.837
+  - @brains/messaging-service@0.2.0-alpha.837
+  - @brains/recurring-checks@0.2.0-alpha.837
+  - @brains/runtime-state@0.2.0-alpha.837
+  - @brains/templates@0.2.0-alpha.837
+
+## 0.2.0-alpha.836
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.836
+  - @brains/content-formatters@0.2.0-alpha.836
+  - @brains/contracts@0.2.0-alpha.836
+  - @brains/site-composition@0.2.0-alpha.836
+  - @brains/utils@0.2.0-alpha.836
+  - @brains/ai-service@0.2.0-alpha.836
+  - @brains/content-service@0.2.0-alpha.836
+  - @brains/conversation-service@0.2.0-alpha.836
+  - @brains/entity-service@0.2.0-alpha.836
+  - @brains/identity-service@0.2.0-alpha.836
+  - @brains/job-queue@0.2.0-alpha.836
+  - @brains/mcp-service@0.2.0-alpha.836
+  - @brains/messaging-service@0.2.0-alpha.836
+  - @brains/recurring-checks@0.2.0-alpha.836
+  - @brains/runtime-state@0.2.0-alpha.836
+  - @brains/templates@0.2.0-alpha.836
+
+## 0.2.0-alpha.835
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.835
+  - @brains/content-formatters@0.2.0-alpha.835
+  - @brains/contracts@0.2.0-alpha.835
+  - @brains/site-composition@0.2.0-alpha.835
+  - @brains/utils@0.2.0-alpha.835
+  - @brains/ai-service@0.2.0-alpha.835
+  - @brains/content-service@0.2.0-alpha.835
+  - @brains/conversation-service@0.2.0-alpha.835
+  - @brains/entity-service@0.2.0-alpha.835
+  - @brains/identity-service@0.2.0-alpha.835
+  - @brains/job-queue@0.2.0-alpha.835
+  - @brains/mcp-service@0.2.0-alpha.835
+  - @brains/messaging-service@0.2.0-alpha.835
+  - @brains/recurring-checks@0.2.0-alpha.835
+  - @brains/runtime-state@0.2.0-alpha.835
+  - @brains/templates@0.2.0-alpha.835
+
+## 0.2.0-alpha.834
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.834
+  - @brains/content-formatters@0.2.0-alpha.834
+  - @brains/contracts@0.2.0-alpha.834
+  - @brains/site-composition@0.2.0-alpha.834
+  - @brains/utils@0.2.0-alpha.834
+  - @brains/ai-service@0.2.0-alpha.834
+  - @brains/content-service@0.2.0-alpha.834
+  - @brains/conversation-service@0.2.0-alpha.834
+  - @brains/entity-service@0.2.0-alpha.834
+  - @brains/identity-service@0.2.0-alpha.834
+  - @brains/job-queue@0.2.0-alpha.834
+  - @brains/mcp-service@0.2.0-alpha.834
+  - @brains/messaging-service@0.2.0-alpha.834
+  - @brains/recurring-checks@0.2.0-alpha.834
+  - @brains/runtime-state@0.2.0-alpha.834
+  - @brains/templates@0.2.0-alpha.834
+
+## 0.2.0-alpha.833
+
+### Patch Changes
+
+- Updated dependencies [[`8832507`](https://github.com/rizom-ai/brains/commit/883250733a620b482699f495fda695bd4435855a)]:
+  - @brains/ai-service@0.2.0-alpha.833
+  - @brains/content-service@0.2.0-alpha.833
+  - @brains/atproto-contracts@0.2.0-alpha.833
+  - @brains/content-formatters@0.2.0-alpha.833
+  - @brains/contracts@0.2.0-alpha.833
+  - @brains/site-composition@0.2.0-alpha.833
+  - @brains/utils@0.2.0-alpha.833
+  - @brains/conversation-service@0.2.0-alpha.833
+  - @brains/entity-service@0.2.0-alpha.833
+  - @brains/identity-service@0.2.0-alpha.833
+  - @brains/job-queue@0.2.0-alpha.833
+  - @brains/mcp-service@0.2.0-alpha.833
+  - @brains/messaging-service@0.2.0-alpha.833
+  - @brains/recurring-checks@0.2.0-alpha.833
+  - @brains/runtime-state@0.2.0-alpha.833
+  - @brains/templates@0.2.0-alpha.833
+
+## 0.2.0-alpha.832
+
+### Minor Changes
+
+- [#1141](https://github.com/rizom-ai/brains/pull/1141) [`6d12a5d`](https://github.com/rizom-ai/brains/commit/6d12a5d3938c48f47957e2f85ab8c4209e20c973) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A public book's EPUB is kept as a document. The book makes it when the book or one of its sections changes, over one document per book, and the site build carries the kept file instead of rendering one; a book whose EPUB is not kept yet offers no download until the build after it is. An attachment provider may name what its output depends on (`key`), a document attachment may be an EPUB, and a media provider can read a container's members as stored. A brain composed with `book` needs `document` beside it.
+
+### Patch Changes
+
+- Updated dependencies [[`6d12a5d`](https://github.com/rizom-ai/brains/commit/6d12a5d3938c48f47957e2f85ab8c4209e20c973)]:
+  - @brains/contracts@0.2.0-alpha.832
+  - @brains/atproto-contracts@0.2.0-alpha.832
+  - @brains/content-formatters@0.2.0-alpha.832
+  - @brains/site-composition@0.2.0-alpha.832
+  - @brains/ai-service@0.2.0-alpha.832
+  - @brains/content-service@0.2.0-alpha.832
+  - @brains/conversation-service@0.2.0-alpha.832
+  - @brains/entity-service@0.2.0-alpha.832
+  - @brains/identity-service@0.2.0-alpha.832
+  - @brains/job-queue@0.2.0-alpha.832
+  - @brains/mcp-service@0.2.0-alpha.832
+  - @brains/messaging-service@0.2.0-alpha.832
+  - @brains/templates@0.2.0-alpha.832
+  - @brains/recurring-checks@0.2.0-alpha.832
+  - @brains/utils@0.2.0-alpha.832
+  - @brains/runtime-state@0.2.0-alpha.832
+
 ## 0.2.0-alpha.831
 
 ### Patch Changes

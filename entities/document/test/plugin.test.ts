@@ -27,10 +27,45 @@ describe("DocumentPlugin", () => {
 
     expect(
       harness.getEntityRegistry().getEntityTypeConfig("document"),
-    ).toMatchObject({ binaryStorage: "asset", fullTextSearchable: false });
+    ).toMatchObject({ binaryStorage: "asset" });
     expect(capabilities.tools.map((tool) => tool.name)).not.toContain(
       "document_generate",
     );
+  });
+
+  it("is found by the text of an uploaded document, never of a rendered one", async () => {
+    const harness = createPluginHarness<DocumentEntityPlugin>();
+    await harness.installPlugin(documentPlugin());
+
+    const reader = harness.getEntityRegistry().getAdapter("document").readText;
+    const pdf = { mimeType: "application/pdf", filename: "a.pdf" };
+    expect(reader?.appliesTo({ ...pdf, origin: "uploaded" })).toBe(true);
+    expect(reader?.appliesTo({ ...pdf, origin: "rendered" })).toBe(false);
+    // Stored before origins were declared: a source entity means rendered.
+    expect(reader?.appliesTo(pdf)).toBe(true);
+    expect(
+      reader?.appliesTo({
+        ...pdf,
+        sourceEntityType: "post",
+        sourceEntityId: "launch",
+      }),
+    ).toBe(false);
+    expect(await reader?.read(testEpub({ chapters: 2 }))).toEqual({
+      status: "read",
+      text: "Chapter 1\n\nChapter 2",
+      unit: "section",
+      read: 2,
+      total: 2,
+    });
+  });
+
+  it("is published once stored, unless it is still rendering or failed", async () => {
+    const harness = createPluginHarness<DocumentEntityPlugin>();
+    await harness.installPlugin(documentPlugin());
+
+    const adapter = harness.getEntityRegistry().getAdapter("document");
+    expect(adapter.unpublishedStatuses).toEqual(["pending", "failed"]);
+    expect(adapter.publishedStatuses).toBeUndefined();
   });
 
   it("registers a system_create interceptor for attachment-derived documents", async () => {

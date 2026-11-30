@@ -18,7 +18,10 @@ import { z } from "@brains/utils/zod";
 import { sql, and, asc, desc, inArray, type SQL } from "drizzle-orm";
 import { entities } from "./schema/entities";
 import { SemanticIndexingDisabledError } from "./errors";
-import { publishedAcrossTypesCondition } from "./published-condition";
+import {
+  publishedAcrossTypesCondition,
+  type PublishGate,
+} from "./published-condition";
 import {
   buildSemanticSpaceProjection,
   type SemanticEmbedding,
@@ -89,6 +92,11 @@ const entityMetadataSchema = z.preprocess(
  * EntitySearch handles all search operations for entities
  * Extracted from EntityService for single responsibility
  */
+/** The text read from the files of these hits, by content hash; hits not found by a file's text are left out. */
+export type FileTextLookup = (
+  hits: ReadonlyArray<{ entityType: string; contentHash: string }>,
+) => Promise<Map<string, string>>;
+
 export class EntitySearch {
   private db: EntitySearchDB;
   private embeddingService: QueryEmbedder;
@@ -96,12 +104,18 @@ export class EntitySearch {
   private logger: Logger;
   private readonly embeddingsEnabled: boolean;
   /** Published statuses by entity type, for the types that declare them. */
-  private readonly publishGates: () => Record<string, string[]>;
+  private readonly publishGates: () => Record<string, PublishGate>;
   /**
    * The types this brain loads. Rows of any other type, left by a plugin the
    * brain no longer runs, cannot be read back, so search never returns them.
    */
   private readonly registeredTypes: (() => readonly string[]) | undefined;
+  /**
+   * The text read from the files of the hits found by it, by content hash.
+   * Such a hit's content is its file's reference: its excerpt comes from
+   * the text instead.
+   */
+  private readonly fileTexts: FileTextLookup | undefined;
 
   constructor(
     db: EntitySearchDB,
@@ -109,8 +123,9 @@ export class EntitySearch {
     serializer: EntitySerializer,
     logger: Logger,
     embeddingsEnabled = true,
-    publishGates: () => Record<string, string[]> = () => ({}),
+    publishGates: () => Record<string, PublishGate> = () => ({}),
     registeredTypes?: () => readonly string[],
+    fileTexts?: FileTextLookup,
   ) {
     this.db = db;
     this.embeddingService = embeddingService;
@@ -119,6 +134,7 @@ export class EntitySearch {
     this.embeddingsEnabled = embeddingsEnabled;
     this.publishGates = publishGates;
     this.registeredTypes = registeredTypes;
+    this.fileTexts = fileTexts;
   }
 
   /** The requested types, or every type, narrowed to those the brain loads. */
@@ -662,7 +678,7 @@ export class EntitySearch {
   /**
    * Transform raw query rows into SearchResult objects
    */
-  private mapSearchResults(
+  private async mapSearchResults(
     results: Array<{
       id: string;
       entityType: string;
@@ -675,8 +691,10 @@ export class EntitySearch {
       weighted_score: number;
     }>,
     query: string,
-  ): SearchResult<BaseEntity>[] {
+  ): Promise<SearchResult<BaseEntity>[]> {
     const searchResults: SearchResult<BaseEntity>[] = [];
+    const texts =
+      (await this.fileTexts?.(results)) ?? new Map<string, string>();
 
     for (const row of results) {
       try {
@@ -696,7 +714,10 @@ export class EntitySearch {
         searchResults.push({
           entity,
           score: row.weighted_score,
-          excerpt: this.createExcerpt(row.content, query),
+          excerpt: this.createExcerpt(
+            texts.get(row.contentHash) ?? row.content,
+            query,
+          ),
         });
       } catch (error) {
         this.logger.error(`Failed to parse entity during search: ${error}`);

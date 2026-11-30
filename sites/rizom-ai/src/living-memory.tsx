@@ -7,10 +7,10 @@ import { ctaSchema } from "./shared";
 import { emphasize } from "./story/emphasis";
 
 /**
- * The homepage's story, chapter by chapter beside the living organism the
- * layout supplies (see ./story/living-organism): the science, the shift, the
- * organism, where this goes and the two ways in. The opening is its own
- * template (see ./opening). Each section is authored from one zod schema;
+ * The former homepage's chapters: the science, the shift, the organism, where
+ * this goes and the two ways in. The homepage now tells the Brain story and
+ * keeps where this goes (see ./routes); the science is told on rizom.work.
+ * The opening is its own template (see ./opening). Each section is authored from one zod schema;
  * copy is content-driven, stored as markdown in
  * rizom-content/site-content/living-memory, and the section ids stay stable.
  */
@@ -171,7 +171,9 @@ function ArcSection({
         ))}
       </dl>
       <p className="onward">
-        <a href="/foundation">The research behind it, at the Foundation</a>
+        <a href="https://rizom.foundation">
+          The research behind it, at the Foundation
+        </a>
       </p>
     </section>
   );

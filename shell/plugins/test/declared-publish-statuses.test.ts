@@ -9,6 +9,8 @@ import {
   defineEntityPackage,
   instantiatePluginPackageDefinition,
   withPublishedStatuses,
+  withUnpublishedStatuses,
+  type AnyEntityDefinition,
 } from "../src";
 import { isDeclaredEntityType } from "../src/test/declared-entity-type";
 
@@ -38,12 +40,14 @@ afterEach(async () => {
   close = undefined;
 });
 
-async function store(): Promise<EntityService> {
+async function store(
+  definition: AnyEntityDefinition = contact,
+): Promise<EntityService> {
   const directory = await createTestDirectory();
   const logger = createSilentLogger();
   const registry = EntityRegistry.createFresh(logger);
   for (const plugin of instantiatePluginPackageDefinition(
-    defineEntityPackage({ id: "contacts", entities: [contact] }),
+    defineEntityPackage({ id: "contacts", entities: [definition] }),
     {},
     { name: "@fixture/contacts", version: "0.1.0" },
   )) {
@@ -129,6 +133,61 @@ describe("a first-party declared type's published statuses", () => {
   it("are refused when empty", () => {
     expect(() =>
       withPublishedStatuses(
+        defineEntity({
+          type: "memo",
+          purpose: "A memo.",
+          metadata: z.object({ status: z.string() }),
+        }),
+        [],
+      ),
+    ).toThrow(/at least one status/);
+  });
+});
+
+/**
+ * A type whose records are published unless their status withholds them,
+ * as a document is unless it is still rendering or failed: every other
+ * status, and none at all, is published.
+ */
+const file = withUnpublishedStatuses(
+  defineEntity({
+    type: "file",
+    purpose: "A stored file.",
+    metadata: z.object({
+      status: z.enum(["pending", "draft", "failed"]).optional(),
+    }),
+  }),
+  ["pending", "failed"],
+);
+
+describe("a first-party declared type's unpublished statuses", () => {
+  it("withhold only those from a published-only read", async () => {
+    const service = await store(file);
+    for (const status of ["pending", "draft", "failed", undefined]) {
+      await service.createEntity({
+        entity: {
+          id: status ?? "statusless",
+          entityType: "file",
+          content: "",
+          metadata: status ? { status } : {},
+          visibility: "public",
+        },
+      });
+    }
+
+    const published = await service.listEntities({
+      entityType: "file",
+      options: { publishedOnly: true },
+    });
+    expect(published.map(({ id }) => id).sort()).toEqual([
+      "draft",
+      "statusless",
+    ]);
+  });
+
+  it("are refused when empty", () => {
+    expect(() =>
+      withUnpublishedStatuses(
         defineEntity({
           type: "memo",
           purpose: "A memo.",

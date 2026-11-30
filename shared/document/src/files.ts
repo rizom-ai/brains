@@ -30,3 +30,9 @@ export function describeDocumentBytes(
   const pageCount = countPdfPages(bytes);
   return { mimeType, ...(pageCount > 0 && { pageCount }) };
 }
+
+export {
+  DOCUMENT_READ_MAX_PARTS,
+  readDocumentText,
+  type DocumentText,
+} from "./lib/document-text";

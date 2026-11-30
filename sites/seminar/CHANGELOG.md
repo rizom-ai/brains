@@ -1,5 +1,11 @@
 # @rizom/site-seminar
 
+## 0.2.0-alpha.4
+
+### Patch Changes
+
+- [#1145](https://github.com/rizom-ai/brains/pull/1145) [`74aa138`](https://github.com/rizom-ai/brains/commit/74aa138d925ba5a557cabe032913c93a34073055) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The layout no longer draws the brain's claim above the home page. The home page places the claim itself, under the newest seminar. Use with a brain release that carries the new home page.
+
 ## 0.2.0-alpha.3
 
 ### Patch Changes

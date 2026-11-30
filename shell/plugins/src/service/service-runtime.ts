@@ -864,6 +864,8 @@ export interface ServiceEntityReads {
   openAsset: IEntityService["openAsset"];
   readAsset: IEntityService["readAsset"];
   statAsset: IEntityService["statAsset"];
+  /** The text read from a record's file, under the same rule: read the record first. */
+  fileTextOf: IEntityService["fileTextOf"];
 }
 
 /** The AT Protocol projections a class read, and nothing that registers one. */

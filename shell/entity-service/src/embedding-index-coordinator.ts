@@ -8,6 +8,7 @@ import type { EntityDB } from "./db";
 import type { EmbeddingDB } from "./db/embedding-db";
 import { embeddings } from "./schema/embeddings";
 import { entities } from "./schema/entities";
+import { readHashes } from "./entity-read-text";
 import type {
   EmbeddingBackfillResult,
   EmbeddingFailureReference,
@@ -359,6 +360,13 @@ export class EmbeddingIndexCoordinator {
       })
       .from(embeddings);
 
+    // A type found by its file's text has something to embed only once read.
+    const readsFiles = (type: string): boolean =>
+      this.entityRegistry.getAdapter(type).readText !== undefined;
+    const read = entityRows.some((row) => readsFiles(row.entityType))
+      ? await readHashes(this.entityDb)
+      : new Set<string>();
+
     const embeddingHashes = new Map<string, string>();
     for (const row of embeddingRows) {
       embeddingHashes.set(`${row.entityType}:${row.entityId}`, row.contentHash);
@@ -377,7 +385,10 @@ export class EmbeddingIndexCoordinator {
       const entityConfig = this.entityRegistry.getEntityTypeConfig(
         row.entityType,
       );
-      if (entityConfig.embeddable === false) {
+      if (
+        entityConfig.embeddable === false ||
+        (readsFiles(row.entityType) && !read.has(row.contentHash))
+      ) {
         skipped++;
         continue;
       }

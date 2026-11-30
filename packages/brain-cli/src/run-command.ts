@@ -18,32 +18,28 @@ import {
 } from "@brains/deploy-support/cli-kit";
 import { runtimeSignalProcess, spawnBunRunner } from "./lib/spawn-bun-runner";
 import pkg from "../package.json" with { type: "json" };
-import { scaffold, type ScaffoldOptions } from "./commands/init";
-import { promptInitOptions, isInteractive } from "./lib/init-prompts";
-import { start, sourceRunner } from "./commands/start";
-import { operate, operateRawTool } from "./commands/operate";
-import { UserPermissionLevelSchema } from "@brains/templates";
+// Each command's module is loaded when it runs, never by the dispatcher: a
+// process runs one command, and most of them load the brain's module graph.
+import type { ScaffoldOptions } from "./commands/init";
+import { sourceRunner } from "./lib/runner-type";
 import { operateRemote } from "./commands/operate-remote";
 import { runEval } from "./commands/eval";
 import { pin } from "./commands/pin";
 import { resolveRemoteUrl, resolveToken } from "./lib/remote-config";
-import { diagnostics } from "./commands/diagnostics";
 import { runVault } from "./commands/vault";
 import { defaultCredentialsFile } from "./lib/vault-credentials";
-import { terminalVaultIo } from "./lib/vault-terminal";
 import { jsonVaultIo, linesOf } from "./lib/vault-json";
 import { openInBrowser } from "./lib/vault-connect";
 import { abortableFetch } from "@brains/vault-sync/folder";
-import { runCertBootstrap } from "./commands/cert-bootstrap";
 import { runSecretsPush } from "./commands/secrets-push";
 import { runSshKeyBootstrap } from "./commands/ssh-key-bootstrap";
-import { resetAuthPasskeys } from "./commands/auth-reset-passkeys";
-import { reinitializeAuthAccess } from "./commands/auth-reinitialize-access";
-import { BRAIN_RECIPE_NAMES, isBrainRecipeName } from "./lib/brain-recipes";
 import type { CommandResult } from "./lib/command-result";
-import { KEY_PROVIDER_IDS, keyEnvVar, PROVIDERS } from "@brains/ai-service";
-import type { KeyProviderId } from "@brains/ai-service";
-import { checkModelKeys } from "./lib/preflight";
+import {
+  KEY_PROVIDER_IDS,
+  keyEnvVar,
+  PROVIDERS,
+  type KeyProviderId,
+} from "@brains/ai-service/providers";
 import { CANONICAL_CHAT_MODEL } from "./model/canonical-model";
 
 export type { CommandResult } from "./lib/command-result";
@@ -150,6 +146,8 @@ const initCommand: BrainCommand = defineCommand({
     // Build the initial options from flags. These act as defaults / pre-filled
     // values when prompting, and as the complete config when running
     // non-interactively.
+    const { BRAIN_RECIPE_NAMES, isBrainRecipeName } =
+      await import("./lib/brain-recipes");
     const rawRecipe = getStringFlag(flags, "recipe") ?? "personal";
     if (!isBrainRecipeName(rawRecipe)) {
       return {
@@ -172,6 +170,8 @@ const initCommand: BrainCommand = defineCommand({
 
     // Prompt for missing values when running interactively. Tests and CI
     // pass --no-interactive (or run in a non-TTY environment) to skip prompts.
+    const { promptInitOptions, isInteractive } =
+      await import("./lib/init-prompts");
     const interactive =
       !getBooleanFlag(flags, "no-interactive") && isInteractive();
 
@@ -182,6 +182,7 @@ const initCommand: BrainCommand = defineCommand({
     // The keys, from flags or from the questions, must cover the models the
     // brain runs, or init would write a brain that cannot start.
     if (finalOptions.apiKeys) {
+      const { checkModelKeys } = await import("./lib/preflight");
       const keyCheck = checkModelKeys(finalOptions.apiKeys, {
         model: finalOptions.model ?? CANONICAL_CHAT_MODEL,
         imageModel: finalOptions.imageModel,
@@ -193,6 +194,7 @@ const initCommand: BrainCommand = defineCommand({
     }
 
     mkdirSync(dir, { recursive: true });
+    const { scaffold } = await import("./commands/init");
     scaffold(dir, finalOptions);
 
     return {
@@ -206,8 +208,8 @@ const startCommand: BrainCommand = defineCommand({
   name: "start",
   description: "Start the brain (all daemons)",
   flags: { "startup-check": startupCheckFlag },
-  run: ({ flags }, dir): Promise<CommandResult> =>
-    start(dir, {
+  run: async ({ flags }, dir): Promise<CommandResult> =>
+    (await import("./commands/start")).start(dir, {
       chat: false,
       ...(getBooleanFlag(flags, "startup-check")
         ? { mode: "startup-check" }
@@ -219,8 +221,8 @@ const chatCommand: BrainCommand = defineCommand({
   name: "chat",
   description: "Start with interactive chat REPL",
   flags: { "startup-check": startupCheckFlag },
-  run: ({ flags }, dir): Promise<CommandResult> =>
-    start(dir, {
+  run: async ({ flags }, dir): Promise<CommandResult> =>
+    (await import("./commands/start")).start(dir, {
       chat: true,
       ...(getBooleanFlag(flags, "startup-check")
         ? { mode: "startup-check" }
@@ -245,16 +247,16 @@ const diagnosticsCommand: BrainCommand = defineCommand({
   name: "diagnostics",
   usage: "<subcommand>",
   description: "Run deployment diagnostics via the brain runner",
-  run: ({ args }, dir): Promise<CommandResult> =>
-    diagnostics(dir, args[0] ?? ""),
+  run: async ({ args }, dir): Promise<CommandResult> =>
+    (await import("./commands/diagnostics")).diagnostics(dir, args[0] ?? ""),
 });
 
 const certBootstrap: BrainCommand = defineCommand({
   name: "cert:bootstrap",
   description: "Issue Cloudflare Origin CA cert for brain.yaml domain",
   flags: { "push-to": pushToFlag },
-  run: ({ flags }, dir): Promise<CommandResult> =>
-    runCertBootstrap(dir, {
+  run: async ({ flags }, dir): Promise<CommandResult> =>
+    (await import("./commands/cert-bootstrap")).runCertBootstrap(dir, {
       pushTo: getStringFlag(flags, "push-to"),
     }),
 });
@@ -303,8 +305,8 @@ const authResetPasskeys: BrainCommand = defineCommand({
   usage: "--yes",
   description: "Clear local auth passkeys and active OAuth state",
   flags: authRecoveryFlags,
-  run: ({ flags }, dir): Promise<CommandResult> =>
-    resetAuthPasskeys(dir, {
+  run: async ({ flags }, dir): Promise<CommandResult> =>
+    (await import("./commands/auth-reset-passkeys")).resetAuthPasskeys(dir, {
       storageDir: getStringFlag(flags, "storage-dir"),
       yes: getBooleanFlag(flags, "yes"),
     }),
@@ -315,8 +317,10 @@ const authReinitializeAccess: BrainCommand = defineCommand({
   usage: "--yes",
   description: "Reapply exact access from brain.yaml",
   flags: authRecoveryFlags,
-  run: ({ flags }, dir): Promise<CommandResult> =>
-    reinitializeAuthAccess(dir, {
+  run: async ({ flags }, dir): Promise<CommandResult> =>
+    (
+      await import("./commands/auth-reinitialize-access")
+    ).reinitializeAuthAccess(dir, {
       storageDir: getStringFlag(flags, "storage-dir"),
       yes: getBooleanFlag(flags, "yes"),
     }),
@@ -334,6 +338,8 @@ const configMigrate: BrainCommand = defineCommand({
     },
   },
   run: async ({ flags }, dir): Promise<CommandResult> => {
+    const { BRAIN_RECIPE_NAMES, isBrainRecipeName } =
+      await import("./lib/brain-recipes");
     const rawRecipe = getStringFlag(flags, "recipe");
     if (rawRecipe !== undefined && !isBrainRecipeName(rawRecipe)) {
       return {
@@ -509,6 +515,7 @@ const toolCommand: BrainCommand = defineCommand({
       });
     }
 
+    const { UserPermissionLevelSchema } = await import("@brains/templates");
     const permission =
       requestedPermission === undefined
         ? undefined
@@ -520,6 +527,7 @@ const toolCommand: BrainCommand = defineCommand({
       };
     }
 
+    const { operateRawTool } = await import("./commands/operate");
     return operateRawTool(dir, toolName, toolInput, {
       confirm: confirmRequested,
       ...(permission ? { permission: permission.data } : {}),
@@ -589,7 +597,7 @@ const vaultCommand: BrainCommand = defineCommand({
               (line) => process.stdout.write(`${line}\n`),
               stopNow,
             )
-          : terminalVaultIo(),
+          : (await import("./lib/vault-terminal")).terminalVaultIo(),
         env: process.env,
         credentialsFile: defaultCredentialsFile(process.env),
         openUrl: openInBrowser,
@@ -770,6 +778,7 @@ export async function runCommand(
   }
 
   // Local mode — boot brain, invoke tool
+  const { operate } = await import("./commands/operate");
   return operate(dir, parsed.command, parsed.args, toolFlags(parsed.flags));
 }
 

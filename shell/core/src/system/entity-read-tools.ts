@@ -10,7 +10,11 @@ import { getInputSchema, listInputSchema, searchInputSchema } from "./schemas";
 import { sanitizeEntity } from "./tool-helpers";
 import { markdownBody } from "@brains/utils/markdown-frontmatter";
 import { assertGuestReader } from "./guest-read-context";
-import { matchingSections, type SearchBudget } from "./search-excerpt";
+import {
+  matchingPassages,
+  matchingSections,
+  type SearchBudget,
+} from "./search-excerpt";
 
 const DEFAULT_SYSTEM_SEARCH_MIN_SCORE = 0.5;
 
@@ -25,21 +29,36 @@ function searchLimit(
     : Math.min(limit, budget.maxLimit);
 }
 
+/** How much of a file's text system_get hands over, in excerpts' measure. */
+const FILE_TEXT_EXCERPTS = 20;
+
 /**
  * One search hit as the agent reads it: whole when short; a long entity's
  * hit carries no content and the sections that match the query as its
- * excerpt, so it cannot be taken for the whole text.
+ * excerpt, so it cannot be taken for the whole text. A stored file's hit
+ * reads the same from the text read from the file, or says it has none.
  */
-function searchHit(
+async function searchHit(
   hit: Pick<SearchResult, "entity"> &
     Partial<Pick<SearchResult, "score" | "excerpt">>,
   query: string,
-  registry: SystemServices["entityRegistry"],
+  services: Pick<SystemServices, "entityRegistry" | "entityService">,
   excerptChars: number,
-): Record<string, unknown> {
-  const entity = sanitizeEntity(hit.entity, registry);
+): Promise<Record<string, unknown>> {
+  const entity = sanitizeEntity(hit.entity, services.entityRegistry);
   if (entity !== hit.entity) {
-    return { ...hit, entity, excerpt: entity.content };
+    const fileText = await services.entityService.fileTextOf(hit.entity);
+    if (fileText?.status !== "read")
+      return { ...hit, entity, excerpt: entity.content };
+    const { content: _content, ...withoutContent } = entity;
+    return fileText.text.length <= excerptChars
+      ? { ...hit, entity: withoutContent, excerpt: fileText.text }
+      : {
+          ...hit,
+          entity: withoutContent,
+          excerpt: matchingPassages(fileText.text, query, excerptChars),
+          excerpted: true,
+        };
   }
   const body = markdownBody(entity.content);
   if (body.length <= excerptChars) return { ...hit, entity };
@@ -127,12 +146,14 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
           return {
             success: true,
             data: {
-              results: entries.map((entity) =>
-                searchHit(
-                  { entity },
-                  input.query,
-                  services.entityRegistry,
-                  services.searchBudget.excerptChars,
+              results: await Promise.all(
+                entries.map((entity) =>
+                  searchHit(
+                    { entity },
+                    input.query,
+                    services,
+                    services.searchBudget.excerptChars,
+                  ),
                 ),
               ),
               notSearchable: {
@@ -170,12 +191,14 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
         return {
           success: true,
           data: {
-            results: results.map((r) =>
-              searchHit(
-                r,
-                input.query,
-                services.entityRegistry,
-                services.searchBudget.excerptChars,
+            results: await Promise.all(
+              results.map((r) =>
+                searchHit(
+                  r,
+                  input.query,
+                  services,
+                  services.searchBudget.excerptChars,
+                ),
               ),
             ),
             ...(belowThreshold && { belowThreshold }),
@@ -226,6 +249,32 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
           return { success: false, error: result.error };
         }
         const entity = sanitizeEntity(result.entity, services.entityRegistry);
+        if (entity !== result.entity) {
+          // A stored file reads as the text read from it, as far as a
+          // reply holds; the rest is reached by searching it.
+          const fileText = await entityService.fileTextOf(result.entity);
+          if (fileText?.status === "read") {
+            const limit =
+              services.searchBudget.excerptChars * FILE_TEXT_EXCERPTS;
+            const cut = fileText.text.length > limit;
+            return {
+              success: true,
+              data: {
+                entity: {
+                  ...entity,
+                  content: cut ? fileText.text.slice(0, limit) : fileText.text,
+                },
+                ...(cut && {
+                  excerpted: true,
+                  hint: "This is the opening of the file's text; system_search with a query finds passages further in.",
+                }),
+                ...(fileText.read < fileText.total && {
+                  readTo: `The file was read to ${fileText.unit} ${fileText.read} of ${fileText.total}.`,
+                }),
+              },
+            };
+          }
+        }
         return {
           success: true,
           data: {

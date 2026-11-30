@@ -1,5 +1,17 @@
 # @rizom/site-rizom-ai
 
+## 0.2.0-alpha.300
+
+### Patch Changes
+
+- [#1151](https://github.com/rizom-ai/brains/pull/1151) [`ddff8c1`](https://github.com/rizom-ai/brains/commit/ddff8c1571f1c455d70b1c5ea4e4d641cbfa9cd7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - rizom.ai's footer says the code is open source, held by the Rizom Foundation: runtime AGPL-3.0, SDK and contracts Apache-2.0.
+
+## 0.2.0-alpha.299
+
+### Patch Changes
+
+- [#1146](https://github.com/rizom-ai/brains/pull/1146) [`a9a595e`](https://github.com/rizom-ai/brains/commit/a9a595e64a11e1b3c75b0c5026af586b27d4245b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - rizom.ai's homepage tells the Brain story: answers, capabilities, you, team and network, the collective, where this goes, ownership and the quick start, beside a drawing that opens on the network at rest and passes through one brain among many. `/brain` is no longer a page of its own. rizom.ai becomes one of the three sites, with the strip above its bar and the three-column footer. Its bar links the docs, the Ask room and GitHub, and "Get started" goes to the quick start on the homepage. On all three sites, the footer's rizom.ai column links the homepage and `rizom.ai/docs` instead of `docs.rizom.ai`, and "where this goes" points to rizom.foundation for the research behind it.
+
 ## 0.2.0-alpha.298
 
 ### Patch Changes

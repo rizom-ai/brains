@@ -1,5 +1,111 @@
 # @brains/directory-sync
 
+## 0.2.0-alpha.839
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.839
+  - @brains/content-formatters@0.2.0-alpha.839
+  - @brains/contracts@0.2.0-alpha.839
+  - @brains/document@0.2.0-alpha.839
+  - @brains/entity-placement@0.2.0-alpha.839
+  - @brains/image@0.2.0-alpha.839
+  - @brains/utils@0.2.0-alpha.839
+
+## 0.2.0-alpha.838
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.838
+  - @brains/content-formatters@0.2.0-alpha.838
+  - @brains/contracts@0.2.0-alpha.838
+  - @brains/document@0.2.0-alpha.838
+  - @brains/entity-placement@0.2.0-alpha.838
+  - @brains/image@0.2.0-alpha.838
+  - @brains/utils@0.2.0-alpha.838
+
+## 0.2.0-alpha.837
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.837
+  - @brains/content-formatters@0.2.0-alpha.837
+  - @brains/contracts@0.2.0-alpha.837
+  - @brains/document@0.2.0-alpha.837
+  - @brains/entity-placement@0.2.0-alpha.837
+  - @brains/image@0.2.0-alpha.837
+  - @brains/utils@0.2.0-alpha.837
+
+## 0.2.0-alpha.836
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.836
+  - @brains/content-formatters@0.2.0-alpha.836
+  - @brains/contracts@0.2.0-alpha.836
+  - @brains/document@0.2.0-alpha.836
+  - @brains/entity-placement@0.2.0-alpha.836
+  - @brains/image@0.2.0-alpha.836
+  - @brains/utils@0.2.0-alpha.836
+
+## 0.2.0-alpha.835
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.835
+  - @brains/content-formatters@0.2.0-alpha.835
+  - @brains/contracts@0.2.0-alpha.835
+  - @brains/document@0.2.0-alpha.835
+  - @brains/entity-placement@0.2.0-alpha.835
+  - @brains/image@0.2.0-alpha.835
+  - @brains/utils@0.2.0-alpha.835
+
+## 0.2.0-alpha.834
+
+### Patch Changes
+
+- [#1149](https://github.com/rizom-ai/brains/pull/1149) [`1944ba1`](https://github.com/rizom-ai/brains/commit/1944ba1ec094969b3f44821eff943efb0e6a7707) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A deploy rebuilds the production site even when the previous container's worker runs the new process's startup import. In a rolling deploy both workers share the job queue, and the startup import's progress reached only the web process paired with the worker that ran it. The new web process then never learned that the import had finished, never settled its startup content, and never rebuilt the site. It now asks the shared queue about the import every few seconds until it settles.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.834
+  - @brains/content-formatters@0.2.0-alpha.834
+  - @brains/contracts@0.2.0-alpha.834
+  - @brains/document@0.2.0-alpha.834
+  - @brains/entity-placement@0.2.0-alpha.834
+  - @brains/image@0.2.0-alpha.834
+  - @brains/utils@0.2.0-alpha.834
+
+## 0.2.0-alpha.833
+
+### Patch Changes
+
+- [#1148](https://github.com/rizom-ai/brains/pull/1148) [`8832507`](https://github.com/rizom-ai/brains/commit/883250733a620b482699f495fda695bd4435855a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A running brain uses about 270 MB less memory. The supervisor no longer loads the brain: it runs the migrations in a child that exits, then starts web and worker. Loading `brain.js` no longer evaluates every command and the whole canonical brain, so `brain --version` and every command but `start`'s app roles load a fraction of it.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.833
+  - @brains/image@0.2.0-alpha.833
+  - @brains/content-formatters@0.2.0-alpha.833
+  - @brains/contracts@0.2.0-alpha.833
+  - @brains/document@0.2.0-alpha.833
+  - @brains/entity-placement@0.2.0-alpha.833
+  - @brains/utils@0.2.0-alpha.833
+
+## 0.2.0-alpha.832
+
+### Patch Changes
+
+- Updated dependencies [[`6d12a5d`](https://github.com/rizom-ai/brains/commit/6d12a5d3938c48f47957e2f85ab8c4209e20c973)]:
+  - @brains/contracts@0.2.0-alpha.832
+  - @brains/sdk@0.2.0-alpha.832
+  - @brains/content-formatters@0.2.0-alpha.832
+  - @brains/image@0.2.0-alpha.832
+  - @brains/document@0.2.0-alpha.832
+  - @brains/entity-placement@0.2.0-alpha.832
+  - @brains/utils@0.2.0-alpha.832
+
 ## 0.2.0-alpha.831
 
 ### Patch Changes

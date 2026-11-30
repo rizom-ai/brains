@@ -146,9 +146,55 @@ export function matchingSections(
   query: string,
   maxChars: number = MAX_SEARCH_CONTENT_CHARS,
 ): string {
+  return bestOf(body, sections(body), query, maxChars);
+}
+
+/** A passage of plain text runs about this long before it is split. */
+const PASSAGE_CHARS = 600;
+
+/**
+ * Plain text cut into passages: its paragraphs, and a long paragraph, such
+ * as a PDF page read as one line, at sentence ends near the passage length.
+ */
+function passages(text: string): Section[] {
+  return text
+    .split(/\n\s*\n/)
+    .map((paragraph) => paragraph.trim())
+    .filter((paragraph) => paragraph.length > 0)
+    .flatMap((paragraph) =>
+      paragraph.split(/(?<=[.!?])\s+/).reduce<string[]>((pieces, sentence) => {
+        const last = pieces[pieces.length - 1];
+        return last !== undefined && last.length < PASSAGE_CHARS
+          ? [...pieces.slice(0, -1), `${last} ${sentence}`]
+          : [...pieces, sentence];
+      }, []),
+    )
+    .map((passage, index) => ({ index, heading: "", text: passage }));
+}
+
+/**
+ * The passages of a plain text, such as the text read from a file, that
+ * best match a query, within `maxChars`, in reading order with the gaps
+ * between them marked. With no matching passage, the text's start.
+ */
+export function matchingPassages(
+  text: string,
+  query: string,
+  maxChars: number = MAX_SEARCH_CONTENT_CHARS,
+): string {
+  return bestOf(text, passages(text), query, maxChars);
+}
+
+/** The parts of a text that best match a query, within `maxChars`. */
+function bestOf(
+  body: string,
+  parts: Section[],
+  query: string,
+  maxChars: number,
+): string {
   if (body.length <= maxChars) return body;
   const asked = words(query);
-  const ranked = sections(body)
+  const ranked = parts
     .map((section) => ({ section, score: relevance(asked, section) }))
     .filter(({ score }) => score > 0)
     .sort((a, b) => b.score - a.score || a.section.index - b.section.index)

@@ -38,3 +38,30 @@ export const SOCIAL_LINK_PLATFORM_LABELS: Record<SocialLinkPlatform, string> = {
   email: "Email",
   website: "Website",
 };
+
+const emailAddressSchema = z.email();
+
+/**
+ * Where a profile is reached by email: its own email, or else the address
+ * of its email link, without `mailto:` or a query. Nothing when neither is
+ * an address. A brain's public contact, as its mail, site and agent give it.
+ */
+export function contactEmailOf(profile: {
+  readonly email?: string | undefined;
+  readonly socialLinks?: readonly SocialLink[] | undefined;
+}): string | undefined {
+  const link = profile.socialLinks?.find(
+    ({ platform }) => platform === "email",
+  );
+  const candidates = [
+    profile.email,
+    link?.url.replace(/^mailto:/iu, "").split("?")[0],
+  ];
+  return candidates
+    .map((candidate) => candidate?.trim())
+    .find(
+      (candidate): candidate is string =>
+        candidate !== undefined &&
+        emailAddressSchema.safeParse(candidate).success,
+    );
+}

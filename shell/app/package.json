@@ -1,6 +1,6 @@
 {
   "name": "@brains/app",
-  "version": "0.2.0-alpha.831",
+  "version": "0.2.0-alpha.839",
   "description": "High-level factory for creating Brain applications",
   "keywords": [
     "brain",
@@ -46,6 +46,7 @@
   },
   "exports": {
     ".": "./src/index.ts",
+    "./instance-overrides": "./src/instance-overrides-entry.ts",
     "./testing": "./src/testing/index.ts"
   },
   "files": [

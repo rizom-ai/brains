@@ -6,8 +6,11 @@ import {
 } from "@brains/templates";
 import { z } from "@brains/utils/zod";
 import { brainAnchorConfigKindSchema } from "./brain-definition";
-import { logLevelSchema, reasoningEffortSchema } from "./types";
-import { httpSettingsSchema } from "@brains/core";
+import { reasoningEffortSchema } from "@brains/contracts";
+import {
+  httpSettingsSchema,
+  logLevelSchema,
+} from "@brains/core/config-schemas";
 
 /**
  * Zod schema for instance overrides parsed from brain.yaml.

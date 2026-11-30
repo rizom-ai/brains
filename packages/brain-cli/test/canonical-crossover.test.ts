@@ -134,7 +134,9 @@ describe("single canonical crossover", () => {
       "packages/brain-cli/src/lib/definition-registry.ts",
     );
 
-    expect(entrypoint).toContain("setCanonicalDefinition(canonicalBrain)");
+    // Registered as a loader: only a process that boots it loads the graph.
+    expect(entrypoint).toContain("setCanonicalDefinition(async () =>");
+    expect(entrypoint).toContain('import("../src/model/canonical-brain")');
     expect(entrypoint).not.toMatch(/@brains\/(rover|relay|ranger)/);
     expect(entrypoint).not.toContain("registerModel");
     expect(registry).not.toContain("AVAILABLE_MODELS");

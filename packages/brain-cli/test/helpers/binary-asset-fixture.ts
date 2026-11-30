@@ -96,6 +96,7 @@ export async function mainEraFixture(
   const path = await fixture(rows);
   const client = openOfflineEntityDatabase(path).client;
   try {
+    await client.execute("DROP TABLE entity_read_text");
     await client.execute("DROP TABLE database_leases");
     await client.execute("DROP TABLE asset_chunks");
     await client.execute("DROP TABLE assets");

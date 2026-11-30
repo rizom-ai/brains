@@ -112,26 +112,78 @@ function contentsOf(navigation: string): EpubContentsEntry[] {
   return walk.entries.slice(0, MAX_CONTENTS_ENTRIES);
 }
 
-/**
- * Read what an EPUB says about itself: its title, the sections in its spine
- * and its table of contents. Throws, saying why, when the bytes are not an
- * EPUB a reader could open.
- */
-export function readEpub(bytes: Uint8Array): EpubFacts {
+/** A chapter is text, not a package file: it may run longer. */
+const MAX_SECTION_FILE_BYTES = 16 * 1024 * 1024;
+
+/** An EPUB opened: a reader for its files and its package document. */
+interface OpenedEpub {
+  read(name: string): string | undefined;
+  packagePath: string;
+  opf: string;
+}
+
+function openEpub(bytes: Uint8Array, maxEntryBytes: number): OpenedEpub {
   if (!isEpubBytes(bytes)) throw new Error("The file is not an EPUB");
-  const archive = readZip(bytes, { maxEntryBytes: MAX_PACKAGE_FILE_BYTES });
+  const archive = readZip(bytes, { maxEntryBytes });
   const decoder = new TextDecoder();
   const read = (name: string): string | undefined => {
     const entry = archive.read(name);
     return entry && decoder.decode(entry);
   };
-
   const container = read("META-INF/container.xml");
   const rootfile = container && /<rootfile\b[^>]*>/i.exec(container)?.[0];
   const packagePath = rootfile && attribute(rootfile, "full-path");
   const opf = packagePath ? read(packagePath) : undefined;
   if (!packagePath || opf === undefined)
     throw new Error("The EPUB names no package document");
+  return { read, packagePath, opf };
+}
+
+/** The archive paths of an EPUB's spine documents, in reading order. */
+function spinePaths({ opf, packagePath }: OpenedEpub): string[] {
+  const hrefById = new Map(
+    [...opf.matchAll(/<item\b[^>]*>/gi)].flatMap((match) => {
+      const id = attribute(match[0], "id");
+      const href = attribute(match[0], "href");
+      return id && href ? [[id, href] as const] : [];
+    }),
+  );
+  const spine = /<spine\b[^>]*>([\s\S]*?)<\/spine>/i.exec(opf)?.[1] ?? "";
+  return [...spine.matchAll(/<itemref\b[^>]*>/gi)].flatMap((match) => {
+    const href = hrefById.get(attribute(match[0], "idref") ?? "");
+    return href ? [resolvePath(packagePath, href)] : [];
+  });
+}
+
+/**
+ * An EPUB's sections as plain text, in reading order, the first
+ * `maxSections` of them; a section that cannot be read reads as "".
+ */
+export function readEpubSections(
+  bytes: Uint8Array,
+  options: { readonly maxSections: number },
+): { sections: string[]; total: number } {
+  const epub = openEpub(bytes, MAX_SECTION_FILE_BYTES);
+  const paths = spinePaths(epub);
+  return {
+    sections: paths.slice(0, options.maxSections).map((path) => {
+      const markup = epub.read(path) ?? "";
+      const body =
+        /<body\b[^>]*>([\s\S]*?)<\/body>/i.exec(markup)?.[1] ?? markup;
+      return plainText(body);
+    }),
+    total: paths.length,
+  };
+}
+
+/**
+ * Read what an EPUB says about itself: its title, the sections in its spine
+ * and its table of contents. Throws, saying why, when the bytes are not an
+ * EPUB a reader could open.
+ */
+export function readEpub(bytes: Uint8Array): EpubFacts {
+  const opened = openEpub(bytes, MAX_PACKAGE_FILE_BYTES);
+  const { read, packagePath, opf } = opened;
 
   const titleMarkup = /<dc:title\b[^>]*>([\s\S]*?)<\/dc:title>/i.exec(opf)?.[1];
   const title = titleMarkup === undefined ? "" : plainText(titleMarkup);

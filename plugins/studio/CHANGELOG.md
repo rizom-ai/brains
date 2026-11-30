@@ -1,5 +1,113 @@
 # @brains/studio
 
+## 0.2.0-alpha.839
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.839
+  - @brains/app-ui-react@0.2.0-alpha.839
+  - @brains/console-theme@0.2.0-alpha.839
+  - @brains/contracts@0.2.0-alpha.839
+  - @brains/document@0.2.0-alpha.839
+  - @brains/operator-view-react@0.2.0-alpha.839
+  - @brains/utils@0.2.0-alpha.839
+
+## 0.2.0-alpha.838
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.838
+  - @brains/app-ui-react@0.2.0-alpha.838
+  - @brains/console-theme@0.2.0-alpha.838
+  - @brains/contracts@0.2.0-alpha.838
+  - @brains/document@0.2.0-alpha.838
+  - @brains/operator-view-react@0.2.0-alpha.838
+  - @brains/utils@0.2.0-alpha.838
+
+## 0.2.0-alpha.837
+
+### Minor Changes
+
+- [#1154](https://github.com/rizom-ai/brains/pull/1154) [`7a1cd82`](https://github.com/rizom-ai/brains/commit/7a1cd823509b4fa5a7a0ece5d16290a792cb7aa1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Images go into Studio's writing by pasting or dropping them, by the formatting bar's image button, or by Image… in the / menu: Add an image offers the brain's recent images, upload from this device, and on a phone a photo taken now. Each is saved as an image entry and written as `![words](entity://image/<id>)` on its own line.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.837
+  - @brains/app-ui-react@0.2.0-alpha.837
+  - @brains/console-theme@0.2.0-alpha.837
+  - @brains/contracts@0.2.0-alpha.837
+  - @brains/document@0.2.0-alpha.837
+  - @brains/operator-view-react@0.2.0-alpha.837
+  - @brains/utils@0.2.0-alpha.837
+
+## 0.2.0-alpha.836
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.836
+  - @brains/app-ui-react@0.2.0-alpha.836
+  - @brains/console-theme@0.2.0-alpha.836
+  - @brains/contracts@0.2.0-alpha.836
+  - @brains/document@0.2.0-alpha.836
+  - @brains/operator-view-react@0.2.0-alpha.836
+  - @brains/utils@0.2.0-alpha.836
+
+## 0.2.0-alpha.835
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.835
+  - @brains/app-ui-react@0.2.0-alpha.835
+  - @brains/console-theme@0.2.0-alpha.835
+  - @brains/contracts@0.2.0-alpha.835
+  - @brains/document@0.2.0-alpha.835
+  - @brains/operator-view-react@0.2.0-alpha.835
+  - @brains/utils@0.2.0-alpha.835
+
+## 0.2.0-alpha.834
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.834
+  - @brains/app-ui-react@0.2.0-alpha.834
+  - @brains/console-theme@0.2.0-alpha.834
+  - @brains/contracts@0.2.0-alpha.834
+  - @brains/document@0.2.0-alpha.834
+  - @brains/operator-view-react@0.2.0-alpha.834
+  - @brains/utils@0.2.0-alpha.834
+
+## 0.2.0-alpha.833
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.833
+  - @brains/operator-view-react@0.2.0-alpha.833
+  - @brains/app-ui-react@0.2.0-alpha.833
+  - @brains/console-theme@0.2.0-alpha.833
+  - @brains/contracts@0.2.0-alpha.833
+  - @brains/document@0.2.0-alpha.833
+  - @brains/utils@0.2.0-alpha.833
+
+## 0.2.0-alpha.832
+
+### Patch Changes
+
+- Updated dependencies [[`6d12a5d`](https://github.com/rizom-ai/brains/commit/6d12a5d3938c48f47957e2f85ab8c4209e20c973)]:
+  - @brains/contracts@0.2.0-alpha.832
+  - @brains/sdk@0.2.0-alpha.832
+  - @brains/operator-view-react@0.2.0-alpha.832
+  - @brains/document@0.2.0-alpha.832
+  - @brains/app-ui-react@0.2.0-alpha.832
+  - @brains/console-theme@0.2.0-alpha.832
+  - @brains/utils@0.2.0-alpha.832
+
 ## 0.2.0-alpha.831
 
 ### Minor Changes

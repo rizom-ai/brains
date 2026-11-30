@@ -201,11 +201,16 @@ describe("EmbeddingJobHandler usage", () => {
 });
 
 describe("EmbeddingJobHandler documents", () => {
-  async function embeddedDocuments(entity: BaseEntity): Promise<unknown[]> {
+  async function embeddedDocuments(
+    entity: BaseEntity,
+    searchText?: (entity: BaseEntity) => Promise<string | undefined>,
+  ): Promise<unknown[]> {
     const embedDocuments = spyOn(mockEmbeddingService, "embedDocuments");
     try {
+      const service = createEntityServiceStub(async () => entity);
+      if (searchText) service.searchTextOf = searchText;
       const handler = EmbeddingJobHandler.createFresh(
-        createEntityServiceStub(async () => entity),
+        service,
         mockEmbeddingService,
       );
       await handler.process(
@@ -244,6 +249,26 @@ describe("EmbeddingJobHandler documents", () => {
     expect(await embeddedDocuments(entity)).toEqual([
       [{ content: "Body of the note" }],
     ]);
+  });
+
+  test("embeds an entry found by its file's text from that text", async () => {
+    const entity = createTestEntity<BaseEntity>("document", {
+      id: "survey",
+      content: "asset://sha256/" + "a".repeat(64),
+      metadata: { title: "Harbor survey" },
+    });
+    expect(
+      await embeddedDocuments(entity, async () => "Readings at dawn"),
+    ).toEqual([[{ title: "Harbor survey", content: "Readings at dawn" }]]);
+  });
+
+  test("embeds nothing for an entry whose file has no text yet", async () => {
+    const entity = createTestEntity<BaseEntity>("document", {
+      id: "unread",
+      content: "asset://sha256/" + "b".repeat(64),
+      metadata: {},
+    });
+    expect(await embeddedDocuments(entity, async () => undefined)).toEqual([]);
   });
 });
 

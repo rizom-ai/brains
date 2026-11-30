@@ -96,7 +96,7 @@ export function setupInitialSync(options: InitialSyncOptions): void {
     }
 
     logger.info("Initial sync queued for the worker", { batchIds });
-    void followBatches(context, batchIds)
+    void followBatches(startupBatchWatch(context), batchIds)
       .then(async (outcome) => {
         await settleStartupRun(options, runId, outcome);
         await context.runtime.messaging.broadcast(
@@ -212,18 +212,40 @@ async function settleStartupRun(
     await options.operationStatus?.failRun(runId, outcome.error, "import");
 }
 
+/** How often the shared job queue is asked about a batch not yet settled. */
+const BATCH_POLL_MS = 5_000;
+
+/** Where a startup import's batches are followed. */
+export interface StartupBatchWatch {
+  /** Batch progress from the worker paired with this process. */
+  onBatchEvent(
+    listener: (event: {
+      id: string;
+      status: string;
+      errors?: string[];
+    }) => void,
+  ): () => void;
+  /** A batch as the job queue, which every process shares, records it. */
+  getBatchStatus(
+    batchId: string,
+  ): ReturnType<DirectorySyncContext["jobs"]["getBatchStatus"]>;
+}
+
 /**
- * Resolve once every batch has settled, from the batch progress the web
- * process publishes. Each batch's stored status is read after subscribing, so
- * a batch that settled before the subscription is not waited on forever.
+ * Resolve once every batch has settled. The paired worker's progress settles
+ * a batch at once; the shared queue is asked too, at the start and then every
+ * `pollMs` until all have settled, since in a rolling deploy the previous
+ * container's worker may run the batch and tell only its own web process.
  */
-function followBatches(
-  context: DirectorySyncContext,
+export function followBatches(
+  watch: StartupBatchWatch,
   batchIds: string[],
+  pollMs: number = BATCH_POLL_MS,
 ): Promise<InitialSyncOutcome> {
   return new Promise((resolve) => {
     const remaining = new Set(batchIds);
     const errors: string[] = [];
+    let poll: ReturnType<typeof setTimeout> | undefined;
     const settle = (batchId: string, batchErrors: string[] | null): void => {
       if (!remaining.delete(batchId)) return;
       if (batchErrors) {
@@ -235,6 +257,7 @@ function followBatches(
       }
       if (remaining.size > 0) return;
       unsubscribe();
+      clearTimeout(poll);
       resolve(
         errors.length === 0
           ? { success: true }
@@ -242,33 +265,49 @@ function followBatches(
       );
     };
 
-    const unsubscribe = context.runtime.listen(
-      jobProgressChannel,
-      ({ payload: event }) => {
-        if (event.type === "batch") {
-          if (event.status === "completed") settle(event.id, null);
-          if (event.status === "failed") {
-            settle(event.id, event.batchDetails?.errors ?? []);
-          }
-        }
-      },
-    );
+    const unsubscribe = watch.onBatchEvent((event) => {
+      if (event.status === "completed") settle(event.id, null);
+      if (event.status === "failed") settle(event.id, event.errors ?? []);
+    });
 
-    for (const batchId of batchIds) {
-      void context.jobs.getBatchStatus(batchId).then(
-        (status) => {
-          if (!status) {
-            settle(batchId, [`Initial sync batch ${batchId} was not found`]);
-          } else if (status.status === "completed") {
-            settle(batchId, null);
-          } else if (status.status === "failed") {
-            settle(batchId, status.errors);
-          }
-        },
-        (error: unknown) => settle(batchId, [getErrorMessage(error)]),
-      );
-    }
+    const ask = async (batchId: string): Promise<void> => {
+      try {
+        const status = await watch.getBatchStatus(batchId);
+        if (!status) {
+          settle(batchId, [`Initial sync batch ${batchId} was not found`]);
+        } else if (status.status === "completed") {
+          settle(batchId, null);
+        } else if (status.status === "failed") {
+          settle(batchId, status.errors);
+        }
+      } catch (error) {
+        settle(batchId, [getErrorMessage(error)]);
+      }
+    };
+    const askAll = async (): Promise<void> => {
+      await Promise.all([...remaining].map(ask));
+      if (remaining.size > 0) poll = setTimeout(() => void askAll(), pollMs);
+    };
+    void askAll();
   });
+}
+
+/** The batches of this process's startup import, followed through its runtime. */
+function startupBatchWatch(context: DirectorySyncContext): StartupBatchWatch {
+  return {
+    onBatchEvent: (listener) =>
+      context.runtime.listen(jobProgressChannel, ({ payload: event }) => {
+        if (event.type !== "batch") return;
+        listener({
+          id: event.id,
+          status: event.status,
+          ...(event.batchDetails?.errors
+            ? { errors: event.batchDetails.errors }
+            : {}),
+        });
+      }),
+    getBatchStatus: (batchId) => context.jobs.getBatchStatus(batchId),
+  };
 }
 
 /**

@@ -1,5 +1,150 @@
 # @brains/core
 
+## 0.2.0-alpha.839
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.839
+  - @brains/contracts@0.2.0-alpha.839
+  - @brains/image@0.2.0-alpha.839
+  - @brains/operation-context@0.2.0-alpha.839
+  - @brains/site-composition@0.2.0-alpha.839
+  - @brains/utils@0.2.0-alpha.839
+  - @brains/http-host@0.2.0-alpha.839
+  - @brains/plugins@0.2.0-alpha.839
+  - @brains/recurring-checks@0.2.0-alpha.839
+  - @brains/runtime-state@0.2.0-alpha.839
+  - @brains/scheduler@0.2.0-alpha.839
+  - @brains/templates@0.2.0-alpha.839
+
+## 0.2.0-alpha.838
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.838
+  - @brains/contracts@0.2.0-alpha.838
+  - @brains/image@0.2.0-alpha.838
+  - @brains/operation-context@0.2.0-alpha.838
+  - @brains/site-composition@0.2.0-alpha.838
+  - @brains/utils@0.2.0-alpha.838
+  - @brains/http-host@0.2.0-alpha.838
+  - @brains/plugins@0.2.0-alpha.838
+  - @brains/recurring-checks@0.2.0-alpha.838
+  - @brains/runtime-state@0.2.0-alpha.838
+  - @brains/scheduler@0.2.0-alpha.838
+  - @brains/templates@0.2.0-alpha.838
+
+## 0.2.0-alpha.837
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.837
+  - @brains/contracts@0.2.0-alpha.837
+  - @brains/image@0.2.0-alpha.837
+  - @brains/operation-context@0.2.0-alpha.837
+  - @brains/site-composition@0.2.0-alpha.837
+  - @brains/utils@0.2.0-alpha.837
+  - @brains/http-host@0.2.0-alpha.837
+  - @brains/plugins@0.2.0-alpha.837
+  - @brains/recurring-checks@0.2.0-alpha.837
+  - @brains/runtime-state@0.2.0-alpha.837
+  - @brains/scheduler@0.2.0-alpha.837
+  - @brains/templates@0.2.0-alpha.837
+
+## 0.2.0-alpha.836
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.836
+  - @brains/contracts@0.2.0-alpha.836
+  - @brains/image@0.2.0-alpha.836
+  - @brains/operation-context@0.2.0-alpha.836
+  - @brains/site-composition@0.2.0-alpha.836
+  - @brains/utils@0.2.0-alpha.836
+  - @brains/http-host@0.2.0-alpha.836
+  - @brains/plugins@0.2.0-alpha.836
+  - @brains/recurring-checks@0.2.0-alpha.836
+  - @brains/runtime-state@0.2.0-alpha.836
+  - @brains/scheduler@0.2.0-alpha.836
+  - @brains/templates@0.2.0-alpha.836
+
+## 0.2.0-alpha.835
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.835
+  - @brains/contracts@0.2.0-alpha.835
+  - @brains/image@0.2.0-alpha.835
+  - @brains/operation-context@0.2.0-alpha.835
+  - @brains/site-composition@0.2.0-alpha.835
+  - @brains/utils@0.2.0-alpha.835
+  - @brains/http-host@0.2.0-alpha.835
+  - @brains/plugins@0.2.0-alpha.835
+  - @brains/recurring-checks@0.2.0-alpha.835
+  - @brains/runtime-state@0.2.0-alpha.835
+  - @brains/scheduler@0.2.0-alpha.835
+  - @brains/templates@0.2.0-alpha.835
+
+## 0.2.0-alpha.834
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.834
+  - @brains/contracts@0.2.0-alpha.834
+  - @brains/image@0.2.0-alpha.834
+  - @brains/operation-context@0.2.0-alpha.834
+  - @brains/site-composition@0.2.0-alpha.834
+  - @brains/utils@0.2.0-alpha.834
+  - @brains/http-host@0.2.0-alpha.834
+  - @brains/plugins@0.2.0-alpha.834
+  - @brains/recurring-checks@0.2.0-alpha.834
+  - @brains/runtime-state@0.2.0-alpha.834
+  - @brains/scheduler@0.2.0-alpha.834
+  - @brains/templates@0.2.0-alpha.834
+
+## 0.2.0-alpha.833
+
+### Patch Changes
+
+- [#1148](https://github.com/rizom-ai/brains/pull/1148) [`8832507`](https://github.com/rizom-ai/brains/commit/883250733a620b482699f495fda695bd4435855a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A running brain uses about 270 MB less memory. The supervisor no longer loads the brain: it runs the migrations in a child that exits, then starts web and worker. Loading `brain.js` no longer evaluates every command and the whole canonical brain, so `brain --version` and every command but `start`'s app roles load a fraction of it.
+- Updated dependencies []:
+  - @brains/plugins@0.2.0-alpha.833
+  - @brains/image@0.2.0-alpha.833
+  - @brains/http-host@0.2.0-alpha.833
+  - @brains/atproto-contracts@0.2.0-alpha.833
+  - @brains/contracts@0.2.0-alpha.833
+  - @brains/operation-context@0.2.0-alpha.833
+  - @brains/site-composition@0.2.0-alpha.833
+  - @brains/utils@0.2.0-alpha.833
+  - @brains/recurring-checks@0.2.0-alpha.833
+  - @brains/runtime-state@0.2.0-alpha.833
+  - @brains/scheduler@0.2.0-alpha.833
+  - @brains/templates@0.2.0-alpha.833
+
+## 0.2.0-alpha.832
+
+### Patch Changes
+
+- Updated dependencies [[`6d12a5d`](https://github.com/rizom-ai/brains/commit/6d12a5d3938c48f47957e2f85ab8c4209e20c973)]:
+  - @brains/contracts@0.2.0-alpha.832
+  - @brains/plugins@0.2.0-alpha.832
+  - @brains/atproto-contracts@0.2.0-alpha.832
+  - @brains/operation-context@0.2.0-alpha.832
+  - @brains/site-composition@0.2.0-alpha.832
+  - @brains/http-host@0.2.0-alpha.832
+  - @brains/templates@0.2.0-alpha.832
+  - @brains/image@0.2.0-alpha.832
+  - @brains/recurring-checks@0.2.0-alpha.832
+  - @brains/utils@0.2.0-alpha.832
+  - @brains/runtime-state@0.2.0-alpha.832
+  - @brains/scheduler@0.2.0-alpha.832
+
 ## 0.2.0-alpha.831
 
 ### Patch Changes

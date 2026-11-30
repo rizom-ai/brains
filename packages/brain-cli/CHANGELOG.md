@@ -1,5 +1,55 @@
 # @rizom/brain
 
+## 0.2.0-alpha.839
+
+### Patch Changes
+
+- [#1157](https://github.com/rizom-ai/brains/pull/1157) [`df5b886`](https://github.com/rizom-ai/brains/commit/df5b8867b9e5dd639a8d515e3ad3c3247cb4a2c4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain's contact address has one definition: the anchor profile's email, or else the address of its email link. The agent now knows that address when the profile lists it only among its links, and quiz reports are answered to it as before.
+
+## 0.2.0-alpha.838
+
+### Patch Changes
+
+- [#1156](https://github.com/rizom-ai/brains/pull/1156) [`5bb3df2`](https://github.com/rizom-ai/brains/commit/5bb3df25071f0aea97a3560b4d10656e26a82d30) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain's email goes out under its own name: a brain named The Fourth sends as `The Fourth <brain@example.com>`, whatever name the `from` setting carries. The `email` interface can also send through any SMTP relay: set `transport: smtp` with the relay's `host`, `port`, `user` and `password`. A temporary refusal is tried again, and a permanent one fails at once.
+
+- [#1155](https://github.com/rizom-ai/brains/pull/1155) [`404bae7`](https://github.com/rizom-ai/brains/commit/404bae7526dee2b6826ba9c8d240ff0b24cb0f17) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A stored public document is published, so a site visitor's Ask box can quote it, unless it is still rendering or its render failed. Documents uploaded through Studio or Chat were withheld before because their stored status, `draft`, read as unpublished. Entity types can declare the statuses that withhold a record with `withUnpublishedStatuses`.
+
+## 0.2.0-alpha.837
+
+### Minor Changes
+
+- [#1154](https://github.com/rizom-ai/brains/pull/1154) [`7a1cd82`](https://github.com/rizom-ai/brains/commit/7a1cd823509b4fa5a7a0ece5d16290a792cb7aa1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Images go into Studio's writing by pasting or dropping them, by the formatting bar's image button, or by Image… in the / menu: Add an image offers the brain's recent images, upload from this device, and on a phone a photo taken now. Each is saved as an image entry and written as `![words](entity://image/<id>)` on its own line.
+
+## 0.2.0-alpha.836
+
+### Patch Changes
+
+- [#1152](https://github.com/rizom-ai/brains/pull/1152) [`1b1ec46`](https://github.com/rizom-ai/brains/commit/1b1ec46835395784517bf54841713be84178bee9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Uploaded documents are found by their text. A background job reads each uploaded PDF's pages or EPUB's sections, up to 200, once per file; search, Chat and embeddings use that text, and Studio's details panel says how far it was read. Documents stored before this are read once at startup. Entity types declare it with `readText` on `defineEntity`.
+
+## 0.2.0-alpha.835
+
+### Patch Changes
+
+- [#1150](https://github.com/rizom-ai/brains/pull/1150) [`4d159ff`](https://github.com/rizom-ai/brains/commit/4d159ffd22aee2c5baa539b8d11f347d00a763df) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The web and worker roles collect their garbage in full every 30 seconds. An import burst's garbage no longer stays resident: in the import-burst soak, memory growth drops from ~300 MB to ~200 MB, for a ~30 ms pause every 30 seconds.
+
+## 0.2.0-alpha.834
+
+### Patch Changes
+
+- [#1149](https://github.com/rizom-ai/brains/pull/1149) [`1944ba1`](https://github.com/rizom-ai/brains/commit/1944ba1ec094969b3f44821eff943efb0e6a7707) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A deploy rebuilds the production site even when the previous container's worker runs the new process's startup import. In a rolling deploy both workers share the job queue, and the startup import's progress reached only the web process paired with the worker that ran it. The new web process then never learned that the import had finished, never settled its startup content, and never rebuilt the site. It now asks the shared queue about the import every few seconds until it settles.
+
+## 0.2.0-alpha.833
+
+### Patch Changes
+
+- [#1148](https://github.com/rizom-ai/brains/pull/1148) [`8832507`](https://github.com/rizom-ai/brains/commit/883250733a620b482699f495fda695bd4435855a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A running brain uses about 270 MB less memory. The supervisor no longer loads the brain: it runs the migrations in a child that exits, then starts web and worker. Loading `brain.js` no longer evaluates every command and the whole canonical brain, so `brain --version` and every command but `start`'s app roles load a fraction of it.
+
+## 0.2.0-alpha.832
+
+### Minor Changes
+
+- [#1141](https://github.com/rizom-ai/brains/pull/1141) [`6d12a5d`](https://github.com/rizom-ai/brains/commit/6d12a5d3938c48f47957e2f85ab8c4209e20c973) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A public book's EPUB is kept as a document. The book makes it when the book or one of its sections changes, over one document per book, and the site build carries the kept file instead of rendering one; a book whose EPUB is not kept yet offers no download until the build after it is. An attachment provider may name what its output depends on (`key`), a document attachment may be an EPUB, and a media provider can read a container's members as stored. A brain composed with `book` needs `document` beside it.
+
 ## 0.2.0-alpha.831
 
 ### Minor Changes

@@ -548,6 +548,7 @@ export {
   socialLinkSchema,
   type SocialLink,
   type SocialLinkPlatform,
+  contactEmailOf,
 } from "./social-link";
 export {
   defineBusContract,

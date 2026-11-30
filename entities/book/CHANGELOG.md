@@ -1,5 +1,113 @@
 # @brains/book
 
+## 0.2.0-alpha.839
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.839
+  - @rizom/brain-ui@0.2.0-alpha.839
+  - @brains/atproto-contracts@0.2.0-alpha.839
+  - @brains/contracts@0.2.0-alpha.839
+  - @brains/media-page-composer@0.2.0-alpha.839
+  - @brains/site-atlas@0.2.0-alpha.839
+  - @brains/utils@0.2.0-alpha.839
+
+## 0.2.0-alpha.838
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.838
+  - @rizom/brain-ui@0.2.0-alpha.838
+  - @brains/atproto-contracts@0.2.0-alpha.838
+  - @brains/contracts@0.2.0-alpha.838
+  - @brains/media-page-composer@0.2.0-alpha.838
+  - @brains/site-atlas@0.2.0-alpha.838
+  - @brains/utils@0.2.0-alpha.838
+
+## 0.2.0-alpha.837
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.837
+  - @rizom/brain-ui@0.2.0-alpha.837
+  - @brains/atproto-contracts@0.2.0-alpha.837
+  - @brains/contracts@0.2.0-alpha.837
+  - @brains/media-page-composer@0.2.0-alpha.837
+  - @brains/site-atlas@0.2.0-alpha.837
+  - @brains/utils@0.2.0-alpha.837
+
+## 0.2.0-alpha.836
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.836
+  - @rizom/brain-ui@0.2.0-alpha.836
+  - @brains/atproto-contracts@0.2.0-alpha.836
+  - @brains/contracts@0.2.0-alpha.836
+  - @brains/media-page-composer@0.2.0-alpha.836
+  - @brains/site-atlas@0.2.0-alpha.836
+  - @brains/utils@0.2.0-alpha.836
+
+## 0.2.0-alpha.835
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.835
+  - @rizom/brain-ui@0.2.0-alpha.835
+  - @brains/atproto-contracts@0.2.0-alpha.835
+  - @brains/contracts@0.2.0-alpha.835
+  - @brains/media-page-composer@0.2.0-alpha.835
+  - @brains/site-atlas@0.2.0-alpha.835
+  - @brains/utils@0.2.0-alpha.835
+
+## 0.2.0-alpha.834
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.834
+  - @rizom/brain-ui@0.2.0-alpha.834
+  - @brains/atproto-contracts@0.2.0-alpha.834
+  - @brains/contracts@0.2.0-alpha.834
+  - @brains/media-page-composer@0.2.0-alpha.834
+  - @brains/site-atlas@0.2.0-alpha.834
+  - @brains/utils@0.2.0-alpha.834
+
+## 0.2.0-alpha.833
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.833
+  - @brains/media-page-composer@0.2.0-alpha.833
+  - @brains/site-atlas@0.2.0-alpha.833
+  - @rizom/brain-ui@0.2.0-alpha.833
+  - @brains/atproto-contracts@0.2.0-alpha.833
+  - @brains/contracts@0.2.0-alpha.833
+  - @brains/utils@0.2.0-alpha.833
+
+## 0.2.0-alpha.832
+
+### Minor Changes
+
+- [#1141](https://github.com/rizom-ai/brains/pull/1141) [`6d12a5d`](https://github.com/rizom-ai/brains/commit/6d12a5d3938c48f47957e2f85ab8c4209e20c973) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A public book's EPUB is kept as a document. The book makes it when the book or one of its sections changes, over one document per book, and the site build carries the kept file instead of rendering one; a book whose EPUB is not kept yet offers no download until the build after it is. An attachment provider may name what its output depends on (`key`), a document attachment may be an EPUB, and a media provider can read a container's members as stored. A brain composed with `book` needs `document` beside it.
+
+### Patch Changes
+
+- Updated dependencies [[`6d12a5d`](https://github.com/rizom-ai/brains/commit/6d12a5d3938c48f47957e2f85ab8c4209e20c973)]:
+  - @brains/contracts@0.2.0-alpha.832
+  - @brains/sdk@0.2.0-alpha.832
+  - @rizom/brain-ui@0.2.0-alpha.832
+  - @brains/atproto-contracts@0.2.0-alpha.832
+  - @brains/media-page-composer@0.2.0-alpha.832
+  - @brains/site-atlas@0.2.0-alpha.832
+  - @brains/utils@0.2.0-alpha.832
+
 ## 0.2.0-alpha.831
 
 ### Patch Changes

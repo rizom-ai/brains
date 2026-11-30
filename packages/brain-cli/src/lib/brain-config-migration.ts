@@ -5,7 +5,7 @@ import {
   type BrainRecipeExpansion,
   type BrainRecipeName,
 } from "./brain-recipes";
-import { CANONICAL_BUNDLE_CONTRACT } from "../model/canonical-bundles";
+import { CANONICAL_BUNDLE_CONTRACT } from "../model/bundle-contract";
 import { isRecord } from "@brains/utils/is-record";
 
 export type LegacyBrainModel = "rover" | "relay";
