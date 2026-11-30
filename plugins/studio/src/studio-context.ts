@@ -89,6 +89,8 @@ export interface StudioContext {
   readonly auth: ServiceRuntime["auth"];
   readonly assignableMembers: ServiceRuntime["assignableMembers"];
   readonly hasPlugin: ServiceRuntime["hasPlugin"];
+  /** This brain's public address, where it has one. */
+  readonly siteUrl?: string | undefined;
 }
 
 /** Studio's context, from its service runtime. */
@@ -144,6 +146,7 @@ export function studioContextOf(runtime: ServiceRuntime): StudioContext {
     auth: () => runtime.auth(),
     assignableMembers: () => runtime.assignableMembers(),
     hasPlugin: (pluginId) => runtime.hasPlugin(pluginId),
+    siteUrl: runtime.siteUrl,
   } satisfies StudioContext);
 }
 

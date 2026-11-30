@@ -240,7 +240,7 @@ export const navigationStyles: Record<NavigationStyle, stylex.StyleXStyles> =
     areaTitle: {
       display: "flex",
       alignItems: "center",
-      justifyContent: "space-between",
+      justifyContent: "flex-end",
       gap: "4px",
       padding: "7px 0 18px 9px",
       color: "var(--console-text-muted)",

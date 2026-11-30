@@ -34,6 +34,8 @@ export interface EditorShellOptions {
   mcpUrl?: string | undefined;
   /** This brain's WebDAV address, for the Account view's Drive tab. */
   davUrl?: string | undefined;
+  /** This brain's public site, for the account menu. */
+  siteHref?: string | undefined;
 }
 
 /**
@@ -81,6 +83,10 @@ ${CONSOLE_THEME_CSS}
     }${
       options.davUrl
         ? ` data-studio-dav-url="${escapeHtml(options.davUrl)}"`
+        : ""
+    }${
+      options.siteHref
+        ? ` data-studio-site-href="${escapeHtml(options.siteHref)}"`
         : ""
     }><p class="${classes.boot}">Opening the content studio…</p></div>
     <script type="module" src="${options.assetPath}"></script>

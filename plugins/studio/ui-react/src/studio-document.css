@@ -5,6 +5,12 @@
 html:has(body[data-console-host="studio"]) {
   scroll-padding-top: calc(56px + env(safe-area-inset-top));
 }
+/* On a phone the chrome is two rows: the page's bar, then search and Ask. */
+@media (max-width: 640px) {
+  html:has(body[data-console-host="studio"]) {
+    scroll-padding-top: calc(120px + env(safe-area-inset-top));
+  }
+}
 html:has(
   body[data-console-host="studio"] [data-studio-shell][data-view="editor"]
 ),

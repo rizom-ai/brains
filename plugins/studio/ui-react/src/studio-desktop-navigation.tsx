@@ -294,9 +294,6 @@ export function DesktopNavigation(props: {
           collapsed && nav.collapsedTitle,
         )}
       >
-        <span className={navClass("", collapsed && nav.collapsedLabel)}>
-          Studio
-        </span>
         <button
           type="button"
           className={navClass("studio-navigation-collapse", nav.collapseButton)}
@@ -381,23 +378,6 @@ export function DesktopNavigation(props: {
               </section>
             );
           })}
-      </div>
-      <div className={navClass("", nav.areaFoot)}>
-        <button
-          type="button"
-          className={navClass(
-            "command-chip",
-            nav.areaLink,
-            collapsed && nav.collapsedLink,
-          )}
-          aria-label="Commands"
-          title={collapsed ? "Commands" : undefined}
-        >
-          <b className={navClass("", nav.ordinal)}>⌘</b>
-          <span className={navClass("", collapsed && nav.collapsedLabel)}>
-            Commands
-          </span>
-        </button>
       </div>
     </nav>
   );

@@ -73,7 +73,8 @@ export async function checkLayout(
 
 async function checkStudioPhoneChrome(page: Bun.WebView): Promise<void> {
   const chrome = await elementBounds(page, ".studio > .studio-chrome");
-  if (!chrome || chrome.height > 64) {
+  // Two rows on a phone: the page's bar, then the search and Ask capsule.
+  if (!chrome || chrome.height > 120) {
     throw new Error(`Studio header exceeded the phone chrome budget`);
   }
   const smallActions = await evaluatePage(page, () =>
@@ -220,7 +221,10 @@ async function checkPhonePageHead(
   const head = shown
     ? await elementBounds(page, ".studio-page-head")
     : { x: 0, y: 0, width: 0, height: 0 };
-  if (!head || head.y > 132) {
+  // Measured from the top bar's foot, which on a phone is two rows.
+  const bar = await elementBounds(page, ".studio > .studio-chrome");
+  const barFoot = bar ? bar.y + bar.height : 56;
+  if (!head || head.y > barFoot + 76) {
     const chrome = await evaluatePage(page, () =>
       [
         ".console-strip",
@@ -372,7 +376,7 @@ function studioTypeRoles(): void {
     },
     {
       selector:
-        '.studio-chrome-brand, .studio-area-title, .studio-leaf-label, [data-studio-editor] aside > div > h2, button[aria-label="Editor view"], [aria-label="Publication actions"] header, [aria-label="Publication actions"] b, [data-studio-shell] th',
+        '.studio-area-title, .studio-leaf-label, [data-studio-editor] aside > div > h2, button[aria-label="Editor view"], [aria-label="Publication actions"] header, [aria-label="Publication actions"] b, [data-studio-shell] th',
       size: "10px",
       weight: "600",
       tracking: 1.2,

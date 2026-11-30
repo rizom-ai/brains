@@ -142,15 +142,17 @@ describe("compiled editor surface contracts", () => {
     expect(compiledStyles).not.toContain("--studio-chat-columns");
     expect(compiledStyles).not.toContain(".studio-chat-mobile-destinations");
   });
-  it("retains Direction B chrome and both sidebar widths", () => {
+  it("keeps the floating command bar, aligned to both sidebar widths", () => {
     for (const columns of [
       "232px minmax(0,1fr)",
       "68px minmax(0,1fr)",
-      "auto minmax(140px,1fr) auto",
+      // The bar's brain cell matches the sidebar, open or folded.
+      "232px minmax(0,1fr) minmax(260px,420px) auto",
+      "68px minmax(0,1fr) minmax(260px,420px) auto",
     ])
       expect(compiledStyles).toContain(`grid-template-columns:${columns}`);
     expect(compiledStyles).toContain(
-      "min-height:calc(56px + env(safe-area-inset-top))",
+      "min-height:calc(60px + env(safe-area-inset-top))",
     );
     expect(compiledStyles).not.toContain("crumbbar");
   });

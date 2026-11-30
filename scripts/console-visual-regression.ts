@@ -38,7 +38,10 @@ import {
   VIEWPORTS,
 } from "./console-visual/options";
 import {
+  ESCAPE_KEY,
   clickSelector,
+  pointerDownSelector,
+  pressKey,
   waitForSelector,
   focusSelector,
   evaluatePage,
@@ -198,6 +201,17 @@ async function captureSurface(
   if (surface === "dashboard") await verifyDashboardFixtureStates(visualCase);
   const name = `${surface}-${viewport.width}x${viewport.height}-${climate}.png`;
   await recordVisualCapture(name, image);
+  if (surface === "studio-account") {
+    // The account menu, open over the page it was opened from.
+    await pointerDownSelector(page, ".studio-chrome-identity");
+    await waitForSelector(page, '[role="menuitem"]');
+    await waitForVisualStability(page);
+    await recordVisualCapture(
+      `studio-account-menu-${viewport.width}x${viewport.height}-${climate}.png`,
+      await screenshot(page),
+    );
+    await pressKey(page, ESCAPE_KEY);
+  }
   if (surface === "studio-chat" || surface === "studio-account")
     await verifyStudioProfileNavigation(page, surface);
   if (surface === "studio-chat") await verifyChatAttachments(visualCase);

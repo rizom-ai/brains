@@ -1,0 +1,60 @@
+diff --git a/lib/index.browser.js b/lib/index.browser.js
+index e30ab6395065c195802e344aa4b36429379e66e4..d5aeaf018364b2a8ab54f9808535c220bd0ed074 100644
+--- a/lib/index.browser.js
++++ b/lib/index.browser.js
+@@ -2770,6 +2770,12 @@ function requireTokenTypes () {
+ 	      return null;
+ 	    }
+ 	    const token = this.tokenIterator.nextToken();
++	    // An EOF token is the end of input, even where endOfFile() said otherwise
++	    // (seen under Bun 1.4's optimizing JIT).
++	    if (token[0] === "EOF-token") {
++	      this.isAtEnd = true;
++	      return null;
++	    }
+ 	    this.consumedTokens.push(token);
+ 	    this.currentIndex++;
+ 	    if (this.tokenIterator.endOfFile()) {
+@@ -2785,6 +2791,12 @@ function requireTokenTypes () {
+ 	      return null;
+ 	    }
+ 	    const token = this.tokenIterator.nextToken();
++	    // An EOF token is the end of input, even where endOfFile() said otherwise
++	    // (seen under Bun 1.4's optimizing JIT).
++	    if (token[0] === "EOF-token") {
++	      this.isAtEnd = true;
++	      return null;
++	    }
+ 	    this.consumedTokens.push(token);
+ 	    return token;
+ 	  }
+diff --git a/lib/index.js b/lib/index.js
+index d021dd41475ac4d3189ac3d569427dac5dea6703..1e6c54c7f0790ba13982f4322dd6bfd9555eb34d 100644
+--- a/lib/index.js
++++ b/lib/index.js
+@@ -1655,6 +1655,12 @@ function requireTokenTypes () {
+ 	      return null;
+ 	    }
+ 	    const token = this.tokenIterator.nextToken();
++	    // An EOF token is the end of input, even where endOfFile() said otherwise
++	    // (seen under Bun 1.4's optimizing JIT).
++	    if (token[0] === "EOF-token") {
++	      this.isAtEnd = true;
++	      return null;
++	    }
+ 	    this.consumedTokens.push(token);
+ 	    this.currentIndex++;
+ 	    if (this.tokenIterator.endOfFile()) {
+@@ -1670,6 +1676,12 @@ function requireTokenTypes () {
+ 	      return null;
+ 	    }
+ 	    const token = this.tokenIterator.nextToken();
++	    // An EOF token is the end of input, even where endOfFile() said otherwise
++	    // (seen under Bun 1.4's optimizing JIT).
++	    if (token[0] === "EOF-token") {
++	      this.isAtEnd = true;
++	      return null;
++	    }
+ 	    this.consumedTokens.push(token);
+ 	    return token;
+ 	  }

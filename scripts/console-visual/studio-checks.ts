@@ -291,7 +291,7 @@ export async function verifyStudioProfileNavigation(
     await fillLabel(page, "Display name", "Unsaved profile name");
     await pointerDownSelector(page, ".studio-chrome-identity");
     await waitForSelector(page, '[role="menuitem"]');
-    await clickText(page, '[role="menuitem"]', "Account");
+    await clickText(page, '[role="menuitem"]', "Your account");
     const preserved = await evaluatePage(
       page,
       () =>
@@ -319,7 +319,7 @@ export async function verifyStudioProfileNavigation(
   });
   await pointerDownSelector(page, ".studio-chrome-identity");
   await waitForSelector(page, '[role="menuitem"]');
-  await clickText(page, '[role="menuitem"]', "Account");
+  await clickText(page, '[role="menuitem"]', "Your account");
   await waitForText(page, "Leave this conversation?");
   await clickText(
     page,
@@ -330,7 +330,7 @@ export async function verifyStudioProfileNavigation(
     throw new Error("Profile navigation ignored the Chat guard");
   await pointerDownSelector(page, ".studio-chrome-identity");
   await waitForSelector(page, '[role="menuitem"]');
-  await clickText(page, '[role="menuitem"]', "Account");
+  await clickText(page, '[role="menuitem"]', "Your account");
   await waitForText(page, "Leave this conversation?");
   await clickText(
     page,
