@@ -1,5 +1,16 @@
 # @brains/site-content
 
+## 0.2.0-alpha.828
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.828
+  - @brains/content-formatters@0.2.0-alpha.828
+  - @brains/contracts@0.2.0-alpha.828
+  - @brains/site-composition@0.2.0-alpha.828
+  - @brains/utils@0.2.0-alpha.828
+
 ## 0.2.0-alpha.827
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @brains/app-ui-react
 
+## 0.2.0-alpha.828
+
+### Minor Changes
+
+- [#1133](https://github.com/rizom-ai/brains/pull/1133) [`95fd69f`](https://github.com/rizom-ai/brains/commit/95fd69f39222756c4eb4c81655543fef97a6d0b9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's top bar is a floating command: the brain named once at the head of the sidebar, the page as a path, one capsule for search, commands and Ask, a light and dark switch, and an account menu with Appearance and the public pages. Search, Ask and the account are within reach on every page and at every width.
+
 ## 0.2.0-alpha.827
 
 No changes in this release.
