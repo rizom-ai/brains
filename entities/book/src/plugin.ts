@@ -11,7 +11,11 @@ import { bookSection } from "./book-section-entity";
 import { bookAskDataSource } from "./datasources/book-ask-datasource";
 import { bookDataSource } from "./datasources/book-datasource";
 import { bookThemeDataSource } from "./datasources/book-theme-datasource";
-import { subscribeToBookEpubStaging } from "./lib/book-epub-staging";
+import { keepBookEpubs } from "./lib/book-epub-keeper";
+import {
+  keptBookEpub,
+  subscribeToBookEpubStaging,
+} from "./lib/book-epub-staging";
 import { getTemplates } from "./lib/register-templates";
 
 const bookConfigSchema: z.ZodObject<Record<string, never>> = z.object({});
@@ -44,7 +48,13 @@ export const bookPackage: ServicePackageDefinition<typeof bookConfigSchema> =
         for (const [name, template] of Object.entries(getTemplates())) {
           runtime.template(name, template);
         }
-        runtime.dataSource(bookDataSource);
+        runtime.dataSource(
+          // The page and the build ask the same question of the same read.
+          bookDataSource(
+            async (bookId) =>
+              (await keptBookEpub(runtime.entityReads, bookId)) !== undefined,
+          ),
+        );
         runtime.dataSource(
           bookThemeDataSource(runtime.logger.child("BookThemeDataSource")),
         );
@@ -64,6 +74,7 @@ export const bookPackage: ServicePackageDefinition<typeof bookConfigSchema> =
             runtime.logger.child("BookAskDataSource"),
           ),
         );
+        keepBookEpubs(runtime);
         subscribeToBookEpubStaging(runtime, runtime.logger);
         return {};
       },

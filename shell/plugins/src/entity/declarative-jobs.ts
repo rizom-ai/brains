@@ -565,6 +565,8 @@ export function contractJobHandler(
               attachments: Object.freeze({
                 resolve: (request: AttachmentResolveRequest) =>
                   context.attachments.resolve({ ...request }),
+                key: (request: AttachmentResolveRequest) =>
+                  context.attachments.key({ ...request }),
               }),
               uploads: Object.freeze({
                 read: (uploadId: string) => uploads.read(uploadId),

@@ -907,12 +907,31 @@ export type AnyDataSourceDeclaration =
 export interface MediaEntityRequest {
   readonly entityType: string;
   readonly id: string;
+  /** As stored, with its file's header, rather than decoded. */
+  readonly source?: boolean | undefined;
 }
 
 /** Records of one type a media provider reads, such as a singleton. */
 export interface MediaEntityListRequest {
   readonly entityType: string;
-  readonly options?: { readonly limit?: number } | undefined;
+  readonly options?:
+    | {
+        readonly limit?: number | undefined;
+        /** As stored, with each file's header, rather than decoded. */
+        readonly source?: boolean | undefined;
+        readonly sortFields?:
+          | ReadonlyArray<{
+              readonly field: string;
+              readonly direction: "asc" | "desc";
+            }>
+          | undefined;
+        /**
+         * Records whose metadata field starts with a prefix, such as a
+         * container's members: a book's sections.
+         */
+        readonly metadataPrefix?: Readonly<Record<string, string>> | undefined;
+      }
+    | undefined;
 }
 
 /**

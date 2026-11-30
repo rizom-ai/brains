@@ -1,6 +1,7 @@
 import { defineEntity, type EntityDefinition } from "@brains/sdk/entities";
 import { withFrontmatterSchema } from "@brains/sdk/internal/entity-runtime";
 import { bookAtproto } from "./atproto-projection";
+import { BOOK_EPUB_ATTACHMENT, createBookEpubProvider } from "./lib/book-epub";
 import { bookFrontmatterSchema, bookMetadataSchema } from "./schemas/book";
 
 /** The importer writes books through directory-sync; no one edits them. */
@@ -44,6 +45,10 @@ export const book: EntityDefinition<"book", typeof bookMetadataSchema> =
         projectionSourceRole: "excluded",
         actionPolicy: READ_ONLY,
       },
+      // The book as an EPUB, kept as a document while the book is public.
+      attachments: [
+        { type: BOOK_EPUB_ATTACHMENT, provider: createBookEpubProvider },
+      ],
       atproto: bookAtproto,
     }),
     bookFrontmatterSchema,

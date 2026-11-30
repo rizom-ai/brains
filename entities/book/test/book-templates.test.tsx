@@ -395,12 +395,26 @@ describe("Book pages", () => {
     expect(html).toContain("3 sections");
   });
 
+  test("offers no EPUB while none is kept for the book, and keeps reading on its side", () => {
+    const html = render(
+      <BookDetailTemplate
+        book={erstes}
+        first={link("erstes", 1, "Vorrede")}
+        score={score}
+      />,
+    );
+
+    expect(html).not.toContain(".epub");
+    expect(html).toContain("Begin reading");
+  });
+
   test("offers the book as an EPUB opposite the start of reading", () => {
     const html = render(
       <BookDetailTemplate
         book={erstes}
         first={link("erstes", 1, "Vorrede")}
         score={score}
+        epub
       />,
     );
 

@@ -1,41 +1,71 @@
 import { promises as fs } from "fs";
 import { dirname, join } from "path";
 import { siteBuildStagingContract } from "@brains/contracts";
-import type { ServiceRuntime } from "@brains/sdk/internal/service-runtime";
-import { renderEpub } from "@brains/media-page-composer";
+import {
+  assetRefSchema,
+  type ServiceRuntime,
+} from "@brains/sdk/internal/service-runtime";
 import { getErrorMessage } from "@brains/utils/error";
 import type { Logger } from "@brains/utils/logger";
-import {
-  groupContinuations,
-  listBookSections,
-} from "../datasources/book-datasource";
 import { parseBookData } from "./book-records";
 import { bookSchema } from "../schemas/book";
-import { bookHref, licenseLabel } from "../templates/book-design";
+import {
+  BOOK_EPUB_ATTACHMENT,
+  bookEpubDocumentId,
+  bookEpubPath,
+} from "./book-epub";
 
-/** The registered book view an EPUB is rendered from. */
-export const BOOK_EPUB_TEMPLATE = "book:epub";
+type StagingReads = Pick<
+  ServiceRuntime["entityReads"],
+  "getEntity" | "listEntities" | "hasEntityType" | "readAsset"
+>;
 
 /**
- * Every site build carries each public book with sections as an EPUB beside
- * its title page, rendered from the book view, so the file always matches the
- * pages built with it.
+ * The EPUB kept for a public book, as the public reads it: the document made
+ * from that book. Undefined while none is kept, on a brain that keeps no
+ * documents, and for a document of the same name that is another file.
+ */
+export async function keptBookEpub(
+  reads: Pick<StagingReads, "getEntity" | "hasEntityType">,
+  bookId: string,
+): Promise<{ content: string } | undefined> {
+  if (!reads.hasEntityType("document")) return undefined;
+  const document = await reads.getEntity({
+    entityType: "document",
+    id: bookEpubDocumentId(bookId),
+    source: true,
+  });
+  if (document === null) return undefined;
+  const { metadata, content } = document;
+  const isThisBooks =
+    metadata["sourceEntityType"] === "book" &&
+    metadata["sourceEntityId"] === bookId &&
+    metadata["attachmentType"] === BOOK_EPUB_ATTACHMENT;
+  return isThisBooks && assetRefSchema.safeParse(content).success
+    ? { content }
+    : undefined;
+}
+
+/**
+ * Every site build carries the EPUB kept for each public book beside its
+ * title page. The build makes nothing: a book whose EPUB is not kept yet
+ * has none in this build, and its page offers none.
  */
 export function subscribeToBookEpubStaging(
-  runtime: Pick<ServiceRuntime, "answer" | "views" | "entityReads">,
+  runtime: Pick<ServiceRuntime, "answer" | "entityReads">,
   logger: Logger,
 ): void {
   runtime.answer(
     siteBuildStagingContract,
     async ({ request: payload }) => {
       try {
-        await writeBookEpubs(runtime, payload.outputDir);
+        await writeBookEpubs(runtime.entityReads, payload.outputDir);
       } catch (error) {
         // A thrown error would be swallowed by the broadcast; reporting it fails
         // the build and keeps the previous generation, links and files intact.
         logger.error("Failed to write book EPUBs", error);
         payload.reportFailure(
-          `Book EPUB generation failed: ${getErrorMessage(error)}`,
+          `Book EPUB staging failed: ${getErrorMessage(error)}`,
         );
       }
     },
@@ -44,57 +74,22 @@ export function subscribeToBookEpubStaging(
 }
 
 async function writeBookEpubs(
-  runtime: Pick<ServiceRuntime, "views" | "entityReads">,
+  reads: StagingReads,
   outputDir: string,
 ): Promise<void> {
-  const template = runtime.views.get(BOOK_EPUB_TEMPLATE);
-  if (!template) throw new Error(`${BOOK_EPUB_TEMPLATE} is not registered`);
-  // As stored: a book's colophon and a section's headings are in its file.
-  const books = await runtime.entityReads.listEntities({
+  const books = await reads.listEntities({
     entityType: "book",
     options: { limit: 1000, source: true },
   });
   for (const entity of books) {
     const book = parseBookData(bookSchema.parse(entity));
-    const sections = groupContinuations(
-      await listBookSections(book.id, runtime.entityReads),
-      new Set(book.frontmatter.continuations),
-    );
-    if (sections.length === 0) continue;
-    const epub = renderEpub({
-      template,
-      content: {
-        title: book.metadata.title,
-        author: book.frontmatter.author,
-        colophon: {
-          author: book.frontmatter.author,
-          year: book.frontmatter.year,
-          edition: book.frontmatter.edition,
-          source: book.frontmatter.source,
-          attribution: book.frontmatter.attribution,
-          license: licenseLabel(book),
-        },
-        sections: sections.map(([first, ...rest]) => ({
-          title: first.metadata.title,
-          headings: first.frontmatter.headings,
-          body: [first, ...rest].map((entry) => entry.body.trim()).join("\n\n"),
-        })),
-      },
-      metadata: {
-        identifier: `urn:brains:book:${book.id}`,
-        title: book.metadata.title,
-        creator: book.frontmatter.author ?? undefined,
-        language: "de",
-        modified: book.updated.replace(/\.\d+Z$/, "Z"),
-        source: book.frontmatter.source,
-        rights:
-          [licenseLabel(book), book.frontmatter.attribution]
-            .filter((part): part is string => part !== null)
-            .join(" · ") || undefined,
-      },
-    });
-    const file = join(outputDir, `${bookHref(book).slice(1)}.epub`);
+    const kept = await keptBookEpub(reads, book.id);
+    if (!kept) continue;
+    const file = join(outputDir, bookEpubPath(book));
     await fs.mkdir(dirname(file), { recursive: true });
-    await fs.writeFile(file, epub);
+    await fs.writeFile(
+      file,
+      await reads.readAsset(assetRefSchema.parse(kept.content)),
+    );
   }
 }

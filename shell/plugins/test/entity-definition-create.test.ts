@@ -725,6 +725,39 @@ describe("declared attachments", () => {
         )?.map(({ id }) => id),
       ).toEqual(["printed"]);
 
+      // A provider reads a container's members: those whose field starts
+      // with a prefix, in an order it names, still public ones only.
+      const member = async (
+        id: string,
+        visibility: "public" | "restricted",
+      ): Promise<void> => {
+        await harness.getEntityService().createEntity({
+          entity: {
+            id,
+            entityType: "memo",
+            content: id,
+            metadata: { title: id, count: 1 },
+            visibility,
+          },
+        });
+      };
+      await member("volume/2", "public");
+      await member("volume/1", "public");
+      await member("volume/3", "restricted");
+      await member("other/1", "public");
+      const members = {
+        entityType: "memo",
+        options: {
+          metadataPrefix: { title: "volume/" },
+          sortFields: [{ field: "title", direction: "asc" as const }],
+          source: true,
+          filter: { visibilityScope: "restricted" },
+        },
+      };
+      expect(
+        (await given?.entityService.listEntities(members))?.map(({ id }) => id),
+      ).toEqual(["volume/1", "volume/2"]);
+
       await Promise.all(
         plugins.map(async (plugin): Promise<void> => plugin.shutdown?.()),
       );

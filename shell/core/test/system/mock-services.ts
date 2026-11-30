@@ -610,6 +610,12 @@ export function createMockSystemServices(
       );
       return provider?.resolve(request);
     },
+    key: async (
+      request: AttachmentResolveRequest,
+    ): Promise<string | undefined> =>
+      attachmentProviders
+        .get(attachmentKey(request.sourceEntityType, request.attachmentType))
+        ?.key?.(request),
     hasProvider: (sourceEntityType: string, attachmentType: string) =>
       attachmentProviders.has(attachmentKey(sourceEntityType, attachmentType)),
     getProviderMetadata: (sourceEntityType: string, attachmentType: string) =>

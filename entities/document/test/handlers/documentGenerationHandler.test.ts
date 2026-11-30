@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "bun:test";
+import { testEpub } from "@brains/document/test";
 import {
   CallbackProgressReporter,
   type ProgressReporter,
@@ -482,6 +483,155 @@ describe("DocumentGenerationJobHandler", () => {
     expect(await generatedPdf(replacement)).toEqual(
       Buffer.from(replacementPdf),
     );
+  });
+
+  describe("an EPUB a source keeps current", () => {
+    const epub = Buffer.from(testEpub({ chapters: 4 }));
+    const job = {
+      sourceEntityType: "social-post",
+      sourceEntityId: "post-1",
+      attachmentType: "epub",
+      documentId: "post-1-epub",
+      filename: "post-1.epub",
+      visibility: "public",
+    };
+
+    function provide(
+      key: () => string,
+      bytes: () => Uint8Array = () => epub,
+    ): { resolved: number } {
+      const calls = { resolved: 0 };
+      context.attachments.register("social-post", "epub", {
+        resolve: async () => {
+          calls.resolved += 1;
+          return {
+            type: "document",
+            data: bytes(),
+            mimeType: "application/epub+zip",
+            filename: "from-provider.epub",
+          };
+        },
+        key,
+      });
+      return calls;
+    }
+
+    const run = (): Promise<DocumentGenerationResult> =>
+      DocumentGenerationJob(createSilentLogger(), context, {}).process(
+        job,
+        "job-epub",
+        progressReporter(),
+      );
+
+    const stored = (): ReturnType<typeof context.entityService.getEntity> =>
+      context.entityService.getEntity({
+        entityType: "document",
+        id: "post-1-epub",
+      });
+
+    it("is stored as an EPUB with its sections, public as asked", async () => {
+      provide(() => "v1");
+
+      expect(await run()).toEqual({
+        success: true,
+        documentId: "post-1-epub",
+        reused: false,
+      });
+
+      const document = await stored();
+      expect(await generatedPdf(document)).toEqual(epub);
+      expect(document?.visibility).toBe("public");
+      expect(document?.metadata).toMatchObject({
+        mimeType: "application/epub+zip",
+        sectionCount: 4,
+        filename: "post-1.epub",
+        origin: "rendered",
+        sourceEntityType: "social-post",
+        sourceEntityId: "post-1",
+        attachmentType: "epub",
+      });
+      expect(document?.metadata).not.toHaveProperty("pageCount");
+    });
+
+    it("is not made again while what it depends on is unchanged", async () => {
+      const calls = provide(() => "v1");
+      await run();
+
+      expect(await run()).toMatchObject({ reused: true });
+      expect(calls.resolved).toBe(1);
+    });
+
+    it("is made again, over the same document, when what it depends on changes", async () => {
+      let key = "v1";
+      let bytes: Uint8Array = epub;
+      const calls = provide(
+        () => key,
+        () => bytes,
+      );
+      await run();
+      key = "v2";
+      bytes = Buffer.from(testEpub({ chapters: 5 }));
+
+      expect(await run()).toMatchObject({
+        documentId: "post-1-epub",
+        reused: false,
+      });
+
+      expect(calls.resolved).toBe(2);
+      expect((await stored())?.metadata).toMatchObject({ sectionCount: 5 });
+      expect(
+        await context.entityService.listEntities({ entityType: "document" }),
+      ).toHaveLength(1);
+    });
+
+    it("keeps the previous file and says why when making it again fails", async () => {
+      let key = "v1";
+      let fail = false;
+      provide(
+        () => key,
+        () => {
+          if (fail) throw new Error("the book would not render");
+          return epub;
+        },
+      );
+      await run();
+      key = "v2";
+      fail = true;
+
+      expect(run()).rejects.toThrow("the book would not render");
+      await Bun.sleep(0);
+
+      const document = await stored();
+      expect(await generatedPdf(document)).toEqual(epub);
+      expect(document?.metadata).toMatchObject({
+        status: "failed",
+        processingError: expect.stringContaining("the book would not render"),
+      });
+    });
+
+    it("is tried again after a failure, though what it depends on is the same", async () => {
+      let fail = true;
+      const calls = provide(
+        () => "v1",
+        () => {
+          if (fail) throw new Error("not yet");
+          return epub;
+        },
+      );
+      // A first render stores the document a later failure is recorded on.
+      fail = false;
+      await run();
+      fail = true;
+      const again = DocumentGenerationJob(createSilentLogger(), context, {});
+      await again
+        .process({ ...job, replace: true }, "job-fail", progressReporter())
+        .catch(() => undefined);
+      fail = false;
+
+      expect(await run()).toMatchObject({ reused: false });
+      expect(calls.resolved).toBe(3);
+      expect((await stored())?.metadata).toMatchObject({ status: "draft" });
+    });
   });
 
   it("freezes a source-derived document attachment into a document entity", async () => {

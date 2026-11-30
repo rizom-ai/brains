@@ -570,6 +570,11 @@ export {
   type ImageRenderSourceJobInput,
 } from "./image-jobs";
 export {
+  documentKeepJobContract,
+  documentKeepJobInputSchema,
+  type DocumentKeepJobInput,
+} from "./document-jobs";
+export {
   reasoningEffortSchema,
   type ReasoningEffort,
 } from "./reasoning-effort";
