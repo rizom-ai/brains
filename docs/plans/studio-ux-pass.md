@@ -23,7 +23,15 @@ Decisions:
 
 ## Phase 2: the top bar and the account menu (mockup)
 
-Besides the defects below, the bar gets a new visual design. The mockup draws three directions (A. Path, B. Instrument strip, C. Floating command) and one account menu; one direction is chosen before code.
+Besides the defects below, the bar gets a new visual design. The mockup draws three directions (A. Path, B. Instrument strip, C. Floating command) and one account menu. C. Floating command is chosen.
+
+Built as drawn, with three departures:
+
+- On a phone the account sits beside the search capsule on the second line, so the first line is the page's alone. On an entry, the back, the title, Save and the menu need the whole width.
+- On a phone the account menu drops down full width under the bar rather than rising as a sheet. A sheet would need a dialog in place of the menu, and the menu's keyboard and screen-reader behavior would go with it.
+- "Public site" appears only for a brain with the site builder and a public address, so local test apps don't show it.
+
+The phone header is now two lines, about 115px. The harness's phone budget, scroll padding and page-start checks measure from that.
 
 - On a phone and a tablet (≤900px) there is no command palette and no climate switch: both are hidden and nothing else opens them. `studio-chrome.styles.ts` (`command`, `climate`).
 - Under a page with a way back, the account button is hidden, so the account is reachable only from top-level pages.

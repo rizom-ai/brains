@@ -1,0 +1,116 @@
+import { installDomGlobals, type RestoreGlobals } from "@brains/test-utils";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { Window } from "happy-dom";
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { StudioChrome } from "./studio-chrome";
+import {
+  OPEN_STUDIO_ASK_EVENT,
+  OPEN_STUDIO_PALETTE_EVENT,
+} from "./palette-events";
+
+let windowInstance: Window;
+let restoreGlobals: RestoreGlobals;
+let root: Root;
+
+beforeEach(() => {
+  windowInstance = new Window({ url: "http://brain.test/studio" });
+  restoreGlobals = installDomGlobals(windowInstance, {
+    Event: windowInstance.Event,
+    CustomEvent: windowInstance.CustomEvent,
+    MutationObserver: windowInstance.MutationObserver,
+  });
+  const mount = document.createElement("div");
+  mount.setAttribute("data-studio-root", "");
+  mount.setAttribute("data-studio-brand-name", "Rover Collective");
+  mount.setAttribute("data-studio-principal-name", "Mira Reyes");
+  mount.setAttribute("data-studio-principal-role", "admin");
+  mount.setAttribute("data-studio-site-href", "https://rover.test/");
+  document.body.append(mount);
+  root = createRoot(mount);
+});
+
+afterEach(async () => {
+  await act(async () => root.unmount());
+  windowInstance.close();
+  restoreGlobals();
+});
+
+function chrome(props: Parameters<typeof StudioChrome>[0]): Promise<void> {
+  return act(async () => root.render(createElement(StudioChrome, props)));
+}
+
+const text = (selector: string): string | undefined =>
+  document.querySelector(selector)?.textContent ?? undefined;
+
+describe("Studio's top bar", () => {
+  it("names the brain once, with its last word set apart, and not Studio", async () => {
+    await chrome({ contextLabel: "Field notes" });
+    const brand = document.querySelector(".studio-chrome-brand");
+    expect(brand?.textContent).toContain("Rover Collective");
+    expect(brand?.querySelector("em")?.textContent).toBe("Collective");
+    expect(brand?.textContent).not.toContain("Studio");
+  });
+
+  it("shows where you are as a path, ending on the open page", async () => {
+    await chrome({
+      contextLabel: "Field notes",
+      pageTitle: "Notes from the rhizome",
+    });
+    const crumbs = [...document.querySelectorAll("[data-studio-crumb]")].map(
+      (crumb) => crumb.textContent,
+    );
+    expect(crumbs).toEqual(["Field notes", "Notes from the rhizome"]);
+    expect(
+      document.querySelector('[data-studio-crumb][aria-current="page"]')
+        ?.textContent,
+    ).toBe("Notes from the rhizome");
+  });
+
+  it("opens search from the capsule, and Ask beside it when the brain can answer", async () => {
+    await chrome({ contextLabel: "Home" });
+    expect(document.querySelector("[data-studio-ask]")).toBeNull();
+
+    await chrome({ contextLabel: "Home", canAsk: true });
+    const events: string[] = [];
+    window.addEventListener(OPEN_STUDIO_PALETTE_EVENT, () =>
+      events.push("palette"),
+    );
+    window.addEventListener(OPEN_STUDIO_ASK_EVENT, () => events.push("ask"));
+    await act(async () =>
+      document
+        .querySelector<HTMLButtonElement>("[data-studio-search]")
+        ?.click(),
+    );
+    await act(async () =>
+      document.querySelector<HTMLButtonElement>("[data-studio-ask]")?.click(),
+    );
+    expect(events).toEqual(["palette", "ask"]);
+  });
+
+  it("switches light and dark with a two-way control that says which is on", async () => {
+    document.documentElement.setAttribute("data-climate", "paper");
+    await chrome({ contextLabel: "Home" });
+    const light = document.querySelector<HTMLButtonElement>(
+      'button[aria-label="Light"]',
+    );
+    const dark = document.querySelector<HTMLButtonElement>(
+      'button[aria-label="Dark"]',
+    );
+    expect(light?.getAttribute("aria-pressed")).toBe("true");
+    expect(dark?.getAttribute("aria-pressed")).toBe("false");
+
+    await act(async () => dark?.click());
+    expect(document.documentElement.getAttribute("data-climate")).toBe(
+      "instrument",
+    );
+    expect(dark?.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("names the account by the person, with their initial", async () => {
+    await chrome({ contextLabel: "Field notes" });
+    const account = document.querySelector(".studio-chrome-identity");
+    expect(account?.getAttribute("aria-label")).toBe("Mira Reyes account menu");
+    expect(text(".studio-chrome-identity")).toBe("M");
+  });
+});

@@ -2962,6 +2962,7 @@
   },
   "patchedDependencies": {
     "@beeper/chat-adapter-matrix@0.2.0": "patches/@beeper%2Fchat-adapter-matrix@0.2.0.patch",
+    "@stylexjs/babel-plugin@0.19.0": "patches/@stylexjs%2Fbabel-plugin@0.19.0.patch",
     "@changesets/assemble-release-plan@7.0.0": "patches/@changesets%2Fassemble-release-plan@7.0.0.patch",
   },
   "overrides": {

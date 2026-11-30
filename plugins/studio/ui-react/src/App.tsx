@@ -1,4 +1,7 @@
 /** @jsxImportSource react */
+import { OPEN_STUDIO_ASK_EVENT } from "./palette-events";
+import { applyClimateChoice } from "./studio-climate";
+import { setStudioCanAsk } from "./studio-ask-availability";
 import { parseDriveConnect } from "./account/drive-connect";
 import { useDraftRecovery } from "./use-draft-recovery";
 import type { AccountBootstrap } from "./account/account-view";
@@ -311,6 +314,24 @@ export function App(): ReactElement {
     window.addEventListener("keydown", toggle);
     return (): void => window.removeEventListener("keydown", toggle);
   }, [askChatPath, openEntryKey]);
+  // The bar's Ask: about the open entry where it can be asked about,
+  // otherwise a new conversation with the brain.
+  const askableEntry =
+    editor.mode.kind === "edit" &&
+    types?.find((type) => type.entityType === entityType)?.capabilities
+      .canAssist === true;
+  useEffect(() => {
+    setStudioCanAsk(askChatPath !== undefined);
+  }, [askChatPath]);
+  useEffect(() => {
+    if (!askChatPath) return;
+    const ask = (): void => {
+      if (askableEntry) setAskOpen(true);
+      else router.history.push(STUDIO_CHAT_ROUTE_PATH);
+    };
+    window.addEventListener(OPEN_STUDIO_ASK_EVENT, ask);
+    return (): void => window.removeEventListener(OPEN_STUDIO_ASK_EVENT, ask);
+  }, [askChatPath, askableEntry, router]);
   // A confirmed refine is followed to its end wherever the person goes.
   const refineOutcome = useRefineOutcome({ entityType, entities });
   // Unsaved edits are kept in this browser for this person, and offered back.
@@ -503,7 +524,11 @@ export function App(): ReactElement {
     } else if (command.kind === "create")
       router.history.push(studioCreatePath(studioBasePath, command.entityType));
     else if (command.kind === "climate")
-      document.getElementById("climateToggle")?.click();
+      applyClimateChoice(
+        document.documentElement.getAttribute("data-climate") === "instrument"
+          ? "paper"
+          : "instrument",
+      );
     else if (command.href.startsWith("/")) router.history.push(command.href);
     else window.location.assign(command.href);
   };

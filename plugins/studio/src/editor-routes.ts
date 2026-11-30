@@ -294,6 +294,10 @@ export function createEditorRoutes(
         basePath: shellPath,
         sessionHref: `/logout?return_to=${encodeURIComponent(returnTo)}`,
         dashboardHref: `${dashboardHref ?? "/dashboard"}?view=public`,
+        // A brain with a public site offers it from the account menu.
+        siteHref: context.hasPlugin("site-builder")
+          ? context.siteUrl
+          : undefined,
         brandName: profileName || "Brain",
         themeCSS: context.themeCSS,
         principal: {

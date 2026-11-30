@@ -5,3 +5,11 @@ export const OPEN_STUDIO_PALETTE_EVENT = "studio:open-palette";
 export function openStudioPalette(): void {
   window.dispatchEvent(new Event(OPEN_STUDIO_PALETTE_EVENT));
 }
+
+/** The event the chrome's Ask sends: about the open entry, or a new question. */
+export const OPEN_STUDIO_ASK_EVENT = "studio:open-ask";
+
+/** Ask from anywhere in Studio, as the chrome's Ask does. */
+export function openStudioAsk(): void {
+  window.dispatchEvent(new Event(OPEN_STUDIO_ASK_EVENT));
+}

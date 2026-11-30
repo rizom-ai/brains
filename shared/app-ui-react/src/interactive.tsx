@@ -201,7 +201,8 @@ const styles = stylex.create({
     fontFamily: "var(--console-ui)",
     fontSize: "13px",
     gap: "8px",
-    minHeight: "34px",
+    // A finger's width on a phone, as every other control there.
+    minHeight: { default: "34px", "@media (max-width: 640px)": "44px" },
     outline: "none",
     paddingBlock: "7px",
     paddingInline: "9px",

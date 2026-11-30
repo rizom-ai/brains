@@ -615,7 +615,7 @@ describe("area and leaf navigation", () => {
     expect(leafText()).not.toContain("Collections");
   });
 
-  it("names five sections, without ordinals, over singular singleton labels and a Commands footer", async () => {
+  it("names five sections, without ordinals, over singular singleton labels", async () => {
     await render("style-guide");
     expect(
       [...document.querySelectorAll(".studio-area-link span")].map(
@@ -628,9 +628,10 @@ describe("area and leaf navigation", () => {
       ),
     ).toEqual(["", "", "", "", ""]);
     expect(document.querySelector(".studio-navigation em")).toBeNull();
+    // Commands live in the top bar's capsule, not the sidebar.
     expect(
-      document.querySelector(".studio-navigation .command-chip")?.textContent,
-    ).toContain("Commands");
+      document.querySelector(".studio-navigation .command-chip"),
+    ).toBeNull();
     expect(
       document.querySelector('.studio-leaf-link[aria-current="page"]')
         ?.textContent,
