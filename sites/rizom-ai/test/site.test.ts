@@ -6,7 +6,6 @@ describe("@rizom/site-rizom-ai", () => {
   test("exports a Rizom site definition for the AI site", () => {
     expect(site.layouts["default"]).toBeDefined();
     expect(site.routes.map((route) => route.id)).toEqual([
-      "living-memory",
       "brain",
       "public-ask",
       "writing",
@@ -27,18 +26,20 @@ describe("@rizom/site-rizom-ai", () => {
     ]);
   });
 
-  test("exposes the Brain landing page with stable content IDs", () => {
+  test("tells the Brain story on the homepage, with stable content IDs", () => {
     const brain = site.routes.find((route) => route.id === "brain");
-    expect(brain?.path).toBe("/brain");
+    expect(brain?.path).toBe("/");
+    expect(site.routes.some((route) => route.path === "/brain")).toBe(false);
     // Told as a story beside its drawing: answers, capabilities, you, team
-    // and network, the collective, ownership and starting points. The old
-    // closing content is retained unrouted.
+    // and network, the collective, where this goes, ownership and starting
+    // points.
     expect(brain?.sections?.map((s) => s.id)).toEqual([
       "hero",
       "capture",
       "ask",
       "run",
       "connect",
+      "arc",
       "your-data",
       "quickstart",
     ]);
@@ -48,6 +49,7 @@ describe("@rizom/site-rizom-ai", () => {
       "brain:ask",
       "brain:run",
       "brain:connect",
+      "living-memory:arc",
       "brain:your-data",
       "brain:quickstart",
     ]);
@@ -90,24 +92,7 @@ describe("@rizom/site-rizom-ai", () => {
     expect(head).not.toContain("canvas");
   });
 
-  test("opens the home page on the story, its live network first", () => {
-    const route = site.routes[0];
-    // The opening keeps the hero's content identity; the rest of the story
-    // keeps its section ids. The problem, the system and the proof are told
-    // on /work, /brain and by the opening itself.
-    expect(route?.sections?.map((section) => section.id)).toEqual([
-      "hero",
-      "science",
-      "turn",
-      "growth",
-      "arc",
-      "doors",
-    ]);
-    const opening = route?.sections?.[0];
-    expect(opening?.template).toBe("rizom:opening");
-    expect(opening?.dataQuery).toBeDefined();
-    // The Ask room and "Asked before" live on /ask: the box beside the live
-    // network, then the published FAQs through the site's own datasource.
+  test("tells the Ask room on /ask: the box beside the live network, then what was asked before", () => {
     const ask = site.routes.find((route) => route.path === "/ask");
     expect(
       ask?.sections?.map((section) => [section.id, section.template]),
@@ -117,21 +102,6 @@ describe("@rizom/site-rizom-ai", () => {
     ]);
     expect(ask?.layout).toBe("default");
     expect(ask?.sections?.every((section) => section.dataQuery)).toBe(true);
-  });
-
-  test("home body sections reference their content namespaces by string", () => {
-    const templates = site.routes[0]?.sections?.map(
-      (section) => section.template,
-    );
-
-    expect(templates).toEqual([
-      "rizom:opening",
-      "living-memory:science",
-      "living-memory:turn",
-      "living-memory:growth",
-      "living-memory:arc",
-      "living-memory:doors",
-    ]);
   });
 });
 

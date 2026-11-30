@@ -61,8 +61,8 @@ const SITES: { site: RizomSite; room: Room; origin: string }[] = [
 // What each site's column links to: a path on that site, or a full address.
 const SITE_LINKS: Record<RizomSite, { label: string; href: string }[]> = {
   ai: [
-    { label: "The Brain", href: "/brain" },
-    { label: "Documentation ↗", href: "https://docs.rizom.ai" },
+    { label: "The Brain", href: "/" },
+    { label: "Documentation", href: "/docs" },
     { label: "Ask the network", href: "/ask" },
     { label: "GitHub ↗", href: "https://github.com/rizom-ai" },
   ],

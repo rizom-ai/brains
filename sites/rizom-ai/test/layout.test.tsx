@@ -29,66 +29,56 @@ function bar(html: string): string {
 }
 
 describe("the one bar", () => {
-  test("carries the rooms and the archive, one call to action and the theme toggle", () => {
+  test("carries the docs, the Ask room and the code, one call to action and the theme toggle", () => {
     const html = bar(renderChrome("/"));
     for (const href of [
-      "/brain",
-      "https://rizom.work",
-      "https://rizom.foundation",
-      "/writing",
+      "/docs",
+      "/ask",
+      "https://github.com/rizom-ai/brains",
     ]) {
       expect(html).toContain(`href="${href}"`);
     }
-    expect(html).toMatch(/<a href="\/brain#quickstart"[^>]*>Get started<\/a>/);
+    expect(html).toMatch(/<a href="\/#quickstart"[^>]*>Get started<\/a>/);
+    expect(html).not.toContain('href="/brain');
     expect(html).not.toContain("Book an audit");
     expect(html).toContain('id="themeToggle"');
     expect(html).toContain('aria-label="Toggle color theme"');
-    expect(html).toMatch(/<a href="\/"[^>]*aria-label="Rizom home"/);
-    expect(html).toContain('href="/ask"');
+    expect(html).toMatch(/<a href="\/"[^>]*aria-label="rizom.ai"/);
   });
 
-  test("marks the current room and no other", () => {
-    const brain = bar(renderChrome("/brain"));
-    expect(brain).toMatch(/href="\/brain"[^>]*aria-current="page"/);
-    expect(brain.match(/aria-current="page"/g)).toHaveLength(1);
+  test("marks the current page and no other", () => {
+    const docs = bar(renderChrome("/docs/install"));
+    expect(docs).toMatch(/href="\/docs"[^>]*aria-current="page"/);
+    expect(docs.match(/aria-current="page"/g)).toHaveLength(1);
     expect(bar(renderChrome("/"))).not.toContain('aria-current="page"');
-    expect(bar(renderChrome("/writing"))).toMatch(
-      /href="\/writing"[^>]*aria-current="page"/,
+  });
+
+  test("sits under the strip of the three sites, rizom.ai current", () => {
+    const html = renderChrome("/");
+    const strip = html.slice(
+      html.indexOf('aria-label="Rizom sites"'),
+      html.indexOf("<header"),
     );
-  });
-
-  test("has no room strip, no room nameplate and no network page", () => {
-    const html = renderChrome("/brain");
-    expect(html).not.toContain("faces-strip");
-    expect(html).not.toContain(">brain</span>");
+    expect(strip).toMatch(/href="https:\/\/rizom\.ai"[^>]*aria-current="true"/);
+    expect(strip).toContain('href="https://rizom.work"');
+    expect(strip).toContain('href="https://rizom.foundation"');
     expect(html).not.toContain('href="/network"');
-    expect(html.match(/<nav /g)?.length ?? 0).toBeLessThanOrEqual(2);
   });
 
-  test("keeps the room's light on the page", () => {
+  test("keeps the platform's light on the page", () => {
     expect(renderChrome("/")).toContain('data-room="brain"');
   });
 });
 
 describe("the story shell", () => {
-  test("wraps a story page's sections beside its drawing, with the reading thread", () => {
-    const html = renderChrome("/brain");
+  test("tells the homepage as the Brain story beside its drawing, with the reading thread", () => {
+    const html = renderChrome("/");
     expect(html).toContain('class="story"');
     expect(html).toContain('class="chapters"');
     expect(html).toContain('class="figure brain-org" data-stage="0"');
     expect(html).toContain('class="rail"');
     expect(html).toContain('href="/styles/story.css"');
-    expect(html).not.toContain("mycelium-rail");
-    expect(html).not.toContain("side-nav-dot");
-  });
-
-  test("tells the homepage as a story beside the living organism", () => {
-    const html = renderChrome("/");
-    expect(html).toContain('class="figure living-org" data-stage="0"');
-    // The story is the Ask room (@brains/contracts ask-box).
-    expect(html).toContain('<div class="story" data-ask-room="">');
-    expect(html).toContain('class="rail"');
-    expect(html).not.toContain("/styles/living-memory.css");
+    expect(html).not.toContain("living-org");
   });
 
   test("tells /ask as a story around the Ask room, with no figure of its own", () => {
@@ -100,17 +90,25 @@ describe("the story shell", () => {
     expect(html).toContain('href="/styles/story.css"');
   });
 
-  test("tells the Brain room beside its drawing, without the old room stylesheet", () => {
-    const brain = renderChrome("/brain");
-    expect(brain).toContain('class="figure brain-org" data-stage="0"');
-    expect(brain).not.toContain("brain-page");
-    expect(brain).not.toContain("/styles/brain.css");
+  test("has no Brain page apart from the homepage", () => {
+    expect(renderChrome("/brain")).not.toContain("<figure");
   });
 
   test("leaves pages without a story on the plain shell", () => {
     const html = renderChrome("/writing");
     expect(html).not.toContain('class="story"');
     expect(html).not.toContain('class="rail"');
+  });
+
+  test("the footer has a column per site, rizom.ai's on this site", () => {
+    const html = renderChrome("/");
+    const footer = html.slice(html.indexOf("<footer"));
+    for (const heading of ["rizom.ai", "rizom.work", "rizom.foundation"]) {
+      expect(footer).toContain(heading);
+    }
+    expect(footer).toMatch(/<a href="\/"[^>]*>The Brain<\/a>/);
+    expect(footer).toMatch(/<a href="\/docs"[^>]*>Documentation<\/a>/);
+    expect(footer).not.toContain("docs.rizom.ai");
   });
 
   test("the footer drops the network", () => {

@@ -80,9 +80,8 @@ describe("the homepage opening", () => {
     expect(html).toContain(
       '<a class="opening__door" href="https://rizom.ai/work">Book a knowledge session</a>',
     );
-    // The opening has no picture of its own: the figure beside the chapters
-    // opens on the whole organism and the stages take it apart (see
-    // ./story/living-organism). The live network is drawn on /ask.
+    // The opening has no picture of its own. The live network is drawn on
+    // /ask.
     expect(html).not.toContain("opening__art");
     expect(html).not.toContain("organism-map");
     expect(html).not.toContain("net-layer");

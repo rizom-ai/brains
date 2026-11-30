@@ -64,7 +64,7 @@ const rows = ["01", "02", "03"].map((no) => ({
 }));
 
 describe("the homepage story", () => {
-  test("keeps the section ids it routes, and none that other pages tell", () => {
+  test("keeps its section ids; the homepage tells where this goes", () => {
     expect(Object.keys(livingMemorySections.sections)).toEqual([
       "science",
       "turn",
@@ -72,16 +72,12 @@ describe("the homepage story", () => {
       "arc",
       "doors",
     ]);
-    const route = site.routes.find((route) => route.id === "living-memory");
-    expect(route?.sections).toEqual([
-      { id: "hero", template: "rizom:opening", dataQuery: {} },
-      { id: "science", template: "living-memory:science" },
-      { id: "turn", template: "living-memory:turn" },
-      { id: "growth", template: "living-memory:growth" },
-      { id: "arc", template: "living-memory:arc" },
-      { id: "doors", template: "living-memory:doors" },
-    ]);
-    expect(route?.path).toBe("/");
+    const home = site.routes.find((route) => route.path === "/");
+    expect(
+      home?.sections?.filter((section) =>
+        section.template.startsWith("living-memory:"),
+      ),
+    ).toEqual([{ id: "arc", template: "living-memory:arc" }]);
     expect(site.routes.some((route) => route.path === "/network")).toBe(false);
     expect(Object.keys(templates)).not.toContain("problem");
     expect(Object.keys(templates)).not.toContain("system");
@@ -146,7 +142,7 @@ describe("the homepage story", () => {
       '<dt>Title 01 <span class="status">In development</span></dt><dd>Explanation 01</dd>',
     );
     expect(html).toContain(
-      '<p class="onward"><a href="/foundation">The research behind it, at the Foundation</a></p>',
+      '<p class="onward"><a href="https://rizom.foundation">The research behind it, at the Foundation</a></p>',
     );
     expect(html).not.toContain("<details");
   });
