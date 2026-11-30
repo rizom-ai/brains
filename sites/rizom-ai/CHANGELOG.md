@@ -1,5 +1,11 @@
 # @rizom/site-rizom-ai
 
+## 0.2.0-alpha.300
+
+### Patch Changes
+
+- [#1151](https://github.com/rizom-ai/brains/pull/1151) [`ddff8c1`](https://github.com/rizom-ai/brains/commit/ddff8c1571f1c455d70b1c5ea4e4d641cbfa9cd7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - rizom.ai's footer says the code is open source, held by the Rizom Foundation: runtime AGPL-3.0, SDK and contracts Apache-2.0.
+
 ## 0.2.0-alpha.299
 
 ### Patch Changes
