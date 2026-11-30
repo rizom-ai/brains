@@ -12,6 +12,11 @@ import type {
   DocumentIngestionStatus,
   DocumentOrigin,
 } from "../schemas/document";
+import {
+  UNSUPPORTED_DOCUMENT_REASON,
+  documentFormatOfBytes,
+  isPdfBytes,
+} from "./document-format";
 import { parseDocumentDataUrl } from "./document-utils";
 
 /**
@@ -47,6 +52,7 @@ export interface DocumentDescription {
   filename: string;
   title?: string;
   pageCount?: number;
+  sectionCount?: number;
   status?: DocumentIngestionStatus;
   /** Every path that makes a document says where it came from. */
   origin: DocumentOrigin;
@@ -72,16 +78,6 @@ export interface StagedDocumentEntity {
   stagedAsset: StagedAsset;
 }
 
-/** Every PDF starts with this signature, "%PDF-". */
-const PDF_SIGNATURE: readonly number[] = [0x25, 0x50, 0x44, 0x46, 0x2d];
-
-export function isPdfBytes(bytes: Uint8Array): boolean {
-  return (
-    bytes.byteLength >= PDF_SIGNATURE.length &&
-    PDF_SIGNATURE.every((byte, index) => bytes[index] === byte)
-  );
-}
-
 /**
  * Stage PDF bytes as an asset and describe the document that references
  * them. Bytes that are not a PDF are refused before any are written; publish
@@ -92,8 +88,9 @@ export async function stageDocumentEntity(
   bytes: Uint8Array,
   description: DocumentDescription,
 ): Promise<StagedDocumentEntity> {
-  if (!isPdfBytes(bytes)) {
-    throw new Error("Unsupported document: the bytes are not a PDF");
+  const mimeType = documentFormatOfBytes(bytes);
+  if (mimeType === undefined) {
+    throw new Error(`Unsupported document: ${UNSUPPORTED_DOCUMENT_REASON}`);
   }
   const stagedAsset = await stager.stageAsset(bytes, {
     maxBytes: DOCUMENT_ASSET_MAX_BYTES,
@@ -104,7 +101,7 @@ export async function stageDocumentEntity(
       entityType: "document",
       content: stagedAsset.ref,
       metadata: {
-        mimeType: "application/pdf",
+        mimeType,
         sizeBytes: stagedAsset.sizeBytes,
         ...description,
       },

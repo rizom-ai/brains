@@ -9,7 +9,14 @@ export const IMAGE_EXTENSIONS: readonly string[] = [
 ];
 
 /** The extensions a document entity's bytes are stored under. */
-export const DOCUMENT_EXTENSIONS: readonly string[] = [".pdf"];
+export const DOCUMENT_EXTENSIONS: readonly string[] = [".pdf", ".epub"];
+
+/** The file extension for a document's media type; a PDF's by default. */
+export function getExtensionForDocumentMediaType(
+  mediaType: string | undefined,
+): string {
+  return mediaType === "application/epub+zip" ? ".epub" : ".pdf";
+}
 
 /** The file extension for an image format name: `jpeg` → `.jpg`. */
 export function getExtensionForFormat(format: string): string {

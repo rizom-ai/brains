@@ -30,7 +30,7 @@ export type ArtifactContent =
   | { status: "oversized"; sizeBytes: number };
 
 const ARTIFACT_MEDIA_TYPES: Record<ArtifactEntityType, RegExp> = {
-  document: /^application\/pdf$/i,
+  document: /^application\/(pdf|epub\+zip)$/i,
   image: /^image\/[a-z0-9.+-]+$/i,
 };
 
@@ -202,7 +202,8 @@ export function getArtifactEntityFilename(
 ): string {
   const filename = metadata?.["filename"];
   if (typeof filename === "string" && filename.trim()) return filename;
-  if (entityType === "document") return `${entityId}.pdf`;
+  if (entityType === "document")
+    return `${entityId}.${/epub/i.test(mediaType) ? "epub" : "pdf"}`;
 
   const format = metadata?.["format"];
   if (typeof format === "string" && format.trim()) {
@@ -221,13 +222,17 @@ function assetMediaType(
   entityType: ArtifactEntityType,
   entity: StoredArtifact,
 ): string | undefined {
-  const recorded = entity.metadata?.["mediaType"];
+  // An image records `mediaType`; a document records `mimeType`.
+  const recorded =
+    entity.metadata?.["mediaType"] ??
+    (entityType === "document" ? entity.metadata?.["mimeType"] : undefined);
   const format = entity.metadata?.["format"];
   const mediaType =
     typeof recorded === "string"
       ? recorded
       : entityType === "document"
-        ? "application/pdf"
+        ? // A document stored before it recorded one is a PDF.
+          "application/pdf"
         : typeof format === "string"
           ? `image/${format === "jpg" ? "jpeg" : format}`
           : undefined;

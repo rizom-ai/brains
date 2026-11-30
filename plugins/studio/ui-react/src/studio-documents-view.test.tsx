@@ -55,9 +55,18 @@ const carousel = {
   updated: "2026-07-03T00:00:00.000Z",
 };
 
+const book = {
+  id: "harbor",
+  title: "Harbor and Tide",
+  format: "EPUB",
+  sectionCount: 4,
+  sizeBytes: 1_100_000,
+  updated: "2026-07-05T00:00:00.000Z",
+};
+
 interface Server {
   requests: string[];
-  documents: Array<typeof report | typeof carousel>;
+  documents: Array<typeof report | typeof carousel | typeof book>;
   /** The file read answers this; a failure when absent. */
   file?: Response;
 }
@@ -99,6 +108,13 @@ function apiFor(server: Server): StudioApi {
               : [],
           ...(found.id === "harbor-deck-carousel" && {
             madeFrom: { entityType: "deck", id: "harbor", title: "Harbor" },
+          }),
+          ...(found.id === "harbor" && {
+            contents: [
+              { title: "Part One", depth: 0 },
+              { title: "Leaving & arriving", depth: 1 },
+              { title: "Afterword", depth: 0 },
+            ],
           }),
         });
       }
@@ -185,6 +201,39 @@ it("opens a document with its file, title, facts and where it is used", async ()
     "Used inLaunch post",
   );
   expect(panel?.querySelector("[data-studio-document-source]")).toBeNull();
+});
+
+it("opens an EPUB with its table of contents and the download, and no viewer", async () => {
+  const server: Server = { requests: [], documents: [book, report] };
+  await act(async () => root.render(<Harness api={apiFor(server)} />));
+  await settle(() => card("harbor") !== null);
+  expect(card("harbor")?.textContent).toContain("EPUB · 4 sections · 1.1 MB");
+
+  await act(async () => card("harbor")?.click());
+  await settle(
+    () => document.querySelector("[data-studio-document-contents]") !== null,
+  );
+
+  const entries = [
+    ...document.querySelectorAll("[data-studio-document-contents] li"),
+  ].map((entry) => `${entry.getAttribute("data-depth")}:${entry.textContent}`);
+  expect(entries).toEqual([
+    "0:Part One",
+    "1:Leaving & arriving",
+    "0:Afterword",
+  ]);
+  const panel = document.querySelector("[data-studio-document-details]");
+  expect(panel?.textContent).toContain("4 sections");
+  expect(
+    panel
+      ?.querySelector<HTMLAnchorElement>("a[download]")
+      ?.getAttribute("href"),
+  ).toBe("/studio/api/document?id=harbor&download=1");
+  // A browser has no viewer for an EPUB: its file is never fetched to show.
+  expect(document.querySelector("[data-studio-document-preview]")).toBeNull();
+  expect(
+    server.requests.some((entry) => entry.includes("/api/document?")),
+  ).toBe(false);
 });
 
 it("names what a rendered document was made from", async () => {
@@ -296,7 +345,9 @@ it("uploads a PDF and opens it", async () => {
     'input[type="file"][aria-label="Upload document"]',
   );
   if (!input) throw new Error("Missing upload");
-  expect(input.getAttribute("accept")).toBe("application/pdf");
+  expect(input.getAttribute("accept")).toBe(
+    "application/pdf,application/epub+zip,.pdf,.epub",
+  );
   const file = new windowInstance.File([new Uint8Array([1])], "minutes.pdf", {
     type: "application/pdf",
   });
@@ -308,6 +359,38 @@ it("uploads a PDF and opens it", async () => {
   await settle(() => card("minutes")?.getAttribute("aria-pressed") === "true");
   expect(server.requests).toContain("POST /studio/api/upload");
   expect(document.body.textContent).toContain("1 document");
+});
+
+it("uploads an EPUB the browser gave no type, as the type its name says", async () => {
+  const server: Server = { requests: [], documents: [] };
+  const sent: string[] = [];
+  const api = apiFor(server);
+  const send = api.fetch;
+  const recording = new StudioApi({
+    basePath: "/studio",
+    fetch: async (input, init): Promise<Response> => {
+      const file =
+        init?.body instanceof FormData ? init.body.get("file") : null;
+      if (file instanceof File) sent.push(`${file.name}:${file.type}`);
+      return send(input, init);
+    },
+  });
+  await act(async () => root.render(<Harness api={recording} />));
+  await settle(() => document.body.textContent.includes("0 documents"));
+  const input = document.querySelector<HTMLInputElement>(
+    'input[type="file"][aria-label="Upload document"]',
+  );
+  if (!input) throw new Error("Missing upload");
+  const file = new windowInstance.File([new Uint8Array([1])], "Harbor.EPUB", {
+    type: "",
+  });
+  Object.defineProperty(input, "files", { value: [file], configurable: true });
+  await act(async () => {
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+
+  await settle(() => sent.length === 1);
+  expect(sent).toEqual(["Harbor.EPUB:application/epub+zip"]);
 });
 
 it("refuses a file that is not a PDF without sending it", async () => {
@@ -327,7 +410,7 @@ it("refuses a file that is not a PDF without sending it", async () => {
   });
 
   await settle(() =>
-    document.body.textContent.includes("Documents takes PDF files."),
+    document.body.textContent.includes("Documents takes PDF and EPUB files."),
   );
   expect(server.requests).not.toContain("POST /studio/api/upload");
 });

@@ -1,10 +1,11 @@
 import {
   createPendingDocumentEntity,
   DOCUMENT_ASSET_MAX_BYTES,
-  countPdfPages,
-  isPdfBytes,
+  DOCUMENT_MEDIA_TYPES,
   type documentMetadataSchema,
 } from "@brains/document";
+import { describeDocumentBytes } from "@brains/document/files";
+import { getErrorMessage } from "@brains/utils/error";
 import type {
   EntityCreateContext,
   EntityCreateRouting,
@@ -31,10 +32,11 @@ interface Resolution {
 function buildUploadedDocumentAttachment(input: {
   entityId: string;
   filename: string;
+  mediaType: string;
 }): CreateResultAttachment {
   const encodedId = encodeURIComponent(input.entityId);
   return {
-    mediaType: "application/pdf",
+    mediaType: input.mediaType,
     url: `/api/chat/attachments/document?id=${encodedId}`,
     downloadUrl: `/api/chat/attachments/document?id=${encodedId}&download=1`,
     filename: input.filename,
@@ -156,8 +158,8 @@ async function routeUpload(context: EntityCreateContext): Promise<Resolution> {
     return { refuse: "Upload ref not found" };
   }
 
-  if (upload.record.mediaType !== "application/pdf") {
-    return { refuse: "Only PDF uploads can be promoted to document entities" };
+  if (!DOCUMENT_MEDIA_TYPES.some((type) => type === upload.record.mediaType)) {
+    return { refuse: "Only PDF and EPUB uploads can be kept as documents" };
   }
 
   const title = uploadTitle({
@@ -172,21 +174,22 @@ async function routeUpload(context: EntityCreateContext): Promise<Resolution> {
     };
   }
 
-  if (!isPdfBytes(upload.content)) {
-    return { refuse: "The uploaded file is not a PDF" };
+  // The bytes say what the file is, whatever it was called.
+  let described;
+  try {
+    described = describeDocumentBytes(upload.content);
+  } catch (error) {
+    return { refuse: getErrorMessage(error) };
   }
 
   const filename = upload.record.filename;
-  // Zero is "unknown": a count the file does not state is left out.
-  const pageCount = countPdfPages(upload.content);
   // The bytes are staged by the runtime and published with the record.
   return entityRuntime(context).stored({
     record: {
       id,
       metadata: {
-        mimeType: "application/pdf",
+        ...described,
         sizeBytes: upload.content.byteLength,
-        ...(pageCount > 0 && { pageCount }),
         filename,
         title,
         status: "draft",
@@ -201,7 +204,11 @@ async function routeUpload(context: EntityCreateContext): Promise<Resolution> {
     bytes: upload.content,
     maxBytes: DOCUMENT_ASSET_MAX_BYTES,
     attachment: ({ entityId }) =>
-      buildUploadedDocumentAttachment({ entityId, filename }),
+      buildUploadedDocumentAttachment({
+        entityId,
+        filename,
+        mediaType: described.mimeType,
+      }),
   });
 }
 
@@ -215,7 +222,7 @@ export const documentCreateRouting: EntityCreateRouting<
   typeof documentMetadataSchema
 > = {
   fromUpload: {
-    mediaTypes: ["application/pdf"],
+    mediaTypes: [...DOCUMENT_MEDIA_TYPES],
     maxBytes: DOCUMENT_ASSET_MAX_BYTES,
     resolve: routeUpload,
   },

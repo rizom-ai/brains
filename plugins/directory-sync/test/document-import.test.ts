@@ -8,6 +8,7 @@ import { computeAssetDigest, createAssetRef } from "@brains/plugins";
 import { createSilentLogger } from "@brains/test-utils";
 import { DirectorySync } from "../src/lib/directory-sync";
 import { TINY_PDF_BYTES, TINY_PDF_DATA_URL } from "./fixtures";
+import { testEpub } from "@brains/document/test";
 
 /**
  * A PDF file of an asset-backed document type is staged from a file stream
@@ -214,6 +215,47 @@ describe("importing a PDF file of an asset-backed document type", () => {
     expect(result.skipped).toBe(1);
     expect(JSON.stringify(result)).toContain("not a PDF");
     expect(existsSync(join(testDir, "document", "carousel.pdf"))).toBe(true);
+  });
+
+  it("imports an EPUB under its own media type, without holding it whole", async () => {
+    const epub = Buffer.from(testEpub());
+    writeFileSync(join(testDir, "document", "harbor.epub"), epub);
+    const upserts = captureUpserts();
+    const stage = spyOn(mockEntityService, "stageAsset");
+
+    const result = await dirSync.importEntities();
+
+    expect(result.imported).toBe(1);
+    expect(upserts[0]?.entity).toMatchObject({
+      entityType: "document",
+      id: "harbor",
+      content: createAssetRef(computeAssetDigest(epub)),
+      metadata: {
+        mimeType: "application/epub+zip",
+        filename: "harbor.epub",
+        origin: "uploaded",
+        sizeBytes: epub.byteLength,
+      },
+    });
+    const source = stage.mock.calls[0]?.[0];
+    expect(source instanceof Uint8Array).toBe(false);
+  });
+
+  it("reports an .epub that is not one, and a file under the other format's name, and leaves them", async () => {
+    writeFileSync(join(testDir, "document", "fake.epub"), Buffer.from("PK.."));
+    writeFileSync(
+      join(testDir, "document", "really-a-book.pdf"),
+      Buffer.from(testEpub()),
+    );
+    const upserts = captureUpserts();
+
+    const result = await dirSync.importEntities();
+
+    expect(upserts).toHaveLength(0);
+    expect(result.skipped).toBe(2);
+    expect(JSON.stringify(result)).toContain("the file is not an EPUB");
+    expect(JSON.stringify(result)).toContain("the file is not a PDF");
+    expect(existsSync(join(testDir, "document", "fake.epub"))).toBe(true);
   });
 
   describe("the old pending placeholder an earlier export mirrored", () => {

@@ -53,7 +53,7 @@ davfs2 and other WebDAV clients work too.
 /dav/<type>/<a>/<b>.md         an entry of <type>, with id a:b
 /dav/book/<book>/<section>.md  a contained type, inside its container's folder
 /dav/image/<id>.<ext>          image files
-/dav/document/<id>.pdf         document PDFs (read-only)
+/dav/document/<id>.<ext>       documents: PDF and EPUB files
 ```
 
 A folder exists while something you may see is inside it.
@@ -102,9 +102,10 @@ The first sync shows what it will download, upload and replace, and starts only 
 | `Name.md` at the top of the vault              | the note `Name`                     |
 | `<type>/…/name.md` in a folder the brain lists | the entry of that type at that path |
 | an image in `image/`                           | the image                           |
+| a PDF or an EPUB in `document/`                | the document                        |
 | anything else                                  | nothing; it stays in the vault only |
 
-Files that stay in the vault only are listed, with the reason, from the status bar. Notes in folders of your own, PDFs and canvases are not synced.
+Files that stay in the vault only are listed, with the reason, from the status bar. Notes in folders of your own, canvases, and PDFs or EPUBs outside `document/` are not synced.
 
 - Changes made in the brain reach the vault in about a second: the plugin asks the drive what changed, and the brain answers when something does.
 - Renaming a note renames it in the brain. A rename the brain refuses is undone, with a notice.

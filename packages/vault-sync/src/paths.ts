@@ -16,10 +16,11 @@ export const CONFLICTS_FOLDER = "Conflicts";
 /** The folder of image entities. */
 export const IMAGE_FOLDER = "image";
 
-/** The folder of document entities: the brain's PDFs. */
+/** The folder of document entities: the brain's PDFs and EPUBs. */
 export const DOCUMENT_FOLDER = "document";
-const PDF_EXTENSION = ".pdf";
-const PDF_PLACE = "The brain keeps PDFs in the document folder.";
+/** The document file types the brain stores, in its `document` folder. */
+export const DOCUMENT_EXTENSIONS: readonly string[] = [".pdf", ".epub"];
+const DOCUMENT_PLACE = "The brain keeps PDFs and EPUBs in the document folder.";
 
 /**
  * Entity types the brain lists that a vault does not hold: conflicts are the
@@ -83,10 +84,9 @@ export function placementOf(
     if (extension === ".md") return { kind: "synced", flavor: "text" };
     return {
       kind: "local",
-      reason:
-        extension === PDF_EXTENSION
-          ? PDF_PLACE
-          : "The brain keeps notes (.md files) at the top of the vault; other files there stay in the vault.",
+      reason: DOCUMENT_EXTENSIONS.includes(extension)
+        ? DOCUMENT_PLACE
+        : "The brain keeps notes (.md files) at the top of the vault; other files there stay in the vault.",
     };
   }
   if (!typeFolders.has(first) || !isSyncedType(first)) {
@@ -96,11 +96,12 @@ export function placementOf(
     };
   }
   if (first === DOCUMENT_FOLDER) {
-    return extension === PDF_EXTENSION
+    return DOCUMENT_EXTENSIONS.includes(extension)
       ? { kind: "synced", flavor: "file" }
-      : { kind: "local", reason: "The document folder holds PDFs." };
+      : { kind: "local", reason: "The document folder holds PDFs and EPUBs." };
   }
-  if (extension === PDF_EXTENSION) return { kind: "local", reason: PDF_PLACE };
+  if (DOCUMENT_EXTENSIONS.includes(extension))
+    return { kind: "local", reason: DOCUMENT_PLACE };
   if (first === IMAGE_FOLDER) {
     return IMAGE_EXTENSIONS.includes(extension)
       ? { kind: "synced", flavor: "image" }

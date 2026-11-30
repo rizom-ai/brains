@@ -15,7 +15,7 @@ import { headStyles } from "./studio-page-head.styles";
 import { libraryStyles } from "./studio-library.styles";
 import { StudioStatus } from "./studio-status";
 import { errorMessage } from "./ui-utils";
-import { uploadDocument } from "./mutations";
+import { DOCUMENT_UPLOAD_ACCEPT, uploadDocument } from "./mutations";
 import { invalidateAfterUpload } from "./queries";
 
 const PAGE = { offset: 0, limit: 96 };
@@ -78,7 +78,7 @@ export function StudioDocumentsView(props: {
           <input
             type="file"
             aria-label="Upload document"
-            accept="application/pdf"
+            accept={DOCUMENT_UPLOAD_ACCEPT}
             disabled={upload.isPending}
             {...stylex.props(media.file)}
             onChange={(event) => {

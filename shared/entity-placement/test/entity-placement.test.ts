@@ -114,6 +114,17 @@ describe("entity placement", () => {
     });
     expect(getEntityFileExtension(entity("post"))).toBe(".md");
     expect(getEntityFileExtension(entity("document"))).toBe(".pdf");
+    // A document's file takes the extension of the format it records.
+    expect(
+      getEntityFileExtension({
+        ...entity("document"),
+        metadata: { mimeType: "application/epub+zip" },
+      }),
+    ).toBe(".epub");
+    expect(parseEntityPath("document/harbor.epub", none)).toEqual({
+      entityType: "document",
+      id: "harbor",
+    });
     expect(getEntityFileExtension(entity("image", { format: "jpeg" }))).toBe(
       ".jpg",
     );

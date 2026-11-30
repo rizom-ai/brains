@@ -22,6 +22,8 @@ import type {
 import {
   IMAGE_EXTENSIONS,
   getExtensionForFormat,
+  DOCUMENT_EXTENSIONS,
+  getExtensionForDocumentMediaType,
 } from "@brains/entity-placement";
 import { createHash } from "node:crypto";
 import {
@@ -29,11 +31,8 @@ import {
   describeImage,
   isLegacyPendingImageBytes,
 } from "@brains/image";
-import {
-  countPdfPages,
-  isLegacyPendingDocumentBytes,
-  isPdfBytes,
-} from "@brains/document";
+import { isLegacyPendingDocumentBytes } from "@brains/document";
+import { describeDocumentBytes } from "@brains/document/files";
 import { getErrorMessage } from "@brains/utils/error";
 import { posix } from "path";
 import {
@@ -115,7 +114,6 @@ interface Located {
 
 const IMAGE_TYPE = "image";
 const DOCUMENT_TYPE = "document";
-const PDF_EXTENSION = ".pdf";
 /** Notes sit at the drive's root, each file named by its id. */
 const NOTE_TYPE = "note";
 const INTERFACE_TYPE = "webdav";
@@ -137,7 +135,7 @@ export async function saveEntityFile(
   if (IMAGE_EXTENSIONS.includes(extension)) {
     return saveBytesFile(deps, sent, extension, IMAGE_FILES);
   }
-  if (extension === PDF_EXTENSION) {
+  if (DOCUMENT_EXTENSIONS.includes(extension)) {
     return saveBytesFile(deps, sent, extension, DOCUMENT_FILES);
   }
   const request = extension === ".yaml" ? asStoredDocument(deps, sent) : sent;
@@ -148,7 +146,7 @@ export async function saveEntityFile(
   }
   if (extension !== ".md" && extension !== ".yaml") {
     return (await parentExists(deps, request))
-      ? forbidden("The drive stores notes, entries, images and PDFs")
+      ? forbidden("The drive stores notes, entries, images, PDFs and EPUBs")
       : noFolder();
   }
   if (request.bytes.byteLength > deps.writes.maxFileBytes) return tooLarge();
@@ -163,7 +161,7 @@ export async function saveEntityFile(
     return forbidden(
       entityType === IMAGE_TYPE
         ? "An image is stored as its image file"
-        : "A document is stored as its PDF file",
+        : "A document is stored as its PDF or EPUB file",
     );
   }
   return located
@@ -419,7 +417,7 @@ async function createEntityFile(
 type Described =
   { metadata: Record<string, unknown> } | { status: 422; message: string };
 
-/** A kind of file the brain stores by its bytes: images, and PDFs. */
+/** A kind of file the brain stores by its bytes: images, PDFs and EPUBs. */
 interface BytesFiles {
   entityType: string;
   /** What a person calls one, in a refusal. */
@@ -480,10 +478,23 @@ const IMAGE_FILES: BytesFiles = {
 const DOCUMENT_FILES: BytesFiles = {
   entityType: DOCUMENT_TYPE,
   noun: "document",
-  wrongFolder: "A PDF can only be stored in the document folder",
-  describe: async ({ bytes, digest, name, existing }) => {
-    if (!isPdfBytes(bytes)) {
-      return { status: 422, message: "The file is not a PDF" };
+  wrongFolder: "A PDF or an EPUB can only be stored in the document folder",
+  describe: async ({ bytes, digest, extension, name, existing }) => {
+    // The bytes say what the file is; an unreadable EPUB says why.
+    let described;
+    try {
+      described = describeDocumentBytes(bytes);
+    } catch (error) {
+      return { status: 422, message: getErrorMessage(error) };
+    }
+    // The file is served back under its format's extension: one saved under
+    // the other's would be stored under another name than the one written.
+    const stored = getExtensionForDocumentMediaType(described.mimeType);
+    if (stored !== extension) {
+      return {
+        status: 422,
+        message: `These bytes are stored as ${stored}; save the document under that extension`,
+      };
     }
     // What pending documents once carried in place of their bytes.
     if (isLegacyPendingDocumentBytes(digest)) {
@@ -493,24 +504,23 @@ const DOCUMENT_FILES: BytesFiles = {
           "These bytes are the old pending placeholder, not a document's bytes",
       };
     }
-    // The pages of the bytes before are not these bytes'; zero is "unknown".
+    // The pages or sections of the bytes before are not these bytes'.
     // And it has its bytes now: it is not waiting for them, nor failed.
     const {
       pageCount: _pages,
+      sectionCount: _sections,
       status: _status,
       processingJobId: _job,
       processingError: _error,
       ...kept
     } = existing ?? {};
-    const pageCount = countPdfPages(bytes);
     return {
       metadata: {
         // A new one is a file a person put there, as an upload is.
         ...(existing
           ? kept
           : { filename: name, attachmentType: "uploaded", origin: "uploaded" }),
-        mimeType: "application/pdf",
-        ...(pageCount > 0 && { pageCount }),
+        ...described,
       },
     };
   },

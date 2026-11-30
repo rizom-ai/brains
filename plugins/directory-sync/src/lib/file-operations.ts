@@ -19,6 +19,7 @@ import {
   getDocumentSidecarPath,
   isDocumentFile,
   isDocumentSidecarFile,
+  DOCUMENT_EXTENSIONS,
 } from "./document-file-utils";
 import {
   buildEntityFilePath,
@@ -67,7 +68,8 @@ import type { PendingDeleteTarget } from "./pending-delete-registry";
 // Legacy: also reads a YAML type's record from its .md file; removed with stored-form-yaml-type-markdown-files (docs/legacy-code-inventory.json).
 
 export { IMAGE_EXTENSIONS, isImageFile } from "./image-file-utils";
-export { DOCUMENT_EXTENSIONS, isDocumentFile } from "./document-file-utils";
+export { isDocumentFile } from "./document-file-utils";
+export { DOCUMENT_EXTENSIONS };
 
 export type FileOperationsEntityService = Pick<
   ServiceEntityMirrorClient,
@@ -297,7 +299,7 @@ export class FileOperations {
     relativePath: string,
   ): Promise<Record<string, unknown>> {
     const defaults: Record<string, unknown> = {
-      mimeType: "application/pdf",
+      mimeType: getDocumentMimeTypeForExtension(extname(relativePath)),
       filename: basename(relativePath),
     };
     const sidecarPath = getDocumentSidecarPath(fullPdfPath);
@@ -546,7 +548,7 @@ export class FileOperations {
   /**
    * Persist document metadata that does not survive in the PDF bytes
    * (filename, page count, dedup key, source provenance) in a sidecar JSON
-   * file. `mimeType` and `sizeBytes` are omitted: the .pdf extension implies
+   * file. `mimeType` and `sizeBytes` are omitted: the extension implies
    * the one and the file's bytes are the other.
    */
   private async writeDocumentSidecar(
@@ -648,8 +650,11 @@ export class FileOperations {
 
   getEntityDeletePaths(entityType: string, entityId: string): string[] {
     if (entityType === "document") {
-      const filePath = this.getFilePath(entityId, entityType, ".pdf");
-      return [filePath, getDocumentSidecarPath(filePath)];
+      // A document's file is in one format; either may be on disk.
+      return DOCUMENT_EXTENSIONS.flatMap((extension) => {
+        const filePath = this.getFilePath(entityId, entityType, extension);
+        return [filePath, getDocumentSidecarPath(filePath)];
+      });
     }
     const extensions =
       entityType === "image"

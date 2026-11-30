@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { doc, drive } from "./drive";
 import { fakeBrain, type FakeBrain } from "./fake-brain";
 import { entity } from "./fake-reader";
+import { testEpub, testZip } from "@brains/document/test";
 
 const bytesOf = (text: string): Uint8Array<ArrayBuffer> =>
   Uint8Array.from(new TextEncoder().encode(text));
@@ -183,14 +184,78 @@ describe("WebDAV document files", () => {
     const atRoot = await dav("PUT", "/dav/handbook.pdf", { body: PDF });
 
     expect(notPdf.status).toBe(422);
-    expect(await notPdf.text()).toBe("The file is not a PDF");
+    expect(await notPdf.text()).toBe("The file is not a PDF or an EPUB");
     expect(elsewhere.status).toBe(403);
     expect(await elsewhere.text()).toBe(
-      "A PDF can only be stored in the document folder",
+      "A PDF or an EPUB can only be stored in the document folder",
     );
     expect(atRoot.status).toBe(403);
     expect(brain.creates).toEqual([]);
     expect(brain.discarded).toEqual([]);
+  });
+
+  it("creates a document from a new EPUB, with the sections of its spine", async () => {
+    const brain = library();
+    const dav = drive(brain);
+    const epub = Uint8Array.from(testEpub({ chapters: 4 }));
+
+    const response = await dav("PUT", "/dav/document/harbor.epub", {
+      body: epub,
+    });
+
+    expect(response.status).toBe(201);
+    expect(brain.creates[0]?.entity).toMatchObject({
+      entityType: "document",
+      id: "harbor",
+      metadata: {
+        mimeType: "application/epub+zip",
+        filename: "harbor.epub",
+        sectionCount: 4,
+        sizeBytes: epub.byteLength,
+        origin: "uploaded",
+      },
+    });
+    expect(brain.creates[0]?.entity.metadata).not.toHaveProperty("pageCount");
+    const read = await dav("GET", "/dav/document/harbor.epub");
+    expect(new Uint8Array(await read.arrayBuffer())).toEqual(epub);
+    expect(read.headers.get("content-type")).toBe("application/epub+zip");
+  });
+
+  it("refuses an .epub that is not one, with the reason", async () => {
+    const brain = library();
+    const dav = drive(brain);
+
+    const notZip = await dav("PUT", "/dav/document/fake.epub", {
+      body: bytesOf("just text"),
+    });
+    const noPackage = await dav("PUT", "/dav/document/empty.epub", {
+      body: Uint8Array.from(
+        testZip([
+          { name: "mimetype", data: "application/epub+zip", store: true },
+        ]),
+      ),
+    });
+
+    expect(notZip.status).toBe(422);
+    expect(await notZip.text()).toBe("The file is not a PDF or an EPUB");
+    expect(noPackage.status).toBe(422);
+    expect(await noPackage.text()).toBe("The EPUB names no package document");
+    expect(brain.creates).toEqual([]);
+  });
+
+  it("refuses bytes saved under the other format's extension", async () => {
+    const brain = library();
+    const dav = drive(brain);
+
+    const response = await dav("PUT", "/dav/document/harbor.pdf", {
+      body: Uint8Array.from(testEpub()),
+    });
+
+    expect(response.status).toBe(422);
+    expect(await response.text()).toBe(
+      "These bytes are stored as .epub; save the document under that extension",
+    );
+    expect(brain.creates).toEqual([]);
   });
 
   it("applies the action policy before any bytes are stored", async () => {

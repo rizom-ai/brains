@@ -65,15 +65,40 @@ export function uploadImage(
   return api.uploadFile(file);
 }
 
-/** Upload a file to the Documents page; anything but a PDF is turned away. */
+/** The media types the Documents page takes, by the extension of each. */
+const DOCUMENT_UPLOAD_TYPES: Record<string, string> = {
+  ".pdf": "application/pdf",
+  ".epub": "application/epub+zip",
+};
+
+/** What a file picker offers on the Documents page. */
+export const DOCUMENT_UPLOAD_ACCEPT: string = [
+  ...Object.values(DOCUMENT_UPLOAD_TYPES),
+  ...Object.keys(DOCUMENT_UPLOAD_TYPES),
+].join(",");
+
+/**
+ * Upload a file to the Documents page; anything but a PDF or an EPUB is
+ * turned away. A browser that gives a file no type has it from its name.
+ */
 export async function uploadDocument(
   api: StudioApi,
   file: File,
 ): Promise<UploadFileResult> {
+  const named =
+    DOCUMENT_UPLOAD_TYPES[
+      file.name.slice(file.name.lastIndexOf(".")).toLowerCase()
+    ];
+  const type = file.type === "" ? named : file.type;
   // The upload route would file another type under its own page.
-  if (file.type !== "application/pdf")
-    throw new Error("Documents takes PDF files.");
-  return api.uploadFile(file);
+  if (
+    type === undefined ||
+    !Object.values(DOCUMENT_UPLOAD_TYPES).includes(type)
+  )
+    throw new Error("Documents takes PDF and EPUB files.");
+  return api.uploadFile(
+    type === file.type ? file : new File([file], file.name, { type }),
+  );
 }
 
 export function removeEntity(

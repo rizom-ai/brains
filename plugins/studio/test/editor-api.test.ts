@@ -6,6 +6,7 @@ import {
   consoleJumpDestinationsContract,
   directorySyncStatusContract,
 } from "@brains/contracts";
+import { testEpub } from "@brains/document/test";
 import { studioAssetManifestSchema } from "../src/ui-assets";
 
 async function readAssetManifest(): Promise<
@@ -3076,6 +3077,107 @@ describe("studio documents", () => {
 
     expect(await response.json()).toMatchObject({
       madeFrom: { entityType: "post", id: "hello-world", title: "Hello World" },
+    });
+  });
+
+  describe("an EPUB", () => {
+    async function epubShell(): Promise<{
+      plugin: StudioPlugin;
+      cookie: string;
+      epub: Buffer;
+    }> {
+      const { shell, plugin, cookie } = await documentShell();
+      const epub = Buffer.from(Uint8Array.from(testEpub({ chapters: 3 })));
+      const { ref } = await shell.getEntityService().stageAsset(epub);
+      await shell.getEntityService().createEntity({
+        entity: {
+          id: "harbor",
+          entityType: "document",
+          content: ref,
+          metadata: {
+            mimeType: "application/epub+zip",
+            filename: "harbor.epub",
+            title: "Harbor and Tide",
+            sectionCount: 3,
+            sizeBytes: epub.byteLength,
+          },
+          visibility: "public",
+          created: "2026-07-05T00:00:00.000Z",
+          updated: "2026-07-05T00:00:00.000Z",
+        },
+      });
+      return { plugin, cookie, epub };
+    }
+
+    it("is listed with its format and the sections of its spine", async () => {
+      const { plugin, cookie, epub } = await epubShell();
+
+      const response = await findRoute(
+        plugin,
+        "/studio/api/document-library",
+      ).handler(apiRequest("/studio/api/document-library?limit=1", { cookie }));
+
+      expect(await response.json()).toMatchObject({
+        total: 3,
+        documents: [
+          {
+            id: "harbor",
+            title: "Harbor and Tide",
+            format: "EPUB",
+            sectionCount: 3,
+            sizeBytes: epub.byteLength,
+          },
+        ],
+      });
+    });
+
+    it("opens with its table of contents", async () => {
+      const { plugin, cookie } = await epubShell();
+
+      const response = await findRoute(
+        plugin,
+        "/studio/api/document-details",
+      ).handler(
+        apiRequest("/studio/api/document-details?id=harbor", { cookie }),
+      );
+
+      expect(await response.json()).toMatchObject({
+        format: "EPUB",
+        filename: "harbor.epub",
+        contents: [
+          { title: "Part One", depth: 0 },
+          { title: "Leaving & arriving", depth: 1 },
+          { title: "The long watch", depth: 1 },
+          { title: "Afterword", depth: 0 },
+        ],
+      });
+    });
+
+    it("downloads under its own media type and name", async () => {
+      const { plugin, cookie, epub } = await epubShell();
+
+      const response = await findRoute(plugin, "/studio/api/document").handler(
+        apiRequest("/studio/api/document?id=harbor&download=1", { cookie }),
+      );
+
+      expect(response.headers.get("Content-Type")).toBe("application/epub+zip");
+      expect(response.headers.get("Content-Disposition")).toStartWith(
+        'attachment; filename="harbor.epub"',
+      );
+      expect(Buffer.from(await response.arrayBuffer()).equals(epub)).toBe(true);
+    });
+
+    it("gives a PDF no table of contents", async () => {
+      const { plugin, cookie } = await epubShell();
+
+      const response = await findRoute(
+        plugin,
+        "/studio/api/document-details",
+      ).handler(
+        apiRequest("/studio/api/document-details?id=field-report", { cookie }),
+      );
+
+      expect(await response.json()).not.toHaveProperty("contents");
     });
   });
 

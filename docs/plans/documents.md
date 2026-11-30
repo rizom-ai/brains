@@ -4,7 +4,7 @@ Last updated: 2026-11-29
 
 ## Status
 
-Phases 1 and 2, the Documents page and declared origin, are built; phases 3–6 are proposed. Documents get the treatment images got in Studio, the brain keeps the EPUBs it makes, and it reads the documents people upload. Six phases, each shippable alone.
+Phases 1 to 3, the Documents page, declared origin and EPUB documents, are built; phases 4–6 are proposed. Documents get the treatment images got in Studio, the brain keeps the EPUBs it makes, and it reads the documents people upload. Six phases, each shippable alone.
 
 ## Why
 
@@ -53,7 +53,7 @@ Flow: upload → over the largest limit: 413 → type check (not a PDF: 415, say
 ### 3. EPUB documents
 
 - The type accepts `application/epub+zip` beside PDF: `mimeType` becomes an enum, and an EPUB is checked by its zip signature and its `mimetype` entry.
-- A small zip reader beside the writer in `@brains/media-page-composer`, on `node:zlib`.
+- A small zip reader in `@brains/document`, on `node:zlib`, so the drive, the synced folder and Studio read an EPUB without depending on the page composer that writes one.
 - `pageCount` stays for PDFs; an EPUB records `sectionCount` from its spine.
 - Upload, WebDAV, the Obsidian plugin and directory sync take `.epub` in the `document/` folder. The plugin's README and version follow.
 - Studio's panel shows an EPUB's table of contents and Download; browsers do not open EPUBs.
