@@ -17,7 +17,14 @@ describe("the book package's instructions", () => {
     );
     expect(instructions).toContain("by its siglum and its book's title");
     expect(instructions).toContain("verbatim, in the language of the text");
-    expect(instructions).toContain("say that the books do not address it");
+    expect(instructions).toContain("still answer as the author would");
+    expect(instructions).toContain(
+      "say plainly that no passage addresses it directly",
+    );
+    expect(instructions).toContain(
+      "quote or cite only what a section you found contains",
+    );
+    expect(instructions).not.toContain("do not address it");
   });
 
   it("answers in the language the question is asked in, whatever language it quotes", async () => {

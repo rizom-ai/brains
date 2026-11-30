@@ -77,7 +77,7 @@ Interface in English; texts, quotes, titles, sigla and Nietzsche's own terms sta
 
 Topics are the brain's interface to other brains: each is published as an `ai.rizom.brain.topic` record, and the brain's agent card derives its skills from their titles, which other brains match against when they look for expertise. A book brain's topics therefore use the default extraction prompt and name concepts in the network's shared language, so a brain asking about resentment finds Friedrich; the author's own terms (Mitleid, Ressentiment) belong to the reading pages, not to topic identity. A section's margin lists its nearest topics by stored embedding; a topic's page is its theme traced across the books (the site renders `topic` with `book:theme` through `entityDisplay.topic.detailTemplate`). Both read related sections with `nearestToEntity`, one store query by cosine distance from a stored vector to the entities of the requested type, which the same index finds, so a full build stays linear.
 
-Ask lives at `/ask` (`book:ask`): the guest box under the site's name, and a rail listing the passages an answer cites by siglum, book and year. A reading page offers "Ask about AC-2", which starts the question with the siglum. The books site marks only `book-section` citable, so a book's contents are never a source; a cited section is titled by its siglum (`pageTitle`). The book plugin's instructions tell the agent to search the sections first, cite by siglum and book, quote verbatim, and say when the books do not address a question. Turning Ask on for a deployed brain is the owner's budgeted switch in Studio.
+Ask lives at `/ask` (`book:ask`): the guest box under the site's name, and a rail listing the passages an answer cites by siglum, book and year. A reading page offers "Ask about AC-2", which starts the question with the siglum. The books site marks only `book-section` citable, so a book's contents are never a source; a cited section is titled by its siglum (`pageTitle`). The book plugin's instructions tell the agent to search the sections first, cite by siglum and book, quote verbatim, and, when no section addresses a question, still answer as the author from positions his works hold, saying that no passage addresses it directly and quoting or citing only found sections. Turning Ask on for a deployed brain is the owner's budgeted switch in Studio.
 
 ### Entity type config
 
@@ -93,7 +93,7 @@ Each brain gets an `anchor-profile` and a `brain-character`:
 
 - name: Friedrich / Karl / Sigmund
 - role: the author, answering from his works
-- instructions: speak as the author, in the first person and in his manner; claim only what the book sections found by search say; quote the German original; cite book, section and edition; say when the books have nothing on a question, never inventing what the author might have thought; answer in the user's language.
+- instructions: speak as the author, in the first person and in his manner; claim only what the book sections found by search say; quote the German original; cite book, section and edition; when no section addresses a question, still answer as the author from positions his works hold, saying that no passage addresses it directly and never inventing a quotation or a citation; answer in the user's language.
 
 ## Sources
 
