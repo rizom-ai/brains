@@ -1,5 +1,27 @@
 # @brains/app
 
+## 0.2.0-alpha.833
+
+### Patch Changes
+
+- [#1148](https://github.com/rizom-ai/brains/pull/1148) [`8832507`](https://github.com/rizom-ai/brains/commit/883250733a620b482699f495fda695bd4435855a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A running brain uses about 270 MB less memory. The supervisor no longer loads the brain: it runs the migrations in a child that exits, then starts web and worker. Loading `brain.js` no longer evaluates every command and the whole canonical brain, so `brain --version` and every command but `start`'s app roles load a fraction of it.
+- Updated dependencies [[`8832507`](https://github.com/rizom-ai/brains/commit/883250733a620b482699f495fda695bd4435855a)]:
+  - @brains/core@0.2.0-alpha.833
+  - @brains/plugins@0.2.0-alpha.833
+  - @brains/chat-repl@0.2.0-alpha.833
+  - @brains/sdk@0.2.0-alpha.833
+  - @brains/contracts@0.2.0-alpha.833
+  - @brains/site-composition@0.2.0-alpha.833
+  - @brains/theme-base@0.2.0-alpha.833
+  - @brains/utils@0.2.0-alpha.833
+  - @brains/conversation-service@0.2.0-alpha.833
+  - @brains/entity-service@0.2.0-alpha.833
+  - @brains/job-queue@0.2.0-alpha.833
+  - @brains/mcp-service@0.2.0-alpha.833
+  - @brains/messaging-service@0.2.0-alpha.833
+  - @brains/runtime-state@0.2.0-alpha.833
+  - @brains/templates@0.2.0-alpha.833
+
 ## 0.2.0-alpha.832
 
 ### Patch Changes

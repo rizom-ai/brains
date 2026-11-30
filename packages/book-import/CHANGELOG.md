@@ -1,5 +1,14 @@
 # @brains/book-import
 
+## 0.2.0-alpha.833
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/plugins@0.2.0-alpha.833
+  - @brains/book@0.2.0-alpha.833
+  - @brains/utils@0.2.0-alpha.833
+
 ## 0.2.0-alpha.832
 
 ### Patch Changes
