@@ -163,8 +163,11 @@ it("opens a document with its file, title, facts and where it is used", async ()
 
   await act(async () => card("field-report")?.click());
   expect(card("field-report")?.getAttribute("aria-pressed")).toBe("true");
+  // The file and the details load apart; wait for both.
   await settle(
-    () => document.querySelector("[data-studio-document-preview]") !== null,
+    () =>
+      document.querySelector("[data-studio-document-preview]") !== null &&
+      document.querySelector("[data-studio-document-uses]") !== null,
   );
 
   const panel = document.querySelector("[data-studio-document-details]");
