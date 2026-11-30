@@ -319,15 +319,16 @@ it("saves a document's title against the version it opened", async () => {
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
   const save = [...document.querySelectorAll("button")].find(
-    (button) => button.textContent === "Save title",
+    (button) => button.textContent === "Save details",
   );
   await act(async () => save?.click());
-  await settle(() => document.body.textContent.includes("Title saved."));
+  await settle(() => document.body.textContent.includes("Details saved."));
 
   expect(bodies).toEqual([
     {
       id: "field-report",
       title: "Field report, spring",
+      description: "",
       baseContentHash: "hash",
     },
   ]);

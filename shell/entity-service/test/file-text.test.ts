@@ -374,3 +374,78 @@ describe("embedding an entry found by its file's text", () => {
     );
   });
 });
+
+describe("announcing a reading", () => {
+  let ctx: EntityServiceTestContext;
+  let recording: ReturnType<typeof recordingQueue>;
+  let sent: Array<{ type: string; payload: unknown }>;
+
+  beforeEach(async () => {
+    recording = recordingQueue();
+    sent = [];
+    ctx = await setupEntityService(
+      [
+        {
+          name: "test",
+          schema: minimalTestSchema,
+          adapter: reading,
+          config: { binaryStorage: "asset" },
+        },
+      ],
+      {
+        embeddingsEnabled: false,
+        jobQueueService: recording.queue,
+        messageBus: {
+          send: async (event): Promise<void> => {
+            sent.push({ type: event.type, payload: event.payload });
+          },
+        },
+      },
+    );
+    await ctx.entityService.initialize();
+  });
+
+  afterEach(async () => {
+    await ctx.cleanup();
+  });
+
+  async function store(id: string, fileText: string): Promise<string> {
+    const asset = await ctx.entityService.stageAsset(
+      new TextEncoder().encode(fileText),
+    );
+    await ctx.entityService.createEntity({
+      entity: createTestEntity("test", { id, content: asset.ref }),
+      stagedAsset: asset,
+    });
+    const stored = await ctx.entityService.getEntity({
+      entityType: "test",
+      id,
+      visibilityScope: "restricted",
+    });
+    if (!stored) throw new Error(`${id} was not stored`);
+    return stored.contentHash;
+  }
+
+  const announced = (): unknown[] =>
+    sent
+      .filter((event) => event.type === "entity:file-text:read")
+      .map((event) => event.payload);
+
+  test("tells of every entry whose file was read and has text", async () => {
+    const hash = await store("first", "Tide tables");
+    await store("second", "Tide tables");
+
+    await runReadingWith(recording.handlers, hash);
+
+    expect(announced()).toEqual([
+      { entityType: "test", entityId: "first" },
+      { entityType: "test", entityId: "second" },
+    ]);
+  });
+
+  test("tells of nothing when the file has no text", async () => {
+    await runReadingWith(recording.handlers, await store("scan", ""));
+
+    expect(announced()).toEqual([]);
+  });
+});

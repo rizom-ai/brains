@@ -3320,6 +3320,95 @@ describe("studio documents", () => {
     });
   });
 
+  it("lists and reads a document's description, and who wrote it", async () => {
+    const { shell, plugin, cookie } = await documentShell();
+    const stored = await shell.getEntityService().getEntityRaw({
+      entityType: "document",
+      id: "field-report",
+      visibilityScope: "restricted",
+    });
+    if (!stored) throw new Error("No field report");
+    await shell.getEntityService().updateEntity({
+      entity: {
+        ...stored,
+        metadata: {
+          ...stored.metadata,
+          description: "Spring readings of the harbor sensors.",
+          descriptionSource: "generated",
+        },
+      },
+    });
+
+    const library = await (
+      await findRoute(plugin, "/studio/api/document-library").handler(
+        apiRequest("/studio/api/document-library", { cookie }),
+      )
+    ).json();
+    const details = await (
+      await findRoute(plugin, "/studio/api/document-details").handler(
+        apiRequest("/studio/api/document-details?id=field-report", { cookie }),
+      )
+    ).json();
+
+    expect(library).toMatchObject({
+      documents: expect.arrayContaining([
+        expect.objectContaining({
+          id: "field-report",
+          description: "Spring readings of the harbor sensors.",
+        }),
+      ]),
+    });
+    expect(details).toMatchObject({
+      description: "Spring readings of the harbor sensors.",
+      descriptionSource: "generated",
+    });
+  });
+
+  it("makes a description a person changed theirs, and leaves one they kept", async () => {
+    const { shell, plugin, cookie } = await documentShell();
+    const save = async (body: Record<string, unknown>): Promise<void> => {
+      const read = await findRoute(
+        plugin,
+        "/studio/api/document-details",
+      ).handler(
+        apiRequest("/studio/api/document-details?id=field-report", { cookie }),
+      );
+      const { contentHash } = z
+        .object({ contentHash: z.string() })
+        .parse(await read.json());
+      const response = await findRoute(
+        plugin,
+        "/studio/api/document-details",
+        "PUT",
+      ).handler(
+        apiRequest("/studio/api/document-details", {
+          cookie,
+          method: "PUT",
+          body: { id: "field-report", baseContentHash: contentHash, ...body },
+        }),
+      );
+      expect(response.status).toBe(200);
+    };
+    const metadata = async (): Promise<Record<string, unknown> | undefined> =>
+      (
+        await shell.getEntityService().getEntityRaw({
+          entityType: "document",
+          id: "field-report",
+          visibilityScope: "restricted",
+        })
+      )?.metadata;
+
+    // A title save with the description as it was leaves it unclaimed.
+    await save({ title: "Field report", description: "" });
+    expect(await metadata()).not.toHaveProperty("descriptionSource");
+
+    await save({ title: "Field report", description: "Our sensor readings" });
+    expect(await metadata()).toMatchObject({
+      description: "Our sensor readings",
+      descriptionSource: "owner",
+    });
+  });
+
   it("refuses a save made against an older version of the document", async () => {
     const { plugin, cookie } = await documentShell();
 

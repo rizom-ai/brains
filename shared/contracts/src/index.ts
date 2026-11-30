@@ -572,8 +572,11 @@ export {
   type ImageRenderSourceJobInput,
 } from "./image-jobs";
 export {
+  documentDescribeJobContract,
+  documentDescribeJobInputSchema,
   documentKeepJobContract,
   documentKeepJobInputSchema,
+  type DocumentDescribeJobInput,
   type DocumentKeepJobInput,
 } from "./document-jobs";
 export {

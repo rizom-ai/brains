@@ -366,6 +366,8 @@ export interface DocumentLibraryEntry {
   /** An EPUB has no pages: the sections of its spine. */
   sectionCount?: number;
   sizeBytes?: number;
+  /** One line saying what the document is, when one was written. */
+  description?: string;
   updated: string;
 }
 
@@ -373,6 +375,8 @@ export interface DocumentLibraryEntry {
 export interface DocumentDetails extends DocumentLibraryEntry {
   /** The title a person gave; empty when there is none. */
   title: string;
+  /** Who wrote the description: the brain, from the text, or a person. */
+  descriptionSource?: "generated" | "owner";
   filename: string;
   contentHash: string;
   /** The entries that attach the document. */
@@ -645,6 +649,7 @@ export class StudioApi {
   async saveDocumentDetails(input: {
     id: string;
     title: string;
+    description: string;
     baseContentHash: string;
   }): Promise<{ entityId: string; skipped: boolean }> {
     return this.requestJson<{ entityId: string; skipped: boolean }>(

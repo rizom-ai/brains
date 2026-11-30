@@ -2,7 +2,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactElement } from "react";
-import { Button, Input } from "@brains/app-ui-react";
+import { Button, Input, Textarea } from "@brains/app-ui-react";
 import { formatByteSize } from "@brains/utils/string-utils";
 import type { DocumentDetails, DocumentLibraryEntry, StudioApi } from "./api";
 import { useStudioApi } from "./studio-api-context";
@@ -177,6 +177,18 @@ function readingLabel(
   }
 }
 
+/** Who wrote the description, and whether the brain will write one. */
+function descriptionNote(details: DocumentDetails): string | undefined {
+  if (details.descriptionSource === "owner")
+    return "Written by you. The brain will not replace it.";
+  if (details.descriptionSource === "generated")
+    return "Written by the brain from the document's text. Edit it to make it yours.";
+  return details.reading?.status === "read" ||
+    details.reading?.status === "waiting"
+    ? "Not described yet: the brain writes one once it has read the text."
+    : undefined;
+}
+
 function facts(details: DocumentDetails): Array<[string, string]> {
   const length = documentLength(details);
   return [
@@ -218,20 +230,24 @@ export function StudioDocumentDetails(props: {
     retry: false,
   });
   const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
   // The field takes the stored title of each version it opens; a refetch of
   // the same version leaves what a person is typing.
   const storedTitle = details.data?.title;
+  const storedDescription = details.data?.description ?? "";
   const version = details.data
     ? `${details.data.id}:${details.data.contentHash}`
     : null;
   useEffect(() => {
     if (storedTitle !== undefined) setTitle(storedTitle);
-  }, [version, storedTitle]);
+    setDescription(storedDescription);
+  }, [version, storedTitle, storedDescription]);
   const save = useMutation({
     mutationFn: (loaded: DocumentDetails) =>
       api.saveDocumentDetails({
         id: loaded.id,
         title,
+        description,
         baseContentHash: loaded.contentHash,
       }),
     onSuccess: () =>
@@ -272,6 +288,19 @@ export function StudioDocumentDetails(props: {
             onChange={(event) => setTitle(event.currentTarget.value)}
           />
         </label>
+        <label {...stylex.props(shared.label)}>
+          <span {...stylex.props(f.label)}>Description</span>
+          <Textarea
+            xstyle={f.control}
+            rows={2}
+            value={description}
+            disabled={!loaded || save.isPending}
+            onChange={(event) => setDescription(event.currentTarget.value)}
+          />
+        </label>
+        {loaded && descriptionNote(loaded) && (
+          <p {...stylex.props(shared.source)}>{descriptionNote(loaded)}</p>
+        )}
         <div {...stylex.props(styles.actions)}>
           <Button
             type="button"
@@ -280,7 +309,7 @@ export function StudioDocumentDetails(props: {
             disabled={!loaded || save.isPending}
             onClick={() => loaded && save.mutate(loaded)}
           >
-            Save title
+            Save details
           </Button>
           <a
             href={api.documentDownloadPath(props.documentId)}
@@ -294,7 +323,7 @@ export function StudioDocumentDetails(props: {
           {save.error ? (
             <StudioStatus tone="error">{errorMessage(save.error)}</StudioStatus>
           ) : save.isSuccess ? (
-            <StudioStatus tone="good">Title saved.</StudioStatus>
+            <StudioStatus tone="good">Details saved.</StudioStatus>
           ) : null}
         </div>
         {loaded && (

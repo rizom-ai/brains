@@ -120,6 +120,14 @@ export function StudioDocumentsView(props: {
                 </span>
                 <span {...stylex.props(styles.text)}>
                   <span {...stylex.props(styles.title)}>{entry.title}</span>
+                  {entry.description && (
+                    <span
+                      data-studio-document-description=""
+                      {...stylex.props(styles.description)}
+                    >
+                      {entry.description}
+                    </span>
+                  )}
                   <span {...stylex.props(styles.facts)}>
                     {documentFactsLine(entry)}
                   </span>

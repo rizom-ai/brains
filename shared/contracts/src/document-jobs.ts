@@ -42,3 +42,22 @@ export const documentKeepJobContract: JobContract<DocumentKeepJobInputSchema> =
     type: "document:generate",
     input: documentKeepJobInputSchema,
   });
+
+type DocumentDescribeJobInputSchema = z.ZodObject<{ documentId: z.ZodString }>;
+
+export const documentDescribeJobInputSchema: DocumentDescribeJobInputSchema =
+  z.object({ documentId: z.string().min(1) });
+
+export type DocumentDescribeJobInput = z.output<
+  typeof documentDescribeJobInputSchema
+>;
+
+/**
+ * Write a document's one-line description from the text read from its file,
+ * unless its owner wrote one.
+ */
+export const documentDescribeJobContract: JobContract<DocumentDescribeJobInputSchema> =
+  defineJobContract({
+    type: "document:describe",
+    input: documentDescribeJobInputSchema,
+  });

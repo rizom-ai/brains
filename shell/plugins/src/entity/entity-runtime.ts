@@ -19,6 +19,7 @@ import {
   type AssetSource,
   type StageAssetOptions,
   type StagedAsset,
+  type EntityReadText,
 } from "@brains/entity-service";
 import { isPlainRecord } from "@brains/utils/predicates";
 import type { Logger } from "@brains/utils/logger";
@@ -297,6 +298,14 @@ export interface EntityRuntimeAssets {
   ): Promise<AsyncIterable<Uint8Array> | Iterable<Uint8Array> | null>;
   /** A visible record's whole bytes; null when none is visible. */
   read(definition: AnyEntityDefinition, id: string): Promise<Uint8Array | null>;
+  /**
+   * What is known of the text read from a visible record's file, for a type
+   * found by it; null when none is visible or nothing is known yet.
+   */
+  text(
+    definition: AnyEntityDefinition,
+    id: string,
+  ): Promise<EntityReadText | null>;
 }
 
 export interface EntityRuntimeAttachments {
@@ -684,6 +693,7 @@ function unavailableJob(where: string): ContractJobRuntimeBinding {
       getStored: unavailable("assets", where),
       open: unavailable("assets", where),
       read: unavailable("assets", where),
+      text: unavailable("assets", where),
     }),
     linkInto: unavailable("linkInto", where),
     logger: unavailableLogger(where),

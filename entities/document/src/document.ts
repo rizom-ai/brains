@@ -7,6 +7,7 @@ import { readDocumentText } from "@brains/document/files";
 import { defineEntity, type EntityDefinition } from "@brains/sdk/entities";
 import { withUnpublishedStatuses } from "@brains/sdk/internal/entity-runtime";
 import { documentCreateRouting } from "./create-routes";
+import { describeDocumentJob } from "./jobs/describe-document";
 import {
   generateDocumentJob,
   type DocumentGenerationHandlerDeps,
@@ -61,7 +62,10 @@ export function documentEntity(
         instructions: DOCUMENT_INSTRUCTIONS,
         create: documentCreateRouting,
         // The job writes the type it is declared on, once it is defined.
-        jobs: { generate: generateDocumentJob(() => document, deps) },
+        jobs: {
+          generate: generateDocumentJob(() => document, deps),
+          describe: describeDocumentJob(() => document),
+        },
       }),
       ["pending", "failed"],
     );

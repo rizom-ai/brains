@@ -6,6 +6,7 @@ import {
   type BaseEntity,
   type ContentVisibility,
   type IEntityService,
+  type EntityReadText,
   type StagedAsset,
 } from "@brains/entity-service";
 import {
@@ -247,7 +248,11 @@ export interface OwnedAssetWriterBinding<
   readonly entityService: OwnedEntityWriterBinding<TCall>["entityService"] &
     Pick<
       IEntityService,
-      "stageAsset" | "discardStagedAsset" | "openAsset" | "readAsset"
+      | "stageAsset"
+      | "discardStagedAsset"
+      | "openAsset"
+      | "readAsset"
+      | "fileTextOf"
     >;
 }
 
@@ -384,6 +389,10 @@ export function createOwnedAssetWriter<TCall extends OwnedWriteCall>(
       if (ref.success) return entityService.readAsset(ref.data);
       return inlineBytes(stored.content);
     },
+    text: async (definition, id): Promise<EntityReadText | null> => {
+      const stored = await storedAtScope(definition, id);
+      return stored ? ((await entityService.fileTextOf(stored)) ?? null) : null;
+    },
   } satisfies EntityRuntimeAssets);
 }
 
@@ -404,7 +413,7 @@ function inlineBytes(content: string): Uint8Array | null {
 export function createScopedAssetReads(
   entityService: Pick<
     IEntityService,
-    "getEntityRaw" | "openAsset" | "readAsset"
+    "getEntityRaw" | "openAsset" | "readAsset" | "fileTextOf"
   >,
   visibilityScope: ContentVisibility,
   where: string,
@@ -455,6 +464,13 @@ export function createScopedAssetReads(
       const ref = assetRefSchema.safeParse(record.content);
       if (ref.success) return entityService.readAsset(ref.data);
       return inlineBytes(record.content);
+    },
+    text: async (
+      definition: AnyEntityDefinition,
+      id: string,
+    ): Promise<EntityReadText | null> => {
+      const record = await stored(definition, id);
+      return record ? ((await entityService.fileTextOf(record)) ?? null) : null;
     },
   } satisfies EntityRuntimeAssets);
 }

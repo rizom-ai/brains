@@ -49,6 +49,10 @@ export interface FileTextIndexOptions {
   readAsset: (ref: AssetRef) => Promise<Uint8Array>;
   logger: Logger;
   now?: () => number;
+  /** Told of the entries whose file was read and has text. */
+  onRead?: (
+    entries: ReadonlyArray<{ entityType: string; entityId: string }>,
+  ) => Promise<void>;
 }
 
 /**
@@ -186,6 +190,10 @@ export class FileTextIndex {
         return { entries: named, text: read };
       },
     );
+    if (text !== undefined && entries.length > 0)
+      await this.options.onRead?.(
+        entries.map(({ entityType, entityId }) => ({ entityType, entityId })),
+      );
     await Promise.all(
       entries.map(({ entityType, entityId }) =>
         text === undefined

@@ -18,6 +18,7 @@ export function withMediaAssetReads<TContext extends MediaAttachmentContext>(
     | "countEntities"
     | "openAsset"
     | "readAsset"
+    | "fileTextOf"
   >,
 ): Readonly<TContext> {
   const where = "a test media attachment";

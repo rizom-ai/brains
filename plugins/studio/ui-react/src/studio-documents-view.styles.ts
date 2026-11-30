@@ -9,6 +9,7 @@ type DocumentsStyle =
   | "text"
   | "title"
   | "facts"
+  | "description"
   | "preview"
   | "contents"
   | "contentsList"
@@ -104,6 +105,14 @@ export const documentsStyles: Record<DocumentsStyle, stylex.StyleXStyles> =
       color: "var(--console-text)",
     },
     facts: { fontSize: 12, color: "var(--console-text-dim)" },
+    // One line saying what the document is; a long one ends in an ellipsis.
+    description: {
+      overflow: "hidden",
+      textOverflow: "ellipsis",
+      whiteSpace: "nowrap",
+      fontSize: 12.5,
+      color: "var(--console-text)",
+    },
     preview: {
       display: "block",
       width: "100%",
