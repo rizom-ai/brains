@@ -713,7 +713,10 @@ export function createMockShell(options: MockShellOptions = {}): MockShell {
     // --- Test helpers ---
     addEntities: (ents: BaseEntity[]) => {
       for (const entity of ents) {
-        entities.set(entity.id, entity);
+        entities.set(
+          entityStore.entityKey(entity.entityType, entity.id),
+          entity,
+        );
         entityTypes.add(entity.entityType);
       }
     },

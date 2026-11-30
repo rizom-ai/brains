@@ -54,8 +54,10 @@ describe("stateful native fold double", () => {
   it("consumes the source once and records both export intents", async () => {
     const { store, service, request } = await fixture();
     await service.foldEntity(request);
-    expect(store.entities.has("source")).toBe(false);
-    expect(store.entities.get("target")?.content).toBe("combined");
+    expect(store.entities.has(store.entityKey("note", "source"))).toBe(false);
+    expect(store.entities.get(store.entityKey("note", "target"))?.content).toBe(
+      "combined",
+    );
     expect(
       [...store.exportIntents.values()]
         .map(({ entityId, operation }) => [entityId, operation])
@@ -104,6 +106,8 @@ describe("stateful native fold double", () => {
   it("returns detached snapshots", async () => {
     const { source, store } = await fixture();
     source.entity.content = "changed caller copy";
-    expect(store.entities.get("source")?.content).toBe("source");
+    expect(store.entities.get(store.entityKey("note", "source"))?.content).toBe(
+      "source",
+    );
   });
 });
