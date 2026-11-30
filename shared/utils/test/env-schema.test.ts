@@ -39,9 +39,9 @@ describe("renderEnvSchemaSection", () => {
     expect(
       renderEnvSchemaSection([{ name: "CLOUDFLARE_ANALYTICS_SITE_TAG" }]),
     ).toBe("CLOUDFLARE_ANALYTICS_SITE_TAG=");
-    expect(
-      renderEnvSchemaSection([{ name: "SETUP_EMAIL_TO", required: true }]),
-    ).toBe(["# @required", "SETUP_EMAIL_TO="].join("\n"));
+    expect(renderEnvSchemaSection([{ name: "MAIL_TO", required: true }])).toBe(
+      ["# @required", "MAIL_TO="].join("\n"),
+    );
   });
 
   it("exposes the varlock header used at the top of every schema", () => {

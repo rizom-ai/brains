@@ -21,7 +21,7 @@ brain start
 
 `OPENAI_API_KEY` is the only required variable for the default models. A brain on other models needs the key of each model's provider (`ANTHROPIC_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY`), and `brain start` names any that is missing; a brain whose `model` and `embeddingModel` are both `local:` (see the brain.yaml reference) runs without a key. On first start the brain prints a one-time `/setup` link in the terminal; open it to register your passkey.
 
-To receive setup links and invitations by email instead, set `SETUP_EMAIL_TO` (the address to send the first setup link to), `SETUP_EMAIL_API_KEY` (a Resend API key), and `SETUP_EMAIL_FROM` (a verified Resend sender). The personal, professional, and team recipes wire these into `brain.yaml`. People are added in Studio under Brain → Administration → Invitations → Add a person; the invitation is emailed only once setup email is configured, and otherwise you copy the invite link and send it yourself.
+To receive setup links and invitations by email instead, set `MAIL_TO` (the address to send the first setup link to), `MAIL_API_KEY` (a Resend API key), and `MAIL_FROM` (a verified Resend sender). The personal, professional, and team recipes wire these into `brain.yaml`. People are added in Studio under Brain → Administration → Invitations → Add a person; the invitation is emailed only once setup email is configured, and otherwise you copy the invite link and send it yourself.
 
 `brain init` writes explicit bundle selection. Recipes are compile-time scaffolding only.
 
@@ -88,15 +88,15 @@ plugins:
   directory-sync:
     seedContentPath: ./seed-content
   auth-service:
-    setupEmail: ${SETUP_EMAIL_TO}
+    setupEmail: ${MAIL_TO}
   notifications:
     defaultRecipient:
       type: email
-      address: ${SETUP_EMAIL_TO}
+      address: ${MAIL_TO}
   email:
     transport: resend
-    apiKey: ${SETUP_EMAIL_API_KEY}
-    from: ${SETUP_EMAIL_FROM}
+    apiKey: ${MAIL_API_KEY}
+    from: ${MAIL_FROM}
 ```
 
 See [brain.yaml Reference](./brain-yaml-reference.md) for all fields.

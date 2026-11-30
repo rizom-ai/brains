@@ -58,7 +58,7 @@ cd mybrain
 # Put local secrets in .env.local, including:
 # OPENAI_API_KEY=... (and the keys of any other provider your models use)
 # GIT_SYNC_TOKEN=...
-# SETUP_EMAIL_TO=... SETUP_EMAIL_API_KEY=... SETUP_EMAIL_FROM=...
+# MAIL_TO=... MAIL_API_KEY=... MAIL_FROM=...
 # HCLOUD_TOKEN=...
 # HCLOUD_SSH_KEY_NAME=...
 # HCLOUD_SERVER_TYPE=...
@@ -179,9 +179,9 @@ env:
     - DISCORD_PUBLIC_KEY
     - DISCORD_APPLICATION_ID
     - ATPROTO_APP_PASSWORD
-    - SETUP_EMAIL_TO
-    - SETUP_EMAIL_API_KEY
-    - SETUP_EMAIL_FROM
+    - MAIL_TO
+    - MAIL_API_KEY
+    - MAIL_FROM
 
 # <% if (ENV['LOCAL_MODELS'] && !ENV['LOCAL_MODELS'].empty?) || ENV['MATRIX_ENABLED'] == 'true' %>
 accessories:
@@ -244,9 +244,9 @@ Recommended local values:
 | `MCP_AUTH_TOKEN`               | local development only; a production brain refuses it                        |
 | `DISCORD_BOT_TOKEN`            | optional Discord bot, with `DISCORD_PUBLIC_KEY` and `DISCORD_APPLICATION_ID` |
 | `ATPROTO_APP_PASSWORD`         | optional AT Protocol publishing and discovery                                |
-| `SETUP_EMAIL_TO`               | address the first setup link is emailed to                                   |
-| `SETUP_EMAIL_API_KEY`          | Resend API key for setup links, invitations, and email notifications         |
-| `SETUP_EMAIL_FROM`             | verified Resend sender                                                       |
+| `MAIL_TO`                      | address the first setup link is emailed to                                   |
+| `MAIL_API_KEY`                 | Resend API key for setup links, invitations, and email notifications         |
+| `MAIL_FROM`                    | verified Resend sender                                                       |
 | `KAMAL_REGISTRY_PASSWORD`      | GHCR pull token for the server                                               |
 | `HCLOUD_TOKEN`                 | Hetzner provisioning                                                         |
 | `HCLOUD_SSH_KEY_NAME`          | Hetzner SSH key registration name                                            |
@@ -258,7 +258,7 @@ Recommended local values:
 
 GitHub stores the pushed runtime/deploy values as normal secrets in the default GitHub Secrets mode, including `KAMAL_SSH_PRIVATE_KEY`, `CERTIFICATE_PEM`, and `PRIVATE_KEY_PEM`. In Bitwarden mode, GitHub should keep only `BWS_ACCESS_TOKEN`; Bitwarden stores the app/runtime/deploy secret values.
 
-The generated `.env.schema` marks `GIT_SYNC_TOKEN` and the three `SETUP_EMAIL_*` values as required, so the deploy's Varlock validation needs them set. Other integrations are optional; see the [brain.yaml Reference](/docs/brain-yaml-reference#integrations).
+The generated `.env.schema` marks `GIT_SYNC_TOKEN` and the three `MAIL_*` values as required, so the deploy's Varlock validation needs them set. Other integrations are optional; see the [brain.yaml Reference](/docs/brain-yaml-reference#integrations).
 
 `MCP_AUTH_TOKEN` is a static MCP token for local development only; a production brain refuses it at boot. Leave it unset for deployed brains: the brain's OAuth/passkey provider handles MCP authorization when `auth-service` is enabled.
 

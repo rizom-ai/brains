@@ -19,7 +19,7 @@ Never point it at a personal or production mailbox.
    `IMAP_USER` and app-specific `IMAP_PASSWORD` to `.env`. The committed
    `imap.migadu.com` host, port, mailbox, poll mode, and interval remain explicit
    in `brain.yaml`.
-3. To exercise actual digest delivery, also configure the three `SETUP_EMAIL_*` values
+3. To exercise actual digest delivery, also configure the three `MAIL_*` values
    in `.env`. They provide the existing Resend transport and notification recipient.
 
 ## Run

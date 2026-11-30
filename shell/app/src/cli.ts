@@ -7,6 +7,7 @@ import {
 } from "./cli-operator";
 import type { ToolResponse } from "@brains/mcp-service";
 import { getErrorMessage } from "@brains/utils/error";
+import { formerEnvNames } from "@brains/utils/env-aliases";
 import { withProcessRole } from "@brains/utils/logger";
 
 export interface AppFactory {
@@ -25,6 +26,8 @@ export interface AppFactory {
  */
 export interface CliIo {
   argv: readonly string[];
+  /** The environment the brain was started with. */
+  env: Readonly<Record<string, string | undefined>>;
   log: (line: string) => void;
   error: (line: string, ...detail: unknown[]) => void;
   exit: (code: number) => never;
@@ -58,6 +61,7 @@ async function productionIo(config: AppConfig): Promise<CliIo> {
 
   return {
     argv: process.argv.slice(2),
+    env: process.env,
     log: console.log,
     error: console.error,
     exit: process.exit,
@@ -260,7 +264,13 @@ export async function handleCLI(
     // Raw tool invocation: boot, invoke by full tool name, exit
     await runTool(cli, config);
   } else {
-    // Default: run the app
+    // Default: run the app, saying first which renamed variables it still
+    // reads under a former name.
+    for (const { former, current } of formerEnvNames(cli.env)) {
+      cli.error(
+        `${former} is deprecated: name it ${current}. The former name stops working in 0.3.0.`,
+      );
+    }
     if (runtimeOptions) {
       await cli.app.run(config, undefined, runtimeOptions);
     } else {

@@ -269,7 +269,7 @@ describe("notifications", () => {
 });
 
 describe("unset recipient env interpolation", () => {
-  // An unset SETUP_EMAIL_TO drops `address` from brain.yaml during env
+  // An unset MAIL_TO drops `address` from brain.yaml during env
   // interpolation, while deploy tooling may pass it as an empty string. Either
   // way the plugin boots with no default recipient.
   for (const [label, defaultRecipient] of [

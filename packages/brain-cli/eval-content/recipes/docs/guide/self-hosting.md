@@ -35,7 +35,7 @@ You want the brain on your own machine or server, your content in a folder and a
 
 You need Bun 1.4 or later and an AI API key.
 
-Install the brain and create one from a recipe: `bun add -g @rizom/brain`, then `brain init my-brain --recipe personal`. `brain init` asks for your OpenAI key and writes it to `.env` as `OPENAI_API_KEY`; if you skip the question, copy `.env.example` to `.env` and set it there. Then run `brain start` in the new folder. The log prints a one-time setup link; open it and register a passkey to sign in. To have setup links and invitations sent by email, also set `SETUP_EMAIL_TO`, `SETUP_EMAIL_FROM` and `SETUP_EMAIL_API_KEY`, a Resend API key.
+Install the brain and create one from a recipe: `bun add -g @rizom/brain`, then `brain init my-brain --recipe personal`. `brain init` asks for your OpenAI key and writes it to `.env` as `OPENAI_API_KEY`; if you skip the question, copy `.env.example` to `.env` and set it there. Then run `brain start` in the new folder. The log prints a one-time setup link; open it and register a passkey to sign in. To have setup links and invitations sent by email, also set `MAIL_TO`, `MAIL_FROM` and `MAIL_API_KEY`, a Resend API key.
 
 Exact steps: [Getting started](/docs/getting-started), [CLI reference](/docs/cli-reference).
 

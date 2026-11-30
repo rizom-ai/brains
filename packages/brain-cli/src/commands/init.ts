@@ -229,18 +229,18 @@ function writeBrainYaml(
     ...(expansion.plugins ?? {}),
   };
 
-  // First-passkey setup and invitation email. Every SETUP_EMAIL_* reference
+  // First-passkey setup and invitation email. Every MAIL_* reference
   // may stay unset: the brain then logs the setup link and offers manual
   // invitation links instead.
   if (recipe !== "headless") {
-    plugins["auth-service"] = { setupEmail: "${SETUP_EMAIL_TO}" };
+    plugins["auth-service"] = { setupEmail: "${MAIL_TO}" };
     plugins["notifications"] = {
-      defaultRecipient: { type: "email", address: "${SETUP_EMAIL_TO}" },
+      defaultRecipient: { type: "email", address: "${MAIL_TO}" },
     };
     plugins["email"] = {
       transport: "resend",
-      apiKey: "${SETUP_EMAIL_API_KEY}",
-      from: "${SETUP_EMAIL_FROM}",
+      apiKey: "${MAIL_API_KEY}",
+      from: "${MAIL_FROM}",
     };
   }
 
@@ -331,9 +331,9 @@ MCP_AUTH_TOKEN=
 
 # Optional
 DISCORD_BOT_TOKEN=
-SETUP_EMAIL_TO=
-SETUP_EMAIL_API_KEY=
-SETUP_EMAIL_FROM=
+MAIL_TO=
+MAIL_API_KEY=
+MAIL_FROM=
 
 # Deploy (only needed with --deploy)
 KAMAL_REGISTRY_PASSWORD=

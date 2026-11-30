@@ -399,24 +399,26 @@ The `email` interface, part of the `chat` bundle, sends the brain's email throug
 Outbound mail carries the first-passkey setup link, invitations, notifications, and other alerts. `brain init` writes this configuration, reading three values from `.env`:
 
 ```bash
-SETUP_EMAIL_TO=you@example.com        # where the setup link and notifications go
-SETUP_EMAIL_API_KEY=re_...            # Resend API key
-SETUP_EMAIL_FROM=brain@example.com    # a sender verified in Resend
+MAIL_TO=you@example.com        # where the setup link and notifications go
+MAIL_API_KEY=re_...            # Resend API key
+MAIL_FROM=brain@example.com    # a sender verified in Resend
 ```
 
 ```yaml
 plugins:
   auth-service:
-    setupEmail: ${SETUP_EMAIL_TO}
+    setupEmail: ${MAIL_TO}
   notifications:
     defaultRecipient:
       type: email
-      address: ${SETUP_EMAIL_TO}
+      address: ${MAIL_TO}
   email:
     transport: resend
-    apiKey: ${SETUP_EMAIL_API_KEY}
-    from: ${SETUP_EMAIL_FROM}
+    apiKey: ${MAIL_API_KEY}
+    from: ${MAIL_FROM}
 ```
+
+Until 0.3.0 each is also read under its former name, `SETUP_EMAIL_TO`, `SETUP_EMAIL_API_KEY` or `SETUP_EMAIL_FROM`, and a brain started with only the former name set says so once.
 
 All three may stay unset. Without `apiKey` or `from` the brain logs a warning and sends no mail: it logs the setup link instead, and invitations are shared as manual links.
 
@@ -559,7 +561,7 @@ The chat REPL is useful for quick local testing because it runs against the same
 | Discord bot does not respond | Check all three Discord credentials, Message Content Intent, bot permissions, `requireMention`, and `allowedChannels`.                                     |
 | Slack app does not respond   | Check bot/app or signing-secret credentials, installed scopes, Socket Mode/webhook setup, `requireMention`, and `allowedChannels`.                         |
 | `/ask` redirects to `/chat`  | Guest chat is off. Switch it on in Studio under **Chat → Guest chat**, and check that `plugins.web-chat.guest` is not `false`.                             |
-| No email is sent             | Check `SETUP_EMAIL_API_KEY` and `SETUP_EMAIL_FROM`; without them the brain logs a warning and the setup link.                                              |
+| No email is sent             | Check `MAIL_API_KEY` and `MAIL_FROM`; without them the brain logs a warning and the setup link.                                                            |
 | Inbound mail does not appear | Check the `imap` block and credentials, and that `email-workflows` is added; unhandled mail waits in the mailbox.                                          |
 | A2A card missing             | Ensure `a2a` is enabled and the brain serves HTTP, on its domain or locally.                                                                               |
 | Remote CLI command fails     | Use `brain --remote <url> --token <token> ...` and verify `/mcp` is reachable.                                                                             |

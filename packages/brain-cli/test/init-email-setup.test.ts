@@ -12,11 +12,7 @@ import { isRecord } from "@brains/utils/is-record";
 import { scaffold } from "../src/commands/init";
 import { canonicalBrain } from "../src/model/canonical-brain";
 
-const SETUP_EMAIL_VARS = [
-  "SETUP_EMAIL_TO",
-  "SETUP_EMAIL_API_KEY",
-  "SETUP_EMAIL_FROM",
-] as const;
+const MAIL_VARS = ["MAIL_TO", "MAIL_API_KEY", "MAIL_FROM"] as const;
 
 const EMAIL_RECIPES = ["personal", "professional", "team"] as const;
 
@@ -43,7 +39,7 @@ describe("scaffolded email setup", () => {
 
   beforeEach(() => {
     testDir = mkdtempSync(join(tmpdir(), "brain-init-email-"));
-    for (const name of SETUP_EMAIL_VARS) {
+    for (const name of MAIL_VARS) {
       savedEnv[name] = process.env[name];
       delete process.env[name];
     }
@@ -51,7 +47,7 @@ describe("scaffolded email setup", () => {
 
   afterEach(() => {
     rmSync(testDir, { recursive: true, force: true });
-    for (const name of SETUP_EMAIL_VARS) {
+    for (const name of MAIL_VARS) {
       const value = savedEnv[name];
       if (value === undefined) delete process.env[name];
       else process.env[name] = value;
@@ -73,23 +69,23 @@ describe("scaffolded email setup", () => {
     scaffold(testDir, { recipe: "headless" });
 
     const yaml = readFileSync(join(testDir, "brain.yaml"), "utf-8");
-    expect(yaml).not.toContain("SETUP_EMAIL_");
+    expect(yaml).not.toContain("MAIL_");
   });
 
   for (const recipe of EMAIL_RECIPES) {
-    it(`wires ${recipe} setup and invitation email through SETUP_EMAIL_*`, () => {
+    it(`wires ${recipe} setup and invitation email through MAIL_*`, () => {
       const dir = join(testDir, recipe);
       scaffold(dir, { recipe });
 
       const yaml = readFileSync(join(dir, "brain.yaml"), "utf-8");
-      expect(yaml).toContain("setupEmail: ${SETUP_EMAIL_TO}");
-      expect(yaml).toContain("address: ${SETUP_EMAIL_TO}");
+      expect(yaml).toContain("setupEmail: ${MAIL_TO}");
+      expect(yaml).toContain("address: ${MAIL_TO}");
       expect(yaml).toContain("transport: resend");
-      expect(yaml).toContain("apiKey: ${SETUP_EMAIL_API_KEY}");
-      expect(yaml).toContain("from: ${SETUP_EMAIL_FROM}");
+      expect(yaml).toContain("apiKey: ${MAIL_API_KEY}");
+      expect(yaml).toContain("from: ${MAIL_FROM}");
     });
 
-    it(`resolves a ${recipe} brain with the SETUP_EMAIL_* variables unset`, () => {
+    it(`resolves a ${recipe} brain with the MAIL_* variables unset`, () => {
       const resolved = scaffoldAndResolve(recipe);
 
       const notifications = pluginConfig(resolved, "notifications");
@@ -104,10 +100,10 @@ describe("scaffolded email setup", () => {
       expect(email?.["from"]).toBeUndefined();
     });
 
-    it(`resolves a ${recipe} brain with the SETUP_EMAIL_* variables set`, () => {
-      process.env["SETUP_EMAIL_TO"] = "owner@example.com";
-      process.env["SETUP_EMAIL_API_KEY"] = "re_test";
-      process.env["SETUP_EMAIL_FROM"] = "Brain <brain@example.com>";
+    it(`resolves a ${recipe} brain with the MAIL_* variables set`, () => {
+      process.env["MAIL_TO"] = "owner@example.com";
+      process.env["MAIL_API_KEY"] = "re_test";
+      process.env["MAIL_FROM"] = "Brain <brain@example.com>";
 
       const resolved = scaffoldAndResolve(recipe);
 

@@ -294,9 +294,9 @@ describe("brain init", () => {
       expect(envSchema).toContain("HCLOUD_TOKEN=");
       expect(envSchema).toContain("ATPROTO_APP_PASSWORD=");
       expect(envSchema).not.toContain("ATPROTO_IDENTIFIER=");
-      expect(envSchema).toContain("SETUP_EMAIL_TO=");
-      expect(envSchema).toContain("SETUP_EMAIL_API_KEY=");
-      expect(envSchema).toContain("SETUP_EMAIL_FROM=");
+      expect(envSchema).toContain("MAIL_TO=");
+      expect(envSchema).toContain("MAIL_API_KEY=");
+      expect(envSchema).toContain("MAIL_FROM=");
       expect(envSchema).toContain("IMAP_USER=");
       expect(envSchema).toContain("IMAP_PASSWORD=");
       expect(envSchema).not.toContain("IMAP_HOST=");
@@ -318,7 +318,7 @@ describe("brain init", () => {
       expect(envSchema).not.toContain("STUDIO_CONTENT_REPO_PAT=");
       expect(envSchema).toContain("ATPROTO_APP_PASSWORD=");
       expect(envSchema).not.toContain("ATPROTO_IDENTIFIER=");
-      expect(envSchema).toContain("SETUP_EMAIL_API_KEY=");
+      expect(envSchema).toContain("MAIL_API_KEY=");
       expect(envSchema).toContain("IMAP_USER=");
       expect(envSchema).toContain("IMAP_PASSWORD=");
       expect(envSchema).not.toContain("IMAP_HOST=");
@@ -1019,9 +1019,9 @@ volumes:
       expect(deploy).toContain("arch: amd64");
       expect(deploy).toContain("- ATPROTO_APP_PASSWORD");
       expect(deploy).not.toContain("- ATPROTO_IDENTIFIER");
-      expect(deploy).toContain("- SETUP_EMAIL_TO");
-      expect(deploy).toContain("- SETUP_EMAIL_API_KEY");
-      expect(deploy).toContain("- SETUP_EMAIL_FROM");
+      expect(deploy).toContain("- MAIL_TO");
+      expect(deploy).toContain("- MAIL_API_KEY");
+      expect(deploy).toContain("- MAIL_FROM");
     });
 
     it("should create pre-deploy hook when deploy is true", () => {

@@ -78,12 +78,12 @@ describe("canonical unified inbox test app", () => {
       pollIntervalMs: 5_000,
     });
     expect(email).toMatchObject({
-      apiKey: "${SETUP_EMAIL_API_KEY}",
-      from: "${SETUP_EMAIL_FROM}",
+      apiKey: "${MAIL_API_KEY}",
+      from: "${MAIL_FROM}",
     });
     expect(defaultRecipient).toEqual({
       type: "email",
-      address: "${SETUP_EMAIL_TO}",
+      address: "${MAIL_TO}",
     });
     expect(yaml).not.toContain("${IMAP_HOST}");
     expect(yaml).not.toContain("${IMAP_PORT}");
@@ -102,9 +102,9 @@ describe("canonical unified inbox test app", () => {
       "OPENAI_API_KEY=",
       "IMAP_USER=",
       "IMAP_PASSWORD=",
-      "SETUP_EMAIL_API_KEY=",
-      "SETUP_EMAIL_FROM=",
-      "SETUP_EMAIL_TO=",
+      "MAIL_API_KEY=",
+      "MAIL_FROM=",
+      "MAIL_TO=",
     ]);
     expect(readme).toContain("synthetic messages only");
     expect(readme).toContain("bun start:unified-inbox");

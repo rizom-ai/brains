@@ -553,6 +553,18 @@
       "removalPrerequisite": "One minor release after 0.2.0, and zero .md files under a YAML type's folder observed in supported upgrade sources and seed files.",
       "rollbackDependency": "A brain rolled back to 0.2.0-alpha.759 (alpha R) reads both forms; any earlier release cannot read a file in the new form.",
       "targetRelease": "0.3.0"
+    },
+    {
+      "id": "env-former-names",
+      "paths": ["shared/utils/src/env-aliases.ts", "shell/app/src/cli.ts"],
+      "symbol": "RENAMED_ENV_VARS and envValueOf: former names of renamed environment variables, and the startup notice that names them",
+      "owner": "@brains/utils",
+      "class": "runtime-compatibility",
+      "behavior": "Interpolation in brain.yaml reads a renamed variable under either name, whichever is set: MAIL_TO, MAIL_API_KEY and MAIL_FROM under their former names SETUP_EMAIL_TO, SETUP_EMAIL_API_KEY and SETUP_EMAIL_FROM, and the reverse. A brain started with a former name set and its new name unset says so once on stderr, naming the new name and 0.3.0.",
+      "currentConsumers": "Brains whose .env or deploy secrets still set SETUP_EMAIL_*, and brain.yaml files written before the rename that reference ${SETUP_EMAIL_*}: every fleet brain until its config is regenerated, and self-hosted brains created before the rename.",
+      "removalPrerequisite": "0.3.0, after the fleet's secrets and every generated brain.yaml name MAIL_*, and release notes have told self-hosters to rename.",
+      "rollbackDependency": "A brain rolled back to a release before the rename reads only SETUP_EMAIL_*: keep both names set until no rollback below the rename is supported.",
+      "targetRelease": "0.3.0"
     }
   ],
   "exemptions": [
