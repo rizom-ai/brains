@@ -1,5 +1,31 @@
 # @brains/plugins
 
+## 0.2.0-alpha.827
+
+### Minor Changes
+
+- [#1132](https://github.com/rizom-ai/brains/pull/1132) [`2b36e22`](https://github.com/rizom-ai/brains/commit/2b36e229352a1627e4141d3f5d37eff40e2fcfa3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Documents can be EPUBs as well as PDFs. An `.epub` in the `document` folder is taken from Studio's upload, the drive, Obsidian and a synced folder, checked by its bytes (a zip whose first entry is the EPUB media type, with a readable package), and stored with the sections of its spine. A file that is not what its name says is refused with the reason. Studio lists an EPUB with its format and sections and opens it with its table of contents and Download. A post's document attachments stay PDFs.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/ai-service@0.2.0-alpha.827
+  - @brains/content-service@0.2.0-alpha.827
+  - @brains/atproto-contracts@0.2.0-alpha.827
+  - @brains/content-formatters@0.2.0-alpha.827
+  - @brains/contracts@0.2.0-alpha.827
+  - @brains/site-composition@0.2.0-alpha.827
+  - @brains/utils@0.2.0-alpha.827
+  - @brains/conversation-service@0.2.0-alpha.827
+  - @brains/entity-service@0.2.0-alpha.827
+  - @brains/identity-service@0.2.0-alpha.827
+  - @brains/job-queue@0.2.0-alpha.827
+  - @brains/mcp-service@0.2.0-alpha.827
+  - @brains/messaging-service@0.2.0-alpha.827
+  - @brains/recurring-checks@0.2.0-alpha.827
+  - @brains/runtime-state@0.2.0-alpha.827
+  - @brains/templates@0.2.0-alpha.827
+
 ## 0.2.0-alpha.826
 
 ### Patch Changes
