@@ -53,6 +53,7 @@ setCanonicalDefinition(async () => {
 
 import { setBootFn, type BootedBrain } from "../src/lib/boot";
 import { startWorkerHeartbeat } from "../src/lib/process-supervisor";
+import { startPeriodicCollection } from "../src/lib/periodic-collection";
 import { readFileSync } from "fs";
 import { join } from "path";
 import { withProcessRole } from "@brains/utils/logger";
@@ -152,6 +153,8 @@ setBootFn(async (cwd, definition, flags): Promise<BootedBrain | void> => {
         sendSupervisorMessage(
           flags.childRole === "web" ? "runtime-ready" : "worker-ready",
         );
+        // An import burst's garbage would otherwise stay resident.
+        startPeriodicCollection();
         if (flags.childRole === "worker") {
           startWorkerHeartbeat((): void =>
             sendSupervisorMessage("worker-heartbeat"),
