@@ -1,5 +1,17 @@
 # @brains/document
 
+## 0.2.0-alpha.826
+
+### Minor Changes
+
+- [#1131](https://github.com/rizom-ai/brains/pull/1131) [`7d10395`](https://github.com/rizom-ai/brains/commit/7d1039528398f0c89e10112581726dec3abb3a1f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A document declares where it came from: `origin` is `uploaded` for a file a person put in the brain (upload, the drive, Obsidian, a synced folder) and `rendered` for a view the brain made of another entry. Documents stored before the field read as `rendered` when they name a source entry and `uploaded` otherwise, through `documentOrigin`; their files are left as they are until their next save.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.826
+  - @brains/entity-service@0.2.0-alpha.826
+
 ## 0.2.0-alpha.825
 
 ### Patch Changes

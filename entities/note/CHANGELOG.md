@@ -1,5 +1,16 @@
 # @brains/note
 
+## 0.2.0-alpha.826
+
+### Patch Changes
+
+- Updated dependencies [[`7d10395`](https://github.com/rizom-ai/brains/commit/7d1039528398f0c89e10112581726dec3abb3a1f)]:
+  - @brains/document@0.2.0-alpha.826
+  - @brains/sdk@0.2.0-alpha.826
+  - @brains/atproto-contracts@0.2.0-alpha.826
+  - @brains/contracts@0.2.0-alpha.826
+  - @brains/utils@0.2.0-alpha.826
+
 ## 0.2.0-alpha.825
 
 ### Patch Changes
