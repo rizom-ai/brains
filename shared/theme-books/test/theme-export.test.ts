@@ -14,6 +14,16 @@ describe("theme-books export", () => {
     expect(themeCSS).toContain("Courier Prime");
   });
 
+  test("sets its large headings in a sturdy optical size, so their hairlines hold on screen", () => {
+    for (const font of ["heading", "display"]) {
+      expect(themeCSS).toMatch(
+        new RegExp(
+          `--font-${font}--font-variation-settings:\\s*"opsz" 36,\\s*"wght" 500;`,
+        ),
+      );
+    }
+  });
+
   test("brands with the red pencil and has a dark mode", () => {
     expect(themeCSS).toMatch(/--color-brand:\s*var\(--palette-pencil\)/);
     expect(themeCSS).toContain('[data-theme="dark"]');
