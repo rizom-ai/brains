@@ -1,4 +1,5 @@
 export {
+  documentDescriptionSourceSchema,
   documentIngestionStatusSchema,
   documentMimeTypeSchema,
   documentMetadataSchema,
@@ -6,6 +7,7 @@ export {
   documentSchema,
 } from "./schemas/document";
 export type {
+  DocumentDescriptionSource,
   DocumentEntity,
   DocumentIngestionStatus,
   DocumentMetadata,

@@ -7,6 +7,7 @@ export const ENTITY_CHANNELS = {
   deleted: "entity:deleted",
   renamed: "entity:renamed",
   embeddingReady: "entity:embedding:ready",
+  fileTextRead: "entity:file-text:read",
 } as const;
 
 export const JOB_CHANNELS = {

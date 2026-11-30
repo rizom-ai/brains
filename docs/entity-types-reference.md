@@ -500,6 +500,7 @@ Key metadata:
 - `mediaType`, `sizeBytes`
 - `width`
 - `height`
+- `description`, `descriptionSource`: one line saying what the document is, written by the brain from its text (`generated`) or by a person (`owner`, never replaced)
 - `status`: `pending`, `draft`, or `failed`; a stored document is published unless it is `pending` or `failed`; a pending or failed image has no bytes yet
 - `processingError`
 - `sourceUrl`
@@ -526,7 +527,7 @@ Key metadata:
 - `attachmentType`, such as `carousel`
 - `dedupKey`
 
-Documents are durable file artifacts. An uploaded document is found by the text read from its file: a background job reads a PDF's pages or an EPUB's sections, up to 200, and search, Chat and embeddings use that text; Studio's details panel says how far it was read. A rendered document is a view of another entry and is not read. A common flow is rendering a deck carousel into a durable PDF document, attaching it to a social post, and publishing it as a native LinkedIn document/carousel post.
+Documents are durable file artifacts. An uploaded document is found by the text read from its file: a background job reads a PDF's pages or an EPUB's sections, up to 200, and search, Chat and embeddings use that text; Studio's details panel says how far it was read. Once read, the brain writes a one-line description from the text, which Studio shows on the document's card and lets a person rewrite. A rendered document is a view of another entry and is not read. A common flow is rendering a deck carousel into a durable PDF document, attaching it to a social post, and publishing it as a native LinkedIn document/carousel post.
 
 ## Content and marketing entities
 

@@ -4,6 +4,7 @@ import type { Channel } from "@brains/contracts";
 import { broadcastChannel } from "@brains/messaging-service";
 import {
   entityCreatedChannel,
+  fileTextReadChannel,
   entityDeletedChannel,
   entityRenamedChannel,
   entityUpdatedChannel,
@@ -257,6 +258,11 @@ export class EntityMutations {
       runWrite: deps.projectionStore.runSqliteWrite.bind(deps.projectionStore),
       readAsset: deps.assetRepository.read.bind(deps.assetRepository),
       logger: this.logger,
+      onRead: async (entries): Promise<void> => {
+        await Promise.all(
+          entries.map((entry) => this.announceFileTextRead(entry)),
+        );
+      },
     });
     if (deps.messageBus) {
       this.messageBus = deps.messageBus;
@@ -1852,6 +1858,28 @@ export class EntityMutations {
   /**
    * Broadcast an entity lifecycle event via the message bus
    */
+  /** Say an entry is found by its file's text, for what describes or uses it. */
+  private async announceFileTextRead(entry: {
+    entityType: string;
+    entityId: string;
+  }): Promise<void> {
+    if (!this.messageBus) return;
+    try {
+      await broadcastChannel(
+        this.messageBus,
+        fileTextReadChannel,
+        entry,
+        "entity-service",
+      );
+    } catch (error) {
+      // The reading is stored; what listens catches up at its next start.
+      this.logger.error(
+        `Failed to publish ${fileTextReadChannel.name} for ${entry.entityType}:${entry.entityId}`,
+        error,
+      );
+    }
+  }
+
   private async emitEntityEvent(
     channel: Channel<EntityChangePayload>,
     change: EntityChange,

@@ -46,7 +46,9 @@ import directorySyncPackage from "@brains/directory-sync";
 import docsPackage from "@brains/doc";
 import guidesPackage from "@brains/guide";
 import bookPackage from "@brains/book";
-import documentPackage from "@brains/document-plugin";
+import documentPackage, {
+  documentDescriptionPackage,
+} from "@brains/document-plugin";
 import emailInterface from "@brains/email";
 import emailWorkflowsPackage from "@brains/email-workflows";
 import imagePackage, { imageAltTextPackage } from "@brains/image-plugin";
@@ -242,9 +244,21 @@ export const canonicalBrain: BrainDefinition = defineBrain({
       ],
       undefined,
     ],
-    packageCapability("document", "@brains/document-plugin", documentPackage, {
-      pluginId: "document",
-    }),
+    // The documents, and the service that writes their descriptions beside them.
+    [
+      "document",
+      (config: PluginConfig): Plugin[] => [
+        ...packagePlugins("@brains/document-plugin", documentPackage, {
+          pluginId: "document",
+        })(config),
+        ...packagePlugins(
+          "@brains/document-plugin",
+          documentDescriptionPackage,
+          {},
+        )({}),
+      ],
+      undefined,
+    ],
     packageCapability("note", "@brains/note", notePackage, {
       pluginId: "note",
     }),

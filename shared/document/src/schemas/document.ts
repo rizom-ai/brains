@@ -30,8 +30,20 @@ export const documentOriginSchema: z.ZodEnum<{
 
 export type DocumentOrigin = z.output<typeof documentOriginSchema>;
 
+/** Who wrote a document's description: the brain, from its text, or its owner. */
+export const documentDescriptionSourceSchema: z.ZodEnum<{
+  generated: "generated";
+  owner: "owner";
+}> = z.enum(["generated", "owner"]);
+
+export type DocumentDescriptionSource = z.output<
+  typeof documentDescriptionSourceSchema
+>;
+
 type DocumentMetadataSchema = z.ZodObject<{
   title: z.ZodOptional<z.ZodString>;
+  description: z.ZodOptional<z.ZodString>;
+  descriptionSource: z.ZodOptional<typeof documentDescriptionSourceSchema>;
   mimeType: typeof documentMimeTypeSchema;
   filename: z.ZodString;
   pageCount: z.ZodOptional<z.ZodNumber>;
@@ -53,6 +65,12 @@ type DocumentMetadataSchema = z.ZodObject<{
 // A person titles a document; the rest records the file.
 export const documentMetadataSchema: DocumentMetadataSchema = z.object({
   title: z.string().optional(),
+  // One line saying what the document is, written by the brain from its
+  // text once it is read, or by a person; a person's is never replaced.
+  description: z.string().optional(),
+  descriptionSource: documentDescriptionSourceSchema
+    .optional()
+    .meta({ studioWidget: "provenance" }),
   mimeType: documentMimeTypeSchema.meta({ studioWidget: "provenance" }),
   filename: z.string().min(1).meta({ studioWidget: "provenance" }),
   pageCount: z

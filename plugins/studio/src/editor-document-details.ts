@@ -36,12 +36,16 @@ const fileQuerySchema = idQuerySchema.extend({
 const detailsPayloadSchema = z.object({
   id: z.string().min(1),
   title: z.string().trim(),
+  /** One line saying what the document is; a change makes it the owner's. */
+  description: z.string().trim().optional(),
   /** Content hash the edit was based on; stale writes are rejected. */
   baseContentHash: z.string().optional(),
 });
 
 const storedMetadataSchema = z.looseObject({
   title: z.string().optional(),
+  description: z.string().optional(),
+  descriptionSource: z.enum(["generated", "owner"]).optional(),
   mimeType: z.string().optional(),
   filename: z.string().optional(),
   pageCount: z.number().optional(),
@@ -71,6 +75,7 @@ function documentFacts(document: BaseEntity): {
   pageCount?: number;
   sectionCount?: number;
   sizeBytes?: number;
+  description?: string;
   updated: string;
 } {
   const metadata = storedMetadataSchema.parse(document.metadata);
@@ -84,6 +89,7 @@ function documentFacts(document: BaseEntity): {
       sectionCount: metadata.sectionCount,
     }),
     ...(metadata.sizeBytes !== undefined && { sizeBytes: metadata.sizeBytes }),
+    ...(metadata.description && { description: metadata.description }),
     updated: document.updated,
   };
 }
@@ -242,6 +248,10 @@ export async function handleGetDocumentDetails(
     // The field holds the title a person gave, empty when there is none.
     title: metadata.title ?? "",
     filename: metadata.filename ?? "",
+    // Who wrote the description: the brain, from the text, or a person.
+    ...(metadata.descriptionSource && {
+      descriptionSource: metadata.descriptionSource,
+    }),
     contentHash: document.contentHash,
     usedIn,
     ...(source && { madeFrom: source }),
@@ -250,7 +260,11 @@ export async function handleGetDocumentDetails(
   });
 }
 
-/** Save a document's title; the file and its facts are left as stored. */
+/**
+ * Save a document's title and description; the file and its facts are left
+ * as stored. A description the person changed becomes theirs, which the
+ * brain never writes over.
+ */
 export async function handleUpdateDocumentDetails(
   context: StudioContext,
   request: Request,
@@ -262,11 +276,22 @@ export async function handleUpdateDocumentDetails(
   );
   if (!payload.success)
     return jsonResponse({ error: "Invalid document details" }, 400);
-  const { id, title, baseContentHash } = payload.data;
+  const { id, title, description, baseContentHash } = payload.data;
+  const stored = await readMedia(context, DOCUMENT, id, access);
+  if (!stored) return mediaUnavailable(DOCUMENT);
+  const before = storedMetadataSchema.parse(stored.metadata).description ?? "";
+  const rewritten = description !== undefined && description !== before;
   return saveMediaMetadata(
     context,
     DOCUMENT,
-    { id, baseContentHash, metadata: { title } },
+    {
+      id,
+      baseContentHash,
+      metadata: {
+        title,
+        ...(rewritten && { description, descriptionSource: "owner" }),
+      },
+    },
     access,
     recordAuditEvent,
   );

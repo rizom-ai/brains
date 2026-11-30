@@ -124,3 +124,26 @@ export const embeddingReadyChannel: Channel<
   unknown,
   typeof ENTITY_CHANNELS.embeddingReady
 > = defineChannel(ENTITY_CHANNELS.embeddingReady, embeddingReadyPayloadSchema);
+
+type FileTextReadPayloadSchema = z.ZodObject<{
+  entityType: z.ZodString;
+  entityId: z.ZodString;
+}>;
+
+/**
+ * The text of an entry's file was read and has text, so the entry is found
+ * by it. Broadcast once per entry naming the file, in the process that read
+ * it.
+ */
+export const fileTextReadPayloadSchema: FileTextReadPayloadSchema = z.object({
+  entityType: z.string().min(1),
+  entityId: z.string().min(1),
+});
+
+export type FileTextReadPayload = z.output<typeof fileTextReadPayloadSchema>;
+
+export const fileTextReadChannel: Channel<
+  FileTextReadPayload,
+  unknown,
+  typeof ENTITY_CHANNELS.fileTextRead
+> = defineChannel(ENTITY_CHANNELS.fileTextRead, fileTextReadPayloadSchema);

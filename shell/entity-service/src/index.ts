@@ -257,6 +257,7 @@ export {
 
 export {
   embeddingReadyChannel,
+  fileTextReadChannel,
   embeddingReadyPayloadSchema,
   entityChangePayloadSchema,
   entityCreatedChannel,
@@ -266,6 +267,7 @@ export {
   type EntityRenamedPayload,
   entityUpdatedChannel,
   type EmbeddingReadyPayload,
+  type FileTextReadPayload,
   type EntityChangePayload,
 } from "./entity-event-channels";
 export { buildGenerationStubEntity } from "./generation-stub";

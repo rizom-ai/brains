@@ -79,6 +79,8 @@ export {
   entityDeletedChannel,
   entityRenamedChannel,
   entityUpdatedChannel,
+  fileTextReadChannel,
+  type FileTextReadPayload,
   initialSyncCompletedChannel,
   conversationMessageAddedChannel,
   type ConversationMessageAddedPayload,
