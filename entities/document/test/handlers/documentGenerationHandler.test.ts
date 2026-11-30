@@ -183,6 +183,8 @@ describe("DocumentGenerationJobHandler", () => {
       sourceEntityType: "social-post",
       sourceEntityId: "post-1",
       attachmentType: "carousel",
+      // A view of its source entry.
+      origin: "rendered",
     });
   });
 
@@ -522,6 +524,7 @@ describe("DocumentGenerationJobHandler", () => {
     expect(document?.metadata).toMatchObject({
       filename: "from-provider.pdf",
       attachmentType: "carousel",
+      origin: "rendered",
       sourceEntityType: "social-post",
       sourceEntityId: "post-1",
     });

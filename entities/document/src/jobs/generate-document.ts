@@ -457,6 +457,7 @@ export function generateDocumentJob(
             ...(data.title && { title: data.title }),
             ...(pageCount !== undefined && { pageCount }),
             status: "draft",
+            origin: "rendered",
             sourceEntityType: data.sourceEntityType,
             sourceEntityId: data.sourceEntityId,
             attachmentType: data.attachmentType,

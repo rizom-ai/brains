@@ -2,6 +2,7 @@ export {
   documentIngestionStatusSchema,
   documentMimeTypeSchema,
   documentMetadataSchema,
+  documentOriginSchema,
   documentSchema,
 } from "./schemas/document";
 export type {
@@ -9,7 +10,9 @@ export type {
   DocumentIngestionStatus,
   DocumentMetadata,
   DocumentMimeType,
+  DocumentOrigin,
 } from "./schemas/document";
+export { documentOrigin, withDocumentOrigin } from "./lib/document-origin";
 export {
   createDocumentEntity,
   type CreateDocumentInput,

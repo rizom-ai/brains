@@ -18,6 +18,7 @@ describe("document entity data", () => {
       sourceEntityType: "social-post",
       sourceEntityId: "post-1",
       attachmentType: "carousel",
+      origin: "rendered",
       dedupKey: "social-carousel:post-1:hash",
     });
 

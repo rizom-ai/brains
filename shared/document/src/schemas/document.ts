@@ -16,6 +16,17 @@ export type DocumentIngestionStatus = z.output<
   typeof documentIngestionStatusSchema
 >;
 
+/**
+ * Where a document came from: a file a person put in the brain, or a view
+ * the brain rendered of another entry.
+ */
+export const documentOriginSchema: z.ZodEnum<{
+  uploaded: "uploaded";
+  rendered: "rendered";
+}> = z.enum(["uploaded", "rendered"]);
+
+export type DocumentOrigin = z.output<typeof documentOriginSchema>;
+
 type DocumentMetadataSchema = z.ZodObject<{
   title: z.ZodOptional<z.ZodString>;
   mimeType: typeof documentMimeTypeSchema;
@@ -23,6 +34,7 @@ type DocumentMetadataSchema = z.ZodObject<{
   pageCount: z.ZodOptional<z.ZodNumber>;
   sizeBytes: z.ZodOptional<z.ZodNumber>;
   status: z.ZodOptional<typeof documentIngestionStatusSchema>;
+  origin: z.ZodOptional<typeof documentOriginSchema>;
   processingJobId: z.ZodOptional<z.ZodString>;
   processingError: z.ZodOptional<z.ZodString>;
   sourceEntityType: z.ZodOptional<z.ZodString>;
@@ -55,6 +67,9 @@ export const documentMetadataSchema: DocumentMetadataSchema = z.object({
   status: documentIngestionStatusSchema
     .optional()
     .meta({ studioWidget: "provenance" }),
+  // Absent only on documents stored before they declared it; read those
+  // through `documentOrigin`.
+  origin: documentOriginSchema.optional().meta({ studioWidget: "provenance" }),
   processingJobId: z.string().optional().meta({ studioWidget: "hidden" }),
   processingError: z.string().optional().meta({ studioWidget: "provenance" }),
   sourceEntityType: z

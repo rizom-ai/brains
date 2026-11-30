@@ -244,6 +244,7 @@ describe("Image Import - Regression Tests", () => {
         filename: "carousel.pdf",
         pageCount: 4,
         dedupKey: "carousel:post-1",
+        origin: "uploaded",
       });
     });
 

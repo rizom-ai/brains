@@ -506,7 +506,9 @@ const DOCUMENT_FILES: BytesFiles = {
     return {
       metadata: {
         // A new one is a file a person put there, as an upload is.
-        ...(existing ? kept : { filename: name, attachmentType: "uploaded" }),
+        ...(existing
+          ? kept
+          : { filename: name, attachmentType: "uploaded", origin: "uploaded" }),
         mimeType: "application/pdf",
         ...(pageCount > 0 && { pageCount }),
       },
