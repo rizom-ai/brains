@@ -208,6 +208,83 @@ describe("artifact entity helpers", () => {
     });
   });
 
+  describe("an EPUB document", () => {
+    const epub = Buffer.from("PK\u0003\u0004 an epub's bytes");
+
+    async function stagedEpub(metadata: Record<string, unknown> = {}): Promise<{
+      reader: ReturnType<typeof createMockAssetStore>;
+      entity: { content: string; metadata: Record<string, unknown> };
+    }> {
+      const reader = createMockAssetStore();
+      const asset = await reader.stageAsset(epub);
+      return {
+        reader,
+        entity: {
+          content: asset.ref,
+          metadata: {
+            mimeType: "application/epub+zip",
+            sizeBytes: epub.byteLength,
+            ...metadata,
+          },
+        },
+      };
+    }
+
+    it("is served under its own media type and name", async () => {
+      const { reader, entity } = await stagedEpub({ filename: "harbor.epub" });
+
+      const response = await createArtifactResponse(reader, {
+        entityType: "document",
+        id: "harbor",
+        entity,
+        disposition: "attachment",
+      });
+
+      expect(response?.headers.get("Content-Type")).toBe(
+        "application/epub+zip",
+      );
+      expect(response?.headers.get("Content-Disposition")).toStartWith(
+        'attachment; filename="harbor.epub"',
+      );
+      expect(await body(response)).toEqual(epub);
+    });
+
+    it("is read with its media type", async () => {
+      const { reader, entity } = await stagedEpub();
+
+      expect(
+        await readArtifactContent(reader, "document", entity),
+      ).toMatchObject({ status: "ready", mimeType: "application/epub+zip" });
+    });
+
+    it("takes its extension when it has no filename", () => {
+      expect(
+        getArtifactEntityFilename(
+          {},
+          "harbor",
+          "document",
+          "application/epub+zip",
+        ),
+      ).toBe("harbor.epub");
+      expect(
+        getArtifactEntityFilename({}, "brief", "document", "application/pdf"),
+      ).toBe("brief.pdf");
+    });
+
+    it("is never served under a media type a document cannot have", async () => {
+      const { reader, entity } = await stagedEpub({ mimeType: "text/html" });
+
+      expect(
+        await createArtifactResponse(reader, {
+          entityType: "document",
+          id: "harbor",
+          entity,
+          disposition: "inline",
+        }),
+      ).toBeUndefined();
+    });
+  });
+
   describe("createArtifactResponse", () => {
     it("streams an asset-backed artifact with its media type and size", async () => {
       const { reader, entity } = await stagedImage();

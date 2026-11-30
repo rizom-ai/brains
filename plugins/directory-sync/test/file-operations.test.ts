@@ -678,6 +678,35 @@ describe("FileOperations", () => {
   });
 
   describe("Document File Support", () => {
+    it("names both formats' files, and their sidecars, as a document's to delete", () => {
+      const paths = fileOps
+        .getEntityDeletePaths("document", "harbor")
+        .map((path) => path.slice(testDir.length + 1));
+
+      expect(paths).toEqual([
+        "document/harbor.pdf",
+        "document/harbor.pdf.meta.json",
+        "document/harbor.epub",
+        "document/harbor.epub.meta.json",
+      ]);
+    });
+
+    it("reads an EPUB with no sidecar as an EPUB a person put there", async () => {
+      mkdirSync(join(testDir, "document"), { recursive: true });
+      writeFileSync(join(testDir, "document", "harbor.epub"), "PK");
+
+      expect(
+        await fileOps.readDocumentSidecar(
+          join(testDir, "document", "harbor.epub"),
+          "document/harbor.epub",
+        ),
+      ).toEqual({
+        mimeType: "application/epub+zip",
+        filename: "harbor.epub",
+        origin: "uploaded",
+      });
+    });
+
     it("should read PDF files from document/ directory as base64 data URLs", async () => {
       mkdirSync(join(testDir, "document"), { recursive: true });
       const documentPath = join(testDir, "document", "carousel.pdf");

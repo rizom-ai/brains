@@ -11,6 +11,7 @@ The brain's structure leads. The vault mirrors it:
 | `Name.md` at the top of the vault              | the note `Name`                     |
 | `<type>/…/name.md` in a folder the brain lists | the entry of that type at that path |
 | an image in `image/`                           | the image                           |
+| a PDF or an EPUB in `document/`                | the document                        |
 | anything else                                  | nothing: it stays in the vault only |
 
 Files that stay in the vault only are listed, with the reason, from the status bar.

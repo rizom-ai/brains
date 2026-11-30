@@ -1,4 +1,10 @@
-import { documentOrigin, isLegacyPendingDocumentBytes } from "@brains/document";
+import {
+  documentFormatOfBytes,
+  documentFormatOfExtension,
+  documentOrigin,
+  isLegacyPendingDocumentBytes,
+} from "@brains/document";
+import { extname } from "path";
 import {
   assetRefSchema,
   type ServiceEntityMirrorClient,
@@ -31,11 +37,11 @@ type WriteSnapshot = Awaited<
   ReturnType<ServiceEntityMirrorClient["getEntityWriteSnapshot"]>
 >;
 
-/** Every PDF starts with this signature. */
-const PDF_SIGNATURE = "%PDF-";
+/** Enough of a file's start to tell a PDF or an EPUB from its bytes. */
+const SIGNATURE_BYTES = 64;
 
 /**
- * Import a PDF file of an asset-backed document type without ever holding it
+ * Import a PDF or EPUB file of an asset-backed document type without ever holding it
  * whole: its digest is streamed and its bytes staged from a file stream. Its
  * sidecar is the document's metadata; the file's size is recorded beside it.
  * A file holding the stored bytes keeps them, so only a changed sidecar is
@@ -55,12 +61,21 @@ export async function importDocumentFile(
   if (file.entityType !== admission.entityType || file.id !== admission.id)
     throw new Error("Directory import destination changed after admission");
 
-  const signature = await Bun.file(file.fullPath)
-    .slice(0, PDF_SIGNATURE.length)
-    .text();
-  if (signature !== PDF_SIGNATURE) {
+  // The bytes must be the format the file's name says: the document is
+  // stored, and written back, under that format's extension.
+  const named = documentFormatOfExtension(extname(file.fullPath));
+  const head = new Uint8Array(
+    await Bun.file(file.fullPath).slice(0, SIGNATURE_BYTES).arrayBuffer(),
+  );
+  if (named === undefined || documentFormatOfBytes(head) !== named) {
     recordSkippedImport(result);
-    recordImportIssue(result, filePath, "Skipped: the file is not a PDF.");
+    recordImportIssue(
+      result,
+      filePath,
+      named === "application/epub+zip"
+        ? "Skipped: the file is not an EPUB."
+        : "Skipped: the file is not a PDF.",
+    );
     return;
   }
 

@@ -2,6 +2,7 @@ import { describe, expect, it, spyOn } from "bun:test";
 import { createTempDir } from "@brains/test-utils";
 import { createPluginHarness } from "@brains/plugins/test";
 import { createPdfDataUrl } from "@brains/document";
+import { testEpub } from "@brains/document/test";
 import { assetRefSchema } from "@brains/entity-service";
 import { z } from "@brains/utils/zod";
 import { documentPlugin, type DocumentEntityPlugin } from "./document-plugin";
@@ -220,6 +221,95 @@ describe("DocumentPlugin", () => {
     );
   });
 
+  it("keeps an uploaded EPUB with the sections of its spine", async () => {
+    const harness = createPluginHarness<DocumentEntityPlugin>({
+      dataDir: await createTempDir("test-document-epub-"),
+    });
+    await harness.installPlugin(documentPlugin());
+    const epub = testEpub({ chapters: 4 });
+    const record = await harness
+      .getMockShell()
+      .getRuntimeUploadRegistry()
+      .scoped({
+        namespace: "upload",
+        refKind: "upload",
+        routePath: "/api/chat/uploads",
+        createId: () => "upload-00000000-0000-4000-8000-000000000103",
+      })
+      .save({
+        filename: "harbor.epub",
+        mediaType: "application/epub+zip",
+        content: Buffer.from(epub),
+      });
+    const registration = harness
+      .getEntityRegistry()
+      .getUploadSaveHandler("application/epub+zip");
+    if (!registration) throw new Error("no handler claims EPUB uploads");
+
+    const result = await registration.handler(
+      { upload: { kind: "upload", id: record.ref.id } },
+      { interfaceType: "studio", actor: { kind: "user", userId: "operator" } },
+    );
+
+    expect(result).toMatchObject({
+      success: true,
+      data: {
+        entityId: "harbor",
+        attachment: {
+          mediaType: "application/epub+zip",
+          filename: "harbor.epub",
+        },
+      },
+    });
+    const entity = await harness.getEntityService().getEntity({
+      entityType: "document",
+      id: "harbor",
+      visibilityScope: "restricted",
+    });
+    expect(entity?.metadata).toMatchObject({
+      mimeType: "application/epub+zip",
+      sectionCount: 4,
+      filename: "harbor.epub",
+      origin: "uploaded",
+    });
+    expect(entity?.metadata).not.toHaveProperty("pageCount");
+  });
+
+  it("refuses a file whose bytes are not what it is called, with the reason", async () => {
+    const harness = createPluginHarness<DocumentEntityPlugin>({
+      dataDir: await createTempDir("test-document-fake-epub-"),
+    });
+    await harness.installPlugin(documentPlugin());
+    const record = await harness
+      .getMockShell()
+      .getRuntimeUploadRegistry()
+      .scoped({
+        namespace: "upload",
+        refKind: "upload",
+        routePath: "/api/chat/uploads",
+        createId: () => "upload-00000000-0000-4000-8000-000000000104",
+      })
+      .save({
+        filename: "harbor.epub",
+        mediaType: "application/epub+zip",
+        content: Buffer.from("just some text"),
+      });
+    const registration = harness
+      .getEntityRegistry()
+      .getUploadSaveHandler("application/epub+zip");
+    if (!registration) throw new Error("no handler claims EPUB uploads");
+
+    expect(
+      await registration.handler(
+        { upload: { kind: "upload", id: record.ref.id } },
+        {
+          interfaceType: "studio",
+          actor: { kind: "user", userId: "operator" },
+        },
+      ),
+    ).toEqual({ success: false, error: "The file is not a PDF or an EPUB" });
+  });
+
   it("rejects non-PDF upload promotion to document", async () => {
     const harness = createPluginHarness<DocumentEntityPlugin>({
       dataDir: await createTempDir("test-document-upload-"),
@@ -259,7 +349,7 @@ describe("DocumentPlugin", () => {
       kind: "handled",
       result: {
         success: false,
-        error: "Only PDF uploads can be promoted to document entities",
+        error: "Only PDF and EPUB uploads can be kept as documents",
       },
     });
   });

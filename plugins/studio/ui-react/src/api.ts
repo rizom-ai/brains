@@ -360,9 +360,11 @@ export interface DocumentLibraryEntry {
   id: string;
   /** The title a person gave, or the file's name. */
   title: string;
-  /** What the stored format is called: "PDF". */
+  /** What the stored format is called: "PDF", "EPUB". */
   format: string;
   pageCount?: number;
+  /** An EPUB has no pages: the sections of its spine. */
+  sectionCount?: number;
   sizeBytes?: number;
   updated: string;
 }
@@ -377,6 +379,8 @@ export interface DocumentDetails extends DocumentLibraryEntry {
   usedIn: Array<{ entityType: string; id: string; title: string }>;
   /** The entry a rendered document is a view of. */
   madeFrom?: { entityType: string; id: string; title: string };
+  /** An EPUB's table of contents, shown where a browser has no viewer. */
+  contents?: Array<{ title: string; depth: number }>;
 }
 
 /** An image as the Images view lists it. */

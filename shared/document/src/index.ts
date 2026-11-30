@@ -38,7 +38,6 @@ export {
   createPendingDocumentEntity,
   inlineDocumentPayload,
   isLegacyPendingDocumentBytes,
-  isPdfBytes,
   stageDocumentEntity,
   type DocumentAssetStager,
   type DocumentDescription,
@@ -46,3 +45,12 @@ export {
   type InlineDocumentVerdict,
   type StagedDocumentEntity,
 } from "./lib/document-asset";
+export { EPUB_MEDIA_TYPE, isEpubBytes, isZipBytes } from "./lib/epub-signature";
+export {
+  DOCUMENT_FORMATS,
+  DOCUMENT_MEDIA_TYPES,
+  UNSUPPORTED_DOCUMENT_REASON,
+  documentFormatOfBytes,
+  documentFormatOfExtension,
+  isPdfBytes,
+} from "./lib/document-format";

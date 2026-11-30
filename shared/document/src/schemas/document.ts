@@ -1,8 +1,11 @@
 import { assetRefSchema, baseEntityParserSchema } from "@brains/entity-service";
 import { z } from "@brains/utils/zod";
 
-export const documentMimeTypeSchema: z.ZodLiteral<"application/pdf"> =
-  z.literal("application/pdf");
+/** The formats a document's file is stored in. */
+export const documentMimeTypeSchema: z.ZodEnum<{
+  "application/pdf": "application/pdf";
+  "application/epub+zip": "application/epub+zip";
+}> = z.enum(["application/pdf", "application/epub+zip"]);
 
 export type DocumentMimeType = z.output<typeof documentMimeTypeSchema>;
 
@@ -32,6 +35,7 @@ type DocumentMetadataSchema = z.ZodObject<{
   mimeType: typeof documentMimeTypeSchema;
   filename: z.ZodString;
   pageCount: z.ZodOptional<z.ZodNumber>;
+  sectionCount: z.ZodOptional<z.ZodNumber>;
   sizeBytes: z.ZodOptional<z.ZodNumber>;
   status: z.ZodOptional<typeof documentIngestionStatusSchema>;
   origin: z.ZodOptional<typeof documentOriginSchema>;
@@ -52,6 +56,13 @@ export const documentMetadataSchema: DocumentMetadataSchema = z.object({
   mimeType: documentMimeTypeSchema.meta({ studioWidget: "provenance" }),
   filename: z.string().min(1).meta({ studioWidget: "provenance" }),
   pageCount: z
+    .number()
+    .int()
+    .min(0)
+    .optional()
+    .meta({ studioWidget: "provenance" }),
+  // An EPUB has no pages: it records the sections of its spine.
+  sectionCount: z
     .number()
     .int()
     .min(0)

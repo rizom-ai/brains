@@ -189,6 +189,11 @@ async function fetchPublishDocumentItem(
     id: reference.id,
   });
   if (!entity?.content) return undefined;
+  // A provider is handed a post's documents as PDFs: a document in another
+  // format, such as an EPUB, is not attached as one.
+  const mimeType = entity.metadata["mimeType"];
+  if (mimeType !== undefined && mimeType !== "application/pdf")
+    return undefined;
 
   const ref = assetRefSchema.safeParse(entity.content);
   const data = ref.success

@@ -8,6 +8,7 @@ import { readString } from "@brains/utils/record-fields";
 import { posix } from "path";
 import {
   DOCUMENT_EXTENSIONS,
+  getExtensionForDocumentMediaType,
   IMAGE_EXTENSIONS,
   getExtensionForFormat,
 } from "./extensions";
@@ -157,7 +158,9 @@ export function getEntityFileExtension(
   textExtension: ".md" | ".yaml" = ".md",
 ): string {
   if (entity.entityType === "document") {
-    return ".pdf";
+    return getExtensionForDocumentMediaType(
+      readString(entity.metadata, "mimeType"),
+    );
   }
 
   if (entity.entityType !== "image") {

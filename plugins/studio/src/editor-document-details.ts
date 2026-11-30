@@ -1,5 +1,11 @@
 import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 import { createArtifactResponse } from "@brains/sdk/internal/interface-runtime";
+import {
+  DOCUMENT_FORMATS,
+  DOCUMENT_MEDIA_TYPES,
+  EPUB_MEDIA_TYPE,
+} from "@brains/document";
+import { readEpub, type EpubContentsEntry } from "@brains/document/epub";
 import { z } from "@brains/utils/zod";
 import type {
   EditorRouteOptions,
@@ -38,13 +44,17 @@ const storedMetadataSchema = z.looseObject({
   mimeType: z.string().optional(),
   filename: z.string().optional(),
   pageCount: z.number().optional(),
+  sectionCount: z.number().optional(),
   sizeBytes: z.number().optional(),
   sourceEntityType: z.string().optional(),
   sourceEntityId: z.string().optional(),
 });
 
-/** What a card calls each stored format. */
-const FORMAT_LABELS: Record<string, string> = { "application/pdf": "PDF" };
+/** What a card calls a stored format; a document that records none is a PDF. */
+function formatLabel(mimeType: string | undefined): string {
+  const format = DOCUMENT_MEDIA_TYPES.find((type) => type === mimeType);
+  return DOCUMENT_FORMATS[format ?? "application/pdf"].label;
+}
 
 /** The title a person gave, when it holds anything. */
 function givenTitle(title: string | undefined): string | undefined {
@@ -58,6 +68,7 @@ function documentFacts(document: BaseEntity): {
   title: string;
   format: string;
   pageCount?: number;
+  sectionCount?: number;
   sizeBytes?: number;
   updated: string;
 } {
@@ -66,8 +77,11 @@ function documentFacts(document: BaseEntity): {
     id: document.id,
     // An untitled document goes by its file's name.
     title: givenTitle(metadata.title) ?? metadata.filename ?? document.id,
-    format: FORMAT_LABELS[metadata.mimeType ?? ""] ?? "File",
+    format: formatLabel(metadata.mimeType),
     ...(metadata.pageCount !== undefined && { pageCount: metadata.pageCount }),
+    ...(metadata.sectionCount !== undefined && {
+      sectionCount: metadata.sectionCount,
+    }),
     ...(metadata.sizeBytes !== undefined && { sizeBytes: metadata.sizeBytes }),
     updated: document.updated,
   };
@@ -146,6 +160,32 @@ async function madeFrom(
   };
 }
 
+/**
+ * An EPUB's table of contents, read from its file: a browser has no viewer
+ * for one, so the panel shows what is in it. Undefined for any other format,
+ * and for a book whose file cannot be read.
+ */
+async function tableOfContents(
+  context: StudioContext,
+  document: BaseEntity,
+): Promise<EpubContentsEntry[] | undefined> {
+  const { mimeType } = storedMetadataSchema.parse(document.metadata);
+  if (mimeType !== EPUB_MEDIA_TYPE) return undefined;
+  const file = await createArtifactResponse(context.entityService, {
+    entityType: "document",
+    id: document.id,
+    entity: document,
+    disposition: "inline",
+  });
+  if (!file) return undefined;
+  try {
+    return readEpub(new Uint8Array(await file.arrayBuffer())).contents;
+  } catch {
+    // The file is still there to download; only its contents go unlisted.
+    return undefined;
+  }
+}
+
 /** A document's title, facts and version, what attaches it and its source. */
 export async function handleGetDocumentDetails(
   context: StudioContext,
@@ -160,13 +200,14 @@ export async function handleGetDocumentDetails(
   const document = await readMedia(context, DOCUMENT, query.data.id, access);
   if (!document) return mediaUnavailable(DOCUMENT);
   const metadata = storedMetadataSchema.parse(document.metadata);
-  const [usedIn, source] = await Promise.all([
+  const [usedIn, source, contents] = await Promise.all([
     // Only an entry that attaches the document counts, not a mention of it.
     mediaUses(context, DOCUMENT, document.id, access, ({ frontmatter }) => {
       const attached = frontmatter["documentIds"];
       return Array.isArray(attached) && attached.includes(document.id);
     }),
     madeFrom(context, document, access),
+    tableOfContents(context, document),
   ]);
   return jsonResponse({
     ...documentFacts(document),
@@ -176,6 +217,7 @@ export async function handleGetDocumentDetails(
     contentHash: document.contentHash,
     usedIn,
     ...(source && { madeFrom: source }),
+    ...(contents && { contents }),
   });
 }
 

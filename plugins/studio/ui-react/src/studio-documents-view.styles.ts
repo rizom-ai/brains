@@ -10,6 +10,10 @@ type DocumentsStyle =
   | "title"
   | "facts"
   | "preview"
+  | "contents"
+  | "contentsList"
+  | "contentsEntry"
+  | "contentsNested"
   | "factList"
   | "fact"
   | "factName"
@@ -113,6 +117,36 @@ export const documentsStyles: Record<DocumentsStyle, stylex.StyleXStyles> =
       borderRadius: 4,
       backgroundColor: "var(--console-card)",
     },
+    // A book's contents, scrolled inside the panel when they run long.
+    contents: {
+      display: "grid",
+      gap: 8,
+      maxHeight: {
+        default: "min(60vh, 560px)",
+        "@media (max-width: 640px)": "40dvh",
+      },
+      overflowY: "auto",
+      padding: 14,
+      borderWidth: 1,
+      borderStyle: "solid",
+      borderColor: "var(--console-rule-strong)",
+      borderRadius: 4,
+      backgroundColor: "var(--console-card)",
+    },
+    contentsList: {
+      display: "grid",
+      gap: 6,
+      margin: 0,
+      padding: 0,
+      listStyle: "none",
+    },
+    contentsEntry: {
+      fontFamily: "var(--console-ui)",
+      fontSize: 13.5,
+      color: "var(--console-text)",
+      overflowWrap: "anywhere",
+    },
+    contentsNested: { fontSize: 13, color: "var(--console-text-dim)" },
     factList: { display: "grid", gap: 4, margin: 0 },
     fact: {
       display: "grid",

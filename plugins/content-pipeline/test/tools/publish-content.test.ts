@@ -261,6 +261,35 @@ Post with PDF carousel.`;
     );
   });
 
+  it("never sends an EPUB as a post's PDF attachment", async () => {
+    const asset = await context.entityService.stageAsset(
+      Buffer.from("PK an epub's bytes"),
+    );
+    await context.entityService.createEntity({
+      entity: {
+        id: "harbor-book",
+        entityType: "document",
+        content: asset.ref,
+        metadata: {
+          filename: "harbor.epub",
+          mimeType: "application/epub+zip",
+        },
+      },
+    });
+
+    const result = await preparePublishContent(
+      context,
+      createPublishableEntity(`---
+documents:
+  - id: harbor-book
+---
+Post with a book.`),
+    );
+
+    // A provider is handed documents as PDFs; a book is not one.
+    expect(result.documentData ?? []).toEqual([]);
+  });
+
   it("reads a staged document attachment from its stored chunks", async () => {
     const asset = await context.entityService.stageAsset(
       Buffer.from("%PDF-1.7"),

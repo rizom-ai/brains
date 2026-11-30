@@ -15,15 +15,21 @@ import { studioEntityPath } from "../../src/studio-paths";
 import { getStudioRouterBasePath } from "./studio-router";
 import { isPlainLinkClick } from "./link-click";
 
+/** How long a document is, in the unit its format has: pages, or sections. */
+function documentLength(document: DocumentLibraryEntry): string | undefined {
+  if (document.pageCount !== undefined)
+    return `${document.pageCount} ${document.pageCount === 1 ? "page" : "pages"}`;
+  if (document.sectionCount !== undefined)
+    return `${document.sectionCount} ${document.sectionCount === 1 ? "section" : "sections"}`;
+  return undefined;
+}
+
 /** A document's format and the facts its file recorded: "PDF · 12 pages · 2.4 MB". */
 export function documentFactsLine(document: DocumentLibraryEntry): string {
+  const length = documentLength(document);
   return [
     document.format,
-    ...(document.pageCount === undefined
-      ? []
-      : [
-          `${document.pageCount} ${document.pageCount === 1 ? "page" : "pages"}`,
-        ]),
+    ...(length === undefined ? [] : [length]),
     ...(document.sizeBytes === undefined
       ? []
       : [formatByteSize(document.sizeBytes)]),
@@ -88,6 +94,47 @@ function DocumentPreview(props: { documentId: string }): ReactElement {
   );
 }
 
+/**
+ * A book's table of contents, where a browser has no viewer for its file:
+ * what is in it, in reading order, nested as the book nests it.
+ */
+function DocumentContents(props: {
+  contents: NonNullable<DocumentDetails["contents"]>;
+}): ReactElement {
+  return (
+    <section
+      data-studio-document-contents=""
+      {...stylex.props(styles.contents)}
+    >
+      <h3 {...stylex.props(f.label)}>Contents</h3>
+      {props.contents.length === 0 ? (
+        <p {...stylex.props(shared.source)}>
+          This book lists no table of contents. Download it to read it.
+        </p>
+      ) : (
+        <ol {...stylex.props(styles.contentsList)}>
+          {props.contents.map((entry, index) => (
+            <li
+              // A book may repeat a title; its place in the order is its key.
+              key={index}
+              data-depth={entry.depth}
+              {...stylex.props(
+                styles.contentsEntry,
+                entry.depth > 0 && styles.contentsNested,
+              )}
+              style={{
+                paddingInlineStart: `${Math.min(entry.depth, 4) * 16}px`,
+              }}
+            >
+              {entry.title}
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}
+
 function EntryLink(props: {
   entry: { entityType: string; id: string; title: string };
   onOpen?: ((entityType: string, id: string) => void) | undefined;
@@ -113,16 +160,12 @@ function EntryLink(props: {
 }
 
 function facts(details: DocumentDetails): Array<[string, string]> {
+  const length = documentLength(details);
   return [
     ["Format", details.format],
-    ...(details.pageCount === undefined
+    ...(length === undefined
       ? []
-      : [
-          [
-            "Length",
-            `${details.pageCount} ${details.pageCount === 1 ? "page" : "pages"}`,
-          ] satisfies [string, string],
-        ]),
+      : [["Length", length] satisfies [string, string]]),
     ...(details.sizeBytes === undefined
       ? []
       : [
@@ -189,7 +232,13 @@ export function StudioDocumentDetails(props: {
 
   return (
     <div {...stylex.props(shared.details)} data-studio-document-details="">
-      <DocumentPreview documentId={props.documentId} />
+      {!loaded ? (
+        <StudioStatus>Loading document…</StudioStatus>
+      ) : loaded.contents ? (
+        <DocumentContents contents={loaded.contents} />
+      ) : (
+        <DocumentPreview documentId={props.documentId} />
+      )}
       <div {...stylex.props(shared.fields)}>
         <label {...stylex.props(shared.label)}>
           <span {...stylex.props(f.label)}>Title</span>

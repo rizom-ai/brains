@@ -17,6 +17,18 @@
     ".": {
       "types": "./src/index.ts",
       "default": "./src/index.ts"
+    },
+    "./epub": {
+      "types": "./src/epub.ts",
+      "default": "./src/epub.ts"
+    },
+    "./files": {
+      "types": "./src/files.ts",
+      "default": "./src/files.ts"
+    },
+    "./test": {
+      "types": "./test/support/zip.ts",
+      "default": "./test/support/zip.ts"
     }
   },
   "main": "./src/index.ts",
