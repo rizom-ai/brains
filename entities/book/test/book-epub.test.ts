@@ -15,6 +15,7 @@ import { CallbackProgressReporter } from "@brains/utils/progress";
 import { createBookPlugins } from "./book-plugins";
 import { book, section } from "./helpers/books";
 import { fetchBookData } from "../src/datasources/book-datasource";
+import { bookEpubDocumentId } from "../src/lib/book-epub";
 import { keptBookEpub } from "../src/lib/book-epub-staging";
 
 describe("book EPUB", () => {
@@ -64,7 +65,7 @@ describe("book EPUB", () => {
       sourceEntityType: "book",
       sourceEntityId: bookId,
       attachmentType: "epub",
-      documentId: `${bookId}-epub`,
+      documentId: bookEpubDocumentId(bookId),
       filename: `${bookId}.epub`,
       visibility: "public",
     });
@@ -79,7 +80,7 @@ describe("book EPUB", () => {
   > =>
     harness.getEntityService().getEntity({
       entityType: "document",
-      id: `${bookId}-epub`,
+      id: bookEpubDocumentId(bookId),
       visibilityScope: "restricted",
     });
 
@@ -285,6 +286,48 @@ describe("book EPUB", () => {
           options: { filter: { visibilityScope: "restricted" } },
         }),
       ).toHaveLength(1);
+    });
+  });
+
+  describe("for a book with a very long name", () => {
+    // A document's id is at most 80 characters; a title can run longer.
+    const long =
+      "resolutions-of-the-conference-of-delegates-of-the-international-working-mens-association";
+
+    beforeEach(async () => {
+      const entities = harness.getEntityService();
+      await entities.createEntity({ entity: book(long, "Resolutions") });
+      await entities.createEntity({
+        entity: section(`${long}:00001-erstes`, long, 1, "Erstes"),
+      });
+    });
+
+    it("is kept as one document the build finds, and is not made twice", async () => {
+      const first = await keep(long);
+      const second = await keep(long);
+
+      expect(first).toMatchObject({ reused: false });
+      expect(second).toMatchObject({ reused: true });
+      const reads = harness.getEntityService();
+      expect(await keptBookEpub(reads, long)).toBeDefined();
+      await stage();
+      expect(failures).toEqual([]);
+      expect(existsSync(join(outputDir, "books", `${long}.epub`))).toBe(true);
+    });
+
+    it("is asked for under the id the document is stored as", async () => {
+      await changed("entity:updated", book(long, "Resolutions"));
+      const [job] = await queued();
+      await keep(long);
+
+      const documents = await harness.getEntityService().listEntities({
+        entityType: "document",
+        options: { filter: { visibilityScope: "restricted" } },
+      });
+      expect(documents.map((document) => document.id)).toEqual([
+        String(job?.["documentId"]),
+      ]);
+      expect(String(job?.["documentId"]).length).toBeLessThanOrEqual(80);
     });
   });
 

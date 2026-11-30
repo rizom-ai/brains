@@ -27,9 +27,22 @@ export const BOOK_EPUB_ATTACHMENT = "epub";
  */
 const BOOK_EPUB_RENDERING = "1";
 
-/** The one document a book's EPUB is kept as. */
+/** The longest id a document may have; a longer one is renamed when stored. */
+const DOCUMENT_ID_MAX_LENGTH = 80;
+
+/**
+ * The one document a book's EPUB is kept as: `<book>-epub`. A book whose
+ * name would run past a document id's length is cut and told apart by a
+ * hash of its whole name, so the id asked for is the id stored and found.
+ */
 export function bookEpubDocumentId(bookId: string): string {
-  return `${bookId}-epub`;
+  const id = `${bookId}-epub`;
+  if (id.length <= DOCUMENT_ID_MAX_LENGTH) return id;
+  const suffix = `-${computeContentHash(bookId).slice(0, 10)}-epub`;
+  const head = bookId
+    .slice(0, DOCUMENT_ID_MAX_LENGTH - suffix.length)
+    .replace(/-+$/, "");
+  return `${head}${suffix}`;
 }
 
 /** Where a book's EPUB sits in a built site, beside its title page. */
