@@ -89,6 +89,11 @@ const entityMetadataSchema = z.preprocess(
  * EntitySearch handles all search operations for entities
  * Extracted from EntityService for single responsibility
  */
+/** The text read from the files of these hits, by content hash; hits not found by a file's text are left out. */
+export type FileTextLookup = (
+  hits: ReadonlyArray<{ entityType: string; contentHash: string }>,
+) => Promise<Map<string, string>>;
+
 export class EntitySearch {
   private db: EntitySearchDB;
   private embeddingService: QueryEmbedder;
@@ -102,6 +107,12 @@ export class EntitySearch {
    * brain no longer runs, cannot be read back, so search never returns them.
    */
   private readonly registeredTypes: (() => readonly string[]) | undefined;
+  /**
+   * The text read from the files of the hits found by it, by content hash.
+   * Such a hit's content is its file's reference: its excerpt comes from
+   * the text instead.
+   */
+  private readonly fileTexts: FileTextLookup | undefined;
 
   constructor(
     db: EntitySearchDB,
@@ -111,6 +122,7 @@ export class EntitySearch {
     embeddingsEnabled = true,
     publishGates: () => Record<string, string[]> = () => ({}),
     registeredTypes?: () => readonly string[],
+    fileTexts?: FileTextLookup,
   ) {
     this.db = db;
     this.embeddingService = embeddingService;
@@ -119,6 +131,7 @@ export class EntitySearch {
     this.embeddingsEnabled = embeddingsEnabled;
     this.publishGates = publishGates;
     this.registeredTypes = registeredTypes;
+    this.fileTexts = fileTexts;
   }
 
   /** The requested types, or every type, narrowed to those the brain loads. */
@@ -662,7 +675,7 @@ export class EntitySearch {
   /**
    * Transform raw query rows into SearchResult objects
    */
-  private mapSearchResults(
+  private async mapSearchResults(
     results: Array<{
       id: string;
       entityType: string;
@@ -675,8 +688,10 @@ export class EntitySearch {
       weighted_score: number;
     }>,
     query: string,
-  ): SearchResult<BaseEntity>[] {
+  ): Promise<SearchResult<BaseEntity>[]> {
     const searchResults: SearchResult<BaseEntity>[] = [];
+    const texts =
+      (await this.fileTexts?.(results)) ?? new Map<string, string>();
 
     for (const row of results) {
       try {
@@ -696,7 +711,10 @@ export class EntitySearch {
         searchResults.push({
           entity,
           score: row.weighted_score,
-          excerpt: this.createExcerpt(row.content, query),
+          excerpt: this.createExcerpt(
+            texts.get(row.contentHash) ?? row.content,
+            query,
+          ),
         });
       } catch (error) {
         this.logger.error(`Failed to parse entity during search: ${error}`);

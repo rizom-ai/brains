@@ -139,6 +139,7 @@ Some text
         queryEntityHierarchy: createMockEntityService().queryEntityHierarchy,
         openAsset: createMockEntityService().openAsset,
         readAsset: createMockEntityService().readAsset,
+        fileTextOf: createMockEntityService().fileTextOf,
         statAsset: createMockEntityService().statAsset,
         queryGroupingCatalog: createMockEntityService().queryGroupingCatalog,
         queryGroupingMembers: createMockEntityService().queryGroupingMembers,

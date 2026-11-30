@@ -565,6 +565,40 @@ export type EntityEventBus = BroadcastBus;
  * @template TEntity - The full entity type
  * @template TMetadata - The metadata type (defaults to Record<string, unknown>)
  */
+/**
+ * A stored file's text as a type's reader returns it: what was read and how
+ * much of the file that is, counted in the reader's unit ("page" for a PDF).
+ * A file with no text layer reads as `no-text`, a result, not a failure.
+ */
+export type FileText =
+  | {
+      readonly status: "read";
+      readonly text: string;
+      readonly unit: string;
+      readonly read: number;
+      readonly total: number;
+    }
+  | {
+      readonly status: "no-text";
+      readonly unit: string;
+      readonly total: number;
+    };
+
+/** What a type declares to be found by its file's text. */
+export interface EntityTextReader {
+  /** Whether this entry is found by its file's text; one that is not is not indexed at all. */
+  appliesTo(metadata: Record<string, unknown>): boolean;
+  /** Read the file's text; throws, saying why, for bytes it cannot read. */
+  read(bytes: Uint8Array): Promise<FileText>;
+}
+
+/**
+ * What is known of an entry's file text: read, no text in it, or a failed
+ * last attempt with nothing read before it.
+ */
+export type EntityReadText =
+  FileText | { readonly status: "failed"; readonly error: string };
+
 export interface EntityAdapter<
   TEntity extends BaseEntity<TMetadata>,
   TMetadata = Record<string, unknown>,
@@ -679,6 +713,13 @@ export interface EntityAdapter<
    * status at all.
    */
   publishedStatuses?: string[];
+
+  /**
+   * Optional: the type is found by the text read from its stored file, not
+   * by its content, which for an asset-backed type is the file's reference.
+   * Only an asset-backed type declares it.
+   */
+  readText?: EntityTextReader;
 
   /** Optional: Extract coverImageId from entity content/frontmatter */
   getCoverImageId?(entity: TEntity): string | undefined;
@@ -1259,6 +1300,14 @@ export interface ICoreEntityService {
   readAsset(ref: AssetRef): Promise<Uint8Array>;
   /** A published asset's header, or null when it is not published. */
   statAsset(ref: AssetRef): Promise<AssetStat | null>;
+  /**
+   * What is known of the text read from an entry's file: nothing for an
+   * entry its type does not find by its file's text. Read the entry at the
+   * caller's scope first: the text is the file's, and so is access to it.
+   */
+  fileTextOf(
+    entity: Pick<BaseEntity, "entityType" | "contentHash" | "metadata">,
+  ): Promise<EntityReadText | undefined>;
 
   // Read-only operations. Without a schema these return the registered
   // BaseEntity view; pass the entity schema you own to get a parsed,
@@ -1561,6 +1610,13 @@ export interface EntityServiceClient extends ICoreEntityService {
     targets: readonly ProjectionChangedTarget[],
   ): Promise<void>;
   backfillMissingEmbeddings(): Promise<EmbeddingBackfillResult>;
+  /** Ask once for a reading of every file an entry is found by that has none. */
+  backfillMissingReads(): Promise<{ queued: number }>;
+  /**
+   * The text an entry is found by: its content, or for a type found by its
+   * file's text, the text read from it; nothing when there is none yet.
+   */
+  searchTextOf(entity: BaseEntity): Promise<string | undefined>;
   /** Rewrite stored entities whose content still carries a retired frontmatter field. */
   rewriteRetiredFields(): Promise<{ rewritten: number }>;
   /** Re-derive declared types' stored metadata from their stored markdown, the metadata column alone. */

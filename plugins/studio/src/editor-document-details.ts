@@ -4,6 +4,7 @@ import {
   DOCUMENT_FORMATS,
   DOCUMENT_MEDIA_TYPES,
   EPUB_MEDIA_TYPE,
+  documentOrigin,
 } from "@brains/document";
 import { readEpub, type EpubContentsEntry } from "@brains/document/epub";
 import { z } from "@brains/utils/zod";
@@ -165,6 +166,32 @@ async function madeFrom(
  * for one, so the panel shows what is in it. Undefined for any other format,
  * and for a book whose file cannot be read.
  */
+/**
+ * How far an uploaded document's text was read, for search and Chat: read
+ * to some or all of its pages, no text in it, a failed reading, or none yet.
+ * A rendered document is not read, and has none.
+ */
+type DocumentReading =
+  | { status: "read"; read: number; total: number; unit: string }
+  | { status: "no-text" | "failed" | "waiting" };
+
+async function readingOf(
+  context: StudioContext,
+  document: BaseEntity,
+): Promise<DocumentReading | undefined> {
+  if (documentOrigin(document.metadata) !== "uploaded") return undefined;
+  const fileText = await context.entityService.fileTextOf(document);
+  if (!fileText) return { status: "waiting" };
+  return fileText.status === "read"
+    ? {
+        status: "read",
+        read: fileText.read,
+        total: fileText.total,
+        unit: fileText.unit,
+      }
+    : { status: fileText.status };
+}
+
 async function tableOfContents(
   context: StudioContext,
   document: BaseEntity,
@@ -200,7 +227,7 @@ export async function handleGetDocumentDetails(
   const document = await readMedia(context, DOCUMENT, query.data.id, access);
   if (!document) return mediaUnavailable(DOCUMENT);
   const metadata = storedMetadataSchema.parse(document.metadata);
-  const [usedIn, source, contents] = await Promise.all([
+  const [usedIn, source, contents, reading] = await Promise.all([
     // Only an entry that attaches the document counts, not a mention of it.
     mediaUses(context, DOCUMENT, document.id, access, ({ frontmatter }) => {
       const attached = frontmatter["documentIds"];
@@ -208,6 +235,7 @@ export async function handleGetDocumentDetails(
     }),
     madeFrom(context, document, access),
     tableOfContents(context, document),
+    readingOf(context, document),
   ]);
   return jsonResponse({
     ...documentFacts(document),
@@ -218,6 +246,7 @@ export async function handleGetDocumentDetails(
     usedIn,
     ...(source && { madeFrom: source }),
     ...(contents && { contents }),
+    ...(reading && { reading }),
   });
 }
 

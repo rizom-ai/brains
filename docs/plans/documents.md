@@ -4,7 +4,7 @@ Last updated: 2026-11-29
 
 ## Status
 
-Phases 1 to 4, the Documents page, declared origin, EPUB documents and a book's kept EPUB, are built; phases 5 and 6 are proposed. Documents get the treatment images got in Studio, the brain keeps the EPUBs it makes, and it reads the documents people upload. Six phases, each shippable alone.
+Phases 1 to 5, the Documents page, declared origin, EPUB documents, a book's kept EPUB and reading documents, are built; phase 6 is proposed. Documents get the treatment images got in Studio, the brain keeps the EPUBs it makes, and it reads the documents people upload. Six phases, each shippable alone.
 
 ## Why
 
@@ -28,7 +28,7 @@ Phases 1 to 4, the Documents page, declared origin, EPUB documents and a book's 
 - **A document declares where it came from.** A new `origin` field, `uploaded` or `rendered`, set by every path that creates one. `rendered` means a view of another entry, named by `sourceEntityType` and `sourceEntityId`. Rules about documents read `origin`, not the presence of provenance fields.
 - **Rendered documents are not read.** Their source is already in the brain; reading them would put every passage in search and Chat twice.
 - **Reading is a capability of the entity service, not a second entry.** A type may declare that it is indexed by text read from its file. The document keeps its file; search and Chat find the document itself.
-- **Read text is derived data.** It lives in its own table, `entity_read_text`, keyed by the file's hash, with the facts of the reading (pages read, page count, no text found). It is rebuilt from the files, and a document's metadata is not written when it is read.
+- **Read text is derived data.** It lives in its own table, `entity_read_text`, keyed by the entry's content hash, which for an asset-backed entry is a function of its file's hash: entries that share a file share one reading. The row holds the facts of the reading (pages read, page count, no text found, a failure). It is rebuilt from the files, and a document's metadata is not written when it is read.
 - **Semantic search reads a document's opening.** An entry has one embedding, cut at the model's input limit, as a long note is today. Full-text search covers everything read.
 
 ## Phases
@@ -74,15 +74,17 @@ Flow: book or section changes → ask queued (skipped behind a pending one) → 
 
 ### 5. Reading documents
 
-- **Table:** `entity_read_text` (entry, file hash, text, pages read, page count, status), added by a migration that touches no existing table.
-- **Declaring:** a type may declare `searchText`. Documents declare it for `origin: "uploaded"`; rendered documents do not.
-- **Read job:** storing an uploaded document queues a read, deduplicated by file hash. It extracts PDF text through pdfjs and EPUB text from the spine, up to 25 MB and 200 pages, stopping at the page limit rather than refusing. It stores the row, writes the full-text row and queues the embedding.
-- **Saves stay synchronous:** for a declaring type, a save writes the full-text row from the stored text for that file hash, or none when the file is not read yet. A title edit keeps the text; a new file is read again.
-- **Search and Chat:** excerpts and the text Chat quotes come from the stored text.
-- **Existing documents:** at startup, every uploaded document without a row is queued once.
-- **Visibility is unchanged:** search and Chat find a document only for callers who may read it. A public document becomes quotable by the site's guest Ask box.
+- **Table:** `entity_read_text` (content hash, status, text, unit, parts read, parts total, error), added by migration `0015`, which touches no existing table.
+- **Declaring:** an asset-backed type may declare `readText: { appliesTo, read }` on its definition. Documents declare it for `origin: "uploaded"`, with a reader for PDF pages and EPUB spine sections; rendered documents are not read. The entity service never depends on the document code.
+- **Read job:** `shell:read-text`, deduplicated by content hash. Storing an entry whose file has no reading queues one. The job reads the file up to 25 MB and 200 pages or sections, stopping at the limit rather than refusing, stores the row, rewrites the full-text row of every entry naming the file and queues their embeddings.
+- **Saves stay synchronous:** for a declaring type, a save writes the full-text row from the stored text for its content hash, or none when the file is not read yet. A title edit keeps the text; a new file waits for its own reading.
+- **Embeddings:** search returns only entries with an embedding, so the reading feeds the embedding as well as full-text search. A declaring type is embedded from its read text, cut at the model's input limit, and only once there is text; startup backfill skips entries whose file is unread.
+- **Search and Chat:** search excerpts come from the stored text. `system_search` carries the passages that match, `system_get` the text itself up to twenty excerpts' worth with a hint to search for the rest, and says when the file was read only to its limit.
+- **Studio:** the details panel shows "Text": read in full, "Read 200 of 340 pages", no text to read, could not be read, or not read yet.
+- **Existing documents:** at startup, every file an entry is found by that has no reading, or whose reading failed, is queued once.
+- **Visibility is unchanged:** search and Chat find a document only for callers who may read it.
 
-Flow: document stored → read job → no text layer (a scanned PDF): recorded as "No text to read", nothing indexed → over 200 pages: read to the limit, details say "Read 200 of 340 pages" → read fails: the previous text stays, the job retries, details say the document is not read → otherwise indexed; Chat cites the document with a source chip that opens it.
+Flow: document stored → reading queued → no text layer (a scanned PDF): recorded as no text, nothing indexed → over 200 pages: read to the limit, details say "Read 200 of 340 pages" → read fails: the failure is recorded unless the file was read before, the job retries, details say it could not be read, the next start asks again → otherwise indexed and embedded. In Studio Chat a cited document links to its details panel.
 
 ### 6. A description for each document
 

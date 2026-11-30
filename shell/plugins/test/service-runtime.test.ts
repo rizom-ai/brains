@@ -681,6 +681,7 @@ describe("a first-party service's read-only view of the entity service", () => {
       "countEntities",
       "deserializeEntity",
       "fileExtension",
+      "fileTextOf",
       "getEntity",
       "getEntityCounts",
       "getEntityRaw",

@@ -21,6 +21,7 @@ import type {
   CreateResultAttachment,
   EntitySchema,
   EntityTypeClassification,
+  FileText,
   PaginationInfo,
 } from "@brains/entity-service";
 import type { AnchorProfile } from "../contracts/identity";
@@ -450,6 +451,19 @@ export interface EntityAtprotoProjection<TEntity> {
   ): Promise<Record<string, unknown>>;
 }
 
+/** How an asset-backed type's file is read for search and Chat. */
+export interface EntityReadTextDeclaration<
+  TMetadataSchema extends EntityMetadataSchema = EntityMetadataSchema,
+> {
+  /** Which records are found by their file's text; without it, every one. */
+  appliesTo?(metadata: z.output<TMetadataSchema>): boolean;
+  /**
+   * Read the file's text, up to a limit the type sets. A file with no text
+   * layer reads as `no-text`; bytes it cannot read throw, saying why.
+   */
+  read(bytes: Uint8Array): Promise<FileText>;
+}
+
 export interface EntityDefinition<
   TType extends string = string,
   TMetadataSchema extends EntityMetadataSchema = EntityMetadataSchema,
@@ -466,6 +480,12 @@ export interface EntityDefinition<
    * current metadata unchanged.
    */
   readonly metadataFrom?: ((stored: unknown) => unknown) | undefined;
+  /**
+   * The type is found by the text read from its stored file, not by its
+   * content, which is the file's reference: search, Chat and embeddings use
+   * the text. Only an asset-backed type declares it.
+   */
+  readonly readText?: EntityReadTextDeclaration<TMetadataSchema> | undefined;
   /** One authored record, whose id is the entity type. */
   readonly singleton?: boolean | undefined;
   /** False when the type has no free-form body below its frontmatter. */

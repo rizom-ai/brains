@@ -87,12 +87,18 @@ import { RetryScope } from "@brains/utils/retry-backoff";
 import type { EmbeddingIdentity, IEmbeddingService } from "./embedding-types";
 import type { IJobQueueService } from "@brains/job-queue";
 import { EmbeddingJobHandler } from "./handlers/embeddingJobHandler";
+import { ReadTextJobHandler } from "./handlers/readTextJobHandler";
+import { readTextsOf } from "./entity-read-text";
 import { EntitySearch } from "./entity-search";
 import { EntitySerializer, framedDocument } from "./entity-serializer";
 import { unwrittenFields } from "./frontmatter-extensions";
 import { EntityQueries } from "./entity-queries";
 import { EntityMutations, validatePersist } from "./entity-mutations";
-import type { RestatedEntity, StoredFormRewrite } from "./types";
+import type {
+  EntityReadText,
+  RestatedEntity,
+  StoredFormRewrite,
+} from "./types";
 import { storedFileExtension } from "./yaml-storage";
 import {
   entityMutationReceiptKeySchema,
@@ -164,6 +170,7 @@ export class EntityService implements IEntityService {
   private readonly entityExportStore: EntityExportStore;
   private contentResolver: ContentResolver;
   private embeddingHandlerRegistered = false;
+  private readTextHandlerRegistered = false;
   private indexReady = false;
   /** This process's lease on a local database file, held while it runs. */
   private databaseLease: HeldDatabaseLease | undefined;
@@ -183,6 +190,10 @@ export class EntityService implements IEntityService {
       if (this.embeddingHandlerRegistered) {
         this.jobQueueService.unregisterHandler(SHELL_CHANNELS.embedding);
         this.embeddingHandlerRegistered = false;
+      }
+      if (this.readTextHandlerRegistered) {
+        this.jobQueueService.unregisterHandler(SHELL_CHANNELS.readText);
+        this.readTextHandlerRegistered = false;
       }
     } catch (error) {
       firstError = error;
@@ -276,9 +287,11 @@ export class EntityService implements IEntityService {
         isAssetBacked: (entityType): boolean =>
           options.entityRegistry.getEntityTypeConfig(entityType)
             .binaryStorage === "asset",
+        // A type found by its file's text is never indexed by its content.
         isFullTextSearchable: (entityType): boolean =>
           options.entityRegistry.getEntityTypeConfig(entityType)
-            .fullTextSearchable !== false,
+            .fullTextSearchable !== false &&
+          options.entityRegistry.getAdapter(entityType).readText === undefined,
       },
       inContentRepo,
     );
@@ -348,6 +361,17 @@ export class EntityService implements IEntityService {
         embeddingsEnabled,
         () => this.declaredPublishGates(),
         () => this.entityRegistry.getAllEntityTypes(),
+        (hits) =>
+          readTextsOf(
+            search.db,
+            hits
+              .filter(
+                (hit) =>
+                  this.entityRegistry.getAdapter(hit.entityType).readText !==
+                  undefined,
+              )
+              .map((hit) => hit.contentHash),
+          ),
       );
       this.entityMutations = new EntityMutations({
         db: this.db,
@@ -382,6 +406,15 @@ export class EntityService implements IEntityService {
         );
         this.embeddingHandlerRegistered = true;
       }
+      // Reading feeds full-text search as well, which runs without embeddings.
+      this.jobQueueService.registerHandler(
+        SHELL_CHANNELS.readText,
+        new ReadTextJobHandler(async (data) => {
+          await this.initialize();
+          await this.entityMutations.fileText.read(data);
+        }),
+      );
+      this.readTextHandlerRegistered = true;
 
       // Initialize databases (WAL, migrations, ATTACH) — awaited by Shell.initialize()
       this.dbInitPromise = this.initializeDatabase(
@@ -396,6 +429,10 @@ export class EntityService implements IEntityService {
         if (this.embeddingHandlerRegistered) {
           options.jobQueueService?.unregisterHandler(SHELL_CHANNELS.embedding);
           this.embeddingHandlerRegistered = false;
+        }
+        if (this.readTextHandlerRegistered) {
+          options.jobQueueService?.unregisterHandler(SHELL_CHANNELS.readText);
+          this.readTextHandlerRegistered = false;
         }
       } catch {
         // Preserve the construction failure after attempting all cleanup.
@@ -809,6 +846,25 @@ export class EntityService implements IEntityService {
     await this.initialize();
     this.indexReady = false;
     return this.entityMutations.backfillMissingEmbeddings();
+  }
+
+  public async backfillMissingReads(): Promise<{ queued: number }> {
+    await this.initialize();
+    return this.entityMutations.fileText.backfillMissing();
+  }
+
+  public async fileTextOf(
+    entity: Pick<BaseEntity, "entityType" | "contentHash" | "metadata">,
+  ): Promise<EntityReadText | undefined> {
+    await this.initialize();
+    return this.entityMutations.fileText.textOf(entity);
+  }
+
+  public async searchTextOf(entity: BaseEntity): Promise<string | undefined> {
+    if (!this.entityRegistry.getAdapter(entity.entityType).readText)
+      return entity.content;
+    const fileText = await this.fileTextOf(entity);
+    return fileText?.status === "read" ? fileText.text : undefined;
   }
 
   public async rewriteRetiredFields(): Promise<{ rewritten: number }> {
