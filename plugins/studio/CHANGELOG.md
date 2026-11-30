@@ -1,5 +1,22 @@
 # @brains/studio
 
+## 0.2.0-alpha.837
+
+### Minor Changes
+
+- [#1154](https://github.com/rizom-ai/brains/pull/1154) [`7a1cd82`](https://github.com/rizom-ai/brains/commit/7a1cd823509b4fa5a7a0ece5d16290a792cb7aa1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Images go into Studio's writing by pasting or dropping them, by the formatting bar's image button, or by Image… in the / menu: Add an image offers the brain's recent images, upload from this device, and on a phone a photo taken now. Each is saved as an image entry and written as `![words](entity://image/<id>)` on its own line.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.837
+  - @brains/app-ui-react@0.2.0-alpha.837
+  - @brains/console-theme@0.2.0-alpha.837
+  - @brains/contracts@0.2.0-alpha.837
+  - @brains/document@0.2.0-alpha.837
+  - @brains/operator-view-react@0.2.0-alpha.837
+  - @brains/utils@0.2.0-alpha.837
+
 ## 0.2.0-alpha.836
 
 ### Patch Changes

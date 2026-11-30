@@ -1,5 +1,18 @@
 # @brains/content-service
 
+## 0.2.0-alpha.837
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/content-formatters@0.2.0-alpha.837
+  - @brains/contracts@0.2.0-alpha.837
+  - @brains/utils@0.2.0-alpha.837
+  - @brains/ai-service@0.2.0-alpha.837
+  - @brains/entity-service@0.2.0-alpha.837
+  - @brains/job-queue@0.2.0-alpha.837
+  - @brains/templates@0.2.0-alpha.837
+
 ## 0.2.0-alpha.836
 
 ### Patch Changes
