@@ -22,6 +22,9 @@ export interface FormIntakeDependencies<E extends BaseEntity = BaseEntity> {
   slots: FormStorageOptions;
   /** Durable enqueue only, with a request-derived deduplication key. Never send email inline. */
   enqueueNotification: (id: string) => Promise<void>;
+  /** What its package does with a record once it is stored. Durable enqueue
+   * only: a failure never undoes or refuses the submission. */
+  afterStored?: ((id: string) => Promise<void>) | undefined;
   messages?: FormFieldMessages | undefined;
   /** The language this intake's form is served in, when translated. */
   language?: string | undefined;
@@ -125,6 +128,7 @@ export class FormIntake<E extends BaseEntity = BaseEntity> {
       if (notification === "pending") await this.enqueue(id);
       // Its form sends no alert: the record is all there was to do.
       if (notification === "none") await this.slots.forget(id);
+      await this.afterStored(id);
       return { kind: "saved", id, results: submission.results };
     } catch {
       // Storage and validation errors can contain private fields. Preserve all
@@ -215,6 +219,14 @@ export class FormIntake<E extends BaseEntity = BaseEntity> {
     } catch {
       // Conditional conflicts and lost acknowledgements are reconciled by the
       // caller's read. Never issue a second create for an existing write slot.
+    }
+  }
+
+  private async afterStored(id: string): Promise<void> {
+    try {
+      await this.deps.afterStored?.(id);
+    } catch {
+      // The record is stored: what follows it never fails the submission.
     }
   }
 

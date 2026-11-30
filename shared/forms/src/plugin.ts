@@ -8,9 +8,12 @@ import {
   serviceRuntime,
   withJobHandlers,
   withWebRoutes,
+  type FirstPartyJobHandler,
+  type ServiceRuntime,
 } from "@brains/sdk/internal/service-runtime";
 import { z } from "@brains/utils/zod";
 import { formPolicyOverridesSchema } from "./policy";
+import type { FormDefinition } from "./definition";
 import { FormService, type FormServiceOptions } from "./service";
 
 /** A target package's configuration: the values its owner wants different
@@ -21,19 +24,33 @@ export const formPluginConfigSchema: z.ZodObject<
 > = z.strictObject({ intake: formPolicyOverridesSchema.optional() });
 export type FormPluginConfig = z.input<typeof formPluginConfigSchema>;
 
+/** What a target package does beyond holding its forms' submissions. */
+export interface FormPackageExtension {
+  /** Called with a form's record once it is stored. */
+  stored?: ((form: FormDefinition, id: string) => Promise<void>) | undefined;
+  /** Its own jobs, beside the owner's alert. */
+  jobs?: FirstPartyJobHandler[] | undefined;
+}
+
 export interface FormPackageOptions<E extends BaseEntity> extends Omit<
   FormServiceOptions<E>,
-  "overrides"
+  "overrides" | "stored"
 > {
   /** The service's plugin id, such as "contact". */
   id: string;
   /** The target's declared type, which the package owns. */
   entity: EntityDefinition;
+  /** The package's other types, made from its target's records. */
+  entities?: EntityDefinition[] | undefined;
+  /** Set up before the forms are served, on the service's own runtime. */
+  extend?: ((runtime: ServiceRuntime) => FormPackageExtension) | undefined;
 }
 
-/** What a target package holds once set up: its one form service. */
+/** What a target package holds once set up: its one form service and its
+ * own jobs. */
 export interface FormPackageState<E extends BaseEntity = BaseEntity> {
   readonly forms: FormService<E>;
+  readonly jobs: FirstPartyJobHandler[];
 }
 
 /**
@@ -63,19 +80,21 @@ export function defineFormPackage<E extends BaseEntity>(
   const service = defineServicePlugin({
     id: options.id,
     config: formPluginConfigSchema,
-    entities: [options.entity],
+    entities: [options.entity, ...(options.entities ?? [])],
     setup: async (context): Promise<FormPackageState<E>> => {
       const runtime = serviceRuntime(context);
+      const extension = options.extend?.(runtime) ?? {};
       const forms = new FormService<E>({
         label: options.label,
         target: options.target,
         forms: options.forms,
         overrides: context.config.intake,
+        stored: extension.stored,
       });
       await forms.register(runtime);
       runtime.ready(() => forms.ready());
       context.lifecycle.onCleanup(() => forms.shutdown());
-      return { forms };
+      return { forms, jobs: extension.jobs ?? [] };
     },
   });
   return withJobHandlers<typeof formPluginConfigSchema, FormPackageState<E>>(
@@ -83,6 +102,6 @@ export function defineFormPackage<E extends BaseEntity>(
       service,
       ({ state }) => state.forms.webRoutes(),
     ),
-    ({ state }) => [state.forms.notificationJob()],
+    ({ state }) => [state.forms.notificationJob(), ...state.jobs],
   );
 }

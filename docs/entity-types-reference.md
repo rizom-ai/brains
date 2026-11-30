@@ -68,7 +68,7 @@ Core fields such as `id`, `entityType`, `visibility`, `created`, `updated`, and 
 | `book`, `book-section`               | `book` (`@brains/book`)                          | add-only      | Imported books and their sections, read-only.                       |
 | `seminar`                            | `seminar` (`@brains/seminar`)                    | add-only      | One question put to approved peers, with their answers.             |
 | `contact-request`                    | `contact` (`@brains/contact`)                    | add-only      | Contact form submissions, restricted.                               |
-| `quiz-result`                        | `quiz` (`@brains/quiz`)                          | add-only      | One record per quiz taken, restricted.                              |
+| `quiz-result`, `quiz-report`         | `quiz` (`@brains/quiz`)                          | add-only      | A quiz taken, and the report written from it, restricted.           |
 | `mail-item`                          | `email-workflows` (`@brains/email-workflows`)    | add-only      | Restricted routing summaries of inbound email.                      |
 | `email-reply-draft`                  | `@brains/email-workflows`                        | not installed | Declared for the reply-drafting flow; no brain installs it yet.     |
 
@@ -728,6 +728,16 @@ Key frontmatter:
 
 The file states `results` and `answers` in the body, under `## Results` and `## Answers`.
 
+### `quiz-report`
+
+A `quiz-report` is the report written from one quiz result, for a quiz whose form has a `report` block. The `@brains/quiz` capability writes it in a queued job from the result and the form's `report.instructions`; the model is never given the taker's name or email. It is always `restricted` and excluded from embeddings, full-text search, and projection inputs, and is filed under its quiz as `<result id>-report`. Its body is the report, which the owner edits in Studio.
+
+Key frontmatter:
+
+- `quiz`, `quizTitle` (as the taker saw it), `language` (when taken in a translation)
+- `result` (the `quiz-result` it was written from)
+- `writtenAt`
+
 ### `traffic-snapshot`
 
 A traffic snapshot is one week of site traffic, Monday to Sunday, captured daily from Cloudflare Web Analytics by `@brains/analytics`. Only the capture writes it. It is always `restricted` and stays out of search, embeddings, and projections. It is stored as a YAML file of its days.
@@ -773,7 +783,7 @@ Key frontmatter:
 
 ### `form`
 
-A `form` entity (`@brains/form`, in the `site` bundle) defines a public form on the brain's site: its frontmatter is the definition (`target`, `path`, copy, `steps` of fields, optional `scoring`, `notify`, `limits`, `translations`), its body the intro, and its id the form's. The package that owns the target type serves it; a form with a built-in form's id rewords that form. A definition the engine would not run is refused on persist. Forms are never knowledge or model input. See `shared/forms/README.md`.
+A `form` entity (`@brains/form`, in the `site` bundle) defines a public form on the brain's site: its frontmatter is the definition (`target`, `path`, copy, `steps` of fields, optional `scoring`, `report`, `notify`, `limits`, `translations`), its body the intro, and its id the form's. The package that owns the target type serves it; a form with a built-in form's id rewords that form. A definition the engine would not run is refused on persist. Forms are never knowledge; a quiz's `report.instructions` are model input when its reports are written. See `shared/forms/README.md`.
 
 ## Network entities
 

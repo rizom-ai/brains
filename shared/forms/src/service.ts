@@ -76,6 +76,9 @@ export interface FormServiceOptions<E extends BaseEntity> {
   target: FormTarget<E>;
   forms: BuiltInForm[];
   overrides?: FormPolicyOverrides | undefined;
+  /** What the package does with a form's record once it is stored, such as
+   * queueing a job of its own; the queue holds ids, never submitted content. */
+  stored?: ((form: FormDefinition, id: string) => Promise<void>) | undefined;
 }
 
 /** What the engine runs on: a target package's service runtime, as the
@@ -526,6 +529,10 @@ export class FormService<E extends BaseEntity = BaseEntity> {
         messages: words.fields,
         language,
         enqueueNotification,
+        afterStored: this.options.stored
+          ? (id): Promise<void> =>
+              this.options.stored?.(definition, id) ?? Promise.resolve()
+          : undefined,
       });
       const http = new FormHttpHandlers(
         served,

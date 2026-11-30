@@ -55,6 +55,8 @@ export const contactRequestTarget: FormInboxTarget<ContactRequest> = {
       return `Form "${form.id}": a contact request holds no field "${refused.id}" of kind ${refused.kind}`;
     if (!form.notify.enabled)
       return `Form "${form.id}": a contact request always alerts its owner`;
+    if (form.report)
+      return `Form "${form.id}": a contact request has no report`;
     const missing = [...CONTACT_FIELDS].find(
       ([id, field]) =>
         field.required &&

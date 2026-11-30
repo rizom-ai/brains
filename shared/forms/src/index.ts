@@ -104,6 +104,7 @@ export {
   formPluginConfigSchema,
 } from "./plugin";
 export type {
+  FormPackageExtension,
   FormPackageOptions,
   FormPackageState,
   FormPluginConfig,
