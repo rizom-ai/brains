@@ -4,6 +4,7 @@ type BodyStyle =
   | "root"
   | "toolbar"
   | "metadata"
+  | "imageStatus"
   | "markdownToggle"
   | "panes"
   | "source"
@@ -30,6 +31,15 @@ export const bodyStyles: Record<BodyStyle, stylex.StyleXStyles> = stylex.create(
       backgroundColor: "transparent",
       minHeight: 0,
       "@media (max-width: 640px)": { minHeight: 44, padding: "7px 16px" },
+    },
+    imageStatus: {
+      minWidth: 0,
+      overflow: "hidden",
+      textOverflow: "ellipsis",
+      whiteSpace: "nowrap",
+      color: "var(--console-err)",
+      fontFamily: "var(--console-ui)",
+      fontSize: 12,
     },
     metadata: {
       marginLeft: "auto",
