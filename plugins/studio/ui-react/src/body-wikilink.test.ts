@@ -3,7 +3,7 @@ import { ensureSyntaxTree } from "@codemirror/language";
 import { createBodyEditorState } from "./body-editor";
 import { liveMarks } from "./body-live-preview";
 import { EditorState } from "@codemirror/state";
-import { insertLink, parseWikiTarget, wikiLinkMarkdown } from "./body-wikilink";
+import { insertLink } from "./body-wikilink";
 
 function nodes(doc: string): string[] {
   const state = createBodyEditorState(doc);
@@ -52,30 +52,6 @@ describe("links to entries", () => {
     expect(shown("See [[post/notes|the notes]].")).toBe("See the notes.");
     // Without words, the link shows what it names.
     expect(shown("See [[notes]].")).toBe("See notes.");
-  });
-
-  it("names what a link points at: a type and id, or an id alone", () => {
-    expect(parseWikiTarget("post/notes-from-the-rhizome")).toEqual({
-      type: "post",
-      id: "notes-from-the-rhizome",
-    });
-    expect(parseWikiTarget("notes-from-the-rhizome")).toEqual({
-      id: "notes-from-the-rhizome",
-    });
-    // Obsidian's heading part and file extension are not part of the entry.
-    expect(parseWikiTarget("post/notes.md#Rules")).toEqual({
-      type: "post",
-      id: "notes",
-    });
-  });
-
-  it("writes the one form, with words that cannot end it early", () => {
-    expect(
-      wikiLinkMarkdown({ type: "post", id: "notes", words: "The notes" }),
-    ).toBe("[[post/notes|The notes]]");
-    expect(
-      wikiLinkMarkdown({ type: "post", id: "notes", words: "A|B ]] C" }),
-    ).toBe("[[post/notes|A B C]]");
   });
 });
 

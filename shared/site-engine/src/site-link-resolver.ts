@@ -1,4 +1,5 @@
 import type { WikiLinkResolver } from "@brains/contracts";
+import { parseWikiTarget } from "@brains/utils/wiki-link";
 
 /** The fields of a route that say which entry's page it is. */
 interface EntryRoute {
@@ -38,9 +39,9 @@ export function createSiteLinkResolver(
     byId.set(id, [...(byId.get(id) ?? []), key]);
   }
   return (target) => {
-    const path = (target.split("#")[0] ?? "").trim().replace(/\.md$/i, "");
-    if (path.includes("/")) return links[path];
-    const keys = byId.get(path) ?? [];
+    const { type, id } = parseWikiTarget(target);
+    if (type) return links[`${type}/${id}`];
+    const keys = byId.get(id) ?? [];
     const only = keys.length === 1 ? keys[0] : undefined;
     return only === undefined ? undefined : links[only];
   };

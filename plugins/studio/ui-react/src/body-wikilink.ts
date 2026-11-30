@@ -1,6 +1,7 @@
 import type { EditorState, TransactionSpec } from "@codemirror/state";
 import { styleTags, tags } from "@lezer/highlight";
 import type { InlineContext, MarkdownConfig } from "@lezer/markdown";
+import { wikiLinkMarkdown } from "@brains/utils/wiki-link";
 
 /**
  * Links to entries have one form: `[[type/id|words]]`. The vault mirrors the
@@ -53,31 +54,6 @@ export const WikiLink: MarkdownConfig = {
 
 /** Sent from the writing when a link to an entry is followed (⌘-click). */
 export const OPEN_WIKI_LINK_EVENT = "studio:open-wiki-link";
-
-/** What a link names: an entry's type and id, or, typed short, its id. */
-export function parseWikiTarget(target: string): {
-  type?: string;
-  id: string;
-} {
-  const path = target.split("#")[0]?.trim().replace(/\.md$/i, "") ?? "";
-  const slash = path.lastIndexOf("/");
-  return slash > 0
-    ? { type: path.slice(0, slash), id: path.slice(slash + 1) }
-    : { id: path };
-}
-
-/** The one form a link to an entry is written in. */
-export function wikiLinkMarkdown(entry: {
-  type: string;
-  id: string;
-  words: string;
-}): string {
-  const words = entry.words
-    .replace(/\||\]\]|\[\[/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  return `[[${entry.type}/${entry.id}|${words}]]`;
-}
 
 /** What a link is made to: an entry, or a web address. */
 export type LinkChoice =

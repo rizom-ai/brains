@@ -5,6 +5,7 @@ import { createEntityReadTools } from "./entity-read-tools";
 import { createAnalyticsTools } from "./analytics-tools";
 import { createJobTools } from "./job-tools";
 import { createStatusTools } from "./status-tools";
+import { createConvertLinksTool } from "./convert-links-tool";
 
 export function createSystemTools(services: SystemServices): Tool[] {
   return [
@@ -13,5 +14,6 @@ export function createSystemTools(services: SystemServices): Tool[] {
     ...createStatusTools(services),
     ...createEntityMutationTools(services),
     ...createAnalyticsTools(services),
+    createConvertLinksTool(services),
   ];
 }
