@@ -20,10 +20,12 @@ Three structural changes:
 1. **The product is the brain.** Everything starts with one professional's
    knowledge, switched on. Teams and the network grow from there — you → team →
    network, each layer making the others smarter.
-2. **One practice, three faces.** Rizom is one thing seen from three sides:
-   the tools (open-source platform, `/brain`), the service (workshops and
-   consulting, `/work`), and the source (the non-profit foundation that holds
-   the IP and stewards the methodology, `/foundation`). One brain, one site.
+2. **One practice, three faces, three sites.** Rizom is one thing seen from
+   three sides, each on its own site: the tools (the open-source platform and
+   its documentation, `rizom.ai`), the service (Rizom B.V.'s hub and team
+   Brains, `rizom.work`), and the source (the non-profit foundation that holds
+   the IP and stewards the methodology, `rizom.foundation`). One brain per
+   site, so each site speaks for one party.
 3. **The expressed metaphor is light.** The rhizome remains our name and our
    root system — the underground network. What people _see_ is what grows from
    it: lights in the dark. One light, then constellations, then a living map.
@@ -109,15 +111,18 @@ finished.
 
 ### One practice, three faces
 
-- **The tools** (`/brain`) — open-source AI agents built from your own
-  knowledge. The platform, the code, the self-hosted product.
-- **The service** (`/work`) — workshops and consulting that apply the
-  methodology in live engagements. One session, one map.
-- **The source** (`/foundation`) — the non-profit that holds the IP and
-  stewards the methodology independently. Essays and gatherings.
+- **The tools** (`rizom.ai`) — open-source AI agents built from your own
+  knowledge. The platform, the code, the self-hosted product and its
+  documentation.
+- **The service** (`rizom.work`) — Rizom B.V.'s hub and team Brains, applying
+  the methodology in live engagements. Every team Brain starts with the
+  Knowledge Audit.
+- **The source** (`rizom.foundation`) — the non-profit that holds the IP and
+  stewards the methodology independently. Common Sense, members' writing and
+  gatherings.
 
 The three faces are one practice. Copy for any face should be legible from the
-other two.
+other two, and each site links the other two.
 
 ---
 
@@ -172,7 +177,7 @@ publishes and represents them; from invisible expertise → a light on the map.
 
 Teams that lose what they know every time someone leaves; organizations that
 want expertise to be findable by substance. They arrive through the team
-bundle and the workshops (`/work`).
+bundle and the Knowledge Audit (`rizom.work`).
 
 ---
 
