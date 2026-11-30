@@ -189,12 +189,22 @@ describe("a quiz with a report", () => {
         recipient: "ada@example.com",
         subject: "Brand test",
         text: "## Diagnosis\n\nA curious brand.",
-        html: expect.stringMatching(
-          /^<!doctype html><html><body><h2[^>]*>Diagnosis<\/h2>\s*<p>A curious brand\.<\/p>\s*<\/body><\/html>$/,
-        ),
+        html: expect.any(String),
         sensitivity: "secret",
       },
     ]);
+    // In the brain's own frame: its name above the quiz, the report typeset,
+    // and the brain's name and site beneath, in no language of their own.
+    const html = mailed(f)[0]?.html ?? "";
+    expect(html).toStartWith('<!doctype html>\n<html lang="en">');
+    expect(html).toContain(">Test Owner</p>");
+    expect(html).toContain(">Brand test</h1>");
+    expect(html).toMatch(
+      /class="mail-markdown"[^>]*><h2[^>]*>Diagnosis<\/h2>\s*<p>A curious brand\.<\/p>/,
+    );
+    expect(html).toContain(
+      'Test Owner · <a href="https://brain.test" style="color:inherit;">brain.test</a></td></tr>',
+    );
     // A job that runs again, and the next maintenance, send nothing more.
     await work(f);
     await maintain(f);

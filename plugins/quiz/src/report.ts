@@ -14,6 +14,12 @@ import {
   internalFullScope,
   type ServiceRuntime,
 } from "@brains/sdk/internal/service-runtime";
+import {
+  mailHeaderRow,
+  mailMarkdownRow,
+  renderMailFrame,
+} from "@brains/utils/mail-frame";
+import { escapeHtml } from "@brains/utils/string-utils";
 import { z } from "@brains/utils/zod";
 import { markdownToHtml } from "@rizom/brain-ui/internal";
 import { quizResultAdapter } from "./entity/adapter";
@@ -77,6 +83,35 @@ Use only the results and answers given. Never invent a score, a result or an ans
 
 Write the report as markdown, in the language the quiz was taken in. Return only the required structured JSON.`,
   });
+
+/** The report in the brain's own mail frame: its name above the quiz's
+ * title, the report typeset, and beneath it the brain's name and site, in
+ * no language of their own. */
+function reportHtml(
+  taken: QuizResultFrontmatter,
+  body: string,
+  brainName: string,
+  siteUrl: string | undefined,
+): string {
+  const title = taken.quizTitle ?? taken.quiz;
+  return renderMailFrame({
+    lang: taken.language,
+    title,
+    markdown: true,
+    rows: [
+      mailHeaderRow({ eyebrow: brainName, heading: title }),
+      mailMarkdownRow(markdownToHtml(body)),
+    ],
+    footer: [
+      escapeHtml(brainName),
+      ...(siteUrl
+        ? [
+            `<a href="${escapeHtml(siteUrl)}" style="color:inherit;">${escapeHtml(new URL(siteUrl).host)}</a>`,
+          ]
+        : []),
+    ].join(" · "),
+  });
+}
 
 /** What the model is given of a result: what was asked, answered, scored
  * and shown, never who took it. */
@@ -217,7 +252,12 @@ export function quizReports(
       title: taken.quizTitle ?? taken.quiz,
       // The report as written, for a reader without HTML, and rendered.
       body,
-      html: `<!doctype html><html${taken.language ? ` lang="${taken.language}"` : ""}><body>${markdownToHtml(body)}</body></html>`,
+      html: reportHtml(
+        taken,
+        body,
+        runtime.identity.getProfile().name,
+        runtime.siteUrl,
+      ),
       sensitivity: "secret",
       idempotencyKey: `quiz-report:${id}`,
     });

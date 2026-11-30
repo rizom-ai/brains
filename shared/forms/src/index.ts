@@ -36,7 +36,7 @@ export type {
   FormDeliveryTarget,
   FormNotificationState,
 } from "./delivery";
-export { formAlertText } from "./alert";
+export { formAlertHtml, formAlertText } from "./alert";
 export type { FormAlertAnswer, FormAlertContent } from "./alert";
 export {
   RESERVED_FIELD_IDS,
