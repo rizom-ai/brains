@@ -836,6 +836,782 @@
         border-radius: 8px;
         display: block;
       }
+
+      /* ---------- Editor: live preview ---------- */
+      .ed {
+        --rail: 68px;
+      }
+      .ed .ebar {
+        height: 64px;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 0 20px 0 0;
+      }
+      .ed .ebrand {
+        width: var(--rail);
+        height: 64px;
+        display: grid;
+        place-items: center;
+        background: var(--bg-muted);
+        border-right: 1px solid var(--rule);
+        flex: none;
+      }
+      .ed .ecrumbs {
+        display: flex;
+        align-items: baseline;
+        gap: 6px;
+        font-size: 13px;
+        color: var(--ink-subtle);
+        white-space: nowrap;
+        min-width: 0;
+        padding-left: 8px;
+      }
+      .ed .ecrumbs b {
+        font:
+          560 19px Fraunces,
+          serif;
+        color: var(--ink);
+      }
+      .ed .ecaps {
+        margin-left: auto;
+        flex: 0 0 360px;
+        height: 42px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 0 6px 0 14px;
+        border-radius: 999px;
+        background: var(--bg-soft);
+        box-shadow:
+          var(--shadow),
+          inset 0 0 0 1px var(--rule);
+        color: var(--ink-subtle);
+        font-size: 14px;
+      }
+      .ed .ecaps .ask {
+        margin-left: auto;
+        background: var(--ink);
+        color: var(--bg);
+        border-radius: 999px;
+        padding: 6px 12px;
+        font-weight: 600;
+        font-size: 13px;
+      }
+      .ed .eshell {
+        display: grid;
+        grid-template-columns: var(--rail) minmax(0, 1fr) 320px;
+        min-height: 760px;
+      }
+      .ed .erail {
+        background: var(--bg-muted);
+        border-right: 1px solid var(--rule);
+        display: grid;
+        align-content: start;
+        justify-items: center;
+        gap: 14px;
+        padding-top: 18px;
+        color: var(--ink-subtle);
+      }
+      .ed .erail span {
+        width: 40px;
+        height: 36px;
+        display: grid;
+        place-items: center;
+        border-radius: 8px;
+      }
+      .ed .erail span.on {
+        background: var(--bg-soft);
+        box-shadow: inset 0 0 0 1px var(--rule);
+        color: var(--ink);
+      }
+      .ed .ewrite {
+        min-width: 0;
+        padding: 22px 48px 40px;
+      }
+      .ed .ehead {
+        display: flex;
+        align-items: flex-start;
+        gap: 16px;
+      }
+      .ed .ehead h1 {
+        font:
+          560 40px/1.1 Fraunces,
+          serif;
+        font-variation-settings: "SOFT" 50;
+        margin: 0;
+        letter-spacing: -0.01em;
+      }
+      .ed .emeta {
+        font-size: 13px;
+        color: var(--ink-subtle);
+        margin-top: 8px;
+        display: flex;
+        gap: 10px;
+        align-items: center;
+      }
+      .ed .chip {
+        font: 600 11px "IBM Plex Sans";
+        padding: 2px 8px;
+        border-radius: 999px;
+        border: 1px solid var(--accent);
+        color: var(--accent);
+      }
+      .ed .saved {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .ed .saved::before {
+        content: "";
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--ok);
+      }
+      .ed .eacts {
+        margin-left: auto;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      .ed .btn {
+        height: 36px;
+        padding: 0 14px;
+        border-radius: 9px;
+        border: 1px solid var(--rule);
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font: 600 13px "IBM Plex Sans";
+        color: var(--ink);
+        background: var(--bg-soft);
+      }
+      .ed .btn.primary {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #faf4e6;
+      }
+      .dark.ed .btn.primary {
+        color: #0a0819;
+      }
+      .ed .fbar {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        margin: 22px 0 18px;
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        padding: 5px;
+        border-radius: 12px;
+        background: var(--bg-soft);
+        box-shadow: inset 0 0 0 1px var(--rule);
+      }
+      .ed .fbar .t {
+        height: 34px;
+        min-width: 34px;
+        display: grid;
+        place-items: center;
+        border-radius: 8px;
+        color: var(--ink-muted);
+        font: 600 14px "IBM Plex Sans";
+        padding: 0 8px;
+      }
+      .ed .fbar .t.on {
+        background: var(--bg);
+        color: var(--ink);
+        box-shadow: inset 0 0 0 1px var(--rule);
+      }
+      .ed .fbar .t.style {
+        gap: 6px;
+        display: flex;
+        align-items: center;
+        font-weight: 500;
+      }
+      .ed .fbar .sep {
+        width: 1px;
+        height: 22px;
+        background: var(--rule);
+        margin: 0 6px;
+      }
+      .ed .fbar .end {
+        margin-left: auto;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 12px;
+        color: var(--ink-subtle);
+      }
+      .ed .fbar .md {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 30px;
+        padding: 0 10px;
+        border-radius: 8px;
+        border: 1px solid var(--rule);
+        color: var(--ink-muted);
+        font:
+          500 12px "JetBrains Mono",
+          monospace;
+      }
+      .ed .doc {
+        max-width: 680px;
+        font:
+          400 17px/1.7 "IBM Plex Sans",
+          sans-serif;
+        color: var(--ink);
+        position: relative;
+      }
+      .ed .doc h2 {
+        font:
+          560 26px/1.25 Fraunces,
+          serif;
+        margin: 26px 0 8px;
+      }
+      .ed .doc p {
+        margin: 0 0 14px;
+      }
+      .ed .doc .active {
+        background: color-mix(in srgb, var(--accent) 6%, transparent);
+        border-radius: 6px;
+        margin: 0 -10px 14px;
+        padding: 2px 10px;
+      }
+      .ed .mk {
+        color: var(--ink-subtle);
+        opacity: 0.7;
+        font-family: "JetBrains Mono", monospace;
+        font-size: 14px;
+      }
+      .ed .caret {
+        display: inline-block;
+        width: 2px;
+        height: 1.15em;
+        background: var(--accent);
+        vertical-align: -3px;
+        margin-left: 1px;
+      }
+      .ed .doc a,
+      .ed .lnk {
+        color: var(--accent);
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        text-decoration-thickness: 1px;
+      }
+      .ed .doc ul {
+        margin: 0 0 14px;
+        padding-left: 22px;
+      }
+      .ed .check {
+        display: flex;
+        gap: 10px;
+        align-items: baseline;
+      }
+      .ed .box {
+        width: 16px;
+        height: 16px;
+        border-radius: 4px;
+        border: 1.5px solid var(--ink-subtle);
+        display: inline-grid;
+        place-items: center;
+        font-size: 11px;
+        flex: none;
+        transform: translateY(2px);
+      }
+      .ed .box.done {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #faf4e6;
+      }
+      .ed .done-text {
+        color: var(--ink-subtle);
+        text-decoration: line-through;
+      }
+      .ed figure {
+        margin: 8px 0 18px;
+      }
+      .ed .img {
+        height: 220px;
+        border-radius: 10px;
+        background:
+          radial-gradient(circle at 30% 40%, #6f9c84 0, transparent 45%),
+          radial-gradient(circle at 70% 60%, #c9824a 0, transparent 40%),
+          linear-gradient(135deg, #2c4a3e, #18132a);
+      }
+      .ed figcaption {
+        font-size: 13px;
+        color: var(--ink-subtle);
+        margin-top: 8px;
+      }
+      .ed .slash {
+        position: absolute;
+        left: 0;
+        width: 300px;
+        border-radius: 12px;
+        background: var(--bg-soft);
+        box-shadow:
+          var(--shadow),
+          inset 0 0 0 1px var(--rule);
+        padding: 6px;
+        font-size: 14px;
+        z-index: 3;
+      }
+      .ed .slash .g {
+        font:
+          600 11px "JetBrains Mono",
+          monospace;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--ink-subtle);
+        padding: 8px 10px 4px;
+      }
+      .ed .slash div.i {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 36px;
+        padding: 0 10px;
+        border-radius: 8px;
+      }
+      .ed .slash div.i.hl {
+        background: var(--bg-muted);
+      }
+      .ed .slash div.i .ic {
+        width: 26px;
+        height: 26px;
+        border-radius: 6px;
+        display: grid;
+        place-items: center;
+        box-shadow: inset 0 0 0 1px var(--rule);
+        font: 600 12px "IBM Plex Sans";
+        color: var(--ink-muted);
+      }
+      .ed .slash div.i .k {
+        margin-left: auto;
+        font:
+          12px "JetBrains Mono",
+          monospace;
+        color: var(--ink-subtle);
+      }
+      .ed .pop {
+        position: absolute;
+        border-radius: 12px;
+        background: var(--bg-soft);
+        box-shadow:
+          var(--shadow),
+          inset 0 0 0 1px var(--rule);
+        z-index: 3;
+      }
+      .ed .mini {
+        display: flex;
+        gap: 2px;
+        padding: 4px;
+      }
+      .ed .mini .t {
+        height: 30px;
+        min-width: 30px;
+        display: grid;
+        place-items: center;
+        border-radius: 7px;
+        font: 600 13px "IBM Plex Sans";
+        color: var(--ink-muted);
+        padding: 0 7px;
+      }
+      .ed .mini .t.on {
+        background: var(--bg);
+        color: var(--ink);
+        box-shadow: inset 0 0 0 1px var(--rule);
+      }
+      .ed .sel {
+        background: color-mix(in srgb, var(--secondary) 28%, transparent);
+        border-radius: 3px;
+      }
+      .ed .linkpop {
+        width: 340px;
+        padding: 8px;
+        font-size: 14px;
+      }
+      .ed .linkpop .in {
+        height: 38px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 10px;
+        border-radius: 9px;
+        background: var(--bg);
+        box-shadow: inset 0 0 0 1px var(--accent);
+      }
+      .ed .linkpop .r {
+        display: flex;
+        flex-direction: column;
+        padding: 8px 10px;
+        border-radius: 8px;
+      }
+      .ed .linkpop .r.hl {
+        background: var(--bg-muted);
+      }
+      .ed .linkpop .r small {
+        color: var(--ink-subtle);
+        font-size: 12px;
+      }
+      .ed .details {
+        border-left: 1px solid var(--rule);
+        background: var(--bg-muted);
+        padding: 20px 22px;
+        font-size: 14px;
+      }
+      .ed .details h3 {
+        font:
+          560 18px Fraunces,
+          serif;
+        margin: 0 0 16px;
+        color: var(--ink);
+        text-transform: none;
+        letter-spacing: 0;
+      }
+      .ed .fld {
+        margin-bottom: 18px;
+      }
+      .ed .fld label {
+        display: block;
+        font: 600 13px "IBM Plex Sans";
+        color: var(--ink);
+        margin-bottom: 6px;
+      }
+      .ed .fld .hint {
+        font-size: 12px;
+        color: var(--ink-subtle);
+        margin-top: 6px;
+      }
+      .ed .inp {
+        min-height: 40px;
+        border-radius: 9px;
+        background: var(--bg-soft);
+        box-shadow: inset 0 0 0 1px var(--rule);
+        padding: 9px 12px;
+        color: var(--ink);
+      }
+      .ed .inp.ta {
+        min-height: 74px;
+        color: var(--ink-subtle);
+      }
+      .ed .inp .pre {
+        color: var(--ink-subtle);
+      }
+      .ed .tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .ed .tag {
+        height: 30px;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 0 10px;
+        border-radius: 999px;
+        background: var(--bg-soft);
+        box-shadow: inset 0 0 0 1px var(--rule);
+        font-size: 13px;
+      }
+      .ed .tag.add {
+        color: var(--ink-subtle);
+        box-shadow: inset 0 0 0 1px var(--rule);
+        background: none;
+        border: 1px dashed var(--rule);
+      }
+      .ed .cover {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+      }
+      .ed .cover .th {
+        width: 72px;
+        height: 48px;
+        border-radius: 8px;
+        background: linear-gradient(135deg, #2c4a3e, #6f9c84);
+      }
+      .ed .toggle {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .ed .sw {
+        width: 40px;
+        height: 24px;
+        border-radius: 999px;
+        background: var(--rule);
+        position: relative;
+        flex: none;
+      }
+      .ed .sw::after {
+        content: "";
+        position: absolute;
+        top: 3px;
+        left: 3px;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: var(--bg-soft);
+      }
+      .ed .linkbtn {
+        color: var(--accent);
+        font-weight: 600;
+        font-size: 13px;
+      }
+      /* Phone */
+      .frame.phone.edp {
+        min-height: 844px;
+      }
+      .ed .eshell {
+        flex: 1;
+      }
+      .ed .ic svg.i,
+      .edp .ic svg.i {
+        width: 16px;
+        height: 16px;
+        min-width: 16px;
+        display: block;
+      }
+      .edp {
+        width: 390px;
+        min-height: 844px;
+        position: relative;
+        overflow: hidden;
+      }
+      .edp .r1 {
+        height: 56px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 0 8px 0 4px;
+      }
+      .edp .bk {
+        color: var(--accent);
+        width: 40px;
+        height: 44px;
+        display: grid;
+        place-items: center;
+      }
+      .edp .tt {
+        flex: 1;
+        font:
+          560 18px Fraunces,
+          serif;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .edp .r2 {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        padding: 0 12px 10px 16px;
+        border-bottom: 1px solid var(--rule);
+      }
+      .edp .cap {
+        flex: 1;
+        height: 42px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 6px 0 14px;
+        border-radius: 999px;
+        background: var(--bg-soft);
+        box-shadow: inset 0 0 0 1px var(--rule);
+        color: var(--ink-subtle);
+        font-size: 14px;
+      }
+      .edp .cap .ask {
+        margin-left: auto;
+        background: var(--ink);
+        color: var(--bg);
+        border-radius: 999px;
+        padding: 6px 12px;
+        font-weight: 600;
+        font-size: 13px;
+      }
+      .edp .body {
+        padding: 16px 16px 0;
+      }
+      .edp h1 {
+        font:
+          560 30px/1.15 Fraunces,
+          serif;
+        margin: 0 0 6px;
+      }
+      .edp .doc {
+        font-size: 16px;
+        max-width: none;
+      }
+      .edp .kbdarea {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+      }
+      .edp .ptools {
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        padding: 6px 8px;
+        background: var(--bg-soft);
+        border-top: 1px solid var(--rule);
+      }
+      .edp .ptools .t {
+        height: 40px;
+        min-width: 40px;
+        display: grid;
+        place-items: center;
+        border-radius: 9px;
+        font: 600 15px "IBM Plex Sans";
+        color: var(--ink-muted);
+      }
+      .edp .ptools .t.on {
+        background: var(--bg);
+        color: var(--ink);
+        box-shadow: inset 0 0 0 1px var(--rule);
+      }
+      .edp .ptools .done {
+        margin-left: auto;
+        color: var(--accent);
+        font-weight: 600;
+        font-size: 15px;
+        padding: 0 8px;
+      }
+      .edp .keys {
+        height: 250px;
+        background: #cfd3d9;
+        display: grid;
+        grid-template-rows: repeat(4, 1fr);
+        gap: 8px;
+        padding: 10px 6px;
+      }
+      .dark .edp .keys,
+      .edp.dark .keys {
+        background: #2b2b30;
+      }
+      .edp .keys div {
+        border-radius: 6px;
+        background: repeating-linear-gradient(
+          90deg,
+          rgb(255 255 255 / 0.85) 0 32px,
+          transparent 32px 37px
+        );
+      }
+      .edp.dark .keys div {
+        background: repeating-linear-gradient(
+          90deg,
+          rgb(255 255 255 / 0.16) 0 32px,
+          transparent 32px 37px
+        );
+      }
+      .edp .sheet2 {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        border-radius: 18px 18px 0 0;
+        background: var(--bg-soft);
+        box-shadow: var(--shadow);
+        padding: 8px 12px 28px;
+        z-index: 4;
+      }
+      .edp .sheet2 .grab {
+        width: 40px;
+        height: 4px;
+        border-radius: 4px;
+        background: var(--rule);
+        margin: 4px auto 12px;
+      }
+      .edp .sheet2 h4 {
+        font:
+          560 18px Fraunces,
+          serif;
+        margin: 0 4px 10px;
+      }
+      .edp .sheet2 div.i {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-height: 52px;
+        padding: 0 8px;
+        border-radius: 10px;
+        font-size: 15px;
+      }
+      .edp .sheet2 div.i.hl {
+        background: var(--bg-muted);
+      }
+      .edp .sheet2 div.i .ic {
+        width: 34px;
+        height: 34px;
+        border-radius: 9px;
+        display: grid;
+        place-items: center;
+        box-shadow: inset 0 0 0 1px var(--rule);
+        color: var(--ink-muted);
+      }
+      .edp .sheet2 .thumbs {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 6px;
+        margin: 6px 4px 10px;
+      }
+      .edp .sheet2 .thumbs span {
+        height: 70px;
+        border-radius: 8px;
+        background: linear-gradient(135deg, #2c4a3e, #6f9c84);
+      }
+      .edp .sheet2 .thumbs span:nth-child(2) {
+        background: linear-gradient(135deg, #4b2a63, #c9824a);
+      }
+      .edp .sheet2 .thumbs span:nth-child(3) {
+        background: linear-gradient(135deg, #18132a, #8c82c8);
+      }
+      .edp .sheet2 .thumbs span:nth-child(4) {
+        background: linear-gradient(135deg, #b8410c, #e3d9bf);
+      }
+      .edp .scrim {
+        position: absolute;
+        inset: 0;
+        background: rgb(10 8 25 / 0.35);
+        z-index: 3;
+      }
+      /* Same file, two views */
+      .twin {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0;
+      }
+      .twin > div {
+        padding: 22px 26px;
+      }
+      .twin .src {
+        font:
+          13.5px/1.75 "JetBrains Mono",
+          monospace;
+        white-space: pre-wrap;
+        background: var(--bg-deep);
+        color: var(--ink-muted);
+        border-right: 1px solid var(--rule);
+      }
+      .twin .src em {
+        font-style: normal;
+        color: var(--accent);
+      }
+      .twin .lbl {
+        font:
+          600 11px "JetBrains Mono",
+          monospace;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--ink-subtle);
+        margin-bottom: 12px;
+        display: block;
+      }
     </style>
   </head>
   <body>
@@ -1219,6 +1995,518 @@
             data-t="A-phone"
             data-sheet="1"
           ></div>
+        </div>
+      </div>
+
+      <!-- ================= Editor ================= -->
+      <h2 style="margin-top: 96px">The editor: writing with live preview</h2>
+      <p class="lede">
+        The editor opens on the writing, not on Markdown. Formatting shows as it
+        will read: a heading is a heading and bold is bold. Only on the line you
+        are typing in do the marks (<code>**</code>, <code>#</code>,
+        <code>[ ]</code>) show, faintly, so you can always see and change them.
+        The file stays exactly what you typed.
+      </p>
+      <h3>What this fixes</h3>
+      <ul class="why">
+        <li>
+          It opens on the writing. Markdown stays one click away for those who
+          want it ("Markdown" in the bar).
+        </li>
+        <li>
+          A formatting bar, a <code>/</code> menu and the usual shortcuts (⌘B,
+          ⌘I). ⌘K with text selected adds a link; with nothing selected it opens
+          search, as everywhere in Studio.
+        </li>
+        <li>
+          Images by pasting, dropping or choosing; each becomes an image in your
+          Library, with its caption.
+        </li>
+        <li>
+          Links to your own entries by searching their titles, or to any web
+          address.
+        </li>
+        <li>
+          Details in plain words: a web address, a summary it can write for you,
+          topics, a cover image, and whether it is on the site.
+        </li>
+      </ul>
+
+      <h3>Desktop: the / menu, open where you type</h3>
+      <div class="scroll">
+        <div class="frame desk paper ed" style="min-height: 1010px">
+          <div class="ebar">
+            <span class="ebrand"><span class="mark">R</span></span>
+            <span class="ecrumbs"
+              >Library › Field notes › <b>Notes from the rhizome</b></span
+            >
+            <span class="ecaps"
+              ><svg class="i" viewBox="0 0 24 24">
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-3.5-3.5" /></svg
+              >Search, open, or ask<span class="ask">Ask</span></span
+            >
+            <span class="avatar">M</span>
+          </div>
+          <div class="eshell">
+            <nav class="erail">
+              <span>⌂</span><span class="on">▤</span><span>⇪</span><span>◌</span
+              ><span>◐</span>
+            </nav>
+            <div class="ewrite">
+              <div class="ehead">
+                <div>
+                  <h1>Notes from the rhizome</h1>
+                  <div class="emeta">
+                    <span class="chip">Draft</span><span>Field note</span
+                    ><span class="saved">Saved just now</span>
+                  </div>
+                </div>
+                <div class="eacts">
+                  <span class="btn">Ask</span><span class="btn">Details</span
+                  ><span class="btn">•••</span>
+                </div>
+              </div>
+              <div class="fbar">
+                <span class="t style">Text ▾</span><span class="sep"></span>
+                <span class="t"><b>B</b></span
+                ><span class="t"><i>I</i></span
+                ><span class="t"><s>S</s></span
+                ><span class="t" style="font-family: &quot;JetBrains Mono&quot;"
+                  >&lt;/&gt;</span
+                ><span class="sep"></span>
+                <span class="t"
+                  ><svg class="i" viewBox="0 0 24 24">
+                    <path
+                      d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"
+                    />
+                    <path
+                      d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"
+                    /></svg></span
+                ><span class="t">•≡</span><span class="t">1≡</span
+                ><span class="t">☑</span><span class="t">❝</span
+                ><span class="sep"></span>
+                <span class="t"
+                  ><svg class="i" viewBox="0 0 24 24">
+                    <rect x="3" y="4" width="18" height="16" rx="2" />
+                    <circle cx="9" cy="10" r="2" />
+                    <path d="m21 16-5-5-9 9" /></svg></span
+                ><span class="t">—</span>
+                <span class="end"
+                  >151 words <span class="md">Markdown</span></span
+                >
+              </div>
+              <div class="doc">
+                <p>
+                  A good console should make dense systems feel calm. Its
+                  structure needs to remain legible while the viewport changes
+                  around it.
+                </p>
+                <h2>Responsive field rules</h2>
+                <p class="active">
+                  Keep shared wayfinding <span class="mk">**</span><b>stable</b
+                  ><span class="mk">**</span>, and let local tools adapt to the
+                  task.<span class="caret"></span>
+                </p>
+                <ul>
+                  <li>One gutter on every screen.</li>
+                  <li>Targets a finger's width.</li>
+                </ul>
+                <div class="check">
+                  <span class="box done">✓</span
+                  ><span class="done-text">Write the phone pass</span>
+                </div>
+                <div class="check" style="margin-bottom: 14px">
+                  <span class="box"></span
+                  ><span>Read it back on a phone, held in one hand</span>
+                </div>
+                <p>
+                  The <span class="lnk">release checklist</span> has the rest.
+                </p>
+                <p style="margin-bottom: 0">/<span class="caret"></span></p>
+                <div class="slash" style="top: calc(100% + 4px)">
+                  <div class="g">Text</div>
+                  <div class="i hl">
+                    <span class="ic">H</span>Heading<span class="k">##</span>
+                  </div>
+                  <div class="i">
+                    <span class="ic">•</span>Bulleted list<span class="k"
+                      >-</span
+                    >
+                  </div>
+                  <div class="i">
+                    <span class="ic">1.</span>Numbered list<span class="k"
+                      >1.</span
+                    >
+                  </div>
+                  <div class="i">
+                    <span class="ic">☑</span>Checklist<span class="k">[ ]</span>
+                  </div>
+                  <div class="i">
+                    <span class="ic">❝</span>Quote<span class="k">&gt;</span>
+                  </div>
+                  <div class="g">Insert</div>
+                  <div class="i">
+                    <span class="ic"
+                      ><svg class="i" viewBox="0 0 24 24">
+                        <rect x="3" y="4" width="18" height="16" rx="2" />
+                        <circle cx="9" cy="10" r="2" />
+                        <path d="m21 16-5-5-9 9" /></svg></span
+                    >Image…
+                  </div>
+                  <div class="i">
+                    <span class="ic">↗</span>Link to an entry…
+                  </div>
+                  <div class="i">
+                    <span class="ic">—</span>Divider<span class="k">---</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <aside class="details">
+              <h3>Details</h3>
+              <div class="fld">
+                <label>Web address</label>
+                <div class="inp">
+                  <span class="pre">rover.collective/notes/</span
+                  >notes-from-the-rhizome
+                </div>
+                <div class="hint">
+                  Changes the address once it is on the site.
+                </div>
+              </div>
+              <div class="fld">
+                <label>Summary</label>
+                <div class="inp ta">
+                  One or two lines that show in lists and when shared.
+                </div>
+                <div class="hint">
+                  <span class="linkbtn">Write one for me</span>
+                </div>
+              </div>
+              <div class="fld">
+                <label>Series</label>
+                <div class="inp">Trust &amp; Identity ▾</div>
+              </div>
+              <div class="fld">
+                <label>Topics</label>
+                <div class="tags">
+                  <span class="tag">console ×</span
+                  ><span class="tag">responsive ×</span
+                  ><span class="tag add">+ Add a topic</span>
+                </div>
+              </div>
+              <div class="fld">
+                <label>Cover image</label>
+                <div class="cover">
+                  <span class="th"></span
+                  ><span
+                    ><span class="linkbtn">Change</span> ·
+                    <span class="linkbtn">Remove</span></span
+                  >
+                </div>
+              </div>
+              <div class="fld toggle">
+                <span
+                  ><label style="margin: 0">On the site</label
+                  ><span class="hint" style="display: block"
+                    >Draft: only you and your team see it.</span
+                  ></span
+                ><span class="sw"></span>
+              </div>
+            </aside>
+          </div>
+        </div>
+      </div>
+
+      <h3>Desktop, dark: linking selected text to one of your entries</h3>
+      <div class="scroll">
+        <div class="frame desk dark ed" style="min-height: 860px">
+          <div class="ebar">
+            <span class="ebrand"><span class="mark">R</span></span>
+            <span class="ecrumbs"
+              >Library › Field notes › <b>Notes from the rhizome</b></span
+            >
+            <span class="ecaps"
+              ><svg class="i" viewBox="0 0 24 24">
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-3.5-3.5" /></svg
+              >Search, open, or ask<span class="ask">Ask</span></span
+            >
+            <span class="avatar">M</span>
+          </div>
+          <div
+            class="eshell"
+            style="
+              grid-template-columns: var(--rail) minmax(0, 1fr);
+              min-height: 796px;
+            "
+          >
+            <nav class="erail">
+              <span>⌂</span><span class="on">▤</span><span>⇪</span><span>◌</span
+              ><span>◐</span>
+            </nav>
+            <div class="ewrite">
+              <div class="ehead">
+                <div>
+                  <h1>Notes from the rhizome</h1>
+                  <div class="emeta">
+                    <span class="chip">Draft</span><span>Field note</span
+                    ><span class="saved">Saved just now</span>
+                  </div>
+                </div>
+                <div class="eacts">
+                  <span class="btn">Ask</span><span class="btn">Details</span
+                  ><span class="btn">•••</span>
+                </div>
+              </div>
+              <div class="fbar">
+                <span class="t style">Text ▾</span><span class="sep"></span>
+                <span class="t"><b>B</b></span
+                ><span class="t"><i>I</i></span
+                ><span class="t"><s>S</s></span
+                ><span class="t" style="font-family: &quot;JetBrains Mono&quot;"
+                  >&lt;/&gt;</span
+                ><span class="sep"></span>
+                <span class="t on"
+                  ><svg class="i" viewBox="0 0 24 24">
+                    <path
+                      d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"
+                    />
+                    <path
+                      d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"
+                    /></svg></span
+                ><span class="t">•≡</span><span class="t">1≡</span
+                ><span class="t">☑</span><span class="t">❝</span
+                ><span class="sep"></span>
+                <span class="t"
+                  ><svg class="i" viewBox="0 0 24 24">
+                    <rect x="3" y="4" width="18" height="16" rx="2" />
+                    <circle cx="9" cy="10" r="2" />
+                    <path d="m21 16-5-5-9 9" /></svg></span
+                ><span class="t">—</span>
+                <span class="end"
+                  >151 words <span class="md">Markdown</span></span
+                >
+              </div>
+              <div class="doc">
+                <figure style="margin-bottom: 64px">
+                  <div class="img"></div>
+                  <figcaption>
+                    Sensor wall at dusk, from the Eindhoven visit.
+                  </figcaption>
+                </figure>
+                <p style="position: relative">
+                  The <span class="sel">release checklist</span> has the rest,
+                  and the field notes from last week fill in the why.
+                  <span class="pop mini" style="left: 28px; top: -46px"
+                    ><span class="t"><b>B</b></span
+                    ><span class="t"><i>I</i></span
+                    ><span class="t on"
+                      ><svg class="i" viewBox="0 0 24 24">
+                        <path
+                          d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"
+                        />
+                        <path
+                          d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"
+                        /></svg></span
+                    ><span class="t">❝</span><span class="t">Ask</span></span
+                  >
+                  <span
+                    class="pop linkpop"
+                    style="left: 28px; top: 38px; display: block"
+                  >
+                    <span class="in"
+                      ><svg class="i" viewBox="0 0 24 24">
+                        <circle cx="11" cy="11" r="7" />
+                        <path d="m20 20-3.5-3.5" /></svg
+                      >release<span class="caret"></span
+                    ></span>
+                    <span class="r hl"
+                      >Release checklist<small
+                        >Documentation · edited 3 days ago</small
+                      ></span
+                    >
+                    <span class="r"
+                      >Alpha release log<small>Field note · Draft</small></span
+                    >
+                    <span
+                      class="r"
+                      style="
+                        flex-direction: row;
+                        gap: 8px;
+                        color: var(--ink-subtle);
+                      "
+                      >↗ Paste a web address</span
+                    >
+                  </span>
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <h3>
+        Phone: writing, with the tools above the keyboard; adding an image
+      </h3>
+      <div class="row">
+        <div class="frame phone paper edp ed">
+          <div class="r1">
+            <span class="bk"
+              ><svg class="i" viewBox="0 0 24 24">
+                <path d="m15 6-6 6 6 6" /></svg></span
+            ><span class="tt">Field notes</span
+            ><span
+              class="saved"
+              style="font-size: 12px; color: var(--ink-subtle)"
+              >Saved</span
+            ><span class="btn" style="height: 36px">•••</span>
+          </div>
+          <div class="r2">
+            <span class="cap"
+              ><svg class="i" viewBox="0 0 24 24">
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-3.5-3.5" /></svg
+              >Search, open, or ask<span class="ask">Ask</span></span
+            ><span
+              class="avatar"
+              style="width: 32px; height: 32px; font-size: 13px"
+              >M</span
+            >
+          </div>
+          <div class="body">
+            <h1>Notes from the rhizome</h1>
+            <div class="emeta" style="margin: 0 0 14px">
+              <span class="chip">Draft</span><span>Field note</span>
+            </div>
+            <div class="doc">
+              <h2 style="font-size: 22px; margin-top: 6px">
+                Responsive field rules
+              </h2>
+              <p class="active">
+                Keep shared wayfinding <span class="mk">**</span><b>stable</b
+                ><span class="mk">**</span><span class="caret"></span>
+              </p>
+              <ul>
+                <li>One gutter on every screen.</li>
+              </ul>
+            </div>
+          </div>
+          <div class="kbdarea">
+            <div class="ptools">
+              <span class="t">Aa</span><span class="t on"><b>B</b></span
+              ><span class="t"><i>I</i></span
+              ><span class="t"
+                ><svg class="i" viewBox="0 0 24 24">
+                  <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" />
+                  <path
+                    d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"
+                  /></svg></span
+              ><span class="t">•≡</span><span class="t">☑</span
+              ><span class="t"
+                ><svg class="i" viewBox="0 0 24 24">
+                  <rect x="3" y="4" width="18" height="16" rx="2" />
+                  <circle cx="9" cy="10" r="2" />
+                  <path d="m21 16-5-5-9 9" /></svg></span
+              ><span class="t">/</span><span class="done">Done</span>
+            </div>
+            <div class="keys">
+              <div></div>
+              <div></div>
+              <div></div>
+              <div></div>
+            </div>
+          </div>
+        </div>
+        <div class="frame phone dark edp ed">
+          <div class="r1">
+            <span class="bk"
+              ><svg class="i" viewBox="0 0 24 24">
+                <path d="m15 6-6 6 6 6" /></svg></span
+            ><span class="tt">Field notes</span
+            ><span
+              class="saved"
+              style="font-size: 12px; color: var(--ink-subtle)"
+              >Saved</span
+            ><span class="btn" style="height: 36px">•••</span>
+          </div>
+          <div class="r2">
+            <span class="cap"
+              ><svg class="i" viewBox="0 0 24 24">
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-3.5-3.5" /></svg
+              >Search, open, or ask<span class="ask">Ask</span></span
+            ><span
+              class="avatar"
+              style="width: 32px; height: 32px; font-size: 13px"
+              >M</span
+            >
+          </div>
+          <div class="body">
+            <h1>Notes from the rhizome</h1>
+            <div class="doc">
+              <p>
+                Keep shared wayfinding <b>stable</b>, and let local tools adapt.
+              </p>
+              <p><span class="caret"></span></p>
+            </div>
+          </div>
+          <div class="scrim"></div>
+          <div class="sheet2">
+            <div class="grab"></div>
+            <h4>Add an image</h4>
+            <div class="thumbs">
+              <span></span><span></span><span></span><span></span>
+            </div>
+            <div class="i hl">
+              <span class="ic"
+                ><svg class="i" viewBox="0 0 24 24">
+                  <rect x="3" y="4" width="18" height="16" rx="2" />
+                  <circle cx="9" cy="10" r="2" />
+                  <path d="m21 16-5-5-9 9" /></svg></span
+              >Choose from your images
+            </div>
+            <div class="i"><span class="ic">⇪</span>Upload from this phone</div>
+            <div class="i"><span class="ic">◉</span>Take a photo</div>
+          </div>
+        </div>
+      </div>
+
+      <h3>One file, two views: what is saved is exactly what was typed</h3>
+      <div class="frame desk paper ed twin">
+        <div class="src">
+          <span class="lbl">The file (Git, Obsidian, Neovim see this)</span>##
+          Responsive field rules Keep shared wayfinding
+          <em>**</em>stable<em>**</em>, and let local tools adapt to the task.
+
+          <em>-</em> One gutter on every screen. <em>-</em> Targets a finger's
+          width.
+
+          <em>- [x]</em> Write the phone pass <em>- [ ]</em> Read it back on a
+          phone, held in one hand The <em>[</em>release
+          checklist<em>](</em>/docs/release-checklist<em>)</em> has the rest.
+        </div>
+        <div class="doc" style="max-width: none">
+          <span class="lbl">The editor</span>
+          <h2 style="margin-top: 0">Responsive field rules</h2>
+          <p>
+            Keep shared wayfinding <b>stable</b>, and let local tools adapt to
+            the task.
+          </p>
+          <ul>
+            <li>One gutter on every screen.</li>
+            <li>Targets a finger's width.</li>
+          </ul>
+          <div class="check">
+            <span class="box done">✓</span
+            ><span class="done-text">Write the phone pass</span>
+          </div>
+          <div class="check" style="margin-bottom: 14px">
+            <span class="box"></span
+            ><span>Read it back on a phone, held in one hand</span>
+          </div>
+          <p>The <span class="lnk">release checklist</span> has the rest.</p>
         </div>
       </div>
     </main>

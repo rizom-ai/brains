@@ -21,7 +21,7 @@ Decisions:
 - Refine on a published entry: allowed with a warning, or refused?
 - Where the agent row leads: the agent card, or a connect page?
 
-## Phase 2: the top bar and the account menu (mockup)
+## Phase 2: the top bar and the account menu (mockup): shipped in #1133
 
 Besides the defects below, the bar gets a new visual design. The mockup draws three directions (A. Path, B. Instrument strip, C. Floating command) and one account menu. C. Floating command is chosen.
 
@@ -42,7 +42,32 @@ The phone header is now two lines, about 115px. The harness's phone budget, scro
 - The avatar is initials in mono at every width; the menu shows name and role only once opened.
 - The harness never captures the account menu open.
 
-## Phase 3: the account page (mockup)
+## Phase 3: the editor writes with live preview (mockup)
+
+The editor works only for people who write Markdown. It opens on the Markdown source. The Preview, which looks like the page, is read-only. Nothing helps with formatting: no toolbar, no ⌘B or ⌘K, no `/` menu. Nothing puts an image or a link in the text: paste and drop do nothing, and only the cover image has a picker. `body-editor.tsx` (Source, Split, Preview); `App.tsx` opens on `"source"`.
+
+Live preview, as Obsidian draws it, is chosen over rich text. Formatting renders as you type. The marks show faintly only on the line being edited, and the file stays byte for byte what was typed. A rich-text editor would rewrite the Markdown on save, against what Git sync, Obsidian and Neovim rely on. It builds on the CodeMirror editor Studio already has. The mockup is the editor section of `studio-ux-pass-mockups.html`.
+
+- The editor opens on the writing; "Markdown" in the bar shows the plain source.
+- A formatting bar, a `/` menu (heading, lists, checklist, quote, image, link to an entry, divider), and ⌘B and ⌘I. ⌘K with text selected adds a link; with nothing selected it opens search, as everywhere in Studio.
+- Selecting text offers a small bar: bold, italic, link, quote, Ask.
+- Images by paste, drop or the picker; each becomes an image entry, with its caption.
+- Links to entries by searching their titles, or to a web address.
+- On a phone the tools sit above the keyboard; adding an image is a sheet.
+- Details in plain words:
+  - Web address, with the site's address before it.
+  - Summary, with "Write one for me".
+  - Series and topics.
+  - The cover image as one group, saved with the entry.
+  - "On the site", saying what a draft means.
+
+  This takes the editor's items from phases 7 and 9.
+
+Decision:
+
+- Should drafts save as you type ("Saved just now", as drawn), or keep the Save button?
+
+## Phase 4: the account page (mockup)
 
 - At 1440 the page is a 480px form in a 1,136px column, under a rule that runs the full width.
 - "Your account" in the head, "Account" in the bar.
@@ -58,7 +83,7 @@ Decision:
 
 - Should linked identities be managed here (link, unlink), or stay read-only?
 
-## Phase 4: the dashboard tells the truth and can be read
+## Phase 5: the dashboard tells the truth and can be read
 
 No mockup.
 
@@ -69,7 +94,7 @@ No mockup.
 - On a phone the map pans can't be scrolled from the keyboard (`scrollable-region-focusable`). The agent-discovery widget focuses `<g>` nodes inside `role="img"`, and no text list of agents exists.
 - The harness runs axe only on `studio-*`, so the dashboard is never checked. `studio-chat-image-preview-a11y.json` has a fixed name, so every width overwrites the last.
 
-## Phase 5: the dashboard explains itself (mockup)
+## Phase 6: the dashboard explains itself (mockup)
 
 - On a tablet the knowledge map renders at about 0.48 scale, so territory labels are about 4px and the map is letterboxed. At 1440 they are about 9px.
 - Dense atlas labels run under the "→ Practice" coordinate. They are cut to identical prefixes, drift from their territory, and show "+ 12 smaller territories" when all tie.
@@ -83,7 +108,7 @@ Decision:
 
 - The plain words for the dashboard's map and network terms (the mockup proposes them).
 
-## Phase 6: plain words in Studio
+## Phase 7: plain words in Studio
 
 No mockup. One vocabulary, applied everywhere.
 
@@ -107,7 +132,7 @@ No mockup. One vocabulary, applied everywhere.
 - Schema `.describe()` text never reaches the form: `FieldDescriptor` has no description (`api.ts`, `plugins/studio/src/config.ts`).
 - Chat details says "No sources or attachments" under a linked context, while the thread holds an attachment.
 
-## Phase 7: open items and lists on a phone (mockup)
+## Phase 8: open items and lists on a phone (mockup)
 
 - An opened Inbox or Memory item keeps the list's stats, filters and pager above it; on Memory the item starts about 380px down.
 - The Inbox item loses the sender, time and priority its row showed. "Done" reads as a status.
@@ -121,7 +146,7 @@ No mockup. One vocabulary, applied everywhere.
 - Chat's "↗" in the bar never names the entry it opens.
 - Traffic's publish marker is explained only in an SVG `<title>`, and is near invisible in dark.
 
-## Phase 8: tablet and desktop layout (mockup)
+## Phase 9: tablet and desktop layout (mockup)
 
 - Library's filter panel covers the one result it filtered to; Chat's covers the open conversation's title.
 - The conflict card floats over Properties and can't be minimized. "Use latest version" and "Keep mine" sit one dialog deeper.
@@ -135,9 +160,9 @@ No mockup. One vocabulary, applied everywhere.
 - Compact's on state looks like a focus ring.
 - Entry Details nests the cover image's own Title, Alt text and "Save image details" among the entry's fields.
 
-## Phase 9: what's left
+## Phase 10: what's left
 
-After phase 8, a new capture of every screen and a check against this plan. Whatever is left is fixed here, and then this plan is removed.
+After phase 9, a new capture of every screen and a check against this plan. Whatever is left is fixed here, and then this plan is removed.
 
 ## Deliberate, not findings
 
