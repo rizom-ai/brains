@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.835
+
+### Patch Changes
+
+- [#1150](https://github.com/rizom-ai/brains/pull/1150) [`4d159ff`](https://github.com/rizom-ai/brains/commit/4d159ffd22aee2c5baa539b8d11f347d00a763df) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The web and worker roles collect their garbage in full every 30 seconds. An import burst's garbage no longer stays resident: in the import-burst soak, memory growth drops from ~300 MB to ~200 MB, for a ~30 ms pause every 30 seconds.
+
 ## 0.2.0-alpha.834
 
 ### Patch Changes

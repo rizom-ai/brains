@@ -1,5 +1,14 @@
 # @brains/templates
 
+## 0.2.0-alpha.835
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/content-formatters@0.2.0-alpha.835
+  - @brains/contracts@0.2.0-alpha.835
+  - @brains/utils@0.2.0-alpha.835
+
 ## 0.2.0-alpha.834
 
 ### Patch Changes

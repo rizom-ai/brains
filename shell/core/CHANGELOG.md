@@ -1,5 +1,23 @@
 # @brains/core
 
+## 0.2.0-alpha.835
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.835
+  - @brains/contracts@0.2.0-alpha.835
+  - @brains/image@0.2.0-alpha.835
+  - @brains/operation-context@0.2.0-alpha.835
+  - @brains/site-composition@0.2.0-alpha.835
+  - @brains/utils@0.2.0-alpha.835
+  - @brains/http-host@0.2.0-alpha.835
+  - @brains/plugins@0.2.0-alpha.835
+  - @brains/recurring-checks@0.2.0-alpha.835
+  - @brains/runtime-state@0.2.0-alpha.835
+  - @brains/scheduler@0.2.0-alpha.835
+  - @brains/templates@0.2.0-alpha.835
+
 ## 0.2.0-alpha.834
 
 ### Patch Changes
