@@ -4,19 +4,24 @@ Last updated: 2026-11-25
 
 ## Status
 
-**rizom.foundation and rizom.work are live (2026-11-28/29); rizom.ai links them.** Merged:
+**All three sites are live; rizom.ai is the platform and carries the docs (2026-11-30).** Merged:
 
 - the story pages fit a phone and the reading thread stays out of the footer on `rizom.ai` ([#1038](https://github.com/rizom-ai/brains/pull/1038));
 - `@rizom/site-rizom-ai` exports the story page, the drawing builder and the shared chrome ([#1039](https://github.com/rizom-ai/brains/pull/1039));
 - `@rizom/site-rizom-foundation`, checked on a running app against the mockups ([#1040](https://github.com/rizom-ai/brains/pull/1040)), with the Foundation's drawing redrawn as the commons and the B.V. left out of its home ([#1045](https://github.com/rizom-ai/brains/pull/1045)); on npm as `0.2.0-alpha.238`;
 - `rizom.ai` can carry the documentation at `/docs`, `/docs/<slug>` and `/guides/<slug>` once its brain has the `docs` and `guides` plugins ([#1042](https://github.com/rizom-ai/brains/pull/1042));
-- `@rizom/site-rizom-work`, checked the same way ([#1041](https://github.com/rizom-ai/brains/pull/1041)); on npm as `0.2.0-alpha.236`;
+- `@rizom/site-rizom-work`, checked the same way ([#1041](https://github.com/rizom-ai/brains/pull/1041)), its team offer starting with the Knowledge Audit ([#1116](https://github.com/rizom-ai/brains/pull/1116)); on npm as `0.2.0-alpha.240`;
 - the hub site links `rizom.work` and `rizom.foundation` ([#1043](https://github.com/rizom-ai/brains/pull/1043));
-- `rizom.ai`'s bar and footer link `rizom.foundation` and `rizom.work`, its call to action is "Get started", and it has no `/foundation` or `/work` page of its own ([#1095](https://github.com/rizom-ai/brains/pull/1095), [#1103](https://github.com/rizom-ai/brains/pull/1103)); deployed as site `0.2.0-alpha.298` (rover-pilot #375).
+- `rizom.ai`'s bar and footer link `rizom.foundation` and `rizom.work`, its call to action is "Get started", and it has no `/foundation` or `/work` page of its own ([#1095](https://github.com/rizom-ai/brains/pull/1095), [#1103](https://github.com/rizom-ai/brains/pull/1103)); deployed as site `0.2.0-alpha.298` (rover-pilot #375);
+- `rizom.ai`'s homepage tells the Brain story beside a drawing that opens on the network at rest, `/brain` is gone, and `rizom.ai` takes the three-site strip and footer; its bar links Docs, Ask and GitHub ([#1146](https://github.com/rizom-ai/brains/pull/1146)); deployed as site `0.2.0-alpha.299` with the `docs` and `guides` plugins (rover-pilot #391);
+- a deploy rebuilds production even after a failed startup import ([#1130](https://github.com/rizom-ai/brains/pull/1130)) or one the previous container's worker ran ([#1149](https://github.com/rizom-ai/brains/pull/1149)); the fleet runs brain `0.2.0-alpha.834` (rover-pilot #394);
+- the Rizom Foundation holds the code and the marks, Rizom B.V. uses them under license: README, CONTRIBUTING, TRADEMARKS and rizom.ai's footer ([#1151](https://github.com/rizom-ai/brains/pull/1151)).
 
 Deployed: the `rizom-foundation` brain at `rizom.foundation` (rover-pilot #368) and the `rizom-work` brain at `rizom.work` (rover-pilot #372), with content in the private `rizom-ai/rizom-foundation-content` and `rizom-ai/rizom-work-content`. `rizom.ai/foundation*` and `rizom.ai/work*` redirect to the two sites at Cloudflare.
 
-Still to do, all of it needing decisions, accounts or a deploy: the ANBI page, the newsletter and the Foundation's ATProto account (Phase 1); the homepage copy in `rizom-content` that still offers "Book an audit" (Phase 2); `rizom.ai`'s new home, its bar and footer, the docs plugins on its brain, the docs sync and retiring docs.rizom.ai (Phase 3); and in `rizom-content`, the science sentence and the brand book's "one brain, one site".
+Phase 2 is done: the homepage's "Book an audit" buttons go to `rizom.work/#teams` (rizom-content `38c6c30`). Phase 3 is done but for the docs sync: the documentation is in `rizom-content` (`4072590`) and shows at `rizom.ai/docs` and `/guides`; `docs.rizom.ai/*` and `rizom.ai/brain` redirect at Cloudflare, `docs.rizom.ai` on a proxied placeholder record; the docs brain is offboarded and `doc-brain-content` archived (rover-pilot #393). The brand book says one brain per site (rizom-content `f3b1a88`). The science moved to `rizom.work`, so `rizom.ai`'s science sentence is gone with it. `/writing` stays, unlinked, as the mockup has it.
+
+Still to do: the ANBI page, the newsletter and the Foundation's ATProto account (Phase 1); the release's docs sync into `rizom-content` ([#1147](https://github.com/rizom-ai/brains/pull/1147), waiting on its token's access); deprecating `@rizom/site-docs` on npm; and the trademark policy at `rizom.ai/trademarks`, which `TRADEMARKS.md` names but no page serves.
 
 The static mockups are the visual and content contract for this plan:
 
@@ -83,7 +88,7 @@ Content, for Jan Hein and the board:
 - prices for hub Brains, member Brains, team Brains and the monthly fee (a B.V. decision; the Knowledge Audit is €5,000);
 - client references, with consent;
 - which team members appear on `rizom.work`, in which roles;
-- whether `rizom.ai` keeps a `/writing` index for product writing.
+- whether `rizom.ai` links its `/writing` index again (kept, unlinked, 2026-11-30).
 
 ## Members' writing on `rizom.foundation`
 
@@ -149,7 +154,7 @@ Neither the site builder nor `brains-ops` can redirect, so every row is a Cloudf
 - the docs brain's network node and A2A peer (`did:web:docs.rizom.ai`), and eval test cases citing `docs.rizom.ai/guides/*` (`packages/brain-cli/brain.eval.yaml`, `packages/brain-cli/test-cases/docs/`)
 - `packages/brain-cli/test-apps/docs-site/brain.yaml`, `docs/roadmap.md`, and the tests that name `docs.rizom.ai` in `packages/brains-ops`, `entities/agent-discovery` and `sites/rizom-ai`
 - [brand.md](../brand.md) ("one brain, one site"), `docs/architecture/package-structure.md`, `DESIGN.md`
-- `TRADEMARKS.md` says the marks are held by Rizom B.V. with the intention to transfer them to the Foundation, while Common Sense says the Foundation owns the name; the Foundation site should not claim more than is true on the day it launches
+- `TRADEMARKS.md` said the marks were held by Rizom B.V. with the intention to transfer them to the Foundation; it now says the Foundation holds them ([#1151](https://github.com/rizom-ai/brains/pull/1151))
 
 ## Validation
 
