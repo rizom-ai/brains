@@ -1,5 +1,11 @@
 # @rizom/theme-books
 
+## 0.2.0-alpha.2
+
+### Patch Changes
+
+- [#1153](https://github.com/rizom-ai/brains/pull/1153) [`06beb9b`](https://github.com/rizom-ai/brains/commit/06beb9bd2da006fa43570e70a89199cf6a3e827e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Headings in the books theme keep their thin strokes on screen. Bodoni Moda picks its optical size from the type size, and at headline sizes its display cut thinned the hairlines until they vanished. Headings now use a smaller optical size and a medium weight.
+
 ## 0.2.0-alpha.1
 
 ### Minor Changes
