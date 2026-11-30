@@ -73,7 +73,8 @@
     "./yield-to-event-loop": "./src/yield-to-event-loop.ts",
     "./seeded-random": "./src/seeded-random.ts",
     "./data-url": "./src/data-url.ts",
-    "./language-entry": "./src/language-entry.ts"
+    "./language-entry": "./src/language-entry.ts",
+    "./mail-frame": "./src/mail-frame.ts"
   },
   "private": true,
   "scripts": {

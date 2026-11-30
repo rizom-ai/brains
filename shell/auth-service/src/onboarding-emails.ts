@@ -1,3 +1,10 @@
+import {
+  MAIL_FONT,
+  MAIL_INK,
+  MAIL_MONO,
+  MAIL_MUTED,
+  renderMailFrame,
+} from "@brains/utils/mail-frame";
 import { escapeHtml } from "@brains/utils/string-utils";
 import { z } from "@brains/utils/zod";
 
@@ -308,11 +315,10 @@ function renderText(copy: EmailCopy): string {
     .concat("\n");
 }
 
-const FONT = "-apple-system,'Segoe UI',Helvetica,Arial,sans-serif";
-const MONO = "ui-monospace,SFMono-Regular,Menlo,Consolas,monospace";
-const INK = "#1d2126";
-const MUTED = "#5f6873";
-const FAINT = "#7a838d";
+const FONT = MAIL_FONT;
+const MONO = MAIL_MONO;
+const INK = MAIL_INK;
+const MUTED = MAIL_MUTED;
 
 function runHtml(run: Run): string {
   if (typeof run === "string") return escapeHtml(run);
@@ -363,25 +369,19 @@ function renderHtml(copy: EmailCopy): string {
     )
     .join("");
 
-  return `<!doctype html>
-<html lang="en">
-<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>${escapeHtml(copy.subject)}</title></head>
-<body style="margin:0;padding:0;background:#f6f7f8;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f6f7f8;"><tr><td align="center" style="padding:32px 16px;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid #e1e4e8;border-radius:8px;">
-<tr><td style="padding:32px 32px 8px;font-family:${FONT};color:${INK};">
+  return renderMailFrame({
+    title: copy.subject,
+    rows: [
+      `<tr><td style="padding:32px 32px 8px;font-family:${FONT};color:${INK};">
 <p style="margin:0 0 6px;font-size:13px;color:${MUTED};">${escapeHtml(copy.host)}</p>
 <h1 style="margin:0 0 16px;font-size:22px;line-height:1.3;font-weight:600;">${escapeHtml(copy.heading)}</h1>
 <p style="margin:0 0 24px;font-size:15px;line-height:1.6;">${copy.intro.map(runHtml).join("")}</p>
 ${copy.purpose ? `<p style="margin:-8px 0 24px;padding:10px 14px;border-left:3px solid ${INK};background:#f6f7f8;font-size:14px;line-height:1.5;color:${INK};">${escapeHtml(copy.purpose)}</p>` : ""}
 <table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="background:${INK};border-radius:6px;"><a href="${setupHref}" style="display:inline-block;padding:12px 22px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;">${escapeHtml(copy.buttonLabel)}</a></td></tr></table>
 ${notes}
-</td></tr>
-${copy.sections.map(sectionHtml).join("\n")}
-<tr><td style="padding:24px 32px 32px;font-family:${FONT};font-size:12px;line-height:1.5;color:${FAINT};">${footer}</td></tr>
-</table>
-</td></tr></table>
-</body>
-</html>
-`;
+</td></tr>`,
+      ...copy.sections.map(sectionHtml),
+    ],
+    footer,
+  });
 }

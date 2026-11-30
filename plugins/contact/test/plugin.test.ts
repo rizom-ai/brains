@@ -267,6 +267,8 @@ describe("contact runtime", () => {
           "Reply to this email to answer.",
           `Mark it done in your Inbox: ${inboxUrl}`,
         ].join("\n"),
+        // The same alert in the brain's mail frame.
+        html: expect.stringContaining(">New contact request</h1>"),
         sensitivity: "secret",
         idempotencyKey: expect.stringMatching(/^contact-notification:contact-/),
         replyTo: input.email,

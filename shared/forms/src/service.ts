@@ -30,7 +30,7 @@ import { getErrorMessage } from "@brains/utils/error";
 import { z } from "@brains/utils/zod";
 import { FormAdmission } from "./admission";
 import { formAdmissionPolicySchema } from "./admission-state";
-import { formAlertText } from "./alert";
+import { formAlertHtml, formAlertText } from "./alert";
 import { FORM_COPY, formCopyFor, type FormCopy } from "./copy";
 import {
   formDefinitionSchema,
@@ -596,13 +596,18 @@ export class FormService<E extends BaseEntity = BaseEntity> {
     if (!inbox) return { sent: false, failure: "no-inbox" };
     const alert = await records.alert(id, form);
     if (!alert) return { sent: false, failure: "no-record" };
+    const content = {
+      answers: alert.answers,
+      outcomes: alert.outcomes,
+      inboxUrl: inbox,
+      replyable: alert.replyTo !== undefined,
+    };
     const result = await runtime.messaging.request(notificationsSendContract, {
       title: form.notify.title,
-      body: formAlertText({
-        answers: alert.answers,
-        outcomes: alert.outcomes,
-        inboxUrl: inbox,
-        replyable: alert.replyTo !== undefined,
+      body: formAlertText(content),
+      html: formAlertHtml(content, {
+        brainName: runtime.identity.getProfile().name,
+        title: form.notify.title,
       }),
       sensitivity: "secret",
       idempotencyKey,
