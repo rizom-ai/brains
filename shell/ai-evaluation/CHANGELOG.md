@@ -1,5 +1,19 @@
 # @brains/ai-evaluation
 
+## 0.2.0-alpha.840
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/content-formatters@0.2.0-alpha.840
+  - @brains/contracts@0.2.0-alpha.840
+  - @brains/utils@0.2.0-alpha.840
+  - @brains/ai-service@0.2.0-alpha.840
+  - @brains/app@0.2.0-alpha.840
+  - @brains/mcp-service@0.2.0-alpha.840
+  - @brains/plugins@0.2.0-alpha.840
+  - @brains/templates@0.2.0-alpha.840
+
 ## 0.2.0-alpha.839
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @brains/ops
 
+## 0.2.0-alpha.840
+
+### Patch Changes
+
+- [#1158](https://github.com/rizom-ai/brains/pull/1158) [`83ae431`](https://github.com/rizom-ai/brains/commit/83ae431754874ae1ad4eee85f9f27698b4631925) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The mail settings are named for what they carry: `MAIL_TO`, `MAIL_API_KEY` and `MAIL_FROM` replace `SETUP_EMAIL_TO`, `SETUP_EMAIL_API_KEY` and `SETUP_EMAIL_FROM`. `brain init`, the deploy files and the fleet templates use the new names. Until 0.3.0 a brain reads each under either name, so an existing `.env` or `brain.yaml` keeps working, and a brain started with only a former name set says so once. A regenerated `.env.schema` asks for the new names.
+
 ## 0.2.0-alpha.839
 
 No changes in this release.
