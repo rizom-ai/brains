@@ -128,6 +128,16 @@ describe("the seminar pages' data source", () => {
     ]);
   });
 
+  it("carries the brain's own line about itself to the home page", async () => {
+    const page = await fetch(
+      { entityType: "seminar" },
+      seminarListPageSchema,
+      context,
+    );
+
+    expect(page.claim).toBe("Test profile for unit tests");
+  });
+
   it("gives one seminar with its turns, its closing and its neighbors", async () => {
     const page = await fetch(
       { entityType: "seminar", query: { id: "on-morality" } },

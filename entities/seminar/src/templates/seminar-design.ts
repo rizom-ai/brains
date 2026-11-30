@@ -105,3 +105,34 @@ export const seminarClasses = {
   quiet:
     "text-theme-muted no-underline border-b border-[var(--color-rule-strong)] hover:text-[var(--color-accent)]",
 } as const;
+
+/** A turn's text as plain words: its emphasis and links unmarked. */
+export function plainText(markdown: string): string {
+  return markdown
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/[*_`]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** An opening as the table shows it: its first sentence, in plain words. */
+export function openingLine(text: string): string {
+  return firstSentence(plainText(text));
+}
+
+const OWN_WORDS_LENGTH = 80;
+
+/**
+ * The first words of his own a speaker quotes: a phrase of three words or
+ * more, clipped at a word where it runs long. A single term in quote marks
+ * is not a quotation.
+ */
+export function ownWords(text: string): string | null {
+  const quoted = [...plainText(text).matchAll(/[“„"]([^“”„"]+)[”“"]/gu)]
+    .map((match) => (match[1] ?? "").trim())
+    .find((phrase) => phrase.split(/\s+/).length >= 3);
+  if (quoted === undefined) return null;
+  if (quoted.length <= OWN_WORDS_LENGTH) return quoted;
+  const clipped = quoted.slice(0, OWN_WORDS_LENGTH);
+  return `${clipped.slice(0, clipped.lastIndexOf(" ")).replace(/[,;:]$/, "")}…`;
+}

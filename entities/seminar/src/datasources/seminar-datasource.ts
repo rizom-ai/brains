@@ -100,10 +100,14 @@ export const seminarPageSchema: SeminarPageSchema = z.object({
 
 export type SeminarPage = z.output<typeof seminarPageSchema>;
 
-/** The list page: the seminars, newest first. */
+/** The list page: the seminars, newest first, under the brain's claim. */
 export const seminarListPageSchema: z.ZodObject<{
   seminars: z.ZodArray<SeminarPageSchema>;
-}> = z.object({ seminars: z.array(seminarPageSchema) });
+  claim: z.ZodNullable<z.ZodString>;
+}> = z.object({
+  seminars: z.array(seminarPageSchema),
+  claim: z.string().nullable(),
+});
 
 export type SeminarListPage = z.output<typeof seminarListPageSchema>;
 
@@ -201,6 +205,8 @@ export function seminarPageOf(
 export function seminarDataSource(
   seminar: SeminarDefinition,
   order: readonly string[] = [],
+  // What the brain says of itself in a line, for its home page.
+  claim: () => string | null = () => null,
 ): EntityDataSourceDefinition<SeminarDefinition, SeminarPage, SeminarListPage> {
   const seminarPage = (entity: EntityOf<SeminarDefinition>): SeminarPage =>
     seminarPageOf(entity.id, readSeminar(entity), order);
@@ -214,7 +220,10 @@ export function seminarDataSource(
     lookupField: "id",
     enableNavigation: true,
     transform: seminarPage,
-    list: (items): SeminarListPage => ({ seminars: [...items] }),
+    list: (items): SeminarListPage => ({
+      seminars: [...items],
+      claim: claim(),
+    }),
     detail: ({ item, navigation }): SeminarDetailPage => ({
       seminar: item,
       prevSeminar: navigation?.prev ?? null,
