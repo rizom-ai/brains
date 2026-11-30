@@ -1,5 +1,20 @@
 # @brains/document-plugin
 
+## 0.2.0-alpha.832
+
+### Minor Changes
+
+- [#1141](https://github.com/rizom-ai/brains/pull/1141) [`6d12a5d`](https://github.com/rizom-ai/brains/commit/6d12a5d3938c48f47957e2f85ab8c4209e20c973) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A public book's EPUB is kept as a document. The book makes it when the book or one of its sections changes, over one document per book, and the site build carries the kept file instead of rendering one; a book whose EPUB is not kept yet offers no download until the build after it is. An attachment provider may name what its output depends on (`key`), a document attachment may be an EPUB, and a media provider can read a container's members as stored. A brain composed with `book` needs `document` beside it.
+
+### Patch Changes
+
+- Updated dependencies [[`6d12a5d`](https://github.com/rizom-ai/brains/commit/6d12a5d3938c48f47957e2f85ab8c4209e20c973)]:
+  - @brains/contracts@0.2.0-alpha.832
+  - @brains/sdk@0.2.0-alpha.832
+  - @brains/document@0.2.0-alpha.832
+  - @brains/media-renderer@0.2.0-alpha.832
+  - @brains/utils@0.2.0-alpha.832
+
 ## 0.2.0-alpha.831
 
 ### Patch Changes

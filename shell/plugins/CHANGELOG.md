@@ -1,5 +1,31 @@
 # @brains/plugins
 
+## 0.2.0-alpha.832
+
+### Minor Changes
+
+- [#1141](https://github.com/rizom-ai/brains/pull/1141) [`6d12a5d`](https://github.com/rizom-ai/brains/commit/6d12a5d3938c48f47957e2f85ab8c4209e20c973) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A public book's EPUB is kept as a document. The book makes it when the book or one of its sections changes, over one document per book, and the site build carries the kept file instead of rendering one; a book whose EPUB is not kept yet offers no download until the build after it is. An attachment provider may name what its output depends on (`key`), a document attachment may be an EPUB, and a media provider can read a container's members as stored. A brain composed with `book` needs `document` beside it.
+
+### Patch Changes
+
+- Updated dependencies [[`6d12a5d`](https://github.com/rizom-ai/brains/commit/6d12a5d3938c48f47957e2f85ab8c4209e20c973)]:
+  - @brains/contracts@0.2.0-alpha.832
+  - @brains/atproto-contracts@0.2.0-alpha.832
+  - @brains/content-formatters@0.2.0-alpha.832
+  - @brains/site-composition@0.2.0-alpha.832
+  - @brains/ai-service@0.2.0-alpha.832
+  - @brains/content-service@0.2.0-alpha.832
+  - @brains/conversation-service@0.2.0-alpha.832
+  - @brains/entity-service@0.2.0-alpha.832
+  - @brains/identity-service@0.2.0-alpha.832
+  - @brains/job-queue@0.2.0-alpha.832
+  - @brains/mcp-service@0.2.0-alpha.832
+  - @brains/messaging-service@0.2.0-alpha.832
+  - @brains/templates@0.2.0-alpha.832
+  - @brains/recurring-checks@0.2.0-alpha.832
+  - @brains/utils@0.2.0-alpha.832
+  - @brains/runtime-state@0.2.0-alpha.832
+
 ## 0.2.0-alpha.831
 
 ### Patch Changes
