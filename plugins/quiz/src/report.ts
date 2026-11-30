@@ -69,7 +69,7 @@ export const quizReportTemplate: ReturnType<typeof createTemplate<ReportBody>> =
     dataSourceId: "shell:ai-content",
     useKnowledgeContext: false,
     requiredPermission: "public",
-    basePrompt: `You write the report for one person's quiz result, for the quiz's owner to review and send.
+    basePrompt: `You write the report on one person's quiz result, for that person to read: it is emailed to them as you write it, with nobody reading it first. Address them directly.
 
 The context data holds the quiz's title, each result the taker was shown, what every outcome scored in each part when that was kept, and every question with the answer they chose. The instructions are the owner's own method for the report: follow them for what the report covers, how each result is read, and its tone.
 
@@ -209,8 +209,17 @@ export function quizReports(
     email: string,
     body: string,
   ): Promise<"sent" | "failed"> => {
-    // A taker's answer goes to the owner, when their profile says where.
-    const owner = z.email().safeParse(runtime.identity.getProfile().email);
+    // A taker's answer goes to the owner, when their profile says where:
+    // its email, or the email among its links.
+    const profile = runtime.identity.getProfile();
+    const owner = z
+      .email()
+      .safeParse(
+        profile.email ??
+          profile.socialLinks
+            ?.find((link) => link.platform === "email")
+            ?.url.replace(/^mailto:/u, ""),
+      );
     const result = await runtime.messaging.request(notificationsSendContract, {
       recipient: { type: "email", address: email },
       ...(owner.success && { replyTo: owner.data }),

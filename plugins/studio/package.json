@@ -1,7 +1,7 @@
 {
   "name": "@brains/studio",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.830",
+  "version": "0.2.0-alpha.831",
   "description": "Studio plugin for config and browser authoring routes",
   "dependencies": {
     "@brains/app-ui-react": "workspace:*",
@@ -11,6 +11,8 @@
     "@brains/operator-view-react": "workspace:*",
     "@brains/sdk": "workspace:*",
     "@brains/utils": "workspace:*",
+    "@codemirror/autocomplete": "^6.20.3",
+    "@codemirror/commands": "^6.11.1",
     "@codemirror/lang-markdown": "^6.5.0",
     "@codemirror/language": "^6.12.4",
     "@codemirror/state": "^6.7.1",

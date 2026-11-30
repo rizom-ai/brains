@@ -67,8 +67,11 @@ Built in four PRs, each through to smoke:
 
 1. Live preview and the quiet Markdown toggle. The writing view draws headings, emphasis, links, quotes, bullets, checkboxes (tick to toggle), rules, fenced code in its language's colors and tables as tables. A table shows its Markdown while the cursor is in it. Read-only entries keep the rendered page. Split and Preview are gone; on a phone the panes are the writing and Details.
 2. The formatting bar, the `/` menu and the shortcuts.
-3. Images and links: paste, drop, the picker, links to entries.
-4. Details in plain words, and drafts that save as you type.
+3. Images and links: paste, drop, the picker; links to entries by searching their titles, or to a web address.
+4. Converting existing links to entries to the one form, per brain, dry run first.
+5. Details in plain words, and drafts that save as you type.
+
+Links to entries have one form everywhere: `[[type/id|words]]`. The vault mirrors the brain's folders (`post/notes-from-the-rhizome.md`), so Obsidian follows these links as they are. Studio draws and follows them, the editor writes them, and the site turns them into the entry's page address, or plain words where the entry has no page. A short `[[id]]` typed in Obsidian is understood (matched by file name, as Obsidian does) but left as typed. Renaming an entry's id breaks links to it; changing its title does not. Existing links to entries are converted by an action run per brain: it first reports what it would change and what it cannot resolve, and rewrites nothing until the report is reviewed. External links stay as they are.
 
 Decided:
 

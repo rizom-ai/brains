@@ -179,7 +179,8 @@ describe("Studio upload policy", () => {
 
       const response = await fixture.uploadRoute.handler(uploadRequest());
 
-      expect(response.status).toBe(500);
+      // A refusal is the request's fault; a crash is the brain's.
+      expect(response.status).toBe(failure === "result" ? 422 : 500);
       expect(promotions).toBe(1);
       expect(await temporaryUploads(fixture.dataDir)).toEqual([]);
     }

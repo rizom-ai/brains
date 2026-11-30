@@ -114,7 +114,9 @@ export async function handleUpload(
 
   if (!result.success) {
     await store.remove(record.id);
-    return jsonResponse({ error: result.error }, 500);
+    // The type read the file and would not keep it: the request is what is
+    // wrong, and the reason is the type's to give.
+    return jsonResponse({ error: result.error }, 422);
   }
   await recordStudioMutationAudit(
     recordAuditEvent,

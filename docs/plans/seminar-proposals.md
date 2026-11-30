@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed 2026-11-30; shape and availability decided with the owner the same day. Nothing is built.
+Proposed 2026-11-30; shape, availability and the button decided with the owner the same day. Nothing is built.
 
 ## Goal
 
@@ -14,8 +14,9 @@ A visitor to a brain that holds seminars can propose a question for one. The pro
 - Every question asked on the Ask page becoming a proposal. A proposal is the visitor's explicit act.
 - Any guest write through chat. The guest turn keeps its read-only tools and its answers carry no actions ([public-ask.md](./public-ask.md)).
 - Telling the visitor what became of a proposal. A seminar that is held and published appears among the seminars.
-- Proposing where public Ask is closed. The form and its link exist only while the guest box is served.
-- A name, an email address or any other field beside the question.
+- Proposing where public Ask is closed. The button exists only while the guest box is served.
+- A page of its own or a field to fill in. The visitor proposes the question just asked, with one click.
+- Checking a proposal against the recorded conversation. The page sends the question's text; a proposal nobody asked costs nothing until the owner accepts it.
 
 ## What exists today (fact-check)
 
@@ -27,23 +28,24 @@ A visitor to a brain that holds seminars can propose a question for one. The pro
 
 ## Flow
 
-1. While the guest box is served, the Ask page carries a line under the box: "Want the full exchange? Propose your question as a seminar." It links to `/propose`.
-2. `/propose` is a form with one field, the question. It works without JavaScript.
-   - While public Ask is closed the page and its route answer 404 and the line is absent.
-   - A submission that is empty, too long, over the form's limits, or made while the brain already holds its cap of open proposals is refused with a plain message.
-   - An accepted submission shows: "Proposed. If it is taken up, it will appear among the seminars."
-3. The submission is stored as a `seminar-proposal`: restricted, not searchable, never model input, holding the question, when it came and `status: new`.
-4. The Inbox lists open proposals from a source of the seminar plugin, each with two actions.
+1. A visitor asks a question on the Ask page and reads the answer.
+2. Under the answer a button appears: "Propose this as a seminar". The page shows it when the box reports a finished answer, and it carries the question the visitor asked.
+   - While public Ask is closed there is no box, no button, and the route it posts to answers 404.
+3. One click posts the question through the forms engine: the form is the guarded way in, never a page the visitor sees.
+   - A submission that is empty, too long, over the form's limits, or made while the brain already holds its cap of open proposals is refused, and the button's place says so plainly.
+   - An accepted submission turns the button into: "Proposed. If it is taken up, it will appear among the seminars."
+4. The submission is stored as a `seminar-proposal`: restricted, not searchable, never model input, holding the question, when it came and `status: new`.
+5. The Inbox lists open proposals from a source of the seminar plugin, each with two actions.
    - **Hold it** queues `seminar:hold` with the proposal's question and the brain's language, as the owner, and removes the proposal. The seminar is a draft; the owner reads and publishes it as today. A seminar that fails to hold leaves no proposal behind: the owner holds it again with `seminar_hold`.
    - **Decline** asks to confirm, then deletes the proposal.
-5. The visitor hears nothing further.
+6. The visitor hears nothing further.
 
 ## Decisions
 
 - Explicit proposals only, offered on the Ask page (owner, 2026-11-30).
 - Proposing follows public Ask: no form and no link while the guest box is not served (owner, 2026-11-30).
-- The door is fixed text on the page, not a line the brain writes in an answer. (Not yet confirmed with the owner.)
-- One field, no notice to the visitor. (Not yet confirmed with the owner.)
+- A button under the answer, no separate page; the page sends the question's text and the server does not look it up in the conversation (owner, 2026-11-30).
+- No notice to the visitor. (Not yet confirmed with the owner.)
 - At most 50 open proposals; the seminar is held in the language the brain's seminars are held in. (Not yet confirmed with the owner.)
 
 ## Phases
@@ -51,13 +53,13 @@ A visitor to a brain that holds seminars can propose a question for one. The pro
 ### Phase 1 — a proposal reaches the Inbox and becomes a seminar
 
 - `seminar-proposal` type in `@brains/seminar`, with its stored-form fixtures
-- the form on the forms engine, served only while `askBoxAvailabilityState` says the guest box is served
+- the form on the forms engine, as a route that takes the post and renders no page, served only while `askBoxAvailabilityState` says the guest box is served
 - the Inbox source with Hold it and Decline
-- run on the `seminar` test app with the local guest preset: propose, hold from the Inbox, decline another
+- run on the `seminar` test app with the local guest preset: post a proposal to the route, hold it from the Inbox, decline another
 
 ### Phase 2 — the door
 
-- the line under the box on the seminar site's Ask page
+- the button under a finished answer on the seminar site's Ask page, and what it says once pressed or refused
 - `suspicion.rizom.ai` once its owner opens public Ask
 
 ## Risks

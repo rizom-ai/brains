@@ -44,20 +44,6 @@ function isCurrent(item: NavigationItem, path: string): boolean {
   return path === item.href || path.startsWith(`${item.href}/`);
 }
 
-/**
- * The brain's claim, set large on the home page. A word between asterisks
- * is the one it stresses.
- */
-const Claim = ({ text }: { text: string }): JSX.Element => (
-  <h1 className="seminar-claim">
-    {text
-      .split(/\*([^*]+)\*/u)
-      .map((part, index) =>
-        index % 2 === 1 ? <em key={index}>{part}</em> : part,
-      )}
-  </h1>
-);
-
 const SeminarLayout = ({
   sections,
   path,
@@ -105,15 +91,12 @@ const SeminarLayout = ({
         </button>
       </nav>
     </header>
-    {path === "/" && siteInfo.description && (
-      <Claim text={siteInfo.description} />
-    )}
     <main className="seminar-main">{sections}</main>
     <footer className="seminar-foot">{siteInfo.copyright}</footer>
   </div>
 );
 
-/** The bar, the claim and the reading text, drawn from the theme's tokens only. */
+/** The bar and the reading text, drawn from the theme's tokens only. */
 const layoutCSS = `
 .seminar-site { min-height: 100vh; display: flex; flex-direction: column; background: var(--color-bg); color: var(--color-text); }
 .seminar-bar { display: flex; align-items: baseline; justify-content: space-between; gap: 1.5rem; padding: 1.6rem clamp(1.25rem, 4vw, 3rem) 0; flex-wrap: wrap; width: 100%; max-width: 82rem; margin: 0 auto; }
@@ -127,8 +110,6 @@ const layoutCSS = `
 .seminar-theme-sun, .seminar-theme-moon { display: none; }
 [data-theme="dark"] .seminar-theme-sun { display: block; }
 [data-theme="light"] .seminar-theme-moon { display: block; }
-.seminar-claim { font-family: var(--font-heading); font-weight: 400; font-size: clamp(2.75rem, 7.4vw, 6.75rem); line-height: 0.94; letter-spacing: -0.03em; color: var(--color-heading); width: 100%; max-width: 82rem; margin: 0 auto; padding: clamp(3rem, 7vw, 5.5rem) clamp(1.25rem, 4vw, 3rem) clamp(1.75rem, 3vw, 2.5rem); text-wrap: balance; }
-.seminar-claim em { font-style: italic; color: var(--color-accent); }
 .seminar-main { flex: 1; }
 .seminar-foot { font-family: var(--font-mono); font-size: var(--text-label-sm); color: var(--color-text-light); padding: 1.5rem clamp(1.25rem, 4vw, 3rem) 2rem; border-top: 1px solid var(--color-rule-strong); margin-top: 3rem; }
 .seminar-voice { --tw-prose-body: var(--color-text); --tw-prose-headings: var(--color-text-muted); --tw-prose-bold: var(--color-text); --tw-prose-links: var(--color-accent); --tw-prose-quotes: var(--color-text); --tw-prose-quote-borders: var(--color-rule-strong); --tw-prose-counters: var(--color-text-muted); --tw-prose-bullets: var(--color-text-muted); color: var(--color-text); }

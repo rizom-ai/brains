@@ -98,11 +98,9 @@ describe("@rizom/site-seminar", () => {
     );
   });
 
-  test("opens the home page on the brain's claim, its stressed word set apart", () => {
-    const html = page("/");
-    expect(html).toContain("One question. Three who ");
-    expect(html).toContain("<em>distrust</em>");
-    expect(page("/notes")).not.toContain("<em>distrust</em>");
+  test("leaves the brain's claim to the home page, which places it", () => {
+    expect(page("/")).not.toContain("distrust");
+    expect(page("/notes")).not.toContain("distrust");
   });
 
   test("draws its frame from the theme's tokens alone", () => {

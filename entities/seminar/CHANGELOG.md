@@ -1,5 +1,18 @@
 # @brains/seminar
 
+## 0.2.0-alpha.831
+
+### Patch Changes
+
+- [#1145](https://github.com/rizom-ai/brains/pull/1145) [`74aa138`](https://github.com/rizom-ai/brains/commit/74aa138d925ba5a557cabe032913c93a34073055) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The home page of a brain that holds seminars opens on its newest seminar. The question is the page's heading, and under it sit the speakers as they answered: each under his name with his opening line and the first words of his own he quotes, the one who stood set above those who answer him. The brain's claim becomes a line under that table, and the earlier seminars follow below. While no seminar has been held, the page opens on the claim alone.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.831
+  - @rizom/brain-ui@0.2.0-alpha.831
+  - @brains/content-formatters@0.2.0-alpha.831
+  - @brains/contracts@0.2.0-alpha.831
+  - @brains/site-atlas@0.2.0-alpha.831
+  - @brains/utils@0.2.0-alpha.831
+
 ## 0.2.0-alpha.830
 
 ### Patch Changes
