@@ -392,7 +392,8 @@ describe("EmailInterface", () => {
         "Idempotency-Key": "invitation_attempt_1",
       },
       body: JSON.stringify({
-        from: "Rover <setup@example.com>",
+        // Sent under the brain's own name, before the configured address.
+        from: "Test Owner <setup@example.com>",
         to: "user@example.com",
         subject: "Set up your Rover",
         text: "Open the setup link.",
@@ -440,7 +441,7 @@ describe("EmailInterface", () => {
         "Idempotency-Key": "contact-notification:1",
       },
       body: JSON.stringify({
-        from: "Rover <rover@example.com>",
+        from: "Test Owner <rover@example.com>",
         to: "owner@example.com",
         subject: "New contact request",
         text: "Name: Ada",
@@ -511,7 +512,7 @@ describe("EmailInterface", () => {
         "Idempotency-Key": "email-reply-1-revision-2",
       },
       body: JSON.stringify({
-        from: "Operator <operator@example.com>",
+        from: "Test Owner <operator@example.com>",
         to: "sender@example.com",
         subject: "Re: Project update",
         text: "Thanks for the update.",
