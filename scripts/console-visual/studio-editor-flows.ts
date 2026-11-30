@@ -10,6 +10,7 @@ import {
 } from "./capture";
 import type { FixtureServerState } from "./fixture-routes";
 import {
+  ESCAPE_KEY,
   blurLabel,
   clickSelector,
   clickText,
@@ -95,7 +96,10 @@ export async function exerciseStudioEditor({
 }: VisualCase): Promise<void> {
   if (viewport.width > 900) await verifyEditorFocus(page);
   // An entry opens on the writing, drawn as it reads.
-  await verifyLivePreview(page);
+  await verifyLivePreview(
+    page,
+    `${viewport.width}x${viewport.height}-${climate}`,
+  );
   await waitForVisualStability(page);
   await evaluatePage(page, () => {
     const content = document.querySelector<HTMLElement>(
@@ -202,10 +206,74 @@ function liveCodeContrast(): void {
 }
 
 /**
+ * The writing's tools: the formatting bar beside it on a wide screen, the /
+ * menu on a new line, and undo taking the document back to what it was.
+ */
+async function verifyWritingTools(
+  page: Bun.WebView,
+  capture: string,
+): Promise<void> {
+  const lines = (): Promise<number> =>
+    evaluatePage(page, () => document.querySelectorAll(".cm-line").length);
+  const before = await lines();
+  if (
+    (await evaluatePage(page, () => innerWidth > 640)) &&
+    !(await elementBounds(page, '[role="toolbar"][aria-label="Formatting"]'))
+  )
+    throw new Error("The formatting bar must sit beside the writing");
+  await evaluatePage(page, () => {
+    document
+      .querySelector<HTMLElement>('.cm-content[aria-label="Writing"]')
+      ?.focus();
+  });
+  await pressKey(page, {
+    key: "End",
+    code: "End",
+    windowsVirtualKeyCode: 35,
+    modifiers: 2,
+  });
+  await pressKey(page, {
+    key: "Enter",
+    code: "Enter",
+    windowsVirtualKeyCode: 13,
+    text: "\r",
+  });
+  await pressKey(page, {
+    key: "/",
+    code: "Slash",
+    windowsVirtualKeyCode: 191,
+    text: "/",
+  });
+  await waitForText(page, "Heading");
+  await waitForSelector(page, ".cm-tooltip-autocomplete");
+  await waitForVisualStability(page);
+  await recordVisualCapture(
+    `studio-editor-slash-${capture}.png`,
+    await screenshot(page),
+  );
+  await pressKey(page, ESCAPE_KEY);
+  // Undo, as many steps as the typing took, leaves the document as it was.
+  for (const _step of [1, 2, 3]) {
+    if ((await lines()) === before) break;
+    await pressKey(page, {
+      key: "z",
+      code: "KeyZ",
+      windowsVirtualKeyCode: 90,
+      modifiers: 2,
+    });
+  }
+  if ((await lines()) !== before)
+    throw new Error("Undo must take the writing back to what it was");
+}
+
+/**
  * The writing reads as the page will: its marks drawn away off the cursor's
  * line, its code in color, its table drawn; ⌘/ shows the Markdown and back.
  */
-async function verifyLivePreview(page: Bun.WebView): Promise<void> {
+async function verifyLivePreview(
+  page: Bun.WebView,
+  capture: string,
+): Promise<void> {
   await showBodyMode(page, "write");
   await waitForSelector(page, ".cm-live-table");
   await runPageChecks(page, [liveWritingDrawn, liveCodeContrast]);
@@ -229,6 +297,7 @@ async function verifyLivePreview(page: Bun.WebView): Promise<void> {
       throw new Error("The Markdown view must show the plain Markdown");
   });
   await showBodyMode(page, "write");
+  await verifyWritingTools(page, capture);
   // Pressing the table opens its Markdown where it is.
   await pointerDownSelector(page, ".cm-live-table");
   await waitForPage("the table opens as Markdown", () =>

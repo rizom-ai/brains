@@ -10,7 +10,14 @@ type BodyStyle =
   | "preview";
 export const bodyStyles: Record<BodyStyle, stylex.StyleXStyles> = stylex.create(
   {
-    root: { display: "flex", flexDirection: "column", flex: 1, minHeight: 0 },
+    // Positioned, so the selection bar can sit beside the selected words.
+    root: {
+      position: "relative",
+      display: "flex",
+      flexDirection: "column",
+      flex: 1,
+      minHeight: 0,
+    },
     toolbar: {
       display: "flex",
       alignItems: "center",

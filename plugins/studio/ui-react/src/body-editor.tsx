@@ -19,9 +19,20 @@ import {
   EditorState,
   type Extension,
 } from "@codemirror/state";
-import { EditorView, type ViewUpdate } from "@codemirror/view";
+import { EditorView, keymap, type ViewUpdate } from "@codemirror/view";
+import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
+import { autocompletion } from "@codemirror/autocomplete";
+import { toggleInline, type InlineMark } from "./body-formatting";
+import { slashCompletions } from "./body-slash";
+import { BodyFormatBar, BodySelectionBar } from "./body-format-bar";
 import { tags } from "@lezer/highlight";
-import { useCallback, useEffect, useRef, type ReactElement } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactElement,
+} from "react";
 import { StudioMarkdown } from "./studio-markdown";
 import { livePreview, type LoadImage } from "./body-live-preview";
 
@@ -127,11 +138,34 @@ const codeLanguages = (
   }),
 );
 
+const inline =
+  (mark: InlineMark) =>
+  (view: EditorView): boolean => {
+    view.dispatch(toggleInline(view.state, mark));
+    return true;
+  };
+
+/** The shortcuts a writer expects, before CodeMirror's own. */
+const formattingKeymap = keymap.of([
+  { key: "Mod-b", run: inline("**") },
+  { key: "Mod-i", run: inline("*") },
+  { key: "Mod-e", run: inline("`") },
+  { key: "Mod-Shift-x", run: inline("~~") },
+]);
+
 const bodyEditorBaseExtensions: Extension[] = [
   markdown({ base: markdownLanguage, codeLanguages }),
   syntaxHighlighting(studioMarkdownHighlightStyle),
   EditorView.lineWrapping,
   EditorView.contentAttributes.of({ tabindex: "0" }),
+  // Undo and redo, and the keys every editor has. ⌘/ shows the Markdown, so
+  // CodeMirror's comment toggle on it is left out.
+  history(),
+  formattingKeymap,
+  keymap.of([
+    ...historyKeymap,
+    ...defaultKeymap.filter((binding) => binding.key !== "Mod-/"),
+  ]),
 ];
 
 function viewExtensions(
@@ -141,6 +175,13 @@ function viewExtensions(
   return live
     ? [
         livePreview(loadImage ? { loadImage } : {}),
+        // A slash that starts a line offers blocks to write in.
+        autocompletion({
+          override: [slashCompletions],
+          icons: false,
+          activateOnTyping: true,
+          aboveCursor: false,
+        }),
         EditorView.contentAttributes.of({ "aria-label": "Writing" }),
       ]
     : [EditorView.contentAttributes.of({ "aria-label": "Markdown source" })];
@@ -176,6 +217,10 @@ function CodeMirrorBodySource(props: {
   live: boolean;
   /** Loads an image entry's bytes, to draw it in the writing. */
   loadImage?: LoadImage | undefined;
+  /** The view, once made, for the formatting bar to act on. */
+  onView?: ((view: EditorView | null) => void) | undefined;
+  /** Called as the cursor, selection or focus moves, to redraw the bar. */
+  onActivity?: (() => void) | undefined;
   onChange: (value: string) => void;
   onSelectionChange?: (selection: SelectionRange | null) => void;
   readOnly: boolean;
@@ -191,6 +236,12 @@ function CodeMirrorBodySource(props: {
   const initialLiveRef = useRef(live);
   const onChangeRef = useRef(onChange);
   const onSelectionChangeRef = useRef(onSelectionChange);
+  const onViewRef = useRef(props.onView);
+  const onActivityRef = useRef(props.onActivity);
+  useEffect(() => {
+    onViewRef.current = props.onView;
+    onActivityRef.current = props.onActivity;
+  }, [props.onView, props.onActivity]);
 
   const publishSelection = useCallback((view: EditorView): void => {
     const range = view.state.selection.main;
@@ -234,6 +285,10 @@ function CodeMirrorBodySource(props: {
           if (!update.selectionSet && !update.docChanged) return;
           publishSelection(update.view);
         }),
+        EditorView.updateListener.of((update: ViewUpdate) => {
+          if (update.selectionSet || update.docChanged || update.focusChanged)
+            onActivityRef.current?.();
+        }),
         EditorView.domEventHandlers({
           keyup: (_event, view): false => {
             publishSelection(view);
@@ -251,10 +306,12 @@ function CodeMirrorBodySource(props: {
       ]),
     });
     viewRef.current = view;
+    onViewRef.current?.(view);
 
     return (): void => {
       view.destroy();
       if (viewRef.current === view) viewRef.current = null;
+      onViewRef.current?.(null);
     };
   }, [publishSelection]);
 
@@ -328,8 +385,14 @@ export function BodyEditor(props: {
   } = props;
   const next: BodyMode = mode === "write" ? "markdown" : "write";
   const words = value.trim() ? value.trim().split(/\s+/).length : 0;
+  // The formatting bars act on the editor, and redraw as its cursor moves.
+  const [view, setView] = useState<EditorView | null>(null);
+  const [, setActivity] = useState(0);
+  const root = useRef<HTMLDivElement | null>(null);
+  const editable = !readOnly;
   return (
     <div
+      ref={root}
       {...stylex.props(s.root)}
       data-body-mode={mode}
       onKeyDown={(event) => {
@@ -346,6 +409,9 @@ export function BodyEditor(props: {
       }}
     >
       <header {...stylex.props(s.toolbar)}>
+        {editable && (
+          <BodyFormatBar view={view} writing={view?.hasFocus ?? false} />
+        )}
         <span {...stylex.props(s.metadata)}>
           {words.toLocaleString()} {words === 1 ? "word" : "words"}
         </span>
@@ -362,6 +428,9 @@ export function BodyEditor(props: {
           M↓
         </button>
       </header>
+      {editable && mode === "write" && (
+        <BodySelectionBar view={view} host={root} />
+      )}
       <div {...stylex.props(s.panes)}>
         {readOnly && mode === "write" ? (
           <div
@@ -383,6 +452,8 @@ export function BodyEditor(props: {
             value={value}
             live={mode === "write"}
             loadImage={props.loadImage}
+            onView={setView}
+            onActivity={() => setActivity((count) => count + 1)}
             onChange={onChange}
             onSelectionChange={(range) =>
               onSelectionChange?.(
