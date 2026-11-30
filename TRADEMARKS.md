@@ -24,6 +24,4 @@ currently listed in the certification registry. Using "Rizom" in a company,
 product, or domain name that implies affiliation requires permission — ask at
 trademarks@rizom.ai; the default answer to good-faith community requests is yes.
 
-The full, current policy is published at <https://rizom.ai/trademarks> — that
-version governs. This file is a summary for convenience and is not the
-authoritative text.
+This file is the Rizom Foundation's trademark policy.

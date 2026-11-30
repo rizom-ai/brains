@@ -19,9 +19,9 @@ Last updated: 2026-11-25
 
 Deployed: the `rizom-foundation` brain at `rizom.foundation` (rover-pilot #368) and the `rizom-work` brain at `rizom.work` (rover-pilot #372), with content in the private `rizom-ai/rizom-foundation-content` and `rizom-ai/rizom-work-content`. `rizom.ai/foundation*` and `rizom.ai/work*` redirect to the two sites at Cloudflare.
 
-Phase 2 is done: the homepage's "Book an audit" buttons go to `rizom.work/#teams` (rizom-content `38c6c30`). Phase 3 is done but for the docs sync: the documentation is in `rizom-content` (`4072590`) and shows at `rizom.ai/docs` and `/guides`; `docs.rizom.ai/*` and `rizom.ai/brain` redirect at Cloudflare, `docs.rizom.ai` on a proxied placeholder record; the docs brain is offboarded and `doc-brain-content` archived (rover-pilot #393). The brand book says one brain per site (rizom-content `f3b1a88`). The science moved to `rizom.work`, so `rizom.ai`'s science sentence is gone with it. `/writing` stays, unlinked, as the mockup has it.
+Phase 2 is done: the homepage's "Book an audit" buttons go to `rizom.work/#teams` (rizom-content `38c6c30`). Phase 3 is done: the documentation is in `rizom-content` (`4072590`), and each release syncs it there ([#1147](https://github.com/rizom-ai/brains/pull/1147)), and shows at `rizom.ai/docs` and `/guides`; `docs.rizom.ai/*` and `rizom.ai/brain` redirect at Cloudflare, `docs.rizom.ai` on a proxied placeholder record; the docs brain is offboarded, `doc-brain-content` archived (rover-pilot #393) and `@rizom/site-docs` deprecated on npm. The brand book says one brain per site (rizom-content `f3b1a88`). The science moved to `rizom.work`, so `rizom.ai`'s science sentence is gone with it. `/writing` stays, unlinked, as the mockup has it.
 
-Still to do: the ANBI page, the newsletter and the Foundation's ATProto account (Phase 1); the release's docs sync into `rizom-content` ([#1147](https://github.com/rizom-ai/brains/pull/1147), waiting on its token's access); deprecating `@rizom/site-docs` on npm; and the trademark policy at `rizom.ai/trademarks`, which `TRADEMARKS.md` names but no page serves.
+Still to do: the ANBI page, the newsletter and the Foundation's ATProto account (Phase 1).
 
 The static mockups are the visual and content contract for this plan:
 
