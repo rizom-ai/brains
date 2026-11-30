@@ -1,6 +1,7 @@
 import { Marked, type MarkedExtension, type Tokens } from "marked";
 import sanitizeHtml from "sanitize-html";
 import type { ImageRenderer, WikiLinkResolver } from "@brains/contracts";
+import { WIKI_LINK_SOURCE } from "@brains/utils/wiki-link";
 
 export type {
   ImageRenderer,
@@ -101,7 +102,7 @@ const SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
 };
 
 /** A link to an entry: `[[target]]` or `[[target|words]]`, not an embed. */
-const WIKI_LINK = /^\[\[([^\]\n|[]+)(?:\|([^\]\n[]+))?\]\]/;
+const WIKI_LINK = new RegExp(`^${WIKI_LINK_SOURCE}`);
 
 function escapeHtml(text: string): string {
   return text

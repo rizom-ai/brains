@@ -174,19 +174,20 @@ See [Seminars](./seminars.md) for `seminar`, [Interface Setup](./interface-setup
 
 ## Shared system tools
 
-| Tool                | Purpose                                          |
-| ------------------- | ------------------------------------------------ |
-| `system_search`     | Semantic search across selected content types    |
-| `system_get`        | Retrieve one item by ID, slug, or title          |
-| `system_list`       | List a known content type with filters           |
-| `system_create`     | Save text, a URL, an upload, or a prior response |
-| `system_generate`   | Generate content or media artifacts              |
-| `system_update`     | Change fields, visibility, status, or content    |
-| `system_delete`     | Delete an item when the caller has permission    |
-| `system_analytics`  | Return aggregate content or plugin reports       |
-| `system_job_status` | Check background-job progress and results        |
-| `system_status`     | Report brain and service status                  |
-| `inbox_list`        | Read the live operator-attention projection      |
+| Tool                   | Purpose                                                           |
+| ---------------------- | ----------------------------------------------------------------- |
+| `system_search`        | Semantic search across selected content types                     |
+| `system_get`           | Retrieve one item by ID, slug, or title                           |
+| `system_list`          | List a known content type with filters                            |
+| `system_create`        | Save text, a URL, an upload, or a prior response                  |
+| `system_generate`      | Generate content or media artifacts                               |
+| `system_update`        | Change fields, visibility, status, or content                     |
+| `system_delete`        | Delete an item when the caller has permission                     |
+| `system_analytics`     | Return aggregate content or plugin reports                        |
+| `system_job_status`    | Check background-job progress and results                         |
+| `system_status`        | Report brain and service status                                   |
+| `system_convert-links` | Write links to entries in the one full form, report first (admin) |
+| `inbox_list`           | Read the live operator-attention projection                       |
 
 State-changing actions use confirmation and permission checks. Reads and writes are visibility-aware.
 

@@ -1,0 +1,137 @@
+/**
+ * Links to entries have one form: `[[type/id|words]]`. A brain's files are
+ * `<type>/<id>.md`, so Obsidian follows them as they are; a short `[[id]]`,
+ * as Obsidian users type it, is read as well.
+ */
+
+/** A link to an entry, not an `![[…]]` embed: `[[target]]` or `[[target|words]]`. */
+export const WIKI_LINK_SOURCE: string = String.raw`(?<!!)\[\[([^\]\n|[]+)(?:\|([^\]\n[]+))?\]\]`;
+
+/** What a link names: an entry's type and id (or, typed short, its id), and a heading in it. */
+export interface WikiTarget {
+  type?: string;
+  id: string;
+  heading?: string;
+}
+
+export function parseWikiTarget(target: string): WikiTarget {
+  const [pathPart = "", ...rest] = target.split("#");
+  const heading = rest.join("#").trim();
+  const path = pathPart.trim().replace(/\.md$/i, "");
+  const slash = path.lastIndexOf("/");
+  return {
+    ...(slash > 0
+      ? { type: path.slice(0, slash), id: path.slice(slash + 1) }
+      : { id: path }),
+    ...(heading ? { heading } : {}),
+  };
+}
+
+/** The one form a link to an entry is written in. */
+export function wikiLinkMarkdown(entry: {
+  type: string;
+  id: string;
+  heading?: string | undefined;
+  words: string;
+}): string {
+  const words = entry.words
+    .replace(/\||\]\]|\[\[/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const heading = entry.heading ? `#${entry.heading}` : "";
+  return `[[${entry.type}/${entry.id}${heading}|${words}]]`;
+}
+
+/** A link found in a body: where it is, what it names, and its words if it has any. */
+export interface FoundWikiLink {
+  from: number;
+  to: number;
+  raw: string;
+  target: string;
+  words: string | undefined;
+}
+
+/** Fenced code blocks and inline code: links there are shown, not followed. */
+const CODE =
+  /^(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^\1[^\n]*$|(?![\s\S]))|(`+)[^`\n][\s\S]*?\2/gm;
+
+/** Every link to an entry in a body, in order, leaving code alone. */
+export function findWikiLinks(markdown: string): FoundWikiLink[] {
+  const code = [...markdown.matchAll(CODE)].map((match) => [
+    match.index,
+    match.index + match[0].length,
+  ]);
+  const inCode = (at: number): boolean =>
+    code.some(([from = 0, to = 0]) => at >= from && at < to);
+  return [...markdown.matchAll(new RegExp(WIKI_LINK_SOURCE, "g"))]
+    .filter((match) => !inCode(match.index))
+    .map((match) => ({
+      from: match.index,
+      to: match.index + match[0].length,
+      raw: match[0],
+      target: (match[1] ?? "").trim(),
+      words: match[2]?.trim(),
+    }));
+}
+
+/** An entry a link may name. */
+export interface LinkableEntry {
+  type: string;
+  id: string;
+  title: string;
+}
+
+/** What converting a body's links would do, and what it cannot. */
+export interface WikiLinkConversion {
+  content: string;
+  changes: Array<{ from: string; to: string }>;
+  unresolved: Array<{ link: string; reason: string }>;
+}
+
+/**
+ * Writes each link to an entry in the one full form: a short `[[id]]` that
+ * names one entry gains its type, and a link without words gains the
+ * entry's title. A link already in full is left as written. One that names
+ * no entry, or an id several types share, is left and reported.
+ */
+export function convertWikiLinks(
+  markdown: string,
+  entriesWithId: (id: string) => LinkableEntry[],
+): WikiLinkConversion {
+  const changes: WikiLinkConversion["changes"] = [];
+  const unresolved: WikiLinkConversion["unresolved"] = [];
+  const links = findWikiLinks(markdown);
+  const replaced = links.map((link) => {
+    const { type, id, heading } = parseWikiTarget(link.target);
+    const named = entriesWithId(id).filter(
+      (entry) => type === undefined || entry.type === type,
+    );
+    const [entry] = named;
+    if (!entry || named.length > 1) {
+      unresolved.push({
+        link: link.raw,
+        reason: entry
+          ? `names entries of several types: ${named.map((each) => each.type).join(", ")}`
+          : "names no entry",
+      });
+      return link.raw;
+    }
+    if (type !== undefined && link.words !== undefined) return link.raw;
+    const full = wikiLinkMarkdown({
+      type: entry.type,
+      id: entry.id,
+      heading,
+      words: link.words ?? entry.title,
+    });
+    changes.push({ from: link.raw, to: full });
+    return full;
+  });
+  const content = links.reduceRight(
+    (text, link, index) =>
+      text.slice(0, link.from) +
+      (replaced[index] ?? link.raw) +
+      text.slice(link.to),
+    markdown,
+  );
+  return { content, changes, unresolved };
+}

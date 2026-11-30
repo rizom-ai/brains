@@ -1,6 +1,6 @@
 import { isRecord } from "@brains/utils/is-record";
 import { studioEntityPath } from "../../src/studio-paths";
-import { parseWikiTarget } from "./body-wikilink";
+import { WIKI_LINK_SOURCE, parseWikiTarget } from "@brains/utils/wiki-link";
 
 /**
  * A short `[[id]]` names no type, so its page is found when it is followed:
@@ -9,7 +9,7 @@ import { parseWikiTarget } from "./body-wikilink";
  */
 export const WIKI_LINK_MARKER = "https://studio-wiki-link.invalid/?id=";
 
-const WIKI_LINK = /(?<!!)\[\[([^\]\n|[]+)(?:\|([^\]\n[]+))?\]\]/g;
+const WIKI_LINK = new RegExp(WIKI_LINK_SOURCE, "g");
 
 interface MdNode {
   type: string;

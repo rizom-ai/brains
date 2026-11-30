@@ -21,7 +21,7 @@ import { writePreferredBodyMode } from "./studio-body-view";
 import { useStudioApi } from "./studio-api-context";
 import { imageWordsFromFile, type BodyImageSource } from "./body-images";
 import type { LinkableEntry } from "./body-link-picker";
-import { parseWikiTarget } from "./body-wikilink";
+import { parseWikiTarget } from "@brains/utils/wiki-link";
 import { uploadImage } from "./mutations";
 import {
   STUDIO_SAVE_REASON_ID,
