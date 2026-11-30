@@ -66,3 +66,23 @@ describe("brain instructions", () => {
     );
   });
 });
+
+describe("the anchor in the brain's instructions", () => {
+  it("gives the email an anchor lists only among its links", () => {
+    const instructions = buildInstructions(identity, "public", undefined, {
+      name: "The Fourth",
+      socialLinks: [
+        { platform: "email", url: "mailto:hello@example.com" },
+        { platform: "linkedin", url: "https://www.linkedin.com/company/x" },
+      ],
+    });
+    expect(instructions).toContain("**Email:** hello@example.com");
+  });
+
+  it("names no email when the anchor gives none", () => {
+    const instructions = buildInstructions(identity, "public", undefined, {
+      name: "The Fourth",
+    });
+    expect(instructions).not.toContain("**Email:**");
+  });
+});
