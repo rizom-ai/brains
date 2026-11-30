@@ -372,6 +372,21 @@ async function verifyImagePicker(
   );
   await waitForSelector(page, "[data-body-image-picker] ul button");
   await waitForText(page, "Upload from this device");
+  // Each recent image draws its thumbnail from bytes fetched after the
+  // picker opens: capture once every one has drawn, not as the grid appears.
+  await waitForPage("every recent image has drawn its thumbnail", () =>
+    evaluatePage(page, () => {
+      const thumbs = document.querySelectorAll(
+        "[data-body-image-picker] ul button",
+      );
+      const drawn = Array.from(
+        document.querySelectorAll<HTMLImageElement>(
+          "[data-body-image-picker] ul img",
+        ),
+      ).filter((image) => image.complete && image.naturalWidth > 0);
+      return thumbs.length > 0 && drawn.length === thumbs.length;
+    }),
+  );
   await waitForVisualStability(page);
   await recordVisualCapture(
     `studio-editor-image-picker-${capture}.png`,
