@@ -1,5 +1,5 @@
 import type { InstanceOverrides } from "@brains/app";
-import { CANONICAL_BUNDLE_CONTRACT } from "../model/canonical-bundles";
+import { CANONICAL_BUNDLE_CONTRACT } from "../model/bundle-contract";
 
 export const BRAIN_RECIPE_NAMES = [
   "headless",

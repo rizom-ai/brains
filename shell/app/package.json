@@ -46,6 +46,7 @@
   },
   "exports": {
     ".": "./src/index.ts",
+    "./instance-overrides": "./src/instance-overrides-entry.ts",
     "./testing": "./src/testing/index.ts"
   },
   "files": [

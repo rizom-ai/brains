@@ -4,11 +4,11 @@ import {
   parseInstanceOverrides,
   resolveBrainPackageName,
   type InstanceOverrides,
-} from "@brains/app";
+} from "@brains/app/instance-overrides";
 import { getErrorMessage } from "@brains/utils/error";
 import { parseYamlDocument } from "@brains/utils/yaml";
 import { z } from "@brains/utils/zod";
-import { CANONICAL_BUNDLE_CONTRACT } from "../model/canonical-bundles";
+import { CANONICAL_BUNDLE_CONTRACT } from "../model/bundle-contract";
 
 const selectedBrainSchema = z.object({ brain: z.string() });
 

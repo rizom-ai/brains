@@ -174,7 +174,9 @@ describe("canonical brain core", () => {
       "utf8",
     );
 
-    expect(entrypoint).toContain("setCanonicalDefinition(canonicalBrain)");
+    // Registered as a loader: only a process that boots it loads the graph.
+    expect(entrypoint).toContain("setCanonicalDefinition(async () =>");
+    expect(entrypoint).toContain('import("../src/model/canonical-brain")');
     expect(entrypoint).not.toContain("registerModel");
   });
 
