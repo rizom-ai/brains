@@ -11,6 +11,11 @@
 
 @theme inline {
   --font-display: var(--font-heading);
+  /* Bodoni Moda picks its optical size from the type size, and at headline
+     sizes its display cut thins the hairlines until they vanish on screen.
+     A smaller optical size and a medium weight keep every stroke. */
+  --font-heading--font-variation-settings: "opsz" 36, "wght" 500;
+  --font-display--font-variation-settings: "opsz" 36, "wght" 500;
   --font-body: var(--font-sans);
   --font-label: var(--font-mono);
 
