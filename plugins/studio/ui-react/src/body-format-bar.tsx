@@ -25,6 +25,7 @@ import {
   type BlockKind,
 } from "./body-formatting";
 import { formatStyles as f } from "./body-format.styles";
+import { openImagePicker } from "./body-images";
 import { openStudioAsk } from "./palette-events";
 import { useStudioCanAsk } from "./studio-ask-availability";
 
@@ -106,6 +107,13 @@ const ChecklistIcon = (): ReactElement => (
 const QuoteIcon = (): ReactElement => (
   <Icon>
     <path d="M5 17V12c0-3 1.5-5 4-6M14 17V12c0-3 1.5-5 4-6M5 12h4v5H5zM14 12h4v5h-4z" />
+  </Icon>
+);
+const ImageIcon = (): ReactElement => (
+  <Icon>
+    <rect x="3" y="4" width="18" height="16" rx="2" />
+    <circle cx="9" cy="10" r="2" />
+    <path d="m21 16-5-5-9 9" />
   </Icon>
 );
 const DividerIcon = (): ReactElement => (
@@ -249,6 +257,14 @@ export function BodyFormatBar(props: {
         onRun={() => apply(view, (state) => setBlock(state, "quote"))}
       >
         <QuoteIcon />
+      </Tool>
+      <Tool
+        label="Image"
+        onRun={() => {
+          if (view) openImagePicker(view);
+        }}
+      >
+        <ImageIcon />
       </Tool>
       <span {...stylex.props(f.wideOnly)}>
         <Tool label="Divider" onRun={() => apply(view, insertDivider)}>

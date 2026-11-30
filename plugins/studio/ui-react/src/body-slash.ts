@@ -6,6 +6,7 @@ import type {
 import type { TransactionSpec } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { prefixFor, type BlockKind } from "./body-formatting";
+import { openImagePicker } from "./body-images";
 
 /**
  * The / menu: a slash at the start of a line offers blocks to write in.
@@ -19,6 +20,8 @@ export interface SlashItem {
   block?: BlockKind;
   /** Text put in place of the slash; the cursor goes to its marker. */
   insert?: { text: string; cursor: number };
+  /** Opens a chooser instead of writing Markdown. */
+  opens?: "image";
 }
 
 export const SLASH_ITEMS: readonly SlashItem[] = [
@@ -38,6 +41,7 @@ export const SLASH_ITEMS: readonly SlashItem[] = [
   },
   { label: "Checklist", markdown: "[ ]", section: "Text", block: "checklist" },
   { label: "Quote", markdown: ">", section: "Text", block: "quote" },
+  { label: "Image…", markdown: "![ ]", section: "Insert", opens: "image" },
   {
     label: "Code",
     markdown: "```",
@@ -108,6 +112,11 @@ export function slashCompletions(
       section: SECTIONS[item.section],
       boost: 50 - index,
       apply: (view: EditorView, _completion, _from, to): void => {
+        if (item.opens === "image") {
+          view.dispatch({ changes: { from: slash, to } });
+          openImagePicker(view);
+          return;
+        }
         view.dispatch(slashItemChange(item, slash, to));
       },
     })),

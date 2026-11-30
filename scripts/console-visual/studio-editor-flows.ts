@@ -264,6 +264,55 @@ async function verifyWritingTools(
   }
   if ((await lines()) !== before)
     throw new Error("Undo must take the writing back to what it was");
+  await verifyImagePicker(page, capture);
+}
+
+/**
+ * The bar's image button opens Add an image: the brain's recent images and
+ * upload. Choosing one draws it in the writing; undo takes it out again.
+ */
+async function verifyImagePicker(
+  page: Bun.WebView,
+  capture: string,
+): Promise<void> {
+  const images = (): Promise<number> =>
+    evaluatePage(
+      page,
+      () => document.querySelectorAll(".cm-live-image").length,
+    );
+  const before = await images();
+  await evaluatePage(page, () => {
+    document
+      .querySelector<HTMLElement>('.cm-content[aria-label="Writing"]')
+      ?.focus();
+  });
+  await clickSelector(
+    page,
+    '[role="toolbar"][aria-label="Formatting"] button[aria-label="Image"]',
+  );
+  await waitForSelector(page, "[data-body-image-picker] ul button");
+  await waitForText(page, "Upload from this device");
+  await waitForVisualStability(page);
+  await recordVisualCapture(
+    `studio-editor-image-picker-${capture}.png`,
+    await screenshot(page),
+  );
+  await clickSelector(page, "[data-body-image-picker] ul button");
+  await waitForPage(
+    "the chosen image is drawn in the writing",
+    async () => (await images()) === before + 1,
+  );
+  for (const _step of [1, 2]) {
+    if ((await images()) === before) break;
+    await pressKey(page, {
+      key: "z",
+      code: "KeyZ",
+      windowsVirtualKeyCode: 90,
+      modifiers: 2,
+    });
+  }
+  if ((await images()) !== before)
+    throw new Error("Undo must take the added image out again");
 }
 
 /**

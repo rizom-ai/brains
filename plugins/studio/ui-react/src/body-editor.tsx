@@ -25,6 +25,14 @@ import { autocompletion } from "@codemirror/autocomplete";
 import { toggleInline, type InlineMark } from "./body-formatting";
 import { slashCompletions } from "./body-slash";
 import { BodyFormatBar, BodySelectionBar } from "./body-format-bar";
+import { BodyImagePicker } from "./body-image-picker";
+import {
+  imagePasteAndDrop,
+  insertImages,
+  PICK_IMAGE_EVENT,
+  type BodyImage,
+  type BodyImageSource,
+} from "./body-images";
 import { tags } from "@lezer/highlight";
 import {
   useCallback,
@@ -221,6 +229,10 @@ function CodeMirrorBodySource(props: {
   onView?: ((view: EditorView | null) => void) | undefined;
   /** Called as the cursor, selection or focus moves, to redraw the bar. */
   onActivity?: (() => void) | undefined;
+  /** Uploads a pasted or dropped image file as an image entry. */
+  uploadImage?: ((file: File) => Promise<BodyImage>) | undefined;
+  /** Says why an image could not be added. */
+  onImageFailure?: ((message: string) => void) | undefined;
   onChange: (value: string) => void;
   onSelectionChange?: (selection: SelectionRange | null) => void;
   readOnly: boolean;
@@ -238,10 +250,14 @@ function CodeMirrorBodySource(props: {
   const onSelectionChangeRef = useRef(onSelectionChange);
   const onViewRef = useRef(props.onView);
   const onActivityRef = useRef(props.onActivity);
+  const uploadImageRef = useRef(props.uploadImage);
+  const onImageFailureRef = useRef(props.onImageFailure);
   useEffect(() => {
     onViewRef.current = props.onView;
     onActivityRef.current = props.onActivity;
-  }, [props.onView, props.onActivity]);
+    uploadImageRef.current = props.uploadImage;
+    onImageFailureRef.current = props.onImageFailure;
+  }, [props.onView, props.onActivity, props.uploadImage, props.onImageFailure]);
 
   const publishSelection = useCallback((view: EditorView): void => {
     const range = view.state.selection.main;
@@ -289,6 +305,13 @@ function CodeMirrorBodySource(props: {
           if (update.selectionSet || update.docChanged || update.focusChanged)
             onActivityRef.current?.();
         }),
+        imagePasteAndDrop(
+          (file) =>
+            uploadImageRef.current
+              ? uploadImageRef.current(file)
+              : Promise.reject(new Error("images cannot be added here")),
+          (message) => onImageFailureRef.current?.(message),
+        ),
         EditorView.domEventHandlers({
           keyup: (_event, view): false => {
             publishSelection(view);
@@ -374,6 +397,8 @@ export function BodyEditor(props: {
   documentTitle?: string | undefined;
   /** Loads an image entry's bytes, to draw it in the writing. */
   loadImage?: LoadImage | undefined;
+  /** The brain's images and upload, to add images to the writing. */
+  images?: BodyImageSource | undefined;
 }): ReactElement {
   const {
     value,
@@ -390,6 +415,16 @@ export function BodyEditor(props: {
   const [, setActivity] = useState(0);
   const root = useRef<HTMLDivElement | null>(null);
   const editable = !readOnly;
+  const [picking, setPicking] = useState(false);
+  const [imageStatus, setImageStatus] = useState<string | null>(null);
+  // The bar and the / menu ask for the picker from inside the editor.
+  useEffect(() => {
+    const host = root.current;
+    if (!host || !props.images) return;
+    const pick = (): void => setPicking(true);
+    host.addEventListener(PICK_IMAGE_EVENT, pick);
+    return (): void => host.removeEventListener(PICK_IMAGE_EVENT, pick);
+  }, [props.images]);
   return (
     <div
       ref={root}
@@ -411,6 +446,11 @@ export function BodyEditor(props: {
       <header {...stylex.props(s.toolbar)}>
         {editable && (
           <BodyFormatBar view={view} writing={view?.hasFocus ?? false} />
+        )}
+        {imageStatus && (
+          <span {...stylex.props(s.imageStatus)} role="status">
+            {imageStatus}
+          </span>
         )}
         <span {...stylex.props(s.metadata)}>
           {words.toLocaleString()} {words === 1 ? "word" : "words"}
@@ -452,6 +492,8 @@ export function BodyEditor(props: {
             value={value}
             live={mode === "write"}
             loadImage={props.loadImage}
+            uploadImage={props.images?.upload}
+            onImageFailure={setImageStatus}
             onView={setView}
             onActivity={() => setActivity((count) => count + 1)}
             onChange={onChange}
@@ -466,6 +508,19 @@ export function BodyEditor(props: {
           />
         )}
       </div>
+      {editable && props.images && (
+        <BodyImagePicker
+          open={picking}
+          onOpenChange={setPicking}
+          source={props.images}
+          onChoose={(images) => {
+            if (!view) return;
+            setImageStatus(null);
+            view.dispatch(insertImages(view.state, images));
+            view.focus();
+          }}
+        />
+      )}
     </div>
   );
 }

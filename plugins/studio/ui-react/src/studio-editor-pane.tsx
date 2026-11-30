@@ -4,6 +4,7 @@ import { Button } from "@brains/app-ui-react";
 import {
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   type FormEvent,
@@ -18,6 +19,8 @@ import {
 } from "./body-editor";
 import { writePreferredBodyMode } from "./studio-body-view";
 import { useStudioApi } from "./studio-api-context";
+import { imageWordsFromFile, type BodyImageSource } from "./body-images";
+import { uploadImage } from "./mutations";
 import {
   STUDIO_SAVE_REASON_ID,
   editorSaveBlockReason,
@@ -191,6 +194,25 @@ export function StudioEditorPane(
     </Button>
   );
   const api = useStudioApi();
+  // The brain's images, newest first, and upload: to add images to the writing.
+  const bodyImages = useMemo(
+    (): BodyImageSource => ({
+      library: () =>
+        api.fetchImageLibrary({ offset: 0, limit: 12 }).then(({ images }) =>
+          images.map((image) => ({
+            id: image.id,
+            alt: image.alt,
+            title: image.title,
+          })),
+        ),
+      upload: (file) =>
+        uploadImage(api, file).then(({ entityId }) => ({
+          id: entityId,
+          alt: imageWordsFromFile(file.name),
+        })),
+    }),
+    [api],
+  );
   const changeBodyMode = (nextMode: BodyMode): void => {
     setBodyMode(nextMode);
     writePreferredBodyMode(nextMode);
@@ -520,6 +542,7 @@ export function StudioEditorPane(
                   onModeChange={changeBodyMode}
                   // Images in the writing show their own bytes, as the page does.
                   loadImage={(id, signal) => api.fetchImagePreview(id, signal)}
+                  images={bodyImages}
                   readOnly={!canEdit}
                   documentTitle={titleField ? titleValue : editorHead.title}
                   onSelectionChange={props.ask?.setSelection}
