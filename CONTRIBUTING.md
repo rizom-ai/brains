@@ -141,8 +141,8 @@ Follow the existing project rules:
 Every commit must carry a `Signed-off-by:` line matching the commit author
 (`git commit -s` adds it). By signing off, you certify the
 [Developer Certificate of Origin v1.1](DCO) for your contribution, and you
-agree that your contribution is licensed to Rizom B.V. and its successors and
-assigns, for release under the repository's licenses: AGPL-3.0-only for the
+agree that your contribution is licensed to Stichting Rizom Foundation and its
+successors and assigns, for release under the repository's licenses: AGPL-3.0-only for the
 core, Apache-2.0 for the SDK and contract packages (see the License section
 of the [README](README.md)).
 

@@ -20,7 +20,7 @@ export const AiLayout: SiteLayout = createSiteLayout({
   cta: { label: "Get started", href: "/#quickstart" },
   footerColumns: threeSiteFooter("ai"),
   footerNote:
-    "Open source: the runtime under AGPL-3.0, the SDK and contracts under Apache-2.0.",
+    "Open source, held by the Rizom Foundation. Runtime AGPL-3.0, SDK and contracts Apache-2.0.",
   // The Ask room brings its own drawing and has no figure.
   figures: {
     "/": { className: "brain-org", organism: brainOrganism },
