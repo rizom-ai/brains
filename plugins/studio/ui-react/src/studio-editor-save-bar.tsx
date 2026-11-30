@@ -112,11 +112,7 @@ export function StudioEditorSaveBar(
           aria-pressed={props.mobilePane === "details"}
           onClick={() =>
             props.setMobilePane(
-              props.mobilePane === "details"
-                ? props.bodyMode === "source"
-                  ? "write"
-                  : "preview"
-                : "details",
+              props.mobilePane === "details" ? "write" : "details",
             )
           }
         >

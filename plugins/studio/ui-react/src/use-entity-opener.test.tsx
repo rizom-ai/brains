@@ -227,7 +227,6 @@ function createHarness(transport: Transport, initialPath: string): Harness {
       dispatches.push(action);
     },
     setMobilePane: () => undefined,
-    setBodyMode: () => undefined,
     setFieldAssistState: () => undefined,
   });
   return {

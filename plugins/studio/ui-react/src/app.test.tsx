@@ -772,7 +772,7 @@ function renderCapabilityView(
       deleteOpen: false,
     },
     fieldAssistState: { kind: "idle" },
-    bodyMode: "split",
+    bodyMode: "write",
     mobilePane: "details",
     syncStatus: null,
     baselineCommit: null,
@@ -1283,12 +1283,10 @@ describe("System editor presentation", () => {
             if (!content) throw new Error("Missing scroll owner");
             expect(window.getComputedStyle(content).overflowY).toBe("auto");
             expect(window.getComputedStyle(content).gridRow).toBe("2");
-            const modes = editor?.querySelector(
-              '[aria-label="Editor body view"]',
-            );
-            if (!modes) throw new Error("Missing inline body modes");
-            expect(modes.querySelectorAll('[role="tab"]')).toHaveLength(2);
-            expect(window.getComputedStyle(modes).display).not.toBe("none");
+            // The plain Markdown is one quiet step away at every width.
+            const toggle = editor?.querySelector("[data-markdown-toggle]");
+            if (!toggle) throw new Error("Missing Markdown toggle");
+            expect(window.getComputedStyle(toggle).display).not.toBe("none");
           }
           const disclosure = editor?.querySelector(
             "details[data-studio-properties]",
@@ -1905,51 +1903,51 @@ describe("emptyDraft", () => {
 });
 
 describe("BodyEditor", () => {
-  function renderBody(mode: "source" | "split" | "preview"): string {
+  function renderBody(mode: "write" | "markdown", readOnly = false): string {
     return renderToStaticMarkup(
       createElement(BodyEditor, {
         value: "# Heading\n\nBody *prose*.",
         mode,
         onChange: () => {},
         onModeChange: () => {},
+        readOnly,
       }),
     );
   }
 
-  it("offers the Source | Split | Preview segment control", () => {
-    const html = renderBody("source");
-    expect(html).toContain(">Source<");
-    expect(html).toContain(">Split<");
-    expect(html).toContain(">Preview<");
-    expect(html.match(/data-state="active"/g)).toHaveLength(1);
-  });
-
-  it("renders a CodeMirror 6 mount in source mode", () => {
-    const html = renderBody("source");
+  it("opens on the writing, with a quiet way to its Markdown", () => {
+    const html = renderBody("write");
     expect(html).toContain('data-editor="codemirror6"');
     expect(html).not.toContain("<textarea");
-    expect(html).not.toContain("data-studio-preview");
+    expect(html).not.toContain(">Source<");
+    expect(html).not.toContain(">Split<");
+    expect(html).toMatch(
+      /data-markdown-toggle=""[^>]*>M↓<|aria-pressed="false"[^>]*data-markdown-toggle/,
+    );
+    expect(html).toContain('title="Show Markdown (⌘/)"');
   });
 
-  it("renders the markdown preview in preview mode", () => {
-    const html = renderBody("preview");
-    expect(html).not.toContain("<textarea");
+  it("says when the plain Markdown is showing", () => {
+    const html = renderBody("markdown");
+    expect(html).toContain('data-editor="codemirror6"');
+    expect(html).toContain('aria-pressed="true"');
+    expect(html).toContain('title="Show the writing (⌘/)"');
+  });
+
+  it("reads a read-only entry as the rendered page", () => {
+    const html = renderBody("write", true);
     expect(html).toContain("data-studio-preview");
+    expect(html).not.toContain('data-editor="codemirror6"');
     expect(html).toContain("<h1");
     expect(html).toMatch(/<em[^>]*>prose<\/em>/);
-  });
-
-  it("renders both panes in split mode", () => {
-    const html = renderBody("split");
-    expect(html).toContain('data-editor="codemirror6"');
-    expect(html).toContain("data-studio-preview");
   });
 
   it("keeps one styled copy action on fenced code blocks", () => {
     const html = renderToStaticMarkup(
       createElement(BodyEditor, {
         value: "```ts\nconst first = 1;\nconst second = 2;\n```",
-        mode: "preview",
+        mode: "write",
+        readOnly: true,
         onChange: () => {},
         onModeChange: () => {},
       }),
@@ -1982,7 +1980,7 @@ describe("BodyEditor", () => {
     const html = renderToStaticMarkup(
       createElement(BodyEditor, {
         value: "Original body",
-        mode: "source",
+        mode: "write",
         onChange: () => {},
         onModeChange: () => {},
         onSelectionChange: () => {},
@@ -2283,16 +2281,12 @@ describe("entityPublicationState", () => {
 
 describe("mobile editor entry", () => {
   it("opens documents on their writing and respects a chosen pane without storing drafts", () => {
+    // The writing reads as the page will: an entry opens on it, new or not.
     expect(mobileEditorEntry({ format: "raw", hasBody: true }, null)).toBe(
-      "preview",
+      "write",
     );
-    // A phone opens an entry on what it says; Properties are one tap away.
     expect(
       mobileEditorEntry({ format: "frontmatter", hasBody: true }, null),
-    ).toBe("preview");
-    // A new entry opens where it is written.
-    expect(
-      mobileEditorEntry({ format: "frontmatter", hasBody: true }, null, true),
     ).toBe("write");
     expect(mobileEditorEntry({ format: "raw", hasBody: true }, "details")).toBe(
       "details",

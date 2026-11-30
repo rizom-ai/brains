@@ -47,10 +47,10 @@ export type { MobileEditorPane, StudioAppViewProps } from "./app-view-props";
 export function mobileEditorEntry(
   schema: Pick<TypeSchema, "format" | "hasBody">,
   preferred: MobileEditorPane | null,
-  creating = false,
 ): MobileEditorPane {
   if (!schema.hasBody) return "details";
-  return preferred ?? (creating ? "write" : "preview");
+  // The writing reads as the page will: an entry opens on it, new or not.
+  return preferred ?? "write";
 }
 
 export function StudioAppStatus(props: {
