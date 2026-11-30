@@ -1415,6 +1415,39 @@ export function withPublishedStatuses<TDefinition extends AnyEntityDefinition>(
   });
 }
 
+const unpublishedStatusesKey = Symbol("rizom.unpublished-statuses");
+
+/**
+ * A first-party definition whose records are published unless their status
+ * is one of these, such as a document still rendering or one that failed:
+ * every other status, and no status at all, counts as published for a
+ * published-only read. An empty list is refused.
+ */
+export function withUnpublishedStatuses<
+  TDefinition extends AnyEntityDefinition,
+>(definition: TDefinition, statuses: readonly string[]): TDefinition {
+  if (statuses.length === 0) {
+    throw new Error(
+      `Entity "${definition.type}" must withhold at least one status`,
+    );
+  }
+  return Object.freeze({
+    ...definition,
+    [unpublishedStatusesKey]: Object.freeze([...statuses]),
+  });
+}
+
+/** The statuses a definition withholds from publishing, when it states them. */
+export function unpublishedStatusesOf(
+  definition: object,
+): readonly string[] | undefined {
+  const statuses: unknown = Reflect.get(definition, unpublishedStatusesKey);
+  return Array.isArray(statuses) &&
+    statuses.every((status) => typeof status === "string")
+    ? statuses
+    : undefined;
+}
+
 /** The statuses a definition publishes, when it states them. */
 export function publishedStatusesOf(
   definition: object,

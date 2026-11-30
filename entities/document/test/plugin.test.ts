@@ -59,6 +59,15 @@ describe("DocumentPlugin", () => {
     });
   });
 
+  it("is published once stored, unless it is still rendering or failed", async () => {
+    const harness = createPluginHarness<DocumentEntityPlugin>();
+    await harness.installPlugin(documentPlugin());
+
+    const adapter = harness.getEntityRegistry().getAdapter("document");
+    expect(adapter.unpublishedStatuses).toEqual(["pending", "failed"]);
+    expect(adapter.publishedStatuses).toBeUndefined();
+  });
+
   it("registers a system_create interceptor for attachment-derived documents", async () => {
     const harness = createPluginHarness<DocumentEntityPlugin>();
     await harness.installPlugin(documentPlugin());

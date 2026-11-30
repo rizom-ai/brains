@@ -64,6 +64,7 @@ import {
   bodyTemplateOf,
   folderTitlesOf,
   publishedStatusesOf,
+  unpublishedStatusesOf,
   recordDisplayTitleOf,
   recordPersistValidatorOf,
   restatedMetadataOf,
@@ -504,9 +505,13 @@ function binaryStorage(
 /** The statuses a published-only read publishes, left off when undeclared. */
 function publishedStatusesAdapter(
   definition: AnyEntityDefinition,
-): Pick<DeclaredAdapter, "publishedStatuses"> {
+): Pick<DeclaredAdapter, "publishedStatuses" | "unpublishedStatuses"> {
   const statuses = publishedStatusesOf(definition);
-  return statuses ? { publishedStatuses: [...statuses] } : {};
+  const withheld = unpublishedStatusesOf(definition);
+  return {
+    ...(statuses && { publishedStatuses: [...statuses] }),
+    ...(withheld && { unpublishedStatuses: [...withheld] }),
+  };
 }
 
 /** A type's folder titles, left off when it names none. */

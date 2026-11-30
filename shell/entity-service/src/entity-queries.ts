@@ -1,6 +1,9 @@
 import { deleteEntityFts } from "./entity-fts";
 import type { EntityDB } from "./db";
-import { publishedStatusCondition } from "./published-condition";
+import {
+  publishedStatusCondition,
+  type PublishGate,
+} from "./published-condition";
 import type {
   EntityReadOptions,
   EntityHierarchyPage,
@@ -188,7 +191,7 @@ export class EntityQueries {
     id: string,
     visibilityScope?: ContentVisibility,
     options: EntityReadOptions = {},
-    publishGate?: { publishedStatuses: string[] | undefined },
+    publishGate?: { publishedStatuses: PublishGate | undefined },
   ): Promise<EntityData | null> {
     options.signal?.throwIfAborted();
     this.logger.debug(`Getting entity of type ${entityType} with ID ${id}`);
@@ -256,7 +259,7 @@ export class EntityQueries {
   public async listEntities(
     entityType: string,
     options: ListOptions = {},
-    publishedStatuses?: string[],
+    publishedStatuses?: PublishGate,
   ): Promise<BaseEntity[]> {
     const validatedOptions = listOptionsSchema.parse(options);
     const { limit, offset, sortFields, filter, publishedOnly, signal, source } =
@@ -549,7 +552,7 @@ export class EntityQueries {
     publishedOnly?: boolean,
     metadataFilter?: Record<string, unknown>,
     visibilityScope?: ContentVisibility,
-    publishedStatuses?: string[],
+    publishedStatuses?: PublishGate,
     contentContains?: string,
     visibility?: ContentVisibility,
     metadataPrefix?: Record<string, string>,
@@ -666,7 +669,7 @@ export class EntityQueries {
           }
         | undefined;
     } = {},
-    publishedStatuses?: string[],
+    publishedStatuses?: PublishGate,
   ): Promise<number> {
     const validatedOptions = listOptionsSchema.parse(options);
     const whereConditions = this.buildWhereConditions(

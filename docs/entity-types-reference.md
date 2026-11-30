@@ -500,7 +500,7 @@ Key metadata:
 - `mediaType`, `sizeBytes`
 - `width`
 - `height`
-- `status`: `pending`, `draft`, or `failed`; a pending or failed image has no bytes yet
+- `status`: `pending`, `draft`, or `failed`; a stored document is published unless it is `pending` or `failed`; a pending or failed image has no bytes yet
 - `processingError`
 - `sourceUrl`
 - `sourceEntityType`, `sourceEntityId`, `attachmentType`: the entity it was rendered from

@@ -18,7 +18,10 @@ import { z } from "@brains/utils/zod";
 import { sql, and, asc, desc, inArray, type SQL } from "drizzle-orm";
 import { entities } from "./schema/entities";
 import { SemanticIndexingDisabledError } from "./errors";
-import { publishedAcrossTypesCondition } from "./published-condition";
+import {
+  publishedAcrossTypesCondition,
+  type PublishGate,
+} from "./published-condition";
 import {
   buildSemanticSpaceProjection,
   type SemanticEmbedding,
@@ -101,7 +104,7 @@ export class EntitySearch {
   private logger: Logger;
   private readonly embeddingsEnabled: boolean;
   /** Published statuses by entity type, for the types that declare them. */
-  private readonly publishGates: () => Record<string, string[]>;
+  private readonly publishGates: () => Record<string, PublishGate>;
   /**
    * The types this brain loads. Rows of any other type, left by a plugin the
    * brain no longer runs, cannot be read back, so search never returns them.
@@ -120,7 +123,7 @@ export class EntitySearch {
     serializer: EntitySerializer,
     logger: Logger,
     embeddingsEnabled = true,
-    publishGates: () => Record<string, string[]> = () => ({}),
+    publishGates: () => Record<string, PublishGate> = () => ({}),
     registeredTypes?: () => readonly string[],
     fileTexts?: FileTextLookup,
   ) {
