@@ -114,7 +114,7 @@ describe("@rizom/site-rizom-ai package boundary", () => {
           ],
           consumerDir,
         );
-        expect(output.trim()).toBe("living-memory / function function");
+        expect(output.trim()).toBe("brain / function function");
 
         const productionRender = await runCommand(
           [
