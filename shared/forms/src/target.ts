@@ -4,7 +4,7 @@ import type { z } from "@brains/utils/zod";
 import type { FormAlertAnswer } from "./alert";
 import type { FormDefinition } from "./definition";
 import type { FormNotificationState } from "./delivery";
-import type { FormResult } from "./score";
+import type { FormResult, FormScore } from "./score";
 import type { FormAnswers } from "./validate";
 
 /** One accepted submission, before it is stored. */
@@ -16,6 +16,8 @@ export interface FormSubmission {
   notify: boolean;
   /** A scored form's result in each dimension it scored. */
   results: FormResult[];
+  /** What every outcome of a scored form scored, behind its results. */
+  scores: FormScore[];
   /** The language it was answered in, when not the one the form is written in. */
   language?: string | undefined;
 }

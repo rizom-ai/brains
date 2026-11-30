@@ -14,10 +14,16 @@ import { quizResultFrontmatterSchema } from "./schema";
  * "## Results" and "## Answers". A result is headed by its title, its
  * dimension and outcome labeled lines; an answer is headed by its question,
  * its field a labeled line, and what was given under it: its text, or the
- * choices as a list.
+ * choices as a list. What every outcome scored is under "## Scores": a
+ * dimension headed by its title, each outcome a line of its title and points.
  */
 
-const BODY_KEYS: ReadonlySet<string> = new Set(["results", "answers"]);
+const BODY_KEYS: ReadonlySet<string> = new Set([
+  "results",
+  "scores",
+  "answers",
+]);
+const SCORE_LINE = /^- (.*): (\d+)$/u;
 const FIELD_LINE = /^- \*\*Field:\*\* (.+)$/u;
 const LIST_ITEM = /^- /u;
 
@@ -33,6 +39,44 @@ function answerText(value: string): string {
   return lines.length > 0 && lines.every((line) => LIST_ITEM.test(line))
     ? `\\${value}`
     : value;
+}
+
+const scoreSchema = z.object({
+  title: z.string(),
+  outcomes: z.array(z.object({ title: z.string(), points: z.number() })),
+});
+
+function formatScores(value: unknown): string {
+  return z
+    .array(scoreSchema)
+    .parse(value)
+    .map((score) =>
+      [
+        `### ${score.title}`,
+        score.outcomes
+          .map((outcome) => `- ${outcome.title}: ${outcome.points}`)
+          .join("\n"),
+      ].join("\n\n"),
+    )
+    .join("\n\n");
+}
+
+function parseScores(text: string): unknown[] {
+  return `\n${text}`
+    .split(/\n### /u)
+    .slice(1)
+    .map((item) => {
+      const [title = "", ...rest] = item.split("\n");
+      return {
+        title: title.trim(),
+        outcomes: rest.flatMap((line) => {
+          const [, outcome, points] = SCORE_LINE.exec(line.trim()) ?? [];
+          return outcome !== undefined && points !== undefined
+            ? [{ title: outcome, points: Number(points) }]
+            : [];
+        }),
+      };
+    });
 }
 
 function formatAnswers(value: unknown): string {
@@ -71,6 +115,7 @@ function parseAnswers(text: string): unknown[] {
 
 const bodySchema = quizResultFrontmatterSchema.pick({
   results: true,
+  scores: true,
   answers: true,
 });
 
@@ -94,6 +139,13 @@ const bodyMappings: FieldMapping[] = [
     ],
   },
   {
+    key: "scores",
+    label: "Scores",
+    type: "custom",
+    formatter: formatScores,
+    parser: parseScores,
+  },
+  {
     key: "answers",
     label: "Answers",
     type: "custom",
@@ -110,7 +162,11 @@ const bodyFormatter = new StructuredContentFormatter(bodySchema, {
 
 /** The next form's header: what the result is, without what was answered. */
 export const quizResultNextHeaderSchema: z.ZodObject =
-  quizResultFrontmatterSchema.omit({ results: true, answers: true });
+  quizResultFrontmatterSchema.omit({
+    results: true,
+    scores: true,
+    answers: true,
+  });
 
 /**
  * A stored result in either form with what was answered in its header,

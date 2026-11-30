@@ -180,3 +180,31 @@ describe("choice fields", () => {
       ).toBe(false);
   });
 });
+
+describe("a form's report", () => {
+  it("holds the owner's instructions for writing one from each submission", () => {
+    expect(formDefinitionSchema.parse(minimal).report).toBeUndefined();
+    const form = formDefinitionSchema.parse({
+      ...minimal,
+      report: { instructions: "  Open with a one-line diagnosis.  " },
+    });
+    expect(form.report).toEqual({
+      instructions: "Open with a one-line diagnosis.",
+    });
+  });
+
+  it("refuses empty instructions and anything else in the block", () => {
+    expect(
+      formDefinitionSchema.safeParse({
+        ...minimal,
+        report: { instructions: " " },
+      }).success,
+    ).toBe(false);
+    expect(
+      formDefinitionSchema.safeParse({
+        ...minimal,
+        report: { instructions: "Write it.", deliver: "send" },
+      }).success,
+    ).toBe(false);
+  });
+});

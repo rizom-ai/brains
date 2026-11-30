@@ -4,7 +4,7 @@ import type { FormAdmission, FormDenialReason } from "./admission";
 import type { FormDefinition } from "./definition";
 import { FormRecords, type FormEntityService } from "./records";
 import { FormStorageSlots, type FormStorageOptions } from "./storage-slots";
-import { scoreAnswers, type FormResult } from "./score";
+import { resultsOf, tallyAnswers, type FormResult } from "./score";
 import type { FormSubmission, FormTarget } from "./target";
 import {
   FORM_FIELD_MESSAGES,
@@ -22,6 +22,9 @@ export interface FormIntakeDependencies<E extends BaseEntity = BaseEntity> {
   slots: FormStorageOptions;
   /** Durable enqueue only, with a request-derived deduplication key. Never send email inline. */
   enqueueNotification: (id: string) => Promise<void>;
+  /** What its package does with a record once it is stored. Durable enqueue
+   * only: a failure never undoes or refuses the submission. */
+  afterStored?: ((id: string) => Promise<void>) | undefined;
   messages?: FormFieldMessages | undefined;
   /** The language this intake's form is served in, when translated. */
   language?: string | undefined;
@@ -89,12 +92,14 @@ export class FormIntake<E extends BaseEntity = BaseEntity> {
       if (reservation.kind === "denied") return reservation;
       signal.throwIfAborted();
       const { id, receivedAt } = reservation;
+      const scores = tallyAnswers(this.deps.form, validation.answers);
       const submission: FormSubmission = {
         form: this.deps.form,
         answers: validation.answers,
         receivedAt,
         notify: this.deps.form.notify.enabled,
-        results: scoreAnswers(this.deps.form, validation.answers),
+        results: resultsOf(this.deps.form, scores),
+        scores,
         ...(this.deps.language ? { language: this.deps.language } : {}),
       };
       const record = this.deps.target.record(submission);
@@ -125,6 +130,7 @@ export class FormIntake<E extends BaseEntity = BaseEntity> {
       if (notification === "pending") await this.enqueue(id);
       // Its form sends no alert: the record is all there was to do.
       if (notification === "none") await this.slots.forget(id);
+      await this.afterStored(id);
       return { kind: "saved", id, results: submission.results };
     } catch {
       // Storage and validation errors can contain private fields. Preserve all
@@ -215,6 +221,14 @@ export class FormIntake<E extends BaseEntity = BaseEntity> {
     } catch {
       // Conditional conflicts and lost acknowledgements are reconciled by the
       // caller's read. Never issue a second create for an existing write slot.
+    }
+  }
+
+  private async afterStored(id: string): Promise<void> {
+    try {
+      await this.deps.afterStored?.(id);
+    } catch {
+      // The record is stored: what follows it never fails the submission.
     }
   }
 

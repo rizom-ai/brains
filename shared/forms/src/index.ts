@@ -74,7 +74,11 @@ export type {
   FormTarget,
 } from "./target";
 export { FormInboxSource } from "./inbox";
-export type { FormInboxContext } from "./inbox";
+export type {
+  FormInboxAction,
+  FormInboxActions,
+  FormInboxContext,
+} from "./inbox";
 export { FormRecords } from "./records";
 export { FormIntake } from "./intake";
 export type {
@@ -104,6 +108,7 @@ export {
   formPluginConfigSchema,
 } from "./plugin";
 export type {
+  FormPackageExtension,
   FormPackageOptions,
   FormPackageState,
   FormPluginConfig,
@@ -120,8 +125,8 @@ export {
 export { answerText } from "./validate";
 export type { FormChoiceField, FormTextField } from "./definition";
 export type { FormStepCopy } from "./steps-script";
-export { scoreAnswers } from "./score";
-export type { FormResult } from "./score";
+export { resultsOf, scoreAnswers, tallyAnswers } from "./score";
+export type { FormResult, FormScore } from "./score";
 export { FormReceipts } from "./receipts";
 export type { FormDimension, FormOutcome } from "./definition";
 export { formCopyFor } from "./copy";

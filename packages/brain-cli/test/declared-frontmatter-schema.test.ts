@@ -70,6 +70,11 @@ function declaredEntityPlugins(): Map<string, DeclaredEntityPlugin> {
   return byType;
 }
 
+/** A type's frontmatter fields, as Studio reads them. */
+function getObjectShapeOf(schema: z.ZodType | undefined): unknown {
+  return schema instanceof z.ZodObject ? schema.shape : {};
+}
+
 function jsonSchemaOf(schema: z.ZodType | undefined): unknown {
   if (!schema) return null;
   const { $schema: _dialect, ...json } = z.toJSONSchema(schema, {
@@ -94,6 +99,17 @@ describe("a declared type's frontmatter, as its class declared it or its stored 
         schema: classes.schemas[type],
       });
     }
+  });
+
+  it("gives Studio a quiz's report instructions as long text, not one line", () => {
+    const form = declaredEntityPlugins().get("form");
+    const report = z
+      .object({ report: z.unknown() })
+      .parse(getObjectShapeOf(form?.adapter.frontmatterSchema)).report;
+    expect(zodFieldToStudioWidget("report", report)).toMatchObject({
+      widget: "object",
+      fields: [{ name: "instructions", widget: "text" }],
+    });
   });
 
   it("writes the post and playbook vault files and Studio fields the classes did", async () => {

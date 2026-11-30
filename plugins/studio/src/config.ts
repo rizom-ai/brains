@@ -150,6 +150,9 @@ const STUDIO_WIDGETS = [
   "provenance",
   // Bookkeeping no one reads or edits: left off the form.
   "hidden",
+  // Long prose under a name that does not say so: edited as text, not on
+  // one line.
+  "text",
 ] as const;
 
 function readStudioWidget(

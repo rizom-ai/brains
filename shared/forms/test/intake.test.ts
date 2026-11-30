@@ -78,3 +78,59 @@ describe("a form that sends no alert", () => {
     });
   });
 });
+
+describe("a package that follows each stored record", () => {
+  async function submit(
+    afterStored: (id: string) => Promise<void>,
+  ): Promise<Awaited<ReturnType<FormIntake["submit"]>>> {
+    const harness = createPluginHarness();
+    harness
+      .getEntityRegistry()
+      .registerEntityType(
+        "note-request",
+        baseEntitySchema.partial().passthrough(),
+        createTestEntityAdapter("note-request"),
+      );
+    const state = harness.getMockShell().getRuntimeState();
+    const form = formDefinitionSchema.parse({
+      id: "quiet",
+      target: "note-request",
+      title: "Quiet",
+      steps: [{ fields: [{ kind: "text", id: "name", label: "Name" }] }],
+      notify: { enabled: false },
+    });
+    const admission = new FormAdmission(state, policy, {
+      namespace: "forms.quiet.admission",
+      idPrefix: "quiet",
+    });
+    const intake = new FormIntake({
+      form,
+      target: noteTarget,
+      admission,
+      entities: harness.getEntityService(),
+      state,
+      slots: { namespace: "forms.quiet.storage", idPrefix: "quiet" },
+      enqueueNotification: async (): Promise<void> => {},
+      afterStored,
+    });
+    const issued = await admission.issue(peer);
+    if (issued.kind !== "issued") throw new Error("No form");
+    return intake.submit(issued.token, { name: "Ada" }, peer, signal);
+  }
+
+  it("hands it the record's id once the record is stored", async () => {
+    const followed: string[] = [];
+    const saved = await submit(async (id) => {
+      followed.push(id);
+    });
+    if (saved.kind !== "saved") throw new Error("Not saved");
+    expect(followed).toEqual([saved.id]);
+  });
+
+  it("saves the submission even when what follows it fails", async () => {
+    const saved = await submit(async () => {
+      throw new Error("The queue is down");
+    });
+    expect(saved.kind).toBe("saved");
+  });
+});

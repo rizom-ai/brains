@@ -56,8 +56,27 @@ function snapshot(
   });
 }
 
+/** What every outcome scored, by dimension, under the titles the taker
+ * would have seen. */
+function scoresOf(
+  submission: FormSubmission,
+): NonNullable<QuizResultFrontmatter["scores"]> {
+  return (submission.form.scoring?.dimensions ?? []).flatMap((dimension) => {
+    const outcomes = dimension.outcomes.flatMap((outcome) => {
+      const score = submission.scores.find(
+        (candidate) =>
+          candidate.dimension === dimension.id &&
+          candidate.outcome === outcome.id,
+      );
+      return score ? [{ title: outcome.title, points: score.points }] : [];
+    });
+    return outcomes.length > 0 ? [{ title: dimension.title, outcomes }] : [];
+  });
+}
+
 function frontmatterFor(submission: FormSubmission): QuizResultFrontmatter {
   const { form, answers, receivedAt, notify, results, language } = submission;
+  const scores = scoresOf(submission);
   const name = answerText(answers, "name");
   const email = answerText(answers, "email");
   return {
@@ -67,6 +86,7 @@ function frontmatterFor(submission: FormSubmission): QuizResultFrontmatter {
     receivedAt: new Date(receivedAt).toISOString(),
     status: "new",
     notification: notify ? "pending" : "none",
+    ...(form.report ? { report: "pending" as const } : {}),
     ...(name ? { name } : {}),
     ...(email ? { email } : {}),
     results: results.flatMap((result) => {
@@ -87,6 +107,7 @@ function frontmatterFor(submission: FormSubmission): QuizResultFrontmatter {
           ]
         : [];
     }),
+    ...(scores.length > 0 ? { scores } : {}),
     answers: snapshot(form, answers),
   };
 }
@@ -105,13 +126,14 @@ function read(entity: QuizResult): QuizResultFrontmatter {
 }
 
 /** What the owner reads in the Inbox: who took which quiz, how to reach
- * them, their results and their answers. */
+ * them, where their report stands, their results and their answers. */
 function detail(frontmatter: QuizResultFrontmatter): string {
   const lines = [
     `Quiz: ${frontmatter.quiz}`,
     ...(frontmatter.name ? [`Name: ${frontmatter.name}`] : []),
     ...(frontmatter.email ? [`Email: ${frontmatter.email}`] : []),
     ...(frontmatter.language ? [`Language: ${frontmatter.language}`] : []),
+    ...(frontmatter.report ? [`Report: ${frontmatter.report}`] : []),
     "",
     ...frontmatter.results.map(
       (result) => `${result.title}: ${result.outcomeTitle}`,
