@@ -416,6 +416,14 @@ async function until(
   await tick();
 }
 
+/**
+ * Wait until it follows: the first sync has written the folder and the
+ * folder is watched. A change made before then is only found by the next
+ * compare, as a file missing without being seen deleted.
+ */
+const untilFollowing = (): Promise<void> =>
+  until(() => printed().includes("Following "));
+
 describe("brain vault <folder>, following the brain", () => {
   it("keeps the folder in step both ways until it is stopped", async () => {
     await brain.write("note", "tea", "# Tea\n");
@@ -431,7 +439,7 @@ describe("brain vault <folder>, following the brain", () => {
         signal: stop.signal,
       },
     );
-    await until(() => existsSync(join(folder, "tea.md")));
+    await untilFollowing();
 
     await brain.write("note", "coffee", "# Coffee\n");
     await until(() => existsSync(join(folder, "coffee.md")));
@@ -468,7 +476,7 @@ describe("brain vault <folder>, following the brain", () => {
         signal: stop.signal,
       },
     );
-    await until(() => existsSync(join(folder, "tea.md")));
+    await untilFollowing();
 
     rmSync(join(folder, "tea.md"));
     await until(async () => (await brain.get("note", "tea")) === null);
@@ -540,8 +548,7 @@ describe("brain vault <folder>, following through trouble", () => {
     await brain.write("note", "tea", "# Tea\n");
     const stop = new AbortController();
     const running = following(stop);
-    await until(() => existsSync(join(folder, "tea.md")));
-    await Bun.sleep(100);
+    await untilFollowing();
 
     renameSync(join(folder, "tea.md"), join(folder, "green-tea.md"));
     await until(async () => (await brain.get("note", "green-tea")) !== null);
@@ -570,7 +577,7 @@ describe("brain vault <folder>, following through trouble", () => {
       }
       return brain.fetch(request);
     });
-    await until(() => existsSync(join(folder, "tea.md")));
+    await untilFollowing();
 
     failing = true;
     // A folder made and gone again: a full compare, listing every folder.
@@ -623,7 +630,7 @@ describe("brain vault <folder>, following through trouble", () => {
     await brain.write("note", "tea", "# Tea\n");
     const stop = new AbortController();
     const running = following(stop);
-    await until(() => existsSync(join(folder, "tea.md")));
+    await untilFollowing();
 
     brain.online = false;
     writeFileSync(join(folder, "tea.md"), "# Tea\n\nThree minutes.\n");
@@ -650,7 +657,7 @@ describe("brain vault <folder>, following through trouble", () => {
     await brain.write("note", "tea", "# Tea\n");
     const stop = new AbortController();
     const running = following(stop);
-    await until(() => existsSync(join(folder, "tea.md")));
+    await untilFollowing();
 
     rmSync(folder, { recursive: true, force: true });
     const result = await running;
@@ -688,7 +695,7 @@ describe("brain vault <folder>, following through trouble", () => {
     await brain.write("note", "tea", "# Tea\n");
     const stop = new AbortController();
     const running = following(stop);
-    await until(() => existsSync(join(folder, "tea.md")));
+    await untilFollowing();
 
     writeFileSync(join(folder, "secret.md"), "# Secret\n");
     chmodSync(join(folder, "secret.md"), 0o000);
@@ -710,8 +717,7 @@ describe("brain vault <folder>, following through trouble", () => {
     await brain.write("note", "tea", "# Tea\n");
     const stop = new AbortController();
     const running = following(stop);
-    await until(() => existsSync(join(folder, "tea.md")));
-    await Bun.sleep(100);
+    await untilFollowing();
 
     renameSync(join(folder, "tea.md"), join(folder, "green-tea.md"));
     await Bun.sleep(1_200);
