@@ -1,5 +1,12 @@
 # @brains/vault-sync
 
+## 0.2.0-alpha.841
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.841
+
 ## 0.2.0-alpha.840
 
 ### Patch Changes

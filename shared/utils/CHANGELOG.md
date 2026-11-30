@@ -1,5 +1,9 @@
 # @brains/utils
 
+## 0.2.0-alpha.841
+
+No changes in this release.
+
 ## 0.2.0-alpha.840
 
 No changes in this release.

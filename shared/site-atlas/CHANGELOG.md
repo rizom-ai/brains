@@ -1,5 +1,17 @@
 # @brains/site-atlas
 
+## 0.2.0-alpha.841
+
+### Patch Changes
+
+- Updated dependencies [[`20470e1`](https://github.com/rizom-ai/brains/commit/20470e18a37d7fc60d82f184b414f2bd8f373a27)]:
+  - @rizom/brain-ui@0.2.0-alpha.841
+  - @brains/site-engine@0.2.0-alpha.841
+  - @brains/sdk@0.2.0-alpha.841
+  - @brains/contracts@0.2.0-alpha.841
+  - @brains/site-composition@0.2.0-alpha.841
+  - @brains/utils@0.2.0-alpha.841
+
 ## 0.2.0-alpha.840
 
 ### Patch Changes
