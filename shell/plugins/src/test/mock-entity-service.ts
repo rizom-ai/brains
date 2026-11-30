@@ -79,8 +79,10 @@ export function createMockEntityService(
     request: GetEntityRequest,
     schema?: EntitySchema<BaseEntity>,
   ): Promise<BaseEntity | null> {
-    const entity = store.entities.get(request.id);
-    if (entity?.entityType !== request.entityType) return null;
+    const entity = store.entities.get(
+      store.entityKey(request.entityType, request.id),
+    );
+    if (!entity) return null;
     // Fail closed like the real query layer: unscoped reads see public only.
     const visible = getVisibleContentVisibilities(
       request.visibilityScope ?? "public",
@@ -246,7 +248,7 @@ export function createMockEntityService(
       };
       store.types.add(entity.entityType);
       const { content, metadata } = store.serialize(entity);
-      store.entities.set(id, {
+      store.entities.set(store.entityKey(entity.entityType, id), {
         ...entity,
         content,
         metadata,
@@ -298,12 +300,15 @@ export function createMockEntityService(
       if (!entity.id) throw new Error("Entity must have an id");
       const { content, metadata } = store.serialize(
         entity,
-        store.entities.get(entity.id)?.content,
+        store.entities.get(store.entityKey(entity.entityType, entity.id))
+          ?.content,
       );
       const contentHash = computeContentHash(content);
       // Mirror the real entity service: a byte-identical write is skipped —
       // no store, no event, no job.
-      const existing = store.entities.get(entity.id);
+      const existing = store.entities.get(
+        store.entityKey(entity.entityType, entity.id),
+      );
       if (
         request.options?.expectedContentHash !== undefined &&
         existing?.contentHash !== request.options.expectedContentHash
@@ -328,7 +333,7 @@ export function createMockEntityService(
         );
         return { entityId: entity.id, jobId: "", skipped: true };
       }
-      store.entities.set(entity.id, {
+      store.entities.set(store.entityKey(entity.entityType, entity.id), {
         ...entity,
         content,
         metadata,
@@ -351,8 +356,12 @@ export function createMockEntityService(
       if (source.entityType !== entity.entityType || source.id === entity.id)
         throw new Error("Invalid fold pair");
       const current = (): void => {
-        const from = store.entities.get(source.id);
-        const into = store.entities.get(entity.id);
+        const from = store.entities.get(
+          store.entityKey(source.entityType, source.id),
+        );
+        const into = store.entities.get(
+          store.entityKey(entity.entityType, entity.id),
+        );
         if (
           from?.entityType !== source.entityType ||
           entityRevision(from) !== source.expectedRevision
@@ -381,8 +390,11 @@ export function createMockEntityService(
       request.options?.signal?.throwIfAborted();
       current();
       // No awaits between mutations: the double models one atomic pair.
-      store.entities.set(entity.id, prepared);
-      store.entities.delete(source.id);
+      store.entities.set(
+        store.entityKey(entity.entityType, entity.id),
+        prepared,
+      );
+      store.entities.delete(store.entityKey(source.entityType, source.id));
       store.markExportIntent(
         entity.entityType,
         entity.id,
@@ -402,7 +414,7 @@ export function createMockEntityService(
         .filter((entity) => entity.entityType === entityType)
         .map((entity) => entity.id);
       ids.forEach((id) => {
-        store.entities.delete(id);
+        store.entities.delete(store.entityKey(entityType, id));
         store.markExportIntent(entityType, id, "delete", undefined);
       });
       return ids.length;
@@ -418,11 +430,12 @@ export function createMockEntityService(
       const expectedContentHash = request.options?.expectedContentHash;
       if (
         expectedContentHash !== undefined &&
-        store.entities.get(request.id)?.contentHash !== expectedContentHash
+        store.entities.get(store.entityKey(request.entityType, request.id))
+          ?.contentHash !== expectedContentHash
       ) {
         return false;
       }
-      store.entities.delete(request.id);
+      store.entities.delete(store.entityKey(request.entityType, request.id));
       store.markExportIntent(
         request.entityType,
         request.id,
@@ -434,18 +447,20 @@ export function createMockEntityService(
     // As the real store renames: the same entity under another id.
     renameEntity: async (request): Promise<RenameEntityResult> => {
       const { entityType, id, newId, options } = request;
-      const current = store.entities.get(id);
-      if (current?.entityType !== entityType)
-        throw new Error(`Entity not found: ${entityType}:${id}`);
+      const current = store.entities.get(store.entityKey(entityType, id));
+      if (!current) throw new Error(`Entity not found: ${entityType}:${id}`);
       if (
         options?.expectedContentHash !== undefined &&
         current.contentHash !== options.expectedContentHash
       )
         return { renamed: false, skipReason: "content-conflict" };
-      if (store.entities.has(newId))
+      if (store.entities.has(store.entityKey(entityType, newId)))
         throw new EntityWriteConflictError(entityType, newId);
-      store.entities.delete(id);
-      store.entities.set(newId, { ...current, id: newId });
+      store.entities.delete(store.entityKey(entityType, id));
+      store.entities.set(store.entityKey(entityType, newId), {
+        ...current,
+        id: newId,
+      });
       store.markExportIntent(
         entityType,
         id,
@@ -480,9 +495,10 @@ export function createMockEntityService(
       const entity = request.entity;
       store.types.add(entity.entityType);
       const id = entity.id || `entity-${Date.now()}`;
-      const exists = store.entities.has(id);
+      const key = store.entityKey(entity.entityType, id);
+      const exists = store.entities.has(key);
       const { content, metadata } = store.serialize({ ...entity, id });
-      store.entities.set(id, {
+      store.entities.set(key, {
         ...entity,
         id,
         content,

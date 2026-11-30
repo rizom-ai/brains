@@ -129,14 +129,36 @@ describe("createMockEntityService", () => {
     const { store, service } = serviceWithStore();
     const result = await service.createEntity({ entity: noteInput("hello") });
 
-    expect(store.entities.get(result.entityId)?.content).toBe("hello");
+    expect(
+      store.entities.get(store.entityKey("note", result.entityId))?.content,
+    ).toBe("hello");
     expect(store.types.has("note")).toBe(true);
+  });
+
+  it("keeps two types' records apart when they share an id, as the real store does", async () => {
+    const { service } = serviceWithStore();
+    await service.createEntity({
+      entity: { ...noteInput("a note"), id: "shared" },
+    });
+    await service.createEntity({
+      entity: { ...noteInput("a link"), entityType: "link", id: "shared" },
+    });
+    expect(
+      (await service.getEntity({ entityType: "note", id: "shared" }))?.content,
+    ).toBe("a note");
+    expect(
+      (await service.getEntity({ entityType: "link", id: "shared" }))?.content,
+    ).toBe("a link");
+    await service.deleteEntity({ entityType: "link", id: "shared" });
+    expect(
+      (await service.getEntity({ entityType: "note", id: "shared" }))?.content,
+    ).toBe("a note");
   });
 
   it("lists entities that tie on the sort by id, as the real service does", async () => {
     const { store, service } = serviceWithStore();
     for (const id of ["note-c", "note-a", "note-b"]) {
-      store.entities.set(id, noteEntity({ id }));
+      store.entities.set(store.entityKey("note", id), noteEntity({ id }));
     }
 
     const pages = await Promise.all(
@@ -160,7 +182,7 @@ describe("createMockEntityService", () => {
       entity: noteInput("hello"),
     });
 
-    const stored = store.entities.get(entityId);
+    const stored = store.entities.get(store.entityKey("note", entityId));
     expect(stored?.id).toBe(entityId);
     expect(stored?.created).toBeTruthy();
     expect(stored?.contentHash).not.toBe("");
@@ -184,7 +206,7 @@ describe("createMockEntityService", () => {
     });
 
     // Stored as the file is written; read as the adapter parses it.
-    expect(store.entities.get(entityId)?.content).toBe(
+    expect(store.entities.get(store.entityKey("note", entityId))?.content).toBe(
       "---\ntitle: Kept\n---\nBody",
     );
     const read = await service.getEntity({ entityType: "note", id: entityId });
@@ -210,7 +232,9 @@ describe("createMockEntityService", () => {
     const { entityId } = await service.createEntity({
       entity: noteInput("hello"),
     });
-    expect(store.entities.get(entityId)?.content).toBe("rebuilt");
+    expect(store.entities.get(store.entityKey("note", entityId))?.content).toBe(
+      "rebuilt",
+    );
   });
 
   it("deserializes with the registered adapter and preserves unregistered source", () => {

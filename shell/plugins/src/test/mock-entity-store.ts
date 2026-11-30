@@ -25,6 +25,8 @@ type EntityTypeConfig = NonNullable<
  * what makes it visible that they are the same store, not copies of it.
  */
 export interface MockEntityStore {
+  /** Every record, under its type and id (`entityKey`): two types may hold
+   * records with the same id, as the real store's key allows. */
   readonly entities: Map<string, BaseEntity>;
   readonly exportIntents: Map<string, EntityExportIntent>;
   readonly mutationReceipts: Map<string, EntityMutationReceipt>;
@@ -44,6 +46,8 @@ export interface MockEntityStore {
     content: string;
     metadata: Record<string, unknown>;
   };
+  /** The key a record is stored under. */
+  entityKey(entityType: string, entityId: string): string;
   /** The key an export intent is filed under. */
   exportKey(entityType: string, entityId: string): string;
   /** Record that an entity needs exporting — or that it no longer does. */
@@ -79,6 +83,7 @@ export function createMockEntityStore(): MockEntityStore {
     typeConfig: (type): EntityTypeConfig => typeConfigs.get(type) ?? {},
 
     exportKey,
+    entityKey: exportKey,
 
     serialize: (
       entity,
