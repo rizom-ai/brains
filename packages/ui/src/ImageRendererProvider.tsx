@@ -1,7 +1,11 @@
 import { createElement as h, type JSX } from "react";
 import { useContext } from "react";
 import type { ReactNode } from "react";
-import { markdownToHtml, type ImageRenderer } from "./markdown-html";
+import {
+  markdownToHtml,
+  type ImageRenderer,
+  type WikiLinkResolver,
+} from "./markdown-html";
 import { sharedContext } from "./shared-context";
 
 /**
@@ -43,6 +47,31 @@ export function useImageRenderer(): ImageRenderer | null {
 }
 
 /**
+ * Context for links to entries during SSR: the site builder provides a
+ * resolver that knows every entry's page; templates read it through
+ * useMarkdownToHtml.
+ */
+const WikiLinkResolverContext = sharedContext<WikiLinkResolver | null>(
+  "wiki-link-resolver@1",
+  null,
+);
+
+/** Makes a resolver of links to entries available to templates during SSR. */
+export function WikiLinkResolverProvider({
+  wikiLinkResolver,
+  children,
+}: {
+  wikiLinkResolver: WikiLinkResolver | null | undefined;
+  children: ReactNode;
+}): JSX.Element {
+  return h(
+    WikiLinkResolverContext.Provider,
+    { value: wikiLinkResolver ?? null },
+    children,
+  );
+}
+
+/**
  * Hook that returns a markdownToHtml function with image optimization.
  *
  * When an ImageRenderer is available (during site builds), inline
@@ -57,6 +86,11 @@ export function useImageRenderer(): ImageRenderer | null {
  */
 export function useMarkdownToHtml(): (markdown: string) => string {
   const imageRenderer = useImageRenderer();
+  const wikiLinkResolver = useContext(WikiLinkResolverContext);
   return (markdown: string): string =>
-    markdownToHtml(markdown, imageRenderer ? { imageRenderer } : undefined);
+    markdownToHtml(markdown, {
+      ...(imageRenderer ? { imageRenderer } : {}),
+      // Links to entries become links to their pages.
+      ...(wikiLinkResolver ? { wikiLinkResolver } : {}),
+    });
 }

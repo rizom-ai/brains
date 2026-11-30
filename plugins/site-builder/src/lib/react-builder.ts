@@ -18,6 +18,7 @@ import { createElement as h } from "react";
 import {
   HeadProvider,
   ImageRendererProvider,
+  WikiLinkResolverProvider,
   type HeadProps,
 } from "@rizom/brain-ui/internal";
 import type { ReactNode } from "react";
@@ -27,6 +28,7 @@ import {
   createHTMLShell,
   iconHeadPaths,
   createSiteImageRenderer,
+  createSiteLinkResolver,
   HeadCollector,
   TailwindCandidates,
   TailwindCSSProcessor,
@@ -178,6 +180,8 @@ export class ReactBuilder implements StaticSiteBuilder {
 
     // Get image renderer for markdown content (if ImageBuildService is available)
     const imageRenderer = createSiteImageRenderer(preparedBuild.images);
+    // Links to entries become links to their pages.
+    const wikiLinkResolver = createSiteLinkResolver(preparedBuild.links ?? {});
 
     let layoutHtml: string;
 
@@ -187,7 +191,10 @@ export class ReactBuilder implements StaticSiteBuilder {
         headCollector,
         children: h(ImageRendererProvider, {
           imageRenderer,
-          children: h("div", null, ...sectionComponents),
+          children: h(WikiLinkResolverProvider, {
+            wikiLinkResolver,
+            children: h("div", null, ...sectionComponents),
+          }),
         }),
       });
       layoutHtml = renderToStaticMarkup(
@@ -222,7 +229,10 @@ export class ReactBuilder implements StaticSiteBuilder {
         headCollector,
         children: h(ImageRendererProvider, {
           imageRenderer,
-          children: h(LayoutComponent, layoutProps),
+          children: h(WikiLinkResolverProvider, {
+            wikiLinkResolver,
+            children: h(LayoutComponent, layoutProps),
+          }),
         }),
       });
       layoutHtml = renderToStaticMarkup(

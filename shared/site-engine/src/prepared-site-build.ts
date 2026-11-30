@@ -87,6 +87,7 @@ export const preparedSiteEnvelopeSchema: z.ZodObject<{
   site: typeof siteLayoutInfoSchema;
   themeCSS: z.ZodOptional<z.ZodString>;
   images: z.ZodRecord<z.ZodString, typeof resolvedSiteImageSchema>;
+  links: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
   staticAssets: z.ZodRecord<z.ZodString, z.ZodString>;
   publicAssets: z.ZodRecord<z.ZodString, z.ZodString>;
   globalHeadScripts: z.ZodArray<z.ZodString>;
@@ -98,6 +99,8 @@ export const preparedSiteEnvelopeSchema: z.ZodObject<{
   site: siteLayoutInfoSchema,
   themeCSS: z.string().optional(),
   images: z.record(z.string(), resolvedSiteImageSchema),
+  /** Every entry with a page, as `type/id` to its path, for links to it. */
+  links: z.record(z.string(), z.string()).optional(),
   staticAssets: z.record(z.string(), z.string()),
   /** App public files keyed by output path with base64-encoded contents. */
   publicAssets: z.record(z.string(), z.string()),

@@ -265,6 +265,86 @@ async function verifyWritingTools(
   if ((await lines()) !== before)
     throw new Error("Undo must take the writing back to what it was");
   await verifyImagePicker(page, capture);
+  await verifyLinkPicker(page, capture);
+}
+
+/**
+ * The bar's link button opens Link to: searching finds an entry, and
+ * choosing it writes [[type/id|words]], drawn as a link to that entry; undo
+ * takes it out again.
+ */
+async function verifyLinkPicker(
+  page: Bun.WebView,
+  capture: string,
+): Promise<void> {
+  // A link shows as its Markdown on the cursor's line, drawn elsewhere.
+  const raw = "[[post/field-notes|Field notes from the rhizome]]";
+  const links = (): Promise<number> =>
+    evaluatePageWith(
+      page,
+      (markdown) =>
+        (document.querySelector(".cm-content")?.textContent ?? "").split(
+          markdown,
+        ).length -
+        1 +
+        document.querySelectorAll('[data-wiki-target="post/field-notes"]')
+          .length,
+      raw,
+    );
+  if ((await links()) !== 0)
+    throw new Error("The fixture writing must not link the entry yet");
+  await evaluatePage(page, () => {
+    document
+      .querySelector<HTMLElement>('.cm-content[aria-label="Writing"]')
+      ?.focus();
+  });
+  await clickSelector(
+    page,
+    '[role="toolbar"][aria-label="Formatting"] button[aria-label="Link"]',
+  );
+  await waitForSelector(page, '[data-link-picker] input[aria-label="Link to"]');
+  await fillLabel(page, "Link to", "field");
+  await waitForText(page, "Field notes from the rhizome");
+  await waitForVisualStability(page);
+  await recordVisualCapture(
+    `studio-editor-link-picker-${capture}.png`,
+    await screenshot(page),
+  );
+  await pressKey(page, {
+    key: "Enter",
+    code: "Enter",
+    windowsVirtualKeyCode: 13,
+  });
+  // Written in the one full form, on the line the cursor is on.
+  await waitForPage("the chosen entry is linked in the writing", () =>
+    evaluatePageWith(
+      page,
+      (markdown) =>
+        (document.querySelector(".cm-content")?.textContent ?? "").includes(
+          markdown,
+        ),
+      raw,
+    ),
+  );
+  // Off the cursor's line, it is drawn as its words, naming the entry.
+  await pressKey(page, {
+    key: "Home",
+    code: "Home",
+    windowsVirtualKeyCode: 36,
+    modifiers: 2,
+  });
+  await waitForSelector(page, '[data-wiki-target="post/field-notes"]');
+  for (const _step of [1, 2]) {
+    if ((await links()) === 0) break;
+    await pressKey(page, {
+      key: "z",
+      code: "KeyZ",
+      windowsVirtualKeyCode: 90,
+      modifiers: 2,
+    });
+  }
+  if ((await links()) !== 0)
+    throw new Error("Undo must take the added link out again");
 }
 
 /**

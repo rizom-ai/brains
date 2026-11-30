@@ -31,6 +31,7 @@ export type {
   SiteImageRendererService,
 } from "./site-image-contracts";
 export { createSiteImageRenderer } from "./site-image-renderer";
+export { createSiteLinkResolver, siteLinks } from "./site-link-resolver";
 export { siteBuildArtifactManifestSchema } from "./site-build-artifact-manifest";
 export type {
   SiteBuildArtifactFile,

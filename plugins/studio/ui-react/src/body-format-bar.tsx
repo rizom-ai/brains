@@ -26,6 +26,7 @@ import {
 } from "./body-formatting";
 import { formatStyles as f } from "./body-format.styles";
 import { openImagePicker } from "./body-images";
+import { openLinkPicker } from "./body-link-picker";
 import { openStudioAsk } from "./palette-events";
 import { useStudioCanAsk } from "./studio-ask-availability";
 
@@ -107,6 +108,12 @@ const ChecklistIcon = (): ReactElement => (
 const QuoteIcon = (): ReactElement => (
   <Icon>
     <path d="M5 17V12c0-3 1.5-5 4-6M14 17V12c0-3 1.5-5 4-6M5 12h4v5H5zM14 12h4v5h-4z" />
+  </Icon>
+);
+const LinkIcon = (): ReactElement => (
+  <Icon>
+    <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" />
+    <path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
   </Icon>
 );
 const ImageIcon = (): ReactElement => (
@@ -231,6 +238,15 @@ export function BodyFormatBar(props: {
           <span {...stylex.props(f.code)}>{"</>"}</span>
         </Tool>
       </span>
+      <Tool
+        label="Link"
+        shortcut="⌘K"
+        onRun={() => {
+          if (view) openLinkPicker(view);
+        }}
+      >
+        <LinkIcon />
+      </Tool>
       <span {...stylex.props(f.separator, f.wideOnly)} aria-hidden="true" />
       <Tool
         label="Bulleted list"
@@ -365,6 +381,15 @@ export function BodySelectionBar(props: {
         onRun={() => apply(view, (state) => toggleInline(state, "*"))}
       >
         <i {...stylex.props(f.italic)}>I</i>
+      </Tool>
+      <Tool
+        label="Link"
+        shortcut="⌘K"
+        onRun={() => {
+          if (view) openLinkPicker(view);
+        }}
+      >
+        <LinkIcon />
       </Tool>
       <Tool
         label="Quote"

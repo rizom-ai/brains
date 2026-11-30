@@ -1284,34 +1284,51 @@ export class DeclarativeGenerationHandler extends BaseGenerationJobHandler<unkno
     const removed = source.ids.filter(
       (_id, index) => outcomes[index] === undefined,
     );
-    for (const id of removed) await this.redirectLinks(id, writtenId);
+    for (const id of removed)
+      await this.redirectLinks(
+        { entityType: source.entityType, id },
+        { entityType: this.entityType, id: writtenId },
+      );
   }
 
   /**
    * Point the links to a removed source at what was written from it, so
-   * none is left pointing nowhere: `[[id]]`, `[[id|label]]` and
-   * `[[id#heading]]`, in every entry its requester may see and update. An
+   * none is left pointing nowhere: `[[type/id]]`, `[[id]]`, with words
+   * (`|label`) or to a heading (`#notes`), in every entry its requester may
+   * see and update. Each is written in the one full form, `[[type/id…`. An
    * entry they may not update keeps its link, and one changed meanwhile is
    * left as it is.
    */
-  private async redirectLinks(fromId: string, toId: string): Promise<void> {
-    if (fromId === toId) return;
+  private async redirectLinks(
+    from: { entityType: string; id: string },
+    to: { entityType: string; id: string },
+  ): Promise<void> {
+    if (from.entityType === to.entityType && from.id === to.id) return;
+    const fromId = from.id;
     const { authority } = this.currentRun();
     const service = this.context.entityService;
-    const link = new RegExp(`\\[\\[${escapeRegExp(fromId)}(?=[\\]|#])`, "g");
+    const link = new RegExp(
+      `\\[\\[(?:${escapeRegExp(from.entityType)}/)?${escapeRegExp(fromId)}(?=[\\]|#])`,
+      "g",
+    );
     for (const entityType of service.getEntityTypes()) {
       if (authority.refusal(entityType, "update")) continue;
       const linking = await service.listEntities({
         entityType,
         options: {
           filter: {
-            contentContains: `[[${fromId}`,
+            // Short or full, a link names the id; the pattern below picks
+            // out the links themselves.
+            contentContains: fromId,
             visibilityScope: authority.scope(entityType),
           },
         },
       });
       for (const entity of linking) {
-        const content = entity.content.replace(link, `[[${toId}`);
+        const content = entity.content.replace(
+          link,
+          `[[${to.entityType}/${to.id}`,
+        );
         if (content === entity.content) continue;
         await service.updateEntity({
           entity: { ...entity, content },

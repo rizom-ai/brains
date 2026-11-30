@@ -1,14 +1,23 @@
-import { Marked, type Tokens } from "marked";
+import { Marked, type MarkedExtension, type Tokens } from "marked";
 import sanitizeHtml from "sanitize-html";
-import type { ImageRenderer } from "@brains/contracts";
+import type { ImageRenderer, WikiLinkResolver } from "@brains/contracts";
 
-export type { ImageRenderer, RenderedImageRef } from "@brains/contracts";
+export type {
+  ImageRenderer,
+  RenderedImageRef,
+  WikiLinkResolver,
+} from "@brains/contracts";
 
 export interface MarkdownToHtmlOptions {
   imageRenderer?: ImageRenderer;
+  /** Resolves links to entries, `[[type/id|words]]`, to their pages. */
+  wikiLinkResolver?: WikiLinkResolver;
 }
 
-const defaultMarked = new Marked({ gfm: true, breaks: true });
+// Links to entries are read even with no resolver: their words, unlinked.
+const defaultMarked = new Marked({ gfm: true, breaks: true }).use(
+  wikiLinks(undefined),
+);
 
 /**
  * Allowlist tuned for marked's GFM output plus our `<cite class="...">` /
@@ -91,28 +100,85 @@ const SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
   disallowedTagsMode: "discard",
 };
 
+/** A link to an entry: `[[target]]` or `[[target|words]]`, not an embed. */
+const WIKI_LINK = /^\[\[([^\]\n|[]+)(?:\|([^\]\n[]+))?\]\]/;
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+/**
+ * Reads links to entries in every rendering: one the resolver places
+ * becomes a link to its page, any other its words, so no `[[…]]` reaches
+ * a reader.
+ */
+function wikiLinks(resolve: WikiLinkResolver | undefined): MarkedExtension {
+  return {
+    extensions: [
+      {
+        name: "wikiLink",
+        level: "inline",
+        start(source: string): number | undefined {
+          // An "![[…]]" embed is not a link.
+          const at = /(?<!!)\[\[/.exec(source);
+          return at?.index;
+        },
+        tokenizer(
+          source: string,
+          tokens: Tokens.Generic[],
+        ): Tokens.Generic | undefined {
+          // marked has already written the "!" of an "![[…]]" embed.
+          if (String(tokens.at(-1)?.raw ?? "").endsWith("!")) return undefined;
+          const match = WIKI_LINK.exec(source);
+          if (!match) return undefined;
+          const target = (match[1] ?? "").trim();
+          return {
+            type: "wikiLink",
+            raw: match[0],
+            target,
+            words: (match[2] ?? target).trim(),
+          };
+        },
+        renderer(token: Tokens.Generic): string {
+          const words = escapeHtml(String(token["words"] ?? ""));
+          const href = resolve?.(String(token["target"] ?? ""));
+          return href ? `<a href="${escapeHtml(href)}">${words}</a>` : words;
+        },
+      },
+    ],
+  };
+}
+
 export function markdownToHtml(
   markdown: string,
   options?: MarkdownToHtmlOptions,
 ): string {
-  const { imageRenderer } = options ?? {};
+  const { imageRenderer, wikiLinkResolver } = options ?? {};
   const instance = imageRenderer
-    ? new Marked({ gfm: true, breaks: true }).use({
-        renderer: {
-          // Adapt marked's AST shape to the renderer-neutral contract here,
-          // at the boundary that owns the marked dependency.
-          image({ href, title, text }: Tokens.Image): string | false {
-            return (
-              imageRenderer({
-                href,
-                alt: text,
-                ...(title !== null ? { title } : {}),
-              }) ?? false
-            );
+    ? new Marked({ gfm: true, breaks: true })
+        .use(wikiLinks(wikiLinkResolver))
+        .use({
+          renderer: {
+            // Adapt marked's AST shape to the renderer-neutral contract here,
+            // at the boundary that owns the marked dependency.
+            image({ href, title, text }: Tokens.Image): string | false {
+              return (
+                imageRenderer({
+                  href,
+                  alt: text,
+                  ...(title !== null ? { title } : {}),
+                }) ?? false
+              );
+            },
           },
-        },
-      })
-    : defaultMarked;
+        })
+    : wikiLinkResolver
+      ? new Marked({ gfm: true, breaks: true }).use(wikiLinks(wikiLinkResolver))
+      : defaultMarked;
 
   // See renderer.ts: marked's declared string | Promise<string> reflects async
   // extension support this call does not enable. Fail rather than emit

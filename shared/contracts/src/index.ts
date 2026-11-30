@@ -517,6 +517,7 @@ export type {
   HeadProps,
   ImageRenderer,
   RenderedImageRef,
+  WikiLinkResolver,
 } from "./render";
 export type {
   ConsoleJumpDestination,

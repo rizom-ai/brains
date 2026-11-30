@@ -650,11 +650,28 @@ header{display:flex;justify-content:space-between;padding:28px 64px;font:600 15p
   const consoleJump: FixtureRoute = (_request, url) =>
     url.pathname === "/api/console/jump" ? json({ groups: [] }) : undefined;
 
-  // ⌘K in Studio: what a trusted member may run and open before anything is typed.
+  // ⌘K in Studio: what a trusted member may run and open before anything is
+  // typed; once something is, the entries it finds too, as a link picks them.
   const studioPalette: FixtureRoute = (_request, url) =>
     url.pathname === "/studio/api/palette"
       ? json({
           groups: [
+            ...(url.searchParams.get("q")
+              ? [
+                  {
+                    id: "entries",
+                    label: "Entries",
+                    items: [
+                      {
+                        id: "post:field-notes",
+                        title: "Field notes from the rhizome",
+                        sub: "Post",
+                        href: "/studio/entities/post/field-notes",
+                      },
+                    ],
+                  },
+                ]
+              : []),
             {
               id: "actions",
               label: "Actions",

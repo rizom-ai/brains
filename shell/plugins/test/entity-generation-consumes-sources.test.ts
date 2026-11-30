@@ -115,10 +115,11 @@ async function install(
   return shell;
 }
 
-// An entry that links the first scrap, bare, with a label and to a heading,
-// and an entry whose id only starts like it.
+// An entry that links the first scrap, bare, with a label, to a heading and
+// in the full [[type/id|words]] form, and an entry whose id only starts like
+// it.
 const LINKING =
-  "See [[first]], [[first|the first scrap]], [[first#notes]] and [[first-draft]].";
+  "See [[first]], [[first|the first scrap]], [[first#notes]], [[scrap/first|its scrap]] and [[first-draft]].";
 
 function toolCaller(userId: string, level: Level): ToolContext {
   return {
@@ -297,7 +298,8 @@ describe("links to a source a generation uses up", () => {
     ).toEqual({ success: true, entityId: "polished" });
 
     expect(await contentOf(shell, "essay", "a-plan")).toBe(
-      "See [[polished]], [[polished|the first scrap]], [[polished#notes]] and [[first-draft]].",
+      // Each redirected link is written in the one full form.
+      "See [[polished/polished]], [[polished/polished|the first scrap]], [[polished/polished#notes]], [[polished/polished|its scrap]] and [[first-draft]].",
     );
   });
 

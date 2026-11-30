@@ -1,5 +1,6 @@
 /** @jsxImportSource react */
 import * as stylex from "@stylexjs/stylex";
+import { isRecord } from "@brains/utils/is-record";
 import { bodyStyles as s } from "./studio-body.styles";
 import {
   HighlightStyle,
@@ -24,6 +25,13 @@ import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { autocompletion } from "@codemirror/autocomplete";
 import { toggleInline, type InlineMark } from "./body-formatting";
 import { slashCompletions } from "./body-slash";
+import { OPEN_WIKI_LINK_EVENT, WikiLink } from "./body-wikilink";
+import {
+  BodyLinkPicker,
+  openLinkPicker,
+  PICK_LINK_EVENT,
+  type LinkableEntry,
+} from "./body-link-picker";
 import { BodyFormatBar, BodySelectionBar } from "./body-format-bar";
 import { BodyImagePicker } from "./body-image-picker";
 import {
@@ -155,6 +163,15 @@ const inline =
 
 /** The shortcuts a writer expects, before CodeMirror's own. */
 const formattingKeymap = keymap.of([
+  // ⌘K with words selected links them; with none it is Studio's search.
+  {
+    key: "Mod-k",
+    run: (view: EditorView): boolean => {
+      if (view.state.selection.main.empty) return false;
+      openLinkPicker(view);
+      return true;
+    },
+  },
   { key: "Mod-b", run: inline("**") },
   { key: "Mod-i", run: inline("*") },
   { key: "Mod-e", run: inline("`") },
@@ -162,7 +179,7 @@ const formattingKeymap = keymap.of([
 ]);
 
 const bodyEditorBaseExtensions: Extension[] = [
-  markdown({ base: markdownLanguage, codeLanguages }),
+  markdown({ base: markdownLanguage, codeLanguages, extensions: [WikiLink] }),
   syntaxHighlighting(studioMarkdownHighlightStyle),
   EditorView.lineWrapping,
   EditorView.contentAttributes.of({ tabindex: "0" }),
@@ -399,6 +416,13 @@ export function BodyEditor(props: {
   loadImage?: LoadImage | undefined;
   /** The brain's images and upload, to add images to the writing. */
   images?: BodyImageSource | undefined;
+  /** Finding entries to link to, and opening one a link names. */
+  links?:
+    | {
+        findEntries: (query: string) => Promise<LinkableEntry[]>;
+        open: (target: string) => void;
+      }
+    | undefined;
 }): ReactElement {
   const {
     value,
@@ -416,6 +440,26 @@ export function BodyEditor(props: {
   const root = useRef<HTMLDivElement | null>(null);
   const editable = !readOnly;
   const [picking, setPicking] = useState(false);
+  const [linking, setLinking] = useState(false);
+  // The bar, ⌘K and a ⌘-click on a link ask from inside the editor.
+  const links = props.links;
+  useEffect(() => {
+    const host = root.current;
+    if (!host || !links) return;
+    const pick = (): void => setLinking(true);
+    const open = (event: Event): void => {
+      const detail: unknown =
+        event instanceof CustomEvent ? event.detail : undefined;
+      const target = isRecord(detail) ? detail["target"] : undefined;
+      if (typeof target === "string" && target) links.open(target);
+    };
+    host.addEventListener(PICK_LINK_EVENT, pick);
+    host.addEventListener(OPEN_WIKI_LINK_EVENT, open);
+    return (): void => {
+      host.removeEventListener(PICK_LINK_EVENT, pick);
+      host.removeEventListener(OPEN_WIKI_LINK_EVENT, open);
+    };
+  }, [links]);
   const [imageStatus, setImageStatus] = useState<string | null>(null);
   // The bar and the / menu ask for the picker from inside the editor.
   useEffect(() => {
@@ -508,6 +552,14 @@ export function BodyEditor(props: {
           />
         )}
       </div>
+      {editable && links && linking && view && (
+        <BodyLinkPicker
+          view={view}
+          host={root}
+          findEntries={links.findEntries}
+          onClose={() => setLinking(false)}
+        />
+      )}
       {editable && props.images && (
         <BodyImagePicker
           open={picking}
