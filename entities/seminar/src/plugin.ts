@@ -201,7 +201,14 @@ export const seminarPackage: ServicePackageDefinition<
             }),
           );
           // What those pages read, as seminar:entities.
-          runtime.dataSource(seminarDataSource(seminar, context.config.peers));
+          runtime.dataSource(
+            seminarDataSource(
+              seminar,
+              context.config.peers,
+              // The claim is the anchor's own line about itself.
+              () => runtime.identity.getProfile().description ?? null,
+            ),
+          );
           // The brain's notes beside its seminars, as seminar:notes.
           runtime.dataSource(seminarNotesDataSource());
           return {};

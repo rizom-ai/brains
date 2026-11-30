@@ -185,6 +185,7 @@ describe("the seminar page", () => {
 describe("the seminar list", () => {
   const html = render(
     <SeminarListTemplate
+      claim={null}
       seminars={[
         seminar("on-religion", "What is religion?", "2026-11-27", false),
         memory,
@@ -215,15 +216,10 @@ describe("the seminar list", () => {
     expect(html).toContain("Freud was silent");
   });
 
-  test("says how a seminar goes, naming the brain's peers", () => {
-    expect(html).toContain("Marx");
-    expect(html).toContain("one question");
-  });
-
   test("says so when no seminar has been held", () => {
-    expect(render(<SeminarListTemplate seminars={[]} />)).toContain(
-      "No seminar has been held yet.",
-    );
+    expect(
+      render(<SeminarListTemplate claim={null} seminars={[]} />),
+    ).toContain("No seminar has been held yet.");
   });
 });
 
