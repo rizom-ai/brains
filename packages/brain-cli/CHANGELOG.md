@@ -1,5 +1,15 @@
 # @rizom/brain
 
+## 0.2.0-alpha.842
+
+### Minor Changes
+
+- [#1161](https://github.com/rizom-ai/brains/pull/1161) [`9537af7`](https://github.com/rizom-ai/brains/commit/9537af7ec22a3dc90cb4d302982788bc9c625192) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `system_convert-links` writes a brain's links to entries in the one form, `[[type/id|words]]`. A short `[[id]]` gains its type, and a link without words gains the entry's title. The first call reports every change and every link it cannot place (no such entry, or an id several types share) and writes nothing. Only the confirmed call rewrites, and each entry only if it is unchanged since it was read. Admin only: an admin asks for it in chat, and its report comes as the confirmation.
+
+### Patch Changes
+
+- [#1162](https://github.com/rizom-ai/brains/pull/1162) [`3498dae`](https://github.com/rizom-ai/brains/commit/3498dae5b5ff3c6bd3d595651b86c4cb605938f3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Uploaded documents get a one-line description. Once a document's text is read, the brain writes what it is and covers from that text; documents read before are described at the next start. Studio shows the description on each document's card and in its details panel, where a person can rewrite it, and the brain never replaces theirs.
+
 ## 0.2.0-alpha.841
 
 ### Minor Changes

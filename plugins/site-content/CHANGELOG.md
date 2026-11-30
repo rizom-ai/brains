@@ -1,5 +1,16 @@
 # @brains/site-content
 
+## 0.2.0-alpha.842
+
+### Patch Changes
+
+- Updated dependencies [[`9537af7`](https://github.com/rizom-ai/brains/commit/9537af7ec22a3dc90cb4d302982788bc9c625192)]:
+  - @brains/utils@0.2.0-alpha.842
+  - @brains/sdk@0.2.0-alpha.842
+  - @brains/content-formatters@0.2.0-alpha.842
+  - @brains/contracts@0.2.0-alpha.842
+  - @brains/site-composition@0.2.0-alpha.842
+
 ## 0.2.0-alpha.841
 
 ### Patch Changes
