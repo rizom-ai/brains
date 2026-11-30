@@ -335,6 +335,27 @@ describe("a report's email", () => {
     ]);
     await f.plugin.shutdown();
   });
+
+  it("is answered to the email among the owner's links, when their profile names no other", async () => {
+    const f = await setup(reporting);
+    writer(f);
+    spyOn(f.h.getMockShell(), "getProfile").mockReturnValue({
+      name: "Test Owner",
+      socialLinks: [
+        { platform: "email", url: "mailto:hello@example.com" },
+        { platform: "linkedin", url: "https://www.linkedin.com/company/x" },
+      ],
+    });
+    await take(f.plugin, "/brand-test", [
+      ["q1", "a"],
+      ["email", "ada@example.com"],
+    ]);
+    await work(f);
+    expect(mailed(f).map(({ replyTo }) => replyTo)).toEqual([
+      "hello@example.com",
+    ]);
+    await f.plugin.shutdown();
+  });
 });
 
 const admin = { permissionLevel: "admin" as const };

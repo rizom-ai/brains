@@ -73,7 +73,7 @@ words: what it covers, how each result is read, and its tone.
   is still `pending` is queued again at start and by the daily maintenance.
   The result and the owner's alert do not depend on it.
 - The email is answered to the owner's address, when their anchor profile
-  gives one.
+  gives one: its email, or the email among its links.
 - The result's Inbox detail says where its report stands.
 - A result taken before its quiz asked for a report, or whose report the mail
   refused, offers **Send report** in the Inbox once the quiz asks for one: it
