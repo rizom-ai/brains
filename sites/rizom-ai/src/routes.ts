@@ -1,40 +1,22 @@
 import type { RouteDefinitionInput } from "@rizom/site";
 
 /**
- * The consolidated Rizom site routes. The home page composes the living-memory
- * content namespace; the layout owns navigation (the one bar), so routes stay out of the entity nav.
+ * rizom.ai's routes: the platform's site. The homepage tells the Brain story;
+ * the layout owns navigation (the one bar), so routes stay out of the entity nav.
  */
 export const aiRoutes: RouteDefinitionInput[] = [
   {
-    // The homepage, told as a story: the opening is the live network under the
-    // authored words with the Ask box, then the science, the shift, the
-    // organism, where this goes, what was asked before and the two ways in. The problem, the system
-    // and the proof are told on /work, /brain and by the opening itself. Copy
-    // for every section belongs to the separate content repo under
-    // site-content/living-memory/; keep that content identity stable.
-    id: "living-memory",
+    // The homepage is the Brain's story, told beside its drawing, which opens
+    // on the network at rest: answers, capabilities, you, team and network,
+    // the collective, where this goes, ownership and the quick start. The
+    // route keeps the id `brain`, so its copy stays at site-content
+    // brain:<section> in the content repo; where this goes is the
+    // living-memory arc's template, its copy at brain:arc.
+    id: "brain",
     path: "/",
     title: "Rizom",
     description:
-      "Distributed living memory for hybrid human–AI teams: brains each team owns, connected from one team to an economy.",
-    layout: "default",
-    navigation: { show: false },
-    sections: [
-      { id: "hero", template: "rizom:opening", dataQuery: {} },
-      { id: "science", template: "living-memory:science" },
-      { id: "turn", template: "living-memory:turn" },
-      { id: "growth", template: "living-memory:growth" },
-      { id: "arc", template: "living-memory:arc" },
-      { id: "doors", template: "living-memory:doors" },
-    ],
-  },
-  {
-    // The Brain room, told as a story beside its drawing. The section ids
-    // are content identity; the order follows the drawing's stages.
-    id: "brain",
-    path: "/brain",
-    title: "Rizom Brain",
-    description: "Build the agent that represents you",
+      "Build the agent that represents you: open source, grounded in what you know, able to work with other independently owned brains.",
     layout: "default",
     navigation: { show: false },
     sections: [
@@ -43,6 +25,7 @@ export const aiRoutes: RouteDefinitionInput[] = [
       { id: "ask", template: "brain:ask" },
       { id: "run", template: "brain:run" },
       { id: "connect", template: "brain:connect" },
+      { id: "arc", template: "living-memory:arc" },
       { id: "your-data", template: "brain:your-data" },
       { id: "quickstart", template: "brain:quickstart" },
     ],

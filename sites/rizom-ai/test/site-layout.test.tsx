@@ -1,8 +1,8 @@
 /** @jsxImportSource react */
 import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup as render } from "react-dom/server";
+import { brainOrganism } from "../src/story/brain-organism";
 import { createSiteLayout, threeSiteFooter } from "../src/site-layout";
-import { livingOrganism } from "../src/story/living-organism";
 import type { RizomLayoutProps } from "../src/rizom";
 
 const siteInfo: RizomLayoutProps["siteInfo"] = {
@@ -29,7 +29,7 @@ const FoundationLayout = createSiteLayout({
   footerNote:
     "The Rizom Foundation owns the code, the method and the Rizom name.",
   figures: {
-    "/": { className: "living-org", organism: livingOrganism },
+    "/": { className: "brain-org", organism: brainOrganism },
   },
 });
 
@@ -98,7 +98,7 @@ describe("one of the three sites", () => {
   });
 
   test("tells its story pages beside its drawing and leaves the others plain", () => {
-    expect(page("/")).toContain('class="figure living-org" data-stage="0"');
+    expect(page("/")).toContain('class="figure brain-org" data-stage="0"');
     expect(page("/common-sense")).not.toContain('class="story"');
   });
 });
@@ -117,5 +117,15 @@ describe("the columns for each of the three sites", () => {
         link.href.startsWith("https://rizom.foundation"),
       ),
     ).toBe(true);
+  });
+
+  test("the other sites link rizom.ai's homepage and its docs, not docs.rizom.ai", () => {
+    const [ai] = threeSiteFooter("work");
+    expect(ai?.links.map((link) => link.href)).toEqual([
+      "https://rizom.ai",
+      "https://rizom.ai/docs",
+      "https://rizom.ai/ask",
+      "https://github.com/rizom-ai",
+    ]);
   });
 });

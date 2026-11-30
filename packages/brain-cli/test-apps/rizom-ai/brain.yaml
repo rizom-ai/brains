@@ -22,6 +22,9 @@ add:
   - faq
   # rizom.ai is the lexicon authority: the one brain that serves the registry.
   - atproto-registry
+  # The documentation at /docs and /guides, moved from docs.rizom.ai.
+  - docs
+  - guides
 
 # Local test app: Admin tools (build-site etc.) available over MCP
 # http transport.
