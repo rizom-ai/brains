@@ -372,6 +372,62 @@ describe("studio editor uploads", () => {
     expect(seen[0]?.id.length).toBeGreaterThan(0);
   });
 
+  it("answers a file its type refuses with 422 and the reason, keeping nothing", async () => {
+    const shell = createEditorTestShell();
+    const cookie = await createSessionCookie(shell);
+    shell.getEntityRegistry().registerUploadSaveHandler({
+      entityType: "document",
+      mediaTypes: ["application/epub+zip"],
+      // The file was read and is not what it claims to be.
+      handler: async () => ({
+        success: false,
+        error: "The file is not a PDF or an EPUB",
+      }),
+    });
+    const plugin = await registerPlugin(shell);
+
+    const response = await findRoute(
+      plugin,
+      "/studio/api/upload",
+      "POST",
+    ).handler(
+      uploadRequest({
+        cookie,
+        file: new File(["just text"], "fake.epub", {
+          type: "application/epub+zip",
+        }),
+      }),
+    );
+
+    // The request is what is wrong, not the brain: a proxy passes it on.
+    expect(response.status).toBe(422);
+    expect(await response.json()).toEqual({
+      error: "The file is not a PDF or an EPUB",
+    });
+  });
+
+  it("answers 500, without the reason, when keeping the file fails", async () => {
+    const shell = createEditorTestShell();
+    const cookie = await createSessionCookie(shell);
+    shell.getEntityRegistry().registerUploadSaveHandler({
+      entityType: "image",
+      mediaTypes: ["image/*"],
+      handler: async () => {
+        throw new Error("the disk is full at /var/secret/path");
+      },
+    });
+    const plugin = await registerPlugin(shell);
+
+    const response = await findRoute(
+      plugin,
+      "/studio/api/upload",
+      "POST",
+    ).handler(uploadRequest({ cookie, file: pngFile() }));
+
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({ error: "Upload promotion failed" });
+  });
+
   it("rejects media types no handler claims", async () => {
     const shell = createEditorTestShell();
     const cookie = await createSessionCookie(shell);
