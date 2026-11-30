@@ -1,6 +1,6 @@
 # Rizom Brain for Neovim
 
-Keeps a folder in step with your brain while you write in Neovim. The plugin runs `brain vault <folder> --json` (from `@rizom/brain`) as a job: the brain's changes arrive in the folder, a saved file goes up at once, and a buffer the brain changed is read again when it holds no unsaved changes of its own. It needs Neovim 0.10 or later and the `brain` command.
+Keeps folders in step with your brains while you write in Neovim: one folder per brain, as many as you like. The plugin runs `brain vault <folder> --json` (from `@rizom/brain`) as a job for each folder: the brain's changes arrive in the folder, a saved file goes up at once, and a buffer the brain changed is read again when it holds no unsaved changes of its own. It needs Neovim 0.10 or later and the `brain` command.
 
 ## Set up
 
@@ -11,9 +11,11 @@ It is published as `rizom-ai/rizom-brain.nvim`, whose README (`public/README.md`
   dir = "~/Documents/brains/packages/neovim-plugin",
   config = function()
     require("rizom-brain").setup({
-      folder = "~/brain",
-      -- The first time only; the folder keeps it.
-      address = "yourbrain.example",
+      vaults = {
+        -- The address the first time only; the folder keeps it.
+        { folder = "~/brains/mine", address = "yourbrain.example" },
+        { folder = "~/brains/team", address = "team.example", name = "team" },
+      },
     })
   end,
 }
@@ -21,23 +23,25 @@ It is published as `rizom-ai/rizom-brain.nvim`, whose README (`public/README.md`
 
 To connect, run `:Brain connect`: your brain opens in the browser on its Drive section. Its Connect card shows a code and a port; Neovim shows the same two, and you connect only if they match. `brain vault` then has an app password of its own and keeps it. Neovim does not connect on its own: without an app password, opening a file in the folder says so. Your brain needs a version with Connect for `brain vault`; with an older one, create an app password in the Drive section and run `brain vault ~/brain --address yourbrain.example --once` on a terminal once to enter it, or set `BRAIN_VAULT_USERNAME` and `BRAIN_VAULT_PASSWORD` for Neovim.
 
-Opening a file in the folder starts it. The first sync asks before it does anything, with what it will download, send up and replace.
+Opening a file in a folder starts that folder's `brain vault`. A folder syncs with one brain; a folder inside another, or set twice, is refused. The first sync asks before it does anything, with what it will download, send up and replace.
 
 ## Use
 
+- Commands act on the folder of the file you are in. Outside the folders, with several set, they ask which; `:Brain status` there lists them all.
 - `:Brain status`, `:Brain sync` (compare everything now), `:Brain stop`, `:Brain start`, `:Brain connect` (a new app password, confirmed in the browser).
 - `:Brain conflicts`: pick a conflict waiting for a choice, and see it in a tab of its own: your version on the left, the brain's on the right, as a diff. Merge into either side as you like. `:Brain keep mine` keeps the left side, saved first if you changed it, and `:Brain keep brain` the right; the other goes, the tab closes, and the file is read again unless its buffer holds unsaved changes. Keeping yours waits while the file holds unsaved changes, and nothing is replaced when the file changed since the conflict was shown. A file that is not text is not opened: where each version is is told, and `:Brain keep` works the same. The statusline counts the conflicts waiting.
-- In the statusline: `require("rizom-brain").status()`, which reads "Brain: starting", "Brain: syncing", "Brain: in step", "Brain: away", "Brain: a sync failed, retrying", "Brain: stopped", or "Brain: stopped, see :messages" when it ended with something to say.
+- In the statusline: `require("rizom-brain").status()`, for the folder of the file in the window: "Brain: starting", "Brain: syncing", "Brain: in step", "Brain: away", "Brain: a sync failed, retrying", "Brain: stopped", or "Brain: stopped, see :messages" when it ended with something to say. With several folders it names the folder, as in "Brain team: in step"; outside them it is empty.
 - Files with unsaved changes are left alone until saved: a change from the brain to such a file waits.
 
 ## Options
 
 | Option      | Default       | What it is                                            |
 | ----------- | ------------- | ----------------------------------------------------- |
-| `folder`    | (required)    | The folder kept in step with the brain.               |
-| `address`   | none          | The brain, the first time the folder is synced.       |
+| `vaults`    | `{}`          | The folders, each `{ folder, address, name }`.        |
 | `cmd`       | `{ "brain" }` | How `brain` is started, for a local install or `bun`. |
 | `autostart` | `true`        | Start when a file in the folder is opened.            |
+
+Each vault is `folder`, the folder kept in step; `address`, its brain, needed the first time the folder syncs; and `name`, shown in the statusline and in questions when there are several, the folder's own name unless set.
 
 ## Tests
 

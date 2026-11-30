@@ -19,9 +19,8 @@ end
 
 local brain = require("rizom-brain")
 brain.setup({
-  folder = folder,
+  vaults = { { folder = folder, address = os.getenv("RB_ADDRESS") } },
   cmd = { "bun", os.getenv("RB_CLI") },
-  address = os.getenv("RB_ADDRESS"),
 })
 
 vim.cmd("edit " .. folder .. "/tea.md")

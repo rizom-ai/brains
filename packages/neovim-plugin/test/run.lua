@@ -59,11 +59,9 @@ vim.ui.select = function(items, options, on_choice)
   on_choice(items[1])
 end
 
+local fake = { vim.v.progpath, "--headless", "--noplugin", "-u", "NONE", "-l", here .. "/fake-brain.lua" }
 local brain = require("rizom-brain")
-brain.setup({
-  folder = folder,
-  cmd = { vim.v.progpath, "--headless", "--noplugin", "-u", "NONE", "-l", here .. "/fake-brain.lua" },
-})
+brain.setup({ vaults = { { folder = folder } }, cmd = fake })
 
 test("is not started before a file in the folder is opened", function()
   assert(brain.state() == "off", "state was " .. brain.state())
@@ -355,14 +353,16 @@ test("connects by confirming in the browser, with :Brain connect", function()
   brain.stop()
 end)
 
-local function restart(setup_folder)
-  brain.stop()
+--- Set up again with these vaults, or folders: what ran before is stopped.
+local function restart(setup)
+  brain.setup({})
   vim.cmd("silent! %bwipeout!")
   asked = {}
-  brain.setup({
-    folder = setup_folder,
-    cmd = { vim.v.progpath, "--headless", "--noplugin", "-u", "NONE", "-l", here .. "/fake-brain.lua" },
-  })
+  notices = {}
+  if type(setup) == "string" then
+    setup = { { folder = setup } }
+  end
+  brain.setup({ vaults = setup, cmd = fake })
 end
 
 test("tells of unsaved changes in a folder reached through a link", function()
@@ -395,6 +395,88 @@ test("starts on its own in a folder whose name holds , [ and {", function()
     return #asked > 0
   end)
   brain.stop()
+end)
+
+local function made_folder(name)
+  local made = vim.fn.tempname() .. "/" .. name
+  vim.fn.mkdir(made, "p")
+  return made
+end
+
+local function sent(to, wanted)
+  return has(received(to), wanted)
+end
+
+test("keeps two folders in step, each with a brain vault of its own", function()
+  local home = made_folder("home")
+  local work = made_folder("work")
+  restart({ { folder = home }, { folder = work, name = "office" } })
+  assert(brain.status() == "", "status was " .. brain.status())
+
+  vim.cmd("edit " .. home .. "/a.md")
+  wait_for("home's first sync answered", function()
+    return sent(home, { type = "answer", id = 1, yes = true })
+  end)
+  vim.cmd("edit " .. work .. "/b.md")
+  wait_for("work's first sync answered", function()
+    return sent(work, { type = "answer", id = 1, yes = true })
+  end)
+  -- Each question says which folder asks.
+  assert(asked[1]:find("^home: Make the first sync%?"), asked[1])
+  assert(asked[2]:find("^office: Make the first sync%?"), asked[2])
+  wait_for("work in step, by its name", function()
+    return brain.status() == "Brain office: in step"
+  end)
+
+  -- A save goes to the brain vault of its folder only.
+  vim.api.nvim_buf_set_lines(0, -1, -1, false, { "At work." })
+  vim.cmd("write")
+  wait_for("the save sent to work", function()
+    return sent(work, { type = "saved", path = "b.md" })
+  end)
+  assert(not sent(home, { type = "saved", path = "b.md" }), "home was told of work's save")
+
+  -- Commands act on the folder of the buffer they are given in.
+  vim.cmd("Brain stop")
+  wait_for("work stopped", function()
+    return brain.state() == "stopped"
+  end)
+  vim.cmd("edit " .. home .. "/a.md")
+  assert(brain.status() == "Brain home: in step", brain.status())
+  assert(
+    vim.deep_equal(brain.statuses(), { "Brain home: in step", "Brain office: stopped" }),
+    vim.inspect(brain.statuses())
+  )
+
+  -- Outside both: no status, and a command asks which folder.
+  vim.cmd("edit " .. vim.fn.tempname() .. ".md")
+  assert(brain.status() == "", "status was " .. brain.status())
+  local before = #asked
+  vim.cmd("Brain sync")
+  assert(asked[before + 1] == "Which folder?", tostring(asked[before + 1]))
+  wait_for("the sync sent to the folder picked, home", function()
+    return sent(home, { type = "sync" })
+  end)
+  assert(not sent(work, { type = "sync" }), "work was asked to sync")
+end)
+
+test("refuses a folder set twice, or inside another", function()
+  local outer = made_folder("outer")
+  restart({ { folder = outer }, { folder = outer .. "/inner" }, { folder = outer .. "/" } })
+  wait_for("both refusals told", function()
+    return told(outer .. "/inner is not kept in step: it is inside " .. outer)
+      and told(outer .. " is not kept in step: it is set twice")
+  end)
+  assert(#brain.statuses() == 1, vim.inspect(brain.statuses()))
+end)
+
+test("says how to set the folders when given a folder the way 0.1 took it", function()
+  brain.setup({})
+  notices = {}
+  brain.setup({ folder = "~/brain", cmd = fake })
+  wait_for("told the new way", function()
+    return told("vaults = { { folder = ")
+  end)
 end)
 
 vim.fn.delete(folder, "rf")

@@ -23,8 +23,13 @@ local actions = {
     brain.keep(which)
   end,
   status = function(brain)
+    -- Outside the folders, or before a start: every folder's, one line each.
     local status = brain.status()
-    vim.notify(status ~= "" and status or "Brain: not started", vim.log.levels.INFO, { title = "Brain" })
+    if status == "" then
+      local all = brain.statuses()
+      status = #all > 0 and table.concat(all, "\n") or "Brain: no folder is set"
+    end
+    vim.notify(status, vim.log.levels.INFO, { title = "Brain" })
   end,
 }
 
