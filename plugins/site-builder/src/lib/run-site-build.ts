@@ -22,6 +22,7 @@ import { generateSiteRoutes } from "./generate-site-routes";
 import { prepareSiteBuild } from "./prepare-site-build";
 import { prepareSiteImages } from "./prepare-site-images";
 import { runStaticSiteBuild } from "./run-static-site-build";
+import { createFeedMarkdownRenderer } from "./feed-markdown";
 import {
   computeSiteInputFingerprint,
   RENDERER_PROCESS_IDENTITY,
@@ -222,6 +223,11 @@ export async function runSiteBuild(
         new EntityUrlGenerator(
           options.pipelineContext.entityDisplay,
         ).generateUrl(entityType, slug),
+      renderMarkdown: createFeedMarkdownRenderer({
+        links: envelope.links ?? {},
+        images: envelope.images,
+        siteUrl: baseUrl ?? "",
+      }),
       reportFailure: (detail) => {
         stagingFailures.push(detail);
       },

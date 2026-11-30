@@ -33,6 +33,7 @@ describe("book EPUB", () => {
         siteConfig: { title: "Erfundene Bibliothek" },
         generateEntityUrl: (_type: string, slug: string): string =>
           `/books/${slug}`,
+        renderMarkdown: (markdown: string): string => markdown,
         reportFailure: (detail: string): void => {
           failures.push(detail);
         },

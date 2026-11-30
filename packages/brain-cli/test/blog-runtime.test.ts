@@ -443,6 +443,7 @@ describe("the blog's feed on the entity store", () => {
             siteConfig: sites[site],
             generateEntityUrl: (type: string, slug: string): string =>
               `/${type}s/${slug}`,
+            renderMarkdown: (markdown: string): string => markdown,
             reportFailure: (detail: string): void => {
               throw new Error(detail);
             },
