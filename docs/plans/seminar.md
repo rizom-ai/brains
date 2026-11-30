@@ -22,7 +22,7 @@ For Rizom it is the smallest working case of a network that grows by connection 
 - No books in `suspicion`. It holds no author's text; quotes come from the three brains' answers and link to their sections.
 - No voice of its own author. It chairs a reading group and is not Ricoeur: Ricoeur's and Foucault's works are in copyright, so it cites them briefly as secondary sources and never speaks as either.
 - No public Ask before [public-ask.md](./public-ask.md) opens guest admission in production. Seminars are started by the owner; live questions come from Studio and over A2A.
-- No seminars started by visitors or by other brains. A question from another brain is answered, not saved.
+- No seminars started by visitors or by other brains. A question from another brain is answered, not saved. A visitor may propose a question for the owner to take up ([seminar-proposals.md](./seminar-proposals.md)).
 - No changes to the three book brains' content or character.
 
 ## Decisions
