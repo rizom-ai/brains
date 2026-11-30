@@ -320,7 +320,7 @@ local not_settled = {
 local handlers = {
   state = function(vault, event)
     vault.state = event.state
-    vim.cmd("redrawstatus")
+    vim.cmd("redrawstatus!")
   end,
   message = function(vault, event)
     notify(event.text, nil, vault)
@@ -368,11 +368,11 @@ local handlers = {
     if event.message then
       notify(event.message, event.exitCode == 0 and vim.log.levels.INFO or vim.log.levels.WARN, vault)
     end
-    vim.cmd("redrawstatus")
+    vim.cmd("redrawstatus!")
   end,
   conflicts = function(vault, event)
     vault.conflicts = event.conflicts or {}
-    vim.cmd("redrawstatus")
+    vim.cmd("redrawstatus!")
     -- Only the answer to :Brain conflicts is picked from, not a list told meanwhile.
     if event.id == nil or event.id ~= vault.pick_id then
       return
@@ -429,7 +429,7 @@ local function on_line(vault, line)
   end
 end
 
-local function on_stdout(vault, data)
+local function on_stdout(vault, this, data)
   if not data then
     return
   end
@@ -437,6 +437,10 @@ local function on_stdout(vault, data)
   local lines = vim.split(vault.pending, "\n", { plain = true })
   vault.pending = table.remove(lines)
   vim.schedule(function()
+    -- Handled later than heard: a run ended meanwhile says nothing to the next.
+    if vault.this ~= this then
+      return
+    end
     for _, line in ipairs(lines) do
       on_line(vault, line)
     end
@@ -479,7 +483,7 @@ local function start(vault, options)
     stdin = true,
     stdout = function(_, data)
       if vault.this == this then
-        on_stdout(vault, data)
+        on_stdout(vault, this, data)
       end
     end,
     stderr = function() end,
@@ -494,7 +498,7 @@ local function start(vault, options)
       if vault.state ~= "failed" then
         vault.state = "stopped"
       end
-      vim.cmd("redrawstatus")
+      vim.cmd("redrawstatus!")
     end)
   end)
   if not ok then
@@ -525,9 +529,12 @@ local function ask_to_stop(vault)
   return job
 end
 
---- Wait a moment for a job asked to stop, then count it stopped.
-local function finish_stop(vault, job)
-  job:wait(3000)
+-- How long jobs asked to stop are waited for, together, before they are ended.
+local STOP_WAIT_MS = 3000
+
+--- Wait for a job asked to stop until the deadline, then count it stopped.
+local function finish_stop(vault, job, deadline)
+  job:wait(math.max(0, math.floor((deadline - vim.uv.hrtime()) / 1e6)))
   -- Done here, not only when its exit is heard: a start right after must start.
   if vault.job == job then
     vault.job = nil
@@ -542,11 +549,11 @@ end
 local function stop(vault)
   local job = ask_to_stop(vault)
   if job then
-    finish_stop(vault, job)
+    finish_stop(vault, job, vim.uv.hrtime() + STOP_WAIT_MS * 1e6)
   end
 end
 
---- Stop every vault: all asked first, then waited for.
+--- Stop every vault: all asked first, then waited for within one wait.
 local function stop_all()
   local asked = {}
   for _, vault in ipairs(vaults) do
@@ -555,8 +562,9 @@ local function stop_all()
       table.insert(asked, { vault, job })
     end
   end
+  local deadline = vim.uv.hrtime() + STOP_WAIT_MS * 1e6
   for _, pair in ipairs(asked) do
-    finish_stop(pair[1], pair[2])
+    finish_stop(pair[1], pair[2], deadline)
   end
 end
 
@@ -723,7 +731,8 @@ local function status_of(vault)
 end
 
 --- Where the run of the folder here is, for the statusline, with the
---- conflicts waiting; nothing before it started, or outside the folders.
+--- conflicts waiting; nothing before it started. With one folder it shows
+--- everywhere; with several, nothing outside them.
 function M.status()
   local vault = vault_here()
   if not vault or vault.state == "off" then
@@ -769,13 +778,20 @@ function M.setup(options)
     else
       local vault = new_vault(spec)
       local refused = nil
+      -- Where each folder really is counts too: through a link, two can be one.
       for _, other in ipairs(vaults) do
-        if vault.folder == other.folder then
-          refused = "it is set twice"
-        elseif within(vault.folder, other.folder) then
-          refused = "it is inside " .. other.folder
-        elseif within(other.folder, vault.folder) then
-          refused = "it holds " .. other.folder
+        for _, name in ipairs(vault.names) do
+          for _, other_name in ipairs(other.names) do
+            if refused then
+              break
+            elseif name == other_name then
+              refused = "it is the same folder as " .. other.folder
+            elseif within(name, other_name) then
+              refused = "it is inside " .. other.folder
+            elseif within(other_name, name) then
+              refused = "it holds " .. other.folder
+            end
+          end
         end
       end
       if refused then

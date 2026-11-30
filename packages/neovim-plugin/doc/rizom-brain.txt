@@ -52,8 +52,8 @@ with several set, it asks which one.
 `require("rizom-brain").status()`, for the folder of the window's file, reads
 "Brain: in step", "Brain: syncing", "Brain: away", "Brain: a sync failed,
 retrying" or "Brain: stopped", with the conflicts waiting, as in "Brain: in
-step, 1 conflict". With several folders it names the folder, as in "Brain
-team: in step"; outside them it is empty.
+step, 1 conflict". With one folder it shows in every window; with several it
+names the folder, as in "Brain team: in step", and is empty outside them.
 `require("rizom-brain").statuses()` lists every folder's, one each.
 
 ==============================================================================

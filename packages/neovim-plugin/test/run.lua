@@ -112,6 +112,8 @@ test("does not tell of files outside the folder", function()
   for _, line in ipairs(received(folder)) do
     assert(line.path ~= outside, "told of " .. outside)
   end
+  -- With one folder, its status shows outside it too.
+  assert(brain.status() == "Brain: in step", brain.status())
 end)
 
 -- Notices kept to be looked at.
@@ -460,14 +462,57 @@ test("keeps two folders in step, each with a brain vault of its own", function()
   assert(not sent(work, { type = "sync" }), "work was asked to sync")
 end)
 
-test("refuses a folder set twice, or inside another", function()
+test("refuses a folder set twice, or inside another, also through a link", function()
   local outer = made_folder("outer")
-  restart({ { folder = outer }, { folder = outer .. "/inner" }, { folder = outer .. "/" } })
-  wait_for("both refusals told", function()
+  vim.fn.mkdir(outer .. "/inner", "p")
+  local to_inner = vim.fn.tempname()
+  assert(vim.uv.fs_symlink(outer .. "/inner", to_inner))
+  local to_outer = vim.fn.tempname()
+  assert(vim.uv.fs_symlink(outer, to_outer))
+  restart({
+    { folder = outer },
+    { folder = outer .. "/inner" },
+    { folder = outer .. "/" },
+    { folder = to_inner },
+    { folder = to_outer },
+  })
+  wait_for("every refusal told", function()
     return told(outer .. "/inner is not kept in step: it is inside " .. outer)
-      and told(outer .. " is not kept in step: it is set twice")
+      and told(outer .. " is not kept in step: it is the same folder as " .. outer)
+      and told(to_inner .. " is not kept in step: it is inside " .. outer)
+      and told(to_outer .. " is not kept in step: it is the same folder as " .. outer)
   end)
   assert(#brain.statuses() == 1, vim.inspect(brain.statuses()))
+end)
+
+test("stops several folders within one wait, not one wait each", function()
+  local one = made_folder("stubborn")
+  local two = made_folder("stubborn")
+  restart({ { folder = one }, { folder = two, name = "two" } })
+  vim.cmd("edit " .. one .. "/a.md")
+  vim.cmd("edit " .. two .. "/b.md")
+  wait_for("both asked", function()
+    return #asked == 2
+  end)
+  local began = vim.uv.hrtime()
+  brain.setup({})
+  local seconds = (vim.uv.hrtime() - began) / 1e9
+  assert(seconds < 4.5, string.format("stopping took %.1fs", seconds))
+end)
+
+test("keeps the new run's state when connecting, not the old run's last words", function()
+  local fresh = made_folder("fresh")
+  restart(fresh)
+  vim.cmd("edit " .. fresh .. "/a.md")
+  wait_for("in step", function()
+    return brain.state() == "in-step"
+  end)
+  brain.connect()
+  -- The new run says nothing while it waits for the browser.
+  vim.wait(1000)
+  assert(brain.state() == "starting", "state was " .. brain.state())
+  assert(not told("Brain: stopped"), "the old run's end was told")
+  brain.stop()
 end)
 
 test("says how to set the folders when given a folder the way 0.1 took it", function()
