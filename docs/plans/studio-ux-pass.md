@@ -48,7 +48,7 @@ The editor works only for people who write Markdown. It opens on the Markdown so
 
 Live preview, as Obsidian draws it, is chosen over rich text. Formatting renders as you type. The marks show faintly only on the line being edited, and the file stays byte for byte what was typed. A rich-text editor would rewrite the Markdown on save, against what Git sync, Obsidian and Neovim rely on. It builds on the CodeMirror editor Studio already has. The mockup is the editor section of `studio-ux-pass-mockups.html`.
 
-- The editor opens on the writing; "Markdown" in the bar shows the plain source.
+- The editor opens on the writing. The plain Markdown stays one step away, quietly: M↓ at the end of the formatting bar or ⌘/ on a desktop, "Show Markdown" in the ••• menu on a phone. Studio remembers each person's choice.
 - A formatting bar, a `/` menu (heading, lists, checklist, quote, image, link to an entry, divider), and ⌘B and ⌘I. ⌘K with text selected adds a link; with nothing selected it opens search, as everywhere in Studio.
 - Selecting text offers a small bar: bold, italic, link, quote, Ask.
 - Images by paste, drop or the picker; each becomes an image entry, with its caption.
@@ -63,9 +63,9 @@ Live preview, as Obsidian draws it, is chosen over rich text. Formatting renders
 
   This takes the editor's items from phases 7 and 9.
 
-Decision:
+Decided:
 
-- Should drafts save as you type ("Saved just now", as drawn), or keep the Save button?
+- Drafts save as you type ("Saved just now"). A published entry changes on the site only through Publish.
 
 ## Phase 4: the account page (mockup)
 
