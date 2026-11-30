@@ -81,6 +81,7 @@ export const publishFailedChannel: Channel<
 export const SHELL_CHANNELS = {
   contentGeneration: "shell:content-generation",
   embedding: "shell:embedding",
+  readText: "shell:read-text",
 } as const;
 
 export const PLUGIN_CHANNELS = {

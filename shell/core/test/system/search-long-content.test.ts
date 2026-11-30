@@ -5,6 +5,7 @@ import { z } from "@brains/utils/zod";
 import { createSystemTools } from "../../src/system/tools";
 import {
   MAX_SEARCH_CONTENT_CHARS,
+  matchingPassages,
   matchingSections,
 } from "../../src/system/search-excerpt";
 import { createMockSystemServices } from "./mock-services";
@@ -173,5 +174,28 @@ describe("matchingSections", () => {
     expect(excerpt.startsWith("## Modes")).toBe(true);
     expect(excerpt.length).toBeLessThanOrEqual(500);
     expect(excerpt.endsWith("…")).toBe(true);
+  });
+});
+
+describe("matching passages of plain text", () => {
+  it("finds a sentence deep inside a page read as one line", () => {
+    const sentence = (topic: string, index: number): string =>
+      `Sentence ${index} about ${topic} fills the page with words that do not match.`;
+    const page = [
+      ...Array.from({ length: 60 }, (_, index) => sentence("tides", index)),
+      "The pilot station keeps the soundings log in the harbor office.",
+      ...Array.from({ length: 60 }, (_, index) => sentence("weather", index)),
+    ].join(" ");
+
+    const excerpt = matchingPassages(page, "soundings log", 1_000);
+
+    expect(excerpt.length).toBeLessThanOrEqual(1_000);
+    expect(excerpt).toContain("pilot station keeps the soundings log");
+  });
+
+  it("is the text's start when nothing matches", () => {
+    const text = "word ".repeat(2_000).trim();
+
+    expect(matchingPassages(text, "harbor", 500).startsWith("word")).toBe(true);
   });
 });

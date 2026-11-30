@@ -117,6 +117,18 @@ export class EmbeddingJobHandler implements JobHandler<"embedding"> {
         return;
       }
 
+      // A type found by its file's text is embedded from that text, once
+      // there is some: its reading queues this job again.
+      const content = await this.entityService.searchTextOf(currentEntity);
+      if (content === undefined) {
+        this.logger.debug("No text to embed yet, skipping embedding", {
+          jobId,
+          entityId: data.id,
+          entityType: data.entityType,
+        });
+        return;
+      }
+
       // Embed the fresh content as a document, titled when the entity is
       const title = entityTitle(currentEntity);
       const {
@@ -125,7 +137,7 @@ export class EmbeddingJobHandler implements JobHandler<"embedding"> {
       } = await this.embeddingService.embedDocuments([
         {
           ...(title !== null ? { title } : {}),
-          content: currentEntity.content,
+          content,
         },
       ]);
       if (!embedding) throw new Error("Embedding provider returned no vector");

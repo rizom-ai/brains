@@ -554,6 +554,31 @@ function entityAdapter(definition: AnyEntityDefinition): DeclaredAdapter {
       createFieldsSchema: definition.create.fields,
     }),
     ...displayTitleAdapter(definition),
+    ...readTextAdapter(definition),
+  };
+}
+
+/**
+ * A type found by its file's text: which records are, judged by their
+ * current metadata, and how the file is read. A record whose metadata the
+ * schema refuses is not read.
+ */
+function readTextAdapter(
+  definition: AnyEntityDefinition,
+): Pick<DeclaredAdapter, "readText"> {
+  const declared = definition.readText;
+  if (!declared) return {};
+  return {
+    readText: {
+      appliesTo: (metadata): boolean => {
+        if (!declared.appliesTo) return true;
+        const parsed = definition.metadata.safeParse(
+          currentMetadata(definition, metadata),
+        );
+        return parsed.success && declared.appliesTo(parsed.data);
+      },
+      read: (bytes) => declared.read(bytes),
+    },
   };
 }
 

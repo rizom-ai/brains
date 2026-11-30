@@ -2316,6 +2316,7 @@ function entityReadsOf(context: ServicePluginContext): ServiceEntityReads {
     openAsset: (ref) => entityService.openAsset(ref),
     readAsset: (ref) => entityService.readAsset(ref),
     statAsset: (ref) => entityService.statAsset(ref),
+    fileTextOf: (entity) => entityService.fileTextOf(entity),
   } satisfies ServiceEntityReads);
 }
 

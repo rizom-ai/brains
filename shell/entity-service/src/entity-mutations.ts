@@ -64,6 +64,8 @@ import { createId } from "@brains/utils/id";
 import { z } from "@brains/utils/zod";
 import type { Logger } from "@brains/utils/logger";
 import { computeContentHash } from "@brains/utils/hash";
+import { indexedText, readTextOf } from "./entity-read-text";
+import { FileTextIndex } from "./file-text-index";
 import { entities } from "./schema/entities";
 import type { ProjectionChangedTarget } from "./schema/projection-state";
 import {
@@ -219,6 +221,8 @@ export class EntityMutations {
   private readonly entityExportStore: EntityExportStore;
   private readonly projectionNow: () => number;
   private readonly embeddingIndex: EmbeddingIndexCoordinator;
+  /** Text read from stored files, for the types found by it. */
+  public readonly fileText: FileTextIndex;
   private projectionWakeup: (() => Promise<void>) | undefined;
   private logger: Logger;
 
@@ -241,6 +245,18 @@ export class EntityMutations {
       logger: this.logger,
       embeddingsEnabled: deps.embeddingsEnabled,
       retries: deps.embeddingRetries,
+    });
+    this.fileText = new FileTextIndex({
+      db: deps.db,
+      entityRegistry: deps.entityRegistry,
+      jobQueueService: deps.jobQueueService,
+      embeddingIndex: this.embeddingIndex,
+      runTransaction: deps.projectionStore.runTransaction.bind(
+        deps.projectionStore,
+      ),
+      runWrite: deps.projectionStore.runSqliteWrite.bind(deps.projectionStore),
+      readAsset: deps.assetRepository.read.bind(deps.assetRepository),
+      logger: this.logger,
     });
     if (deps.messageBus) {
       this.messageBus = deps.messageBus;
@@ -441,6 +457,8 @@ export class EntityMutations {
             entityType: entity.entityType,
             entityId: entity.id,
             markdown,
+            contentHash: plan.contentHash,
+            metadata,
           },
           receipt,
           options?.persistenceOrigin,
@@ -464,6 +482,12 @@ export class EntityMutations {
       entityId: entity.id,
       entity,
       eventContext: options?.eventContext,
+    });
+    await this.fileText.afterWrite({
+      entityType: entity.entityType,
+      content: plan.markdown,
+      contentHash: plan.contentHash,
+      metadata: plan.metadata,
     });
 
     return this.enqueueEmbedding(
@@ -868,6 +892,8 @@ export class EntityMutations {
               entityType: entity.entityType,
               entityId: entity.id,
               markdown,
+              contentHash: plan.contentHash,
+              metadata: plan.metadata,
             },
             receipt,
             options?.persistenceOrigin,
@@ -917,6 +943,12 @@ export class EntityMutations {
       // by prepareUpdate for the no-op check, so this adds no extra read.
       previousMetadata: plan.previousMetadata,
       eventContext: options?.eventContext,
+    });
+    await this.fileText.afterWrite({
+      entityType: entity.entityType,
+      content: plan.markdown,
+      contentHash: plan.contentHash,
+      metadata: plan.metadata,
     });
 
     return this.enqueueEmbedding(
@@ -1298,7 +1330,13 @@ export class EntityMutations {
             ),
           );
         if (Number(result.rowsAffected) === 0) return false;
-        await this.syncFtsIndex(transaction, row.id, row.entityType, canonical);
+        await this.syncFtsIndex(transaction, {
+          entityId: row.id,
+          entityType: row.entityType,
+          content: canonical,
+          contentHash,
+          metadata: row.metadata,
+        });
         await this.persistEntityExport(
           transaction,
           {
@@ -1437,12 +1475,20 @@ export class EntityMutations {
       entityType: string;
       entityId: string;
       markdown: string;
+      contentHash: string;
+      metadata: Record<string, unknown>;
     },
     receipt: EntityMutationReceiptKey | undefined,
     origin: EntityJobOptions["persistenceOrigin"],
   ): Promise<void> {
     const { operation, entityType, entityId } = write;
-    await this.syncFtsIndex(transaction, entityId, entityType, write.markdown);
+    await this.syncFtsIndex(transaction, {
+      entityId,
+      entityType,
+      content: write.markdown,
+      contentHash: write.contentHash,
+      metadata: write.metadata,
+    });
     await this.persistEntityExport(
       transaction,
       { entityType, entityId, operation: "upsert" },
@@ -1487,16 +1533,47 @@ export class EntityMutations {
     });
   }
 
-  /** Synchronize FTS independently from vector embedding policy. */
+  /**
+   * Synchronize FTS independently from vector embedding policy. A type found
+   * by its file's text is indexed by the text read from the file this row
+   * names, or not at all until it is read: a title edit keeps the text, a new
+   * file waits for its reading.
+   */
   private async syncFtsIndex(
-    database: Pick<EntityDB, "run">,
-    entityId: string,
-    entityType: string,
-    content: string,
+    database: Pick<EntityDB, "run" | "select" | "insert">,
+    target: {
+      entityId: string;
+      entityType: string;
+      content: string;
+      contentHash: string;
+      metadata: Record<string, unknown>;
+    },
   ): Promise<void> {
+    const { entityId, entityType } = target;
     await this.deleteFtsIndex(database, entityId, entityType);
-    if (!this.isFullTextSearchable(entityType)) return;
-    await insertEntityFts(database, entityType, entityId, content);
+    const text = await this.indexedContent(database, target);
+    if (text === undefined) return;
+    await insertEntityFts(database, entityType, entityId, text);
+  }
+
+  /** The text a row is found by in full-text search, if any. */
+  private async indexedContent(
+    database: Pick<EntityDB, "select" | "insert">,
+    target: {
+      entityType: string;
+      content: string;
+      contentHash: string;
+      metadata: Record<string, unknown>;
+    },
+  ): Promise<string | undefined> {
+    const reader = this.entityRegistry.getAdapter(target.entityType).readText;
+    if (reader) {
+      if (!reader.appliesTo(target.metadata)) return undefined;
+      return indexedText(await readTextOf(database, target.contentHash));
+    }
+    return this.isFullTextSearchable(target.entityType)
+      ? target.content
+      : undefined;
   }
 
   private async pruneFtsIndexIfExcluded(
@@ -1505,6 +1582,8 @@ export class EntityMutations {
     entityType: string,
   ): Promise<void> {
     if (this.isFullTextSearchable(entityType)) return;
+    // Its row holds read text, which an unchanged write leaves as it is.
+    if (this.entityRegistry.getAdapter(entityType).readText) return;
     await this.deleteFtsIndex(database, entityId, entityType);
   }
 
@@ -1516,10 +1595,12 @@ export class EntityMutations {
     await deleteEntityFts(database, entityType, entityId);
   }
 
+  /** Whether a row's content is its full-text row; a type read from its file indexes the text instead. */
   private isFullTextSearchable(entityType: string): boolean {
     return (
       this.entityRegistry.getEntityTypeConfig(entityType).fullTextSearchable !==
-      false
+        false &&
+      this.entityRegistry.getAdapter(entityType).readText === undefined
     );
   }
 
@@ -1693,6 +1774,8 @@ export class EntityMutations {
               entityType,
               entityId: newId,
               markdown: row.content,
+              contentHash: row.contentHash,
+              metadata: row.metadata,
             },
             undefined,
             options?.persistenceOrigin,

@@ -308,6 +308,7 @@ export {
   type EntityJobMessaging,
   type EntityJobProgress,
   type EntityAttachmentDeclaration,
+  type EntityReadTextDeclaration,
   type EntityCreateAttachment,
   type EntityCreateCheck,
   type EntityCreateContext,

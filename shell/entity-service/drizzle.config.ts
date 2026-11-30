@@ -8,6 +8,7 @@ const config: Config = defineSqliteDrizzleConfig({
     "./src/schema/entities.ts",
     "./src/schema/entity-export-state.ts",
     "./src/schema/entity-mutation-receipts.ts",
+    "./src/schema/entity-read-text.ts",
     "./src/schema/entity-write-state.ts",
     "./src/schema/embeddings.ts",
     "./src/schema/projection-batches.ts",

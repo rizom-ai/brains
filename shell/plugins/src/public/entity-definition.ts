@@ -21,6 +21,7 @@ import type {
   EntityJobDeclaration,
   EntityJobHandleContext,
   EntityAttachmentDeclaration,
+  EntityReadTextDeclaration,
   EntityCreateRouting,
   EntityDefinition,
   EntityDefinitionConfig,
@@ -79,6 +80,7 @@ export type {
   EntityJobMessaging,
   EntityJobProgress,
   EntityAttachmentDeclaration,
+  EntityReadTextDeclaration,
   EntityCreateAttachment,
   EntityCreateCheck,
   EntityCreateContext,
@@ -121,6 +123,7 @@ export function defineEntity<
   readonly classification?: EntityTypeClassification;
   readonly metadata: TMetadataSchema;
   readonly metadataFrom?: ((stored: unknown) => unknown) | undefined;
+  readonly readText?: EntityReadTextDeclaration<TMetadataSchema> | undefined;
   readonly singleton?: boolean | undefined;
   readonly hasBody?: boolean | undefined;
   readonly markdown?: EntityMarkdownCodec<TMetadataSchema> | undefined;
@@ -181,6 +184,15 @@ export function defineEntity<
   );
   if (!definition.purpose.trim()) {
     throw new Error(`Entity "${definition.type}" purpose must not be empty`);
+  }
+  // Only a stored file can be read; text content is searched as it is.
+  if (
+    definition.readText !== undefined &&
+    definition.config?.binaryStorage !== "asset"
+  ) {
+    throw new Error(
+      `Entity "${definition.type}" reads text from its file, which only an asset-backed type stores`,
+    );
   }
   // A cover is recorded in frontmatter, which binary content has none of.
   if (

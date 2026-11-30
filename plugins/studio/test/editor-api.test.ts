@@ -31,6 +31,7 @@ import type {
   WebRouteDefinition,
 } from "@brains/plugins";
 import { BaseEntityAdapter, baseEntitySchema } from "@brains/plugins";
+import type { EntityReadText } from "@brains/entity-service";
 
 import { z } from "@brains/utils/zod";
 import { studioPlugin, type StudioPlugin } from "./studio-plugins";
@@ -3080,6 +3081,44 @@ describe("studio documents", () => {
       updated: "2026-07-01T00:00:00.000Z",
       contentHash: expect.any(String),
       usedIn: [],
+    });
+  });
+
+  it("says an uploaded document is not read yet, and a rendered one is not read", async () => {
+    const { plugin, cookie } = await documentShell();
+    const details = async (id: string): Promise<unknown> =>
+      (
+        await findRoute(plugin, "/studio/api/document-details").handler(
+          apiRequest(`/studio/api/document-details?id=${id}`, { cookie }),
+        )
+      ).json();
+
+    expect(await details("field-report")).toMatchObject({
+      reading: { status: "waiting" },
+    });
+    expect(await details("harbor-deck-carousel")).not.toHaveProperty("reading");
+  });
+
+  it("says how far a document's text was read", async () => {
+    const { shell, plugin, cookie } = await documentShell();
+    shell.getEntityService().fileTextOf =
+      async (): Promise<EntityReadText> => ({
+        status: "read",
+        text: "Soundings",
+        unit: "page",
+        read: 200,
+        total: 340,
+      });
+
+    const response = await findRoute(
+      plugin,
+      "/studio/api/document-details",
+    ).handler(
+      apiRequest("/studio/api/document-details?id=field-report", { cookie }),
+    );
+
+    expect(await response.json()).toMatchObject({
+      reading: { status: "read", read: 200, total: 340, unit: "page" },
     });
   });
 

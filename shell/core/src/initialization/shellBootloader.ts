@@ -507,13 +507,32 @@ export class ShellBootloader {
   }
 
   /**
-   * Queue embeddings for entities that lack them, then wait for the index to
+   * Queue readings of unread files and embeddings for entities that lack
+   * them, then wait for the index to
    * be ready. Runs in the background once the runtime is serving: a brain
    * with thousands of entities to embed queues for longer than the web
    * process may take to come up.
    */
   private runIndexReadinessMonitor(): Effect.Effect<void> {
     const { entityService, logger } = this.services;
+
+    // Files an entry is found by and that were never read, such as
+    // documents stored before reading existed, are asked for once.
+    const readings = Effect.tryPromise({
+      try: () => entityService.backfillMissingReads(),
+      catch: (error) => error,
+    }).pipe(
+      Effect.tap((result) =>
+        Effect.sync(() => {
+          logger.debug("Queued missing file readings", result);
+        }),
+      ),
+      Effect.catch((error) =>
+        Effect.sync(() => {
+          logger.warn("File reading backfill failed", error);
+        }),
+      ),
+    );
 
     const backfill = Effect.tryPromise({
       try: () => entityService.backfillMissingEmbeddings(),
@@ -531,7 +550,8 @@ export class ShellBootloader {
       ),
     );
 
-    return backfill.pipe(
+    return readings.pipe(
+      Effect.andThen(backfill),
       Effect.andThen(
         Effect.tryPromise({
           try: (signal) =>

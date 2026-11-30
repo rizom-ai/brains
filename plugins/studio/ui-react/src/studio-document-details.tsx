@@ -159,6 +159,24 @@ function EntryLink(props: {
   );
 }
 
+/** How far the document's text was read, for search and Chat. */
+function readingLabel(
+  reading: NonNullable<DocumentDetails["reading"]>,
+): string {
+  switch (reading.status) {
+    case "read":
+      return reading.read < reading.total
+        ? `Read ${reading.read} of ${reading.total} ${reading.unit}s`
+        : "Read in full";
+    case "no-text":
+      return "No text to read";
+    case "failed":
+      return "Could not be read";
+    case "waiting":
+      return "Not read yet";
+  }
+}
+
 function facts(details: DocumentDetails): Array<[string, string]> {
   const length = documentLength(details);
   return [
@@ -175,6 +193,9 @@ function facts(details: DocumentDetails): Array<[string, string]> {
           ],
         ]),
     ["File", details.filename],
+    ...(details.reading
+      ? [["Text", readingLabel(details.reading)] satisfies [string, string]]
+      : []),
     ["Updated", formatDay(details.updated)],
   ];
 }

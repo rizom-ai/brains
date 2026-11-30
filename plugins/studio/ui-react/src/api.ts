@@ -381,6 +381,10 @@ export interface DocumentDetails extends DocumentLibraryEntry {
   madeFrom?: { entityType: string; id: string; title: string };
   /** An EPUB's table of contents, shown where a browser has no viewer. */
   contents?: Array<{ title: string; depth: number }>;
+  /** How far an uploaded document's text was read; a rendered one has none. */
+  reading?:
+    | { status: "read"; read: number; total: number; unit: string }
+    | { status: "no-text" | "failed" | "waiting" };
 }
 
 /** An image as the Images view lists it. */

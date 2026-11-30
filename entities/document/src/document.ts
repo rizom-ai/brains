@@ -3,6 +3,7 @@ import {
   documentMetadataSchema,
   withDocumentOrigin,
 } from "@brains/document";
+import { readDocumentText } from "@brains/document/files";
 import { defineEntity, type EntityDefinition } from "@brains/sdk/entities";
 import { documentCreateRouting } from "./create-routes";
 import {
@@ -29,11 +30,17 @@ export function documentEntity(
       // A document stored before origins were declared reads with the one
       // its fields imply.
       metadataFrom: withDocumentOrigin,
+      // An uploaded document is found by its text, read from the file: a
+      // PDF's pages or an EPUB's sections, up to 200. A rendered one is a
+      // view of an entry the brain already holds, and is not read.
+      readText: {
+        appliesTo: (metadata) => metadata.origin === "uploaded",
+        read: (bytes) => readDocumentText(bytes),
+      },
       config: {
-        embeddable: false,
-        // Bytes live in asset rows; the stored reference is not searchable text.
+        // Bytes live in asset rows; the text read from them is what search
+        // and embeddings index.
         binaryStorage: "asset",
-        fullTextSearchable: false,
         projectionSource: false,
         projectionSourceRole: "excluded",
       },

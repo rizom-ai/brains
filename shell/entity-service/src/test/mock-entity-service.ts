@@ -145,6 +145,7 @@ export function createMockEntityService(
     discardStagedAsset: mock(assetStore.discardStagedAsset),
     openAsset: mock(assetStore.openAsset),
     readAsset: mock(assetStore.readAsset),
+    fileTextOf: mock(async () => undefined),
     statAsset: mock(assetStore.statAsset),
     getEntityMutationReceipt: mock(
       async () => returns.getEntityMutationReceipt ?? null,
@@ -240,6 +241,8 @@ export function createMockEntityService(
       }),
     ),
     reconcileProjectionTargets: mock(() => Promise.resolve()),
+    backfillMissingReads: mock(async () => ({ queued: 0 })),
+    searchTextOf: mock(async (entity: BaseEntity) => entity.content),
     backfillMissingEmbeddings: mock(() =>
       Promise.resolve({ queued: 0, skipped: 0 }),
     ),

@@ -41,14 +41,18 @@ export async function setupEntityService(
   options?: {
     messageBus?: EntityEventBus;
     embeddingsEnabled?: boolean;
+    /** A queue the test keeps; the mock queue otherwise. */
+    jobQueueService?: IJobQueueService;
   },
 ): Promise<EntityServiceTestContext> {
   const testDb = await createTestEntityDatabase();
   const logger = createSilentLogger();
   const entityRegistry = EntityRegistry.createFresh(logger);
-  const mockJobQueueService = createMockJobQueueService({
-    returns: { enqueue: "mock-job-id" },
-  });
+  const mockJobQueueService =
+    options?.jobQueueService ??
+    createMockJobQueueService({
+      returns: { enqueue: "mock-job-id" },
+    });
 
   for (const reg of registrations) {
     entityRegistry.registerEntityType(
