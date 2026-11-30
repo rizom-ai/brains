@@ -31,6 +31,7 @@ describe("stageDocumentEntity", () => {
         pageCount: 2,
         status: "draft",
         attachmentType: "carousel",
+        origin: "rendered",
       },
     );
 
@@ -49,6 +50,7 @@ describe("stageDocumentEntity", () => {
         pageCount: 2,
         status: "draft",
         attachmentType: "carousel",
+        origin: "rendered",
       },
     });
   });
@@ -59,6 +61,7 @@ describe("stageDocumentEntity", () => {
     expect(
       stageDocumentEntity({ stageAsset }, Buffer.from("hello"), {
         filename: "notes.pdf",
+        origin: "uploaded",
       }),
     ).rejects.toThrow("not a PDF");
     expect(stageAsset).not.toHaveBeenCalled();
@@ -70,6 +73,7 @@ describe("a pending document", () => {
     const pending = createPendingDocumentEntity({
       filename: "carousel.pdf",
       status: "pending",
+      origin: "rendered",
     });
 
     expect(pending.content).toBe("");
@@ -77,6 +81,7 @@ describe("a pending document", () => {
       mimeType: "application/pdf",
       filename: "carousel.pdf",
       status: "pending",
+      origin: "rendered",
     });
   });
 });

@@ -110,12 +110,45 @@ describe("importing a PDF file of an asset-backed document type", () => {
       mimeType: "application/pdf",
       filename: "carousel.pdf",
       pageCount: 4,
+      // A file a person put in the folder.
+      origin: "uploaded",
       sizeBytes: TINY_PDF_BYTES.byteLength,
     });
     expect(upserts[0]?.stagedAsset).toMatchObject({ ref });
     const source = stage.mock.calls[0]?.[0];
     expect(source instanceof Uint8Array).toBe(false);
     expect(Symbol.asyncIterator in Object(source)).toBe(true);
+  });
+
+  it("imports a file whose sidecar names its source entry as rendered", async () => {
+    writePdf({
+      filename: "carousel.pdf",
+      sourceEntityType: "deck",
+      sourceEntityId: "harbor",
+    });
+    const upserts = captureUpserts();
+
+    await dirSync.importEntities();
+
+    expect(upserts[0]?.entity.metadata).toMatchObject({ origin: "rendered" });
+  });
+
+  it("skips a document stored before origins were declared, read with the origin its sidecar implies", async () => {
+    // The sidecar on disk predates the field; the stored document reads
+    // with the origin its fields imply.
+    writePdf({ filename: "carousel.pdf" });
+    store(ref, {
+      mimeType: "application/pdf",
+      filename: "carousel.pdf",
+      origin: "uploaded",
+      sizeBytes: TINY_PDF_BYTES.byteLength,
+    });
+    const upserts = captureUpserts();
+
+    const result = await dirSync.importEntities();
+
+    expect(result.skipped).toBe(1);
+    expect(upserts).toHaveLength(0);
   });
 
   it("skips a file whose bytes and sidecar match the stored document, without staging", async () => {

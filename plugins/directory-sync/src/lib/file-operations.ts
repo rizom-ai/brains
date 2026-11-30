@@ -1,3 +1,4 @@
+import { documentOrigin } from "@brains/document";
 import {
   contentOfYamlFile,
   yamlFileOf,
@@ -301,18 +302,29 @@ export class FileOperations {
     };
     const sidecarPath = getDocumentSidecarPath(fullPdfPath);
 
+    // A file in the folder with no source entry is one a person put there;
+    // a sidecar written before origins were declared reads as its fields imply.
+    const described = (
+      metadata: Record<string, unknown>,
+    ): Record<string, unknown> => ({
+      ...metadata,
+      origin: documentOrigin(metadata),
+    });
     if (!(await pathExists(sidecarPath))) {
-      return defaults;
+      return described(defaults);
     }
 
     try {
       const raw = await readFile(sidecarPath, "utf-8");
       const parsed = sidecarMetadataSchema.safeParse(JSON.parse(raw));
-      return { ...defaults, ...(parsed.success ? parsed.data : {}) };
+      return described({
+        ...defaults,
+        ...(parsed.success ? parsed.data : {}),
+      });
     } catch {
       // Corrupt sidecar shouldn't block import; the schema will still pass
       // because filename + mimeType come from defaults.
-      return defaults;
+      return described(defaults);
     }
   }
 

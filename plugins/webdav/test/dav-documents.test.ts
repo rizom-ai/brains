@@ -68,6 +68,7 @@ describe("WebDAV document files", () => {
         pageCount: 2,
         sizeBytes: PDF.byteLength,
         attachmentType: "uploaded",
+        origin: "uploaded",
       },
     });
     expect(brain.creates[0]?.entity.content).toMatch(

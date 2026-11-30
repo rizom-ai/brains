@@ -10,6 +10,7 @@ import { markdownBody } from "@brains/utils/markdown-frontmatter";
 import type {
   DocumentEntity,
   DocumentIngestionStatus,
+  DocumentOrigin,
 } from "../schemas/document";
 import { parseDocumentDataUrl } from "./document-utils";
 
@@ -47,6 +48,8 @@ export interface DocumentDescription {
   title?: string;
   pageCount?: number;
   status?: DocumentIngestionStatus;
+  /** Every path that makes a document says where it came from. */
+  origin: DocumentOrigin;
   sourceEntityType?: string;
   sourceEntityId?: string;
   sourceUploadId?: string;

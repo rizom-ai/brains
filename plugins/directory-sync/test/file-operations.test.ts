@@ -836,6 +836,7 @@ describe("FileOperations", () => {
         filename: "carousel.pdf",
         pageCount: 3,
         dedupKey: "carousel:post-1",
+        origin: "uploaded",
       });
     });
 
@@ -867,6 +868,8 @@ describe("FileOperations", () => {
         sourceEntityId: "post-1",
         attachmentType: "carousel",
         dedupKey: "carousel-template:social-post:post-1:abc",
+        // Written before origins were declared: its source entry implies it.
+        origin: "rendered",
       });
     });
 
@@ -882,6 +885,8 @@ describe("FileOperations", () => {
       expect(entity.metadata).toEqual({
         mimeType: "application/pdf",
         filename: "hand-placed.pdf",
+        // A file a person put in the folder.
+        origin: "uploaded",
       });
     });
 

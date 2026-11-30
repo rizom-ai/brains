@@ -1,4 +1,4 @@
-import { isLegacyPendingDocumentBytes } from "@brains/document";
+import { documentOrigin, isLegacyPendingDocumentBytes } from "@brains/document";
 import {
   assetRefSchema,
   type ServiceEntityMirrorClient,
@@ -115,11 +115,15 @@ export async function importDocumentFile(
   );
 }
 
-/** The stored metadata against the sidecar's, the recorded size aside. */
+/**
+ * The stored metadata against the sidecar's, the recorded size aside. A
+ * document stored before origins were declared has the origin its fields
+ * imply, so it is not imported again for a field its file never changed.
+ */
 function sameMetadata(
   stored: Record<string, unknown>,
   sidecar: Record<string, unknown>,
 ): boolean {
   const { sizeBytes: _size, ...rest } = stored;
-  return Bun.deepEquals(rest, sidecar);
+  return Bun.deepEquals({ ...rest, origin: documentOrigin(rest) }, sidecar);
 }

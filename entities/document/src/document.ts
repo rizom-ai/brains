@@ -1,6 +1,7 @@
 import {
   assertStoredDocumentContent,
   documentMetadataSchema,
+  withDocumentOrigin,
 } from "@brains/document";
 import { defineEntity, type EntityDefinition } from "@brains/sdk/entities";
 import { documentCreateRouting } from "./create-routes";
@@ -25,6 +26,9 @@ export function documentEntity(
       purpose:
         "A durable rendered file artifact such as a printable or carousel PDF.",
       metadata: documentMetadataSchema,
+      // A document stored before origins were declared reads with the one
+      // its fields imply.
+      metadataFrom: withDocumentOrigin,
       config: {
         embeddable: false,
         // Bytes live in asset rows; the stored reference is not searchable text.

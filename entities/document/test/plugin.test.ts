@@ -3,6 +3,7 @@ import { createTempDir } from "@brains/test-utils";
 import { createPluginHarness } from "@brains/plugins/test";
 import { createPdfDataUrl } from "@brains/document";
 import { assetRefSchema } from "@brains/entity-service";
+import { z } from "@brains/utils/zod";
 import { documentPlugin, type DocumentEntityPlugin } from "./document-plugin";
 
 const uploadedPdf = "%PDF-1.4\n<< /Type /Pages /Count 3 >>\n%EOF\n";
@@ -121,6 +122,7 @@ describe("DocumentPlugin", () => {
       sourceEntityType: "deck",
       sourceEntityId: "deck-1",
       attachmentType: "carousel",
+      origin: "rendered",
     });
   });
 
@@ -203,6 +205,7 @@ describe("DocumentPlugin", () => {
       // Counted from the file, as a PDF saved to the drive is.
       pageCount: 3,
       attachmentType: "uploaded",
+      origin: "uploaded",
     });
     expect(entity?.visibility).toBe("shared");
     expect(createSpy).toHaveBeenCalledWith(
@@ -335,6 +338,43 @@ describe("the document adapter", () => {
     // metadata is intentionally absent: filename/mimeType/dedupKey/source
     // provenance come from the directory-sync sidecar, not from the bytes.
     expect(partial.metadata).toBeUndefined();
+  });
+
+  it("reads a document stored before origins were declared with the origin its fields imply", () => {
+    const { schema } = documentPlugin();
+    const stored = {
+      id: "old",
+      entityType: "document",
+      content: "",
+      created: "2026-07-01T00:00:00.000Z",
+      updated: "2026-07-01T00:00:00.000Z",
+      contentHash: "hash",
+    };
+    const metadata = { mimeType: "application/pdf", filename: "old.pdf" };
+    const originOf = (legacy: Record<string, unknown>): unknown =>
+      z
+        .object({ metadata: z.record(z.string(), z.unknown()) })
+        .parse(schema.parse({ ...stored, metadata: legacy })).metadata[
+        "origin"
+      ];
+
+    expect(originOf(metadata)).toBe("uploaded");
+    expect(
+      originOf({
+        ...metadata,
+        sourceEntityType: "deck",
+        sourceEntityId: "deck-1",
+      }),
+    ).toBe("rendered");
+    // A declared origin is read as declared.
+    expect(
+      originOf({
+        ...metadata,
+        origin: "uploaded",
+        sourceEntityType: "deck",
+        sourceEntityId: "deck-1",
+      }),
+    ).toBe("uploaded");
   });
 
   it("reads an asset reference, and the empty content of a pending document", () => {

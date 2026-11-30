@@ -253,6 +253,8 @@ describe("contentHash regression: canonical form, not raw content", () => {
         mimeType: "application/pdf",
         filename: "report.pdf",
         pageCount: 1,
+        // As the document reads, whether or not its sidecar names it.
+        origin: "uploaded",
       },
       created: "2026-01-01T00:00:00.000Z",
       updated: "2026-01-01T00:00:00.000Z",

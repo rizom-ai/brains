@@ -759,8 +759,12 @@ describe("Studio App transport", () => {
         </QueryClientProvider>,
       ),
     );
+    // The panel and the list load apart; wait for both.
     await waitFor(
-      () => document.querySelector("[data-studio-document-details]") !== null,
+      () =>
+        document.querySelector("[data-studio-document-details]") !== null &&
+        document.querySelector('[data-studio-document="field-report"]') !==
+          null,
     );
     expect(history.location.pathname).toBe("/studio/documents");
     expect(history.location.search).toBe("?id=field-report");

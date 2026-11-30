@@ -1,6 +1,7 @@
 import type {
   DocumentEntity,
   DocumentIngestionStatus,
+  DocumentOrigin,
 } from "../schemas/document";
 import { parseDocumentDataUrl } from "./document-utils";
 
@@ -10,6 +11,7 @@ export interface CreateDocumentInput {
   title?: string;
   pageCount?: number;
   status?: DocumentIngestionStatus;
+  origin: DocumentOrigin;
   sourceEntityType?: string;
   sourceEntityId?: string;
   sourceUploadId?: string;

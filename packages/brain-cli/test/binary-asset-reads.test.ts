@@ -100,6 +100,7 @@ async function seed(shell: Shell): Promise<void> {
       title: id,
       pageCount: 1,
       status: "draft",
+      origin: "uploaded",
     });
     await entityService.createEntity({
       entity: { ...staged.entity, id, visibility },
