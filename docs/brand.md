@@ -22,7 +22,7 @@ Three structural changes:
    network, each layer making the others smarter.
 2. **One practice, three faces, three sites.** Rizom is one thing seen from
    three sides, each on its own site: the tools (the open-source platform and
-   its documentation, `rizom.ai`), the service (Rizom B.V.'s hub and team
+   its documentation, `rizom.ai`), the service (Rizom Work's hub and team
    Brains, `rizom.work`), and the source (the non-profit foundation that holds
    the IP and stewards the methodology, `rizom.foundation`). One brain per
    site, so each site speaks for one party.
@@ -99,22 +99,25 @@ voice. That's the product. Three commands to start.
 
 You → team → network. Each layer makes the others smarter:
 
-- **You** — a personal brain. Capture what you know; your brain publishes in
-  your voice. _Available now._
+- **You** — a professional brain. Capture what you know; your brain publishes in
+  your voice. _Production._
 - **Team** — brains connect into shared memory that outlasts any individual.
-  _The team bundle._
+  _Shipped; the shared team memory is a Pilot._
 - **Network** — distributed expertise; the network matches work to minds by
-  substance, not titles. _Emerging._
+  substance, not titles. _Pilot._
 
-We are honest about which layer is which. Never present the emerging layers as
-finished.
+You, team and network are **scope**: who a capability is for. Production,
+Shipped, Pilot and Planned are **status**: how far along it is (proven in daily
+use; works, with limits; being validated; on the roadmap). We label both, and
+the capability catalog holds the status of every capability. Never present a
+Pilot or Planned layer as finished.
 
 ### One practice, three faces
 
 - **The tools** (`rizom.ai`) — open-source AI agents built from your own
   knowledge. The platform, the code, the self-hosted product and its
   documentation.
-- **The service** (`rizom.work`) — Rizom B.V.'s hub and team Brains, applying
+- **The service** (`rizom.work`) — Rizom Work's hub and team Brains, applying
   the methodology in live engagements. Every team Brain starts with the
   Knowledge Audit.
 - **The source** (`rizom.foundation`) — the non-profit that holds the IP and
@@ -188,7 +191,7 @@ bundle and the Knowledge Audit (`rizom.work`).
 - **The Balanced Integrator** — agency AND stewardship. Open source AND a
   guided practice. Visionary AND shipping.
 - **The Honest Guide** — we show live numbers even when the map has two agents
-  on it. We label what's available now versus emerging. We know this path
+  on it. We label what is Production, Shipped, Pilot or Planned. We know this path
   isn't always easy, and we say so.
 - **The Working Proof** — we run what we sell. The site is a brain, running
   the platform it describes. Show, then tell.
@@ -205,8 +208,8 @@ run, or read. "This site is a brain — talk to it."
 **Owner to owner.** We speak to professionals as peers who will own their
 tools, not as users to be onboarded into someone else's platform.
 
-**Honest about status.** Available now / the team bundle / emerging. Real
-counts on the live map. No invented case studies, no fabricated statistics.
+**Honest about status.** Production / Shipped / Pilot / Planned, for every
+capability, kept current by the capability catalog. Real counts on the live map. No invented case studies, no fabricated statistics.
 
 **Warm provocation.** We're allowed to sting — "AI is exposing how much of
 your talent you've been wasting" — when the next sentence opens a door.
@@ -379,7 +382,7 @@ over the same landscape).
 
 - **The proximity map** — the hero visual: agents as lights placed by semantic
   distance. Live data, never a decorative fake.
-- **Markers and legends** — `●` person, `∴` team, `◌` organization,
+- **Markers and legends** — `●` professional, `∴` team, `◌` collective,
   `·` archived trace. Cartography, not dashboard.
 - **Numbered darkness** — problem statements as `01 / 02 / 03` against the
   dark; light sections answer them.
@@ -413,7 +416,7 @@ moments, never staged handshakes.
 
 - "This is what expertise looks like when it's alive."
 - "Your best thinking never ships. Let's fix that."
-- "Build the agent that represents you."
+- "Intelligence of your own, connected to everyone else's."
 - "Too specialized for corporations, too isolated for success? Switch on."
 - "The map is real. Talk to any light on it."
 
@@ -444,7 +447,8 @@ watch new ones come on. One of them could be yours."
   the code is public. Demonstrations beat claims.
 - **Lead with light, root with growth** — light is the expressed metaphor;
   rhizome language supports underground.
-- **Label the layers honestly** — available now / team bundle / emerging.
+- **Label status and scope honestly** — status is Production, Shipped, Pilot
+  or Planned; scope is you, team or network.
 - **Keep ownership explicit** — your server, your voice, your agent, open
   source. Every piece of copy should survive the question "who owns this?"
 - **Write from the three faces as one practice** — tools, service, source.
@@ -455,8 +459,8 @@ watch new ones come on. One of them could be yours."
 
 - **Invent evidence** — no fictional customers, statistics, or competitors.
   Real numbers only, however small.
-- **Promise the emerging layers as finished** — the network earns its copy as
-  it grows.
+- **Promise a Pilot or Planned capability as finished** — the network earns
+  its copy as it grows.
 - **Use extraction language** — optimize, leverage, synergize.
 - **Hide the smallness** — two agents on the map is a beginning, not an
   embarrassment. Honesty is the differentiator AI marketing can't copy.

@@ -1,0 +1,14 @@
+---
+id: A34
+theme: Connecting brains to each other
+title: Directory of connected brains
+canDo: Keep a list of trusted outside brains and what each one is good at
+feature: "`agent` + `skill` entities, reviewable second-order discovery; sightings in the Inbox"
+packages:
+  - "@brains/agent-discovery"
+bundles: [core]
+docs: [docs/agent-discovery]
+maturity: Shipped
+note: few real peer brains exist yet
+checkedAt: 0.2.0-alpha.843
+---

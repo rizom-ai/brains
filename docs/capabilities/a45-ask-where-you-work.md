@@ -1,0 +1,20 @@
+---
+id: A45
+theme: Find answers and ask questions
+title: Ask where you work
+canDo: "Ask about what is open in front of them: in Studio (side panel, ⌘K, a text selection, a Memory search), in Obsidian or in Neovim"
+feature: Studio Ask panel, ⌘K for Trusted members; Rizom Brain plugins for Obsidian and Neovim
+packages:
+  - "@brains/studio"
+  - "@brains/obsidian-plugin"
+  - "@brains/neovim-plugin"
+bundles: [web]
+docs: [docs/studio, docs/drive-and-obsidian]
+maturity:
+  - part: Studio
+    tag: Shipped
+  - part: Obsidian and Neovim
+    tag: Pilot
+    note: installed by hand
+checkedAt: 0.2.0-alpha.843
+---

@@ -1,0 +1,42 @@
+name: Docs CI
+
+# Core CI skips docs-only and markdown-only changes, so the docs checks run
+# here on every pull request: links, the docs manifest, the docs eval seed,
+# the roadmap visual and the capability catalog. The catalog check reads
+# changesets, package.json files, plans and the canonical bundles, so no
+# path filter would cover everything that can break it.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["main"]
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+jobs:
+  docs:
+    name: Docs checks
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v5
+        with:
+          # The capability catalog's re-confirmation check diffs the pull
+          # request against its merge base with origin/main.
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - name: Install dependencies
+        run: bun install
+
+      - name: Check docs and the capability catalog
+        run: bun run docs:check

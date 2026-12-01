@@ -1,0 +1,14 @@
+---
+id: A16
+theme: Onboarding and process continuity
+title: A single "needs your attention" list
+canDo: Get one screen for everything that needs a human decision, instead of hunting across the system
+feature: "`@brains/unified-inbox` (in every brain) with recurring checks: flagged mail, conflicts, contact requests, quiz results, blocked action items, FAQs, discovered peer brains and system-health warnings, plus a daily email digest"
+packages:
+  - "@brains/unified-inbox"
+  - "@brains/recurring-checks"
+bundles: [core]
+docs: [docs/studio]
+maturity: Shipped
+checkedAt: 0.2.0-alpha.843
+---

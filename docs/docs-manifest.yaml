@@ -13,6 +13,13 @@ docs:
     description: What a brain does today, from knowledge and publishing to interfaces and integrations
     source: docs/feature-overview.md
 
+  - id: capabilities
+    title: Capabilities
+    section: Use a brain
+    order: 11
+    description: What a Brain lets you do today and how far along each part is, generated from the capability catalog
+    source: docs/capabilities.md
+
   - id: content-management
     title: Content Management
     section: Use a brain

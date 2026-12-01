@@ -1,0 +1,17 @@
+---
+id: A46
+theme: Find answers and ask questions
+title: Let visitors ask on the site
+canDo: Let visitors ask the brain on its site, answered from public content only, screened against the site's topics and kept under a monthly budget; reusable answers become FAQs the owner can publish
+feature: "`web-chat` guest Ask (`/ask`), `faq` entity, guest chat monitor in Studio"
+packages:
+  - "@brains/web-chat"
+  - "@brains/faq"
+  - "@brains/ask-content"
+  - "@brains/studio"
+bundles: [chat, web]
+docs: [docs/studio]
+maturity: Shipped
+note: off by default
+checkedAt: 0.2.0-alpha.843
+---

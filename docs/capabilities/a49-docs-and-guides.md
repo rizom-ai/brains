@@ -1,0 +1,15 @@
+---
+id: A49
+theme: Publishing and external presence
+title: Documentation and guides on the site
+canDo: Publish reference docs and designed walkthrough guides at `/docs` and `/guides`
+feature: "`docs` and `guides` add-ons"
+packages:
+  - "@brains/doc"
+  - "@brains/guide"
+bundles: [add-on]
+docs: [docs/index]
+maturity: Shipped
+note: runs rizom.ai/docs
+checkedAt: 0.2.0-alpha.843
+---
