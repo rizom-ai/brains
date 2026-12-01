@@ -1,5 +1,15 @@
 # @brains/analytics
 
+## 0.2.0-alpha.844
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.844
+  - @brains/contracts@0.2.0-alpha.844
+  - @brains/site-composition@0.2.0-alpha.844
+  - @brains/utils@0.2.0-alpha.844
+
 ## 0.2.0-alpha.843
 
 ### Patch Changes

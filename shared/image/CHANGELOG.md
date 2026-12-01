@@ -1,5 +1,13 @@
 # @brains/image
 
+## 0.2.0-alpha.844
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.844
+  - @brains/entity-service@0.2.0-alpha.844
+
 ## 0.2.0-alpha.843
 
 ### Patch Changes

@@ -1,5 +1,28 @@
 # @brains/studio
 
+## 0.2.0-alpha.844
+
+### Minor Changes
+
+- [#1170](https://github.com/rizom-ai/brains/pull/1170) [`30de608`](https://github.com/rizom-ai/brains/commit/30de6083789106cb49e014ced559087c336409fb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's Details say what each thing does, in a writer's words:
+
+  - The publication switch reads **On the site**, with what its state means: "Draft: only you and your team see it." or "Published: anyone can read it on the site."
+  - The slug is the **Web address**, "the last part of its address on the site".
+  - A summary says it is "one or two lines that show in lists and when shared", and its assist reads **Write one for me**.
+  - A list adds one of what it holds ("Add a topic") without a "tags" marker.
+  - A cover image is one group, the picture with **Change** and **Remove**, without its id or an "image entity" marker.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.844
+  - @brains/app-ui-react@0.2.0-alpha.844
+  - @brains/console-theme@0.2.0-alpha.844
+  - @brains/contracts@0.2.0-alpha.844
+  - @brains/document@0.2.0-alpha.844
+  - @brains/operator-view-react@0.2.0-alpha.844
+  - @brains/utils@0.2.0-alpha.844
+
 ## 0.2.0-alpha.843
 
 ### Patch Changes
