@@ -345,13 +345,17 @@ export class EmbeddingIndexCoordinator {
     }
 
     const failedEmbeddingKeys = await this.getFailedEmbeddingKeys();
-    const entityRows = await this.entityDb
-      .select({
-        id: entities.id,
-        entityType: entities.entityType,
-        contentHash: entities.contentHash,
-      })
-      .from(entities);
+    // An entry of a type no loaded plugin registers, left by one that was
+    // loaded once, is not indexed: nothing can embed or search it.
+    const entityRows = (
+      await this.entityDb
+        .select({
+          id: entities.id,
+          entityType: entities.entityType,
+          contentHash: entities.contentHash,
+        })
+        .from(entities)
+    ).filter((row) => this.entityRegistry.hasEntityType(row.entityType));
     const embeddingRows = await this.embeddingDb
       .select({
         entityId: embeddings.entityId,
