@@ -1,5 +1,11 @@
 # @rizom/site
 
+## 0.2.0-alpha.249
+
+### Minor Changes
+
+- [#1159](https://github.com/rizom-ai/brains/pull/1159) [`20470e1`](https://github.com/rizom-ai/brains/commit/20470e18a37d7fc60d82f184b414f2bd8f373a27) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A route can name the entry its page shows, `sourceEntityId` beside `sourceEntityType`, so links to that entry by type and id find its page.
+
 ## 0.2.0-alpha.248
 
 ### Patch Changes
