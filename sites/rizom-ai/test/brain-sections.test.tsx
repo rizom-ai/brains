@@ -37,6 +37,7 @@ describe("the Brain page, told as a story", () => {
   test("keeps its section ids", () => {
     expect(Object.keys(brainSections.sections)).toEqual([
       "hero",
+      "why",
       "capture",
       "ask",
       "run",
@@ -74,8 +75,9 @@ describe("the Brain page, told as a story", () => {
     expect(html).not.toContain("Ask Rizom anything.");
   });
 
-  test("answers, capabilities and the collective are chapters with their aside", () => {
+  test("why a brain, answers, capabilities and the collective are chapters with their aside", () => {
     for (const [id, anchor] of [
+      ["why", "why"],
       ["capture", "answers"],
       ["ask", "capabilities"],
       ["connect", "collective"],
