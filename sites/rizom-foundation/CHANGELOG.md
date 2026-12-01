@@ -1,5 +1,14 @@
 # @rizom/site-rizom-foundation
 
+## 0.2.0-alpha.244
+
+### Patch Changes
+
+- [#1166](https://github.com/rizom-ai/brains/pull/1166) [`b787a51`](https://github.com/rizom-ai/brains/commit/b787a5116387bfb54d142c707986b68687d8bbd5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - rizom.foundation's Events chapter opens with Fatality!, the evenings where professionals bring a real problem instead of a pitch and work on it in small circles: five held so far, in Taipei, Rotterdam and Amsterdam, linked to the Luma profile that lists them.
+- Updated dependencies [[`20470e1`](https://github.com/rizom-ai/brains/commit/20470e18a37d7fc60d82f184b414f2bd8f373a27)]:
+  - @rizom/site@0.2.0-alpha.249
+  - @rizom/site-rizom-ai@0.2.0-alpha.301
+
 ## 0.2.0-alpha.243
 
 ### Patch Changes
