@@ -7,8 +7,9 @@ import type { RouteDefinitionInput } from "@rizom/site";
 export const aiRoutes: RouteDefinitionInput[] = [
   {
     // The homepage is the Brain's story, told beside its drawing, which opens
-    // on the network at rest: answers, capabilities, you, team and network,
-    // the collective, where this goes, ownership and the quick start. The
+    // on the network at rest: why a brain, answers, capabilities, you, team
+    // and network, the collective, where this goes, ownership and the quick
+    // start. The
     // route keeps the id `brain`, so its copy stays at site-content
     // brain:<section> in the content repo; where this goes is the
     // living-memory arc's template, its copy at brain:arc.
@@ -21,6 +22,7 @@ export const aiRoutes: RouteDefinitionInput[] = [
     navigation: { show: false },
     sections: [
       { id: "hero", template: "brain:hero" },
+      { id: "why", template: "brain:why" },
       { id: "capture", template: "brain:capture" },
       { id: "ask", template: "brain:ask" },
       { id: "run", template: "brain:run" },

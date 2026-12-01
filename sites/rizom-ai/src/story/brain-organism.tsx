@@ -1,7 +1,8 @@
 /**
  * The homepage's drawing: the network at rest (you, a team, the network),
- * then your brain, growing from one lantern to a seat in it. The files on
- * your disk gather into it, the places you talk to it reach out, it is yours,
+ * then your brain, growing from one lantern to a seat in it. The files draw
+ * a home with your lantern lit inside, then gather into it, the places you
+ * talk to it reach out, it is yours,
  * then your team's, then the network's, the peers light around it, it is one
  * brain among many in an economy, and the files are still yours, in a ring,
  * at the end.
@@ -23,6 +24,17 @@ const docsIn = Array.from({ length: 8 }, (_, i): [number, number] => [
   88 + (i % 2) * 64,
   118 + i * 50,
 ]);
+/** Why a brain: the files as a home, from the roof's peak around its walls. */
+const house: [number, number][] = [
+  [C, 168],
+  [404, 268],
+  [404, 352],
+  [404, 436],
+  [C, 436],
+  [196, 436],
+  [196, 352],
+  [196, 268],
+];
 /** Your data: the files around you. */
 const docsRound = ring(8, 172, -Math.PI / 2);
 /** Ask: the places you talk to it. */
@@ -100,6 +112,8 @@ const teamRing = cycle(T, "tt");
 const peerSpokes = spokes(P, "p");
 const peerRing = cycle(P, "q");
 const keep = spokes(D, "r");
+/** The home's outline, and the eave under its roof. */
+const home: Thread[] = [...cycle(D, "h"), ["h-eave", "D1", "D7", 0]];
 const opening: Thread[] = [
   ["y12", "Y0", "Y1", 0],
   ["y23", "Y1", "Y2", 0],
@@ -151,6 +165,8 @@ export const brainOrganism: Organism = organism({
       ...placed(smallTeam, "Y", 5),
       ...placed(network, "N", 5),
     },
+    // Why a brain: the files draw a home, your lantern lit inside.
+    { L: lantern(C, 352, 13), ...placed(house, "D") },
     // Answers: the files gather from the left into your brain.
     { L: lantern(C + 110, C, 12), ...placed(docsIn, "D") },
     // Capabilities: your brain at the centre, four channels reaching out.
@@ -199,9 +215,11 @@ export const brainOrganism: Organism = organism({
     ...peerRing,
     ...economyLinks,
     ...keep,
+    ...home,
   ],
   visible: [
     names(opening),
+    names(home),
     names(gather),
     names(channels),
     [...names(teamSpokes), ...names(teamRing)],
@@ -210,6 +228,7 @@ export const brainOrganism: Organism = organism({
     names(keep),
   ],
   flowing: [
+    [],
     [],
     names(gather),
     names(channels),
@@ -220,6 +239,7 @@ export const brainOrganism: Organism = organism({
   ],
   labels: [
     [],
+    [[C, 476, "a home you own"]],
     [
       [C + 110, C + 46, "your brain"],
       [120, 560, "notes, essays, decisions"],
