@@ -4,7 +4,7 @@ Last updated: 2026-12-01
 
 ## Status
 
-All four phases are merged: the catalog, its checks, the public page and the team menu step in [#1168](https://github.com/rizom-ai/brains/pull/1168); the brand book in rizom-content #6. What remains is the first release that runs the two sync steps: rizom.ai/docs/capabilities appears, and the team brain's `rizom capability menu` becomes the generated copy.
+The catalog, its checks and the public page are merged ([#1168](https://github.com/rizom-ai/brains/pull/1168)) and live at rizom.ai/docs/capabilities; the brand book is in rizom-content #6. The team brain's copy now comes by pull instead of push (decision 5): once the release has written `capability-menu.md` into rizom-content, the team brain and the rizom.ai brain approve each other as peers and the team brain takes a shared copy, which then replaces its hand-kept `rizom capability menu` note.
 The Brain's capability menu (what a person or team can do with a Brain, how mature each capability is, which solutions they combine into, and what is planned) lives as a hand-edited note in the team brain (`rizom capability menu`). It drifted for two months: written on 2026-09-22, by 2026-12-01 it still described `cms` (renamed `studio` in August), conversation summaries (removed in October), one shared `AI_API_KEY` and OpenAI-only search indexing, and missed fifteen capabilities that had shipped. It was refreshed by hand on 2026-12-01 and is the starting content for this catalog.
 
 ## Goal
@@ -13,7 +13,7 @@ One canonical capability catalog that cannot silently fall behind the code:
 
 - it lives in this repository, next to the packages it describes;
 - CI checks it against the code on every pull request, and a change to a package forces its capabilities to be re-confirmed in the same pull request;
-- every other copy is generated from it on release: the team brain's menu (a read-only reference), and the public capabilities page on rizom.ai/docs.
+- every other copy is generated from it on release, or pulled from what the release generates: the public capabilities page on rizom.ai/docs, and the full menu, which the team brain reads as a shared copy.
 
 ## Non-goals
 
@@ -27,7 +27,7 @@ One canonical capability catalog that cannot silently fall behind the code:
 2. **Everything is in the repo, the solutions too.** Capabilities (the menu), solutions (capabilities combined for a customer situation) and planned items all live in the catalog. Sales edits to solutions go through pull requests like everything else.
 3. **Four maturity tags, everywhere.** Production, Shipped, Pilot and Planned, with the definitions from the menu. Planned items carry a plan status: Planned, Parked, Partly there or Shelved. The site shows the tags with a legend; no other vocabulary maps onto them. The brand book separates **status** (these four tags) from **scope** (you / team / network) instead of "available now / the team bundle / emerging".
 4. **The drift check fails CI.** It does not warn.
-5. **Other copies are generated and overwritten.** The team brain note keeps its id (`rizom capability menu`) so links to it keep working, says at the top that it is generated from this repository, and is overwritten on every release. Editing it there has no lasting effect.
+5. **Other copies are generated, and the team pulls.** The release writes the generated files; nothing writes into another brain's content repo. The full menu goes into rizom-content as a `shared` note, so the rizom.ai brain serves it to trusted peers but not to the public. The team brain keeps a shared copy: signed, read-only, refreshed daily from the source, and erased to a stub if the source stops sharing it. It says at the top that it is generated from this repository.
 6. **No names of people or clients.** Rows describe what the product does and how mature it is, not who uses it.
 
 ## The catalog
@@ -58,7 +58,7 @@ The ids are the ones in the 2026-12-01 menu (A1–A56, S1–S7, C1–C18), so re
 
 - **`docs/capabilities.md`**, a public page: the themes as tables (capability, what you can do, maturity, docs link) with the tag legend, then the planned items. It is in `docs/docs-manifest.yaml`, so the existing release sync publishes it at rizom.ai/docs/capabilities. Solutions are not on rizom.ai; they belong with the offer on rizom.work.
 - **`docs/feature-overview.md` links to the page** instead of carrying capability tables. Its tables describe how a brain is composed (bundles, postures, optional plugins), which is a different view; a second copy of the capabilities would only be another thing to keep in step.
-- **The team brain menu**: the full menu (capabilities, solutions, planned items, notes) as `rizom capability menu`, with a generated-from header. A release step next to "Sync docs content repo" in `.github/workflows/release.yml` writes it into `rizom-ai/rizom-team-content` with the same `DOCS_CONTENT_SYNC_TOKEN` the docs sync uses to reach `rizom-content`.
+- **The full menu**: capabilities, solutions, planned items and notes, with a generated-from header, as `capability-menu.md` in rizom-content with `visibility: shared`. The "Sync docs content repo" step in `.github/workflows/release.yml` writes it (`build-capabilities.ts --menu`) with the docs. The team brain takes it once with `agent_shared_entities` (`take`) from the rizom.ai brain, and the daily check keeps it current.
 
 A check in CI fails when a committed generated file differs from what the catalog renders.
 
@@ -66,12 +66,12 @@ A check in CI fails when a committed generated file differs from what the catalo
 
 1. **Catalog and checks.** Schema, the files converted from the 2026-12-01 menu, `check-capabilities.ts` with tests (each check fails on a fixture that breaks it), wired into `docs:check` and CI.
 2. **Public page.** `build-capabilities.ts`, `docs/capabilities.md` in the manifest, and a link to it from `docs/feature-overview.md`.
-3. **Team brain copy.** The release step and its token; the existing note replaced by the generated one, same id.
+3. **Team brain copy.** The release writes the menu into rizom-content; the two brains approve each other; the team brain takes the shared copy, and its hand-kept note is removed.
 4. **Brand book.** Split the status line into status and scope in rizom-content `BRAND.md` and its mirror `docs/brand.md`.
 
 ## Validation
 
 - Phase 1: breaking each fact in a fixture (a renamed package, a missing doc slug, a solution claiming Yes over a Pilot, a changeset without its re-confirmation) fails the check with a message naming the entry.
 - Phase 2: after a release, rizom.ai/docs/capabilities shows every capability with its tag and links, and `bun run capabilities:check` fails when `docs/capabilities.md` is out of date with the catalog.
-- Phase 3: after a release, the team brain's `rizom capability menu` is the generated menu, under the same id, with the generated-from header.
+- Phase 3: after a release, the team brain holds a shared copy of the rizom.ai brain's `capability-menu` note with the generated-from header, and the next release's change reaches it within a day.
 - Ongoing: the next package rename or removal fails CI until its capabilities are updated, instead of surfacing months later.
