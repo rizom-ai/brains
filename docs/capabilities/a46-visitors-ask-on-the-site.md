@@ -13,5 +13,5 @@ bundles: [chat, web]
 docs: [docs/studio]
 maturity: Shipped
 note: off by default
-checkedAt: 0.2.0-alpha.843
+checkedAt: 0.2.0-alpha.844
 ---
