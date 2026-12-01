@@ -4,7 +4,7 @@ Last updated: 2026-12-01
 
 ## Status
 
-All four phases are built, in review: the catalog, its checks, the public page and the team menu step in [#1168](https://github.com/rizom-ai/brains/pull/1168); the brand book in rizom-content #6.
+All four phases are merged: the catalog, its checks, the public page and the team menu step in [#1168](https://github.com/rizom-ai/brains/pull/1168); the brand book in rizom-content #6. What remains is the first release that runs the two sync steps: rizom.ai/docs/capabilities appears, and the team brain's `rizom capability menu` becomes the generated copy.
 The Brain's capability menu (what a person or team can do with a Brain, how mature each capability is, which solutions they combine into, and what is planned) lives as a hand-edited note in the team brain (`rizom capability menu`). It drifted for two months: written on 2026-09-22, by 2026-12-01 it still described `cms` (renamed `studio` in August), conversation summaries (removed in October), one shared `AI_API_KEY` and OpenAI-only search indexing, and missed fifteen capabilities that had shipped. It was refreshed by hand on 2026-12-01 and is the starting content for this catalog.
 
 ## Goal

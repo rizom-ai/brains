@@ -17,7 +17,7 @@ Last updated: 2026-11-25
 - a deploy rebuilds production even after a failed startup import ([#1130](https://github.com/rizom-ai/brains/pull/1130)) or one the previous container's worker ran ([#1149](https://github.com/rizom-ai/brains/pull/1149)); the fleet runs brain `0.2.0-alpha.834` (rover-pilot #394);
 - the Rizom Foundation holds the code and the marks, Rizom B.V. uses them under license: README, CONTRIBUTING, TRADEMARKS and rizom.ai's footer ([#1151](https://github.com/rizom-ai/brains/pull/1151)).
 
-In review: `rizom.ai`'s homepage opens on "Intelligence of your own, connected to everyone else's", with a "Why a Brain" chapter beside a new drawing stage, the files drawn as a home ([#1165](https://github.com/rizom-ai/brains/pull/1165), copy in rizom-content #5), and its quick start offers a hosted Brain on request next to running it yourself. The rizom.ai mockup and `organisms.ts` show the same.
+Merged, live with the next release and deploy: `rizom.ai`'s homepage opens on "Intelligence of your own, connected to everyone else's", with a "Why a Brain" chapter beside a new drawing stage, the files drawn as a home ([#1165](https://github.com/rizom-ai/brains/pull/1165), copy in rizom-content #5), and its quick start offers a hosted Brain on request next to running it yourself. The rizom.ai mockup and `organisms.ts` show the same.
 
 Deployed: the `rizom-foundation` brain at `rizom.foundation` (rover-pilot #368) and the `rizom-work` brain at `rizom.work` (rover-pilot #372), with content in the private `rizom-ai/rizom-foundation-content` and `rizom-ai/rizom-work-content`. `rizom.ai/foundation*` and `rizom.ai/work*` redirect to the two sites at Cloudflare.
 
