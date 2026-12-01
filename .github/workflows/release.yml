@@ -34,6 +34,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       DOCS_CONTENT_SYNC_TOKEN: ${{ secrets.DOCS_CONTENT_SYNC_TOKEN }}
+      TEAM_CONTENT_SYNC_TOKEN: ${{ secrets.TEAM_CONTENT_SYNC_TOKEN }}
     permissions:
       actions: write
       contents: write
@@ -268,4 +269,34 @@ jobs:
             git -C "$workdir/content" push origin HEAD:main ||
               { git -C "$workdir/content" pull --rebase origin main &&
                 git -C "$workdir/content" push origin HEAD:main; }
+          fi
+
+      # The team brain's capability menu is generated from docs/capabilities/
+      # and overwritten on every release, so it is a read-only reference.
+      # See docs/plans/capability-catalog.md.
+      - name: Sync the team brain's capability menu
+        if: env.TEAM_CONTENT_SYNC_TOKEN != ''
+        env:
+          GH_TOKEN: ${{ secrets.TEAM_CONTENT_SYNC_TOKEN }}
+        run: |
+          set -euo pipefail
+          source_sha="$(git rev-parse HEAD)"
+          workdir="$(mktemp -d)"
+          trap 'rm -rf "$workdir"' EXIT
+
+          gh auth setup-git
+          gh repo clone rizom-ai/rizom-team-content "$workdir/team"
+          git -C "$workdir/team" config user.name "github-actions[bot]"
+          git -C "$workdir/team" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          bun scripts/build-capabilities.ts --team-menu "$workdir/team/rizom capability menu.md"
+          git -C "$workdir/team" add "rizom capability menu.md"
+
+          if git -C "$workdir/team" diff --cached --quiet; then
+            echo "The team menu is already up to date."
+          else
+            git -C "$workdir/team" commit -m "capabilities: sync the menu from rizom-ai/brains@${source_sha:0:7}"
+            git -C "$workdir/team" push origin HEAD:main ||
+              { git -C "$workdir/team" pull --rebase origin main &&
+                git -C "$workdir/team" push origin HEAD:main; }
           fi

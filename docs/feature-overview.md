@@ -2,6 +2,8 @@
 
 `brains` is a self-hosted AI knowledge system built around content you own. A brain can collect and search knowledge, help create durable material, expose that knowledge to people and other agents, and publish selected content.
 
+This page describes how a brain is put together. For what it lets you do and how far along each part is (Production, Shipped, Pilot or Planned), see [Capabilities](./capabilities.md), generated from the capability catalog.
+
 There is one configurable brain. It composes from nine capability bundles plus the policy-only `team` bundle.
 
 | Bundle       | Purpose                                                                                            |
