@@ -180,8 +180,8 @@ function ImageField(props: {
         )}
         {uploadMutation.isSuccess && (
           <StudioStatus tone="good">
-            Uploaded {uploadMutation.variables.name}. Save changes to keep this
-            reference.
+            Uploaded {uploadMutation.variables.name}. It stays once the entry is
+            saved.
           </StudioStatus>
         )}
       </div>

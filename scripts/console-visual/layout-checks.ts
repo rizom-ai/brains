@@ -653,8 +653,19 @@ async function checkStudioEditorLayout(
       const readOnlyProfile = systemFixtures.get(
         surface.slice("studio-system-".length),
       )?.readOnly;
+      // A draft saves as it is typed: its save state stands where Save
+      // does for other entries, in view, but it is no control to size.
+      const saveState = await elementBounds(
+        page,
+        ".studio-editor-head-save-status",
+      );
       if (readOnlyProfile) {
         if (save) throw Error("Read-only profiles must not offer Save");
+      } else if (saveState) {
+        if (saveState.y > 220)
+          throw Error(
+            "Phone save state must remain visible in the document head",
+          );
       } else if (!save || save.width < 44 || save.height < 44 || save.y > 220)
         throw Error("Phone Save must remain visible in the document head");
       if (more && (more.y > 220 || more.width < 44 || more.height < 44))

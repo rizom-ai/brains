@@ -458,12 +458,19 @@ async function verifyLivePreview(
 }
 
 /**
- * Saves with an unchanged title: the fixture answers 409, raising the
- * reconcile card above the save bar; comparing must keep the draft.
+ * A draft saves as it is typed: with saving on, a changed title saves by
+ * itself, the fixture answers 409, and the reconcile card rises above the
+ * save bar; comparing must keep the draft.
  */
 export async function exerciseStudioConflict(page: Bun.WebView): Promise<void> {
-  await clickSelector(page, studioSaveSelector);
+  await evaluatePage(page, () => {
+    document
+      .querySelector("[data-studio-root]")
+      ?.removeAttribute("data-studio-autosave");
+  });
+  await fillLabel(page, "Title", "Notes from the rhizome, revised");
   await waitForSelector(page, "[data-studio-conflict]");
+  await waitForText(page, "Not saved");
   await clickText(page, "button", "Compare changes");
   await waitForSelector(page, '[role="dialog"]');
   await waitForPage("latest conflict version loaded", () =>
@@ -500,6 +507,16 @@ export async function exerciseStudioConflict(page: Bun.WebView): Promise<void> {
   });
 }
 
+/** Ctrl+S: a draft saves as it is typed, and this saves it now. */
+async function saveNow(page: Bun.WebView): Promise<void> {
+  await pressKey(page, {
+    key: "s",
+    code: "KeyS",
+    windowsVirtualKeyCode: 83,
+    modifiers: 2,
+  });
+}
+
 /**
  * Two validation aspects in one frame: a server-rejected save (the fixture
  * 400s on "!!") pins the pipeline error line, then an emptied required title
@@ -511,7 +528,7 @@ export async function exerciseStudioInvalid({
 }: VisualCase): Promise<void> {
   await fillLabel(page, "Title", "Notes from the rhizome!!");
   if (viewport.width <= 640) await showPhoneWriting(page);
-  await clickSelector(page, studioSaveSelector);
+  await saveNow(page);
   await waitForSelector(page, '[aria-invalid="true"]');
   await evaluatePage(page, () => {
     const input = document.querySelector<HTMLInputElement>(
@@ -535,7 +552,7 @@ export async function exerciseStudioInvalid({
   await fillLabel(page, "Title", "");
   if (viewport.width <= 640) {
     await showPhoneWriting(page);
-    await clickSelector(page, studioSaveSelector);
+    await saveNow(page);
     // The title is the heading, in view on every pane: validation focuses it
     // where it is instead of switching to Properties.
     await waitForPage("native validation focuses the heading title", () =>
@@ -598,7 +615,7 @@ export async function exerciseStudioUpload({
         '[data-studio-field="image"] button',
         "Retry upload",
       );
-      await waitForText(page, "Save changes to keep this reference");
+      await waitForText(page, "It stays once the entry is saved");
       // The recovered image is chosen: the field offers Change, not its id.
       await waitForPage("the recovered image is chosen", () =>
         evaluatePage(page, () =>

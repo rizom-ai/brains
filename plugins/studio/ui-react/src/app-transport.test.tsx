@@ -1334,7 +1334,7 @@ describe("Studio App transport", () => {
     expect(changes).toEqual(["new-image"]);
     expect(uploads).toBe(2);
     expect(document.body.textContent).toContain(
-      "Save changes to keep this reference",
+      "It stays once the entry is saved",
     );
     client.clear();
   });

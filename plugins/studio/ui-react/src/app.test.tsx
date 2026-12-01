@@ -1571,6 +1571,44 @@ describe("document action emphasis", () => {
   );
 });
 
+describe("saving drafts and published entries", () => {
+  const all = {
+    canRead: true,
+    canCreate: true,
+    canUpdate: true,
+    canDelete: true,
+    canExtract: true,
+    canPublish: true,
+    canAssist: true,
+  };
+  const status: FieldDescriptor = {
+    name: "status",
+    label: "Status",
+    widget: "select",
+    options: ["draft", "published"],
+  };
+  const render = (state: "draft" | "published", dirty: boolean): string =>
+    renderCapabilityView(all, "edit", {
+      dirty,
+      fields: [stringField, status],
+      frontmatter: { title: "Post one", status: state },
+    });
+
+  it("shows a draft's save state where other entries have Save changes", () => {
+    const clean = render("draft", false);
+    expect(clean).toContain("studio-editor-head-save-status");
+    expect(clean).toContain(">Saved<");
+    expect(clean).not.toMatch(/<button[^>]*studio-editor-head-save[ "]/);
+    expect(render("draft", true)).toContain(">Unsaved changes<");
+  });
+
+  it("names a published entry's save for what it does", () => {
+    const html = render("published", true);
+    expect(html).toContain(">Publish changes<");
+    expect(html).not.toContain("studio-editor-head-save-status");
+  });
+});
+
 describe("capability-aware Studio controls", () => {
   const deniedCapabilities: EntityTypeInfo["capabilities"] = {
     canRead: true,
