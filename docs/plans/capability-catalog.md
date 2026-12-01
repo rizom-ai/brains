@@ -4,8 +4,7 @@ Last updated: 2026-12-01
 
 ## Status
 
-All four phases are built, in review: the catalog, its checks, the public page and the team menu step in [#1168](https://github.com/rizom-ai/brains/pull/1168); the brand book in rizom-content #6. The team menu step runs once the `TEAM_CONTENT_SYNC_TOKEN` secret (write access to `rizom-ai/rizom-team-content`) is set; until then the release skips it.
-
+All four phases are built, in review: the catalog, its checks, the public page and the team menu step in [#1168](https://github.com/rizom-ai/brains/pull/1168); the brand book in rizom-content #6.
 The Brain's capability menu (what a person or team can do with a Brain, how mature each capability is, which solutions they combine into, and what is planned) lives as a hand-edited note in the team brain (`rizom capability menu`). It drifted for two months: written on 2026-09-22, by 2026-12-01 it still described `cms` (renamed `studio` in August), conversation summaries (removed in October), one shared `AI_API_KEY` and OpenAI-only search indexing, and missed fifteen capabilities that had shipped. It was refreshed by hand on 2026-12-01 and is the starting content for this catalog.
 
 ## Goal
@@ -59,7 +58,7 @@ The ids are the ones in the 2026-12-01 menu (A1–A56, S1–S7, C1–C18), so re
 
 - **`docs/capabilities.md`**, a public page: the themes as tables (capability, what you can do, maturity, docs link) with the tag legend, then the planned items. It is in `docs/docs-manifest.yaml`, so the existing release sync publishes it at rizom.ai/docs/capabilities. Solutions are not on rizom.ai; they belong with the offer on rizom.work.
 - **`docs/feature-overview.md` links to the page** instead of carrying capability tables. Its tables describe how a brain is composed (bundles, postures, optional plugins), which is a different view; a second copy of the capabilities would only be another thing to keep in step.
-- **The team brain menu**: the full menu (capabilities, solutions, planned items, notes) as `rizom capability menu`, with a generated-from header. A release step next to "Sync docs content repo" in `.github/workflows/release.yml` writes it into `rizom-ai/rizom-team-content` with its own token, the same way docs reach `rizom-content`.
+- **The team brain menu**: the full menu (capabilities, solutions, planned items, notes) as `rizom capability menu`, with a generated-from header. A release step next to "Sync docs content repo" in `.github/workflows/release.yml` writes it into `rizom-ai/rizom-team-content` with the same `DOCS_CONTENT_SYNC_TOKEN` the docs sync uses to reach `rizom-content`.
 
 A check in CI fails when a committed generated file differs from what the catalog renders.
 

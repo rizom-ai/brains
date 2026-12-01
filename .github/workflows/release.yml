@@ -34,7 +34,6 @@ jobs:
     runs-on: ubuntu-latest
     env:
       DOCS_CONTENT_SYNC_TOKEN: ${{ secrets.DOCS_CONTENT_SYNC_TOKEN }}
-      TEAM_CONTENT_SYNC_TOKEN: ${{ secrets.TEAM_CONTENT_SYNC_TOKEN }}
     permissions:
       actions: write
       contents: write
@@ -275,9 +274,9 @@ jobs:
       # and overwritten on every release, so it is a read-only reference.
       # See docs/plans/capability-catalog.md.
       - name: Sync the team brain's capability menu
-        if: env.TEAM_CONTENT_SYNC_TOKEN != ''
+        if: env.DOCS_CONTENT_SYNC_TOKEN != ''
         env:
-          GH_TOKEN: ${{ secrets.TEAM_CONTENT_SYNC_TOKEN }}
+          GH_TOKEN: ${{ secrets.DOCS_CONTENT_SYNC_TOKEN }}
         run: |
           set -euo pipefail
           source_sha="$(git rev-parse HEAD)"
