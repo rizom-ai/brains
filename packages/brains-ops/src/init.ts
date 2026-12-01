@@ -113,7 +113,8 @@ function isStalePilotDeployYml(current: string): boolean {
 function isStalePilotDeploySecrets(current: string): boolean {
   if (
     current.includes("DISCORD_APPLICATION_ID") &&
-    current.includes("ATPROTO_APP_PASSWORD")
+    current.includes("ATPROTO_APP_PASSWORD") &&
+    current.includes("LINKEDIN_ACCESS_TOKEN")
   ) {
     return false;
   }
@@ -138,6 +139,7 @@ function isStalePilotDeploySecrets(current: string): boolean {
 const envSchemaOptionalBlocks = [
   /\n# Stored with the per-user Discord credentials and injected at deploy time\.\n# @sensitive\nDISCORD_PUBLIC_KEY=\n\n# @sensitive\nDISCORD_APPLICATION_ID=\n/,
   /\n# AT Protocol publishing\/discovery \(optional, per-user\)\n# Comes from the decrypted users\/<handle>\.secrets\.yaml\.age file when configured\.\n# @sensitive\nATPROTO_APP_PASSWORD=\n/,
+  /\n# LinkedIn publishing \(optional, per-user\)\n# Comes from the decrypted users\/<handle>\.secrets\.yaml\.age file when configured\.\n# @sensitive\nLINKEDIN_ACCESS_TOKEN=\n/,
 ];
 
 /**
@@ -176,6 +178,7 @@ const decryptUserSecretsPriorLines: ReadonlyArray<[string, string]> = [
 const decryptUserSecretsOptionalSnippets = [
   'writeSecretGitHubEnv("DISCORD_PUBLIC_KEY", secrets["discordPublicKey"]);\nwriteSecretGitHubEnv("DISCORD_APPLICATION_ID", secrets["discordApplicationId"]);\n',
   'writeSecretGitHubEnv("ATPROTO_APP_PASSWORD", secrets["atprotoAppPassword"]);\n',
+  '// Per-user LinkedIn publishing token (optional), read by the social-media\n// plugin through `${LINKEDIN_ACCESS_TOKEN}` in the user\'s plugins config.\nwriteSecretGitHubEnv("LINKEDIN_ACCESS_TOKEN", secrets["linkedinAccessToken"]);\n',
 ];
 
 function isStaleDecryptUserSecretsScript(
