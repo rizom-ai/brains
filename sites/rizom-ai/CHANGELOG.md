@@ -1,5 +1,11 @@
 # @rizom/site-rizom-ai
 
+## 0.2.0-alpha.302
+
+### Patch Changes
+
+- [#1165](https://github.com/rizom-ai/brains/pull/1165) [`b5f7b9a`](https://github.com/rizom-ai/brains/commit/b5f7b9a597b8827ee87a7afbc7de9543517aac57) Thanks [@yeehaa123](https://github.com/yeehaa123)! - rizom.ai's homepage tells why before what: after the opening comes "Why a Brain", a chapter at `#why` whose copy lives at `brain:why` in the content repository. Beside it the drawing has a stage of its own, the files drawn as a home with your lantern lit inside, before they gather into your brain at Answers; the drawing now has eight stages.
+
 ## 0.2.0-alpha.301
 
 ### Patch Changes
