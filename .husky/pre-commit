@@ -55,6 +55,15 @@ if git diff --cached --name-only | grep -qE '^(docs/|packages/brain-cli/docs/|pa
   bun run docs:seed:check
 fi
 
+# Keep the capability catalog true to the code, and make a changeset
+# re-confirm the capabilities of the packages it names. Only runs when the
+# catalog or something it reads changed. It compares the working tree with
+# origin/main, as CI does, and skips re-confirmation without origin/main.
+if git diff --cached --name-only | grep -qE '^(docs/capabilities/|docs/plans/|docs/docs-manifest\.yaml$|\.changeset/|packages/brain-cli/src/model/|scripts/(check-capabilities|capability-catalog))|(^|/)package\.json$'; then
+  echo "🧭 Checking the capability catalog..."
+  bun run capabilities:check
+fi
+
 # Keep brains/*/env.schema.template in sync with the composed env declarations.
 # Only runs when env schemas or templates changed, so normal commits stay fast.
 if git diff --cached --name-only | grep -qE '(env-schema\.ts|env\.schema\.template)'; then

@@ -1,0 +1,15 @@
+---
+id: A31
+theme: Shared team memory
+title: Keep who-said-what
+canDo: Keep a record of which person contributed each item
+feature: Actor / source metadata on messages; decisions and insights record who made them
+packages:
+  - "@brains/conversation-service"
+  - "@brains/conversation-memory"
+bundles: [chat]
+docs: []
+maturity: Pilot
+note: records who spoke; linking one person across channels is unverified
+checkedAt: 0.2.0-alpha.843
+---

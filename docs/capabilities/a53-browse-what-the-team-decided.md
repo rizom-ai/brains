@@ -1,0 +1,14 @@
+---
+id: A53
+theme: Shared team memory
+title: Browse what the team decided
+canDo: List and search the decisions, insights and action items that still hold, and ask the brain about them
+feature: Studio Memory page
+packages:
+  - "@brains/studio"
+  - "@brains/conversation-memory"
+bundles: [web, chat]
+docs: [docs/studio]
+maturity: Pilot
+checkedAt: 0.2.0-alpha.843
+---

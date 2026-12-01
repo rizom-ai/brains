@@ -1,0 +1,13 @@
+---
+id: A2
+theme: Capture and retain what people know
+title: Full history, synced to git
+canDo: Have every change versioned and recoverable, and keep a copy of everything in a git repository they control
+feature: "`directory-sync` with git history and remote sync"
+packages:
+  - "@brains/directory-sync"
+bundles: [core]
+docs: [docs/directory-sync-git]
+maturity: Production
+checkedAt: 0.2.0-alpha.843
+---

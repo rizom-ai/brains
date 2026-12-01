@@ -1,0 +1,15 @@
+---
+id: A17
+theme: Onboarding and process continuity
+title: Inbound email triage
+canDo: Have incoming email sorted into categories (opportunity, recruiting, work, admin, personal) and surfaced as items to deal with (the mailbox itself is left untouched)
+feature: "`interfaces/email` (IMAP intake) + `@brains/email-workflows` derived triage"
+packages:
+  - "@brains/email"
+  - "@brains/email-workflows"
+bundles: [chat, add-on]
+docs: [docs/interface-setup]
+maturity: Shipped
+note: opt-in
+checkedAt: 0.2.0-alpha.843
+---
