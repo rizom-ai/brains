@@ -63,6 +63,12 @@ export const homeCopy: Record<string, JsonObject> = {
       "Where the people around the work meet, and where anyone can see it running before deciding to support it.",
     items: [
       {
+        kicker: "Taipei, Rotterdam, Amsterdam",
+        title: "Fatality!",
+        text: "Evenings where professionals stop competing and start collaborating: everyone brings a real problem instead of a pitch, and small circles work on it together. Five held so far.",
+        href: "https://luma.com/user/rizom",
+      },
+      {
         kicker: "In person or online",
         title: "Sessions where the work is shown live",
         text: "For anyone deciding whether to support the work: see it running first, then decide.",
