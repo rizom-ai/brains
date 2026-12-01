@@ -10,6 +10,9 @@ describe("@rizom/site-rizom-ai", () => {
       "public-ask",
       "writing",
       "docs",
+      "foundation",
+      "common-sense",
+      "support",
     ]);
     expect(site.routes[0]?.path).toBe("/");
     // Every page is authored schema-first, so content travels via `sections`.
@@ -23,6 +26,7 @@ describe("@rizom/site-rizom-ai", () => {
       "brain",
       "work",
       "foundation",
+      "reading",
     ]);
   });
 
@@ -57,12 +61,12 @@ describe("@rizom/site-rizom-ai", () => {
     ]);
   });
 
-  test("exposes the work and foundation room sections", () => {
+  test("has no Work page; the Foundation's home is here, at /foundation", () => {
     const byId = (id: string): (typeof site.routes)[number] | undefined =>
       site.routes.find((route) => route.id === id);
 
     expect(byId("work")).toBeUndefined();
-    expect(byId("foundation")).toBeUndefined();
+    expect(byId("foundation")?.path).toBe("/foundation");
   });
 
   test("writing is one archive over the essays and presentations; the network page is gone", () => {

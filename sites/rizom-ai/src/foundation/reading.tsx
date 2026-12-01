@@ -1,3 +1,4 @@
+/** @jsxImportSource react */
 import type { JSX, ReactNode } from "react";
 import type { SiteSectionGroup } from "@rizom/site";
 import { defineSection, sectionGroup, z } from "@rizom/site";

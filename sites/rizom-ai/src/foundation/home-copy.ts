@@ -155,8 +155,8 @@ export const homeCopy: Record<string, JsonObject> = {
     headline: "Essays and research, *as they are published.*",
     links: [
       {
-        label: "@rizom.foundation on ATProto",
-        href: "https://bsky.app/profile/rizom.foundation",
+        label: "@rizom.ai on ATProto",
+        href: "https://bsky.app/profile/rizom.ai",
       },
     ],
   },

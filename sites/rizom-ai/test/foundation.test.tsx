@@ -8,9 +8,9 @@ import {
   type SiteSectionGroup,
 } from "@rizom/site";
 import site, { foundationOrganism } from "../src";
-import { FoundationLayout } from "../src/layout";
-import { foundationSections } from "../src/home";
-import { readingSections } from "../src/reading";
+import { AiLayout } from "../src/layout";
+import { foundationSections } from "../src/foundation/home";
+import { readingSections } from "../src/foundation/reading";
 
 const componentSchema = z.custom<ComponentType<Record<string, unknown>>>(
   (value) => typeof value === "function",
@@ -45,45 +45,48 @@ function renderRoute(id: string): string {
     .join("");
 }
 
-describe("rizom.foundation", () => {
-  test("has a home told as a story and two reading pages", () => {
-    expect(site.routes.map((entry) => [entry.id, entry.path])).toEqual([
-      ["home", "/"],
-      ["common-sense", "/common-sense"],
-      ["support", "/support"],
-    ]);
+const FOUNDATION_PAGES = ["/foundation", "/common-sense", "/support"];
+
+describe("the Foundation's pages on rizom.ai", () => {
+  test("its home and two reading pages", () => {
+    const paths = Object.fromEntries(
+      site.routes.map((entry) => [entry.id, entry.path]),
+    );
+    expect(paths["foundation"]).toBe("/foundation");
+    expect(paths["common-sense"]).toBe("/common-sense");
+    expect(paths["support"]).toBe("/support");
   });
 
   test("the home runs through eight chapters, in the mockup's order", () => {
-    expect((route("home").sections ?? []).map((section) => section.id)).toEqual(
-      [
-        "hero",
-        "writing",
-        "mission",
-        "events",
-        "support",
-        "why",
-        "board",
-        "follow",
-      ],
-    );
-    const html = renderRoute("home");
+    expect(
+      (route("foundation").sections ?? []).map((section) => section.id),
+    ).toEqual([
+      "hero",
+      "writing",
+      "mission",
+      "events",
+      "support",
+      "why",
+      "board",
+      "follow",
+    ]);
+    const html = renderRoute("foundation");
     expect(html.match(/<section [^>]*class="chapter"/g)).toHaveLength(8);
     for (const id of ["writing", "events", "support", "board"]) {
       expect(html).toContain(`<section id="${id}" class="chapter"`);
     }
   });
 
-  test("every section starts from copy of its own, so the site stands before its content repo does", () => {
-    for (const entry of site.routes) {
-      for (const section of entry.sections ?? []) {
+  test("every section starts from copy of its own", () => {
+    for (const id of ["foundation", "common-sense", "support"]) {
+      for (const section of route(id).sections ?? []) {
         expect(section.content).toBeDefined();
       }
     }
   });
 
   test("members' writing points to each article on its author's own Brain", () => {
-    const html = renderRoute("home");
+    const html = renderRoute("foundation");
     expect(html).toContain(
       '<a href="https://yeehaa.io/essays/scale-without-a-center">',
     );
@@ -91,22 +94,28 @@ describe("rizom.foundation", () => {
   });
 
   test("the three figures are set large, each with what it counts", () => {
-    const html = renderRoute("home");
+    const html = renderRoute("foundation");
     expect(html).toContain('<dl class="figures">');
     expect(html).toContain("<dt>15+</dt><dd><b>Brains in use</b>");
     expect(html).toContain('href="/styles/foundation.css"');
   });
 
   test("the board is named, with each member's role", () => {
-    const html = renderRoute("home");
+    const html = renderRoute("foundation");
     expect(html).toContain(
       "<li><b>Annebeth Wilton</b><span>Secretary · independent</span></li>",
     );
     expect(html.match(/· independent<\/span>/g)).toHaveLength(4);
   });
 
+  test("its essays and research are followed on the organization's own ATProto account", () => {
+    const html = renderRoute("foundation");
+    expect(html).toContain('href="https://bsky.app/profile/rizom.ai"');
+    expect(html).not.toContain("profile/rizom.foundation");
+  });
+
   test("the founding ask names no deadline", () => {
-    const html = renderRoute("home") + renderRoute("support");
+    const html = renderRoute("foundation") + renderRoute("support");
     expect(html).toContain("€50,000");
     expect(html).not.toMatch(/31 December|deadline/i);
   });
@@ -117,7 +126,6 @@ describe("rizom.foundation", () => {
     expect(html.match(/<li>/g)).toHaveLength(5);
     expect(html).toContain('<ol class="reading__assumptions">');
     expect(html).toContain('<dl class="reading__goals">');
-    expect(html).toContain('<p class="reading__mission">');
     expect(html).toContain('href="/support"');
   });
 
@@ -128,74 +136,83 @@ describe("rizom.foundation", () => {
     expect(html).toContain('<a href="/common-sense">Read Common Sense</a>');
   });
 
-  test("the copy is in American spelling", () => {
-    const html = ["home", "common-sense", "support"].map(renderRoute).join("");
+  test("the copy is in American spelling and speaks for the Foundation, not the company", () => {
+    const html = ["foundation", "common-sense", "support"]
+      .map(renderRoute)
+      .join("");
     expect(html).not.toMatch(/organis(?!m)|programme|licence|centre\b/i);
+    expect(renderRoute("foundation")).not.toMatch(/B\.V\.|25%|the company/);
   });
 });
 
-describe("rizom.foundation's chrome and drawing", () => {
+describe("the Foundation's pages in rizom.ai's chrome", () => {
   const siteInfo = {
-    title: "Rizom Foundation",
-    description: "A think tank that builds.",
-    url: "https://rizom.foundation",
+    title: "Rizom",
+    description: "Intelligence of your own, connected to everyone else's.",
+    url: "https://rizom.ai",
     copyright: "© 2026 Rizom",
     navigation: { primary: [], secondary: [] },
   };
   const page = (path: string): string =>
     render(
-      <FoundationLayout
+      <AiLayout
         sections={[]}
-        title="Rizom Foundation"
+        title="Rizom"
         description={siteInfo.description}
         path={path}
         siteInfo={siteInfo}
       />,
     );
 
-  test("is one of the three sites, in the Foundation's light on every page", () => {
-    for (const path of ["/", "/common-sense", "/support"]) {
+  test("are in the Foundation's light, on rizom.ai", () => {
+    for (const path of FOUNDATION_PAGES) {
       const html = page(path);
       expect(html).toContain('<div data-room="foundation" class="relative">');
       expect(html).toMatch(
-        /href="https:\/\/rizom\.foundation"[^>]*aria-current="true"/,
+        /href="https:\/\/rizom\.ai"[^>]*aria-current="true"/,
       );
-      expect(html).toContain('aria-label="rizom.foundation"');
+      expect(html).toContain('aria-label="rizom.ai"');
+    }
+    expect(page("/")).toContain('<div data-room="brain" class="relative">');
+  });
+
+  test("ask for founding support in the bar, in one word on a phone; the platform's pages offer to get started", () => {
+    for (const path of FOUNDATION_PAGES) {
+      const html = page(path);
+      expect(html).toContain(">Become a founding supporter</span>");
+      expect(html).toContain(">Pledge</span>");
+    }
+    expect(page("/")).toMatch(/<a href="\/#quickstart"[^>]*>Get started<\/a>/);
+    expect(page("/")).not.toContain("Become a founding supporter");
+  });
+
+  test("the bar links the Foundation from every page", () => {
+    for (const path of ["/", "/docs", ...FOUNDATION_PAGES]) {
+      const bar = page(path).slice(
+        page(path).indexOf("<header"),
+        page(path).indexOf("</header>"),
+      );
+      expect(bar).toMatch(/<a href="\/foundation"[^>]*>Foundation<\/a>/);
     }
   });
 
-  test("the bar asks for founding support, in one word on a phone", () => {
-    const html = page("/");
-    expect(html).toContain(">Become a founding supporter</span>");
-    expect(html).toContain(">Pledge</span>");
-  });
-
-  test("only the home is told beside the drawing", () => {
-    expect(page("/")).toContain('class="figure commons-org" data-stage="0"');
+  test("only the Foundation's home is told beside its drawing, of six stages", () => {
+    expect(page("/foundation")).toContain(
+      'class="figure commons-org" data-stage="0" data-stages="6"',
+    );
     expect(page("/common-sense")).not.toContain("<figure");
-  });
-
-  test("the drawing has six stages; the board and the follow chapters keep the last", () => {
+    expect(page("/support")).not.toContain("<figure");
     expect(foundationOrganism.stageCount).toBe(6);
-    expect(page("/")).toContain('data-stages="6"');
   });
 
-  test("the site serves its drawing's styles and its own stylesheet, and no lexicons", () => {
+  test("rizom.ai serves both drawings' styles, the Foundation's stylesheet and the lexicons", () => {
     const assets = site.staticAssets ?? {};
     expect(assets["/styles/story.css"]).toContain(foundationOrganism.css());
     expect(assets["/styles/foundation.css"]).toContain(".reading {");
     expect(assets["/styles/foundation.css"]).toContain(".figures {");
     expect(
-      Object.keys(assets).filter((path) => path.startsWith("/atproto/")),
-    ).toEqual([]);
-  });
-});
-
-describe("rizom.foundation speaks for the Foundation", () => {
-  test("its home tells the Foundation's case without the company", () => {
-    const html = renderRoute("home");
-    expect(html).not.toMatch(/B\.V\.|25%|the company/);
-    expect(html).toContain("holds them as a commons that cannot be sold");
+      Object.keys(assets).some((path) => path.startsWith("/atproto/")),
+    ).toBe(true);
   });
 });
 

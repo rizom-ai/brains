@@ -9,12 +9,13 @@ import { StoryPage, type StoryFigure } from "./story/story-page";
  * footer. A story page renders its sections as chapters beside its drawing,
  * with the reading thread down the left edge (see ./story).
  *
- * One of the three sites (rizom.ai, rizom.work, rizom.foundation) also names
- * the three above its bar and carries its domain in the wordmark.
+ * One of the two sites (rizom.ai, with the Foundation's pages, and
+ * rizom.work) also names both above its bar and carries its domain in the
+ * wordmark.
  */
 
 export type Room = "brain" | "work" | "foundation";
-export type RizomSite = "ai" | "work" | "foundation";
+export type RizomSite = "ai" | "work";
 
 export interface SiteBarLink {
   label: string;
@@ -40,7 +41,8 @@ export interface SiteLayoutOptions {
   /** The light the page wears (data-room): fixed, or by path. */
   room: Room | ((path: string) => Room);
   barLinks: SiteBarLink[];
-  cta: SiteCta;
+  /** The bar's call to action: one for every page, or by path. */
+  cta: SiteCta | ((path: string) => SiteCta);
   footerColumns: SiteFooterColumn[];
   /** A line beside the copyright. */
   footerNote?: string;
@@ -51,46 +53,63 @@ export interface SiteLayoutOptions {
 const SITES: { site: RizomSite; room: Room; origin: string }[] = [
   { site: "ai", room: "brain", origin: "https://rizom.ai" },
   { site: "work", room: "work", origin: "https://rizom.work" },
+];
+
+const ORIGINS: Record<RizomSite, string> = {
+  ai: "https://rizom.ai",
+  work: "https://rizom.work",
+};
+
+// The footer's columns: the platform and the Foundation, both on rizom.ai,
+// and Rizom Work. Each link is a path on its site, or a full address.
+const COLUMNS: {
+  heading: string;
+  site: RizomSite;
+  links: { label: string; href: string }[];
+}[] = [
   {
-    site: "foundation",
-    room: "foundation",
-    origin: "https://rizom.foundation",
+    heading: "rizom.ai",
+    site: "ai",
+    links: [
+      { label: "The Brain", href: "/" },
+      { label: "Documentation", href: "/docs" },
+      { label: "Ask the network", href: "/ask" },
+      { label: "GitHub ↗", href: "https://github.com/rizom-ai" },
+    ],
+  },
+  {
+    heading: "Rizom Foundation",
+    site: "ai",
+    links: [
+      { label: "The Foundation", href: "/foundation" },
+      { label: "Common Sense", href: "/common-sense" },
+      { label: "Events", href: "/foundation#events" },
+      { label: "Founding supporters", href: "/support" },
+      { label: "The board", href: "/foundation#board" },
+    ],
+  },
+  {
+    heading: "rizom.work",
+    site: "work",
+    links: [
+      { label: "For hubs", href: "/#hubs" },
+      { label: "For teams", href: "/#teams" },
+      { label: "Partners", href: "/#partners" },
+      { label: "Talk to us", href: "/contact" },
+    ],
   },
 ];
 
-// What each site's column links to: a path on that site, or a full address.
-const SITE_LINKS: Record<RizomSite, { label: string; href: string }[]> = {
-  ai: [
-    { label: "The Brain", href: "/" },
-    { label: "Documentation", href: "/docs" },
-    { label: "Ask the network", href: "/ask" },
-    { label: "GitHub ↗", href: "https://github.com/rizom-ai" },
-  ],
-  work: [
-    { label: "For hubs", href: "/#hubs" },
-    { label: "For teams", href: "/#teams" },
-    { label: "Partners", href: "/#partners" },
-    { label: "Talk to us", href: "/contact" },
-  ],
-  foundation: [
-    { label: "Common Sense", href: "/common-sense" },
-    { label: "Members' writing", href: "/#writing" },
-    { label: "Events", href: "/#events" },
-    { label: "Founding supporters", href: "/support" },
-    { label: "The board", href: "/#board" },
-  ],
-};
-
-/** The footer of one of the three sites: a column per site, its own links on this site and the others' on theirs. */
-export function threeSiteFooter(current: RizomSite): SiteFooterColumn[] {
-  return SITES.map(({ site, origin }) => ({
-    heading: `rizom.${site}`,
-    links: SITE_LINKS[site].map((link) => ({
+/** The footer of one of the two sites: its own links on this site and the other's on theirs. */
+export function rizomFooter(current: RizomSite): SiteFooterColumn[] {
+  return COLUMNS.map(({ heading, site, links }) => ({
+    heading,
+    links: links.map((link) => ({
       label: link.label,
       href:
         site === current || !link.href.startsWith("/")
           ? link.href
-          : `${origin}${link.href === "/" ? "" : link.href}`,
+          : `${ORIGINS[site]}${link.href === "/" ? "" : link.href}`,
     })),
   }));
 }
@@ -158,7 +177,8 @@ function Bar({
   path: string;
   options: SiteLayoutOptions;
 }): JSX.Element {
-  const { cta } = options;
+  const cta =
+    typeof options.cta === "function" ? options.cta(path) : options.cta;
   return (
     <header className="bar sticky top-0 z-[100] border-b border-theme-light bg-nav-fade backdrop-blur-[12px]">
       <div className="bar__inner shell mx-auto flex h-[4.6rem] max-w-[80rem] items-center gap-4 px-4 sm:gap-8 sm:px-6 md:px-10 xl:px-20">

@@ -142,7 +142,7 @@ describe("the homepage story", () => {
       '<dt>Title 01 <span class="status">In development</span></dt><dd>Explanation 01</dd>',
     );
     expect(html).toContain(
-      '<p class="onward"><a href="https://rizom.foundation">The research behind it, at the Foundation</a></p>',
+      '<p class="onward"><a href="/foundation">The research behind it, at the Foundation</a></p>',
     );
     expect(html).not.toContain("<details");
   });

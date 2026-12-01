@@ -1,4 +1,20 @@
 import type { RouteDefinitionInput } from "@rizom/site";
+import { homeCopy } from "./foundation/home-copy";
+import { commonSenseParts, supportParts } from "./foundation/reading-copy";
+
+// The Foundation's home: its chapters in order. The ids are content identity
+// (site-content/foundation/<chapter>.md) and follow the drawing's stages, the
+// board and the follow chapters keeping its last.
+const FOUNDATION_CHAPTERS = [
+  "hero",
+  "writing",
+  "mission",
+  "events",
+  "support",
+  "why",
+  "board",
+  "follow",
+];
 
 /**
  * rizom.ai's routes: the platform's site. The homepage tells the Brain story;
@@ -89,5 +105,40 @@ export const aiRoutes: RouteDefinitionInput[] = [
         dataQuery: { entityType: "doc", query: { limit: 100 } },
       },
     ],
+  },
+  {
+    // The Foundation's home, told beside its drawing in its own light. Every
+    // chapter starts from the copy the package carries (./foundation).
+    id: "foundation",
+    path: "/foundation",
+    title: "Rizom Foundation",
+    description:
+      "The case for collective intelligence: memory that people and organizations own, connections no one in the middle owns, held as a commons that cannot be sold.",
+    layout: "default",
+    navigation: { show: false },
+    sections: FOUNDATION_CHAPTERS.flatMap((id) => {
+      const content = homeCopy[id];
+      return content ? [{ id, template: `foundation:${id}`, content }] : [];
+    }),
+  },
+  {
+    id: "common-sense",
+    path: "/common-sense",
+    title: "Common Sense — Rizom Foundation",
+    description:
+      "Common Sense: the case for collective intelligence, by the Rizom Foundation.",
+    layout: "default",
+    navigation: { show: false },
+    sections: commonSenseParts,
+  },
+  {
+    id: "support",
+    path: "/support",
+    title: "Become a founding supporter — Rizom Foundation",
+    description:
+      "The Rizom Foundation takes no investors. Its first year is started by founding supporters.",
+    layout: "default",
+    navigation: { show: false },
+    sections: supportParts,
   },
 ];

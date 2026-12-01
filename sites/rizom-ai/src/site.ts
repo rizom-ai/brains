@@ -10,7 +10,13 @@ import { askedDataSource } from "./asked-datasource";
 import { writingTemplate } from "./writing";
 import { writingDataSource } from "./writing-datasource";
 import { workSections } from "./work";
-import { foundationSections } from "./foundation";
+import { foundationSections } from "./foundation/home";
+import { foundationOrganism } from "./foundation/organism";
+import { readingSections } from "./foundation/reading";
+import {
+  FOUNDATION_STYLESHEET_PATH,
+  foundationStyles,
+} from "./foundation/styles";
 import { aiRoutes } from "./routes";
 import { rizomAtprotoLexiconStaticAssets } from "./rizom/runtime/plugin";
 import { brainOrganism } from "./story/brain-organism";
@@ -25,9 +31,13 @@ export const rizomAiSite: SitePackage = createRizomSite({
   // docs.rizom.ai, whose layout has neither; here the bar has the toggle and
   // the site footer follows, so the docs' own footer stays hidden.
   themeOverride: ".docs-handbook footer {\n  display: none;\n}\n",
-  organisms: [brainOrganism],
-  // rizom.ai is the authority for the ATProto lexicons and serves them.
-  staticAssets: rizomAtprotoLexiconStaticAssets,
+  organisms: [brainOrganism, foundationOrganism],
+  // rizom.ai is the authority for the ATProto lexicons and serves them; the
+  // Foundation's pages bring their own stylesheet (./foundation/styles).
+  staticAssets: {
+    ...rizomAtprotoLexiconStaticAssets,
+    [FOUNDATION_STYLESHEET_PATH]: foundationStyles,
+  },
   runtime: {
     contentNamespace: "rizom",
     templates: {
@@ -39,12 +49,13 @@ export const rizomAiSite: SitePackage = createRizomSite({
     dataSources: [openingDataSource, writingDataSource, askedDataSource],
   },
   // Every page is authored schema-first (see ./living-memory, ./brain,
-  // ./work, ./foundation).
+  // ./work, ./foundation): the Foundation's home and its reading pages.
   sections: [
     livingMemorySections,
     brainSections,
     workSections,
     foundationSections,
+    readingSections,
   ],
   // The archive (/writing) reads the plugins' lists through its own
   // datasource (see ./writing-datasource); entityDisplay supplies the labels

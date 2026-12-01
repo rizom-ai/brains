@@ -1,16 +1,18 @@
+/** @jsxImportSource react */
 import type { JSX } from "react";
 import type { SiteSectionGroup } from "@rizom/site";
 import { defineSection, sectionGroup, z } from "@rizom/site";
-import { emphasize, renderHighlightedText } from "@rizom/site-rizom-ai";
+import { renderHighlightedText } from "../rizom";
+import { emphasize } from "../story/emphasis";
 import { inline } from "./inline";
 import { FOUNDATION_STYLESHEET_PATH } from "./styles";
 
 /**
- * rizom.foundation's home, told as a story beside the Foundation's drawing
- * (see ./organism): the case, members' writing, the mission, events, the
+ * The Foundation's home on rizom.ai (/foundation), told as a story beside
+ * its drawing (see ./organism): the case, members' writing, the mission, events, the
  * founding supporters, why a foundation, the board and how to follow. Each
  * chapter is authored from one zod schema; its words live in the brain as
- * site-content/home/<chapter>.md and start from ./home-copy.
+ * site-content/foundation/<chapter>.md and start from ./home-copy.
  */
 
 const doorSchema = z.object({ label: z.string(), href: z.string() });

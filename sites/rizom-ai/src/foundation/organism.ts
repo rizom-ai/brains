@@ -25,7 +25,7 @@ import {
   type NodePlace,
   type Organism,
   type Thread,
-} from "@rizom/site-rizom-ai";
+} from "../story/organism";
 
 type Point = [number, number];
 

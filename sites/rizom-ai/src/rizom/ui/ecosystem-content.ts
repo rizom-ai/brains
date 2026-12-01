@@ -20,7 +20,7 @@ const DEFAULT_CARDS = [
     title: "The source",
     body: "The non-profit that holds the IP and stewards the methodology independently.",
     linkLabel: "Read the manifesto →",
-    linkHref: "https://rizom.foundation",
+    linkHref: "https://rizom.ai/foundation",
   },
   {
     suffix: "ai",
