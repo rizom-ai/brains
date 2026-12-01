@@ -6,7 +6,7 @@ Last updated: 2026-11-26
 
 **In progress. Slices 1 to 9 are built and merged (#1044, #1046, #1048). Not yet run between live brains; the `rizom.foundation` swap (slice 4) and the early change signal (slice 9) are open.** This plan covers how one brain uses what another brain publishes: public content as pointers over ATProto, shared content as tracked copies over A2A. It replaces the plan of 2026-09-22 and `curated-member-posts.md` (2026-11-24). Checked against the code on 2026-11-25, the old plan no longer held: its public half had been built as `network-piece` and removed, unknown frontmatter keys now survive export, and directory sync no longer discards conflicts.
 
-The first user is the Rizom Foundation's site, `rizom.foundation`, which will show a curated selection of articles by members of the Rizom network, the founder's own essays included. The [three-site plan](./rizom-three-sites.md) shows that selection as hand-authored rows until slice 4 ships, then switches to it.
+The first user is the Rizom Foundation's home, `rizom.ai/foundation` (served at `rizom.foundation` until the Foundation folds into `rizom.ai`), which will show a curated selection of articles by members of the Rizom network, the founder's own essays included. The [Rizom sites plan](./rizom-three-sites.md) shows that selection as hand-authored rows until slice 4 ships, then switches to it.
 
 Slices 6 to 9 (shared copies) merged as #1048; slice 6 moved peer approval into runtime state before any copy was exchanged. Records for the types that had a page but no record (newsletter, doc, guide, book) merged as #1046, one format per type.
 
