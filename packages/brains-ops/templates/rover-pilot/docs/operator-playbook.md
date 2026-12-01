@@ -440,6 +440,38 @@ Notes:
 - The ATProto app password is secret and belongs only in the encrypted per-user secret payload.
 - For smoke deployments, pin only the smoke cohort/user to the released brain version that contains ATProto support.
 
+## LinkedIn publishing checklist
+
+Use this when a pilot brain should publish social posts to LinkedIn itself.
+
+1. Make sure `social-media` and `content-pipeline` are active. A cohort's `removeOverride` beats a user's `addOverride`, so take them out of the cohort's removals rather than adding them on the user.
+2. Point the social-media plugin at the token in `users/<handle>.yaml`. Set `organizationId` to post as a LinkedIn Page; leave it out to post as the member who authorized the token.
+
+   ```yaml
+   plugins:
+     social-media:
+       linkedin:
+         accessToken: ${LINKEDIN_ACCESS_TOKEN}
+         organizationId: "<organization-id>"
+   ```
+
+3. Put the access token in `users/<handle>.secrets.yaml`:
+
+   ```yaml
+   linkedinAccessToken: <access-token>
+   ```
+
+   Posting as a Page needs a token with the `w_organization_social` scope (Community Management API), authorized by a Page administrator or content admin; posting as a member needs `w_member_social`.
+
+4. Encrypt the per-user secret payload:
+   - `bunx brains-ops secrets:encrypt . <handle>`
+5. Reconcile/deploy the user or cohort, then verify the generated `users/<handle>/brain.yaml` contains `plugins.social-media.linkedin.accessToken: ${LINKEDIN_ACCESS_TOKEN}`.
+
+Notes:
+
+- LinkedIn access tokens expire after 60 days and the brain does not refresh them. Re-authorize, update `linkedinAccessToken`, re-encrypt and redeploy before then.
+- The organization ID is public instance config; only the token belongs in the encrypted payload.
+
 ## Discord application credential checklist
 
 Discord is optional. Browser chat with passkey setup is the default pilot interface. Use this checklist only when enabling Discord for a user.

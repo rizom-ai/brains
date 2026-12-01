@@ -1243,6 +1243,56 @@ describe("initPilotRepo", () => {
     );
   });
 
+  it("reconciles generated LinkedIn deploy env artifacts on rerun", async () => {
+    const root = await createTempDir("brains-ops-init-");
+    const repo = join(root, "rover-pilot");
+
+    await initPilotRepo(repo);
+
+    const envSchemaPath = join(repo, ".env.schema");
+    const deployConfigPath = join(repo, "deploy", "kamal", "deploy.yml");
+    const decryptScriptPath = join(
+      repo,
+      "deploy",
+      "scripts",
+      "decrypt-user-secrets.ts",
+    );
+
+    await writeFile(
+      envSchemaPath,
+      (await readFile(envSchemaPath, "utf8")).replace(
+        "\n# LinkedIn publishing (optional, per-user)\n# Comes from the decrypted users/<handle>.secrets.yaml.age file when configured.\n# @sensitive\nLINKEDIN_ACCESS_TOKEN=\n",
+        "\n",
+      ),
+    );
+    await writeFile(
+      deployConfigPath,
+      (await readFile(deployConfigPath, "utf8")).replace(
+        "    - LINKEDIN_ACCESS_TOKEN\n",
+        "",
+      ),
+    );
+    await writeFile(
+      decryptScriptPath,
+      (await readFile(decryptScriptPath, "utf8")).replace(
+        '// Per-user LinkedIn publishing token (optional), read by the social-media\n// plugin through `${LINKEDIN_ACCESS_TOKEN}` in the user\'s plugins config.\nwriteSecretGitHubEnv("LINKEDIN_ACCESS_TOKEN", secrets["linkedinAccessToken"]);\n',
+        "",
+      ),
+    );
+
+    await initPilotRepo(repo);
+
+    expect(await readFile(envSchemaPath, "utf8")).toContain(
+      "LINKEDIN_ACCESS_TOKEN=",
+    );
+    expect(await readFile(deployConfigPath, "utf8")).toContain(
+      "- LINKEDIN_ACCESS_TOKEN",
+    );
+    expect(await readFile(decryptScriptPath, "utf8")).toContain(
+      'writeSecretGitHubEnv("LINKEDIN_ACCESS_TOKEN"',
+    );
+  });
+
   it("reconciles stale deploy volume mounts on rerun", async () => {
     const root = await createTempDir("brains-ops-init-");
     const repo = join(root, "rover-pilot");

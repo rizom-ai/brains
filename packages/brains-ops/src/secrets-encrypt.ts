@@ -24,6 +24,7 @@ const encryptedUserSecretsSchema: z.ZodObject<{
   discordApplicationId: z.ZodOptional<z.ZodString>;
   openaiApiKey: z.ZodOptional<z.ZodString>;
   atprotoAppPassword: z.ZodOptional<z.ZodString>;
+  linkedinAccessToken: z.ZodOptional<z.ZodString>;
   certificatePem: z.ZodOptional<z.ZodString>;
   privateKeyPem: z.ZodOptional<z.ZodString>;
 }> = z.strictObject({
@@ -33,6 +34,7 @@ const encryptedUserSecretsSchema: z.ZodObject<{
   discordApplicationId: z.string().min(1).optional(),
   openaiApiKey: z.string().min(1).optional(),
   atprotoAppPassword: z.string().min(1).optional(),
+  linkedinAccessToken: z.string().min(1).optional(),
   certificatePem: z.string().min(1).optional(),
   privateKeyPem: z.string().min(1).optional(),
 });
@@ -234,6 +236,15 @@ function buildEncryptedUserSecrets(
     "atprotoAppPassword",
     "ATPROTO_APP_PASSWORD",
   );
+  const linkedinAccessToken = resolveOptionalSecretValue(
+    rootDir,
+    env,
+    localEnvValues,
+    plaintextSecrets,
+    existingSecrets,
+    "linkedinAccessToken",
+    "LINKEDIN_ACCESS_TOKEN",
+  );
   const certificatePem = normalizePemSecret(
     resolveOptionalSecretValue(
       rootDir,
@@ -264,6 +275,7 @@ function buildEncryptedUserSecrets(
     ...(discordPublicKey ? { discordPublicKey } : {}),
     ...(discordApplicationId ? { discordApplicationId } : {}),
     ...(atprotoAppPassword ? { atprotoAppPassword } : {}),
+    ...(linkedinAccessToken ? { linkedinAccessToken } : {}),
     ...(certificatePem ? { certificatePem } : {}),
     ...(privateKeyPem ? { privateKeyPem } : {}),
   });

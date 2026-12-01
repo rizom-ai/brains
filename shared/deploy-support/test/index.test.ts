@@ -75,6 +75,7 @@ describe("deploy templates", () => {
     expect(deploy).toContain("path: /health/ready");
     expect(deploy).toContain("- DISCORD_PUBLIC_KEY");
     expect(deploy).toContain("- DISCORD_APPLICATION_ID");
+    expect(deploy).toContain("- LINKEDIN_ACCESS_TOKEN");
   });
 
   it("recognizes only the previous generated Docker runtime", () => {

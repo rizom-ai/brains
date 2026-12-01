@@ -198,6 +198,44 @@ discord:
     expect(decrypted).not.toContain("atprotoIdentifier:");
   });
 
+  it("encrypts an optional LinkedIn access token when provided", async () => {
+    const identity = await generateIdentity();
+    const agePublicKey = await identityToRecipient(identity);
+
+    const root = await createPilotRepo({
+      "pilot.yaml": `brainVersion: 0.2.0-alpha.1
+bundleContract: capability-bundles-v1
+githubOrg: rizom-ai
+contentRepoPrefix: rover-
+domainSuffix: .rizom.ai
+bundles:
+  - core
+openaiApiKey: OPENAI_API_KEY
+gitSyncToken: GIT_SYNC_TOKEN
+contentRepoAdminToken: CONTENT_REPO_ADMIN_TOKEN
+agePublicKey: ${agePublicKey}
+`,
+      "users/smoke.yaml": `handle: smoke
+discord:
+  enabled: false
+`,
+      "cohorts/smoke.yaml": `members:
+  - smoke
+`,
+      "users/smoke.secrets.yaml": "linkedinAccessToken: linkedin-token\n",
+    });
+
+    const result = await encryptPilotSecrets(root, "smoke");
+
+    expect(result.encryptedKeys).toEqual(["linkedinAccessToken"]);
+
+    const decrypted = await decryptYamlFile(
+      join(root, "users/smoke.secrets.yaml.age"),
+      identity,
+    );
+    expect(decrypted).toContain("linkedinAccessToken: linkedin-token");
+  });
+
   it("merges existing encrypted secrets when adding a new per-user secret", async () => {
     const identity = await generateIdentity();
     const agePublicKey = await identityToRecipient(identity);

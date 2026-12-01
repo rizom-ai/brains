@@ -32,6 +32,9 @@ writeSecretGitHubEnv("DISCORD_APPLICATION_ID", secrets["discordApplicationId"]);
 // brain's agent card to its PDS; a deployment that doesn't publish simply
 // leaves it unset.
 writeSecretGitHubEnv("ATPROTO_APP_PASSWORD", secrets["atprotoAppPassword"]);
+// Per-user LinkedIn publishing token (optional), read by the social-media
+// plugin through `${LINKEDIN_ACCESS_TOKEN}` in the user's plugins config.
+writeSecretGitHubEnv("LINKEDIN_ACCESS_TOKEN", secrets["linkedinAccessToken"]);
 // Per-user custom-domain TLS overrides the shared fleet certificate when a
 // complete certificate/key pair is present in the encrypted user secrets.
 const certificatePem = decodeEscapedSecret(secrets["certificatePem"]);
