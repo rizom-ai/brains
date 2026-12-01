@@ -60,6 +60,8 @@ Exact steps: [Content management](/docs/content-management), [Studio](/docs/stud
 
 ## Keep track of the work
 
+In the channels the brain is set up for, it also picks up action items and decisions as people talk, and posts what it found with an Undo. Decisions show on the **Memory** page under **Home**, with who decided and what each replaced.
+
 Ask the brain to add an action item, with an owner from the team and a due date if you have one. The **Board** in Studio, under **Home**, shows open items in To do, Doing and Blocked, and in Done the items finished in the last 14 days, up to 20. Dropped items leave the board. Blocked items also show up in the admins' Inbox, so nothing stalls quietly.
 
 Exact steps: [Studio](/docs/studio#home), [Entity types](/docs/entity-types-reference).
