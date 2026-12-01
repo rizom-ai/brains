@@ -30,11 +30,12 @@ describe("@rizom/site-rizom-ai", () => {
     const brain = site.routes.find((route) => route.id === "brain");
     expect(brain?.path).toBe("/");
     expect(site.routes.some((route) => route.path === "/brain")).toBe(false);
-    // Told as a story beside its drawing: answers, capabilities, you, team
-    // and network, the collective, where this goes, ownership and starting
-    // points.
+    // Told as a story beside its drawing: why a brain, answers,
+    // capabilities, you, team and network, the collective, where this goes,
+    // ownership and starting points.
     expect(brain?.sections?.map((s) => s.id)).toEqual([
       "hero",
+      "why",
       "capture",
       "ask",
       "run",
@@ -45,6 +46,7 @@ describe("@rizom/site-rizom-ai", () => {
     ]);
     expect(brain?.sections?.map((s) => s.template)).toEqual([
       "brain:hero",
+      "brain:why",
       "brain:capture",
       "brain:ask",
       "brain:run",

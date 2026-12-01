@@ -89,7 +89,7 @@ Plans:
 
 ### 2. The collective posture
 
-The professional-publishing posture runs in production. The `team` posture remains the active field-validation POC: one shared brain should preserve speaker attribution, produce summaries/decisions/action items, retrieve team memory in context, and become a record participants actually refer back to.
+The professional-publishing posture runs in production. The `team` posture remains the active field-validation POC: one shared brain should preserve speaker attribution, pick up decisions and action items from its chat spaces, retrieve team memory in context, and become a record participants actually refer back to.
 
 The substrate exists: scoped conversation memory, first-pass attribution, configured shared-space trust, true runtime users, Admin/Anchor separation, and multi-user permission evals. Validation now requires sustained real use over weeks, not another authorization subsystem.
 

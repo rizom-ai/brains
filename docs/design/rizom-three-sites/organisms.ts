@@ -290,6 +290,16 @@ const write = async (
     118 + i * 50,
   ]);
   const docsRound = ring(8, 172, -Math.PI / 2);
+  const house: P2[] = [
+    [C, 168],
+    [404, 268],
+    [404, 352],
+    [404, 436],
+    [C, 436],
+    [196, 436],
+    [196, 352],
+    [196, 268],
+  ];
   const chans: P2[] = [
     [C, 96],
     [514, C],
@@ -344,6 +354,7 @@ const write = async (
   const peerSpokes = spokes("L", P, "p");
   const peerRing = cycle(P, "q");
   const keep = spokes("L", D, "r");
+  const home: Thread[] = [...cycle(D, "h"), ["h-eave", "D1", "D7", 0]];
   const opening: Thread[] = [
     ["y12", "Y0", "Y1", 0],
     ["y23", "Y1", "Y2", 0],
@@ -372,6 +383,7 @@ const write = async (
         ...placed(small, "Y", 5),
         ...placed(net, "N", 5),
       },
+      { L: [C, 352, 13, 1], ...placed(house, "D") },
       { L: [C + 110, C, 12, 1], ...placed(docsIn, "D") },
       {
         L: [C, C, 13, 1],
@@ -411,9 +423,11 @@ const write = async (
       ...peerRing,
       ...econ,
       ...keep,
+      ...home,
     ],
     visible: [
       names(opening),
+      names(home),
       names(gather),
       names(channels),
       [...names(teamSpokes), ...names(teamRing)],
@@ -422,6 +436,7 @@ const write = async (
       names(keep),
     ],
     flowing: [
+      [],
       [],
       names(gather),
       names(channels),
@@ -432,6 +447,7 @@ const write = async (
     ],
     labels: [
       [],
+      [[C, 476, "a home you own"]],
       [
         [C + 110, C + 46, "your brain"],
         [120, 560, "notes, essays, decisions"],

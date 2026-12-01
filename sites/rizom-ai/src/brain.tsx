@@ -6,8 +6,8 @@ import { ctaSchema } from "./shared";
 import { emphasize } from "./story/emphasis";
 
 /**
- * The /brain room, told as a story: the agent that represents you, the
- * answers it gives, what it is equipped for, whose it is (yours, your team's,
+ * The /brain room, told as a story: intelligence of your own, why what you
+ * know needs a home, the answers it gives, what it is equipped for, whose it is (yours, your team's,
  * the network's), the collective, what stays yours and how to start, each a
  * chapter beside the drawing the layout supplies (see ./story/brain-organism).
  * Each section is authored from one zod schema; copy is content-driven,
@@ -159,6 +159,9 @@ function Chapter({
     </section>
   );
 }
+const Why = (data: z.infer<typeof chapterSchema>): JSX.Element => (
+  <Chapter id="why" data={data} />
+);
 const Answers = (data: z.infer<typeof chapterSchema>): JSX.Element => (
   <Chapter id="answers" data={data} />
 );
@@ -254,7 +257,11 @@ function Quickstart({
 export const brainSections: SiteSectionGroup = sectionGroup("brain", {
   hero: defineSection(heroSchema, Hero, {
     title: "Hero",
-    description: "The opening: the agent that represents you, and two doors",
+    description: "The opening: intelligence of your own, and two doors",
+  }),
+  why: defineSection(chapterSchema, Why, {
+    title: "Why a Brain",
+    description: "What you know needs a home you own",
   }),
   capture: defineSection(chapterSchema, Answers, {
     title: "Answers",
