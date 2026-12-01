@@ -1,5 +1,18 @@
 # @rizom/site-rizom-work
 
+## 0.2.0-alpha.244
+
+### Patch Changes
+
+- [#1173](https://github.com/rizom-ai/brains/pull/1173) [`45147c9`](https://github.com/rizom-ai/brains/commit/45147c9d712b146d49b9b5b93e4c528ec766c92e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Rizom Foundation's pages move to rizom.ai: its home at `/foundation`, told beside its drawing, with Common Sense at `/common-sense` and the founding-supporters page at `/support`. They wear the Foundation's moss and ask for founding support in the bar.
+
+  The shared chrome now names two sites, rizom.ai and rizom.work. Its footer has three columns: rizom.ai's platform, the Rizom Foundation's pages on rizom.ai, and rizom.work. rizom.ai's footer names the Foundation as publisher, and its bar links the Foundation.
+
+  rizom.work and the hub link the Foundation on rizom.ai. `@rizom/site-rizom-foundation` is no longer built; its pages, drawing and reading layout are part of `@rizom/site-rizom-ai`.
+
+- Updated dependencies [[`45147c9`](https://github.com/rizom-ai/brains/commit/45147c9d712b146d49b9b5b93e4c528ec766c92e)]:
+  - @rizom/site-rizom-ai@0.2.0-alpha.303
+
 ## 0.2.0-alpha.243
 
 ### Patch Changes
