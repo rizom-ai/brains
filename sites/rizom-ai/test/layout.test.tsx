@@ -53,7 +53,7 @@ describe("the one bar", () => {
     expect(bar(renderChrome("/"))).not.toContain('aria-current="page"');
   });
 
-  test("sits under the strip of the three sites, rizom.ai current", () => {
+  test("sits under the strip of the two sites, rizom.ai current", () => {
     const html = renderChrome("/");
     const strip = html.slice(
       html.indexOf('aria-label="Rizom sites"'),
@@ -61,7 +61,7 @@ describe("the one bar", () => {
     );
     expect(strip).toMatch(/href="https:\/\/rizom\.ai"[^>]*aria-current="true"/);
     expect(strip).toContain('href="https://rizom.work"');
-    expect(strip).toContain('href="https://rizom.foundation"');
+    expect(strip).not.toContain("rizom.foundation");
     expect(html).not.toContain('href="/network"');
   });
 
@@ -100,22 +100,23 @@ describe("the story shell", () => {
     expect(html).not.toContain('class="rail"');
   });
 
-  test("the footer has a column per site, rizom.ai's on this site", () => {
+  test("the footer has rizom.ai's columns, the platform's and the Foundation's, and rizom.work's", () => {
     const html = renderChrome("/");
     const footer = html.slice(html.indexOf("<footer"));
-    for (const heading of ["rizom.ai", "rizom.work", "rizom.foundation"]) {
-      expect(footer).toContain(heading);
+    for (const heading of ["rizom.ai", "Rizom Foundation", "rizom.work"]) {
+      expect(footer).toContain(`>${heading}</div>`);
     }
+    expect(footer).not.toContain("rizom.foundation");
     expect(footer).toMatch(/<a href="\/"[^>]*>The Brain<\/a>/);
     expect(footer).toMatch(/<a href="\/docs"[^>]*>Documentation<\/a>/);
     expect(footer).not.toContain("docs.rizom.ai");
   });
 
-  test("the footer says the Rizom Foundation holds the open-source code", () => {
+  test("the footer names the Rizom Foundation as the publisher, holding the open-source code", () => {
     const html = renderChrome("/");
     const footer = html.slice(html.indexOf("<footer"));
     expect(footer).toContain(
-      "Open source, held by the Rizom Foundation. Runtime AGPL-3.0, SDK and contracts Apache-2.0.",
+      "Published by the Rizom Foundation, which holds the code: open source, runtime AGPL-3.0, SDK and contracts Apache-2.0.",
     );
   });
 
@@ -144,19 +145,22 @@ describe("the story shell", () => {
   });
 });
 
-// The Foundation speaks on its own site; rizom.ai sends its readers there.
-describe("the Foundation, on rizom.foundation", () => {
-  test("the bar and the footer link rizom.foundation, not a room here", () => {
+// The Foundation speaks on rizom.ai: its pages are here, in its own light.
+describe("the Foundation, on rizom.ai", () => {
+  test("the footer links its pages on this site", () => {
     const html = renderChrome("/");
-    expect(html).not.toMatch(/href="\/foundation/);
     const footer = html.slice(html.indexOf("<footer"));
-    expect(footer).toContain('href="https://rizom.foundation/common-sense"');
-    expect(footer).toContain('href="https://rizom.foundation/#events"');
-    expect(footer).toContain('href="https://rizom.foundation/support"');
+    expect(footer).toMatch(/<a href="\/foundation"[^>]*>The Foundation<\/a>/);
+    expect(footer).toMatch(/<a href="\/common-sense"[^>]*>Common Sense<\/a>/);
+    expect(footer).toMatch(/<a href="\/foundation#events"[^>]*>Events<\/a>/);
+    expect(footer).toMatch(/<a href="\/support"[^>]*>Founding supporters<\/a>/);
+    expect(footer).toMatch(/<a href="\/foundation#board"[^>]*>The board<\/a>/);
   });
 
-  test("rizom.ai has no Foundation page told beside a drawing", () => {
-    expect(renderChrome("/foundation")).not.toContain("<figure");
+  test("its home is told beside its own drawing", () => {
+    expect(renderChrome("/foundation")).toContain(
+      'class="figure commons-org" data-stage="0"',
+    );
   });
 });
 

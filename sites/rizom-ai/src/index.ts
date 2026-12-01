@@ -3,7 +3,9 @@ export * from "./rizom";
 export { aiRoutes } from "./routes";
 export { livingMemorySections } from "./living-memory";
 export { workSections } from "./work";
-export { foundationSections } from "./foundation";
+export { foundationSections } from "./foundation/home";
+export { readingSections } from "./foundation/reading";
+export { foundationOrganism } from "./foundation/organism";
 export { StoryPage, ReadingThread } from "./story/story-page";
 export type { StoryFigure } from "./story/story-page";
 export { organism, placed, gathered, ring, scatter } from "./story/organism";
@@ -16,7 +18,7 @@ export type {
   Thread,
 } from "./story/organism";
 export { emphasize } from "./story/emphasis";
-export { createSiteLayout, threeSiteFooter } from "./site-layout";
+export { createSiteLayout, rizomFooter } from "./site-layout";
 export type {
   RizomSite,
   Room,

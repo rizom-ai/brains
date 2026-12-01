@@ -126,7 +126,7 @@ export const homeCopy: Record<string, JsonObject> = {
       { label: "Talk to us about a team Brain", href: TEAM_TOPIC },
       {
         label: "Events, at the Foundation",
-        href: "https://rizom.foundation/#events",
+        href: "https://rizom.ai/foundation#events",
       },
     ],
   },

@@ -1,6 +1,6 @@
 import {
   createSiteLayout,
-  threeSiteFooter,
+  rizomFooter,
   type SiteLayout,
 } from "@rizom/site-rizom-ai";
 import { workOrganism } from "./organism";
@@ -19,7 +19,7 @@ export const WorkLayout: SiteLayout = createSiteLayout({
     { label: "Partners", href: "/#partners" },
   ],
   cta: { label: "Talk to us", href: "/contact" },
-  footerColumns: threeSiteFooter("work"),
+  footerColumns: rizomFooter("work"),
   footerNote:
     "Rizom B.V. runs hosting and client work under license from the Rizom Foundation and pays 25% of every engagement back to the commons.",
   figures: {

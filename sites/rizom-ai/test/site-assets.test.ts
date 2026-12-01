@@ -32,7 +32,7 @@ describe("what another Rizom site builds on", () => {
       "scatter",
       "emphasize",
       "createSiteLayout",
-      "threeSiteFooter",
+      "rizomFooter",
     ] as const) {
       expect(typeof pkg[name]).toBe("function");
     }

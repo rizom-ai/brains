@@ -171,9 +171,7 @@ function ArcSection({
         ))}
       </dl>
       <p className="onward">
-        <a href="https://rizom.foundation">
-          The research behind it, at the Foundation
-        </a>
+        <a href="/foundation">The research behind it, at the Foundation</a>
       </p>
     </section>
   );

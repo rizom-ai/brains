@@ -1,3 +1,4 @@
+/** @jsxImportSource react */
 import type { JSX } from "react";
 
 /** A `{ label, href }` link, as every door and call to action is authored. */
