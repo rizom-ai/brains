@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.845
+
+### Minor Changes
+
+- [#1171](https://github.com/rizom-ai/brains/pull/1171) [`242f039`](https://github.com/rizom-ai/brains/commit/242f039872a39fc5fc50a536342e693d473c03a6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Drafts save as you type in Studio. A second and a half after the last change, a draft saves itself, and the head says Saving…, Saved, Unsaved changes or Not saved where Save changes stood. Ctrl+S or ⌘S saves at once. A refused save waits for the next change, and a conflict waits for you to settle it. A published entry changes on the site only through its button, now named **Publish changes**. Types without publication, such as settings, keep Save changes.
+
 ## 0.2.0-alpha.844
 
 ### Minor Changes
