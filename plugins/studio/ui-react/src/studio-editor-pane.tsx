@@ -63,6 +63,12 @@ import { StudioShortcuts } from "./studio-shortcuts";
 import { FieldIssueSource } from "./field-issue-source";
 import { StudioDocumentMenu, StudioSyncDetails } from "./studio-document-menu";
 import { HeadingTitle, headingTitleField } from "./heading-title";
+import {
+  AUTOSAVE_DELAY_MS,
+  autosaveAllowed,
+  savesAsYouType,
+  shouldAutosave,
+} from "./editor-autosave";
 
 export function StudioEditorPane(
   props: StudioAppViewProps & { model: StudioAppModel },
@@ -173,13 +179,78 @@ export function StudioEditorPane(
   // The phone's top bar holds Save outside the form, so it names the form.
   const formId = useId();
   const editable = canEdit || presentation === "split";
-  const saveButton = (
+  // A draft saves as it is typed; a published entry changes on the site
+  // only through Publish changes.
+  const autosaving = savesAsYouType({
+    modeKind: mode.kind,
+    publicationState,
+    canEdit,
+  });
+  const publishing = mode.kind === "edit" && publicationState === "published";
+  const lastTried = useRef<{ draft: unknown; body: string } | null>(null);
+  useEffect(() => {
+    if (
+      !autosaveAllowed() ||
+      !shouldAutosave({
+        modeKind: mode.kind,
+        publicationState,
+        canEdit,
+        hasUnsavedChanges,
+        saveBlocked,
+        saveKind: saveState.kind,
+      })
+    )
+      return;
+    // One try per version of the draft: a refused save waits for a change.
+    if (
+      lastTried.current?.draft === editor.draft &&
+      lastTried.current.body === body
+    )
+      return;
+    const timer = window.setTimeout(() => {
+      // A field the browser would refuse waits for ⌘S, which says why.
+      const form = formRef.current;
+      const valid =
+        form !== null &&
+        Array.from(form.elements).every(
+          (element) =>
+            !(
+              element instanceof HTMLInputElement ||
+              element instanceof HTMLTextAreaElement ||
+              element instanceof HTMLSelectElement
+            ) || element.validity.valid,
+        );
+      if (!valid) return;
+      lastTried.current = { draft: editor.draft, body };
+      save();
+    }, AUTOSAVE_DELAY_MS);
+    return (): void => window.clearTimeout(timer);
+  });
+  const saveStatus = (
+    <span
+      className={`studio-editor-head-save-status ${stylex.props(headStyles.saveStatus).className ?? ""}`}
+      role="status"
+      aria-live="polite"
+      title="Drafts save as you type (Ctrl+S or ⌘S saves now)"
+    >
+      {saveState.kind === "saving"
+        ? "Saving…"
+        : saveState.kind === "error" || saveState.kind === "conflict"
+          ? "Not saved"
+          : hasUnsavedChanges
+            ? "Unsaved changes"
+            : "Saved"}
+    </span>
+  );
+  const saveButton = autosaving ? (
+    saveStatus
+  ) : (
     <Button
       type="submit"
       form={formId}
       className="studio-editor-head-save"
       variant={hasUnsavedChanges ? "default" : "outline"}
-      title={`${creating ? "Create" : "Save changes"} (Ctrl+S or ⌘S)`}
+      title={`${creating ? "Create" : publishing ? "Publish changes" : "Save changes"} (Ctrl+S or ⌘S)`}
       aria-keyshortcuts="Control+s Meta+s"
       disabled={saveBlocked}
       {...(saveBlockReason && {
@@ -189,10 +260,14 @@ export function StudioEditorPane(
       {saveState.kind === "saving"
         ? creating
           ? "Creating…"
-          : "Saving…"
+          : publishing
+            ? "Publishing…"
+            : "Saving…"
         : creating
           ? "Create"
-          : "Save changes"}
+          : publishing
+            ? "Publish changes"
+            : "Save changes"}
     </Button>
   );
   const api = useStudioApi();

@@ -19,6 +19,7 @@ export const headStyles: Record<
   | "phoneHidden"
   | "phoneBarred"
   | "statusDetail"
+  | "saveStatus"
   | "facts"
   | "fact"
   | "factMark"
@@ -30,6 +31,17 @@ export const headStyles: Record<
   | "navigation",
   stylex.StyleXStyles
 > = stylex.create({
+  // A draft's save state, where Save changes stands for other entries.
+  saveStatus: {
+    display: "inline-flex",
+    alignItems: "center",
+    minHeight: 36,
+    paddingInline: 4,
+    color: "var(--console-text-dim)",
+    fontFamily: "var(--console-ui)",
+    fontSize: 13,
+    whiteSpace: "nowrap",
+  },
   inset: {
     paddingTop: WIDE_INSET,
     paddingInline: WIDE_INSET,

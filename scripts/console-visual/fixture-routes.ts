@@ -331,6 +331,8 @@ export function createFixtureRoutes(
     url.pathname.startsWith("/studio/workspaces/")
       ? new Response(
           climateHtml(
+            // Drafts save only where a flow saves (Ctrl+S), so captures do
+            // not race a timer; the conflict flow turns it back on.
             renderEditorShellHtml({
               assetPath: `/studio/assets/${studio.manifest.entrypoints.script}`,
               stylesheetPath: `/studio/assets/${studio.manifest.entrypoints.stylesheet}`,
@@ -344,7 +346,10 @@ export function createFixtureRoutes(
                 role: "admin",
               },
               themeCSS: FIXTURE_THEMES[url.searchParams.get("theme") ?? ""],
-            }),
+            }).replace(
+              "data-studio-root ",
+              'data-studio-root data-studio-autosave="off" ',
+            ),
             request,
           ),
           { headers: { "content-type": "text/html" } },
