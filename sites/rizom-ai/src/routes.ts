@@ -17,7 +17,7 @@ export const aiRoutes: RouteDefinitionInput[] = [
     path: "/",
     title: "Rizom",
     description:
-      "Build the agent that represents you: open source, grounded in what you know, able to work with other independently owned brains.",
+      "Intelligence of your own, connected to everyone else's: an open-source Brain that keeps what you know in files you own and shares only what you decide.",
     layout: "default",
     navigation: { show: false },
     sections: [
