@@ -313,6 +313,24 @@ brain: "@acme/brain"
 
 See [External Package Authoring](/docs/external-plugin-authoring). Keep secrets in environment interpolation, not in package defaults. External packages do not create policy bundles in the canonical definition.
 
+### `conversation-memory`
+
+Conversation memory (in the `chat` bundle) picks up action items and decisions from the chat spaces listed under [`spaces`](#spaces), and insights when `captureInsights` is on:
+
+```yaml
+plugins:
+  conversation-memory:
+    captureInsights: true
+    memoryVisibility: shared
+```
+
+| Option             | Default      | Meaning                                                                                                                                     |
+| ------------------ | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `captureInsights`  | `false`      | Also pick up insights: what the group found out and now relies on.                                                                          |
+| `memoryVisibility` | `restricted` | Visibility of the action items, decisions and insights it picks up: `public`, `shared` or `restricted` (`private` is read as `restricted`). |
+
+The `team` bundle sets `memoryVisibility: shared`. With no `spaces`, nothing is picked up.
+
 ## Principals and permissions
 
 Top-level principal seeds:
@@ -325,7 +343,7 @@ anchors:
 trusted:
   - "discord:456"
 spaces:
-  - "discord:guild:channel"
+  - "discord:789"
 ```
 
 Structured permissions:
@@ -349,6 +367,14 @@ permissions:
 ```
 
 Principal seeds are unioned. Effective policy follows plugin, definition, bundle, then instance precedence, subject to validation that publishing cannot be looser than updating.
+
+### `spaces`
+
+`spaces` lists the team's shared chat channels, as `<platform>:<channel id>` selectors such as `discord:789` or `slack:C0123`; `*` matches any run of characters (`discord:*`). It defaults to none. In a listed channel:
+
+- anyone who would otherwise be `public` counts as `trusted`; it never grants `admin`;
+- the chat interface keeps what people write there, not only what is addressed to the brain, as one conversation per channel, threads included;
+- [`conversation-memory`](#conversation-memory) picks up action items, decisions and, with `captureInsights`, insights from those messages.
 
 ## Environment interpolation
 
