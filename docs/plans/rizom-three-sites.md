@@ -4,7 +4,7 @@ Last updated: 2026-12-01
 
 ## Status
 
-**Three sites are live; the Foundation folds into `rizom.ai` next (decided 2026-12-01).** The November split put Rizom's web presence on three sites, one brain each. With Rizom Work on its own site, `rizom.ai` no longer sells anything, and the Foundation's pages join it there; `rizom.foundation` becomes a redirect. Phases 0 to 3 are done, Phase 5 is not started.
+**Two sites are live; the Foundation's pages are on `rizom.ai` and `rizom.foundation` redirects there (2026-12-01).** The November split put Rizom's web presence on three sites, one brain each. With Rizom Work on its own site, `rizom.ai` no longer sells anything, and the Foundation's pages joined it there (decided 2026-12-01). Phases 0 to 3 are done; Phase 5 is done but for the ANBI page and step 7.
 
 Merged:
 
@@ -19,13 +19,15 @@ Merged:
 - a deploy rebuilds production even after a failed startup import ([#1130](https://github.com/rizom-ai/brains/pull/1130)) or one the previous container's worker ran ([#1149](https://github.com/rizom-ai/brains/pull/1149)); the fleet runs brain `0.2.0-alpha.834` (rover-pilot #394);
 - the Rizom Foundation holds the code and the marks, Rizom B.V. uses them under license: README, CONTRIBUTING, TRADEMARKS and rizom.ai's footer ([#1151](https://github.com/rizom-ai/brains/pull/1151)).
 
-Merged, live with the next release and deploy: `rizom.ai`'s homepage opens on "Intelligence of your own, connected to everyone else's", with a "Why a Brain" chapter beside a new drawing stage, the files drawn as a home ([#1165](https://github.com/rizom-ai/brains/pull/1165), copy in rizom-content #5), and its quick start offers a hosted Brain on request next to running it yourself. The rizom.ai mockup and `organisms.ts` show the same.
+Deployed: `rizom.ai`'s homepage opens on "Intelligence of your own, connected to everyone else's", with a "Why a Brain" chapter beside a new drawing stage, the files drawn as a home ([#1165](https://github.com/rizom-ai/brains/pull/1165), copy in rizom-content #5), and its quick start offers a hosted Brain on request next to running it yourself. The rizom.ai mockup and `organisms.ts` show the same.
 
 Deployed: the `rizom-foundation` brain at `rizom.foundation` (rover-pilot #368) and the `rizom-work` brain at `rizom.work` (rover-pilot #372), with content in the private `rizom-ai/rizom-foundation-content` and `rizom-ai/rizom-work-content`. `rizom.ai/foundation*` and `rizom.ai/work*` redirect to the two sites at Cloudflare.
 
 Phase 2 is done: the homepage's "Book an audit" buttons go to `rizom.work/#teams` (rizom-content `38c6c30`). Phase 3 is done: the documentation is in `rizom-content` (`4072590`), and each release syncs it there ([#1147](https://github.com/rizom-ai/brains/pull/1147)), and shows at `rizom.ai/docs` and `/guides`; `docs.rizom.ai/*` and `rizom.ai/brain` redirect at Cloudflare, `docs.rizom.ai` on a proxied placeholder record; the docs brain is offboarded, `doc-brain-content` archived (rover-pilot #393) and `@rizom/site-docs` deprecated on npm. The brand book says one brain per site (rizom-content `f3b1a88`). The science moved to `rizom.work`, so `rizom.ai`'s science sentence is gone with it. `/writing` stays, unlinked, as the mockup has it.
 
-Still to do: Phase 5, which takes in the ANBI page. Phase 1's newsletter and `@rizom.foundation` account are dropped (decision 13).
+Phase 5, deployed: the Foundation's home at `rizom.ai/foundation` beside its drawing, Common Sense at `/common-sense` and the founding-supporters page at `/support`, in the Foundation's moss and asking for founding support in the bar; the strip names two sites, the footer has the platform's, the Foundation's and Rizom Work's columns and names the Foundation as publisher ([#1173](https://github.com/rizom-ai/brains/pull/1173); site `0.2.0-alpha.303`, rizom-work `.244`, rover-pilot #405). `@rizom/site-rizom-foundation` left the repo, its pages part of `@rizom/site-rizom-ai`. The old `/foundation` room's copy is retired from `rizom-content` (`fb8a272`); the organization profile is named Rizom Foundation (rizom-content `e5b0afc`, rover-pilot #405). The Cloudflare rule from `rizom.ai/foundation*` to `rizom.foundation` is removed, and `rizom.foundation` redirects `/common-sense` and `/support` to the same paths on `rizom.ai` and everything else to `rizom.ai/foundation`; each path answers in one hop. The brand book says two sites (rizom-content `c8588c8`).
+
+Still to do: the ANBI page, whose facts (the RSIN, an ANBI decision, the policy plan) are not yet available; step 7, offboarding the `rizom-foundation` brain, archiving `rizom-foundation-content` and deprecating `@rizom/site-rizom-foundation` on npm. Phase 1's newsletter and `@rizom.foundation` account are dropped (decision 13).
 
 The static mockups are the visual and content contract for this plan:
 

@@ -20,12 +20,12 @@ Three structural changes:
 1. **The product is the brain.** Everything starts with one professional's
    knowledge, switched on. Teams and the network grow from there — you → team →
    network, each layer making the others smarter.
-2. **One practice, three faces, three sites.** Rizom is one thing seen from
-   three sides, each on its own site: the tools (the open-source platform and
-   its documentation, `rizom.ai`), the service (Rizom Work's hub and team
-   Brains, `rizom.work`), and the source (the non-profit foundation that holds
-   the IP and stewards the methodology, `rizom.foundation`). One brain per
-   site, so each site speaks for one party.
+2. **One practice, three faces, two sites.** Rizom is one thing seen from
+   three sides: the tools (the open-source platform and its documentation)
+   and the source (the non-profit foundation that holds the IP and stewards
+   the methodology) share `rizom.ai`, which the Rizom Foundation publishes;
+   the service (Rizom Work's hub and team Brains) has `rizom.work`. One brain
+   per site, so each site speaks for one party.
 3. **The expressed metaphor is light.** The rhizome remains our name and our
    root system — the underground network. What people _see_ is what grows from
    it: lights in the dark. One light, then constellations, then a living map.
@@ -120,12 +120,12 @@ Pilot or Planned layer as finished.
 - **The service** (`rizom.work`) — Rizom Work's hub and team Brains, applying
   the methodology in live engagements. Every team Brain starts with the
   Knowledge Audit.
-- **The source** (`rizom.foundation`) — the non-profit that holds the IP and
+- **The source** (`rizom.ai/foundation`) — the non-profit that holds the IP and
   stewards the methodology independently. Common Sense, members' writing and
   gatherings.
 
 The three faces are one practice. Copy for any face should be legible from the
-other two, and each site links the other two.
+other two, and each site links the other.
 
 ---
 

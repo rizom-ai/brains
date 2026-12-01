@@ -119,7 +119,7 @@ Plans:
 - [discord-opt-in-plan.md](./plans/discord-opt-in-plan.md) — make Discord an explicit pilot choice rather than a default.
 - [operational-alert-delivery.md](./plans/operational-alert-delivery.md) — deliver sustained operational degradation to a human over a path that survives a dead worker.
 - [git-sync-credentials.md](./plans/git-sync-credentials.md) — revalidate optional remote configuration and replace fleet-wide static Git credentials with short-lived, repository-scoped GitHub App tokens.
-- [rizom-three-sites.md](./plans/rizom-three-sites.md) — Rizom's web presence on two sites: `rizom.ai` for the Foundation and the platform it holds (docs, and at `/foundation` the Foundation's home with curated members' writing and one events calendar) and `rizom.work` for the B.V.; three sites are live, the Foundation folds into `rizom.ai` next and `rizom.foundation` becomes a redirect.
+- [rizom-three-sites.md](./plans/rizom-three-sites.md) — Rizom's web presence on two sites: `rizom.ai` for the Foundation and the platform it holds (docs, and at `/foundation` the Foundation's home with curated members' writing and one events calendar) and `rizom.work` for the B.V.; both are live and `rizom.foundation` redirects to `rizom.ai`. The ANBI page and retiring the `rizom-foundation` brain remain.
 
 ### 5. Interfaces
 
@@ -151,7 +151,7 @@ Plans:
 - [npm-package-boundaries.md](./plans/npm-package-boundaries.md) — narrow official package dependencies and prove an official package through public-only imports.
 - [atproto-integration.md](./plans/atproto-integration.md) — finish the safe known-peer discovery tail before any Jetstream canary; later ingestion/feed work remains demand-gated.
 - [trustflow-federation-integration.md](./plans/trustflow-federation-integration.md) — proposed asset-catalogue federation, gated on a real external catalogue endpoint.
-- [cross-brain-entity-sharing.md](./plans/cross-brain-entity-sharing.md) — public content as pointers over ATProto, never copies, first used for `rizom.foundation`'s curated members' writing; shared content later as read-only copies over A2A.
+- [cross-brain-entity-sharing.md](./plans/cross-brain-entity-sharing.md) — public content as pointers over ATProto, never copies, first used for the curated members' writing on `rizom.ai/foundation`; shared content later as read-only copies over A2A.
 - [bd-priority-engine.md](./plans/bd-priority-engine.md) — in-flight opportunity capture, ranking, focus, and state suggestions.
 - [lead-management.md](./plans/lead-management.md) — inbound qualification over the shared opportunity lifecycle, gated on the opportunity package.
 

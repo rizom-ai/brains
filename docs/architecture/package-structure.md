@@ -141,4 +141,4 @@ Standalone published packages.
 
 ## App instances (lightweight instance directories, NOT a workspace category)
 
-Deployable Rizom app instances live in standalone repos (`rizom.ai`, `rizom.foundation`, `rizom.work`, `mylittlephoney`, and `yeehaa.io`). Shared site/theme/model packages stay in this monorepo and are consumed by those app repos through the published runtime packages. An app instance is a lightweight directory centered on `brain.yaml`; the monorepo does not currently ship an `apps/` directory.
+Deployable Rizom app instances live in standalone repos (`rizom.ai`, `rizom.work`, `mylittlephoney`, and `yeehaa.io`). Shared site/theme/model packages stay in this monorepo and are consumed by those app repos through the published runtime packages. An app instance is a lightweight directory centered on `brain.yaml`; the monorepo does not currently ship an `apps/` directory.
