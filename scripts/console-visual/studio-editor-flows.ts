@@ -599,7 +599,14 @@ export async function exerciseStudioUpload({
         "Retry upload",
       );
       await waitForText(page, "Save changes to keep this reference");
-      await waitForText(page, "image/recovered-cover");
+      // The recovered image is chosen: the field offers Change, not its id.
+      await waitForPage("the recovered image is chosen", () =>
+        evaluatePage(page, () =>
+          Array.from(
+            document.querySelectorAll('[data-studio-field="image"] button'),
+          ).some((button) => button.textContent.trim() === "Change"),
+        ),
+      );
     } else {
       await waitForText(page, "Uploading verdigris-board.png");
       await evaluatePage(page, () => {
@@ -641,16 +648,23 @@ export async function captureEditorProperties({
     const date = document.querySelector<HTMLInputElement>(
       'input[type="datetime-local"]',
     );
+    // An empty image field shows the upload guidance, which must wrap; a
+    // chosen image offers Change in its place.
     const note = document.querySelector<HTMLElement>(
       'label:has(input[type="file"]) small',
     );
+    const change = Array.from(
+      document.querySelectorAll<HTMLElement>(
+        '[data-studio-field="image"] button',
+      ),
+    ).some((button) => button.textContent.trim() === "Change");
     if (
       date?.value !== "2026-07-14T09:00" ||
-      !note ||
-      note.scrollWidth > note.clientWidth + 1
+      (!note && !change) ||
+      (note !== null && note.scrollWidth > note.clientWidth + 1)
     )
       throw Error(
-        "Properties must retain the date value and wrap the full upload guidance",
+        "Properties must retain the date value, and wrap the upload guidance or offer Change",
       );
   });
   const propertiesName = `studio-editor-properties-${viewport.width}x${viewport.height}-${climate}`;

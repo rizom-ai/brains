@@ -1319,7 +1319,9 @@ describe("Studio App transport", () => {
       document.body.textContent.includes("Connection interrupted"),
     );
     expect(changes).toEqual([]);
-    expect(document.body.textContent).toContain("old-image");
+    // The previous image is still the one chosen: its details, and Remove.
+    expect(document.body.textContent).toContain("Old");
+    expect(document.body.textContent).toContain("Remove");
     expect(document.body.textContent).toContain("cover.png");
     const retry = [...document.querySelectorAll("button")].find(
       (button) => button.textContent === "Retry upload",
@@ -1380,7 +1382,10 @@ describe("Studio App transport", () => {
     );
     await settle();
     expect(changes).toEqual([]);
-    expect(document.body.textContent).toContain("second");
+    // The second record keeps its own image: the late upload is not shown
+    // as its own.
+    expect(document.body.textContent).not.toContain("Uploaded cover.png");
+    expect(document.body.textContent).toContain("Remove");
     client.clear();
   });
   it("restores collection position across page navigation, editor return, and Back", async () => {

@@ -26,6 +26,7 @@ import {
   FieldAssistControls,
   fieldAssistVariant,
   typeHasPublicationField,
+  listItemNoun,
 } from "./entity-fields";
 import {
   PublicationActions,
@@ -200,6 +201,34 @@ function renderField(descriptor: FieldDescriptor, value: unknown): string {
 }
 
 describe("Field", () => {
+  it("says in plain words what publishing, the web address and a summary are", () => {
+    const published = (value: boolean): string =>
+      renderField(
+        { name: "published", label: "Published", widget: "boolean" },
+        value,
+      );
+    expect(published(false)).toContain("On the site");
+    expect(published(false)).toContain("Draft: only you and your team see it.");
+    expect(published(true)).toContain(
+      "Published: anyone can read it on the site.",
+    );
+    expect(published(true)).not.toContain(">Published<");
+
+    const slug = renderField(
+      { name: "slug", label: "Slug", widget: "string" },
+      "notes",
+    );
+    expect(slug).toContain("Web address");
+    expect(slug).toContain(
+      "The last part of its address on the site. Changing it changes the address once it is published.",
+    );
+    expect(slug).not.toContain(">Slug<");
+
+    expect(
+      renderField({ name: "excerpt", label: "Excerpt", widget: "text" }, ""),
+    ).toContain("One or two lines that show in lists and when shared.");
+  });
+
   it("renders a labelled text input for string fields", () => {
     const html = renderField(stringField, "Hello World");
     expect(html).toContain("Title");
@@ -262,7 +291,41 @@ describe("Field", () => {
     );
     expect(html).toContain("console");
     expect(html).toContain('aria-label="Remove responsive"');
-    expect(html).toContain('placeholder="Add tag"');
+    // The adder names one of what the list holds; no "tags" marker.
+    expect(html).toContain('placeholder="Add a tag"');
+    expect(html).not.toContain(">tags<");
+    const topics = renderField(
+      {
+        name: "topics",
+        label: "Topics",
+        widget: "list",
+        field: { name: "topics", label: "Topics", widget: "string" },
+      },
+      [],
+    );
+    expect(topics).toContain('placeholder="Add a topic"');
+    // The field names what is typed; the + what it does.
+    expect(topics).toContain('aria-label="New topic"');
+    expect(topics).toContain('aria-label="Add a topic"');
+    expect(
+      [
+        "Categories",
+        "Addresses",
+        "Courses",
+        "Boxes",
+        "Series",
+        "Items",
+        "Data",
+      ].map(listItemNoun),
+    ).toEqual([
+      "a category",
+      "an address",
+      "a course",
+      "a box",
+      "an entry in series",
+      "an item",
+      "an entry in data",
+    ]);
   });
 
   it("marks required fields", () => {
@@ -277,15 +340,21 @@ describe("Field", () => {
       widget: "image",
       required: false,
     };
+    // A chosen image is one group: the picture, then Change and Remove, in
+    // words, not its id.
     const html = renderField(imageField, "image-7");
     expect(html).toContain("Cover Image");
     expect(html).toContain('type="file"');
-    expect(html).toContain("image-7");
-    expect(html).toContain(">Clear<");
+    expect(html).toContain(">Change<");
+    expect(html).toContain(">Remove<");
+    expect(html).not.toContain("<code");
+    expect(html).not.toContain("image entity");
+    expect(html).not.toContain("Choose an image");
 
     const empty = renderField(imageField, undefined);
     expect(empty).toContain('type="file"');
-    expect(empty).not.toContain(">Clear<");
+    expect(empty).toContain("Choose an image");
+    expect(empty).not.toContain(">Remove<");
   });
 });
 
@@ -330,7 +399,8 @@ describe("field assists", () => {
         onDiscard: () => {},
       }),
     );
-    expect(summaryIdle).toContain("Summarize body");
+    // It says what it does for the person, whatever the body is called.
+    expect(summaryIdle).toContain("Write one for me");
 
     const tagsIdle = renderToStaticMarkup(
       createElement(FieldAssistControls, {
