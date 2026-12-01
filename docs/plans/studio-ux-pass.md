@@ -44,6 +44,8 @@ The phone header is now two lines, about 115px. The harness's phone budget, scro
 
 ## Phase 3: the editor writes with live preview (mockup)
 
+Done: live preview (#1140), the writing tools (#1143), images (#1154), links to entries (#1159), the link conversion (#1161), Details in plain words (#1170) and drafts that save as you type (#1171). Still to do: run the link conversion on each brain, its report reviewed first.
+
 The editor works only for people who write Markdown. It opens on the Markdown source. The Preview, which looks like the page, is read-only. Nothing helps with formatting: no toolbar, no ⌘B or ⌘K, no `/` menu. Nothing puts an image or a link in the text: paste and drop do nothing, and only the cover image has a picker. `body-editor.tsx` (Source, Split, Preview); `App.tsx` opens on `"source"`.
 
 Live preview, as Obsidian draws it, is chosen over rich text. Formatting renders as you type. The marks show faintly only on the line being edited, and the file stays byte for byte what was typed. A rich-text editor would rewrite the Markdown on save, against what Git sync, Obsidian and Neovim rely on. It builds on the CodeMirror editor Studio already has. The mockup is the editor section of `studio-ux-pass-mockups.html`.
