@@ -70,7 +70,7 @@ Entities are **NOT** defined in the shell package. Instead:
 
 2. **Plugins define their entities**:
    - `@brains/link` → `link` (web content capture)
-   - `@brains/conversation-memory` → `summary`, `decision`, `action-item` (conversation memory)
+   - `@brains/conversation-memory` → `decision`, `insight`, `action-item`, `summary` (conversation memory)
    - `@brains/topics` → `topic` (extracted topics)
 
 Each entity package is responsible for:
@@ -451,7 +451,7 @@ type LinkEntity = EntityOf<typeof link>;
 
 ### SummaryEntity
 
-Narrative conversation summaries. All conversation context lives in a typed `metadata` object; the body holds the chronological summary entries:
+Narrative conversation summaries written by earlier versions. Nothing writes new ones; stored summaries stay readable. All conversation context lives in a typed `metadata` object; the body holds the chronological summary entries:
 
 ```typescript
 const summaryMetadataSchema = z.object({

@@ -142,34 +142,34 @@ A running brain is driven by an _instance directory_ centered on `brain.yaml` pl
 
 Entity packages live in `entities/`. Most packages define one entity type; a few define more than one. Tightly coupled 1:1 entity + service capabilities may instead be compound packages under `plugins/`.
 
-| Package                        | Entity type(s)                       | Notes                                                         |
-| ------------------------------ | ------------------------------------ | ------------------------------------------------------------- |
-| `entities/ask-content`         | `ask-content`                        | Singleton presentation for public Ask surfaces                |
-| `entities/blog`                | `post`                               | Essays, long-form publishing                                  |
-| `entities/book`                | `book`, `book-section`               | Published books as read-only, citable sections                |
-| `entities/conflict`            | `conflict`                           | An edit made over a newer version, until applied or dismissed |
-| `entities/decks`               | `deck`                               | Presentation/deck content                                     |
-| `entities/doc`                 | `doc`                                | Generic docs entity backing `/docs`                           |
-| `entities/document`            | `document`                           | Generated PDFs and publishable document attachments           |
-| `entities/guide`               | `guide`                              | Moving-in walkthroughs for kinds of brain users               |
-| `entities/image`               | `image`                              | AI image generation                                           |
-| `entities/link`                | `link`                               | URL capture and extraction                                    |
-| `entities/note`                | `note`                               | General markdown notes                                        |
-| `entities/refined-note`        | `refined-note`                       | Worked-out notes written from plain notes, which they replace |
-| `entities/seminar`             | `seminar`                            | One question put to approved peers, kept as their exchange    |
-| `entities/style-guide`         | `style-guide`                        | Singleton style guide for content and images                  |
-| `entities/reference`           | `reference`                          | Pointers to what other brains publish                         |
-| `entities/portfolio`           | `project`                            | Case studies and portfolio entries                            |
-| `entities/prompt`              | `prompt`                             | Editable AI prompt entities                                   |
-| `entities/series`              | `series`                             | Derived post grouping                                         |
-| `entities/social-media`        | `social-post`                        | Social publishing content                                     |
-| `entities/conversation-memory` | `summary`, `decision`, `action-item` | Conversation memory                                           |
-| `entities/faq`                 | `faq`                                | Chat Q&A captured as draft FAQs                               |
-| `entities/topics`              | `topic`                              | Derived topic/tag entities                                    |
-| `entities/wishlist`            | `wish`                               | Unfulfilled requests / backlog                                |
-| `entities/form`                | `form`                               | Site forms defined in content                                 |
-| `entities/agent-discovery`     | `agent`, `skill`                     | Agent directory + discoverable skills                         |
-| `entities/assessment`          | `swot`                               | Derived assessment outputs                                    |
+| Package                        | Entity type(s)                                  | Notes                                                            |
+| ------------------------------ | ----------------------------------------------- | ---------------------------------------------------------------- |
+| `entities/ask-content`         | `ask-content`                                   | Singleton presentation for public Ask surfaces                   |
+| `entities/blog`                | `post`                                          | Essays, long-form publishing                                     |
+| `entities/book`                | `book`, `book-section`                          | Published books as read-only, citable sections                   |
+| `entities/conflict`            | `conflict`                                      | An edit made over a newer version, until applied or dismissed    |
+| `entities/decks`               | `deck`                                          | Presentation/deck content                                        |
+| `entities/doc`                 | `doc`                                           | Generic docs entity backing `/docs`                              |
+| `entities/document`            | `document`                                      | Generated PDFs and publishable document attachments              |
+| `entities/guide`               | `guide`                                         | Moving-in walkthroughs for kinds of brain users                  |
+| `entities/image`               | `image`                                         | AI image generation                                              |
+| `entities/link`                | `link`                                          | URL capture and extraction                                       |
+| `entities/note`                | `note`                                          | General markdown notes                                           |
+| `entities/refined-note`        | `refined-note`                                  | Worked-out notes written from plain notes, which they replace    |
+| `entities/seminar`             | `seminar`                                       | One question put to approved peers, kept as their exchange       |
+| `entities/style-guide`         | `style-guide`                                   | Singleton style guide for content and images                     |
+| `entities/reference`           | `reference`                                     | Pointers to what other brains publish                            |
+| `entities/portfolio`           | `project`                                       | Case studies and portfolio entries                               |
+| `entities/prompt`              | `prompt`                                        | Editable AI prompt entities                                      |
+| `entities/series`              | `series`                                        | Derived post grouping                                            |
+| `entities/social-media`        | `social-post`                                   | Social publishing content                                        |
+| `entities/conversation-memory` | `decision`, `insight`, `action-item`, `summary` | Conversation memory picked up from chat spaces; no new summaries |
+| `entities/faq`                 | `faq`                                           | Chat Q&A captured as draft FAQs                                  |
+| `entities/topics`              | `topic`                                         | Derived topic/tag entities                                       |
+| `entities/wishlist`            | `wish`                                          | Unfulfilled requests / backlog                                   |
+| `entities/form`                | `form`                                          | Site forms defined in content                                    |
+| `entities/agent-discovery`     | `agent`, `skill`                                | Agent directory + discoverable skills                            |
+| `entities/assessment`          | `swot`                                          | Derived assessment outputs                                       |
 
 ### Service plugins
 

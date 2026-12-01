@@ -102,7 +102,7 @@ The WebDAV drive serves the brain's entities on `/dav` as the same folders and f
 - Discord, Slack, and Matrix adapters through one Chat SDK interface;
 - email transport for setup links, invitations, and notifications, with an optional IMAP mailbox for inbound mail;
 - notification delivery;
-- conversation summaries, decisions, and action items, which stay in the Library;
+- conversation memory: action items, decisions, and, with `captureInsights` on, insights picked up from the configured chat spaces; decisions and insights show on the Memory page in Studio, action items on the Board with `action-board`;
 - FAQ capture of reusable questions and answers.
 
 The live Inbox remains core-owned. Dashboard is a web rendering and notifications are a chat delivery channel; neither owns the underlying projection. See [Interface Setup](/docs/interface-setup) for each channel.

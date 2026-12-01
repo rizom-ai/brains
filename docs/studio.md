@@ -43,6 +43,7 @@ Other pages in Home:
 
 - **Inbox** (Admin): see [The Inbox](#the-inbox).
 - **Board** (Trusted, with the `action-board` add-on): the team's action items from conversations, by where they stand.
+- **Memory** (Trusted, from `conversation-memory`): the decisions and insights picked up from chat, newest first, with who decided or stated each, where it came from, whether it still holds, and what it replaced. Entries recorded since a member last looked are marked New.
 
 ### Library
 
@@ -130,6 +131,7 @@ Sources include:
 | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
 | Conflicts        | An edit from a Studio save, the drive, a file in `brain-data` or a git pull that was made over an older version and was not saved over the current one. The detail shows the difference. | **Apply this version** (confirms), **Keep current** |
 | Action items     | Blocked action items (with `action-board`).                                                                                                                                              | **Resume**, **Done**, **Drop** (confirms)           |
+| Channel notices  | Notices of what the brain picked up in a chat space that it could not post there (from `conversation-memory`). **Open in Memory** opens the first decision or insight it covers.         | **Post the notice**                                 |
 | Contact requests | New contact form submissions (with `contact`).                                                                                                                                           | **Done**                                            |
 | Quiz results     | Quiz results whose taker left an email (with `quiz`).                                                                                                                                    | **Done**                                            |
 | Recurring checks | Alerts from the brain's scheduled checks. Each stays open until an Admin resolves it.                                                                                                    | Resolve                                             |
