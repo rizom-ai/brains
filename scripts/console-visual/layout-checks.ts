@@ -441,7 +441,7 @@ function tagPlaceholdersFit(): void {
   const context = document.createElement("canvas").getContext("2d");
   if (!context) throw new Error("Cannot measure tag placeholders");
   for (const input of document.querySelectorAll<HTMLInputElement>(
-    'input[placeholder="Add tag"]',
+    "input[data-studio-list-add]",
   )) {
     if (!input.getBoundingClientRect().width) continue;
     const font = getComputedStyle(input);

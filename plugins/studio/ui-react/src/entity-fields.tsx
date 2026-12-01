@@ -87,6 +87,7 @@ function ImageField(props: {
   });
   const current = typeof value === "string" && value.length > 0 ? value : null;
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   const uploading = useRef(false);
   const startUpload = (file: File): void => {
     if (uploading.current) return;
@@ -103,52 +104,73 @@ function ImageField(props: {
     });
   };
 
+  // One input serves the empty field's drop area and a chosen image's Change.
+  const fileInput = (
+    <input
+      ref={fileRef}
+      {...stylex.props(f.file)}
+      // With an image chosen, Change opens it: the input takes no tab stop.
+      tabIndex={current ? -1 : undefined}
+      // Outside the drop area's label, it is named for what Change does.
+      aria-label={
+        current ? `Change ${descriptor.label.toLowerCase()}` : undefined
+      }
+      type="file"
+      accept="image/png,image/jpeg,image/gif,image/webp"
+      disabled={uploadMutation.isPending}
+      onChange={(event) => {
+        const file = event.currentTarget.files?.[0];
+        event.currentTarget.value = "";
+        if (file) startUpload(file);
+      }}
+    />
+  );
   return (
     <div {...stylex.props(f.field)} data-studio-field="image">
-      <span {...stylex.props(f.label)}>
-        {descriptor.label}
-        <em {...stylex.props(f.kind)}>image entity</em>
-      </span>
-      {current && (
-        <p {...stylex.props(f.imageRef)}>
-          <code {...stylex.props(f.imageCode)}>{current}</code>
-          <Button
-            type="button"
-            variant="link"
-            size="xs"
-            xstyle={f.clear}
-            disabled={uploadMutation.isPending}
-            onClick={() => {
-              onChange("");
-              setSelectedFile(null);
-              uploadMutation.reset();
-            }}
-          >
-            Clear
-          </Button>
-        </p>
+      <span {...stylex.props(f.label)}>{descriptor.label}</span>
+      {current ? (
+        <>
+          <StudioImageDetails imageId={current} />
+          <p {...stylex.props(f.imageRef)}>
+            <Button
+              type="button"
+              variant="link"
+              size="xs"
+              xstyle={f.clear}
+              disabled={uploadMutation.isPending}
+              onClick={() => fileRef.current?.click()}
+            >
+              Change
+            </Button>
+            {fileInput}
+            <Button
+              type="button"
+              variant="link"
+              size="xs"
+              xstyle={f.clear}
+              disabled={uploadMutation.isPending}
+              onClick={() => {
+                onChange("");
+                setSelectedFile(null);
+                uploadMutation.reset();
+              }}
+            >
+              Remove
+            </Button>
+          </p>
+        </>
+      ) : (
+        <label {...stylex.props(f.upload)}>
+          <span {...stylex.props(f.glyph)} aria-hidden="true">
+            ↑
+          </span>
+          <strong {...stylex.props(f.uploadTitle)}>Choose an image</strong>
+          <small {...stylex.props(f.uploadNote)}>
+            PNG, JPEG, GIF or WebP. Keep files below 10 MiB.
+          </small>
+          {fileInput}
+        </label>
       )}
-      {current && <StudioImageDetails imageId={current} />}
-      <label {...stylex.props(f.upload)}>
-        <span {...stylex.props(f.glyph)} aria-hidden="true">
-          ↑
-        </span>
-        <strong {...stylex.props(f.uploadTitle)}>Choose an image</strong>
-        <small {...stylex.props(f.uploadNote)}>
-          PNG, JPEG, GIF or WebP. Keep files below 10 MiB.
-        </small>
-        <input
-          {...stylex.props(f.file)}
-          type="file"
-          accept="image/png,image/jpeg,image/gif,image/webp"
-          disabled={uploadMutation.isPending}
-          onChange={(event) => {
-            const file = event.currentTarget.files?.[0];
-            event.currentTarget.value = "";
-            if (file) startUpload(file);
-          }}
-        />
-      </label>
       <div role="status" aria-live="polite">
         {uploadMutation.isPending && (
           <StudioStatus>
@@ -198,6 +220,26 @@ function ImageField(props: {
   );
 }
 
+/**
+ * One of what a list holds, named from its label: "Topics" adds "a topic",
+ * "Categories" "a category". A label that does not read as a plural
+ * ("Series") adds "an entry in series".
+ */
+export function listItemNoun(label: string): string {
+  const plural = label.trim().toLowerCase();
+  const one = /series$/u.test(plural)
+    ? ""
+    : /[^aeiou]ies$/u.test(plural)
+      ? `${plural.slice(0, -3)}y`
+      : /(ss|x|z|ch|sh)es$/u.test(plural)
+        ? plural.slice(0, -2)
+        : /[^s]s$/u.test(plural)
+          ? plural.slice(0, -1)
+          : "";
+  if (!one) return `an entry in ${plural}`;
+  return `${/^[aeiou]/u.test(one) ? "an" : "a"} ${one}`;
+}
+
 function StringListField(props: {
   descriptor: FieldDescriptor;
   value: unknown;
@@ -216,6 +258,12 @@ function StringListField(props: {
   const values = Array.isArray(props.value)
     ? props.value.filter((item): item is string => typeof item === "string")
     : [];
+  // The + says what it does; the field says what is typed into it.
+  const noun = listItemNoun(props.descriptor.label);
+  const adding = literal ? "Add value" : `Add ${noun}`;
+  const typing = literal
+    ? `Add ${props.descriptor.label.toLowerCase()} value`
+    : `New ${noun.replace(/^an? /u, "")}`;
   const add = (): void => {
     const next = literal ? pending : pending.trim();
     if (next && !values.includes(next)) props.onChange([...values, next]);
@@ -226,7 +274,7 @@ function StringListField(props: {
     <div {...stylex.props(f.field)} data-studio-field="tags">
       <span {...stylex.props(f.label)}>
         {props.descriptor.label}
-        <em {...stylex.props(f.kind)}>{literal ? "values" : "tags"}</em>
+        {literal && <em {...stylex.props(f.kind)}>values</em>}
       </span>
       <div {...stylex.props(f.tags)}>
         {values.map((value) => (
@@ -249,12 +297,14 @@ function StringListField(props: {
         <span {...stylex.props(f.tag, f.tagAdd)}>
           <Input
             xstyle={[f.tagInput, literal && f.literalInput]}
+            size={adding.length + 1}
             type="text"
             value={pending}
             list={suggestions.length > 0 ? listId : undefined}
-            aria-label={`Add ${props.descriptor.label.toLowerCase()} ${literal ? "value" : "tag"}`}
+            aria-label={typing}
             aria-describedby={literal ? helpId : undefined}
-            placeholder={literal ? "Add value" : "Add tag"}
+            placeholder={adding}
+            data-studio-list-add=""
             onChange={(event) => setPending(event.currentTarget.value)}
             onKeyDown={(event) => {
               // A composing IME sends Enter to accept a candidate, never to
@@ -271,7 +321,7 @@ function StringListField(props: {
             variant="ghost"
             size="icon-xs"
             xstyle={f.tagButton}
-            aria-label={literal ? "Add value" : "Add tag"}
+            aria-label={adding}
             onClick={add}
           >
             +
@@ -384,7 +434,7 @@ export function FieldAssistControls(props: {
         {active && state.kind === "loading"
           ? "Thinking…"
           : variant === "summarize"
-            ? "Summarize body"
+            ? "Write one for me"
             : `Suggest ${descriptor.label.toLowerCase()}`}
       </Button>
       {active && state.kind === "error" && (
@@ -423,7 +473,8 @@ export function Field(props: {
     const control = node.querySelector<HTMLElement>(
       'input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [role="switch"]:not([disabled])',
     );
-    (control?.getAttribute("aria-describedby") === errorId
+    // The control names its error among what describes it (a hint may too).
+    (control?.getAttribute("aria-describedby")?.split(" ").includes(errorId)
       ? control
       : node
     ).focus();
@@ -466,6 +517,39 @@ export function Field(props: {
   );
 }
 
+/**
+ * What a field is called, and what it does, in words a writer uses: the
+ * publication switch is whether the entry is on the site, the slug is its
+ * web address, a summary is what lists and shares show.
+ */
+export function plainFieldWords(
+  descriptor: FieldDescriptor,
+  value: unknown,
+): { label: string; hint?: string } {
+  if (descriptor.name === "published" && descriptor.widget === "boolean")
+    return {
+      label: "On the site",
+      hint:
+        value === true
+          ? "Published: anyone can read it on the site."
+          : "Draft: only you and your team see it.",
+    };
+  if (descriptor.name === "slug")
+    return {
+      label: "Web address",
+      hint: "The last part of its address on the site. Changing it changes the address once it is published.",
+    };
+  if (
+    descriptor.widget === "text" &&
+    ["excerpt", "summary", "description"].includes(descriptor.name)
+  )
+    return {
+      label: descriptor.label,
+      hint: "One or two lines that show in lists and when shared.",
+    };
+  return { label: descriptor.label };
+}
+
 function FieldControl(props: {
   readOnly?: boolean | undefined;
   vocabulary?: GroupingValueRules | undefined;
@@ -477,16 +561,26 @@ function FieldControl(props: {
   errorId: string | undefined;
 }): ReactElement {
   const { descriptor, value, onChange, errorId } = props;
+  const words = plainFieldWords(descriptor, value);
+  const hintId = useId();
+  const describedBy =
+    [errorId, words.hint ? hintId : undefined].filter(Boolean).join(" ") ||
+    undefined;
+  const hint = words.hint ? (
+    <span id={hintId} {...stylex.props(f.listHelp)}>
+      {words.hint}
+    </span>
+  ) : null;
   const validation = {
     "aria-invalid": errorId ? true : undefined,
-    "aria-describedby": errorId,
+    "aria-describedby": describedBy,
   };
   const required = descriptor.required !== false;
   const text =
     typeof value === "string" || typeof value === "number" ? String(value) : "";
   const label = (
     <span {...stylex.props(f.label)}>
-      {descriptor.label}
+      {words.label}
       {required ? <em {...stylex.props(f.required)}>required</em> : null}
     </span>
   );
@@ -499,16 +593,17 @@ function FieldControl(props: {
 
   if (descriptor.widget === "boolean") {
     return (
-      <label {...stylex.props(f.field, f.inline)} data-studio-field="boolean">
-        <span {...stylex.props(f.label, f.inlineLabel)}>
-          {descriptor.label}
-        </span>
-        <Switch
-          {...validation}
-          checked={value === true}
-          onCheckedChange={(checked) => onChange(checked)}
-        />
-      </label>
+      <div {...stylex.props(f.field)} data-studio-field="boolean">
+        <label {...stylex.props(f.inline)}>
+          <span {...stylex.props(f.label, f.inlineLabel)}>{words.label}</span>
+          <Switch
+            {...validation}
+            checked={value === true}
+            onCheckedChange={(checked) => onChange(checked)}
+          />
+        </label>
+        {hint}
+      </div>
     );
   }
 
@@ -536,17 +631,20 @@ function FieldControl(props: {
 
   if (descriptor.widget === "text") {
     return (
-      <label {...stylex.props(f.field)} data-studio-field="text">
-        {label}
-        <Textarea
-          {...validation}
-          xstyle={f.control}
-          value={text}
-          required={required}
-          rows={4}
-          onChange={(event) => onChange(event.currentTarget.value)}
-        />
-      </label>
+      <>
+        <label {...stylex.props(f.field)} data-studio-field="text">
+          {label}
+          <Textarea
+            {...validation}
+            xstyle={f.control}
+            value={text}
+            required={required}
+            rows={4}
+            onChange={(event) => onChange(event.currentTarget.value)}
+          />
+        </label>
+        {hint}
+      </>
     );
   }
 
@@ -615,42 +713,46 @@ function FieldControl(props: {
   }
 
   return (
-    <label {...stylex.props(f.field)} data-studio-field={descriptor.widget}>
-      {label}
-      <Input
-        {...validation}
-        xstyle={[
-          f.control,
-          (descriptor.widget === "datetime" || descriptor.widget === "date") &&
-            f.date,
-        ]}
-        type={
-          descriptor.widget === "number"
-            ? "number"
-            : descriptor.widget === "datetime"
-              ? "datetime-local"
-              : descriptor.widget === "date"
-                ? "date"
-                : "text"
-        }
-        value={
-          descriptor.widget === "datetime" ? datetimeLocalValue(text) : text
-        }
-        required={required}
-        onChange={(event) => {
-          const next = event.currentTarget.value;
-          // A cleared optional date is no date, not an empty string.
-          if (descriptor.widget === "date" && next === "") {
-            onChange(undefined);
-            return;
+    <>
+      <label {...stylex.props(f.field)} data-studio-field={descriptor.widget}>
+        {label}
+        <Input
+          {...validation}
+          xstyle={[
+            f.control,
+            (descriptor.widget === "datetime" ||
+              descriptor.widget === "date") &&
+              f.date,
+          ]}
+          type={
+            descriptor.widget === "number"
+              ? "number"
+              : descriptor.widget === "datetime"
+                ? "datetime-local"
+                : descriptor.widget === "date"
+                  ? "date"
+                  : "text"
           }
-          onChange(
-            descriptor.widget === "datetime" && next
-              ? new Date(next).toISOString()
-              : next,
-          );
-        }}
-      />
-    </label>
+          value={
+            descriptor.widget === "datetime" ? datetimeLocalValue(text) : text
+          }
+          required={required}
+          onChange={(event) => {
+            const next = event.currentTarget.value;
+            // A cleared optional date is no date, not an empty string.
+            if (descriptor.widget === "date" && next === "") {
+              onChange(undefined);
+              return;
+            }
+            onChange(
+              descriptor.widget === "datetime" && next
+                ? new Date(next).toISOString()
+                : next,
+            );
+          }}
+        />
+      </label>
+      {hint}
+    </>
   );
 }

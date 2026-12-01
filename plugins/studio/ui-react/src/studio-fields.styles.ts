@@ -250,9 +250,11 @@ export const fieldStyles: Record<FieldStyle, stylex.StyleXStyles> =
       overflowWrap: "anywhere",
     },
     tagAdd: { paddingLeft: 9 },
+    // As wide as its placeholder ("Add a topic", through its size), wider
+    // while typing.
     tagInput: {
-      width: { default: "8ch", ":focus": "12ch" },
-      minWidth: 0,
+      width: "auto",
+      minWidth: { default: "8ch", ":focus": "12ch" },
       paddingBlock: 0,
       paddingInline: 0,
       borderWidth: 0,
