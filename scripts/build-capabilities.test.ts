@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   renderCapabilitiesPage,
-  renderTeamMenu,
+  renderMenu,
   type DocLink,
 } from "./build-capabilities";
 import { fixtureCatalog, withEdit } from "./check-capabilities.fixtures";
@@ -71,8 +71,8 @@ describe("the public capabilities page", () => {
   });
 });
 
-describe("the team brain's menu", () => {
-  const menu = renderTeamMenu(notesReadme);
+describe("the full menu", () => {
+  const menu = renderMenu(notesReadme);
 
   test("keeps the note's title and says it is generated and overwritten", () => {
     expect(
@@ -118,7 +118,7 @@ describe("the team brain's menu", () => {
   });
 
   test("names the docs index as rizom.ai/docs", () => {
-    const withIndex = renderTeamMenu(
+    const withIndex = renderMenu(
       withEdit(
         "a01-edit-in-a-browser.md",
         "docs: [docs/studio]",
@@ -131,6 +131,6 @@ describe("the team brain's menu", () => {
   });
 
   test("leaves the notes out when the catalog has none", () => {
-    expect(renderTeamMenu(fixtureCatalog())).not.toContain("## Extra notes");
+    expect(renderMenu(fixtureCatalog())).not.toContain("## Extra notes");
   });
 });

@@ -259,7 +259,11 @@ jobs:
           git -C "$workdir/content" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           bun scripts/sync-docs-content.ts --out "$workdir/content"
-          git -C "$workdir/content" add -A doc guide
+          # The full capability menu, as a shared (non-public) note: the
+          # rizom.ai brain serves it to trusted peers, and the team brain keeps
+          # a shared copy. See docs/plans/capability-catalog.md.
+          bun scripts/build-capabilities.ts --menu "$workdir/content/capability-menu.md"
+          git -C "$workdir/content" add -A doc guide capability-menu.md
 
           if git -C "$workdir/content" diff --cached --quiet; then
             echo "Docs content is already up to date."
@@ -268,34 +272,4 @@ jobs:
             git -C "$workdir/content" push origin HEAD:main ||
               { git -C "$workdir/content" pull --rebase origin main &&
                 git -C "$workdir/content" push origin HEAD:main; }
-          fi
-
-      # The team brain's capability menu is generated from docs/capabilities/
-      # and overwritten on every release, so it is a read-only reference.
-      # See docs/plans/capability-catalog.md.
-      - name: Sync the team brain's capability menu
-        if: env.DOCS_CONTENT_SYNC_TOKEN != ''
-        env:
-          GH_TOKEN: ${{ secrets.DOCS_CONTENT_SYNC_TOKEN }}
-        run: |
-          set -euo pipefail
-          source_sha="$(git rev-parse HEAD)"
-          workdir="$(mktemp -d)"
-          trap 'rm -rf "$workdir"' EXIT
-
-          gh auth setup-git
-          gh repo clone rizom-ai/rizom-team-content "$workdir/team"
-          git -C "$workdir/team" config user.name "github-actions[bot]"
-          git -C "$workdir/team" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-          bun scripts/build-capabilities.ts --team-menu "$workdir/team/rizom capability menu.md"
-          git -C "$workdir/team" add "rizom capability menu.md"
-
-          if git -C "$workdir/team" diff --cached --quiet; then
-            echo "The team menu is already up to date."
-          else
-            git -C "$workdir/team" commit -m "capabilities: sync the menu from rizom-ai/brains@${source_sha:0:7}"
-            git -C "$workdir/team" push origin HEAD:main ||
-              { git -C "$workdir/team" pull --rebase origin main &&
-                git -C "$workdir/team" push origin HEAD:main; }
           fi

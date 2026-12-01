@@ -27,14 +27,15 @@ import { parseDocsManifest } from "./docs-manifest";
  * are read elsewhere, so none of them is edited by hand:
  *
  * - docs/capabilities.md, the public page, synced to rizom.ai/docs/capabilities;
- * - the team brain's menu note, written into its content repo on release.
+ * - the full menu, a shared note in rizom-content written on release: the
+ *   rizom.ai brain serves it to trusted peers, and the team brain keeps a
+ *   shared copy of it.
  *
  * `--check` fails when the committed public page differs from the catalog.
  * See docs/plans/capability-catalog.md.
  */
 
 export const PUBLIC_PAGE = "docs/capabilities.md";
-export const TEAM_MENU_FILE = "rizom capability menu.md";
 
 export interface DocLink {
   title: string;
@@ -224,9 +225,9 @@ export function renderCapabilitiesPage(
 }
 
 // ---------------------------------------------------------------------------
-// The team brain's menu
+// The full menu (capabilities, solutions, planned items, notes)
 
-export function renderTeamMenu(files: readonly CatalogFile[]): string {
+export function renderMenu(files: readonly CatalogFile[]): string {
   const catalog = readCatalog(files);
   const sourceCell = (capability: Capability): string => {
     if (capability.service) return serviceHost(capability.service);
@@ -420,7 +421,7 @@ async function formatMarkdown(root: string, markdown: string): Promise<string> {
 
 interface Args {
   check: boolean;
-  teamMenu?: string;
+  menu?: string;
 }
 
 function parseArgs(argv: string[]): Args {
@@ -431,10 +432,10 @@ function parseArgs(argv: string[]): Args {
       args.check = true;
       continue;
     }
-    if (arg === "--team-menu") {
+    if (arg === "--menu") {
       const value = argv[index + 1];
-      if (!value) throw new Error("Missing value for --team-menu");
-      args.teamMenu = value;
+      if (!value) throw new Error("Missing value for --menu");
+      args.menu = value;
       index++;
       continue;
     }
@@ -448,9 +449,9 @@ async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2));
   const files = readCatalogFiles(root);
 
-  if (args.teamMenu) {
-    writeFileSync(args.teamMenu, renderTeamMenu(files));
-    console.log(`Wrote the team menu to ${args.teamMenu}`);
+  if (args.menu) {
+    writeFileSync(args.menu, renderMenu(files));
+    console.log(`Wrote the capability menu to ${args.menu}`);
     return;
   }
 
