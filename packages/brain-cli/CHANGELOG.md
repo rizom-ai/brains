@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.851
+
+### Patch Changes
+
+- [#1184](https://github.com/rizom-ai/brains/pull/1184) [`1e4d938`](https://github.com/rizom-ai/brains/commit/1e4d938a8f98018b8575ffcb6f501f3f47be7f47) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A form no longer sets its own admission limits. How often a form may be opened or submitted is an operating setting of the package that serves it (its `intake` settings in `brain.yaml`), so a form holds only what it asks and says. A form file that still names `limits` is refused when saved, with the reason.
+
 ## 0.2.0-alpha.850
 
 ### Patch Changes

@@ -1,5 +1,13 @@
 # @brains/notifications
 
+## 0.2.0-alpha.851
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.851
+  - @brains/contracts@0.2.0-alpha.851
+
 ## 0.2.0-alpha.850
 
 ### Patch Changes
