@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.855
+
+### Patch Changes
+
+- [#1192](https://github.com/rizom-ai/brains/pull/1192) [`7c4f905`](https://github.com/rizom-ai/brains/commit/7c4f905fdba6fcc1906edde19caa73955b58d0b7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio edits fields that a type's file keeps in its body, not its header, and Site Info's translations are now edited in place. A stored form can name the body fields an editor should present beside the header. Studio reads their values from the stored file, and on save the type writes them back into its body, with the header and the rest of the file left as they were. A field left out of a save is removed, as a cleared header field is. Site Info presents its section blurbs and translations this way, so its editor gets the language switch: the copyright and call to action show their original over the translation, and saving changes only the translated line in `site-info.md`. A refused translation now says which language and text above the fields. In a language, a text with no original no longer leaves an empty place in the editor.
+
+- [#1190](https://github.com/rizom-ai/brains/pull/1190) [`ef185f7`](https://github.com/rizom-ai/brains/commit/ef185f762fe9786fe76f3555f151444c95c3c6e3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio edits a form's translations in place. A form's editor now has a language switch at the top: the original, each language the form is translated into, and Add language. In a language, the same fields show in the same places. Each text shows its original, muted, over a box for its translation, and what is not translated (ids, switches, numbers, scores, kinds) is hidden. The switch counts the texts not yet translated. What is typed is saved into the form's existing `translations` block, in the shape the site already reads: steps by position, questions by id, options by value, and dimensions and outcomes by id. A cleared text is removed, and so is a language left with none. The separate Translations section is gone for types that work this way. A type opts in by declaring, on its translations field, where each text's translation is kept. The site's own metadata declares its title, description, copyright and call to action the same way.
+
 ## 0.2.0-alpha.854
 
 ### Patch Changes
