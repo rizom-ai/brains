@@ -22,6 +22,8 @@ import {
   MCP_INTERACTION_ID,
   WEBDAV_INTERACTION_ID,
   directorySyncStatusContract,
+  entityStartersContract,
+  type EntityStarter,
 } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 import {
@@ -1158,6 +1160,7 @@ async function handleGetSchema(
       }
     }
   }
+  const starters = await entityStarters(context, entityType);
   return jsonResponse({
     ...(entityType === GROUPING_DEFINITIONS_TYPE && {
       groupingDefinitions: {
@@ -1171,6 +1174,28 @@ async function handleGetSchema(
     isSingleton: context.shapes.isSingleton(entityType),
     hasBody: raw || context.shapes.hasBody(entityType),
     fields,
+    ...(starters.length > 0 && { starters }),
+  });
+}
+
+/**
+ * What a new entry of a type can start from: the starters every installed
+ * package offers for it, the first under each id. A package that fails to
+ * answer offers none.
+ */
+async function entityStarters(
+  context: StudioContext,
+  entityType: string,
+): Promise<EntityStarter[]> {
+  const gathered = await context.messaging.gather(entityStartersContract, {
+    entityType,
+  });
+  if (gathered.status !== "answered") return [];
+  const seen = new Set<string>();
+  return gathered.answers.flat().filter((starter) => {
+    if (seen.has(starter.id)) return false;
+    seen.add(starter.id);
+    return true;
   });
 }
 

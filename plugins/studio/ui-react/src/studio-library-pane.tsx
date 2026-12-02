@@ -14,6 +14,7 @@ import {
   editorStyles,
 } from "./studio-editor.styles";
 import { StudioPageHead } from "./studio-page-head";
+import { StudioNewEntry } from "./studio-new-entry";
 import { StudioEntityImage } from "./studio-entity-image";
 import { useDensityPreference } from "./use-density-preference";
 import { STUDIO_THUMBNAIL_WIDTH } from "../../src/studio-thumbnail";
@@ -26,7 +27,6 @@ import {
   entityTitle,
   optionLabel,
   rowDateText,
-  sentenceLabel,
 } from "./ui-utils";
 import type { EntitySummary } from "./api";
 import { pickedLine, refineActionLabel } from "./refine";
@@ -151,14 +151,12 @@ export function StudioLibraryPane(
             </>
           ) : (
             (!systemDesign || canCreate) && (
-              <Button
-                type="button"
+              <StudioNewEntry
+                entryLabel={entryLabel}
+                starters={schema?.starters}
                 disabled={!canCreate || !schema}
-                data-studio-library-new=""
-                onClick={startCreate}
-              >
-                New {sentenceLabel(entryLabel)}
-              </Button>
+                onCreate={startCreate}
+              />
             )
           )
         }

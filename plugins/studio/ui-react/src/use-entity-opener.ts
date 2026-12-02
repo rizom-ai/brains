@@ -7,6 +7,8 @@ import { createEditorDocument } from "./editor-document";
 import {
   consumeStudioCreatePrefill,
   createPrefilledDraft,
+  createStarterDraft,
+  routeStarter,
   withoutStudioCreatePrefill,
 } from "./create-prefill";
 import type { FieldAssistState } from "./entity-fields";
@@ -161,7 +163,12 @@ export function useEntityOpener(input: EntityOpenerInput): EntityOpener {
                 window.location.href,
               ),
           );
-          const next = createPrefilledDraft(loadedSchema.fields, prefill);
+          const starter = prefill
+            ? undefined
+            : routeStarter(loadedSchema, routeSearch);
+          const next = starter
+            ? createStarterDraft(loadedSchema.fields, starter)
+            : createPrefilledDraft(loadedSchema.fields, prefill);
           dispatchEditor({
             type: "creationStarted",
             draft: next.draft,

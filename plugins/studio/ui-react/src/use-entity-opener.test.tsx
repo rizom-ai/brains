@@ -139,6 +139,76 @@ it("starts a new entry in the open folder only when its type nests", async () =>
   expect(await created(true)).toEqual(["a"]);
 });
 
+it("starts a new entry from the starter its route names, filed under the starter's title", async () => {
+  const formType: EntityTypeInfo = {
+    ...noteType,
+    entityType: "form",
+    hasBody: false,
+    hierarchy: { kind: "folder", nested: false },
+  };
+  const api = new StudioApi({
+    basePath: "/studio",
+    fetch: async (input): Promise<Response> => {
+      const url = new URL(String(input), "http://brain.test");
+      if (url.pathname.endsWith("/schema"))
+        return Response.json({
+          entityType: "form",
+          format: "frontmatter",
+          isSingleton: false,
+          hasBody: false,
+          fields: [
+            { name: "title", label: "Title", widget: "text", required: true },
+            { name: "target", label: "Target", widget: "text", required: true },
+            {
+              name: "visibility",
+              label: "Visibility",
+              widget: "select",
+              required: true,
+              default: "public",
+              options: ["public"],
+            },
+          ],
+          starters: [
+            {
+              id: "quiz",
+              label: "Quiz — scored questions with results",
+              description: "Two scored questions.",
+              fields: { title: "Quick quiz", target: "quiz-result" },
+            },
+          ],
+        });
+      return Response.json({}, { status: 404 });
+    },
+  });
+  const started = async (routeSearch: string): Promise<unknown> => {
+    const harness = createHarness(createTransport(), "/studio/entities/form");
+    await harness.render({
+      api,
+      createMode: true,
+      entityType: "form",
+      routeTarget: { kind: "collection", entityType: "form" },
+      routeSearch,
+      activeType: formType,
+    });
+    return harness.dispatches.reduce(
+      editorWorkflowReducer,
+      initialEditorWorkflowState,
+    );
+  };
+
+  expect(await started("?mode=create&starter=quiz")).toMatchObject({
+    mode: { kind: "create", segment: "quick-quiz", segmentFollowsTitle: true },
+    draft: { title: "Quick quiz", target: "quiz-result", visibility: "public" },
+    body: "",
+  });
+  // A starter nobody offers, or none, opens an empty editor as before.
+  for (const search of ["?mode=create&starter=gone", "?mode=create"])
+    expect(await started(search)).toMatchObject({
+      mode: { kind: "create", segment: "" },
+      draft: { visibility: "public" },
+    });
+});
+
 function createTransport(): Transport {
   const entityFetches: string[] = [];
   const holds = new Map<string, Deferred>();

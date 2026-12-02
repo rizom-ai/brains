@@ -103,7 +103,8 @@ export interface StudioAppViewProps {
     query: StudioWorkspaceQuery,
     canonicalUrlQuery?: StudioWorkspaceQuery,
   ) => void;
-  startCreate: () => void;
+  /** Open a new entry, filled from the starter named, if any. */
+  startCreate: (starter?: string) => void;
   /** Open a listed entry; a collection can list its contents' type too. */
   openEntity: (entityId: string, entityType: string) => void;
   runFieldAssist: (variant: FieldAssistVariant, field: string) => void;

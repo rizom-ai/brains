@@ -1,3 +1,4 @@
+import type { EntityStarter } from "@brains/contracts";
 import type { StudioMember } from "../../src/editor-contracts";
 import {
   studioPaletteSchema,
@@ -141,6 +142,8 @@ export interface TypeSchema {
   isSingleton: boolean;
   hasBody: boolean;
   fields: FieldDescriptor[];
+  /** What a new entry can start from, when an installed package offers it. */
+  starters?: EntityStarter[];
 }
 
 export interface EntitySummary {
