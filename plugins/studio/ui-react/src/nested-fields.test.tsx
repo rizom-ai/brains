@@ -135,6 +135,26 @@ test("clearing the last value of an optional group removes the group", async () 
   expect(changes.at(-1)).toBe("");
 });
 
+test("an absent optional group asks for nothing, so the entry saves without it", async () => {
+  // A form's report: absent unless written, its instructions needed once it is.
+  const report: FieldDescriptor = {
+    name: "report",
+    label: "Report",
+    widget: "object",
+    required: false,
+    fields: [{ name: "instructions", label: "Instructions", widget: "text" }],
+  };
+  await render(report, undefined);
+  const instructions = (): HTMLTextAreaElement | null =>
+    document.querySelector<HTMLTextAreaElement>(
+      '[aria-label="Report"] textarea',
+    );
+  expect(instructions()?.required).toBe(false);
+  expect(document.body.textContent).not.toContain("required");
+  await render(report, { instructions: "Warm." });
+  expect(instructions()?.required).toBe(true);
+});
+
 test("a list of groups adds, edits, moves and removes its items", async () => {
   let value: unknown = [{ title: "Identity" }, { title: "Audience" }];
   const changes = await render(steps, value);
