@@ -24,7 +24,12 @@ import { invalidateAfterUpload } from "./queries";
 import { useStudioApi } from "./studio-api-context";
 import { StudioImageDetails } from "./studio-image-details";
 import { useFieldIssueOrigin } from "./field-issue-source";
-import { GroupField, GroupListField, type RenderField } from "./nested-fields";
+import {
+  GroupField,
+  GroupListField,
+  stackedItemFields,
+  type RenderField,
+} from "./nested-fields";
 
 /** Host presentation only: never changes adapter body support or permissions. */
 /**
@@ -724,7 +729,7 @@ function FieldControl(props: {
           descriptor={descriptor}
           value={value}
           onChange={onChange}
-          renderField={renderField}
+          renderItemFields={stackedItemFields(descriptor.fields, renderField)}
           noun={listItemNoun(descriptor.label)}
         />
       );

@@ -6,6 +6,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type { FieldDescriptor } from "./api";
 import { Field } from "./entity-fields";
+import { StudioSystemFields } from "./studio-system-fields";
 
 let windowInstance: Window;
 let restoreGlobals: RestoreGlobals;
@@ -138,6 +139,10 @@ test("a list of groups adds, edits, moves and removes its items", async () => {
   const changes = await render(steps, value);
   expect(document.body.textContent).toContain("Identity");
   expect(document.body.textContent).toContain("Audience");
+  // Items start closed: an item opens from its title before its fields show.
+  expect(
+    document.querySelector('[aria-label="Steps"] input[type="text"]'),
+  ).toBeNull();
 
   await click(buttonNamed("Add a step"));
   expect(changes.at(-1)).toEqual([
@@ -155,6 +160,11 @@ test("a list of groups adds, edits, moves and removes its items", async () => {
   await click(buttonNamed("Remove Identity"));
   expect(changes.at(-1)).toEqual([{ title: "Audience" }]);
 
+  await click(
+    [...document.querySelectorAll("button[aria-expanded]")].find((button) =>
+      button.textContent.includes("Identity"),
+    ),
+  );
   const [first] = document.querySelectorAll(
     '[aria-label="Steps"] input[type="text"]',
   );
@@ -179,4 +189,49 @@ test("a group, a list, or a value of unknown shape stays read-only where it must
   );
   expect(document.querySelector("input, textarea")).toBeNull();
   expect(document.body.textContent).toContain("Who are you?");
+});
+
+test("in the full editor, a list's items open to their fields in its grid", async () => {
+  const changes: unknown[] = [];
+  await act(async () =>
+    root.render(
+      <StudioSystemFields
+        title="Form"
+        readOnly={false}
+        fields={[steps]}
+        draft={{ steps: [{ title: "Identity" }] }}
+        onChange={(_, value) => {
+          changes.push(value);
+        }}
+      />,
+    ),
+  );
+  expect(document.body.textContent).not.toContain("Read-only structured field");
+  await click(
+    [...document.querySelectorAll("button[aria-expanded]")].find((button) =>
+      button.textContent.includes("Identity"),
+    ),
+  );
+  const title = document.querySelector<HTMLInputElement>(
+    '[aria-label="Steps"] [data-studio-system-grid] input[type="text"]',
+  );
+  expect(title?.value).toBe("Identity");
+  await type(title, "Who you are");
+  expect(changes.at(-1)).toEqual([{ title: "Who you are" }]);
+  await click(buttonNamed("Add a step"));
+  expect(changes.at(-1)).toEqual([{ title: "Identity" }, {}]);
+});
+
+test("an item titled by a paragraph shows one short line of it", async () => {
+  await render(steps, [
+    {
+      intro:
+        "Your brand personality analysis is almost ready! Leave your email and we will send you the full analysis.\nSecond line.",
+    },
+  ]);
+  const toggle = document.querySelector("button[aria-expanded]");
+  expect(toggle?.textContent).toContain(
+    "Your brand personality analysis is almost ready! Leave your email and w…",
+  );
+  expect(toggle?.textContent).not.toContain("Second line");
 });

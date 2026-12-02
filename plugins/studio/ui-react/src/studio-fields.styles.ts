@@ -33,7 +33,8 @@ type FieldStyle =
   | "group"
   | "item"
   | "itemHead"
-  | "itemActions";
+  | "itemActions"
+  | "itemToggle";
 export const fieldStyles: Record<FieldStyle, stylex.StyleXStyles> =
   stylex.create({
     field: {
@@ -333,4 +334,17 @@ export const fieldStyles: Record<FieldStyle, stylex.StyleXStyles> =
       marginBottom: 4,
     },
     itemActions: { display: "inline-flex", gap: 2 },
+    // The item's title opens and closes it.
+    itemToggle: {
+      display: "inline-flex",
+      alignItems: "center",
+      gap: 6,
+      padding: 0,
+      borderWidth: 0,
+      background: "none",
+      color: "var(--console-text)",
+      font: "inherit",
+      cursor: "pointer",
+      textAlign: "left",
+    },
   });
