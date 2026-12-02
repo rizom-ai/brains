@@ -1,4 +1,5 @@
 import {
+  entityStartersContract,
   notificationsSendContract,
   type WebRouteRole,
 } from "@brains/contracts";
@@ -52,6 +53,7 @@ import { FormReceipts } from "./receipts";
 import { FormRecords, type FormEntityService } from "./records";
 import type { FormDraft } from "./render";
 import { FormStorageSlots, type FormStorageOptions } from "./storage-slots";
+import { formEntityStarters, type FormStarter } from "./starters";
 import type { FormInboxTarget, FormTarget } from "./target";
 
 /** A form a target package ships. */
@@ -74,6 +76,8 @@ export interface FormServiceOptions<E extends BaseEntity> {
   label: string;
   target: FormTarget<E>;
   forms: BuiltInForm[];
+  /** New forms for the target that Studio offers to start from. */
+  starters?: readonly FormStarter[] | undefined;
   overrides?: FormPolicyOverrides | undefined;
   /** What the package does with a form's record once it is stored, such as
    * queueing a job of its own; the queue holds ids, never submitted content. */
@@ -227,6 +231,7 @@ export class FormService<E extends BaseEntity = BaseEntity> {
       const refusal = target.refuse(definition);
       if (refusal) throw new Error(refusal);
     }
+    const starters = formEntityStarters(this.options.starters ?? [], target);
     this.runtime = runtime;
     this.entities = entities;
     this.pluginId = pluginId;
@@ -252,6 +257,11 @@ export class FormService<E extends BaseEntity = BaseEntity> {
           .flatMap((definition) => formSitePages(definition, pluginId)),
       { everyProcess: true },
     );
+    // The forms Studio offers to start a new one from, for the target.
+    if (starters.length > 0)
+      runtime.answer(entityStartersContract, ({ request }) =>
+        request.entityType === "form" ? starters : [],
+      );
     this.maintenanceStatus = runtime.classRuntimeState.scoped({
       namespace: `${pluginId}.maintenance`,
       schema: maintenanceStatusSchema,
