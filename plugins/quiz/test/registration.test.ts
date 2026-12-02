@@ -82,13 +82,13 @@ const channels = [
 /**
  * What the quiz package registers, pinned as its quiz-result entity plugin
  * class and its quiz service class (the forms engine's FormPlugin)
- * registered it, with its reports beside them: the routes content's quizzes
+ * registered it, with the reports its quizzes ask for: the routes content's quizzes
  * claim, the owner's alert job, the report job and its template, the daily
  * maintenance, the intake's health and the Quiz results Inbox source. It ships no form of its own, so it declares no page or
  * endpoint.
  */
 describe("the quiz package's registered surface", () => {
-  it("is the quiz-result and quiz-report entities and the quiz service, with no tools", async () => {
+  it("is the quiz-result entity and the quiz service, with no tools", async () => {
     const { plugins, capabilities } = await installed();
     expect(
       plugins.map(({ id, type, packageName, dependencies }) => [
@@ -99,7 +99,6 @@ describe("the quiz package's registered surface", () => {
       ]),
     ).toEqual([
       ["quiz-result", "entity", "@brains/quiz", []],
-      ["quiz-report", "entity", "@brains/quiz", []],
       [
         "quiz",
         "service",
@@ -110,7 +109,6 @@ describe("the quiz package's registered surface", () => {
           "site-builder",
           "studio",
           "unified-inbox",
-          "quiz-report",
         ],
       ],
     ]);
@@ -131,18 +129,6 @@ describe("the quiz package's registered surface", () => {
       projectionSourceRole: "excluded",
     });
     expect(registry.getPersistValidator("quiz-result")).toBeFunction();
-  });
-
-  it("registers the quiz-report type the same way", async () => {
-    const { shell } = await installed();
-    const registry = shell.getEntityRegistry();
-    expect(registry.getEntityTypeConfig("quiz-report")).toMatchObject({
-      embeddable: false,
-      fullTextSearchable: false,
-      projectionSource: false,
-      projectionSourceRole: "excluded",
-    });
-    expect(registry.getPersistValidator("quiz-report")).toBeFunction();
   });
 
   it("serves the routes content's quizzes claim, public and on the preview host", async () => {

@@ -94,6 +94,7 @@ type QuizResultFrontmatterSchema = z.ZodObject<
     results: z.ZodArray<ResultSchema>;
     scores: z.ZodOptional<z.ZodArray<ScoreSchema>>;
     answers: z.ZodArray<AnswerSchema>;
+    reportText: z.ZodOptional<z.ZodString>;
   },
   z.core.$strict
 >;
@@ -124,6 +125,8 @@ export const quizResultFrontmatterSchema: QuizResultFrontmatterSchema =
       .array(answerSchema)
       .max(200)
       .meta({ studioWidget: "provenance" }),
+    /** The report written from this result, as it was sent. */
+    reportText: z.string().optional().meta({ studioWidget: "provenance" }),
   });
 export type QuizResultFrontmatter = z.output<
   typeof quizResultFrontmatterSchema

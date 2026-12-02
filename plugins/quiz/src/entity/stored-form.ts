@@ -16,13 +16,40 @@ import { quizResultFrontmatterSchema } from "./schema";
  * its field a labeled line, and what was given under it: its text, or the
  * choices as a list. What every outcome scored is under "## Scores": a
  * dimension headed by its title, each outcome a line of its title and points.
+ * The report written from it, when its quiz asks for one, is last, under
+ * "## Report", its own headings two levels deeper so they never read as the
+ * result's sections.
  */
 
 const BODY_KEYS: ReadonlySet<string> = new Set([
   "results",
   "scores",
   "answers",
+  "reportText",
 ]);
+const HEADING = /^(#{1,6})(?=\s)/gmu;
+/** How much deeper the report's headings sit inside its section. */
+const REPORT_DEPTH = 2;
+
+/** The report as its section holds it: each heading two levels deeper, so
+ * none is a section of the result. */
+function formatReport(value: unknown): string {
+  return z
+    .string()
+    .parse(value)
+    .replace(HEADING, (hashes: string) =>
+      "#".repeat(Math.min(hashes.length + REPORT_DEPTH, 6)),
+    );
+}
+
+/** The report as written, its headings back at their own level. */
+function parseReport(text: string): string {
+  return text
+    .trim()
+    .replace(HEADING, (hashes: string) =>
+      "#".repeat(Math.max(hashes.length - REPORT_DEPTH, 1)),
+    );
+}
 const SCORE_LINE = /^- (.*): (\d+)$/u;
 const FIELD_LINE = /^- \*\*Field:\*\* (.+)$/u;
 const LIST_ITEM = /^- /u;
@@ -117,6 +144,7 @@ const bodySchema = quizResultFrontmatterSchema.pick({
   results: true,
   scores: true,
   answers: true,
+  reportText: true,
 });
 
 const bodyMappings: FieldMapping[] = [
@@ -152,6 +180,13 @@ const bodyMappings: FieldMapping[] = [
     formatter: formatAnswers,
     parser: parseAnswers,
   },
+  {
+    key: "reportText",
+    label: "Report",
+    type: "custom",
+    formatter: formatReport,
+    parser: parseReport,
+  },
 ];
 
 const bodyFormatter = new StructuredContentFormatter(bodySchema, {
@@ -166,6 +201,7 @@ export const quizResultNextHeaderSchema: z.ZodObject =
     results: true,
     scores: true,
     answers: true,
+    reportText: true,
   });
 
 /**

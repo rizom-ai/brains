@@ -61,7 +61,6 @@ const PENDING = new Set([
   "post",
   "project",
   "prompt",
-  "quiz-report",
   "quiz-result",
   "reference",
   "refined-note",

@@ -45,8 +45,6 @@ export interface FormPackageOptions<E extends BaseEntity> extends Omit<
   id: string;
   /** The target's declared type, which the package owns. */
   entity: EntityDefinition;
-  /** The package's other types, made from its target's records. */
-  entities?: EntityDefinition[] | undefined;
   /** Set up before the forms are served, on the service's own runtime. */
   extend?: ((runtime: ServiceRuntime) => FormPackageExtension<E>) | undefined;
 }
@@ -85,7 +83,7 @@ export function defineFormPackage<E extends BaseEntity>(
   const service = defineServicePlugin({
     id: options.id,
     config: formPluginConfigSchema,
-    entities: [options.entity, ...(options.entities ?? [])],
+    entities: [options.entity],
     setup: async (context): Promise<FormPackageState<E>> => {
       const runtime = serviceRuntime(context);
       const extension = options.extend?.(runtime) ?? {};

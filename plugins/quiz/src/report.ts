@@ -23,7 +23,6 @@ import { escapeHtml } from "@brains/utils/string-utils";
 import { z } from "@brains/utils/zod";
 import { markdownToHtml } from "@rizom/brain-ui/internal";
 import { quizResultAdapter } from "./entity/adapter";
-import { quizReportMetadata, quizReportSchema } from "./entity/report-schema";
 import {
   quizResultMetadataSchema,
   quizResultSchema,
@@ -48,11 +47,6 @@ const SEND_REPORT: FormInboxAction = {
 const reportJobSchema = z.strictObject({
   id: z.string().regex(/^[a-z][a-z0-9-]{0,63}:[a-f0-9]{64}$/),
 });
-
-/** A report is filed beside its result's name, under its quiz. */
-export function quizReportId(result: string): string {
-  return `${result}-report`;
-}
 
 interface ReportBody {
   body: string;
@@ -153,9 +147,9 @@ function reportData(
 /**
  * Reports, for the quizzes that ask for one. A result of such a quiz is
  * stored owing its report, and queues it; the job writes the report from the
- * result and the quiz's instructions as a `quiz-report` filed under its
- * quiz, emails it to a taker who left an address, and says on the result
- * where the report stands. Only an owed report is worked on, so a job that
+ * result and the quiz's instructions, keeps it on the result, emails it to
+ * a taker who left an address, and says on the result where the report
+ * stands. Only an owed report is worked on, so a job that
  * runs again writes and sends nothing twice. Maintenance queues again what
  * is still owed: a job that was never queued, or one that ran out of
  * attempts.
@@ -191,17 +185,14 @@ export function quizReports(
 
   /** The report's text: as already written, or written now. Nothing for a
    * quiz that no longer asks for one. */
+  /** The report's text: as already written on its result, or written now
+   * and kept there. Nothing for a quiz that no longer asks for one. */
   const written = async (
     id: string,
     taken: QuizResultFrontmatter,
     signal: AbortSignal,
   ): Promise<string | undefined> => {
-    const report = quizReportId(id);
-    const existing = await entities.getEntity(
-      { entityType: "quiz-report", id: report, visibilityScope: scope },
-      quizReportSchema,
-    );
-    if (existing) return existing.content;
+    if (taken.reportText !== undefined) return taken.reportText;
     const form = await quizOf(taken);
     if (!form?.report) return undefined;
     const generated = await runtime.ai.generate(
@@ -216,22 +207,7 @@ export function quizReports(
     );
     const body = generated.body.trim();
     if (body === "") throw new Error("Nothing was written");
-    await entities.createEntity({
-      entity: {
-        id: report,
-        entityType: "quiz-report",
-        visibility: "restricted",
-        content: body,
-        metadata: quizReportMetadata({
-          quiz: taken.quiz,
-          ...(taken.quizTitle && { quizTitle: taken.quizTitle }),
-          result: id,
-          ...(taken.language && { language: taken.language }),
-          writtenAt: new Date().toISOString(),
-        }),
-      },
-      options: { signal, conditionalWrite: { expectedRevision: null } },
-    });
+    await amend(id, { reportText: body }, signal);
     return body;
   };
 
@@ -266,33 +242,42 @@ export function quizReports(
     return result.data.status === "sent" ? "sent" : "failed";
   };
 
-  /** Say on the result where its report stands; retried on a concurrent
-   * edit, such as its alert settling or the owner marking it done. */
-  const settle = async (
+  /** Write onto the result where its report stands, or its text; retried
+   * on a concurrent edit, such as its alert settling or the owner marking
+   * it done. */
+  async function amend(
     id: string,
-    state: QuizReportState,
+    patch: { report?: QuizReportState; reportText?: string },
     signal: AbortSignal = new AbortController().signal,
     attempts = 4,
-  ): Promise<void> => {
+  ): Promise<void> {
     if (attempts === 0) throw new Error("Quiz result unavailable");
     signal.throwIfAborted();
     const result = await resultOf(id);
     if (!result) return;
     const taken = quizResultAdapter.parseContent(result.content).frontmatter;
-    if (taken.report === state) return;
+    const next = { ...taken, ...patch };
+    if (next.report === taken.report && next.reportText === taken.reportText)
+      return;
     const updated = await entities.updateEntity({
       entity: {
         ...result,
-        content: quizResultAdapter.createContent({ ...taken, report: state }),
+        content: quizResultAdapter.createContent(next),
         metadata: quizResultMetadataSchema.parse({
           ...result.metadata,
-          report: state,
+          ...(next.report && { report: next.report }),
         }),
       },
       options: { expectedContentHash: result.contentHash, signal },
     });
-    if (updated.skipped) await settle(id, state, signal, attempts - 1);
-  };
+    if (updated.skipped) await amend(id, patch, signal, attempts - 1);
+  }
+
+  const settle = (
+    id: string,
+    state: QuizReportState,
+    signal?: AbortSignal,
+  ): Promise<void> => amend(id, { report: state }, signal);
 
   const report = async (
     id: string,
