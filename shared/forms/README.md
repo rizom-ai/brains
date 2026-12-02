@@ -18,9 +18,22 @@ owns that type. The engine stores nothing itself. `@brains/contact` and
   `choice` (radio buttons) and `choices` (checkboxes, at most `max`), whose
   options each have a `value` and a `label`; `token` and `website` are reserved;
 - optional `scoring`: dimensions, each with its outcomes (`title`, `body`); an
-  option counts towards an outcome in a dimension with a `weight` (default 1),
-  and each dimension's highest-scoring outcome is its result (a tie goes to the
-  outcome listed first);
+  option counts towards an outcome in a dimension with a `weight` (default 1,
+  fractions allowed), and each dimension's highest-scoring outcome is its
+  result. A tie goes to the outcome its `tieBreaker` question counted most
+  towards, then to the one listed first. A dimension may name a second outcome
+  beside its result (`secondaryRatio`: when it scores at least that ratio of
+  the top), need a clear result (`minShare`: the top's least share of the
+  dimension's points), and fall back to a `default` when nothing scored.
+  `tables` hold a number for each pair of outcomes, and `readings` are taken
+  from the results: a `similarity` of two dimensions with the same outcomes
+  (the cosine of their shares, 0–100, with an `unclear` band when either has
+  no clear result), a `lookup` of two results in a table (its value, and the
+  line written for that pair), and a `profile` of dimensions on axes (each
+  outcome's values weighed by its share). Similarities and lookups may name
+  `bands`: the first, as listed, whose `min` the value reaches. Rounding
+  follows Python's `round`, so a method checked against a Python reference
+  reads the same;
 - optional `report`: the owner's `instructions` (long text in Studio) for a report written from each
   submission, for a target that writes them (`quiz-result`); a target that
   writes none refuses the form;

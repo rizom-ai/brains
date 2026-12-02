@@ -86,6 +86,7 @@ describe("a quiz result", () => {
       notify: true,
       results: [{ dimension: "identity", outcome: "seeking" }],
       scores: [{ dimension: "identity", outcome: "seeking", points: 2 }],
+      readings: [],
       language: "zh-TW",
     });
     const { frontmatter } = quizResultAdapter.parseContent(record.content);
@@ -149,6 +150,150 @@ describe("a quiz result", () => {
     });
   });
 
+  it("keeps a result's second outcome and each reading, in the words the taker saw", () => {
+    const method = formDefinitionSchema.parse({
+      ...quiz,
+      scoring: {
+        dimensions: [
+          {
+            id: "identity",
+            title: "Identity",
+            secondaryRatio: 0.5,
+            outcomes: [
+              { id: "seeking", title: "Seeking" },
+              { id: "play", title: "Play" },
+            ],
+          },
+        ],
+        tables: [
+          {
+            id: "loop",
+            title: "Loop",
+            cells: {
+              seeking: { seeking: 0, play: 1 },
+              play: { seeking: 1, play: 0 },
+            },
+          },
+        ],
+        readings: [
+          {
+            kind: "lookup",
+            id: "pairing",
+            title: "Pairing",
+            rows: "identity",
+            columns: "identity",
+            table: "loop",
+            bands: [
+              { id: "good", title: "Good", min: 1 },
+              { id: "best", title: "Best", min: 0 },
+            ],
+            lines: { seeking: { seeking: "Explore together." } },
+          },
+          {
+            kind: "profile",
+            id: "capabilities",
+            title: "Capabilities",
+            of: ["identity"],
+            axes: [{ id: "attention", title: "Attention" }],
+            values: {
+              seeking: { attention: 4 },
+              play: { attention: 1 },
+            },
+          },
+        ],
+      },
+      translations: {
+        "zh-TW": {
+          dimensions: {
+            identity: {
+              title: "認同",
+              outcomes: { seeking: { title: "探索" }, play: { title: "玩樂" } },
+            },
+          },
+          readings: {
+            pairing: {
+              title: "配對",
+              bands: { best: "最合拍" },
+              lines: { seeking: { seeking: "一起探索。" } },
+            },
+            capabilities: { axes: { attention: "注意力" } },
+          },
+        },
+      },
+    });
+    const record = quizResultTarget.record({
+      form: localizeForm(method, "zh-TW"),
+      answers: { q1: "a", q2: ["a", "b"], story: "", name: "", email: "" },
+      receivedAt,
+      notify: false,
+      results: [
+        { dimension: "identity", outcome: "seeking", secondary: "play" },
+      ],
+      scores: [
+        { dimension: "identity", outcome: "seeking", points: 2 },
+        { dimension: "identity", outcome: "play", points: 1.5 },
+      ],
+      readings: [
+        {
+          kind: "lookup",
+          reading: "pairing",
+          row: "seeking",
+          column: "seeking",
+          value: 0,
+          band: "best",
+          line: "一起探索。",
+        },
+        {
+          kind: "profile",
+          reading: "capabilities",
+          dimension: "identity",
+          axes: { attention: 2.71 },
+        },
+      ],
+      language: "zh-TW",
+    });
+    const { frontmatter } = quizResultAdapter.parseContent(record.content);
+    expect(frontmatter.results).toEqual([
+      {
+        dimension: "identity",
+        title: "認同",
+        outcome: "seeking",
+        outcomeTitle: "探索",
+        secondary: "play",
+        secondaryTitle: "玩樂",
+      },
+    ]);
+    expect(frontmatter.scores).toEqual([
+      {
+        title: "認同",
+        outcomes: [
+          { title: "探索", points: 2 },
+          { title: "玩樂", points: 1.5 },
+        ],
+      },
+    ]);
+    expect(frontmatter.readings).toEqual([
+      {
+        reading: "pairing",
+        title: "配對",
+        value: 0,
+        band: "best",
+        bandTitle: "最合拍",
+        line: "一起探索。",
+      },
+      {
+        reading: "capabilities",
+        title: "Capabilities",
+        of: "認同",
+        axes: [{ title: "注意力", value: 2.71 }],
+      },
+    ]);
+    // The owner reads them in the Inbox under the result.
+    expect(quizResultTarget.inbox.detail(entity(record))).toContain(
+      "認同: 探索 (and 玩樂)\n配對: 最合拍, 0. 一起探索。\nCapabilities, 認同: 注意力 2.71",
+    );
+  });
+
   it("holds no contact details the taker left out, and says when it sends no alert", () => {
     const record = quizResultTarget.record({
       form: quiz,
@@ -157,6 +302,7 @@ describe("a quiz result", () => {
       notify: false,
       results: [{ dimension: "identity", outcome: "play" }],
       scores: [],
+      readings: [],
     });
     const { frontmatter } = quizResultAdapter.parseContent(record.content);
     expect(frontmatter).not.toHaveProperty("email");
@@ -180,6 +326,7 @@ describe("a quiz result", () => {
         notify: false,
         results: [],
         scores: [],
+        readings: [],
       }),
     ).toBe(true);
     expect(
@@ -190,6 +337,7 @@ describe("a quiz result", () => {
         notify: false,
         results: [],
         scores: [],
+        readings: [],
       }),
     ).toBe(false);
   });
