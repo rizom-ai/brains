@@ -464,7 +464,9 @@
         "SiteContentStringFieldDefinition",
         "siteDefinitionSchema",
         "SiteDefinitionOverrides",
-        "NavigationSlots"
+        "NavigationSlots",
+        "SiteLayoutSlots",
+        "SiteSlotEntry"
       ],
       "internal/removable": [
         "RizomBrandSuffix",
