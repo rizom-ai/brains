@@ -237,10 +237,8 @@ describe("the Foundation's pages in rizom.ai's chrome", () => {
     for (const path of FOUNDATION_PAGES) {
       const html = page(path);
       expect(html).toContain('<div data-room="foundation" class="relative">');
-      expect(html).toMatch(
-        /href="https:\/\/rizom\.ai"[^>]*aria-current="true"/,
-      );
       expect(html).toContain('aria-label="rizom.ai"');
+      expect(html).not.toContain('aria-label="Rizom sites"');
     }
     expect(page("/")).toContain('<div data-room="brain" class="relative">');
   });
@@ -265,7 +263,7 @@ describe("the Foundation's pages in rizom.ai's chrome", () => {
     }
   });
 
-  test("the Foundation's pages carry its own links in the bar; the platform's carry the platform's", () => {
+  test("every page carries the same bar: the site is the Foundation's, the platform's pages and its own alike", () => {
     const barLinks = (path: string): string[] => {
       const html = page(path);
       const bar = html.slice(
@@ -277,20 +275,15 @@ describe("the Foundation's pages in rizom.ai's chrome", () => {
         (m) => `${m[2]} ${m[1]}`,
       );
     };
-    for (const path of FOUNDATION_PAGES) {
-      expect(barLinks(path).slice(0, 4)).toEqual([
-        "Foundation /foundation",
-        "Common Sense /common-sense",
+    for (const path of ["/", "/docs", "/ask", ...FOUNDATION_PAGES]) {
+      expect(barLinks(path).slice(0, 5)).toEqual([
+        "Docs /docs",
+        "Ask /ask",
         "Writing /writing",
         "Events /events",
+        "Foundation /foundation",
       ]);
     }
-    expect(barLinks("/").slice(0, 4)).toEqual([
-      "Docs /docs",
-      "Ask /ask",
-      "Foundation /foundation",
-      "GitHub ↗ https://github.com/rizom-ai/brains",
-    ]);
   });
 
   test("only the Foundation's home is told beside its drawing, of six stages", () => {

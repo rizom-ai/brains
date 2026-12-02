@@ -10,9 +10,9 @@ import { StoryPage, type StoryFigure } from "./story/story-page";
  * footer. A story page renders its sections as chapters beside its drawing,
  * with the reading thread down the left edge (see ./story).
  *
- * One of the two sites (rizom.ai, with the Foundation's pages, and
- * rizom.work) also names both above its bar and carries its domain in the
- * wordmark.
+ * One of the two sites (rizom.ai, the Foundation's, and rizom.work) carries
+ * its domain in the wordmark. rizom.work also names both above its bar;
+ * rizom.ai, the Foundation's own site, does not point to the company.
  */
 
 export type Room = "brain" | "work" | "foundation";
@@ -37,8 +37,10 @@ export interface SiteFooterColumn {
 }
 
 export interface SiteLayoutOptions {
-  /** One of the three sites: adds the strip above the bar and the domain in the wordmark. */
+  /** One of the two sites: its domain in the wordmark, and the strip above the bar unless `strip` is false. */
   site?: RizomSite;
+  /** Whether the strip naming both sites sits above the bar (default: true for a site). */
+  strip?: boolean;
   /** The light the page wears (data-room): fixed, or by path. */
   room: Room | ((path: string) => Room);
   /** The bar's links: the same on every page, or by path. */
@@ -169,9 +171,17 @@ const COLUMNS: {
   },
 ];
 
-/** The footer of one of the two sites: its own links on this site and the other's on theirs. */
+/**
+ * The footer of one of the two sites: its own links on this site and the
+ * other's on theirs. rizom.ai is the Foundation's own site and sends no one
+ * to the company, so its footer leaves out rizom.work's column.
+ */
 export function rizomFooter(current: RizomSite): SiteFooterColumn[] {
-  return COLUMNS.map(({ heading, site, links }) => ({
+  const columns =
+    current === "ai"
+      ? COLUMNS.filter((column) => column.site === "ai")
+      : COLUMNS;
+  return columns.map(({ heading, site, links }) => ({
     heading,
     links: links.map((link) => ({
       label: link.label,
@@ -330,8 +340,15 @@ function SiteFooter({
   /** Anything that belongs under the brand: the signup, where it sits here. */
   children?: ReactNode;
 }): JSX.Element {
+  // The brand and one track per column, at full width.
+  const tracks =
+    options.footerColumns.length === 2
+      ? "lg:grid-cols-[1.3fr_1fr_1fr]"
+      : "lg:grid-cols-[1.3fr_1fr_1fr_1fr]";
   return (
-    <footer className="site-footer footer-grid relative z-[1] grid gap-10 border-t border-theme px-4 pt-11 pb-[38px] sm:grid-cols-2 sm:px-6 md:px-10 lg:grid-cols-[1.3fr_1fr_1fr_1fr] xl:px-20">
+    <footer
+      className={`site-footer footer-grid relative z-[1] grid gap-10 border-t border-theme px-4 pt-11 pb-[38px] sm:grid-cols-2 sm:px-6 md:px-10 ${tracks} xl:px-20`}
+    >
       <div className="footer-brand">
         <Wordmark site={options.site} className="text-[30px]" />
         <p className="mt-2.5 max-w-[26ch] font-body text-[13.5px] text-theme-light">
@@ -388,7 +405,9 @@ function SiteChrome({
   return (
     <RizomFrame>
       <div data-room={room} className="relative">
-        {options.site && <Strip site={options.site} />}
+        {options.site && options.strip !== false && (
+          <Strip site={options.site} />
+        )}
         <Bar path={path} options={options} />
         <main>
           {figure !== undefined ? (

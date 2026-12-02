@@ -31,15 +31,22 @@ function bar(html: string): string {
 }
 
 describe("the one bar", () => {
-  test("carries the docs, the Ask room and the code, one call to action and the theme toggle", () => {
+  test("carries the docs, the Ask room, the writing, the events and the Foundation, one call to action and the theme toggle", () => {
     const html = bar(renderChrome("/"));
-    for (const href of [
-      "/docs",
-      "/ask",
-      "https://github.com/rizom-ai/brains",
-    ]) {
-      expect(html).toContain(`href="${href}"`);
-    }
+    const nav = html.slice(html.indexOf('aria-label="Site"'));
+    expect(
+      [...nav.matchAll(/<a href="([^"]+)"[^>]*>([^<]+)<\/a>/g)]
+        .map((m) => `${m[2]} ${m[1]}`)
+        .slice(0, 5),
+    ).toEqual([
+      "Docs /docs",
+      "Ask /ask",
+      "Writing /writing",
+      "Events /events",
+      "Foundation /foundation",
+    ]);
+    // The code is in the footer, not the bar.
+    expect(html).not.toContain("github.com");
     expect(html).toMatch(/<a href="\/#quickstart"[^>]*>Get started<\/a>/);
     expect(html).not.toContain('href="/brain');
     expect(html).not.toContain("Book an audit");
@@ -55,15 +62,9 @@ describe("the one bar", () => {
     expect(bar(renderChrome("/"))).not.toContain('aria-current="page"');
   });
 
-  test("sits under the strip of the two sites, rizom.ai current", () => {
+  test("has no strip above it: rizom.ai is the Foundation's own site", () => {
     const html = renderChrome("/");
-    const strip = html.slice(
-      html.indexOf('aria-label="Rizom sites"'),
-      html.indexOf("<header"),
-    );
-    expect(strip).toMatch(/href="https:\/\/rizom\.ai"[^>]*aria-current="true"/);
-    expect(strip).toContain('href="https://rizom.work"');
-    expect(strip).not.toContain("rizom.foundation");
+    expect(html).not.toContain('aria-label="Rizom sites"');
     expect(html).not.toContain('href="/network"');
   });
 
@@ -102,15 +103,19 @@ describe("the story shell", () => {
     expect(html).not.toContain('class="rail"');
   });
 
-  test("the footer has rizom.ai's columns, the platform's and the Foundation's, and rizom.work's", () => {
+  test("the footer has rizom.ai's two columns, the platform's and the Foundation's", () => {
     const html = renderChrome("/");
     const footer = html.slice(html.indexOf("<footer"));
-    for (const heading of ["rizom.ai", "Rizom Foundation", "rizom.work"]) {
+    for (const heading of ["rizom.ai", "Rizom Foundation"]) {
       expect(footer).toContain(`>${heading}</div>`);
     }
+    expect(footer).not.toContain(">rizom.work</div>");
     expect(footer).not.toContain("rizom.foundation");
     expect(footer).toMatch(/<a href="\/"[^>]*>The Brain<\/a>/);
     expect(footer).toMatch(/<a href="\/docs"[^>]*>Documentation<\/a>/);
+    expect(footer).toMatch(
+      /<a href="https:\/\/github\.com\/rizom-ai"[^>]*>GitHub ↗<\/a>/,
+    );
     expect(footer).not.toContain("docs.rizom.ai");
   });
 
@@ -135,16 +140,6 @@ describe("the story shell", () => {
     );
     expect(footer).not.toContain("quiz");
   });
-
-  test("the footer's way to talk to the practice opens rizom.work's contact form", () => {
-    const footer = renderChrome("/").slice(
-      renderChrome("/").indexOf("<footer"),
-    );
-    expect(footer).toMatch(
-      /<a href="https:\/\/rizom\.work\/contact"[^>]*>Talk to us<\/a>/,
-    );
-    expect(footer).not.toContain("#contact");
-  });
 });
 
 // The Foundation speaks on rizom.ai: its pages are here, in its own light.
@@ -167,15 +162,14 @@ describe("the Foundation, on rizom.ai", () => {
   });
 });
 
-// Rizom Work speaks on its own site; rizom.ai sends its readers there.
-describe("Rizom Work, on rizom.work", () => {
-  test("the bar and the footer link rizom.work, not a room here", () => {
-    const html = renderChrome("/");
-    expect(html).not.toMatch(/href="\/work/);
-    const footer = html.slice(html.indexOf("<footer"));
-    expect(footer).toContain('href="https://rizom.work/#hubs"');
-    expect(footer).toContain('href="https://rizom.work/#teams"');
-    expect(footer).not.toContain("The Knowledge Audit");
+// rizom.ai is the Foundation's site: it sends no one to the company.
+describe("Rizom Work, not on rizom.ai", () => {
+  test("no page's chrome links rizom.work, or a room for it here", () => {
+    for (const path of ["/", "/docs", "/writing", "/foundation", "/support"]) {
+      const html = renderChrome(path);
+      expect(html).not.toContain("rizom.work");
+      expect(html).not.toMatch(/href="\/work/);
+    }
   });
 
   test("rizom.ai has no Work page told beside a drawing", () => {
