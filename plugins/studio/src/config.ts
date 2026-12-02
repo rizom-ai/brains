@@ -52,6 +52,8 @@ export interface StudioFieldWidget {
   discriminator?: string;
   /** Each kind, the value its key takes, and that kind's own fields. */
   variants?: StudioFieldVariant[];
+  /** For a map whose keys are a fixed set: those keys, in order. */
+  keys?: string[];
   /** Holds a credential: kept out of drafts saved in the browser. */
   secret?: true;
   /** The column of a Library row this field fills. */
@@ -299,7 +301,16 @@ export function zodFieldToStudioWidget(
         ? { ...base, widget: "variant", ...kinds }
         : { ...base, widget: "object" };
     }
-    case "record":
+    case "record": {
+      // A map: each key with its value, edited as that value's own kind.
+      // Values of no shape Studio edits keep the map read-only.
+      if (!(inner instanceof z.ZodRecord)) return { ...base, widget: "object" };
+      const value = zodFieldToStudioWidget("value", inner.def.valueType);
+      if (value.widget === "object" && !value.fields)
+        return { ...base, widget: "object" };
+      const keys = readEnumValues(inner.def.keyType);
+      return { ...base, widget: "map", field: value, ...(keys && { keys }) };
+    }
     case "unknown":
     case "any":
       return { ...base, widget: "object" };

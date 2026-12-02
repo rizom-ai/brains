@@ -27,6 +27,8 @@ import { useFieldIssueOrigin } from "./field-issue-source";
 import {
   GroupField,
   GroupListField,
+  MapField,
+  mapValueRenderer,
   newVariantItem,
   stackedFields,
   stackedItemFields,
@@ -717,6 +719,16 @@ function FieldControl(props: {
       onChange={nestedChange}
     />
   );
+  if (!props.readOnly && descriptor.widget === "map") {
+    return (
+      <MapField
+        descriptor={descriptor}
+        value={value}
+        onChange={onChange}
+        renderValue={mapValueRenderer(renderField, stackedFields(renderField))}
+      />
+    );
+  }
   if (!props.readOnly && descriptor.widget === "variant") {
     const current = isRecord(value) ? value : {};
     return (

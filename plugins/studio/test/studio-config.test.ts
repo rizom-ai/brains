@@ -7,14 +7,47 @@ import {
   zodFieldToStudioWidget,
 } from "../src/config";
 
-describe("values Studio cannot edit as text", () => {
-  it("become read-only structure instead of a blank text box", () => {
+describe("a map of values by key", () => {
+  it("is each key with its value, edited as that value's own kind", () => {
     expect(
       zodFieldToStudioWidget(
         "sections",
         z.record(z.string(), z.object({ blurb: z.string() })),
       ),
-    ).toMatchObject({ widget: "object" });
+    ).toEqual({
+      name: "sections",
+      label: "Sections",
+      widget: "map",
+      field: {
+        name: "value",
+        label: "Value",
+        widget: "object",
+        fields: [{ name: "blurb", label: "Blurb", widget: "string" }],
+      },
+    });
+    expect(
+      zodFieldToStudioWidget("options", z.record(z.string(), z.string())),
+    ).toMatchObject({ widget: "map", field: { widget: "string" } });
+  });
+
+  it("names its keys when they are a fixed set", () => {
+    expect(
+      zodFieldToStudioWidget(
+        "outcomes",
+        z.record(z.enum(["seeking", "play"]), z.string()),
+      ),
+    ).toMatchObject({ widget: "map", keys: ["seeking", "play"] });
+  });
+
+  it("stays read-only when its values are of no shape Studio edits", () => {
+    expect(
+      zodFieldToStudioWidget("payload", z.record(z.string(), z.unknown())),
+    ).toEqual({ name: "payload", label: "Payload", widget: "object" });
+  });
+});
+
+describe("values Studio cannot edit as text", () => {
+  it("become read-only structure instead of a blank text box", () => {
     expect(zodFieldToStudioWidget("payload", z.unknown())).toMatchObject({
       widget: "object",
     });

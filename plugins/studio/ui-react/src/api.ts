@@ -119,6 +119,8 @@ export interface FieldDescriptor {
     label: string;
     fields: FieldDescriptor[];
   }>;
+  /** For a map whose keys are a fixed set: those keys, in order. */
+  keys?: string[];
   /** Holds a credential: kept out of drafts saved in the browser. */
   secret?: true;
   /** The column of a Library row this field fills. */
