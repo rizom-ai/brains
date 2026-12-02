@@ -372,11 +372,22 @@ export function mapValueRenderer(
         (next) => onChange(Object.keys(next).length === 0 ? "" : next),
       );
     return renderField(
-      { ...descriptor, name: key, label: key, required: true },
+      // Cleared, the key goes: nothing here is required.
+      { ...descriptor, name: key, label: key, required: false },
       value,
       onChange,
     );
   };
+}
+
+/** Whether a value has fields of its own, and so opens and closes. */
+function opens(descriptor: FieldDescriptor): boolean {
+  return (
+    (descriptor.widget === "object" && Boolean(descriptor.fields?.length)) ||
+    descriptor.widget === "map" ||
+    descriptor.widget === "variant" ||
+    descriptor.widget === "list"
+  );
 }
 
 /**
@@ -437,7 +448,30 @@ export function MapField(props: {
         <span {...stylex.props(f.label)}>{props.descriptor.label}</span>
       )}
       {keys.map((key) => {
-        const expanded = open.has(key);
+        // A plain value is edited on its key's row; only a value with
+        // fields of its own opens and closes.
+        if (valueField && !opens(valueField))
+          return (
+            <section key={key} aria-label={key} {...stylex.props(f.mapRow)}>
+              <div {...stylex.props(f.mapValue)}>
+                {props.renderValue(valueField, key, current[key], (raw) =>
+                  set(key, raw),
+                )}
+              </div>
+              {!fixed && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={`Remove ${key}`}
+                  onClick={() => remove(key)}
+                >
+                  ×
+                </Button>
+              )}
+            </section>
+          );
+        const expanded = open.has(key) || added.includes(key);
         return (
           <section key={key} aria-label={key} {...stylex.props(f.item)}>
             <div {...stylex.props(f.itemHead)}>

@@ -424,9 +424,10 @@ function toggleNamed(text: string): Element | undefined {
   );
 }
 
-test("a map of text shows each key with its value, edited in place", async () => {
+test("a map of text shows each key with its value on its row, edited in place", async () => {
   const changes = await render(optionLabels, { a: "探索", b: "玩耍" });
-  await click(toggleNamed("a"));
+  // Nothing to open: a plain value is on its key's row.
+  expect(document.querySelector("button[aria-expanded]")).toBeNull();
   const input = document.querySelector<HTMLInputElement>(
     '[aria-label="Options"] section input[type="text"]',
   );
@@ -475,8 +476,16 @@ test("a map of groups opens each key to its group, maps inside it too", async ()
 
 test("a map with a fixed set of keys shows every key, set or not", async () => {
   await render({ ...optionLabels, keys: ["seeking", "play"] }, { play: "Joy" });
-  expect(toggleNamed("seeking")).toBeDefined();
-  expect(toggleNamed("play")).toBeDefined();
+  expect(
+    document.querySelector(
+      '[aria-label="Options"] section[aria-label="seeking"]',
+    ),
+  ).not.toBeNull();
+  expect(
+    document.querySelector<HTMLInputElement>(
+      '[aria-label="Options"] section[aria-label="play"] input',
+    )?.value,
+  ).toBe("Joy");
   expect(
     document.querySelector('[aria-label="Options"] input[data-studio-map-key]'),
   ).toBeNull();

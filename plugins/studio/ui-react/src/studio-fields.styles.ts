@@ -34,7 +34,9 @@ type FieldStyle =
   | "item"
   | "itemHead"
   | "itemActions"
-  | "itemToggle";
+  | "itemToggle"
+  | "mapRow"
+  | "mapValue";
 export const fieldStyles: Record<FieldStyle, stylex.StyleXStyles> =
   stylex.create({
     field: {
@@ -347,4 +349,7 @@ export const fieldStyles: Record<FieldStyle, stylex.StyleXStyles> =
       cursor: "pointer",
       textAlign: "left",
     },
+    // A map's plain value, edited on its key's row.
+    mapRow: { display: "flex", alignItems: "flex-end", gap: 6 },
+    mapValue: { flexGrow: 1, minWidth: 0 },
   });
