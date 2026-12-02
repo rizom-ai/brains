@@ -213,7 +213,7 @@ add:
   - quiz
 ```
 
-- A quiz is a form with `choice` or `choices` questions and optional `scoring`: dimensions with outcomes, where each option counts toward an outcome. Each dimension's highest-scoring outcome is its result, shown on the thanks page.
+- A quiz is a form with `choice` or `choices` questions and optional `scoring`: dimensions with outcomes, where each option counts toward an outcome. Each dimension's highest-scoring outcome is its result, shown on the thanks page. A quiz can also take readings from its results: how alike two parts scored, a line looked up for a pair of results (such as a brand type with an audience type), or a profile on a set of axes. Results and readings are worked out by the brain, never by the AI.
 - Each quiz taken is a restricted `quiz-result` entry, filed under its quiz, with the questions and answers as the taker saw them and the results as shown. Later edits to the quiz do not change it.
 - A quiz with a `report` block has a report written from each result, by the block's `instructions`: your own method for the report, in your own words. Each report is kept on its result, and is emailed to a taker who left an address, without your reading it first; their reply reaches the address on your profile. A result taken before the quiz had a report offers **Send report** in the Inbox. Such a quiz sends each result's answers, never the taker's name or email, to the brain's AI provider.
 - A quiz may ask for `name` and `email`. A result whose taker left an email is a to-do in the Studio Inbox under **Quiz results**; every result is listed in Studio, by quiz.
@@ -249,7 +249,7 @@ Tell us what you have in mind.
 
 - A form without a `path` is served at `/forms/<id>`; its thanks page is `<path>/thanks`.
 - Field kinds are `text`, `email`, `longText`, `choice` (radio buttons) and `choices` (checkboxes, with an optional `max`).
-- `notify` controls whether a submission emails the owner; `limits` sets this form's own admission limits over the add-on's.
+- `notify` controls whether a submission emails the owner. Admission limits belong to the add-on that serves the form (its `intake` settings in `brain.yaml`), not to the form.
 - `translations` serves the form in other languages at `/<lang>/<path>`. Copy may name the site's owner as `{owner}`.
 - A form added or changed in Studio is served without a restart, and its pages are built with the site.
 

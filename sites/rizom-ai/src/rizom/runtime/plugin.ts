@@ -2,6 +2,7 @@ import { listCanonicalAtprotoLexicons } from "@brains/atproto-contracts";
 import bootScript from "./boot/boot.boot.js" with { type: "text" };
 import storyStyles from "../../story.css" with { type: "text" };
 import writingStyles from "../../writing.css" with { type: "text" };
+import signupStyles from "../../signup.css" with { type: "text" };
 import favicon from "../../favicon.svg" with { type: "text" };
 import type { Organism } from "../../story/organism";
 import { storyRuntimeScript } from "../../story/runtime";
@@ -49,4 +50,6 @@ export const rizomRuntimeStaticAssets: Record<string, string> = {
   // The story pages: the page shape and the reading thread.
   [STORY_STYLESHEET_PATH]: storyStylesheet(),
   "/styles/writing.css": writingStyles,
+  // The newsletter signup, wherever the layout places it.
+  "/styles/signup.css": signupStyles,
 };

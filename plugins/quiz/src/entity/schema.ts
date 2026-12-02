@@ -7,15 +7,20 @@ type ResultSchema = z.ZodObject<
     title: z.ZodString;
     outcome: z.ZodString;
     outcomeTitle: z.ZodString;
+    secondary: z.ZodOptional<z.ZodString>;
+    secondaryTitle: z.ZodOptional<z.ZodString>;
   },
   z.core.$strict
 >;
-/** One dimension's result, as the taker was shown it. */
+/** One dimension's result, as the taker was shown it, and the outcome
+ * next to it when its dimension names one. */
 const resultSchema: ResultSchema = z.strictObject({
   dimension: z.string(),
   title: z.string(),
   outcome: z.string(),
   outcomeTitle: z.string(),
+  secondary: z.string().optional(),
+  secondaryTitle: z.string().optional(),
 });
 type ScoreSchema = z.ZodObject<
   {
@@ -31,10 +36,41 @@ type ScoreSchema = z.ZodObject<
 const scoreSchema: ScoreSchema = z.strictObject({
   title: z.string(),
   outcomes: z
-    .array(
-      z.strictObject({ title: z.string(), points: z.number().int().min(0) }),
-    )
+    .array(z.strictObject({ title: z.string(), points: z.number().min(0) }))
     .max(50),
+});
+type ReadingSchema = z.ZodObject<
+  {
+    reading: z.ZodString;
+    title: z.ZodString;
+    of: z.ZodOptional<z.ZodString>;
+    value: z.ZodOptional<z.ZodNumber>;
+    band: z.ZodOptional<z.ZodString>;
+    bandTitle: z.ZodOptional<z.ZodString>;
+    line: z.ZodOptional<z.ZodString>;
+    axes: z.ZodOptional<
+      z.ZodArray<
+        z.ZodObject<{ title: z.ZodString; value: z.ZodNumber }, z.core.$strict>
+      >
+    >;
+  },
+  z.core.$strict
+>;
+/** One reading taken from the results, in the words the taker would have
+ * seen: its value and band, the line written for it, or, for a profile,
+ * the dimension it profiles and its value on each axis. */
+const readingSchema: ReadingSchema = z.strictObject({
+  reading: z.string(),
+  title: z.string(),
+  of: z.string().optional(),
+  value: z.number().optional(),
+  band: z.string().optional(),
+  bandTitle: z.string().optional(),
+  line: z.string().optional(),
+  axes: z
+    .array(z.strictObject({ title: z.string(), value: z.number() }))
+    .max(20)
+    .optional(),
 });
 type AnswerSchema = z.ZodObject<
   {
@@ -93,6 +129,7 @@ type QuizResultFrontmatterSchema = z.ZodObject<
     email: z.ZodOptional<z.ZodEmail>;
     results: z.ZodArray<ResultSchema>;
     scores: z.ZodOptional<z.ZodArray<ScoreSchema>>;
+    readings: z.ZodOptional<z.ZodArray<ReadingSchema>>;
     answers: z.ZodArray<AnswerSchema>;
     reportText: z.ZodOptional<z.ZodString>;
   },
@@ -119,6 +156,13 @@ export const quizResultFrontmatterSchema: QuizResultFrontmatterSchema =
     scores: z
       .array(scoreSchema)
       .max(20)
+      .optional()
+      .meta({ studioWidget: "provenance" }),
+    /** A result written before readings were kept, or of a quiz that takes
+     * none, has none. */
+    readings: z
+      .array(readingSchema)
+      .max(50)
       .optional()
       .meta({ studioWidget: "provenance" }),
     answers: z

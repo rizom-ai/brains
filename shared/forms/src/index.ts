@@ -125,7 +125,16 @@ export {
 export { answerText } from "./validate";
 export type { FormChoiceField, FormTextField } from "./definition";
 export type { FormStepCopy } from "./steps-script";
-export { resultsOf, scoreAnswers, tallyAnswers } from "./score";
+export {
+  readingsOf,
+  resultsOf,
+  roundLikePython,
+  scoreAnswers,
+  scoreForm,
+  tallyAnswers,
+  type FormReading,
+  type ScoredAnswers,
+} from "./score";
 export type { FormResult, FormScore } from "./score";
 export { FormReceipts } from "./receipts";
 export type { FormDimension, FormOutcome } from "./definition";

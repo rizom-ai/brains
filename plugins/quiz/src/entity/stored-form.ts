@@ -16,6 +16,9 @@ import { quizResultFrontmatterSchema } from "./schema";
  * its field a labeled line, and what was given under it: its text, or the
  * choices as a list. What every outcome scored is under "## Scores": a
  * dimension headed by its title, each outcome a line of its title and points.
+ * The readings taken are under "## Readings": each headed by its title, its
+ * id, value and band labeled lines, a profile's dimension labeled and each
+ * axis a line of its title and value, and a lookup's line under them.
  * The report written from it, when its quiz asks for one, is last, under
  * "## Report", its own headings two levels deeper so they never read as the
  * result's sections.
@@ -24,6 +27,7 @@ import { quizResultFrontmatterSchema } from "./schema";
 const BODY_KEYS: ReadonlySet<string> = new Set([
   "results",
   "scores",
+  "readings",
   "answers",
   "reportText",
 ]);
@@ -50,7 +54,9 @@ function parseReport(text: string): string {
       "#".repeat(Math.max(hashes.length - REPORT_DEPTH, 1)),
     );
 }
-const SCORE_LINE = /^- (.*): (\d+)$/u;
+const SCORE_LINE = /^- (.*): (\d+(?:\.\d+)?)$/u;
+const AXIS_LINE = /^- (.*): (-?\d+(?:\.\d+)?)$/u;
+const LABELED_LINE = /^- \*\*(Reading|Of|Value|Band|Band title):\*\* (.*)$/u;
 const FIELD_LINE = /^- \*\*Field:\*\* (.+)$/u;
 const LIST_ITEM = /^- /u;
 
@@ -106,6 +112,98 @@ function parseScores(text: string): unknown[] {
     });
 }
 
+const readingSchema = z.object({
+  reading: z.string(),
+  title: z.string(),
+  of: z.string().optional(),
+  value: z.number().optional(),
+  band: z.string().optional(),
+  bandTitle: z.string().optional(),
+  line: z.string().optional(),
+  axes: z.array(z.object({ title: z.string(), value: z.number() })).optional(),
+});
+
+function formatReadings(value: unknown): string {
+  return z
+    .array(readingSchema)
+    .parse(value)
+    .map((reading) => {
+      const labeled = [
+        `- **Reading:** ${reading.reading}`,
+        ...(reading.of === undefined ? [] : [`- **Of:** ${reading.of}`]),
+        ...(reading.value === undefined
+          ? []
+          : [`- **Value:** ${reading.value}`]),
+        ...(reading.band === undefined ? [] : [`- **Band:** ${reading.band}`]),
+        ...(reading.bandTitle === undefined
+          ? []
+          : [`- **Band title:** ${reading.bandTitle}`]),
+      ].join("\n");
+      return [
+        `### ${reading.title}`,
+        labeled,
+        ...(reading.axes && reading.axes.length > 0
+          ? [
+              reading.axes
+                .map((axis) => `- ${axis.title}: ${axis.value}`)
+                .join("\n"),
+            ]
+          : []),
+        ...(reading.line === undefined ? [] : [answerText(reading.line)]),
+      ].join("\n\n");
+    })
+    .join("\n\n");
+}
+
+const LABELS: Record<
+  string,
+  "reading" | "of" | "value" | "band" | "bandTitle"
+> = {
+  Reading: "reading",
+  Of: "of",
+  Value: "value",
+  Band: "band",
+  "Band title": "bandTitle",
+};
+
+function parseReadings(text: string): unknown[] {
+  return `\n${text}`
+    .split(/\n### /u)
+    .slice(1)
+    .map((item) => {
+      const [title = "", ...rest] = item.split("\n");
+      const blocks = rest
+        .join("\n")
+        .trim()
+        .split(/\n{2,}/u);
+      const fields: Record<string, unknown> = { title: title.trim() };
+      const axes: { title: string; value: number }[] = [];
+      const prose: string[] = [];
+      for (const block of blocks) {
+        const lines = block.split("\n");
+        if (lines.every((line) => LABELED_LINE.test(line)))
+          for (const line of lines) {
+            const [, label = "", given = ""] = LABELED_LINE.exec(line) ?? [];
+            const key = LABELS[label];
+            if (key) fields[key] = key === "value" ? Number(given) : given;
+          }
+        else if (lines.every((line) => AXIS_LINE.test(line)))
+          for (const line of lines) {
+            const [, axis = "", given = ""] = AXIS_LINE.exec(line) ?? [];
+            axes.push({ title: axis, value: Number(given) });
+          }
+        else prose.push(block);
+      }
+      return {
+        ...fields,
+        ...(axes.length > 0 ? { axes } : {}),
+        ...(prose.length > 0
+          ? { line: prose.join("\n\n").replace(/^\\(?=- )/u, "") }
+          : {}),
+      };
+    });
+}
+
 function formatAnswers(value: unknown): string {
   return z
     .array(answerSchema)
@@ -143,6 +241,7 @@ function parseAnswers(text: string): unknown[] {
 const bodySchema = quizResultFrontmatterSchema.pick({
   results: true,
   scores: true,
+  readings: true,
   answers: true,
   reportText: true,
 });
@@ -164,6 +263,13 @@ const bodyMappings: FieldMapping[] = [
         type: "string",
         line: true,
       },
+      { key: "secondary", label: "Secondary", type: "string", line: true },
+      {
+        key: "secondaryTitle",
+        label: "Secondary title",
+        type: "string",
+        line: true,
+      },
     ],
   },
   {
@@ -172,6 +278,13 @@ const bodyMappings: FieldMapping[] = [
     type: "custom",
     formatter: formatScores,
     parser: parseScores,
+  },
+  {
+    key: "readings",
+    label: "Readings",
+    type: "custom",
+    formatter: formatReadings,
+    parser: parseReadings,
   },
   {
     key: "answers",
@@ -200,6 +313,7 @@ export const quizResultNextHeaderSchema: z.ZodObject =
   quizResultFrontmatterSchema.omit({
     results: true,
     scores: true,
+    readings: true,
     answers: true,
     reportText: true,
   });

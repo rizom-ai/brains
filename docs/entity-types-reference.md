@@ -738,16 +738,17 @@ A request written before requests were kept, with an `expiresAt`, is still read;
 Key frontmatter:
 
 - `quiz`, `quizTitle` (as the taker saw it), `language` (when taken in a translation), `receivedAt`
-- `results` (`dimension`, `title`, `outcome`, `outcomeTitle`)
+- `results` (`dimension`, `title`, `outcome`, `outcomeTitle`, and `secondary`, `secondaryTitle` when its dimension names a second outcome)
 - `answers` (`field`, `label`, `value`)
 - `name`, `email` (when given)
 - `status` (`new` or `handled`)
 - `notification` (`pending`, `sent`, `failed`, or `none`)
 - `report` (`pending`, `written`, `sent`, or `failed`), for a quiz that asks for a report
 - `scores` (each dimension's `title` and its `outcomes`, each a `title` and `points`)
+- `readings` (each reading's `reading` id and `title`, with its `value`, `band`, `bandTitle` and `line`, or a profile's `of` and `axes`)
 - `reportText`: the report written from it, for a quiz whose form has a `report` block, as it was sent
 
-The file states `results`, `scores` and `answers` in the body, under `## Results`, `## Scores` and `## Answers`, and the report last, under `## Report`, its own headings two levels deeper. The report is written in a queued job from the result and the form's `report.instructions`; the model is never given the taker's name or email. A taker who left an email is sent it, and `report` says where it stands.
+The file states `results`, `scores`, `readings` and `answers` in the body, under `## Results`, `## Scores`, `## Readings` and `## Answers`, and the report last, under `## Report`, its own headings two levels deeper. The report is written in a queued job from the result and the form's `report.instructions`; the model is never given the taker's name or email. A taker who left an email is sent it, and `report` says where it stands.
 
 ### `traffic-snapshot`
 
@@ -794,7 +795,7 @@ Key frontmatter:
 
 ### `form`
 
-A `form` entity (`@brains/form`, in the `site` bundle) defines a public form on the brain's site: its frontmatter is the definition (`target`, `path`, copy, `steps` of fields, optional `scoring`, `report`, `notify`, `limits`, `translations`), its body the intro, and its id the form's. The package that owns the target type serves it; a form with a built-in form's id rewords that form. A definition the engine would not run is refused on persist. Forms are never knowledge; a quiz's `report.instructions` are model input when its reports are written. See `shared/forms/README.md`.
+A `form` entity (`@brains/form`, in the `site` bundle) defines a public form on the brain's site: its frontmatter is the definition (`target`, `path`, copy, `steps` of fields, optional `scoring`, `report`, `notify`, `translations`), its body the intro, and its id the form's. The package that owns the target type serves it; a form with a built-in form's id rewords that form. A definition the engine would not run is refused on persist. Forms are never knowledge; a quiz's `report.instructions` are model input when its reports are written. See `shared/forms/README.md`.
 
 ## Network entities
 
