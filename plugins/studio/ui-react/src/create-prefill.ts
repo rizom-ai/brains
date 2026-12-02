@@ -1,5 +1,5 @@
 import type { EntityStarter } from "@brains/contracts";
-import type { FieldDescriptor, TypeSchema } from "./api";
+import type { EntityTypeInfo, FieldDescriptor } from "./api";
 import { emptyDraft } from "./ui-utils";
 import {
   studioCreatePrefillStateSchema,
@@ -54,13 +54,13 @@ export function createPrefilledDraft(
 
 /** The starter a create route names (`?starter=<id>`), when its type offers it. */
 export function routeStarter(
-  schema: Pick<TypeSchema, "starters">,
+  type: Pick<EntityTypeInfo, "starters"> | undefined,
   routeSearch: string,
 ): EntityStarter | undefined {
   const id = new URLSearchParams(routeSearch).get("starter");
   return id === null
     ? undefined
-    : schema.starters?.find((starter) => starter.id === id);
+    : type?.starters?.find((starter) => starter.id === id);
 }
 
 /** A new entry's draft filled from a starter, over the type's defaults. */

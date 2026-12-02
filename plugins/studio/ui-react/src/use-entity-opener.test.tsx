@@ -145,6 +145,14 @@ it("starts a new entry from the starter its route names, filed under the starter
     entityType: "form",
     hasBody: false,
     hierarchy: { kind: "folder", nested: false },
+    starters: [
+      {
+        id: "quiz",
+        label: "Quiz — scored questions with results",
+        description: "Two scored questions.",
+        fields: { title: "Quick quiz", target: "quiz-result" },
+      },
+    ],
   };
   const api = new StudioApi({
     basePath: "/studio",
@@ -166,14 +174,6 @@ it("starts a new entry from the starter its route names, filed under the starter
               required: true,
               default: "public",
               options: ["public"],
-            },
-          ],
-          starters: [
-            {
-              id: "quiz",
-              label: "Quiz — scored questions with results",
-              description: "Two scored questions.",
-              fields: { title: "Quick quiz", target: "quiz-result" },
             },
           ],
         });

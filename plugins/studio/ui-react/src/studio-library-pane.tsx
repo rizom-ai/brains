@@ -153,7 +153,7 @@ export function StudioLibraryPane(
             (!systemDesign || canCreate) && (
               <StudioNewEntry
                 entryLabel={entryLabel}
-                starters={schema?.starters}
+                starters={activeType?.starters}
                 disabled={!canCreate || !schema}
                 onCreate={startCreate}
               />

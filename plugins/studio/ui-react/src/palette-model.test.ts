@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { paletteSections, stepActive } from "./palette-model";
+import { paletteSections, stepActive, type PaletteItem } from "./palette-model";
 
 const types = [
   {
@@ -104,6 +104,65 @@ describe("the palette's sections", () => {
           },
         ],
       },
+    ]);
+  });
+
+  it("offers a type's starters beside its empty entry, as the Library's New does", () => {
+    const form = {
+      entityType: "form",
+      singularLabel: "Form",
+      classification: "content",
+      isSingleton: false,
+      canCreate: true,
+      starters: [
+        {
+          id: "contact",
+          label: "Contact form — messages to you",
+          description: "A name, an email and a message.",
+        },
+        {
+          id: "quiz",
+          label: "Quiz — scored questions with results",
+          description: "Two scored questions.",
+        },
+      ],
+    };
+    const actions = (query: string): PaletteItem[] =>
+      paletteSections({
+        query,
+        types: [form, ...types],
+        hasChat: false,
+        openEntry: null,
+        remote: null,
+      }).flatMap((section) => section.items);
+    expect(actions("new form")).toEqual([
+      {
+        id: "create:form:contact",
+        title: "New form: Contact form — messages to you",
+        sub: "A name, an email and a message.",
+        command: { kind: "create", entityType: "form", starter: "contact" },
+      },
+      {
+        id: "create:form:quiz",
+        title: "New form: Quiz — scored questions with results",
+        sub: "Two scored questions.",
+        command: { kind: "create", entityType: "form", starter: "quiz" },
+      },
+      {
+        id: "create:form",
+        title: "New form",
+        sub: "Empty form",
+        command: { kind: "create", entityType: "form" },
+      },
+    ]);
+    // A starter is found by its own words too.
+    expect(actions("quiz")).toMatchObject([{ id: "create:form:quiz" }]);
+    // Before anything is typed, each type keeps one entry.
+    expect(actions("").map((item) => item.title)).toEqual([
+      "New form",
+      "New post",
+      "New note",
+      "Switch light and dark",
     ]);
   });
 

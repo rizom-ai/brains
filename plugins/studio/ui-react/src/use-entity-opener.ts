@@ -112,6 +112,9 @@ export function useEntityOpener(input: EntityOpenerInput): EntityOpener {
   const openRequestId = useRef(0);
   const selectedEntityTypeRef = useRef(entityType);
   selectedEntityTypeRef.current = entityType;
+  // Read when a creation starts, so a refetched type list restarts nothing.
+  const activeTypeRef = useRef(activeType);
+  activeTypeRef.current = activeType;
 
   useEffect(() => {
     if (routeTarget.kind === "grouping") {
@@ -165,7 +168,7 @@ export function useEntityOpener(input: EntityOpenerInput): EntityOpener {
           );
           const starter = prefill
             ? undefined
-            : routeStarter(loadedSchema, routeSearch);
+            : routeStarter(activeTypeRef.current, routeSearch);
           const next = starter
             ? createStarterDraft(loadedSchema.fields, starter)
             : createPrefilledDraft(loadedSchema.fields, prefill);

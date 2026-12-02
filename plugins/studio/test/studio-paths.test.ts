@@ -28,6 +28,10 @@ describe("Studio canonical paths", () => {
     expect(studioCreatePath("/studio", "note")).toBe(
       "/studio/entities/note?mode=create",
     );
+    // A new entry from a starter names it, as the Library's New does.
+    expect(studioCreatePath("/studio", "form", "quiz")).toBe(
+      "/studio/entities/form?mode=create&starter=quiz",
+    );
     expect(studioWorkspacePath("/studio", "publish desk")).toBe(
       "/studio/workspaces/publish%20desk",
     );

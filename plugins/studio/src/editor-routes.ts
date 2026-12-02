@@ -892,6 +892,9 @@ async function handleListTypes(
       const containedIn =
         context.entityService.getEntityTypeConfig(entityType).containedIn;
       const labels = entityTypeLabels(entityType, entityDisplay?.[entityType]);
+      const starters = capabilities.canCreate
+        ? await entityStarters(context, entityType)
+        : [];
       types.push({
         entityType,
         classification: entityTypeClassificationSchema.parse(
@@ -922,6 +925,7 @@ async function handleListTypes(
             entityDisplay,
           ),
         }),
+        ...(starters.length > 0 && { starters }),
       });
     }
   }
@@ -1160,7 +1164,6 @@ async function handleGetSchema(
       }
     }
   }
-  const starters = await entityStarters(context, entityType);
   return jsonResponse({
     ...(entityType === GROUPING_DEFINITIONS_TYPE && {
       groupingDefinitions: {
@@ -1174,7 +1177,6 @@ async function handleGetSchema(
     isSingleton: context.shapes.isSingleton(entityType),
     hasBody: raw || context.shapes.hasBody(entityType),
     fields,
-    ...(starters.length > 0 && { starters }),
   });
 }
 
