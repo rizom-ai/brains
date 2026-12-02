@@ -1,6 +1,6 @@
 /** @jsxImportSource react */
 import * as stylex from "@stylexjs/stylex";
-import { Button } from "@brains/app-ui-react";
+import { Button, NativeSelect } from "@brains/app-ui-react";
 import { isRecord } from "@brains/utils/is-record";
 import { useState, type ReactElement } from "react";
 import type { FieldDescriptor } from "./api";
@@ -109,6 +109,81 @@ function newItem(fields: readonly FieldDescriptor[]): Record<string, unknown> {
   );
 }
 
+/** How a set of fields is laid out: the side panel stacks them, the full
+ * editor sets them in its grid. */
+export type RenderFields = (
+  fields: readonly FieldDescriptor[],
+  value: Record<string, unknown>,
+  onChange: (next: Record<string, unknown>) => void,
+) => ReactElement;
+
+/** The kinds of a value that is one of several kinds. */
+type Variants = NonNullable<FieldDescriptor["variants"]>;
+
+/**
+ * A value of several kinds: its kind, chosen from the kinds there are, then
+ * that kind's own fields. Changing the kind keeps the values of the fields
+ * the new kind shares and drops the rest, so nothing the new kind would
+ * refuse is saved with it.
+ */
+export function VariantFields(props: {
+  descriptor: FieldDescriptor;
+  value: Record<string, unknown>;
+  onChange: (next: Record<string, unknown>) => void;
+  renderFields: RenderFields;
+}): ReactElement {
+  const key = props.descriptor.discriminator ?? "kind";
+  const variants: Variants = props.descriptor.variants ?? [];
+  const current = variants.find(
+    (variant) => variant.value === props.value[key],
+  );
+  const choose = (value: string): void => {
+    const next = variants.find((variant) => variant.value === value);
+    if (!next) return;
+    const kept = Object.fromEntries(
+      next.fields.flatMap((field) =>
+        props.value[field.name] === undefined
+          ? []
+          : [[field.name, props.value[field.name]]],
+      ),
+    );
+    props.onChange({ [key]: value, ...kept });
+  };
+  return (
+    <div {...stylex.props(f.group)}>
+      <label {...stylex.props(f.field)} data-studio-field="select">
+        <span {...stylex.props(f.label)}>Kind</span>
+        <NativeSelect
+          xstyle={f.control}
+          value={current?.value ?? ""}
+          onChange={(event) => choose(event.currentTarget.value)}
+        >
+          {current === undefined && <option value="">—</option>}
+          {variants.map((variant) => (
+            <option key={variant.value} value={variant.value}>
+              {variant.label}
+            </option>
+          ))}
+        </NativeSelect>
+      </label>
+      {current &&
+        props.renderFields(current.fields, props.value, props.onChange)}
+    </div>
+  );
+}
+
+/** A new item of several kinds: the first kind, with its fields' defaults. */
+export function newVariantItem(
+  descriptor: FieldDescriptor,
+): Record<string, unknown> {
+  const [first] = descriptor.variants ?? [];
+  if (!first) return {};
+  return {
+    [descriptor.discriminator ?? "kind"]: first.value,
+    ...newItem(first.fields),
+  };
+}
+
 /** How an item's fields are drawn: the side panel stacks them, the full
  * editor sets them in its grid. */
 export type RenderItemFields = (
@@ -131,6 +206,8 @@ export function GroupListField(props: {
   /** Whether the list shows its own label; a view with its own heading
    * leaves it out. */
   label?: boolean | undefined;
+  /** A new item, when it is more than its fields' defaults. */
+  createItem?: (() => Record<string, unknown>) | undefined;
 }): ReactElement {
   const fields = props.descriptor.fields ?? [];
   const items = (Array.isArray(props.value) ? props.value : []).map((item) =>
@@ -233,13 +310,30 @@ export function GroupListField(props: {
         size="sm"
         onClick={() => {
           setOpen((current) => new Set([...current, items.length]));
-          props.onChange([...items, newItem(fields)]);
+          props.onChange([
+            ...items,
+            props.createItem ? props.createItem() : newItem(fields),
+          ]);
         }}
       >
         {`Add ${props.noun}`}
       </Button>
     </div>
   );
+}
+
+/** Fields stacked, each drawn as any field is. */
+export function stackedFields(renderField: RenderField): RenderFields {
+  return function StackedFields(fields, value, onChange) {
+    return (
+      <GroupFields
+        fields={fields}
+        value={value}
+        onChange={onChange}
+        renderField={renderField}
+      />
+    );
+  };
 }
 
 /** An item's fields stacked, each drawn as any field is. */

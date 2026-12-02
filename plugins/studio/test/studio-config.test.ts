@@ -20,18 +20,87 @@ describe("values Studio cannot edit as text", () => {
     });
   });
 
-  it("include a value that is one of several kinds, alone or in a list", () => {
-    const question = z.discriminatedUnion("kind", [
-      z.object({ kind: z.literal("text"), label: z.string() }),
-      z.object({ kind: z.literal("choice"), options: z.array(z.string()) }),
-    ]);
-    const alone = zodFieldToStudioWidget("question", question);
+  it("include a union whose options no key tells apart, alone or in a list", () => {
+    const either = z.union([z.string(), z.number()]);
+    const alone = zodFieldToStudioWidget("value", either);
     expect(alone).toMatchObject({ widget: "object" });
     expect(alone).not.toHaveProperty("fields");
-    // Never a list of text, which would drop every question on save.
-    expect(zodFieldToStudioWidget("fields", z.array(question))).toMatchObject({
+    // Never a list of text, which would drop every value on save.
+    expect(zodFieldToStudioWidget("values", z.array(either))).toMatchObject({
       widget: "list",
       field: { widget: "object" },
+    });
+  });
+});
+
+describe("a value that is one of several kinds", () => {
+  const question = z.discriminatedUnion("kind", [
+    z.object({
+      kind: z.literal("text"),
+      label: z.string(),
+      required: z.boolean().default(false),
+    }),
+    z.object({
+      kind: z.literal("longText"),
+      label: z.string(),
+    }),
+    z.object({
+      kind: z.literal("choice"),
+      label: z.string(),
+      options: z.array(z.object({ value: z.string(), label: z.string() })),
+    }),
+  ]);
+
+  it("is a choice of kind, each kind with its own fields", () => {
+    expect(zodFieldToStudioWidget("question", question)).toEqual({
+      name: "question",
+      label: "Question",
+      widget: "variant",
+      discriminator: "kind",
+      variants: [
+        {
+          value: "text",
+          label: "Text",
+          fields: [
+            { name: "label", label: "Label", widget: "string" },
+            {
+              name: "required",
+              label: "Required",
+              widget: "boolean",
+              required: false,
+              default: false,
+            },
+          ],
+        },
+        {
+          value: "longText",
+          label: "Long Text",
+          fields: [{ name: "label", label: "Label", widget: "string" }],
+        },
+        {
+          value: "choice",
+          label: "Choice",
+          fields: [
+            { name: "label", label: "Label", widget: "string" },
+            {
+              name: "options",
+              label: "Options",
+              widget: "list",
+              fields: [
+                { name: "value", label: "Value", widget: "string" },
+                { name: "label", label: "Label", widget: "string" },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+  });
+
+  it("in a list, is each item's kind", () => {
+    expect(zodFieldToStudioWidget("fields", z.array(question))).toMatchObject({
+      widget: "list",
+      field: { widget: "variant", discriminator: "kind" },
     });
   });
 });

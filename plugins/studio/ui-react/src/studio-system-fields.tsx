@@ -11,7 +11,12 @@ import {
 import type { FieldDescriptor, ValidationIssue } from "./api";
 import { applyFieldChange } from "./editor-workflow";
 import { Field, isFieldVisible, listItemNoun } from "./entity-fields";
-import { GroupListField } from "./nested-fields";
+import {
+  GroupListField,
+  newVariantItem,
+  VariantFields,
+  type RenderFields,
+} from "./nested-fields";
 import type { GroupingValueRules } from "../../src/grouping-definitions-contract";
 import { isRecord } from "@brains/utils/is-record";
 import { StudioStatus } from "./studio-status";
@@ -131,8 +136,27 @@ function SystemField(props: {
   const descriptor = presentedField(props.descriptor);
   if (descriptor.widget === "object" && descriptor.fields?.length)
     return <SystemObjectField {...props} />;
-  if (descriptor.widget === "list" && descriptor.fields?.length)
+  if (
+    descriptor.widget === "list" &&
+    (descriptor.fields?.length || descriptor.field?.widget === "variant")
+  )
     return <SystemStructuredList {...props} />;
+  if (descriptor.widget === "variant")
+    return (
+      <div
+        role="group"
+        aria-label={descriptor.label}
+        {...stylex.props(s.section, s.wide)}
+      >
+        <h2 {...stylex.props(s.heading)}>{descriptor.label}</h2>
+        <VariantFields
+          descriptor={descriptor}
+          value={isRecord(props.value) ? props.value : {}}
+          onChange={props.onChange}
+          renderFields={systemGrid}
+        />
+      </div>
+    );
   return (
     <div
       {...stylex.props(
@@ -158,6 +182,22 @@ function SystemField(props: {
     </div>
   );
 }
+
+/** Fields set in the editor's grid, each drawn as a field of its own. */
+const systemGrid: RenderFields = (fields, value, onChange) => (
+  <div data-studio-system-grid="" {...stylex.props(s.grid)}>
+    {fields
+      .filter((field) => isFieldVisible(field, value))
+      .map((field) => (
+        <SystemField
+          key={field.name}
+          descriptor={field}
+          value={value[field.name]}
+          onChange={(raw) => onChange(applyFieldChange(value, field, raw))}
+        />
+      ))}
+  </div>
+);
 
 /**
  * A list of groups: each item a card that opens to its fields, set in the
@@ -188,6 +228,10 @@ function SystemStructuredList(props: {
       node?.focus();
   }, [errors]);
   const fields = props.descriptor.fields ?? [];
+  const kinds =
+    props.descriptor.field?.widget === "variant"
+      ? props.descriptor.field
+      : undefined;
   return (
     <div
       ref={ref}
@@ -219,22 +263,23 @@ function SystemStructuredList(props: {
         onChange={props.onChange}
         noun={listItemNoun(props.descriptor.label)}
         label={false}
-        renderItemFields={(item, onChange) => (
-          <div data-studio-system-grid="" {...stylex.props(s.grid)}>
-            {fields
-              .filter((field) => isFieldVisible(field, item))
-              .map((field) => (
-                <SystemField
-                  key={field.name}
-                  descriptor={field}
-                  value={item[field.name]}
-                  onChange={(raw) =>
-                    onChange(applyFieldChange(item, field, raw))
-                  }
-                />
-              ))}
-          </div>
-        )}
+        createItem={
+          kinds
+            ? (): Record<string, unknown> => newVariantItem(kinds)
+            : undefined
+        }
+        renderItemFields={(item, onChange) =>
+          kinds ? (
+            <VariantFields
+              descriptor={kinds}
+              value={item}
+              onChange={onChange}
+              renderFields={systemGrid}
+            />
+          ) : (
+            systemGrid(fields, item, onChange)
+          )
+        }
       />
     </div>
   );

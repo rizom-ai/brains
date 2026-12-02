@@ -27,9 +27,13 @@ import { useFieldIssueOrigin } from "./field-issue-source";
 import {
   GroupField,
   GroupListField,
+  newVariantItem,
+  stackedFields,
   stackedItemFields,
+  VariantFields,
   type RenderField,
 } from "./nested-fields";
+import { isRecord } from "@brains/utils/is-record";
 
 /** Host presentation only: never changes adapter body support or permissions. */
 /**
@@ -713,6 +717,44 @@ function FieldControl(props: {
       onChange={nestedChange}
     />
   );
+  if (!props.readOnly && descriptor.widget === "variant") {
+    const current = isRecord(value) ? value : {};
+    return (
+      <div {...stylex.props(f.field)} data-studio-field="variant">
+        <span {...stylex.props(f.label)}>{descriptor.label}</span>
+        <VariantFields
+          descriptor={descriptor}
+          value={current}
+          onChange={onChange}
+          renderFields={stackedFields(renderField)}
+        />
+      </div>
+    );
+  }
+  if (
+    !props.readOnly &&
+    descriptor.widget === "list" &&
+    descriptor.field?.widget === "variant"
+  ) {
+    const kinds = descriptor.field;
+    return (
+      <GroupListField
+        descriptor={descriptor}
+        value={value}
+        onChange={onChange}
+        noun={listItemNoun(descriptor.label)}
+        createItem={() => newVariantItem(kinds)}
+        renderItemFields={(item, change) => (
+          <VariantFields
+            descriptor={kinds}
+            value={item}
+            onChange={change}
+            renderFields={stackedFields(renderField)}
+          />
+        )}
+      />
+    );
+  }
   if (!props.readOnly && descriptor.fields?.length) {
     if (descriptor.widget === "object")
       return (
