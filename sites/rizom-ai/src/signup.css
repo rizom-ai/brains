@@ -83,3 +83,19 @@
   filter: brightness(1.1);
   transform: translateY(-1px);
 }
+
+/* Paper's brass is too light for the button's words: the deep brass reads
+   at 4.5:1, and hovering only lifts it. The bar's call to action does the same. */
+[data-theme="light"]
+  [data-room="brain"]
+  .signup
+  .newsletter-signup-form
+  button[type="submit"] {
+  background: var(--color-accent-dark);
+}
+[data-theme="light"]
+  .signup
+  .newsletter-signup-form
+  button[type="submit"]:hover {
+  filter: none;
+}

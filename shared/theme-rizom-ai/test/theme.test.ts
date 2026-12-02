@@ -78,3 +78,32 @@ describe("theme-rizom-ai", () => {
     );
   });
 });
+
+describe("light mode's call to action", () => {
+  const light = themeCSSOnly.slice(
+    themeCSSOnly.indexOf('[data-theme="light"] {\n    --palette-brass'),
+  );
+  const hex = (name: string): string => {
+    const value = new RegExp(`--palette-${name}: (#[0-9a-f]{6})`).exec(light);
+    if (!value?.[1]) throw new Error(`no light ${name}`);
+    return value[1];
+  };
+  const luminance = (color: string): number => {
+    const [r = 0, g = 0, b = 0] = [1, 3, 5]
+      .map((at) => parseInt(color.slice(at, at + 2), 16) / 255)
+      .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (a: string, b: string): number => {
+    const [low = 0, high = 0] = [luminance(a), luminance(b)].sort(
+      (x, y) => x - y,
+    );
+    return (high + 0.05) / (low + 0.05);
+  };
+
+  it("reads at 4.5:1 on the deep brass, which the plain brass does not reach", () => {
+    expect(hex("brass-deep")).toBe("#8a6a12");
+    expect(contrast(hex("cta-ink"), hex("brass-deep"))).toBeGreaterThan(4.5);
+    expect(contrast(hex("cta-ink"), hex("brass"))).toBeLessThan(4.5);
+  });
+});

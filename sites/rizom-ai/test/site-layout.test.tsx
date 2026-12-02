@@ -3,9 +3,11 @@ import { describe, expect, test } from "bun:test";
 import type { JSX } from "react";
 import { renderToStaticMarkup as render } from "react-dom/server";
 import type { SiteLayoutSlots, SiteSlotEntry } from "@rizom/site";
+import site from "../src";
 import { brainOrganism } from "../src/story/brain-organism";
 import { createSiteLayout, rizomFooter } from "../src/site-layout";
 import type { RizomLayoutProps } from "../src/rizom";
+import { rizomRuntimeStaticAssets } from "../src/rizom/runtime/plugin";
 
 const siteInfo: RizomLayoutProps["siteInfo"] = {
   title: "Rizom Work",
@@ -235,5 +237,40 @@ describe("the newsletter signup the brain offers", () => {
 
   test("a site that names no place for it shows none", () => {
     expect(signupPage("/", offered, WorkLayout)).not.toContain("brain-signup");
+  });
+});
+
+describe("text buttons on brass in light mode", () => {
+  const LIGHT_BRASS = '[data-theme="light"] [data-room="brain"]';
+
+  test("the bar's call to action takes the deep brass, and only lifts on hover in light mode", () => {
+    expect(between(page("/"), "<header", "</header>")).toContain(
+      'class="button bar__cta ',
+    );
+    const css = site.themeOverride ?? "";
+    expect(css).toContain(
+      `${LIGHT_BRASS} .bar__cta {\n  background-color: var(--color-accent-dark);`,
+    );
+    expect(css).toContain(
+      '[data-theme="light"] .bar__cta:hover {\n  filter: none;',
+    );
+  });
+
+  test("so do the signup's button and the story pages' links", () => {
+    const sheet = (path: string): string =>
+      (rizomRuntimeStaticAssets[path] ?? "").replace(/\s+/g, " ");
+    const signup = sheet("/styles/signup.css");
+    const story = sheet("/styles/story.css");
+    for (const [css, selector] of [
+      [signup, '.signup .newsletter-signup-form button[type="submit"]'],
+      [story, ".cta"],
+      [story, ".opening__door"],
+    ] as const) {
+      const rule = css.slice(css.indexOf(`${LIGHT_BRASS} ${selector}`));
+      expect(css).toContain(`${LIGHT_BRASS} ${selector}`);
+      expect(rule.slice(0, rule.indexOf("}"))).toContain(
+        "background: var(--color-accent-dark)",
+      );
+    }
   });
 });

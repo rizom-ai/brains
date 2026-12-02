@@ -8,7 +8,7 @@ We target teams and organisations going through a **people change**, and we inse
 
 Most of the knowledge at risk is scattered across tools like Confluence, Notion, Google Docs, SharePoint, wikis, chat history, and people's heads. The Brain's job is to become the one place it is captured, searchable and owned.
 
-Every solution can run on the customer's own infrastructure (A38) or be hosted by Rizom, on request (A56).
+Every solution can run on the customer's own infrastructure (A38).
 
 | Trigger                                                                                            | Code   |
 | -------------------------------------------------------------------------------------------------- | ------ |
@@ -47,8 +47,8 @@ Capabilities are listed in setup-to-use order: what you put in first, then what 
 
 ## Notes
 
-- **Lead with the proven core:** capture (A1–A4), search and ask (A10–A12, and A13 in Discord), publish from the same content (A18–A21), self-hosted or hosted by Rizom (A38, A56). All Production.
-- **Self-hosted or hosted.** Every brain can run on the customer's own server, or Rizom sets it up, hosts and maintains it, on request. The files stay theirs either way.
+- **Lead with the proven core:** capture (A1–A4), search and ask (A10–A12, and A13 in Discord), publish from the same content (A18–A21), self-hosted (A38). All Production.
+- **Self-hosted or hosted.** Every brain can run on the customer's own server, or be hosted for them. The files stay theirs either way.
 - **The team story is real but young.** Multiple people on one brain (A25–A27) is Shipped. Action items and the board (A28, A52) are Shipped. Decisions, insights and a _shared, attributed team memory_ (A28 decisions, A29–A31, A53) are a Pilot.
 - **"Bring your own AI provider" has limits.** The text and search models can be OpenAI, Anthropic or Google, each with its own key, and OpenAI is the exercised path. Local models are a pilot. Do not promise air-gapped.
 - **Chat tools.** Discord is the proven one. Slack works, one workspace per brain. Matrix is a pilot.
