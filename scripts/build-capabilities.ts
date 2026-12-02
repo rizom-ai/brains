@@ -29,7 +29,7 @@ import { parseDocsManifest } from "./docs-manifest";
  * the team brain among them, hold a reference to that page, not a copy.
  *
  * `--check` fails when the committed page differs from the catalog.
- * See docs/plans/capability-catalog.md.
+ * See docs/capabilities/README.md.
  */
 
 export const PUBLIC_PAGE = "docs/capabilities.md";

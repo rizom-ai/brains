@@ -7,7 +7,7 @@ import { formatZodIssues } from "@brains/utils/zod-issues";
  * The capability catalog in docs/capabilities/: what a Brain lets people do,
  * how mature each part is, the solutions those capabilities combine into and
  * what is planned. One markdown file per entry; the frontmatter is the data.
- * See docs/plans/capability-catalog.md.
+ * See docs/capabilities/README.md.
  */
 
 export const CATALOG_DIR = "docs/capabilities";

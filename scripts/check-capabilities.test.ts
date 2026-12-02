@@ -533,7 +533,9 @@ describe("collectRepositoryFacts", () => {
     expect(facts.capabilityPackages.has("@brains/entity-service")).toBe(false);
     expect(facts.docs.has("docs/studio")).toBe(true);
     expect(facts.docs.has("guides/team")).toBe(true);
-    expect(facts.plans.has("docs/plans/capability-catalog.md")).toBe(true);
+    expect(facts.plans.has("docs/plans/team-posture-capabilities.md")).toBe(
+      true,
+    );
   });
 });
 
