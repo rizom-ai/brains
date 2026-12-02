@@ -1,5 +1,33 @@
 # @brains/blog
 
+## 0.2.0-alpha.854
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.854
+  - @rizom/brain-ui@0.2.0-alpha.854
+  - @brains/atproto-contracts@0.2.0-alpha.854
+  - @brains/contracts@0.2.0-alpha.854
+  - @brains/image@0.2.0-alpha.854
+  - @brains/media-page-composer@0.2.0-alpha.854
+  - @brains/site-composition@0.2.0-alpha.854
+  - @brains/utils@0.2.0-alpha.854
+
+## 0.2.0-alpha.853
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.853
+  - @rizom/brain-ui@0.2.0-alpha.853
+  - @brains/atproto-contracts@0.2.0-alpha.853
+  - @brains/contracts@0.2.0-alpha.853
+  - @brains/image@0.2.0-alpha.853
+  - @brains/media-page-composer@0.2.0-alpha.853
+  - @brains/site-composition@0.2.0-alpha.853
+  - @brains/utils@0.2.0-alpha.853
+
 ## 0.2.0-alpha.852
 
 ### Patch Changes
