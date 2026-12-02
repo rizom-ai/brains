@@ -54,6 +54,10 @@ export interface StudioFieldWidget {
   variants?: StudioFieldVariant[];
   /** For a map whose keys are a fixed set: those keys, in order. */
   keys?: string[];
+  /** For a grid (a map of maps) whose outer keys are a fixed set: its rows. */
+  rows?: string[];
+  /** For a grid whose inner keys are a fixed set: its columns. */
+  columns?: string[];
   /** Holds a credential: kept out of drafts saved in the browser. */
   secret?: true;
   /** The column of a Library row this field fills. */
@@ -309,6 +313,18 @@ export function zodFieldToStudioWidget(
       if (value.widget === "object" && !value.fields)
         return { ...base, widget: "object" };
       const keys = readEnumValues(inner.def.keyType);
+      // A map of maps is a table: a row for each outer key, a column for
+      // each inner key, a cell for each value.
+      if (value.widget === "map" && value.field) {
+        const { keys: columns, field: cell } = value;
+        return {
+          ...base,
+          widget: "grid",
+          ...(keys && { rows: keys }),
+          ...(columns && { columns }),
+          field: cell,
+        };
+      }
       return { ...base, widget: "map", field: value, ...(keys && { keys }) };
     }
     case "unknown":

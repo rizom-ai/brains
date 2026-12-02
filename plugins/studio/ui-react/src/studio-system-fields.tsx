@@ -12,11 +12,13 @@ import type { FieldDescriptor, ValidationIssue } from "./api";
 import { applyFieldChange } from "./editor-workflow";
 import { Field, isFieldVisible, listItemNoun } from "./entity-fields";
 import {
+  GridField,
   GroupListField,
   MapField,
   mapValueRenderer,
   newVariantItem,
   VariantFields,
+  type RenderField,
   type RenderFields,
 } from "./nested-fields";
 import type { GroupingValueRules } from "../../src/grouping-definitions-contract";
@@ -143,6 +145,23 @@ function SystemField(props: {
     (descriptor.fields?.length || descriptor.field?.widget === "variant")
   )
     return <SystemStructuredList {...props} />;
+  if (descriptor.widget === "grid")
+    return (
+      <div
+        role="group"
+        aria-label={descriptor.label}
+        {...stylex.props(s.section, s.wide)}
+      >
+        <h2 {...stylex.props(s.heading)}>{descriptor.label}</h2>
+        <GridField
+          descriptor={descriptor}
+          value={props.value}
+          onChange={props.onChange}
+          label={false}
+          renderValue={mapValueRenderer(systemValueField, systemGrid)}
+        />
+      </div>
+    );
   if (descriptor.widget === "map")
     return (
       <div
@@ -156,16 +175,7 @@ function SystemField(props: {
           value={props.value}
           onChange={props.onChange}
           label={false}
-          renderValue={mapValueRenderer(
-            (field, value, onChange) => (
-              <SystemField
-                descriptor={field}
-                value={value}
-                onChange={onChange}
-              />
-            ),
-            systemGrid,
-          )}
+          renderValue={mapValueRenderer(systemValueField, systemGrid)}
         />
       </div>
     );
@@ -210,6 +220,11 @@ function SystemField(props: {
     </div>
   );
 }
+
+/** A map's value drawn as a field of its own. */
+const systemValueField: RenderField = (field, value, onChange) => (
+  <SystemField descriptor={field} value={value} onChange={onChange} />
+);
 
 /** Fields set in the editor's grid, each drawn as a field of its own. */
 const systemGrid: RenderFields = (fields, value, onChange) => (

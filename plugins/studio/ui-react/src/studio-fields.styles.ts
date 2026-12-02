@@ -36,7 +36,20 @@ type FieldStyle =
   | "itemActions"
   | "itemToggle"
   | "mapRow"
-  | "mapValue";
+  | "mapValue"
+  | "gridScroll"
+  | "gridTable"
+  | "gridCorner"
+  | "gridHead"
+  | "gridRowHead"
+  | "gridHeadInner"
+  | "gridCell"
+  | "gridControl"
+  | "gridCellButton"
+  | "gridCellOpen"
+  | "gridEditor"
+  | "gridAdds"
+  | "gridAdd";
 export const fieldStyles: Record<FieldStyle, stylex.StyleXStyles> =
   stylex.create({
     field: {
@@ -352,4 +365,81 @@ export const fieldStyles: Record<FieldStyle, stylex.StyleXStyles> =
     // A map's plain value, edited on its key's row.
     mapRow: { display: "flex", alignItems: "flex-end", gap: 6 },
     mapValue: { flexGrow: 1, minWidth: 0 },
+    // A map of maps as a table, scrolled sideways inside the field when it
+    // is wider than the panel.
+    gridScroll: {
+      maxWidth: "100%",
+      overflowX: "auto",
+      marginBottom: 10,
+      overscrollBehaviorX: "contain",
+    },
+    gridTable: {
+      borderCollapse: "collapse",
+      fontSize: 13,
+    },
+    gridCorner: {
+      borderBottomWidth: 1,
+      borderBottomStyle: "solid",
+      borderBottomColor: "var(--console-rule-strong)",
+    },
+    gridHead: {
+      padding: "4px 6px",
+      fontFamily: "var(--console-mono)",
+      fontSize: 11,
+      fontWeight: 500,
+      color: "var(--console-text-dim)",
+      textAlign: "left",
+      whiteSpace: "nowrap",
+      borderBottomWidth: 1,
+      borderBottomStyle: "solid",
+      borderBottomColor: "var(--console-rule-strong)",
+    },
+    gridRowHead: {
+      position: "sticky",
+      left: 0,
+      zIndex: 1,
+      backgroundColor: "var(--console-bg)",
+      borderBottomColor: "var(--console-rule)",
+    },
+    gridHeadInner: { display: "inline-flex", alignItems: "center", gap: 2 },
+    gridCell: {
+      padding: 3,
+      minWidth: "7rem",
+      verticalAlign: "middle",
+      borderBottomWidth: 1,
+      borderBottomStyle: "solid",
+      borderBottomColor: "var(--console-rule)",
+    },
+    gridControl: { width: "100%", minWidth: "6.5rem" },
+    // A cell with fields: its one line, a button that opens it.
+    gridCellButton: {
+      display: "block",
+      width: "100%",
+      minWidth: "7rem",
+      maxWidth: "14rem",
+      minHeight: 32,
+      padding: "5px 8px",
+      overflow: "hidden",
+      textOverflow: "ellipsis",
+      whiteSpace: "nowrap",
+      textAlign: "left",
+      font: "inherit",
+      color: "var(--console-text)",
+      cursor: "pointer",
+      borderWidth: 1,
+      borderStyle: "solid",
+      borderColor: {
+        default: "var(--console-rule-strong)",
+        ":hover": "color-mix(in srgb, var(--console-accent) 40%, transparent)",
+      },
+      borderRadius: 5,
+      backgroundColor: "var(--console-card)",
+    },
+    gridCellOpen: {
+      borderColor: "var(--console-accent)",
+      backgroundColor: "var(--console-accent-soft)",
+    },
+    gridEditor: { marginTop: 4 },
+    gridAdds: { display: "flex", flexWrap: "wrap", gap: "6px 16px" },
+    gridAdd: { display: "inline-flex", alignItems: "center", gap: 6 },
   });

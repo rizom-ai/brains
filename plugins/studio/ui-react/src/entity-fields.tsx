@@ -26,6 +26,7 @@ import { StudioImageDetails } from "./studio-image-details";
 import { useFieldIssueOrigin } from "./field-issue-source";
 import {
   GroupField,
+  GridField,
   GroupListField,
   MapField,
   mapValueRenderer,
@@ -729,6 +730,16 @@ function FieldControl(props: {
       />
     );
   }
+  if (!props.readOnly && descriptor.widget === "grid") {
+    return (
+      <GridField
+        descriptor={descriptor}
+        value={value}
+        onChange={onChange}
+        renderValue={mapValueRenderer(renderField, stackedFields(renderField))}
+      />
+    );
+  }
   if (!props.readOnly && descriptor.widget === "variant") {
     const current = isRecord(value) ? value : {};
     return (
@@ -789,7 +800,13 @@ function FieldControl(props: {
       );
   }
 
-  if (descriptor.widget === "list" || descriptor.widget === "object") {
+  if (
+    descriptor.widget === "list" ||
+    descriptor.widget === "object" ||
+    descriptor.widget === "map" ||
+    descriptor.widget === "grid" ||
+    descriptor.widget === "variant"
+  ) {
     // Structure Studio cannot edit, or may not here, stays read-only; the
     // value round-trips untouched because saves only send changed draft
     // keys. It reads as content, never as JSON.
