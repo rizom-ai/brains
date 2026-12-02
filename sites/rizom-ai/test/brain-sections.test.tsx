@@ -180,6 +180,27 @@ describe("the Brain page, told as a story", () => {
     expect(html).toContain('<span class="door__go">Open the docs ↗</span>');
   });
 
+  test("quick start stands with one door", () => {
+    const html = render("quickstart", {
+      ...lead,
+      code: {
+        title: "terminal",
+        note: "@rizom/brain",
+        lines: [{ text: "# install", indent: 0, kind: "comment" }],
+      },
+      options: [
+        {
+          cap: "Run it yourself",
+          title: "Read the setup guide.",
+          text: "Configuration and deployment.",
+          cta: { label: "Open the docs", href: "/docs" },
+        },
+      ],
+    });
+    expect(html.match(/<a class="door"/g)).toHaveLength(1);
+    expect(html).toContain('<a class="door" href="/docs">');
+  });
+
   test("authored values remain escaped", () => {
     const html = render("run", {
       label: "Ownership",
