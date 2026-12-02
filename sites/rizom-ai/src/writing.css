@@ -76,8 +76,9 @@
   outline-offset: 4px;
   border-radius: 2px;
 }
-.archive:has(input[value="essay"]:checked) .piece--deck,
-.archive:has(input[value="deck"]:checked) .piece--essay {
+.archive:has(input[value="essay"]:checked) .piece:not(.piece--essay),
+.archive:has(input[value="deck"]:checked) .piece:not(.piece--deck),
+.archive:has(input[value="member"]:checked) .piece:not(.piece--member) {
   display: none;
 }
 .archive__empty {
@@ -137,7 +138,8 @@
   background: var(--color-text);
   box-shadow: 0 0 0 4px var(--color-bg);
 }
-.piece--essay .piece__mark::before {
+.piece--essay .piece__mark::before,
+.piece--member .piece__mark::before {
   width: 0.8rem;
   height: 0.8rem;
   background: #fff3cf;
@@ -168,7 +170,8 @@
     "opsz" 48;
   transition: color 0.2s;
 }
-.piece--essay b {
+.piece--essay b,
+.piece--member b {
   font-size: clamp(1.9rem, 3.2vw, 2.7rem);
 }
 .piece a:hover b {

@@ -1,5 +1,16 @@
 # @rizom/site-rizom-work
 
+## 0.2.0-alpha.246
+
+### Patch Changes
+
+- [#1196](https://github.com/rizom-ai/brains/pull/1196) [`5f3d452`](https://github.com/rizom-ai/brains/commit/5f3d452987b936c5e76158666f4a834291db75bc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Rizom Foundation's writing and events get pages of their own on rizom.ai. `/writing` puts the Foundation's own essays and presentations and its members' writing on one thread, newest first: a member's piece comes from the brain's references, marked with its author and series, and leads to the piece on its author's own site; the filter gains "Members' writing". `/events` holds the one calendar.
+
+  On the Foundation's home, the writing chapter shows the three newest pieces from `/writing` and the events chapter leads to `/events`. The Foundation's pages, `/writing` and `/events` among them, carry its own links in the bar: the Foundation, Common Sense, Writing and Events. The shared footer's Foundation column links Writing and Events, on rizom.ai and on rizom.work.
+
+- Updated dependencies [[`5f3d452`](https://github.com/rizom-ai/brains/commit/5f3d452987b936c5e76158666f4a834291db75bc)]:
+  - @rizom/site-rizom-ai@0.2.0-alpha.305
+
 ## 0.2.0-alpha.245
 
 ### Patch Changes

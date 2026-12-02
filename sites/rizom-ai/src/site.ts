@@ -11,6 +11,7 @@ import { writingTemplate } from "./writing";
 import { writingDataSource } from "./writing-datasource";
 import { workSections } from "./work";
 import { foundationSections } from "./foundation/home";
+import { foundationWritingTemplate } from "./foundation/writing-chapter";
 import { foundationOrganism } from "./foundation/organism";
 import { readingSections } from "./foundation/reading";
 import {
@@ -43,6 +44,7 @@ export const rizomAiSite: SitePackage = createRizomSite({
     templates: {
       opening: openingTemplate,
       writing: writingTemplate,
+      "foundation-writing": foundationWritingTemplate,
       asked: askedTemplate,
       "ask-room": askRoomTemplate,
     },

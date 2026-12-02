@@ -1,5 +1,11 @@
 # @rizom/theme-thefourth
 
+## 0.2.0-alpha.3
+
+### Patch Changes
+
+- [#1194](https://github.com/rizom-ai/brains/pull/1194) [`43a81b0`](https://github.com/rizom-ai/brains/commit/43a81b07617dc291b51478a4bcdb3830823e0806) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's climate toggle now works on a brain that uses The Fourth theme. The theme gave light and dark the same paper colors, so switching Studio to its dark climate changed nothing. Studio's dark climate now shows ink with paper text and a lighter red that stays readable on ink. The public site keeps its single paper look in both modes.
+
 ## 0.2.0-alpha.2
 
 ### Patch Changes

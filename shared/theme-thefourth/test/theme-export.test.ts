@@ -29,4 +29,15 @@ describe("theme-thefourth export", () => {
     const dark = themeCSS.slice(themeCSS.indexOf('[data-theme="dark"]'));
     expect(dark).toMatch(/--color-bg:\s*var\(--palette-paper\)/);
   });
+
+  // Studio's climate toggle needs two looks. Only the console's instrument
+  // climate turns the stage dark; the public site never carries the climate.
+  test("gives Studio's instrument climate an ink ground", () => {
+    const start = themeCSS.indexOf('[data-climate="instrument"]');
+    expect(start).toBeGreaterThan(themeCSS.indexOf('[data-theme="dark"]'));
+    const instrument = themeCSS.slice(start, themeCSS.indexOf("}", start));
+    expect(instrument).toMatch(/color-scheme:\s*dark/);
+    expect(instrument).toMatch(/--color-bg:\s*var\(--palette-ink\)/);
+    expect(instrument).toMatch(/--color-text:\s*var\(--palette-paper\)/);
+  });
 });

@@ -9,10 +9,12 @@ import { FOUNDATION_STYLESHEET_PATH } from "./styles";
 
 /**
  * The Foundation's home on rizom.ai (/foundation), told as a story beside
- * its drawing (see ./organism): the case, members' writing, the mission, events, the
+ * its drawing (see ./organism): the case, the writing, the mission, events, the
  * founding supporters, why a foundation, the board and how to follow. Each
  * chapter is authored from one zod schema; its words live in the brain as
- * site-content/foundation/<chapter>.md and start from ./home-copy.
+ * site-content/foundation/<chapter>.md and start from ./home-copy. The
+ * writing chapter reads the archive (see ./writing-chapter); the events
+ * chapter leads to /events, whose list is the `calendar` section here.
  */
 
 const doorSchema = z.object({ label: z.string(), href: z.string() });
@@ -55,64 +57,96 @@ function Hero({
   );
 }
 
-/* ============ members' writing and events: entries on a thread ============ */
+/* ============ events: the chapter, and the list on /events ============ */
 
-const entrySchema = z.object({
+const eventsSchema = z.object({
+  cap: z.string(),
+  headline: z.string(),
+  intro: z.string(),
+  more: doorSchema,
+});
+
+/** The home's events chapter: what the gatherings are, and the way to them. */
+function Events({
+  cap,
+  headline,
+  intro,
+  more,
+}: z.infer<typeof eventsSchema>): JSX.Element {
+  return (
+    <section id="events" className="chapter" data-title="Events">
+      <p className="eyebrow">{cap}</p>
+      <h2>{emphasize(headline)}</h2>
+      <p>{intro}</p>
+      <p className="onward">
+        <a href={more.href}>{more.label}</a>
+      </p>
+    </section>
+  );
+}
+
+const gatheringSchema = z.object({
   kicker: z.string(),
   title: z.string(),
   text: z.string(),
   href: z.string().nullable().default(null),
 });
 
-const entriesSchema = z.object({
+const calendarSchema = z.object({
   cap: z.string(),
   headline: z.string(),
   intro: z.string(),
-  items: z.array(entrySchema),
+  items: z.array(gatheringSchema),
 });
 
-function Entry({ entry }: { entry: z.infer<typeof entrySchema> }): JSX.Element {
-  const body = (
-    <>
-      <small>{entry.kicker}</small>
-      <b>{entry.title}</b>
-      <span>{entry.text}</span>
-    </>
-  );
+function GatheringBody({
+  gathering,
+}: {
+  gathering: z.infer<typeof gatheringSchema>;
+}): JSX.Element {
   return (
-    <li>{entry.href ? <a href={entry.href}>{body}</a> : <div>{body}</div>}</li>
+    <>
+      <small>{gathering.kicker}</small>
+      <b>{gathering.title}</b>
+      <span>{gathering.text}</span>
+    </>
   );
 }
 
-function Entries({
-  id,
-  title,
+/** /events: the one calendar, on the same thread as the writing. */
+function Calendar({
   cap,
   headline,
   intro,
   items,
-}: z.infer<typeof entriesSchema> & { id: string; title: string }): JSX.Element {
+}: z.infer<typeof calendarSchema>): JSX.Element {
   return (
-    <section id={id} className="chapter" data-title={title}>
-      <p className="eyebrow">{cap}</p>
-      <h2>{emphasize(headline)}</h2>
-      <p>{intro}</p>
-      <ul className="entries">
-        {items.map((entry) => (
-          <Entry key={entry.title} entry={entry} />
+    <section id="events" className="archive">
+      <link rel="stylesheet" href="/styles/writing.css" precedence="page" />
+      <header className="archive__head">
+        <p className="eyebrow">{cap}</p>
+        <h1>{emphasize(headline)}</h1>
+        <p className="lede">{intro}</p>
+      </header>
+      <ol className="thread-list">
+        {items.map((gathering) => (
+          <li key={gathering.title} className="piece piece--event">
+            <span className="piece__mark" aria-hidden="true" />
+            {gathering.href ? (
+              <a href={gathering.href}>
+                <GatheringBody gathering={gathering} />
+              </a>
+            ) : (
+              <div>
+                <GatheringBody gathering={gathering} />
+              </div>
+            )}
+          </li>
         ))}
-      </ul>
+      </ol>
     </section>
   );
 }
-
-const Writing = (props: z.infer<typeof entriesSchema>): JSX.Element => (
-  <Entries id="writing" title="Members' writing" {...props} />
-);
-
-const Events = (props: z.infer<typeof entriesSchema>): JSX.Element => (
-  <Entries id="events" title="Events" {...props} />
-);
 
 /* ============ the mission ============ */
 
@@ -287,18 +321,18 @@ export const foundationSections: SiteSectionGroup = sectionGroup("foundation", {
     title: "Hero",
     description: "The opening: the case, the lede and the doors",
   }),
-  writing: defineSection(entriesSchema, Writing, {
-    title: "Members' writing",
-    description:
-      "The Foundation's selection, each article on its author's Brain",
-  }),
   mission: defineSection(missionSchema, Mission, {
     title: "Mission",
     description: "The mission, as a chapter of its own",
   }),
-  events: defineSection(entriesSchema, Events, {
+  events: defineSection(eventsSchema, Events, {
     title: "Events",
-    description: "The kinds of gathering, and their dates once set",
+    description: "What the gatherings are, and the way to the events page",
+  }),
+  calendar: defineSection(calendarSchema, Calendar, {
+    title: "Events",
+    description:
+      "The events page: the kinds of gathering, and their dates once set",
   }),
   support: defineSection(supportSchema, Support, {
     title: "Founding supporters",

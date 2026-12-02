@@ -1,6 +1,8 @@
 import type { RouteDefinitionInput } from "@rizom/site";
-import { homeCopy } from "./foundation/home-copy";
+import { calendarCopy, homeCopy } from "./foundation/home-copy";
 import { commonSenseParts, supportParts } from "./foundation/reading-copy";
+
+type Sections = NonNullable<RouteDefinitionInput["sections"]>;
 
 // The Foundation's home: its chapters in order. The ids are content identity
 // (site-content/foundation/<chapter>.md) and follow the drawing's stages, the
@@ -64,16 +66,18 @@ export const aiRoutes: RouteDefinitionInput[] = [
     ],
   },
   {
-    // Everything published, in one index — essays (post) + talks (deck),
-    // rendered by the blog and decks plugins' own list templates. This custom
+    // The Foundation's writing, in one index: its own essays (post) and
+    // presentations (deck) and its members' writing (reference), read through
+    // the plugins' own datasources (see ./writing-datasource). This custom
     // path stands alongside the auto-generated /essays and /talks indexes.
     id: "writing",
     path: "/writing",
-    title: "Writing — Rizom",
-    description: "Everything published, in one index",
+    title: "Writing — Rizom Foundation",
+    description:
+      "The Rizom Foundation's essays and presentations, and its members' writing",
     layout: "default",
     navigation: { show: false },
-    // The archive: essays and presentations on one thread, newest first.
+    // The archive: everything on one thread, newest first.
     sections: [{ id: "archive", template: "rizom:writing", dataQuery: {} }],
   },
   {
@@ -108,7 +112,8 @@ export const aiRoutes: RouteDefinitionInput[] = [
   },
   {
     // The Foundation's home, told beside its drawing in its own light. Every
-    // chapter starts from the copy the package carries (./foundation).
+    // chapter starts from the copy the package carries (./foundation); the
+    // writing chapter shows the newest of /writing (./foundation/writing-chapter).
     id: "foundation",
     path: "/foundation",
     title: "Rizom Foundation",
@@ -116,7 +121,10 @@ export const aiRoutes: RouteDefinitionInput[] = [
       "The case for collective intelligence: memory that people and organizations own, connections no one in the middle owns, held as a commons that cannot be sold.",
     layout: "default",
     navigation: { show: false },
-    sections: FOUNDATION_CHAPTERS.flatMap((id) => {
+    sections: FOUNDATION_CHAPTERS.flatMap((id): Sections => {
+      if (id === "writing") {
+        return [{ id, template: "rizom:foundation-writing", dataQuery: {} }];
+      }
       const content = homeCopy[id];
       return content ? [{ id, template: `foundation:${id}`, content }] : [];
     }),
@@ -192,6 +200,23 @@ export const aiRoutes: RouteDefinitionInput[] = [
           text: "Try again from any essay, or write to yeehaa@rizom.ai.",
           doors: [{ label: "Back to the writing →", href: "/writing" }],
         },
+      },
+    ],
+  },
+  {
+    // The one calendar: the kinds of gathering, and their dates once set.
+    id: "events",
+    path: "/events",
+    title: "Events — Rizom Foundation",
+    description:
+      "Roundtables, sessions and public programs: where the people around the Rizom Foundation's work meet.",
+    layout: "default",
+    navigation: { show: false },
+    sections: [
+      {
+        id: "calendar",
+        template: "foundation:calendar",
+        content: calendarCopy,
       },
     ],
   },

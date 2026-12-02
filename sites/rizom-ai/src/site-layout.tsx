@@ -41,7 +41,8 @@ export interface SiteLayoutOptions {
   site?: RizomSite;
   /** The light the page wears (data-room): fixed, or by path. */
   room: Room | ((path: string) => Room);
-  barLinks: SiteBarLink[];
+  /** The bar's links: the same on every page, or by path. */
+  barLinks: SiteBarLink[] | ((path: string) => SiteBarLink[]);
   /** The bar's call to action: one for every page, or by path. */
   cta: SiteCta | ((path: string) => SiteCta);
   footerColumns: SiteFooterColumn[];
@@ -150,7 +151,8 @@ const COLUMNS: {
     links: [
       { label: "The Foundation", href: "/foundation" },
       { label: "Common Sense", href: "/common-sense" },
-      { label: "Events", href: "/foundation#events" },
+      { label: "Writing", href: "/writing" },
+      { label: "Events", href: "/events" },
       { label: "Founding supporters", href: "/support" },
       { label: "The board", href: "/foundation#board" },
     ],
@@ -246,6 +248,10 @@ function Bar({
 }): JSX.Element {
   const cta =
     typeof options.cta === "function" ? options.cta(path) : options.cta;
+  const barLinks =
+    typeof options.barLinks === "function"
+      ? options.barLinks(path)
+      : options.barLinks;
   return (
     <header className="bar sticky top-0 z-[100] border-b border-theme-light bg-nav-fade backdrop-blur-[12px]">
       <div className="bar__inner shell mx-auto flex h-[4.6rem] max-w-[80rem] items-center gap-4 px-4 sm:gap-8 sm:px-6 md:px-10 xl:px-20">
@@ -260,7 +266,7 @@ function Bar({
           className="bar__nav hidden items-center gap-6 sm:flex"
           aria-label="Site"
         >
-          {options.barLinks.map((link) => (
+          {barLinks.map((link) => (
             <a
               key={link.href}
               href={link.href}

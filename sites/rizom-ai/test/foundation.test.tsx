@@ -11,6 +11,10 @@ import site, { foundationOrganism } from "../src";
 import { AiLayout } from "../src/layout";
 import { foundationSections } from "../src/foundation/home";
 import { readingSections } from "../src/foundation/reading";
+import {
+  WritingChapter,
+  writingChapterSchema,
+} from "../src/foundation/writing-chapter";
 
 const componentSchema = z.custom<ComponentType<Record<string, unknown>>>(
   (value) => typeof value === "function",
@@ -28,10 +32,34 @@ const groups: Record<string, SiteSectionGroup> = {
   reading: readingSections,
 };
 
-/** A route's sections, rendered from the copy the package starts with. */
+/** The writing chapter, from what the archive's datasource reads. */
+const writingChapter = (data: unknown = {}): string =>
+  render(<WritingChapter {...writingChapterSchema.parse(data)} />);
+
+const reference = (
+  slug: string,
+  title: string,
+  publishedAt: string,
+): Record<string, unknown> => ({
+  id: slug,
+  title,
+  summary: `Summary of ${title}`,
+  author: "Yeehaa",
+  url: `https://yeehaa.io/essays/${slug}`,
+  publishedAt,
+  kicker: "New Institutions",
+});
+
+/**
+ * A route's sections, rendered from the copy the package starts with; the
+ * writing chapter, which reads the archive's datasource, as an empty archive.
+ */
 function renderRoute(id: string): string {
   return (route(id).sections ?? [])
     .map((section) => {
+      if (section.template === "rizom:foundation-writing") {
+        return writingChapter();
+      }
       const [namespace = "", name = ""] = section.template.split(":");
       const definition = groups[namespace]?.sections[name];
       if (!definition) throw new Error(`no section ${section.template}`);
@@ -45,16 +73,24 @@ function renderRoute(id: string): string {
     .join("");
 }
 
-const FOUNDATION_PAGES = ["/foundation", "/common-sense", "/support"];
+const FOUNDATION_PAGES = [
+  "/foundation",
+  "/common-sense",
+  "/support",
+  "/writing",
+  "/events",
+];
 
 describe("the Foundation's pages on rizom.ai", () => {
-  test("its home and two reading pages", () => {
+  test("its home, two reading pages, its writing and its events", () => {
     const paths = Object.fromEntries(
       site.routes.map((entry) => [entry.id, entry.path]),
     );
     expect(paths["foundation"]).toBe("/foundation");
     expect(paths["common-sense"]).toBe("/common-sense");
     expect(paths["support"]).toBe("/support");
+    expect(paths["writing"]).toBe("/writing");
+    expect(paths["events"]).toBe("/events");
   });
 
   test("the home runs through eight chapters, in the mockup's order", () => {
@@ -77,20 +113,53 @@ describe("the Foundation's pages on rizom.ai", () => {
     }
   });
 
-  test("every section starts from copy of its own", () => {
-    for (const id of ["foundation", "common-sense", "support"]) {
+  test("every authored section starts from copy of its own", () => {
+    for (const id of ["foundation", "common-sense", "support", "events"]) {
       for (const section of route(id).sections ?? []) {
+        if (section.dataQuery) continue;
         expect(section.content).toBeDefined();
       }
     }
   });
 
-  test("members' writing points to each article on its author's own Brain", () => {
-    const html = renderRoute("foundation");
-    expect(html).toContain(
-      '<a href="https://yeehaa.io/essays/scale-without-a-center">',
+  test("the home's writing chapter shows the three newest pieces and leads to all the writing", () => {
+    const html = writingChapter({
+      references: [
+        reference("heroics", "Heroics Are Not Infrastructure", "2026-05-17"),
+        reference("scale", "Scale Without a Center", "2026-11-10"),
+        reference("cracks", "The Machine Finds The Cracks", "2026-10-05"),
+        reference("platforms", "Infrastructure, Not Platforms", "2026-10-09"),
+      ],
+    });
+    expect(html).toContain('<section id="writing" class="chapter"');
+    expect([...html.matchAll(/<b>([^<]+)<\/b>/g)].map((m) => m[1])).toEqual([
+      "Scale Without a Center",
+      "Infrastructure, Not Platforms",
+      "The Machine Finds The Cracks",
+    ]);
+    expect(html).toContain('<a href="https://yeehaa.io/essays/scale">');
+    expect(html).toContain('<a href="/writing">All writing →</a>');
+  });
+
+  test("the home's writing chapter stands with nothing published yet", () => {
+    const html = writingChapter();
+    expect(html).toContain('<section id="writing" class="chapter"');
+    expect(html).not.toContain('<ul class="entries">');
+    expect(html).toContain('<a href="/writing">All writing →</a>');
+  });
+
+  test("the home's events chapter leads to the events page, which keeps the list", () => {
+    const home = renderRoute("foundation");
+    expect(home).toContain('<section id="events" class="chapter"');
+    expect(home).toContain('<a href="/events">All events →</a>');
+    expect(home).not.toContain("Fatality!");
+
+    const events = renderRoute("events");
+    expect(events).toContain('<ol class="thread-list">');
+    expect(events).toContain(
+      '<a href="https://luma.com/user/rizom"><small>Taipei, Rotterdam, Amsterdam</small><b>Fatality!</b>',
     );
-    expect(html).toContain("<b>Scale Without a Center</b>");
+    expect(events).toContain('href="/styles/writing.css"');
   });
 
   test("the three figures are set large, each with what it counts", () => {
@@ -137,7 +206,7 @@ describe("the Foundation's pages on rizom.ai", () => {
   });
 
   test("the copy is in American spelling and speaks for the Foundation, not the company", () => {
-    const html = ["foundation", "common-sense", "support"]
+    const html = ["foundation", "common-sense", "support", "events"]
       .map(renderRoute)
       .join("");
     expect(html).not.toMatch(/organis(?!m)|programme|licence|centre\b/i);
@@ -194,6 +263,34 @@ describe("the Foundation's pages in rizom.ai's chrome", () => {
       );
       expect(bar).toMatch(/<a href="\/foundation"[^>]*>Foundation<\/a>/);
     }
+  });
+
+  test("the Foundation's pages carry its own links in the bar; the platform's carry the platform's", () => {
+    const barLinks = (path: string): string[] => {
+      const html = page(path);
+      const bar = html.slice(
+        html.indexOf("<header"),
+        html.indexOf("</header>"),
+      );
+      const nav = bar.slice(bar.indexOf('aria-label="Site"'));
+      return [...nav.matchAll(/<a href="([^"]+)"[^>]*>([^<]+)<\/a>/g)].map(
+        (m) => `${m[2]} ${m[1]}`,
+      );
+    };
+    for (const path of FOUNDATION_PAGES) {
+      expect(barLinks(path).slice(0, 4)).toEqual([
+        "Foundation /foundation",
+        "Common Sense /common-sense",
+        "Writing /writing",
+        "Events /events",
+      ]);
+    }
+    expect(barLinks("/").slice(0, 4)).toEqual([
+      "Docs /docs",
+      "Ask /ask",
+      "Foundation /foundation",
+      "GitHub ↗ https://github.com/rizom-ai/brains",
+    ]);
   });
 
   test("only the Foundation's home is told beside its drawing, of six stages", () => {

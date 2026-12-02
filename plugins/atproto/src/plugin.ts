@@ -208,16 +208,19 @@ export class AtprotoService {
     );
 
     // Entity changes arrive from both processes of the runtime; the
-    // projection follows every one of them.
-    bus.listen(
-      entityUpdatedChannel,
-      ({ payload }) => {
-        void this.publishingTasks.run(entityTaskKey(payload), () =>
-          this.reconcileProjectedEntity(context, payload),
-        );
-      },
-      { mode: "observe" },
-    );
+    // projection follows every one of them. An entity that arrives public,
+    // such as a doc an import creates, is published when it is created.
+    for (const channel of [entityCreatedChannel, entityUpdatedChannel]) {
+      bus.listen(
+        channel,
+        ({ payload }) => {
+          void this.publishingTasks.run(entityTaskKey(payload), () =>
+            this.reconcileProjectedEntity(context, payload),
+          );
+        },
+        { mode: "observe" },
+      );
+    }
 
     bus.listen(
       entityDeletedChannel,
