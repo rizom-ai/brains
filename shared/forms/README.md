@@ -25,7 +25,6 @@ owns that type. The engine stores nothing itself. `@brains/contact` and
   submission, for a target that writes them (`quiz-result`); a target that
   writes none refuses the form;
 - `notify` (whether a submission emails the owner, and the email's title);
-- `limits`, the form's own admission limits over the plugin's;
 - `translations`, per language, of every visible string by id. Whatever a
   translation leaves out stays as written.
 

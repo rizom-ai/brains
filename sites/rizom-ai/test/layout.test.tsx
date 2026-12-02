@@ -1,6 +1,8 @@
 /** @jsxImportSource react */
 import { describe, expect, test } from "bun:test";
+import type { JSX } from "react";
 import { renderToStaticMarkup as render } from "react-dom/server";
+import type { SiteLayoutSlots, SiteSlotEntry } from "@rizom/site";
 import { AiLayout } from "../src/layout";
 import type { RizomLayoutProps } from "../src/rizom";
 
@@ -177,5 +179,49 @@ describe("Rizom Work, on rizom.work", () => {
 
   test("rizom.ai has no Work page told beside a drawing", () => {
     expect(renderChrome("/work")).not.toContain("<figure");
+  });
+});
+
+describe("the newsletter signup, when the brain offers one", () => {
+  const signupForm = (): JSX.Element => <form id="brain-signup" />;
+  const slots: SiteLayoutSlots = {
+    getSlot: (name: string): SiteSlotEntry[] =>
+      name === "footer-top"
+        ? [{ pluginId: "newsletter", render: signupForm }]
+        : [],
+    hasSlot: (name: string): boolean => name === "footer-top",
+  };
+
+  function withSignup(path: string): string {
+    return render(
+      <AiLayout
+        sections={[]}
+        title="Rizom"
+        description={siteInfo.description}
+        path={path}
+        siteInfo={siteInfo}
+        slots={slots}
+      />,
+    );
+  }
+
+  const main = (html: string): string =>
+    html.slice(html.indexOf("<main"), html.indexOf("</main>"));
+  const footer = (html: string): string => html.slice(html.indexOf("<footer"));
+
+  test("closes each essay", () => {
+    const html = withSignup("/essays/the-future-of-work-is-play");
+    expect(main(html)).toContain("The next essay, by email");
+    expect(main(html)).toContain('id="brain-signup"');
+    expect(footer(html)).not.toContain('id="brain-signup"');
+  });
+
+  test("sits in the footer on every other page, the essays' index among them", () => {
+    for (const path of ["/", "/essays", "/writing", "/foundation"]) {
+      const html = withSignup(path);
+      expect(main(html)).not.toContain('id="brain-signup"');
+      expect(footer(html)).toContain("Essays by email");
+      expect(footer(html)).toContain('id="brain-signup"');
+    }
   });
 });

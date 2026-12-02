@@ -1,0 +1,85 @@
+/* The newsletter signup the brain offers: after an essay, and in the footer
+   on every other page. The form is the newsletter plugin's; the site gives
+   it its words and its look, in the room's accent. */
+.signup--after {
+  max-width: 80rem;
+  margin: 0 auto;
+  padding: clamp(3rem, 7vw, 5.5rem) clamp(1rem, 5vw, 5rem)
+    clamp(4rem, 8vw, 6rem);
+}
+.signup--after .signup__inner {
+  max-width: 40rem;
+  padding-top: clamp(2rem, 4vw, 3rem);
+  border-top: 1px solid var(--color-border);
+}
+.signup__heading {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(1.8rem, 3.2vw, 2.6rem);
+  line-height: 1.05;
+  letter-spacing: -0.015em;
+  color: var(--color-heading);
+}
+.signup__line {
+  margin: 0.8rem 0 1.6rem;
+  font-family: var(--font-body);
+  font-size: 1.05rem;
+  color: var(--color-text-muted);
+}
+.signup--footer {
+  margin-top: 1.8rem;
+  max-width: 22rem;
+}
+.signup--footer .signup__label {
+  margin-bottom: 0.7rem;
+}
+
+/* The plugin labels its form for sites that say nothing around it; here
+   the heading or the footer label names it. */
+.signup .newsletter-signup-form > span {
+  display: none;
+}
+.signup .newsletter-signup {
+  max-width: none;
+}
+/* The field and the button as a pair, shaped like the bar's call to action. */
+.signup .newsletter-signup-form > div {
+  gap: 0.6rem;
+}
+.signup .newsletter-signup-form input[type="email"] {
+  border-radius: 3px;
+  padding: 0.7rem 0.9rem;
+  font-family: var(--font-body);
+  font-size: 15px;
+  color: var(--color-text);
+  background: transparent;
+  border-color: var(--color-border);
+}
+.signup .newsletter-signup-form input[type="email"]:focus {
+  border-color: var(--color-accent);
+}
+.signup .newsletter-signup-form button[type="submit"] {
+  align-self: stretch;
+  height: auto;
+  padding-inline: 1.15rem;
+  border: 0;
+  border-radius: 3px;
+  font-family: var(--font-body);
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--color-on-accent);
+  background: var(--color-accent);
+  transition:
+    filter 0.15s,
+    transform 0.15s;
+}
+/* As the bar's call to action: the same ink on the same accent. */
+.signup .newsletter-signup-form button[type="submit"]:hover {
+  color: var(--color-on-accent);
+  background: var(--color-accent);
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+}

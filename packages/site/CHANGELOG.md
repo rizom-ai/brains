@@ -1,5 +1,11 @@
 # @rizom/site
 
+## 0.2.0-alpha.250
+
+### Patch Changes
+
+- [#1185](https://github.com/rizom-ai/brains/pull/1185) [`7bf513f`](https://github.com/rizom-ai/brains/commit/7bf513f877b031fa3a685ae501393fa8b294aec5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - rizom.ai offers its newsletter where readers are: each essay ends with "The next essay, by email" and the signup, and every other page carries it in the footer under the site's description. It appears only when the brain has a newsletter configured, in the site's own type and the room's accent, and a signup without the form's script lands on `/subscribe/thanks` or `/subscribe/error`. Site layouts now receive the brain's `slots` in their props, so a layout can place what plugins offer.
+
 ## 0.2.0-alpha.249
 
 ### Minor Changes

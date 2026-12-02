@@ -1,5 +1,6 @@
 /** @jsxImportSource react */
 import type { JSX, ReactNode } from "react";
+import type { SiteLayoutSlots, SiteSlotEntry } from "@rizom/site";
 import { RizomFrame, type RizomLayoutProps } from "./rizom";
 import { StoryPage, type StoryFigure } from "./story/story-page";
 
@@ -48,6 +49,72 @@ export interface SiteLayoutOptions {
   footerNote?: string;
   /** The pages told as a story, and the drawing each scrolls beside; null for a page that brings its own. */
   figures: Record<string, StoryFigure | null>;
+  /** Where the newsletter signup goes when the brain offers one; without it, nowhere. */
+  signup?: SiteSignup;
+}
+
+export interface SiteSignup {
+  /** The pages it closes, after the piece; on every other page it sits in the footer. */
+  after: (path: string) => boolean;
+  /** Its heading and line after a piece. */
+  heading: string;
+  line: string;
+  /** Its label in the footer. */
+  label: string;
+}
+
+export const SIGNUP_STYLESHEET_PATH = "/styles/signup.css";
+
+/* The brain's newsletter plugin offers its form in this slot, and only once
+   a provider is configured, so an empty slot means no newsletter. */
+const SIGNUP_SLOT = "footer-top";
+
+function SignupForms({ entries }: { entries: SiteSlotEntry[] }): JSX.Element {
+  return (
+    <>
+      <link rel="stylesheet" href={SIGNUP_STYLESHEET_PATH} precedence="page" />
+      {entries.map((entry) => (
+        <div className="signup__form" key={entry.pluginId}>
+          {entry.render()}
+        </div>
+      ))}
+    </>
+  );
+}
+
+function SignupAfter({
+  signup,
+  entries,
+}: {
+  signup: SiteSignup;
+  entries: SiteSlotEntry[];
+}): JSX.Element {
+  return (
+    <aside className="signup signup--after" aria-label={signup.label}>
+      <div className="signup__inner">
+        <h2 className="signup__heading">{signup.heading}</h2>
+        <p className="signup__line">{signup.line}</p>
+        <SignupForms entries={entries} />
+      </div>
+    </aside>
+  );
+}
+
+function SignupInFooter({
+  signup,
+  entries,
+}: {
+  signup: SiteSignup;
+  entries: SiteSlotEntry[];
+}): JSX.Element {
+  return (
+    <div className="signup signup--footer">
+      <div className="signup__label small-label font-label text-[11px] uppercase tracking-[0.18em] text-theme-light">
+        {signup.label}
+      </div>
+      <SignupForms entries={entries} />
+    </div>
+  );
 }
 
 const SITES: { site: RizomSite; room: Room; origin: string }[] = [
@@ -250,9 +317,12 @@ function signature(siteInfo: RizomLayoutProps["siteInfo"]): string | null {
 function SiteFooter({
   siteInfo,
   options,
+  children,
 }: {
   siteInfo: RizomLayoutProps["siteInfo"];
   options: SiteLayoutOptions;
+  /** Anything that belongs under the brand: the signup, where it sits here. */
+  children?: ReactNode;
 }): JSX.Element {
   return (
     <footer className="site-footer footer-grid relative z-[1] grid gap-10 border-t border-theme px-4 pt-11 pb-[38px] sm:grid-cols-2 sm:px-6 md:px-10 lg:grid-cols-[1.3fr_1fr_1fr_1fr] xl:px-20">
@@ -261,6 +331,7 @@ function SiteFooter({
         <p className="mt-2.5 max-w-[26ch] font-body text-[13.5px] text-theme-light">
           {siteInfo.description}
         </p>
+        {children}
       </div>
       {options.footerColumns.map((column) => (
         <div className="footer-col" key={column.heading}>
@@ -290,16 +361,24 @@ function SiteChrome({
   path,
   siteInfo,
   options,
+  slots,
   children,
 }: {
   path: string;
   siteInfo: RizomLayoutProps["siteInfo"];
   options: SiteLayoutOptions;
+  slots: SiteLayoutSlots | undefined;
   children: ReactNode;
 }): JSX.Element {
   const room =
     typeof options.room === "function" ? options.room(path) : options.room;
   const figure = options.figures[path];
+  const signup = options.signup;
+  const entries = signup ? (slots?.getSlot(SIGNUP_SLOT) ?? []) : [];
+  const signupAfter =
+    signup && entries.length > 0 && signup.after(path) ? signup : undefined;
+  const signupInFooter =
+    signup && entries.length > 0 && !signup.after(path) ? signup : undefined;
   return (
     <RizomFrame>
       <div data-room={room} className="relative">
@@ -311,8 +390,15 @@ function SiteChrome({
           ) : (
             children
           )}
+          {signupAfter && (
+            <SignupAfter signup={signupAfter} entries={entries} />
+          )}
         </main>
-        <SiteFooter siteInfo={siteInfo} options={options} />
+        <SiteFooter siteInfo={siteInfo} options={options}>
+          {signupInFooter && (
+            <SignupInFooter signup={signupInFooter} entries={entries} />
+          )}
+        </SiteFooter>
       </div>
     </RizomFrame>
   );
@@ -322,9 +408,14 @@ export type SiteLayout = (props: RizomLayoutProps) => JSX.Element;
 
 /** A layout for a Rizom site: the chrome above, around whatever sections the page has. */
 export function createSiteLayout(options: SiteLayoutOptions): SiteLayout {
-  return function SiteLayout({ sections, path, siteInfo }): JSX.Element {
+  return function SiteLayout({ sections, path, siteInfo, slots }): JSX.Element {
     return (
-      <SiteChrome path={path} siteInfo={siteInfo} options={options}>
+      <SiteChrome
+        path={path}
+        siteInfo={siteInfo}
+        options={options}
+        slots={slots}
+      >
         {sections}
       </SiteChrome>
     );
