@@ -63,6 +63,37 @@ describe("a YAML type's files", () => {
     expect(operations(".md").isEntityFile("post/notes.yaml")).toBe(false);
   });
 
+  it("finds a language version next to an entry of a translatable markdown type, nested entries included", async () => {
+    mkdirSync(join(dir, "page", "home"), { recursive: true });
+    for (const file of [
+      "page/about.zh-TW.yaml",
+      "page/home/cover.fr.yaml",
+      "page/settings.yaml",
+      "post/notes.de.yaml",
+    ])
+      writeFileSync(join(dir, file), "title: x\n");
+    const service: FileOperationsEntityService = {
+      serializeEntity: (entity): string => entity.content,
+      hasEntityType: (): boolean => true,
+      openAsset: createMockAssetStore().openAsset,
+      getEntityTypes: (): string[] => ["page", "post", "translation"],
+      fileExtension: (type): ".md" | ".yaml" =>
+        type === "translation" ? ".yaml" : ".md",
+      deserializeEntity: (): Record<string, never> => ({}),
+      getEntityTypeConfig: (
+        type,
+      ): { storage?: "markdown" | "yaml"; translatable?: boolean } =>
+        type === "translation"
+          ? { storage: "yaml" }
+          : type === "page"
+            ? { translatable: true }
+            : {},
+    };
+    expect(
+      (await new FileOperations(dir, service).getAllSyncFiles()).sort(),
+    ).toEqual(["page/about.zh-TW.yaml", "page/home/cover.fr.yaml"]);
+  });
+
   it("keeps one file per record, the one in the extension the store writes", async () => {
     writeFileSync(join(dir, "form", "contact.yaml"), YAML);
     writeFileSync(join(dir, "form", "contact.md"), STORED);
