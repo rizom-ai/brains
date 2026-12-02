@@ -518,7 +518,9 @@ export function App(): ReactElement {
       });
       router.history.push(STUDIO_CHAT_ROUTE_PATH);
     } else if (command.kind === "create")
-      router.history.push(studioCreatePath(studioBasePath, command.entityType));
+      router.history.push(
+        studioCreatePath(studioBasePath, command.entityType, command.starter),
+      );
     else if (command.kind === "climate")
       applyClimateChoice(
         document.documentElement.getAttribute("data-climate") === "instrument"
@@ -536,6 +538,7 @@ export function App(): ReactElement {
         classification: type.classification,
         isSingleton: type.isSingleton,
         canCreate: type.capabilities.canCreate,
+        ...(type.starters && { starters: type.starters }),
       }))}
       hasChat={askChatPath !== undefined}
       openEntry={

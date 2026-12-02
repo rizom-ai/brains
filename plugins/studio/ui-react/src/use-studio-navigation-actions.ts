@@ -78,7 +78,8 @@ export interface StudioNavigationActions {
   changeEntityPage: (offset: number) => void;
   selectWorkspace: (workspaceId: string) => void;
   selectFolder: (prefix: EntityIdPath | null) => void;
-  startCreate: () => void;
+  /** Open a new entry, filled from the starter named, if any. */
+  startCreate: (starter?: string) => void;
   backToList: () => void;
   changeWorkspaceQuery: (
     workspaceId: string,
@@ -345,26 +346,32 @@ export function useStudioNavigationActions(
     [listingType, studioBasePath, entityCollectionQuery, history],
   );
 
-  const startCreate = useCallback((): void => {
-    if (!schema || !entityType || activeCapabilities?.canCreate !== true)
-      return;
-    const params = new URLSearchParams(collectionSearch(entityCollectionQuery));
-    params.set("mode", "create");
-    history.push(
-      `${studioCollectionPath(studioBasePath, entityType)}?${params.toString()}`,
-      {
-        studioCollectionPath: `${studioCollectionPath(studioBasePath, entityType)}${collectionSearch(entityCollectionQuery)}`,
-      },
-    );
-    setFieldAssistState({ kind: "idle" });
-  }, [
-    activeCapabilities,
-    schema,
-    entityType,
-    entityCollectionQuery,
-    studioBasePath,
-    history,
-  ]);
+  const startCreate = useCallback(
+    (starter?: string): void => {
+      if (!schema || !entityType || activeCapabilities?.canCreate !== true)
+        return;
+      const params = new URLSearchParams(
+        collectionSearch(entityCollectionQuery),
+      );
+      params.set("mode", "create");
+      if (starter !== undefined) params.set("starter", starter);
+      history.push(
+        `${studioCollectionPath(studioBasePath, entityType)}?${params.toString()}`,
+        {
+          studioCollectionPath: `${studioCollectionPath(studioBasePath, entityType)}${collectionSearch(entityCollectionQuery)}`,
+        },
+      );
+      setFieldAssistState({ kind: "idle" });
+    },
+    [
+      activeCapabilities,
+      schema,
+      entityType,
+      entityCollectionQuery,
+      studioBasePath,
+      history,
+    ],
+  );
 
   const backToList = useCallback((): void => {
     if (groupReturnPath) {

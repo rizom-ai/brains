@@ -3,7 +3,7 @@ import type { ServicePackageDefinition } from "@brains/sdk/services";
 import type { contactPluginConfigSchema } from "./config";
 import { contactRequestEntity } from "./entity/contact-request-entity";
 import type { ContactRequest } from "./entity/schema";
-import { CONTACT_FORM } from "./form";
+import { CONTACT_FORM, CONTACT_STARTER } from "./form";
 import { contactRequestTarget } from "./target";
 
 /** The brain's contact form, on the forms engine; its requests are
@@ -17,5 +17,6 @@ export function createContactPackage(): ServicePackageDefinition<
     entity: contactRequestEntity,
     target: contactRequestTarget,
     forms: [CONTACT_FORM],
+    starters: [CONTACT_STARTER],
   });
 }

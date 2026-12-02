@@ -55,11 +55,19 @@ export function GroupField(props: {
   renderField: RenderField;
 }): ReactElement {
   const current = isRecord(props.value) ? props.value : {};
+  const fields = props.descriptor.fields ?? [];
+  // An optional group left out needs none of its fields until one is given.
+  const absent =
+    props.descriptor.required === false && Object.keys(current).length === 0;
   return (
     <div {...stylex.props(f.field)} data-studio-field="group">
       <span {...stylex.props(f.label)}>{props.descriptor.label}</span>
       <GroupFields
-        fields={props.descriptor.fields ?? []}
+        fields={
+          absent
+            ? fields.map((field) => ({ ...field, required: false }))
+            : fields
+        }
         value={current}
         onChange={(next) =>
           props.onChange(

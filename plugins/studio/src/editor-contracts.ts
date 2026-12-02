@@ -1,6 +1,7 @@
 import type {
   AppendAuthAuditEventInput,
   AuthPrincipal,
+  EntityStarter,
 } from "@brains/contracts";
 import type { ActorRef } from "@brains/contracts";
 import type { ContentVisibility } from "@brains/sdk/internal/service-runtime";
@@ -55,6 +56,11 @@ export interface StudioEntityTypeInfo {
    * delete them and create that type; Studio offers Refine on the collection.
    */
   refinesInto?: { entityType: string; label: string } | undefined;
+  /**
+   * What a new entry can start from, offered by installed packages, for a
+   * caller who may create one; the Library's New and the palette offer them.
+   */
+  starters?: EntityStarter[] | undefined;
 }
 
 export interface EditorRouteOptions {

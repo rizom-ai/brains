@@ -3,6 +3,7 @@ import {
   type BuiltInForm,
   type FormCopy,
   type FormDraft,
+  type FormStarter,
 } from "@brains/forms";
 import { CONTACT_ADMISSION, CONTACT_SLOTS } from "./state";
 
@@ -94,4 +95,48 @@ export const CONTACT_FORM: BuiltInForm = {
   },
   endpoint: { label: "Contact", priority: 50 },
   role: "contact-form",
+};
+
+/**
+ * The contact form Studio offers to start a new form from: a name and an
+ * email to reply to, and the message, as a contact request holds them.
+ */
+export const CONTACT_STARTER: FormStarter = {
+  id: "contact",
+  label: "Contact form — messages to you",
+  description:
+    "Asks for a name, an email and a message; each one reaches your Inbox, and you reply by email.",
+  definition: {
+    target: "contact-request",
+    path: "/get-in-touch",
+    title: "Get in touch",
+    intro: "Your message goes privately to {owner}, who can reply by email.",
+    submitLabel: "Send message",
+    thanks: {
+      title: "Message sent",
+      body: "Your message is saved for {owner}, who can reply by email.",
+    },
+    steps: [
+      {
+        fields: [
+          {
+            kind: "text",
+            id: "name",
+            label: "Name",
+            required: true,
+            maxLength: 120,
+            autocomplete: "name",
+          },
+          {
+            kind: "email",
+            id: "email",
+            label: "Email",
+            required: true,
+            autocomplete: "email",
+          },
+          { kind: "longText", id: "message", label: "Message" },
+        ],
+      },
+    ],
+  },
 };

@@ -7,6 +7,8 @@ import { createEditorDocument } from "./editor-document";
 import {
   consumeStudioCreatePrefill,
   createPrefilledDraft,
+  createStarterDraft,
+  routeStarter,
   withoutStudioCreatePrefill,
 } from "./create-prefill";
 import type { FieldAssistState } from "./entity-fields";
@@ -110,6 +112,9 @@ export function useEntityOpener(input: EntityOpenerInput): EntityOpener {
   const openRequestId = useRef(0);
   const selectedEntityTypeRef = useRef(entityType);
   selectedEntityTypeRef.current = entityType;
+  // Read when a creation starts, so a refetched type list restarts nothing.
+  const activeTypeRef = useRef(activeType);
+  activeTypeRef.current = activeType;
 
   useEffect(() => {
     if (routeTarget.kind === "grouping") {
@@ -161,7 +166,12 @@ export function useEntityOpener(input: EntityOpenerInput): EntityOpener {
                 window.location.href,
               ),
           );
-          const next = createPrefilledDraft(loadedSchema.fields, prefill);
+          const starter = prefill
+            ? undefined
+            : routeStarter(activeTypeRef.current, routeSearch);
+          const next = starter
+            ? createStarterDraft(loadedSchema.fields, starter)
+            : createPrefilledDraft(loadedSchema.fields, prefill);
           dispatchEditor({
             type: "creationStarted",
             draft: next.draft,

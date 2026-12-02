@@ -91,6 +91,7 @@ export function defineFormPackage<E extends BaseEntity>(
         label: options.label,
         target: options.target,
         forms: options.forms,
+        starters: options.starters,
         overrides: context.config.intake,
         stored: extension.stored,
         maintain: extension.maintain,
