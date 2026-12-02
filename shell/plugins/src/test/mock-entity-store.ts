@@ -1,3 +1,4 @@
+import { hasTranslatableFields } from "@brains/utils/translatable";
 import {
   generateMarkdown,
   readMarkdownFrontmatter,
@@ -80,7 +81,14 @@ export function createMockEntityStore(): MockEntityStore {
     adapters,
     typeConfigs,
 
-    typeConfig: (type): EntityTypeConfig => typeConfigs.get(type) ?? {},
+    // As the registry reads it: a type is translatable when its schema says so.
+    typeConfig: (type): EntityTypeConfig => {
+      const config = typeConfigs.get(type);
+      if (!config) return {};
+      return hasTranslatableFields(adapters.get(type)?.frontmatterSchema)
+        ? { ...config, translatable: true }
+        : config;
+    },
 
     exportKey,
     entityKey: exportKey,

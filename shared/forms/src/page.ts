@@ -5,7 +5,7 @@ import { escapeHtml } from "@brains/utils/string-utils";
 import { z } from "@brains/utils/zod";
 import { createElement, type ReactElement } from "react";
 import type { FormDefinition } from "./definition";
-import { formLanguages, localizeForm } from "./localize";
+import { localizeForm, type FormVersions } from "./localize";
 
 /**
  * The fallback page for a brain without the site's own page for a form: the
@@ -64,8 +64,9 @@ export interface FormSitePage {
 export function formSitePages(
   form: FormDefinition,
   pluginId: string,
+  versions: FormVersions,
 ): FormSitePage[] {
-  const languages = formLanguages(form);
+  const languages = Object.keys(versions);
   const page = (
     id: string,
     path: string,
@@ -84,7 +85,9 @@ export function formSitePages(
           translations: Object.fromEntries(
             languages.map((language) => [
               language,
-              { title: title(localizeForm(form, language)) },
+              {
+                title: title(localizeForm(form, language, versions[language])),
+              },
             ]),
           ),
         }

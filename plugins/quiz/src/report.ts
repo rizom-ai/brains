@@ -1,5 +1,6 @@
+import { parseMarkdown } from "@brains/utils/markdown-frontmatter";
 import {
-  formLanguages,
+  formVersionsOf,
   localizeForm,
   parseFormMarkdown,
   type FormDefinition,
@@ -194,9 +195,27 @@ export function quizReports(
     });
     if (!entity) return undefined;
     const form = parseFormMarkdown(entity.id, entity.content);
-    return taken.language && formLanguages(form).includes(taken.language)
-      ? localizeForm(form, taken.language)
-      : form;
+    if (!taken.language) return form;
+    const version = await entities.getEntity({
+      entityType: "translation",
+      id: `form:${form.id}:${taken.language}`,
+      visibilityScope: scope,
+    });
+    const versions = formVersionsOf(
+      form,
+      version
+        ? { [taken.language]: parseMarkdown(version.content).frontmatter }
+        : {},
+    );
+    const words = versions[taken.language];
+    if (words === undefined) return form;
+    try {
+      return localizeForm(form, taken.language, words);
+    } catch {
+      // Words that break the quiz's rules are not served; neither are they
+      // read for the report.
+      return form;
+    }
   };
 
   /** The report's text: as already written, or written now. Nothing for a

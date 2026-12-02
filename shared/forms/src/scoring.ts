@@ -1,5 +1,11 @@
 import { z } from "@brains/utils/zod";
-import { copySchema, fieldIdSchema, labelSchema, slugSchema } from "./parts";
+import {
+  fieldIdSchema,
+  labelSchema,
+  shownCopySchema,
+  shownLabelSchema,
+  slugSchema,
+} from "./parts";
 
 type Grid<C extends z.ZodType> = z.ZodRecord<
   z.ZodString,
@@ -20,8 +26,8 @@ type FormOutcomeSchema = z.ZodObject<
 >;
 const outcomeSchema: FormOutcomeSchema = z.strictObject({
   id: slugSchema,
-  title: labelSchema,
-  body: copySchema.optional(),
+  title: shownLabelSchema,
+  body: shownCopySchema.optional(),
 });
 
 type Ratio = z.ZodOptional<z.ZodNumber>;
@@ -41,7 +47,7 @@ type FormDimensionSchema = z.ZodObject<
  * towards. Its highest-scoring outcome is its result. */
 const dimensionSchema: FormDimensionSchema = z.strictObject({
   id: slugSchema,
-  title: labelSchema,
+  title: shownLabelSchema,
   /** The question whose points decide a tie, before the order outcomes are
    * listed in. */
   tieBreaker: fieldIdSchema.optional(),
@@ -53,7 +59,11 @@ const dimensionSchema: FormDimensionSchema = z.strictObject({
   minShare: z.number().gt(0).max(1).optional(),
   /** The result when no answer counted towards the dimension. */
   default: slugSchema.optional(),
-  outcomes: z.array(outcomeSchema).min(1).max(50),
+  outcomes: z
+    .array(outcomeSchema)
+    .min(1)
+    .max(50)
+    .meta({ translationKey: "id" }),
 });
 
 type FormTableSchema = z.ZodObject<
@@ -83,11 +93,15 @@ type FormBandSchema = z.ZodObject<
  * minimum the value reaches. */
 const bandSchema: FormBandSchema = z.strictObject({
   id: slugSchema,
-  title: labelSchema,
+  title: shownLabelSchema,
   min: z.number(),
 });
 type Bands = z.ZodOptional<z.ZodArray<FormBandSchema>>;
-const bandsSchema: Bands = z.array(bandSchema).max(20).optional();
+const bandsSchema: Bands = z
+  .array(bandSchema)
+  .max(20)
+  .meta({ translationKey: "id" })
+  .optional();
 
 type FormSimilaritySchema = z.ZodObject<
   {
@@ -108,12 +122,14 @@ type FormSimilaritySchema = z.ZodObject<
 const similaritySchema: FormSimilaritySchema = z.strictObject({
   kind: z.literal("similarity"),
   id: slugSchema,
-  title: labelSchema,
+  title: shownLabelSchema,
   compare: slugSchema,
   with: slugSchema,
   bands: bandsSchema,
   /** The band when either dimension has no clear result. */
-  unclear: z.strictObject({ id: slugSchema, title: labelSchema }).optional(),
+  unclear: z
+    .strictObject({ id: slugSchema, title: shownLabelSchema })
+    .optional(),
 });
 
 type FormLookupSchema = z.ZodObject<
@@ -134,12 +150,12 @@ type FormLookupSchema = z.ZodObject<
 const lookupSchema: FormLookupSchema = z.strictObject({
   kind: z.literal("lookup"),
   id: slugSchema,
-  title: labelSchema,
+  title: shownLabelSchema,
   rows: slugSchema,
   columns: slugSchema,
   table: slugSchema,
   bands: bandsSchema,
-  lines: grid(copySchema).optional(),
+  lines: grid(shownCopySchema).optional(),
 });
 
 type FormProfileSchema = z.ZodObject<
@@ -160,12 +176,13 @@ type FormProfileSchema = z.ZodObject<
 const profileSchema: FormProfileSchema = z.strictObject({
   kind: z.literal("profile"),
   id: slugSchema,
-  title: labelSchema,
+  title: shownLabelSchema,
   of: z.array(slugSchema).min(1).max(10),
   axes: z
-    .array(z.strictObject({ id: slugSchema, title: labelSchema }))
+    .array(z.strictObject({ id: slugSchema, title: shownLabelSchema }))
     .min(1)
-    .max(20),
+    .max(20)
+    .meta({ translationKey: "id" }),
   values: grid(z.number()),
 });
 
@@ -191,9 +208,17 @@ export type FormScoringSchema = z.ZodObject<
  * options count towards, so one submission can have several results; and
  * the readings taken from them. */
 export const scoringSchema: FormScoringSchema = z.strictObject({
-  dimensions: z.array(dimensionSchema).min(1).max(20),
+  dimensions: z
+    .array(dimensionSchema)
+    .min(1)
+    .max(20)
+    .meta({ translationKey: "id" }),
   tables: z.array(tableSchema).max(10).optional(),
-  readings: z.array(readingSchema).max(20).optional(),
+  readings: z
+    .array(readingSchema)
+    .max(20)
+    .meta({ translationKey: "id" })
+    .optional(),
 });
 
 export type FormScoring = z.output<FormScoringSchema>;

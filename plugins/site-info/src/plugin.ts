@@ -10,6 +10,7 @@ import {
 import {
   SYSTEM_CHANNELS,
   entityUpdatedChannel,
+  classEntityServiceOf,
   serviceRuntime,
   withOwnedDataSources,
   type ServiceIdentity,
@@ -25,8 +26,18 @@ import {
 import {
   SITE_INFO,
   siteInfoDefinition,
+  siteTranslations,
   type SiteInfoDefinition,
 } from "./site-info-entity";
+import { legacySiteVersions } from "./site-info-translations";
+import {
+  generateMarkdown,
+  parseMarkdown,
+} from "@brains/utils/markdown-frontmatter";
+import { z as zod } from "@brains/utils/zod";
+
+/** site-info's language versions: `site-info:site-info:<language>`. */
+const VERSION_PREFIX = "site-info:site-info:";
 
 /** What a site falls back to before anyone has configured one. */
 const PLACEHOLDER_SITE_INFO = {
@@ -123,6 +134,7 @@ const siteInfoService = defineServicePlugin(
     subscriptions: (context) => {
       const { config, entities, messaging } = context;
       const runtime = serviceRuntime(context);
+      const entityService = classEntityServiceOf(runtime);
       const { logger } = runtime;
       const defaults: SiteInfoBody = siteInfoBodySchema.parse({
         represents: "anchor",
@@ -134,16 +146,84 @@ const siteInfoService = defineServicePlugin(
        * an edit reaches the next build. Read as a class read it, at public
        * scope: a record only some may see does not set the public site.
        */
+      /** The language versions stored for site-info, by language. */
+      const storedVersions = async (): Promise<
+        Record<string, Record<string, unknown>>
+      > => {
+        const stored = await entityService
+          .listEntities({
+            entityType: "translation",
+            options: { limit: 100, filter: { visibilityScope: "public" } },
+          })
+          .catch(() => []);
+        return Object.fromEntries(
+          stored
+            .filter(({ id }) => id.startsWith(VERSION_PREFIX))
+            .map(({ id, content }) => [
+              id.slice(VERSION_PREFIX.length),
+              parseMarkdown(content).frontmatter,
+            ]),
+        );
+      };
+
+      /** The site's metadata with its words in each language a version
+       * gives; an old translations block counts until it is moved. */
+      const translated = async (
+        body: SiteInfoBody,
+      ): Promise<ResolvedSiteInfoBody> => {
+        const { translations, ...site } = resolveIdentityFallbacks(
+          body,
+          runtime.identity,
+        );
+        const versions = {
+          ...legacySiteVersions(translations),
+          ...(await storedVersions()),
+        };
+        return Object.keys(versions).length > 0
+          ? { ...site, translations: siteTranslations(site, versions) }
+          : site;
+      };
+
       const currentSiteInfo = async (): Promise<ResolvedSiteInfoBody> => {
         try {
           const record = await entities.get(siteInfo, SITE_INFO);
           if (record?.visibility === "public") {
-            return resolveIdentityFallbacks(record.metadata, runtime.identity);
+            return await translated(record.metadata);
           }
         } catch (error) {
           logger.debug("Site info not found, using defaults", { error });
         }
-        return resolveIdentityFallbacks(defaults, runtime.identity);
+        return translated(defaults);
+      };
+
+      // Legacy: moves site-info's translations block to language versions; removed with site-info-translations-block (docs/legacy-code-inventory.json).
+      /** An old translations block, moved once to language versions: each
+       * language not already stored is written as a version, and site-info
+       * is written again without the block. */
+      const moveTranslations = async (): Promise<void> => {
+        const record = await entities.get(siteInfo, SITE_INFO);
+        const { translations, ...rest } = record?.metadata ?? {};
+        if (!record || !translations || Object.keys(translations).length === 0)
+          return;
+        const stored = await storedVersions();
+        for (const [language, version] of Object.entries(
+          legacySiteVersions(translations),
+        ))
+          if (!(language in stored))
+            await entityService.createEntity({
+              entity: {
+                id: `${VERSION_PREFIX}${language}`,
+                entityType: "translation",
+                visibility: record.visibility,
+                content: generateMarkdown(
+                  zod.record(zod.string(), zod.unknown()).parse(version),
+                  "",
+                ),
+                metadata: {},
+              },
+            });
+        await entities.update(siteInfo, record, { metadata: rest });
+        logger.info("Moved site-info's translations to language versions");
       };
 
       // Answered in every process: the worker builds the site.
@@ -168,6 +248,13 @@ const siteInfoService = defineServicePlugin(
       // The default record, once seed content is imported, unless an import
       // already wrote one.
       runtime.listen(SYSTEM_CHANNELS.initialSyncCompleted, async () => {
+        try {
+          await moveTranslations();
+        } catch (error) {
+          logger.warn("site-info's translations could not be moved yet", {
+            error,
+          });
+        }
         try {
           if (await entities.get(siteInfo, SITE_INFO)) return;
           logger.info("No site info found, creating default site info");

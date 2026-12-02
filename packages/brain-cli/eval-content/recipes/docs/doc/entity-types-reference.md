@@ -421,9 +421,7 @@ Key fields:
 - `themeMode`: `light` or `dark`
 - `cta`: `{ heading, subtitle, buttonText, buttonLink }`
 - `sections`: per-section blurbs, keyed by section id
-- `translations`: title, description, copyright, and CTA per language tag
-
-The file states the CTA as flat `ctaHeading`, `ctaButtonText`, and `ctaButtonLink` header keys. The CTA subtitle, the section blurbs, and the translations are body sections. A file with a nested `cta` header is still read.
+  The file states the CTA as flat `ctaHeading`, `ctaButtonText`, and `ctaButtonLink` header keys. The CTA subtitle and the section blurbs are body sections. A file with a nested `cta` header is still read. The site in another language is site-info's language version, `site-info/site-info.<lang>.yaml`: the header's title, description, copyright and CTA keys in that language. A `translations` block in an older file is read, and moved to versions once on start.
 
 ### `site-content`
 
@@ -803,7 +801,7 @@ Key frontmatter:
 
 ### `form`
 
-A `form` entity (`@brains/form`, in the `site` bundle) defines a public form on the brain's site: its frontmatter is the definition (`target`, `path`, copy, `steps` of fields, optional `scoring`, `report`, `notify`, `translations`), its body the intro, and its id the form's. The package that owns the target type serves it; a form with a built-in form's id rewords that form. A definition the engine would not run is refused on persist. Forms are never knowledge; a quiz's `report.instructions` are model input when its reports are written. See `shared/forms/README.md`.
+A `form` entity (`@brains/form`, in the `site` bundle) defines a public form on the brain's site: its frontmatter is the definition (`target`, `path`, copy, `steps` of fields, optional `scoring`, `report`, `notify`), its body the intro, and its id the form's. The package that owns the target type serves it; a form with a built-in form's id rewords that form. A definition the engine would not run is refused on persist. Forms are never knowledge; a quiz's `report.instructions` are model input when its reports are written. See `shared/forms/README.md`.
 
 ## Network entities
 
