@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { renderCapabilitiesPage, type DocLink } from "./build-capabilities";
+import {
+  renderCapabilitiesPage,
+  renderSolutionsPage,
+  type DocLink,
+} from "./build-capabilities";
 import { fixtureCatalog, withEdit } from "./check-capabilities.fixtures";
 
 const docLinks = new Map<string, DocLink>([
@@ -19,13 +23,17 @@ const notesReadme = withEdit(
 describe("the capabilities page", () => {
   const page = renderCapabilitiesPage(notesReadme, docLinks);
 
-  test("says it is generated and where to edit it", () => {
-    expect(page).toContain("Generated from [the capability catalog]");
-    expect(page).toContain("scripts/build-capabilities.ts");
+  test("speaks to readers, not to whoever edits the repository", () => {
+    expect(page).not.toContain("Generated from");
+    expect(page).not.toContain("Edit the catalog");
   });
 
   test("dates itself from the newest re-confirmation", () => {
     expect(page).toContain("against `@rizom/brain` 0.2.0-alpha.843");
+  });
+
+  test("points to the solutions page", () => {
+    expect(page).toContain("[Solutions](./solutions.md)");
   });
 
   test("groups capabilities by theme, in the catalog's theme order", () => {
@@ -54,9 +62,32 @@ describe("the capabilities page", () => {
     expect(page).toContain("| Production | [rizom.work](https://rizom.work) |");
   });
 
+  test("lists planned items with their plan and status", () => {
+    expect(page).toContain(
+      "| C1 | Ask the team | A polished answer experience. Search (A2) covers part of it | `docs/plans/ask-the-team.md` | Partly there |",
+    );
+  });
+
+  test("leaves solutions and notes to the solutions page", () => {
+    expect(page).not.toContain("## Solutions");
+    expect(page).not.toContain("Living team memory");
+    expect(page).not.toContain("Lead with the proven core");
+  });
+});
+
+describe("the solutions page", () => {
+  const page = renderSolutionsPage(notesReadme);
+
+  test("speaks to readers, not to whoever edits the repository", () => {
+    expect(page.startsWith("# Solutions\n")).toBe(true);
+    expect(page).not.toContain("Generated from");
+  });
+
+  test("says its ids are capabilities on the capabilities page", () => {
+    expect(page).toContain("[Capabilities](./capabilities.md)");
+  });
+
   test("combines solutions with their triggers, optional capabilities and answer", () => {
-    const solutions = page.indexOf("## Solutions");
-    expect(solutions).toBeGreaterThan(page.indexOf("## Ownership and control"));
     expect(page).toContain(
       "| **A key person is leaving**: resignation, retirement | **T1** |",
     );
@@ -66,27 +97,16 @@ describe("the capabilities page", () => {
     );
   });
 
-  test("lists planned items with their plan and status", () => {
-    expect(page.indexOf("## Planned")).toBeGreaterThan(
-      page.indexOf("## Solutions"),
-    );
-    expect(page).toContain(
-      "| C1 | Ask the team | A polished answer experience. Search (A2) covers part of it | `docs/plans/ask-the-team.md` | Partly there |",
-    );
-  });
-
   test("ends with the notes", () => {
     expect(page).toContain(
       "## Notes\n\n- **Lead with the proven core:** search (A2).",
     );
     expect(page.indexOf("## Notes")).toBeGreaterThan(
-      page.indexOf("## Planned"),
+      page.indexOf("**S1: Living team memory**"),
     );
   });
 
   test("leaves the notes out when the catalog has none", () => {
-    expect(renderCapabilitiesPage(fixtureCatalog(), docLinks)).not.toContain(
-      "## Notes",
-    );
+    expect(renderSolutionsPage(fixtureCatalog())).not.toContain("## Notes");
   });
 });

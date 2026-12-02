@@ -20,6 +20,13 @@ docs:
     description: What a Brain lets you do today and how far along each part is, generated from the capability catalog
     source: docs/capabilities.md
 
+  - id: solutions
+    title: Solutions
+    section: Use a brain
+    order: 12
+    description: Capabilities combined for a customer situation, and whether each can be delivered today
+    source: docs/solutions.md
+
   - id: content-management
     title: Content Management
     section: Use a brain
