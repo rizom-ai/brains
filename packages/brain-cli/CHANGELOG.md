@@ -1,5 +1,17 @@
 # @rizom/brain
 
+## 0.2.0-alpha.852
+
+### Patch Changes
+
+- [#1187](https://github.com/rizom-ai/brains/pull/1187) [`4987ce1`](https://github.com/rizom-ai/brains/commit/4987ce11e7091ba1343051037dbc02c1b9253957) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A quiz can now carry a fuller scoring method, all of it defined in the form and worked out by the brain. A dimension can break ties by a deciding question, name a second outcome next to its result, need a clear result, and fall back to a default. A quiz can also take readings from its results: how alike two parts scored (in bands such as aligned, drifting or split), a value and a line looked up in a table for a pair of results (such as a brand type with an audience type), and a profile on a set of axes. Weights can be fractions. Each quiz result keeps its readings and second outcomes in the words the taker saw; the report is written from them, and the Inbox lists them. Readings, their bands, axes and lines can be translated like the rest of the form.
+
+## 0.2.0-alpha.851
+
+### Patch Changes
+
+- [#1184](https://github.com/rizom-ai/brains/pull/1184) [`1e4d938`](https://github.com/rizom-ai/brains/commit/1e4d938a8f98018b8575ffcb6f501f3f47be7f47) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A form no longer sets its own admission limits. How often a form may be opened or submitted is an operating setting of the package that serves it (its `intake` settings in `brain.yaml`), so a form holds only what it asks and says. A form file that still names `limits` is refused when saved, with the reason.
+
 ## 0.2.0-alpha.850
 
 ### Patch Changes
