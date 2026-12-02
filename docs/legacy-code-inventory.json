@@ -565,6 +565,38 @@
       "removalPrerequisite": "0.3.0, after the fleet's secrets and every generated brain.yaml name MAIL_*, and release notes have told self-hosters to rename.",
       "rollbackDependency": "A brain rolled back to a release before the rename reads only SETUP_EMAIL_*: keep both names set until no rollback below the rename is supported.",
       "targetRelease": "0.3.0"
+    },
+    {
+      "id": "form-translations-block",
+      "paths": [
+        "shared/forms/src/definition.ts",
+        "shared/forms/src/localize.ts",
+        "shared/forms/src/service.ts",
+        "shared/forms/src/index.ts"
+      ],
+      "symbol": "A form's translations block: legacyFormVersions, formVersionsOf and FormService.moveTranslations",
+      "owner": "@brains/forms",
+      "class": "durable-data-compatibility",
+      "behavior": "Reads a form's `translations` block (texts by key, steps by position) as language versions, serves them until moved, and on load in the main process writes each language as a `translation` entry `form:<id>:<language>` (a version already stored wins), then rewrites the form without the block and with each step's id stated.",
+      "currentConsumers": "Forms in content repositories, backups and branches written before language versions; The Fourth's brand test is the only one in the fleet.",
+      "removalPrerequisite": "Every brain in the fleet has started on a release with language versions, and zero form files with a translations block observed in supported upgrade sources.",
+      "rollbackDependency": "A brain rolled back to a release before language versions serves no translation of a moved form: its words are in a version file that release reads as an invalid form.",
+      "targetRelease": "0.3.0"
+    },
+    {
+      "id": "site-info-translations-block",
+      "paths": [
+        "plugins/site-info/src/site-info-translations.ts",
+        "plugins/site-info/src/plugin.ts"
+      ],
+      "symbol": "site-info's translations block: legacySiteVersions and the start-up move",
+      "owner": "@brains/site-info",
+      "class": "durable-data-compatibility",
+      "behavior": "Reads site-info's `translations` block (header or body) as language versions for the site's metadata, and once initial sync completes writes each language as a `translation` entry `site-info:site-info:<language>` (a version already stored wins), then rewrites site-info without the block.",
+      "currentConsumers": "site-info files in content repositories, backups and branches written before language versions; The Fourth's site is the only one translated in the fleet.",
+      "removalPrerequisite": "Every brain in the fleet has started on a release with language versions, and zero site-info files with a translations block observed in supported upgrade sources.",
+      "rollbackDependency": "A brain rolled back to a release before language versions builds no translated site chrome after the move, so no language other than the default is built.",
+      "targetRelease": "0.3.0"
     }
   ],
   "exemptions": [

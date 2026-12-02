@@ -250,7 +250,7 @@ Tell us what you have in mind.
 - A form without a `path` is served at `/forms/<id>`; its thanks page is `<path>/thanks`.
 - Field kinds are `text`, `email`, `longText`, `choice` (radio buttons) and `choices` (checkboxes, with an optional `max`).
 - `notify` controls whether a submission emails the owner. Admission limits belong to the add-on that serves the form (its `intake` settings in `brain.yaml`), not to the form.
-- `translations` serves the form in other languages at `/<lang>/<path>`. Copy may name the site's owner as `{owner}`.
+- A form's language version, `form/<id>.<lang>.yaml` next to it, serves the form in that language at `/<lang>/<path>`. Copy may name the site's owner as `{owner}`.
 - A form added or changed in Studio is served without a restart, and its pages are built with the site.
 
 A definition the engine would not run is refused when it is saved. See the [Entity Types Reference](./entity-types-reference.md#site-forms) for the field list.

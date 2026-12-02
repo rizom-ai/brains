@@ -9,18 +9,29 @@ import {
   siteMetadataTranslationSchema,
 } from "@brains/site-composition";
 import { isPlainRecord } from "@brains/utils/predicates";
+import { localize, TRANSLATABLE } from "@brains/utils/translatable";
 import { z } from "@brains/utils/zod";
 
 // Legacy: also reads the header form written before 0.2.0-alpha.760; removed with stored-form-old-headers (docs/legacy-code-inventory.json).
 
 export const SITE_INFO = "site-info" as const;
 
-/** The call-to-action fields the new form keeps in the header, flat. */
+/** The call-to-action fields the new form keeps in the header, flat; each
+ * has its words in every language version. */
 const flatCtaShape = {
-  ctaHeading: z.string().optional().describe("Main CTA heading text"),
-  ctaButtonText: z.string().optional().describe("Call-to-action button text"),
+  ctaHeading: z
+    .string()
+    .meta(TRANSLATABLE)
+    .optional()
+    .describe("Main CTA heading text"),
+  ctaButtonText: z
+    .string()
+    .meta(TRANSLATABLE)
+    .optional()
+    .describe("Call-to-action button text"),
   ctaButtonLink: z
     .string()
+    .meta(TRANSLATABLE)
     .optional()
     .describe("URL or anchor for the CTA button"),
 };
@@ -30,37 +41,29 @@ const flatCtaShape = {
  * shows as a property. The call to action is three flat keys; its subtitle,
  * the section blurbs and the translations are in the body.
  */
-const newHeaderSchema = siteInfoBodySchema
+const siteInfoHeaderSchema = siteInfoBodySchema
   .omit({ cta: true, sections: true, translations: true })
-  .extend(flatCtaShape);
+  .extend({
+    title: siteInfoBodySchema.shape.title.meta(TRANSLATABLE),
+    description: siteInfoBodySchema.shape.description.meta(TRANSLATABLE),
+    copyright: siteInfoBodySchema.shape.copyright.meta(TRANSLATABLE),
+    ...flatCtaShape,
+  });
 
 const bodySchema = z.object({
   subtitle: z.string().optional(),
   sections: z
     .record(z.string(), z.object({ blurb: z.string().optional() }))
     .optional(),
+  // The translations block, read until it is moved (site-info-translations.ts).
   translations: z.record(z.string(), siteMetadataTranslationSchema).optional(),
 });
 
 type Body = z.output<typeof bodySchema>;
 
-/**
- * The body's fields Studio edits beside the header: the section blurbs,
- * and the translations, each text's translation kept where the site reads
- * it. Translation sources are the header fields as Studio presents them.
- */
+/** The body's fields Studio edits beside the header: the section blurbs. */
 const editedBodyFields = z.object({
   sections: siteInfoBodySchema.shape.sections,
-  translations: siteInfoBodySchema.shape.translations.meta({
-    studioTranslations: {
-      title: "title",
-      description: "description",
-      copyright: "copyright",
-      ctaHeading: "cta.heading",
-      ctaButtonText: "cta.buttonText",
-      ctaButtonLink: "cta.buttonLink",
-    },
-  }),
 });
 
 const bodyMappings: FieldMapping[] = [
@@ -179,6 +182,72 @@ function encodeNewForm(metadata: SiteInfoMetadata): {
   };
 }
 
+type SiteMetadataTranslation = z.output<typeof siteMetadataTranslationSchema>;
+
+/** What a site says that its language versions translate. */
+export interface TranslatedSite {
+  title?: string | undefined;
+  description?: string | undefined;
+  copyright?: string | undefined;
+  cta?:
+    | {
+        heading: string;
+        buttonText: string;
+        buttonLink: string;
+        subtitle?: string | undefined;
+      }
+    | undefined;
+}
+
+/**
+ * The site's words in each language a version gives: each translatable
+ * text of its header the version translates, and every other as the site
+ * says it, its title and description from the anchor where it states none.
+ * The call to action is whole in every language, as the site reads it.
+ */
+export function siteTranslations(
+  site: TranslatedSite,
+  versions: Readonly<Record<string, unknown>>,
+): Record<string, SiteMetadataTranslation> {
+  const flat = defined<string>({
+    title: site.title,
+    description: site.description,
+    copyright: site.copyright,
+    ctaHeading: site.cta?.heading,
+    ctaButtonText: site.cta?.buttonText,
+    ctaButtonLink: site.cta?.buttonLink,
+  });
+  return Object.fromEntries(
+    Object.entries(versions).map(([language, version]) => {
+      const words = z
+        .record(z.string(), z.unknown())
+        .parse(localize(siteInfoHeaderSchema, flat, version));
+      const text = (key: string): string | undefined => {
+        const value = words[key];
+        return typeof value === "string" ? value : undefined;
+      };
+      return [
+        language,
+        {
+          ...defined<string>({
+            title: text("title"),
+            description: text("description"),
+            copyright: text("copyright"),
+          }),
+          ...(site.cta && {
+            cta: {
+              ...site.cta,
+              heading: text("ctaHeading") ?? site.cta.heading,
+              buttonText: text("ctaButtonText") ?? site.cta.buttonText,
+              buttonLink: text("ctaButtonLink") ?? site.cta.buttonLink,
+            },
+          }),
+        },
+      ];
+    }),
+  );
+}
+
 export type SiteInfoDefinition = EntityDefinition<
   typeof SITE_INFO,
   typeof siteInfoBodySchema
@@ -208,7 +277,7 @@ export function siteInfoDefinition(): SiteInfoDefinition {
         metadata: decodeSiteInfo(document),
       }),
       encode: ({ metadata }) => encodeNewForm(metadata),
-      header: newHeaderSchema,
+      header: siteInfoHeaderSchema,
       oldHeader: siteInfoBodySchema,
       bodyFieldsSchema: editedBodyFields,
     }),

@@ -28,6 +28,12 @@ import {
   siteMetadataUpdatedChannel,
 } from "@brains/site-composition";
 import { getErrorMessage } from "@brains/utils/error";
+import {
+  generateMarkdown,
+  parseMarkdown,
+} from "@brains/utils/markdown-frontmatter";
+import { isRecord } from "@brains/utils/is-record";
+import { decodeEntityIdPath } from "@brains/sdk/internal/entity-runtime";
 import { z } from "@brains/utils/zod";
 import { FormAdmission } from "./admission";
 import { formAlertHtml, formAlertText } from "./alert";
@@ -39,7 +45,12 @@ import {
 } from "./definition";
 import { FormDelivery, type FormAlertOutcome } from "./delivery";
 import { parseFormMarkdown } from "./form-markdown";
-import { formLanguages, localizeForm } from "./localize";
+import {
+  formVersionsOf,
+  legacyFormVersions,
+  localizeForm,
+  type FormVersions,
+} from "./localize";
 import { FormHttpHandlers, previewOriginFor } from "./http";
 import { FormInboxSource, type FormInboxActions } from "./inbox";
 import { FormIntake, type FormMaintenanceReport } from "./intake";
@@ -126,7 +137,14 @@ function declaresInbox<E extends BaseEntity>(
 }
 
 /** A change to a form in content. */
-const formChangeSchema = z.looseObject({ entityType: z.literal("form") });
+/** A form changed, or one of its language versions. */
+const formChangeSchema = z.union([
+  z.looseObject({ entityType: z.literal("form") }),
+  z.looseObject({
+    entityType: z.literal("translation"),
+    entityId: z.string().startsWith("form:"),
+  }),
+]);
 /** The queue holds an id only, never submitted content. A job queued before
  * forms named theirs belongs to the first built-in form. */
 const notificationJobSchema = z.strictObject({
@@ -244,17 +262,25 @@ export class FormService<E extends BaseEntity = BaseEntity> {
     await runtime.messaging.command(siteBuilderRouteRegisterContract, {
       pluginId,
       routes: definitions.flatMap(({ definition }) =>
-        formSitePages(definition, pluginId),
+        formSitePages(definition, pluginId, formVersionsOf(definition, {})),
       ),
     });
     // The pages of the forms content defines, for the build that asks: in
     // every process, as the site builds in a separate worker.
     runtime.answer(
       siteBuilderPagesContract,
-      async () =>
-        (await this.contentForms(runtime, entities))
+      async () => {
+        const stored = await this.storedVersions(entities);
+        return (await this.contentForms(runtime, entities))
           .filter(({ id }) => !this.isBuiltIn(id))
-          .flatMap((definition) => formSitePages(definition, pluginId)),
+          .flatMap((definition) =>
+            formSitePages(
+              definition,
+              pluginId,
+              formVersionsOf(definition, stored.get(definition.id) ?? {}),
+            ),
+          );
+      },
       { everyProcess: true },
     );
     // The forms Studio offers to start a new one from, for the target.
@@ -269,7 +295,15 @@ export class FormService<E extends BaseEntity = BaseEntity> {
     for (const { form, definition } of definitions)
       this.forms.set(
         definition.id,
-        this.run(runtime, entities, policy, records, form, definition),
+        this.run(
+          runtime,
+          entities,
+          policy,
+          records,
+          form,
+          definition,
+          formVersionsOf(definition, {}),
+        ),
       );
     if (!runtime.executionOnly)
       for (const channel of [
@@ -346,6 +380,100 @@ export class FormService<E extends BaseEntity = BaseEntity> {
     return this.builtIns.some(({ definition }) => definition.id === id);
   }
 
+  // Legacy: moves a form's translations block to language versions; removed with form-translations-block (docs/legacy-code-inventory.json).
+  /**
+   * A form's old translations block, moved once to its language versions:
+   * each language the block holds is written as `form:<id>:<language>`,
+   * unless a version is already stored for it, and the form is written again
+   * without the block, each step stating the id its place gave it. A move
+   * that fails is retried on the next load; the block is served meanwhile.
+   */
+  private async moveTranslations(
+    runtime: FormRuntime,
+    entities: FormEntityService,
+    definition: FormDefinition,
+    stored: Record<string, unknown>,
+  ): Promise<void> {
+    try {
+      const entity = await entities.getEntity({
+        entityType: "form",
+        id: definition.id,
+        visibilityScope: "public",
+      });
+      if (!entity) return;
+      for (const [language, version] of Object.entries(
+        legacyFormVersions(definition),
+      ))
+        if (!(language in stored))
+          await entities.createEntity({
+            entity: {
+              id: `form:${definition.id}:${language}`,
+              entityType: "translation",
+              visibility: entity.visibility,
+              content: generateMarkdown(
+                z.record(z.string(), z.unknown()).parse(version),
+                "",
+              ),
+              metadata: {},
+            },
+          });
+      const { frontmatter, content } = parseMarkdown(entity.content);
+      const { translations: _moved, steps, ...rest } = frontmatter;
+      await entities.updateEntity({
+        entity: {
+          ...entity,
+          content: generateMarkdown(
+            {
+              ...rest,
+              steps: Array.isArray(steps)
+                ? steps.map((step: unknown, index) =>
+                    isRecord(step) && step["id"] === undefined
+                      ? { id: `step-${index + 1}`, ...step }
+                      : step,
+                  )
+                : steps,
+            },
+            content,
+          ),
+        },
+      });
+      runtime.logger.info("Moved a form's translations to language versions", {
+        form: definition.id,
+      });
+    } catch (error) {
+      runtime.logger.warn("A form's translations could not be moved yet", {
+        form: definition.id,
+        reason: getErrorMessage(error, "unknown"),
+      });
+    }
+  }
+
+  /**
+   * The language versions content holds for forms, by form id and language:
+   * each a `translation` entry `form:<form id>:<language>`, its texts in
+   * the form's shape. A brain without the translation type holds none.
+   */
+  private async storedVersions(
+    entityService: FormEntityService,
+  ): Promise<Map<string, Record<string, unknown>>> {
+    const entities = await entityService
+      .listEntities({
+        entityType: "translation",
+        options: { limit: 1000, filter: { visibilityScope: "public" } },
+      })
+      .catch(() => []);
+    const versions = new Map<string, Record<string, unknown>>();
+    for (const entity of entities) {
+      const [type, form, language, ...rest] = decodeEntityIdPath(entity.id);
+      if (type !== "form" || !form || !language || rest.length > 0) continue;
+      versions.set(form, {
+        ...versions.get(form),
+        [language]: parseMarkdown(entity.content).frontmatter,
+      });
+    }
+    return versions;
+  }
+
   /** The forms content defines for this target, each as the engine runs it.
    * One its target cannot hold, or that takes a
    * built-in form's path is left out, and said so in the log. */
@@ -419,6 +547,18 @@ export class FormService<E extends BaseEntity = BaseEntity> {
     const records = this.records;
     if (!runtime || !entities || !policy || !records) return;
     const content = await this.contentForms(runtime, entities);
+    const stored = await this.storedVersions(entities);
+    if (!runtime.executionOnly)
+      for (const definition of content)
+        if (Object.keys(definition.translations ?? {}).length > 0)
+          await this.moveTranslations(
+            runtime,
+            entities,
+            definition,
+            stored.get(definition.id) ?? {},
+          );
+    const versionsOf = (definition: FormDefinition): FormVersions =>
+      formVersionsOf(definition, stored.get(definition.id) ?? {});
     const byId = new Map(
       content.map((definition) => [definition.id, definition]),
     );
@@ -431,7 +571,15 @@ export class FormService<E extends BaseEntity = BaseEntity> {
         : definition;
       next.set(
         definition.id,
-        this.run(runtime, entities, policy, records, form, current),
+        this.run(
+          runtime,
+          entities,
+          policy,
+          records,
+          form,
+          current,
+          versionsOf(current),
+        ),
       );
     }
     for (const definition of content) {
@@ -445,6 +593,7 @@ export class FormService<E extends BaseEntity = BaseEntity> {
           records,
           { definition },
           definition,
+          versionsOf(definition),
         ),
       );
     }
@@ -473,6 +622,7 @@ export class FormService<E extends BaseEntity = BaseEntity> {
     records: FormRecords<E>,
     form: BuiltInForm,
     definition: FormDefinition,
+    versions: FormVersions,
   ): RunningForm {
     const state = form.state ?? {
       admission: `forms.${definition.id}.admission`,
@@ -574,14 +724,26 @@ export class FormService<E extends BaseEntity = BaseEntity> {
       intake: written.intake,
       delivery,
       http: written.http,
-      translated: formLanguages(definition).map(
-        (language) =>
-          serve(
-            localizeForm(definition, language),
-            formCopyFor(language),
+      translated: Object.entries(versions).flatMap(([language, version]) => {
+        try {
+          return [
+            serve(
+              localizeForm(definition, language, version),
+              formCopyFor(language),
+              language,
+            ).http,
+          ];
+        } catch (error) {
+          // A version whose words break the form's rules is not served; the
+          // form itself and its other languages are.
+          runtime.logger.warn("A form's language version is not served", {
+            form: definition.id,
             language,
-          ).http,
-      ),
+            reason: getErrorMessage(error, "invalid"),
+          });
+          return [];
+        }
+      }),
     };
   }
 

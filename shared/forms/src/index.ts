@@ -139,7 +139,12 @@ export type { FormResult, FormScore } from "./score";
 export { FormReceipts } from "./receipts";
 export type { FormDimension, FormOutcome } from "./definition";
 export { formCopyFor } from "./copy";
-export { formLanguages, localizeForm } from "./localize";
+export {
+  formVersionsOf,
+  legacyFormVersions,
+  localizeForm,
+  type FormVersions,
+} from "./localize";
 export type { FormTranslation } from "./definition";
 export { formEntityStarters } from "./starters";
 export type { FormStarter } from "./starters";

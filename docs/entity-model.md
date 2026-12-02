@@ -409,7 +409,7 @@ const siteInfoBodySchema = z.object({
 type SiteInfoBody = z.infer<typeof siteInfoBodySchema>;
 ```
 
-`site-info` is a singleton declared with `defineEntity`, whose metadata is this schema. The site's canonical URL comes from the brain's configuration, not from site-info. The file states the CTA as flat `ctaHeading`, `ctaButtonText`, and `ctaButtonLink` header keys, and the CTA subtitle, section blurbs, and translations as body sections.
+`site-info` is a singleton declared with `defineEntity`, whose metadata is this schema. The site's canonical URL comes from the brain's configuration, not from site-info. The file states the CTA as flat `ctaHeading`, `ctaButtonText`, and `ctaButtonLink` header keys, and the CTA subtitle and section blurbs as body sections. The site in another language is site-info's language version, `site-info/site-info.<lang>.yaml`, holding the header's translated title, description, copyright and CTA keys (see [plans/translations.md](./plans/translations.md)); `translations` is the old block, read until it is moved.
 
 Managed by: `@brains/site-info`; consumed by `@brains/site-builder-plugin`.
 

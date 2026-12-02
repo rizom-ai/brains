@@ -323,7 +323,9 @@ export class EntityRegistry implements IEntityRegistry {
   getEntityTypeConfig(type: string): EntityTypeConfig {
     const config = this.entityConfigs.get(type);
     if (!config) return {};
-    return { ...config, translatable: this.isTranslatable(type) };
+    return this.isTranslatable(type)
+      ? { ...config, translatable: true }
+      : { ...config };
   }
 
   private isTranslatable(type: string): boolean {

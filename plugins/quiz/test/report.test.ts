@@ -36,8 +36,8 @@ const readings = `  tables:
         play: { attention: 1 }
 `;
 const reporting = brandTest.replace(
-  "translations:",
-  `${readings}report:\n  instructions: ${instructions}\ntranslations:`,
+  "\n---\nTwo questions",
+  `\n${readings}report:\n  instructions: ${instructions}\n---\nTwo questions`,
 );
 
 type Fixture = Awaited<ReturnType<typeof quizBrain>>;
