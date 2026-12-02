@@ -1,6 +1,6 @@
 /** @jsxImportSource react */
 import * as stylex from "@stylexjs/stylex";
-import { Button, NativeSelect } from "@brains/app-ui-react";
+import { Button, Input, NativeSelect } from "@brains/app-ui-react";
 import { isRecord } from "@brains/utils/is-record";
 import { useState, type ReactElement } from "react";
 import type { FieldDescriptor } from "./api";
@@ -351,4 +351,183 @@ export function stackedItemFields(
       />
     );
   };
+}
+
+/** How a map's value is drawn: a group's fields laid out, anything else as a
+ * field of its own, labeled by its key. */
+export function mapValueRenderer(
+  renderField: RenderField,
+  renderFields: RenderFields,
+): (
+  descriptor: FieldDescriptor,
+  key: string,
+  value: unknown,
+  onChange: (raw: unknown) => void,
+) => ReactElement {
+  return function MapValue(descriptor, key, value, onChange) {
+    if (descriptor.widget === "object" && descriptor.fields?.length)
+      return renderFields(
+        descriptor.fields,
+        isRecord(value) ? value : {},
+        (next) => onChange(Object.keys(next).length === 0 ? "" : next),
+      );
+    return renderField(
+      // Cleared, the key goes: nothing here is required.
+      { ...descriptor, name: key, label: key, required: false },
+      value,
+      onChange,
+    );
+  };
+}
+
+/** Whether a value has fields of its own, and so opens and closes. */
+function opens(descriptor: FieldDescriptor): boolean {
+  return (
+    (descriptor.widget === "object" && Boolean(descriptor.fields?.length)) ||
+    descriptor.widget === "map" ||
+    descriptor.widget === "variant" ||
+    descriptor.widget === "list"
+  );
+}
+
+/**
+ * A map of values by key: each key a card that opens to its value, edited as
+ * that value's own kind. A fixed set of keys shows every key; otherwise keys
+ * are added by name and removed. A key added holds no value until one is
+ * given, and a value cleared removes its key, so the map never saves an
+ * empty value.
+ */
+export function MapField(props: {
+  descriptor: FieldDescriptor;
+  value: unknown;
+  onChange: (raw: unknown) => void;
+  renderValue: ReturnType<typeof mapValueRenderer>;
+  label?: boolean | undefined;
+}): ReactElement {
+  const current = isRecord(props.value) ? props.value : {};
+  const valueField = props.descriptor.field;
+  const fixed = props.descriptor.keys;
+  const [added, setAdded] = useState<readonly string[]>([]);
+  const [pendingKey, setPendingKey] = useState("");
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  const keys = fixed ?? [
+    ...Object.keys(current),
+    ...added.filter((key) => !(key in current)),
+  ];
+  const set = (key: string, raw: unknown): void => {
+    const next = { ...current };
+    if (raw === "" || raw === undefined) delete next[key];
+    else next[key] = raw;
+    props.onChange(
+      Object.keys(next).length === 0 && props.descriptor.required === false
+        ? ""
+        : next,
+    );
+  };
+  const remove = (key: string): void => {
+    setAdded((list) => list.filter((item) => item !== key));
+    if (key in current) set(key, "");
+  };
+  const add = (): void => {
+    const key = pendingKey.trim();
+    setPendingKey("");
+    if (!key || keys.includes(key)) return;
+    setAdded((list) => [...list, key]);
+    setOpen((now) => new Set([...now, key]));
+  };
+  const toggle = (key: string): void =>
+    setOpen((now) => {
+      const next = new Set(now);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  return (
+    <div {...stylex.props(f.field)} data-studio-field="map">
+      {props.label !== false && (
+        <span {...stylex.props(f.label)}>{props.descriptor.label}</span>
+      )}
+      {keys.map((key) => {
+        // A plain value is edited on its key's row; only a value with
+        // fields of its own opens and closes.
+        if (valueField && !opens(valueField))
+          return (
+            <section key={key} aria-label={key} {...stylex.props(f.mapRow)}>
+              <div {...stylex.props(f.mapValue)}>
+                {props.renderValue(valueField, key, current[key], (raw) =>
+                  set(key, raw),
+                )}
+              </div>
+              {!fixed && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={`Remove ${key}`}
+                  onClick={() => remove(key)}
+                >
+                  ×
+                </Button>
+              )}
+            </section>
+          );
+        const expanded = open.has(key) || added.includes(key);
+        return (
+          <section key={key} aria-label={key} {...stylex.props(f.item)}>
+            <div {...stylex.props(f.itemHead)}>
+              <button
+                type="button"
+                aria-expanded={expanded}
+                onClick={() => toggle(key)}
+                {...stylex.props(f.itemToggle)}
+              >
+                <span aria-hidden="true">{expanded ? "▾" : "▸"}</span>
+                {key}
+              </button>
+              {!fixed && (
+                <span {...stylex.props(f.itemActions)}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label={`Remove ${key}`}
+                    onClick={() => remove(key)}
+                  >
+                    ×
+                  </Button>
+                </span>
+              )}
+            </div>
+            {expanded &&
+              valueField &&
+              props.renderValue(valueField, key, current[key], (raw) =>
+                set(key, raw),
+              )}
+          </section>
+        );
+      })}
+      {!fixed && (
+        <span {...stylex.props(f.itemHead)}>
+          <Input
+            type="text"
+            value={pendingKey}
+            aria-label={`New key in ${props.descriptor.label.toLowerCase()}`}
+            placeholder="New key"
+            data-studio-map-key=""
+            onChange={(event) => setPendingKey(event.currentTarget.value)}
+            onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing) return;
+              if (event.key === "Enter") {
+                event.preventDefault();
+                add();
+              }
+            }}
+          />
+          <Button type="button" variant="ghost" size="sm" onClick={add}>
+            Add key
+          </Button>
+        </span>
+      )}
+    </div>
+  );
 }

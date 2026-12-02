@@ -375,3 +375,118 @@ test("in the full editor, a question opens to its kind and that kind's fields", 
     { kind: "choice", id: "name", label: "Your name" },
   ]);
 });
+
+const optionLabels: FieldDescriptor = {
+  name: "options",
+  label: "Options",
+  widget: "map",
+  required: false,
+  field: { name: "value", label: "Value", widget: "string" },
+};
+
+const translations: FieldDescriptor = {
+  name: "translations",
+  label: "Translations",
+  widget: "map",
+  required: false,
+  field: {
+    name: "value",
+    label: "Value",
+    widget: "object",
+    fields: [
+      { name: "title", label: "Title", widget: "string", required: false },
+      {
+        name: "fields",
+        label: "Fields",
+        widget: "map",
+        required: false,
+        field: {
+          name: "value",
+          label: "Value",
+          widget: "object",
+          fields: [
+            {
+              name: "label",
+              label: "Label",
+              widget: "string",
+              required: false,
+            },
+          ],
+        },
+      },
+    ],
+  },
+};
+
+function toggleNamed(text: string): Element | undefined {
+  return [...document.querySelectorAll("button[aria-expanded]")].find(
+    (button) => button.textContent.includes(text),
+  );
+}
+
+test("a map of text shows each key with its value on its row, edited in place", async () => {
+  const changes = await render(optionLabels, { a: "探索", b: "玩耍" });
+  // Nothing to open: a plain value is on its key's row.
+  expect(document.querySelector("button[aria-expanded]")).toBeNull();
+  const input = document.querySelector<HTMLInputElement>(
+    '[aria-label="Options"] section input[type="text"]',
+  );
+  expect(input?.value).toBe("探索");
+  await type(input, "好奇");
+  expect(changes.at(-1)).toEqual({ a: "好奇", b: "玩耍" });
+  await click(buttonNamed("Remove b"));
+  expect(changes.at(-1)).toEqual({ a: "探索" });
+});
+
+test("a key added to a map holds no value until one is given", async () => {
+  const changes = await render(optionLabels, { a: "探索" });
+  const key = document.querySelector<HTMLInputElement>(
+    '[aria-label="Options"] input[data-studio-map-key]',
+  );
+  await type(key, "c");
+  await click(buttonNamed("Add key"));
+  expect(changes).toEqual([]);
+  const input = [
+    ...document.querySelectorAll<HTMLInputElement>(
+      '[aria-label="Options"] section input[type="text"]',
+    ),
+  ].at(-1);
+  await type(input ?? null, "關懷");
+  expect(changes.at(-1)).toEqual({ a: "探索", c: "關懷" });
+});
+
+test("a map of groups opens each key to its group, maps inside it too", async () => {
+  const changes = await render(translations, {
+    "zh-TW": { title: "品牌測驗", fields: { q1: { label: "你是誰？" } } },
+  });
+  await click(toggleNamed("zh-TW"));
+  const title = document.querySelector<HTMLInputElement>(
+    '[aria-label="Translations"] [aria-label="Title"] input',
+  );
+  expect(title?.value).toBe("品牌測驗");
+  await click(toggleNamed("q1"));
+  const label = document.querySelector<HTMLInputElement>(
+    '[aria-label="Fields"] [aria-label="Label"] input',
+  );
+  await type(label, "你的品牌是誰？");
+  expect(changes.at(-1)).toEqual({
+    "zh-TW": { title: "品牌測驗", fields: { q1: { label: "你的品牌是誰？" } } },
+  });
+});
+
+test("a map with a fixed set of keys shows every key, set or not", async () => {
+  await render({ ...optionLabels, keys: ["seeking", "play"] }, { play: "Joy" });
+  expect(
+    document.querySelector(
+      '[aria-label="Options"] section[aria-label="seeking"]',
+    ),
+  ).not.toBeNull();
+  expect(
+    document.querySelector<HTMLInputElement>(
+      '[aria-label="Options"] section[aria-label="play"] input',
+    )?.value,
+  ).toBe("Joy");
+  expect(
+    document.querySelector('[aria-label="Options"] input[data-studio-map-key]'),
+  ).toBeNull();
+});

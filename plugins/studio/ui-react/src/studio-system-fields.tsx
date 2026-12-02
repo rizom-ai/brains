@@ -13,6 +13,8 @@ import { applyFieldChange } from "./editor-workflow";
 import { Field, isFieldVisible, listItemNoun } from "./entity-fields";
 import {
   GroupListField,
+  MapField,
+  mapValueRenderer,
   newVariantItem,
   VariantFields,
   type RenderFields,
@@ -141,6 +143,32 @@ function SystemField(props: {
     (descriptor.fields?.length || descriptor.field?.widget === "variant")
   )
     return <SystemStructuredList {...props} />;
+  if (descriptor.widget === "map")
+    return (
+      <div
+        role="group"
+        aria-label={descriptor.label}
+        {...stylex.props(s.section, s.wide)}
+      >
+        <h2 {...stylex.props(s.heading)}>{descriptor.label}</h2>
+        <MapField
+          descriptor={descriptor}
+          value={props.value}
+          onChange={props.onChange}
+          label={false}
+          renderValue={mapValueRenderer(
+            (field, value, onChange) => (
+              <SystemField
+                descriptor={field}
+                value={value}
+                onChange={onChange}
+              />
+            ),
+            systemGrid,
+          )}
+        />
+      </div>
+    );
   if (descriptor.widget === "variant")
     return (
       <div
