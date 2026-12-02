@@ -259,11 +259,7 @@ jobs:
           git -C "$workdir/content" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           bun scripts/sync-docs-content.ts --out "$workdir/content"
-          # The full capability menu, as a shared (non-public) note: the
-          # rizom.ai brain serves it to trusted peers, and the team brain keeps
-          # a shared copy. See docs/plans/capability-catalog.md.
-          bun scripts/build-capabilities.ts --menu "$workdir/content/capability-menu.md"
-          git -C "$workdir/content" add -A doc guide capability-menu.md
+          git -C "$workdir/content" add -A doc guide
 
           if git -C "$workdir/content" diff --cached --quiet; then
             echo "Docs content is already up to date."
