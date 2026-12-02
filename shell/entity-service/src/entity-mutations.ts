@@ -178,6 +178,9 @@ interface EntityChange {
   eventContext?: EntityMutationEventContext | undefined;
 }
 
+/** The type every language version is stored as. */
+const TRANSLATION_TYPE = "translation";
+
 /** The stored content hash no longer matches the caller's expectation. */
 function contentConflict(entityId: string): EntityMutationResult {
   return { entityId, jobId: "", skipped: true, skipReason: "content-conflict" };
@@ -939,6 +942,7 @@ export class EntityMutations {
     this.logger.debug(
       `Updated entity ${entity.entityType}:${entity.id} immediately`,
     );
+    await this.versionsFollow(entity);
 
     await this.emitEntityEvent(entityUpdatedChannel, {
       entityType: entity.entityType,
@@ -966,6 +970,74 @@ export class EntityMutations {
       },
       options,
     );
+  }
+
+  /**
+   * An entry's language versions, as stored: the `translation` rows named
+   * `<type>:<entry id>:<language>`, never those of an entry nested under
+   * it. None for a type that translates nothing.
+   */
+  private async versionsOf(
+    entityType: string,
+    entityId: string,
+  ): Promise<Array<{ id: string; visibility: string }>> {
+    if (
+      entityType === TRANSLATION_TYPE ||
+      this.entityRegistry.getEntityTypeConfig(entityType).translatable !== true
+    )
+      return [];
+    const prefix = `${entityType}:${entityId}:`;
+    return this.db
+      .select({ id: entities.id, visibility: entities.visibility })
+      .from(entities)
+      .where(
+        and(
+          eq(entities.entityType, TRANSLATION_TYPE),
+          sql`substr(${entities.id}, 1, ${prefix.length}) = ${prefix}`,
+          sql`instr(substr(${entities.id}, ${prefix.length + 1}), ':') = 0`,
+        ),
+      );
+  }
+
+  /** Delete an entry's language versions with it, one by one. */
+  private async deleteVersions(
+    entityType: string,
+    entityId: string,
+    persistenceOrigin: EntityJobOptions["persistenceOrigin"],
+  ): Promise<void> {
+    const versions = await this.versionsOf(entityType, entityId);
+    await versions.reduce<Promise<void>>(async (previous, { id }) => {
+      await previous;
+      await this.deleteEntity({
+        entityType: TRANSLATION_TYPE,
+        id,
+        ...(persistenceOrigin !== undefined && {
+          options: { persistenceOrigin },
+        }),
+      });
+    }, Promise.resolve());
+  }
+
+  /** Bring an entry's language versions to its visibility. */
+  private async versionsFollow(entity: BaseEntity): Promise<void> {
+    const behind = (await this.versionsOf(entity.entityType, entity.id)).filter(
+      ({ visibility }) => visibility !== entity.visibility,
+    );
+    await behind.reduce<Promise<void>>(async (previous, { id }) => {
+      await previous;
+      const data = await this.entityQueries.getEntityData(
+        TRANSLATION_TYPE,
+        id,
+        internalFullScope("language version follows its entry's visibility"),
+      );
+      const version = data
+        ? await this.entitySerializer.convertToEntity(data)
+        : null;
+      if (version)
+        await this.updateEntity({
+          entity: { ...version, visibility: entity.visibility },
+        });
+    }, Promise.resolve());
   }
 
   /** Delete the entities contained in a container, one by one. */
@@ -1050,6 +1122,8 @@ export class EntityMutations {
     // A container goes with its contents, which go first: a failure part way
     // leaves the container, never contents without one.
     await this.deleteContents(entityType, id, options?.persistenceOrigin);
+    // Its language versions go with it, first, for the same reason.
+    await this.deleteVersions(entityType, id, options?.persistenceOrigin);
 
     // Embeddings live in another database and are recoverable by backfill; the
     // entity row, FTS row, and scheduler journal share one atomic transaction.
