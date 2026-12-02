@@ -10,7 +10,8 @@ import {
 } from "react";
 import type { FieldDescriptor, ValidationIssue } from "./api";
 import { applyFieldChange } from "./editor-workflow";
-import { Field, isFieldVisible } from "./entity-fields";
+import { Field, isFieldVisible, listItemNoun } from "./entity-fields";
+import { GroupListField } from "./nested-fields";
 import type { GroupingValueRules } from "../../src/grouping-definitions-contract";
 import { isRecord } from "@brains/utils/is-record";
 import { StudioStatus } from "./studio-status";
@@ -158,12 +159,15 @@ function SystemField(props: {
   );
 }
 
-// Complex lists remain read-only, just like the existing Field widget. Improve
-// their presentation without inventing list mutations or changing stored values.
+/**
+ * A list of groups: each item a card that opens to its fields, set in the
+ * editor's grid as a group's are; moved, removed or added in place.
+ */
 function SystemStructuredList(props: {
   descriptor: FieldDescriptor;
   value: unknown;
   issues?: ValidationIssue[] | undefined;
+  onChange: (value: unknown) => void;
 }): ReactElement {
   const errors = useMemo(
     () =>
@@ -183,6 +187,7 @@ function SystemStructuredList(props: {
     )
       node?.focus();
   }, [errors]);
+  const fields = props.descriptor.fields ?? [];
   return (
     <div
       ref={ref}
@@ -193,21 +198,44 @@ function SystemStructuredList(props: {
         errors.length ? props.descriptor.name : undefined
       }
       aria-describedby={errors.length ? errorId : undefined}
-      {...stylex.props(s.wide)}
+      {...stylex.props(s.section, s.wide)}
     >
       <h2 {...stylex.props(s.heading)}>{props.descriptor.label}</h2>
-      <SystemReadOnlyValue
-        value={props.value}
-        fields={props.descriptor.fields}
-      />
-      <p {...stylex.props(s.description)}>Read-only structured field</p>
       {errors.length > 0 && (
         <div id={errorId}>
           <StudioStatus tone="error">
-            {errors.map((issue) => issue.message).join(" · ")}
+            {errors
+              .map(
+                (issue) =>
+                  `${issue.path.length > 1 ? `${issue.path.slice(1).join(".")}: ` : ""}${issue.message}`,
+              )
+              .join(" · ")}
           </StudioStatus>
         </div>
       )}
+      <GroupListField
+        descriptor={props.descriptor}
+        value={props.value}
+        onChange={props.onChange}
+        noun={listItemNoun(props.descriptor.label)}
+        label={false}
+        renderItemFields={(item, onChange) => (
+          <div data-studio-system-grid="" {...stylex.props(s.grid)}>
+            {fields
+              .filter((field) => isFieldVisible(field, item))
+              .map((field) => (
+                <SystemField
+                  key={field.name}
+                  descriptor={field}
+                  value={item[field.name]}
+                  onChange={(raw) =>
+                    onChange(applyFieldChange(item, field, raw))
+                  }
+                />
+              ))}
+          </div>
+        )}
+      />
     </div>
   );
 }
@@ -276,9 +304,17 @@ function SystemObjectField(props: {
               }
               value={value[field.name]}
               issues={issues}
-              onChange={(raw) =>
-                props.onChange(applyFieldChange(value, field, raw))
-              }
+              onChange={(raw) => {
+                const next = applyFieldChange(value, field, raw);
+                // An optional group whose last value is cleared is removed,
+                // as a cleared field is.
+                props.onChange(
+                  Object.keys(next).length === 0 &&
+                    descriptor.required === false
+                    ? ""
+                    : next,
+                );
+              }}
             />
           ))}
       </div>

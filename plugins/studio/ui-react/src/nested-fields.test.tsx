@@ -1,0 +1,237 @@
+/** @jsxImportSource react */
+import { afterEach, beforeEach, expect, test } from "bun:test";
+import { installDomGlobals, type RestoreGlobals } from "@brains/test-utils";
+import { Window } from "happy-dom";
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import type { FieldDescriptor } from "./api";
+import { Field } from "./entity-fields";
+import { StudioSystemFields } from "./studio-system-fields";
+
+let windowInstance: Window;
+let restoreGlobals: RestoreGlobals;
+let root: Root;
+
+beforeEach(() => {
+  windowInstance = new Window();
+  restoreGlobals = installDomGlobals(windowInstance, {
+    Event: windowInstance.Event,
+    KeyboardEvent: windowInstance.KeyboardEvent,
+    HTMLFormElement: windowInstance.HTMLFormElement,
+    HTMLInputElement: windowInstance.HTMLInputElement,
+    HTMLTextAreaElement: windowInstance.HTMLTextAreaElement,
+    MouseEvent: windowInstance.MouseEvent,
+    getComputedStyle: windowInstance.getComputedStyle.bind(windowInstance),
+  });
+  root = createRoot(document.body.appendChild(document.createElement("div")));
+});
+afterEach(async () => {
+  await act(async () => root.unmount());
+  await windowInstance.happyDOM.abort();
+  windowInstance.close();
+  restoreGlobals();
+});
+
+const thanks: FieldDescriptor = {
+  name: "thanks",
+  label: "Thanks",
+  widget: "object",
+  required: false,
+  fields: [
+    { name: "title", label: "Title", widget: "string" },
+    { name: "body", label: "Body", widget: "text", required: false },
+    {
+      name: "showResults",
+      label: "Show Results",
+      widget: "boolean",
+      required: false,
+    },
+  ],
+};
+
+const steps: FieldDescriptor = {
+  name: "steps",
+  label: "Steps",
+  widget: "list",
+  fields: [
+    { name: "title", label: "Title", widget: "string", required: false },
+    { name: "intro", label: "Intro", widget: "text", required: false },
+  ],
+};
+
+/** Render one field, recording every value it hands back. */
+async function render(
+  descriptor: FieldDescriptor,
+  value: unknown,
+  readOnly = false,
+): Promise<unknown[]> {
+  const changes: unknown[] = [];
+  await act(async () =>
+    root.render(
+      <Field
+        descriptor={descriptor}
+        value={value}
+        readOnly={readOnly}
+        onChange={(next) => {
+          changes.push(next);
+        }}
+      />,
+    ),
+  );
+  return changes;
+}
+
+async function type(control: Element | null, text: string): Promise<void> {
+  if (
+    !(control instanceof HTMLInputElement) &&
+    !(control instanceof HTMLTextAreaElement)
+  )
+    throw new Error("Not a text control");
+  await act(async () => {
+    const setter = Object.getOwnPropertyDescriptor(
+      Object.getPrototypeOf(control),
+      "value",
+    )?.set;
+    setter?.call(control, text);
+    control.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+
+async function click(button: Element | null | undefined): Promise<void> {
+  if (!button) throw new Error("No button");
+  await act(async () => {
+    button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  });
+}
+
+function buttonNamed(name: string): Element | undefined {
+  return [...document.querySelectorAll("button")].find(
+    (button) =>
+      button.getAttribute("aria-label") === name ||
+      button.textContent.trim() === name,
+  );
+}
+
+test("a group's fields are edited in place, each change handing back the whole group", async () => {
+  const changes = await render(thanks, {
+    title: "Thank you",
+    showResults: true,
+  });
+  const title = document.querySelector<HTMLInputElement>(
+    '[aria-label="Thanks"] input[type="text"]',
+  );
+  expect(title?.value).toBe("Thank you");
+  await type(title, "Your brand");
+  expect(changes.at(-1)).toEqual({ title: "Your brand", showResults: true });
+});
+
+test("clearing the last value of an optional group removes the group", async () => {
+  const changes = await render(
+    { ...thanks, fields: (thanks.fields ?? []).slice(0, 1) },
+    { title: "Thank you" },
+  );
+  await type(document.querySelector('[aria-label="Thanks"] input'), "");
+  expect(changes.at(-1)).toBe("");
+});
+
+test("a list of groups adds, edits, moves and removes its items", async () => {
+  let value: unknown = [{ title: "Identity" }, { title: "Audience" }];
+  const changes = await render(steps, value);
+  expect(document.body.textContent).toContain("Identity");
+  expect(document.body.textContent).toContain("Audience");
+  // Items start closed: an item opens from its title before its fields show.
+  expect(
+    document.querySelector('[aria-label="Steps"] input[type="text"]'),
+  ).toBeNull();
+
+  await click(buttonNamed("Add a step"));
+  expect(changes.at(-1)).toEqual([
+    { title: "Identity" },
+    { title: "Audience" },
+    {},
+  ]);
+
+  await click(buttonNamed("Move Audience up"));
+  expect(changes.at(-1)).toEqual([
+    { title: "Audience" },
+    { title: "Identity" },
+  ]);
+
+  await click(buttonNamed("Remove Identity"));
+  expect(changes.at(-1)).toEqual([{ title: "Audience" }]);
+
+  await click(
+    [...document.querySelectorAll("button[aria-expanded]")].find((button) =>
+      button.textContent.includes("Identity"),
+    ),
+  );
+  const [first] = document.querySelectorAll(
+    '[aria-label="Steps"] input[type="text"]',
+  );
+  await type(first ?? null, "Who you are");
+  value = changes.at(-1);
+  expect(value).toEqual([{ title: "Who you are" }, { title: "Audience" }]);
+});
+
+test("a group, a list, or a value of unknown shape stays read-only where it must", async () => {
+  await render(steps, [{ title: "Identity" }], true);
+  expect(document.querySelector("input, textarea")).toBeNull();
+  expect(document.body.textContent).toContain("Identity");
+
+  await render(
+    {
+      name: "fields",
+      label: "Fields",
+      widget: "list",
+      field: { name: "fields", label: "Fields", widget: "object" },
+    },
+    [{ kind: "choice", label: "Who are you?" }],
+  );
+  expect(document.querySelector("input, textarea")).toBeNull();
+  expect(document.body.textContent).toContain("Who are you?");
+});
+
+test("in the full editor, a list's items open to their fields in its grid", async () => {
+  const changes: unknown[] = [];
+  await act(async () =>
+    root.render(
+      <StudioSystemFields
+        title="Form"
+        readOnly={false}
+        fields={[steps]}
+        draft={{ steps: [{ title: "Identity" }] }}
+        onChange={(_, value) => {
+          changes.push(value);
+        }}
+      />,
+    ),
+  );
+  expect(document.body.textContent).not.toContain("Read-only structured field");
+  await click(
+    [...document.querySelectorAll("button[aria-expanded]")].find((button) =>
+      button.textContent.includes("Identity"),
+    ),
+  );
+  const title = document.querySelector<HTMLInputElement>(
+    '[aria-label="Steps"] [data-studio-system-grid] input[type="text"]',
+  );
+  expect(title?.value).toBe("Identity");
+  await type(title, "Who you are");
+  expect(changes.at(-1)).toEqual([{ title: "Who you are" }]);
+  await click(buttonNamed("Add a step"));
+  expect(changes.at(-1)).toEqual([{ title: "Identity" }, {}]);
+});
+
+test("an item titled by a paragraph shows one short line of it", async () => {
+  await render(steps, [
+    {
+      intro:
+        "Your brand personality analysis is almost ready! Leave your email and we will send you the full analysis.\nSecond line.",
+    },
+  ]);
+  const toggle = document.querySelector("button[aria-expanded]");
+  expect(toggle?.textContent).toContain(
+    "Your brand personality analysis is almost ready! Leave your email and w…",
+  );
+  expect(toggle?.textContent).not.toContain("Second line");
+});

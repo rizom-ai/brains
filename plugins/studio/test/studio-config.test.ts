@@ -19,6 +19,21 @@ describe("values Studio cannot edit as text", () => {
       widget: "object",
     });
   });
+
+  it("include a value that is one of several kinds, alone or in a list", () => {
+    const question = z.discriminatedUnion("kind", [
+      z.object({ kind: z.literal("text"), label: z.string() }),
+      z.object({ kind: z.literal("choice"), options: z.array(z.string()) }),
+    ]);
+    const alone = zodFieldToStudioWidget("question", question);
+    expect(alone).toMatchObject({ widget: "object" });
+    expect(alone).not.toHaveProperty("fields");
+    // Never a list of text, which would drop every question on save.
+    expect(zodFieldToStudioWidget("fields", z.array(question))).toMatchObject({
+      widget: "list",
+      field: { widget: "object" },
+    });
+  });
 });
 
 describe("people fields", () => {

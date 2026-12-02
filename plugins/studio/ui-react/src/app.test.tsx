@@ -1482,7 +1482,7 @@ describe("System mockup alignment", () => {
     // One page of agents: the heading counts them, so there is no pager.
     expect(html).not.toContain("pagination");
   });
-  it("presents unsupported structured lists as readable content, not disabled JSON", () => {
+  it("presents a list of groups as items to open and edit, not disabled JSON", () => {
     const html = renderCapabilityView(capabilities, "edit", {
       entityType: "anchor-profile",
       fields: [
@@ -1496,8 +1496,12 @@ describe("System mockup alignment", () => {
       ],
       frontmatter: { socialLinks: [{ url: "https://example.org" }] },
     });
-    expect(html).toContain('href="https://example.org"');
-    expect(html).toContain("Read-only structured field");
+    // Each item titled by what it holds, closed until opened; never raw
+    // JSON and no longer read-only.
+    expect(html).toContain("https://example.org");
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain("Add a social link");
+    expect(html).not.toContain("Read-only structured field");
     expect(html).not.toContain("&quot;url&quot;");
   });
   it("omits unset optional profile fields without hiding required values or zero counts", () => {
