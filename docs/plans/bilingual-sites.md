@@ -8,7 +8,7 @@ Phases 1–4 are built (PR #778): a site declares its languages, every page is b
 
 ## Decisions
 
-How translations are stored and edited (site-info's `translations` block, per-language `site-content` entries) is superseded by [translations.md](./translations.md); the decisions below on languages, paths, linking and drawings stand.
+How site-info's translations are stored and edited (its `translations` block) is superseded by [translations.md](./translations.md); the decisions below on languages, paths, per-language `site-content` entries, linking and drawings stand.
 
 - **Languages are declared once per site.** `defineSite({ languages: ["en", "zh-TW"] })`; the first entry is the default. A site without `languages` builds exactly as today.
 - **One route, one URL per language.** The default language keeps today's paths. Every other language lives under its lowercased tag with the same slugs: `/` → `/zh-tw/`, `/about` → `/zh-tw/about`. Each page's `<html lang>` is its language (`zh-TW`).
