@@ -3,15 +3,24 @@ import { mkdir, readdir, stat } from "fs/promises";
 import type { DirectorySyncStatus } from "../types";
 import { isImageFile } from "./image-file-utils";
 import { isDocumentFile, isDocumentSidecarFile } from "./document-file-utils";
-import { parseEntityPath, type Containment } from "./entity-paths";
+import {
+  isVersionPath,
+  parseEntityPath,
+  type Containment,
+} from "./entity-paths";
 import { pathExists } from "./fs-utils";
+import { toSyncRelativePath } from "./path-utils";
 
 // Legacy: also reads a YAML type's record from its .md file; removed with stored-form-yaml-type-markdown-files (docs/legacy-code-inventory.json).
 
 export interface EntityTypeRegistry {
   hasEntityType(type: string): boolean;
-  /** A type's storage; a YAML type's folder also holds `.yaml` files. */
-  getEntityTypeConfig?(type: string): { storage?: "markdown" | "yaml" };
+  /** A YAML type's folder also holds `.yaml` files, and a translatable type's
+   * the language versions next to its entries. */
+  getEntityTypeConfig?(type: string): {
+    storage?: "markdown" | "yaml";
+    translatable?: boolean;
+  };
   /** The extension the store writes a type's files in. */
   fileExtension?(type: string): ".md" | ".yaml";
 }
@@ -212,6 +221,15 @@ async function findFiles(
   const files: string[] = [];
   if (!(await pathExists(syncPath))) return files;
 
+  const isVersion = (rel: string): boolean => {
+    const path = toSyncRelativePath(syncPath, rel);
+    const [type = ""] = path.split("/");
+    return (
+      entityRegistry.getEntityTypeConfig?.(type).translatable === true &&
+      isVersionPath(path, type)
+    );
+  };
+
   const walk = async (
     currentPath: string,
     relativePath: string = "",
@@ -230,7 +248,10 @@ async function findFiles(
       ) {
         if (entry.name.endsWith(".md")) {
           files.push(rel);
-        } else if (inYamlDir && entry.name.endsWith(".yaml")) {
+        } else if (
+          entry.name.endsWith(".yaml") &&
+          (inYamlDir || isVersion(rel))
+        ) {
           files.push(rel);
         } else if (
           opts.includeImages &&

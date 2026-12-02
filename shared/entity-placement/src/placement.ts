@@ -38,6 +38,21 @@ export const TRANSLATION_TYPE = "translation";
 /** A BCP 47 language tag as a site declares it: `zh-TW`, `fr`. */
 const LANGUAGE_SUFFIX = /^(.+)\.([a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*)$/iu;
 
+/** Whether a path names a language version of a translatable type's entry. */
+export function isVersionPath(
+  relativePath: string,
+  translatableType: string,
+): boolean {
+  return (
+    parseEntityPath(
+      relativePath,
+      Object.assign(new Map<string, string>(), {
+        translatable: new Set([translatableType]),
+      }),
+    ).entityType === TRANSLATION_TYPE
+  );
+}
+
 /** The placement the registry holds, read off each type's config. */
 export function containmentOf(registry: {
   getEntityTypes(): string[];
