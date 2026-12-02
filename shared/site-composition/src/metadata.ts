@@ -112,9 +112,21 @@ export const siteMetadataSchema: SiteMetadataSchema = z.object({
   translations: z
     .record(languageTagSchema, siteMetadataTranslationSchema)
     .optional()
-    .describe(
-      "The site's title, description, copyright and call to action in its other languages, keyed by language tag. A site is built in a language only once it has one.",
-    ),
+    .meta({
+      description:
+        "The site's title, description, copyright and call to action in its other languages, keyed by language tag. A site is built in a language only once it has one.",
+      // Each text's translation is kept at the same place in a language's
+      // entry, for Studio to edit in place.
+      studioTranslations: {
+        title: "title",
+        description: "description",
+        copyright: "copyright",
+        "cta.heading": "cta.heading",
+        "cta.subtitle": "cta.subtitle",
+        "cta.buttonText": "cta.buttonText",
+        "cta.buttonLink": "cta.buttonLink",
+      },
+    }),
 });
 
 type SiteMetadataRequestSchema = z.ZodObject<

@@ -37,6 +37,7 @@ import {
   type RenderField,
 } from "./nested-fields";
 import { isRecord } from "@brains/utils/is-record";
+import { TranslationText, useTranslationPlace } from "./translation-mode";
 
 /** Host presentation only: never changes adapter body support or permissions. */
 /**
@@ -459,7 +460,7 @@ export function FieldAssistControls(props: {
   );
 }
 
-export function Field(props: {
+interface FieldProps {
   readOnly?: boolean | undefined;
   vocabulary?: GroupingValueRules | undefined;
   literalList?: boolean | undefined;
@@ -468,7 +469,29 @@ export function Field(props: {
   value: unknown;
   onChange: (raw: unknown) => void;
   issues?: ValidationIssue[] | undefined;
-}): ReactElement {
+}
+
+/**
+ * One field of an entry. While a translation is written, a text shows its
+ * original over its translation, and a field with nothing to translate is
+ * left out.
+ */
+export function Field(props: FieldProps): ReactElement | null {
+  const place = useTranslationPlace();
+  if (place?.kind === "none") return null;
+  if (place?.kind === "text")
+    return (
+      <TranslationText
+        descriptor={props.descriptor}
+        original={props.value}
+        target={place.target}
+        readOnly={props.readOnly}
+      />
+    );
+  return <EditableField {...props} />;
+}
+
+function EditableField(props: FieldProps): ReactElement {
   const errorId = useId();
   const issueOrigin = useFieldIssueOrigin();
   const group = useRef<HTMLDivElement>(null);

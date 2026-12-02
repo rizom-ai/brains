@@ -12,6 +12,7 @@ import { StudioGroupingDefinitionsField } from "./studio-grouping-definitions-fi
 import { StudioStatus } from "./studio-status";
 import { StudioSystemFields } from "./studio-system-fields";
 import { headingTitleField } from "./heading-title";
+import { AtPath, TranslatableFields } from "./translation-mode";
 
 /** The editor's property fields: system-designed or one row per field. */
 export function StudioEditorFields(
@@ -51,75 +52,89 @@ export function StudioEditorFields(
   const definitions = selectedEntityType === GROUPING_DEFINITIONS_TYPE;
 
   return (
-    <fieldset className={editorClass("", layout.fields)} disabled={!canEdit}>
-      {systemDesign ? (
-        <>
-          {definitions &&
-            (entitySchema.groupingDefinitions ? (
-              <StudioGroupingDefinitionsField
-                editor={editor}
-                schema={entitySchema.groupingDefinitions}
-                readOnly={!canEdit}
-                dispatch={dispatchEditor}
-              />
-            ) : (
-              <StudioStatus tone="error">
-                Grouping definitions are unavailable. Reload before editing.
-              </StudioStatus>
-            ))}
-          <StudioSystemFields
-            vocabularies={groupingVocabularies}
-            literalFields={groupingFields}
-            suggestions={props.groupingSuggestions}
-            fields={
-              definitions
-                ? entitySchema.fields.filter(
-                    (field) => field.name !== "groupings",
-                  )
-                : entitySchema.fields
-            }
-            draft={draft}
-            title={presentation === "document" ? "" : systemDesign.fieldsTitle}
-            readOnly={!canEdit}
-            issues={fieldIssues}
-            onChange={onFieldChange}
-            renderAssist={assistFor}
-          />
-        </>
-      ) : (
-        entitySchema.fields
-          .filter((descriptor) => isFieldVisible(descriptor, draft))
-          // A document's heading edits its title.
-          .filter((descriptor) => descriptor !== headingTitle)
-          .map((descriptor) => (
-            <div
-              key={`${documentKey}:${descriptor.name}`}
-              data-studio-field-assist=""
-            >
-              <Field
-                readOnly={
-                  !canEdit ||
-                  // Publishing moves the status; the field only shows it.
-                  (descriptor.name === "status" &&
-                    props.model.publicationWorkspace !== undefined)
+    <TranslatableFields
+      declaration={entitySchema.translations}
+      fields={entitySchema.fields}
+      draft={draft}
+      onChange={onFieldChange}
+    >
+      {(fields, translating) => (
+        <fieldset
+          className={editorClass("", layout.fields)}
+          disabled={!canEdit}
+        >
+          {systemDesign ? (
+            <>
+              {definitions &&
+                (entitySchema.groupingDefinitions ? (
+                  <StudioGroupingDefinitionsField
+                    editor={editor}
+                    schema={entitySchema.groupingDefinitions}
+                    readOnly={!canEdit}
+                    dispatch={dispatchEditor}
+                  />
+                ) : (
+                  <StudioStatus tone="error">
+                    Grouping definitions are unavailable. Reload before editing.
+                  </StudioStatus>
+                ))}
+              <StudioSystemFields
+                vocabularies={groupingVocabularies}
+                literalFields={groupingFields}
+                suggestions={props.groupingSuggestions}
+                fields={
+                  definitions
+                    ? fields.filter((field) => field.name !== "groupings")
+                    : fields
                 }
-                vocabulary={groupingVocabularies[descriptor.name]}
-                literalList={groupingFields.includes(descriptor.name)}
-                suggestions={props.groupingSuggestions?.[descriptor.name]}
-                descriptor={descriptor}
+                draft={draft}
+                title={
+                  presentation === "document" ? "" : systemDesign.fieldsTitle
+                }
+                readOnly={!canEdit}
                 issues={fieldIssues}
-                value={draft[descriptor.name]}
-                onChange={(raw) => onFieldChange(descriptor, raw)}
+                onChange={onFieldChange}
+                renderAssist={translating ? undefined : assistFor}
               />
-              {assistFor(descriptor)}
-            </div>
-          ))
+            </>
+          ) : (
+            fields
+              .filter((descriptor) => isFieldVisible(descriptor, draft))
+              // A document's heading edits its title.
+              .filter((descriptor) => descriptor !== headingTitle)
+              .map((descriptor) => (
+                <div
+                  key={`${documentKey}:${descriptor.name}`}
+                  data-studio-field-assist=""
+                >
+                  <AtPath segment={descriptor.name}>
+                    <Field
+                      readOnly={
+                        !canEdit ||
+                        // Publishing moves the status; the field only shows it.
+                        (descriptor.name === "status" &&
+                          props.model.publicationWorkspace !== undefined)
+                      }
+                      vocabulary={groupingVocabularies[descriptor.name]}
+                      literalList={groupingFields.includes(descriptor.name)}
+                      suggestions={props.groupingSuggestions?.[descriptor.name]}
+                      descriptor={descriptor}
+                      issues={fieldIssues}
+                      value={draft[descriptor.name]}
+                      onChange={(raw) => onFieldChange(descriptor, raw)}
+                    />
+                  </AtPath>
+                  {!translating && assistFor(descriptor)}
+                </div>
+              ))
+          )}
+          {entitySchema.format === "raw" && (
+            <StudioStatus>
+              This type is raw markdown — the whole document is the body.
+            </StudioStatus>
+          )}
+        </fieldset>
       )}
-      {entitySchema.format === "raw" && (
-        <StudioStatus>
-          This type is raw markdown — the whole document is the body.
-        </StudioStatus>
-      )}
-    </fieldset>
+    </TranslatableFields>
   );
 }

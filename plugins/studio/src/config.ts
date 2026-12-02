@@ -208,6 +208,32 @@ function readStudioWidget(
 }
 
 /**
+ * Where a type keeps its translations: the field that holds them by
+ * language, and for each text it translates, where that text's translation
+ * sits in a language's entry. A schema declares it on that field with
+ * `.meta({ studioTranslations: { "<source path>": "<target path>" } })`; see
+ * the editor's translation paths for how a path is written.
+ */
+export interface StudioTranslations {
+  field: string;
+  paths: Record<string, string>;
+}
+
+const translationPathsSchema = z.record(z.string(), z.string());
+
+export function readStudioTranslations(
+  shape: Record<string, unknown>,
+): StudioTranslations | undefined {
+  for (const [field, schema] of Object.entries(shape)) {
+    const paths = translationPathsSchema.safeParse(
+      readMetadata(schema)?.["studioTranslations"],
+    );
+    if (paths.success) return { field, paths: paths.data };
+  }
+  return undefined;
+}
+
+/**
  * String fields holding image-entity ids follow the <role>ImageId naming
  * convention (coverImageId, ogImageId, plain imageId).
  */

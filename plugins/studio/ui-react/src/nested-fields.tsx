@@ -6,6 +6,7 @@ import { useId, useState, type ReactElement } from "react";
 import type { FieldDescriptor } from "./api";
 import { applyFieldChange } from "./editor-workflow";
 import { fieldStyles as f } from "./studio-fields.styles";
+import { AtPath, useTranslating } from "./translation-mode";
 
 /** How a nested field is drawn: as the field component draws any field. */
 export type RenderField = (
@@ -34,9 +35,11 @@ function GroupFields(props: {
     <div {...stylex.props(f.group)}>
       {props.fields.map((field) => (
         <div key={field.name}>
-          {props.renderField(field, props.value[field.name], (raw) =>
-            props.onChange(changed(props.value, field, raw)),
-          )}
+          <AtPath segment={field.name}>
+            {props.renderField(field, props.value[field.name], (raw) =>
+              props.onChange(changed(props.value, field, raw)),
+            )}
+          </AtPath>
         </div>
       ))}
     </div>
@@ -129,6 +132,7 @@ export function VariantFields(props: {
   onChange: (next: Record<string, unknown>) => void;
   renderFields: RenderFields;
 }): ReactElement {
+  const translating = useTranslating();
   const key = props.descriptor.discriminator ?? "kind";
   const variants: Variants = props.descriptor.variants ?? [];
   const current = variants.find(
@@ -148,21 +152,23 @@ export function VariantFields(props: {
   };
   return (
     <div {...stylex.props(f.group)}>
-      <label {...stylex.props(f.field)} data-studio-field="select">
-        <span {...stylex.props(f.label)}>Kind</span>
-        <NativeSelect
-          xstyle={f.control}
-          value={current?.value ?? ""}
-          onChange={(event) => choose(event.currentTarget.value)}
-        >
-          {current === undefined && <option value="">—</option>}
-          {variants.map((variant) => (
-            <option key={variant.value} value={variant.value}>
-              {variant.label}
-            </option>
-          ))}
-        </NativeSelect>
-      </label>
+      {!translating && (
+        <label {...stylex.props(f.field)} data-studio-field="select">
+          <span {...stylex.props(f.label)}>Kind</span>
+          <NativeSelect
+            xstyle={f.control}
+            value={current?.value ?? ""}
+            onChange={(event) => choose(event.currentTarget.value)}
+          >
+            {current === undefined && <option value="">—</option>}
+            {variants.map((variant) => (
+              <option key={variant.value} value={variant.value}>
+                {variant.label}
+              </option>
+            ))}
+          </NativeSelect>
+        </label>
+      )}
       {current &&
         props.renderFields(current.fields, props.value, props.onChange)}
     </div>
@@ -206,6 +212,7 @@ export function GroupListField(props: {
   /** A new item, when it is more than its fields' defaults. */
   createItem?: (() => Record<string, unknown>) | undefined;
 }): ReactElement {
+  const translating = useTranslating();
   const fields = props.descriptor.fields ?? [];
   const items = (Array.isArray(props.value) ? props.value : []).map((item) =>
     isRecord(item) ? item : {},
@@ -264,57 +271,64 @@ export function GroupListField(props: {
                 <span aria-hidden="true">{expanded ? "▾" : "▸"}</span>
                 {title}
               </button>
-              <span {...stylex.props(f.itemActions)}>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label={`Move ${title} up`}
-                  disabled={index === 0}
-                  onClick={() => move(index, index - 1)}
-                >
-                  ↑
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label={`Move ${title} down`}
-                  disabled={index === items.length - 1}
-                  onClick={() => move(index, index + 1)}
-                >
-                  ↓
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label={`Remove ${title}`}
-                  onClick={() => remove(index)}
-                >
-                  ×
-                </Button>
-              </span>
+              {!translating && (
+                <span {...stylex.props(f.itemActions)}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label={`Move ${title} up`}
+                    disabled={index === 0}
+                    onClick={() => move(index, index - 1)}
+                  >
+                    ↑
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label={`Move ${title} down`}
+                    disabled={index === items.length - 1}
+                    onClick={() => move(index, index + 1)}
+                  >
+                    ↓
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label={`Remove ${title}`}
+                    onClick={() => remove(index)}
+                  >
+                    ×
+                  </Button>
+                </span>
+              )}
             </div>
-            {expanded &&
-              props.renderItemFields(item, (next) => replace(index, next))}
+            {expanded && (
+              <AtPath segment={index}>
+                {props.renderItemFields(item, (next) => replace(index, next))}
+              </AtPath>
+            )}
           </section>
         );
       })}
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        onClick={() => {
-          setOpen((current) => new Set([...current, items.length]));
-          props.onChange([
-            ...items,
-            props.createItem ? props.createItem() : newItem(fields),
-          ]);
-        }}
-      >
-        {`Add ${props.noun}`}
-      </Button>
+      {!translating && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => {
+            setOpen((current) => new Set([...current, items.length]));
+            props.onChange([
+              ...items,
+              props.createItem ? props.createItem() : newItem(fields),
+            ]);
+          }}
+        >
+          {`Add ${props.noun}`}
+        </Button>
+      )}
     </div>
   );
 }
@@ -401,9 +415,10 @@ export function MapField(props: {
   renderValue: ReturnType<typeof mapValueRenderer>;
   label?: boolean | undefined;
 }): ReactElement {
+  const translating = useTranslating();
   const current = isRecord(props.value) ? props.value : {};
   const valueField = props.descriptor.field;
-  const fixed = props.descriptor.keys;
+  const fixed = translating ? Object.keys(current) : props.descriptor.keys;
   const [added, setAdded] = useState<readonly string[]>([]);
   const [pendingKey, setPendingKey] = useState("");
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
@@ -451,9 +466,11 @@ export function MapField(props: {
           return (
             <section key={key} aria-label={key} {...stylex.props(f.mapRow)}>
               <div {...stylex.props(f.mapValue)}>
-                {props.renderValue(valueField, key, current[key], (raw) =>
-                  set(key, raw),
-                )}
+                <AtPath segment={key}>
+                  {props.renderValue(valueField, key, current[key], (raw) =>
+                    set(key, raw),
+                  )}
+                </AtPath>
               </div>
               {!fixed && (
                 <Button
@@ -495,11 +512,13 @@ export function MapField(props: {
                 </span>
               )}
             </div>
-            {expanded &&
-              valueField &&
-              props.renderValue(valueField, key, current[key], (raw) =>
-                set(key, raw),
-              )}
+            {expanded && valueField && (
+              <AtPath segment={key}>
+                {props.renderValue(valueField, key, current[key], (raw) =>
+                  set(key, raw),
+                )}
+              </AtPath>
+            )}
           </section>
         );
       })}

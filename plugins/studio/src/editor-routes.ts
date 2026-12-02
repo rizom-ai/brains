@@ -28,6 +28,7 @@ import {
   entityTypeLabels,
   isRawEntityType,
   studioTypeHierarchy,
+  readStudioTranslations,
   zodFieldToStudioWidget,
   type StudioEntityDisplayMap,
 } from "./config";
@@ -1075,6 +1076,9 @@ async function handleGetSchema(
   }
 
   const raw = isRawEntityType(entityType, context.entities);
+  // A type that translates its texts says where each translation is kept;
+  // Studio edits them in place, language by language.
+  const translations = raw ? undefined : readStudioTranslations(schema.shape);
   // Raw types edit the whole document as body; their domain frontmatter
   // bookkeeping must not surface. Visibility is system-owned and applies to
   // every entity type independently of its markdown representation.
@@ -1171,6 +1175,7 @@ async function handleGetSchema(
     isSingleton: context.shapes.isSingleton(entityType),
     hasBody: raw || context.shapes.hasBody(entityType),
     fields,
+    ...(translations && { translations }),
   });
 }
 
