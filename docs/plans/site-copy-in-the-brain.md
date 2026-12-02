@@ -1,0 +1,55 @@
+# Plan: A site's words live in the brain
+
+## Status
+
+Approved 2026-12-02; nothing built. This is phase 4 of [translations.md](./translations.md), reframed: the words move out of the site's code, not the translation files.
+
+## Goal
+
+A site package holds design: layouts, pages, and each section's fields. The words on the site are the brain's content. The owner can see and edit every text in every language, and a release of the site package never changes or hides them.
+
+## What exists today (fact-check)
+
+- Each section on a route may carry `content`, its default text. A build takes the section's saved `site-content` entry (`<route>:<section>`) when there is one and the default otherwise (`shell/content-service/src/content-service.ts`, `plugins/site-builder/src/lib/content-resolver.ts`).
+- A saved text the template cannot read is passed over with a debug log, and the default is shown instead.
+- A page in another language is built only from saved text (`collect-build-routes.ts`).
+- Five sites keep text in code, in 85 sections: thefourth 35, rizom-ai 32, rizom-work 8, hub 8, docs 2. The Fourth's home page also has saved text for its seven sections; its other 28 English sections exist only in code.
+- Text also sits outside sections: menu and footer words in The Fourth's `navigation.ts` and `layout.tsx`, and route titles.
+- A section's Zod schema gives its markdown layout. Writing each default and reading it back was tried on all 85: 84 come back identical. `docs-home:doors` cannot be read back ("Text in a section belongs to no single field").
+- `sites/AGENTS.md` puts site-specific content in site packages.
+
+## Decisions
+
+- **The default is starting text.** On start, a section with no saved text gets its default written once as `site-content/<route>/<section>.md`. From then on the brain's text is the only one a build reads.
+- **Written once, and remembered.** The brain keeps which sections it has started. A text the owner deletes is not written again and its section is left out of the page.
+- **A page opts in.** `copy: "brain"` on a route. Until every site has moved, text that is still edited in code keeps reaching the site. When the last site has moved, the option goes and every page works this way.
+- **An unreadable text fails the build**, naming the section, and the published site stays as it was. It is never replaced by the default.
+- **Each language keeps its own entry**, written for that language. The default language's text is shown beside it in Studio for reference and never fills it in.
+- **A fact is stated once.** Text names the owner's email as `{email}`, filled from the anchor profile at build time, instead of repeating it.
+
+## Flows
+
+**A brain starts with a page that opted in**
+
+1. Startup content has settled: the content repository is imported.
+2. For each section of the page not yet started and with no saved text, the default is written and remembered. A section that has text is remembered as it is.
+3. The site is built.
+4. The import failed: nothing is written, and the build uses the default for sections not yet started.
+5. One default cannot be written: it is logged, the build uses the default, and the next start tries again.
+
+**The owner edits a text**: the entry changes and the site is rebuilt, as today.
+
+**A site release changes a default**: a section already started is unchanged; a new section is started with the new text.
+
+**The record of started sections is lost** (a new data volume): sections with text are remembered again; one the owner had deleted is started again.
+
+## Phases
+
+1. **The Fourth's contact page.** The option, the writing, the record, and the build without defaults. Proof: the built English and Chinese pages are identical before and after, and the five English sections are in The Fourth's content.
+2. **The rest of The Fourth**, with `{email}` and the menu and footer words.
+3. **Studio.** A page's sections as fields from the site's schemas, with the default language beside each translation and missing sections counted.
+4. **The other four sites**, the `doors` layout fixed first; `sites/AGENTS.md` changed; the option removed.
+
+## Validation
+
+Each phase lands with its tests and the gate set. Each page that moves is compared with its build from before the move, in every language, on a throwaway brain with the site's real content, then checked live.
