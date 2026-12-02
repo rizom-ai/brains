@@ -107,20 +107,29 @@ describe("one of the two sites", () => {
 });
 
 describe("the footer's columns", () => {
-  test("on rizom.ai, the platform's and the Foundation's links stay on rizom.ai", () => {
-    const [ai, foundation, work] = rizomFooter("ai");
-    for (const column of [ai, foundation]) {
+  test("on rizom.ai, the Foundation's site, only the platform's and the Foundation's links, all on rizom.ai", () => {
+    const columns = rizomFooter("ai");
+    expect(columns.map((column) => column.heading)).toEqual([
+      "rizom.ai",
+      "Rizom Foundation",
+    ]);
+    for (const column of columns) {
       expect(
-        column?.links.every(
+        column.links.every(
           (link) =>
             link.href.startsWith("/") ||
             link.href.startsWith("https://github.com"),
         ),
       ).toBe(true);
     }
-    expect(
-      work?.links.every((link) => link.href.startsWith("https://rizom.work")),
-    ).toBe(true);
+  });
+
+  test("on rizom.work, all three columns", () => {
+    expect(rizomFooter("work").map((column) => column.heading)).toEqual([
+      "rizom.ai",
+      "Rizom Foundation",
+      "rizom.work",
+    ]);
   });
 
   test("on rizom.work, rizom.ai's homepage, its docs and the Foundation's pages", () => {

@@ -20,39 +20,31 @@ const FOUNDATION_PAGES = new Set([
 ]);
 const isFoundationPage = (path: string): boolean => FOUNDATION_PAGES.has(path);
 
-const FOUNDATION_LINK: SiteBarLink = {
-  label: "Foundation",
-  href: "/foundation",
-  room: "foundation",
-};
-
-/** The platform's way around: its docs, the Ask room, the Foundation, the code. */
-const PLATFORM_BAR: SiteBarLink[] = [
+/**
+ * One bar for the whole site: the platform the Foundation holds and the
+ * Foundation's own pages. The code is linked from the footer and the docs.
+ */
+const BAR: SiteBarLink[] = [
   { label: "Docs", href: "/docs" },
   { label: "Ask", href: "/ask" },
-  FOUNDATION_LINK,
-  { label: "GitHub ↗", href: "https://github.com/rizom-ai/brains" },
-];
-
-/** The Foundation's way around: its home, Common Sense, its writing, its events. */
-const FOUNDATION_BAR: SiteBarLink[] = [
-  FOUNDATION_LINK,
-  { label: "Common Sense", href: "/common-sense" },
   { label: "Writing", href: "/writing" },
   { label: "Events", href: "/events" },
+  { label: "Foundation", href: "/foundation", room: "foundation" },
 ];
 
 /**
- * rizom.ai's chrome: one of the two sites, published by the Rizom
- * Foundation. The platform's pages wear brass, carry the platform's links
- * and offer to get started; the Foundation's wear moss, carry its own links
- * and ask for founding support. The homepage is told beside the Brain's
- * drawing, the Foundation's home beside its own.
+ * rizom.ai's chrome: the Rizom Foundation's own site, the platform it holds
+ * among its pages. It has no strip naming rizom.work and links nowhere on
+ * the company's site. Every page carries the same bar; the platform's pages
+ * wear brass and offer to get started, the Foundation's own wear moss and
+ * ask for founding support. The homepage is told beside the Brain's drawing,
+ * the Foundation's home beside its own.
  */
 export const AiLayout: SiteLayout = createSiteLayout({
   site: "ai",
+  strip: false,
   room: (path) => (isFoundationPage(path) ? "foundation" : "brain"),
-  barLinks: (path) => (isFoundationPage(path) ? FOUNDATION_BAR : PLATFORM_BAR),
+  barLinks: BAR,
   cta: (path) =>
     isFoundationPage(path)
       ? {
