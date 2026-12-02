@@ -25,7 +25,7 @@ We target teams and organisations going through a **people change**, and we inse
 
 Most of the knowledge at risk is scattered across tools like Confluence, Notion, Google Docs, SharePoint, wikis, chat history, and people's heads. The Brain's job is to become the one place it is captured, searchable and owned.
 
-Every solution can run on the customer's own infrastructure (A38) or be hosted by Rizom, on request (A56).
+Every solution can run on the customer's own infrastructure (A38).
 
 ## Reading a solution
 

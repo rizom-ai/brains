@@ -42,7 +42,7 @@ None of the planned items is in the product today. Do not demo or promise; "on o
 
 ## Notes
 
-- **Lead with the proven core:** capture (A1–A4), search and ask (A10–A12, and A13 in Discord), publish from the same content (A18–A21), self-hosted or hosted by Rizom (A38, A56). All Production.
+- **Lead with the proven core:** capture (A1–A4), search and ask (A10–A12, and A13 in Discord), publish from the same content (A18–A21), self-hosted (A38). All Production.
 - **Self-hosted or hosted.** Every brain can run on the customer's own server, or Rizom sets it up, hosts and maintains it, on request. The files stay theirs either way.
 - **The team story is real but young.** Multiple people on one brain (A25–A27) is Shipped. Action items and the board (A28, A52) are Shipped. Decisions, insights and a _shared, attributed team memory_ (A28 decisions, A29–A31, A53) are a Pilot.
 - **"Bring your own AI provider" has limits.** The text and search models can be OpenAI, Anthropic or Google, each with its own key, and OpenAI is the exercised path. Local models are a pilot. Do not promise air-gapped.
