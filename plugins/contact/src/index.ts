@@ -2,7 +2,7 @@ import { formPackageDependencies } from "@brains/forms";
 import { createContactPackage } from "./plugin";
 
 export { CONTACT_ADMISSION, CONTACT_SLOTS } from "./state";
-export { CONTACT_COPY, CONTACT_FORM } from "./form";
+export { CONTACT_COPY, CONTACT_FORM, CONTACT_STARTER } from "./form";
 export { contactRequestTarget } from "./target";
 export {
   CONTACT_INTAKE_DEFAULTS,

@@ -101,6 +101,9 @@ async function fixture(options: {
       request: base.messaging.request,
       // Each plugin's answer goes through the contract, as the bus sends it.
       gather: async (contract, payload) => {
+        // No package offers starters here.
+        if (contract.name === "entities:starters")
+          return { status: "unavailable" };
         asked.push(payload);
         const answer =
           contract.name === "collections:types"

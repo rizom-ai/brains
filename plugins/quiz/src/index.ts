@@ -28,3 +28,4 @@ export default quizPackage;
 export const QUIZ_DEPENDENCIES: readonly string[] = Object.freeze(
   formPackageDependencies("quiz-result"),
 );
+export { QUIZ_STARTER } from "./starter";

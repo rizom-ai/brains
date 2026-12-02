@@ -4,7 +4,8 @@ import type { StudioPalette } from "../../src/palette-contract";
 export type PaletteCommand =
   | { kind: "ask-entry" }
   | { kind: "ask-brain"; question: string }
-  | { kind: "create"; entityType: string }
+  /** A new entry, from the starter it names, if any. */
+  | { kind: "create"; entityType: string; starter?: string }
   | { kind: "climate" }
   | { kind: "open"; href: string }
   /** A page's action, run with no input; then its page opens. */
@@ -24,6 +25,13 @@ export interface PaletteSection {
   items: PaletteItem[];
 }
 
+/** A starter as the palette offers it. */
+export interface PaletteStarter {
+  id: string;
+  label: string;
+  description: string;
+}
+
 /** A type as the palette needs it: whether a new entry can be started. */
 export interface PaletteType {
   entityType: string;
@@ -31,6 +39,8 @@ export interface PaletteType {
   classification: string;
   isSingleton: boolean;
   canCreate: boolean;
+  /** What a new entry can start from, as the Library's New offers it. */
+  starters?: readonly PaletteStarter[] | undefined;
 }
 
 /** Actions shown before anything is typed, so pages stay in view. */
@@ -65,16 +75,26 @@ export function paletteSections(input: {
           },
         ].filter((item) => !query || matches(item.title, query))
       : [];
-  const creates: PaletteItem[] = input.types
-    .filter(
-      (type) =>
-        type.canCreate && !type.isSingleton && type.classification !== "system",
-    )
-    .map((type) => ({
-      id: `create:${type.entityType}`,
-      title: `New ${type.singularLabel.toLowerCase()}`,
-      command: { kind: "create" as const, entityType: type.entityType },
-    }));
+  const creatable = input.types.filter(
+    (type) =>
+      type.canCreate && !type.isSingleton && type.classification !== "system",
+  );
+  // Each type's empty entry, with its starters' entries beside it once
+  // something is typed, as the Library's New offers them.
+  const creates: PaletteItem[] = creatable.map(emptyEntry);
+  const startedCreates: PaletteItem[] = creatable.flatMap((type) => [
+    ...(type.starters ?? []).map((starter): PaletteItem => ({
+      id: `create:${type.entityType}:${starter.id}`,
+      title: `New ${noun(type)}: ${starter.label}`,
+      sub: starter.description,
+      command: {
+        kind: "create",
+        entityType: type.entityType,
+        starter: starter.id,
+      },
+    })),
+    emptyEntry(type),
+  ]);
   const climate: PaletteItem = {
     id: "climate",
     title: "Switch light and dark",
@@ -82,7 +102,11 @@ export function paletteSections(input: {
   };
   const actions: PaletteItem[] = query
     ? [
-        ...[...creates, climate].filter((item) => matches(item.title, query)),
+        ...[...startedCreates, climate].filter(
+          (item) =>
+            matches(item.title, query) ||
+            (item.sub !== undefined && matches(item.sub, query)),
+        ),
         ...(input.hasChat
           ? [
               {
@@ -138,4 +162,19 @@ export function stepActive(
 ): number {
   if (count === 0) return -1;
   return (((index + delta) % count) + count) % count;
+}
+
+/** What one entry of a type is called, in a sentence. */
+function noun(type: PaletteType): string {
+  return type.singularLabel.toLowerCase();
+}
+
+/** A type's empty entry; beside starters, it says it is the empty one. */
+function emptyEntry(type: PaletteType): PaletteItem {
+  return {
+    id: `create:${type.entityType}`,
+    title: `New ${noun(type)}`,
+    ...((type.starters?.length ?? 0) > 0 && { sub: `Empty ${noun(type)}` }),
+    command: { kind: "create", entityType: type.entityType },
+  };
 }

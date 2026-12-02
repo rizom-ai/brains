@@ -49,15 +49,18 @@ export function studioEntityPath(
   return `${studioCollectionPath(routePath, entityType)}/${encodeURIComponent(id)}`;
 }
 
+/** A new entry of a type, from the starter it names, if any. */
 export function studioCreatePath(
   routePath: string,
   entityType: string,
+  starter?: string,
 ): string {
   const url = new URL(
     studioCollectionPath(routePath, entityType),
     "https://brains.invalid",
   );
   url.searchParams.set("mode", "create");
+  if (starter !== undefined) url.searchParams.set("starter", starter);
   return `${url.pathname}${url.search}`;
 }
 
