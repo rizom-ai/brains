@@ -66,7 +66,8 @@ const quickstartSchema = z.object({
         cta: ctaSchema,
       }),
     )
-    .length(2),
+    .min(1)
+    .max(2),
 });
 
 function Copy({ paragraphs }: { paragraphs: string[] }): JSX.Element {
@@ -285,6 +286,6 @@ export const brainSections: SiteSectionGroup = sectionGroup("brain", {
   }),
   quickstart: defineSection(quickstartSchema, Quickstart, {
     title: "Quick Start",
-    description: "The terminal and the two ways to start",
+    description: "The terminal and one or two ways to start",
   }),
 });
