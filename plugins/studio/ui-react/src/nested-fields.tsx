@@ -2,7 +2,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { Button, Input, NativeSelect } from "@brains/app-ui-react";
 import { isRecord } from "@brains/utils/is-record";
-import { useState, type ReactElement } from "react";
+import { useId, useState, type ReactElement } from "react";
 import type { FieldDescriptor } from "./api";
 import { applyFieldChange } from "./editor-workflow";
 import { fieldStyles as f } from "./studio-fields.styles";
@@ -102,10 +102,7 @@ function itemTitle(
     );
   if (named === undefined) return `${noun.replace(/^an? /u, "")} ${index + 1}`;
   // One short line: an item titled by a paragraph shows its start.
-  const line = named.trim().split("\n")[0] ?? "";
-  return line.length > TITLE_LENGTH
-    ? `${line.slice(0, TITLE_LENGTH - 1).trimEnd()}…`
-    : line;
+  return oneLine(named, TITLE_LENGTH);
 }
 
 /** A new item: each field's default, where it has one. */
@@ -535,6 +532,328 @@ export function MapField(props: {
             Add key
           </Button>
         </span>
+      )}
+    </div>
+  );
+}
+
+/** Cells edited in place: a value typed or picked in its own cell. */
+const IN_CELL = new Set(["string", "text", "number", "select", "date"]);
+const SUMMARY_LENGTH = 28;
+
+/** A cell with fields, in one short line: its first named text, or a dash. */
+function cellSummary(value: unknown, cell: FieldDescriptor): string {
+  if (!isRecord(value)) return value === undefined ? "—" : String(value);
+  const names = [
+    ...TITLE_FIELDS,
+    ...(cell.fields ?? []).map((field) => field.name),
+    ...Object.keys(value),
+  ];
+  const text = names
+    .map((name) => value[name])
+    .find(
+      (item): item is string => typeof item === "string" && item.trim() !== "",
+    );
+  return text === undefined ? "…" : oneLine(text, SUMMARY_LENGTH);
+}
+
+/** The first line of a text, cut to a length. */
+function oneLine(text: string, length: number): string {
+  const line = text.trim().split("\n")[0] ?? "";
+  return line.length > length
+    ? `${line.slice(0, length - 1).trimEnd()}…`
+    : line;
+}
+
+/** Keys in first-seen order, each once. */
+function unique(keys: readonly string[]): string[] {
+  return [...new Set(keys)];
+}
+
+/** A name typed beside its Add button; Enter adds it too. */
+function AddKey(props: {
+  label: string;
+  placeholder: string;
+  button: string;
+  onAdd: (key: string) => void;
+}): ReactElement {
+  const [pending, setPending] = useState("");
+  const add = (): void => {
+    const key = pending.trim();
+    setPending("");
+    if (key) props.onAdd(key);
+  };
+  return (
+    <span {...stylex.props(f.gridAdd)}>
+      <Input
+        type="text"
+        value={pending}
+        aria-label={props.label}
+        placeholder={props.placeholder}
+        onChange={(event) => setPending(event.currentTarget.value)}
+        onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) return;
+          if (event.key === "Enter") {
+            event.preventDefault();
+            add();
+          }
+        }}
+      />
+      <Button type="button" variant="ghost" size="sm" onClick={add}>
+        {props.button}
+      </Button>
+    </span>
+  );
+}
+
+/**
+ * A map of maps as a table: a row for each outer key, a column for each
+ * inner key, a cell for each value. A plain value is typed in its cell; a
+ * value with fields shows one short line and opens its fields under the
+ * table. Rows and columns that are not a fixed set are added by name and
+ * removed whole. An emptied cell removes its inner key and an emptied row its
+ * outer key, so the map never saves an empty value.
+ */
+export function GridField(props: {
+  descriptor: FieldDescriptor;
+  value: unknown;
+  onChange: (raw: unknown) => void;
+  renderValue: ReturnType<typeof mapValueRenderer>;
+  label?: boolean | undefined;
+}): ReactElement {
+  const current = isRecord(props.value) ? props.value : {};
+  const cell = props.descriptor.field;
+  const { rows: fixedRows, columns: fixedColumns } = props.descriptor;
+  const name = props.descriptor.label.toLowerCase();
+  const [addedRows, setAddedRows] = useState<readonly string[]>([]);
+  const [addedColumns, setAddedColumns] = useState<readonly string[]>([]);
+  const [open, setOpen] = useState<{ row: string; column: string }>();
+  const editorId = useId();
+  const cellsOf = (row: string): Record<string, unknown> => {
+    const cells = current[row];
+    return isRecord(cells) ? cells : {};
+  };
+  const rows = fixedRows ?? unique([...Object.keys(current), ...addedRows]);
+  const columns =
+    fixedColumns ??
+    unique([
+      ...Object.keys(current).flatMap((row) => Object.keys(cellsOf(row))),
+      ...addedColumns,
+    ]);
+  const commit = (next: Record<string, unknown>): void =>
+    props.onChange(
+      Object.keys(next).length === 0 && props.descriptor.required === false
+        ? ""
+        : next,
+    );
+  /** The map with one row's cells replaced; a row left empty goes. */
+  const withRow = (
+    map: Record<string, unknown>,
+    row: string,
+    cells: Record<string, unknown>,
+  ): Record<string, unknown> => {
+    const next = { ...map };
+    if (Object.keys(cells).length === 0) delete next[row];
+    else next[row] = cells;
+    return next;
+  };
+  const set = (row: string, column: string, raw: unknown): void => {
+    const cells = { ...cellsOf(row) };
+    if (
+      raw === "" ||
+      raw === undefined ||
+      (isRecord(raw) && Object.keys(raw).length === 0)
+    )
+      delete cells[column];
+    else cells[column] = cell?.widget === "number" ? Number(raw) : raw;
+    commit(withRow(current, row, cells));
+  };
+  const removeRow = (row: string): void => {
+    setAddedRows((list) => list.filter((item) => item !== row));
+    if (open?.row === row) setOpen(undefined);
+    if (!(row in current)) return;
+    const next = { ...current };
+    delete next[row];
+    commit(next);
+  };
+  const removeColumn = (column: string): void => {
+    setAddedColumns((list) => list.filter((item) => item !== column));
+    if (open?.column === column) setOpen(undefined);
+    if (!Object.keys(current).some((row) => column in cellsOf(row))) return;
+    commit(
+      Object.keys(current).reduce<Record<string, unknown>>((next, row) => {
+        const cells = { ...cellsOf(row) };
+        delete cells[column];
+        return withRow(next, row, cells);
+      }, current),
+    );
+  };
+  const isOpen = (row: string, column: string): boolean =>
+    open?.row === row && open.column === column;
+  const control = (row: string, column: string): ReactElement | null => {
+    if (!cell) return null;
+    const value = cellsOf(row)[column];
+    const label = `${row}, ${column}`;
+    if (cell.widget === "select")
+      return (
+        <NativeSelect
+          xstyle={[f.control, f.gridControl]}
+          aria-label={label}
+          value={typeof value === "string" ? value : ""}
+          onChange={(event) => set(row, column, event.currentTarget.value)}
+        >
+          <option value="">—</option>
+          {(cell.options ?? []).map((option) => (
+            <option key={option} value={option}>
+              {option}
+            </option>
+          ))}
+        </NativeSelect>
+      );
+    if (IN_CELL.has(cell.widget))
+      return (
+        <Input
+          xstyle={[f.control, f.gridControl]}
+          type={
+            cell.widget === "number"
+              ? "number"
+              : cell.widget === "date"
+                ? "date"
+                : "text"
+          }
+          aria-label={label}
+          value={
+            typeof value === "string" || typeof value === "number"
+              ? String(value)
+              : ""
+          }
+          onChange={(event) => set(row, column, event.currentTarget.value)}
+        />
+      );
+    const expanded = isOpen(row, column);
+    return (
+      <button
+        type="button"
+        aria-label={`Edit ${label}`}
+        aria-expanded={expanded}
+        aria-controls={expanded ? editorId : undefined}
+        title={value === undefined ? undefined : cellSummary(value, cell)}
+        onClick={() => setOpen(expanded ? undefined : { row, column })}
+        {...stylex.props(f.gridCellButton, expanded && f.gridCellOpen)}
+      >
+        {cellSummary(value, cell)}
+      </button>
+    );
+  };
+  const removeButton = (
+    what: string,
+    key: string,
+    onRemove: () => void,
+  ): ReactElement => (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon-xs"
+      aria-label={`Remove ${what} ${key}`}
+      onClick={onRemove}
+    >
+      ×
+    </Button>
+  );
+  return (
+    <div {...stylex.props(f.field)} data-studio-field="grid">
+      {props.label !== false && (
+        <span {...stylex.props(f.label)}>{props.descriptor.label}</span>
+      )}
+      {rows.length > 0 && columns.length > 0 && (
+        <div {...stylex.props(f.gridScroll)}>
+          <table {...stylex.props(f.gridTable)}>
+            <thead>
+              <tr>
+                <td {...stylex.props(f.gridCorner)} />
+                {columns.map((column) => (
+                  <th key={column} scope="col" {...stylex.props(f.gridHead)}>
+                    <span {...stylex.props(f.gridHeadInner)}>
+                      <span data-studio-grid-key="">{column}</span>
+                      {!fixedColumns &&
+                        removeButton("column", column, () =>
+                          removeColumn(column),
+                        )}
+                    </span>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row}>
+                  <th scope="row" {...stylex.props(f.gridHead, f.gridRowHead)}>
+                    <span {...stylex.props(f.gridHeadInner)}>
+                      <span data-studio-grid-key="">{row}</span>
+                      {!fixedRows &&
+                        removeButton("row", row, () => removeRow(row))}
+                    </span>
+                  </th>
+                  {columns.map((column) => (
+                    <td key={column} {...stylex.props(f.gridCell)}>
+                      {control(row, column)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {open && cell && !IN_CELL.has(cell.widget) && (
+        <section
+          id={editorId}
+          aria-label={`${open.row}, ${open.column}`}
+          {...stylex.props(f.item, f.gridEditor)}
+        >
+          <div {...stylex.props(f.itemHead)}>
+            <span>{`${open.row} · ${open.column}`}</span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setOpen(undefined)}
+            >
+              Done
+            </Button>
+          </div>
+          {props.renderValue(
+            cell,
+            open.column,
+            cellsOf(open.row)[open.column],
+            (raw) => set(open.row, open.column, raw),
+          )}
+        </section>
+      )}
+      {(!fixedRows || !fixedColumns) && (
+        <div {...stylex.props(f.gridAdds)}>
+          {!fixedRows && (
+            <AddKey
+              label={`New row in ${name}`}
+              placeholder="New row"
+              button="Add row"
+              onAdd={(key) => {
+                if (!rows.includes(key)) setAddedRows((list) => [...list, key]);
+              }}
+            />
+          )}
+          {!fixedColumns && (
+            <AddKey
+              label={`New column in ${name}`}
+              placeholder="New column"
+              button="Add column"
+              onAdd={(key) => {
+                if (!columns.includes(key))
+                  setAddedColumns((list) => [...list, key]);
+              }}
+            />
+          )}
+        </div>
       )}
     </div>
   );

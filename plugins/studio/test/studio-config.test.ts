@@ -46,6 +46,67 @@ describe("a map of values by key", () => {
   });
 });
 
+describe("a map of maps", () => {
+  it("is a grid: a row for each outer key, a column for each inner key", () => {
+    expect(
+      zodFieldToStudioWidget(
+        "distances",
+        z.record(z.string(), z.record(z.string(), z.number())),
+      ),
+    ).toEqual({
+      name: "distances",
+      label: "Distances",
+      widget: "grid",
+      field: { name: "value", label: "Value", widget: "number" },
+    });
+  });
+
+  it("names its rows and columns when they are fixed sets", () => {
+    const types = z.enum(["seeking", "play"]);
+    expect(
+      zodFieldToStudioWidget(
+        "fit",
+        z.record(
+          types,
+          z.record(
+            z.enum(["care", "fear"]),
+            z.object({ fit: z.enum(["strong", "weak"]), line: z.string() }),
+          ),
+        ),
+      ),
+    ).toEqual({
+      name: "fit",
+      label: "Fit",
+      widget: "grid",
+      rows: ["seeking", "play"],
+      columns: ["care", "fear"],
+      field: {
+        name: "value",
+        label: "Value",
+        widget: "object",
+        fields: [
+          {
+            name: "fit",
+            label: "Fit",
+            widget: "select",
+            options: ["strong", "weak"],
+          },
+          { name: "line", label: "Line", widget: "string" },
+        ],
+      },
+    });
+  });
+
+  it("stays read-only when its cells are of no shape Studio edits", () => {
+    expect(
+      zodFieldToStudioWidget(
+        "plugins",
+        z.record(z.string(), z.record(z.string(), z.unknown())),
+      ),
+    ).toEqual({ name: "plugins", label: "Plugins", widget: "object" });
+  });
+});
+
 describe("values Studio cannot edit as text", () => {
   it("become read-only structure instead of a blank text box", () => {
     expect(zodFieldToStudioWidget("payload", z.unknown())).toMatchObject({

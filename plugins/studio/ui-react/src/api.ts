@@ -121,6 +121,10 @@ export interface FieldDescriptor {
   }>;
   /** For a map whose keys are a fixed set: those keys, in order. */
   keys?: string[];
+  /** For a grid (a map of maps) whose outer keys are a fixed set: its rows. */
+  rows?: string[];
+  /** For a grid whose inner keys are a fixed set: its columns. */
+  columns?: string[];
   /** Holds a credential: kept out of drafts saved in the browser. */
   secret?: true;
   /** The column of a Library row this field fills. */

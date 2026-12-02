@@ -510,3 +510,208 @@ test("a map with a fixed set of keys shows every key, set or not", async () => {
     document.querySelector('[aria-label="Options"] input[data-studio-map-key]'),
   ).toBeNull();
 });
+
+const distances: FieldDescriptor = {
+  name: "distances",
+  label: "Distances",
+  widget: "grid",
+  required: false,
+  field: { name: "value", label: "Value", widget: "number" },
+};
+
+const fit: FieldDescriptor = {
+  name: "fit",
+  label: "Fit",
+  widget: "grid",
+  rows: ["seeking", "play"],
+  columns: ["seeking", "play"],
+  field: {
+    name: "value",
+    label: "Value",
+    widget: "object",
+    fields: [
+      {
+        name: "fit",
+        label: "Fit",
+        widget: "select",
+        required: false,
+        options: ["strong", "weak"],
+      },
+      { name: "line", label: "Line", widget: "string", required: false },
+    ],
+  },
+};
+
+function cell(name: string): HTMLInputElement | null {
+  return document.querySelector<HTMLInputElement>(
+    `table input[aria-label="${name}"]`,
+  );
+}
+
+function headers(scope: "col" | "row"): string[] {
+  return [...document.querySelectorAll(`table th[scope="${scope}"]`)].map(
+    (header) =>
+      header.querySelector("[data-studio-grid-key]")?.textContent ?? "",
+  );
+}
+
+test("a map of maps is a table: a row for each outer key, a column for each inner key", async () => {
+  const changes = await render(distances, {
+    amsterdam: { utrecht: 40, berlin: 650 },
+    utrecht: { berlin: 610 },
+  });
+  expect(headers("col")).toEqual(["utrecht", "berlin"]);
+  expect(headers("row")).toEqual(["amsterdam", "utrecht"]);
+  expect(cell("amsterdam, berlin")?.value).toBe("650");
+  expect(cell("utrecht, utrecht")?.value).toBe("");
+
+  await type(cell("amsterdam, berlin"), "660");
+  expect(changes.at(-1)).toEqual({
+    amsterdam: { utrecht: 40, berlin: 660 },
+    utrecht: { berlin: 610 },
+  });
+  await type(cell("utrecht, utrecht"), "0");
+  expect(changes.at(-1)).toEqual({
+    amsterdam: { utrecht: 40, berlin: 650 },
+    utrecht: { berlin: 610, utrecht: 0 },
+  });
+});
+
+test("an emptied cell removes its key, and an emptied row removes the row", async () => {
+  const changes = await render(distances, {
+    amsterdam: { utrecht: 40, berlin: 650 },
+    utrecht: { berlin: 610 },
+  });
+  await type(cell("amsterdam, utrecht"), "");
+  expect(changes.at(-1)).toEqual({
+    amsterdam: { berlin: 650 },
+    utrecht: { berlin: 610 },
+  });
+  await type(cell("utrecht, berlin"), "");
+  expect(changes.at(-1)).toEqual({
+    amsterdam: { utrecht: 40, berlin: 650 },
+  });
+});
+
+test("rows and columns are added by name, hold nothing until a cell is filled, and are removed whole", async () => {
+  const changes = await render(distances, {
+    amsterdam: { utrecht: 40, berlin: 650 },
+    utrecht: { berlin: 610 },
+  });
+  await type(
+    document.querySelector('input[aria-label="New row in distances"]'),
+    "paris",
+  );
+  await click(buttonNamed("Add row"));
+  await type(
+    document.querySelector('input[aria-label="New column in distances"]'),
+    "rome",
+  );
+  await click(buttonNamed("Add column"));
+  expect(changes).toEqual([]);
+  expect(headers("row")).toEqual(["amsterdam", "utrecht", "paris"]);
+  expect(headers("col")).toEqual(["utrecht", "berlin", "rome"]);
+
+  await type(cell("paris, rome"), "1100");
+  expect(changes.at(-1)).toEqual({
+    amsterdam: { utrecht: 40, berlin: 650 },
+    utrecht: { berlin: 610 },
+    paris: { rome: 1100 },
+  });
+
+  await click(buttonNamed("Remove column berlin"));
+  expect(changes.at(-1)).toEqual({ amsterdam: { utrecht: 40 } });
+  await click(buttonNamed("Remove row amsterdam"));
+  expect(changes.at(-1)).toEqual({ utrecht: { berlin: 610 } });
+});
+
+test("a cell with fields shows a short summary and opens its fields under the table", async () => {
+  const changes = await render(fit, {
+    seeking: {
+      play: {
+        fit: "strong",
+        line: "Both love finding out what is around the next corner.",
+      },
+    },
+  });
+  // Fixed rows and columns: every pair shows, none is added or removed.
+  expect(headers("row")).toEqual(["seeking", "play"]);
+  expect(headers("col")).toEqual(["seeking", "play"]);
+  expect(document.querySelector('input[aria-label^="New row"]')).toBeNull();
+  expect(buttonNamed("Remove row seeking")).toBeUndefined();
+
+  const filled = buttonNamed("Edit seeking, play");
+  expect(filled?.textContent).toContain("strong");
+  expect(buttonNamed("Edit play, seeking")?.textContent).toContain("—");
+  // Nothing is open until a cell is chosen.
+  expect(document.querySelector('[aria-label="Fit"] input')).toBeNull();
+
+  await click(filled);
+  expect(filled?.getAttribute("aria-expanded")).toBe("true");
+  const editor = document.querySelector('[aria-label="seeking, play"]');
+  const line = editor?.querySelector<HTMLInputElement>('input[type="text"]');
+  expect(line?.value).toBe(
+    "Both love finding out what is around the next corner.",
+  );
+  await type(line ?? null, "Curious together.");
+  expect(changes.at(-1)).toEqual({
+    seeking: { play: { fit: "strong", line: "Curious together." } },
+  });
+
+  await click(buttonNamed("Edit play, seeking"));
+  await type(
+    document.querySelector('[aria-label="play, seeking"] input[type="text"]'),
+    "Opposites",
+  );
+  expect(changes.at(-1)).toEqual({
+    seeking: {
+      play: {
+        fit: "strong",
+        line: "Both love finding out what is around the next corner.",
+      },
+    },
+    play: { seeking: { line: "Opposites" } },
+  });
+});
+
+test("a cell whose fields are all cleared is removed", async () => {
+  const changes = await render(fit, {
+    seeking: { play: { line: "Curious together." } },
+    play: { play: { fit: "weak" } },
+  });
+  await click(buttonNamed("Edit seeking, play"));
+  await type(
+    document.querySelector('[aria-label="seeking, play"] input[type="text"]'),
+    "",
+  );
+  expect(changes.at(-1)).toEqual({ play: { play: { fit: "weak" } } });
+});
+
+test("in the full editor, a map of maps is a table whose cells are edited in place", async () => {
+  const changes: unknown[] = [];
+  await act(async () =>
+    root.render(
+      <StudioSystemFields
+        title="Form"
+        readOnly={false}
+        fields={[distances]}
+        draft={{ distances: { amsterdam: { utrecht: 40 } } }}
+        onChange={(_, value) => {
+          changes.push(value);
+        }}
+      />,
+    ),
+  );
+  expect(
+    document.querySelector('[role="group"][aria-label="Distances"] table'),
+  ).not.toBeNull();
+  await type(cell("amsterdam, utrecht"), "42");
+  expect(changes.at(-1)).toEqual({ amsterdam: { utrecht: 42 } });
+});
+
+test("a map of maps that may not be edited reads as content", async () => {
+  await render(distances, { amsterdam: { utrecht: 40 } }, true);
+  expect(document.querySelector("input, textarea, table")).toBeNull();
+  expect(document.body.textContent).toContain("amsterdam");
+  expect(document.body.textContent).toContain("40");
+});
