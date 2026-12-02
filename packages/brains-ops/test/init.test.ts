@@ -254,6 +254,7 @@ describe("initPilotRepo", () => {
     expect(envSchema).toContain("DISCORD_APPLICATION_ID=");
     expect(envSchema).toContain("ATPROTO_APP_PASSWORD=");
     expect(envSchema).not.toContain("ATPROTO_IDENTIFIER=");
+    expect(envSchema).toContain("RESEND_API_KEY=");
     expect(envSchema).toContain("MAIL_API_KEY=");
     expect(envSchema).toContain("MAIL_FROM=");
     expect(envSchema).toContain("HCLOUD_TOKEN=");
@@ -620,6 +621,9 @@ describe("initPilotRepo", () => {
     expect(decryptUserSecretsScript).toContain(
       'writeSecretGitHubEnv("ATPROTO_APP_PASSWORD"',
     );
+    expect(decryptUserSecretsScript).toContain(
+      'writeSecretGitHubEnv("RESEND_API_KEY", secrets["resendApiKey"]);',
+    );
     expect(decryptUserSecretsScript).toContain('"CERTIFICATE_PEM"');
     expect(decryptUserSecretsScript).toContain('"PRIVATE_KEY_PEM"');
     expect(decryptUserSecretsScript).toContain("decodeEscapedSecret");
@@ -761,6 +765,7 @@ describe("initPilotRepo", () => {
     expect(deployConfig).toContain("/opt/brain.yaml:/app/brain.yaml");
     expect(deployConfig).toContain("- ATPROTO_APP_PASSWORD");
     expect(deployConfig).not.toContain("- ATPROTO_IDENTIFIER");
+    expect(deployConfig).toContain("- RESEND_API_KEY");
     expect(deployConfig).toContain("- MAIL_API_KEY");
     expect(deployConfig).toContain("- MAIL_FROM");
     expect(deployConfig).not.toContain("MCP_AUTH_TOKEN");
@@ -1240,6 +1245,50 @@ describe("initPilotRepo", () => {
     );
     expect(await readFile(decryptScriptPath, "utf8")).toContain(
       'writeSecretGitHubEnv("ATPROTO_APP_PASSWORD"',
+    );
+  });
+
+  it("adds the per-user Resend key to a fleet generated before it existed", async () => {
+    const root = await createTempDir("brains-ops-init-");
+    const repo = join(root, "rover-pilot");
+
+    await initPilotRepo(repo);
+
+    const envSchemaPath = join(repo, ".env.schema");
+    const deployConfigPath = join(repo, "deploy", "kamal", "deploy.yml");
+    const decryptScriptPath = join(
+      repo,
+      "deploy",
+      "scripts",
+      "decrypt-user-secrets.ts",
+    );
+    const withoutResend = async (
+      path: string,
+      snippet: string,
+    ): Promise<void> => {
+      const current = await readFile(path, "utf8");
+      expect(current).toContain(snippet);
+      await writeFile(path, current.replace(snippet, ""));
+    };
+
+    await withoutResend(
+      envSchemaPath,
+      "\n# Resend newsletter delivery (optional, per-user)\n# Comes from the decrypted users/<handle>.secrets.yaml.age file when configured.\n# @sensitive\nRESEND_API_KEY=\n",
+    );
+    await withoutResend(deployConfigPath, "    - RESEND_API_KEY\n");
+    await withoutResend(
+      decryptScriptPath,
+      '// Per-user Resend key for the newsletter (optional; from the user\'s encrypted\n// secrets file). It grants its whole Resend account, so it is never shared.\nwriteSecretGitHubEnv("RESEND_API_KEY", secrets["resendApiKey"]);\n',
+    );
+
+    await initPilotRepo(repo);
+
+    expect(await readFile(envSchemaPath, "utf8")).toContain("RESEND_API_KEY=");
+    expect(await readFile(deployConfigPath, "utf8")).toContain(
+      "- RESEND_API_KEY",
+    );
+    expect(await readFile(decryptScriptPath, "utf8")).toContain(
+      'writeSecretGitHubEnv("RESEND_API_KEY", secrets["resendApiKey"]);',
     );
   });
 

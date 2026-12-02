@@ -32,6 +32,9 @@ writeSecretGitHubEnv("DISCORD_APPLICATION_ID", secrets["discordApplicationId"]);
 // brain's agent card to its PDS; a deployment that doesn't publish simply
 // leaves it unset.
 writeSecretGitHubEnv("ATPROTO_APP_PASSWORD", secrets["atprotoAppPassword"]);
+// Per-user Resend key for the newsletter (optional; from the user's encrypted
+// secrets file). It grants its whole Resend account, so it is never shared.
+writeSecretGitHubEnv("RESEND_API_KEY", secrets["resendApiKey"]);
 // Per-user custom-domain TLS overrides the shared fleet certificate when a
 // complete certificate/key pair is present in the encrypted user secrets.
 const certificatePem = decodeEscapedSecret(secrets["certificatePem"]);

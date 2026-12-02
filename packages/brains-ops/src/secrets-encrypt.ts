@@ -24,6 +24,7 @@ const encryptedUserSecretsSchema: z.ZodObject<{
   discordApplicationId: z.ZodOptional<z.ZodString>;
   openaiApiKey: z.ZodOptional<z.ZodString>;
   atprotoAppPassword: z.ZodOptional<z.ZodString>;
+  resendApiKey: z.ZodOptional<z.ZodString>;
   certificatePem: z.ZodOptional<z.ZodString>;
   privateKeyPem: z.ZodOptional<z.ZodString>;
 }> = z.strictObject({
@@ -33,6 +34,7 @@ const encryptedUserSecretsSchema: z.ZodObject<{
   discordApplicationId: z.string().min(1).optional(),
   openaiApiKey: z.string().min(1).optional(),
   atprotoAppPassword: z.string().min(1).optional(),
+  resendApiKey: z.string().min(1).optional(),
   certificatePem: z.string().min(1).optional(),
   privateKeyPem: z.string().min(1).optional(),
 });
@@ -234,6 +236,14 @@ function buildEncryptedUserSecrets(
     "atprotoAppPassword",
     "ATPROTO_APP_PASSWORD",
   );
+  // A newsletter's Resend key grants its whole account, so it is only ever
+  // the user's own: no fallback to the operator's RESEND_API_KEY, which the
+  // operator keeps for fleet-wide contact syncs.
+  const resendApiKey = resolveUserOnlySecretValue(
+    plaintextSecrets,
+    existingSecrets,
+    "resendApiKey",
+  );
   const certificatePem = normalizePemSecret(
     resolveOptionalSecretValue(
       rootDir,
@@ -264,6 +274,7 @@ function buildEncryptedUserSecrets(
     ...(discordPublicKey ? { discordPublicKey } : {}),
     ...(discordApplicationId ? { discordApplicationId } : {}),
     ...(atprotoAppPassword ? { atprotoAppPassword } : {}),
+    ...(resendApiKey ? { resendApiKey } : {}),
     ...(certificatePem ? { certificatePem } : {}),
     ...(privateKeyPem ? { privateKeyPem } : {}),
   });
@@ -342,6 +353,17 @@ function resolveOptionalSecretValue(
     env,
     localEnvValues,
     rootDir,
+  );
+}
+
+/** The user's staged value, else the one already encrypted; never the environment. */
+function resolveUserOnlySecretValue(
+  plaintextSecrets: Partial<EncryptedUserSecrets> | undefined,
+  existingSecrets: Partial<EncryptedUserSecrets> | undefined,
+  key: keyof EncryptedUserSecrets,
+): string | undefined {
+  return [plaintextSecrets?.[key], existingSecrets?.[key]].find(
+    (value): value is string => value !== undefined && value.trim().length > 0,
   );
 }
 
