@@ -18,13 +18,17 @@ to its quiz never changes it:
 - `quiz` (the form's id), `language` when it was taken in a translation, and
   `receivedAt`;
 - `results`: each scored dimension's result as it was shown (`dimension`,
-  `title`, `outcome`, `outcomeTitle`);
+  `title`, `outcome`, `outcomeTitle`, and `secondary` and `secondaryTitle`
+  when its dimension names a second outcome);
 - `answers`: each answered question as the taker saw it (`field`, `label`, and
   the text given or the words of the options chosen);
 - `name` and `email` when the quiz asks for them and the taker gave them;
 - `scores`: what every outcome scored in each dimension, behind the results,
   under the titles the taker would have seen; a result written before scores
   were kept has none;
+- `readings`: each reading the quiz takes, in the words the taker would have
+  seen (`reading`, `title`, and its `value`, `band` and `bandTitle`, its
+  `line`, or a profile's dimension as `of` and its `axes`);
 - `status` (`new` or `handled`) and `notification` (`pending`, `sent`,
   `failed`, or `none` for a quiz that sends no alert);
 - `report`, for a quiz that asks for one: `pending`, `written`, `sent` or

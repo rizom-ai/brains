@@ -12,7 +12,10 @@ describe("a submission's receipt", () => {
       600,
       () => now,
     );
-    const outcomes = [{ dimension: "identity", outcome: "seeking" }];
+    const outcomes = [
+      { dimension: "identity", outcome: "seeking", secondary: "care" },
+      { dimension: "audience", outcome: "play" },
+    ];
     const receipt = await receipts.issue(outcomes);
     expect(receipt).toMatch(/^[a-f0-9]{64}$/);
     expect(

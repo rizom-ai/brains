@@ -7,9 +7,37 @@ import { brandTest, quizBrain, take } from "./quiz-fixture";
 
 const instructions =
   "Open with a one-line diagnosis, then read each result in turn.";
+const readings = `  tables:
+    - id: loop
+      title: Loop
+      cells:
+        seeking: { seeking: 0, play: 1 }
+        play: { seeking: 1, play: 0 }
+  readings:
+    - kind: lookup
+      id: fit
+      title: Fit
+      rows: identity
+      columns: identity
+      table: loop
+      bands:
+        - { id: good, title: Good, min: 1 }
+        - { id: best, title: Best, min: 0 }
+      lines:
+        seeking: { seeking: Explore together. }
+    - kind: profile
+      id: capabilities
+      title: Capabilities
+      of: [identity]
+      axes:
+        - { id: attention, title: Attention }
+      values:
+        seeking: { attention: 4 }
+        play: { attention: 1 }
+`;
 const reporting = brandTest.replace(
   "translations:",
-  `report:\n  instructions: ${instructions}\ntranslations:`,
+  `${readings}report:\n  instructions: ${instructions}\ntranslations:`,
 );
 
 type Fixture = Awaited<ReturnType<typeof quizBrain>>;
@@ -134,6 +162,19 @@ describe("a quiz with a report", () => {
                 { result: "Seeking", points: 2 },
                 { result: "Play", points: 0 },
               ],
+            },
+          ],
+          readings: [
+            {
+              reading: "Fit",
+              value: 0,
+              band: "Best",
+              line: "Explore together.",
+            },
+            {
+              reading: "Capabilities",
+              of: "Identity",
+              axes: [{ axis: "Attention", value: 4 }],
             },
           ],
           answers: [{ question: "Who are you?", answer: "Seeking" }],
