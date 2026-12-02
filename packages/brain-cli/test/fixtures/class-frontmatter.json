@@ -2761,8 +2761,7 @@
     },
     "translation": {
       "type": "object",
-      "properties": {},
-      "additionalProperties": {}
+      "properties": {}
     }
   },
   "obsidian": {

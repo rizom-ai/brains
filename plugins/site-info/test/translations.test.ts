@@ -1,10 +1,10 @@
 import { describe, expect, it } from "bun:test";
+import { createPluginHarness, probeService } from "@brains/plugins/test";
 import {
-  createPluginHarness,
-  createTestEntityAdapter,
-  probeService,
-} from "@brains/plugins/test";
-import { baseEntitySchema, SYSTEM_CHANNELS } from "@brains/plugins";
+  instantiatePluginPackageDefinition,
+  SYSTEM_CHANNELS,
+} from "@brains/plugins";
+import translationPackage from "@brains/translation";
 import { siteMetadataContract } from "@brains/site-composition";
 import { parseMarkdown } from "@brains/utils/markdown-frontmatter";
 import { siteInfoPlugins } from "./site-info-plugin";
@@ -19,13 +19,14 @@ type Harness = ReturnType<typeof createPluginHarness>;
 
 async function brain(): Promise<Harness> {
   const harness = createPluginHarness({ dataDir: "/tmp/test-site-info" });
-  harness
-    .getEntityRegistry()
-    .registerEntityType(
-      "translation",
-      baseEntitySchema.partial().passthrough(),
-      createTestEntityAdapter("translation"),
-    );
+  // Language versions, as every site installs them.
+  for (const plugin of instantiatePluginPackageDefinition(
+    translationPackage,
+    {},
+    { name: "@brains/translation", version: "0.0.0-test" },
+    { pluginId: "translation" },
+  ))
+    await harness.installPlugin(plugin);
   for (const plugin of siteInfoPlugins()) await harness.installPlugin(plugin);
   return harness;
 }

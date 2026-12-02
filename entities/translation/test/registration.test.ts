@@ -28,14 +28,13 @@ describe("the translation package", () => {
     expect(registry.getAdapter("translation").hasBody).toBe(false);
   });
 
-  it("keeps a version's texts as they were written", async () => {
+  it("reads as the document it was written as, its texts its header", async () => {
     const shell = createMockShell();
     await registerAll(shell, createTranslationPlugins());
     const adapter = shell.getEntityRegistry().getAdapter("translation");
-    expect(adapter.fromMarkdown(version).metadata).toEqual({
-      title: "品牌測驗",
-      steps: [{ id: "one", title: "你是誰" }],
-    });
+    const read = adapter.fromMarkdown(version);
+    expect(read.content).toBe(version);
+    expect(read.metadata).toEqual({});
   });
 
   it("refuses a version not named <type>:<entry>:<language>", async () => {
