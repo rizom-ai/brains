@@ -154,7 +154,8 @@ describe("the Foundation, on rizom.ai", () => {
     const footer = html.slice(html.indexOf("<footer"));
     expect(footer).toMatch(/<a href="\/foundation"[^>]*>The Foundation<\/a>/);
     expect(footer).toMatch(/<a href="\/common-sense"[^>]*>Common Sense<\/a>/);
-    expect(footer).toMatch(/<a href="\/foundation#events"[^>]*>Events<\/a>/);
+    expect(footer).toMatch(/<a href="\/writing"[^>]*>Writing<\/a>/);
+    expect(footer).toMatch(/<a href="\/events"[^>]*>Events<\/a>/);
     expect(footer).toMatch(/<a href="\/support"[^>]*>Founding supporters<\/a>/);
     expect(footer).toMatch(/<a href="\/foundation#board"[^>]*>The board<\/a>/);
   });

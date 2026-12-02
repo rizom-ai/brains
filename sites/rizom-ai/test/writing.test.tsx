@@ -37,6 +37,21 @@ const deck = (
   url: `/decks/${slug}`,
 });
 
+const reference = (
+  slug: string,
+  title: string,
+  publishedAt: string,
+  kicker: string | null,
+): Record<string, unknown> => ({
+  id: slug,
+  title,
+  summary: `Summary of ${title}`,
+  author: "Yeehaa",
+  url: `https://yeehaa.io/essays/${slug}`,
+  publishedAt,
+  kicker,
+});
+
 function render(data: unknown): string {
   return renderToStaticMarkup(
     <WritingArchive {...writingSchema.parse(data)} />,
@@ -103,6 +118,52 @@ describe("the Writing archive", () => {
     expect(html).toContain("<small>Presentation · 1 June 2024</small>");
   });
 
+  test("is the Foundation's essays and presentations and its members' writing, on one thread", () => {
+    const html = render({
+      ...data,
+      references: [
+        reference(
+          "scale",
+          "Scale Without a Center",
+          "2026-11-10T00:00:00.000Z",
+          "New Institutions",
+        ),
+        reference("aside", "An Aside", "2025-12-01T00:00:00.000Z", null),
+      ],
+    });
+    const titles = [...html.matchAll(/<b>([^<]+)<\/b>/g)].map((m) => m[1]);
+    expect(titles).toEqual([
+      "Scale Without a Center",
+      "Community, Collective, Core",
+      "The Future of Work is Play",
+      "An Aside",
+      "Social contracts",
+      "Kick Off 2025",
+    ]);
+    expect(html).toContain(
+      "<h1>Essays, presentations and members&#x27; writing.</h1>",
+    );
+  });
+
+  test("marks a member's piece with its author and series, and leads to it on the author's own site", () => {
+    const html = render({
+      references: [
+        reference(
+          "scale",
+          "Scale Without a Center",
+          "2026-11-10T00:00:00.000Z",
+          "New Institutions",
+        ),
+        reference("aside", "An Aside", "2025-12-01T00:00:00.000Z", null),
+      ],
+    });
+    expect(html).toContain(
+      '<li class="piece piece--member" style="animation-delay:0.4s"><span class="piece__mark" aria-hidden="true"></span><a href="https://yeehaa.io/essays/scale"><small>Yeehaa · New Institutions · 10 November 2026</small><b>Scale Without a Center</b><span>Summary of Scale Without a Center</span></a></li>',
+    );
+    // A piece outside a series names its author alone.
+    expect(html).toContain("<small>Yeehaa · 1 December 2025</small>");
+  });
+
   test("filters by kind without script, starting on everything", () => {
     const html = render(data);
     expect(html).toContain(
@@ -116,6 +177,9 @@ describe("the Writing archive", () => {
     );
     expect(html).toContain(
       '<label><input type="radio" name="show" value="deck"/>Presentations</label>',
+    );
+    expect(html).toContain(
+      '<label><input type="radio" name="show" value="member"/>Members&#x27; writing</label>',
     );
     expect(html).not.toContain("<script");
     expect(html).toContain('href="/styles/writing.css"');

@@ -134,7 +134,8 @@ describe("the footer's columns", () => {
     expect(foundation?.links.map((link) => link.href)).toEqual([
       "https://rizom.ai/foundation",
       "https://rizom.ai/common-sense",
-      "https://rizom.ai/foundation#events",
+      "https://rizom.ai/writing",
+      "https://rizom.ai/events",
       "https://rizom.ai/support",
       "https://rizom.ai/foundation#board",
     ]);

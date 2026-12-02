@@ -15,6 +15,7 @@ describe("@rizom/site-rizom-ai", () => {
       "support",
       "subscribe-thanks",
       "subscribe-error",
+      "events",
     ]);
     expect(site.routes[0]?.path).toBe("/");
     // Every page is authored schema-first, so content travels via `sections`.

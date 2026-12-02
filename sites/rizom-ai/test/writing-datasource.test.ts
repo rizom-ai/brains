@@ -55,7 +55,47 @@ function listSource(
   };
 }
 
+const reference = (slug: string): Record<string, unknown> => ({
+  id: slug,
+  kind: "post",
+  title: slug,
+  summary: "Summary.",
+  author: "Yeehaa",
+  authorSite: "https://yeehaa.io",
+  url: `https://yeehaa.io/essays/${slug}`,
+  publishedAt: "2026-11-10T00:00:00.000Z",
+  kicker: "New Institutions",
+  status: "published",
+});
+
 describe("the Writing archive's data", () => {
+  test("reads the members' writing through the references' own datasource", async () => {
+    const asked: unknown[] = [];
+    const data = await writing(
+      installedSite([
+        listSource(
+          "references:entities",
+          "@brains/reference:entities",
+          "references",
+          [reference("scale-without-a-center")],
+          asked,
+        ),
+      ]),
+    );
+    expect(asked).toEqual([{ entityType: "reference", query: { limit: 100 } }]);
+    expect(data.references).toEqual([
+      {
+        id: "scale-without-a-center",
+        title: "scale-without-a-center",
+        summary: "Summary.",
+        author: "Yeehaa",
+        url: "https://yeehaa.io/essays/scale-without-a-center",
+        publishedAt: "2026-11-10T00:00:00.000Z",
+        kicker: "New Institutions",
+      },
+    ]);
+  });
+
   test("reads the essays and the presentations through their own datasources", async () => {
     const asked: unknown[] = [];
     const data = await writing(
@@ -90,8 +130,8 @@ describe("the Writing archive's data", () => {
     });
   });
 
-  test("is an empty archive when neither plugin is loaded", async () => {
+  test("is an empty archive when none of the plugins is loaded", async () => {
     const data = await writing(installedSite());
-    expect(data).toEqual({ posts: [], decks: [] });
+    expect(data).toEqual({ posts: [], decks: [], references: [] });
   });
 });
