@@ -120,7 +120,8 @@ const formMarkdown = storedFormCodec<typeof formMetadataSchema>({
   // Strict, as the old header is: an unknown key is refused.
   header: z.strictObject({
     ...formFrontmatterSchema.shape,
-    intro: z.string().optional(),
+    // Prose, edited as long text.
+    intro: z.string().optional().meta({ studioWidget: "text" }),
   }),
   oldHeader: formFrontmatterSchema,
   // An introduction moved to the header sits beside the thanks text.
@@ -144,7 +145,9 @@ export const form: EntityDefinition<"form", typeof formMetadataSchema> =
       purpose:
         "A public form on the brain's site: its fields, copy and what its submissions become. Served by the package that stores them; never knowledge or model input.",
       metadata: formMetadataSchema,
-      hasBody: true,
+      // A YAML file of fields, its introduction one of them: Studio edits
+      // it as fields, with no body to write.
+      hasBody: false,
       markdown: formMarkdown,
       config: {
         // Its next form is a YAML file (docs/external-plugin-authoring.md, The stored format).

@@ -20,6 +20,8 @@ describe("the traffic-snapshot type", () => {
       createTrafficSnapshotPlugin(),
     );
 
+    // A YAML file of its days: no body to show or write.
+    expect(registry.getAdapter("traffic-snapshot").hasBody).toBe(false);
     expect(registry.getEntityTypeConfig("traffic-snapshot")).toMatchObject({
       embeddable: false,
       fullTextSearchable: false,
