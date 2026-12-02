@@ -569,4 +569,92 @@ discord:
     expect(decrypted).toContain("discordPublicKey: discord-public-key");
     expect(decrypted).toContain("discordApplicationId: discord-application-id");
   });
+
+  it("encrypts an optional Resend API key from the user's secrets file and keeps it on later merges", async () => {
+    const identity = await generateIdentity();
+    const agePublicKey = await identityToRecipient(identity);
+
+    const root = await createPilotRepo({
+      "pilot.yaml": `brainVersion: 0.2.0-alpha.1
+bundleContract: capability-bundles-v1
+githubOrg: rizom-ai
+contentRepoPrefix: rover-
+domainSuffix: .rizom.ai
+bundles:
+  - core
+openaiApiKey: OPENAI_API_KEY
+gitSyncToken: GIT_SYNC_TOKEN
+contentRepoAdminToken: CONTENT_REPO_ADMIN_TOKEN
+agePublicKey: ${agePublicKey}
+`,
+      "users/smoke.yaml": `handle: smoke
+discord:
+  enabled: false
+`,
+      "cohorts/smoke.yaml": `members:
+  - smoke
+`,
+      "users/smoke.secrets.yaml": "resendApiKey: re_newsletter\n",
+    });
+
+    const first = await encryptPilotSecrets(root, "smoke");
+    expect(first.encryptedKeys).toEqual(["resendApiKey"]);
+
+    await writeFile(
+      join(root, "users/smoke.secrets.yaml"),
+      "atprotoAppPassword: app-password\n",
+    );
+    const second = await encryptPilotSecrets(root, "smoke", {
+      env: { AGE_SECRET_KEY: identity },
+    });
+    expect([...second.encryptedKeys].sort()).toEqual([
+      "atprotoAppPassword",
+      "resendApiKey",
+    ]);
+
+    const decrypted = await decryptYamlFile(
+      join(root, "users/smoke.secrets.yaml.age"),
+      identity,
+    );
+    expect(decrypted).toContain("resendApiKey: re_newsletter");
+  });
+
+  it("never takes a user's Resend API key from the operator's environment", async () => {
+    const identity = await generateIdentity();
+    const agePublicKey = await identityToRecipient(identity);
+
+    const root = await createPilotRepo({
+      "pilot.yaml": `brainVersion: 0.2.0-alpha.1
+bundleContract: capability-bundles-v1
+githubOrg: rizom-ai
+contentRepoPrefix: rover-
+domainSuffix: .rizom.ai
+bundles:
+  - core
+openaiApiKey: OPENAI_API_KEY
+gitSyncToken: GIT_SYNC_TOKEN
+contentRepoAdminToken: CONTENT_REPO_ADMIN_TOKEN
+agePublicKey: ${agePublicKey}
+`,
+      "users/alice.yaml": `handle: alice
+discord:
+  enabled: false
+`,
+      "cohorts/canary.yaml": `members:
+  - alice
+`,
+      ".env.local": "RESEND_API_KEY=re_operator\n",
+    });
+
+    const result = await encryptPilotSecrets(root, "alice", {
+      env: { RESEND_API_KEY: "re_operator_shell" },
+    });
+
+    expect(result.encryptedKeys).toEqual([]);
+    const decrypted = await decryptYamlFile(
+      join(root, "users/alice.secrets.yaml.age"),
+      identity,
+    );
+    expect(decrypted).not.toContain("re_operator");
+  });
 });

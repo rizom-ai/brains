@@ -440,6 +440,38 @@ Notes:
 - The ATProto app password is secret and belongs only in the encrypted per-user secret payload.
 - For smoke deployments, pin only the smoke cohort/user to the released brain version that contains ATProto support.
 
+## Resend newsletter checklist
+
+Use this when a pilot user's brain sends its newsletter through Resend.
+
+1. Create a full-access API key in the user's Resend account (the newsletter manages contacts and broadcasts, which a sending-only key cannot).
+2. Put it in `users/<handle>.secrets.yaml`:
+
+   ```yaml
+   resendApiKey: <resend-api-key>
+   ```
+
+3. Encrypt the per-user secret payload:
+   - `bunx brains-ops secrets:encrypt . <handle>`
+4. Add `newsletter` to the user's capabilities and configure the provider in `users/<handle>.yaml`:
+
+   ```yaml
+   plugins:
+     newsletter:
+       provider:
+         type: resend
+         apiKey: ${RESEND_API_KEY}
+         segmentId: <segment-id>
+         from: "Name <sender@verified-domain>"
+   ```
+
+5. Reconcile/deploy the user or cohort, then check the brain lists the segment's contacts with `newsletter_subscribers`.
+
+Notes:
+
+- `secrets:encrypt` takes `resendApiKey` only from the user's secrets file or the existing encrypted payload, never from `RESEND_API_KEY` in the operator environment: that key belongs to the operator's own Resend account.
+- The segment ID and sender are public config and belong in `users/<handle>.yaml`; the sender's domain must be verified in the same Resend account.
+
 ## Discord application credential checklist
 
 Discord is optional. Browser chat with passkey setup is the default pilot interface. Use this checklist only when enabling Discord for a user.
