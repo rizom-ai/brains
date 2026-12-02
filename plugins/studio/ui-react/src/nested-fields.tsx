@@ -7,7 +7,7 @@ import type { FieldDescriptor } from "./api";
 import { applyFieldChange } from "./editor-workflow";
 import { fieldStyles as f } from "./studio-fields.styles";
 import { AtPath, useTranslating } from "./translation-mode";
-import { itemSegment, uniqueItemKey } from "./translation-paths";
+import { itemSegment, uniqueItemKey } from "../../src/translation-texts";
 
 /** How a nested field is drawn: as the field component draws any field. */
 export type RenderField = (

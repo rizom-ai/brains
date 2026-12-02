@@ -1,13 +1,12 @@
 import { describe, expect, it } from "bun:test";
 import { translatableTexts as schemaTexts } from "@brains/utils/translatable";
 import { z } from "@brains/utils/zod";
-import { zodFieldToStudioWidget } from "../../src/config";
-import type { FieldDescriptor } from "./api";
+import { zodFieldToStudioWidget, type StudioFieldWidget } from "../src/config";
 import {
   containsTranslatable,
   translatableTexts,
   uniqueItemKey,
-} from "./translation-paths";
+} from "../src/translation-texts";
 
 const text = z.string().meta({ translatable: true });
 const option = z.object({ value: z.string(), label: text, weight: z.number() });
@@ -95,13 +94,34 @@ describe("the texts Studio translates", () => {
   });
 
   it("know which fields hold texts to translate", () => {
-    const named = (name: string): FieldDescriptor | undefined =>
+    const named = (name: string): StudioFieldWidget | undefined =>
       descriptors.find((descriptor) => descriptor.name === name);
     expect(containsTranslatable(named("steps"))).toBe(true);
     expect(containsTranslatable(named("lines"))).toBe(true);
     expect(containsTranslatable(named("path"))).toBe(false);
     // A list without a key cannot hold texts a version matches.
     expect(containsTranslatable(named("tags"))).toBe(false);
+  });
+});
+
+describe("a text the entry leaves empty", () => {
+  it("is one to translate when its version translates it", () => {
+    const version = {
+      intro: "Une intro",
+      steps: [{ id: "gone", title: "Disparu" }],
+    };
+    const texts = translatableTexts(descriptors, draft, version);
+    expect(texts).toContainEqual({ path: ["intro"], text: "" });
+    // An item the entry no longer has is not.
+    expect(texts.map(({ path }) => path)).not.toContainEqual([
+      "steps",
+      { key: "id", value: "gone" },
+      "title",
+    ]);
+    expect(translatableTexts(descriptors, draft)).not.toContainEqual({
+      path: ["intro"],
+      text: "",
+    });
   });
 });
 

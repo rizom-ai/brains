@@ -21,6 +21,7 @@ const text = z.string().meta({ translatable: true });
 const quizSchema = z.object({
   title: text,
   path: z.string(),
+  intro: text.optional(),
   steps: z
     .array(z.object({ id: z.string(), title: text.optional() }))
     .meta({ translationKey: "id" }),
@@ -268,6 +269,18 @@ describe("an entry's language versions in Studio", () => {
     expect(stored?.metadata).toEqual({
       title: "Test de marque",
       steps: [{ id: "one", title: "Qui vous êtes" }],
+    });
+  });
+
+  it("keeps a translation of a text the entry leaves empty", async () => {
+    const context = await setup();
+    await saveVersion(context, {
+      language: "fr",
+      texts: { title: "Test de marque", intro: "Une intro" },
+    });
+    expect((await storedVersion(context.shell, "fr"))?.metadata).toEqual({
+      title: "Test de marque",
+      intro: "Une intro",
     });
   });
 

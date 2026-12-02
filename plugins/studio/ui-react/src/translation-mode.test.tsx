@@ -442,3 +442,17 @@ test("a step added in the original gets a key a version can match", async () => 
   await click(buttonNamed("Add a step"));
   expect(changes.at(-1)).toEqual(["steps", [...steps, { id: "step-2" }]]);
 });
+
+test("a text the entry leaves empty shows while its version translates it, to edit or clear", async () => {
+  const changes = await render("panel", { ...draft, title: undefined });
+  await click(document.querySelector('button[lang="zh-TW"]'));
+  const control = translationOf("(none)");
+  expect(control?.value).toBe("品牌測驗");
+  // It is not one the entry has to translate.
+  expect(document.body.textContent).toContain("5 texts not yet translated");
+  await type(control, "");
+  expect(changes.at(-1)).toEqual([
+    "version:zh-TW",
+    { steps: [{ id: "one", fields: [{ id: "q1", label: "選一個" }] }] },
+  ]);
+});

@@ -6,17 +6,18 @@ import {
   type BaseEntity,
 } from "@brains/sdk/internal/entity-runtime";
 import { isRecord } from "@brains/utils/is-record";
-import {
-  hasTranslatableFields,
-  translatableTexts,
-} from "@brains/utils/translatable";
+import { hasTranslatableFields } from "@brains/utils/translatable";
 import {
   textAt,
   withText,
   type TranslationPath,
 } from "@brains/utils/translation-path";
 import { z } from "@brains/utils/zod";
-import { isRawEntityType, TRANSLATION_TYPE } from "./config";
+import {
+  isRawEntityType,
+  TRANSLATION_TYPE,
+  zodFieldToStudioWidget,
+} from "./config";
 import {
   recordStudioMutationAudit,
   requireEntityAction,
@@ -30,6 +31,7 @@ import type {
 import { jsonResponse } from "./editor-response";
 import { editorValidationResponse } from "./editor-validation";
 import type { StudioContext } from "./studio-context";
+import { translatableTexts } from "./translation-texts";
 
 /** One language version of an entry, as the editor opens it. */
 export interface StudioEntryVersion {
@@ -227,9 +229,17 @@ export async function handleSaveVersion(
       ),
     );
 
-  // Each text sits where the entry has a translatable text; anything else in
-  // its place is refused, and texts for what the entry lacks are dropped.
-  const texts = translatableTexts(schema, presentedValues(context, original));
+  // Each text sits where the entry has a place for it, as the editor shows
+  // it: a translatable text, written or left empty. Anything else in its
+  // place is refused, and texts for what the entry lacks are dropped.
+  const fields = Object.entries(schema.shape).map(([name, field]) =>
+    zodFieldToStudioWidget(name, field),
+  );
+  const texts = translatableTexts(
+    fields,
+    presentedValues(context, original),
+    payload.texts,
+  );
   const issues = texts.flatMap(({ path }) => {
     const given = valueAt(payload.texts, path);
     return given === undefined || typeof given === "string"

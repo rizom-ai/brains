@@ -24,7 +24,7 @@ import {
   fieldTexts,
   isText,
   translatableTexts,
-} from "./translation-paths";
+} from "../../src/translation-texts";
 import { translationStyles as t } from "./translation-mode.styles";
 
 /**
@@ -75,17 +75,21 @@ export type TranslationPlace =
   | { kind: "branch" }
   | { kind: "none" };
 
+/**
+ * A text shows when the entry writes it, or when the version translates it
+ * though the entry leaves it empty, so its translation can still be edited
+ * or cleared; a structure shows when it holds such a text.
+ */
 function placeOf(
+  translating: Translating,
   path: TranslationPath | null,
   descriptor: FieldDescriptor,
   value: unknown,
 ): TranslationPlace {
   if (path === null) return { kind: "none" };
-  if (descriptor.translatable)
-    return isText(value) ? { kind: "text", path } : { kind: "none" };
-  return fieldTexts(descriptor, value, path).length > 0
-    ? { kind: "branch" }
-    : { kind: "none" };
+  const texts = fieldTexts(descriptor, value, path, translating.version);
+  if (texts.length === 0) return { kind: "none" };
+  return descriptor.translatable ? { kind: "text", path } : { kind: "branch" };
 }
 
 /** What the field here is to the translation being written; nothing while
@@ -96,7 +100,9 @@ export function useTranslationPlace(
 ): TranslationPlace | undefined {
   const translating = useContext(TranslatingContext);
   const path = useContext(PathContext);
-  return translating ? placeOf(path, descriptor, value) : undefined;
+  return translating
+    ? placeOf(translating, path, descriptor, value)
+    : undefined;
 }
 
 /**
@@ -111,17 +117,18 @@ export function useShownInTranslation(): (
   const path = useContext(PathContext);
   return (descriptor, value) =>
     !translating ||
-    placeOf(path && [...path, descriptor.name], descriptor, value).kind !==
-      "none";
+    placeOf(translating, path && [...path, descriptor.name], descriptor, value)
+      .kind !== "none";
 }
 
 /**
  * A text in translation: its original, read-only and muted, over the
- * translation typed beneath it.
+ * translation typed beneath it. An original the entry leaves empty reads
+ * "(none)".
  */
 export function TranslationText(props: {
   descriptor: FieldDescriptor;
-  original: string;
+  original: string | undefined;
   path: TranslationPath;
   readOnly?: boolean | undefined;
 }): ReactElement | null {
@@ -129,7 +136,7 @@ export function TranslationText(props: {
   const id = useId();
   const originalId = useId();
   if (!translating) return null;
-  const { original } = props;
+  const original = isText(props.original) ? props.original : "";
   const value = textAt(translating.version, props.path) ?? "";
   const long =
     props.descriptor.widget === "text" ||
@@ -150,7 +157,7 @@ export function TranslationText(props: {
         {props.descriptor.label}
       </label>
       <p id={originalId} data-studio-original="" {...stylex.props(t.original)}>
-        {original}
+        {original || "(none)"}
       </p>
       {long ? (
         <Textarea {...control} xstyle={f.control} rows={3} />
