@@ -400,6 +400,24 @@ export interface SiteLayoutProps {
    * language switch that offers only what exists.
    */
   alternates?: SiteAlternate[] | undefined;
+  /**
+   * What the brain's plugins offer the page, by slot name: a newsletter's
+   * signup in "footer-top" when one is configured. A layout shows each
+   * where it chooses, or not at all.
+   */
+  slots?: SiteLayoutSlots | undefined;
+}
+
+/** A component a plugin offers a layout slot. */
+export interface SiteSlotEntry {
+  pluginId: string;
+  render: () => JSX.Element | null;
+}
+
+/** The slots the site builder hands a layout. */
+export interface SiteLayoutSlots {
+  getSlot(slotName: string): SiteSlotEntry[];
+  hasSlot(slotName: string): boolean;
 }
 
 /** Initial section content keyed by section-group namespace and section id. */

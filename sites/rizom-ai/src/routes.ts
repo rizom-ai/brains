@@ -141,4 +141,58 @@ export const aiRoutes: RouteDefinitionInput[] = [
     navigation: { show: false },
     sections: supportParts,
   },
+  // Where the newsletter signup lands when its form's script did not run:
+  // the newsletter plugin redirects here once it has the address, or not.
+  {
+    id: "subscribe-thanks",
+    path: "/subscribe/thanks",
+    title: "You're on the list — Rizom",
+    description: "The next essay from Rizom will arrive by email.",
+    layout: "default",
+    navigation: { show: false },
+    sections: [
+      {
+        id: "head",
+        template: "reading:head",
+        content: {
+          title: "You're on the list",
+          subtitle: "The next essay from Rizom will arrive in your inbox.",
+        },
+      },
+      {
+        id: "close",
+        template: "reading:close",
+        content: {
+          text: "Until then, everything published so far is in one place.",
+          doors: [{ label: "Read the writing →", href: "/writing" }],
+        },
+      },
+    ],
+  },
+  {
+    id: "subscribe-error",
+    path: "/subscribe/error",
+    title: "That didn't go through — Rizom",
+    description: "The newsletter signup did not go through.",
+    layout: "default",
+    navigation: { show: false },
+    sections: [
+      {
+        id: "head",
+        template: "reading:head",
+        content: {
+          title: "That didn't go through",
+          subtitle: "Your address wasn't added to the newsletter.",
+        },
+      },
+      {
+        id: "close",
+        template: "reading:close",
+        content: {
+          text: "Try again from any essay, or write to yeehaa@rizom.ai.",
+          doors: [{ label: "Back to the writing →", href: "/writing" }],
+        },
+      },
+    ],
+  },
 ];
