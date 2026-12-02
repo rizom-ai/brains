@@ -34,7 +34,7 @@ import type {
   ReadOnlyEntityService,
   SemanticSpaceProjection,
 } from "@brains/entity-service";
-import { isGroupingContributor } from "@brains/entity-service";
+import { isGroupingContributor, stableJson } from "@brains/entity-service";
 import { entityDisplayTitle } from "../entity/display-title";
 import { deriveConsoleSurfaces } from "../console-surfaces";
 import type { JobHandler } from "@brains/job-queue";
@@ -1484,6 +1484,7 @@ class DeclarativeServicePlugin<
     | "views"
     | "resolveTemplate"
     | "layOutTemplate"
+    | "templateText"
     | "template"
     | "prompts"
     | "instructions"
@@ -1501,6 +1502,17 @@ class DeclarativeServicePlugin<
         context.templates.resolve(templateName, options),
       layOutTemplate: (templateName, content) =>
         context.templates.layOut(templateName, content),
+      templateText: (templateName, content): string => {
+        const text = context.templates.format(templateName, content);
+        if (
+          stableJson(context.templates.parse(templateName, text)) !==
+          stableJson(content)
+        )
+          throw new Error(
+            `Content of ${templateName} would not read back as it is`,
+          );
+        return text;
+      },
       template: (name, template, options = {}): void => {
         context.templates.register(
           { [name]: template },

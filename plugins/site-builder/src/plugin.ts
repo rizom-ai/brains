@@ -3,6 +3,8 @@ import {
   restateSectionContent,
   savedSectionBody,
 } from "./lib/restate-section-content";
+import { startSectionCopy } from "./lib/start-section-copy";
+import { z } from "@brains/utils/zod";
 import { access } from "node:fs/promises";
 import { join } from "node:path";
 import {
@@ -16,6 +18,7 @@ import {
 import {
   SYSTEM_CHANNELS,
   initialSyncCompletedChannel,
+  internalFullScope,
   serviceRuntime,
   withJobHandlers,
   withStaticSiteOutput,
@@ -174,6 +177,15 @@ async function setUpSiteBuilder(
     registerConfigRoutes(config.routes, "site-builder", routes);
   }
 
+  // Which sections' text is the brain's alone, by `route:section`. Read by the
+  // worker that builds, written where the shell boots.
+  const startedCopy = runtime.classRuntimeState.scoped({
+    namespace: "site-builder.section-copy",
+    schema: z.object({ startedAt: z.iso.datetime() }),
+  });
+  const isCopyStarted = async (id: string): Promise<boolean> =>
+    Boolean(await startedCopy.get(id));
+
   const services: SiteBuilderServices = {
     entityService: runtime.entityReads,
     command: runtime.messaging.command,
@@ -187,6 +199,7 @@ async function setUpSiteBuilder(
         entityType: "site-content",
         id,
       })) !== null,
+    isCopyStarted,
   };
   const builder = SiteBuilder.createFresh(
     logger.child("SiteBuilder"),
@@ -249,6 +262,46 @@ async function setUpSiteBuilder(
   // Rebuilt once startup content has settled, so a queued startup import
   // is in the site before it renders.
   runtime.listen(SYSTEM_CHANNELS.startupContentSettled, async () => {
+    // Only now is it known which texts the brain has: before its content is
+    // imported, every section would look as if it had none.
+    if (!runtime.executionOnly) {
+      const written = await startSectionCopy({
+        routes: () => routes.list(),
+        isStarted: isCopyStarted,
+        remember: (id) =>
+          startedCopy.set(id, { startedAt: new Date().toISOString() }),
+        hasText: async (id) =>
+          (await runtime.entityReads.getEntityRaw({
+            entityType: "site-content",
+            id,
+            visibilityScope: internalFullScope(
+              "a section text at any visibility is the brain's own",
+            ),
+          })) !== null,
+        // As a build reads it, the section's own defaults filled in.
+        write: async (template, content) =>
+          runtime.templateText(
+            template,
+            await runtime.resolveTemplate(template, { fallback: content }),
+          ),
+        create: async (id, content) => {
+          await runtime.entityWrites.createEntity({
+            entity: {
+              id,
+              entityType: "site-content",
+              content,
+              metadata: {},
+              visibility: "public",
+            },
+          });
+        },
+        warn: (message, context) => logger.warn(message, context),
+      });
+      if (written.length > 0)
+        logger.info("Wrote the site's default texts to the brain", {
+          sections: written,
+        });
+    }
     await rebuildBuiltOutputs(config, rebuilds);
   });
 

@@ -117,6 +117,7 @@ export const RouteDefinitionSchema: z.ZodObject<{
     z.ZodRecord<typeof languageTagSchema, typeof routeTranslationSchema>
   >;
   languages: z.ZodOptional<z.ZodArray<typeof languageTagSchema>>;
+  copy: z.ZodOptional<z.ZodLiteral<"brain">>;
 }> = z.object({
   id: z.string(),
   path: z.string(),
@@ -140,6 +141,11 @@ export const RouteDefinitionSchema: z.ZodObject<{
    * are. Other routes are translated by their saved copy.
    */
   languages: z.array(languageTagSchema).optional(),
+  /**
+   * Where the page's words live. `brain`: each section's default text is
+   * written to the brain once and never shown after that.
+   */
+  copy: z.literal("brain").optional(),
 });
 
 /** Message payload schemas for route operations. */
