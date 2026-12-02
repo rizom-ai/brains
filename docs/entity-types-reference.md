@@ -794,7 +794,7 @@ Key frontmatter:
 
 ### `form`
 
-A `form` entity (`@brains/form`, in the `site` bundle) defines a public form on the brain's site: its frontmatter is the definition (`target`, `path`, copy, `steps` of fields, optional `scoring`, `report`, `notify`, `limits`, `translations`), its body the intro, and its id the form's. The package that owns the target type serves it; a form with a built-in form's id rewords that form. A definition the engine would not run is refused on persist. Forms are never knowledge; a quiz's `report.instructions` are model input when its reports are written. See `shared/forms/README.md`.
+A `form` entity (`@brains/form`, in the `site` bundle) defines a public form on the brain's site: its frontmatter is the definition (`target`, `path`, copy, `steps` of fields, optional `scoring`, `report`, `notify`, `translations`), its body the intro, and its id the form's. The package that owns the target type serves it; a form with a built-in form's id rewords that form. A definition the engine would not run is refused on persist. Forms are never knowledge; a quiz's `report.instructions` are model input when its reports are written. See `shared/forms/README.md`.
 
 ## Network entities
 
