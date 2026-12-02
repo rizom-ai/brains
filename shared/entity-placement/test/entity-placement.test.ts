@@ -153,3 +153,73 @@ describe("a YAML type's file", () => {
     expect(getEntityFileExtension(form)).toBe(".md");
   });
 });
+
+describe("a language version's placement", () => {
+  const forms: Containment = Object.assign(new Map(), {
+    translatable: new Set(["form", "site-content"]),
+  });
+
+  it("is the file next to its entry, its language before the extension", () => {
+    expect(parseEntityPath("form/brand-test.zh-TW.yaml", forms)).toEqual({
+      entityType: "translation",
+      id: "form:brand-test:zh-TW",
+    });
+    expect(
+      parseEntityPath("site-content/home/cover.zh-TW.yaml", forms),
+    ).toEqual({
+      entityType: "translation",
+      id: "site-content:home:cover:zh-TW",
+    });
+    expect(
+      buildEntityPath("form:brand-test:zh-TW", "translation", ".yaml", forms),
+    ).toBe("form/brand-test.zh-TW.yaml");
+    expect(
+      buildEntityPath(
+        "site-content:home:cover:zh-TW",
+        "translation",
+        ".yaml",
+        forms,
+      ),
+    ).toBe("site-content/home/cover.zh-TW.yaml");
+    expect(
+      resolveEntityPlacement(
+        "translation",
+        "form:brand-test:fr",
+        ".yaml",
+        forms,
+      ),
+    ).toEqual({
+      relativePath: "form/brand-test.fr.yaml",
+      owner: { entityType: "translation", id: "form:brand-test:fr" },
+      writable: true,
+    });
+  });
+
+  it("is an entry of its own in a type that translates nothing, or without a language", () => {
+    expect(parseEntityPath("post/notes.de.md", forms)).toEqual({
+      entityType: "post",
+      id: "notes.de",
+    });
+    expect(parseEntityPath("form/brand-test.yaml", forms)).toEqual({
+      entityType: "form",
+      id: "brand-test",
+    });
+    expect(parseEntityPath("form/brand-test.v2.yaml", forms)).toEqual({
+      entityType: "form",
+      id: "brand-test.v2",
+    });
+  });
+
+  it("reads the translatable types off the registry's type configs", () => {
+    const configs: Record<string, { translatable?: boolean }> = {
+      form: { translatable: true },
+      post: {},
+    };
+    expect(
+      containmentOf({
+        getEntityTypes: () => Object.keys(configs),
+        getEntityTypeConfig: (type) => configs[type] ?? {},
+      }).translatable,
+    ).toEqual(new Set(["form"]));
+  });
+});

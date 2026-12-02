@@ -918,6 +918,12 @@ export interface EntityTypeConfig {
    */
   containedIn?: string;
   /**
+   * Whether the type's schema marks a translatable field, so its entries can
+   * have language versions. Read off the effective schema by the registry;
+   * a type does not declare it.
+   */
+  translatable?: boolean;
+  /**
    * The group this collection type's members join it through, as posts join
    * a series: a list field on the member named after this type, holding the
    * collection's title, which people choose. Studio shows it as a built-in

@@ -38,6 +38,7 @@ const expectedCatalogIds = [
   "site-content",
   "site-builder",
   "form",
+  "translation",
   "analytics",
   "blog",
   "series",

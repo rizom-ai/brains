@@ -4,7 +4,9 @@ export {
   getEntityFileExtension,
   parseEntityPath,
   resolveEntityPlacement,
+  TRANSLATION_TYPE,
   type Containment,
+  type TranslatableTypes,
 } from "./placement";
 export {
   DOCUMENT_EXTENSIONS,

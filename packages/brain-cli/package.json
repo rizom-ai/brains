@@ -116,6 +116,7 @@
     "@brains/test-utils": "workspace:*",
     "@brains/theme-rizom": "workspace:*",
     "@brains/topics": "workspace:*",
+    "@brains/translation": "workspace:*",
     "@brains/typescript-config": "workspace:*",
     "@brains/unified-inbox": "workspace:*",
     "@brains/utils": "workspace:*",

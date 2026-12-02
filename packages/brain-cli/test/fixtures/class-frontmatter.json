@@ -2727,6 +2727,11 @@
         }
       },
       "required": ["question", "asked", "status", "language"]
+    },
+    "translation": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": {}
     }
   },
   "obsidian": {

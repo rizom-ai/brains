@@ -337,6 +337,8 @@ describe("brain config migration preview", () => {
           "references",
           "refined-note",
           "studio",
+          // Language versions of what a site translates.
+          "translation",
           "unified-inbox",
           "webdav",
         ],
@@ -369,6 +371,7 @@ describe("brain config migration preview", () => {
           ...(preset === "core" ? [] : ["form"]),
           "refined-note",
           "studio",
+          ...(preset === "core" ? [] : ["translation"]),
           "unified-inbox",
           "webdav",
         ],
