@@ -21,6 +21,20 @@ import {
 } from "./runtime/plugin";
 import type { Organism } from "../story/organism";
 
+/**
+ * The bar's call to action on paper. Light mode's brass is too light for the
+ * button's words, so the brass pages take the deep brass; and hovering
+ * only lifts the button, since lightening it would cost the words their
+ * contrast in any room. Both Rizom sites share the bar.
+ */
+const BAR_STYLES = `[data-theme="light"] [data-room="brain"] .bar__cta {
+  background-color: var(--color-accent-dark);
+}
+[data-theme="light"] .bar__cta:hover {
+  filter: none;
+}
+`;
+
 export interface RizomRuntimeHooks {
   contentNamespace: string;
   templates?: Record<string, Template>;
@@ -90,7 +104,7 @@ export function createRizomSite(options: CreateRizomSiteOptions): SitePackage {
         ? { [STORY_STYLESHEET_PATH]: storyStylesheet(options.organisms) }
         : {}),
     },
-    ...(options.themeOverride ? { themeOverride: options.themeOverride } : {}),
+    themeOverride: BAR_STYLES + (options.themeOverride ?? ""),
   });
   const { runtime } = options;
   return runtime?.templates || runtime?.dataSources?.length

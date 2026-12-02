@@ -394,6 +394,11 @@
   font-weight: 500;
   text-decoration: none;
 }
+/* Paper's brass is too light for a button's words; the deep brass reads at 4.5:1. */
+[data-theme="light"] [data-room="brain"] .cta,
+[data-theme="light"] [data-room="brain"] .opening__door {
+  background: var(--color-accent-dark);
+}
 
 /* ---- The drawing ------------------------------------------------------------ */
 .figure {
