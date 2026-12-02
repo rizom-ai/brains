@@ -1,26 +1,58 @@
-import { createSiteLayout, rizomFooter, type SiteLayout } from "./site-layout";
+import {
+  createSiteLayout,
+  rizomFooter,
+  type SiteBarLink,
+  type SiteLayout,
+} from "./site-layout";
 import { brainOrganism } from "./story/brain-organism";
 import { foundationOrganism } from "./foundation/organism";
 
-/** The Foundation's pages on rizom.ai: its home and its two reading pages. */
-const FOUNDATION_PAGES = new Set(["/foundation", "/common-sense", "/support"]);
+/**
+ * The Foundation's pages on rizom.ai: its home, its two reading pages, its
+ * writing and its events.
+ */
+const FOUNDATION_PAGES = new Set([
+  "/foundation",
+  "/common-sense",
+  "/support",
+  "/writing",
+  "/events",
+]);
 const isFoundationPage = (path: string): boolean => FOUNDATION_PAGES.has(path);
+
+const FOUNDATION_LINK: SiteBarLink = {
+  label: "Foundation",
+  href: "/foundation",
+  room: "foundation",
+};
+
+/** The platform's way around: its docs, the Ask room, the Foundation, the code. */
+const PLATFORM_BAR: SiteBarLink[] = [
+  { label: "Docs", href: "/docs" },
+  { label: "Ask", href: "/ask" },
+  FOUNDATION_LINK,
+  { label: "GitHub ↗", href: "https://github.com/rizom-ai/brains" },
+];
+
+/** The Foundation's way around: its home, Common Sense, its writing, its events. */
+const FOUNDATION_BAR: SiteBarLink[] = [
+  FOUNDATION_LINK,
+  { label: "Common Sense", href: "/common-sense" },
+  { label: "Writing", href: "/writing" },
+  { label: "Events", href: "/events" },
+];
 
 /**
  * rizom.ai's chrome: one of the two sites, published by the Rizom
- * Foundation. The platform's pages wear brass and offer to get started; the
- * Foundation's wear moss and ask for founding support. The homepage is told
- * beside the Brain's drawing, the Foundation's home beside its own.
+ * Foundation. The platform's pages wear brass, carry the platform's links
+ * and offer to get started; the Foundation's wear moss, carry its own links
+ * and ask for founding support. The homepage is told beside the Brain's
+ * drawing, the Foundation's home beside its own.
  */
 export const AiLayout: SiteLayout = createSiteLayout({
   site: "ai",
   room: (path) => (isFoundationPage(path) ? "foundation" : "brain"),
-  barLinks: [
-    { label: "Docs", href: "/docs" },
-    { label: "Ask", href: "/ask" },
-    { label: "Foundation", href: "/foundation", room: "foundation" },
-    { label: "GitHub ↗", href: "https://github.com/rizom-ai/brains" },
-  ],
+  barLinks: (path) => (isFoundationPage(path) ? FOUNDATION_BAR : PLATFORM_BAR),
   cta: (path) =>
     isFoundationPage(path)
       ? {
