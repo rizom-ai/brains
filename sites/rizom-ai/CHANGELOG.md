@@ -1,5 +1,11 @@
 # @rizom/site-rizom-ai
 
+## 0.2.0-alpha.307
+
+### Patch Changes
+
+- [#1199](https://github.com/rizom-ai/brains/pull/1199) [`0e3ca33`](https://github.com/rizom-ai/brains/commit/0e3ca3392f28d481fc0c5e312ed558499885171b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The homepage's quick start takes one or two ways to start instead of exactly two, so rizom.ai can leave out the hosted Brain, which is the company's service, and keep running it yourself.
+
 ## 0.2.0-alpha.306
 
 ### Patch Changes
