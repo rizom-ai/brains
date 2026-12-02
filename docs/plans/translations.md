@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed 2026-12-02, approved in direction by the owner the same day; nothing built. It replaces the per-type translation models that [bilingual-sites.md](./bilingual-sites.md) and [forms-plugin.md](./forms-plugin.md) introduced, and supersedes their storage decisions for site-info, site copy and forms.
+Proposed and approved 2026-12-02. Phases 1–3 are built and live on The Fourth and smoke at 0.2.0-alpha.857 (#1195, #1197): the marks, `translation` versions placed next to their entries, one merge, forms and site-info on versions, Studio's language switch on versions, and the one-time move of both old blocks (`form-translations-block`, `site-info-translations-block`). Versions are deleted with their entry and follow its visibility. As built, the `translation` type is `shared/translation`, in the site bundle. Phase 4 (site copy) and phase 5 (clean-up) remain. It supersedes the storage decisions of [bilingual-sites.md](./bilingual-sites.md) and [forms-plugin.md](./forms-plugin.md) for site-info, site copy and forms.
 
 ## Goal
 
