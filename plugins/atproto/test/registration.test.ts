@@ -98,7 +98,7 @@ describe("the atproto package's registered surface", () => {
   it("hears publishes, entity changes, registration and identity in the main process only", async () => {
     expect((await installed()).handlers).toEqual({
       "publish:completed": 1,
-      "entity:created": 1,
+      "entity:created": 2,
       "entity:updated": 2,
       "entity:deleted": 2,
       [SYSTEM_CHANNELS.pluginsRegistered]: 1,

@@ -713,6 +713,31 @@ describe("AT Protocol ambient publishing triggers", () => {
     expect(client.putRecord).not.toHaveBeenCalled();
   });
 
+  it("upserts a public entity when it is created, as an import creates it", async () => {
+    const client = createClientMocks();
+    const plugin = createConfiguredPlugin(createRegistry(), client.client);
+    const shell = createMockShell({ domain: "brain.example.com" });
+    const entity = createEntity();
+    shell.addEntities([entity]);
+    await plugin.register(shell);
+
+    await shell.getMessageBus().send({
+      type: "entity:created",
+      payload: { entityType: "note", entityId: "note-123", entity },
+      sender: "entity-service",
+      broadcast: true,
+    });
+    await plugin.shutdown();
+
+    expect(client.putRecord).toHaveBeenCalledTimes(1);
+    expect(client.putRecord).toHaveBeenCalledWith(
+      expect.objectContaining({
+        collection: "ai.rizom.brain.note",
+        rkey: "note-123",
+      }),
+    );
+  });
+
   it("upserts a public entity once its projection deems it publishable", async () => {
     const client = createClientMocks();
     const plugin = createConfiguredPlugin(
