@@ -24,6 +24,7 @@ import { invalidateAfterUpload } from "./queries";
 import { useStudioApi } from "./studio-api-context";
 import { StudioImageDetails } from "./studio-image-details";
 import { useFieldIssueOrigin } from "./field-issue-source";
+import { GroupField, GroupListField, type RenderField } from "./nested-fields";
 
 /** Host presentation only: never changes adapter body support or permissions. */
 /**
@@ -697,10 +698,42 @@ function FieldControl(props: {
     );
   }
 
+  // A group or a list of groups whose fields Studio knows is edited in
+  // place, each nested field drawn as any field is.
+  const renderField: RenderField = (nested, nestedValue, nestedChange) => (
+    <Field
+      readOnly={props.readOnly}
+      descriptor={nested}
+      value={nestedValue}
+      onChange={nestedChange}
+    />
+  );
+  if (!props.readOnly && descriptor.fields?.length) {
+    if (descriptor.widget === "object")
+      return (
+        <GroupField
+          descriptor={descriptor}
+          value={value}
+          onChange={onChange}
+          renderField={renderField}
+        />
+      );
+    if (descriptor.widget === "list")
+      return (
+        <GroupListField
+          descriptor={descriptor}
+          value={value}
+          onChange={onChange}
+          renderField={renderField}
+          noun={listItemNoun(descriptor.label)}
+        />
+      );
+  }
+
   if (descriptor.widget === "list" || descriptor.widget === "object") {
-    // Nested structured widgets remain read-only; the value round-trips
-    // untouched because saves only send changed draft keys. It reads as
-    // content, never as JSON.
+    // Structure Studio cannot edit, or may not here, stays read-only; the
+    // value round-trips untouched because saves only send changed draft
+    // keys. It reads as content, never as JSON.
     return (
       <div {...stylex.props(f.field)} data-studio-field="structured">
         <span {...stylex.props(f.label)}>

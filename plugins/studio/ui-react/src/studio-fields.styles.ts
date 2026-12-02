@@ -29,7 +29,11 @@ type FieldStyle =
   | "suggestion"
   | "suggestionCopy"
   | "suggestionTags"
-  | "suggestionToken";
+  | "suggestionToken"
+  | "group"
+  | "item"
+  | "itemHead"
+  | "itemActions";
 export const fieldStyles: Record<FieldStyle, stylex.StyleXStyles> =
   stylex.create({
     field: {
@@ -303,4 +307,30 @@ export const fieldStyles: Record<FieldStyle, stylex.StyleXStyles> =
       backgroundColor: "var(--console-card)",
       color: "var(--console-text)",
     },
+    // A nested group's fields sit indented under its label, ruled at the left.
+    group: {
+      paddingLeft: 12,
+      borderLeftWidth: 2,
+      borderLeftStyle: "solid",
+      borderLeftColor: "var(--console-rule-strong)",
+    },
+    // One item of a list of groups.
+    item: {
+      marginBottom: 10,
+      padding: "8px 10px",
+      borderWidth: 1,
+      borderStyle: "solid",
+      borderColor: "var(--console-rule-strong)",
+      borderRadius: 6,
+    },
+    itemHead: {
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "center",
+      gap: 8,
+      fontSize: 13,
+      fontWeight: 500,
+      marginBottom: 4,
+    },
+    itemActions: { display: "inline-flex", gap: 2 },
   });

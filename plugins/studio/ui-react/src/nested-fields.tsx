@@ -1,0 +1,192 @@
+/** @jsxImportSource react */
+import * as stylex from "@stylexjs/stylex";
+import { Button } from "@brains/app-ui-react";
+import { isRecord } from "@brains/utils/is-record";
+import type { ReactElement } from "react";
+import type { FieldDescriptor } from "./api";
+import { applyFieldChange } from "./editor-workflow";
+import { fieldStyles as f } from "./studio-fields.styles";
+
+/** How a nested field is drawn: as the field component draws any field. */
+export type RenderField = (
+  descriptor: FieldDescriptor,
+  value: unknown,
+  onChange: (raw: unknown) => void,
+) => ReactElement;
+
+/** One group's values with one field's change applied, as a top-level field
+ * change is applied to a draft: cleared removes it. */
+function changed(
+  current: Record<string, unknown>,
+  descriptor: FieldDescriptor,
+  raw: unknown,
+): Record<string, unknown> {
+  return applyFieldChange(current, descriptor, raw);
+}
+
+function GroupFields(props: {
+  fields: readonly FieldDescriptor[];
+  value: Record<string, unknown>;
+  onChange: (next: Record<string, unknown>) => void;
+  renderField: RenderField;
+}): ReactElement {
+  return (
+    <div {...stylex.props(f.group)}>
+      {props.fields.map((field) => (
+        <div key={field.name}>
+          {props.renderField(field, props.value[field.name], (raw) =>
+            props.onChange(changed(props.value, field, raw)),
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * A group of fields edited in place. Each change hands back the whole group;
+ * an optional group whose last value is cleared hands back "", which removes
+ * it as a cleared field is removed.
+ */
+export function GroupField(props: {
+  descriptor: FieldDescriptor;
+  value: unknown;
+  onChange: (raw: unknown) => void;
+  renderField: RenderField;
+}): ReactElement {
+  const current = isRecord(props.value) ? props.value : {};
+  return (
+    <div {...stylex.props(f.field)} data-studio-field="group">
+      <span {...stylex.props(f.label)}>{props.descriptor.label}</span>
+      <GroupFields
+        fields={props.descriptor.fields ?? []}
+        value={current}
+        onChange={(next) =>
+          props.onChange(
+            Object.keys(next).length === 0 &&
+              props.descriptor.required === false
+              ? ""
+              : next,
+          )
+        }
+        renderField={props.renderField}
+      />
+    </div>
+  );
+}
+
+const TITLE_FIELDS = ["title", "label", "name", "id"];
+
+/** What an item is called in its list: its first named text, or its place. */
+function itemTitle(
+  item: Record<string, unknown>,
+  fields: readonly FieldDescriptor[],
+  noun: string,
+  index: number,
+): string {
+  const names = [...TITLE_FIELDS, ...fields.map((field) => field.name)];
+  const named = names
+    .map((name) => item[name])
+    .find(
+      (value): value is string =>
+        typeof value === "string" && value.trim() !== "",
+    );
+  return named ?? `${noun.replace(/^an? /u, "")} ${index + 1}`;
+}
+
+/** A new item: each field's default, where it has one. */
+function newItem(fields: readonly FieldDescriptor[]): Record<string, unknown> {
+  return Object.fromEntries(
+    fields.flatMap((field) =>
+      field.default === undefined ? [] : [[field.name, field.default]],
+    ),
+  );
+}
+
+/**
+ * A list of groups: each item its fields in a card, moved up or down or
+ * removed; a new item starts from the fields' defaults.
+ */
+export function GroupListField(props: {
+  descriptor: FieldDescriptor;
+  value: unknown;
+  onChange: (raw: unknown) => void;
+  renderField: RenderField;
+  /** "a step", for the list's buttons. */
+  noun: string;
+}): ReactElement {
+  const fields = props.descriptor.fields ?? [];
+  const items = (Array.isArray(props.value) ? props.value : []).map((item) =>
+    isRecord(item) ? item : {},
+  );
+  const replace = (index: number, next: Record<string, unknown>): void =>
+    props.onChange(items.map((item, at) => (at === index ? next : item)));
+  const move = (from: number, to: number): void => {
+    const next = [...items];
+    const [moved] = next.splice(from, 1);
+    if (moved) next.splice(to, 0, moved);
+    props.onChange(next);
+  };
+  return (
+    <div {...stylex.props(f.field)} data-studio-field="group-list">
+      <span {...stylex.props(f.label)}>{props.descriptor.label}</span>
+      {items.map((item, index) => {
+        const title = itemTitle(item, fields, props.noun, index);
+        return (
+          <section key={index} aria-label={title} {...stylex.props(f.item)}>
+            <div {...stylex.props(f.itemHead)}>
+              <span>{title}</span>
+              <span {...stylex.props(f.itemActions)}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={`Move ${title} up`}
+                  disabled={index === 0}
+                  onClick={() => move(index, index - 1)}
+                >
+                  ↑
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={`Move ${title} down`}
+                  disabled={index === items.length - 1}
+                  onClick={() => move(index, index + 1)}
+                >
+                  ↓
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={`Remove ${title}`}
+                  onClick={() =>
+                    props.onChange(items.filter((_, at) => at !== index))
+                  }
+                >
+                  ×
+                </Button>
+              </span>
+            </div>
+            <GroupFields
+              fields={fields}
+              value={item}
+              onChange={(next) => replace(index, next)}
+              renderField={props.renderField}
+            />
+          </section>
+        );
+      })}
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        onClick={() => props.onChange([...items, newItem(fields)])}
+      >
+        {`Add ${props.noun}`}
+      </Button>
+    </div>
+  );
+}

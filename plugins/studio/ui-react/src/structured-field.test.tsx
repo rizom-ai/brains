@@ -26,11 +26,12 @@ afterEach(async () => {
   restoreGlobals();
 });
 
-test("a structured field reads as content, not as JSON", async () => {
+test("a structured field it may not edit reads as content, not as JSON", async () => {
   await act(async () =>
     root.render(
       <>
         <Field
+          readOnly
           descriptor={{
             name: "sources",
             label: "Sources",
@@ -44,6 +45,7 @@ test("a structured field reads as content, not as JSON", async () => {
           onChange={() => {}}
         />
         <Field
+          readOnly
           descriptor={{
             name: "author",
             label: "Author",
