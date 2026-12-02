@@ -29,7 +29,6 @@ import {
 import { getErrorMessage } from "@brains/utils/error";
 import { z } from "@brains/utils/zod";
 import { FormAdmission } from "./admission";
-import { formAdmissionPolicySchema } from "./admission-state";
 import { formAlertHtml, formAlertText } from "./alert";
 import { FORM_COPY, formCopyFor, type FormCopy } from "./copy";
 import {
@@ -338,7 +337,7 @@ export class FormService<E extends BaseEntity = BaseEntity> {
   }
 
   /** The forms content defines for this target, each as the engine runs it.
-   * One its target cannot hold, whose limits do not fit, or that takes a
+   * One its target cannot hold, or that takes a
    * built-in form's path is left out, and said so in the log. */
   private async contentForms(
     runtime: FormRuntime,
@@ -372,10 +371,6 @@ export class FormService<E extends BaseEntity = BaseEntity> {
         if (definition.target !== target.entityType) return [];
         const refusal = target.refuse(definition);
         if (refusal) throw new Error(refusal);
-        formAdmissionPolicySchema.parse({
-          ...this.policy?.admission,
-          ...definition.limits,
-        });
         if (
           !this.isBuiltIn(definition.id) &&
           [definition.path, `${definition.path}/thanks`].some((path) =>
@@ -489,10 +484,7 @@ export class FormService<E extends BaseEntity = BaseEntity> {
     });
     const admission = new FormAdmission(
       runtime.classRuntimeState,
-      formAdmissionPolicySchema.parse({
-        ...policy.admission,
-        ...definition.limits,
-      }),
+      policy.admission,
       {
         namespace: state.admission,
         idPrefix: definition.id,

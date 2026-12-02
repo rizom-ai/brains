@@ -67,7 +67,7 @@ A definition has:
 - fields of kind `text`, `longText`, `email`, `choice` or `choices`, each with an `id`, a `label`, `required`, a maximum length and, for choices, `options`;
 - optional `scoring`: one or more scored dimensions, each with its own `outcomes` (a title and copy each); an option names, per dimension, the outcome it counts towards and a weight (default 1); each dimension's highest-scoring outcome is its result, so a form can return several results at once;
 - `notify`: whether a submission emails the owner, and the email's title;
-- per-form admission limits, defaulting to contact's;
+- admission limits from the serving package's `intake` settings, not the form;
 - `translations`, per language, for every visible string.
 
 Field ids `token` and `website` are reserved for the token and the honeypot. A target package ships its built-in forms. From Phase 2, a `form` entity in the brain defines further forms for any registered target or overrides a built-in one, the way saved site content overrides a section's built-in copy.
@@ -113,7 +113,7 @@ Done when rizom.ai's `/contact` works in production through the engine, its stor
 ### Phase 2 — Forms defined in the brain
 
 - The `form` entity type, editable in Studio, defining new forms for any registered target at their own paths and overriding built-in ones.
-- `choice` and `choices` fields; per-form limits and the email switch.
+- `choice` and `choices` fields; the email switch.
 
 Done when a test app defines a second form in its content and it works end to end.
 
@@ -148,7 +148,7 @@ Done when a visitor on hellofourth.online takes the test in either language, see
 ## As built
 
 - **The engine is a library.** `@brains/forms` is run by each target's plugin (`FormService`), not a plugin of its own, so no plugin imports another and no bus contract carries submissions; contact and quiz each serve the forms that target their type. The `form` type is `@brains/form`, in the `site` bundle, so `add: [contact]` and `add: [quiz]` need nothing else.
-- **Admission is per form.** Each form has its own ledger and limits (`forms.<id>.admission`); there are no global limits across forms. Contact keeps `contact.admission`, `contact.storage` and `contact.maintenance`.
+- **Admission is per form.** Each form has its own ledger (`forms.<id>.admission`), under its package's limits; there are no global limits across forms. Contact keeps `contact.admission`, `contact.storage` and `contact.maintenance`.
 - **Forms from content are claimed per request.** Web routes are fixed at boot, so a web route may now match by claim (`match: "claim"`, asked after exact and prefix routes and never for a reserved path), and the site builder asks plugins for the pages they add to each build (`siteBuilderPagesContract`). A site route may name the languages its plugin fills it in, built without saved copy. A form's pages in another language are built only when the site has site-info for that language; until then the form is served on its fallback page there.
 - **Contact.** A request written with an `expiresAt` is still read. Contact refuses a form that sends no alert.
 - **Additions.** A step may have an intro; a scored form may keep its results off the thanks page (`thanks.showResults`). Quiz results are filed under their quiz (`<quiz>:<key>`), which is how Studio lists them by quiz.
