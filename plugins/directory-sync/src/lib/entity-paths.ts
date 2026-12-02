@@ -14,6 +14,7 @@ import { toSyncRelativePath } from "./path-utils";
 export {
   containmentOf,
   getEntityFileExtension,
+  isVersionPath,
   resolveEntityPlacement,
   type Containment,
 } from "@brains/entity-placement";

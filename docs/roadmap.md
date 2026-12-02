@@ -139,6 +139,7 @@ Plans:
 - [message-feedback.md](./plans/message-feedback.md) — parked transport-neutral response feedback pending a real sink.
 - [bilingual-sites.md](./plans/bilingual-sites.md) — sites in more than one language: languages declared once, every page built per language under its tag, copy stored per language, untranslated pages skipped; The Fourth in Traditional Chinese first.
 - [translations.md](./plans/translations.md) — translation as one platform capability: a type marks its translatable fields, a translation is a language version file next to its entry, one merge for every type; replaces the translation blocks of forms and site-info, both live; site copy keeps its own entry per language.
+- [site-copy-in-the-brain.md](./plans/site-copy-in-the-brain.md) — a site's words move out of its code into the brain, page by page: the default text is written once, then the brain's is the only one a build reads; The Fourth's contact page first.
 
 ### 6. Ecosystem
 

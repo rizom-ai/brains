@@ -2,6 +2,7 @@ export {
   buildEntityPath,
   containmentOf,
   getEntityFileExtension,
+  isVersionPath,
   parseEntityPath,
   resolveEntityPlacement,
   TRANSLATION_TYPE,
