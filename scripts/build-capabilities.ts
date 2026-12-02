@@ -23,15 +23,12 @@ import {
 import { parseDocsManifest } from "./docs-manifest";
 
 /**
- * Renders the capability catalog (docs/capabilities/) into the copies that
- * are read elsewhere, so none of them is edited by hand:
+ * Renders the capability catalog (docs/capabilities/) into docs/capabilities.md,
+ * the one page that carries it: capabilities, solutions, planned items and
+ * notes. The release syncs it to rizom.ai/docs/capabilities; other brains,
+ * the team brain among them, hold a reference to that page, not a copy.
  *
- * - docs/capabilities.md, the public page, synced to rizom.ai/docs/capabilities;
- * - the full menu, a shared note in rizom-content written on release: the
- *   rizom.ai brain serves it to trusted peers, and the team brain keeps a
- *   shared copy of it.
- *
- * `--check` fails when the committed public page differs from the catalog.
+ * `--check` fails when the committed page differs from the catalog.
  * See docs/plans/capability-catalog.md.
  */
 
@@ -146,7 +143,16 @@ function newestCheck(capabilities: Capability[]): string {
 }
 
 // ---------------------------------------------------------------------------
-// The public page
+// The page: capabilities, solutions, planned items and notes
+
+const DEFAULT_MATURITY_TAGS = [
+  "| Status | Meaning |",
+  "| --- | --- |",
+  "| **Production** | Proven in real, continuous production use, and on the default path. |",
+  "| **Shipped** | In the released product and working, but landed recently, off by default, needs an outside account, or has known rough edges. |",
+  "| **Pilot** | Runs, but is still being validated with real users. |",
+  "| **Planned** | Not in the product yet. On the roadmap. |",
+].join("\n");
 
 export function renderCapabilitiesPage(
   files: readonly CatalogFile[],
@@ -174,14 +180,11 @@ export function renderCapabilitiesPage(
     "",
     `_Generated from [the capability catalog](./capabilities/README.md) by \`scripts/build-capabilities.ts\`. Edit the catalog, not this page._`,
     "",
-    "What a Brain lets you do today, and how far along each part is. Every capability is backed by the packages that provide it, and the catalog is checked against the code on every change, so a status here is never older than the release you are reading.",
+    "What a Brain lets you do today, how far along each part is, how capabilities combine into solutions, and what is planned. Every capability is backed by the packages that provide it, and the catalog is checked against the code on every change, so a status here is never older than the release you are reading.",
     "",
-    "| Status | Meaning |",
-    "| --- | --- |",
-    "| **Production** | Proven in real, continuous production use, and on the default path. |",
-    "| **Shipped** | In the released product and working, but landed recently, off by default, needs an outside account, or has known rough edges. |",
-    "| **Pilot** | Runs, but is still being validated with real users. |",
-    "| **Planned** | Not in the product yet. On the roadmap. |",
+    `**Last checked:** against \`@rizom/brain\` ${newestCheck(catalog.capabilities)}.`,
+    "",
+    section(catalog.readmeBody, "Maturity tags") || DEFAULT_MATURITY_TAGS,
   ];
 
   for (const theme of catalogThemes) {
@@ -193,88 +196,7 @@ export function renderCapabilitiesPage(
       "",
       `## ${theme}`,
       "",
-      "| Capability | What you can do | Status | Docs |",
-      "| --- | --- | --- | --- |",
-      ...inTheme.map((capability) =>
-        row([
-          capability.title,
-          capability.canDo,
-          maturityText(capability),
-          docsCell(capability),
-        ]),
-      ),
-    );
-  }
-
-  if (catalog.planned.length > 0) {
-    lines.push(
-      "",
-      "## Planned",
-      "",
-      "None of this is in the product yet. Parked means a plan exists but waits for a need; Partly there means part of it already ships.",
-      "",
-      "| Capability | What it would unlock | Status |",
-      "| --- | --- | --- |",
-      ...catalog.planned.map((planned) =>
-        row([planned.title, planned.unlocks, plannedStatus(planned)]),
-      ),
-    );
-  }
-
-  return `${lines.join("\n")}\n`;
-}
-
-// ---------------------------------------------------------------------------
-// The full menu (capabilities, solutions, planned items, notes)
-
-export function renderMenu(files: readonly CatalogFile[]): string {
-  const catalog = readCatalog(files);
-  const sourceCell = (capability: Capability): string => {
-    if (capability.service) return serviceHost(capability.service);
-    return capability.docs.length > 0
-      ? capability.docs
-          .map((slug) =>
-            slug === "docs/index" ? "rizom.ai/docs" : `rizom.ai/${slug}`,
-          )
-          .join(", ")
-      : "No public doc yet";
-  };
-
-  const lines = [
-    "---",
-    "visibility: shared",
-    "---",
-    "# The Brain | User-Facing Capability Menu",
-    "",
-    "> Generated from [docs/capabilities](https://github.com/rizom-ai/brains/tree/main/docs/capabilities) in rizom-ai/brains on every release. Edit it there: changes made here are overwritten.",
-    "",
-    "**Purpose:** a menu of things the Brain lets people *do*. Pick items, combine them into a solution for a specific customer situation. Every item is tagged by how mature it is and backed by a real technical feature with a source document.",
-    "",
-    `**Last checked:** against \`@rizom/brain\` ${newestCheck(catalog.capabilities)}. Sources are the public docs at rizom.ai/docs and rizom.ai/guides.`,
-    "",
-    "---",
-    "",
-    "## How to read this",
-    "",
-    "- **Part A: The menu.** Every user-facing capability, one row each, grouped by theme.",
-    '- **Part B: Solutions.** Pre-combined "meals": which menu items solve which customer situation, and whether we can deliver it *today*.',
-    '- **Part C: Planned.** Things that are not in the product yet. Never demo these as working. Useful for "where this is going" only.',
-  ];
-
-  const tags = section(catalog.readmeBody, "Maturity tags");
-  if (tags) lines.push("", "### Maturity tags", "", tags);
-
-  lines.push("", "---", "", "## Part A: The menu");
-  catalogThemes.forEach((theme, index) => {
-    const inTheme = catalog.capabilities.filter(
-      (capability) => capability.theme === theme,
-    );
-    if (inTheme.length === 0) return;
-    lines.push(
-      "",
-      `### ${index + 1}. ${theme}`,
-      "",
-      "| # | Capability | So the customer can… | Technical feature behind it | Source | Maturity |",
+      "| # | Capability | What you can do | Built on | Status | Docs |",
       "| --- | --- | --- | --- | --- | --- |",
       ...inTheme.map((capability) =>
         row([
@@ -282,17 +204,17 @@ export function renderMenu(files: readonly CatalogFile[]): string {
           capability.title,
           capability.canDo,
           capability.feature,
-          sourceCell(capability),
           maturityText(capability),
+          docsCell(capability),
         ]),
       ),
     );
-  });
+  }
 
   if (catalog.solutions.length > 0) {
-    lines.push("", "---", "", "## Part B: Solutions (menu items combined)");
+    lines.push("", "## Solutions");
     const whoFor = section(catalog.solutionsBody, "Who it is for");
-    lines.push("", "### Who we sell to", "");
+    lines.push("", "### Who it is for", "");
     if (whoFor) lines.push(whoFor, "");
     lines.push(
       "| Trigger | Code |",
@@ -325,7 +247,7 @@ export function renderMenu(files: readonly CatalogFile[]): string {
     if (reading) lines.push("", reading);
     lines.push(
       "",
-      "| Solution | Knowledge-loss pain it solves | Menu items it combines | Can we deliver it today? |",
+      "| Solution | Knowledge-loss pain it solves | Capabilities it combines | Can we deliver it today? |",
       "| --- | --- | --- | --- |",
       ...catalog.solutions.map(({ data, body }) =>
         row([
@@ -347,17 +269,12 @@ export function renderMenu(files: readonly CatalogFile[]): string {
   if (catalog.planned.length > 0) {
     lines.push(
       "",
-      "---",
+      "## Planned",
       "",
-      "## Part C: Planned",
+      section(catalog.readmeBody, "Plan status") ||
+        "None of this is in the product yet. Parked means a plan exists but waits for a need; Partly there means part of it already ships.",
       "",
-      'None of this is in the product today. The Status column says how far along each item is. Do not demo or promise; "on our roadmap" only.',
-    );
-    const statuses = section(catalog.readmeBody, "Plan status");
-    if (statuses) lines.push("", "### Status", "", statuses);
-    lines.push(
-      "",
-      "| # | Capability | What it would unlock | Source | Status |",
+      "| # | Capability | What it would unlock | Plan | Status |",
       "| --- | --- | --- | --- | --- |",
       ...catalog.planned.map((planned) =>
         row([
@@ -372,7 +289,7 @@ export function renderMenu(files: readonly CatalogFile[]): string {
   }
 
   const notes = section(catalog.readmeBody, "Notes");
-  if (notes) lines.push("", "---", "", "## Extra notes", "", notes);
+  if (notes) lines.push("", "## Notes", "", notes);
 
   return `${lines.join("\n")}\n`;
 }
@@ -421,39 +338,18 @@ async function formatMarkdown(root: string, markdown: string): Promise<string> {
 
 interface Args {
   check: boolean;
-  menu?: string;
 }
 
 function parseArgs(argv: string[]): Args {
-  const args: Args = { check: false };
-  for (let index = 0; index < argv.length; index++) {
-    const arg = argv[index];
-    if (arg === "--check") {
-      args.check = true;
-      continue;
-    }
-    if (arg === "--menu") {
-      const value = argv[index + 1];
-      if (!value) throw new Error("Missing value for --menu");
-      args.menu = value;
-      index++;
-      continue;
-    }
-    throw new Error(`Unknown argument: ${arg}`);
-  }
-  return args;
+  const unknown = argv.find((arg) => arg !== "--check");
+  if (unknown) throw new Error(`Unknown argument: ${unknown}`);
+  return { check: argv.includes("--check") };
 }
 
 async function main(): Promise<void> {
   const root = process.cwd();
   const args = parseArgs(process.argv.slice(2));
   const files = readCatalogFiles(root);
-
-  if (args.menu) {
-    writeFileSync(args.menu, renderMenu(files));
-    console.log(`Wrote the capability menu to ${args.menu}`);
-    return;
-  }
 
   const page = await formatMarkdown(
     root,
