@@ -1,5 +1,15 @@
 # @rizom/brain
 
+## 0.2.0-alpha.857
+
+### Patch Changes
+
+- [#1197](https://github.com/rizom-ai/brains/pull/1197) [`53ca9dc`](https://github.com/rizom-ai/brains/commit/53ca9dc07523b279ea9afe88ae08f17aa5095f9f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio translates an entry through its language versions. Any type that marks translatable texts gets a language switch listing the entry's versions: in a language, each text shows its original above an input for its translation, everything else is hidden, and lists keep their shape. Saving writes each changed version as the file next to the entry, such as `form/brand-test.zh-TW.yaml`, and deletes a version left with no text; a version the brain refuses is named under the switch. A step, question or option added in Studio gets an id of its own, so its translations stay matched to it. Language versions are not listed in Studio as entries of their own.
+
+- [#1195](https://github.com/rizom-ai/brains/pull/1195) [`9c40bee`](https://github.com/rizom-ai/brains/commit/9c40bee68d2731a644c68b4b96bd071da11643ee) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Translations are language versions of an entry. A form or the site's info in another language is now a file next to it, such as `form/brand-test.zh-TW.yaml` or `site-info/site-info.zh-TW.yaml`, holding only the translated text in the entry's own shape: steps, questions, options and outcomes are matched by their ids, never by position. On start, a brain moves each form's and site-info's old `translations` block into these files once and gives form steps ids; forms and sites are served in every language as before. Every site now includes the `translation` type that stores them, kept out of search and the Library.
+
+  An entry's language versions are deleted with it, and follow it when its visibility changes.
+
 ## 0.2.0-alpha.856
 
 ### Patch Changes
