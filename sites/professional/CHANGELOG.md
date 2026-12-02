@@ -1,5 +1,24 @@
 # @brains/site-professional
 
+## 0.2.0-alpha.849
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/blog@0.2.0-alpha.849
+  - @brains/decks@0.2.0-alpha.849
+  - @brains/faq@0.2.0-alpha.849
+  - @brains/sdk@0.2.0-alpha.849
+  - @rizom/brain-ui@0.2.0-alpha.849
+  - @brains/knowledge-map@0.2.0-alpha.849
+  - @brains/profile@0.2.0-alpha.849
+  - @brains/site-info@0.2.0-alpha.849
+  - @brains/content-formatters@0.2.0-alpha.849
+  - @brains/contracts@0.2.0-alpha.849
+  - @brains/site-atlas@0.2.0-alpha.849
+  - @brains/site-composition@0.2.0-alpha.849
+  - @brains/utils@0.2.0-alpha.849
+
 ## 0.2.0-alpha.848
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.849
+
+### Patch Changes
+
+- [#1181](https://github.com/rizom-ai/brains/pull/1181) [`81c1e08`](https://github.com/rizom-ai/brains/commit/81c1e08ee7fa0512b68727a16e180095492fdddc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio edits a map of values by key, such as a form's translations: each key opens to its value, edited as that value's own kind, maps inside it too. Keys are added by name and removed; a map whose keys are a fixed set shows every key. A key added holds no value until one is given, so nothing empty is saved. A form's Chinese wording and a site's translated information are now editable in Studio.
+
 ## 0.2.0-alpha.848
 
 ### Patch Changes
