@@ -260,6 +260,25 @@ describe("saving an entry with its language versions", () => {
     ]);
   });
 
+  it("writes only the versions when the entry is unchanged", async () => {
+    const urls: string[] = [];
+    stubFetch(async (url) => {
+      urls.push(url);
+      return Response.json({ entityId: "quiz:brand-test:fr" });
+    });
+    const result = await saveEntity(studioApi, {
+      kind: "update",
+      entityType: "quiz",
+      id: "brand-test",
+      frontmatter: { title: "Brand test" },
+      baseContentHash: "hash-1",
+      versions: [{ language: "fr", texts: { title: "Test" } }],
+      entryUnchanged: true,
+    });
+    expect(urls).toEqual(["/studio/api/translations"]);
+    expect(result).toMatchObject({ skipped: true, versionsWritten: 1 });
+  });
+
   it("writes no version when the entry is refused", async () => {
     const urls: string[] = [];
     stubFetch(async (url) => {

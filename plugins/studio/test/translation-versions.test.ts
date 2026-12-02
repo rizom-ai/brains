@@ -61,7 +61,9 @@ class VersionAdapter extends FrontmatterAdapter {
 }
 
 /** A version's texts, as the header of its stored document. */
-function textsOf(entity: BaseEntity | null): unknown {
+function textsOf(
+  entity: BaseEntity | null,
+): Record<string, unknown> | undefined {
   return entity
     ? parseMarkdownWithFrontmatter(entity.content, z.looseObject({})).metadata
     : undefined;
@@ -288,6 +290,33 @@ describe("an entry's language versions in Studio", () => {
     });
   });
 
+  it("keeps what a version translates outside the fields Studio edits", async () => {
+    const context = await setup();
+    await saveVersion(context, {
+      language: "fr",
+      texts: {
+        title: "Test de marque",
+        intro: "Une intro",
+        path: "/fr/test",
+        body: "Corps",
+      },
+    });
+    const stored = textsOf(await storedVersion(context.shell, "fr"));
+    // In the order it was sent.
+    expect(Object.keys(stored ?? {})).toEqual([
+      "title",
+      "intro",
+      "path",
+      "body",
+    ]);
+    expect(stored).toEqual({
+      path: "/fr/test",
+      body: "Corps",
+      title: "Test de marque",
+      intro: "Une intro",
+    });
+  });
+
   it("keeps a translation of a text the entry leaves empty", async () => {
     const context = await setup();
     await saveVersion(context, {
@@ -318,6 +347,21 @@ describe("an entry's language versions in Studio", () => {
     });
     expect(await cleared.json()).toMatchObject({ deleted: true });
     expect(await storedVersion(context.shell, "zh-TW")).toBeNull();
+  });
+
+  it("keeps a stored version's order, whatever order the editor sends", async () => {
+    const context = await setup();
+    await saveVersion(context, {
+      language: "fr",
+      texts: { title: "Test", steps: [{ id: "one", title: "Un" }] },
+    });
+    await saveVersion(context, {
+      language: "fr",
+      texts: { steps: [{ id: "one", title: "Premier" }], title: "Test" },
+    });
+    expect(
+      Object.keys(textsOf(await storedVersion(context.shell, "fr")) ?? {}),
+    ).toEqual(["title", "steps"]);
   });
 
   it("refuses a version over one changed since it was opened", async () => {

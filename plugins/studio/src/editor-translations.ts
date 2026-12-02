@@ -32,7 +32,7 @@ import type {
 import { jsonResponse } from "./editor-response";
 import { editorValidationResponse } from "./editor-validation";
 import type { StudioContext } from "./studio-context";
-import { translatableTexts } from "./translation-texts";
+import { containsTranslatable, translatableTexts } from "./translation-texts";
 
 /** One language version of an entry, as the editor opens it. */
 export interface StudioEntryVersion {
@@ -156,6 +156,34 @@ function valueAt(version: unknown, path: TranslationPath): unknown {
   }, version);
 }
 
+/** A value with its fields in a reference's order, then its own; nested
+ * fields too. */
+function orderedLike(
+  value: unknown,
+  reference: unknown,
+): Record<string, unknown> {
+  if (!isRecord(value)) return {};
+  const order = isRecord(reference) ? Object.keys(reference) : [];
+  const names = [
+    ...order.filter((name) => name in value),
+    ...Object.keys(value).filter((name) => !order.includes(name)),
+  ];
+  return Object.fromEntries(
+    names.map((name) => {
+      const field = value[name];
+      return [
+        name,
+        isRecord(field)
+          ? orderedLike(
+              field,
+              isRecord(reference) ? reference[name] : undefined,
+            )
+          : field,
+      ];
+    }),
+  );
+}
+
 /** A path as an issue names it: each list item by its key. */
 function issuePath(path: TranslationPath): string[] {
   return path.map((segment) =>
@@ -261,17 +289,30 @@ export async function handleSaveVersion(
   });
   if (issues.length > 0)
     return jsonResponse({ error: "Invalid translation", issues }, 400);
-  const version = texts.reduce<Record<string, unknown>>((written, { path }) => {
+  // What the version translates outside the texts Studio edits, under a
+  // field the type does not mark or does not present, is kept as it is.
+  const unedited = Object.fromEntries(
+    Object.entries(payload.texts).filter(
+      ([name]) =>
+        !containsTranslatable(fields.find((field) => field.name === name)),
+    ),
+  );
+  const rebuilt = texts.reduce<Record<string, unknown>>((written, { path }) => {
     const text = textAt(payload.texts, path);
     return text === undefined ? written : withText(written, path, text);
-  }, {});
-
+  }, unedited);
   const existing = await context.entityService.getEntityRaw({
     entityType: TRANSLATION_TYPE,
     id: versionId,
     visibilityScope: access.visibilityScope,
     source: true,
   });
+  // In the stored version's order, or the editor's for a new one, so a
+  // save changes only the lines whose texts changed.
+  const version = orderedLike(
+    rebuilt,
+    existing ? versionTexts(existing) : payload.texts,
+  );
   const allowed = async (
     operation: "create" | "update" | "delete",
   ): Promise<void> =>

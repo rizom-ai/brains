@@ -200,11 +200,17 @@ export function hasUnsavedEditorChanges(state: EditorWorkflowState): boolean {
       JSON.stringify(state.draft) !== initial.draft
     );
   }
+  return entryChanged(state) || changedVersions(state).length > 0;
+}
+
+/** Whether an open entry's own fields or body changed, its language
+ * versions aside. */
+export function entryChanged(state: EditorWorkflowState): boolean {
   return (
-    state.body !== state.mode.entity.body ||
-    JSON.stringify(state.draft) !==
-      JSON.stringify(state.mode.entity.frontmatter) ||
-    changedVersions(state).length > 0
+    state.mode.kind === "edit" &&
+    (state.body !== state.mode.entity.body ||
+      JSON.stringify(state.draft) !==
+        JSON.stringify(state.mode.entity.frontmatter))
   );
 }
 

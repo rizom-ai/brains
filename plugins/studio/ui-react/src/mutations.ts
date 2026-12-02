@@ -29,6 +29,8 @@ export type SaveEntityInput =
       baseContentHash: string;
       /** The language versions that changed, written after the entry. */
       versions?: VersionInput[];
+      /** The entry itself is unchanged: only its versions are written. */
+      entryUnchanged?: boolean;
     };
 
 export interface DeleteEntityInput {
@@ -137,15 +139,18 @@ export function saveEntity(
       ...body,
     });
   }
-  return api
-    .updateEntity({
-      entityType: input.entityType,
-      id: input.id,
-      frontmatter: input.frontmatter,
-      baseContentHash: input.baseContentHash,
-      ...body,
-    })
-    .then((result) => saveVersions(api, input, result));
+  // An entry left as it was is not written again: a write could restate
+  // its file in another order.
+  const entry: Promise<SaveEntityResult> = input.entryUnchanged
+    ? Promise.resolve({ entityId: input.id, jobId: "", skipped: true })
+    : api.updateEntity({
+        entityType: input.entityType,
+        id: input.id,
+        frontmatter: input.frontmatter,
+        baseContentHash: input.baseContentHash,
+        ...body,
+      });
+  return entry.then((result) => saveVersions(api, input, result));
 }
 
 /**

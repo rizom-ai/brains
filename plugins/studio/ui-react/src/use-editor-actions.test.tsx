@@ -474,6 +474,7 @@ describe("saving an entry's language versions", () => {
     await settle();
     expect(harness.saves[0]).toMatchObject({
       kind: "update",
+      entryUnchanged: true,
       versions: [
         {
           language: "zh-TW",

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   changedVersions,
+  entryChanged,
   hasInvalidEditorFields,
   hasUnsavedEditorChanges,
 } from "./editor-workflow";
@@ -221,7 +222,17 @@ export function useEditorActions(input: EditorActionsInput): EditorActions {
             };
           })
         : [];
-    const versionsToSave = versions.length > 0 ? { versions } : {};
+    const versionsToSave =
+      versions.length > 0
+        ? {
+            versions,
+            // Only the versions changed: the entry is not written again.
+            ...(!entryChanged(editor) &&
+              !Object.values(editor.compoundFields ?? {}).some(
+                (field) => field.pendingChanges,
+              ) && { entryUnchanged: true }),
+          }
+        : {};
     const frontmatter = visibleFieldValues(schema.fields, draft);
     const input: SaveEntityInput =
       mode.kind === "create"
