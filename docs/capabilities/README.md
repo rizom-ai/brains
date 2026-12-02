@@ -2,7 +2,7 @@
 
 A menu of things the Brain lets people _do_. Pick capabilities and combine them into a solution for a specific customer situation. Every capability is tagged by how mature it is and backed by a real technical feature with a source document.
 
-This directory is the canonical copy. `bun run capabilities:build` renders it into [the capabilities page](../capabilities.md), published at rizom.ai/docs/capabilities; other brains hold a reference to that page, never a copy. One markdown file per entry; the frontmatter is the data, and `scripts/check-capabilities.ts` checks it against the code in every pull request (`bun run docs:check`).
+This directory is the canonical copy. `bun run capabilities:build` renders it into [the capabilities page](../capabilities.md) and [the solutions page](../solutions.md), published at rizom.ai/docs/capabilities and rizom.ai/docs/solutions; other brains hold references to those pages, never copies. One markdown file per entry; the frontmatter is the data, and `scripts/check-capabilities.ts` checks it against the code in every pull request (`bun run docs:check`).
 
 ## How to read this
 

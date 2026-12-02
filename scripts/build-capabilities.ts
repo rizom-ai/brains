@@ -23,16 +23,17 @@ import {
 import { parseDocsManifest } from "./docs-manifest";
 
 /**
- * Renders the capability catalog (docs/capabilities/) into docs/capabilities.md,
- * the one page that carries it: capabilities, solutions, planned items and
- * notes. The release syncs it to rizom.ai/docs/capabilities; other brains,
- * the team brain among them, hold a reference to that page, not a copy.
+ * Renders the capability catalog (docs/capabilities/) into two pages:
+ * docs/capabilities.md (capabilities and planned items) and docs/solutions.md
+ * (solutions and the notes). The release syncs both to rizom.ai/docs; other
+ * brains, the team brain among them, hold references to them, not copies.
  *
- * `--check` fails when the committed page differs from the catalog.
+ * `--check` fails when a committed page differs from the catalog.
  * See docs/capabilities/README.md.
  */
 
 export const PUBLIC_PAGE = "docs/capabilities.md";
+export const SOLUTIONS_PAGE = "docs/solutions.md";
 
 export interface DocLink {
   title: string;
@@ -143,7 +144,7 @@ function newestCheck(capabilities: Capability[]): string {
 }
 
 // ---------------------------------------------------------------------------
-// The page: capabilities, solutions, planned items and notes
+// The capabilities page: capabilities and planned items
 
 const DEFAULT_MATURITY_TAGS = [
   "| Status | Meaning |",
@@ -178,9 +179,7 @@ export function renderCapabilitiesPage(
   const lines = [
     "# Capabilities",
     "",
-    `_Generated from [the capability catalog](./capabilities/README.md) by \`scripts/build-capabilities.ts\`. Edit the catalog, not this page._`,
-    "",
-    "What a Brain lets you do today, how far along each part is, how capabilities combine into solutions, and what is planned. Every capability is backed by the packages that provide it, and the catalog is checked against the code on every change, so a status here is never older than the release you are reading.",
+    "What a Brain lets you do today, how far along each part is, and what is planned. Every capability is backed by the packages that provide it, and the catalog is checked against the code on every change, so a status here is never older than the release you are reading. How capabilities combine for a customer situation is on [Solutions](./solutions.md).",
     "",
     `**Last checked:** against \`@rizom/brain\` ${newestCheck(catalog.capabilities)}.`,
     "",
@@ -211,61 +210,6 @@ export function renderCapabilitiesPage(
     );
   }
 
-  if (catalog.solutions.length > 0) {
-    lines.push("", "## Solutions");
-    const whoFor = section(catalog.solutionsBody, "Who it is for");
-    lines.push("", "### Who it is for", "");
-    if (whoFor) lines.push(whoFor, "");
-    lines.push(
-      "| Trigger | Code |",
-      "| --- | --- |",
-      ...catalog.triggers.map((trigger) =>
-        row([
-          trigger.detail
-            ? `**${trigger.title}**: ${trigger.detail}`
-            : `**${trigger.title}**`,
-          `**${trigger.id}**`,
-        ]),
-      ),
-      "",
-      "### Trigger coverage at a glance",
-      "",
-      row(["Solution", ...catalog.triggers.map((trigger) => trigger.id)]),
-      `| --- |${catalog.triggers.map(() => " :---: |").join("")}`,
-      ...catalog.solutions.map(({ data }) =>
-        row([
-          `**${data.id}** ${data.title}`,
-          ...catalog.triggers.map((trigger) =>
-            data.triggers.includes(trigger.id) ? "✓" : "",
-          ),
-        ]),
-      ),
-      "",
-      "### Detail",
-    );
-    const reading = section(catalog.solutionsBody, "Reading a solution");
-    if (reading) lines.push("", reading);
-    lines.push(
-      "",
-      "| Solution | Knowledge-loss pain it solves | Capabilities it combines | Can we deliver it today? |",
-      "| --- | --- | --- | --- |",
-      ...catalog.solutions.map(({ data, body }) =>
-        row([
-          `**${data.id}: ${data.title}**`,
-          data.pain,
-          [
-            data.capabilities.join(", "),
-            ...(data.optional ?? []).map(
-              (extra) =>
-                `plus ${extra.capabilities.join(" / ")} if ${extra.when}`,
-            ),
-          ].join(", "),
-          body || `**${data.deliverable}.**`,
-        ]),
-      ),
-    );
-  }
-
   if (catalog.planned.length > 0) {
     lines.push(
       "",
@@ -287,6 +231,73 @@ export function renderCapabilitiesPage(
       ),
     );
   }
+
+  return `${lines.join("\n")}\n`;
+}
+
+// ---------------------------------------------------------------------------
+// The solutions page: capabilities combined for a customer situation, and the notes
+
+export function renderSolutionsPage(files: readonly CatalogFile[]): string {
+  const catalog = readCatalog(files);
+  const lines = [
+    "# Solutions",
+    "",
+    "Capabilities combined for a customer situation, and whether each can be delivered today. The ids (A1, C1, …) are rows on [Capabilities](./capabilities.md).",
+    "",
+    "## Who it is for",
+    "",
+  ];
+  const whoFor = section(catalog.solutionsBody, "Who it is for");
+  if (whoFor) lines.push(whoFor, "");
+  lines.push(
+    "| Trigger | Code |",
+    "| --- | --- |",
+    ...catalog.triggers.map((trigger) =>
+      row([
+        trigger.detail
+          ? `**${trigger.title}**: ${trigger.detail}`
+          : `**${trigger.title}**`,
+        `**${trigger.id}**`,
+      ]),
+    ),
+    "",
+    "## Trigger coverage at a glance",
+    "",
+    row(["Solution", ...catalog.triggers.map((trigger) => trigger.id)]),
+    `| --- |${catalog.triggers.map(() => " :---: |").join("")}`,
+    ...catalog.solutions.map(({ data }) =>
+      row([
+        `**${data.id}** ${data.title}`,
+        ...catalog.triggers.map((trigger) =>
+          data.triggers.includes(trigger.id) ? "✓" : "",
+        ),
+      ]),
+    ),
+    "",
+    "## Detail",
+  );
+  const reading = section(catalog.solutionsBody, "Reading a solution");
+  if (reading) lines.push("", reading);
+  lines.push(
+    "",
+    "| Solution | Knowledge-loss pain it solves | Capabilities it combines | Can we deliver it today? |",
+    "| --- | --- | --- | --- |",
+    ...catalog.solutions.map(({ data, body }) =>
+      row([
+        `**${data.id}: ${data.title}**`,
+        data.pain,
+        [
+          data.capabilities.join(", "),
+          ...(data.optional ?? []).map(
+            (extra) =>
+              `plus ${extra.capabilities.join(" / ")} if ${extra.when}`,
+          ),
+        ].join(", "),
+        body || `**${data.deliverable}.**`,
+      ]),
+    ),
+  );
 
   const notes = section(catalog.readmeBody, "Notes");
   if (notes) lines.push("", "## Notes", "", notes);
@@ -351,24 +362,35 @@ async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2));
   const files = readCatalogFiles(root);
 
-  const page = await formatMarkdown(
-    root,
-    renderCapabilitiesPage(files, readDocLinks(root)),
-  );
-  const target = path.join(root, PUBLIC_PAGE);
+  const pages: [string, string][] = [
+    [
+      PUBLIC_PAGE,
+      await formatMarkdown(
+        root,
+        renderCapabilitiesPage(files, readDocLinks(root)),
+      ),
+    ],
+    [SOLUTIONS_PAGE, await formatMarkdown(root, renderSolutionsPage(files))],
+  ];
+
   if (args.check) {
-    const current = existsSync(target) ? readFileSync(target, "utf8") : "";
-    if (current !== page) {
+    const stale = pages.filter(([file, page]) => {
+      const target = path.join(root, file);
+      return (existsSync(target) ? readFileSync(target, "utf8") : "") !== page;
+    });
+    stale.forEach(([file]) =>
       console.error(
-        `✖ ${PUBLIC_PAGE} is out of date with ${CATALOG_DIR}/. Run \`bun run capabilities:build\` and commit the result.`,
-      );
-      process.exit(1);
-    }
-    console.log(`✓ ${PUBLIC_PAGE} is up to date`);
+        `✖ ${file} is out of date with ${CATALOG_DIR}/. Run \`bun run capabilities:build\` and commit the result.`,
+      ),
+    );
+    if (stale.length > 0) process.exit(1);
+    pages.forEach(([file]) => console.log(`✓ ${file} is up to date`));
     return;
   }
-  writeFileSync(target, page);
-  console.log(`✓ wrote ${PUBLIC_PAGE}`);
+  pages.forEach(([file, page]) => {
+    writeFileSync(path.join(root, file), page);
+    console.log(`✓ wrote ${file}`);
+  });
 }
 
 if (import.meta.main) {
