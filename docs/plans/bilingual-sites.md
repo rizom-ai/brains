@@ -8,6 +8,8 @@ Phases 1–4 are built (PR #778): a site declares its languages, every page is b
 
 ## Decisions
 
+How translations are stored and edited (site-info's `translations` block, per-language `site-content` entries) is superseded by [translations.md](./translations.md); the decisions below on languages, paths, linking and drawings stand.
+
 - **Languages are declared once per site.** `defineSite({ languages: ["en", "zh-TW"] })`; the first entry is the default. A site without `languages` builds exactly as today.
 - **One route, one URL per language.** The default language keeps today's paths. Every other language lives under its lowercased tag with the same slugs: `/` → `/zh-tw/`, `/about` → `/zh-tw/about`. Each page's `<html lang>` is its language (`zh-TW`).
 - **Copy is stored per language, parallel to the default.** Default-language copy stays at `site-content/<route>/<section>.md` (id `<route>:<section>`). A translation lives at `site-content/<lang>/<route>/<section>.md` (id `<lang>:<route>:<section>`, e.g. `zh-tw:home:cover`). Directory sync already maps nested paths to colon ids both ways (`plugins/directory-sync/src/lib/entity-paths.ts`), and site-content ids are opaque to its schema and Studio, so neither changes.
