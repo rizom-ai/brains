@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { FIXTURE_THEMES } from "../console-visual/fixture-themes";
 import type { FixtureServer } from "../console-visual/fixture-server";
+import { evaluatePage, evaluatePageWith } from "../console-visual/page";
 import { runAxeAudit } from "./axe-audit";
 import { chromeBackend, chromeProfile, waitForQuietDom } from "./browser";
 
@@ -91,6 +92,46 @@ describe.skipIf(!CHROMIUM_PATH || !STUDIO_BUILT)(
         page.close();
 
         expect(findings).toEqual([]);
+      },
+      90_000,
+    );
+
+    // The climate toggle must change something: a theme whose dark mode
+    // keeps its light ground still owes Studio's instrument climate one.
+    test.each(Object.keys(FIXTURE_THEMES))(
+      "%s theme: the two climates differ",
+      async (theme) => {
+        const page = new Bun.WebView({
+          width: 1280,
+          height: 800,
+          backend: chromeBackend(CHROMIUM_PATH ?? ""),
+          dataStore: chromeProfile(),
+        });
+        const grounds = await CLIMATES.reduce<Promise<string[]>>(
+          async (done, climate) => {
+            const earlier = await done;
+            const url = `${server.origin}/chat?climate=${climate}&theme=${theme}`;
+            // Store the choice as Studio does, then load the page under it.
+            await page.navigate(url);
+            await evaluatePageWith(
+              page,
+              (choice) => localStorage.setItem("console.climate", choice),
+              climate,
+            );
+            await page.navigate(url);
+            await waitForQuietDom(page);
+            const ground = await evaluatePage(page, () =>
+              getComputedStyle(document.documentElement)
+                .getPropertyValue("--console-bg")
+                .trim(),
+            );
+            return [...earlier, ground];
+          },
+          Promise.resolve([]),
+        );
+        page.close();
+
+        expect(new Set(grounds).size).toBe(CLIMATES.length);
       },
       90_000,
     );

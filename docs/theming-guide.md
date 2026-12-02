@@ -433,6 +433,8 @@ Sites and authenticated applications are separate styling products. Public sites
 
 Console climates alias the active theme's `--color-*` values. `instrument` selects `data-theme="dark"`; `paper` selects `data-theme="light"`. The app contract additionally guarantees `--color-bg-card`, `--color-success`, `--color-warning`, `--color-error`, and `--color-on-accent` from `theme-base`. A Brain without a configured site theme receives the neutral fallback owned by `@brains/console-theme`, so core packages do not depend on a separately released public theme.
 
+The two climates must look different, or Studio's climate toggle does nothing. A theme whose site keeps one look in both modes, such as The Fourth, gives `[data-climate="instrument"]` its own dark values. Public pages never carry a climate, so the site is unchanged. The Studio accessibility suite (`scripts/accessibility/studio-themes.test.ts`) fails any theme whose climates resolve to the same background.
+
 `resolveConsoleThemeCSS()` hoists configured theme `@import` rules for Studio and Dashboard. Web Chat removes those imports to preserve its no-third-party-request policy.
 
 ---
