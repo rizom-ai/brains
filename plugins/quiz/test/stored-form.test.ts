@@ -117,6 +117,56 @@ describe("a quiz result's document", () => {
     );
   });
 
+  it("keeps a second outcome and the readings in its body, and writes them back as read", () => {
+    const { frontmatter } = quizResultAdapter.parseContent(scored);
+    const read = {
+      ...frontmatter,
+      results: frontmatter.results.map((result) => ({
+        ...result,
+        secondary: "low",
+        secondaryTitle: "Low: fit",
+      })),
+      scores: [
+        { title: "Fit", outcomes: [{ title: "High fit", points: 2.5 }] },
+      ],
+      readings: [
+        {
+          reading: "alignment",
+          title: "Alignment",
+          value: 55,
+          band: "split",
+          bandTitle: "Split",
+        },
+        {
+          reading: "pairing",
+          title: "Pairing",
+          value: 3,
+          band: "hard",
+          bandTitle: "Hard",
+          // A line of its own reads whole, a colon included.
+          line: "You're offering rest: show them the risks first.",
+        },
+        {
+          reading: "capabilities",
+          title: "Capabilities",
+          of: "Brand type",
+          axes: [
+            { title: "Attention", value: 2.2 },
+            { title: "Trust: earned", value: 4 },
+          ],
+        },
+      ],
+    };
+    const stored = inNextForm(read);
+    expect(stored.content).toContain(
+      "## Readings\n\n### Alignment\n\n- **Reading:** alignment\n- **Value:** 55\n- **Band:** split\n- **Band title:** Split",
+    );
+    expect(stored.content).toContain(
+      "- **Outcome title:** High fit\n- **Secondary:** low\n- **Secondary title:** Low: fit",
+    );
+    expect(inCurrentShape(stored).frontmatter).toEqual(read);
+  });
+
   it("reads the same in either stored form, an answer that looks like a list included", () => {
     const read = quizResultAdapter.parseContent(current);
     expect(read.frontmatter.answers[0]?.value).toBe("- not a list");
