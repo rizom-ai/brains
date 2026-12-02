@@ -372,7 +372,31 @@ const formObjectSchema: FormObjectSchema = z.strictObject({
   scoring: scoringSchema.optional(),
   report: reportSchema.optional(),
   /** Its words in each other language it is served in, at `/<lang>/<path>`. */
-  translations: z.record(languageTagSchema, translationSchema).optional(),
+  translations: z
+    .record(languageTagSchema, translationSchema)
+    .optional()
+    // Where each text's translation is kept, for Studio to edit in place:
+    // steps by position, questions and their options by id and value,
+    // scoring by dimension and outcome id.
+    .meta({
+      studioTranslations: {
+        title: "title",
+        pageTitle: "pageTitle",
+        intro: "intro",
+        submitLabel: "submitLabel",
+        "thanks.title": "thanks.title",
+        "thanks.body": "thanks.body",
+        "steps[].title": "steps.$1.title",
+        "steps[].intro": "steps.$1.intro",
+        "steps[*].fields[id].label": "fields.$1.label",
+        "steps[*].fields[id].options[value].label": "fields.$1.options.$2",
+        "scoring.dimensions[id].title": "dimensions.$1.title",
+        "scoring.dimensions[id].outcomes[id].title":
+          "dimensions.$1.outcomes.$2.title",
+        "scoring.dimensions[id].outcomes[id].body":
+          "dimensions.$1.outcomes.$2.body",
+      },
+    }),
 });
 
 export const formFrontmatterSchema: FormFrontmatterSchema =

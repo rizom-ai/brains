@@ -132,6 +132,7 @@ export interface FieldDescriptor {
 }
 
 export type { StudioMember } from "../../src/editor-contracts";
+import type { TranslationDeclaration } from "./translation-paths";
 
 export interface TypeSchema {
   groupingDefinitions?: {
@@ -145,6 +146,8 @@ export interface TypeSchema {
   isSingleton: boolean;
   hasBody: boolean;
   fields: FieldDescriptor[];
+  /** Where a type that translates its texts keeps each translation. */
+  translations?: TranslationDeclaration;
 }
 
 export interface EntitySummary {

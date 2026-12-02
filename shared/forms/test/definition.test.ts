@@ -1,5 +1,11 @@
 import { describe, expect, it } from "bun:test";
-import { formDefinitionSchema, formFields } from "../src";
+import { isRecord } from "@brains/utils/is-record";
+import { z } from "@brains/utils/zod";
+import {
+  formDefinitionSchema,
+  formFields,
+  formFrontmatterSchema,
+} from "../src";
 
 const minimal = {
   id: "feedback",
@@ -203,5 +209,72 @@ describe("a form's report", () => {
         report: { instructions: "Write it.", deliver: "send" },
       }).success,
     ).toBe(false);
+  });
+});
+
+describe("where Studio writes a form's translations", () => {
+  const translations = formFrontmatterSchema.shape.translations;
+  const declared = z
+    .record(z.string(), z.string())
+    .parse(translations.meta()?.["studioTranslations"]);
+
+  /** A text placed at a path, through the lists and maps it reaches. */
+  function placed(
+    node: unknown,
+    path: ReadonlyArray<string | number>,
+  ): unknown {
+    const [segment, ...rest] = path;
+    if (segment === undefined) return "text";
+    if (typeof segment === "number") {
+      const list: unknown[] = Array.isArray(node) ? [...node] : [];
+      list[segment] = placed(list[segment], rest);
+      return list;
+    }
+    const record = isRecord(node) ? node : {};
+    return { ...record, [segment]: placed(record[segment], rest) };
+  }
+
+  /** A translation with a text at every declared place: a position taken
+   * by a step's text is its first, an id is "x". */
+  function everyText(): unknown {
+    return Object.entries(declared).reduce<unknown>(
+      (entry, [source, target]) => {
+        const captures = [...source.matchAll(/\[([^\]]*)\]/gu)]
+          .map(([, inner]) => inner)
+          .filter((inner) => inner !== "*")
+          .map((inner) => (inner === "" ? 0 : "x"));
+        const path = target
+          .split(".")
+          .map((segment) =>
+            segment.startsWith("$")
+              ? (captures[Number(segment.slice(1)) - 1] ?? segment)
+              : segment,
+          );
+        return placed(entry, path);
+      },
+      {},
+    );
+  }
+
+  it("names texts the form has, each by a path into its own fields", () => {
+    const fields = new Set([
+      ...Object.keys(formFrontmatterSchema.shape),
+      "intro",
+    ]);
+    for (const source of Object.keys(declared))
+      expect(fields.has(source.split(/[.[]/u)[0] ?? "")).toBe(true);
+  });
+
+  it("puts each one where the translation keeps it, in the shape it reads", () => {
+    const entry = everyText();
+    expect(() => translations.parse({ "zh-TW": entry })).not.toThrow();
+    expect(entry).toMatchObject({
+      title: "text",
+      intro: "text",
+      thanks: { title: "text", body: "text" },
+      steps: [{ title: "text", intro: "text" }],
+      fields: { x: { label: "text", options: { x: "text" } } },
+      dimensions: { x: { title: "text", outcomes: { x: { title: "text" } } } },
+    });
   });
 });

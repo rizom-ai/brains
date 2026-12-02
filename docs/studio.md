@@ -58,6 +58,7 @@ Opening an entry shows it as a document with its properties beside it:
 
 - The title is the heading, edited in place. A new entry's file is named after its title, shown as "Saves as …" with a **Change** link.
 - Entries open in **Source**; **Preview** renders them. Properties fold away with Ctrl/⌘+\ and `?` lists the editor's shortcuts.
+- A form has a language switch above its fields: **Original**, each language it is translated into, and **Add language**. In a language, each text shows its original over a box for its translation, and fields that are not translated are hidden. The switch counts the texts not yet translated, and a save writes them into the form's `translations`.
 - Ctrl/⌘+S saves. Unsaved edits are kept in this browser for a week, per person and entry, and are offered back after a reload; fields that hold credentials are never kept.
 - A save made over a version that changed in the meantime does not overwrite it. The edit is kept as a conflict, which you can apply or dismiss from the editor and which Admins also see in the Inbox.
 
