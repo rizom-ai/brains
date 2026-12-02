@@ -206,6 +206,23 @@ export interface ServiceListenOptions {
 }
 
 /** What a registered entity type looks like to a package that renders it. */
+/**
+ * Fields a type's stored form keeps in its body, though they are fields and
+ * not writing: how an editor presents them, and how they are read from and
+ * written into a stored document by the type's own codec.
+ */
+export interface StoredBodyFields {
+  readonly schema: z.ZodObject<z.ZodRawShape>;
+  /** Their values in a stored document; a field it does not hold is left out. */
+  read(document: string): Record<string, unknown>;
+  /**
+   * The stored document with these values in its body, written as the type
+   * writes it: everything else it holds as it was. A value left undefined
+   * removes its field.
+   */
+  write(document: string, values: Record<string, unknown>): string;
+}
+
 export interface ServiceEntityShapes {
   /** Every registered entity type. */
   types(): string[];
@@ -235,6 +252,11 @@ export interface ServiceEntityShapes {
   declaresNameList(type: string, field: string): boolean;
   /** Whether a frontmatter write carries into the type's metadata. */
   metadataFromFrontmatter(type: string): boolean;
+  /**
+   * The fields the type's stored form keeps in its body that an editor
+   * edits beside its header; none when it presents none.
+   */
+  bodyFields(type: string): StoredBodyFields | undefined;
   /**
    * How the type names the folders above a record, from the record; none
    * when the type names none.

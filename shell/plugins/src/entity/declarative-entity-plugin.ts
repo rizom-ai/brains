@@ -390,6 +390,7 @@ function markdownStorage(
   | "metadataFromFrontmatter"
   | "headerKeyPlaces"
   | "bodyFieldKeys"
+  | "bodyFieldsSchema"
   | "headerWrittenByCodec"
 > {
   // A type that reads the old stored form as well states the header it
@@ -469,6 +470,9 @@ function markdownStorage(
     metadataFromFrontmatter: true,
     ...(forms?.places && { headerKeyPlaces: forms.places }),
     ...(forms?.bodyFields && { bodyFieldKeys: forms.bodyFields }),
+    ...(forms?.bodyFieldsSchema && {
+      bodyFieldsSchema: forms.bodyFieldsSchema,
+    }),
   };
 }
 

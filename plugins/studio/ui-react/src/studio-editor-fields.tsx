@@ -56,6 +56,7 @@ export function StudioEditorFields(
       declaration={entitySchema.translations}
       fields={entitySchema.fields}
       draft={draft}
+      issues={fieldIssues}
       onChange={onFieldChange}
     >
       {(fields, translating) => (

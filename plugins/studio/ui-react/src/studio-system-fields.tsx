@@ -32,6 +32,7 @@ import {
   useTranslating,
   useTranslationPlace,
 } from "./translation-mode";
+import { isText } from "./translation-paths";
 
 const pairedLists = new Set(["preferredTerms", "preferred", "avoid"]);
 const longFields = new Set([
@@ -64,7 +65,7 @@ export function StudioSystemFields(props: {
   const shown = useShownInTranslation();
   const fields = props.fields.filter(
     (field) =>
-      shown(field.name) &&
+      shown(field.name, props.draft[field.name]) &&
       isFieldVisible(field, props.draft) &&
       (!props.readOnly ||
         props.draft[field.name] !== undefined ||
@@ -152,7 +153,11 @@ function SystemField(props: {
   // While a translation is written, what has nothing to translate is left
   // out; a text is drawn by its field.
   const place = useTranslationPlace();
-  if (place?.kind === "none") return null;
+  if (
+    place?.kind === "none" ||
+    (place?.kind === "text" && !isText(props.value))
+  )
+    return null;
   const descriptor = presentedField(props.descriptor);
   if (descriptor.widget === "object" && descriptor.fields?.length)
     return <SystemObjectField {...props} />;

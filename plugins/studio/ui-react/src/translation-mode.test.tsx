@@ -353,3 +353,39 @@ test("a tag that names no language is refused", async () => {
   await click(buttonNamed("Add"));
   expect(document.body.textContent).toContain("not a language tag");
 });
+
+test("a save refused for a translation says which language and text, above the fields", async () => {
+  await act(async () =>
+    root.render(
+      <TranslatableFields
+        declaration={declaration}
+        fields={fields}
+        draft={draft}
+        issues={[
+          {
+            path: ["translations", "zh-TW", "fields", "q1", "label"],
+            message: "Too long",
+          },
+          { path: ["title"], message: "Required" },
+        ]}
+        onChange={() => undefined}
+      >
+        {() => null}
+      </TranslatableFields>,
+    ),
+  );
+  const status = document.querySelector(
+    '[data-studio-language-switch] [role="alert"]',
+  );
+  expect(status?.textContent).toContain("中文");
+  expect(status?.textContent).toContain("fields.q1.label: Too long");
+  expect(status?.textContent).not.toContain("Required");
+});
+
+test("a text with nothing written in its own language leaves no empty place in the full editor", async () => {
+  await render("full", { ...draft, title: undefined });
+  await click(document.querySelector('button[lang="zh-TW"]'));
+  expect(
+    document.querySelectorAll("[data-studio-system-grid] > :empty").length,
+  ).toBe(0);
+});
