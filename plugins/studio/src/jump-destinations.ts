@@ -4,7 +4,11 @@ import type {
 } from "@brains/contracts";
 import { listBuiltInStudioWorkspaces } from "./account-workspace";
 import { STUDIO_CHAT_ROUTE_PATH } from "./chat-workspace";
-import { entityTypeLabels, type EntityDisplayLabel } from "./config";
+import {
+  entityTypeLabels,
+  TRANSLATION_TYPE,
+  type EntityDisplayLabel,
+} from "./config";
 import type { StudioWorkspaceRegistry } from "./workspace-registry";
 import type { StudioContext } from "./studio-context";
 
@@ -67,7 +71,10 @@ export function studioJumpDestinations(options: {
           .getEntityTypes()
           .filter(
             (type) =>
-              entityService.getEntityTypeConfig(type).containedIn === undefined,
+              entityService.getEntityTypeConfig(type).containedIn ===
+                undefined &&
+              // Language versions are reached from the entry they translate.
+              type !== TRANSLATION_TYPE,
           )
           .map((type) => ({
             id: `studio/entities/${type}`,

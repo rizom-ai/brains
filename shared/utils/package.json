@@ -76,6 +76,8 @@
     "./seeded-random": "./src/seeded-random.ts",
     "./data-url": "./src/data-url.ts",
     "./language-entry": "./src/language-entry.ts",
+    "./translatable": "./src/translatable.ts",
+    "./translation-path": "./src/translation-path.ts",
     "./mail-frame": "./src/mail-frame.ts"
   },
   "private": true,

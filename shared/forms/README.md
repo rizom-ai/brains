@@ -38,8 +38,14 @@ owns that type. The engine stores nothing itself. `@brains/contact` and
   submission, for a target that writes them (`quiz-result`); a target that
   writes none refuses the form;
 - `notify` (whether a submission emails the owner, and the email's title);
-- `translations`, per language, of every visible string by id. Whatever a
-  translation leaves out stays as written.
+- steps with an `id` (a step without one is known by its place, `step-1`).
+
+A form in another language is its language version, `form/<id>.<lang>.yaml`
+next to it: the form's shape holding only translated text, list items by
+their key (steps and questions by `id`, options by `value`, dimensions,
+outcomes, readings, bands and axes by `id`). It is served at
+`/<lang>/<path>`; whatever it leaves out stays as written. A form's old
+`translations` block is read until it is moved to versions on load.
 
 Visible copy may name the site's owner as `{owner}`.
 

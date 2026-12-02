@@ -1,6 +1,13 @@
 import { z } from "@brains/utils/zod";
 import { languageTagSchema } from "@brains/site-composition";
-import { copySchema, fieldIdSchema, labelSchema, slugSchema } from "./parts";
+import {
+  copySchema,
+  fieldIdSchema,
+  labelSchema,
+  shownCopySchema,
+  shownLabelSchema,
+  slugSchema,
+} from "./parts";
 export { RESERVED_FIELD_IDS } from "./parts";
 import {
   readingWordsIssues,
@@ -34,7 +41,7 @@ function textField<K extends string>(
   return z.strictObject({
     kind: z.literal(kind),
     id: fieldIdSchema,
-    label: labelSchema,
+    label: shownLabelSchema,
     required: z.boolean().default(false),
     maxLength: z.number().int().min(1).max(limit).default(fallback),
     /** The browser's autofill hint, such as `name`. */
@@ -71,7 +78,7 @@ type FormOptionSchema = z.ZodObject<
  * in a scored form, what choosing it counts towards. */
 const optionSchema: FormOptionSchema = z.strictObject({
   value: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,63}$/),
-  label: labelSchema,
+  label: shownLabelSchema,
   scores: z.array(scoreSchema).min(1).max(20).optional(),
 });
 type ChoiceFieldSchema = z.ZodObject<
@@ -95,12 +102,16 @@ type ChoicesFieldSchema = z.ZodObject<
   },
   z.core.$strict
 >;
-const optionsSchema = z.array(optionSchema).min(1).max(50);
+const optionsSchema = z
+  .array(optionSchema)
+  .min(1)
+  .max(50)
+  .meta({ translationKey: "value" });
 /** One of a list, asked as radio buttons. */
 const choiceFieldSchema: ChoiceFieldSchema = z.strictObject({
   kind: z.literal("choice"),
   id: fieldIdSchema,
-  label: labelSchema,
+  label: shownLabelSchema,
   required: z.boolean().default(false),
   options: optionsSchema,
 });
@@ -108,7 +119,7 @@ const choiceFieldSchema: ChoiceFieldSchema = z.strictObject({
 const choicesFieldSchema: ChoicesFieldSchema = z.strictObject({
   kind: z.literal("choices"),
   id: fieldIdSchema,
-  label: labelSchema,
+  label: shownLabelSchema,
   required: z.boolean().default(false),
   options: optionsSchema,
   max: z.number().int().min(1).max(50).optional(),
@@ -270,6 +281,7 @@ export type FormTranslation = z.output<FormTranslationSchema>;
 
 type FormStepSchema = z.ZodObject<
   {
+    id: z.ZodOptional<z.ZodString>;
     title: z.ZodOptional<z.ZodString>;
     intro: z.ZodOptional<z.ZodString>;
     fields: z.ZodArray<FormFieldSchema>;
@@ -320,10 +332,17 @@ type FormFrontmatterSchema = z.ZodObject<
 >;
 
 const stepSchema: FormStepSchema = z.strictObject({
-  title: labelSchema.optional(),
+  /** What its translations know it by; a step without one is known by its
+   * place, `step-1` for the first. */
+  id: slugSchema.optional(),
+  title: shownLabelSchema.optional(),
   /** What the step says before its fields. */
-  intro: copySchema.optional(),
-  fields: z.array(formFieldSchema).min(1).max(50),
+  intro: shownCopySchema.optional(),
+  fields: z
+    .array(formFieldSchema)
+    .min(1)
+    .max(50)
+    .meta({ translationKey: "id" }),
 });
 type FormReportSchema = z.ZodObject<
   { instructions: z.ZodString },
@@ -341,27 +360,27 @@ const reportSchema: FormReportSchema = z.strictObject({
     // Long prose: Studio edits it as text, not on one line.
     .meta({ studioWidget: "text" }),
 });
-const formObjectSchema: FormObjectSchema = z.strictObject({
+export const formObjectSchema: FormObjectSchema = z.strictObject({
   id: slugSchema,
   /** The entity type its submissions become; its package stores them. */
   target: slugSchema,
   /** Where the site serves it; its thanks page is beneath it. */
   path: pathSchema.optional(),
   /** Visible copy may name the site's owner as `{owner}`. */
-  title: labelSchema,
+  title: shownLabelSchema,
   /** The page's title in the browser and the site; the form's title by default. */
-  pageTitle: labelSchema.optional(),
-  intro: copySchema.optional(),
-  submitLabel: labelSchema.default("Send"),
+  pageTitle: shownLabelSchema.optional(),
+  intro: shownCopySchema.optional(),
+  submitLabel: shownLabelSchema.default("Send"),
   thanks: z
     .strictObject({
-      title: labelSchema,
-      body: copySchema.optional(),
+      title: shownLabelSchema,
+      body: shownCopySchema.optional(),
       /** Whether a scored form shows the visitor their results here. */
       showResults: z.boolean().default(true),
     })
     .default({ title: "Thank you", showResults: true }),
-  steps: z.array(stepSchema).min(1).max(20),
+  steps: z.array(stepSchema).min(1).max(20).meta({ translationKey: "id" }),
   notify: z
     .strictObject({
       /** Whether a submission emails the owner. */
@@ -371,32 +390,13 @@ const formObjectSchema: FormObjectSchema = z.strictObject({
     .default({ enabled: true }),
   scoring: scoringSchema.optional(),
   report: reportSchema.optional(),
-  /** Its words in each other language it is served in, at `/<lang>/<path>`. */
+  // Legacy: the translations block, moved to language versions on load; removed with form-translations-block (docs/legacy-code-inventory.json).
+  /** Its words in other languages, as forms kept them before language
+   * versions: read, served and moved to versions, never edited. */
   translations: z
     .record(languageTagSchema, translationSchema)
     .optional()
-    // Where each text's translation is kept, for Studio to edit in place:
-    // steps by position, questions and their options by id and value,
-    // scoring by dimension and outcome id.
-    .meta({
-      studioTranslations: {
-        title: "title",
-        pageTitle: "pageTitle",
-        intro: "intro",
-        submitLabel: "submitLabel",
-        "thanks.title": "thanks.title",
-        "thanks.body": "thanks.body",
-        "steps[].title": "steps.$1.title",
-        "steps[].intro": "steps.$1.intro",
-        "steps[*].fields[id].label": "fields.$1.label",
-        "steps[*].fields[id].options[value].label": "fields.$1.options.$2",
-        "scoring.dimensions[id].title": "dimensions.$1.title",
-        "scoring.dimensions[id].outcomes[id].title":
-          "dimensions.$1.outcomes.$2.title",
-        "scoring.dimensions[id].outcomes[id].body":
-          "dimensions.$1.outcomes.$2.body",
-      },
-    }),
+    .meta({ studioWidget: "hidden" }),
 });
 
 export const formFrontmatterSchema: FormFrontmatterSchema =
@@ -405,10 +405,13 @@ export type FormFrontmatter = z.output<FormFrontmatterSchema>;
 
 export type FormDefinitionInput = z.input<FormObjectSchema>;
 type ParsedForm = z.output<FormObjectSchema>;
+type ParsedStep = ParsedForm["steps"][number];
 export type FormDefinition = Omit<
   ParsedForm,
-  "path" | "pageTitle" | "notify"
+  "path" | "pageTitle" | "notify" | "steps"
 > & {
+  /** Every step known by its id, its place's when it states none. */
+  steps: Array<ParsedStep & { id: string }>;
   path: string;
   pageTitle: string;
   notify: { enabled: boolean; title: string };
@@ -516,6 +519,10 @@ export const formDefinitionSchema: z.ZodType<
   })
   .transform((form): FormDefinition => ({
     ...form,
+    steps: form.steps.map((step, index) => ({
+      ...step,
+      id: step.id ?? `step-${index + 1}`,
+    })),
     path: form.path ?? `/forms/${form.id}`,
     pageTitle: form.pageTitle ?? form.title,
     notify: {

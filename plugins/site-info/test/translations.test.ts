@@ -1,126 +1,154 @@
 import { describe, expect, it } from "bun:test";
 import { createPluginHarness, probeService } from "@brains/plugins/test";
-import { parseMarkdown } from "@brains/utils/markdown";
-import { z } from "@brains/utils/zod";
-import { readMetadata } from "@brains/utils/zod-introspect";
+import {
+  instantiatePluginPackageDefinition,
+  SYSTEM_CHANNELS,
+} from "@brains/plugins";
+import translationPackage from "@brains/translation";
+import { siteMetadataContract } from "@brains/site-composition";
+import { parseMarkdown } from "@brains/utils/markdown-frontmatter";
 import { siteInfoPlugins } from "./site-info-plugin";
 
 /**
- * The site's translations are kept in the body of site-info's file, under
- * its header. Studio edits them in place, language by language, beside the
- * header fields they translate.
+ * The site's words in another language are site-info's language version:
+ * `site-info/site-info.<lang>.yaml` next to it, its header's translatable
+ * texts in its header's shape (see docs/plans/translations.md).
  */
 
-async function siteInfo(): Promise<{
-  bodyFields: NonNullable<
-    ReturnType<
-      Awaited<
-        ReturnType<typeof probeService>
-      >["runtime"]["entityShapes"]["bodyFields"]
-    >
-  >;
-  write: (metadata: Record<string, unknown>) => string;
-}> {
+type Harness = ReturnType<typeof createPluginHarness>;
+
+async function brain(): Promise<Harness> {
   const harness = createPluginHarness({ dataDir: "/tmp/test-site-info" });
+  // Language versions, as every site installs them.
+  for (const plugin of instantiatePluginPackageDefinition(
+    translationPackage,
+    {},
+    { name: "@brains/translation", version: "0.0.0-test" },
+    { pluginId: "translation" },
+  ))
+    await harness.installPlugin(plugin);
   for (const plugin of siteInfoPlugins()) await harness.installPlugin(plugin);
-  const adapter = harness.getEntityRegistry().getAdapter("site-info");
-  const { runtime } = await probeService(harness.getMockShell());
-  const bodyFields = runtime.entityShapes.bodyFields("site-info");
-  if (!bodyFields) throw new Error("site-info presents no body fields");
-  return {
-    bodyFields,
-    write: (metadata) =>
-      adapter.toMarkdown({
-        id: "site-info",
-        entityType: "site-info",
-        content: "",
-        contentHash: "",
-        visibility: "public",
-        created: "",
-        updated: "",
-        metadata,
-      }),
-  };
+  return harness;
 }
 
-const translated = {
-  title: "The Fourth",
-  description: "A brand studio.",
-  cta: {
-    heading: "Work with us",
-    buttonText: "Get in touch",
-    buttonLink: "/contact",
-  },
-  translations: {
-    "zh-TW": {
-      title: "第四",
-      cta: {
-        heading: "與我們合作",
-        buttonText: "聯絡我們",
-        buttonLink: "/zh-tw/contact",
-      },
+const header = `---
+represents: anchor
+copyright: ©2026 The Fourth
+ctaHeading: Start your fourth act
+ctaButtonText: Let's talk
+ctaButtonLink: /work-with-us
+---
+`;
+
+async function stored(harness: Harness, content: string): Promise<void> {
+  await harness.getEntityService().createEntity({
+    entity: {
+      id: "site-info",
+      entityType: "site-info",
+      visibility: "public",
+      content,
+      // As the store decodes it.
+      metadata:
+        harness
+          .getEntityRegistry()
+          .getAdapter("site-info")
+          .fromMarkdown(content).metadata ?? {},
     },
-  },
-};
-
-describe("site-info's translations in Studio", () => {
-  it("are presented beside its header, with its section blurbs", async () => {
-    const { bodyFields } = await siteInfo();
-    expect(Object.keys(bodyFields.schema.shape).sort()).toEqual([
-      "sections",
-      "translations",
-    ]);
   });
+}
 
-  it("say which header text each one translates, and where it is kept", async () => {
-    const { bodyFields } = await siteInfo();
-    const declared = z
-      .record(z.string(), z.string())
-      .parse(
-        readMetadata(bodyFields.schema.shape["translations"])?.[
-          "studioTranslations"
-        ],
-      );
-    expect(declared).toEqual({
-      title: "title",
-      description: "description",
-      copyright: "copyright",
-      ctaHeading: "cta.heading",
-      ctaButtonText: "cta.buttonText",
-      ctaButtonLink: "cta.buttonLink",
-    });
+async function version(
+  harness: Harness,
+  language: string,
+  yaml: string,
+): Promise<void> {
+  await harness.getEntityService().createEntity({
+    entity: {
+      id: `site-info:site-info:${language}`,
+      entityType: "translation",
+      visibility: "public",
+      content: `---\n${yaml}---\n`,
+      metadata: {},
+    },
   });
+}
 
-  it("are read from the body of its file", async () => {
-    const { bodyFields, write } = await siteInfo();
-    expect(bodyFields.read(write(translated))).toEqual({
-      translations: translated.translations,
-    });
+describe("site-info's translatable texts", () => {
+  it("are its header's title, description, copyright and call to action, and Studio edits only its section blurbs in the body", async () => {
+    const harness = await brain();
+    expect(
+      harness.getEntityRegistry().getEntityTypeConfig("site-info").translatable,
+    ).toBe(true);
+    const { runtime } = await probeService(harness.getMockShell());
+    expect(
+      Object.keys(
+        runtime.entityShapes.bodyFields("site-info")?.schema.shape ?? {},
+      ),
+    ).toEqual(["sections"]);
   });
+});
 
-  it("are written into the body, the header and the other languages' texts as they were", async () => {
-    const { bodyFields, write } = await siteInfo();
-    const stored = write(translated);
-    const written = bodyFields.write(stored, {
+describe("the site in another language", () => {
+  it("takes its version's words over what the site says, its own title from the anchor included", async () => {
+    const harness = await brain();
+    await stored(harness, header);
+    await version(
+      harness,
+      "zh-TW",
+      "title: 第四\nctaHeading: 開始你的第四幕\nctaButtonLink: /zh-tw/work-with-us\n",
+    );
+    const metadata = await harness.sendMessage(siteMetadataContract.name, {});
+    expect(metadata).toMatchObject({
+      title: "Test Owner",
       translations: {
         "zh-TW": {
-          ...translated.translations["zh-TW"],
-          title: "第四工作室",
+          title: "第四",
+          copyright: "©2026 The Fourth",
+          cta: {
+            heading: "開始你的第四幕",
+            buttonText: "Let's talk",
+            buttonLink: "/zh-tw/work-with-us",
+          },
         },
       },
     });
-    expect(parseMarkdown(written).frontmatter).toEqual(
-      parseMarkdown(stored).frontmatter,
+  });
+
+  it("is built from an old translations block until it is moved, then from the version it moved to", async () => {
+    const harness = await brain();
+    await stored(
+      harness,
+      `${header}
+## Translations
+
+### zh-TW
+
+- **Title:** 第四
+- **CTA heading:** 開始你的第四幕
+- **CTA button text:** 聊聊
+- **CTA button link:** /zh-tw/work-with-us
+`,
     );
-    expect(bodyFields.read(written)).toEqual({
-      translations: {
-        "zh-TW": { ...translated.translations["zh-TW"], title: "第四工作室" },
-      },
+    const before = await harness.sendMessage(siteMetadataContract.name, {});
+    await harness.sendMessage(SYSTEM_CHANNELS.initialSyncCompleted, {});
+    const moved = await harness.getEntityService().getEntity({
+      entityType: "translation",
+      id: "site-info:site-info:zh-TW",
     });
-    // Only the one translated line changed.
-    const changed = written
-      .split("\n")
-      .filter((line) => !stored.split("\n").includes(line));
-    expect(changed).toEqual([expect.stringContaining("第四工作室")]);
+    expect(parseMarkdown(moved?.content ?? "").frontmatter).toEqual({
+      title: "第四",
+      ctaHeading: "開始你的第四幕",
+      ctaButtonText: "聊聊",
+      ctaButtonLink: "/zh-tw/work-with-us",
+    });
+    const record = await harness.getEntityService().getEntity({
+      entityType: "site-info",
+      id: "site-info",
+    });
+    if (!record) throw new Error("site-info was not kept");
+    expect(record.content).not.toContain("Translations");
+    expect(await harness.sendMessage(siteMetadataContract.name, {})).toEqual(
+      before,
+    );
   });
 });

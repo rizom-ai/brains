@@ -6,10 +6,11 @@ import { entityActionPolicyRuleSchema } from "@brains/templates";
 import { definedFields } from "@brains/utils/strip-undefined";
 import { z } from "@brains/utils/zod";
 
-/** Classification is a top-level declaration, so config never carries it. */
+/** Classification is a top-level declaration, so config never carries it;
+ * whether a type is translatable is read off its schema, never declared. */
 type DeclarableEntityTypeConfigKey = Exclude<
   keyof EntityTypeConfig,
-  "classification"
+  "classification" | "translatable"
 >;
 
 type SortFieldSchema = z.ZodObject<

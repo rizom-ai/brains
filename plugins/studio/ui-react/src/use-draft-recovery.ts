@@ -9,6 +9,7 @@ import {
 } from "./draft-store";
 import {
   editorDocumentKey,
+  versionChanged,
   type EditorWorkflowAction,
   type EditorWorkflowState,
 } from "./editor-workflow";
@@ -64,6 +65,9 @@ export function useDraftRecovery(input: {
       Object.entries(stored.draft).some(
         ([name, value]) =>
           JSON.stringify(value) !== JSON.stringify(editor.draft[name]),
+      ) ||
+      Object.entries(stored.versions ?? {}).some(([language, texts]) =>
+        versionChanged(texts, editor.versions?.[language]),
       ));
   const offer = stored && differs && decided !== key ? stored : null;
   const secretFields = input.fields
@@ -81,6 +85,7 @@ export function useDraftRecovery(input: {
         keepDraft(storage, key, {
           draft: editor.draft,
           body: editor.body,
+          ...(editor.versions && { versions: editor.versions }),
           ...(editor.mode.kind === "edit" && {
             baseContentHash: editor.mode.entity.contentHash,
           }),
@@ -91,7 +96,15 @@ export function useDraftRecovery(input: {
     }, delay);
     return (): void => clearTimeout(timer);
     // secretFields is derived from fields each render; its names are what count.
-  }, [key, storage, offer, hasUnsavedChanges, editor.draft, editor.body]);
+  }, [
+    key,
+    storage,
+    offer,
+    hasUnsavedChanges,
+    editor.draft,
+    editor.body,
+    editor.versions,
+  ]);
 
   return {
     offer: offer ? { savedAt: offer.savedAt } : null,
@@ -101,6 +114,7 @@ export function useDraftRecovery(input: {
         type: "draftRestored",
         draft: stored.draft,
         body: stored.body,
+        versions: stored.versions,
       });
       setDecided(key);
     },

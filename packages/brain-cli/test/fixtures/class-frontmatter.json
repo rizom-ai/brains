@@ -48,18 +48,21 @@
         "title": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 200
+          "maxLength": 200,
+          "translatable": true
         },
         "pageTitle": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 200
+          "maxLength": 200,
+          "translatable": true
         },
         "submitLabel": {
           "default": "Send",
           "type": "string",
           "minLength": 1,
-          "maxLength": 200
+          "maxLength": 200,
+          "translatable": true
         },
         "thanks": {
           "default": {
@@ -71,12 +74,14 @@
             "title": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 200
+              "maxLength": 200,
+              "translatable": true
             },
             "body": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 4000
+              "maxLength": 4000,
+              "translatable": true
             },
             "showResults": {
               "default": true,
@@ -93,15 +98,21 @@
           "items": {
             "type": "object",
             "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{0,63}$"
+              },
               "title": {
                 "type": "string",
                 "minLength": 1,
-                "maxLength": 200
+                "maxLength": 200,
+                "translatable": true
               },
               "intro": {
                 "type": "string",
                 "minLength": 1,
-                "maxLength": 4000
+                "maxLength": 4000,
+                "translatable": true
               },
               "fields": {
                 "minItems": 1,
@@ -123,7 +134,8 @@
                         "label": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 200
+                          "maxLength": 200,
+                          "translatable": true
                         },
                         "required": {
                           "default": false,
@@ -157,7 +169,8 @@
                         "label": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 200
+                          "maxLength": 200,
+                          "translatable": true
                         },
                         "required": {
                           "default": false,
@@ -191,7 +204,8 @@
                         "label": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 200
+                          "maxLength": 200,
+                          "translatable": true
                         },
                         "required": {
                           "default": false,
@@ -225,7 +239,8 @@
                         "label": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 200
+                          "maxLength": 200,
+                          "translatable": true
                         },
                         "required": {
                           "default": false,
@@ -245,7 +260,8 @@
                               "label": {
                                 "type": "string",
                                 "minLength": 1,
-                                "maxLength": 200
+                                "maxLength": 200,
+                                "translatable": true
                               },
                               "scores": {
                                 "minItems": 1,
@@ -276,7 +292,8 @@
                             },
                             "required": ["value", "label"],
                             "additionalProperties": false
-                          }
+                          },
+                          "translationKey": "value"
                         }
                       },
                       "required": ["kind", "id", "label", "options"],
@@ -296,7 +313,8 @@
                         "label": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 200
+                          "maxLength": 200,
+                          "translatable": true
                         },
                         "required": {
                           "default": false,
@@ -316,7 +334,8 @@
                               "label": {
                                 "type": "string",
                                 "minLength": 1,
-                                "maxLength": 200
+                                "maxLength": 200,
+                                "translatable": true
                               },
                               "scores": {
                                 "minItems": 1,
@@ -347,7 +366,8 @@
                             },
                             "required": ["value", "label"],
                             "additionalProperties": false
-                          }
+                          },
+                          "translationKey": "value"
                         },
                         "max": {
                           "type": "integer",
@@ -359,12 +379,14 @@
                       "additionalProperties": false
                     }
                   ]
-                }
+                },
+                "translationKey": "id"
               }
             },
             "required": ["fields"],
             "additionalProperties": false
-          }
+          },
+          "translationKey": "id"
         },
         "notify": {
           "default": {
@@ -401,7 +423,8 @@
                   "title": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 200
+                    "maxLength": 200,
+                    "translatable": true
                   },
                   "tieBreaker": {
                     "type": "string",
@@ -435,22 +458,26 @@
                         "title": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 200
+                          "maxLength": 200,
+                          "translatable": true
                         },
                         "body": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 4000
+                          "maxLength": 4000,
+                          "translatable": true
                         }
                       },
                       "required": ["id", "title"],
                       "additionalProperties": false
-                    }
+                    },
+                    "translationKey": "id"
                   }
                 },
                 "required": ["id", "title", "outcomes"],
                 "additionalProperties": false
-              }
+              },
+              "translationKey": "id"
             },
             "tables": {
               "maxItems": 10,
@@ -508,7 +535,8 @@
                       "title": {
                         "type": "string",
                         "minLength": 1,
-                        "maxLength": 200
+                        "maxLength": 200,
+                        "translatable": true
                       },
                       "compare": {
                         "type": "string",
@@ -531,7 +559,8 @@
                             "title": {
                               "type": "string",
                               "minLength": 1,
-                              "maxLength": 200
+                              "maxLength": 200,
+                              "translatable": true
                             },
                             "min": {
                               "type": "number"
@@ -539,7 +568,8 @@
                           },
                           "required": ["id", "title", "min"],
                           "additionalProperties": false
-                        }
+                        },
+                        "translationKey": "id"
                       },
                       "unclear": {
                         "type": "object",
@@ -551,7 +581,8 @@
                           "title": {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 200
+                            "maxLength": 200,
+                            "translatable": true
                           }
                         },
                         "required": ["id", "title"],
@@ -575,7 +606,8 @@
                       "title": {
                         "type": "string",
                         "minLength": 1,
-                        "maxLength": 200
+                        "maxLength": 200,
+                        "translatable": true
                       },
                       "rows": {
                         "type": "string",
@@ -602,7 +634,8 @@
                             "title": {
                               "type": "string",
                               "minLength": 1,
-                              "maxLength": 200
+                              "maxLength": 200,
+                              "translatable": true
                             },
                             "min": {
                               "type": "number"
@@ -610,7 +643,8 @@
                           },
                           "required": ["id", "title", "min"],
                           "additionalProperties": false
-                        }
+                        },
+                        "translationKey": "id"
                       },
                       "lines": {
                         "type": "object",
@@ -627,7 +661,8 @@
                           "additionalProperties": {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 4000
+                            "maxLength": 4000,
+                            "translatable": true
                           }
                         }
                       }
@@ -656,7 +691,8 @@
                       "title": {
                         "type": "string",
                         "minLength": 1,
-                        "maxLength": 200
+                        "maxLength": 200,
+                        "translatable": true
                       },
                       "of": {
                         "minItems": 1,
@@ -681,12 +717,14 @@
                             "title": {
                               "type": "string",
                               "minLength": 1,
-                              "maxLength": 200
+                              "maxLength": 200,
+                              "translatable": true
                             }
                           },
                           "required": ["id", "title"],
                           "additionalProperties": false
-                        }
+                        },
+                        "translationKey": "id"
                       },
                       "values": {
                         "type": "object",
@@ -710,7 +748,8 @@
                     "additionalProperties": false
                   }
                 ]
-              }
+              },
+              "translationKey": "id"
             }
           },
           "required": ["dimensions"],
@@ -730,6 +769,7 @@
           "additionalProperties": false
         },
         "translations": {
+          "studioWidget": "hidden",
           "type": "object",
           "propertyNames": {
             "type": "string",
@@ -924,25 +964,11 @@
               }
             },
             "additionalProperties": false
-          },
-          "studioTranslations": {
-            "title": "title",
-            "pageTitle": "pageTitle",
-            "intro": "intro",
-            "submitLabel": "submitLabel",
-            "thanks.title": "thanks.title",
-            "thanks.body": "thanks.body",
-            "steps[].title": "steps.$1.title",
-            "steps[].intro": "steps.$1.intro",
-            "steps[*].fields[id].label": "fields.$1.label",
-            "steps[*].fields[id].options[value].label": "fields.$1.options.$2",
-            "scoring.dimensions[id].title": "dimensions.$1.title",
-            "scoring.dimensions[id].outcomes[id].title": "dimensions.$1.outcomes.$2.title",
-            "scoring.dimensions[id].outcomes[id].body": "dimensions.$1.outcomes.$2.body"
           }
         },
         "intro": {
           "studioWidget": "text",
+          "translatable": true,
           "type": "string"
         }
       },
@@ -1519,14 +1545,17 @@
         },
         "title": {
           "description": "Optional site title override",
+          "translatable": true,
           "type": "string"
         },
         "description": {
           "description": "Optional site description override",
+          "translatable": true,
           "type": "string"
         },
         "copyright": {
           "description": "Copyright notice text",
+          "translatable": true,
           "type": "string"
         },
         "logo": {
@@ -1540,15 +1569,18 @@
         },
         "ctaHeading": {
           "description": "Main CTA heading text",
-          "type": "string"
+          "type": "string",
+          "translatable": true
         },
         "ctaButtonText": {
           "description": "Call-to-action button text",
-          "type": "string"
+          "type": "string",
+          "translatable": true
         },
         "ctaButtonLink": {
           "description": "URL or anchor for the CTA button",
-          "type": "string"
+          "type": "string",
+          "translatable": true
         }
       }
     },
@@ -2727,6 +2759,10 @@
         }
       },
       "required": ["question", "asked", "status", "language"]
+    },
+    "translation": {
+      "type": "object",
+      "properties": {}
     }
   },
   "obsidian": {

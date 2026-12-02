@@ -87,6 +87,7 @@ describe("canonical professional posture", () => {
       "site-content",
       "site-builder",
       "form",
+      "translation",
       "analytics",
     ]);
     expect(publishingBundle.members).toEqual([

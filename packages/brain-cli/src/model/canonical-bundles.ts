@@ -105,7 +105,14 @@ export const chatBundle: CapabilityBundleDefinition = defineBundle({
 
 export const siteBundle: CapabilityBundleDefinition = defineBundle({
   id: SITE_BUNDLE_ID,
-  members: ["site-info", "site-content", "site-builder", "form", "analytics"],
+  members: [
+    "site-info",
+    "site-content",
+    "site-builder",
+    "form",
+    "translation",
+    "analytics",
+  ],
   config: [
     {
       member: "dashboard",

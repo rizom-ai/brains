@@ -37,6 +37,7 @@ import studioPackage from "@brains/studio";
 import contentPipelinePackage from "@brains/content-pipeline";
 import contactPackage, { CONTACT_DEPENDENCIES } from "@brains/contact";
 import formPackage from "@brains/form";
+import translationPackage from "@brains/translation";
 import quizPackage, { QUIZ_DEPENDENCIES } from "@brains/quiz";
 import conversationMemoryPackage from "@brains/conversation-memory";
 import faqPackage from "@brains/faq";
@@ -443,6 +444,12 @@ export const canonicalBrain: BrainDefinition = defineBrain({
     packageCapability("form", "@brains/form", formPackage, {
       pluginId: "form",
     }),
+    packageCapability(
+      "translation",
+      "@brains/translation",
+      translationPackage,
+      { pluginId: "translation" },
+    ),
     packageCapability("analytics", "@brains/analytics", analyticsPackage, {
       // Under the id its class had; its traffic-snapshot type installs as
       // itself.

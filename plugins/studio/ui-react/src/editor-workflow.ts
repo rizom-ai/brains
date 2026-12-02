@@ -1,7 +1,8 @@
 import { slugify, truncateSlug } from "@brains/utils/string-utils";
 import type { EntityIdPath } from "@brains/sdk/internal/entity-runtime";
 import type { EntityDetail, FieldDescriptor, ValidationIssue } from "./api";
-import type { EditorDocument } from "./editor-document";
+import { savedVersions, type EditorDocument } from "./editor-document";
+import type { VersionError } from "./translation-mode";
 
 export type SaveState =
   | { kind: "idle" }
@@ -10,7 +11,13 @@ export type SaveState =
   | { kind: "saved"; noop?: boolean }
   /** conflictId: the conflict that holds the refused save, when one does. */
   | { kind: "conflict"; message: string; conflictId?: string }
-  | { kind: "error"; message: string; issues?: ValidationIssue[] };
+  | {
+      kind: "error";
+      message: string;
+      issues?: ValidationIssue[];
+      /** The language versions the save could not write, and why. */
+      versions?: VersionError[];
+    };
 
 export type EditorMode =
   | { kind: "browse" }
@@ -52,6 +59,9 @@ export interface EditorWorkflowState {
   body: string;
   save: SaveState;
   deleteOpen: boolean;
+  /** The entry's language versions by language, as edited; absent for a
+   * type with nothing to translate and for an entry not yet saved. */
+  versions?: Record<string, Record<string, unknown>>;
   /** Local compound-field drafts may not have a lossless serializable value yet. */
   compoundFields?: Record<
     string,
@@ -76,8 +86,15 @@ export type EditorWorkflowAction =
   | { type: "fieldChanged"; descriptor: FieldDescriptor; raw: unknown }
   | { type: "fieldAssistApplied"; field: string; suggestion: string | string[] }
   | { type: "bodyChanged"; body: string }
+  /** One language's version, as edited. */
+  | { type: "versionChanged"; language: string; texts: Record<string, unknown> }
   /** Unsaved edits kept in this browser, brought back over the open entry. */
-  | { type: "draftRestored"; draft: Record<string, unknown>; body: string }
+  | {
+      type: "draftRestored";
+      draft: Record<string, unknown>;
+      body: string;
+      versions?: Record<string, Record<string, unknown>> | undefined;
+    }
   | {
       type: "compoundFieldStateChanged";
       field: string;
@@ -131,6 +148,40 @@ export function hasInvalidEditorFields(state: EditorWorkflowState): boolean {
   );
 }
 
+/** A value with its keys in one order, so equal texts compare equal. */
+function canonical(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (typeof value !== "object" || value === null) return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([key, item]) => [key, canonical(item)]),
+  );
+}
+
+/** Whether a language's version holds other texts than it was opened with;
+ * a version with no text is one never written. */
+export function versionChanged(
+  edited: Record<string, unknown> | undefined,
+  saved: Record<string, unknown> | undefined,
+): boolean {
+  return (
+    JSON.stringify(canonical(edited ?? {})) !==
+    JSON.stringify(canonical(saved ?? {}))
+  );
+}
+
+/** The languages whose versions changed since the entry was opened. */
+export function changedVersions(state: EditorWorkflowState): string[] {
+  if (state.mode.kind !== "edit" || !state.versions) return [];
+  const saved = savedVersions(state.mode.entity) ?? {};
+  return [
+    ...new Set([...Object.keys(state.versions), ...Object.keys(saved)]),
+  ].filter((language) =>
+    versionChanged(state.versions?.[language], saved[language]),
+  );
+}
+
 /** Whether leaving the current route would discard an editor draft. */
 export function hasUnsavedEditorChanges(state: EditorWorkflowState): boolean {
   if (state.mode.kind === "browse") return false;
@@ -149,10 +200,17 @@ export function hasUnsavedEditorChanges(state: EditorWorkflowState): boolean {
       JSON.stringify(state.draft) !== initial.draft
     );
   }
+  return entryChanged(state) || changedVersions(state).length > 0;
+}
+
+/** Whether an open entry's own fields or body changed, its language
+ * versions aside. */
+export function entryChanged(state: EditorWorkflowState): boolean {
   return (
-    state.body !== state.mode.entity.body ||
-    JSON.stringify(state.draft) !==
-      JSON.stringify(state.mode.entity.frontmatter)
+    state.mode.kind === "edit" &&
+    (state.body !== state.mode.entity.body ||
+      JSON.stringify(state.draft) !==
+        JSON.stringify(state.mode.entity.frontmatter))
   );
 }
 
@@ -170,6 +228,9 @@ export function editorWorkflowReducer(
         body: action.document.body,
         save: action.save ?? { kind: "idle" },
         deleteOpen: false,
+        ...(action.document.versions && {
+          versions: action.document.versions,
+        }),
       };
     case "creationStarted":
       if (state.mode.kind !== "browse") return state;
@@ -239,6 +300,13 @@ export function editorWorkflowReducer(
       return state.mode.kind === "browse"
         ? state
         : { ...state, body: action.body };
+    case "versionChanged":
+      return state.versions
+        ? {
+            ...state,
+            versions: { ...state.versions, [action.language]: action.texts },
+          }
+        : state;
     case "draftRestored":
       // Fields kept out of the browser, such as credentials, stay as opened.
       return state.mode.kind === "browse"
@@ -247,6 +315,10 @@ export function editorWorkflowReducer(
             ...state,
             draft: { ...state.draft, ...action.draft },
             body: action.body,
+            ...(state.versions &&
+              action.versions && {
+                versions: { ...state.versions, ...action.versions },
+              }),
             save: { kind: "idle" },
           };
     case "compoundFieldStateChanged":

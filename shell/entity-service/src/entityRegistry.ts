@@ -1,4 +1,5 @@
 import { nestedHeaderKeys } from "./flat-header";
+import { hasTranslatableFields } from "@brains/utils/translatable";
 import {
   GroupingProjectionState,
   type GroupingProjectionTarget,
@@ -56,6 +57,8 @@ export class EntityRegistry implements IEntityRegistry {
   private uploadSaveHandlers: UploadSaveHandlerRegistration[] = [];
   private persistValidators = new Map<string, PersistValidator>();
   private frontmatterExtensions = new Map<string, FrontmatterSchema[]>();
+  /** Whether each type's effective schema marks a translatable field. */
+  private translatableTypes = new Map<string, boolean>();
   /** Replaced with the grouping set; never owned by extendFrontmatterSchema. */
   private groupingExtensions = new Map<string, FrontmatterSchema[]>();
   private logger: Logger;
@@ -142,6 +145,7 @@ export class EntityRegistry implements IEntityRegistry {
     this.entitySchemas.set(type, schema);
     this.entityAdapters.set(type, adapter);
     this.entityConfigs.set(type, { ...config, classification });
+    this.translatableTypes.delete(type);
 
     this.logger.debug(`Registered entity type: ${type}`);
   }
@@ -159,6 +163,7 @@ export class EntityRegistry implements IEntityRegistry {
     this.generationEnqueuers.delete(type);
     this.persistValidators.delete(type);
     this.frontmatterExtensions.delete(type);
+    this.translatableTypes.delete(type);
     this.groupingExtensions.delete(type);
     this.uploadSaveHandlers = this.uploadSaveHandlers.filter(
       (registration) => registration.entityType !== type,
@@ -316,7 +321,21 @@ export class EntityRegistry implements IEntityRegistry {
    * Get configuration for a specific entity type
    */
   getEntityTypeConfig(type: string): EntityTypeConfig {
-    return { ...this.entityConfigs.get(type) };
+    const config = this.entityConfigs.get(type);
+    if (!config) return {};
+    return this.isTranslatable(type)
+      ? { ...config, translatable: true }
+      : { ...config };
+  }
+
+  private isTranslatable(type: string): boolean {
+    const known = this.translatableTypes.get(type);
+    if (known !== undefined) return known;
+    const translatable = hasTranslatableFields(
+      this.getEffectiveFrontmatterSchema(type),
+    );
+    this.translatableTypes.set(type, translatable);
+    return translatable;
   }
 
   /**
@@ -432,6 +451,7 @@ export class EntityRegistry implements IEntityRegistry {
     const existing = this.frontmatterExtensions.get(type) ?? [];
     existing.push(extension);
     this.frontmatterExtensions.set(type, existing);
+    this.translatableTypes.delete(type);
 
     this.logger.debug(`Extended frontmatter schema for entity type: ${type}`);
   }

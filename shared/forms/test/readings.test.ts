@@ -347,24 +347,31 @@ describe("a method that does not hold together", () => {
 });
 
 describe("a method's readings in another language", () => {
+  // Legacy: the old translations block, still read until it is migrated.
   const translated = (readings: Record<string, unknown>): unknown => ({
     ...method([{ brand: { care: 1 } }]),
     translations: { "zh-TW": { readings } },
   });
 
-  it("take the translation's titles and lines, and keep what it leaves out", () => {
-    const form = formDefinitionSchema.parse(
-      translated({
-        alignment: {
-          title: "一致度",
-          bands: { split: "分裂" },
-          unclear: "未被讀懂",
-        },
-        pairing: { lines: { care: { play: "一起玩。" } } },
-        capabilities: { axes: { trust: "信任感" } },
-      }),
-    );
-    const scoring = localizeForm(form, "zh-TW").scoring;
+  it("take the version's titles and lines, and keep what it leaves out", () => {
+    const form = formDefinitionSchema.parse(method([{ brand: { care: 1 } }]));
+    const scoring = localizeForm(form, "zh-TW", {
+      scoring: {
+        readings: [
+          {
+            id: "alignment",
+            title: "一致度",
+            bands: [{ id: "split", title: "分裂" }],
+            unclear: { title: "未被讀懂" },
+          },
+          {
+            id: "pairing",
+            lines: { care: { seeking: "先給他們看地圖。", play: "一起玩。" } },
+          },
+          { id: "capabilities", axes: [{ id: "trust", title: "信任感" }] },
+        ],
+      },
+    }).scoring;
     expect(scoring?.tables).toEqual(form.scoring?.tables);
     const [alignment, , pairing, capabilities] = scoring?.readings ?? [];
     expect(alignment).toMatchObject({
@@ -378,7 +385,8 @@ describe("a method's readings in another language", () => {
     });
     expect(pairing).toMatchObject({
       lines: {
-        care: { seeking: "Show them the map first.", play: "一起玩。" },
+        // A line for a pair the original has none for is not one to translate.
+        care: { seeking: "先給他們看地圖。" },
       },
     });
     expect(capabilities).toMatchObject({
@@ -389,7 +397,7 @@ describe("a method's readings in another language", () => {
     });
   });
 
-  it("are refused when they name what the form's readings do not have", () => {
+  it("are refused in the old block when they name what the form's readings do not have", () => {
     const messages = (readings: Record<string, unknown>): string[] => {
       const parsed = formDefinitionSchema.safeParse(translated(readings));
       return parsed.success ? [] : parsed.error.issues.map((i) => i.message);

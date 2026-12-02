@@ -30,7 +30,7 @@ import {
   entityTypeLabels,
   isRawEntityType,
   studioTypeHierarchy,
-  readStudioTranslations,
+  TRANSLATION_TYPE,
   zodFieldToStudioWidget,
   type StudioEntityDisplayMap,
 } from "./config";
@@ -60,6 +60,7 @@ import {
   handlePreviewDestination,
   handleUpdateEntity,
 } from "./editor-entities";
+import { handleSaveVersion } from "./editor-translations";
 import { handleResolveConflict } from "./editor-conflicts";
 import { handleUpload } from "./editor-upload";
 import {
@@ -706,6 +707,24 @@ export function createEditorRoutes(
       },
     },
     {
+      // A language version of an entry, written beside it.
+      path: apiPath("translations"),
+      method: "PUT",
+      public: true,
+      handler: async (request): Promise<Response> => {
+        const access = await requireTrustedAccess(request);
+        if (access instanceof Response) return access;
+        const requestDenied = requireSameOriginJson(request);
+        if (requestDenied) return requestDenied;
+        return handleSaveVersion(
+          getContext(),
+          request,
+          access,
+          options.recordAuditEvent,
+        );
+      },
+    },
+    {
       // An editor settles a save of their own that lost to a newer version.
       path: apiPath("conflicts"),
       method: "POST",
@@ -880,6 +899,8 @@ async function handleListTypes(
       }),
     );
     for (const entityType of registered) {
+      // Language versions are reached from the entry they translate.
+      if (entityType === TRANSLATION_TYPE) continue;
       const schema = context.entities.getEffectiveFrontmatterSchema(entityType);
       if (!schema) continue;
       const count = counts.get(entityType) ?? 0;
@@ -1082,14 +1103,11 @@ async function handleGetSchema(
   }
 
   const raw = isRawEntityType(entityType, context.entities);
-  // A type that translates its texts says where each translation is kept;
-  // Studio edits them in place, language by language.
   // Fields the type keeps in its body are edited after its header's.
   const bodyShape = raw
     ? {}
     : (context.shapes.bodyFields(entityType)?.schema.shape ?? {});
   const presented = { ...bodyShape, ...schema.shape };
-  const translations = raw ? undefined : readStudioTranslations(presented);
   // Raw types edit the whole document as body; their domain frontmatter
   // bookkeeping must not surface. Visibility is system-owned and applies to
   // every entity type independently of its markdown representation.
@@ -1188,7 +1206,6 @@ async function handleGetSchema(
     isSingleton: context.shapes.isSingleton(entityType),
     hasBody: raw || context.shapes.hasBody(entityType),
     fields,
-    ...(translations && { translations }),
   });
 }
 

@@ -104,6 +104,8 @@ interface Harness {
   requestId: { current: number };
   saveGate: Deferred;
   saveError: Error | null;
+  /** What a save answers beyond the entry's own write. */
+  saveResult: Partial<SaveEntityResult>;
   actions: () => EditorActions;
 }
 
@@ -124,6 +126,7 @@ async function renderActions(
     requestId: { current: 1 },
     saveGate: deferred(),
     saveError: null,
+    saveResult: {},
     actions: (): EditorActions => {
       throw new Error("hook did not render");
     },
@@ -157,6 +160,7 @@ async function renderActions(
         return {
           entityId: saveInput.kind === "update" ? saveInput.id : "created",
           jobId: "job-1",
+          ...harness.saveResult,
         };
       },
     });
@@ -449,5 +453,64 @@ describe("useEditorActions", () => {
       suggestion: "A short summary.",
     });
     expect(harness.assistStates.at(-1)).toEqual({ kind: "idle" });
+  });
+});
+
+describe("saving an entry's language versions", () => {
+  const translated: EntityDetail = {
+    ...openNote,
+    versions: [
+      { language: "zh-TW", texts: { title: "一" }, contentHash: "zh-1" },
+    ],
+  };
+  const edited: EditorWorkflowState = {
+    ...editing(translated),
+    versions: { "zh-TW": { title: "壹" }, fr: { title: "Un" }, de: {} },
+  };
+
+  it("sends the versions that changed with the entry's save", async () => {
+    const harness = await renderActions({ editor: edited });
+    await act(async () => harness.actions().save());
+    await settle();
+    expect(harness.saves[0]).toMatchObject({
+      kind: "update",
+      entryUnchanged: true,
+      versions: [
+        {
+          language: "zh-TW",
+          texts: { title: "壹" },
+          baseContentHash: "zh-1",
+        },
+        { language: "fr", texts: { title: "Un" } },
+      ],
+    });
+    expect(harness.opened).toEqual([["n1", { kind: "saved", noop: false }]]);
+  });
+
+  it("keeps every edit open when a version is refused, naming its language", async () => {
+    const harness = await renderActions({ editor: edited });
+    harness.saveResult = {
+      skipped: true,
+      versionErrors: [{ language: "fr", message: "title: Too long" }],
+    };
+    await act(async () => harness.actions().save());
+    await settle();
+    expect(harness.dispatches.at(-1)).toEqual({
+      type: "saveFailed",
+      save: {
+        kind: "error",
+        message: "Some translations were not saved.",
+        versions: [{ language: "fr", message: "title: Too long" }],
+      },
+    });
+    expect(harness.opened).toEqual([]);
+  });
+
+  it("counts a save that wrote only a version as a save that changed something", async () => {
+    const harness = await renderActions({ editor: edited });
+    harness.saveResult = { skipped: true, versionsWritten: 2 };
+    await act(async () => harness.actions().save());
+    await settle();
+    expect(harness.opened).toEqual([["n1", { kind: "saved", noop: false }]]);
   });
 });

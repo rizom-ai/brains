@@ -11,6 +11,7 @@ import {
   instantiatePluginPackageDefinition,
 } from "@brains/plugins";
 import { parseFormMarkdown } from "@brains/forms";
+import translationPackage from "@brains/translation";
 import { createQuizPluginPair, type QuizService } from "./quiz-plugins";
 
 export const origin = "https://brain.test";
@@ -22,7 +23,8 @@ title: Brand test
 thanks:
   title: Your result
 steps:
-  - title: Identity
+  - id: identity
+    title: Identity
     fields:
       - kind: choice
         id: q1
@@ -40,7 +42,8 @@ steps:
             scores:
               - dimension: identity
                 outcome: play
-  - title: You
+  - id: you
+    title: You
     fields:
       - kind: email
         id: email
@@ -55,7 +58,38 @@ scoring:
           body: You look for what is next.
         - id: play
           title: Play
-translations:
+---
+Two questions about your brand.
+`;
+
+/** The brand test in Traditional Chinese: its language version, the file
+ * `form/brand-test.zh-TW.yaml` next to it. */
+export const brandTestZhTW = `title: 品牌測驗
+thanks:
+  title: 你的結果
+steps:
+  - id: identity
+    fields:
+      - id: q1
+        label: 你是誰？
+        options:
+          - value: a
+            label: 探索
+          - value: b
+            label: 玩耍
+scoring:
+  dimensions:
+    - id: identity
+      title: 認同
+      outcomes:
+        - id: seeking
+          title: 探索
+`;
+
+// Legacy: the brand test as it was written with its translations block, read until migrated.
+export const brandTestWithBlock: string = brandTest.replace(
+  "\n---\nTwo questions",
+  `\ntranslations:
   zh-TW:
     title: 品牌測驗
     thanks:
@@ -71,10 +105,8 @@ translations:
         title: 認同
         outcomes:
           seeking:
-            title: 探索
----
-Two questions about your brand.
-`;
+            title: 探索\n---\nTwo questions`,
+);
 
 export type Harness = ReturnType<typeof createPluginHarness>;
 
@@ -88,6 +120,7 @@ type NotificationsPackage = Parameters<
 export async function quizBrain(
   notificationsPackage: NotificationsPackage,
   content: string = brandTest,
+  versions: Record<string, string> = { "zh-TW": brandTestZhTW },
 ): Promise<{
   h: Harness;
   plugin: QuizService;
@@ -129,6 +162,14 @@ export async function quizBrain(
       baseEntitySchema.partial().passthrough(),
       createTestEntityAdapter("form"),
     );
+  // Language versions, as every site installs them.
+  for (const type of instantiatePluginPackageDefinition(
+    translationPackage,
+    {},
+    { name: "@brains/translation", version: "0.0.0-test" },
+    { pluginId: "translation" },
+  ))
+    await type.register(shell);
   const sent: ChannelDeliveryInput[] = [];
   const refused = new Set<string>();
   const channels = shell.getChannelRegistry();
@@ -169,6 +210,16 @@ export async function quizBrain(
       metadata: { title, target, path },
     },
   });
+  for (const [language, version] of Object.entries(versions))
+    await h.getEntityService().createEntity({
+      entity: {
+        id: `form:brand-test:${language}`,
+        entityType: "translation",
+        visibility: "public",
+        content: `---\n${version}---\n`,
+        metadata: {},
+      },
+    });
   await plugin.ready();
   return {
     h,

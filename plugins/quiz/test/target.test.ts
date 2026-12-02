@@ -45,15 +45,31 @@ const quiz = formDefinitionSchema.parse({
       },
     ],
   },
-  translations: {
-    "zh-TW": {
-      fields: { q1: { label: "你是誰？", options: { a: "探索" } } },
-      dimensions: {
-        identity: { title: "認同", outcomes: { seeking: { title: "探索" } } },
-      },
-    },
-  },
 });
+/** The quiz's version in zh-TW: its first question and outcome translated. */
+const zhTW = {
+  steps: [
+    {
+      id: "step-1",
+      fields: [
+        {
+          id: "q1",
+          label: "你是誰？",
+          options: [{ value: "a", label: "探索" }],
+        },
+      ],
+    },
+  ],
+  scoring: {
+    dimensions: [
+      {
+        id: "identity",
+        title: "認同",
+        outcomes: [{ id: "seeking", title: "探索" }],
+      },
+    ],
+  },
+};
 const receivedAt = Date.parse("2026-11-07T10:00:00.000Z");
 function entity(record: {
   content: string;
@@ -74,7 +90,7 @@ function entity(record: {
 describe("a quiz result", () => {
   it("keeps each answer as the taker saw it and each result as shown", () => {
     const record = quizResultTarget.record({
-      form: localizeForm(quiz, "zh-TW"),
+      form: localizeForm(quiz, "zh-TW", zhTW),
       answers: {
         q1: "a",
         q2: ["a", "b"],
@@ -202,27 +218,34 @@ describe("a quiz result", () => {
           },
         ],
       },
-      translations: {
-        "zh-TW": {
-          dimensions: {
-            identity: {
-              title: "認同",
-              outcomes: { seeking: { title: "探索" }, play: { title: "玩樂" } },
-            },
-          },
-          readings: {
-            pairing: {
-              title: "配對",
-              bands: { best: "最合拍" },
-              lines: { seeking: { seeking: "一起探索。" } },
-            },
-            capabilities: { axes: { attention: "注意力" } },
-          },
-        },
-      },
     });
     const record = quizResultTarget.record({
-      form: localizeForm(method, "zh-TW"),
+      form: localizeForm(method, "zh-TW", {
+        scoring: {
+          dimensions: [
+            {
+              id: "identity",
+              title: "認同",
+              outcomes: [
+                { id: "seeking", title: "探索" },
+                { id: "play", title: "玩樂" },
+              ],
+            },
+          ],
+          readings: [
+            {
+              id: "pairing",
+              title: "配對",
+              bands: [{ id: "best", title: "最合拍" }],
+              lines: { seeking: { seeking: "一起探索。" } },
+            },
+            {
+              id: "capabilities",
+              axes: [{ id: "attention", title: "注意力" }],
+            },
+          ],
+        },
+      }),
       answers: { q1: "a", q2: ["a", "b"], story: "", name: "", email: "" },
       receivedAt,
       notify: false,

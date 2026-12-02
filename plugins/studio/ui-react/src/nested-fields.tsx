@@ -7,6 +7,7 @@ import type { FieldDescriptor } from "./api";
 import { applyFieldChange } from "./editor-workflow";
 import { fieldStyles as f } from "./studio-fields.styles";
 import { AtPath, useTranslating } from "./translation-mode";
+import { itemSegment, uniqueItemKey } from "../../src/translation-texts";
 
 /** How a nested field is drawn: as the field component draws any field. */
 export type RenderField = (
@@ -259,6 +260,13 @@ export function GroupListField(props: {
       else next.add(index);
       return next;
     });
+  // A list whose items a language version matches by key gives a new item
+  // a key of its own, until the owner names it.
+  const key = props.descriptor.translationKey;
+  const keyed = (item: Record<string, unknown>): Record<string, unknown> =>
+    key === undefined || (typeof item[key] === "string" && item[key] !== "")
+      ? item
+      : { ...item, [key]: uniqueItemKey(props.noun, items, key) };
   return (
     <div {...stylex.props(f.field)} data-studio-field="group-list">
       {props.label !== false && (
@@ -314,7 +322,7 @@ export function GroupListField(props: {
               )}
             </div>
             {expanded && (
-              <AtPath segment={index}>
+              <AtPath segment={itemSegment(props.descriptor, item)}>
                 {props.renderItemFields(item, (next) => replace(index, next))}
               </AtPath>
             )}
@@ -330,7 +338,7 @@ export function GroupListField(props: {
             setOpen((current) => new Set([...current, items.length]));
             props.onChange([
               ...items,
-              props.createItem ? props.createItem() : newItem(fields),
+              keyed(props.createItem ? props.createItem() : newItem(fields)),
             ]);
           }}
         >
@@ -640,6 +648,7 @@ export function GridField(props: {
   renderValue: ReturnType<typeof mapValueRenderer>;
   label?: boolean | undefined;
 }): ReactElement {
+  const translating = useTranslating();
   const current = isRecord(props.value) ? props.value : {};
   const cell = props.descriptor.field;
   const { rows: fixedRows, columns: fixedColumns } = props.descriptor;
@@ -764,6 +773,28 @@ export function GridField(props: {
       </button>
     );
   };
+  // A translation is written cell by cell, each under its row and column;
+  // the table's shape is the original's.
+  if (translating)
+    return (
+      <div {...stylex.props(f.field)} data-studio-field="grid">
+        {props.label !== false && (
+          <span {...stylex.props(f.label)}>{props.descriptor.label}</span>
+        )}
+        {cell &&
+          Object.keys(current).flatMap((row) =>
+            Object.entries(cellsOf(row)).map(([column, value]) => (
+              <AtPath key={`${row}\u0000${column}`} segment={row}>
+                <AtPath segment={column}>
+                  {props.renderValue(cell, `${row} · ${column}`, value, (raw) =>
+                    set(row, column, raw),
+                  )}
+                </AtPath>
+              </AtPath>
+            )),
+          )}
+      </div>
+    );
   const removeButton = (
     what: string,
     key: string,

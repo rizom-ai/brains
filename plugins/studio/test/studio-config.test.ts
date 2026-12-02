@@ -426,3 +426,67 @@ describe("row columns", () => {
     ).not.toHaveProperty("column");
   });
 });
+
+describe("translatable texts", () => {
+  const text = z.string().meta({ translatable: true });
+  const option = z.object({ value: z.string(), label: text });
+  const question = z.discriminatedUnion("kind", [
+    z.object({
+      kind: z.literal("choice"),
+      id: z.string(),
+      label: text,
+      options: z.array(option).meta({ translationKey: "value" }),
+    }),
+    z.object({ kind: z.literal("text"), id: z.string(), label: text }),
+  ]);
+
+  it("marks a text the schema marks, through its wrappers and widgets", () => {
+    expect(zodFieldToStudioWidget("title", text.optional())).toMatchObject({
+      widget: "string",
+      translatable: true,
+    });
+    expect(zodFieldToStudioWidget("description", text)).toMatchObject({
+      widget: "text",
+      translatable: true,
+    });
+    expect(
+      zodFieldToStudioWidget("body", text.meta({ studioWidget: "text" })),
+    ).toMatchObject({ widget: "text", translatable: true });
+    expect(zodFieldToStudioWidget("path", z.string())).not.toHaveProperty(
+      "translatable",
+    );
+  });
+
+  it("names the key a list's items are matched by, through items of several kinds", () => {
+    const fields = zodFieldToStudioWidget(
+      "fields",
+      z.array(question).meta({ translationKey: "id" }).optional(),
+    );
+    expect(fields).toMatchObject({ widget: "list", translationKey: "id" });
+    const choice = fields.field?.variants?.find(
+      (variant) => variant.value === "choice",
+    );
+    expect(
+      choice?.fields.find((field) => field.name === "options"),
+    ).toMatchObject({
+      widget: "list",
+      translationKey: "value",
+      fields: [
+        { name: "value", widget: "string" },
+        { name: "label", widget: "string", translatable: true },
+      ],
+    });
+  });
+
+  it("marks the texts of maps and grids", () => {
+    expect(
+      zodFieldToStudioWidget("bands", z.record(z.string(), text)),
+    ).toMatchObject({ widget: "map", field: { translatable: true } });
+    expect(
+      zodFieldToStudioWidget(
+        "lines",
+        z.record(z.string(), z.record(z.string(), text)),
+      ),
+    ).toMatchObject({ widget: "grid", field: { translatable: true } });
+  });
+});

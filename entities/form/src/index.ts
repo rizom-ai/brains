@@ -121,7 +121,10 @@ const formMarkdown = storedFormCodec<typeof formMetadataSchema>({
   header: z.strictObject({
     ...formFrontmatterSchema.shape,
     // Prose, edited as long text.
-    intro: z.string().optional().meta({ studioWidget: "text" }),
+    intro: z
+      .string()
+      .optional()
+      .meta({ studioWidget: "text", translatable: true }),
   }),
   oldHeader: formFrontmatterSchema,
   // An introduction moved to the header sits beside the thanks text.

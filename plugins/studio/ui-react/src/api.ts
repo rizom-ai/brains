@@ -129,10 +129,14 @@ export interface FieldDescriptor {
   secret?: true;
   /** The column of a Library row this field fills. */
   column?: "date" | "excerpt" | "cover";
+  /** A text a language version of the entry translates. */
+  translatable?: true;
+  /** For a list holding translatable texts: the key its items are matched
+   * by in a language version. */
+  translationKey?: string;
 }
 
 export type { StudioMember } from "../../src/editor-contracts";
-import type { TranslationDeclaration } from "./translation-paths";
 
 export interface TypeSchema {
   groupingDefinitions?: {
@@ -146,8 +150,6 @@ export interface TypeSchema {
   isSingleton: boolean;
   hasBody: boolean;
   fields: FieldDescriptor[];
-  /** Where a type that translates its texts keeps each translation. */
-  translations?: TranslationDeclaration;
 }
 
 export interface EntitySummary {
@@ -217,10 +219,19 @@ export interface CollectionMembersPage {
   entities: EntitySummary[];
 }
 
+/** One language version of an entry: its translated texts, in its shape. */
+export interface EntryVersion {
+  language: string;
+  texts: Record<string, unknown>;
+  contentHash: string;
+}
+
 export interface EntityDetail extends EntitySummary {
   body: string;
   contentHash: string;
   created: string;
+  /** Its language versions, for a type with texts to translate. */
+  versions?: EntryVersion[];
 }
 
 export interface AgentTarget {
@@ -746,6 +757,25 @@ export class StudioApi {
       jobId: string;
       skipped: boolean;
     }>(this.path("entities"), {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    });
+  }
+
+  /** Write one language version of an entry; one with no text is deleted. */
+  async saveTranslation(input: {
+    entityType: string;
+    id: string;
+    language: string;
+    texts: Record<string, unknown>;
+    baseContentHash?: string;
+  }): Promise<{ entityId: string; skipped?: boolean; deleted?: boolean }> {
+    return this.requestJson<{
+      entityId: string;
+      skipped?: boolean;
+      deleted?: boolean;
+    }>(this.path("translations"), {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(input),

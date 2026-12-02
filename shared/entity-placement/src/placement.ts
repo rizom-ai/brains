@@ -14,21 +14,55 @@ import {
 } from "./extensions";
 
 /**
- * Each contained type with the type it is contained in: book-section → book.
- * A contained entity lives inside its container's folder.
+ * Where a type's files are placed: each contained type with the type it is
+ * contained in (book-section → book), whose entities live inside their
+ * container's folder; and the translatable types, whose entries' language
+ * versions are the files next to them.
  */
-export type Containment = ReadonlyMap<string, string>;
+export type Containment = ReadonlyMap<string, string> & {
+  readonly translatable?: TranslatableTypes;
+};
 
-/** The containment the registry holds, read off each type's config. */
+/**
+ * The types whose entries can have language versions: those whose schema
+ * marks a translatable field. A version of such an entry is the file next
+ * to it, its language before the extension: `form/brand-test.zh-TW.yaml`.
+ */
+export type TranslatableTypes = ReadonlySet<string>;
+
+const NO_TRANSLATABLE_TYPES: TranslatableTypes = new Set();
+
+/** The type every language version is stored as. */
+export const TRANSLATION_TYPE = "translation";
+
+/** A BCP 47 language tag as a site declares it: `zh-TW`, `fr`. */
+const LANGUAGE_SUFFIX = /^(.+)\.([a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*)$/iu;
+
+/** The placement the registry holds, read off each type's config. */
 export function containmentOf(registry: {
   getEntityTypes(): string[];
-  getEntityTypeConfig(type: string): { containedIn?: string | undefined };
+  getEntityTypeConfig(type: string): {
+    containedIn?: string | undefined;
+    translatable?: boolean | undefined;
+  };
 }): Containment {
-  return new Map(
-    registry.getEntityTypes().flatMap((type) => {
-      const container = registry.getEntityTypeConfig(type).containedIn;
-      return container === undefined ? [] : [[type, container] as const];
-    }),
+  const types = registry.getEntityTypes();
+  const configs = types.map(
+    (type) => [type, registry.getEntityTypeConfig(type)] as const,
+  );
+  return Object.assign(
+    new Map(
+      configs.flatMap(([type, { containedIn }]) =>
+        containedIn === undefined ? [] : [[type, containedIn] as const],
+      ),
+    ),
+    {
+      translatable: new Set(
+        configs.flatMap(([type, { translatable }]) =>
+          translatable === true ? [type] : [],
+        ),
+      ),
+    },
   );
 }
 
@@ -45,6 +79,28 @@ function containedIn(
  * and uses `/`: `post/first.md`, never an absolute or OS-specific path.
  */
 export function parseEntityPath(
+  relativePath: string,
+  containment: Containment,
+): { entityType: string; id: string } {
+  const translatable = containment.translatable ?? NO_TRANSLATABLE_TYPES;
+  const entry = parseEntryPath(relativePath, containment);
+  if (!translatable.has(entry.entityType)) return entry;
+  const segments = decodeEntityIdPath(entry.id);
+  const [, name, language] = LANGUAGE_SUFFIX.exec(segments.at(-1) ?? "") ?? [];
+  return name !== undefined && language !== undefined
+    ? {
+        entityType: TRANSLATION_TYPE,
+        id: encodeEntityIdPath([
+          entry.entityType,
+          ...segments.slice(0, -1),
+          name,
+          language,
+        ]),
+      }
+    : entry;
+}
+
+function parseEntryPath(
   relativePath: string,
   containment: Containment,
 ): { entityType: string; id: string } {
@@ -88,6 +144,27 @@ export function parseEntityPath(
 
 /** The path an entity is stored at, relative to the content root, with `/`. */
 export function buildEntityPath(
+  entityId: string,
+  entityType: string,
+  extension: string,
+  containment: Containment,
+): string {
+  const translatable = containment.translatable ?? NO_TRANSLATABLE_TYPES;
+  if (entityType === TRANSLATION_TYPE) {
+    const [type, first, ...rest] = decodeEntityIdPath(entityId);
+    const language = rest.at(-1);
+    if (first !== undefined && language !== undefined && translatable.has(type))
+      return buildEntryPath(
+        encodeEntityIdPath([first, ...rest.slice(0, -1)]),
+        type,
+        `.${language}${extension}`,
+        containment,
+      );
+  }
+  return buildEntryPath(entityId, entityType, extension, containment);
+}
+
+function buildEntryPath(
   entityId: string,
   entityType: string,
   extension: string,

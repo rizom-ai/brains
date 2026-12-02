@@ -3,6 +3,7 @@ import { createServicePluginContext, type InboxSource } from "@brains/plugins";
 import { FormInboxSource } from "@brains/forms";
 import notificationsPackage from "@brains/notifications";
 import { CallbackProgressReporter } from "@brains/utils/progress";
+import { parseMarkdown } from "@brains/utils/markdown-frontmatter";
 import {
   quizResultAdapter,
   quizResultSchema,
@@ -17,6 +18,7 @@ import {
   routeFor,
   take,
   type Harness,
+  brandTestWithBlock,
 } from "./quiz-fixture";
 
 const setup = (): ReturnType<typeof quizBrain> =>
@@ -112,6 +114,61 @@ describe("a quiz defined in the brain's content", () => {
       language: "zh-TW",
       answers: [{ field: "q1", label: "你是誰？", value: "探索" }],
     });
+    await f.plugin.shutdown();
+  });
+
+  it("moves its old translations block to a language version once, keeping its steps known by their ids", async () => {
+    const f = await quizBrain(notificationsPackage, brandTestWithBlock, {});
+    const version = await f.h.getEntityService().getEntity({
+      entityType: "translation",
+      id: "form:brand-test:zh-TW",
+    });
+    expect(parseMarkdown(version?.content ?? "").frontmatter).toEqual({
+      title: "品牌測驗",
+      thanks: { title: "你的結果" },
+      steps: [
+        {
+          id: "identity",
+          fields: [
+            {
+              id: "q1",
+              label: "你是誰？",
+              options: [
+                { value: "a", label: "探索" },
+                { value: "b", label: "玩耍" },
+              ],
+            },
+          ],
+        },
+      ],
+      scoring: {
+        dimensions: [
+          {
+            id: "identity",
+            title: "認同",
+            outcomes: [{ id: "seeking", title: "探索" }],
+          },
+        ],
+      },
+    });
+    const form = await f.h.getEntityService().getEntity({
+      entityType: "form",
+      id: "brand-test",
+    });
+    const { frontmatter } = parseMarkdown(form?.content ?? "");
+    expect(frontmatter).not.toHaveProperty("translations");
+    expect(frontmatter["steps"]).toMatchObject([
+      { id: "identity" },
+      { id: "you" },
+    ]);
+    // Served from the version now, as before.
+    const page = await (
+      await routeFor(f.plugin, "/zh-tw/brand-test", "GET")?.handler(
+        new Request(`${origin}/zh-tw/brand-test`),
+        { remoteAddress: peer },
+      )
+    )?.text();
+    expect(page).toContain("<h1>品牌測驗</h1>");
     await f.plugin.shutdown();
   });
 

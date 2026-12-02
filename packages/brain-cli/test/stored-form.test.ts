@@ -75,6 +75,7 @@ const PENDING = new Set([
   "swot",
   "topic",
   "traffic-snapshot",
+  "translation",
   "wish",
 ]);
 
