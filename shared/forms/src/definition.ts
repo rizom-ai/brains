@@ -1,19 +1,14 @@
 import { z } from "@brains/utils/zod";
 import { languageTagSchema } from "@brains/site-composition";
+import { copySchema, fieldIdSchema, labelSchema, slugSchema } from "./parts";
+export { RESERVED_FIELD_IDS } from "./parts";
+import {
+  readingWordsIssues,
+  scoringIssues,
+  scoringSchema,
+  type FormScoringSchema,
+} from "./scoring";
 
-/** Every form posts its token and a honeypot under these names. */
-export const RESERVED_FIELD_IDS: ReadonlySet<string> = new Set([
-  "token",
-  "website",
-]);
-
-const slugSchema: z.ZodString = z.string().regex(/^[a-z][a-z0-9-]{0,63}$/);
-const fieldIdSchema: z.ZodString = z
-  .string()
-  .regex(/^[a-z][a-z0-9_-]{0,63}$/)
-  .refine((id) => !RESERVED_FIELD_IDS.has(id), "This field id is reserved");
-const labelSchema: z.ZodString = z.string().trim().min(1).max(200);
-const copySchema: z.ZodString = z.string().trim().min(1).max(4000);
 /** A path on the brain's own site: lowercase segments, no trailing slash. */
 const pathSchema: z.ZodString = z
   .string()
@@ -62,7 +57,7 @@ type FormScoreSchema = z.ZodObject<
 const scoreSchema: FormScoreSchema = z.strictObject({
   dimension: slugSchema,
   outcome: slugSchema,
-  weight: z.number().int().min(1).max(100).default(1),
+  weight: z.number().gt(0).max(100).default(1),
 });
 type FormOptionSchema = z.ZodObject<
   {
@@ -141,39 +136,6 @@ export type FormTextField = Extract<FormField, { maxLength: number }>;
 /** A field answered from a list of options. */
 export type FormChoiceField = Extract<FormField, { options: unknown }>;
 
-type FormOutcomeSchema = z.ZodObject<
-  { id: z.ZodString; title: z.ZodString; body: z.ZodOptional<z.ZodString> },
-  z.core.$strict
->;
-type FormDimensionSchema = z.ZodObject<
-  {
-    id: z.ZodString;
-    title: z.ZodString;
-    outcomes: z.ZodArray<FormOutcomeSchema>;
-  },
-  z.core.$strict
->;
-type FormScoringSchema = z.ZodObject<
-  { dimensions: z.ZodArray<FormDimensionSchema> },
-  z.core.$strict
->;
-const outcomeSchema: FormOutcomeSchema = z.strictObject({
-  id: slugSchema,
-  title: labelSchema,
-  body: copySchema.optional(),
-});
-const dimensionSchema: FormDimensionSchema = z.strictObject({
-  id: slugSchema,
-  title: labelSchema,
-  outcomes: z.array(outcomeSchema).min(1).max(50),
-});
-/** What a scored form measures: dimensions, each with the outcomes its
- * options count towards. Each dimension's highest-scoring outcome is its
- * result, so one submission can have several. */
-const scoringSchema: FormScoringSchema = z.strictObject({
-  dimensions: z.array(dimensionSchema).min(1).max(20),
-});
-
 type Optional = z.ZodOptional<z.ZodString>;
 type FormTranslationSchema = z.ZodObject<
   {
@@ -212,6 +174,23 @@ type FormTranslationSchema = z.ZodObject<
                 z.ZodString,
                 z.ZodObject<{ title: Optional; body: Optional }, z.core.$strict>
               >
+            >;
+          },
+          z.core.$strict
+        >
+      >
+    >;
+    readings: z.ZodOptional<
+      z.ZodRecord<
+        z.ZodString,
+        z.ZodObject<
+          {
+            title: Optional;
+            unclear: Optional;
+            bands: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
+            axes: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
+            lines: z.ZodOptional<
+              z.ZodRecord<z.ZodString, z.ZodRecord<z.ZodString, z.ZodString>>
             >;
           },
           z.core.$strict
@@ -266,6 +245,22 @@ const translationSchema: FormTranslationSchema = z.strictObject({
               body: copySchema.optional(),
             }),
           )
+          .optional(),
+      }),
+    )
+    .optional(),
+  /** A reading's words by its id: its title, its bands' and axes' titles by
+   * id, and its lines by row and column. */
+  readings: z
+    .record(
+      z.string(),
+      z.strictObject({
+        title: labelSchema.optional(),
+        unclear: labelSchema.optional(),
+        bands: z.record(z.string(), labelSchema).optional(),
+        axes: z.record(z.string(), labelSchema).optional(),
+        lines: z
+          .record(z.string(), z.record(z.string(), copySchema))
           .optional(),
       }),
     )
@@ -437,24 +432,15 @@ export const formDefinitionSchema: z.ZodType<
         new Set(dimension.outcomes.map((outcome) => outcome.id)),
       ]),
     );
-    if (dimensions.size !== (form.scoring?.dimensions.length ?? 0))
-      context.addIssue({
-        code: "custom",
-        path: ["scoring"],
-        message: "Each dimension needs its own id",
-      });
-    for (const dimension of form.scoring?.dimensions ?? [])
-      if (dimensions.get(dimension.id)?.size !== dimension.outcomes.length)
-        context.addIssue({
-          code: "custom",
-          path: ["scoring"],
-          message: `Each outcome of "${dimension.id}" needs its own id`,
-        });
     const fieldsById = new Map(
       form.steps
         .flatMap((step) => step.fields)
         .map((field) => [field.id, field]),
     );
+    for (const message of form.scoring
+      ? scoringIssues(form.scoring, new Set(fieldsById.keys()))
+      : [])
+      context.addIssue({ code: "custom", path: ["scoring"], message });
     for (const [language, translation] of Object.entries(
       form.translations ?? {},
     )) {
@@ -492,6 +478,11 @@ export const formDefinitionSchema: z.ZodType<
               `It translates an outcome "${id}/${outcome}" the form does not have`,
             );
       }
+      for (const message of readingWordsIssues(
+        form.scoring,
+        translation.readings ?? {},
+      ))
+        issue(message);
     }
     for (const field of form.steps.flatMap((step) => step.fields)) {
       if (!("options" in field)) continue;
@@ -533,8 +524,7 @@ export const formDefinitionSchema: z.ZodType<
     },
   }));
 
-export type FormDimension = z.output<FormDimensionSchema>;
-export type FormOutcome = z.output<FormOutcomeSchema>;
+export type { FormDimension, FormOutcome } from "./scoring";
 
 /** Every field of a form, in the order its steps ask them. */
 export function formFields(form: FormDefinition): FormField[] {

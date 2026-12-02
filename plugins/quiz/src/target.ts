@@ -74,9 +74,54 @@ function scoresOf(
   });
 }
 
+/** Each reading taken, under the titles the taker would have seen. */
+function readingsOf(
+  submission: FormSubmission,
+): NonNullable<QuizResultFrontmatter["readings"]> {
+  const scoring = submission.form.scoring;
+  const dimensionTitle = (id: string): string | undefined =>
+    scoring?.dimensions.find((dimension) => dimension.id === id)?.title;
+  type Stored = NonNullable<QuizResultFrontmatter["readings"]>;
+  return submission.readings.flatMap((taken): Stored => {
+    const reading = scoring?.readings?.find(
+      (candidate) => candidate.id === taken.reading,
+    );
+    if (reading?.kind !== taken.kind) return [];
+    if (taken.kind === "profile" && reading.kind === "profile")
+      return [
+        {
+          reading: reading.id,
+          title: reading.title,
+          of: dimensionTitle(taken.dimension) ?? taken.dimension,
+          axes: reading.axes.flatMap((axis) => {
+            const value = taken.axes[axis.id];
+            return value === undefined ? [] : [{ title: axis.title, value }];
+          }),
+        },
+      ];
+    if (taken.kind === "profile" || reading.kind === "profile") return [];
+    const band =
+      taken.band === undefined
+        ? undefined
+        : reading.kind === "similarity" && reading.unclear?.id === taken.band
+          ? reading.unclear
+          : reading.bands?.find((candidate) => candidate.id === taken.band);
+    return [
+      {
+        reading: reading.id,
+        title: reading.title,
+        value: taken.value,
+        ...(band ? { band: band.id, bandTitle: band.title } : {}),
+        ...(taken.kind === "lookup" && taken.line ? { line: taken.line } : {}),
+      },
+    ];
+  });
+}
+
 function frontmatterFor(submission: FormSubmission): QuizResultFrontmatter {
   const { form, answers, receivedAt, notify, results, language } = submission;
   const scores = scoresOf(submission);
+  const readings = readingsOf(submission);
   const name = answerText(answers, "name");
   const email = answerText(answers, "email");
   return {
@@ -96,6 +141,9 @@ function frontmatterFor(submission: FormSubmission): QuizResultFrontmatter {
       const outcome = dimension?.outcomes.find(
         (candidate) => candidate.id === result.outcome,
       );
+      const secondary = dimension?.outcomes.find(
+        (candidate) => candidate.id === result.secondary,
+      );
       return dimension && outcome
         ? [
             {
@@ -103,11 +151,15 @@ function frontmatterFor(submission: FormSubmission): QuizResultFrontmatter {
               title: dimension.title,
               outcome: outcome.id,
               outcomeTitle: outcome.title,
+              ...(secondary
+                ? { secondary: secondary.id, secondaryTitle: secondary.title }
+                : {}),
             },
           ]
         : [];
     }),
     ...(scores.length > 0 ? { scores } : {}),
+    ...(readings.length > 0 ? { readings } : {}),
     answers: snapshot(form, answers),
   };
 }
@@ -136,7 +188,13 @@ function detail(frontmatter: QuizResultFrontmatter): string {
     ...(frontmatter.report ? [`Report: ${frontmatter.report}`] : []),
     "",
     ...frontmatter.results.map(
-      (result) => `${result.title}: ${result.outcomeTitle}`,
+      (result) =>
+        `${result.title}: ${result.outcomeTitle}${result.secondaryTitle ? ` (and ${result.secondaryTitle})` : ""}`,
+    ),
+    ...(frontmatter.readings ?? []).map((reading) =>
+      reading.axes
+        ? `${reading.title}, ${reading.of ?? ""}: ${reading.axes.map((axis) => `${axis.title} ${axis.value}`).join(", ")}`
+        : `${reading.title}: ${[reading.bandTitle, reading.value].filter((part) => part !== undefined).join(", ")}${reading.line ? `. ${reading.line}` : ""}`,
     ),
     "",
     ...frontmatter.answers.map(

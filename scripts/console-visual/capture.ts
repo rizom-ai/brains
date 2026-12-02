@@ -83,6 +83,13 @@ export async function settleVisualCapture(page: Bun.WebView): Promise<void> {
     style.textContent =
       "*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;transition-duration:0s!important;caret-color:transparent!important}";
     document.head.append(style);
+    // SVG animations (<animate>, <animateMotion>) run on each SVG's own clock,
+    // which CSS cannot stop: hold every clock at its start, so each capture
+    // draws the same frame.
+    for (const svg of document.querySelectorAll("svg")) {
+      svg.pauseAnimations();
+      svg.setCurrentTime(0);
+    }
     await new Promise<void>((resolve) =>
       requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
     );

@@ -71,9 +71,9 @@ export const quizReportTemplate: ReturnType<typeof createTemplate<ReportBody>> =
     requiredPermission: "public",
     basePrompt: `You write the report on one person's quiz result, for that person to read: it is emailed to them as you write it, with nobody reading it first. Address them directly.
 
-The context data holds the quiz's title, each result the taker was shown, what every outcome scored in each part when that was kept, and every question with the answer they chose. The instructions are the owner's own method for the report: follow them for what the report covers, how each result is read, and its tone.
+The context data holds the quiz's title, each result the taker was shown (with the outcome next to it, when the quiz names one), what every outcome scored in each part when that was kept, the readings the quiz takes from the results when it takes any (a value, its band, a line written for that pair of results, or a profile's value on each axis), and every question with the answer they chose. The instructions are the owner's own method for the report: follow them for what the report covers, how each result is read, and its tone.
 
-Use only the results and answers given. Never invent a score, a result or an answer, and never work the results out again. When the instructions ask for something the data does not hold, leave it out rather than guess.
+Use only the results, readings and answers given. Never invent a score, a result, a reading or an answer, and never work the results or readings out again. When the instructions ask for something the data does not hold, leave it out rather than guess.
 
 Write the report as markdown, in the language the quiz was taken in. Return only the required structured JSON.`,
   });
@@ -125,6 +125,7 @@ function reportData(
       return {
         part: result.title,
         result: result.outcomeTitle,
+        ...(result.secondaryTitle && { secondary: result.secondaryTitle }),
         ...(body && { shown: body }),
       };
     }),
@@ -135,6 +136,21 @@ function reportData(
           result: outcome.title,
           points: outcome.points,
         })),
+      })),
+    }),
+    ...(taken.readings && {
+      readings: taken.readings.map((reading) => ({
+        reading: reading.title,
+        ...(reading.of !== undefined && { of: reading.of }),
+        ...(reading.value !== undefined && { value: reading.value }),
+        ...(reading.bandTitle !== undefined && { band: reading.bandTitle }),
+        ...(reading.line !== undefined && { line: reading.line }),
+        ...(reading.axes && {
+          axes: reading.axes.map((axis) => ({
+            axis: axis.title,
+            value: axis.value,
+          })),
+        }),
       })),
     }),
     answers: taken.answers.map((answer) => ({

@@ -11,6 +11,7 @@ const MAX_RECEIPTS = 1000;
 const resultSchema = z.strictObject({
   dimension: z.string().max(64),
   outcome: z.string().max(64),
+  secondary: z.string().max(64).optional(),
 });
 const receiptsSchema = z.strictObject({
   revision: z.number().int().nonnegative(),

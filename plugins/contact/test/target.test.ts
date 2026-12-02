@@ -75,6 +75,7 @@ describe("contact requests as a form's target", () => {
       notify: true,
       results: [],
       scores: [],
+      readings: [],
     });
     const entity = contactRequestTarget.schema.parse({
       id: "work-1",
