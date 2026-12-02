@@ -968,6 +968,7 @@
         },
         "intro": {
           "studioWidget": "text",
+          "translatable": true,
           "type": "string"
         }
       },
