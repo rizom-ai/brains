@@ -73,6 +73,7 @@ export interface StudioContext {
     | "hasCoverImage"
     | "declaresNameList"
     | "metadataFromFrontmatter"
+    | "bodyFields"
     | "folderTitles"
     | "displayTitle"
   >;

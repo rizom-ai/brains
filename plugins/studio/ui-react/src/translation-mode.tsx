@@ -11,10 +11,11 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
-import type { FieldDescriptor } from "./api";
+import type { FieldDescriptor, ValidationIssue } from "./api";
 import { StudioStatus } from "./studio-status";
 import { fieldStyles as f } from "./studio-fields.styles";
 import {
+  isText,
   translatableTexts,
   translationAt,
   translationRole,
@@ -70,17 +71,25 @@ export function useTranslationPlace(): TranslationRole | undefined {
     : undefined;
 }
 
-/** Whether a field one step in shows while a translation is written. */
-export function useShownInTranslation(): (segment: string) => boolean {
+/**
+ * Whether a field one step in, holding a value, shows while a translation
+ * is written: a text with nothing written to translate does not.
+ */
+export function useShownInTranslation(): (
+  segment: string,
+  value: unknown,
+) => boolean {
   const translating = useContext(TranslatingContext);
   const path = useContext(PathContext);
-  return (segment) =>
-    !translating ||
-    translationRole(
+  return (segment, value) => {
+    if (!translating) return true;
+    const role = translationRole(
       translating.declaration,
       [...path, segment],
       translating.root,
-    ).kind !== "none";
+    );
+    return role.kind === "branch" || (role.kind === "text" && isText(value));
+  };
 }
 
 /**
@@ -97,8 +106,7 @@ export function TranslationText(props: {
   const id = useId();
   const originalId = useId();
   const { original } = props;
-  if (!translating || typeof original !== "string" || original.trim() === "")
-    return null;
+  if (!translating || !isText(original)) return null;
   const value = translationAt(translating.entry, props.target);
   const long =
     props.descriptor.widget === "text" ||
@@ -156,6 +164,8 @@ function LanguageSwitch(props: {
   onChoose: (language: string | undefined) => void;
   untranslated: number;
   total: number;
+  /** What a save refused in the translations, by language and text. */
+  issues: readonly ValidationIssue[];
 }): ReactElement {
   const [adding, setAdding] = useState(false);
   const [tag, setTag] = useState("");
@@ -247,6 +257,20 @@ function LanguageSwitch(props: {
           {error}
         </StudioStatus>
       )}
+      {props.issues.length > 0 && (
+        <StudioStatus tone="error" inline>
+          {props.issues
+            .map(({ path: [, language, ...place], message }) =>
+              [
+                typeof language === "string" ? languageName(language) : "",
+                `${place.join(".")}${place.length > 0 ? ": " : ""}${message}`,
+              ]
+                .filter(Boolean)
+                .join(" · "),
+            )
+            .join("; ")}
+        </StudioStatus>
+      )}
     </div>
   );
 }
@@ -264,6 +288,9 @@ export function TranslatableFields(props: {
   fields: FieldDescriptor[];
   draft: Record<string, unknown>;
   onChange: (descriptor: FieldDescriptor, raw: unknown) => void;
+  /** What a save refused; the translations' own are shown by the switch,
+   * since their field is not drawn. */
+  issues?: readonly ValidationIssue[] | undefined;
   /** Draws the fields, told whether a translation is being written. */
   children: (fields: FieldDescriptor[], translating: boolean) => ReactNode;
 }): ReactElement {
@@ -318,6 +345,9 @@ export function TranslatableFields(props: {
         onChoose={choose}
         untranslated={untranslated}
         total={texts.length}
+        issues={(props.issues ?? []).filter(
+          (issue) => issue.path[0] === declaration.field,
+        )}
       />
       <TranslatingContext.Provider value={translating}>
         {props.children(

@@ -327,13 +327,21 @@ export async function handleGetEntities(
       entity.content,
       context,
     );
+    // Fields the type keeps in its body are edited beside its header.
+    const bodyFields = isRawEntityType(entityType, context.entities)
+      ? undefined
+      : context.shapes.bodyFields(entityType);
     return jsonResponse({
       entity: {
         id: entity.id,
         entityType: entity.entityType,
         // The editor contract always carries the authoritative system field,
         // even though public and raw entities omit it from stored markdown.
-        frontmatter: { ...frontmatter, visibility: entity.visibility },
+        frontmatter: {
+          ...frontmatter,
+          ...bodyFields?.read(entity.content),
+          visibility: entity.visibility,
+        },
         displayTitle: entityDisplayTitle(context, entity),
         body,
         contentHash: entity.contentHash,
@@ -588,18 +596,39 @@ export async function handleUpdateEntity(
   );
   if (!visibility.success) return visibility.response;
 
+  // Fields the type keeps in its body arrive beside its header's; each part
+  // is checked against its own schema.
+  const bodyFields = raw ? undefined : context.shapes.bodyFields(entityType);
+  const bodyKeys = new Set(Object.keys(bodyFields?.schema.shape ?? {}));
+  const [headerFrontmatter, bodyFrontmatter] = partitionFields(
+    domainFrontmatter,
+    bodyKeys,
+  );
+
   // Validate before anything is written — field-level errors go back to
   // the form, the entity service is never called with invalid frontmatter.
   const frontmatter = raw
     ? z.object({}).safeParse({})
     : // `visibility` is a system field in the editor projection. It is
       // resolved above and must not reach a strict domain schema.
-      schema.safeParse(domainFrontmatter);
+      schema.safeParse(headerFrontmatter);
   if (!frontmatter.success)
     return frontmatterIssueResponse(frontmatter.error, domainFrontmatter);
+  const bodyValues = bodyFields?.schema.safeParse(bodyFrontmatter);
+  if (bodyValues && !bodyValues.success)
+    return frontmatterIssueResponse(bodyValues.error, domainFrontmatter);
 
   const source = splitEntityContent(entityType, existing.content, context);
-  const body = payload.body ?? source.body;
+  // The type writes the fields it keeps in its body into the stored file;
+  // one a save leaves out goes, as a cleared header field does.
+  const body = bodyValues
+    ? splitEntityContent(
+        entityType,
+        bodyFields?.write(existing.content, bodyValues.data) ??
+          existing.content,
+        context,
+      ).body
+    : (payload.body ?? source.body);
   const claimedFields = Object.fromEntries(
     Object.entries(frontmatter.data).filter(([key]) =>
       Object.hasOwn(schema.shape, key),
@@ -793,6 +822,19 @@ async function staleStudioSave(
   );
 }
 
+/** A save's fields split in two: those of the header, and those the type
+ * keeps in its body. */
+function partitionFields(
+  fields: Record<string, unknown>,
+  bodyKeys: ReadonlySet<string>,
+): [Record<string, unknown>, Record<string, unknown>] {
+  const entries = Object.entries(fields);
+  return [
+    Object.fromEntries(entries.filter(([key]) => !bodyKeys.has(key))),
+    Object.fromEntries(entries.filter(([key]) => bodyKeys.has(key))),
+  ];
+}
+
 function deserializeStudioEntity(
   context: StudioContext,
   entityType: string,
@@ -838,24 +880,42 @@ function prepareStudioCreation(
     entityType === GROUPING_DEFINITIONS_TYPE ? "shared" : "public",
   );
   if (!visibility.success) return visibility.response;
+  const bodyFields = raw ? undefined : context.shapes.bodyFields(entityType);
+  const [headerFrontmatter, bodyFrontmatter] = partitionFields(
+    domainFrontmatter,
+    new Set(Object.keys(bodyFields?.schema.shape ?? {})),
+  );
   // System visibility is validated separately, never by a strict domain schema.
   const frontmatter = raw
     ? z.object({}).safeParse({})
-    : schema.safeParse(domainFrontmatter);
+    : schema.safeParse(headerFrontmatter);
   if (!frontmatter.success)
     return frontmatterIssueResponse(frontmatter.error, domainFrontmatter);
+  const bodyValues = bodyFields?.schema.safeParse(bodyFrontmatter);
+  if (bodyValues && !bodyValues.success)
+    return frontmatterIssueResponse(bodyValues.error, domainFrontmatter);
+  const header = Object.fromEntries(
+    Object.entries(frontmatter.data).filter(([key]) =>
+      Object.hasOwn(schema.shape, key),
+    ),
+  );
+  // The type writes the fields it keeps in its body into the new file.
+  const body =
+    bodyFields && bodyValues && Object.keys(bodyValues.data).length > 0
+      ? splitEntityContent(
+          entityType,
+          bodyFields.write(
+            generateMarkdownWithFrontmatter(payload.body ?? "", header),
+            bodyValues.data,
+          ),
+          context,
+        ).body
+      : (payload.body ?? "");
   const content = raw
     ? (payload.body ?? "")
     : generateMarkdownWithFrontmatter(
-        payload.body ?? "",
-        withStudioVisibility(
-          Object.fromEntries(
-            Object.entries(frontmatter.data).filter(([key]) =>
-              Object.hasOwn(schema.shape, key),
-            ),
-          ),
-          visibility.visibility,
-        ),
+        body,
+        withStudioVisibility(header, visibility.visibility),
       );
   const parsed = deserializeStudioEntity(context, entityType, content);
   if (parsed instanceof Response) return parsed;

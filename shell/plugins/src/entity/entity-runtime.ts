@@ -1333,6 +1333,7 @@ interface StoredForms {
   readonly oldHeader?: z.ZodObject | undefined;
   readonly places?: readonly (readonly string[])[] | undefined;
   readonly bodyFields?: readonly string[] | undefined;
+  readonly bodyFieldsSchema?: z.ZodObject | undefined;
 }
 
 const storedForms = new WeakMap<object, StoredForms>();
@@ -1366,6 +1367,12 @@ export function storedFormCodec<
   readonly places?: readonly (readonly string[])[];
   /** Header keys the new form states in the body. */
   readonly bodyFields?: readonly string[];
+  /**
+   * Fields the new form keeps in its body that are fields, not writing, as
+   * an editor presents them beside the header: read from a stored document
+   * and written back into it by this codec. Each is a body field too.
+   */
+  readonly bodyFieldsSchema?: z.ZodObject;
   /** A read is the stored document byte for byte (storedDocumentCodec's). */
   readonly readAsWritten?: boolean;
 }): EntityMarkdownCodec<TMetadataSchema> {
@@ -1373,11 +1380,16 @@ export function storedFormCodec<
     decode: options.decode,
     encode: options.encode,
   };
+  const presented = Object.keys(options.bodyFieldsSchema?.shape ?? {});
   storedForms.set(codec, {
     header: options.header,
     oldHeader: options.oldHeader,
     places: options.places,
-    bodyFields: options.bodyFields,
+    bodyFields:
+      options.bodyFields || presented.length > 0
+        ? [...new Set([...(options.bodyFields ?? []), ...presented])]
+        : undefined,
+    bodyFieldsSchema: options.bodyFieldsSchema,
   });
   if (options.readAsWritten === true) readAsWrittenCodecs.add(codec);
   return codec;

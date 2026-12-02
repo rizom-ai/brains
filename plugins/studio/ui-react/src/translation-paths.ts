@@ -134,11 +134,16 @@ export function translatableTexts(
     return expand(steps, []).flatMap((path) => {
       const original = valueAt(root, path);
       const captures = follow(steps, path, root);
-      return typeof original === "string" && original.trim() !== "" && captures
+      return isText(original) && captures
         ? [{ path, original, target: resolveTarget(target, captures) }]
         : [];
     });
   });
+}
+
+/** Whether an original is a text to translate: written, not empty. */
+export function isText(value: unknown): value is string {
+  return typeof value === "string" && value.trim() !== "";
 }
 
 /** The text a translation keeps at a place, if it keeps one. */

@@ -1078,7 +1078,12 @@ async function handleGetSchema(
   const raw = isRawEntityType(entityType, context.entities);
   // A type that translates its texts says where each translation is kept;
   // Studio edits them in place, language by language.
-  const translations = raw ? undefined : readStudioTranslations(schema.shape);
+  // Fields the type keeps in its body are edited after its header's.
+  const bodyShape = raw
+    ? {}
+    : (context.shapes.bodyFields(entityType)?.schema.shape ?? {});
+  const presented = { ...bodyShape, ...schema.shape };
+  const translations = raw ? undefined : readStudioTranslations(presented);
   // Raw types edit the whole document as body; their domain frontmatter
   // bookkeeping must not surface. Visibility is system-owned and applies to
   // every entity type independently of its markdown representation.
@@ -1096,17 +1101,19 @@ async function handleGetSchema(
   const covered = context.shapes.hasCoverImage(entityType);
   const domainFields = raw
     ? []
-    : Object.keys(schema.shape).flatMap((name) => {
-        const field = zodFieldToStudioWidget(name, schema.shape[name]);
-        if (field.widget === "hidden") return [];
-        const label = labels.get(name);
-        const named = label === undefined ? field : { ...field, label };
-        return [
-          covered && name === "coverImageId"
-            ? { ...named, column: "cover" as const }
-            : named,
-        ];
-      });
+    : [...Object.keys(schema.shape), ...Object.keys(bodyShape)]
+        .filter((name, index, names) => names.indexOf(name) === index)
+        .flatMap((name) => {
+          const field = zodFieldToStudioWidget(name, presented[name]);
+          if (field.widget === "hidden") return [];
+          const label = labels.get(name);
+          const named = label === undefined ? field : { ...field, label };
+          return [
+            covered && name === "coverImageId"
+              ? { ...named, column: "cover" as const }
+              : named,
+          ];
+        });
   // A publishable type starts as a draft, and what it needs to publish waits
   // until then: the publishing plugin refuses to queue it while it is empty.
   const publish = context.entityService.getEntityTypeConfig(entityType).publish;

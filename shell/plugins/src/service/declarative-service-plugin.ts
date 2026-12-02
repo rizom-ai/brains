@@ -140,7 +140,9 @@ import {
   type ServiceAuthAuthority,
   type ServiceRuntimeBinding,
   type ServiceToolCall,
+  type StoredBodyFields,
 } from "./service-runtime";
+import { isPlainRecord } from "@brains/utils/predicates";
 import { PluginCore } from "../plugin-core";
 import {
   firstPartyJobHandlerOf,
@@ -2462,6 +2464,55 @@ function storesBindingOf(
   };
 }
 
+/**
+ * The body fields a type presents beside its header, read and written
+ * through its own adapter: a document is read into its metadata, and the
+ * metadata with the new values is written back as the type writes it.
+ */
+function storedBodyFieldsOf(
+  context: ServicePluginContext,
+  type: string,
+): StoredBodyFields | undefined {
+  const adapter = context.entities.getAdapter(type);
+  const schema = adapter?.bodyFieldsSchema;
+  if (!adapter || !schema) return undefined;
+  const keys = Object.keys(schema.shape);
+  const metadataOf = (document: string): Record<string, unknown> => {
+    const metadata = adapter.fromMarkdown(document).metadata;
+    return isPlainRecord(metadata) ? metadata : {};
+  };
+  return Object.freeze({
+    schema,
+    read: (document: string) => {
+      const metadata = metadataOf(document);
+      return Object.fromEntries(
+        keys.flatMap((key) =>
+          metadata[key] === undefined ? [] : [[key, metadata[key]]],
+        ),
+      );
+    },
+    write: (document: string, values: Record<string, unknown>) => {
+      const read = adapter.fromMarkdown(document);
+      const metadata = { ...metadataOf(document) };
+      for (const key of keys) {
+        if (values[key] === undefined) delete metadata[key];
+        else metadata[key] = values[key];
+      }
+      return adapter.toMarkdown({
+        id: type,
+        entityType: type,
+        contentHash: "",
+        visibility: "public",
+        created: "",
+        updated: "",
+        ...read,
+        content: read.content ?? "",
+        metadata,
+      });
+    },
+  });
+}
+
 /** What every registered entity type looks like, read through the plugin's context. */
 function entityShapesOf(context: ServicePluginContext): ServiceEntityShapes {
   return Object.freeze({
@@ -2489,6 +2540,7 @@ function entityShapesOf(context: ServicePluginContext): ServiceEntityShapes {
     },
     metadataFromFrontmatter: (type: string) =>
       context.entities.getAdapter(type)?.metadataFromFrontmatter === true,
+    bodyFields: (type: string) => storedBodyFieldsOf(context, type),
     folderTitles: (type: string) => {
       const adapter = context.entities.getAdapter(type);
       return adapter?.getFolderTitles?.bind(adapter);

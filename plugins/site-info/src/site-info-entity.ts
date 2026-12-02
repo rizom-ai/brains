@@ -44,6 +44,25 @@ const bodySchema = z.object({
 
 type Body = z.output<typeof bodySchema>;
 
+/**
+ * The body's fields Studio edits beside the header: the section blurbs,
+ * and the translations, each text's translation kept where the site reads
+ * it. Translation sources are the header fields as Studio presents them.
+ */
+const editedBodyFields = z.object({
+  sections: siteInfoBodySchema.shape.sections,
+  translations: siteInfoBodySchema.shape.translations.meta({
+    studioTranslations: {
+      title: "title",
+      description: "description",
+      copyright: "copyright",
+      ctaHeading: "cta.heading",
+      ctaButtonText: "cta.buttonText",
+      ctaButtonLink: "cta.buttonLink",
+    },
+  }),
+});
+
 const bodyMappings: FieldMapping[] = [
   { key: "subtitle", label: "Call to action", type: "string" },
   {
@@ -191,6 +210,7 @@ export function siteInfoDefinition(): SiteInfoDefinition {
       encode: ({ metadata }) => encodeNewForm(metadata),
       header: newHeaderSchema,
       oldHeader: siteInfoBodySchema,
+      bodyFieldsSchema: editedBodyFields,
     }),
     config: {
       embeddable: false,
