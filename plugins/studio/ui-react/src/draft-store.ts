@@ -9,11 +9,16 @@ const PREFIX = "studio.draft.";
 const storedDraftSchema: z.ZodObject<{
   draft: z.ZodRecord<z.ZodString, z.ZodUnknown>;
   body: z.ZodString;
+  /** Its language versions by language, as edited. */
+  versions: z.ZodOptional<
+    z.ZodRecord<z.ZodString, z.ZodRecord<z.ZodString, z.ZodUnknown>>
+  >;
   baseContentHash: z.ZodOptional<z.ZodString>;
   savedAt: z.ZodNumber;
 }> = z.object({
   draft: z.record(z.string(), z.unknown()),
   body: z.string(),
+  versions: z.record(z.string(), z.record(z.string(), z.unknown())).optional(),
   baseContentHash: z.string().optional(),
   savedAt: z.number(),
 });

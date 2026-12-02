@@ -53,13 +53,16 @@ export function StudioEditorFields(
 
   return (
     <TranslatableFields
-      declaration={entitySchema.translations}
+      key={documentKey}
       fields={entitySchema.fields}
       draft={draft}
-      issues={fieldIssues}
-      onChange={onFieldChange}
+      versions={editor.versions}
+      onVersionChange={(language, texts) =>
+        dispatchEditor({ type: "versionChanged", language, texts })
+      }
+      errors={editor.save.kind === "error" ? editor.save.versions : undefined}
     >
-      {(fields, translating) => (
+      {(translating) => (
         <fieldset
           className={editorClass("", layout.fields)}
           disabled={!canEdit}
@@ -85,8 +88,10 @@ export function StudioEditorFields(
                 suggestions={props.groupingSuggestions}
                 fields={
                   definitions
-                    ? fields.filter((field) => field.name !== "groupings")
-                    : fields
+                    ? entitySchema.fields.filter(
+                        (field) => field.name !== "groupings",
+                      )
+                    : entitySchema.fields
                 }
                 draft={draft}
                 title={
@@ -99,10 +104,13 @@ export function StudioEditorFields(
               />
             </>
           ) : (
-            fields
+            entitySchema.fields
               .filter((descriptor) => isFieldVisible(descriptor, draft))
-              // A document's heading edits its title.
-              .filter((descriptor) => descriptor !== headingTitle)
+              // A document's heading edits its title; its translation is
+              // written with the other texts.
+              .filter(
+                (descriptor) => translating || descriptor !== headingTitle,
+              )
               .map((descriptor) => (
                 <div
                   key={`${documentKey}:${descriptor.name}`}

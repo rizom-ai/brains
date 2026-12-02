@@ -17,10 +17,7 @@ import { studioContextOn } from "./studio-plugins";
 const frontmatterSchema = z.object({
   title: z.string().optional(),
   checksum: z.string().optional().meta({ studioWidget: "hidden" }),
-  translations: z
-    .record(z.string(), z.object({ title: z.string().optional() }))
-    .optional()
-    .meta({ studioTranslations: { title: "title" } }),
+  intro: z.string().meta({ translatable: true }).optional(),
 });
 
 /** A type whose title is its body heading, as action items are. */
@@ -93,15 +90,22 @@ describe("how Studio presents an entity", () => {
     expect(body.fields.map((field) => field.name)).not.toContain("checksum");
   });
 
-  it("says where a type keeps the translation of each text it translates", async () => {
+  it("marks each text a language version translates", async () => {
     const { schemaRoute } = await studio();
     const response = await schemaRoute.handler(
       new Request("https://brain.test/studio/api/schema?type=card"),
     );
-    expect((await response.json()).translations).toEqual({
-      field: "translations",
-      paths: { title: "title" },
-    });
+    const body = z
+      .object({
+        fields: z.array(
+          z.object({ name: z.string(), translatable: z.boolean().optional() }),
+        ),
+      })
+      .parse(await response.json());
+    expect(
+      body.fields.filter((field) => field.translatable).map(({ name }) => name),
+    ).toEqual(["intro"]);
+    expect(body).not.toHaveProperty("translations");
   });
 
   it("names an entity by its adapter's display title", async () => {

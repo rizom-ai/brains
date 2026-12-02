@@ -203,6 +203,16 @@ function apiRouteRequests(): RouteRequest[] {
         request("/studio/api/entities", { cookie, method: "PUT", body: {} }),
     },
     {
+      routePath: "/studio/api/translations",
+      method: "PUT",
+      request: (cookie) =>
+        request("/studio/api/translations", {
+          cookie,
+          method: "PUT",
+          body: {},
+        }),
+    },
+    {
       routePath: "/studio/api/conflicts",
       method: "POST",
       request: (cookie) =>

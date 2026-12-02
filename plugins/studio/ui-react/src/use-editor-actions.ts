@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  changedVersions,
   hasInvalidEditorFields,
   hasUnsavedEditorChanges,
 } from "./editor-workflow";
@@ -206,6 +207,21 @@ export function useEditorActions(input: EditorActionsInput): EditorActions {
     setBaselineCommit(syncStatus?.git?.lastCommit ?? null);
     dispatchEditor({ type: "saveStarted" });
     const bodyPayload = schema.hasBody ? { body } : {};
+    // The language versions that changed are written after their entry.
+    const versions =
+      mode.kind === "edit"
+        ? changedVersions(editor).map((language) => {
+            const stored = mode.entity.versions?.find(
+              (version) => version.language === language,
+            );
+            return {
+              language,
+              texts: editor.versions?.[language] ?? {},
+              ...(stored && { baseContentHash: stored.contentHash }),
+            };
+          })
+        : [];
+    const versionsToSave = versions.length > 0 ? { versions } : {};
     const frontmatter = visibleFieldValues(schema.fields, draft);
     const input: SaveEntityInput =
       mode.kind === "create"
@@ -223,6 +239,7 @@ export function useEditorActions(input: EditorActionsInput): EditorActions {
             frontmatter,
             baseContentHash: mode.entity.contentHash,
             ...bodyPayload,
+            ...versionsToSave,
           };
     const requestId = currentOpenRequest();
     saveEntityMutation.mutate(input, {
@@ -258,7 +275,22 @@ export function useEditorActions(input: EditorActionsInput): EditorActions {
             : []),
         ]);
         if (requestId !== currentOpenRequest()) return;
-        const noop = "skipped" in result && result.skipped === true;
+        // A version refused keeps every edit open, its language named.
+        if (result.versionErrors) {
+          dispatchEditor({
+            type: "saveFailed",
+            save: {
+              kind: "error",
+              message: "Some translations were not saved.",
+              versions: result.versionErrors,
+            },
+          });
+          return;
+        }
+        const noop =
+          "skipped" in result &&
+          result.skipped === true &&
+          !result.versionsWritten;
         // Re-fetch after every save so the next edit carries a fresh
         // contentHash precondition.
         openEntity(result.entityId, { kind: "saved", noop });

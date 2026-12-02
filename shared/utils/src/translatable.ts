@@ -193,3 +193,19 @@ export function missingTexts(
     ({ path }) => textAt(version, path) === undefined,
   ).length;
 }
+
+/**
+ * The marks one field carries, through its wrappers: whether it is a
+ * translatable text, and for a list, the key its items are matched by.
+ */
+export function translationMarks(schema: unknown): {
+  translatable: boolean;
+  translationKey?: string;
+} {
+  const { inner, meta } = peel(schema);
+  const key = inner instanceof z.ZodArray ? keyOf(meta) : undefined;
+  return {
+    translatable: inner instanceof z.ZodString && meta["translatable"] === true,
+    ...(key !== undefined && { translationKey: key }),
+  };
+}

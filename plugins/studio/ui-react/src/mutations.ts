@@ -1,6 +1,16 @@
 import type { RuntimeOperatorActionControl } from "@brains/sdk/internal/service-runtime";
 import type { EntityIdPathInput } from "@brains/sdk/internal/entity-runtime";
 import type { StudioApi } from "./api";
+import type { VersionError } from "./translation-mode";
+import { errorMessage } from "./ui-utils";
+
+/** One language version a save writes beside its entry. */
+export interface VersionInput {
+  language: string;
+  texts: Record<string, unknown>;
+  /** The version it was opened at, when it was stored. */
+  baseContentHash?: string;
+}
 
 export type SaveEntityInput =
   | {
@@ -17,6 +27,8 @@ export type SaveEntityInput =
       frontmatter: Record<string, unknown>;
       body?: string;
       baseContentHash: string;
+      /** The language versions that changed, written after the entry. */
+      versions?: VersionInput[];
     };
 
 export interface DeleteEntityInput {
@@ -38,6 +50,10 @@ export interface SaveEntityResult {
   entityId: string;
   jobId: string;
   skipped?: boolean;
+  /** How many language versions the save wrote or deleted. */
+  versionsWritten?: number;
+  /** The language versions the save could not write, and why. */
+  versionErrors?: VersionError[];
 }
 
 export function runDeclarativeWorkspaceAction(
@@ -121,11 +137,54 @@ export function saveEntity(
       ...body,
     });
   }
-  return api.updateEntity({
-    entityType: input.entityType,
-    id: input.id,
-    frontmatter: input.frontmatter,
-    baseContentHash: input.baseContentHash,
-    ...body,
-  });
+  return api
+    .updateEntity({
+      entityType: input.entityType,
+      id: input.id,
+      frontmatter: input.frontmatter,
+      baseContentHash: input.baseContentHash,
+      ...body,
+    })
+    .then((result) => saveVersions(api, input, result));
+}
+
+/**
+ * Write the language versions that changed, once their entry is saved: each
+ * on its own, so one refused leaves the others written.
+ */
+async function saveVersions(
+  api: StudioApi,
+  input: Extract<SaveEntityInput, { kind: "update" }>,
+  result: SaveEntityResult,
+): Promise<SaveEntityResult> {
+  const versions = input.versions ?? [];
+  if (versions.length === 0) return result;
+  const outcomes = await Promise.allSettled(
+    versions.map((version) =>
+      api.saveTranslation({
+        entityType: input.entityType,
+        id: input.id,
+        ...version,
+      }),
+    ),
+  );
+  const versionErrors = outcomes.flatMap((outcome, index) =>
+    outcome.status === "rejected"
+      ? [
+          {
+            language: versions[index]?.language ?? "",
+            message: errorMessage(outcome.reason),
+          },
+        ]
+      : [],
+  );
+  const versionsWritten = outcomes.filter(
+    (outcome) =>
+      outcome.status === "fulfilled" && outcome.value.skipped !== true,
+  ).length;
+  return {
+    ...result,
+    versionsWritten,
+    ...(versionErrors.length > 0 && { versionErrors }),
+  };
 }

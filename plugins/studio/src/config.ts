@@ -11,10 +11,18 @@ import {
   unwrapField,
 } from "@brains/utils/zod-introspect";
 import { isRecord } from "@brains/utils/is-record";
+import { translationMarks } from "@brains/utils/translatable";
 import type { StudioContext } from "./studio-context";
 // Base-note entity type id (mirrors NOTE_ENTITY_TYPE in @brains/entity-service,
 // which plugins may not import directly and @brains/plugins does not re-export).
 const NOTE_ENTITY_TYPE = "note";
+
+/**
+ * The type that keeps an entry's language versions: `<type>:<entry
+ * id>:<language>`, beside the entry's own file. Its entries are reached from
+ * the entry they translate, never listed on their own.
+ */
+export const TRANSLATION_TYPE = "translation";
 
 /**
  * Per-entity-type display metadata accepted by the editor API.
@@ -62,6 +70,11 @@ export interface StudioFieldWidget {
   secret?: true;
   /** The column of a Library row this field fills. */
   column?: StudioRowColumn;
+  /** A text a language version of the entry translates. */
+  translatable?: true;
+  /** For a list holding translatable texts: the key its items are matched
+   * by in a language version. */
+  translationKey?: string;
 }
 
 /** One kind of a value that is one of several kinds. */
@@ -208,32 +221,6 @@ function readStudioWidget(
 }
 
 /**
- * Where a type keeps its translations: the field that holds them by
- * language, and for each text it translates, where that text's translation
- * sits in a language's entry. A schema declares it on that field with
- * `.meta({ studioTranslations: { "<source path>": "<target path>" } })`; see
- * the editor's translation paths for how a path is written.
- */
-export interface StudioTranslations {
-  field: string;
-  paths: Record<string, string>;
-}
-
-const translationPathsSchema = z.record(z.string(), z.string());
-
-export function readStudioTranslations(
-  shape: Record<string, unknown>,
-): StudioTranslations | undefined {
-  for (const [field, schema] of Object.entries(shape)) {
-    const paths = translationPathsSchema.safeParse(
-      readMetadata(schema)?.["studioTranslations"],
-    );
-    if (paths.success) return { field, paths: paths.data };
-  }
-  return undefined;
-}
-
-/**
  * String fields holding image-entity ids follow the <role>ImageId naming
  * convention (coverImageId, ogImageId, plain imageId).
  */
@@ -253,6 +240,9 @@ export function zodFieldToStudioWidget(
   const effectiveDefault = defaultValue ?? readLiteralValue(inner);
   const condition = readStudioCondition(fieldSchema);
   const column = readStudioColumn(fieldSchema);
+  // A type marks its translatable texts, and the key each list holding them
+  // is matched by, for its language versions.
+  const { translatable, translationKey } = translationMarks(fieldSchema);
 
   const base: StudioFieldWidget = {
     name,
@@ -267,6 +257,8 @@ export function zodFieldToStudioWidget(
     }),
     // A schema puts a field in a row column with `.meta({ studioColumn })`.
     ...(column && { column }),
+    ...(translatable && { translatable: true as const }),
+    ...(translationKey !== undefined && { translationKey }),
   };
 
   const studioWidget = readStudioWidget(fieldSchema);

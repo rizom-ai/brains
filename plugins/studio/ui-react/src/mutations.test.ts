@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { FetchLike } from "@brains/utils/fetch-like";
-import { StudioApi } from "./api";
+import { ApiError, StudioApi } from "./api";
 import {
   removeEntity,
   runDeclarativeWorkspaceAction,
@@ -202,5 +202,82 @@ describe("Studio save mutation", () => {
       entityType: "post",
       frontmatter: { title: "New note" },
     });
+  });
+});
+
+describe("saving an entry with its language versions", () => {
+  it("writes each changed version after the entry, and names the ones refused", async () => {
+    const requests: Array<[string, string, unknown]> = [];
+    stubFetch(async (url, options) => {
+      const body = JSON.parse(String(options.body));
+      requests.push([String(options.method), url, body]);
+      if (url.endsWith("/translations") && body.language === "fr")
+        return Response.json(
+          {
+            error: "Invalid translation",
+            issues: [{ path: ["title"], message: "A translation is a text." }],
+          },
+          { status: 400 },
+        );
+      return Response.json(
+        url.endsWith("/translations")
+          ? { entityId: `quiz:brand-test:${body.language}` }
+          : { entityId: "brand-test", jobId: "", skipped: true },
+      );
+    });
+
+    const result = await saveEntity(studioApi, {
+      kind: "update",
+      entityType: "quiz",
+      id: "brand-test",
+      frontmatter: { title: "Brand test" },
+      baseContentHash: "hash-1",
+      versions: [
+        {
+          language: "zh-TW",
+          texts: { title: "品牌測驗" },
+          baseContentHash: "zh-1",
+        },
+        { language: "fr", texts: { title: "Test" } },
+      ],
+    });
+
+    expect(requests.map(([method, url]) => `${method} ${url}`)).toEqual([
+      "PUT /studio/api/entities",
+      "PUT /studio/api/translations",
+      "PUT /studio/api/translations",
+    ]);
+    expect(requests[1]?.[2]).toEqual({
+      entityType: "quiz",
+      id: "brand-test",
+      language: "zh-TW",
+      texts: { title: "品牌測驗" },
+      baseContentHash: "zh-1",
+    });
+    expect(result.versionsWritten).toBe(1);
+    expect(result.versionErrors).toEqual([
+      { language: "fr", message: "title: A translation is a text." },
+    ]);
+  });
+
+  it("writes no version when the entry is refused", async () => {
+    const urls: string[] = [];
+    stubFetch(async (url) => {
+      urls.push(url);
+      return Response.json({ error: "Invalid frontmatter" }, { status: 400 });
+    });
+    const refused = await saveEntity(studioApi, {
+      kind: "update",
+      entityType: "quiz",
+      id: "brand-test",
+      frontmatter: {},
+      baseContentHash: "hash-1",
+      versions: [{ language: "fr", texts: { title: "Test" } }],
+    }).then(
+      () => null,
+      (error: unknown) => error,
+    );
+    expect(refused).toBeInstanceOf(ApiError);
+    expect(urls).toEqual(["/studio/api/entities"]);
   });
 });
