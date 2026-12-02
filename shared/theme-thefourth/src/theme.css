@@ -3,9 +3,10 @@
  *
  * A paper theatre: ink on a lightly grained paper, a red keyhole, mint and
  * mustard as stage lights. Inter Tight sets the words, Playfair Display's
- * italics tell the story. The design has one look, so dark mode keeps the
- * paper. It keeps the default theme's semantic token names, so shared
- * templates and components render unchanged.
+ * italics tell the story. The site has one look, so dark mode keeps the
+ * paper; only Studio's dark climate dims the stage to ink. It keeps the
+ * default theme's semantic token names, so shared templates and components
+ * render unchanged.
  */
 
 @import url("https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;1,500;1,600&display=swap");
@@ -157,5 +158,56 @@
     --rizom-btn-secondary-hover-transform: none;
     --rizom-btn-secondary-shadow: none;
     --rizom-btn-text-transform: none;
+  }
+
+  /* Studio's instrument climate: the stage with the lights down. The site
+     never carries a climate, so its one look stays paper; only the console
+     dims to ink, with paper text and a lifted red that reads on it. */
+  [data-climate="instrument"] {
+    color-scheme: dark;
+
+    --palette-red-light: #f47a7a;
+
+    --color-status-neutral-bg: #374151;
+    --color-status-neutral-text: #e5e7eb;
+    --color-status-info-bg: #1e3a5f;
+    --color-status-info-text: #93c5fd;
+    --color-status-success-bg: #14532d;
+    --color-status-success-text: #86efac;
+    --color-status-danger-bg: #7f1d1d;
+    --color-status-danger-text: #fca5a5;
+    --color-status-warning-bg: #713f12;
+    --color-status-warning-text: #fde68a;
+
+    --color-brand-light: var(--palette-red-light);
+    --color-accent: var(--palette-red-light);
+    --color-accent-dark: var(--palette-red);
+    --color-accent-bright: var(--palette-red-light);
+    --color-secondary-dark: var(--palette-paper);
+    --color-text: var(--palette-paper);
+    --color-text-muted: #cdc7bc;
+    --color-text-light: #a8a296;
+    --color-text-inverse: var(--palette-ink);
+    --color-text-on-dark: var(--palette-paper);
+    --color-heading: var(--palette-paper);
+    --color-bg: var(--palette-ink);
+    --color-bg-subtle: #2d2c2a;
+    --color-bg-muted: #282726;
+    --color-bg-dark: #161616;
+    --color-bg-deep: #1a1a1a;
+    --color-border: #4d4a46;
+    --color-border-light: rgb(244 239 230 / 0.18);
+    --color-footer: #1a1a1a;
+    --color-footer-text: var(--palette-paper);
+    --color-logo: var(--palette-paper);
+    --color-selection-bg: rgb(239 89 89 / 0.32);
+    --color-selection-text: var(--palette-paper);
+    --color-gradient-start: var(--palette-ink);
+    --color-gradient-end: var(--palette-ink);
+    --color-bg-gradient: var(--palette-ink);
+    --color-pattern-dot: rgb(244 239 230 / 0.06);
+
+    --rizom-btn-primary-color: var(--palette-ink);
+    --rizom-btn-primary-hover-color: var(--palette-ink);
   }
 }
