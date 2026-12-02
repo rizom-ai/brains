@@ -8,7 +8,6 @@ import type { FieldDescriptor } from "./api";
 import { Field } from "./entity-fields";
 import { StudioSystemFields } from "./studio-system-fields";
 import { AtPath, TranslatableFields } from "./translation-mode";
-import type { TranslationDeclaration } from "./translation-paths";
 
 let windowInstance: Window;
 let restoreGlobals: RestoreGlobals;
@@ -46,7 +45,7 @@ const question: FieldDescriptor = {
       label: "Text",
       fields: [
         { name: "id", label: "ID", widget: "string" },
-        { name: "label", label: "Label", widget: "string" },
+        { name: "label", label: "Label", widget: "string", translatable: true },
       ],
     },
     {
@@ -54,14 +53,20 @@ const question: FieldDescriptor = {
       label: "Choice",
       fields: [
         { name: "id", label: "ID", widget: "string" },
-        { name: "label", label: "Label", widget: "string" },
+        { name: "label", label: "Label", widget: "string", translatable: true },
         {
           name: "options",
           label: "Options",
           widget: "list",
+          translationKey: "value",
           fields: [
             { name: "value", label: "Value", widget: "string" },
-            { name: "label", label: "Label", widget: "string" },
+            {
+              name: "label",
+              label: "Label",
+              widget: "string",
+              translatable: true,
+            },
             { name: "weight", label: "Weight", widget: "number" },
           ],
         },
@@ -71,15 +76,35 @@ const question: FieldDescriptor = {
 };
 
 const fields: FieldDescriptor[] = [
-  { name: "title", label: "Title", widget: "string" },
+  { name: "title", label: "Title", widget: "string", translatable: true },
   {
     name: "steps",
     label: "Steps",
     widget: "list",
+    translationKey: "id",
     fields: [
-      { name: "title", label: "Title", widget: "string", required: false },
-      { name: "intro", label: "Intro", widget: "text", required: false },
-      { name: "fields", label: "Fields", widget: "list", field: question },
+      { name: "id", label: "ID", widget: "string" },
+      {
+        name: "title",
+        label: "Title",
+        widget: "string",
+        required: false,
+        translatable: true,
+      },
+      {
+        name: "intro",
+        label: "Intro",
+        widget: "text",
+        required: false,
+        translatable: true,
+      },
+      {
+        name: "fields",
+        label: "Fields",
+        widget: "list",
+        translationKey: "id",
+        field: question,
+      },
     ],
   },
   {
@@ -97,80 +122,91 @@ const fields: FieldDescriptor[] = [
     ],
   },
   {
-    name: "translations",
-    label: "Translations",
-    widget: "map",
+    name: "lines",
+    label: "Lines",
+    widget: "grid",
     required: false,
-    field: { name: "value", label: "Value", widget: "object", fields: [] },
+    field: {
+      name: "value",
+      label: "Value",
+      widget: "text",
+      translatable: true,
+    },
   },
 ];
 
-const declaration: TranslationDeclaration = {
-  field: "translations",
-  paths: {
-    title: "title",
-    "steps[].title": "steps.$1.title",
-    "steps[].intro": "steps.$1.intro",
-    "steps[*].fields[id].label": "fields.$1.label",
-    "steps[*].fields[id].options[value].label": "fields.$1.options.$2",
+const steps = [
+  {
+    id: "one",
+    title: "Who you are",
+    fields: [
+      {
+        kind: "choice",
+        id: "q1",
+        label: "Pick one",
+        options: [
+          { value: "a", label: "Curiosity", weight: 2 },
+          { value: "b", label: "Joy", weight: 2 },
+        ],
+      },
+    ],
   },
-};
+];
 
-const draft = {
+const draft: Record<string, unknown> = {
   title: "Brand test",
   notify: { enabled: true },
-  steps: [
-    {
-      title: "Who you are",
-      fields: [
-        {
-          kind: "choice",
-          id: "q1",
-          label: "Pick one",
-          options: [
-            { value: "a", label: "Curiosity", weight: 2 },
-            { value: "b", label: "Joy", weight: 2 },
-          ],
-        },
-      ],
-    },
-  ],
-  translations: {
-    "zh-TW": { title: "品牌測驗", fields: { q1: { label: "選一個" } } },
+  steps,
+  lines: { care: { play: "Rest first." } },
+};
+
+const versions: Record<string, Record<string, unknown>> = {
+  "zh-TW": {
+    title: "品牌測驗",
+    steps: [{ id: "one", fields: [{ id: "q1", label: "選一個" }] }],
   },
 };
 
 type Host = "full" | "panel";
+type Change = [string, unknown];
 
-/** Render a type's fields as an editor host does, recording each change. */
+/** Render a type's fields as an editor host does, recording each change to
+ * the entry and to its versions. */
 async function render(
   host: Host,
   value: Record<string, unknown> = draft,
-): Promise<Array<[string, unknown]>> {
-  const changes: Array<[string, unknown]> = [];
+  options: {
+    versions?: Record<string, Record<string, unknown>>;
+    errors?: Array<{ language: string; message: string }>;
+  } = {},
+): Promise<Change[]> {
+  const changes: Change[] = [];
   const onChange = (descriptor: FieldDescriptor, raw: unknown): void => {
     changes.push([descriptor.name, raw]);
   };
   await act(async () =>
     root.render(
       <TranslatableFields
-        declaration={declaration}
         fields={fields}
         draft={value}
-        onChange={onChange}
+        versions={options.versions ?? versions}
+        errors={options.errors}
+        onVersionChange={(language, texts) =>
+          changes.push([`version:${language}`, texts])
+        }
       >
-        {(shown) =>
+        {() =>
           host === "full" ? (
             <StudioSystemFields
               title="Form"
               readOnly={false}
-              fields={shown}
+              fields={fields}
               draft={value}
               onChange={onChange}
             />
           ) : (
             <div>
-              {shown.map((descriptor) => (
+              {fields.map((descriptor) => (
                 <AtPath key={descriptor.name} segment={descriptor.name}>
                   <Field
                     descriptor={descriptor}
@@ -242,7 +278,7 @@ function translationOf(
 }
 
 for (const host of ["full", "panel"] as const) {
-  test(`${host}: a type with translations has a language switch instead of a Translations section`, async () => {
+  test(`${host}: an entry with texts to translate has a switch over its versions`, async () => {
     await render(host);
     const original = buttonNamed("Original");
     expect(original?.getAttribute("aria-pressed")).toBe("true");
@@ -251,7 +287,6 @@ for (const host of ["full", "panel"] as const) {
         .querySelector('button[lang="zh-TW"]')
         ?.getAttribute("aria-pressed"),
     ).toBe("false");
-    expect(document.querySelector('[aria-label="Translations"]')).toBeNull();
     // In the original language, the fields are edited as ever.
     expect(document.body.textContent).toContain("Notify");
   });
@@ -261,7 +296,7 @@ for (const host of ["full", "panel"] as const) {
     await click(document.querySelector('button[lang="zh-TW"]'));
     expect(translationOf("Brand test")?.value).toBe("品牌測驗");
     expect(document.body.textContent).toContain(
-      "3 of 5 texts not yet translated",
+      "4 of 6 texts not yet translated",
     );
     // Switches, ids, numbers and kinds are not translated.
     expect(document.body.textContent).not.toContain("Notify");
@@ -276,47 +311,63 @@ for (const host of ["full", "panel"] as const) {
     expect(document.body.textContent).not.toContain("Weight");
     await click(toggleNamed("Curiosity"));
     expect(translationOf("Curiosity")?.value).toBe("");
+    // A table's texts are translated cell by cell.
+    expect(translationOf("Rest first.")?.value).toBe("");
   });
 
-  test(`${host}: a translation typed is kept in the translations block, in its shape`, async () => {
+  test(`${host}: a translation typed is written into its language's version, by key`, async () => {
     const changes = await render(host);
     await click(document.querySelector('button[lang="zh-TW"]'));
     await click(toggleNamed("Who you are"));
     await type(translationOf("Who you are"), "你是誰");
     expect(changes.at(-1)).toEqual([
-      "translations",
+      "version:zh-TW",
       {
-        "zh-TW": {
-          title: "品牌測驗",
-          fields: { q1: { label: "選一個" } },
-          steps: [{ title: "你是誰" }],
-        },
+        title: "品牌測驗",
+        steps: [
+          {
+            id: "one",
+            fields: [{ id: "q1", label: "選一個" }],
+            title: "你是誰",
+          },
+        ],
       },
     ]);
     await click(toggleNamed("Pick one"));
     await click(toggleNamed("Joy"));
     await type(translationOf("Joy"), "玩耍");
     expect(changes.at(-1)).toEqual([
-      "translations",
+      "version:zh-TW",
       {
-        "zh-TW": {
-          title: "品牌測驗",
-          fields: { q1: { label: "選一個", options: { b: "玩耍" } } },
-        },
+        title: "品牌測驗",
+        steps: [
+          {
+            id: "one",
+            fields: [
+              {
+                id: "q1",
+                label: "選一個",
+                options: [{ value: "b", label: "玩耍" }],
+              },
+            ],
+          },
+        ],
       },
     ]);
+    await type(translationOf("Rest first."), "先休息。");
+    expect(changes.at(-1)?.[1]).toMatchObject({
+      lines: { care: { play: "先休息。" } },
+    });
   });
 }
 
-test("clearing a language's last text removes the language", async () => {
-  const changes = await render("full", {
-    ...draft,
-    translations: { "zh-TW": { title: "品牌測驗" } },
+test("clearing a language's last text leaves its version empty, and the language chosen", async () => {
+  const changes = await render("full", draft, {
+    versions: { "zh-TW": { title: "品牌測驗" } },
   });
   await click(document.querySelector('button[lang="zh-TW"]'));
   await type(translationOf("Brand test"), "");
-  expect(changes.at(-1)).toEqual(["translations", ""]);
-  // The language stays chosen while its texts are written again.
+  expect(changes.at(-1)).toEqual(["version:zh-TW", {}]);
   expect(
     document
       .querySelector('button[lang="zh-TW"]')
@@ -334,13 +385,10 @@ test("a language added starts with nothing translated, and holds nothing until a
     document.querySelector('button[lang="fr"]')?.getAttribute("aria-pressed"),
   ).toBe("true");
   expect(document.body.textContent).toContain(
-    "5 of 5 texts not yet translated",
+    "6 of 6 texts not yet translated",
   );
   await type(translationOf("Brand test"), "Test de marque");
-  expect(changes.at(-1)).toEqual([
-    "translations",
-    { ...draft.translations, fr: { title: "Test de marque" } },
-  ]);
+  expect(changes.at(-1)).toEqual(["version:fr", { title: "Test de marque" }]);
 });
 
 test("a tag that names no language is refused", async () => {
@@ -354,32 +402,31 @@ test("a tag that names no language is refused", async () => {
   expect(document.body.textContent).toContain("not a language tag");
 });
 
-test("a save refused for a translation says which language and text, above the fields", async () => {
+test("a version a save refused is named under the switch, with why", async () => {
+  await render("full", draft, {
+    errors: [{ language: "zh-TW", message: "steps.one.title: Too long" }],
+  });
+  const status = document.querySelector(
+    '[data-studio-language-switch] [role="alert"]',
+  );
+  expect(status?.textContent).toContain("中文");
+  expect(status?.textContent).toContain("steps.one.title: Too long");
+});
+
+test("an entry that cannot have versions yet has no switch", async () => {
   await act(async () =>
     root.render(
       <TranslatableFields
-        declaration={declaration}
         fields={fields}
         draft={draft}
-        issues={[
-          {
-            path: ["translations", "zh-TW", "fields", "q1", "label"],
-            message: "Too long",
-          },
-          { path: ["title"], message: "Required" },
-        ]}
-        onChange={() => undefined}
+        versions={undefined}
+        onVersionChange={() => undefined}
       >
         {() => null}
       </TranslatableFields>,
     ),
   );
-  const status = document.querySelector(
-    '[data-studio-language-switch] [role="alert"]',
-  );
-  expect(status?.textContent).toContain("中文");
-  expect(status?.textContent).toContain("fields.q1.label: Too long");
-  expect(status?.textContent).not.toContain("Required");
+  expect(document.querySelector("[data-studio-language-switch]")).toBeNull();
 });
 
 test("a text with nothing written in its own language leaves no empty place in the full editor", async () => {
@@ -388,4 +435,24 @@ test("a text with nothing written in its own language leaves no empty place in t
   expect(
     document.querySelectorAll("[data-studio-system-grid] > :empty").length,
   ).toBe(0);
+});
+
+test("a step added in the original gets a key a version can match", async () => {
+  const changes = await render("panel");
+  await click(buttonNamed("Add a step"));
+  expect(changes.at(-1)).toEqual(["steps", [...steps, { id: "step-2" }]]);
+});
+
+test("a text the entry leaves empty shows while its version translates it, to edit or clear", async () => {
+  const changes = await render("panel", { ...draft, title: undefined });
+  await click(document.querySelector('button[lang="zh-TW"]'));
+  const control = translationOf("(none)");
+  expect(control?.value).toBe("品牌測驗");
+  // It is not one the entry has to translate.
+  expect(document.body.textContent).toContain("5 texts not yet translated");
+  await type(control, "");
+  expect(changes.at(-1)).toEqual([
+    "version:zh-TW",
+    { steps: [{ id: "one", fields: [{ id: "q1", label: "選一個" }] }] },
+  ]);
 });

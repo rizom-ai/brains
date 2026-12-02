@@ -4,6 +4,7 @@ import {
   localize,
   missingTexts,
   translatableTexts,
+  translationMarks,
 } from "../src/translatable";
 import { textAt, withText } from "../src/translation-path";
 import { z } from "../src/zod";
@@ -226,5 +227,21 @@ describe("a version's text at a path", () => {
       },
     ]);
     expect(withText({ title: "x" }, ["title"], "")).toEqual({});
+  });
+});
+
+describe("the marks one field carries", () => {
+  it("reads a text's mark and a list's key through their wrappers", () => {
+    expect(translationMarks(text.optional())).toEqual({ translatable: true });
+    expect(translationMarks(form.shape.path)).toEqual({ translatable: false });
+    expect(translationMarks(form.shape.steps)).toEqual({
+      translatable: false,
+      translationKey: "id",
+    });
+    expect(
+      translationMarks(
+        z.array(option).meta({ translationKey: "value" }).optional(),
+      ),
+    ).toEqual({ translatable: false, translationKey: "value" });
   });
 });

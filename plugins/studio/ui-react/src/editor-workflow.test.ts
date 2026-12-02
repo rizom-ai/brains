@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import type { EntityDetail } from "./api";
 import { createEditorDocument } from "./editor-document";
 import {
+  changedVersions,
   editorWorkflowReducer,
   hasUnsavedEditorChanges,
   initialEditorWorkflowState,
@@ -324,5 +325,74 @@ describe("a new entry's address follows its title", () => {
     });
     expect(segmentOf(cleared)).toBe("second-title");
     expect(segmentOf(titled(cleared, "Third title"))).toBe("third-title");
+  });
+});
+
+describe("an entry's language versions", () => {
+  function translated(): EditorWorkflowState {
+    return editorWorkflowReducer(initialEditorWorkflowState, {
+      type: "documentOpened",
+      document: createEditorDocument({
+        ...entity(),
+        versions: [
+          {
+            language: "zh-TW",
+            texts: { title: "田野筆記", steps: [{ id: "one", title: "一" }] },
+            contentHash: "zh-1",
+          },
+        ],
+      }),
+    });
+  }
+
+  it("open with the entry, unchanged", () => {
+    const state = translated();
+    expect(state.versions).toEqual({
+      "zh-TW": { title: "田野筆記", steps: [{ id: "one", title: "一" }] },
+    });
+    expect(hasUnsavedEditorChanges(state)).toBe(false);
+    expect(changedVersions(state)).toEqual([]);
+  });
+
+  it("count as unsaved once a text changes, and as saved once it is back", () => {
+    const edited = editorWorkflowReducer(translated(), {
+      type: "versionChanged",
+      language: "fr",
+      texts: { title: "Notes de terrain" },
+    });
+    expect(hasUnsavedEditorChanges(edited)).toBe(true);
+    expect(changedVersions(edited)).toEqual(["fr"]);
+    // The same texts, written in another order, are no change.
+    const reordered = editorWorkflowReducer(translated(), {
+      type: "versionChanged",
+      language: "zh-TW",
+      texts: { steps: [{ title: "一", id: "one" }], title: "田野筆記" },
+    });
+    expect(hasUnsavedEditorChanges(reordered)).toBe(false);
+  });
+
+  it("count a version emptied as one to delete, and one added empty as none", () => {
+    const emptied = editorWorkflowReducer(translated(), {
+      type: "versionChanged",
+      language: "zh-TW",
+      texts: {},
+    });
+    expect(changedVersions(emptied)).toEqual(["zh-TW"]);
+    const added = editorWorkflowReducer(translated(), {
+      type: "versionChanged",
+      language: "fr",
+      texts: {},
+    });
+    expect(changedVersions(added)).toEqual([]);
+  });
+
+  it("are not kept for an entry whose type has none", () => {
+    expect(
+      editorWorkflowReducer(editingState(), {
+        type: "versionChanged",
+        language: "fr",
+        texts: { title: "x" },
+      }).versions,
+    ).toBeUndefined();
   });
 });

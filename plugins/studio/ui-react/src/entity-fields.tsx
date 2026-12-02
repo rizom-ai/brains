@@ -477,14 +477,14 @@ interface FieldProps {
  * left out.
  */
 export function Field(props: FieldProps): ReactElement | null {
-  const place = useTranslationPlace();
+  const place = useTranslationPlace(props.descriptor, props.value);
   if (place?.kind === "none") return null;
   if (place?.kind === "text")
     return (
       <TranslationText
         descriptor={props.descriptor}
-        original={props.value}
-        target={place.target}
+        original={typeof props.value === "string" ? props.value : undefined}
+        path={place.path}
         readOnly={props.readOnly}
       />
     );

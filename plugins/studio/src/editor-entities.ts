@@ -46,6 +46,7 @@ import {
   frontmatterIssueResponse,
 } from "./editor-validation";
 import { titleFolders } from "./folder-titles";
+import { entryVersions } from "./editor-translations";
 import { GROUPING_DEFINITIONS_TYPE } from "./grouping-definitions-contract";
 import {
   studioCollectionQuerySchema,
@@ -331,6 +332,8 @@ export async function handleGetEntities(
     const bodyFields = isRawEntityType(entityType, context.entities)
       ? undefined
       : context.shapes.bodyFields(entityType);
+    // A type with translatable texts opens with its language versions.
+    const versions = await entryVersions(context, entity, access);
     return jsonResponse({
       entity: {
         id: entity.id,
@@ -347,6 +350,7 @@ export async function handleGetEntities(
         contentHash: entity.contentHash,
         created: entity.created,
         updated: entity.updated,
+        ...(versions && { versions }),
       },
     });
   }
