@@ -2,15 +2,12 @@ import { z } from "@brains/utils/zod";
 import { languageTagSchema } from "@brains/site-composition";
 import { copySchema, fieldIdSchema, labelSchema, slugSchema } from "./parts";
 export { RESERVED_FIELD_IDS } from "./parts";
-import { formAdmissionPolicyShape } from "./admission-state";
 import {
   readingWordsIssues,
   scoringIssues,
   scoringSchema,
   type FormScoringSchema,
 } from "./scoring";
-
-type AdmissionShape = (typeof formAdmissionPolicyShape)["shape"];
 
 /** A path on the brain's own site: lowercase segments, no trailing slash. */
 const pathSchema: z.ZodString = z
@@ -308,12 +305,6 @@ type FormObjectSchema = z.ZodObject<
         z.core.$strict
       >
     >;
-    limits: z.ZodOptional<
-      z.ZodObject<
-        { [K in keyof AdmissionShape]: z.ZodOptional<AdmissionShape[K]> },
-        z.core.$strict
-      >
-    >;
     scoring: z.ZodOptional<FormScoringSchema>;
     report: z.ZodOptional<FormReportSchema>;
     translations: z.ZodOptional<
@@ -378,8 +369,6 @@ const formObjectSchema: FormObjectSchema = z.strictObject({
       title: labelSchema.optional(),
     })
     .default({ enabled: true }),
-  /** Its own admission limits, over the plugin's. */
-  limits: formAdmissionPolicyShape.partial().optional(),
   scoring: scoringSchema.optional(),
   report: reportSchema.optional(),
   /** Its words in each other language it is served in, at `/<lang>/<path>`. */

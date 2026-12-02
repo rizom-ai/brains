@@ -109,22 +109,19 @@ describe("a form definition", () => {
   });
 });
 
-describe("a form's own limits and alert", () => {
-  it("takes admission limits of its own, within the policy's bounds, and may send no alert", () => {
+describe("a form's alert", () => {
+  it("may send no alert, and leaves admission limits to the package that serves it", () => {
     const form = formDefinitionSchema.parse({
       ...minimal,
-      limits: { globalSubmissions: 500, networkSubmissions: 20 },
       notify: { enabled: false },
     });
-    expect(form.limits).toEqual({
-      globalSubmissions: 500,
-      networkSubmissions: 20,
-    });
     expect(form.notify.enabled).toBe(false);
-    for (const limits of [{ globalSubmissions: 0 }, { submissions: 5 }])
-      expect(
-        formDefinitionSchema.safeParse({ ...minimal, limits }).success,
-      ).toBe(false);
+    expect(
+      formDefinitionSchema.safeParse({
+        ...minimal,
+        limits: { globalSubmissions: 500 },
+      }).success,
+    ).toBe(false);
   });
 });
 

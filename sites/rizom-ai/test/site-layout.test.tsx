@@ -1,6 +1,8 @@
 /** @jsxImportSource react */
 import { describe, expect, test } from "bun:test";
+import type { JSX } from "react";
 import { renderToStaticMarkup as render } from "react-dom/server";
+import type { SiteLayoutSlots, SiteSlotEntry } from "@rizom/site";
 import { brainOrganism } from "../src/story/brain-organism";
 import { createSiteLayout, rizomFooter } from "../src/site-layout";
 import type { RizomLayoutProps } from "../src/rizom";
@@ -136,5 +138,92 @@ describe("the footer's columns", () => {
       "https://rizom.ai/support",
       "https://rizom.ai/foundation#board",
     ]);
+  });
+});
+
+describe("the newsletter signup the brain offers", () => {
+  // Stands in for the newsletter plugin's form, which it offers in the
+  // footer-top slot only when the brain has a provider configured.
+  const signupForm = (): JSX.Element => <form id="brain-signup" />;
+  const offered: SiteLayoutSlots = {
+    getSlot: (name: string): SiteSlotEntry[] =>
+      name === "footer-top"
+        ? [{ pluginId: "newsletter", render: signupForm }]
+        : [],
+    hasSlot: (name: string): boolean => name === "footer-top",
+  };
+  const nothingOffered: SiteLayoutSlots = {
+    getSlot: (): SiteSlotEntry[] => [],
+    hasSlot: (): boolean => false,
+  };
+
+  const WritingLayout = createSiteLayout({
+    room: "brain",
+    barLinks: [],
+    cta: { label: "Get started", href: "/" },
+    footerColumns: [],
+    figures: {},
+    signup: {
+      after: (path) => path.startsWith("/essays/"),
+      heading: "The next essay, by email",
+      line: "New essays from Rizom, sent when they are published.",
+      label: "Essays by email",
+    },
+  });
+
+  function signupPage(
+    path: string,
+    slots: SiteLayoutSlots = offered,
+    Layout = WritingLayout,
+  ): string {
+    return render(
+      <Layout
+        sections={[<article key="piece">The piece</article>]}
+        title="Rizom"
+        description={siteInfo.description}
+        path={path}
+        siteInfo={siteInfo}
+        slots={slots}
+      />,
+    );
+  }
+
+  test("follows the piece on the pages it closes, and leaves the footer to it", () => {
+    const html = signupPage("/essays/the-future-of-work-is-play");
+    const main = between(html, "<main", "</main>");
+    expect(main.indexOf("The piece")).toBeLessThan(
+      main.indexOf('id="brain-signup"'),
+    );
+    expect(main).toContain("The next essay, by email");
+    expect(main).toContain(
+      "New essays from Rizom, sent when they are published.",
+    );
+    expect(html.slice(html.indexOf("<footer"))).not.toContain("brain-signup");
+    expect(html.match(/id="brain-signup"/g)).toHaveLength(1);
+  });
+
+  test("sits in the footer's first column on every other page", () => {
+    const html = signupPage("/");
+    expect(between(html, "<main", "</main>")).not.toContain("brain-signup");
+    const brand = between(html, 'class="footer-brand"', 'class="footer-base');
+    expect(brand).toContain("Essays by email");
+    expect(brand).toContain('id="brain-signup"');
+  });
+
+  test("brings its own stylesheet", () => {
+    expect(signupPage("/")).toContain('href="/styles/signup.css"');
+  });
+
+  test("shows nothing when the brain offers no signup", () => {
+    for (const path of ["/", "/essays/the-future-of-work-is-play"]) {
+      const html = signupPage(path, nothingOffered);
+      expect(html).not.toContain("Essays by email");
+      expect(html).not.toContain("The next essay, by email");
+      expect(html).not.toContain("/styles/signup.css");
+    }
+  });
+
+  test("a site that names no place for it shows none", () => {
+    expect(signupPage("/", offered, WorkLayout)).not.toContain("brain-signup");
   });
 });

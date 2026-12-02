@@ -384,62 +384,6 @@
           },
           "additionalProperties": false
         },
-        "limits": {
-          "type": "object",
-          "properties": {
-            "windowSeconds": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 86400
-            },
-            "globalRequests": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 1000
-            },
-            "networkRequests": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 1000
-            },
-            "globalForms": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 1000
-            },
-            "networkForms": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 1000
-            },
-            "globalSubmissions": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 1000
-            },
-            "networkSubmissions": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 1000
-            },
-            "tokenTtlSeconds": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 86400
-            },
-            "receiptTtlSeconds": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 86400
-            },
-            "maxEntries": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 1000
-            }
-          },
-          "additionalProperties": false
-        },
         "scoring": {
           "type": "object",
           "properties": {

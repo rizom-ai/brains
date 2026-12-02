@@ -13,6 +13,8 @@ describe("@rizom/site-rizom-ai", () => {
       "foundation",
       "common-sense",
       "support",
+      "subscribe-thanks",
+      "subscribe-error",
     ]);
     expect(site.routes[0]?.path).toBe("/");
     // Every page is authored schema-first, so content travels via `sections`.
@@ -125,5 +127,28 @@ describe("what a visitor's answer may cite", () => {
     for (const type of ["post", "deck", "agent"]) {
       expect(site.entityDisplay[type]?.citable).toBe(true);
     }
+  });
+});
+
+describe("the newsletter signup's pages", () => {
+  test("a signup without the form's script lands on a page saying how it went", () => {
+    const byId = (id: string): (typeof site.routes)[number] | undefined =>
+      site.routes.find((route) => route.id === id);
+    for (const [id, path] of [
+      ["subscribe-thanks", "/subscribe/thanks"],
+      ["subscribe-error", "/subscribe/error"],
+    ] as const) {
+      const route = byId(id);
+      expect(route?.path).toBe(path);
+      expect(route?.navigation).toEqual({ show: false });
+      expect(route?.sections?.map((section) => section.template)).toEqual([
+        "reading:head",
+        "reading:close",
+      ]);
+    }
+  });
+
+  test("serves the signup's stylesheet", () => {
+    expect(rizomRuntimeStaticAssets["/styles/signup.css"]).toContain(".signup");
   });
 });
