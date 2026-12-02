@@ -2,7 +2,7 @@
 
 /**
  * Checks the capability catalog in docs/capabilities/ against the code, so it
- * cannot silently fall behind it (docs/plans/capability-catalog.md). Run by
+ * cannot silently fall behind it (docs/capabilities/README.md). Run by
  * `bun run docs:check`, in the Docs CI workflow and by the pre-commit hook
  * when a file it reads is staged.
  *
