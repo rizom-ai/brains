@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { quizResultAdapter } from "../src/entity/adapter";
+import { inCurrentShape, inNextForm } from "../src/entity/stored-form";
 
 /**
  * A quiz result in either stored form (docs/external-plugin-authoring.md, The stored format)
@@ -73,6 +74,26 @@ const scored = next.replace(
 );
 
 describe("a quiz result's document", () => {
+  it("keeps its report last, under its own heading, the report's headings two levels deeper", () => {
+    const header = {
+      ...quizResultAdapter.parseContent(next).frontmatter,
+      reportText:
+        "# Your brand\n\n## Diagnosis\n\nA curious brand.\n\n### Next\n\n- Ask",
+    };
+    const { content } = inNextForm(header);
+    expect(content).toMatch(
+      /## Answers[\s\S]*\n## Report\n\n### Your brand\n\n#### Diagnosis\n\nA curious brand\.\n\n##### Next\n\n- Ask\n?$/,
+    );
+    // Read back as written, its headings at their own level again.
+    expect(
+      inCurrentShape({ content, frontmatter: {} }).frontmatter["reportText"],
+    ).toBe(header.reportText);
+    // A result without a report has no such section.
+    expect(
+      inNextForm(quizResultAdapter.parseContent(next).frontmatter).content,
+    ).not.toContain("## Report");
+  });
+
   it("keeps what every outcome scored in its body, and writes it back as read", () => {
     const { frontmatter } = quizResultAdapter.parseContent(scored);
     expect(frontmatter.scores).toEqual([

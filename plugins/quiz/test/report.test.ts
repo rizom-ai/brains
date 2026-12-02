@@ -2,14 +2,7 @@ import { describe, expect, it, spyOn } from "bun:test";
 import notificationsPackage from "@brains/notifications";
 import type { InboxSource } from "@brains/plugins";
 import { CallbackProgressReporter } from "@brains/utils/progress";
-import {
-  quizReportId,
-  quizReportSchema,
-  quizResultAdapter,
-  quizResultSchema,
-  quizResultTarget,
-  type QuizReport,
-} from "../src";
+import { quizResultAdapter, quizResultSchema, quizResultTarget } from "../src";
 import { brandTest, quizBrain, take } from "./quiz-fixture";
 
 const instructions =
@@ -56,14 +49,20 @@ async function work(f: Fixture): Promise<number> {
   return jobs.length;
 }
 
-async function reports(f: Fixture): Promise<QuizReport[]> {
-  return f.h.getEntityService().listEntities(
+/** The reports written, each on its result. */
+async function reports(f: Fixture): Promise<string[]> {
+  const results = await f.h.getEntityService().listEntities(
     {
-      entityType: "quiz-report",
+      entityType: "quiz-result",
       options: { filter: { visibilityScope: "restricted" } },
     },
-    quizReportSchema,
+    quizResultSchema,
   );
+  return results.flatMap((result) => {
+    const text = quizResultAdapter.parseContent(result.content).frontmatter
+      .reportText;
+    return text === undefined ? [] : [text];
+  });
 }
 
 /** Where each result's report stands, as its result says. */
@@ -110,20 +109,10 @@ describe("a quiz with a report", () => {
       },
       quizResultSchema,
     );
-    const [report, ...others] = await reports(f);
-    if (!result || !report) throw new Error("Missing result or report");
-    expect(others).toEqual([]);
-    // Filed beside its result's name, under its quiz.
-    expect(report.id).toBe(quizReportId(result.id));
-    expect(report.id).toMatch(/^brand-test:[a-f0-9]{64}-report$/);
-    expect(report.visibility).toBe("restricted");
-    expect(report.metadata).toMatchObject({
-      title: "Brand test report",
-      quiz: "brand-test",
-      result: result.id,
-    });
-    // Its text is its body, the owner's to edit.
-    expect(report.content).toBe("## Diagnosis\n\nA curious brand.");
+    if (!result) throw new Error("Missing result");
+    // The report is part of its result, private as the result is.
+    expect(await reports(f)).toEqual(["## Diagnosis\n\nA curious brand."]);
+    expect(result.visibility).toBe("restricted");
     expect(asked).toEqual([
       {
         templateName: "quiz:report",
@@ -280,11 +269,7 @@ describe("a quiz with a report", () => {
         },
       },
     ]);
-    const [report] = await reports(f);
-    expect(report?.metadata).toMatchObject({
-      title: "品牌測驗 report",
-      language: "zh-TW",
-    });
+    expect(await reports(f)).toEqual(["## Diagnosis\n\nA curious brand."]);
     await f.plugin.shutdown();
   });
 

@@ -12,8 +12,8 @@ const metadata = { name: packageJson.name, version: packageJson.version };
 
 /**
  * The quiz package's plugins, as the canonical brain composes it under
- * its class's plugin id and dependencies: the quiz-result and quiz-report
- * types' plugins, then the quiz service.
+ * its class's plugin id and dependencies: the quiz-result type's plugin,
+ * then the quiz service.
  */
 export function createQuizPlugins(config: QuizPluginConfig = {}): Plugin[] {
   return instantiatePluginPackageDefinition(

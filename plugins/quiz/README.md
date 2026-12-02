@@ -7,8 +7,7 @@ addition (`add: [quiz]`) and belongs to no bundle. The package default-exports
 a declarative service on the forms engine (`createQuizPackage()`), which owns
 the `quiz-result` type; the canonical brain composes it under the plugin id
 `quiz`, after `QUIZ_DEPENDENCIES`. There are no built-in quizzes and no public
-tools. The package also owns `quiz-report`, the report a quiz may have written
-from each result.
+tools.
 
 ## Quiz results
 
@@ -29,7 +28,10 @@ to its quiz never changes it:
 - `status` (`new` or `handled`) and `notification` (`pending`, `sent`,
   `failed`, or `none` for a quiz that sends no alert);
 - `report`, for a quiz that asks for one: `pending`, `written`, `sent` or
-  `failed`.
+  `failed`;
+- `reportText`: the report written from it, as it was sent, last in the body
+  under `## Report`, its own headings two levels deeper so they never read as
+  the result's sections.
 
 Results are filed under their quiz (`<quiz>:<key>`), so Studio lists them by
 quiz. A result is a to-do in the "Quiz results" Inbox source only when its taker
@@ -54,8 +56,8 @@ report:
 words: what it covers, how each result is read, and its tone.
 
 - A result of such a quiz is stored with `report: pending` → a `quiz:report`
-  job is queued with the result's id, never its content → the job writes a
-  `quiz-report` from the result and the instructions.
+  job is queued with the result's id, never its content → the job writes the
+  report from the result and the instructions, and keeps it on the result.
 - The taker left an email → the report is emailed to them, as text and as
   HTML, under the quiz's title → the result says `report: sent`. The mail
   refuses it, or the brain has no notifications → `failed`, and the report is
@@ -63,10 +65,6 @@ words: what it covers, how each result is read, and its tone.
 - The model is given the quiz's title, the language it was taken in, each
   result as shown with its outcome's text, what every outcome scored, and
   each question with its answer. It is never given the taker's name or email.
-- The report is filed under its quiz as `<result id>-report`, restricted, and
-  never embedded, indexed or used as a projection source. Its header names
-  its `quiz`, `quizTitle`, `result`, `language` and `writtenAt`; its body is
-  the report, the owner's to edit in Studio.
 - Only an owed report is worked on: a job that runs again writes and sends
   nothing twice, and a result its owner deleted is left alone.
 - A failed job is retried, and fails without quoting what was answered. What
