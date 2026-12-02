@@ -72,6 +72,8 @@ describe("the form package's registered surface", () => {
       projectionSource: false,
       projectionSourceRole: "excluded",
     });
+    // A YAML file of fields, its introduction one of them: no body to write.
+    expect(registry.getAdapter("form").hasBody).toBe(false);
     expect(registry.getAdapter("form").purpose).toBe(
       "A public form on the brain's site: its fields, copy and what its submissions become. Served by the package that stores them; never knowledge or model input.",
     );

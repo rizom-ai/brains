@@ -53,6 +53,8 @@ export const trafficSnapshotEntity: EntityDefinition<
       "A week of site traffic captured from Cloudflare Web Analytics: per day pageviews, visits, top paths, referrers and countries. Restricted operational data for the owner.",
     classification: "system",
     metadata: trafficSnapshotMetadataSchema,
+    // A YAML file of its days: no body to show or write.
+    hasBody: false,
     markdown: trafficSnapshotMarkdown,
     config: {
       // Its next form is a YAML file of the days (docs/external-plugin-authoring.md, The stored format).
