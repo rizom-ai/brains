@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.847
+
+### Patch Changes
+
+- [#1177](https://github.com/rizom-ai/brains/pull/1177) [`7a4d743`](https://github.com/rizom-ai/brains/commit/7a4d7433441a38a84cbd7b2613d183795323d97c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio no longer shows an empty Markdown section on a form or a traffic snapshot. Both are stored as YAML files of fields, so they open as fields alone; a form's introduction is one of them, edited as long text.
+
+- [#1175](https://github.com/rizom-ai/brains/pull/1175) [`8608689`](https://github.com/rizom-ai/brains/commit/8608689bca784b991f491d7e30ad6b3a4b072aaf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A quiz report is part of its quiz result: one entry per quiz taken, with the answers, scores and results, and the report last, under "Report". The separate `quiz-report` type is gone; a brain that holds `quiz-report` files from 0.2.0-alpha.830 to 0.2.0-alpha.840 no longer reads them.
+
 ## 0.2.0-alpha.846
 
 ### Patch Changes
