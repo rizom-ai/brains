@@ -119,7 +119,7 @@ Plans:
 - [discord-opt-in-plan.md](./plans/discord-opt-in-plan.md) — make Discord an explicit pilot choice rather than a default.
 - [operational-alert-delivery.md](./plans/operational-alert-delivery.md) — deliver sustained operational degradation to a human over a path that survives a dead worker.
 - [git-sync-credentials.md](./plans/git-sync-credentials.md) — revalidate optional remote configuration and replace fleet-wide static Git credentials with short-lived, repository-scoped GitHub App tokens.
-- [rizom-three-sites.md](./plans/rizom-three-sites.md) — Rizom's web presence on two sites: `rizom.ai` for the Foundation and the platform it holds (docs, and at `/foundation` the Foundation's home with curated members' writing and one events calendar) and `rizom.work` for the B.V.; both are live and `rizom.foundation` redirects to `rizom.ai`. The ANBI page and retiring the `rizom-foundation` brain remain.
+- [rizom-three-sites.md](./plans/rizom-three-sites.md) — Rizom's web presence on two sites: `rizom.ai` for the Foundation and the platform it holds (docs, and at `/foundation` the Foundation's home with curated members' writing and one events calendar) and `rizom.work` for the B.V.; both are live and `rizom.foundation` redirects to `rizom.ai`. The ANBI page remains.
 
 ### 5. Interfaces
 

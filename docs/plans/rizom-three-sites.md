@@ -4,7 +4,7 @@ Last updated: 2026-12-01
 
 ## Status
 
-**Two sites are live; the Foundation's pages are on `rizom.ai` and `rizom.foundation` redirects there (2026-12-01).** The November split put Rizom's web presence on three sites, one brain each. With Rizom Work on its own site, `rizom.ai` no longer sells anything, and the Foundation's pages joined it there (decided 2026-12-01). Phases 0 to 3 are done; Phase 5 is done but for the ANBI page and step 7.
+**Two sites are live; the Foundation's pages are on `rizom.ai` and `rizom.foundation` redirects there (2026-12-01).** The November split put Rizom's web presence on three sites, one brain each. With Rizom Work on its own site, `rizom.ai` no longer sells anything, and the Foundation's pages joined it there (decided 2026-12-01). Phases 0 to 3 are done; Phase 5 is done but for the ANBI page.
 
 Merged:
 
@@ -27,7 +27,9 @@ Phase 2 is done: the homepage's "Book an audit" buttons go to `rizom.work/#teams
 
 Phase 5, deployed: the Foundation's home at `rizom.ai/foundation` beside its drawing, Common Sense at `/common-sense` and the founding-supporters page at `/support`, in the Foundation's moss and asking for founding support in the bar; the strip names two sites, the footer has the platform's, the Foundation's and Rizom Work's columns and names the Foundation as publisher ([#1173](https://github.com/rizom-ai/brains/pull/1173); site `0.2.0-alpha.303`, rizom-work `.244`, rover-pilot #405). `@rizom/site-rizom-foundation` left the repo, its pages part of `@rizom/site-rizom-ai`. The old `/foundation` room's copy is retired from `rizom-content` (`fb8a272`); the organization profile is named Rizom Foundation (rizom-content `e5b0afc`, rover-pilot #405). The Cloudflare rule from `rizom.ai/foundation*` to `rizom.foundation` is removed, and `rizom.foundation` redirects `/common-sense` and `/support` to the same paths on `rizom.ai` and everything else to `rizom.ai/foundation`; each path answers in one hop. The brand book says two sites (rizom-content `c8588c8`).
 
-Still to do: the ANBI page, whose facts (the RSIN, an ANBI decision, the policy plan) are not yet available; step 7, offboarding the `rizom-foundation` brain, archiving `rizom-foundation-content` and deprecating `@rizom/site-rizom-foundation` on npm. Phase 1's newsletter and `@rizom.foundation` account are dropped (decision 13).
+Step 7 is done: the `rizom-foundation` brain is offboarded and `rizom-foundation-content` archived (rover-pilot #406), `@rizom/site-rizom-foundation` is deprecated on npm, and `rizom.foundation`, `www` and `preview` stay on proxied placeholder records so the redirects keep working.
+
+Still to do: the ANBI page, whose facts (the RSIN, an ANBI decision, the policy plan) are not yet available. Phase 1's newsletter and `@rizom.foundation` account are dropped (decision 13).
 
 The static mockups are the visual and content contract for this plan:
 
