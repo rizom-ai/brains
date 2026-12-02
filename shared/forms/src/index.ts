@@ -141,3 +141,5 @@ export type { FormDimension, FormOutcome } from "./definition";
 export { formCopyFor } from "./copy";
 export { formLanguages, localizeForm } from "./localize";
 export type { FormTranslation } from "./definition";
+export { formEntityStarters } from "./starters";
+export type { FormStarter } from "./starters";

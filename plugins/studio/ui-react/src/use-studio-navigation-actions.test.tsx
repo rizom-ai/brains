@@ -167,6 +167,14 @@ describe("useStudioNavigationActions", () => {
     expect(allowed.fieldAssistResets).toBe(1);
   });
 
+  it("starts a creation from a starter by naming it in the route", async () => {
+    const harness = await renderActions();
+    await act(async () => harness.actions().startCreate("quiz"));
+    const search = new URLSearchParams(harness.history.location.search);
+    expect(search.get("mode")).toBe("create");
+    expect(search.get("starter")).toBe("quiz");
+  });
+
   it("opens a workspace entity and records the pending open for the opener", async () => {
     const harness = await renderActions();
 

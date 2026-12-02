@@ -4,6 +4,7 @@ import type { quizPluginConfigSchema } from "./config";
 import { quizResultEntity } from "./entity/quiz-result-entity";
 import type { QuizResult } from "./entity/schema";
 import { quizReports } from "./report";
+import { QUIZ_STARTER } from "./starter";
 import { quizResultTarget } from "./target";
 
 /** Quizzes defined in the brain's content, on the forms engine; each one
@@ -19,5 +20,6 @@ export function createQuizPackage(): ServicePackageDefinition<
     extend: quizReports,
     target: quizResultTarget,
     forms: [],
+    starters: [QUIZ_STARTER],
   });
 }
