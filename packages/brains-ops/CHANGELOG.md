@@ -1,5 +1,11 @@
 # @brains/ops
 
+## 0.2.0-alpha.850
+
+### Patch Changes
+
+- [#1183](https://github.com/rizom-ai/brains/pull/1183) [`6cd4829`](https://github.com/rizom-ai/brains/commit/6cd4829a97740a5e7ce960b0f736414cb63c3f39) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain's Resend newsletter key now reaches the deployed brain. The deploy config passes `RESEND_API_KEY` to the container, and a fleet keeps it per user: `resendApiKey` in `users/<handle>.secrets.yaml` is encrypted with the user's other secrets and set at deploy time. `secrets:encrypt` takes it only from that file or the existing encrypted secrets, never from the operator's own `RESEND_API_KEY`. `brains-ops upgrade` adds the key to fleet files generated before it existed, including an `.env.schema` that never had an optional block.
+
 ## 0.2.0-alpha.849
 
 No changes in this release.
