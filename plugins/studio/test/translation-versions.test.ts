@@ -52,6 +52,21 @@ class FrontmatterAdapter extends BaseEntityAdapter<BaseEntity> {
   }
 }
 
+/** As the translation type reads a version: its stored document whole,
+ * with no metadata of its own. */
+class VersionAdapter extends FrontmatterAdapter {
+  public override fromMarkdown(markdown: string): Partial<BaseEntity> {
+    return { entityType: "translation", content: markdown, metadata: {} };
+  }
+}
+
+/** A version's texts, as the header of its stored document. */
+function textsOf(entity: BaseEntity | null): unknown {
+  return entity
+    ? parseMarkdownWithFrontmatter(entity.content, z.looseObject({})).metadata
+    : undefined;
+}
+
 const quiz = `---
 title: Brand test
 path: /brand-test
@@ -83,7 +98,7 @@ async function setup(): Promise<{
   registry.registerEntityType(
     "translation",
     baseEntitySchema,
-    new FrontmatterAdapter("translation", z.looseObject({})),
+    new VersionAdapter("translation", z.looseObject({})),
     { storage: "yaml", classification: "system" },
   );
   const entities = shell.getEntityService();
@@ -127,7 +142,7 @@ async function setup(): Promise<{
       id: "quiz:brand-test:zh-TW",
       entityType: "translation",
       content: "---\ntitle: 品牌測驗\n---\n",
-      metadata: { title: "品牌測驗" },
+      metadata: {},
       visibility: "shared",
     },
   });
@@ -266,7 +281,8 @@ describe("an entry's language versions in Studio", () => {
     expect(response.status).toBe(201);
     const stored = await storedVersion(context.shell, "fr");
     expect(stored?.visibility).toBe("shared");
-    expect(stored?.metadata).toEqual({
+    expect(stored?.content).toMatch(/^---\n[\s\S]*---\n$/u);
+    expect(textsOf(stored)).toEqual({
       title: "Test de marque",
       steps: [{ id: "one", title: "Qui vous êtes" }],
     });
@@ -278,7 +294,7 @@ describe("an entry's language versions in Studio", () => {
       language: "fr",
       texts: { title: "Test de marque", intro: "Une intro" },
     });
-    expect((await storedVersion(context.shell, "fr"))?.metadata).toEqual({
+    expect(textsOf(await storedVersion(context.shell, "fr"))).toEqual({
       title: "Test de marque",
       intro: "Une intro",
     });
@@ -291,7 +307,7 @@ describe("an entry's language versions in Studio", () => {
       texts: { title: "品牌測驗", steps: [{ id: "one", title: "你是誰" }] },
     });
     expect(updated.status).toBe(200);
-    expect((await storedVersion(context.shell, "zh-TW"))?.metadata).toEqual({
+    expect(textsOf(await storedVersion(context.shell, "zh-TW"))).toEqual({
       title: "品牌測驗",
       steps: [{ id: "one", title: "你是誰" }],
     });
@@ -312,7 +328,7 @@ describe("an entry's language versions in Studio", () => {
       baseContentHash: "a-version-long-gone",
     });
     expect(response.status).toBe(409);
-    expect((await storedVersion(context.shell, "zh-TW"))?.metadata).toEqual({
+    expect(textsOf(await storedVersion(context.shell, "zh-TW"))).toEqual({
       title: "品牌測驗",
     });
   });

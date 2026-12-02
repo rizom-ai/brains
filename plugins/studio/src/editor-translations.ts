@@ -6,6 +6,7 @@ import {
   type BaseEntity,
 } from "@brains/sdk/internal/entity-runtime";
 import { isRecord } from "@brains/utils/is-record";
+import { parseMarkdown } from "@brains/utils/markdown-frontmatter";
 import { hasTranslatableFields } from "@brains/utils/translatable";
 import {
   textAt,
@@ -83,6 +84,17 @@ function presentedValues(
   };
 }
 
+/** A version's texts: the header of its stored document. */
+function versionTexts(version: BaseEntity): Record<string, unknown> {
+  try {
+    return parseMarkdown(version.content, { cache: false }).frontmatter;
+  } catch {
+    // A version that is not a readable document has no texts to edit; a
+    // save writes it whole again.
+    return {};
+  }
+}
+
 function versionPrefix(entityType: string, id: string): [string, ...string[]] {
   return [entityType, ...decodeEntityIdPath(id)];
 }
@@ -102,11 +114,12 @@ export async function entryVersions(
     prefix: versionPrefix(entity.entityType, entity.id),
     visibilityScope: access.visibilityScope,
     limit: 100,
+    source: true,
   });
   return page.entities
     .map(({ entity: version, path }) => ({
       language: path.at(-1) ?? "",
-      texts: isRecord(version.metadata) ? version.metadata : {},
+      texts: versionTexts(version),
       contentHash: version.contentHash,
     }))
     .sort((left, right) => left.language.localeCompare(right.language));
@@ -283,7 +296,11 @@ export async function handleSaveVersion(
     return jsonResponse({ entityId: versionId, deleted });
   }
 
-  const content = generateMarkdownWithFrontmatter("", version);
+  // A version is stored as its framed YAML: its texts between the fences.
+  const content = generateMarkdownWithFrontmatter("", version).replace(
+    /\n+$/u,
+    "\n",
+  );
   try {
     const parsed = context.entityService.deserializeEntity(
       content,
@@ -296,7 +313,7 @@ export async function handleSaveVersion(
           id: versionId,
           entityType: TRANSLATION_TYPE,
           content,
-          metadata: version,
+          metadata: parsed.metadata ?? {},
           visibility: original.visibility,
         },
         options: {
@@ -324,7 +341,7 @@ export async function handleSaveVersion(
         id: versionId,
         entityType: TRANSLATION_TYPE,
         content,
-        metadata: version,
+        metadata: parsed.metadata ?? {},
         visibility: original.visibility,
       },
       options: {
