@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.848
+
+### Patch Changes
+
+- [#1178](https://github.com/rizom-ai/brains/pull/1178) [`427b867`](https://github.com/rizom-ai/brains/commit/427b867e1c7ab8a25d3e7f27004b569403a47c66) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio edits groups of fields and lists of them in place, where it only showed them before: a form's thanks text and alert settings, its steps and scoring dimensions, a quiz's report instructions, and any other entry whose fields nest. Each item of a list can be moved up or down or removed, and a new one starts from its defaults. A value that can be one of several kinds, such as a form's question, stays read-only for now instead of showing as a text box.
+
+- [#1179](https://github.com/rizom-ai/brains/pull/1179) [`53a3615`](https://github.com/rizom-ai/brains/commit/53a3615cfe9bd28c55b7009b352dbd7a2e1fed23) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio edits a value that is one of several kinds, such as a form's question: choose its kind, then fill in that kind's own fields. Changing the kind keeps what the new kind shares and drops the rest. A list of such values, like a step's questions, adds a new one of the first kind. A form's questions, their options and the points each option scores are now editable in Studio.
+
 ## 0.2.0-alpha.847
 
 ### Patch Changes
