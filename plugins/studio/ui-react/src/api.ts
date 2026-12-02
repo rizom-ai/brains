@@ -111,6 +111,14 @@ export interface FieldDescriptor {
   condition?: { field: string; value: unknown };
   field?: FieldDescriptor;
   fields?: FieldDescriptor[];
+  /** For a value that is one of several kinds: the key that names its kind. */
+  discriminator?: string;
+  /** Each kind, the value its key takes, and that kind's own fields. */
+  variants?: Array<{
+    value: string;
+    label: string;
+    fields: FieldDescriptor[];
+  }>;
   /** Holds a credential: kept out of drafts saved in the browser. */
   secret?: true;
   /** The column of a Library row this field fills. */

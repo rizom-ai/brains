@@ -1,3 +1,4 @@
+import { z } from "@brains/utils/zod";
 import { formatLabel, pluralizeLabel } from "@brains/utils/string-utils";
 import {
   getArrayElement,
@@ -47,10 +48,48 @@ export interface StudioFieldWidget {
   condition?: StudioFieldCondition;
   field?: StudioFieldWidget;
   fields?: StudioFieldWidget[];
+  /** For a value that is one of several kinds: the key that names its kind. */
+  discriminator?: string;
+  /** Each kind, the value its key takes, and that kind's own fields. */
+  variants?: StudioFieldVariant[];
   /** Holds a credential: kept out of drafts saved in the browser. */
   secret?: true;
   /** The column of a Library row this field fills. */
   column?: StudioRowColumn;
+}
+
+/** One kind of a value that is one of several kinds. */
+export interface StudioFieldVariant {
+  value: string;
+  label: string;
+  fields: StudioFieldWidget[];
+}
+
+/**
+ * A union whose options are objects that one key tells apart, each setting
+ * it to a fixed text: a choice of kind, each with its own fields. Any other
+ * union has no variants.
+ */
+function readVariants(
+  schema: unknown,
+): { discriminator: string; variants: StudioFieldVariant[] } | undefined {
+  if (!(schema instanceof z.ZodDiscriminatedUnion)) return undefined;
+  const { discriminator } = schema.def;
+  const variants = schema.def.options.map((option) => {
+    const shape = getObjectShape(option);
+    const value = shape ? readLiteralValue(shape[discriminator]) : undefined;
+    if (!shape || typeof value !== "string") return undefined;
+    return {
+      value,
+      label: formatLabel(value),
+      fields: Object.entries(shape)
+        .filter(([key]) => key !== discriminator)
+        .map(([key, field]) => zodFieldToStudioWidget(key, field)),
+    };
+  });
+  return variants.every((variant) => variant !== undefined)
+    ? { discriminator, variants }
+    : undefined;
 }
 
 /** What a field can show in a Library row, beside the title and status. */
@@ -231,6 +270,14 @@ export function zodFieldToStudioWidget(
       if (elementWidget.widget === "object" && elementWidget.fields) {
         return { ...base, widget: "list", fields: elementWidget.fields };
       }
+      // Items of several kinds: each item chooses its kind.
+      if (elementWidget.widget === "variant") {
+        return {
+          ...base,
+          widget: "list",
+          field: { ...elementWidget, name, label: formatLabel(name) },
+        };
+      }
       return {
         ...base,
         widget: "list",
@@ -246,8 +293,13 @@ export function zodFieldToStudioWidget(
     // A record, a value that is one of several kinds, or an unknown value
     // cannot be typed as text: it reads as structure instead of a blank box
     // that would overwrite it.
+    case "union": {
+      const kinds = readVariants(inner);
+      return kinds
+        ? { ...base, widget: "variant", ...kinds }
+        : { ...base, widget: "object" };
+    }
     case "record":
-    case "union":
     case "unknown":
     case "any":
       return { ...base, widget: "object" };

@@ -20,6 +20,7 @@ beforeEach(() => {
     HTMLFormElement: windowInstance.HTMLFormElement,
     HTMLInputElement: windowInstance.HTMLInputElement,
     HTMLTextAreaElement: windowInstance.HTMLTextAreaElement,
+    HTMLSelectElement: windowInstance.HTMLSelectElement,
     MouseEvent: windowInstance.MouseEvent,
     getComputedStyle: windowInstance.getComputedStyle.bind(windowInstance),
   });
@@ -234,4 +235,143 @@ test("an item titled by a paragraph shows one short line of it", async () => {
     "Your brand personality analysis is almost ready! Leave your email and w…",
   );
   expect(toggle?.textContent).not.toContain("Second line");
+});
+
+const question: FieldDescriptor = {
+  name: "question",
+  label: "Question",
+  widget: "variant",
+  discriminator: "kind",
+  variants: [
+    {
+      value: "text",
+      label: "Text",
+      fields: [
+        { name: "id", label: "ID", widget: "string" },
+        { name: "label", label: "Label", widget: "string" },
+      ],
+    },
+    {
+      value: "choice",
+      label: "Choice",
+      fields: [
+        { name: "id", label: "ID", widget: "string" },
+        { name: "label", label: "Label", widget: "string" },
+        {
+          name: "options",
+          label: "Options",
+          widget: "list",
+          fields: [
+            { name: "value", label: "Value", widget: "string" },
+            { name: "label", label: "Label", widget: "string" },
+          ],
+        },
+      ],
+    },
+  ],
+};
+
+async function choose(select: Element | null, value: string): Promise<void> {
+  if (!(select instanceof HTMLSelectElement)) throw new Error("Not a select");
+  await act(async () => {
+    select.value = value;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+}
+
+test("a value of several kinds shows its kind, then that kind's fields", async () => {
+  const changes = await render(question, {
+    kind: "text",
+    id: "name",
+    label: "Your name",
+  });
+  const kind = document.querySelector<HTMLSelectElement>(
+    '[aria-label="Question"] select',
+  );
+  expect(kind?.value).toBe("text");
+  expect(document.body.textContent).not.toContain("Options");
+  const [, label] = document.querySelectorAll<HTMLInputElement>(
+    '[aria-label="Question"] input[type="text"]',
+  );
+  expect(label?.value).toBe("Your name");
+  await type(label ?? null, "Your full name");
+  expect(changes.at(-1)).toEqual({
+    kind: "text",
+    id: "name",
+    label: "Your full name",
+  });
+});
+
+test("changing the kind keeps the fields the new kind shares, and drops the rest", async () => {
+  const changes = await render(question, {
+    kind: "choice",
+    id: "q1",
+    label: "Who are you?",
+    options: [{ value: "a", label: "Seeking" }],
+  });
+  expect(document.body.textContent).toContain("Options");
+  await choose(
+    document.querySelector('[aria-label="Question"] select'),
+    "text",
+  );
+  expect(changes.at(-1)).toEqual({
+    kind: "text",
+    id: "q1",
+    label: "Who are you?",
+  });
+});
+
+test("a list of items of several kinds adds an item of the first kind", async () => {
+  const changes = await render(
+    {
+      name: "fields",
+      label: "Fields",
+      widget: "list",
+      field: { ...question, name: "fields", label: "Fields" },
+    },
+    [{ kind: "choice", id: "q1", label: "Who are you?", options: [] }],
+  );
+  expect(document.body.textContent).toContain("Who are you?");
+  await click(buttonNamed("Add a field"));
+  expect(changes.at(-1)).toEqual([
+    { kind: "choice", id: "q1", label: "Who are you?", options: [] },
+    { kind: "text" },
+  ]);
+});
+
+test("in the full editor, a question opens to its kind and that kind's fields", async () => {
+  const changes: unknown[] = [];
+  await act(async () =>
+    root.render(
+      <StudioSystemFields
+        title="Form"
+        readOnly={false}
+        fields={[
+          {
+            name: "fields",
+            label: "Fields",
+            widget: "list",
+            field: { ...question, name: "fields", label: "Fields" },
+          },
+        ]}
+        draft={{ fields: [{ kind: "text", id: "name", label: "Your name" }] }}
+        onChange={(_, value) => {
+          changes.push(value);
+        }}
+      />,
+    ),
+  );
+  await click(
+    [...document.querySelectorAll("button[aria-expanded]")].find((button) =>
+      button.textContent.includes("Your name"),
+    ),
+  );
+  const kind = document.querySelector<HTMLSelectElement>(
+    '[aria-label="Fields"] select',
+  );
+  expect(kind?.value).toBe("text");
+  await choose(kind, "choice");
+  expect(changes.at(-1)).toEqual([
+    { kind: "choice", id: "name", label: "Your name" },
+  ]);
 });
