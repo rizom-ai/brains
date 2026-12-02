@@ -11,6 +11,7 @@ import {
   instantiatePluginPackageDefinition,
 } from "@brains/plugins";
 import { parseFormMarkdown } from "@brains/forms";
+import translationPackage from "@brains/translation";
 import { createQuizPluginPair, type QuizService } from "./quiz-plugins";
 
 export const origin = "https://brain.test";
@@ -161,13 +162,14 @@ export async function quizBrain(
       baseEntitySchema.partial().passthrough(),
       createTestEntityAdapter("form"),
     );
-  shell
-    .getEntityRegistry()
-    .registerEntityType(
-      "translation",
-      baseEntitySchema.partial().passthrough(),
-      createTestEntityAdapter("translation"),
-    );
+  // Language versions, as every site installs them.
+  for (const type of instantiatePluginPackageDefinition(
+    translationPackage,
+    {},
+    { name: "@brains/translation", version: "0.0.0-test" },
+    { pluginId: "translation" },
+  ))
+    await type.register(shell);
   const sent: ChannelDeliveryInput[] = [];
   const refused = new Set<string>();
   const channels = shell.getChannelRegistry();

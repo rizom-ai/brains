@@ -7,19 +7,27 @@ import {
 } from "@brains/sdk/entities";
 import {
   decodeEntityIdPath,
+  storedDocumentCodec,
   withPersistValidator,
 } from "@brains/sdk/internal/entity-runtime";
 
-type TranslationMetadataSchema = z.ZodObject<
-  Record<string, never>,
-  z.core.$loose
->;
-/**
- * A language version's texts, in its entry's shape: whatever its entry's
- * translatable fields hold, and the keys of the list items they sit in.
- */
-export const translationMetadataSchema: TranslationMetadataSchema =
-  z.looseObject({});
+type TranslationMetadataSchema = z.ZodObject<Record<string, never>>;
+/** Nothing is found by a version's texts: it is reached by its id. */
+export const translationMetadataSchema: TranslationMetadataSchema = z.object(
+  {},
+);
+
+// A version reads as its stored document: its header is its texts, in its
+// entry's shape, whatever its entry's translatable fields hold and the keys
+// of the list items they sit in.
+const versionDocument = storedDocumentCodec<
+  z.ZodObject<Record<string, never>, z.core.$loose>,
+  TranslationMetadataSchema
+>({
+  header: z.looseObject({}),
+  deriveMetadata: () => ({}),
+  readAsWritten: true,
+});
 
 /** `<type>:<entry id>:<language>`, the language a BCP 47 tag. */
 const LANGUAGE = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/iu;
@@ -43,6 +51,7 @@ export const translation: EntityDefinition<
     classification: "system",
     metadata: translationMetadataSchema,
     hasBody: false,
+    markdown: versionDocument,
     config: {
       storage: "yaml",
       embeddable: false,

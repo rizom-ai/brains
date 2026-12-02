@@ -197,6 +197,9 @@ export class FormService<E extends BaseEntity = BaseEntity> {
   /** Forms no longer served in this process; their alerts still settle. */
   private readonly retired = new Map<string, RunningForm>();
   private refreshing: Promise<void> = Promise.resolve();
+  /** Old translations blocks being moved to language versions, one form at
+   * a time. */
+  private moving: Promise<void> = Promise.resolve();
   private policy: FormEnginePolicy | undefined;
   private records: FormRecords<E> | undefined;
   private readonly stop = new AbortController();
@@ -401,6 +404,10 @@ export class FormService<E extends BaseEntity = BaseEntity> {
         visibilityScope: "public",
       });
       if (!entity) return;
+      const { frontmatter, content } = parseMarkdown(entity.content);
+      const { translations: moved, steps, ...rest } = frontmatter;
+      // Already moved by an earlier load.
+      if (moved === undefined) return;
       for (const [language, version] of Object.entries(
         legacyFormVersions(definition),
       ))
@@ -417,8 +424,6 @@ export class FormService<E extends BaseEntity = BaseEntity> {
               metadata: {},
             },
           });
-      const { frontmatter, content } = parseMarkdown(entity.content);
-      const { translations: _moved, steps, ...rest } = frontmatter;
       await entities.updateEntity({
         entity: {
           ...entity,
@@ -548,15 +553,6 @@ export class FormService<E extends BaseEntity = BaseEntity> {
     if (!runtime || !entities || !policy || !records) return;
     const content = await this.contentForms(runtime, entities);
     const stored = await this.storedVersions(entities);
-    if (!runtime.executionOnly)
-      for (const definition of content)
-        if (Object.keys(definition.translations ?? {}).length > 0)
-          await this.moveTranslations(
-            runtime,
-            entities,
-            definition,
-            stored.get(definition.id) ?? {},
-          );
     const versionsOf = (definition: FormDefinition): FormVersions =>
       formVersionsOf(definition, stored.get(definition.id) ?? {});
     const byId = new Map(
@@ -613,6 +609,22 @@ export class FormService<E extends BaseEntity = BaseEntity> {
     for (const id of next.keys()) this.retired.delete(id);
     this.forms = next;
     this.claimed = claimed;
+    // Moved after the load, never in it: each write the move makes
+    // announces a change, and a change reloads the forms.
+    const unmoved = content.filter(
+      (definition) => Object.keys(definition.translations ?? {}).length > 0,
+    );
+    if (!runtime.executionOnly && unmoved.length > 0)
+      this.moving = this.moving.then(async () => {
+        const current = await this.storedVersions(entities);
+        for (const definition of unmoved)
+          await this.moveTranslations(
+            runtime,
+            entities,
+            definition,
+            current.get(definition.id) ?? {},
+          );
+      });
   }
 
   private run(
@@ -858,6 +870,7 @@ export class FormService<E extends BaseEntity = BaseEntity> {
       throw new Error(`${this.label} Inbox unavailable`);
     await this.readSiteTheme(runtime);
     await this.refresh();
+    await this.moving;
     await this.maintain(this.stop.signal);
     this.stop.signal.throwIfAborted();
     this.readyState = true;
