@@ -1,5 +1,11 @@
 # @rizom/site-thefourth
 
+## 0.2.0-alpha.22
+
+### Patch Changes
+
+- [#1205](https://github.com/rizom-ai/brains/pull/1205) [`2ade5e3`](https://github.com/rizom-ai/brains/commit/2ade5e3087ff28dfd9589e3309beac9bff1d3e41) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The words of every page of The Fourth live in its brain, the home page, What, Who, How and About joining Let's talk: each section's text is written there once and edited there from then on, in English as in Chinese.
+
 ## 0.2.0-alpha.21
 
 ### Patch Changes
