@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.858
+
+### Patch Changes
+
+- [#1202](https://github.com/rizom-ai/brains/pull/1202) [`0fe97bd`](https://github.com/rizom-ai/brains/commit/0fe97bd5e47bc618c298b82918bd010b11bac6c9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain that starts from its files reads every language version, also those next to an entry stored as markdown, such as `site-info/site-info.zh-TW.yaml`. A full scan of the content folder passed over these, so a brain rebuilt from its content had no translated site.
+
 ## 0.2.0-alpha.857
 
 ### Patch Changes
