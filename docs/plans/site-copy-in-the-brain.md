@@ -2,7 +2,7 @@
 
 ## Status
 
-Approved 2026-12-02. Phase 1 is live on The Fourth since 2026-12-03 (brain 0.2.0-alpha.859, #1203, #1204): its five English contact texts are in its content, and the live pages compared before and after are identical. Phase 2 is under way (#1205). This is phase 4 of [translations.md](./translations.md), reframed: the words move out of the site's code, not the translation files.
+Approved 2026-12-02. Phase 1 is live on The Fourth since 2026-12-03 (brain 0.2.0-alpha.859, #1203, #1204): its five English contact texts are in its content, and the live pages compared before and after are identical. Every other page followed the same day (#1205): all 35 sections have their text in the brain in English and Chinese, and 12 live pages, six in each language, compared before and after are identical. The menu and footer words remain of phase 2. This is phase 4 of [translations.md](./translations.md), reframed: the words move out of the site's code, not the translation files.
 
 ## Goal
 
@@ -44,6 +44,8 @@ A site package holds design: layouts, pages, and each section's fields. The word
 **Language versions and site text are read back from files**: a brain that starts from its content reads both (#1202 fixed the versions next to markdown entries).
 
 **The record of started sections is lost** (a new data volume): sections with text are remembered again; one the owner had deleted is started again.
+
+**Text written to the brain is knowledge like any other**: on The Fourth, the 23 texts led it to derive one new topic and to reword two of its skills, which its public agent card shows. Expect the same when another site moves.
 
 ## Phases
 
