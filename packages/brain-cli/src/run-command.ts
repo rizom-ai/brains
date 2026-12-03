@@ -107,7 +107,7 @@ const initCommand: BrainCommand = defineCommand({
     "image-model": {
       type: "string",
       placeholder: "<model>",
-      description: "Image model written to brain.yaml (default: gpt-image-1.5)",
+      description: "Image model written to brain.yaml (default: gpt-image-2)",
     },
     deploy: {
       type: "boolean",

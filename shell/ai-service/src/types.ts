@@ -11,7 +11,7 @@ export type ReasoningEffort =
 export interface AIModelConfig {
   /** Text model — determines provider automatically. e.g. "gpt-4o-mini", "claude-haiku-4-5", "openai:gpt-4o" */
   model?: string;
-  /** Image model — determines provider automatically. e.g. "gpt-image-1.5", "gemini-3-pro-image-preview" */
+  /** Image model — determines provider automatically. e.g. "gpt-image-2", "gemini-3-pro-image-preview" */
   imageModel?: string;
   /** Each provider's API key; a model runs only on a provider with one. */
   providerKeys?: ProviderKeys;

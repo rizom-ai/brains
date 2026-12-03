@@ -89,13 +89,13 @@ const IMAGE_MODEL_PATTERNS: Array<[RegExp, string]> = [
   [/^gemini/, "google"],
 ];
 
-const DEFAULT_IMAGE_MODEL = "gpt-image-1.5";
+const DEFAULT_IMAGE_MODEL = "gpt-image-2";
 
 /**
  * Select the image generation provider from a model string.
  *
  * Returns both the provider and the resolved model ID.
- * Falls back to OpenAI with gpt-image-1.5 if no model specified.
+ * Falls back to OpenAI with gpt-image-2 if no model specified.
  */
 export function selectImageProvider(model?: string): ResolvedModelProvider {
   if (!model) return { provider: "openai", modelId: DEFAULT_IMAGE_MODEL };

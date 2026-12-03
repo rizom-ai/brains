@@ -68,7 +68,7 @@ Defaults:
 - `maxTokens`: `1000`
 - `webSearch`: `true`
 - no default text model is invented; text generation requires `model`
-- default image model is `gpt-image-1.5`
+- default image model is `gpt-image-2`
 
 ## Provider selection
 
@@ -83,7 +83,7 @@ Examples:
 
 Image provider selection works similarly via `imageModel`:
 
-- `gpt-image-1.5` → OpenAI
+- `gpt-image-2` → OpenAI
 - `gemini-3-pro-image-preview` → Google
 - `google:gemini-3-pro-image-preview` → Google with prefix stripped
 

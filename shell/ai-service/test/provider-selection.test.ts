@@ -96,14 +96,14 @@ describe("selectImageProvider", () => {
   it("should default to openai when no model specified", () => {
     expect(selectImageProvider()).toEqual({
       provider: "openai",
-      modelId: "gpt-image-1.5",
+      modelId: "gpt-image-2",
     });
   });
 
   it("should detect openai from gpt-image model", () => {
-    expect(selectImageProvider("gpt-image-1.5")).toEqual({
+    expect(selectImageProvider("gpt-image-2")).toEqual({
       provider: "openai",
-      modelId: "gpt-image-1.5",
+      modelId: "gpt-image-2",
     });
   });
 
@@ -119,9 +119,9 @@ describe("selectImageProvider", () => {
   });
 
   it("should handle explicit provider prefix", () => {
-    expect(selectImageProvider("openai:gpt-image-1.5")).toEqual({
+    expect(selectImageProvider("openai:gpt-image-2")).toEqual({
       provider: "openai",
-      modelId: "gpt-image-1.5",
+      modelId: "gpt-image-2",
     });
     expect(selectImageProvider("google:gemini-3-pro-image-preview")).toEqual({
       provider: "google",
