@@ -21,6 +21,21 @@ function renderPage(routeId: string): string {
 }
 
 describe("the site's pages", () => {
+  test("keeps the words of Let's talk in the brain, each section starting from its default", () => {
+    const talk = site.routes.find((route) => route.id === "work-with-us");
+    expect(talk?.copy).toBe("brain");
+    expect(talk?.sections?.map(({ id }) => id)).toEqual([
+      "intro",
+      "paths",
+      "steps",
+      "brand-test",
+      "contact",
+    ]);
+    expect(talk?.sections?.every(({ content }) => content !== undefined)).toBe(
+      true,
+    );
+  });
+
   test("adds What, Who, How, About and Let's talk to the homepage", () => {
     expect(site.routes.map((route) => [route.id, route.path])).toEqual([
       ["home", "/"],

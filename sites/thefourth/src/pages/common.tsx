@@ -501,6 +501,7 @@ export function pageRoute(
     title: string;
     description: string;
     translations?: RouteDefinitionInput["translations"];
+    copy?: RouteDefinitionInput["copy"];
   },
   sections: Array<{ id: string; template: string; content: JsonObject }>,
 ): RouteDefinitionInput {
