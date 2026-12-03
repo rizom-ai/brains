@@ -64,7 +64,7 @@ Each recipe also copies instance-owned starter content into `seed-content/`.
 --backend <name>       secret backend; default none
 --openai-api-key <key> writes the initial local .env (also --anthropic-api-key, --google-api-key)
 --model <model>        chat model written to brain.yaml; default gpt-6-luna
---image-model <model>  image model written to brain.yaml; default gpt-image-1.5
+--image-model <model>  image model written to brain.yaml; default gpt-image-2
 --deploy               include deployment scaffolding
 --regen                with --deploy, rewrite the generated deployment files
 --no-interactive       disable prompts

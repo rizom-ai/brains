@@ -1007,7 +1007,7 @@ describe("AIService", () => {
 
         expect(generateImageSpy).toHaveBeenCalledWith(
           expect.objectContaining({
-            model: providerModel("openai", "gpt-image-1.5"),
+            model: providerModel("openai", "gpt-image-2"),
           }),
         );
       });
@@ -1074,7 +1074,7 @@ describe("AIService", () => {
         const service = AIService.createFresh({}, logger);
 
         void expect(service.generateImage("A sunset")).rejects.toThrow(
-          "gpt-image-1.5 needs OPENAI_API_KEY",
+          "gpt-image-2 needs OPENAI_API_KEY",
         );
       });
 
