@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.860
+
+### Patch Changes
+
+- [#1206](https://github.com/rizom-ai/brains/pull/1206) [`9a5609c`](https://github.com/rizom-ai/brains/commit/9a5609c04b55aca085ae2a15ca57247e1b635a6d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Images are generated with `gpt-image-2` when `imageModel` is not set. OpenAI retired the old default, `gpt-image-1.5`, so every brain without an `imageModel` failed to generate images.
+
 ## 0.2.0-alpha.859
 
 ### Patch Changes
