@@ -266,6 +266,7 @@ export function createSiteBuilderServices(
         entityType: "site-content",
         id,
       })) !== null,
+    isCopyStarted: async (): Promise<boolean> => false,
   };
 }
 

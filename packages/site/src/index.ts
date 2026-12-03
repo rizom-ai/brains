@@ -145,6 +145,11 @@ export interface RouteDefinitionInput {
   /** Languages its plugin fills the page in per request: built in each
    * without saved copy. */
   languages?: string[] | undefined;
+  /** Where the page's words live. `brain`: each section's `content` is
+   * written to the brain once, and the brain's text is the only one the page
+   * is built from after that. Left out, `content` shows wherever the brain
+   * has no text of its own. */
+  copy?: "brain" | undefined;
 }
 
 export interface RouteDefinition {
@@ -164,6 +169,7 @@ export interface RouteDefinition {
   navigation?: NavigationMetadata | undefined;
   translations?: Record<string, RouteTranslation> | undefined;
   languages?: string[] | undefined;
+  copy?: "brain" | undefined;
 }
 
 export interface SiteContentStringFieldDefinition {
@@ -563,6 +569,7 @@ const routeInputSchema: Strict<{
   translations: z.ZodOptional<
     z.ZodRecord<typeof languageTagSchema, typeof routeTranslationSchema>
   >;
+  copy: z.ZodOptional<z.ZodLiteral<"brain">>;
 }> = z.strictObject({
   id: z.string().min(1),
   path: z.string().startsWith("/"),
@@ -578,6 +585,7 @@ const routeInputSchema: Strict<{
   external: z.boolean().optional(),
   navigation: navigationInputSchema.optional(),
   translations: z.record(languageTagSchema, routeTranslationSchema).optional(),
+  copy: z.literal("brain").optional(),
 });
 
 /**

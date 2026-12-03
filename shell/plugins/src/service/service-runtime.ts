@@ -372,6 +372,11 @@ export interface ServiceRuntime {
    */
   layOutTemplate(templateName: string, content: string): string | undefined;
   /**
+   * The text a template stores for its content. Throws for a template without
+   * a formatter, and when the text would not read back as the same content.
+   */
+  templateText(templateName: string, content: unknown): string;
+  /**
    * Queue a job as the class queued it through `context.jobs`: the type
    * scoped to the plugin unless it names a scope, sourced to the plugin,
    * attributed to the call the request names and to nobody when it names

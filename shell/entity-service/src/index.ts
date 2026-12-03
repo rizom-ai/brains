@@ -369,3 +369,5 @@ export {
 } from "./database-lease";
 export type { RestatedEntity, StoredFormRewrite } from "./types";
 export { nestedHeaderKeys, nestedHeaderValueKeys } from "./flat-header";
+
+export { stableJson } from "./entity-revision";
