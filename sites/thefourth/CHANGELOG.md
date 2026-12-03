@@ -1,5 +1,11 @@
 # @rizom/site-thefourth
 
+## 0.2.0-alpha.21
+
+### Patch Changes
+
+- [#1204](https://github.com/rizom-ai/brains/pull/1204) [`f91be42`](https://github.com/rizom-ai/brains/commit/f91be42ee1e761a547c9dabd95875646f995d030) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The words of the Let's talk page live in The Fourth's brain: each section's text is written there once and edited there from then on, in English as in Chinese. Deploy with brain 0.2.0-alpha.859 or later, which knows the option.
+
 ## 0.2.0-alpha.20
 
 ### Patch Changes
