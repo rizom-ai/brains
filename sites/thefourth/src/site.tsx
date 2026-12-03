@@ -112,6 +112,8 @@ export const theFourthSite: SiteDefinition = defineSite({
       },
       layout: "default",
       navigation: { show: false },
+      // The words live in the brain, where The Fourth edits them.
+      copy: "brain",
       sections: [
         { id: "cover", template: "home:cover" },
         { id: "act-one", template: "home:act-one" },

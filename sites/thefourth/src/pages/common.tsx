@@ -501,7 +501,6 @@ export function pageRoute(
     title: string;
     description: string;
     translations?: RouteDefinitionInput["translations"];
-    copy?: RouteDefinitionInput["copy"];
   },
   sections: Array<{ id: string; template: string; content: JsonObject }>,
 ): RouteDefinitionInput {
@@ -509,6 +508,8 @@ export function pageRoute(
     ...page,
     layout: "default",
     navigation: { show: false },
+    // The words live in the brain, where The Fourth edits them.
+    copy: "brain",
     sections,
   };
 }
