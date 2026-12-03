@@ -2,7 +2,7 @@
 
 ## Status
 
-Approved 2026-12-02; nothing built. This is phase 4 of [translations.md](./translations.md), reframed: the words move out of the site's code, not the translation files.
+Approved 2026-12-02. Phase 1 is live on The Fourth since 2026-12-03 (brain 0.2.0-alpha.859, #1203, #1204): its five English contact texts are in its content, and the live pages compared before and after are identical. Phase 2 is under way (#1205). This is phase 4 of [translations.md](./translations.md), reframed: the words move out of the site's code, not the translation files.
 
 ## Goal
 
@@ -41,12 +41,14 @@ A site package holds design: layouts, pages, and each section's fields. The word
 
 **A site release changes a default**: a section already started is unchanged; a new section is started with the new text.
 
+**Language versions and site text are read back from files**: a brain that starts from its content reads both (#1202 fixed the versions next to markdown entries).
+
 **The record of started sections is lost** (a new data volume): sections with text are remembered again; one the owner had deleted is started again.
 
 ## Phases
 
 1. **The Fourth's contact page.** The option, the writing, the record, and the build without defaults. Proof: the built English and Chinese pages are identical before and after, and the five English sections are in The Fourth's content.
-2. **The rest of The Fourth**, with `{email}` and the menu and footer words.
+2. **The rest of The Fourth**: the other five pages first (#1205), then the menu and footer words. `{email}` waits: the site shows two contact addresses, which is The Fourth's to settle, and filling one in would change what visitors see.
 3. **Studio.** A page's sections as fields from the site's schemas, with the default language beside each translation and missing sections counted.
 4. **The other four sites**, the `doors` layout fixed first; `sites/AGENTS.md` changed; the option removed.
 
