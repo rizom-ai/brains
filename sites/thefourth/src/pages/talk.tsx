@@ -305,8 +305,6 @@ export const talkRoute: RouteDefinitionInput = pageRoute(
           "第一步很簡單：告訴我們你在做什麼、誰需要理解它，我們會誠實告訴你幫不幫得上忙。",
       },
     },
-    // Its words live in the brain, where The Fourth edits them.
-    copy: "brain",
   },
   [
     { id: "intro", template: "page:intro", content: talkContent.intro },

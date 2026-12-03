@@ -21,19 +21,15 @@ function renderPage(routeId: string): string {
 }
 
 describe("the site's pages", () => {
-  test("keeps the words of Let's talk in the brain, each section starting from its default", () => {
-    const talk = site.routes.find((route) => route.id === "work-with-us");
-    expect(talk?.copy).toBe("brain");
-    expect(talk?.sections?.map(({ id }) => id)).toEqual([
-      "intro",
-      "paths",
-      "steps",
-      "brand-test",
-      "contact",
-    ]);
-    expect(talk?.sections?.every(({ content }) => content !== undefined)).toBe(
-      true,
+  test("keeps every page's words in the brain, each section starting from its default", () => {
+    expect(site.routes.map(({ copy }) => copy)).toEqual(
+      site.routes.map(() => "brain"),
     );
+    expect(
+      site.routes
+        .flatMap(({ sections }) => sections ?? [])
+        .filter(({ content }) => content === undefined),
+    ).toEqual([]);
   });
 
   test("adds What, Who, How, About and Let's talk to the homepage", () => {
