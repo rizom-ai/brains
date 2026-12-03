@@ -1,5 +1,11 @@
 # @rizom/site
 
+## 0.2.0-alpha.251
+
+### Patch Changes
+
+- [#1203](https://github.com/rizom-ai/brains/pull/1203) [`a7b9bcb`](https://github.com/rizom-ai/brains/commit/a7b9bcbf3b33566fbbe98aa12ba1afb5681f079a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A route can say `copy: "brain"`: its sections' `content` is written to the brain once, and the page is built from the brain's text alone after that. It needs a brain that knows the option.
+
 ## 0.2.0-alpha.250
 
 ### Patch Changes
