@@ -86,6 +86,7 @@ Plans:
 - [moving-in-guides.md](./plans/moving-in-guides.md) — a `guide` entity in the doc-brain with designed walkthroughs per kind of user (writer, researcher, consultant, team) plus one for running your own brain, synced from `docs/guides/` with the docs.
 - [linkedin-import.md](./plans/linkedin-import.md) — an opt-in plugin that imports the owner's LinkedIn profile, skills and history into `anchor-profile` from Studio, through LinkedIn's DMA portability API (EEA) or an uploaded data export, merging without overwriting what the owner wrote.
 - [forms-plugin.md](./plans/forms-plugin.md) — a `forms` engine for every public form on a brain's site, whose submissions become domain entities owned by their packages: `contact` rebuilt on it, a `quiz` package for scored forms, and The Fourth's brand test replacing its Tally form.
+- [stage.md](./plans/stage.md) — presentations in layers: a `stage` entity in markdown whose screens keep their place, turn over and hold detail behind them, shown in presenting or reading mode; anyone can paste markdown on a brain's site and get a link to a stage, and a brain owner's stages are written from their own notes.
 
 ### 2. The collective posture
 
