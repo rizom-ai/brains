@@ -84,17 +84,19 @@ Your files stay yours. Move them, read them, run them anywhere.
 
 The rules:
 
-| Markdown                     | Meaning                                                                                                                                       |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Body before the first `##`   | The front curtain: title and opening line.                                                                                                    |
-| `##` heading                 | A screen on the main path, in front-to-back order: the first is what the audience sees first.                                                 |
-| `###` heading under a screen | A detail screen behind it, off the main path. Opened on request, closed back to its parent.                                                   |
-| `role="claim"`               | The default. The screen opens to reveal the next one and leaves.                                                                              |
-| `role="context"`             | The screen stays on stage, folded at the edge, after it opens. It can be pulled back in front.                                                |
-| `role="counter"`             | The screen turns over. `<!-- .back -->` separates its front from its back.                                                                    |
-| `move="…"`                   | Optional override of the motion a role implies: `open` (parts from the middle), `slide-left`, `slide-right`, `lift`, `turn`.                  |
-| `> note:` blockquote         | Speaker notes, never shown on stage or in reading mode.                                                                                       |
-| Anything else                | Ignored by the renderer, never an error, so a hand-written file always shows. Directives use the existing `<!-- .slide: … -->` parser's form. |
+| Markdown                     | Meaning                                                                                                                                                                                                                                           |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Body before the first `##`   | The front curtain: title and opening line.                                                                                                                                                                                                        |
+| `##` heading                 | A screen on the main path, in front-to-back order: the first is what the audience sees first.                                                                                                                                                     |
+| `###` heading under a screen | A detail screen behind it, off the main path. Opened on request, closed back to its parent.                                                                                                                                                       |
+| `role="claim"`               | The default. The screen opens to reveal the next one and leaves.                                                                                                                                                                                  |
+| `role="context"`             | The screen stays on stage, folded at the edge, after it opens. It can be pulled back in front.                                                                                                                                                    |
+| `role="counter"`             | The screen turns over. `<!-- .back -->` separates its front from its back.                                                                                                                                                                        |
+| `move="…"`                   | Optional override of the motion a role implies: `open` (parts from the middle), `slide-left`, `slide-right`, `lift`, `turn`.                                                                                                                      |
+| `id="…"`                     | The screen's name. Without it, a screen is named after its heading (`#a-brain-reads-them`), the name the address uses. A stated id survives a changed heading.                                                                                    |
+| `<!-- .recall: name -->`     | At this point in the path, the named screen returns to the front with its own content, and leaves again on the next step. A screen is written once and brought back as often as needed. A name that matches no screen is skipped, never an error. |
+| `> note:` blockquote         | Speaker notes, never shown on stage or in reading mode.                                                                                                                                                                                           |
+| Anything else                | Ignored by the renderer, never an error, so a hand-written file always shows. Directives use the existing `<!-- .slide: … -->` parser's form.                                                                                                     |
 
 Frontmatter mirrors the deck's (`title`, `slug`, `description`, `author`, `status`, `publishedAt`, `event`, `coverImageId`, `ogImageId`).
 
@@ -111,7 +113,7 @@ Frontmatter mirrors the deck's (`title`, `slug`, `description`, `author`, `statu
 ### The try-it page
 
 1. A visitor pastes markdown into a form on the site (a `longText` field; works without JavaScript). The page shows the format's rules and an example to start from.
-2. The submission passes the forms engine's admission and limits, then the stage parser. A file that does not parse is refused with the line and the reason, and the text stays in the form.
+2. The submission passes the forms engine's admission and limits, then the stage parser. A file that does not parse is refused with the line and the reason, and the text stays in the form. A `recall` that names no screen is not a refusal: the page lists it with its line, and the stage skips it.
 3. It becomes a `stage` entity, kept off every list on the site, with an unguessable id.
 4. The visitor gets the stage's link, opens it in presenting or reading mode, and can send it.
 5. The stage expires after a fixed period unless it is claimed. An expired link says it expired.
@@ -125,7 +127,7 @@ Frontmatter mirrors the deck's (`title`, `slug`, `description`, `author`, `statu
 
 Each phase ends with something a person can open and use.
 
-1. **Prototype, outside the brain.** One HTML page that renders a stage from markdown: the parser, the roles and their motions, detail screens, back sides, presenting and reading mode, keyboard and touch. Two contents:
+1. **Prototype, outside the brain.** One HTML page that renders a stage from markdown: the parser, the roles and their motions, detail screens, back sides, recall, presenting and reading mode, keyboard and touch. Two contents:
    - **Showcase: "How a brain works."** Written for the form, using all four strengths: knowledge as files stays at the back, the brain, team and network layers slide over it, a counter screen turns from rented to owned, and each layer has a technical detail screen.
    - **Yardstick: the Rizom pitch** from `rizom-pitch-deck.md`, as a stage, next to the same text as a rendered deck. The owner presents both. If the stage does not make the argument clearer, the plan stops here.
 2. **The entity.** The `stage` package: schema, markdown adapter, list and detail templates, site routes, the Phase 1 renderer in the detail template. Runs in the `publishing` test app; a stage written in the vault shows on the preview site. Settles the full-screen question for public templates.
@@ -146,7 +148,7 @@ Each phase ends with something a person can open and use.
 ## Verification
 
 - Phase 1: both contents render at desktop and phone width, in light and dark, with reduced motion on; every role plays forward and back without losing state; reading mode works without a keyboard.
-- Phase 2: parser and adapter unit tests (round trip, unknown directives ignored, detail screens attached to their parent, back sides split at `<!-- .back -->`); a stage created over MCP on the running test app shows on the preview site after a rebuild.
+- Phase 2: parser and adapter unit tests (round trip, unknown directives ignored, detail screens attached to their parent, back sides split at `<!-- .back -->`, names from headings and from `id`, a `recall` returning the named screen and skipping an unknown name); a stage created over MCP on the running test app shows on the preview site after a rebuild.
 - Phase 3: the intake's tests on the forms engine's harness (admission, a refused parse keeping the text, expiry, claiming); a visitor's paste on the running test app produces a link that opens and stays off every list.
 - Phase 4: generation evals in the package, like the deck's.
 - Phase 5: the cost bound and visibility rules have their own tests before any public showing.
