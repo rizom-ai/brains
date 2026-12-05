@@ -15,5 +15,5 @@ maturity:
     note: OpenAI is the exercised path
   - part: local models
     tag: Pilot
-checkedAt: 0.2.0-alpha.859
+checkedAt: 0.2.0-alpha.864
 ---

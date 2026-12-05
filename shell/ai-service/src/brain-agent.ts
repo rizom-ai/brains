@@ -118,7 +118,6 @@ export interface BrainAgentFactoryOptions {
    */
   answerModel?: LanguageModel | undefined;
   modelId?: string | undefined;
-  webSearch?: boolean | undefined;
   temperature?: number | undefined;
   reasoningEffort?: ReasoningEffort | undefined;
   /** Message bus for emitting tool invocation events */
@@ -140,7 +139,6 @@ export function createBrainAgentFactory(
     model,
     answerModel,
     modelId,
-    webSearch,
     temperature,
     reasoningEffort,
     messageBus,
@@ -257,16 +255,7 @@ export function createBrainAgentFactory(
           // Provider options
           ...(temperature !== undefined &&
             capabilities.supportsTemperature && { temperature }),
-          // Guests answer from the brain, never from provider web search.
-          ...((reasoning !== undefined || (webSearch && !guest)) && {
-            providerOptions: {
-              ...reasoning,
-              ...(webSearch &&
-                !guest && {
-                  anthropic: { webSearch: true },
-                }),
-            },
-          }),
+          ...(reasoning !== undefined && { providerOptions: { ...reasoning } }),
         };
       },
 

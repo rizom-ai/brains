@@ -93,7 +93,6 @@ export const shellConfigSchema: z.ZodObject<{
     visionModel: z.ZodOptional<z.ZodString>;
     imageModel: z.ZodOptional<z.ZodString>;
     temperature: z.ZodDefault<z.ZodNumber>;
-    webSearch: z.ZodDefault<z.ZodBoolean>;
     reasoningEffort: z.ZodOptional<typeof reasoningEffortSchema>;
   }>;
   embedding: z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean> }>;
@@ -160,7 +159,6 @@ export const shellConfigSchema: z.ZodObject<{
       /** The image model, `provider:model`; `local:` runs on the model runtime. */
       imageModel: z.string().optional(),
       temperature: z.number().min(0).max(2).default(0.7),
-      webSearch: z.boolean().default(true),
       reasoningEffort: reasoningEffortSchema.optional(),
     })
     .superRefine((ai, context) => {

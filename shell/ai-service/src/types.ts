@@ -16,7 +16,6 @@ export interface AIModelConfig {
   /** Each provider's API key; a model runs only on a provider with one. */
   providerKeys?: ProviderKeys;
   temperature?: number;
-  webSearch?: boolean;
   /** OpenAI reasoning effort. Ignored by providers that do not support it. */
   reasoningEffort?: ReasoningEffort;
   /** The model runtime serving `local:` models. */

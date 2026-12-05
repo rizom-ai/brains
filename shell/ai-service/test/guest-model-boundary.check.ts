@@ -30,7 +30,6 @@ function createAgent(
   return createBrainAgentFactory({
     model,
     modelId: "claude-sonnet-4-6",
-    webSearch: true,
     guestPricing,
     messageBus: createMockMessageBus(),
   })({
