@@ -98,6 +98,47 @@ function untimed(value: unknown): unknown {
   );
 }
 
+/**
+ * The card refresh state main kept on an agent, retired since: it lives in
+ * the agent-discovery.card-refresh runtime state, so an agent is stored,
+ * indexed and served without it.
+ */
+const RETIRED_CARD_STATE = [
+  "cardCid",
+  "cardLastError",
+  "cardFailureCount",
+  "cardUnavailableAt",
+  "cardStaleAfter",
+];
+
+const CARD_STATE_LINE = new RegExp(
+  `^(?:${RETIRED_CARD_STATE.join("|")}):.*\\n`,
+  "gmu",
+);
+
+/** A value main stored or served, without the retired card state. */
+function withoutCardState(value: unknown): unknown {
+  return JSON.parse(
+    JSON.stringify(value, (key, field: unknown) =>
+      RETIRED_CARD_STATE.includes(key)
+        ? undefined
+        : typeof field === "string"
+          ? field.replace(CARD_STATE_LINE, "")
+          : field,
+    ),
+  );
+}
+
+/** Main's row of an agent, without the retired card state. */
+function rowWithoutCardState(view: RowView): RowView {
+  return {
+    stored: view.stored?.replace(CARD_STATE_LINE, ""),
+    metadata: withoutCardState(view.metadata),
+    read: view.read?.replace(CARD_STATE_LINE, ""),
+    readMetadata: withoutCardState(view.readMetadata),
+  };
+}
+
 const stores: DeclaredEntityStore[] = [];
 afterEach(async () => {
   for (const store of stores.splice(0)) await store.close();
@@ -117,6 +158,7 @@ async function agentStore(): Promise<DeclaredEntityStore> {
         "a2aEndpoint",
         "did",
         "anchorDid",
+        ...RETIRED_CARD_STATE,
       ],
     } satisfies EntityTypeConfig,
   );
@@ -248,7 +290,7 @@ describe("the declared agent and skill types on the entity store", () => {
       },
     });
     expect(await rowOf(opened, "agent", main.agentCreated.id)).toEqual(
-      asMain(main.agentCreated, "document"),
+      rowWithoutCardState(asMain(main.agentCreated, "document")),
     );
     const existing = await opened.service.getEntity({
       entityType: "agent",
@@ -263,7 +305,7 @@ describe("the declared agent and skill types on the entity store", () => {
       },
     });
     expect(await rowOf(opened, "agent", main.agentCreated.id)).toEqual(
-      asMain(main.agentApproved, "document"),
+      rowWithoutCardState(asMain(main.agentApproved, "document")),
     );
   });
 
@@ -397,7 +439,7 @@ describe("the declared agent and skill types on the entity store", () => {
         expect([scope, name, untimed(answered)]).toEqual([
           scope,
           name,
-          untimed(expected[`${scope}:${name}`]),
+          untimed(withoutCardState(expected[`${scope}:${name}`])),
         ]);
       }
     }
@@ -420,7 +462,7 @@ describe("the declared agent and skill types on the entity store", () => {
       expect(["production", name, untimed(answered)]).toEqual([
         "production",
         name,
-        untimed(expected[`production:${name}`]),
+        untimed(withoutCardState(expected[`production:${name}`])),
       ]);
     }
   });

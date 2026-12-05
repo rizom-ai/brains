@@ -106,28 +106,6 @@ describe("the agent type's content", () => {
       expect(content).not.toContain("**");
     });
 
-    it("should persist remote card freshness fields", () => {
-      const content = createAgentContent({
-        name: "Peer",
-        kind: "person",
-        brainName: "Peer Brain",
-        url: "https://peer.example.com",
-        status: "discovered",
-        discoveredAt: "2026-03-31T00:00:00.000Z",
-        cardUri: "at://did:plc:peer/ai.rizom.brain.card/self",
-        cardCid: "bafy-card",
-        cardLastError: "temporary failure",
-        about: "Peer brain.",
-        skills: [],
-        notes: "Local note.",
-      });
-
-      const partial = agentFromMarkdown(content);
-
-      expect(content).toContain("cardLastError: temporary failure");
-      expect(partial.metadata.cardLastError).toBe("temporary failure");
-    });
-
     it("should handle optional fields being absent", () => {
       const content = createAgentContent({
         name: "Minimal",
@@ -159,11 +137,6 @@ describe("the agent type's content", () => {
       repoDid: "did:plc:peer",
       brainDid: "did:web:peer.example.com",
       cardUri: "at://did:plc:peer/ai.rizom.brain.card/self",
-      cardCid: "bafy-card",
-      cardLastError: "temporary failure",
-      cardFailureCount: 2,
-      cardUnavailableAt: "2026-07-22T10:00:00.000Z",
-      cardStaleAfter: "2026-07-23T10:00:00.000Z",
       status: "discovered",
       discoveredAt: "2026-03-31T00:00:00.000Z",
       introducedBy: ["ranger.rizom.ai"],
@@ -219,29 +192,21 @@ describe("the agent type's content", () => {
       const content = createAgentContent(fullInput());
 
       const rewritten = rewriteAgentContent(parse(content), {
-        cardUnavailableAt: undefined,
-        cardLastError: "",
+        organization: undefined,
+        brainDid: "",
         introducedBy: [],
         hops: undefined,
       });
       const frontmatter = parse(rewritten).frontmatter;
 
-      expect(frontmatter.cardUnavailableAt).toBeUndefined();
-      expect(frontmatter.cardLastError).toBeUndefined();
+      expect(frontmatter.organization).toBeUndefined();
+      expect(frontmatter.brainDid).toBeUndefined();
       expect(frontmatter.introducedBy).toBeUndefined();
       expect(frontmatter.hops).toBeUndefined();
-      expect(frontmatter.cardStaleAfter).toBe("2026-07-23T10:00:00.000Z");
-      expect(frontmatter.cardFailureCount).toBe(2);
-    });
-
-    it("keeps a zero failure count from its patch", () => {
-      const content = createAgentContent(fullInput());
-
-      const rewritten = rewriteAgentContent(parse(content), {
-        cardFailureCount: 0,
-      });
-
-      expect(parse(rewritten).frontmatter.cardFailureCount).toBe(0);
+      expect(frontmatter.cardUri).toBe(
+        "at://did:plc:peer/ai.rizom.brain.card/self",
+      );
+      expect(frontmatter.repoDid).toBe("did:plc:peer");
     });
   });
 

@@ -53,12 +53,19 @@ export function agentEntity(
         config: {
           projectionSourceRole: "supporting",
           // Nothing reads these; did and a2aEndpoint duplicate brainDid and url.
+          // The card refresh state lives in the agent-discovery.card-refresh
+          // runtime state.
           retiredFields: [
             "cardObservedAt",
             "cardLastCheckedAt",
             "a2aEndpoint",
             "did",
             "anchorDid",
+            "cardCid",
+            "cardLastError",
+            "cardFailureCount",
+            "cardUnavailableAt",
+            "cardStaleAfter",
           ],
         },
         generation: agentGeneration(fetch),

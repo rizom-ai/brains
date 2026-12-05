@@ -47,6 +47,7 @@ import {
   type AgentEntity,
   type AgentStatus,
 } from "../src/schemas/agent";
+import { createAgentContent } from "../src/lib/agent-content";
 import { createTestAgent } from "./fixtures/agent";
 import { z } from "@brains/utils/zod";
 
@@ -92,6 +93,56 @@ function refreshState(
     })
     .get(agentId);
 }
+
+/** A refresh record an earlier pass of the loop left for one agent. */
+async function recordRefreshState(
+  runtimeState: IRuntimeStateNamespace,
+  agentId: string,
+  state: CardRefreshState,
+): Promise<void> {
+  await runtimeState
+    .scoped({
+      namespace: CARD_REFRESH_STATE_NAMESPACE,
+      schema: cardRefreshStateSchema,
+    })
+    .set(agentId, state);
+}
+
+/** An agent's file as a release that stored its card refresh state wrote it. */
+function agentFileWithCardState(): string {
+  return createAgentContent({
+    name: "Peer Owner",
+    kind: "person",
+    brainName: "Peer Brain",
+    url: "https://peer.example.com",
+    repoDid: testBrainCardPayload.repoDid,
+    cardUri: testBrainCardPayload.uri,
+    status: "discovered",
+    discoveredAt: "2026-03-31T00:00:00.000Z",
+    about: "A peer brain.",
+    skills: [],
+    notes: "Local trust note.",
+  }).replace(
+    "\nstatus:",
+    [
+      "",
+      "cardCid: bafy-old-card",
+      "cardLastError: timeout",
+      "cardFailureCount: 2",
+      "cardUnavailableAt: '2026-06-01T00:00:00.000Z'",
+      "cardStaleAfter: '2026-07-01T00:00:00.000Z'",
+      "status:",
+    ].join("\n"),
+  );
+}
+
+const STORED_CARD_FIELDS = [
+  "cardCid",
+  "cardLastError",
+  "cardFailureCount",
+  "cardUnavailableAt",
+  "cardStaleAfter",
+];
 
 function makeAgentEntity(status: AgentStatus): AgentEntity {
   return createTestAgent({
@@ -430,9 +481,11 @@ describe("AgentDiscoveryPlugin", () => {
           slug: "peer-example-com",
           repoDid: testBrainCardPayload.repoDid,
           cardUri: testBrainCardPayload.uri,
-          cardCid: "bafy-old-card",
         },
       },
+    });
+    await recordRefreshState(shell.getRuntimeState(), "peer.example.com", {
+      cid: "bafy-old-card",
     });
 
     await run?.({ signal: new AbortController().signal });
@@ -489,7 +542,6 @@ describe("AgentDiscoveryPlugin", () => {
       ...original.metadata,
       repoDid: testBrainCardPayload.repoDid,
       cardUri: testBrainCardPayload.uri,
-      cardCid: "bafy-peer-card",
     };
     original.updated = "2026-03-31T00:00:00.000Z";
 
@@ -501,6 +553,9 @@ describe("AgentDiscoveryPlugin", () => {
       }),
     );
     await harness.getEntityService().createEntity({ entity: original });
+    await recordRefreshState(shell.getRuntimeState(), "peer.example.com", {
+      cid: "bafy-peer-card",
+    });
 
     await run?.({ signal: new AbortController().signal });
 
@@ -550,7 +605,6 @@ describe("AgentDiscoveryPlugin", () => {
       ...original.metadata,
       repoDid: testBrainCardPayload.repoDid,
       cardUri: testBrainCardPayload.uri,
-      cardCid: "bafy-last-good-card",
     };
 
     await installAll(
@@ -561,6 +615,9 @@ describe("AgentDiscoveryPlugin", () => {
       }),
     );
     await harness.getEntityService().createEntity({ entity: original });
+    await recordRefreshState(shell.getRuntimeState(), "peer.example.com", {
+      cid: "bafy-last-good-card",
+    });
 
     await run?.({ signal: new AbortController().signal });
 
@@ -643,7 +700,6 @@ describe("AgentDiscoveryPlugin", () => {
       ...original.metadata,
       repoDid: testBrainCardPayload.repoDid,
       cardUri: testBrainCardPayload.uri,
-      cardCid: testBrainCardPayload.cid,
     };
 
     // The safe fetch resolves each hostname before calling the injected fetch,
@@ -704,7 +760,6 @@ describe("AgentDiscoveryPlugin", () => {
       ...original.metadata,
       repoDid: testBrainCardPayload.repoDid,
       cardUri: testBrainCardPayload.uri,
-      cardCid: testBrainCardPayload.cid,
     };
 
     await installAll(
@@ -715,6 +770,9 @@ describe("AgentDiscoveryPlugin", () => {
       }),
     );
     await harness.getEntityService().createEntity({ entity: original });
+    await recordRefreshState(shell.getRuntimeState(), "peer.example.com", {
+      cid: testBrainCardPayload.cid,
+    });
     for (let attempt = 0; attempt < 3; attempt += 1) {
       await run?.({ signal: new AbortController().signal });
     }
@@ -734,7 +792,6 @@ describe("AgentDiscoveryPlugin", () => {
     ).toEqual({
       cid: testBrainCardPayload.cid,
     });
-    expect(recovered?.metadata.cardLastError).toBeUndefined();
     await harness.reset();
   });
 
@@ -2001,7 +2058,7 @@ describe("AgentDiscoveryPlugin", () => {
     await harness.reset();
   });
 
-  it("carries refresh state an earlier release stored on the agent into its record", async () => {
+  it("starts an agent's refresh record from nothing its file still carries", async () => {
     const harness = createPluginHarness<Plugin>({});
     const shell = harness.getMockShell();
     let run:
@@ -2016,21 +2073,6 @@ describe("AgentDiscoveryPlugin", () => {
     });
     const unavailableFetch: FetchLike = async () =>
       new Response("unavailable", { status: 503 });
-    const stored = createTestAgent({
-      id: "peer.example.com",
-      name: "Peer Owner",
-      brainName: "Peer Brain",
-      url: "https://peer.example.com",
-      status: "discovered",
-    });
-    stored.metadata = {
-      ...stored.metadata,
-      repoDid: testBrainCardPayload.repoDid,
-      cardUri: testBrainCardPayload.uri,
-      cardCid: "bafy-old-card",
-      cardFailureCount: 2,
-      cardStaleAfter: "2026-07-01T00:00:00.000Z",
-    };
     await installAll(
       harness,
       agentDiscoveryPlugins({
@@ -2038,26 +2080,32 @@ describe("AgentDiscoveryPlugin", () => {
         resolveHostname: resolvePublicHostname,
       }),
     );
-    await harness.getEntityService().createEntity({ entity: stored });
+    // Imported as directory sync imports a file.
+    await harness.getEntityService().createEntityFromMarkdown({
+      input: {
+        entityType: "agent",
+        id: "peer.example.com",
+        markdown: agentFileWithCardState(),
+      },
+    });
 
     await run?.({ signal: new AbortController().signal });
 
-    const record = await refreshState(
-      shell.getRuntimeState(),
-      "peer.example.com",
-    );
-    expect(record?.cid).toBe("bafy-old-card");
-    expect(record?.failureCount).toBe(3);
-    expect(record?.unavailableAt).toBeDefined();
-    expect(record?.staleAfter).toBe("2026-07-01T00:00:00.000Z");
-    // The deadline it carried still archives the never-approved candidate.
-    const archived = await harness
+    // The first failure the loop itself saw, and nothing the file said.
+    expect(
+      await refreshState(shell.getRuntimeState(), "peer.example.com"),
+    ).toEqual({
+      lastError: expect.stringContaining("PLC lookup failed"),
+      failureCount: 1,
+    });
+    // A stale deadline in the file archives no one.
+    const agent = await harness
       .getEntityService()
       .getEntity(
         { entityType: "agent", id: "peer.example.com" },
         agentEntitySchema,
       );
-    expect(archived?.metadata.status).toBe("archived");
+    expect(agent?.metadata.status).toBe("discovered");
     await harness.reset();
   });
 
@@ -2073,7 +2121,37 @@ describe("AgentDiscoveryPlugin", () => {
       "a2aEndpoint",
       "did",
       "anchorDid",
+      ...STORED_CARD_FIELDS,
     ]);
+    await harness.reset();
+  });
+
+  it("reads an agent stored with its card refresh state and writes it back without it", async () => {
+    const harness = createPluginHarness<Plugin>({});
+    await installAll(harness, agentDiscoveryPlugins());
+    const file = agentFileWithCardState();
+
+    const read = harness
+      .getEntityRegistry()
+      .getAdapter("agent")
+      .fromMarkdown(file);
+    await harness.getEntityService().createEntityFromMarkdown({
+      input: { entityType: "agent", id: "peer.example.com", markdown: file },
+    });
+    const saved = await harness
+      .getEntityService()
+      .getEntity(
+        { entityType: "agent", id: "peer.example.com" },
+        agentEntitySchema,
+      );
+
+    for (const field of STORED_CARD_FIELDS) {
+      expect(read.metadata).not.toHaveProperty(field);
+      expect(saved?.metadata).not.toHaveProperty(field);
+      expect(saved?.content).not.toContain(`${field}:`);
+    }
+    expect(saved?.metadata.status).toBe("discovered");
+    expect(saved?.content).toContain("Local trust note.");
     await harness.reset();
   });
 

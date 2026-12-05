@@ -93,7 +93,7 @@ export const agentStatusSchema = z
 ```
 
 Frontmatter fields include `brainName`, `url`, `status`, `discoveredAt`, and
-optional ATProto provenance (`repoDid`, `brainDid`, `cardUri`, `cardCid`).
+optional ATProto provenance (`repoDid`, `brainDid`, `cardUri`).
 Stored and queried via `AgentDataSource`
 (`entities/agent-discovery/src/datasources/agent-datasource.ts`), which can
 filter by `status` and sorts by `discoveredAt DESC`.

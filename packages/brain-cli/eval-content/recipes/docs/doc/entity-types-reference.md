@@ -818,7 +818,7 @@ Key frontmatter:
 - `url`
 - `repoDid`: the peer's ATProto repo DID
 - `brainDid`: the peer's ATProto brain DID
-- `cardUri`, `cardCid`: the peer's ATProto brain card
+- `cardUri`: the peer's ATProto brain card
 - `status`: `discovered`, `approved`, or `archived`
 - `discoveredAt`
 - `introducedBy`, `hops`: on an agent sighted through a connected peer's directory

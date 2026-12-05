@@ -112,7 +112,7 @@ The check that rejects a generated reply for repeating the source is narrowed. I
 ### What is removed
 
 - `EmailReplyDraftOperator.save`, `sendConfirmed`, `snapshot` and the revision checks.
-- The `email-reply-draft` entity: `reply-drafts/entity/*`, its exports, its byte pins in `packages/brain-cli/test/email-workflows-runtime.test.ts`, and its mentions in `docs/plans/frontmatter-hygiene.md`.
+- The `email-reply-draft` entity: `reply-drafts/entity/*`, its exports and its byte pins in `packages/brain-cli/test/email-workflows-runtime.test.ts`.
 - `reply-drafts/schemas.ts`.
 - The "Dormant reply backend" section of the package README, the matching lines in `plugins/unified-inbox/README.md`, `docs/architecture-overview.md` and `docs/studio-workspaces/capabilities.md`, and the stale ownership lines in `docs/plans/lead-management.md`.
 - The Studio test that pins the retired renderer stays: that renderer stays retired.
