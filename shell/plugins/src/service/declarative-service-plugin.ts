@@ -141,6 +141,7 @@ import {
   type ServiceRuntimeBinding,
   type ServiceToolCall,
   type StoredBodyFields,
+  type TemplateFields,
 } from "./service-runtime";
 import { isPlainRecord } from "@brains/utils/predicates";
 import { PluginCore } from "../plugin-core";
@@ -1485,6 +1486,7 @@ class DeclarativeServicePlugin<
     | "resolveTemplate"
     | "layOutTemplate"
     | "templateText"
+    | "templateFields"
     | "template"
     | "prompts"
     | "instructions"
@@ -1512,6 +1514,26 @@ class DeclarativeServicePlugin<
             `Content of ${templateName} would not read back as it is`,
           );
         return text;
+      },
+      templateFields: (templateName): TemplateFields | undefined => {
+        const schema = context.templates.textSchema(templateName);
+        if (!(schema instanceof z.ZodObject)) return undefined;
+        const read = (stored: string): Record<string, unknown> =>
+          schema.parse(context.templates.parse(templateName, stored));
+        return Object.freeze({
+          schema,
+          read,
+          write: (content: Record<string, unknown>): string => {
+            const filled = schema.parse(content);
+            const written = context.templates.format(templateName, filled);
+            // A default the text leaves out reads back as that default.
+            if (stableJson(read(written)) !== stableJson(filled))
+              throw new Error(
+                `Content of ${templateName} would not read back as it is`,
+              );
+            return written;
+          },
+        });
       },
       template: (name, template, options = {}): void => {
         context.templates.register(

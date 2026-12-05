@@ -141,7 +141,12 @@ export function useEntityOpener(input: EntityOpenerInput): EntityOpener {
       active && requestId === openRequestId.current;
     queryClient
       .fetchQuery({
-        ...entitySchemaQueryOptions(api, entityType),
+        // An entry whose fields are its own opens with them.
+        ...entitySchemaQueryOptions(
+          api,
+          entityType,
+          activeTypeRef.current?.fieldsPerEntry === true ? routeEntityId : null,
+        ),
         staleTime: 0,
       })
       .then(async (loadedSchema) => {

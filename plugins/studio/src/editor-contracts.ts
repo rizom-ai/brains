@@ -45,6 +45,11 @@ export interface StudioEntityTypeInfo {
   count: number;
   capabilities: StudioTypeCapabilities;
   hierarchy: StudioTypeHierarchy;
+  /**
+   * Whether an entry's fields are its own, as a site text's are its
+   * section's; the editor asks for them by the entry's id.
+   */
+  fieldsPerEntry?: boolean;
   /** Fields an entry must fill before it can be queued or published. */
   publishRequires?: string[] | undefined;
   /** Whether its entries collect others, such as a series or a topic; Studio lists their members. */

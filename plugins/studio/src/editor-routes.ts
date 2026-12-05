@@ -34,6 +34,7 @@ import {
   zodFieldToStudioWidget,
   type StudioEntityDisplayMap,
 } from "./config";
+import { SITE_TEXT_TYPE, sectionFields } from "./section-fields";
 import { renderEditorShellHtml } from "./editor-shell";
 import { normalizeStudioBasePath } from "./studio-paths";
 import { listBuiltInStudioWorkspaces } from "./account-workspace";
@@ -938,6 +939,7 @@ async function handleListTypes(
         hierarchy: containers.has(entityType)
           ? { ...studioTypeHierarchy(entityType), nested: false }
           : studioTypeHierarchy(entityType),
+        ...(entityType === SITE_TEXT_TYPE && { fieldsPerEntry: true }),
         ...(containedIn !== undefined && { containedIn }),
         ...definedFields({
           refinesInto: refineTargetOf(
@@ -1088,7 +1090,8 @@ async function handleGetSchema(
   access: StudioRequestAccess,
   options: EditorRouteOptions,
 ): Promise<Response> {
-  const entityType = new URL(request.url).searchParams.get("type");
+  const params = new URL(request.url).searchParams;
+  const entityType = params.get("type");
   if (!entityType) {
     return jsonResponse({ error: "type query parameter is required" }, 400);
   }
@@ -1103,10 +1106,21 @@ async function handleGetSchema(
   }
 
   const raw = isRawEntityType(entityType, context.entities);
+  // A site text named by its id is edited as its section's fields.
+  const id = params.get("id");
+  const entry = id
+    ? await context.entityService.getEntityRaw({
+        entityType,
+        id,
+        visibilityScope: access.visibilityScope,
+        source: true,
+      })
+    : null;
+  const section = entry ? await sectionFields(context, entry) : undefined;
   // Fields the type keeps in its body are edited after its header's.
   const bodyShape = raw
     ? {}
-    : (context.shapes.bodyFields(entityType)?.schema.shape ?? {});
+    : ((section ?? context.shapes.bodyFields(entityType))?.schema.shape ?? {});
   const presented = { ...bodyShape, ...schema.shape };
   // Raw types edit the whole document as body; their domain frontmatter
   // bookkeeping must not surface. Visibility is system-owned and applies to
@@ -1204,7 +1218,7 @@ async function handleGetSchema(
     entityType,
     format: raw ? "raw" : "frontmatter",
     isSingleton: context.shapes.isSingleton(entityType),
-    hasBody: raw || context.shapes.hasBody(entityType),
+    hasBody: raw || (!section && context.shapes.hasBody(entityType)),
     fields,
   });
 }

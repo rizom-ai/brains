@@ -325,6 +325,13 @@ export {
   directorySyncPathResponseSchema,
 } from "./directory-sync-path";
 export {
+  siteSectionOfTextContract,
+  siteSectionOfTextRequestSchema,
+  siteSectionOfTextResponseSchema,
+  siteSectionOfTextSchema,
+  type SiteSectionOfText,
+} from "./site-section-of-text";
+export {
   directorySyncStatusContract,
   type DirectorySyncStatusResponse,
 } from "./directory-sync-status";

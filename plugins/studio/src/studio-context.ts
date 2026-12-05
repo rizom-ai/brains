@@ -91,6 +91,8 @@ export interface StudioContext {
   readonly auth: ServiceRuntime["auth"];
   readonly assignableMembers: ServiceRuntime["assignableMembers"];
   readonly hasPlugin: ServiceRuntime["hasPlugin"];
+  /** A template's content as fields, for a site text's section. */
+  readonly templateFields: ServiceRuntime["templateFields"];
   /** This brain's public address, where it has one. */
   readonly siteUrl?: string | undefined;
 }
@@ -150,6 +152,7 @@ export function studioContextOf(runtime: ServiceRuntime): StudioContext {
     auth: () => runtime.auth(),
     assignableMembers: () => runtime.assignableMembers(),
     hasPlugin: (pluginId) => runtime.hasPlugin(pluginId),
+    templateFields: (templateName) => runtime.templateFields(templateName),
     siteUrl: runtime.siteUrl,
   } satisfies StudioContext);
 }

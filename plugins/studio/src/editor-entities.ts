@@ -15,6 +15,7 @@ import {
   directorySyncPathContract,
   type directorySyncPathResponseSchema,
 } from "@brains/contracts";
+import { getErrorMessage } from "@brains/utils/error";
 import { z } from "@brains/utils/zod";
 import { isRawEntityType } from "./config";
 import { STUDIO_THUMBNAIL_WIDTH } from "./studio-thumbnail";
@@ -47,6 +48,7 @@ import {
 } from "./editor-validation";
 import { titleFolders } from "./folder-titles";
 import { entryVersions } from "./editor-translations";
+import { entryBodyFields } from "./section-fields";
 import { GROUPING_DEFINITIONS_TYPE } from "./grouping-definitions-contract";
 import {
   studioCollectionQuerySchema,
@@ -331,7 +333,7 @@ export async function handleGetEntities(
     // Fields the type keeps in its body are edited beside its header.
     const bodyFields = isRawEntityType(entityType, context.entities)
       ? undefined
-      : context.shapes.bodyFields(entityType);
+      : await entryBodyFields(context, entity);
     // A type with translatable texts opens with its language versions.
     const versions = await entryVersions(context, entity, access);
     return jsonResponse({
@@ -602,7 +604,7 @@ export async function handleUpdateEntity(
 
   // Fields the type keeps in its body arrive beside its header's; each part
   // is checked against its own schema.
-  const bodyFields = raw ? undefined : context.shapes.bodyFields(entityType);
+  const bodyFields = raw ? undefined : await entryBodyFields(context, existing);
   const bodyKeys = new Set(Object.keys(bodyFields?.schema.shape ?? {}));
   const [headerFrontmatter, bodyFrontmatter] = partitionFields(
     domainFrontmatter,
@@ -624,14 +626,18 @@ export async function handleUpdateEntity(
 
   const source = splitEntityContent(entityType, existing.content, context);
   // The type writes the fields it keeps in its body into the stored file;
-  // one a save leaves out goes, as a cleared header field does.
+  // one a save leaves out goes, as a cleared header field does. A site
+  // text's template refuses what it would not read back.
+  let written: string | undefined;
+  try {
+    written = bodyValues
+      ? bodyFields?.write(existing.content, bodyValues.data)
+      : undefined;
+  } catch (error) {
+    return jsonResponse({ error: getErrorMessage(error) }, 400);
+  }
   const body = bodyValues
-    ? splitEntityContent(
-        entityType,
-        bodyFields?.write(existing.content, bodyValues.data) ??
-          existing.content,
-        context,
-      ).body
+    ? splitEntityContent(entityType, written ?? existing.content, context).body
     : (payload.body ?? source.body);
   const claimedFields = Object.fromEntries(
     Object.entries(frontmatter.data).filter(([key]) =>

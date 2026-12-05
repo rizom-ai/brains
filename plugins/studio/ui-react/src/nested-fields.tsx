@@ -47,9 +47,16 @@ function GroupFields(props: {
   );
 }
 
+/** Whether a value says nothing: none, no text, or only such values. */
+function isEmptyValue(value: unknown): boolean {
+  if (value === undefined || value === null || value === "") return true;
+  if (Array.isArray(value)) return value.length === 0;
+  return isRecord(value) && Object.values(value).every(isEmptyValue);
+}
+
 /**
  * A group of fields edited in place. Each change hands back the whole group;
- * an optional group whose last value is cleared hands back "", which removes
+ * an optional group left with only empty values hands back "", which removes
  * it as a cleared field is removed.
  */
 export function GroupField(props: {
@@ -60,9 +67,10 @@ export function GroupField(props: {
 }): ReactElement {
   const current = isRecord(props.value) ? props.value : {};
   const fields = props.descriptor.fields ?? [];
-  // An optional group left out needs none of its fields until one is given.
-  const absent =
-    props.descriptor.required === false && Object.keys(current).length === 0;
+  // An optional group left out, or given only empty values, as a section's
+  // link that defaults to an empty label and address, needs none of its
+  // fields until one is given.
+  const absent = props.descriptor.required === false && isEmptyValue(current);
   return (
     <div {...stylex.props(f.field)} data-studio-field="group">
       <span {...stylex.props(f.label)}>{props.descriptor.label}</span>
@@ -75,8 +83,7 @@ export function GroupField(props: {
         value={current}
         onChange={(next) =>
           props.onChange(
-            Object.keys(next).length === 0 &&
-              props.descriptor.required === false
+            isEmptyValue(next) && props.descriptor.required === false
               ? ""
               : next,
           )

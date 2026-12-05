@@ -2,7 +2,7 @@
 
 ## Status
 
-Approved 2026-12-02. Phase 1 is live on The Fourth since 2026-12-03 (brain 0.2.0-alpha.859, #1203, #1204): its five English contact texts are in its content, and the live pages compared before and after are identical. Every other page followed the same day (#1205): all 35 sections have their text in the brain in English and Chinese, and 12 live pages, six in each language, compared before and after are identical. The menu and footer words remain of phase 2. This is phase 4 of [translations.md](./translations.md), reframed: the words move out of the site's code, not the translation files.
+Approved 2026-12-02. Phase 1 is live on The Fourth since 2026-12-03 (brain 0.2.0-alpha.859, #1203, #1204): its five English contact texts are in its content, and the live pages compared before and after are identical. Every other page followed the same day (#1205): all 35 sections have their text in the brain in English and Chinese, and 12 live pages, six in each language, compared before and after are identical. The menu and footer words remain of phase 2. Phase 3 has begun: Studio edits each text as the fields of its section, in every language, and the section's template writes it back; the default language beside a translation and the count of missing sections remain. This is phase 4 of [translations.md](./translations.md), reframed: the words move out of the site's code, not the translation files.
 
 ## Goal
 
