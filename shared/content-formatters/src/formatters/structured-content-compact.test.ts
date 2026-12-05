@@ -218,6 +218,26 @@ Comece
     expect(compact.parse(compact.format(steps))).toEqual(steps);
   });
 
+  it("writes a group's prose under headings when it has more than one prose field, even with one empty", () => {
+    // The docs home's first step: its text, and a note it may leave out.
+    const stepSchema = z.object({
+      step: z.object({
+        text: z.string().nullable().default(null),
+        note: z.string().nullable().default(null),
+        commands: z.array(z.string()).default([]),
+      }),
+    });
+    const steps = new StructuredContentFormatter(stepSchema, {
+      title: "Step",
+      layout: "compact",
+      mappings: fieldMappingsFromSchema(stepSchema),
+    });
+    const value = stepSchema.parse({
+      step: { text: "Open the email.", commands: ["brain start"] },
+    });
+    expect(stepSchema.parse(steps.parse(steps.format(value)))).toEqual(value);
+  });
+
   it("leaves the sectioned layout as it was for a formatter that does not opt in", () => {
     const sectioned = new StructuredContentFormatter<{ title: string }>(
       z.object({ title: z.string() }),
