@@ -502,6 +502,49 @@ describe("Shell initialization order", () => {
       expect(shell.getProfile().name).toBe("Becca");
     });
 
+    it("creates no defaults when the plugin that imports startup content did not start", async () => {
+      // A content sync that failed to start never says an import is pending;
+      // its content may still be on disk, and a default would be exported
+      // over it once it runs again.
+      const importer: Plugin = {
+        id: "content-importer",
+        version: "1.0.0",
+        type: "service",
+        description: "Imports startup content, but cannot start",
+        packageName: "@test/content-importer",
+        importsStartupContent: () => true,
+        register: async () => {
+          throw new Error("not a git repository");
+        },
+      };
+      const config = createTestShellConfig(testDir.dir);
+      config.plugins = [importer];
+      shell = Shell.createFresh(config, deps);
+      const record = recordSettled();
+      const outcomes: unknown[] = [];
+      shell
+        .getMessageBus()
+        .subscribe(SYSTEM_CHANNELS.initialSyncCompleted, async (message) => {
+          outcomes.push(message.payload);
+          return { success: true };
+        });
+
+      await shell.initialize();
+      await waitUntil(
+        () => shell.getEntityService().isIndexReady(),
+        "the knowledge base to open without the import",
+      );
+
+      expect(record.settled).toBe(false);
+      expect(await hasDefaultCharacter()).toBe(false);
+      expect(outcomes).toEqual([
+        {
+          success: false,
+          error: "content-importer did not start: not a git repository",
+        },
+      ]);
+    });
+
     it("creates defaults at boot when no initial sync is pending", async () => {
       shell = Shell.createFresh(createTestShellConfig(testDir.dir), deps);
       const record = recordSettled();

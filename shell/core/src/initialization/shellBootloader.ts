@@ -5,6 +5,7 @@ import {
 } from "@brains/contracts";
 import { deferred } from "@brains/utils/deferred";
 import {
+  initialSyncCompletedChannel,
   initialSyncOutcomeSchema,
   materializePrompts,
   pluginsRegisteredAnswerSchema,
@@ -302,8 +303,25 @@ export class ShellBootloader {
         ),
       );
       const initialSyncPending = await this.emitPluginsRegistered();
+      const importer = this.failedStartupImporter();
 
-      if (initialSyncPending) {
+      if (importer) {
+        // The plugin that imports startup content never said an import is
+        // pending: it did not start. Its content may still be on disk, as
+        // after a failed sync, so no default is written over it.
+        const error = `${importer.id} did not start: ${importer.error.message}`;
+        this.services.logger.warn(
+          "Startup content was not imported; ready-state defaults are not created",
+          { error },
+        );
+        await broadcastChannel(
+          this.services.messageBus,
+          initialSyncCompletedChannel,
+          { success: false, error },
+          "shell",
+        );
+        pendingStartupContent = Promise.resolve();
+      } else if (initialSyncPending) {
         pendingStartupContent = initialSync.promise
           .then(async (succeeded) => {
             // After a failed sync, content it never imported may still be on
@@ -357,6 +375,17 @@ export class ShellBootloader {
 
     await this.services.daemonRegistry.start(HTTP_HOST_DAEMON);
     this.services.logger.debug("Started the HTTP host before initial sync");
+  }
+
+  /** The plugin that imports startup content, when it did not start. */
+  private failedStartupImporter(): { id: string; error: Error } | undefined {
+    const { pluginManager } = this.services;
+    return pluginManager
+      .getFailedPlugins()
+      .find(
+        ({ id }) =>
+          pluginManager.getPlugin(id)?.importsStartupContent?.() === true,
+      );
   }
 
   /** Emit pluginsRegistered; true when a subscriber's initial sync is pending. */

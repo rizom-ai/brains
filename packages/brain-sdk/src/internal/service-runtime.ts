@@ -50,6 +50,7 @@ export {
 export {
   firstPartyJobHandler,
   withJobHandlers,
+  withStartupImport,
   withOwnedDataSources,
   withStaticSiteOutput,
   withApiRoutes,

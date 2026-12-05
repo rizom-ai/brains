@@ -1057,6 +1057,7 @@ export {
   firstPartyJobHandler,
   withAuthAuthority,
   withJobHandlers,
+  withStartupImport,
   withStaticSiteOutput,
   withApiRoutes,
   type FirstPartyJobCall,

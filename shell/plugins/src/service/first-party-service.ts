@@ -40,6 +40,8 @@ export interface FirstPartyServiceDeclarations {
     FirstPartySlot<readonly WebRouteDefinition[]> | undefined;
   /** Whether it is the brain's auth authority (`withAuthAuthority`). */
   readonly authAuthority?: true | undefined;
+  /** Whether it brings the brain's content in at startup (`withStartupImport`). */
+  readonly startupImport?: true | undefined;
 }
 
 /** The API routes a class served, from its config, as the runtime keeps them. */
@@ -255,6 +257,24 @@ export function withAuthAuthority<
       );
     }
     return { ...declarations, authAuthority: true };
+  });
+}
+
+/**
+ * The service brings the brain's content in at startup: when it does not
+ * start, the shell counts the startup import as failed and writes no
+ * default over content that may still be on disk.
+ */
+export function withStartupImport<
+  TConfigSchema extends z.ZodType<object, object>,
+>(definition: ServicePackage<TConfigSchema>): ServicePackage<TConfigSchema> {
+  return rebuildServiceWith(definition, "withStartupImport", (declarations) => {
+    if (declarations.startupImport) {
+      throw new Error(
+        `Service "${definition.id}" declares its startup import more than once`,
+      );
+    }
+    return { ...declarations, startupImport: true };
   });
 }
 

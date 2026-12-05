@@ -431,6 +431,12 @@ export type Plugin = z.output<typeof pluginMetadataSchema> & {
   ready?(): Promise<void>;
   shutdown?(): Promise<void>;
   requiresDaemonStartup?(): boolean;
+  /**
+   * Whether this plugin brings the brain's content in at startup. When it
+   * does not start, the startup import counts as failed: content it never
+   * imported may still be on disk, and no default is written over it.
+   */
+  importsStartupContent?(): boolean;
   getApiRoutes?(): ApiRouteDefinition[];
   getWebRoutes?(): WebRouteDefinition[];
   /**

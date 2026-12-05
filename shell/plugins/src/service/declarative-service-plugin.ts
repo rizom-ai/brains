@@ -556,6 +556,10 @@ class DeclarativeServicePlugin<
     }
   }
 
+  importsStartupContent(): boolean {
+    return this.declarations.startupImport === true;
+  }
+
   getWebRoutes(): WebRouteDefinition[] {
     return [...this.routes];
   }

@@ -5,6 +5,7 @@ import {
 import {
   serviceRuntime,
   withJobHandlers,
+  withStartupImport,
   withTools,
 } from "@brains/sdk/internal/service-runtime";
 import { directorySyncConfigSchema } from "./types";
@@ -55,7 +56,9 @@ export function createDirectorySyncPackage(
   });
   return withTools<typeof directorySyncConfigSchema, DirectorySyncState>(
     withJobHandlers<typeof directorySyncConfigSchema, DirectorySyncState>(
-      service,
+      // It brings the brain's content in at startup: when it cannot start,
+      // the shell writes no default over content still on disk.
+      withStartupImport(service),
       ({ state }) => state.sync.jobHandlers(),
     ),
     ({ state }) => state.sync.tools(),
