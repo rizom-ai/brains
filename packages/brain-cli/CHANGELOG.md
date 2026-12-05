@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.861
+
+### Patch Changes
+
+- [#1207](https://github.com/rizom-ai/brains/pull/1207) [`66e22b2`](https://github.com/rizom-ai/brains/commit/66e22b21391d4c7b553f3a7f2f009ad97ffbc9e9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain vault --json` answers what the brain relates to a file: an editor sends `{"type":"related","id":1,"path":"tea.md"}` and gets back `{"type":"related","id":1,"status":"ok","entries":[…]}`, or the reason it cannot tell. It is asked at once, not after a sync. Rizom Brain for Neovim uses it for its Telescope picker of related entries.
+
+- [#1209](https://github.com/rizom-ai/brains/pull/1209) [`37309e4`](https://github.com/rizom-ai/brains/commit/37309e48b17ec1b1454b802e9faa951aafc6bc7c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A newsletter sent through Resend now ends with an Unsubscribe link, in its HTML and its plain text. Resend fills it with each reader's own link and handles the opt-out. Issues sent through Buttondown are unchanged, since Buttondown adds its own footer.
+
 ## 0.2.0-alpha.860
 
 ### Patch Changes

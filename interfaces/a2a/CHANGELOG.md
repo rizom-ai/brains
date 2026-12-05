@@ -1,5 +1,15 @@
 # @brains/a2a
 
+## 0.2.0-alpha.861
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.861
+  - @brains/contracts@0.2.0-alpha.861
+  - @brains/http-signatures@0.2.0-alpha.861
+  - @brains/utils@0.2.0-alpha.861
+
 ## 0.2.0-alpha.860
 
 ### Patch Changes
