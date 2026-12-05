@@ -1,5 +1,6 @@
 import {
   languageTagSchema,
+  siteLayoutCopySchema,
   siteMetadataSchema,
   type RouteDefinition,
 } from "@brains/site-composition";
@@ -24,6 +25,7 @@ export const SiteBuilderOptionsSchema: z.ZodObject<{
   >;
   themeCSS: z.ZodOptional<z.ZodString>;
   languages: z.ZodOptional<z.ZodArray<typeof languageTagSchema>>;
+  layoutCopy: z.ZodOptional<typeof siteLayoutCopySchema>;
 }> = z.object({
   environment: z.enum(["preview", "production"]),
   outputDir: z.string(),
@@ -36,6 +38,8 @@ export const SiteBuilderOptionsSchema: z.ZodObject<{
   themeCSS: z.string().optional(),
   /** The site's languages, the first its default (see collectBuildRoutes). */
   languages: z.array(languageTagSchema).min(1).optional(),
+  /** The layout's own words, read from the brain per language. */
+  layoutCopy: siteLayoutCopySchema.optional(),
 });
 
 export type SiteBuilderOptionsSchemaOutput = z.output<

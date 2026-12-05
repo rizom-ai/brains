@@ -6,6 +6,8 @@ export {
   languagePath,
   languageTagSchema,
   routeTranslationSchema,
+  siteLayoutCopySchema,
+  type SiteLayoutCopy,
 } from "@rizom/site";
 import type {
   NavigationItem,

@@ -47,6 +47,7 @@ export const preparedRouteSchema: z.ZodObject<{
   pageLabel: z.ZodOptional<z.ZodString>;
   description: z.ZodString;
   layout: z.ZodString;
+  layoutCopy: z.ZodOptional<typeof jsonObjectSchema>;
   fullscreen: z.ZodBoolean;
   sections: z.ZodArray<typeof preparedSectionSchema>;
   headScripts: z.ZodArray<z.ZodString>;
@@ -62,6 +63,8 @@ export const preparedRouteSchema: z.ZodObject<{
   pageLabel: z.string().optional(),
   description: z.string(),
   layout: z.string(),
+  /** The layout's own words in the page's language, from the brain. */
+  layoutCopy: jsonObjectSchema.optional(),
   fullscreen: z.boolean(),
   sections: z.array(preparedSectionSchema),
   headScripts: z.array(z.string()),

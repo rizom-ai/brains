@@ -12,6 +12,7 @@ import { formsCSS } from "./forms";
 import { chineseCSS, chineseFontScript } from "./languages";
 import { homeChineseCSS } from "./home/chinese-css";
 import { TheFourthLayout } from "./layout";
+import { layoutCopy, layoutSections } from "./navigation";
 import { keyholeScript, motionCSS, sparkScript } from "./motion";
 import {
   aboutRoute,
@@ -138,7 +139,10 @@ export const theFourthSite: SiteDefinition = defineSite({
     howSections,
     aboutSections,
     talkSections,
+    layoutSections,
   ],
+  // The menu's and footer's words live in the brain, one text per language.
+  layoutCopy,
   content: {
     home: {
       cover: coverContent,

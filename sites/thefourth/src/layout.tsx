@@ -7,7 +7,7 @@ import {
   type SiteLayoutProps,
 } from "@rizom/site";
 import { Logo } from "./logo";
-import { menuWords, pageGloss, PAGES } from "./navigation";
+import { layoutWords, PAGES } from "./navigation";
 import { parsePhoto } from "./portrait";
 
 /** The brain's profiles elsewhere: every social link but the email. */
@@ -33,32 +33,6 @@ function emailOf(info: SiteLayoutInfo): { href: string; label: string } | null {
 /** How the switch names each language, in that language. */
 const LANGUAGE_NAMES: Record<string, string> = { en: "EN", "zh-tw": "中文" };
 
-interface FooterLines {
-  trade: string;
-  credit: string;
-  legal: [string, string, string];
-}
-
-/** The footer's fixed words, per language; site-info has no field for them. */
-const FOOTER_LINES: Record<string, FooterLines> = {
-  en: {
-    trade: "(Brand consultancy)",
-    credit: "Powered by Rizom",
-    legal: ["Privacy policy", "Terms of service", "Cookie policy"],
-  },
-  "zh-tw": {
-    trade: "（品牌顧問）",
-    credit: "由 Rizom 提供技術支援",
-    legal: ["隱私權政策", "服務條款", "Cookie 政策"],
-  },
-};
-
-const DEFAULT_FOOTER_LINES: FooterLines = {
-  trade: "(Brand consultancy)",
-  credit: "Powered by Rizom",
-  legal: ["Privacy policy", "Terms of service", "Cookie policy"],
-};
-
 /** Where the legal pages will be; until they exist the links hold their places. */
 const LEGAL_PLACEHOLDER_HREF = "#";
 
@@ -72,10 +46,13 @@ const RIZOM_HREF = "https://rizom.ai";
 function LanguageSwitch({
   language,
   alternates,
+  label,
   variant,
 }: {
   language: string;
   alternates: SiteAlternate[];
+  /** What a screen reader calls the switch, in the language being read. */
+  label: string;
   variant?: "pill" | "menu";
 }): JSX.Element {
   const reading = (alternate: SiteAlternate): boolean =>
@@ -87,7 +64,7 @@ function LanguageSwitch({
   return (
     <nav
       className={variant ? `tf-lang tf-lang--${variant}` : "tf-lang"}
-      aria-label={menuWords(language).language}
+      aria-label={label}
     >
       {ordered.map((alternate, index) => {
         const current = reading(alternate);
@@ -139,6 +116,7 @@ export function TheFourthLayout({
   path = "/",
   language = "en",
   alternates = [],
+  copy,
 }: SiteLayoutProps): JSX.Element {
   const email = emailOf(siteInfo);
   const profiles = profilesOf(siteInfo);
@@ -150,13 +128,14 @@ export function TheFourthLayout({
   const here = path.startsWith("/") ? path : `/${path}`;
   const current = (href: string): { "aria-current"?: "page" } =>
     href === here || href === pathIn(here) ? { "aria-current": "page" } : {};
-  const lines = FOOTER_LINES[language.toLowerCase()] ?? DEFAULT_FOOTER_LINES;
-  const words = menuWords(language);
+  // The layout's words are the brain's, in the language being read.
+  const words = layoutWords(copy, language);
   const photo = parsePhoto(siteInfo.photo ?? "");
   const pages = PAGES.map((page) => ({
     ...page,
     href: pathIn(page.path),
-    gloss: pageGloss(language, page.id),
+    label: words.pages[page.id].label,
+    gloss: words.pages[page.id].gloss,
   }));
   const talk = siteInfo.cta;
   const switchable = alternates.length > 1;
@@ -189,7 +168,11 @@ export function TheFourthLayout({
         </nav>
         <div className="tf-bar__end">
           {switchable && (
-            <LanguageSwitch language={language} alternates={alternates} />
+            <LanguageSwitch
+              language={language}
+              alternates={alternates}
+              label={words.language}
+            />
           )}
           {talk && (
             <a className="tf-btn tf-btn--ink" href={talk.buttonLink}>
@@ -238,6 +221,7 @@ export function TheFourthLayout({
                 <LanguageSwitch
                   language={language}
                   alternates={alternates}
+                  label={words.language}
                   variant="menu"
                 />
               )}
@@ -251,7 +235,7 @@ export function TheFourthLayout({
           <div className="tf-foot__top">
             <div className="tf-foot__brand">
               <Wordmark title={siteInfo.title} />
-              <span className="tf-foot__trade">{lines.trade}</span>
+              <span className="tf-foot__trade">{words.trade}</span>
             </div>
             <nav className="tf-foot__nav" aria-label={words.footer}>
               {pages.map((page) => (
@@ -297,7 +281,11 @@ export function TheFourthLayout({
               </figure>
             )}
             <div className="tf-foot__legal">
-              {lines.legal.map((page) => (
+              {[
+                words.legal.privacy,
+                words.legal.terms,
+                words.legal.cookies,
+              ].map((page) => (
                 <a
                   key={page}
                   className="tf-flink"
@@ -312,6 +300,7 @@ export function TheFourthLayout({
                 <LanguageSwitch
                   language={language}
                   alternates={alternates}
+                  label={words.language}
                   variant="pill"
                 />
               )}
@@ -322,7 +311,7 @@ export function TheFourthLayout({
                 target="_blank"
                 rel="noopener"
               >
-                {lines.credit}
+                {words.credit}
               </a>
             </div>
           </div>

@@ -8,6 +8,7 @@ import {
   normalizeJsonValue,
   siteLinks,
   visitEach,
+  type JsonObject,
   type PreparedRoute,
   type PreparedRouteSource,
   type PreparedRouteSummary,
@@ -27,6 +28,7 @@ import { buildSiteLayoutInfo } from "./build-site-layout-info";
 import type { BuildRoute } from "./collect-build-routes";
 import type { BuildPipelineContext } from "./build-pipeline-context";
 import { resolveSiteSectionContent } from "./content-resolver";
+import { layoutCopyIn } from "./layout-copy";
 import { fingerprintPreparedRoute } from "./site-input-fingerprint";
 import type { SiteViewTemplate } from "./site-view-template";
 import { snapshotPublicAssets } from "./snapshot-public-assets";
@@ -39,7 +41,7 @@ export interface PrepareSiteBuildOptions {
   routes: BuildRoute[];
   parsedOptions: Pick<
     SiteBuilderOptions,
-    "environment" | "siteConfig" | "themeCSS"
+    "environment" | "siteConfig" | "themeCSS" | "languages" | "layoutCopy"
   >;
   buildOptions: Pick<SiteBuilderOptions, "headScripts" | "staticAssets">;
   pipelineContext: BuildPipelineContext;
@@ -165,6 +167,33 @@ export async function prepareSiteBuild(
   const pageDiagnostics: SiteBuildDiagnostic[][] = [];
   const templates = new Set<string>();
 
+  // The layout's words, read once per language from the brain as a page's
+  // section is (docs/plans/site-copy-in-the-brain.md).
+  const layoutCopies = new Map<string, Promise<JsonObject | undefined>>();
+  const layoutCopyOf = (language: string): Promise<JsonObject | undefined> => {
+    const key = language.toLowerCase();
+    const known = layoutCopies.get(key);
+    if (known) return known;
+    const page = layoutCopyIn(
+      options.parsedOptions.layoutCopy,
+      options.parsedOptions.languages,
+      language,
+    );
+    const section = page?.sections[0];
+    const resolved =
+      page && section
+        ? resolveSiteSectionContent(section, page, publishedOnly, "public", {
+            pipelineContext: options.pipelineContext,
+            imageBuildService: options.imageBuildService,
+            siteUrl: options.siteMetadata.url,
+          }).then((content) =>
+            content ? jsonObjectSchema.parse(content) : undefined,
+          )
+        : Promise.resolve(undefined);
+    layoutCopies.set(key, resolved);
+    return resolved;
+  };
+
   const routes: PreparedRouteSource = {
     count: options.routes.length,
     each: (visit, signal) =>
@@ -180,6 +209,7 @@ export async function prepareSiteBuild(
             pipelineContext: options.pipelineContext,
             imageBuildService: options.imageBuildService,
             siteUrl: options.siteMetadata.url,
+            layoutCopyOf,
             signal,
           });
           pageDiagnostics[index] = result.diagnostics;
@@ -224,6 +254,8 @@ interface PrepareRouteOptions {
   pipelineContext: BuildPipelineContext;
   imageBuildService: SiteImageLookup;
   siteUrl: string | undefined;
+  /** The layout's words in a language; none without layout copy. */
+  layoutCopyOf(language: string): Promise<JsonObject | undefined>;
   signal: AbortSignal;
 }
 
@@ -241,6 +273,21 @@ async function prepareRoute(
     const result = await prepareSection(options, section);
     if (result.section) sections.push(result.section);
     if (result.diagnostic) diagnostics.push(result.diagnostic);
+  }
+
+  let layoutCopy: JsonObject | undefined;
+  try {
+    layoutCopy = await options.layoutCopyOf(options.route.language);
+  } catch (error) {
+    options.signal.throwIfAborted();
+    // A layout text that is there but cannot be read stops the page, as a
+    // section's does; the published site stays as it was.
+    diagnostics.push({
+      severity: "error",
+      code: "section-content-resolution-failed",
+      message: `Failed to resolve the layout's words in ${options.route.language}: ${getErrorMessage(error)}`,
+      routeId: options.route.id,
+    });
   }
 
   return {
@@ -261,6 +308,7 @@ async function prepareRoute(
       }),
       description: options.route.description,
       layout: options.route.layout,
+      ...(layoutCopy !== undefined && { layoutCopy }),
       fullscreen: options.route.sections.some(
         (section) =>
           options.getViewTemplate(section.template)?.fullscreen === true,

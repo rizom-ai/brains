@@ -3,6 +3,7 @@ import type { LayoutComponent } from "@brains/site-engine";
 import { z } from "@brains/utils/zod";
 import {
   languageTagSchema,
+  siteLayoutCopySchema,
   RouteDefinitionSchema,
   siteMetadataSchema,
   type EntityDisplayEntry,
@@ -40,6 +41,7 @@ type SiteBuilderConfigSchema = z.ZodObject<{
   rebuildDebounce: z.ZodDefault<z.ZodNumber>;
   staticAssets: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
   languages: z.ZodOptional<z.ZodArray<typeof languageTagSchema>>;
+  layoutCopy: z.ZodOptional<typeof siteLayoutCopySchema>;
 }>;
 
 export const siteBuilderConfigSchema: SiteBuilderConfigSchema = z.object({
@@ -119,6 +121,11 @@ export const siteBuilderConfigSchema: SiteBuilderConfigSchema = z.object({
     .optional()
     .describe(
       "The site's languages, the first its default. Every other language is built under its lowercased tag from copy saved for it.",
+    ),
+  layoutCopy: siteLayoutCopySchema
+    .optional()
+    .describe(
+      "The layout's own words, kept in the brain per language and handed to the layout. Supplied by a SitePackage.",
     ),
 });
 

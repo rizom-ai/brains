@@ -13,7 +13,7 @@ import {
   type SiteBuildJobData,
   type SiteBuildJobResult,
 } from "../types/job-types";
-import type { RouteDefinition } from "@brains/site-composition";
+import type { RouteDefinition, SiteLayoutCopy } from "@brains/site-composition";
 import { resolveSiteMetadata } from "../lib/site-metadata";
 import type {
   SiteBuildEnvironment,
@@ -57,6 +57,8 @@ export interface SiteBuildJobHandlerConfig {
   staticAssets?: Record<string, string> | undefined;
   /** The site's languages, the first its default. */
   languages?: string[] | undefined;
+  /** The layout's own words, read from the brain per language. */
+  layoutCopy?: SiteLayoutCopy | undefined;
   statusService?: BuildStatusRecorder | undefined;
 }
 
@@ -172,6 +174,7 @@ export class SiteBuild {
             staticAssets: this.cfg.staticAssets,
           }),
           ...(this.cfg.languages && { languages: this.cfg.languages }),
+          ...(this.cfg.layoutCopy && { layoutCopy: this.cfg.layoutCopy }),
           publishUnchanged,
         },
         buildProgressReporter.toCallback(),

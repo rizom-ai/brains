@@ -4,7 +4,10 @@ import { tmpdir } from "os";
 import { dirname, join } from "path";
 import { createElement as h, type ReactElement } from "react";
 import { z } from "@brains/utils/zod";
-import type { RouteDefinitionInput } from "@brains/site-composition";
+import type {
+  RouteDefinitionInput,
+  SiteLayoutCopy,
+} from "@brains/site-composition";
 import type { SiteBuildContext } from "@brains/site-engine";
 import { createTestPipelineContext } from "../pipeline-context";
 import { runSiteBuild } from "../../src/lib/run-site-build";
@@ -38,6 +41,7 @@ interface Page {
   path: string;
   language: string;
   line: unknown;
+  layoutCopy?: unknown;
 }
 
 describe("runSiteBuild languages", () => {
@@ -51,7 +55,10 @@ describe("runSiteBuild languages", () => {
     await fs.rm(testDir, { recursive: true, force: true });
   });
 
-  async function build(savedCopy: Record<string, string>): Promise<Page[]> {
+  async function build(
+    savedCopy: Record<string, string>,
+    layoutCopy?: SiteLayoutCopy,
+  ): Promise<Page[]> {
     const { pipeline } = createTestPipelineContext([HOME]);
     pipeline.services.getViewTemplate = (name): SiteViewTemplate | undefined =>
       name === coverTemplate.name ? coverTemplate : undefined;
@@ -82,6 +89,7 @@ describe("runSiteBuild languages", () => {
             path: page.path,
             language: page.language,
             line: page.sections[0]?.data["line"],
+            ...(page.layoutCopy && { layoutCopy: page.layoutCopy }),
           });
           const file = join(
             factoryOptions.outputDir,
@@ -117,6 +125,7 @@ describe("runSiteBuild languages", () => {
         siteUrl: "https://bilingual.example",
         layouts: { default: TestLayout },
         languages: ["en", "zh-TW"],
+        ...(layoutCopy && { layoutCopy }),
       },
       progress: undefined,
       pipelineContext: pipeline,
@@ -145,6 +154,22 @@ describe("runSiteBuild languages", () => {
 
     expect(sitemap).toContain("<loc>https://bilingual.example/</loc>");
     expect(sitemap).toContain("<loc>https://bilingual.example/zh-tw</loc>");
+  });
+
+  it("hands each page the layout's words in its language, from the brain", async () => {
+    const pages = await build(
+      { "zh-tw:home:cover": "你好", "zh-tw:layout:copy": "選單" },
+      {
+        template: "home:cover",
+        content: { line: "Menu" },
+        translations: { "zh-TW": { line: "菜單" } },
+      },
+    );
+
+    expect(pages.map(({ layoutCopy }) => layoutCopy)).toEqual([
+      { line: "Menu" },
+      { line: "選單" },
+    ]);
   });
 
   it("builds no Chinese page while its copy is missing", async () => {

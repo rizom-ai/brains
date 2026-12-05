@@ -1,6 +1,7 @@
 import {
   siteBuilderRouteRegisterContract,
   siteBuilderRoutesContract,
+  type RouteDefinition,
 } from "@brains/site-composition";
 import {
   sitePageTextsContract,
@@ -24,6 +25,8 @@ export function setupRouteHandlers(
   routeRegistry: RouteRegistry,
   logger: Logger,
   languages?: readonly string[],
+  /** Pages no one visits whose sections are texts, as the layout's words. */
+  textPages: RouteDefinition[] = [],
 ): void {
   context.answer(
     siteBuilderRouteRegisterContract,
@@ -45,10 +48,10 @@ export function setupRouteHandlers(
 
   // Studio edits a site text as the fields of the section it is the copy of.
   context.answer(siteSectionOfTextContract, async ({ request: { id } }) =>
-    sectionOfText(routeRegistry.list(), languages, id),
+    sectionOfText([...routeRegistry.list(), ...textPages], languages, id),
   );
   // Studio counts the texts a page still lacks in a language.
   context.answer(sitePageTextsContract, async ({ request: { page } }) =>
-    pageTexts(routeRegistry.list(), languages, page),
+    pageTexts([...routeRegistry.list(), ...textPages], languages, page),
   );
 }
