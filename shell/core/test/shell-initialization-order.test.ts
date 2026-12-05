@@ -304,7 +304,7 @@ describe("Shell initialization order", () => {
   });
 
   describe("startup content", () => {
-    /** Answers plugins-registered the way directory-sync does with a queued import. */
+    /** Imports startup content the way directory-sync does: declared, started on plugins-registered. */
     function initialSyncPlugin(
       onRegistered: (
         bus: ReturnType<Shell["getMessageBus"]>,
@@ -316,11 +316,12 @@ describe("Shell initialization order", () => {
         type: "service",
         description: "Reports a pending initial sync",
         packageName: "@test/initial-sync",
+        importsStartupContent: () => true,
         register: async (shellInstance) => {
           const bus = shellInstance.getMessageBus();
           bus.subscribe(SYSTEM_CHANNELS.pluginsRegistered, async () => {
             onRegistered(bus);
-            return { success: true, data: { initialSyncPending: true } };
+            return { success: true };
           });
           return { tools: [], resources: [] };
         },
@@ -500,6 +501,49 @@ describe("Shell initialization order", () => {
 
       expect(shell.getIdentity().name).toBe("Dynamic Sage");
       expect(shell.getProfile().name).toBe("Becca");
+    });
+
+    it("creates no defaults when the plugin that imports startup content did not start", async () => {
+      // A content sync that failed to start never says an import is pending;
+      // its content may still be on disk, and a default would be exported
+      // over it once it runs again.
+      const importer: Plugin = {
+        id: "content-importer",
+        version: "1.0.0",
+        type: "service",
+        description: "Imports startup content, but cannot start",
+        packageName: "@test/content-importer",
+        importsStartupContent: () => true,
+        register: async () => {
+          throw new Error("not a git repository");
+        },
+      };
+      const config = createTestShellConfig(testDir.dir);
+      config.plugins = [importer];
+      shell = Shell.createFresh(config, deps);
+      const record = recordSettled();
+      const outcomes: unknown[] = [];
+      shell
+        .getMessageBus()
+        .subscribe(SYSTEM_CHANNELS.initialSyncCompleted, async (message) => {
+          outcomes.push(message.payload);
+          return { success: true };
+        });
+
+      await shell.initialize();
+      await waitUntil(
+        () => shell.getEntityService().isIndexReady(),
+        "the knowledge base to open without the import",
+      );
+
+      expect(record.settled).toBe(false);
+      expect(await hasDefaultCharacter()).toBe(false);
+      expect(outcomes).toEqual([
+        {
+          success: false,
+          error: "content-importer did not start: not a git repository",
+        },
+      ]);
     });
 
     it("creates defaults at boot when no initial sync is pending", async () => {

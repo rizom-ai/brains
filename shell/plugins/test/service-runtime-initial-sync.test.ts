@@ -4,64 +4,56 @@ import { SYSTEM_CHANNELS } from "../src";
 import { probeService } from "../src/test/probe-service-runtime";
 
 /**
- * A first-party service converted from a class tells the shell, once
- * every plugin has registered, whether startup content is still importing,
- * as directory-sync's class answered pluginsRegistered through
- * context.messaging: the shell then waits for initialSyncCompleted before
- * the brain goes ready. In the main process only, once per package.
+ * A first-party service declared as importing startup content
+ * (`withStartupImport`) starts that import once every plugin has
+ * registered; the shell waits for the initialSyncCompleted it sends. In the
+ * main process only, once per package.
  */
 
-/** What the shell gathers when it announces every plugin registered. */
-async function answers(shell: MockShell): Promise<unknown[]> {
-  const responses = await shell.getMessageBus().collect({
+/** The shell announcing that every plugin has registered. */
+async function announceRegistered(shell: MockShell): Promise<void> {
+  await shell.getMessageBus().collect({
     type: SYSTEM_CHANNELS.pluginsRegistered,
     payload: {},
     sender: "shell",
   });
-  return responses.flatMap((response) =>
-    "data" in response && response.data !== undefined ? [response.data] : [],
-  );
 }
 
 describe("a first-party service's initial sync", () => {
-  it("answers the shell with whether startup content is still importing", async () => {
+  it("starts the import when every plugin has registered", async () => {
     const shell = createMockShell();
     const { runtime } = await probeService(shell);
-    let calls = 0;
+    let starts = 0;
     runtime.initialSync(async () => {
-      calls += 1;
-      return { initialSyncPending: calls === 1 };
+      starts += 1;
     });
-    expect(await answers(shell)).toContainEqual({ initialSyncPending: true });
-    expect(await answers(shell)).toContainEqual({ initialSyncPending: false });
+    await announceRegistered(shell);
+    expect(starts).toBe(1);
   });
 
-  it("answers nothing from a worker", async () => {
+  it("starts nothing from a worker", async () => {
     const shell = createMockShell();
-    const before = shell
-      .getMessageBus()
-      .getHandlerCount(SYSTEM_CHANNELS.pluginsRegistered);
     const { runtime } = await probeService(shell, { executionOnly: true });
-    const registered = shell
-      .getMessageBus()
-      .getHandlerCount(SYSTEM_CHANNELS.pluginsRegistered);
-    runtime.initialSync(async () => ({ initialSyncPending: true }));
-    expect(
-      shell.getMessageBus().getHandlerCount(SYSTEM_CHANNELS.pluginsRegistered),
-    ).toBe(registered);
-    expect(registered).toBeGreaterThanOrEqual(before);
+    let starts = 0;
+    runtime.initialSync(async () => {
+      starts += 1;
+    });
+    await announceRegistered(shell);
+    expect(starts).toBe(0);
   });
 
-  it("is answered once per package, and released when it shuts down", async () => {
+  it("is declared once per package, and released when it shuts down", async () => {
     const shell = createMockShell();
     const { runtime, plugin } = await probeService(shell);
-    runtime.initialSync(async () => ({ initialSyncPending: true }));
-    expect(() =>
-      runtime.initialSync(async () => ({ initialSyncPending: false })),
-    ).toThrow('Service "probe" answers its initial sync more than once');
-    await plugin.shutdown?.();
-    expect(await answers(shell)).not.toContainEqual({
-      initialSyncPending: true,
+    let starts = 0;
+    runtime.initialSync(async () => {
+      starts += 1;
     });
+    expect(() => runtime.initialSync(async () => undefined)).toThrow(
+      'Service "probe" answers its initial sync more than once',
+    );
+    await plugin.shutdown?.();
+    await announceRegistered(shell);
+    expect(starts).toBe(0);
   });
 });

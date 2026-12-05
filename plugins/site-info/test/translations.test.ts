@@ -130,7 +130,9 @@ describe("the site in another language", () => {
 `,
     );
     const before = await harness.sendMessage(siteMetadataContract.name, {});
-    await harness.sendMessage(SYSTEM_CHANNELS.initialSyncCompleted, {});
+    await harness.sendMessage(SYSTEM_CHANNELS.startupContentSettled, {
+      timestamp: new Date().toISOString(),
+    });
     const moved = await harness.getEntityService().getEntity({
       entityType: "translation",
       id: "site-info:site-info:zh-TW",

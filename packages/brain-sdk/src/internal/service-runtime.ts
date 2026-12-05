@@ -50,6 +50,7 @@ export {
 export {
   firstPartyJobHandler,
   withJobHandlers,
+  withStartupImport,
   withOwnedDataSources,
   withStaticSiteOutput,
   withApiRoutes,
@@ -177,7 +178,6 @@ export type {
   EntityCount,
   InitialSyncOutcome,
   InteractionInfo,
-  PluginsRegisteredAnswer,
   RuntimeHealthCheck,
 } from "@brains/plugins";
 export type {

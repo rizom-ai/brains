@@ -45,21 +45,6 @@ export const SYSTEM_CHANNELS = {
 export type SystemChannelName =
   (typeof SYSTEM_CHANNELS)[keyof typeof SYSTEM_CHANNELS];
 
-type PluginsRegisteredAnswerSchema = z.ZodObject<{
-  initialSyncPending: z.ZodBoolean;
-}>;
-
-/**
- * A pluginsRegistered subscriber's answer when it has queued startup content
- * still to import; it then sends initialSyncCompleted once that settles.
- */
-export const pluginsRegisteredAnswerSchema: PluginsRegisteredAnswerSchema =
-  z.object({ initialSyncPending: z.boolean() });
-
-export type PluginsRegisteredAnswer = z.output<
-  typeof pluginsRegisteredAnswerSchema
->;
-
 type InitialSyncOutcomeSchema = z.ZodDiscriminatedUnion<
   [
     z.ZodObject<{ success: z.ZodLiteral<true> }>,

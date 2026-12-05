@@ -5,9 +5,9 @@ import {
 } from "@brains/contracts";
 import { deferred } from "@brains/utils/deferred";
 import {
+  initialSyncCompletedChannel,
   initialSyncOutcomeSchema,
   materializePrompts,
-  pluginsRegisteredAnswerSchema,
   SYSTEM_CHANNELS,
   startupContentSettledChannel,
   entitiesRestatedChannel,
@@ -283,11 +283,12 @@ export class ShellBootloader {
         });
       }
 
-      // A pluginsRegistered subscriber may queue the initial import for the
-      // worker and answer that it is pending. Ready-state defaults then wait
-      // for initialSyncCompleted: they must never be created before a content
-      // repo's own identity and prompts are imported. Subscribed first, so a
-      // completion sent while the answers are collected is not missed.
+      // A plugin declared as importing startup content (`withStartupImport`)
+      // queues the import when plugins have registered and sends
+      // initialSyncCompleted once it settles. Ready-state defaults wait for
+      // it: they must never be created before a content repo's own identity,
+      // prompts and texts are imported. Subscribed first, so a completion
+      // sent while plugins-registered is handled is not missed.
       const initialSync = deferred<boolean>();
       this.services.disposables.push(
         this.services.messageBus.subscribe(
@@ -301,17 +302,33 @@ export class ShellBootloader {
           },
         ),
       );
-      const initialSyncPending = await this.emitPluginsRegistered();
+      await this.emitPluginsRegistered();
+      const importers = this.startupImporters();
 
-      if (initialSyncPending) {
+      // An importer that did not start sends no completion: its import
+      // counts as failed, as a failed sync does.
+      const notStarted = importers.find(({ error }) => error !== undefined);
+      if (notStarted?.error) {
+        await broadcastChannel(
+          this.services.messageBus,
+          initialSyncCompletedChannel,
+          {
+            success: false,
+            error: `${notStarted.id} did not start: ${notStarted.error.message}`,
+          },
+          "shell",
+        );
+      }
+
+      if (importers.length > 0) {
         pendingStartupContent = initialSync.promise
           .then(async (succeeded) => {
-            // After a failed sync, content it never imported may still be on
-            // disk; a default would be exported over it. The next start
-            // syncs again.
+            // After a failed import, content it never imported may still be
+            // on disk; a default would be exported over it. The next start
+            // imports again.
             if (succeeded) return this.settleStartupContent();
             this.services.logger.warn(
-              "Initial sync failed; ready-state defaults are not created",
+              "Startup content was not imported; ready-state defaults are not created",
             );
           })
           .catch((error: unknown) => {
@@ -359,9 +376,29 @@ export class ShellBootloader {
     this.services.logger.debug("Started the HTTP host before initial sync");
   }
 
-  /** Emit pluginsRegistered; true when a subscriber's initial sync is pending. */
-  private async emitPluginsRegistered(): Promise<boolean> {
-    const responses = await this.services.messageBus.collect({
+  /**
+   * The plugins declared as importing startup content, each with the error
+   * it failed with when it did not start.
+   */
+  private startupImporters(): Array<{ id: string; error?: Error }> {
+    const { pluginManager } = this.services;
+    const failed = new Map(
+      pluginManager.getFailedPlugins().map(({ id, error }) => [id, error]),
+    );
+    return pluginManager
+      .getAllPluginIds()
+      .filter(
+        (id) => pluginManager.getPlugin(id)?.importsStartupContent?.() === true,
+      )
+      .map((id) => {
+        const error = failed.get(id);
+        return error ? { id, error } : { id };
+      });
+  }
+
+  /** Emit pluginsRegistered: an importer queues the startup import on it. */
+  private async emitPluginsRegistered(): Promise<void> {
+    await this.services.messageBus.collect({
       type: SYSTEM_CHANNELS.pluginsRegistered,
       payload: {
         timestamp: new Date().toISOString(),
@@ -370,12 +407,6 @@ export class ShellBootloader {
       sender: "shell",
     });
     this.services.logger.debug("Emitted plugins registered event");
-    return responses.some(
-      (response) =>
-        "data" in response &&
-        pluginsRegisteredAnswerSchema.safeParse(response.data).data
-          ?.initialSyncPending === true,
-    );
   }
 
   /** Create ready-state defaults, then announce that startup content settled. */

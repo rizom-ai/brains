@@ -40,6 +40,13 @@ export interface FirstPartyServiceDeclarations {
     FirstPartySlot<readonly WebRouteDefinition[]> | undefined;
   /** Whether it is the brain's auth authority (`withAuthAuthority`). */
   readonly authAuthority?: true | undefined;
+  /** Whether it brings the brain's content in at startup (`withStartupImport`). */
+  readonly startupImport?: StartupImportSlot | undefined;
+}
+
+/** Whether a package imports startup content, from its config. */
+export interface StartupImportSlot {
+  run(context: { readonly config: unknown }): boolean;
 }
 
 /** The API routes a class served, from its config, as the runtime keeps them. */
@@ -255,6 +262,28 @@ export function withAuthAuthority<
       );
     }
     return { ...declarations, authAuthority: true };
+  });
+}
+
+/**
+ * The service brings the brain's content in at startup, when its config
+ * says so. The shell then creates no default until that import has
+ * succeeded: it waits for the `initialSyncCompleted` the import sends, and
+ * counts the import as failed when the service does not start.
+ */
+export function withStartupImport<
+  TConfigSchema extends z.ZodType<object, object>,
+>(
+  definition: ServicePackage<TConfigSchema>,
+  imports: (context: { readonly config: z.output<TConfigSchema> }) => boolean,
+): ServicePackage<TConfigSchema> {
+  return rebuildServiceWith(definition, "withStartupImport", (declarations) => {
+    if (declarations.startupImport) {
+      throw new Error(
+        `Service "${definition.id}" declares its startup import more than once`,
+      );
+    }
+    return { ...declarations, startupImport: { run: imports } };
   });
 }
 

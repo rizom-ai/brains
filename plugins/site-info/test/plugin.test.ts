@@ -203,7 +203,7 @@ describe("site-info's default record", () => {
     return harness;
   }
 
-  it("is created once the initial sync completes, from the configured defaults", async () => {
+  it("is created once startup content settles, from the configured defaults", async () => {
     const harness = await installed({ siteInfo: { title: "Configured" } });
     const entityService = harness.getEntityService();
     expect(
@@ -213,8 +213,8 @@ describe("site-info's default record", () => {
       }),
     ).toBeNull();
 
-    await harness.sendMessage(SYSTEM_CHANNELS.initialSyncCompleted, {
-      success: true,
+    await harness.sendMessage(SYSTEM_CHANNELS.startupContentSettled, {
+      timestamp: new Date().toISOString(),
     });
 
     const created = await entityService.getEntity({
@@ -228,7 +228,7 @@ describe("site-info's default record", () => {
     expect(created?.visibility).toBe("public");
   });
 
-  it("is created after an initial sync that failed too, as the class did", async () => {
+  it("is not created when a sync finishes, even a failed one: only once startup content settles", async () => {
     const harness = await installed();
 
     await harness.sendMessage(SYSTEM_CHANNELS.initialSyncCompleted, {
@@ -240,7 +240,7 @@ describe("site-info's default record", () => {
       await harness
         .getEntityService()
         .getEntity({ entityType: "site-info", id: "site-info" }),
-    ).not.toBeNull();
+    ).toBeNull();
   });
 
   it("leaves a site-info the sync imported", async () => {
@@ -254,8 +254,8 @@ describe("site-info's default record", () => {
       },
     ]);
 
-    await harness.sendMessage(SYSTEM_CHANNELS.initialSyncCompleted, {
-      success: true,
+    await harness.sendMessage(SYSTEM_CHANNELS.startupContentSettled, {
+      timestamp: new Date().toISOString(),
     });
 
     const kept = await harness

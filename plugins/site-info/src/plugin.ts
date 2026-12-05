@@ -245,9 +245,11 @@ const siteInfoService = defineServicePlugin(
         { mode: "observe" },
       );
 
-      // The default record, once seed content is imported, unless an import
-      // already wrote one.
-      runtime.listen(SYSTEM_CHANNELS.initialSyncCompleted, async () => {
+      // The default record, once startup content has settled (after a
+      // successful import, when the brain imports one), unless the import
+      // already wrote one. Never after a failed import: content it never
+      // imported may still be on disk, and a default would be exported over it.
+      runtime.listen(SYSTEM_CHANNELS.startupContentSettled, async () => {
         try {
           await moveTranslations();
         } catch (error) {

@@ -111,10 +111,7 @@ import {
   type UserPermissionLevel,
 } from "@brains/templates";
 import type { EntityDisplayEntry } from "@brains/site-composition";
-import type {
-  PluginsRegisteredAnswer,
-  SystemChannelName,
-} from "../system-channels";
+import type { SystemChannelName } from "../system-channels";
 import type { DashboardWidgetRenderer } from "../contracts/dashboard-widget-contracts";
 import type {
   AnyDashboardWidgetDefinition,
@@ -550,13 +547,12 @@ export interface ServiceRuntime {
    */
   readonly gitBroker: ServiceGitBroker;
   /**
-   * Tell the shell, once every plugin has registered, whether startup
-   * content is still importing, as the class answered `pluginsRegistered`
-   * through `context.messaging`: the shell then waits for
-   * `initialSyncCompleted`. In the main process only, once per package,
-   * released when it shuts down.
+   * Start importing the startup content once every plugin has registered,
+   * for a package declared `withStartupImport`: the shell waits for the
+   * `initialSyncCompleted` the import sends when it settles. In the main
+   * process only, once per package, released when it shuts down.
    */
-  initialSync(handler: () => Promise<PluginsRegisteredAnswer>): void;
+  initialSync(handler: () => Promise<void>): void;
   /**
    * Report a health check under the plugin id, as the class registered it
    * through `context.operationalHealth`; taken off when the package shuts

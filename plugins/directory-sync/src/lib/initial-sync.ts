@@ -3,7 +3,6 @@ import { getErrorMessage } from "@brains/utils/error";
 import {
   initialSyncCompletedChannel,
   type InitialSyncOutcome,
-  type PluginsRegisteredAnswer,
 } from "@brains/sdk/internal/service-runtime";
 import { jobProgressChannel } from "@brains/sdk/internal/interface-runtime";
 import type { Logger } from "@brains/utils/logger";
@@ -54,37 +53,25 @@ export function setupInitialSync(options: InitialSyncOptions): void {
   const { context, config, logger, gitSync } = options;
   let initialSyncStarted = false;
 
-  const queueInitialSync = async (): Promise<PluginsRegisteredAnswer> => {
-    if (initialSyncStarted) return { initialSyncPending: false };
+  const queueInitialSync = async (): Promise<void> => {
+    if (initialSyncStarted) return;
     initialSyncStarted = true;
-
-    if (config.seedContent) {
-      const syncPath = config.syncPath ?? context.dataDir;
-      await copySeedContentIfNeeded(
-        syncPath,
-        logger,
-        config.seedContentPath,
-        gitSync,
-      );
-      if (config.strictSeedEntityTypes) {
-        await validateSeedContentEntityTypes(syncPath, context.entityService);
-      }
-    }
 
     let startup: StartupBatches;
     try {
+      await prepareSeedContent();
       startup = await queueStartupBatches(options);
     } catch (error) {
       logger.error("Initial sync failed", error);
       await requireRescan(options);
       await options.recovery?.onGitRecoveryFailed(error);
+      // The shell creates no defaults after this: content the sync never
+      // imported may still be on disk.
       await context.runtime.messaging.broadcast(initialSyncCompletedChannel, {
         success: false,
         error: getErrorMessage(error),
       });
-      // Defaults wait for the completion just sent, which says the sync
-      // failed: content it never imported may still be on disk.
-      return { initialSyncPending: true };
+      return;
     }
 
     const { batchIds, runId } = startup;
@@ -92,7 +79,7 @@ export function setupInitialSync(options: InitialSyncOptions): void {
       await context.runtime.messaging.broadcast(initialSyncCompletedChannel, {
         success: true,
       });
-      return { initialSyncPending: false };
+      return;
     }
 
     logger.info("Initial sync queued for the worker", { batchIds });
@@ -107,12 +94,27 @@ export function setupInitialSync(options: InitialSyncOptions): void {
       .catch((error: unknown) => {
         logger.error("Unable to report initial sync completion", error);
       });
-    return { initialSyncPending: true };
+  };
+
+  /** Seed content is copied in before the import reads it. */
+  const prepareSeedContent = async (): Promise<void> => {
+    if (config.seedContent) {
+      const syncPath = config.syncPath ?? context.dataDir;
+      await copySeedContentIfNeeded(
+        syncPath,
+        logger,
+        config.seedContentPath,
+        gitSync,
+      );
+      if (config.strictSeedEntityTypes) {
+        await validateSeedContentEntityTypes(syncPath, context.entityService);
+      }
+    }
   };
 
   context.runtime.initialSync(async () => {
     logger.debug("Plugins registered, queueing initial sync");
-    return queueInitialSync();
+    await queueInitialSync();
   });
 }
 

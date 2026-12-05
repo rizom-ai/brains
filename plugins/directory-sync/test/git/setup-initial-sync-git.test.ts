@@ -149,17 +149,15 @@ function createOperationStatus(activeBatchId?: string): {
 }
 
 /** The shell collects every subscriber's answer; this test has the one. */
-async function registerPlugins(context: MockContext): Promise<unknown[]> {
+/** The shell announcing that every plugin has registered. */
+async function registerPlugins(context: MockContext): Promise<void> {
   const messageBus = busLog.get(context);
   if (!messageBus) throw new Error("context has no bus");
-  const responses = await messageBus.collect({
+  await messageBus.collect({
     type: SYSTEM_CHANNELS.pluginsRegistered,
     payload: {},
     sender: "shell",
   });
-  return responses.map((response) =>
-    "data" in response ? response.data : undefined,
-  );
 }
 
 async function settleBatch(
@@ -197,9 +195,7 @@ describe("setupInitialSync", () => {
       reconciliation,
     });
 
-    expect(await registerPlugins(context)).toEqual([
-      { initialSyncPending: true },
-    ]);
+    await registerPlugins(context);
     expect(reconciliation.pullAndQueue).toHaveBeenCalledWith(
       expect.objectContaining({ context, source: "initial-sync", full: true }),
     );
@@ -283,9 +279,7 @@ describe("setupInitialSync", () => {
       reconciliation: createReconciliation(null),
     });
 
-    expect(await registerPlugins(context)).toEqual([
-      { initialSyncPending: false },
-    ]);
+    await registerPlugins(context);
     expect(completions(context)).toEqual([{ success: true }]);
   });
 
@@ -303,9 +297,7 @@ describe("setupInitialSync", () => {
       operationStatus,
     });
 
-    expect(await registerPlugins(context)).toEqual([
-      { initialSyncPending: true },
-    ]);
+    await registerPlugins(context);
     expect(completions(context)).toEqual([]);
 
     await settleBatch(context, "earlier-batch", "completed");
@@ -398,9 +390,7 @@ describe("setupInitialSync", () => {
       logger: createSilentLogger(),
     });
 
-    expect(await registerPlugins(context)).toEqual([
-      { initialSyncPending: true },
-    ]);
+    await registerPlugins(context);
     expect(ds.queueSyncBatch).toHaveBeenCalledWith(context, "initial-sync");
     expect(ds.sync).not.toHaveBeenCalled();
   });
@@ -458,9 +448,7 @@ describe("setupInitialSync", () => {
       },
     });
 
-    expect(await registerPlugins(context)).toEqual([
-      { initialSyncPending: true },
-    ]);
+    await registerPlugins(context);
     expect(onGitRecoveryFailed).toHaveBeenCalledTimes(1);
     expect(completions(context)).toEqual([
       { success: false, error: "Network timeout" },
