@@ -24,7 +24,7 @@ const entry = (
   entityType,
   content,
   contentHash: `hash-${id}`,
-  visibility: "public",
+  visibility: "restricted",
   metadata: { title },
   created: "2026-11-01T00:00:00.000Z",
   updated: "2026-11-01T00:00:00.000Z",
@@ -38,6 +38,7 @@ describe("converting a brain's links to the one form", () => {
       await services.entityService.getEntity({
         entityType: id === "notes" ? "post" : "note",
         id,
+        visibilityScope: "restricted",
       })
     )?.content;
 

@@ -1,4 +1,8 @@
-import { entityTitle, type BaseEntity } from "@brains/entity-service";
+import {
+  entityTitle,
+  permissionToVisibilityScope,
+  type BaseEntity,
+} from "@brains/entity-service";
 import type { Tool } from "@brains/mcp-service";
 import {
   convertWikiLinks,
@@ -28,13 +32,21 @@ const plural = (count: number, one: string, many = `${one}s`): string =>
  */
 async function planConversion(
   services: SystemServices,
+  visibilityScope: BaseEntity["visibility"],
 ): Promise<EntryConversion[]> {
   const { entityService } = services;
   const all = (
     await Promise.all(
       entityService
         .getEntityTypes()
-        .map((entityType) => entityService.listEntities({ entityType })),
+        // Every entry the caller may see: a list without a scope is public
+        // only, and most links sit in team-only notes.
+        .map((entityType) =>
+          entityService.listEntities({
+            entityType,
+            options: { filter: { visibilityScope } },
+          }),
+        ),
     )
   ).flat();
   const byId = new Map<string, LinkableEntry[]>();
@@ -98,7 +110,10 @@ export function createConvertLinksTool(services: SystemServices): Tool {
           error: "Converting links requires admin permission.",
         };
       }
-      const plan = await planConversion(services);
+      const plan = await planConversion(
+        services,
+        permissionToVisibilityScope(context.userPermissionLevel),
+      );
       const changing = plan.filter(
         ({ conversion }) => conversion.changes.length > 0,
       );

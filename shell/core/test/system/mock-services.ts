@@ -397,15 +397,14 @@ export function createMockSystemServices(
       return readEntity(request);
     },
     listEntities: async (request: ListEntitiesRequest) => {
-      const scope = request.options?.filter?.visibilityScope;
-      const allowed = scope
-        ? new Set(getVisibleContentVisibilities(scope))
-        : null;
+      // As the entity service does: no scope is public only (fail closed).
+      const scope = request.options?.filter?.visibilityScope ?? "public";
+      const allowed = new Set(getVisibleContentVisibilities(scope));
       const metadataFilter = request.options?.filter?.metadata;
       const publishedOnly = request.options?.publishedOnly === true;
       return Array.from(entities.values()).filter((e) => {
         if (e.entityType !== request.entityType) return false;
-        if (allowed && !allowed.has(e.visibility)) return false;
+        if (!allowed.has(e.visibility)) return false;
         if (publishedOnly && !isPublished(e)) return false;
         if (!metadataFilter) return true;
         return Object.entries(metadataFilter).every(
