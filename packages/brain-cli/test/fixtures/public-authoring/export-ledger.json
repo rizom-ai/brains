@@ -451,6 +451,8 @@
         "RouteTranslation",
         "routeTranslationSchema",
         "SiteAlternate",
+        "SiteLayoutCopy",
+        "siteLayoutCopySchema",
         "siteDefinitionOverridesSchema",
         "SOCIAL_LINK_PLATFORM_LABELS",
         "SocialLinkPlatform",

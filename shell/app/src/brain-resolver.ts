@@ -84,6 +84,7 @@ function applyPluginDefaults(
         layouts: site.layouts,
         ...(site.headScripts && { headScripts: site.headScripts }),
         ...(site.languages && { languages: site.languages }),
+        ...(site.layoutCopy && { layoutCopy: site.layoutCopy }),
       }),
       ...(site?.staticAssets && { staticAssets: site.staticAssets }),
     };

@@ -412,6 +412,12 @@ export interface SiteLayoutProps {
    * where it chooses, or not at all.
    */
   slots?: SiteLayoutSlots | undefined;
+  /**
+   * The layout's own words in the page's language, as the site's
+   * `layoutCopy` template reads them from the brain; none for a site that
+   * declares no layout copy, or a language the brain has no text in.
+   */
+  copy?: unknown;
 }
 
 /** A component a plugin offers a layout slot. */
@@ -469,6 +475,11 @@ export interface SiteDefinition {
    * saved for it. Without it the site is built once, in English.
    */
   languages?: string[] | undefined;
+  /**
+   * The layout's own words, kept in the brain per language and handed to the
+   * layout as `copy`; without it a layout keeps its words in code.
+   */
+  layoutCopy?: SiteLayoutCopy | undefined;
   /**
    * The data the site's sections are drawn from: fetching sources declared
    * with `defineDataSource`, registered under the site package's name and
@@ -540,6 +551,33 @@ export const languageTagSchema: z.ZodString = z
   .regex(/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/, {
     message: "must be a language tag such as en or zh-TW",
   });
+
+/**
+ * The layout's own words, such as its menu's and footer's: one text in the
+ * brain per language, written in a section template of the site's, started
+ * once from these defaults like a page's section.
+ */
+export const siteLayoutCopySchema: Strict<{
+  template: z.ZodString;
+  content: z.ZodRecord<z.ZodString, ReturnType<typeof z.json>>;
+  translations: z.ZodOptional<
+    z.ZodRecord<
+      z.ZodString,
+      z.ZodRecord<z.ZodString, ReturnType<typeof z.json>>
+    >
+  >;
+}> = z.strictObject({
+  /** The section template the text is written in, `<namespace>:<id>`. */
+  template: z.string().min(1),
+  /** The words in the site's default language. */
+  content: z.record(z.string(), z.json()),
+  /** The words in each other language, keyed by its language tag. */
+  translations: z
+    .record(languageTagSchema, z.record(z.string(), z.json()))
+    .optional(),
+});
+
+export type SiteLayoutCopy = z.output<typeof siteLayoutCopySchema>;
 
 /** A route's page head and navigation label in another language. */
 export const routeTranslationSchema: Strict<{
@@ -750,6 +788,7 @@ const siteDefinitionShape: {
   entityDisplay: z.ZodRecord<z.ZodString, typeof entityDisplaySchema>;
   staticAssets: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
   languages: z.ZodOptional<z.ZodArray<typeof languageTagSchema>>;
+  layoutCopy: z.ZodOptional<typeof siteLayoutCopySchema>;
   dataSources: z.ZodOptional<
     z.ZodReadonly<z.ZodArray<typeof siteDataSourceSchema>>
   >;
@@ -769,6 +808,7 @@ const siteDefinitionShape: {
   entityDisplay: z.record(z.string(), entityDisplaySchema),
   staticAssets: z.record(z.string(), z.string()).optional(),
   languages: z.array(languageTagSchema).min(1).optional(),
+  layoutCopy: siteLayoutCopySchema.optional(),
   dataSources: z.array(siteDataSourceSchema).readonly().optional(),
 };
 

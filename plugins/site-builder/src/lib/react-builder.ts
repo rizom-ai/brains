@@ -223,6 +223,7 @@ export class ReactBuilder implements StaticSiteBuilder {
         language: route.language,
         alternates,
         ...(context.slots && { slots: context.slots }),
+        ...(route.layoutCopy !== undefined && { copy: route.layoutCopy }),
       };
 
       const layoutWithProvider = h(HeadProvider, {

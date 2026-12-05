@@ -36,6 +36,7 @@ import type { Logger } from "@brains/utils/logger";
 import { SiteBuilder, type SiteBuilderServices } from "./lib/site-builder";
 import { RebuildManager } from "./lib/auto-rebuild";
 import { setupRouteHandlers } from "./lib/route-handlers";
+import { layoutCopyPage, layoutCopyPages } from "./lib/layout-copy";
 import { registerConfigRoutes } from "./lib/route-helpers";
 import { siteBuildJob } from "./handlers/siteBuildJobHandler";
 import { navigationDataSource } from "./datasources/navigation-datasource";
@@ -168,7 +169,13 @@ async function setUpSiteBuilder(
   );
   await status.initialize();
 
-  setupRouteHandlers(runtime, routes, logger, config.languages);
+  setupRouteHandlers(
+    runtime,
+    routes,
+    logger,
+    config.languages,
+    layoutCopyPage(config.layoutCopy),
+  );
 
   for (const [name, template] of Object.entries(config.templates ?? {})) {
     runtime.template(name, template);
@@ -244,7 +251,11 @@ async function setUpSiteBuilder(
   if (!runtime.executionOnly)
     runtime.answer(storedContentRestateContract, async () => ({
       restated: await restateSectionContent({
-        routes: () => routes.list(),
+        // The layout's words are started and laid out as a page's section.
+        routes: () => [
+          ...routes.list(),
+          ...layoutCopyPages(config.layoutCopy, config.languages),
+        ],
         savedBody: savedSectionBody(runtime.entityReads),
         // A template without a formatter lays out no saved copy.
         layOut: (template, body) =>
@@ -266,7 +277,11 @@ async function setUpSiteBuilder(
     // imported, every section would look as if it had none.
     if (!runtime.executionOnly) {
       const written = await startSectionCopy({
-        routes: () => routes.list(),
+        // The layout's words are started and laid out as a page's section.
+        routes: () => [
+          ...routes.list(),
+          ...layoutCopyPages(config.layoutCopy, config.languages),
+        ],
         isStarted: isCopyStarted,
         remember: (id) =>
           startedCopy.set(id, { startedAt: new Date().toISOString() }),
@@ -484,6 +499,7 @@ export function createSiteBuilderPackage(
                   staticAssets: config.staticAssets,
                 }),
                 ...(config.languages && { languages: config.languages }),
+                ...(config.layoutCopy && { layoutCopy: config.layoutCopy }),
                 statusService: state.status,
               },
             ),

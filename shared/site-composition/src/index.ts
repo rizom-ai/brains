@@ -3,6 +3,8 @@ export {
   languagePath,
   languageTagSchema,
   routeTranslationSchema,
+  siteLayoutCopySchema,
+  type SiteLayoutCopy,
   NavigationItemSchema,
   NavigationMetadataSchema,
   NavigationSlots,

@@ -37,3 +37,26 @@ describe("the brain can store every section's copy", () => {
     }
   });
 });
+
+describe("the layout's words", () => {
+  test("are read back as they were written, in every language", () => {
+    const copy = site.layoutCopy;
+    if (!copy) throw new Error("The site declares no layout words");
+    const [namespace, id] = copy.template.split(":");
+    const group = [site.sections ?? []]
+      .flat()
+      .find((candidate) => candidate.namespace === namespace);
+    const template =
+      group && id ? sectionGroupToTemplates(group)[id] : undefined;
+    if (!template?.formatter) throw new Error("No template for the words");
+    for (const words of [
+      copy.content,
+      ...Object.values(copy.translations ?? {}),
+    ]) {
+      const written = template.formatter.format(template.schema.parse(words));
+      expect(template.schema.parse(template.formatter.parse(written))).toEqual(
+        template.schema.parse(words),
+      );
+    }
+  });
+});
