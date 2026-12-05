@@ -93,7 +93,7 @@ To connect it:
 2. Choose **Connect**. The brain opens in the browser on **Account → Drive**; confirm there.
 3. The brain creates an app password that may save changes and hands it back to Obsidian. You can also create one yourself in the Drive tab and enter its username and password.
 
-The first sync shows what it will download, upload and replace, and starts only when you say yes.
+The first sync shows what it will download, upload and replace, and starts only when you say yes. In a vault that already holds notes of its own, it warns that they go to the brain and suggests a new, empty vault: the plugin syncs whichever vault it is turned on in, and one vault per brain keeps them apart.
 
 ### What it syncs
 

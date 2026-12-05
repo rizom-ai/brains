@@ -7,6 +7,7 @@ import type {
 } from "@brains/vault-sync";
 import { titleOf } from "./capture";
 import { compareVersions, type ComparedLine } from "./compare";
+import { ownFilesWarning } from "./first-sync";
 
 function list(container: HTMLElement, title: string, items: string[]): void {
   if (items.length === 0) return;
@@ -42,6 +43,10 @@ export class FirstSyncModal extends Modal {
     contentEl.createEl("p", {
       text: "This is what the first sync will do. Nothing changes until you start it.",
     });
+    const warning = ownFilesWarning(plan);
+    if (warning) {
+      contentEl.createEl("p", { text: warning, cls: "rizom-brain-warning" });
+    }
     list(contentEl, "Download from your brain", plan.download);
     list(contentEl, "Upload to your brain", plan.upload);
     list(contentEl, "Already the same", plan.agreed);
