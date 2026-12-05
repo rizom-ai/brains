@@ -52,18 +52,15 @@ export interface SiteLayoutOptions {
   footerNote?: string;
   /** The pages told as a story, and the drawing each scrolls beside; null for a page that brings its own. */
   figures: Record<string, StoryFigure | null>;
-  /** Where the newsletter signup goes when the brain offers one; without it, nowhere. */
+  /** The newsletter signup's words in the footer, when the brain offers one; without them, no signup. */
   signup?: SiteSignup;
 }
 
 export interface SiteSignup {
-  /** The pages it closes, after the piece; on every other page it sits in the footer. */
-  after: (path: string) => boolean;
-  /** Its heading and line after a piece. */
-  heading: string;
-  line: string;
-  /** Its label in the footer. */
+  /** What the newsletter is called, above the form. */
   label: string;
+  /** What it is and how often it comes. */
+  line: string;
 }
 
 export const SIGNUP_STYLESHEET_PATH = "/styles/signup.css";
@@ -85,24 +82,6 @@ function SignupForms({ entries }: { entries: SiteSlotEntry[] }): JSX.Element {
   );
 }
 
-function SignupAfter({
-  signup,
-  entries,
-}: {
-  signup: SiteSignup;
-  entries: SiteSlotEntry[];
-}): JSX.Element {
-  return (
-    <aside className="signup signup--after" aria-label={signup.label}>
-      <div className="signup__inner">
-        <h2 className="signup__heading">{signup.heading}</h2>
-        <p className="signup__line">{signup.line}</p>
-        <SignupForms entries={entries} />
-      </div>
-    </aside>
-  );
-}
-
 function SignupInFooter({
   signup,
   entries,
@@ -115,6 +94,7 @@ function SignupInFooter({
       <div className="signup__label small-label font-label text-[11px] uppercase tracking-[0.18em] text-theme-light">
         {signup.label}
       </div>
+      <p className="signup__line">{signup.line}</p>
       <SignupForms entries={entries} />
     </div>
   );
@@ -398,10 +378,6 @@ function SiteChrome({
   const figure = options.figures[path];
   const signup = options.signup;
   const entries = signup ? (slots?.getSlot(SIGNUP_SLOT) ?? []) : [];
-  const signupAfter =
-    signup && entries.length > 0 && signup.after(path) ? signup : undefined;
-  const signupInFooter =
-    signup && entries.length > 0 && !signup.after(path) ? signup : undefined;
   return (
     <RizomFrame>
       <div data-room={room} className="relative">
@@ -415,13 +391,10 @@ function SiteChrome({
           ) : (
             children
           )}
-          {signupAfter && (
-            <SignupAfter signup={signupAfter} entries={entries} />
-          )}
         </main>
         <SiteFooter siteInfo={siteInfo} options={options}>
-          {signupInFooter && (
-            <SignupInFooter signup={signupInFooter} entries={entries} />
+          {signup && entries.length > 0 && (
+            <SignupInFooter signup={signup} entries={entries} />
           )}
         </SiteFooter>
       </div>

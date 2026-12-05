@@ -155,7 +155,7 @@ export const aiRoutes: RouteDefinitionInput[] = [
     id: "subscribe-thanks",
     path: "/subscribe/thanks",
     title: "You're on the list — Rizom",
-    description: "The next essay from Rizom will arrive by email.",
+    description: "The Rizom newsletter will arrive once a month.",
     layout: "default",
     navigation: { show: false },
     sections: [
@@ -164,14 +164,15 @@ export const aiRoutes: RouteDefinitionInput[] = [
         template: "reading:head",
         content: {
           title: "You're on the list",
-          subtitle: "The next essay from Rizom will arrive in your inbox.",
+          subtitle:
+            "The Rizom newsletter will arrive in your inbox once a month.",
         },
       },
       {
         id: "close",
         template: "reading:close",
         content: {
-          text: "Until then, everything published so far is in one place.",
+          text: "Until the first one arrives, the writing so far is in one place.",
           doors: [{ label: "Read the writing →", href: "/writing" }],
         },
       },
@@ -197,7 +198,7 @@ export const aiRoutes: RouteDefinitionInput[] = [
         id: "close",
         template: "reading:close",
         content: {
-          text: "Try again from any essay, or write to yeehaa@rizom.ai.",
+          text: "Try again from the form at the foot of any page, or write to yeehaa@rizom.ai.",
           doors: [{ label: "Back to the writing →", href: "/writing" }],
         },
       },
