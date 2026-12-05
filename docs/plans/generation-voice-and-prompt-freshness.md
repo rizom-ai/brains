@@ -4,7 +4,7 @@ Last updated: 2026-12-05
 
 ## Status
 
-**In progress. Slices 1–3 shipped on 2026-10-16 and have been released since; slice 4, the yeehaa.io rollout, is what remains.** The yeehaa.io style-guide principles were added on 2026-10-16. Deleting the legacy prompt copies and regenerating are the rest of slice 4, all in yeehaa.io's content repository.
+**In progress. Slices 1–3 shipped on 2026-10-16 and have been released since; slice 4, the yeehaa.io rollout, is what remains.** The yeehaa.io style-guide principles were added on 2026-10-16. Its legacy prompt copies are gone: on 5 December all 19 of its prompts carry a `defaultHash` and the dead `about-highlights` copy no longer exists. Regenerating and reviewing is the rest of slice 4.
 
 Trigger: on yeehaa.io, generated LinkedIn posts ignored the owner's style guide (one-sentence lines, engagement questions, takeaway structure) although the style guide asks for the opposite. The cause was not one bad prompt but how generation prompts were assembled and kept.
 
@@ -16,7 +16,6 @@ Trigger: on yeehaa.io, generated LinkedIn posts ignored the owner's style guide 
 
 ## Slice 4 — yeehaa.io rollout
 
-- The 21 legacy prompt copies have no provenance, so the refresh rule keeps them. The content repository shows none was edited after import, so delete them and let the current defaults materialize with provenance. Remove the dead `prompt/about-highlights.md`, which was written under the wrong id and never read.
 - Regenerate one LinkedIn post and one newsletter draft and review them against the style guide before publishing anything.
 
 ## Not in this plan

@@ -82,7 +82,7 @@ Plans:
 - [web-search-tool.md](./plans/web-search-tool.md) — provider-neutral, permission-gated, audited web search.
 - [books.md](./plans/books.md) — a `book` plugin whose id paths carry book structure, an importer, and three read-only book brains (Friedrich, Karl, Sigmund) holding the authors' works from openly licensed sources; all three are live, and reseeding Friedrich with the Philologica and Homer remains.
 - [seminar-proposals.md](./plans/seminar-proposals.md) — while public Ask is open, a visitor proposes the question just asked as a seminar with one button; it lands in the owner's Inbox, and only the owner holds it.
-- [generation-voice-and-prompt-freshness.md](./plans/generation-voice-and-prompt-freshness.md) — the style guide governs voice and form over templates, each template is sent once, and materialized prompt copies stay fresh; shipped, deleting `yeehaa.io`'s legacy prompt copies and reviewing fresh drafts remain.
+- [generation-voice-and-prompt-freshness.md](./plans/generation-voice-and-prompt-freshness.md) — the style guide governs voice and form over templates, each template is sent once, and materialized prompt copies stay fresh; shipped, regenerating and reviewing one LinkedIn post and one newsletter draft on `yeehaa.io` remains.
 - [linkedin-import.md](./plans/linkedin-import.md) — an opt-in plugin that imports the owner's LinkedIn profile, skills and history into `anchor-profile` from Studio, through LinkedIn's DMA portability API (EEA) or an uploaded data export, merging without overwriting what the owner wrote; the profile basics are built, skills, history and the export upload remain.
 - [stage.md](./plans/stage.md) — presentations in layers: a `stage` entity in markdown whose screens keep their place, turn over and hold detail behind them, shown in presenting or reading mode; anyone can paste markdown on a brain's site and get a link to a stage, and a brain owner's stages are written from their own notes.
 
@@ -105,7 +105,7 @@ Plans:
 
 - [identity-and-trust.md](./plans/identity-and-trust.md) — the shared subject, channel, provenance, and trust model.
 - [operator-runtime-db.md](./plans/operator-runtime-db.md) — the runtime mount and backups are in place; a shared operator store waits for a second consumer.
-- [onboarding-ai-tools.md](./plans/onboarding-ai-tools.md) — an Account → AI tools tab with the MCP address and per-client steps, and shorter onboarding emails; shipped, connecting each listed client to a deployed brain remains.
+- [onboarding-ai-tools.md](./plans/onboarding-ai-tools.md) — an Account → AI tools tab with the MCP address and per-client steps, and shorter onboarding emails; shipped; Claude and Claude Code are verified, ChatGPT, Cursor, VS Code and an `mcp-remote` bridge remain.
 
 ### 4. Hosting and operations
 

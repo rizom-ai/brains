@@ -2,7 +2,7 @@
 
 ## Status
 
-In progress. Both parts shipped in `@rizom/brain@0.2.0-alpha.486` (#514, #516): the Account AI tools tab with six client cards, and personal onboarding emails that link to it. Remaining: connecting each listed client to a brain. All six cards are listed, and no client connection is recorded yet. Copy and layout are drafted in [../onboarding-ai-tools-mockups.html](../onboarding-ai-tools-mockups.html).
+In progress. Both parts shipped in `@rizom/brain@0.2.0-alpha.486` (#514, #516): the Account AI tools tab with six client cards, and personal onboarding emails that link to it. Two clients are verified against deployed brains (5 December): Claude's cloud connector reaches `smoke.rizom.ai`, and Claude Code reaches `yeehaa.io` over MCP. Remaining: ChatGPT, Cursor, VS Code and an `mcp-remote` bridge. Copy and layout are drafted in [../onboarding-ai-tools-mockups.html](../onboarding-ai-tools-mockups.html).
 
 ## Current state
 
@@ -47,5 +47,5 @@ The tab is deep-linkable: `?section=ai-tools` on the Account workspace URL opens
 
 ## Remaining
 
-1. Verify on `bun start:personal` in `packages/brain-cli`: sign in, open the deep link, and connect Claude Code, Cursor, VS Code and an `mcp-remote` bridge to the local brain.
-2. Verify the cloud-hosted connectors against `smoke.rizom.ai`: Claude (desktop and web) and ChatGPT reach the brain from their vendors' servers, so they cannot use a local brain. A client whose sign-in fails is removed from the list.
+1. Verify on `bun start:personal` in `packages/brain-cli`: sign in, open the deep link, and connect Cursor, VS Code and an `mcp-remote` bridge to the local brain.
+2. Verify ChatGPT's connector against `smoke.rizom.ai`: it reaches the brain from OpenAI's servers, so it cannot use a local brain. A client whose sign-in fails is removed from the list.
