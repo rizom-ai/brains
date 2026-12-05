@@ -750,6 +750,7 @@ export function App(): ReactElement {
         onRefineConfirmed={refineOutcome.confirmed}
         folders={entityListQuery.data?.folders ?? []}
         collectionTrail={entityListQuery.data?.trail}
+        pageTexts={entityListQuery.data?.pageTexts}
         collectionPath={
           collectionType
             ? studioCollectionPath(studioBasePath, collectionType)

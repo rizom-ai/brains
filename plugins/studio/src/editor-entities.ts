@@ -48,7 +48,11 @@ import {
 } from "./editor-validation";
 import { titleFolders } from "./folder-titles";
 import { entryVersions } from "./editor-translations";
-import { entryBodyFields, sectionReference } from "./section-fields";
+import {
+  entryBodyFields,
+  pageTextsOf,
+  sectionReference,
+} from "./section-fields";
 import { GROUPING_DEFINITIONS_TYPE } from "./grouping-definitions-contract";
 import {
   studioCollectionQuerySchema,
@@ -541,6 +545,15 @@ export async function handleGetEntityHierarchy(
       visibilityScope: access.visibilityScope,
       signal: request.signal,
     });
+    // A page of site texts in another language says which it still lacks.
+    const pageTexts = searching
+      ? undefined
+      : await pageTextsOf(
+          context,
+          entityType,
+          page.prefix,
+          base.visibilityScope,
+        );
     return jsonResponse({
       prefix: page.prefix,
       folders: titled.folders,
@@ -549,6 +562,7 @@ export async function handleGetEntityHierarchy(
       ...(titled.trail.some((title) => title !== null) && {
         trail: titled.trail,
       }),
+      ...(pageTexts && { pageTexts }),
     });
   } catch (error) {
     if (error instanceof z.ZodError)

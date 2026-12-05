@@ -2,12 +2,15 @@ import {
   siteBuilderRouteRegisterContract,
   siteBuilderRoutesContract,
 } from "@brains/site-composition";
-import { siteSectionOfTextContract } from "@brains/contracts";
+import {
+  sitePageTextsContract,
+  siteSectionOfTextContract,
+} from "@brains/contracts";
 import type { RouteRegistry } from "@brains/site-engine";
 import type { ServiceRuntime } from "@brains/sdk/internal/service-runtime";
 import type { Logger } from "@brains/utils/logger";
 import { registerConfigRoutes } from "./route-helpers";
-import { sectionOfText } from "./section-of-text";
+import { pageTexts, sectionOfText } from "./section-of-text";
 
 /**
  * Answer the route contracts: plugins declare their pages, and plugins that
@@ -43,5 +46,9 @@ export function setupRouteHandlers(
   // Studio edits a site text as the fields of the section it is the copy of.
   context.answer(siteSectionOfTextContract, async ({ request: { id } }) =>
     sectionOfText(routeRegistry.list(), languages, id),
+  );
+  // Studio counts the texts a page still lacks in a language.
+  context.answer(sitePageTextsContract, async ({ request: { page } }) =>
+    pageTexts(routeRegistry.list(), languages, page),
   );
 }

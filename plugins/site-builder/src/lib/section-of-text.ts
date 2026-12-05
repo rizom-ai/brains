@@ -1,4 +1,4 @@
-import type { SiteSectionOfText } from "@brains/contracts";
+import type { SitePageTexts, SiteSectionOfText } from "@brains/contracts";
 import type { RouteDefinition } from "@brains/site-composition";
 
 /**
@@ -31,5 +31,35 @@ export function sectionOfText(
     template: section.template,
     ...(tag !== undefined && { language: tag }),
     original,
+  };
+}
+
+/**
+ * The texts a page is built from in a language, by the page's prefix of
+ * their ids: `route` in the default language, `<tag>:route` in another.
+ * Sections filled from data have no text of their own and are left out.
+ */
+export function pageTexts(
+  routes: RouteDefinition[],
+  languages: readonly string[] | undefined,
+  page: string,
+): SitePageTexts | null {
+  const [defaultLanguage, ...others] = languages ?? [];
+  const language = others.find((tag) =>
+    page.startsWith(`${tag.toLowerCase()}:`),
+  );
+  const routeId =
+    language === undefined ? page : page.slice(language.length + 1);
+  const route = routes.find((candidate) => candidate.id === routeId);
+  if (!route) return null;
+  const tag = language ?? defaultLanguage;
+  return {
+    ...(tag !== undefined && { language: tag }),
+    isDefault: language === undefined,
+    texts: route.sections
+      .filter(
+        (section) => section.template !== "" && section.dataQuery === undefined,
+      )
+      .map((section) => `${page}:${section.id}`),
   };
 }

@@ -5,7 +5,7 @@ import { Window } from "happy-dom";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type { FieldDescriptor } from "./api";
-import { SectionReferenceValue } from "./section-reference";
+import { PageTextsStatus, SectionReferenceValue } from "./section-reference";
 
 let windowInstance: Window;
 let restoreGlobals: RestoreGlobals;
@@ -66,4 +66,25 @@ test("a field the default language leaves empty shows nothing", async () => {
   expect(document.body.textContent).toBe("");
   await show({ name: "missing", label: "Missing", widget: "string" });
   expect(document.body.textContent).toBe("");
+});
+
+test("a page in another language says which sections still have no text", async () => {
+  await act(async () =>
+    root.render(
+      <PageTextsStatus
+        pageTexts={{ language: "zh-TW", total: 7, missing: ["epilogue"] }}
+      />,
+    ),
+  );
+  expect(document.body.textContent).toContain(
+    "1 of 7 sections have no text yet (epilogue)",
+  );
+  await act(async () =>
+    root.render(
+      <PageTextsStatus
+        pageTexts={{ language: "zh-TW", total: 7, missing: [] }}
+      />,
+    ),
+  );
+  expect(document.body.textContent).toContain("all 7 sections have their text");
 });
