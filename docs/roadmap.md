@@ -83,11 +83,7 @@ Plans:
 
 ### 3. Trust and identity
 
-The runtime identity boundary is shipped: private auth storage, distinct people, roles, per-user state, attribution, cross-interface identities, passkeys, invitations, signed A2A peer requests, and the brain as an OpenID Connect provider. The frontier is real-world trust calibration and completing operator-managed channel attachment without turning the runtime into a multi-tenant SaaS account system.
-
-Plans:
-
-- [identity-and-trust.md](./plans/identity-and-trust.md) — the shared subject, channel, provenance, and trust model.
+The runtime identity boundary is shipped: private auth storage, distinct people, roles, per-user state, attribution, cross-interface identities, passkeys, invitations, signed A2A peer requests, and the brain as an OpenID Connect provider. The frontier is real-world trust calibration and completing operator-managed channel attachment without turning the runtime into a multi-tenant SaaS account system. The model is in [identity-and-trust.md](./architecture/identity-and-trust.md).
 
 ### 4. Hosting and operations
 

@@ -1,32 +1,23 @@
 # Identity & trust architecture
 
-## Status
-
-Positioning doc for roadmap §3 (Trust & identity). Not an execution plan —
-the execution units are the identity parts of
-[atproto-integration.md](./atproto-integration.md) and the shipped
-[`auth-service` implementation](../../shell/auth-service/README.md); multi-user
-shipped (runtime users, roles, attribution, management surfaces) and its plan
-is retired; A2A request signing
-shipped (RFC 9421 via `shared/http-signatures`, peer-trust store,
-task-caller binding) and its plan is retired. This doc exists
-because those plans each answer a slice of "who is talking to the brain,
-and why do we believe them" and were starting to invent parallel
-primitives. It states the shared model once and settles the cross-cutting
-decisions; the plans own their own phasing.
+Who is talking to a brain, and why it believes them: the shared model behind
+the [`auth-service`](../../shell/auth-service/README.md) for people, signed A2A
+requests (RFC 9421, `shared/http-signatures`) for brains, and the platform
+channels that carry both. Each decision below is implemented; the open ATProto
+identity work is in [atproto-integration.md](../plans/atproto-integration.md).
 
 ## The map
 
 Three kinds of subject talk to a brain, over five kinds of channel:
 
-| Subject                          | Channel                                          | Identity primitive                          | Owning plan                                            |
-| -------------------------------- | ------------------------------------------------ | ------------------------------------------- | ------------------------------------------------------ |
-| Humans (operator, collaborators) | Session interfaces (dashboard, web-chat, Studio) | Passkey → `usr_<uuid>` session              | shipped (`shell/auth-service`)                         |
-| External clients (agents, IDEs)  | MCP over HTTP                                    | OAuth bearer, `sub` = user id               | shipped (`shell/auth-service`)                         |
-| Peer brains (directed RPC)       | A2A                                              | Domain, proven by RFC 9421 signature        | shipped (`shared/http-signatures`)                     |
-| Peer brains (ambient pub/sub)    | AT Protocol                                      | DID (`did:web:<domain>` by convention)      | [atproto-integration.md](./atproto-integration.md)     |
-| Platform users                   | Discord, Slack (and future platform adapters)    | Platform id (`discord:<snowflake>`) + rules | interface config / `brain.yaml` rules                  |
-| Platform users                   | Matrix                                           | Matrix user id (`matrix:@user:<domain>`)    | [matrix-server](../../plugins/matrix-server/README.md) |
+| Subject                          | Channel                                          | Identity primitive                          | Owning plan                                               |
+| -------------------------------- | ------------------------------------------------ | ------------------------------------------- | --------------------------------------------------------- |
+| Humans (operator, collaborators) | Session interfaces (dashboard, web-chat, Studio) | Passkey → `usr_<uuid>` session              | shipped (`shell/auth-service`)                            |
+| External clients (agents, IDEs)  | MCP over HTTP                                    | OAuth bearer, `sub` = user id               | shipped (`shell/auth-service`)                            |
+| Peer brains (directed RPC)       | A2A                                              | Domain, proven by RFC 9421 signature        | shipped (`shared/http-signatures`)                        |
+| Peer brains (ambient pub/sub)    | AT Protocol                                      | DID (`did:web:<domain>` by convention)      | [atproto-integration.md](../plans/atproto-integration.md) |
+| Platform users                   | Discord, Slack (and future platform adapters)    | Platform id (`discord:<snowflake>`) + rules | interface config / `brain.yaml` rules                     |
+| Platform users                   | Matrix                                           | Matrix user id (`matrix:@user:<domain>`)    | [matrix-server](../../plugins/matrix-server/README.md)    |
 
 Everything downstream of identity is the same: the resolved subject maps
 into the single permission model (`admin` / `trusted` / `public`) through
@@ -122,37 +113,3 @@ Auth users attach to stable person subjects that own verified human identity cla
 A person may have an optional `person_external_peers` association for Admin-console discovery and profile display. That association is not representation or delegation: it never turns a brain into a human login identity, inherits no person role, changes no A2A trust, and creates no `onBehalfOf` attribution. Actions by the external brain remain attributed to that brain.
 
 Peer-first invitation may create an invited local account and the independent peer association atomically, but setup still requires human control of a verified delivery channel and passkey. Raw provider subjects and machine identifiers remain private runtime evidence, and auth administration remains non-model-visible.
-
-## What this settles in the execution plans
-
-**A2A request signing** (shipped; plan retired) — its open questions resolved here: package
-home is `shared/http-signatures` (standalone library, no brain-specific
-deps); multi-key rollover is supported via JWKS multi-key publishing and
-`kid` matching; `JwksResolver` is a brain-level singleton; v1 signs
-requests only (response/stream signing is a separate future question);
-and directory approval writes the runtime peer-trust record — pinned
-fingerprint plus granted inbound level — per decision 4.
-
-**Multi-user (shipped, `shell/auth-service`)** — decisions 14–15 own person-centered human claims, DB-backed access, invitations, and access-neutral external-peer associations. Brain/agent proof remains dependent on A2A/ATProto verification; a peer profile can never establish a human authentication binding.
-
-**atproto-integration.md** — the brain-DID convention
-(`did:web:<site-host>`) is ratified as the DID spelling of decision 2's
-domain identity; Anchor DIDs remain distinct from human auth identities;
-discovery stays pointed at the shared agent directory.
-
-## Sequencing
-
-The two subject tracks can otherwise proceed in parallel, with one explicit
-provider-connection dependency:
-
-- **Humans**: the auth runtime and multi-user work have shipped in full (real
-  users, roles, per-session MCP permissions, and the Admin/account surfaces).
-- **Brains**: A2A request signing shipped (keys, signing, verification,
-  task binding); ATProto protocol work remains independent.
-- **Outbound ATProto OAuth**: the auth storage boundary is available. Bluesky
-  access tokens, rotating refresh tokens, and DPoP key material are received
-  provider credentials and belong in a dedicated external-provider connection
-  store on the private auth runtime plane, not in the ATProto plugin or the
-  brain's existing issued-grant tables.
-
-Optional person-to-peer association can land only after both tracks can verify their own subjects; it never merges those subjects or their authorization.
