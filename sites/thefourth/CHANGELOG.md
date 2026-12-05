@@ -1,5 +1,13 @@
 # @rizom/site-thefourth
 
+## 0.2.0-alpha.23
+
+### Patch Changes
+
+- [#1216](https://github.com/rizom-ai/brains/pull/1216) [`e26df4d`](https://github.com/rizom-ai/brains/commit/e26df4db77dbcbe3e1e35f2a7cf70f770da45897) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Fourth's menu and footer words, with each page's name and gloss, live in the brain in English and Chinese, where The Fourth edits them in Studio. The pages look as before. Needs brain 0.2.0-alpha.865 or later.
+- Updated dependencies [[`e26df4d`](https://github.com/rizom-ai/brains/commit/e26df4db77dbcbe3e1e35f2a7cf70f770da45897)]:
+  - @rizom/site@0.2.0-alpha.252
+
 ## 0.2.0-alpha.22
 
 ### Patch Changes
