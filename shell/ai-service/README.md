@@ -58,7 +58,6 @@ interface AIModelConfig {
   imageApiKey?: string;
   temperature?: number;
   maxTokens?: number;
-  webSearch?: boolean;
 }
 ```
 
@@ -66,7 +65,6 @@ Defaults:
 
 - `temperature`: `0.7`
 - `maxTokens`: `1000`
-- `webSearch`: `true`
 - no default text model is invented; text generation requires `model`
 - default image model is `gpt-image-2`
 

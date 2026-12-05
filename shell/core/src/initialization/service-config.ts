@@ -31,7 +31,6 @@ export function createAIModelConfig(config: ShellConfig): AIModelConfig {
     providerKeys: config.ai.providerKeys,
     model: config.ai.model,
     temperature: config.ai.temperature,
-    webSearch: config.ai.webSearch,
     ...(config.ai.reasoningEffort && {
       reasoningEffort: config.ai.reasoningEffort,
     }),
