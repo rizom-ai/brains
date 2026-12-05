@@ -113,7 +113,11 @@ for line in io.stdin:lines() do
   elseif (command.type == "question" or command.type == "approval") and vim.fs.basename(folder) == "old" then
     send({ type = "refused", line = line })
   elseif command.type == "question" then
-    -- One answer to any question, with a source and a change it waits to make.
+    -- One answer to any question, with a source and a change it waits to make;
+    -- a question that says "slow" waits a moment first.
+    if command.question:find("slow", 1, true) then
+      vim.uv.sleep(1500)
+    end
     send({
       type = "reply",
       id = command.id,

@@ -37,6 +37,22 @@ local function chat_here()
   return chat
 end
 
+--- The chat here, when it can take something new: not while the brain is
+--- still answering, as Obsidian's panel waits too, so an answer always lands
+--- in the conversation it belongs to.
+local function ready_chat()
+  local chat = chat_here()
+  if not chat then
+    notify("Open a note in one of the folders first.", vim.log.levels.WARN)
+    return nil
+  end
+  if chat.waiting then
+    notify("Your brain is still answering: wait for it first.", vim.log.levels.WARN)
+    return nil
+  end
+  return chat
+end
+
 local function lines_of(text)
   return vim.split(text or "", "\n", { plain = true })
 end
@@ -114,11 +130,17 @@ local function open_source(chat)
   vim.cmd("edit " .. vim.fn.fnameescape(file))
 end
 
---- The chat's buffer, made when there is none, shown in a pane of its own.
+--- The chat's buffer, made when there is none, shown in a pane of its own
+--- in this tab.
 local function show(chat)
+  -- Deleted (:bdelete) leaves it valid but unloaded, without its keys: made again.
+  if chat.buffer and vim.api.nvim_buf_is_valid(chat.buffer) and not vim.api.nvim_buf_is_loaded(chat.buffer) then
+    pcall(vim.api.nvim_buf_delete, chat.buffer, { force = true })
+  end
   if not (chat.buffer and vim.api.nvim_buf_is_valid(chat.buffer)) then
     chat.buffer = vim.api.nvim_create_buf(false, true)
-    vim.api.nvim_buf_set_name(chat.buffer, "brain://" .. chat.name .. "/ask")
+    -- By the folder: two folders may share a name.
+    vim.api.nvim_buf_set_name(chat.buffer, "brain://" .. chat.folder .. "/ask")
     vim.bo[chat.buffer].filetype = "markdown"
     vim.bo[chat.buffer].bufhidden = "hide"
     vim.b[chat.buffer].rizom_brain_chat = chat.folder
@@ -129,7 +151,11 @@ local function show(chat)
       M.ask()
     end, { buffer = chat.buffer, desc = "Ask your brain" })
   end
-  if #vim.fn.win_findbuf(chat.buffer) == 0 then
+  local tab = vim.api.nvim_get_current_tabpage()
+  local here = vim.tbl_filter(function(window)
+    return vim.api.nvim_win_get_tabpage(window) == tab
+  end, vim.fn.win_findbuf(chat.buffer))
+  if #here == 0 then
     local from = vim.api.nvim_get_current_win()
     vim.cmd("botright vsplit")
     vim.api.nvim_win_set_buf(0, chat.buffer)
@@ -166,9 +192,8 @@ end
 --- Ask the brain a question, about the note it is asked from; without one,
 --- it is asked for.
 function M.ask(question)
-  local chat = chat_here()
+  local chat = ready_chat()
   if not chat then
-    notify("Open a note in one of the folders first.", vim.log.levels.WARN)
     return
   end
   if not question or vim.trim(question) == "" then
@@ -190,9 +215,8 @@ end
 --- Say yes or no to a change the brain waits to make: the one numbered, or
 --- the first that waits.
 local function decide(confirmed, number)
-  local chat = chat_here()
+  local chat = ready_chat()
   if not chat then
-    notify("Open a note in one of the folders first.", vim.log.levels.WARN)
     return
   end
   local wanted = tonumber(number)
@@ -232,9 +256,8 @@ end
 
 --- Start a new conversation in the chat here.
 function M.new()
-  local chat = chat_here()
+  local chat = ready_chat()
   if not chat then
-    notify("Open a note in one of the folders first.", vim.log.levels.WARN)
     return
   end
   chat.entries = {}

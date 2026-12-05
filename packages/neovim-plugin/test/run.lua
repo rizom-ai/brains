@@ -793,6 +793,9 @@ test("goes on in the same conversation, about the same note, from the chat", fun
   end)
   local second = sent_of("question")[2]
   assert(second.conversation == "ask-1" and second.path == "tea.md", vim.inspect(second))
+  wait_for("its answer", function()
+    return not chat_text():find("Asking", 1, true)
+  end)
 end)
 
 test("opens a source the folder holds from the chat", function()
@@ -833,6 +836,9 @@ test("declines by number, and says when nothing waits", function()
     return #sent_of("approval") == 2
   end)
   assert(sent_of("approval")[2].confirmed == false, vim.inspect(sent_of("approval")[2]))
+  wait_for("its answer", function()
+    return not chat_text():find("Asking", 1, true)
+  end)
   notices = {}
   vim.cmd("Brain approve")
   wait_for("told nothing waits", function()
@@ -849,6 +855,88 @@ test("starts a new conversation", function()
     return #sent_of("question") == 3
   end)
   assert(sent_of("question")[3].conversation == nil, vim.inspect(sent_of("question")[3]))
+  wait_for("its answer", function()
+    return not chat_text():find("Asking", 1, true)
+  end)
+end)
+
+test("waits for an answer before the next question, a decision, or a new conversation", function()
+  vim.cmd("edit " .. asking .. "/tea.md")
+  local before = #sent_of("question")
+  notices = {}
+  vim.cmd("Brain ask A slow one?")
+  vim.cmd("Brain ask Another?")
+  vim.cmd("Brain approve")
+  vim.cmd("Brain new")
+  wait_for("told to wait", function()
+    return told("still answering")
+  end)
+  wait_for("the slow answer", function()
+    return not chat_text():find("Asking", 1, true) and chat_text():find("Three minutes.", 1, true) ~= nil
+  end)
+  assert(#sent_of("question") == before + 1, vim.inspect(sent_of("question")))
+  assert(chat_text():find("A slow one?", 1, true), chat_text())
+  assert(not chat_text():find("Another?", 1, true), chat_text())
+end)
+
+test("shows the chat again after its buffer was deleted, with its keys", function()
+  local _, window = chat_text()
+  vim.api.nvim_set_current_win(window)
+  vim.cmd("bdelete")
+  vim.cmd("edit " .. asking .. "/tea.md")
+  vim.cmd("Brain ask Still there?")
+  wait_for("the answer", function()
+    return chat_text():find("Still there?", 1, true) ~= nil and not chat_text():find("Asking", 1, true)
+  end)
+  local _, again = chat_text()
+  local buffer = vim.api.nvim_win_get_buf(again)
+  local maps = vim.api.nvim_buf_get_keymap(buffer, "n")
+  local keys = vim.tbl_map(function(map)
+    return map.lhs
+  end, maps)
+  assert(vim.tbl_contains(keys, "<CR>") and vim.tbl_contains(keys, "a"), vim.inspect(keys))
+end)
+
+test("shows the chat in this tab when it is open in another", function()
+  vim.cmd("tabnew")
+  vim.cmd("edit " .. asking .. "/tea.md")
+  vim.cmd("Brain ask In this tab?")
+  wait_for("a chat window in this tab", function()
+    for _, window in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+      if vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(window)):find("brain://", 1, true) then
+        return true
+      end
+    end
+    return false
+  end)
+  vim.cmd("tabonly")
+end)
+
+test("keeps a chat for each of two folders with the same name", function()
+  local one = vim.fn.tempname() .. "/notes"
+  local two = vim.fn.tempname() .. "/notes"
+  vim.fn.mkdir(one, "p")
+  vim.fn.mkdir(two, "p")
+  restart({ { folder = one }, { folder = two } })
+  for _, place in ipairs({ one, two }) do
+    vim.cmd("edit " .. place .. "/a.md")
+    wait_for("started", function()
+      return brain.state() == "in-step"
+    end)
+    vim.cmd("Brain ask Here?")
+  end
+  wait_for("two chats answered", function()
+    local answered = 0
+    for _, buffer in ipairs(vim.api.nvim_list_bufs()) do
+      if vim.api.nvim_buf_get_name(buffer):find("brain://", 1, true) then
+        local text = table.concat(vim.api.nvim_buf_get_lines(buffer, 0, -1, false), "\n")
+        if text:find("Three minutes.", 1, true) then
+          answered = answered + 1
+        end
+      end
+    end
+    return answered == 2
+  end)
 end)
 
 test("says why the brain cannot be asked", function()
