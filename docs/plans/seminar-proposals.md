@@ -12,7 +12,7 @@ A visitor to a brain that holds seminars can propose a question for one. The pro
 
 - Seminars started by visitors. The owner starts every seminar; a proposal is a request, never a trigger.
 - Every question asked on the Ask page becoming a proposal. A proposal is the visitor's explicit act.
-- Any guest write through chat. The guest turn keeps its read-only tools and its answers carry no actions ([public-ask.md](./public-ask.md)).
+- Any guest write through chat. The guest turn keeps its read-only tools and its answers carry no actions ([web-chat README](../../interfaces/web-chat/README.md)).
 - Telling the visitor what became of a proposal. A seminar that is held and published appears among the seminars.
 - Proposing where public Ask is closed. The button exists only while the guest box is served.
 - A page of its own or a field to fill in. The visitor proposes the question just asked, with one click.

@@ -10,7 +10,7 @@ This is the public-facing view of where `brains` is headed. It records product d
 
 What remains of `v0.2.0` is release certification. `0.2.0-alpha.744` was nominated on 2026-11-18 and passed gates 1–4, but the stored-format freeze and later additions to the authoring contract landed after it, so it no longer carries the intended stable source. A stable release needs a new final alpha, the registry/packed/live/eval evidence rerun against that exact source, the candidate proven on approved canaries and `yeehaa.io`, and explicit authorization before stable publication.
 
-Public Ask is a separate product rollout, not a stable-release gate. Its guest runtime, budgeted guest policy, durable usage record and Studio guest-chat monitor are built, and admission stays default-off on every deployment. Guest admission is per deployment, so no site inherits another's authorization, budget or spend. A production policy shape, launch gates and each site's explicit enablement remain.
+Public Ask ships: on any deployed site the owner switches guest chat on in Studio with a monthly budget, which also serves its preview, and the same switch turns it off. It is per deployment, so no site inherits another's switch, budget or spend, and it is off until an owner switches it on.
 
 What exists today:
 
@@ -107,7 +107,6 @@ Discord, Slack, Matrix, standalone `/ask`, native Studio Chat, the WebDAV drive,
 
 Plans:
 
-- [public-ask.md](./plans/public-ask.md) — the whole Ask surface: the usage record and guest monitor are built; a production policy shape, launch gates and each site's content, door and enablement decisions remain.
 - [studio-ux-pass.md](./plans/studio-ux-pass.md) — the findings of a full UX check of Studio and the dashboard, fixed in phases: actions that say what they do, where people are, plain words, contrast, plus what the Studio overhaul left: per-entry scheduling, a lifecycle declaration, a fuller palette and the manual accessibility checks; phases 2 and 3 are built.
 - [operator-console-pwa.md](./plans/operator-console-pwa.md) — optional network-first installable shell without an offline-authoring claim.
 - [email-reply-drafts.md](./plans/email-reply-drafts.md) — a reply the brain writes on request is saved into the mailbox's Drafts folder and sent from the mail program; the brain never sends a reply, and the dormant send backend is removed.

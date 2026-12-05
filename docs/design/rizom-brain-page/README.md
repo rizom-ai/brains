@@ -1,6 +1,6 @@
 # Brain page — agent-first design evidence
 
-The production implementation has shipped to the Rizom preview path; see [implementation.md](implementation.md) and the active [Public Ask plan](../../plans/public-ask.md). Guest admission and production-page publication remain off/unapproved.
+The production implementation has shipped; see [implementation.md](implementation.md). Guest chat is off until the owner switches it on in Studio.
 
 Open [index.html](index.html) locally to review the original design proposal. It links the stylesheet from `../rizom-living-memory-page/styles/main.css`, so keep both folders together. The mockup is historical evidence, not the current runtime or authoritative copy.
 
@@ -44,4 +44,4 @@ The network figure uses public dashboard captures from 8 September 2026, documen
 
 ## Scope
 
-Historical standalone design proposal. The mockup itself makes no application requests and writes no data. Live templates, authoritative copy, rollout state, and remaining approval gates are documented in [implementation.md](implementation.md) and [public-ask.md](../../plans/public-ask.md).
+Historical standalone design proposal. The mockup itself makes no application requests and writes no data. Live templates, authoritative copy and rollout state are documented in [implementation.md](implementation.md) and the [web-chat README](../../../interfaces/web-chat/README.md).
