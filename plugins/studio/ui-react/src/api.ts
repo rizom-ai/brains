@@ -34,12 +34,14 @@ import {
  */
 
 import type { StudioEntityTypeInfo } from "../../src/editor-contracts";
+import type { SectionReference } from "../../src/section-fields";
 import type { STUDIO_ACCOUNT_WORKSPACE_RENDERER } from "../../src/account-workspace";
 import type { STUDIO_CHAT_WORKSPACE_RENDERER } from "../../src/chat-workspace";
 import { parseStudioHome, type StudioHome } from "../../src/home-contract";
 
 export type { StudioTypeCapabilities } from "../../src/editor-contracts";
 export type { StudioTypeHierarchy } from "../../src/config";
+export type { SectionReference } from "../../src/section-fields";
 /** One entity type in Studio's type list, as the server describes it. */
 export type EntityTypeInfo = StudioEntityTypeInfo;
 
@@ -131,6 +133,8 @@ export interface FieldDescriptor {
   column?: "date" | "excerpt" | "cover";
   /** A text a language version of the entry translates. */
   translatable?: true;
+  /** A text whose empty value is a value: never asked for, kept empty. */
+  empty?: true;
   /** For a list holding translatable texts: the key its items are matched
    * by in a language version. */
   translationKey?: string;
@@ -232,6 +236,8 @@ export interface EntityDetail extends EntitySummary {
   created: string;
   /** Its language versions, for a type with texts to translate. */
   versions?: EntryVersion[];
+  /** A translated site text's default-language text, for reference. */
+  reference?: SectionReference;
 }
 
 export interface AgentTarget {

@@ -72,6 +72,11 @@ export interface StudioFieldWidget {
   column?: StudioRowColumn;
   /** A text a language version of the entry translates. */
   translatable?: true;
+  /**
+   * A text whose empty value is a value, as in a site section: never asked
+   * for, and kept as an empty text when cleared rather than removed.
+   */
+  empty?: true;
   /** For a list holding translatable texts: the key its items are matched
    * by in a language version. */
   translationKey?: string;
@@ -228,15 +233,29 @@ function isImageReferenceField(name: string): boolean {
   return name === "imageId" || name.endsWith("ImageId");
 }
 
+/** How a field's widget is derived beyond its schema. */
+export interface StudioWidgetOptions {
+  /** Texts the schema lets be empty are kept empty, never asked for. */
+  emptyTexts?: boolean;
+}
+
 /**
  * Map a single Zod field to a form widget descriptor
  */
 export function zodFieldToStudioWidget(
   name: string,
   fieldSchema: unknown,
+  options: StudioWidgetOptions = {},
 ): StudioFieldWidget {
   const { inner, required, defaultValue } = unwrapField(fieldSchema);
   const kind = getKind(inner);
+  // A site section's text may be empty where its schema allows it.
+  const emptyText =
+    options.emptyTexts === true &&
+    required &&
+    kind === "string" &&
+    inner instanceof z.ZodType &&
+    inner.safeParse("").success;
   const effectiveDefault = defaultValue ?? readLiteralValue(inner);
   const condition = readStudioCondition(fieldSchema);
   const column = readStudioColumn(fieldSchema);
@@ -248,7 +267,8 @@ export function zodFieldToStudioWidget(
     name,
     label: formatLabel(name),
     widget: "string",
-    ...(!required && { required: false }),
+    ...((!required || emptyText) && { required: false }),
+    ...(emptyText && { empty: true as const }),
     ...(effectiveDefault !== undefined && { default: effectiveDefault }),
     ...(condition && { condition }),
     // A schema marks a credential with `.meta({ studioSecret: true })`.
@@ -290,7 +310,11 @@ export function zodFieldToStudioWidget(
     }
     case "array": {
       const elementType = getArrayElement(inner);
-      const elementWidget = zodFieldToStudioWidget("item", elementType);
+      const elementWidget = zodFieldToStudioWidget(
+        "item",
+        elementType,
+        options,
+      );
       if (elementWidget.widget === "object" && elementWidget.fields) {
         return { ...base, widget: "list", fields: elementWidget.fields };
       }
@@ -310,7 +334,7 @@ export function zodFieldToStudioWidget(
     }
     case "object": {
       const fields = Object.entries(getObjectShape(inner) ?? {}).map(
-        ([key, value]) => zodFieldToStudioWidget(key, value),
+        ([key, value]) => zodFieldToStudioWidget(key, value, options),
       );
       return { ...base, widget: "object", fields };
     }
@@ -327,7 +351,11 @@ export function zodFieldToStudioWidget(
       // A map: each key with its value, edited as that value's own kind.
       // Values of no shape Studio edits keep the map read-only.
       if (!(inner instanceof z.ZodRecord)) return { ...base, widget: "object" };
-      const value = zodFieldToStudioWidget("value", inner.def.valueType);
+      const value = zodFieldToStudioWidget(
+        "value",
+        inner.def.valueType,
+        options,
+      );
       if (value.widget === "object" && !value.fields)
         return { ...base, widget: "object" };
       const keys = readEnumValues(inner.def.keyType);

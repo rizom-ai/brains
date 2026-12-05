@@ -173,7 +173,9 @@ function request(cookie: string, path: string, body?: unknown): Request {
 
 const schemaResponse = z.object({
   hasBody: z.boolean(),
-  fields: z.array(z.object({ name: z.string() })),
+  fields: z.array(
+    z.object({ name: z.string(), empty: z.boolean().optional() }),
+  ),
 });
 
 async function schemaOf(id?: string): Promise<z.output<typeof schemaResponse>> {
@@ -193,6 +195,12 @@ const entityResponse = z.object({
     frontmatter: z.record(z.string(), z.unknown()),
     body: z.string(),
     contentHash: z.string(),
+    reference: z
+      .object({
+        language: z.string(),
+        values: z.record(z.string(), z.unknown()),
+      })
+      .optional(),
   }),
 });
 
@@ -252,6 +260,8 @@ describe("a site text", () => {
         "note",
         "visibility",
       ]);
+      // A section's text may be empty, as a translation may leave one.
+      expect(schema.fields[0]?.empty).toBe(true);
     }
   });
 
@@ -263,6 +273,19 @@ describe("a site text", () => {
       note: "",
       visibility: "public",
     });
+  });
+
+  it("in another language comes with the default language's text of its section", async () => {
+    const context = await studio();
+    expect((await read(context, "zh-tw:contact:intro")).reference).toEqual({
+      language: "en",
+      values: {
+        headline: "Write to us",
+        points: [{ label: "Mail" }, { label: "Phone" }],
+        note: "",
+      },
+    });
+    expect((await read(context, "contact:intro")).reference).toBeUndefined();
   });
 
   it("is written by its section's template", async () => {

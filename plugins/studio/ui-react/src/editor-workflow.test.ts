@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import type { EntityDetail } from "./api";
 import { createEditorDocument } from "./editor-document";
 import {
+  applyFieldChange,
   changedVersions,
   editorWorkflowReducer,
   hasUnsavedEditorChanges,
@@ -394,5 +395,31 @@ describe("an entry's language versions", () => {
         texts: { title: "x" },
       }).versions,
     ).toBeUndefined();
+  });
+});
+
+describe("a cleared text", () => {
+  it("is removed, unless its field keeps an empty text", () => {
+    const draft = { lead: "for the", audience: "Pioneers" };
+    expect(
+      applyFieldChange(
+        draft,
+        { name: "lead", label: "Lead", widget: "string" },
+        "",
+      ),
+    ).toEqual({ audience: "Pioneers" });
+    expect(
+      applyFieldChange(
+        draft,
+        {
+          name: "lead",
+          label: "Lead",
+          widget: "string",
+          required: false,
+          empty: true,
+        },
+        "",
+      ),
+    ).toEqual({ lead: "", audience: "Pioneers" });
   });
 });

@@ -1142,7 +1142,10 @@ async function handleGetSchema(
     : [...Object.keys(schema.shape), ...Object.keys(bodyShape)]
         .filter((name, index, names) => names.indexOf(name) === index)
         .flatMap((name) => {
-          const field = zodFieldToStudioWidget(name, presented[name]);
+          const field = zodFieldToStudioWidget(name, presented[name], {
+            // A site text's section fields may be empty where they allow it.
+            emptyTexts: section !== undefined,
+          });
           if (field.widget === "hidden") return [];
           const label = labels.get(name);
           const named = label === undefined ? field : { ...field, label };
