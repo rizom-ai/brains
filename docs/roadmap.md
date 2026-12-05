@@ -8,7 +8,7 @@ This is the public-facing view of where `brains` is headed. It records product d
 
 `brains` is late in the `v0.2.0` alpha cycle. The latest published core release is `@rizom/brain@0.2.0-alpha.864`. The canonical one-brain runtime, capability-bundle contract, React renderer, multi-user identity boundary, independent site/theme release lanes, native Studio Chat, the Studio overhaul, the closed public authoring boundary, durable binary assets for images and PDFs, and the frozen stored format have shipped. Changesets remains in prerelease mode.
 
-What remains of `v0.2.0` is release certification. `0.2.0-alpha.744` was nominated on 2026-11-18 and passed gates 1–4, but the stored-format freeze and later additions to the authoring contract landed after it, so it no longer carries the intended stable source. The next step is to nominate a new final alpha, rerun the registry/packed/live/eval evidence against that exact source, prove it on approved canaries and `yeehaa.io`, and obtain explicit authorization before stable publication.
+What remains of `v0.2.0` is release certification. `0.2.0-alpha.744` was nominated on 2026-11-18 and passed gates 1–4, but the stored-format freeze and later additions to the authoring contract landed after it, so it no longer carries the intended stable source. A stable release needs a new final alpha, the registry/packed/live/eval evidence rerun against that exact source, the candidate proven on approved canaries and `yeehaa.io`, and explicit authorization before stable publication.
 
 Public Ask is a separate product rollout, not a stable-release gate. Its guest runtime, budgeted guest policy, durable usage record and Studio guest-chat monitor are built, and admission stays default-off on every deployment. Guest admission is per deployment, so no site inherits another's authorization, budget or spend. A production policy shape, launch gates and each site's explicit enablement remain.
 
@@ -37,20 +37,6 @@ What exists today:
 - an explicit release decision authorizes prerelease exit, site-first stable publication, stable Brain publication, and freezing the `0.2.0` compatibility baseline.
 
 Collective-posture field validation, Public Ask launch, opportunity prioritization, local AI, alternative databases, and other optional capabilities do **not** gate stable `v0.2.0`.
-
-### Current execution focus
-
-An existing worktree does not automatically outrank release work.
-
-| Priority | Outcome                       | Current execution                                                                                                                                                                       |
-| -------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **P0**   | Nominate a new final alpha    | `alpha.744` predates the stored-format freeze. Publish one final alpha that carries it, then rerun exact registry, packed, live and eval evidence and certify canaries and `yeehaa.io`. |
-| **P0**   | Release stable `v0.2.0`       | Request explicit stable-release authorization, then publish the Site SDK first, publish Brain, and freeze the `0.2.0` compatibility baseline.                                           |
-| **P1**   | Open Public Ask in production | The usage record and monitor are built. Add the production policy shape and launch gates, then decide enablement site by site. Production guest admission stays off until then.         |
-| **P2**   | Site copy and translations    | Move each site's words into the brain (The Fourth is done; rizom.ai, rizom.work, the hub and docs follow) and build what translations still lack.                                       |
-| **P2**   | Studio UX pass                | Work through the findings of the full UX check, one phase per PR, each taken through to smoke.                                                                                          |
-
-Everything marked parked, proposed, or exploratory below is demand-gated. New work should not preempt P0 without an explicit roadmap change.
 
 ## Strategic roadmap
 
@@ -145,7 +131,7 @@ Site and theme packages already publish independently with standard peer metadat
 
 Plans:
 
-- [public-authoring-api-0.2.md](./plans/public-authoring-api-0.2.md) — **P0 release gate**: a new final alpha after the stored-format freeze, its evidence, release authorization, stable publication, and baseline freezing.
+- [public-authoring-api-0.2.md](./plans/public-authoring-api-0.2.md) — the stable release: a new final alpha after the stored-format freeze, its evidence, release authorization, stable publication, and baseline freezing.
 - [npm-package-boundaries.md](./plans/npm-package-boundaries.md) — narrow official package dependencies and prove an official package through public-only imports.
 - [atproto-integration.md](./plans/atproto-integration.md) — finish the safe known-peer discovery tail before any Jetstream canary; later ingestion/feed work remains demand-gated.
 - [trustflow-federation-integration.md](./plans/trustflow-federation-integration.md) — proposed asset-catalogue federation, gated on a real external catalogue endpoint.
@@ -155,7 +141,7 @@ Plans:
 
 ### 7. Keep the framework sustainable
 
-These reduce drag or preserve future options; they are not product bets and do not outrank the release train by default.
+These reduce drag or preserve future options.
 
 Active cleanup and infrastructure plans:
 
