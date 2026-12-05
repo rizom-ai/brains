@@ -4,7 +4,7 @@ Last updated: 2026-12-05
 
 ## Status
 
-**Partial.** Phase 1 is built: a brain without a content repo boots and mirrors to `brain-data/` with no `GIT_SYNC_TOKEN`, and a remote that asks for a credential and gets none fails at its first pull or push with a message naming the variable. Phases 2–4 remain; the hosted fleet still uses static repository credentials. File/line references in those phases describe the 2026-09-05 tree and must be rechecked before implementation.
+**Partial.** Phase 1 is built: a brain without a content repo boots and mirrors to `brain-data/` with no `GIT_SYNC_TOKEN`, and a remote that asks for a credential and gets none fails at its first pull or push with a message naming the variable. Phase 2 is next: such a brain keeps no Git history yet, so the sync tool's `history` action and the predeploy backup's content capture have nothing to read. Phases 3–5 remain; the hosted fleet still uses static repository credentials. File/line references in those phases describe the 2026-09-05 tree and must be rechecked before implementation.
 
 Pilot brains authenticate to their content repositories with a personal access token that
 defaults to a single fleet-wide value shared by every user.
@@ -131,10 +131,30 @@ Built. `GIT_SYNC_TOKEN` is declared `sensitive` and no longer `required`, `brain
 `.env.example` and `.env` only with `--content-repo`, and a Git network command that fails for
 want of a credential names `GIT_SYNC_TOKEN` in its error. That error reaches the operator in the
 initial-sync or push failure log rather than through `formatBootError`, because a failed pull does
-not fail boot. Local history without a remote is not built: it needs a broker for a remote-less
-brain, which is a separate decision.
+not fail boot.
 
-### Phase 2 — A brain authenticates to GitHub with an App installation token
+### Phase 2 — A brain without a remote keeps local history
+
+Capability: a brain with no `git` block commits its mirror to a local repository, so the sync
+tool's `history` action lists and shows an entity's earlier versions, and the predeploy backup
+captures the checkout as it does for a brain with a remote.
+
+Tests first:
+
+- boot a brain with no `git` block, change an entity twice, and assert `history` lists both
+  versions and returns the earlier content by its commit;
+- assert that no network command runs and no credential is read;
+- assert the predeploy backup's Git capture succeeds on that checkout.
+
+Implementation:
+
+- Start the existing Git broker in a local-only mode when no remote is configured, rather than
+  running Git a second way in the app process: the broker stays the one place Git runs, and with
+  no credential it holds nothing secret.
+- `resolveGitBrokerSpec` returns a local-only spec when there is neither `repo` nor `gitUrl`; the
+  broker initializes the repository, commits on the existing debounce, and skips pull and push.
+
+### Phase 3 — A brain authenticates to GitHub with an App installation token
 
 Capability: an operator registers a GitHub App, installs it on the content repository, and the
 brain pushes using minted installation tokens with no PAT in the environment.
@@ -161,7 +181,7 @@ Implementation:
 - config gains an App form alongside `authToken`; supplying both is a configuration error, not a
   precedence rule.
 
-### Phase 3 — Studio shows credential health
+### Phase 4 — Studio shows credential health
 
 Capability: when the git credential is broken or revoked, the operator sees it in Studio and is
 told what to do, instead of watching a save that silently never reaches the remote.
@@ -181,7 +201,7 @@ Implementation:
 - `handleSyncStatus` (`editor-routes.ts:469`) keeps degrading to nulls when directory-sync is
   absent, and distinguishes that from a present-but-failing credential.
 
-### Phase 4 — The fleet stops holding a repository-wide personal access token
+### Phase 5 — The fleet stops holding a repository-wide personal access token
 
 Capability: pilot brains authenticate with per-repository scoped installation tokens minted from
 one org install. No user action, no user GitHub account, no repository migration.
@@ -216,7 +236,7 @@ Implementation:
 ## Risks
 
 - **Revoked installs are a new failure mode.** A user uninstalling the App breaks sync in a way a
-  PAT never did silently. Phase 3 exists before Phase 4 specifically so this is visible before it
+  PAT never did silently. Phase 4 exists before Phase 5 specifically so this is visible before it
   is common.
 - **Rate limits are per installation.** Higher than unauthenticated limits and above expected
   sync volume, but a new dependency to watch.
@@ -224,7 +244,7 @@ Implementation:
   reached every user's content repository, so blast radius does not grow and per-repository
   scoping shrinks it — but risk concentrates in one key. Rotation must be exercised, not assumed.
 - **The org install is a single point of failure.** One org-level installation covers every pilot
-  brain, so an accidental uninstall stops sync fleet-wide rather than for one user. Phase 3 makes
+  brain, so an accidental uninstall stops sync fleet-wide rather than for one user. Phase 4 makes
   that visible; alerting on it belongs with existing operational alerting.
 
 ## Non-goals
