@@ -330,6 +330,11 @@ export {
   siteSectionOfTextResponseSchema,
   siteSectionOfTextSchema,
   type SiteSectionOfText,
+  sitePageTextsContract,
+  sitePageTextsRequestSchema,
+  sitePageTextsResponseSchema,
+  sitePageTextsSchema,
+  type SitePageTexts,
 } from "./site-section-of-text";
 export {
   directorySyncStatusContract,

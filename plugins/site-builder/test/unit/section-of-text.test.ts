@@ -3,7 +3,7 @@ import {
   RouteDefinitionSchema,
   type RouteDefinition,
 } from "@brains/site-composition";
-import { sectionOfText } from "../../src/lib/section-of-text";
+import { pageTexts, sectionOfText } from "../../src/lib/section-of-text";
 
 /**
  * A site text is the copy of one section of one page, in one language: its
@@ -54,5 +54,25 @@ describe("the section a site text is the copy of", () => {
     expect(sectionOfText(routes, ["en"], "contact:live")).toBeNull();
     expect(sectionOfText(routes, ["en"], "contact:outro")).toBeNull();
     expect(sectionOfText(routes, ["en"], "fr:contact:intro")).toBeNull();
+  });
+});
+
+describe("the texts of a page in a language", () => {
+  it("are its sections' text ids in order, in the default language or another", () => {
+    expect(pageTexts(routes, ["en", "zh-TW"], "contact")).toEqual({
+      language: "en",
+      isDefault: true,
+      texts: ["contact:intro"],
+    });
+    expect(pageTexts(routes, ["en", "zh-TW"], "zh-tw:contact")).toEqual({
+      language: "zh-TW",
+      isDefault: false,
+      texts: ["zh-tw:contact:intro"],
+    });
+  });
+
+  it("are none for a prefix that is no page", () => {
+    expect(pageTexts(routes, ["en", "zh-TW"], "zh-tw")).toBeNull();
+    expect(pageTexts(routes, ["en"], "fr:contact")).toBeNull();
   });
 });

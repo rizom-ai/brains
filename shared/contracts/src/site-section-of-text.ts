@@ -44,3 +44,48 @@ export const siteSectionOfTextContract: BusContract<
   response: siteSectionOfTextResponseSchema,
   delivery: "request",
 });
+
+export const sitePageTextsRequestSchema: z.ZodObject<
+  { page: z.ZodString },
+  z.core.$strict
+> = z.strictObject({ page: z.string() });
+
+/**
+ * The texts one page has in one language: the id each section's text is
+ * saved under, in the page's order, and whether the language is the site's
+ * default, where a section without one shows its design's default.
+ */
+export const sitePageTextsSchema: z.ZodObject<
+  {
+    language: z.ZodOptional<z.ZodString>;
+    isDefault: z.ZodBoolean;
+    texts: z.ZodArray<z.ZodString>;
+  },
+  z.core.$strict
+> = z.strictObject({
+  language: z.string().optional(),
+  isDefault: z.boolean(),
+  texts: z.array(z.string()),
+});
+
+export type SitePageTexts = z.output<typeof sitePageTextsSchema>;
+
+export const sitePageTextsResponseSchema: z.ZodNullable<
+  typeof sitePageTextsSchema
+> = sitePageTextsSchema.nullable();
+
+/**
+ * The texts a page in a language is built from, by the page's prefix of
+ * those texts' ids (`route`, or `<tag>:route` in another language); none
+ * for a prefix that is no page.
+ */
+export const sitePageTextsContract: BusContract<
+  typeof sitePageTextsRequestSchema,
+  typeof sitePageTextsResponseSchema,
+  "request"
+> = defineBusContract({
+  channel: "site-builder:page-texts",
+  request: sitePageTextsRequestSchema,
+  response: sitePageTextsResponseSchema,
+  delivery: "request",
+});

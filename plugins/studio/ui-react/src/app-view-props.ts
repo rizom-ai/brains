@@ -20,6 +20,7 @@ import type {
   PublishingActionResult,
   SyncStatus,
   TypeSchema,
+  PageTexts,
 } from "./api";
 import type { BodyMode } from "./body-editor";
 import type { StudioWorkspaceQuery } from "./queries";
@@ -58,6 +59,8 @@ export interface StudioAppViewProps {
   folders: EntityFolder[];
   /** Titles for the open prefix's segments, where a segment names a container. */
   collectionTrail?: ReadonlyArray<string | null> | undefined;
+  /** For a page of site texts in another language: the texts it lacks. */
+  pageTexts?: PageTexts | undefined;
   collectionPath: string;
   selectFolder: (prefix: EntityIdPath | null) => void;
   creationDestination: {

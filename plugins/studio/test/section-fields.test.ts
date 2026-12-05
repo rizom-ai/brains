@@ -1,6 +1,9 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, spyOn } from "bun:test";
 import { authServiceOf, authServicePlugin } from "@brains/auth-service";
-import { siteSectionOfTextContract } from "@brains/contracts";
+import {
+  sitePageTextsContract,
+  siteSectionOfTextContract,
+} from "@brains/contracts";
 import {
   BaseEntityAdapter,
   baseEntitySchema,
@@ -105,6 +108,16 @@ async function studio(): Promise<{
         visibility: "public",
       },
     });
+  // Folders are grouped in SQLite, which this shell leaves out.
+  spyOn(shell.getEntityService(), "queryEntityHierarchy").mockImplementation(
+    async ({ prefix }) => ({
+      prefix: prefix ? [prefix[0], ...prefix.slice(1)] : null,
+      folders: [],
+      entities: [],
+      offset: 0,
+      totalEntities: 0,
+    }),
+  );
   // The site: its contact page's intro and broken sections, in two languages.
   const { runtime } = await probeService(shell, { id: "site" });
   runtime.template(
@@ -129,6 +142,16 @@ async function studio(): Promise<{
         }
       : null;
   });
+  // The contact page's texts: its intro, and an outro no text is written for.
+  runtime.answer(sitePageTextsContract, async ({ request: { page } }) =>
+    page === "contact" || page === "zh-tw:contact"
+      ? {
+          language: page === "contact" ? "en" : "zh-TW",
+          isDefault: page === "contact",
+          texts: [`${page}:intro`, `${page}:outro`],
+        }
+      : null,
+  );
   const authPlugin = authServicePlugin({
     storageDir: await createTempDataDir("brains-studio-section-fields-"),
   });
@@ -324,5 +347,43 @@ describe("a site text", () => {
   it("is presented by the type's fields when no text is named", async () => {
     const schema = await schemaOf();
     expect(schema.hasBody).toBe(true);
+  });
+});
+
+describe("a page of site texts in another language", () => {
+  const pageResponse = z.object({
+    pageTexts: z
+      .object({
+        language: z.string(),
+        total: z.number(),
+        missing: z.array(z.string()),
+      })
+      .optional(),
+  });
+  const listing = async (prefix: string[]): Promise<unknown> => {
+    const { cookie, route } = await studio();
+    return pageResponse.parse(
+      await (
+        await route("/studio/api/hierarchy")(
+          request(
+            cookie,
+            `/studio/api/hierarchy?type=site-content&prefix=${encodeURIComponent(JSON.stringify(prefix))}`,
+          ),
+        )
+      ).json(),
+    ).pageTexts;
+  };
+
+  it("counts the sections that have no text in its language yet", async () => {
+    expect(await listing(["zh-tw", "contact"])).toEqual({
+      language: "zh-TW",
+      total: 2,
+      missing: ["outro"],
+    });
+  });
+
+  it("counts nothing in the default language, or outside a page", async () => {
+    expect(await listing(["contact"])).toBeUndefined();
+    expect(await listing(["zh-tw"])).toBeUndefined();
   });
 });

@@ -52,6 +52,7 @@ import { hierarchyStyles as hierarchy } from "./studio-hierarchy.styles";
 
 import type { StudioAppViewProps } from "./app-view-props";
 import type { StudioAppModel } from "./studio-app-model";
+import { PageTextsStatus } from "./section-reference";
 
 export function StudioLibraryPane(
   props: StudioAppViewProps & { model: StudioAppModel },
@@ -181,6 +182,7 @@ export function StudioLibraryPane(
         trail={props.collectionTrail}
         onNavigate={props.selectFolder}
       />
+      {props.pageTexts && <PageTextsStatus pageTexts={props.pageTexts} />}
       {!entitySchema.isSingleton && (
         <StudioCollectionControls
           kind={hierarchyKind}

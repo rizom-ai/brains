@@ -1,7 +1,8 @@
 /** @jsxImportSource react */
 import * as stylex from "@stylexjs/stylex";
 import type { ReactElement } from "react";
-import type { FieldDescriptor, SectionReference } from "./api";
+import type { FieldDescriptor, PageTexts, SectionReference } from "./api";
+import { StudioStatus } from "./studio-status";
 import { translationStyles as t } from "./translation-mode.styles";
 
 /** A language as its readers name it in English: "en" is "English". */
@@ -46,5 +47,22 @@ export function SectionReferenceValue(props: {
         </span>
       ))}
     </p>
+  );
+}
+
+/**
+ * How many of a page's sections still have no text in a language other
+ * than the default, and which: the page is built in that language only once
+ * every section has its text.
+ */
+export function PageTextsStatus(props: { pageTexts: PageTexts }): ReactElement {
+  const { language, total, missing } = props.pageTexts;
+  const name = languageName(language);
+  return (
+    <StudioStatus tone={missing.length === 0 ? "good" : undefined}>
+      {missing.length === 0
+        ? `${name}: all ${total} sections have their text.`
+        : `${name}: ${missing.length} of ${total} sections have no text yet (${missing.join(", ")}). The page appears in ${name} once every section has its text.`}
+    </StudioStatus>
   );
 }

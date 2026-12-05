@@ -34,14 +34,14 @@ import {
  */
 
 import type { StudioEntityTypeInfo } from "../../src/editor-contracts";
-import type { SectionReference } from "../../src/section-fields";
+import type { PageTexts, SectionReference } from "../../src/section-fields";
 import type { STUDIO_ACCOUNT_WORKSPACE_RENDERER } from "../../src/account-workspace";
 import type { STUDIO_CHAT_WORKSPACE_RENDERER } from "../../src/chat-workspace";
 import { parseStudioHome, type StudioHome } from "../../src/home-contract";
 
 export type { StudioTypeCapabilities } from "../../src/editor-contracts";
 export type { StudioTypeHierarchy } from "../../src/config";
-export type { SectionReference } from "../../src/section-fields";
+export type { PageTexts, SectionReference } from "../../src/section-fields";
 /** One entity type in Studio's type list, as the server describes it. */
 export type EntityTypeInfo = StudioEntityTypeInfo;
 
@@ -212,6 +212,8 @@ export interface EntityPage {
   total: number;
   /** Titles for the prefix's segments, where a segment names a container. */
   trail?: Array<string | null>;
+  /** For a page of site texts in another language: the texts it lacks. */
+  pageTexts?: PageTexts;
 }
 
 /** The entries one collection holds, most recently updated first. */

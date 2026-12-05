@@ -1,4 +1,7 @@
-import { siteSectionOfTextContract } from "@brains/contracts";
+import {
+  sitePageTextsContract,
+  siteSectionOfTextContract,
+} from "@brains/contracts";
 import {
   generateMarkdownWithFrontmatter,
   type GetEntityRequest,
@@ -116,4 +119,53 @@ export async function sectionReference(
     // A default text that does not fit its section has nothing to show.
     return undefined;
   }
+}
+
+/** The texts a page still lacks in a language other than the default. */
+export interface PageTexts {
+  /** The language, as the site declares it. */
+  language: string;
+  /** How many sections of the page take a text. */
+  total: number;
+  /** The sections without a text yet, in the page's order. */
+  missing: string[];
+}
+
+/**
+ * The texts a page of site texts lacks in its language, for the folder that
+ * holds them (`zh-tw/contact`): a page is built in a language other than
+ * the default only once every section has its text there. None for the
+ * default language, whose sections show their design's default, and none
+ * for a folder that is no page.
+ */
+export async function pageTextsOf(
+  context: StudioContext,
+  entityType: string,
+  prefix: readonly string[] | null,
+  visibilityScope: GetEntityRequest["visibilityScope"],
+): Promise<PageTexts | undefined> {
+  if (entityType !== SITE_TEXT_TYPE || !prefix?.length) return undefined;
+  const page = await context.messaging.request(sitePageTextsContract, {
+    page: prefix.join(":"),
+  });
+  if (page.status !== "answered" || !page.data || page.data.isDefault)
+    return undefined;
+  const { language, texts } = page.data;
+  const kept = await Promise.all(
+    texts.map(
+      async (id) =>
+        (await context.entityService.getEntityRaw({
+          entityType: SITE_TEXT_TYPE,
+          id,
+          visibilityScope,
+        })) !== null,
+    ),
+  );
+  return {
+    language: language ?? "",
+    total: texts.length,
+    missing: texts
+      .filter((_, index) => !kept[index])
+      .map((id) => id.slice(id.lastIndexOf(":") + 1)),
+  };
 }
