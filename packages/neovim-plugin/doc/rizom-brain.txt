@@ -8,6 +8,7 @@ CONTENTS                                                 *rizom-brain-contents*
   3. Statusline ...................................... |rizom-brain-statusline|
   4. Conflicts ....................................... |rizom-brain-conflicts|
   5. Telescope ....................................... |rizom-brain-telescope|
+  6. Ask ............................................. |rizom-brain-ask|
 
 ==============================================================================
 1. SETUP                                                    *rizom-brain-setup*
@@ -87,5 +88,22 @@ With telescope.nvim, after `require("telescope").load_extension("rizom_brain")`:
 
 The pickers are built on `require("rizom-brain").vaults()`,
 `.act(folder, action)` and `.related(callback)`.
+
+==============================================================================
+6. ASK                                                        *rizom-brain-ask*
+
+:Brain ask {question}   Ask the brain of the folder you are in, about the
+                        note you asked from. Without a question, it is asked
+                        for. The answer opens in a pane beside, as Markdown,
+                        with its sources and the changes the brain waits to
+                        make, numbered.
+:Brain approve [n]      Say yes to change n, or the first that waits.
+:Brain decline [n]      Say no to change n, or the first that waits.
+:Brain new              Start a new conversation.
+
+In the pane, <CR> on a source the folder holds opens it, and a asks the next
+question in the same conversation. While the brain answers, nothing new is
+taken: wait for its answer. It needs a brain with chat turned on, and
+a `brain` command recent enough to ask.
 
  vim:tw=78:ts=8:ft=help:norl:

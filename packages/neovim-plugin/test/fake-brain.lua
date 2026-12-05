@@ -110,6 +110,40 @@ for line in io.stdin:lines() do
       out:close()
     end
     send({ type = "conflicts", conflicts = conflicts, id = command.type == "conflicts" and command.id or nil })
+  elseif (command.type == "question" or command.type == "approval") and vim.fs.basename(folder) == "old" then
+    send({ type = "refused", line = line })
+  elseif command.type == "question" then
+    -- One answer to any question, with a source and a change it waits to make;
+    -- a question that says "slow" waits a moment first.
+    if command.question:find("slow", 1, true) then
+      vim.uv.sleep(1500)
+    end
+    send({
+      type = "reply",
+      id = command.id,
+      status = "ok",
+      turn = {
+        conversation = "ask-1",
+        text = "You steep it.\nThree minutes.",
+        sources = {
+          { title = "Tea", path = "tea.md", excerpt = "Steep it." },
+          { title = "On brewing", path = "post/brewing.md" },
+        },
+        confirmations = { { id = "a1", summary = "Create a link to Tea?" } },
+      },
+    })
+  elseif command.type == "approval" then
+    send({
+      type = "reply",
+      id = command.id,
+      status = "ok",
+      turn = {
+        conversation = command.conversation,
+        text = command.confirmed and "Done: linked." or "Left as it is.",
+        sources = {},
+        confirmations = {},
+      },
+    })
   elseif command.type == "related" and vim.fs.basename(folder) == "old" then
     -- A brain vault from before it could be asked refuses the line.
     send({ type = "refused", line = line })

@@ -58,9 +58,9 @@ local function new_vault(spec)
     -- The id of the ask for conflicts whose answer is shown to pick from.
     pick_id = nil,
     asked_conflicts = 0,
-    -- What waits for the brain's word on what it relates to a file, by id.
-    asked_related = {},
-    related_count = 0,
+    -- What waits for brain vault's answer to a request, by its id.
+    waiting = {},
+    request_count = 0,
     -- The conflict shown last, and the tab each is shown in, by its copy.
     shown = nil,
     conflict_tabs = {},
@@ -410,31 +410,45 @@ local handlers = {
     notify(why(event), vim.log.levels.WARN, vault)
   end,
   refused = function(vault, event)
-    -- An ask of what the brain relates, refused by a brain vault from before
-    -- it could be asked: answered with that, not told as a refusal.
+    -- A request refused by a brain vault from before it could take it:
+    -- answered with that, not told as a refusal.
     local ok, refused = pcall(vim.json.decode, event.line)
-    if ok and type(refused) == "table" and refused.type == "related" and vault.asked_related[refused.id] then
-      local answer = vault.asked_related[refused.id]
-      vault.asked_related[refused.id] = nil
+    local requests = { related = true, question = true, approval = true }
+    if ok and type(refused) == "table" and requests[refused.type] and vault.waiting[refused.id] then
+      local answer = vault.waiting[refused.id]
+      vault.waiting[refused.id] = nil
       answer({ status = "old-cli" })
       return
     end
     notify("brain vault refused: " .. event.line, vim.log.levels.ERROR, vault)
   end,
-  related = function(vault, event)
-    local answer = vault.asked_related[event.id]
-    vault.asked_related[event.id] = nil
-    if answer then
-      answer(event)
-    end
-  end,
 }
 
---- Whatever still waits for the brain's word on related entries hears that
---- the run ended.
-local function drop_related(vault)
-  local waiting = vault.asked_related
-  vault.asked_related = {}
+--- The answer to a request, by its id: what the brain relates, or its reply
+--- to a question or an approval.
+local function answered(vault, event)
+  local answer = vault.waiting[event.id]
+  vault.waiting[event.id] = nil
+  if answer then
+    answer(event)
+  end
+end
+handlers.related = answered
+handlers.reply = answered
+
+--- Send a request answered by its id; `on_answer` gets the answer, or
+--- { status = "stopped" } when the run ends first.
+local function request(vault, command, on_answer)
+  vault.request_count = vault.request_count + 1
+  local id = vault.request_count
+  vault.waiting[id] = on_answer
+  send(vault, vim.tbl_extend("force", command, { id = id }))
+end
+
+--- Whatever still waits for an answer hears that the run ended.
+local function drop_waiting(vault)
+  local waiting = vault.waiting
+  vault.waiting = {}
   for _, answer in pairs(waiting) do
     answer({ status = "stopped" })
   end
@@ -523,7 +537,7 @@ local function start(vault, options)
         return
       end
       vault.job = nil
-      drop_related(vault)
+      drop_waiting(vault)
       stop_timer(vault)
       if vault.state ~= "failed" then
         vault.state = "stopped"
@@ -568,7 +582,7 @@ local function finish_stop(vault, job, deadline)
   -- Done here, not only when its exit is heard: a start right after must start.
   if vault.job == job then
     vault.job = nil
-    drop_related(vault)
+    drop_waiting(vault)
     vault.this = nil
     stop_timer(vault)
     if vault.state ~= "failed" then
@@ -738,9 +752,7 @@ function M.related(callback)
     callback(nil, "Brain is not running here: :Brain start first.")
     return
   end
-  vault.related_count = vault.related_count + 1
-  local id = vault.related_count
-  vault.asked_related[id] = function(event)
+  request(vault, { type = "related", path = path, limit = RELATED_LIMIT }, function(event)
     if event.status ~= "ok" then
       callback(nil, related_why[event.status] or ("Your brain answered " .. tostring(event.status) .. "."))
       return
@@ -755,8 +767,96 @@ function M.related(callback)
       }
     end, event.entries or {})
     callback({ vault = { name = vault.name, folder = vault.folder }, entries = entries })
+  end)
+end
+
+-- Why the brain could not be asked, by what came back.
+local ask_why = {
+  ["old-brain"] = "Your brain is from before it could be asked.",
+  offline = "Your brain is away.",
+  unavailable = "Your brain could not be asked just now.",
+  ["signed-out"] = "Your brain did not take the app password: :Brain connect.",
+  stopped = "Brain stopped before it answered.",
+  ["old-cli"] = "Your brain command is too old to ask this: update it with bun add -g @rizom/brain.",
+}
+
+--- The folder named, or the one the current buffer is in.
+local function vault_named(folder)
+  if folder then
+    for _, vault in ipairs(vaults) do
+      if vault.folder == folder then
+        return vault
+      end
+    end
+    return nil
   end
-  send(vault, { type = "related", id = id, path = path, limit = RELATED_LIMIT })
+  return (vault_of(vim.api.nvim_buf_get_name(0)))
+end
+
+--- A request to the brain that answers with a turn of the conversation.
+local function ask_request(command, callback, folder)
+  local vault = vault_named(folder)
+  if not vault then
+    callback(nil, "Open a note in one of the folders first.")
+    return
+  end
+  if not vault.job then
+    callback(nil, "Brain is not running here: :Brain start first.")
+    return
+  end
+  request(vault, command, function(event)
+    if event.status == "refused" then
+      callback(nil, event.reason)
+      return
+    end
+    if event.status ~= "ok" or not event.turn then
+      callback(nil, ask_why[event.status] or ("Your brain answered " .. tostring(event.status) .. "."))
+      return
+    end
+    local turn = event.turn
+    turn.sources = vim.tbl_map(function(source)
+      local file = source.path and (vault.folder .. "/" .. source.path) or nil
+      source.file = (file and vim.uv.fs_stat(file)) and file or nil
+      return source
+    end, turn.sources or {})
+    turn.confirmations = turn.confirmations or {}
+    callback(turn)
+  end)
+end
+
+--- Ask the brain of a folder a question: { question, conversation?, path? }.
+--- The callback gets the turn { conversation, text, sources = { { title,
+--- path, url, excerpt, file } }, confirmations = { { id, summary, preview } } },
+--- `file` set when the folder holds the source; or nil and why not. The
+--- folder is the current buffer's unless named.
+function M.ask(input, callback, folder)
+  ask_request({
+    type = "question",
+    question = input.question,
+    conversation = input.conversation,
+    path = input.path,
+  }, callback, folder)
+end
+
+--- Say yes or no to a change the brain waits to make: { conversation,
+--- approval, confirmed }. Answered with a turn, as M.ask is.
+function M.approve(input, callback, folder)
+  ask_request({
+    type = "approval",
+    conversation = input.conversation,
+    approval = input.approval,
+    confirmed = input.confirmed,
+  }, callback, folder)
+end
+
+--- The folder a buffer's file is in, and its path there: { name, folder,
+--- path }, or nil.
+function M.place(buffer)
+  local vault, path = vault_of(vim.api.nvim_buf_get_name(buffer or 0))
+  if not vault then
+    return nil
+  end
+  return { name = vault.name, folder = vault.folder, path = path }
 end
 
 --- The conflict meant from the current window: its copy, the one shown, or

@@ -14,6 +14,7 @@ import {
   type FirstSyncPlan,
   type HttpFetch,
   type Notice,
+  type AskAnswer,
   type RelatedAnswer,
   type SyncReport,
 } from "@brains/vault-sync";
@@ -81,6 +82,8 @@ export interface VaultEvents {
   }): void;
   /** What the brain relates to a file, answering the editor's ask by its id. */
   related(answer: RelatedAnswer, id: number): void;
+  /** The brain's reply to a question or an approval, by the editor's id. */
+  reply(answer: AskAnswer, id: number): void;
 }
 
 /** A conflict as an editor shows it. */
@@ -106,6 +109,16 @@ export interface VaultCommands {
   settle(copy: string, keep: "brain" | "mine", seen?: string): void;
   /** Ask what the brain relates to a file; answered by `id`, without waiting on a sync. */
   related(path: string, id: number, limit?: number): void;
+  /** Ask the brain a question; replied by `id`, without waiting on a sync. */
+  question(
+    input: { question: string; conversation?: string; path?: string },
+    id: number,
+  ): void;
+  /** Say yes or no to a change the brain waits to make; replied by `id`. */
+  approval(
+    input: { conversation: string; approval: string; confirmed: boolean },
+    id: number,
+  ): void;
 }
 
 export interface VaultDeps {
@@ -432,6 +445,19 @@ export async function runVault(
         .related(path, limit)
         .catch((): RelatedAnswer => ({ status: "unavailable" }))
         .then((answer) => deps.io.events?.related(answer, id));
+    },
+    // Asked and answered at once too: a question is not a sync's to wait on.
+    question: (input, id): void => {
+      void engine
+        .ask(input)
+        .catch((): AskAnswer => ({ status: "unavailable" }))
+        .then((answer) => deps.io.events?.reply(answer, id));
+    },
+    approval: (input, id): void => {
+      void engine
+        .answerAsk(input)
+        .catch((): AskAnswer => ({ status: "unavailable" }))
+        .then((answer) => deps.io.events?.reply(answer, id));
     },
   });
   try {

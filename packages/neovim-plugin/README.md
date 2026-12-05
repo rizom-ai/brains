@@ -33,6 +33,10 @@ Opening a file in a folder starts that folder's `brain vault`. A folder syncs wi
 - In the statusline: `require("rizom-brain").status()`, for the folder of the file in the window: "Brain: starting", "Brain: syncing", "Brain: in step", "Brain: away", "Brain: a sync failed, retrying", "Brain: stopped", or "Brain: stopped, see :messages" when it ended with something to say. With one folder it shows in every window; with several it names the folder, as in "Brain team: in step", and is empty outside them.
 - Files with unsaved changes are left alone until saved: a change from the brain to such a file waits.
 
+## Ask your brain
+
+`:Brain ask <question>`, or `:Brain ask` to be asked for one, asks the brain of the folder you are in. The question is about the note it is asked from, as Obsidian's Ask panel is by default. The answer opens in a pane to the right, as Markdown, with its sources: Enter on a source the folder holds opens it, and `a` in the pane asks the next question in the same conversation. A change the brain waits to make, such as saving a link, is listed with a number; `:Brain approve` or `:Brain decline` answers the first that waits, `:Brain approve 2` the one numbered 2. `:Brain new` starts a new conversation. While your brain is answering, a new question, a decision or a new conversation waits for it, so an answer always lands in its own conversation. It needs a brain recent enough to be asked, with chat turned on, and a `brain` command recent enough to ask: an older one says so in the pane.
+
 ## With Telescope
 
 With telescope.nvim, `require("telescope").load_extension("rizom_brain")` adds four pickers:
