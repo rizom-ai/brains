@@ -12,7 +12,7 @@ TrustFlow's catalogue is asset-generic; their prototype demonstrates it with
 events only. This plan integrates the general layer and treats `event` as the
 first asset type through it (decisions 0 and 7).
 
-Related: [identity-and-trust.md](./identity-and-trust.md) (domain-as-brain-identity,
+Related: [identity-and-trust.md](../architecture/identity-and-trust.md) (domain-as-brain-identity,
 peer-trust grants), [atproto-integration.md](./atproto-integration.md) (record
 publication and discovery), [unified-inbox README](../../plugins/unified-inbox/README.md) (the
 `InboxSource` contract this consumes).

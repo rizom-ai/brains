@@ -2,7 +2,7 @@
 
 The phone pass (#1117–#1128) made Studio and the dashboard consistent. A full UX check of current main then looked past consistency: does each screen tell people where they are, what an action will do, and what happened. It covered all 819 captures (every screen, at 390, 768, 1024 and 1440, in both climates), axe on every Studio capture and, run by hand, on the dashboard.
 
-This plan fixes what it found, in nine phases, one PR each, each taken through to smoke. Phases marked **mockup** start with a mockup in `docs/plans/studio-ux-pass-mockups.html` that is agreed before code. Product decisions are listed per phase; each is settled before its phase starts.
+This plan fixes what it found, and what the Studio overhaul left, in eleven phases, one PR each, each taken through to smoke. Phases marked **mockup** start with a mockup in `docs/plans/studio-ux-pass-mockups.html` that is agreed before code. Product decisions are listed per phase; each is settled before its phase starts.
 
 ## Phase 1: actions say what they do
 
@@ -172,9 +172,22 @@ No mockup. One vocabulary, applied everywhere.
 - Compact's on state looks like a focus ring.
 - Entry Details nests the cover image's own Title, Alt text and "Save image details" among the entry's fields.
 
-## Phase 10: what's left
+## Phase 10: the Publish board schedules, and types declare their lifecycle (mockup)
 
-After phase 9, a new capture of every screen and a check against this plan. Whatever is left is fixed here, and then this plan is removed.
+Left from the Studio overhaul, which arranged Studio in five sections and made publishing an action.
+
+- The pipeline schedules per type (cron), and nothing sets a per-entry time yet. The Publish board gains a Scheduled state and a calendar view of scheduled and published items.
+- An entity type declares its states and the transitions its owning plugin runs, and the host draws the path of lights and the primary transition button from it. content-pipeline declares it for posts, social posts and newsletters, and action-board for action items. Until then the board uses content-pipeline's declared publication actions directly. Types without a lifecycle show no path. The declaration extends the host-rendered vocabulary and accepts no browser code.
+
+## Phase 11: the palette does more
+
+- Actions that need input or a confirmation join ⌘K: Publish this and Invite someone still live only on their pages.
+- Actions about the open entry come from what its type can do (publish, refine), beyond Ask.
+- Before anything is typed, a Recent group comes first; the palette now shows Actions, Pages and Entries.
+
+## Phase 12: what's left
+
+After phase 11, a new capture of every screen and a check against this plan. Whatever is left is fixed here. Then the manual checks the axe audit cannot make: screen-reader announcements and focus order and restoration for the editor, Home and the docked Chat panel, obscured content, dialog background isolation and the contrast cases axe marks incomplete. Then this plan is removed.
 
 ## Deliberate, not findings
 

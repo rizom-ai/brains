@@ -244,7 +244,7 @@ contacts take part. See
   canary, discovery must be corrected to known-peer monitoring so an unknown valid
   card cannot create an approved or implicitly trusted relationship. Configurable
   allow/deny filters and later ingestion/feed work follow only after that gate.
-- **Trust calibration in real use** — [Identity and trust](./plans/identity-and-trust.md).
+- **Trust calibration in real use** — [Identity and trust](./architecture/identity-and-trust.md).
   Signed transport and runtime identity are shipped; sustained collective use must
   now show whether peer grants, attribution, and review surfaces communicate the
   right trust boundaries.

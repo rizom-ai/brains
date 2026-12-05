@@ -13,7 +13,7 @@ Open: the known-peer correction, Candidate Inbox and optional ambient intake; ou
 - **Ownership boundary**: the ATProto plugin owns identity, PDS auth, transport, blobs, generic publishing, and the brain card publisher. Entity packages own projection definitions and mappers, importing canonical lexicons and Zod schemas from `@brains/atproto-contracts` — no duplicated lexicon JSON. Protocol authority for `ai.rizom.brain.*` is the `_lexicon` DNS delegation plus `com.atproto.lexicon.schema` records in the org repo (shipped 2026-07-21); the registry plugin's HTTP lexicon routes on `rizom.ai` are a human-facing mirror, not the resolution path third-party tools consult.
 - **Projection selection rule**: durable, user-meaningful public entities get quiet semantic projections. Public visibility is required but not sufficient — an entity package must register an explicit safe projection. Ephemeral/support/directory entities (`skill`, `agent`) are not projected.
 - **Validation stance**: records are validated locally against canonical contracts before PDS writes; PDS writes use `validate: false` because public PDS instances do not know Rizom lexicons.
-- **Identity model**: `repoDid` (PDS account that signs records) ≠ `brain.did` (`did:web:<site-host>`) ≠ `anchor.did` (owner, groups brains across domains) ≠ `accountDid` (member's personal atproto account, served at `/.well-known/atproto-did` for handle verification). See [Identity & trust architecture](./identity-and-trust.md).
+- **Identity model**: `repoDid` (PDS account that signs records) ≠ `brain.did` (`did:web:<site-host>`) ≠ `anchor.did` (owner, groups brains across domains) ≠ `accountDid` (member's personal atproto account, served at `/.well-known/atproto-did` for handle verification). See [Identity & trust architecture](../architecture/identity-and-trust.md).
 - **Feed posts are out of scope for semantic publishing**: `app.bsky.feed.post` distribution belongs to a later `social-post` workflow/provider, never a side effect of entity records.
 
 ## Open work
@@ -42,6 +42,7 @@ The corrected first use of Jetstream is a change feed for **already-known repo D
 
 - A matching event for a known agent may trigger authoritative card refresh.
 - A matching delete for a known agent may update card availability.
+- A record event in an approved repo may trigger an early recheck of the `reference` entries pointing at it and an early refresh of the shared copies taken from it; the daily checks stay as reconciliation, and the stream never creates an entity.
 - An unknown repo DID is checkpointed and discarded before candidate-controlled DNS, PLC, DID-document, or PDS access.
 - An unknown event creates no `agent`, emits no new-agent notification, and enters no review queue.
 

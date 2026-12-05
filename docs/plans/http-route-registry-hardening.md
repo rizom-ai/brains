@@ -307,5 +307,4 @@ Gate:
 
 - [Public authoring API contract for `v0.2.0`](./public-authoring-api-0.2.md) — the stable external ledger this plan must not widen accidentally
 - [`shell/auth-service` implementation guide](../../shell/auth-service/README.md) — the shipped multi-user and permission model
-- [Operator runtime database](./operator-runtime-db.md)
 - [Installable operator-console PWA](./operator-console-pwa.md)

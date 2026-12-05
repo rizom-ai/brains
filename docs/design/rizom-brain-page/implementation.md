@@ -31,16 +31,6 @@ The original standalone mockup in this directory remains design evidence, not th
 
 Detailed checkpoint evidence remains in Git history and the retained files under [`evidence/`](./evidence/). The active backlog is intentionally not duplicated here.
 
-## Remaining rollout work
+## Guest chat
 
-The latest site package deployment did not rebuild generated preview output. An authenticated app-managed preview rebuild must still prove the deployed map markup/style and final Brain-page presentation. The available MCP credential was rejected and was not bypassed.
-
-After preview acceptance, [the Public Ask plan](../../plans/public-ask.md) still requires:
-
-- fresh approval for any paid provider call;
-- independently observed real question, follow-up, source, refresh/history, and owned deletion behavior;
-- production provider/abuse/retention/disclosure policy;
-- explicit production-page publication approval; and
-- separate explicit guest-enablement approval.
-
-Guest access remains off until those gates close. A deployed package or successful synthetic test is not production activation.
+The Brain page is live on `rizom.ai`. Its Ask box appears once the owner switches guest chat on in Studio with a monthly budget; until then it is off. How the switch, budget and limits work is in the [web-chat README](../../../interfaces/web-chat/README.md).
