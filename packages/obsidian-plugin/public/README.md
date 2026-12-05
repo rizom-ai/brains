@@ -17,7 +17,7 @@ You need a Rizom brain at version 0.2.0-alpha.769 or later with its drive turned
 - "Ask your brain" (a command and a button in the ribbon) opens a side panel where you ask a question and your brain answers from what it holds, with its sources; a source in the vault opens on a click. A question can be about the open note. Your brain can also make changes for you, such as saving a link you send it; each one waits in the panel for your Approve or Decline. It needs a brain recent enough to be asked, with chat turned on.
 - "Publish this entry" on a post, deck or project asks your brain to publish it now, after one confirmation. It is for an admin of the brain, as publishing in chat is. What you changed in the file is sent first, and nothing is published when that fails or the file is in conflict. Your brain decides whether the entry is ready; its reason is shown when it says no. It needs a brain recent enough to be asked.
 - A note deleted here is deleted in your brain. Files that went missing some other way, and more than five deletes at once, wait for your yes.
-- The first sync shows what it will download, upload and replace, and starts only when you say so.
+- The first sync shows what it will download, upload and replace, and starts only when you say so. In a vault that already holds notes of its own, it warns that they go to your brain and suggests a new, empty vault for it.
 - Your brain's templates, field definitions and table views are written to `_obsidian/`.
 
 ## Set it up

@@ -22,7 +22,7 @@ Files that stay in the vault only are listed, with the reason, from the status b
 - Renaming a note renames it in the brain. A rename the brain refuses is undone, with a notice.
 - When a note changed in both places, the brain's version goes into the vault; the other is copied to `Conflicts/` and kept in the brain's Inbox.
 - A file deleted in Obsidian is deleted in the brain. Files that went missing without Obsidian seeing it (an emptied folder, a restored backup), and more than five deletions at once, are deleted only after you say so.
-- The first sync of a vault shows what it will download, upload and replace, and starts only on a yes.
+- The first sync of a vault shows what it will download, upload and replace, and starts only on a yes. In a vault that already holds notes of its own, it warns that they go to the brain and suggests a new, empty vault.
 - An image a note embeds from `image/` becomes the brain's image reference (`entity://image/<id>`), and back.
 - The brain describes its types (`.brain/vault-shapes.json` on the drive), and the plugin writes `_obsidian/` from it: a template and a fileClass per type, kept as the brain writes them, and a base per type plus `Settings.base` and `Pipeline.base`, yours once you change them: one you never changed follows the brain, so it gains new types. Files of a type the brain no longer has are removed, except a base you changed. If these files cannot be written, notes still sync and the reason is listed. Obsidian's Templates is pointed at `_obsidian/templates` unless you chose a folder. Dropdowns from the fileClasses need the Metadata Menu plugin, with its class files path set to `_obsidian/fileClasses`.
 

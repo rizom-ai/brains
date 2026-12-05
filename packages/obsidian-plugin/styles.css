@@ -165,3 +165,8 @@
   gap: var(--size-4-2);
   margin-top: var(--size-4-1);
 }
+
+.rizom-brain-warning {
+  border-left: 3px solid var(--text-warning);
+  padding-left: var(--size-4-2);
+}
