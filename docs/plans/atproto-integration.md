@@ -42,6 +42,7 @@ The corrected first use of Jetstream is a change feed for **already-known repo D
 
 - A matching event for a known agent may trigger authoritative card refresh.
 - A matching delete for a known agent may update card availability.
+- A record event in an approved repo may trigger an early recheck of the `reference` entries pointing at it and an early refresh of the shared copies taken from it; the daily checks stay as reconciliation, and the stream never creates an entity.
 - An unknown repo DID is checkpointed and discarded before candidate-controlled DNS, PLC, DID-document, or PDS access.
 - An unknown event creates no `agent`, emits no new-agent notification, and enters no review queue.
 

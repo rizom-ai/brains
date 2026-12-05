@@ -131,7 +131,6 @@ Plans:
 - [npm-package-boundaries.md](./plans/npm-package-boundaries.md) — narrow official package dependencies and prove an official package through public-only imports.
 - [atproto-integration.md](./plans/atproto-integration.md) — finish the safe known-peer discovery tail before any Jetstream canary; later ingestion/feed work remains demand-gated.
 - [trustflow-federation-integration.md](./plans/trustflow-federation-integration.md) — proposed asset-catalogue federation, gated on a real external catalogue endpoint.
-- [cross-brain-entity-sharing.md](./plans/cross-brain-entity-sharing.md) — public content as pointers over ATProto, never copies, used for members' writing on `rizom.ai/writing`, and shared content as signed read-only copies over A2A; both are built, the early change signal waits on the Jetstream known-peer fix.
 - [bd-priority-engine.md](./plans/bd-priority-engine.md) — opportunity capture, ranking, focus, and state suggestions; dormant on its branch since August, and its shared-Inbox blocker has shipped.
 - [lead-management.md](./plans/lead-management.md) — inbound qualification over the shared opportunity lifecycle, gated on the opportunity package.
 
