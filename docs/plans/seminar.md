@@ -2,7 +2,7 @@
 
 ## Status
 
-In progress. The seminar plugin is on main (#1060): on a local test app with the three book brains as approved peers, a seminar of ten turns is held in about 40 seconds, redone from its closing in 8, and published. Live questions reach every approved peer (#1062). The site is on main (#1068) and on npm as `@rizom/site-seminar@0.2.0-alpha.1`. The chair reads the brain's notes on the question (#1074), the plugin carries the rules for live questions (#1080), and a peer's shown name lives in the directory (#1081). The home page opens on the newest seminar (#1145). `suspicion.rizom.ai` is live on `0.2.0-alpha.802` with its character, its claim and seven notes, each note on its own page (#1088). The three peers are connected, approved and shown as Marx, Nietzsche and Freud, and the first four seminars are held and published (28 November: ten turns each, every source link resolving), each on its page at `suspicion.rizom.ai/seminars/<id>`. The three book brains it reads with are live on `0.2.0-alpha.791` (see [books.md](./books.md)): `friedrich.rizom.ai` (26 books, 3,705 sections), `karl.rizom.ai` (117 books, 5,576 sections) and `sigmund.rizom.ai` (207 books, 3,249 sections), each answering as its author, in the first person, citing book and siglum or page. Left of Phase 8: each quote checked against the section it links to, the four questions in Studio chat, and the calls from `yeehaa.io`.
+In progress. The seminar plugin is on main (#1060): on a local test app with the three book brains as approved peers, a seminar of ten turns is held in about 40 seconds, redone from its closing in 8, and published. Live questions reach every approved peer (#1062). The site is on main (#1068) and on npm as `@rizom/site-seminar@0.2.0-alpha.1`. The chair reads the brain's notes on the question (#1074), the plugin carries the rules for live questions (#1080), and a peer's shown name lives in the directory (#1081). The home page opens on the newest seminar (#1145). `suspicion.rizom.ai` is live on `0.2.0-alpha.802` with its character, its claim and seven notes, each note on its own page (#1088). The three peers are connected, approved and shown as Marx, Nietzsche and Freud, and the first four seminars are held and published (28 November: ten turns each, every source link resolving), each on its page at `suspicion.rizom.ai/seminars/<id>`. The three book brains it reads with are live on `0.2.0-alpha.791` (see [books.md](./books.md)): `friedrich.rizom.ai` (26 books, 3,705 sections), `karl.rizom.ai` (117 books, 5,576 sections) and `sigmund.rizom.ai` (207 books, 3,249 sections), each answering as its author, in the first person, citing book and siglum or page. Phase 8 ran on 5 December and the seminars do not pass it yet: of 109 quotations on the four pages, 87 are in the section they link to and 22 are not (14 of them in `where-does-morality-come-from`), though all 46 section links resolve. From `yeehaa.io`, where `suspicion` has been an approved contact since 30 November, `agent_call` answers in about 15 seconds with each author under his name, and `network_ask` gets `suspicion`'s answer inside the 30-second budget. Left: the fixes below, the four seminars corrected or held again, and the four questions in Studio chat.
 
 ## Goal
 
@@ -119,9 +119,16 @@ Phases 1–7 are built: the seminar plugin with its turn contract (#1060, #1063)
 
 ### Phase 8 — verify
 
-- every quote on a seminar page links to a section that holds it
-- the same four questions in Studio chat: each answer reaches all three, gives each author under his name, and every cited section is among the sources his brain returned
-- from `yeehaa.io`: `agent_call` to `suspicion.rizom.ai`, then `agent_connect` and `network_ask`, timing each
+The quote check found four kinds of failure, each a fix in the seminar plugin or the book brains' instructions before the seminars are corrected:
+
+- A citation written as plain text ("GM II §8", "Kritik, p. IV") has no link, and the turn lists sections it never cites. A cited section must be linked and among the sources the author's brain returned; most of the morality seminar's Nietzsche and the Marx and Nietzsche openings fail here.
+- A siglum resolved to the wrong section or work: Morgenröthe §102 linked as JGB slug 34, "Kritik" read as _Die heilige Familie_, "The British Rule in India" for "The Future Results of British Rule in India", Freud's GW XII, 8 for 11.
+- A German quotation that is not verbatim ("Im Auftrag des Es beherrscht das Ich…", "das ganze Leiden wird unter die Perspektive der Schuld gestellt"), or one given in German against Marx's English original (_The Civil War in France_).
+- A process note leaked onto `what-is-religion` ("The search result identifies this section…").
+
+A live `agent_call` showed the same slip: `suspicion` gave Freud's "inkonstante Qualität" to _Die Traumdeutung_ where Freud's brain had quoted _Some Elementary Lessons_ (GW XVII, 145).
+
+Still to run: the four questions in Studio chat, where each answer reaches all three, gives each author under his name, and cites only sections his brain returned.
 
 ## Risks
 
