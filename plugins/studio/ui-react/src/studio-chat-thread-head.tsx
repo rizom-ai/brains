@@ -6,7 +6,7 @@ import {
   DialogTitle,
 } from "@brains/app-ui-react";
 import type { ChatCard } from "@brains/contracts/chat";
-import { useRef, useState, type ReactElement } from "react";
+import { useId, useRef, useState, type ReactElement } from "react";
 import { usePublishPhoneBar } from "./phone-bar";
 import type { StudioChatStreamState } from "./chat-workspace-model";
 import { ConversationContext } from "./studio-chat-context-panel";
@@ -49,6 +49,11 @@ export function StudioChatThreadHead(props: {
     renameCurrent,
   } = props.sessions;
   const detailsTrigger = useRef<HTMLSpanElement>(null);
+  // Why Archive and Delete wait, on screen rather than in a tooltip.
+  const blockedId = useId();
+  const blockedReason = props.draftPending
+    ? "Send or clear the draft before archiving or deleting."
+    : undefined;
   const entry = currentSession ? conversationEntry(currentSession) : null;
   const about =
     entry?.title ?? currentSession?.contextHandoff?.titleSeed ?? undefined;
@@ -191,11 +196,7 @@ export function StudioChatThreadHead(props: {
                   type="button"
                   onClick={props.onArchive}
                   disabled={props.archiveBlocked}
-                  title={
-                    props.draftPending
-                      ? "Send or clear the draft before archiving"
-                      : undefined
-                  }
+                  aria-describedby={blockedReason ? blockedId : undefined}
                 >
                   {props.archiving ? "Archiving…" : "Archive"}
                 </Button>
@@ -229,7 +230,7 @@ export function StudioChatThreadHead(props: {
                     </Button>
                     <Button
                       type="button"
-                      variant="ghost"
+                      variant="danger"
                       aria-label="Permanently delete conversation"
                       disabled={props.archiveBlocked}
                       onClick={() => void props.deletion.confirmDelete()}
@@ -242,19 +243,16 @@ export function StudioChatThreadHead(props: {
                 ) : (
                   <Button
                     type="button"
-                    variant="ghost"
+                    variant="danger"
                     aria-label="Delete conversation"
                     disabled={props.archiveBlocked}
-                    title={
-                      props.draftPending
-                        ? "Send or clear the draft before deleting"
-                        : undefined
-                    }
+                    aria-describedby={blockedReason ? blockedId : undefined}
                     onClick={props.deletion.requestDelete}
                   >
                     Delete conversation
                   </Button>
                 ))}
+              {blockedReason && <p id={blockedId}>{blockedReason}</p>}
             </div>
             <details>
               <summary>Sources and attachments</summary>

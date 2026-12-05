@@ -1166,11 +1166,19 @@ describe("native Studio Chat workspace", () => {
     store.update(key, { text: "Keep my draft" });
     await mountChat(store);
     await openDetails();
-    expect(
-      document.querySelector<HTMLButtonElement>(
-        '[aria-label="Delete conversation"]',
-      )?.disabled,
-    ).toBe(true);
+    const blocked = document.querySelector<HTMLButtonElement>(
+      '[aria-label="Delete conversation"]',
+    );
+    expect(blocked?.disabled).toBe(true);
+    // Why it is blocked is on screen, not only in a tooltip, and names it.
+    const reason = document.getElementById(
+      blocked?.getAttribute("aria-describedby") ?? "",
+    );
+    expect(reason?.textContent).toBe(
+      "Send or clear the draft before archiving or deleting.",
+    );
+    // Deleting reads as destructive.
+    expect(blocked?.getAttribute("data-variant")).toBe("danger");
     await act(async () => store.update(key, { text: "" }));
     click(
       document.querySelector('[aria-label="Delete conversation"]'),
@@ -1178,8 +1186,10 @@ describe("native Studio Chat workspace", () => {
     );
     await settle();
     expect(
-      document.querySelector('[aria-label="Permanently delete conversation"]'),
-    ).not.toBeNull();
+      document
+        .querySelector('[aria-label="Permanently delete conversation"]')
+        ?.getAttribute("data-variant"),
+    ).toBe("danger");
     await mountChat(store, "conversation-2");
     await openDetails();
     expect(
