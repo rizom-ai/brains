@@ -15,6 +15,9 @@ import {
 } from "./resend-client";
 import { readSubject } from "../publish-handler";
 
+/** Resend's placeholder for a reader's unsubscribe link in a broadcast. */
+const RESEND_UNSUBSCRIBE_URL = "{{{RESEND_UNSUBSCRIBE_URL}}}";
+
 /** Newsletter provider adapter backed by Resend Broadcasts and Segments. */
 export class ResendNewsletterProvider implements NewsletterDeliveryProvider {
   readonly name = "resend";
@@ -37,6 +40,8 @@ export class ResendNewsletterProvider implements NewsletterDeliveryProvider {
     const rendered = renderNewsletterEmail({
       subject,
       content,
+      // Resend fills it with each reader's own link, and handles the opt-out.
+      unsubscribeUrl: RESEND_UNSUBSCRIBE_URL,
       ...(previewText ? { previewText } : {}),
     });
     const broadcast = await this.client.createBroadcast({
