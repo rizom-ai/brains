@@ -714,7 +714,7 @@ local RELATED_LIMIT = 20
 
 -- Why the brain relates nothing, by what it answered.
 local related_why = {
-  ["not-in-brain"] = "This note is not in your brain yet: save it, and it goes up.",
+  ["not-in-brain"] = "Your brain does not hold this note yet: ask again once it has gone up.",
   ["old-brain"] = "Your brain is from before it could tell what relates to a note.",
   ["no-index"] = "Your brain keeps no index of meaning, so it has nothing to tell by.",
   offline = "Your brain is away.",

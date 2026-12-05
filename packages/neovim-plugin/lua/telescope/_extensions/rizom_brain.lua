@@ -11,6 +11,7 @@ local finders = require("telescope.finders")
 local conf = require("telescope.config").values
 local actions = require("telescope.actions")
 local action_state = require("telescope.actions.state")
+local previewers = require("telescope.previewers")
 local builtin = require("telescope.builtin")
 local brain = require("rizom-brain")
 
@@ -152,7 +153,23 @@ local function related(opts)
           end,
         }),
         sorter = conf.generic_sorter(opts),
-        previewer = conf.file_previewer(opts),
+        -- The file when the folder holds it; otherwise where the entry is,
+        -- since there is no file to show.
+        previewer = previewers.new_buffer_previewer({
+          title = "Note",
+          define_preview = function(self, entry)
+            local related_entry = entry.value
+            if related_entry.file then
+              conf.buffer_previewer_maker(related_entry.file, self.state.bufnr, { bufname = self.state.bufname })
+              return
+            end
+            vim.api.nvim_buf_set_lines(self.state.bufnr, 0, -1, false, {
+              related_entry.title,
+              "",
+              "A " .. related_entry.entityType .. " in your brain, not in this folder.",
+            })
+          end,
+        }),
         attach_mappings = function(prompt_bufnr)
           actions.select_default:replace(function()
             local picked = action_state.get_selected_entry()

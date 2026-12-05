@@ -600,7 +600,7 @@ test("says why the brain cannot relate anything here", function()
     assert(answer.result == nil, vim.inspect(answer.result))
     return answer.why
   end
-  assert(why_for(tea_home .. "/new.md"):find("not in your brain yet", 1, true))
+  assert(why_for(tea_home .. "/new.md"):find("does not hold this note yet", 1, true))
   assert(why_for(vim.fn.tempname() .. ".md"):find("Open a note in one of the folders", 1, true))
   -- Stopped with its note open: opening one would start it again.
   vim.cmd("edit " .. tea_work .. "/b.md")
@@ -635,7 +635,7 @@ test("says the brain command is too old when it refuses to be asked", function()
 end)
 
 --- Telescope as far as the extension uses it: what it was handed is kept.
-local shown_picker, found_files, grepped
+local shown_picker, found_files, grepped, previewed_file
 local function stand_in_telescope()
   local modules = {
     telescope = {
@@ -662,10 +662,15 @@ local function stand_in_telescope()
         generic_sorter = function()
           return "sorter"
         end,
-        file_previewer = function()
-          return "previewer"
+        buffer_previewer_maker = function(path, bufnr)
+          previewed_file = { path = path, bufnr = bufnr }
         end,
       },
+    },
+    ["telescope.previewers"] = {
+      new_buffer_previewer = function(spec)
+        return spec
+      end,
     },
     ["telescope.actions"] = {
       close = function() end,
@@ -727,6 +732,14 @@ test("offers Telescope pickers of brains, notes and what a note relates to", fun
   end, shown_picker.finder.results)
   assert(related[1].display:find("Coffee", 1, true) and related[1].path == tea_home .. "/coffee.md", vim.inspect(related[1]))
   assert(related[2].display:find("On brewing", 1, true) and related[2].path == nil, vim.inspect(related[2]))
+
+  -- The preview: the file when the folder holds it, a line saying where it is when not.
+  local preview = vim.api.nvim_create_buf(false, true)
+  shown_picker.previewer.define_preview({ state = { bufnr = preview } }, related[1])
+  assert(previewed_file and previewed_file.path == tea_home .. "/coffee.md", vim.inspect(previewed_file))
+  shown_picker.previewer.define_preview({ state = { bufnr = preview } }, related[2])
+  local lines = table.concat(vim.api.nvim_buf_get_lines(preview, 0, -1, false), "\n")
+  assert(lines:find("not in this folder", 1, true), lines)
   brain.setup({})
 end)
 
