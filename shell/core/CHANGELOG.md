@@ -1,5 +1,24 @@
 # @brains/core
 
+## 0.2.0-alpha.865
+
+### Patch Changes
+
+- [#1217](https://github.com/rizom-ai/brains/pull/1217) [`0a55afd`](https://github.com/rizom-ai/brains/commit/0a55afd3c06fdfb8ef665d88d67ce1f24e024230) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `system_convert-links` sees every entry its admin caller may see. It listed entries without a scope, which the entity service reads as public only, so on a team brain it found none of the links that sit in team-only notes and reported nothing to convert.
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.865
+  - @brains/contracts@0.2.0-alpha.865
+  - @brains/image@0.2.0-alpha.865
+  - @brains/operation-context@0.2.0-alpha.865
+  - @brains/site-composition@0.2.0-alpha.865
+  - @brains/utils@0.2.0-alpha.865
+  - @brains/http-host@0.2.0-alpha.865
+  - @brains/plugins@0.2.0-alpha.865
+  - @brains/recurring-checks@0.2.0-alpha.865
+  - @brains/runtime-state@0.2.0-alpha.865
+  - @brains/scheduler@0.2.0-alpha.865
+  - @brains/templates@0.2.0-alpha.865
+
 ## 0.2.0-alpha.864
 
 ### Patch Changes

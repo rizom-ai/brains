@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.865
+
+### Patch Changes
+
+- [#1217](https://github.com/rizom-ai/brains/pull/1217) [`0a55afd`](https://github.com/rizom-ai/brains/commit/0a55afd3c06fdfb8ef665d88d67ce1f24e024230) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `system_convert-links` sees every entry its admin caller may see. It listed entries without a scope, which the entity service reads as public only, so on a team brain it found none of the links that sit in team-only notes and reported nothing to convert.
+
+- [#1216](https://github.com/rizom-ai/brains/pull/1216) [`e26df4d`](https://github.com/rizom-ai/brains/commit/e26df4db77dbcbe3e1e35f2a7cf70f770da45897) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A site can keep its layout's own words, such as its menu's and footer's, in the brain: `layoutCopy` names the section template they are written in and their starting words per language. They are written once on start, like a page's section, edited in Studio as that section's fields, and handed to the layout as `copy` in the page's language.
+
 ## 0.2.0-alpha.864
 
 ### Patch Changes
