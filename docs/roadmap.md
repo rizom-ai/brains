@@ -91,7 +91,6 @@ Plans:
 
 - [identity-and-trust.md](./plans/identity-and-trust.md) — the shared subject, channel, provenance, and trust model.
 - [operator-runtime-db.md](./plans/operator-runtime-db.md) — the runtime mount and backups are in place; a shared operator store waits for a second consumer.
-- [onboarding-ai-tools.md](./plans/onboarding-ai-tools.md) — an Account → AI tools tab with the MCP address and per-client steps, and shorter onboarding emails; shipped; Claude and Claude Code are verified, ChatGPT, Cursor, VS Code and an `mcp-remote` bridge remain.
 
 ### 4. Hosting and operations
 
