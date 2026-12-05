@@ -16,6 +16,9 @@ local function keep(line)
   file:close()
 end
 
+-- Where it was started, for the tests to read.
+keep(vim.json.encode({ type = "started", cwd = vim.uv.cwd() }))
+
 -- Asked to connect: says where to confirm, as brain vault does, and then
 -- nothing more while it waits, as brain vault waits for the browser.
 if vim.tbl_contains(arg, "--connect") then

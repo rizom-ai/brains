@@ -953,6 +953,30 @@ test("says why the brain cannot be asked", function()
   brain.setup({})
 end)
 
+test("runs brain vault from the folder, not from where Neovim was started", function()
+  -- Started elsewhere, as inside a project with its own @rizom/brain: the
+  -- brain command there would be that project's, not the one installed.
+  local elsewhere = vim.fn.tempname()
+  vim.fn.mkdir(elsewhere, "p")
+  local synced = made_folder("synced")
+  vim.cmd("cd " .. elsewhere)
+  restart(synced)
+  vim.cmd("edit " .. synced .. "/a.md")
+  wait_for("started", function()
+    for _, line in ipairs(received(synced)) do
+      if line.type == "started" then
+        return true
+      end
+    end
+    return false
+  end)
+  local started = vim.tbl_filter(function(line)
+    return line.type == "started"
+  end, received(synced))[1]
+  assert(vim.uv.fs_realpath(started.cwd) == vim.uv.fs_realpath(synced), vim.inspect(started))
+  brain.setup({})
+end)
+
 vim.fn.delete(folder, "rf")
 if failures > 0 then
   print(failures .. " failed")
