@@ -33,6 +33,17 @@ Opening a file in a folder starts that folder's `brain vault`. A folder syncs wi
 - In the statusline: `require("rizom-brain").status()`, for the folder of the file in the window: "Brain: starting", "Brain: syncing", "Brain: in step", "Brain: away", "Brain: a sync failed, retrying", "Brain: stopped", or "Brain: stopped, see :messages" when it ended with something to say. With one folder it shows in every window; with several it names the folder, as in "Brain team: in step", and is empty outside them.
 - Files with unsaved changes are left alone until saved: a change from the brain to such a file waits.
 
+## With Telescope
+
+With telescope.nvim, `require("telescope").load_extension("rizom_brain")` adds four pickers:
+
+- `:Telescope rizom_brain brains` lists every brain with its address and where its run is. Enter picks a note in its folder; `<C-g>` starts it, `<C-x>` stops it, `<C-y>` syncs it, `<C-o>` connects it, and `<C-e>` picks one of its conflicts.
+- `:Telescope rizom_brain notes` picks a note by name across every folder, each shown with its folder's name.
+- `:Telescope rizom_brain grep` searches what the notes of every folder say.
+- `:Telescope rizom_brain related` lists the entries your brain holds nearest to the open note, linked or not, with a preview; Enter opens one the folder holds. It needs a brain that indexes by meaning, and a `brain` command recent enough to ask: an older one says so.
+
+The pickers are built on `require("rizom-brain").vaults()`, `.act(folder, action)` and `.related(callback)`, which other pickers can use too. With telescope-ui-select, the plugin's own questions (which conflict, which folder, the first sync) open in Telescope as well.
+
 ## Options
 
 | Option      | Default       | What it is                                            |

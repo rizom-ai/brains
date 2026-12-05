@@ -253,6 +253,7 @@ describe("brain vault <folder> --once", () => {
             state: () => undefined,
             conflicts: () => undefined,
             settled: () => undefined,
+            related: () => undefined,
           },
         },
         env: {},

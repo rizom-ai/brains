@@ -110,6 +110,24 @@ for line in io.stdin:lines() do
       out:close()
     end
     send({ type = "conflicts", conflicts = conflicts, id = command.type == "conflicts" and command.id or nil })
+  elseif command.type == "related" and vim.fs.basename(folder) == "old" then
+    -- A brain vault from before it could be asked refuses the line.
+    send({ type = "refused", line = line })
+  elseif command.type == "related" then
+    -- What the brain relates to tea.md; any other file is the folder's only.
+    if command.path == "tea.md" then
+      send({
+        type = "related",
+        id = command.id,
+        status = "ok",
+        entries = {
+          { path = "coffee.md", title = "Coffee", entityType = "note", distance = 0.2, inVault = true },
+          { path = "post/brewing.md", title = "On brewing", entityType = "post", distance = 0.4, inVault = false },
+        },
+      })
+    else
+      send({ type = "related", id = command.id, status = "not-in-brain" })
+    end
   elseif command.type == "stop" and not stubborn then
     break
   end

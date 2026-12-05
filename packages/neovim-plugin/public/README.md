@@ -40,6 +40,7 @@ Then, in a file of each folder, run `:Brain connect`. Your brain opens in the br
 - A note deleted in the folder is deleted in your brain. Files that went missing while nothing ran, and more than five at once, wait for your yes.
 - When a note changed in both places, your brain's version goes into the file and yours into `Conflicts/`. `:Brain conflicts` shows them side by side in a tab, yours on the left; `:Brain keep mine` or `:Brain keep brain` settles it.
 - `:Brain status`, `:Brain sync`, `:Brain stop`, `:Brain start` act on the folder of the file you are in; outside the folders they ask which, and `:Brain status` lists them all. For the statusline: `require("rizom-brain").status()`, which names the folder when there are several, as in "Brain team: in step". `:help rizom-brain` has the rest.
+- With telescope.nvim and `require("telescope").load_extension("rizom_brain")`: `:Telescope rizom_brain brains` picks a brain, to open its notes or start, stop, sync or connect it; `notes` and `grep` search the notes of every folder; `related` lists what your brain holds nearest to the open note, with a preview. `related` needs a brain that indexes by meaning and a `brain` command recent enough to ask.
 
 ## What it sends, stores and changes
 
