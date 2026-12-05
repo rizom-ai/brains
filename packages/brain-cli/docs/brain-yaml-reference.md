@@ -194,7 +194,7 @@ ollama pull embeddinggemma-2:270m
 ollama serve
 ```
 
-A `local:` text model (`model: local:qwen3:14b`) needs the runtime to serve a context long enough for agent prompts, which run to about 28k tokens; Ollama's default cuts them silently. A brain whose `model` and `embeddingModel` are both `local:` starts without a provider key.
+A `local:` text model (`model: local:qwen3:14b`) needs the runtime to serve a context long enough for agent prompts, which run to about 28k tokens; Ollama's default cuts them silently. A brain whose `model` and `embeddingModel` are both `local:` starts without a provider key. Local text models are less reliable than the cloud default on long edits: on the reference test bed they still fail rewriting documents of 7 KB and 17 KB that the default model handles.
 
 ```sh
 ollama pull qwen3:14b
@@ -230,7 +230,7 @@ modelRuntime:
 
 ### `imageModel`
 
-The model that generates images, as `provider:model`: `openai:` and `google:` models use the provider's key, and a `local:` model runs on the model runtime's OpenAI-compatible images API, which needs `modelRuntime.url`. Without `imageModel`, images are generated with OpenAI's default image model. The deploy does not pull a `local:` image model: the runtime's image backend loads its own model.
+The model that generates images, as `provider:model`: `openai:` and `google:` models use the provider's key, and a `local:` model runs on the model runtime's OpenAI-compatible images API, which needs `modelRuntime.url`. Without `imageModel`, images are generated with OpenAI's default image model. The deploy does not pull a `local:` image model: the runtime's image backend loads its own model. The `models` accessory the deploy runs is Ollama, which serves no images API, so a deployed brain with a `local:` image model needs an image backend at `modelRuntime.url` of its own.
 
 ```yaml
 imageModel: local:z-image-turbo

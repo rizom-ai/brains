@@ -141,7 +141,6 @@ Active cleanup and infrastructure plans:
 - [http-route-registry-hardening.md](./plans/http-route-registry-hardening.md) — continue security, matching, advertising, and cleanup beyond the shipped normalized registry.
 - [turso-salvage.md](./plans/turso-salvage.md) — carry the engine-independent parts of the frozen Turso branch onto libSQL; the first three phases are built, and `0.3` stays on libSQL.
 - [frontmatter-hygiene.md](./plans/frontmatter-hygiene.md) — keep entity frontmatter to what a person authors or reads; the retired-fields mechanism and the trims are built, retiring the agent card fields remains.
-- [local-model-runtime.md](./plans/local-model-runtime.md) — per-brain model selection for embeddings, text and images, with a local runtime sidecar; the fully local proof-of-concept brain exists, and fleet opt-in and a local image backend remain.
 
 Research probes (parked):
 
