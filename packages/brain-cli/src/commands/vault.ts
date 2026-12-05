@@ -14,6 +14,7 @@ import {
   type FirstSyncPlan,
   type HttpFetch,
   type Notice,
+  type RelatedAnswer,
   type SyncReport,
 } from "@brains/vault-sync";
 import {
@@ -78,6 +79,8 @@ export interface VaultEvents {
     /** Why it was not done: the file changed since it was shown, the editor holds it unsaved, or the conflict is gone. */
     reason?: "changed" | "unsaved" | "gone";
   }): void;
+  /** What the brain relates to a file, answering the editor's ask by its id. */
+  related(answer: RelatedAnswer, id: number): void;
 }
 
 /** A conflict as an editor shows it. */
@@ -101,6 +104,8 @@ export interface VaultCommands {
   conflicts(id?: number): void;
   /** Keep one version of a conflict, by its copy, as it was shown (`seen`). */
   settle(copy: string, keep: "brain" | "mine", seen?: string): void;
+  /** Ask what the brain relates to a file; answered by `id`, without waiting on a sync. */
+  related(path: string, id: number, limit?: number): void;
 }
 
 export interface VaultDeps {
@@ -420,6 +425,13 @@ export async function runVault(
     settle: (copy, keep, seen): void => {
       if (relay.settle) relay.settle(copy, keep, seen);
       else relay.settleEarly.push({ copy, keep, ...(seen ? { seen } : {}) });
+    },
+    // Asked of the brain at once: it reads nothing a sync writes.
+    related: (path, id, limit): void => {
+      void engine
+        .related(path, limit)
+        .catch((): RelatedAnswer => ({ status: "unavailable" }))
+        .then((answer) => deps.io.events?.related(answer, id));
     },
   });
   try {

@@ -181,6 +181,7 @@ describe("brain vault --json, as an editor runs it", () => {
       sync: () => undefined,
       conflicts: () => undefined,
       settle: () => undefined,
+      related: () => undefined,
     });
 
     other.send({ type: "dance" });
@@ -504,6 +505,57 @@ describe("brain vault --json and conflicts", () => {
       ofType(other.events.slice(before), "conflicts")[0]?.["conflicts"],
     ).toEqual([]);
   }, 40_000);
+});
+
+describe("brain vault --json and what the brain relates to a file", () => {
+  it("answers by id what the brain relates to a file, or why it cannot", async () => {
+    await brain.write("note", "tea", "# Tea\n");
+    const other = editor();
+    const { running } = jsonRun(other);
+    await until(() => states(other.events).includes("in-step"));
+
+    other.send({ type: "related", id: 7, path: "tea.md", limit: 5 });
+    other.send({ type: "related", id: 8, path: "only-here.md" });
+    await until(() => ofType(other.events, "related").length === 2);
+
+    const answers = ofType(other.events, "related");
+    // The test brain keeps no index of meaning: it has nothing to tell by.
+    expect(answers).toContainEqual({
+      type: "related",
+      id: 7,
+      status: "no-index",
+    });
+    expect(answers).toContainEqual({
+      type: "related",
+      id: 8,
+      status: "not-in-brain",
+    });
+    other.close();
+    await running;
+  });
+
+  it("answers what the brain relates even before following starts", async () => {
+    await brain.write("note", "tea", "# Tea\n");
+    const first = editor();
+    const firstRun = jsonRun(first);
+    await until(() => states(first.events).includes("in-step"));
+    first.close();
+    await firstRun.running;
+
+    const other = editor();
+    // Sent before the run has synced anything.
+    other.send({ type: "related", id: 1, path: "tea.md" });
+    const { running } = jsonRun(other);
+    await until(() => ofType(other.events, "related").length === 1);
+
+    expect(ofType(other.events, "related")[0]).toEqual({
+      type: "related",
+      id: 1,
+      status: "no-index",
+    });
+    other.close();
+    await running;
+  });
 });
 
 describe("lines of a stream", () => {

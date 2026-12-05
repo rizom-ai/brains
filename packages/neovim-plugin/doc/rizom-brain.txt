@@ -7,6 +7,7 @@ CONTENTS                                                 *rizom-brain-contents*
   2. Commands ........................................ |rizom-brain-commands|
   3. Statusline ...................................... |rizom-brain-statusline|
   4. Conflicts ....................................... |rizom-brain-conflicts|
+  5. Telescope ....................................... |rizom-brain-telescope|
 
 ==============================================================================
 1. SETUP                                                    *rizom-brain-setup*
@@ -65,5 +66,26 @@ left, the brain's on the right, as a diff. Merge into either side, then keep
 one with |:Brain| keep mine or keep brain: keeping yours saves what you merged
 into your side first. Keeping yours waits while the file holds unsaved
 changes, and nothing is replaced when the file changed since it was shown.
+
+==============================================================================
+5. TELESCOPE                                            *rizom-brain-telescope*
+
+With telescope.nvim, after `require("telescope").load_extension("rizom_brain")`:
+
+:Telescope rizom_brain brains   Every brain, with its address and where its
+                                run is. Enter picks a note in its folder;
+                                <C-g> starts it, <C-x> stops it, <C-y> syncs
+                                it, <C-o> connects it, <C-e> picks one of its
+                                conflicts.
+:Telescope rizom_brain notes    A note by name, across every folder.
+:Telescope rizom_brain grep     What the notes of every folder say.
+:Telescope rizom_brain related  The entries your brain holds nearest to the
+                                open note, with a preview; Enter opens one the
+                                folder holds. It needs a brain that indexes
+                                by meaning, and a `brain` command recent
+                                enough to ask.
+
+The pickers are built on `require("rizom-brain").vaults()`,
+`.act(folder, action)` and `.related(callback)`.
 
  vim:tw=78:ts=8:ft=help:norl:

@@ -58,6 +58,9 @@ local function new_vault(spec)
     -- The id of the ask for conflicts whose answer is shown to pick from.
     pick_id = nil,
     asked_conflicts = 0,
+    -- What waits for the brain's word on what it relates to a file, by id.
+    asked_related = {},
+    related_count = 0,
     -- The conflict shown last, and the tab each is shown in, by its copy.
     shown = nil,
     conflict_tabs = {},
@@ -407,9 +410,35 @@ local handlers = {
     notify(why(event), vim.log.levels.WARN, vault)
   end,
   refused = function(vault, event)
+    -- An ask of what the brain relates, refused by a brain vault from before
+    -- it could be asked: answered with that, not told as a refusal.
+    local ok, refused = pcall(vim.json.decode, event.line)
+    if ok and type(refused) == "table" and refused.type == "related" and vault.asked_related[refused.id] then
+      local answer = vault.asked_related[refused.id]
+      vault.asked_related[refused.id] = nil
+      answer({ status = "old-cli" })
+      return
+    end
     notify("brain vault refused: " .. event.line, vim.log.levels.ERROR, vault)
   end,
+  related = function(vault, event)
+    local answer = vault.asked_related[event.id]
+    vault.asked_related[event.id] = nil
+    if answer then
+      answer(event)
+    end
+  end,
 }
+
+--- Whatever still waits for the brain's word on related entries hears that
+--- the run ended.
+local function drop_related(vault)
+  local waiting = vault.asked_related
+  vault.asked_related = {}
+  for _, answer in pairs(waiting) do
+    answer({ status = "stopped" })
+  end
+end
 
 local function on_line(vault, line)
   if line == "" then
@@ -494,6 +523,7 @@ local function start(vault, options)
         return
       end
       vault.job = nil
+      drop_related(vault)
       stop_timer(vault)
       if vault.state ~= "failed" then
         vault.state = "stopped"
@@ -538,6 +568,7 @@ local function finish_stop(vault, job, deadline)
   -- Done here, not only when its exit is heard: a start right after must start.
   if vault.job == job then
     vault.job = nil
+    drop_related(vault)
     vault.this = nil
     stop_timer(vault)
     if vault.state ~= "failed" then
@@ -631,17 +662,101 @@ function M.sync()
   end)
 end
 
+--- Ask a vault's brain vault for its conflicts, to pick one from.
+local function ask_conflicts(vault)
+  if not vault.job then
+    notify("Brain is not running: :Brain start first.", vim.log.levels.WARN, vault)
+    return
+  end
+  vault.asked_conflicts = vault.asked_conflicts + 1
+  vault.pick_id = vault.asked_conflicts
+  send(vault, { type = "conflicts", id = vault.pick_id })
+end
+
 --- Pick a conflict waiting for a choice, and open it beside the brain's version.
 function M.conflicts()
-  with_vault(function(vault)
-    if not vault.job then
-      notify("Brain is not running: :Brain start first.", vim.log.levels.WARN, vault)
+  with_vault(ask_conflicts)
+end
+
+local acts = {
+  start = start,
+  stop = stop,
+  sync = function(vault)
+    send(vault, { type = "sync" })
+  end,
+  connect = function(vault)
+    stop(vault)
+    start(vault, { connect = true })
+  end,
+  conflicts = ask_conflicts,
+}
+
+--- Act on the folder named, wherever the cursor is: start, stop, sync,
+--- connect or conflicts. For pickers that choose a folder.
+function M.act(folder, action)
+  local act = acts[action]
+  if not act then
+    notify("Act how: start, stop, sync, connect or conflicts", vim.log.levels.ERROR)
+    return
+  end
+  local named = (vim.fs.normalize(vim.fn.fnamemodify(vim.fs.normalize(folder), ":p")):gsub("/$", ""))
+  for _, vault in ipairs(vaults) do
+    if vault.folder == named then
+      act(vault)
       return
     end
-    vault.asked_conflicts = vault.asked_conflicts + 1
-    vault.pick_id = vault.asked_conflicts
-    send(vault, { type = "conflicts", id = vault.pick_id })
-  end)
+  end
+  notify(folder .. " is not one of the folders set.", vim.log.levels.ERROR)
+end
+
+-- How many entries are asked for, nearest first.
+local RELATED_LIMIT = 20
+
+-- Why the brain relates nothing, by what it answered.
+local related_why = {
+  ["not-in-brain"] = "Your brain does not hold this note yet: ask again once it has gone up.",
+  ["old-brain"] = "Your brain is from before it could tell what relates to a note.",
+  ["no-index"] = "Your brain keeps no index of meaning, so it has nothing to tell by.",
+  offline = "Your brain is away.",
+  unavailable = "Your brain could not be asked just now.",
+  ["signed-out"] = "Your brain did not take the app password: :Brain connect.",
+  stopped = "Brain stopped before it answered.",
+  ["old-cli"] = "Your brain command is too old to ask this: update it with bun add -g @rizom/brain.",
+}
+
+--- Ask the brain what it relates to the note here, nearest first. The
+--- callback gets { vault = { name, folder }, entries = { { title,
+--- entityType, path, distance, file } } }, `file` set when the folder holds
+--- the entry; or nil and why not.
+function M.related(callback)
+  local vault, path = vault_of(vim.api.nvim_buf_get_name(0))
+  if not vault then
+    callback(nil, "Open a note in one of the folders first.")
+    return
+  end
+  if not vault.job then
+    callback(nil, "Brain is not running here: :Brain start first.")
+    return
+  end
+  vault.related_count = vault.related_count + 1
+  local id = vault.related_count
+  vault.asked_related[id] = function(event)
+    if event.status ~= "ok" then
+      callback(nil, related_why[event.status] or ("Your brain answered " .. tostring(event.status) .. "."))
+      return
+    end
+    local entries = vim.tbl_map(function(entry)
+      return {
+        title = entry.title,
+        entityType = entry.entityType,
+        path = entry.path,
+        distance = entry.distance,
+        file = entry.inVault and (vault.folder .. "/" .. entry.path) or nil,
+      }
+    end, event.entries or {})
+    callback({ vault = { name = vault.name, folder = vault.folder }, entries = entries })
+  end
+  send(vault, { type = "related", id = id, path = path, limit = RELATED_LIMIT })
 end
 
 --- The conflict meant from the current window: its copy, the one shown, or
@@ -744,6 +859,20 @@ end
 --- Where every folder's run is, one line each.
 function M.statuses()
   return vim.tbl_map(status_of, vaults)
+end
+
+--- Every folder set, with its brain and where its run is: for pickers.
+function M.vaults()
+  return vim.tbl_map(function(vault)
+    return {
+      name = vault.name,
+      folder = vault.folder,
+      address = vault.address,
+      state = vault.state,
+      status = status_of(vault),
+      conflicts = #vault.conflicts,
+    }
+  end, vaults)
 end
 
 --- Where the run of the folder here is, by name.

@@ -284,6 +284,11 @@ test("does not keep your version while the file holds unsaved changes", function
   wait_for("settled", function()
     return #settles("Conflicts/jug 1.md") == 1
   end)
+  -- Settled, not only heard: the stand-in rewrites its list of conflicts
+  -- after it hears, and a list set up meanwhile would be lost.
+  wait_for("no conflict counted", function()
+    return not brain.status():find("conflict", 1, true)
+  end)
 end)
 
 test("settles the conflict shown when two wait on one file", function()
@@ -318,6 +323,11 @@ test("settles the conflict shown when two wait on one file", function()
   vim.cmd("Brain keep brain")
   wait_for("settled", function()
     return #settles("Conflicts/pot 1.md") == 1
+  end)
+  -- Settled, not only heard: the stand-in rewrites its list of conflicts
+  -- after it hears, and a list set up meanwhile would be lost.
+  wait_for("no conflict counted", function()
+    return not brain.status():find("conflict", 1, true)
   end)
 end)
 
@@ -522,6 +532,215 @@ test("says how to set the folders when given a folder the way 0.1 took it", func
   wait_for("told the new way", function()
     return told("vaults = { { folder = ")
   end)
+end)
+
+-- What the brains picker and the related picker are built on.
+local tea_home, tea_work
+
+test("lists every folder with its brain and where its run is", function()
+  tea_home = made_folder("home")
+  tea_work = made_folder("work")
+  restart({ { folder = tea_home, address = "home.example" }, { folder = tea_work, name = "office" } })
+  vim.cmd("edit " .. tea_home .. "/tea.md")
+  wait_for("home in step", function()
+    return brain.state() == "in-step"
+  end)
+  local listed = brain.vaults()
+  assert(#listed == 2, vim.inspect(listed))
+  assert(listed[1].name == "home" and listed[1].folder == tea_home and listed[1].address == "home.example", vim.inspect(listed[1]))
+  assert(listed[1].state == "in-step" and listed[1].status == "Brain home: in step", vim.inspect(listed[1]))
+  assert(listed[2].name == "office" and listed[2].state == "off" and listed[2].status == "Brain office: not started", vim.inspect(listed[2]))
+end)
+
+test("acts on a folder named, wherever the cursor is", function()
+  vim.cmd("edit " .. tea_home .. "/tea.md")
+  brain.act(tea_work, "start")
+  wait_for("work asked its first sync", function()
+    return sent(tea_work, { type = "answer", id = 1, yes = true })
+  end)
+  brain.act(tea_work, "sync")
+  wait_for("work told to sync", function()
+    return sent(tea_work, { type = "sync" })
+  end)
+  assert(not sent(tea_home, { type = "sync" }), "home was told to sync")
+  brain.act(vim.fn.tempname(), "sync")
+  wait_for("told the folder is not set", function()
+    return told("is not one of the folders set")
+  end)
+end)
+
+test("asks the brain what it relates to the note here", function()
+  vim.cmd("edit " .. tea_home .. "/tea.md")
+  local answer
+  brain.related(function(result, why)
+    answer = { result = result, why = why }
+  end)
+  wait_for("the answer", function()
+    return answer ~= nil
+  end)
+  assert(answer.result, tostring(answer.why))
+  assert(answer.result.vault.name == "home", vim.inspect(answer.result.vault))
+  local coffee, brewing = answer.result.entries[1], answer.result.entries[2]
+  assert(coffee.title == "Coffee" and coffee.file == tea_home .. "/coffee.md", vim.inspect(coffee))
+  -- An entry the folder does not hold has no file to open.
+  assert(brewing.title == "On brewing" and brewing.file == nil, vim.inspect(brewing))
+  assert(has(received(tea_home), { type = "related", id = 1, path = "tea.md", limit = 20 }), "not asked")
+end)
+
+test("says why the brain cannot relate anything here", function()
+  local function why_for(file)
+    vim.cmd("edit " .. file)
+    local answer
+    brain.related(function(result, why)
+      answer = { result = result, why = why }
+    end)
+    wait_for("the answer for " .. file, function()
+      return answer ~= nil
+    end)
+    assert(answer.result == nil, vim.inspect(answer.result))
+    return answer.why
+  end
+  assert(why_for(tea_home .. "/new.md"):find("does not hold this note yet", 1, true))
+  assert(why_for(vim.fn.tempname() .. ".md"):find("Open a note in one of the folders", 1, true))
+  -- Stopped with its note open: opening one would start it again.
+  vim.cmd("edit " .. tea_work .. "/b.md")
+  brain.act(tea_work, "stop")
+  wait_for("work stopped", function()
+    return brain.vaults()[2].state == "stopped"
+  end)
+  local why
+  brain.related(function(_, reason)
+    why = reason
+  end)
+  assert(why and why:find(":Brain start", 1, true), tostring(why))
+end)
+
+test("says the brain command is too old when it refuses to be asked", function()
+  local old = made_folder("old")
+  restart(old)
+  vim.cmd("edit " .. old .. "/tea.md")
+  wait_for("in step", function()
+    return brain.state() == "in-step"
+  end)
+  local answer
+  brain.related(function(result, why)
+    answer = { result = result, why = why }
+  end)
+  wait_for("the answer", function()
+    return answer ~= nil
+  end)
+  assert(answer.result == nil and answer.why:find("bun add -g @rizom/brain", 1, true), vim.inspect(answer))
+  assert(not told("brain vault refused"), "the refusal was told as well")
+  restart({ { folder = tea_home, address = "home.example" }, { folder = tea_work, name = "office" } })
+end)
+
+--- Telescope as far as the extension uses it: what it was handed is kept.
+local shown_picker, found_files, grepped, previewed_file
+local function stand_in_telescope()
+  local modules = {
+    telescope = {
+      register_extension = function(extension)
+        return extension
+      end,
+    },
+    ["telescope.pickers"] = {
+      new = function(_, spec)
+        return {
+          find = function()
+            shown_picker = spec
+          end,
+        }
+      end,
+    },
+    ["telescope.finders"] = {
+      new_table = function(table_spec)
+        return table_spec
+      end,
+    },
+    ["telescope.config"] = {
+      values = {
+        generic_sorter = function()
+          return "sorter"
+        end,
+        buffer_previewer_maker = function(path, bufnr)
+          previewed_file = { path = path, bufnr = bufnr }
+        end,
+      },
+    },
+    ["telescope.previewers"] = {
+      new_buffer_previewer = function(spec)
+        return spec
+      end,
+    },
+    ["telescope.actions"] = {
+      close = function() end,
+      select_default = {
+        replace = function() end,
+      },
+    },
+    ["telescope.actions.state"] = {
+      get_selected_entry = function() end,
+    },
+    ["telescope.builtin"] = {
+      find_files = function(options)
+        found_files = options
+      end,
+      live_grep = function(options)
+        grepped = options
+      end,
+    },
+  }
+  for name, module in pairs(modules) do
+    package.loaded[name] = nil
+    package.preload[name] = function()
+      return module
+    end
+  end
+  package.loaded["telescope._extensions.rizom_brain"] = nil
+  return require("telescope._extensions.rizom_brain").exports
+end
+
+test("offers Telescope pickers of brains, notes and what a note relates to", function()
+  local pickers = stand_in_telescope()
+  vim.cmd("edit " .. tea_home .. "/tea.md")
+  wait_for("home in step", function()
+    return brain.state() == "in-step"
+  end)
+
+  pickers.brains()
+  local rows = vim.tbl_map(function(vault)
+    return shown_picker.finder.entry_maker(vault)
+  end, shown_picker.finder.results)
+  assert(#rows == 2, vim.inspect(rows))
+  assert(rows[1].display:find("home", 1, true) and rows[1].display:find("in step", 1, true), rows[1].display)
+  assert(rows[2].display:find("office", 1, true), rows[2].display)
+
+  pickers.notes()
+  assert(vim.deep_equal(found_files.search_dirs, { tea_home, tea_work }), vim.inspect(found_files.search_dirs))
+  assert(found_files.path_display({}, tea_work .. "/b.md") == "office: b.md", found_files.path_display({}, tea_work .. "/b.md"))
+
+  pickers.grep()
+  assert(vim.deep_equal(grepped.search_dirs, { tea_home, tea_work }), vim.inspect(grepped.search_dirs))
+
+  shown_picker = nil
+  pickers.related()
+  wait_for("the related picker", function()
+    return shown_picker ~= nil
+  end)
+  local related = vim.tbl_map(function(entry)
+    return shown_picker.finder.entry_maker(entry)
+  end, shown_picker.finder.results)
+  assert(related[1].display:find("Coffee", 1, true) and related[1].path == tea_home .. "/coffee.md", vim.inspect(related[1]))
+  assert(related[2].display:find("On brewing", 1, true) and related[2].path == nil, vim.inspect(related[2]))
+
+  -- The preview: the file when the folder holds it, a line saying where it is when not.
+  local preview = vim.api.nvim_create_buf(false, true)
+  shown_picker.previewer.define_preview({ state = { bufnr = preview } }, related[1])
+  assert(previewed_file and previewed_file.path == tea_home .. "/coffee.md", vim.inspect(previewed_file))
+  shown_picker.previewer.define_preview({ state = { bufnr = preview } }, related[2])
+  local lines = table.concat(vim.api.nvim_buf_get_lines(preview, 0, -1, false), "\n")
+  assert(lines:find("not in this folder", 1, true), lines)
+  brain.setup({})
 end)
 
 vim.fn.delete(folder, "rf")

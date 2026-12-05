@@ -21,6 +21,13 @@ const vaultCommandSchema = z.discriminatedUnion("type", [
     /** What the file held as the conflict was shown, as told. */
     seen: z.string().optional(),
   }),
+  /** Ask what the brain relates to a file; answered by `id`. */
+  z.object({
+    type: z.literal("related"),
+    id: z.number(),
+    path: z.string(),
+    limit: z.number().int().positive().optional(),
+  }),
   z.object({ type: z.literal("stop") }),
 ]);
 
@@ -64,7 +71,9 @@ export function jsonVaultIo(
     if (command.type === "unsaved") commands.unsaved(command.paths);
     else if (command.type === "saved") commands.saved(command.path);
     else if (command.type === "conflicts") commands.conflicts(command.id);
-    else if (command.type === "settle") {
+    else if (command.type === "related") {
+      commands.related(command.path, command.id, command.limit);
+    } else if (command.type === "settle") {
       commands.settle(command.copy, command.keep, command.seen);
     } else commands.sync();
   };
@@ -119,6 +128,7 @@ export function jsonVaultIo(
           ...(id === undefined ? {} : { id }),
         }),
       settled: (settled): void => send({ type: "settled", ...settled }),
+      related: (answer, id): void => send({ type: "related", id, ...answer }),
     },
     listen: (listening): (() => void) => {
       commands = listening;
