@@ -1,5 +1,19 @@
 # @brains/studio
 
+## 0.2.0-alpha.866
+
+### Patch Changes
+
+- [#1221](https://github.com/rizom-ai/brains/pull/1221) [`c52078c`](https://github.com/rizom-ai/brains/commit/c52078cf6cae8266577ce0ef76aa9df2aa6b04f4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Refine's confirmation is the red destructive button, since refining removes the entries it uses. A picked entry that is on the site is marked "on the site", and the dialog says refining takes it off the site.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.866
+  - @brains/app-ui-react@0.2.0-alpha.866
+  - @brains/console-theme@0.2.0-alpha.866
+  - @brains/contracts@0.2.0-alpha.866
+  - @brains/document@0.2.0-alpha.866
+  - @brains/operator-view-react@0.2.0-alpha.866
+  - @brains/utils@0.2.0-alpha.866
+
 ## 0.2.0-alpha.865
 
 ### Patch Changes

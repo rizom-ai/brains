@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.866
+
+### Patch Changes
+
+- [#1220](https://github.com/rizom-ai/brains/pull/1220) [`ff5b87d`](https://github.com/rizom-ai/brains/commit/ff5b87d86fb772a1f8628d0a107036c2393b480f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain vault --json` asks the brain for an editor: `{"type":"question","id":1,"question":"…","conversation?":"…","path?":"…"}` and `{"type":"approval","id":2,"conversation":"…","approval":"…","confirmed":true}` are answered by `{"type":"reply","id":…,"status":"ok","turn":{…}}`, or the reason it cannot be asked. Neither waits for a sync. Rizom Brain for Neovim uses them for `:Brain ask`.
+
+- [#1221](https://github.com/rizom-ai/brains/pull/1221) [`c52078c`](https://github.com/rizom-ai/brains/commit/c52078cf6cae8266577ce0ef76aa9df2aa6b04f4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Refine's confirmation is the red destructive button, since refining removes the entries it uses. A picked entry that is on the site is marked "on the site", and the dialog says refining takes it off the site.
+
 ## 0.2.0-alpha.865
 
 ### Patch Changes
