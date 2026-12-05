@@ -2,7 +2,7 @@
 
 ## Status
 
-In progress. Phases 1, 2 and 4 are built and Phase 3 is built opt-in; Phase 0 has its numbers, and the local configuration is chosen.
+In progress. Phases 1, 2 and 4 are built, Phase 3 is built opt-in and Phase 5 is built on the brain side; Phase 0 has its numbers, and the local configuration is chosen.
 
 - Embeddings: `embeddingModel` selects `openai:text-embedding-3-small`, `-large` or `local:embeddinggemma-2:270m` (served from `modelRuntime.url`), and the index records its identity and rebuilds on change. The Gemma profile chunks to 2,048 tokens: Ollama serves that context by default and silently truncates longer input on `/v1/embeddings`, ignoring per-request options. Failed embeddings retry on the next start.
 - Text: `model: local:<name>` runs the agent on the runtime's chat API, with object generation constrained to its schema (`supportsStructuredOutputs`); `reasoningEffort` reaches the runtime as `reasoning_effort`, and `none` turns a model's thinking off.
@@ -10,7 +10,7 @@ In progress. Phases 1, 2 and 4 are built and Phase 3 is built opt-in; Phase 0 ha
 - Vision model: `visionModel` names a `local:` model that sees images. For a local `model` that reads only text it describes each upload, and the description, cached per image, reaches `model` in place of the image; a `model` named as `visionModel` too sees images itself. Without it an image reaches a local `model` as its name and type.
 - No key: a brain whose `model` and `embeddingModel` are both `local:` starts without a provider key; `no-cloud-key-boot.test.ts` boots one against an OpenAI-compatible runtime, indexes and answers a chat turn with no request leaving the runtime.
 - Sidecar: naming a `local:` model in `brain.yaml` adds a pinned Ollama `models` accessory, pulls the models before Kamal starts the brain and passes `MODEL_RUNTIME_URL`; `local:` embeddings are priced at zero. No fleet brain has opted in.
-- Images: open. `selectImageProvider` supports a model string, but no config sets `imageModel` (`createAIModelConfig` in `service-config.ts` omits it), so every brain uses `gpt-image-2`.
+- Images: `imageModel` in `brain.yaml` reaches the AI service and defaults to `openai:gpt-image-2`; a `local:` image model resolves to the runtime's `/v1/images/generations`, but the runtime serves no image backend yet.
 
 Embedding benchmark, 2026-10-31, through the real provider: the yeehaa rover corpus (`rizom-ai/professional-brain-content`, 237 entities, 0.9 MB; Obsidian templates, trash and traffic snapshots excluded), one cached `gpt-5.4-mini` question per entity, ranked by cosine over the whole corpus.
 
@@ -189,15 +189,9 @@ After the test bed passes its eval suites locally. Rollout is opt-in per brain: 
 
 ## Phase 5 — Configurable and local image generation
 
-After the remaining local eval failures are worked through.
+After the remaining local eval failures are worked through. The brain side is built: `imageModel` picks a `google:`, `openai:` or `local:` image model, and a `local:` one goes to `/v1/images/generations` on `modelRuntime.url`.
 
-Tests first: `brain.yaml` `imageModel` reaches `AIModelConfig.imageModel`; `local:` image models resolve to the `local` client.
-
-Build:
-
-1. Wire `imageModel` through `resolveAIConfig` and `createAIModelConfig`, so a brain can pick `google:` or `openai:` image models.
-2. `getImageModel` returns the `local` client for `local:` models over `/v1/images/generations`.
-3. The runtime adds an image backend behind the same base URL. A runtime router image that dispatches per endpoint to Ollama and the image backend replaces the bare Ollama accessory; `modelRuntime.url` stays the same.
+What remains is the runtime: it adds an image backend behind the same base URL. A runtime router image that dispatches per endpoint to Ollama and the image backend replaces the bare Ollama accessory; `modelRuntime.url` stays the same.
 
 ## Validation
 

@@ -2,9 +2,13 @@
 
 ## Status
 
-Proposed durable operator/security tier. The separate ephemeral operational tier already
-ships as `shell/runtime-state`; this plan does not duplicate it. This plan owns the
-persisted, private database needed for identity and security state whose loss would cause
+In progress, demand-gated. Hosted auth state persists: deploy templates mount
+`/opt/brain-runtime:/app/data`, where auth's default `./data/auth` lands, and
+`REQUIRED_DEPLOY_MOUNTS` in `shared/deploy-support` rejects a deploy file without it. The
+predeploy backup snapshots `auth.db`. What remains is the shell-level operator DB contract,
+which waits for a second durable consumer; auth is the only one. The separate ephemeral
+operational tier already ships as `shell/runtime-state`; this plan does not duplicate it.
+This plan owns the persisted, private database needed for identity and security state whose loss would cause
 a lockout or security incident. The shipped auth schema, lifecycle, and clean-cutover
 behavior are documented in the [`auth-service` implementation guide](../../shell/auth-service/README.md).
 
@@ -54,7 +58,7 @@ Out of scope for the first pass:
 
 Use a small SQLite/libSQL-backed database owned by the app runtime and located under the existing runtime data directory. Expose it through a narrow shell-level service, for example `operatorRuntimeStore`, instead of letting every plugin open its own database.
 
-The storage path must be explicit and deployment-safe. Today the main shell databases follow `XDG_DATA_HOME` and land under `/data` in containers, while auth-service defaults to the relative path `./data/auth`, which becomes `/app/data/auth` under the Docker `WORKDIR`. That mismatch can make passkeys, OAuth clients, sessions, and setup-email dedupe ephemeral even when the main DBs are persisted. The operator runtime DB plan should eliminate that ambiguity.
+The storage path must be explicit and deployment-safe. Today the main shell databases follow `XDG_DATA_HOME` and land under `/data` in containers, while auth-service defaults to the relative path `./data/auth`, which becomes `/app/data/auth` under the Docker `WORKDIR`. Hosted deploys persist both roots, so auth state survives a deploy, but the brain still has two storage roots. The operator runtime DB service ends that ambiguity by owning the path.
 
 Suggested properties:
 
@@ -80,14 +84,12 @@ The same plugin-facing shape is shared by the runtime state store (`shell/runtim
 
 ## Incremental path
 
-1. Fix the hosted-brain persistence contract immediately:
-   - either persist `/app/data` wherever auth-service still writes `./data/auth`, or
-   - preferably move auth-service's default storage root to `XDG_DATA_HOME` so hosted auth state lands under the already-persisted `/data` volume.
-2. Add regression coverage that generated deploy templates persist the auth/operator-runtime storage path.
-3. Keep immediate hosted setup-email dedupe file-backed behind a small storage interface until the DB service exists.
-4. Define the operator DB service contract and ownership boundary in shell/app or a shared shell package.
-5. [x] Replace auth-service JSON runtime reads with private generated-migration `auth.db` storage and a clean re-onboarding cutover. (Setup-email/notification dedupe is no longer the first consumer here — as ephemeral state it moves to the runtime state store (`shell/runtime-state`).)
-6. [x] Keep auth audit and invitation-delivery history in the private auth database; add other durable security domains only when they have a concrete owner.
+Built: hosted deploys persist `/app/data`, and the deploy-support tests guard that mount; auth's runtime state, audit, invitation-delivery history and setup-email delivery claims (`setup_tokens`) live in the private generated-migration `auth.db`. Auth's default root has not moved to `XDG_DATA_HOME`.
+
+Remaining:
+
+1. Define the operator DB service contract and ownership boundary in shell/app or a shared shell package, once another durable security domain has a concrete owner.
+2. Move auth-service's default storage root under the shell `dataDir` when that service takes over the path.
 
 ## Compatibility and migration notes
 
@@ -107,7 +109,7 @@ Existing hosted installs may already have `auth.db` under `/app/data/auth` or an
 
 ## Open questions
 
-- What is the backup/restore policy for hosted operator state beyond "covered by the persisted runtime data root"?
+- The predeploy backup snapshots `auth.db`, and auth can sync it to a private remote libSQL primary as an embedded replica. What restore procedure and retention does hosted operator state need beyond that?
 - Which data must be encrypted at rest versus protected by host/filesystem permissions?
 - Do we need cross-process locking now, or only when hosted deployments become multi-instance?
 

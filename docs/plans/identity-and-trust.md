@@ -25,8 +25,8 @@ Three kinds of subject talk to a brain, over five kinds of channel:
 | External clients (agents, IDEs)  | MCP over HTTP                                    | OAuth bearer, `sub` = user id               | shipped (`shell/auth-service`)                     |
 | Peer brains (directed RPC)       | A2A                                              | Domain, proven by RFC 9421 signature        | shipped (`shared/http-signatures`)                 |
 | Peer brains (ambient pub/sub)    | AT Protocol                                      | DID (`did:web:<domain>` by convention)      | [atproto-integration.md](./atproto-integration.md) |
-| Platform users                   | Discord (and future platform adapters)           | Platform id (`discord:<snowflake>`) + rules | interface config / `brain.yaml` rules              |
-| Platform users                   | Matrix (proposed)                                | Matrix user id (`matrix:@user:<domain>`)    | [matrix-messaging.md](./matrix-messaging.md)       |
+| Platform users                   | Discord, Slack (and future platform adapters)    | Platform id (`discord:<snowflake>`) + rules | interface config / `brain.yaml` rules              |
+| Platform users                   | Matrix                                           | Matrix user id (`matrix:@user:<domain>`)    | [matrix-messaging.md](./matrix-messaging.md)       |
 
 Everything downstream of identity is the same: the resolved subject maps
 into the single permission model (`admin` / `trusted` / `public`) through
@@ -72,8 +72,10 @@ A brain holds exactly two keypairs, and `shell/auth-service` owns the
 lifecycle (generate on first boot, persist under runtime auth storage,
 reload, rotate) for both:
 
-- **ES256** — OAuth/JWT signing (exists today).
-- **Ed25519** — A2A request signing (shipped with the request-signing work).
+- **ES256** — OAuth/JWT signing, including the ID tokens auth-service issues as an
+  OpenID Connect provider.
+- **Ed25519** — A2A request signing, and the signature over the content hash of
+  every entity the brain shares with a peer.
 
 Both are published in the single `/.well-known/jwks.json`, distinguished
 by `alg`. Purpose separation is deliberate: rotating the OAuth key must
@@ -95,12 +97,14 @@ discovered → approved lifecycle:
   reviewable `agent` entities (already implemented as the bounded
   discovery slice).
 
-Approval is one anchor-confirmed action covering **both directions**: the
-entity becomes `approved` (directory UX, outbound calling), and a
-peer-trust record — **domain + pinned key fingerprint + granted inbound
-level** (`trusted`/`public`; `admin` is never grantable to a peer) — is
-written to runtime auth storage. The runtime record, not the entity, is
-what inbound verification consults. This is the same content/runtime
+Approval is one anchor-confirmed action covering **both directions**: an
+outbound contact approval is written to the `a2a.contact-approvals`
+runtime state, and a peer-trust record — **domain + pinned key
+fingerprint + granted inbound level** (`trusted`/`public`; `admin` is
+never grantable to a peer) — is written to runtime auth storage. The
+entity's `approved` status only displays the approval. The runtime
+records, not the entity, are what outbound calling and inbound
+verification consult. This is the same content/runtime
 split as decision 3 in reverse: agent entities are git-synced brain-data
 ingested automatically by directory-sync, so an entity-borne grant would
 let anyone with a commit to the content repo mint themselves inbound

@@ -2,15 +2,15 @@
 
 ## Status
 
-Accepted direction. Near-term: the external authoring path is already alpha-usable through `@rizom/brain/*`, and this plan narrows the publishing target before more official package refactors and broader external adoption. Builds on the now-landed external plugin API and the generated `@rizom/brain/*` public contract.
+Accepted direction. Near-term: the external authoring path is already alpha-usable through `@rizom/brain/*`, and this plan narrows the publishing target for official plugin/entity packages. The stable `0.2` authoring boundary itself is owned by [public-authoring-api-0.2.md](./public-authoring-api-0.2.md).
 
-Fact-checked against the tree 2026-06-10:
+Fact-checked against the tree 2026-12-05:
 
-- The public subpaths exist and exceed the Tier 2 list below: `@rizom/brain` (packages/brain-cli) ships `./plugins`, `./entities`, `./services`, `./interfaces`, `./templates`, plus `./site`, `./themes`, `./deploy`, and the `./cli` bin.
+- The authoring surface lives in the private `@brains/sdk` workspace (`packages/brain-sdk`). `@rizom/brain` (packages/brain-cli) ships `.`, `./chat`, `./model`, `./entities`, `./services`, `./interfaces`, `./testing`, `./deploy`, and the `./cli` bin; the root, `./entities`, `./services`, and `./interfaces` entries re-export `@brains/sdk`.
 - Declaration cleanliness is already guarded: `findInternalDeclarationImports` in `packages/brain-cli/scripts/build.ts` fails the build when generated declarations contain `@brains/*` imports.
-- `bun run arch:check` submits the Git-selected TypeScript/JavaScript inventory to one dependency-cruiser graph, asserts workspace-family coverage, and enforces circular, unresolved, plugin, entity, and interface boundaries in dedicated CI. It does not yet include the published-official-plugin dependency rule from migration step 4.
-- The blessed `z` root export (utils section below) is implemented from the public `@rizom/brain` root entry, so external plugin fixtures no longer declare their own `zod` dependency.
-- Milestone A has not started: `@brains/note` still depends on five private workspaces (`@brains/plugins`, `@brains/contracts`, `@brains/atproto-contracts`, `@brains/document`, `@brains/utils`).
+- The in-repo authoring boundary is closed: every entity, plugin, interface, and site package is a declarative definition with no class bases, and `bun run arch:check` enforces that its source imports `@brains/sdk` and shared libraries, never the shell. That rule still admits private workspaces, so it is not the published-official-plugin dependency rule from migration step 4.
+- The blessed `z` is exported from `@rizom/brain/entities`, `@rizom/brain/services`, and `@rizom/brain/interfaces`, so external plugin fixtures no longer declare their own `zod` dependency.
+- Milestone A has not started: `@brains/note` is private and still depends on private workspaces (`@brains/sdk` including `internal/entity-runtime` and `internal/presentation`, `@brains/utils/*`, `@brains/contracts`, `@brains/atproto-contracts`, `@brains/document`); `@brains/plugins` is only a dev dependency. No `@rizom/brain-plugin-*` package exists yet.
 
 New external-facing plugin/entity work should not add private `@brains/*` shortcut imports when a suitable public `@rizom/brain/*` surface exists or should be added. Existing packages can migrate package-by-package, but new work should move toward the public-only shape instead of deepening private coupling.
 
@@ -53,27 +53,26 @@ This is the installed product and public authoring package. It owns the stable p
 
 ### Tier 2: public authoring subpaths
 
-Published from `@rizom/brain`, not separate `@brains/*` npm packages unless a later need proves otherwise. Shipping today (2026-06-10):
+Published from `@rizom/brain`, not separate `@brains/*` npm packages unless a later need proves otherwise. Shipping today (2026-12-05):
 
-- `@rizom/brain/plugins`
+- `@rizom/brain` (root)
 - `@rizom/brain/entities`
 - `@rizom/brain/services`
 - `@rizom/brain/interfaces`
-- `@rizom/brain/templates`
-- `@rizom/brain/site`
+- `@rizom/brain/chat`
+- `@rizom/brain/model`
+- `@rizom/brain/testing`
 - `@rizom/brain/deploy`
 - optional future `@rizom/brain/ui` or equivalent template/UI subpath
 
-These subpaths are the SDK. They must have generated declarations with no `@brains/*` imports (enforced by `findInternalDeclarationImports` in `scripts/build.ts`).
+These subpaths are the public face of `@brains/sdk`. They must have generated declarations with no `@brains/*` imports (enforced by `findInternalDeclarationImports` in `scripts/build.ts`).
 
 Subpath curation rule (decided 2026-06-10): the list above is the
 registry. Adding a subpath requires a named concrete consumer (a
 package or fixture that needs it today, not speculatively), a
 declaration-leak-clean build, and an edit to this list in the same
-change. `./site`, `./themes`, and `./deploy` are ratified retroactively
-— they serve brain definitions, site skins, and fleet deploy. Anything
-that can't name its consumer stays internal; this rule exists so the
-SDK doesn't accrete the way `@brains/utils` did.
+change. Anything that can't name its consumer stays internal; this
+rule exists so the SDK doesn't accrete the way `@brains/utils` did.
 
 ### Tier 3: official publishable plugin/entity packages
 
@@ -118,7 +117,7 @@ These may remain workspace-internal implementation details. They can be used by 
 
 - keep `@brains/utils` private/internal for now
 - promote only proven stable utilities into curated `@rizom/brain/*` subpaths
-- expose a blessed `z` from the root `@rizom/brain` export for plugin/entity schema authoring, avoiding schema-version skew without publishing all utilities
+- expose a blessed `z` from the `@rizom/brain/*` authoring subpaths for plugin/entity schema authoring, avoiding schema-version skew without publishing all utilities
 
 ### Zod version policy (decided 2026-06-10; updated after Zod 4 migration)
 
@@ -133,7 +132,7 @@ majors in author code produces incompatible schema classes. So:
 2. The repo-wide Zod 4 migration was a **release blocker for the first
    stable (non-alpha) `@rizom/brain`**; do not reintroduce Zod 3 into
    repo-owned schema boundaries or external plugin examples.
-3. External plugin packages import `z` from `@rizom/brain`, not from `zod`,
+3. External plugin packages import `z` from `@rizom/brain/*`, not from `zod`,
    so the SDK owns the schema-version boundary.
 
 The internal grab-bag has already been broken up: ops/env/cert moved to `@brains/deploy-support`, shared contracts to `@brains/contracts`, presentation/UI helpers to `@rizom/brain-ui`, entity URL/preview helpers to `@brains/site-composition`, formatters to `@brains/content-formatters`, and image markdown to `@brains/image`. Remaining boundary work is the curation question below: deciding which of the surviving `@brains/utils` primitives belong on the public `@rizom/brain/*` surface.
@@ -214,13 +213,10 @@ Once one package proves the shape, add dependency-cruiser or lint rules:
 
 Refactor packages in isolated worktrees, one package at a time. Do not combine public SDK expansion, dependency enforcement, and multiple package migrations in one PR unless the change is purely mechanical and already proven.
 
-Sequencing gate (decided 2026-06-10): the `@brains/note` proof
-(Milestone A) waits only for the blessed `z` — note already extends the
-public `EntityPlugin`, so its migration is an import swap. But before
-rolling out to the remaining entity packages, design the
-adapter/handler scaffolding helpers from the related-finding section
-below and land them on the public surface — otherwise twenty-plus
-packages get migrated twice (once raw, once onto the helpers).
+Sequencing gate: the `@brains/note` proof (Milestone A) waits for
+nothing. Note is already a declarative SDK definition, so its migration
+replaces `@brains/sdk/internal/*`, `@brains/utils/*`, and the contract
+packages with public `@rizom/brain/*` imports or local code.
 
 ## Suggested first worktree
 
@@ -247,7 +243,7 @@ This milestone intentionally avoids the UI/template question. It proves the offi
 Immediately after the non-UI proof, choose the public surface for TSX-heavy official packages. Do not move `@rizom/brain-ui/internal` components to the public entry just to unblock plugins. Decide from concrete package needs among:
 
 1. package-local TSX/components plus `react` and `react-dom`;
-2. narrow renderer/template contracts from `@rizom/brain/templates`; and/or
+2. narrow renderer/template contracts on a public `@rizom/brain/*` subpath; and/or
 3. the stable `@rizom/brain-ui` components.
 
 (`@rizom/ui` is no longer an option: it existed for multiple app-owned Rizom
@@ -272,22 +268,3 @@ The UI/template public-surface decision is not needed before the non-UI `@brains
 - Generated public declarations contain no `@brains/*` imports.
 - Enforcement prevents regressions after the first package migration.
 - Public docs explain what external and official plugin packages may depend on.
-
-## Related finding: plugin and entity authoring boilerplate (audit 2026-06-10)
-
-A shell-layer refactoring audit surfaced duplication this plan's public
-authoring surface should absorb when the SDK shape is curated:
-
-- Five plugins carry 240–794-line `plugin.ts` files repeating the same
-  config-schema/refine/registration pattern (`plugins/studio` 794,
-  `plugins/atproto` 599, `plugins/site-builder` 359, `plugins/dashboard`
-  276, `plugins/directory-sync` 240).
-- The `entities/` packages share the `EntityPlugin` base (18 of 22
-  extend it, and it is already exported from `@rizom/brain/plugins`) —
-  but each reimplements the layer above it: adapter wiring, handler
-  composition, and schema introspection.
-
-The remaining duplication wants helpers in that layer (adapter/handler
-scaffolding), surfaced through `@rizom/brain/*`. Designing them as part
-of the public contract (rather than retrofitting later) keeps official
-packages on the public surface from day one.

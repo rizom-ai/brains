@@ -2,7 +2,7 @@
 
 ## Status
 
-In progress. Phases 1 and 2 shipped in `@rizom/brain@0.2.0-alpha.486` (#514, #516): the Account AI tools tab with six client cards, and personal onboarding emails that link to it. Remaining: connecting each listed client to a brain (Phase 1 steps 3–4). All six cards are listed, and no client connection is recorded yet. Copy and layout are drafted in [../onboarding-ai-tools-mockups.html](../onboarding-ai-tools-mockups.html).
+In progress. Both parts shipped in `@rizom/brain@0.2.0-alpha.486` (#514, #516): the Account AI tools tab with six client cards, and personal onboarding emails that link to it. Remaining: connecting each listed client to a brain. All six cards are listed, and no client connection is recorded yet. Copy and layout are drafted in [../onboarding-ai-tools-mockups.html](../onboarding-ai-tools-mockups.html).
 
 ## Current state
 
@@ -13,7 +13,7 @@ In progress. Phases 1 and 2 shipped in `@rizom/brain@0.2.0-alpha.486` (#514, #51
 
 ### An AI tools tab in Account
 
-The Studio Account workspace (`studio:account`, open to every signed-in user) gets a fifth tab, **AI tools**, next to Profile, Sign-in & sessions, Linked identities and Personal settings. Connecting a client is personal: the client acts as the signed-in user, with that user's access.
+The Studio Account workspace (`studio:account`, open to every signed-in user) has an **AI tools** tab next to Profile, Sign-in & sessions, Linked identities, Personal settings and Drive. Connecting a client is personal: the client acts as the signed-in user, with that user's access.
 
 The tab shows the brain's MCP address with a copy button, what a connected tool can do (talk to the brain as the user does in chat, within the user's access), and one card per client:
 
@@ -30,7 +30,7 @@ The address, Claude and ChatGPT are always visible: they cover most people and n
 
 Every card uses the same server name, derived from the brain's host with dots replaced by dashes (`becca.rizom.ai` → `becca-rizom-ai`), so a person connected to several brains keeps one entry per brain. Snippets that live in a shared configuration file say to add only this server's entry when the file already lists others.
 
-The cards are one typed list in the Studio account UI; adding a client is one entry. Commands and config snippets are shown exactly as they are copied: JSON pretty-printed over several lines, never wrapped inside a token, scrolling horizontally when wider than the card. A client appears on the tab only after it has been connected to a deployed brain and completed the passkey sign-in. Client steps follow each vendor's current settings labels and are rechecked when a card is added or changed.
+The cards are one typed list in the Studio account UI; adding a client is one entry. Commands and config snippets are shown exactly as they are copied: JSON pretty-printed over several lines, never wrapped inside a token, scrolling horizontally when wider than the card. A client stays on the tab only once it has been connected to a deployed brain and completed the passkey sign-in; those checks are outstanding for all six. Client steps follow each vendor's current settings labels and are rechecked when a card is added or changed.
 
 The address comes from the registered `mcp` interaction (`interfaces/mcp/src/mcp-interface.ts`), resolved against the issuer origin and passed to the Account bootstrap as `mcpUrl`. Without an HTTP MCP interaction the tab is not rendered.
 
@@ -43,21 +43,9 @@ The tab is deep-linkable: `?section=ai-tools` on the Account workspace URL opens
 - **MCP section.** The connection steps leave the email. One paragraph remains: the AI tools you already use — Claude, ChatGPT, Cursor and others — can work with the brain directly; Account → AI tools has the address and the steps for each one. It links to the deep link above.
 - **Links from the brain.** Chat, Studio and AI tools links are resolved at send time from the brain's registered `chat`, `studio` and `mcp` interactions, through shared ids and the `studioAiToolsHref` builder in `@brains/contracts`. AI tools needs both Studio and MCP. A link whose target is not registered is left out with its sentence.
 
-`AuthInvitationService`'s `getBrainName` option becomes `getOnboardingContext`: `AuthRuntime` supplies the brain name and `AuthServicePlugin` supplies the purpose and links through a `getOnboardingDetails` option, read at send time so resends and recovered deliveries carry them. The anchor setup email reads the same details in `AuthServicePlugin`.
+`AuthInvitationService` takes a `getOnboardingContext` option: `AuthRuntime` supplies the brain name and `AuthServicePlugin` supplies the purpose and links through a `getOnboardingDetails` option, read at send time so resends and recovered deliveries carry them. The anchor setup email reads the same details in `AuthServicePlugin`.
 
-## Phases
+## Remaining
 
-Each phase lands with its tests written first.
-
-### Phase 1 — AI tools tab
-
-1. Tests: Account bootstrap carries `mcpUrl` when an HTTP `mcp` interaction is registered and omits it otherwise; `account-view.test.tsx` renders the AI tools tab with the address and every client card's address-bearing snippet when `mcpUrl` is set, hides the tab without it, and opens it from `?section=ai-tools`.
-2. Implement the bootstrap field, the client card list, the tab, copy buttons and the `section` query parameter.
-3. Verify on `bun start:personal` in `packages/brain-cli`: sign in, open the deep link, and connect Claude Code, Cursor, VS Code and an `mcp-remote` bridge to the local brain.
-4. Verify the cloud-hosted connectors against `smoke.rizom.ai` once it runs the release: Claude (desktop and web) and ChatGPT reach the brain from their vendors' servers, so they cannot use a local brain. A client whose sign-in fails is removed from the list before the phase ships.
-
-### Phase 2 — Personal emails linking to AI tools
-
-1. Tests: renderer cases for the named and unnamed greeting, the purpose line with a custom and a default purpose, the AI tools paragraph and link, and omitted links; `auth-invitation-service.test.ts` asserts that a resend carries the purpose and links.
-2. Implement the onboarding context in `AuthRuntime` and `AuthServicePlugin`, the renderer inputs, and the shorter body.
-3. Verify: render both emails for a person anchor with a purpose and an invitation to a team brain, check them at 900px and 375px, and send samples to the maintainer's inbox.
+1. Verify on `bun start:personal` in `packages/brain-cli`: sign in, open the deep link, and connect Claude Code, Cursor, VS Code and an `mcp-remote` bridge to the local brain.
+2. Verify the cloud-hosted connectors against `smoke.rizom.ai`: Claude (desktop and web) and ChatGPT reach the brain from their vendors' servers, so they cannot use a local brain. A client whose sign-in fails is removed from the list.

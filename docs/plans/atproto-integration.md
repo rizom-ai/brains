@@ -2,7 +2,7 @@
 
 ## Status
 
-Shipped and live on `rizom.ai`: the plugin foundation (app-password PDS auth, `did:web` routes), projection-backed outbound publishing (`post`, `note`, `link`, `deck`, `social-post`, `series`, `project`, `topic`) with local lexicon validation, blob upload and idempotent upserts, canonical `ai.rizom.brain.*` contracts in `@brains/atproto-contracts`, lexicon authority through `_lexicon.brain.rizom.ai` and `com.atproto.lexicon.schema` records, the member-handle endpoint, and bounded repo-hosted card discovery. The brain card publishes on boot and republishes on identity and skill changes (`0.2.0-alpha.500`); the org repo `did:plc:oehciuqunzskplljt3qnnncw` holds mirrored `ai.rizom.brain.note` and `ai.rizom.brain.topic` records.
+Shipped and live on `rizom.ai`: the plugin foundation (app-password PDS auth, `did:web` routes), projection-backed outbound publishing (`post`, `note`, `link`, `deck`, `social-post`, `series`, `project`, `topic`, `doc`, `guide`, `newsletter`, `book`) with local lexicon validation, blob upload and idempotent upserts, canonical `ai.rizom.brain.*` contracts in `@brains/atproto-contracts`, lexicon authority through `_lexicon.brain.rizom.ai` and `com.atproto.lexicon.schema` records, the member-handle endpoint, and bounded repo-hosted card discovery. The brain card publishes on boot and republishes on identity and skill changes (`0.2.0-alpha.500`); the org repo `did:plc:oehciuqunzskplljt3qnnncw` holds mirrored `ai.rizom.brain.note` and `ai.rizom.brain.topic` records.
 
 Jetstream transport is on `main` and disabled in every fleet configuration. It still couples `jetstream.enabled` to unknown-agent creation (`newAgentsPerHour` and `pendingCandidateCeiling` in `plugins/atproto/src/config.ts`), so no canary may enable it before the known-peer correction ships.
 
@@ -25,7 +25,7 @@ Ordered; each slice ships independently unless it declares an explicit dependenc
 The removed tool surface has been replaced with event wiring inside the atproto plugin:
 
 - **Brain card on ready**: with credentials configured, the plugin `ready()` lifecycle hook publishes/refreshes `ai.rizom.brain.card/self`. `putRecord` under `literal:self` is an idempotent upsert, so every boot converges the card; no dedupe state is needed.
-- **Entity records on publish events**: the plugin subscribes to `publish:completed`, the publish pipeline's broadcast fan-out event. It also subscribes to entity updates. For any entity type with a registered projection, it builds, validates, and upserts the projected record. Entity deletion (or a projected entity turning non-public) calls `com.atproto.repo.deleteRecord`, making the PDS repo a quiet mirror of public projected state.
+- **Entity records on publish events**: the plugin subscribes to `publish:completed`, the publish pipeline's broadcast fan-out event. It also subscribes to entity creation and updates, so an entity that arrives public gets its record when it is created. For any entity type with a registered projection, it builds, validates, and upserts the projected record. Entity deletion (or a projected entity turning non-public) calls `com.atproto.repo.deleteRecord`, making the PDS repo a quiet mirror of public projected state.
 - **Safety boundary, sharpened**: projection registration is the consent gate. Once an entity package registers a projection and the operator configures credentials, publishing for that type is automatic. No entity type is published without a registered projection; individual records do not require a manual act.
 - **Failure handling**: PDS failures log and broadcast `atproto:publish:failed`. They never fail the source publish, which has already succeeded locally. Trigger handlers always isolate failures from the source operation.
 - **Tests**: card upsert on ready (and skipped without credentials), publish completion → record upsert, delete → record delete, public → non-public → record delete, no publish for types without projections, PDS client deletion, and failure isolation.
@@ -203,7 +203,6 @@ Deferred until discovery establishes trusted/followed peers:
 
 ### 9. Cleanups
 
-- `topics` registers its plugin from `src/index.ts` instead of a dedicated `src/plugin.ts`; align when next touching the package.
 - `did:web` documents intentionally omit `verificationMethod` (the repo `did:plc` signs records); revisit only if a brain gets its own signing key.
 
 ## Verification (open items only)

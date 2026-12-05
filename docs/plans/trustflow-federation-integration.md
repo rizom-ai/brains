@@ -123,8 +123,8 @@ TrustFlow node without inventing any new identifier or any new content model.
   terms" requires. Nothing in our stack expresses it today.
 - No `event` entity and no `ai.rizom.brain.event` lexicon. Confirmed absent —
   but this is one asset type, not the integration's shape.
-- `unified-inbox` has the contract and registry but no shared operator surface
-  yet (its Phases 1 and 3 are proposed).
+- `unified-inbox` has the contract, the registry, and the shared operator
+  surface: an Admin-only Studio **Inbox** workspace and the `inbox_list` reader.
 
 **On their side:** no execution runtime at all — the rules pane is a mockup, and
 there is no asset store or publishing surface behind the catalogue. Their
@@ -198,17 +198,14 @@ setting silently mint access. The TrustFlow trust level is stored by the
 integration plugin as plugin state; it never touches `permissionService` or the
 peer-trust store.
 
-### 4. The catalogue is an `InboxSource`, and the plugin ships its own tool
+### 4. The catalogue is an `InboxSource`
 
 The catalogue is exactly the shape `unified-inbox` already defines: source-owned
 state, live projection, actions that delegate back with the actor's permission
 level. We register `sourceId: "trustflow-catalogue"`.
 
-Because the shared operator surface has not shipped, the plugin **also** exposes
-a `trustflow_catalogue` tool so the walking skeleton is usable end to end
-without blocking on `unified-inbox` Phase 1. The tool reads the same
-projection — it does not fork the model, and it is deleted when the shared
-surface lands.
+The shared Studio Inbox and `inbox_list` already surface every registered
+source, so the plugin ships no catalogue tool of its own.
 
 ### 5. Accepted offers are entities; the live-fetch contract is honoured by refresh, not by copying
 
@@ -337,7 +334,7 @@ Each phase is end-to-end and independently useful. Tests land with the phase.
 
 ### Phase 1 — Walking skeleton: catalogue visible
 
-`plugins/trustflow` registers an `InboxSource` and a `trustflow_catalogue` tool.
+`plugins/trustflow` registers an `InboxSource`.
 Read-only. One real TrustFlow catalogue entry appears in the operator's inbox
 with preview fields, LOCKED state respected.
 

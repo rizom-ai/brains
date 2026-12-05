@@ -1,8 +1,10 @@
 # Public authoring `0.2.0` nomination evidence
 
-Last updated: 2026-11-18
+Last updated: 2026-12-05
 
 ## Status
+
+**Superseded.** The stored format was frozen after this run (#1014–#1030), and the contract gained `readText`, `fromUpload.maxBytes`, attachment read rules, the publish-needs-update rule (#1063) and three export-ledger entries (#1189). `alpha.744` no longer carries the intended `0.2` contract, so a new candidate must be nominated and gates 2–4 rerun. What follows is the record of the `alpha.744` run.
 
 **Nominated candidate: `@rizom/brain@0.2.0-alpha.744` with `@rizom/site@0.2.0-alpha.246`, from source `82b8adfcac90f1488c1bca763a80be9ae706418d`.** Gates 1–4 pass, including the smoke canary's app-managed site rebuild.
 

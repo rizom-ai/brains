@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed. `@brains/chat` runs Discord and Slack on the Chat SDK. WhatsApp is not wired.
+Proposed. `@brains/chat` runs Discord, Slack and Matrix on the Chat SDK. WhatsApp is not wired.
 
 The brain reaches WhatsApp through Baileys 7 (`baileys` 7.0.0-rc14), which links the brain as a device of an ordinary WhatsApp account, the way WhatsApp Web does. This route is unofficial: WhatsApp's terms do not allow it, and a number using it can be banned. Meta's Cloud API is not used, because its groups need an Official Business Account, hold at most 8 members, can only be created by the business, and cannot carry buttons.
 

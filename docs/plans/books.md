@@ -2,7 +2,7 @@
 
 ## Status
 
-In progress. Phases 1, 2 and 5 are live: Friedrich's published works (26 books) at `friedrich.rizom.ai` and Karl (46 books, rover-pilot #181) at `karl.rizom.ai`. The brains hold each author's published works only (see Goal): Friedrich’s content repo holds his 26 published works (the Nachlass and letters of Phase 3, #648, never reached it; Homer and the Philologica, `dta-tei` and `archive-ocr`, are not imported), and the letters and others’ translations come out of Karl. Sigmund's import is built (#538): 207 books, the Gesammelte Werke, the first printings of the papers and neurological monographs of 1877–1899 they leave out and his signed reviews, every other Freud-Bibliographie item a listed gap (50), the OCR checked against 20 Gutenberg transcriptions and corrected from them and from the scans. Adding `sigmund` to the fleet is open as rover-pilot#198, `sigmund.rizom.ai` is not serving, and Phase 4's seeding and deploy are not started. Karl's import (#567), now 117 books, reads the Deutsches Textarchiv, Wikisource, MEGAdigital, mlwerke.de's captures, the Marx-Engels-Werke PDFs and archive.org's scans, Fraktur read anew with frak2021; his reseed is not started.
+In progress. Phases 1, 2, 4 and 5 are live, each brain holding its author's published works only (see Goal): Friedrich at `friedrich.rizom.ai` (26 books, 3,705 sections), Karl at `karl.rizom.ai` (117 books, 5,576 sections) and Sigmund at `sigmund.rizom.ai` (207 books, 3,249 sections). Sigmund's import (#538) holds the Gesammelte Werke, the first printings of the papers and neurological monographs of 1877–1899 they leave out and his signed reviews, every other Freud-Bibliographie item a listed gap (50), the OCR checked against 20 Gutenberg transcriptions and corrected from them and from the scans. Karl's import (#567) reads the Deutsches Textarchiv, Wikisource, MEGAdigital, mlwerke.de's captures, the Marx-Engels-Werke PDFs and archive.org's scans, Fraktur read anew with frak2021; the letters and others’ translations are out. A book brain answers as its author where no passage does (#1136), a public book's EPUB is kept as a document (#1141), and a book publishes a record naming its author, edition and license (#1046, #1050). Friedrich's manifest now holds 34 books: the importer reads his Homer lecture from the Textarchiv and his philological papers and reviews from GOA XVII (#814), but his content repo still holds the 26 from eKGWB. Left: reseeding Friedrich with those eight.
 
 ## Goal
 
@@ -93,7 +93,7 @@ Each brain gets an `anchor-profile` and a `brain-character`:
 
 - name: Friedrich / Karl / Sigmund
 - role: the author, answering from his works
-- instructions: speak as the author, in the first person and in his manner; claim only what the book sections found by search say; quote the German original; cite book, section and edition; when no section addresses a question, still answer as the author from positions his works hold, saying that no passage addresses it directly and never inventing a quotation or a citation; answer in the user's language.
+- instructions: speak as the author, in the first person and in his manner; claim only what the book sections found by search say; quote the text verbatim in its own language; cite book, section and edition; when no section addresses a question, still answer as the author from positions his works hold, saying that no passage addresses it directly and never inventing a quotation or a citation; answer in the user's language.
 
 ## Sources
 
@@ -187,38 +187,12 @@ Flow per book:
 
 ## Phases
 
-Each phase ships on its own PR, tests first.
+Phases 1, 2, 4 and 5 are built: the `book` plugin, the importer with all six adapters, and Friedrich, Sigmund and Karl seeded and deployed. Phase 3's Nachlass and letters came out again under the published-works rule; its pages that scale (#648) and its Homer and Philologica imports (#814) stay.
 
-### Phase 1 — walking skeleton: Der Antichrist
+### Next — Friedrich's philological writings
 
-- `@brains/book`: schema, adapter, entity type config; tests for schema, markdown round trip, id paths, action policy
-- `book` catalog member
-- `book-import` with the shared writer and the `ekgwb` adapter: eKGWB text endpoint and siglum list per book, polite fetch, attribution per entry; tests for splitting and determinism against recorded responses
-- import Der Antichrist (`AC`) into a local test app from `packages/brain-cli`; verify Studio shows the book as a folder in reading order, `system_search` returns entries with book and siglum, and the agent cannot update or delete an entry
-
-### Phase 2 — Friedrich: published works
-
-- operator note to Nietzsche Source before the full fetch
-- Nietzsche manifest for the published works and private prints; coverage note
-- release, `books` cohort, `friedrich` user, content repo seeded, deploy
-- verify `https://friedrich.rizom.ai/health/ready` is 200 and a chat question returns sections cited by siglum
-
-### Phase 3 — Friedrich: Nachlass and letters
-
-- `ekgwb` reads notebooks and years of letters; manifest entries for the 176 notebooks and 38 years of letters
-- section pages find sections by slug through the entity store's type-and-slug index, and carry only what they show
-- the Nachlass and letters come out again under the published-works rule; the page scaling stays
-- `dta-tei` and `archive-ocr` adapters with the OCR gate for Homer, Idyllen aus Messina and the Philologica
-
-### Phase 4 — Sigmund
-
-- apparatus stripping for `archive-ocr`; OCR gate on GW I–XVII; Freud manifest and coverage note
-- `sigmund` user added, content repo seeded, deploy, same verification
-
-### Phase 5 — Karl
-
-- `dta-tei`, `wikisource`, `mega-etx` and `mlwerke` adapters (#567); Marx manifest and coverage note (#567): 46 books, every scanned one through the OCR gate
-- `karl` user added, content repo seeded, deploy (rover-pilot #181), same verification
+- reseed `rizom-ai/rover-friedrich-content` from the 34-book manifest and its coverage note, adding the Homer lecture and the seven GOA XVII entries
+- deploy, and verify that a chat question on them returns their sections, cited by book and page
 
 ## Risks
 

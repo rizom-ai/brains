@@ -1,16 +1,16 @@
 # Plan: Public authoring API compatibility for `v0.2.0`
 
-Last updated: 2026-10-02
+Last updated: 2026-12-05
 
 ## Status
 
-**Active stable-release gate. No final alpha is nominated.**
+**Active stable-release gate. The nominated candidate is superseded; a new final alpha must be nominated.**
 
-The alpha authoring foundation, external fixtures, declaration checks, packed harnesses, exact-registry harness, and site-first stable release orchestration are implemented. The declarative boundary and DX corrections from #301 landed on `main` in #867–#943, completed on 2026-11-14: every package is a declarative definition importing only the SDK, the class bases are gone, and dependency-cruiser enforces the boundary. #301 is closed unmerged. Nothing of it is published as a candidate or accepted as stable evidence yet.
+The alpha authoring foundation, external fixtures, declaration checks, packed harnesses, exact-registry harness, and site-first stable release orchestration are implemented. The declarative boundary landed on `main` in #867–#943: every package is a declarative definition importing only the SDK, and dependency-cruiser enforces the boundary.
 
-The latest published core alpha, `@rizom/brain@0.2.0-alpha.474`, predates that integration and is therefore not the final candidate. Historical evidence against Brain `alpha.313` and Site `alpha.233` proves the harness, not the current release.
+`@rizom/brain@0.2.0-alpha.744` with `@rizom/site@0.2.0-alpha.246`, from source `82b8adfcac`, was nominated on 2026-11-18 and passed gates 1–4. It no longer carries the intended contract. One stored form became a stable gate on 2026-11-21 and the stored format is frozen (#1014–#1030). The authoring contract then gained `readText`, `fromUpload.maxBytes`, attachment read rules and the rule that publishing a changed record also needs `update` (#1063), and the export ledger gained `OperatorReading`, `SiteLayoutSlots` and `SiteSlotEntry` (#1189). Core is at `0.2.0-alpha.864` and Site at `0.2.0-alpha.251`, with Changesets still in prerelease mode.
 
-This plan now owns only the remaining nomination, publication, and compatibility-freeze work. The accepted contract is documented in:
+This plan owns the remaining work: nominate a new final alpha from current `main`, rerun gates 2–4 against it, then obtain authorization and publish stable. The accepted contract is documented in:
 
 - [Authoring API `0.2`](../public-release/AUTHORING_API_0.2.md);
 - [Alpha authoring migration](../public-release/AUTHORING_0.2_MIGRATION.md);
@@ -41,8 +41,7 @@ For the `0.2.x` line, removals, renamed required fields, narrowed author inputs,
 
 ### 1. Integrate the intended stable source
 
-- The authoring guide states that `binaryStorage: "data-url"` no longer serves images or PDFs once they use asset storage.
-- Reconcile every branch selected for the candidate at the declarative boundary; Public Ask and Studio are already integrated on the authoring branch, while generic content generation is included only if separately approved to land before nomination.
+- Reconcile every change selected for the candidate at the declarative boundary.
 - Require clean generated declarations, export-ledger agreement, architecture checks, and no private workspace types in published output.
 - Ensure no other pre-stable breaking authoring change is queued for the candidate.
 

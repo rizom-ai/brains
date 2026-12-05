@@ -2,17 +2,19 @@
 
 ## Status
 
-In progress on `feat/opportunity-priority-engine`. The worktree contains the initial
-package with the `opportunity` entity, deterministic ranking/stack, focus and state
-suggestions, and a first dashboard widget. Decided 2026-08-04: **one entity, two
-services** — a lead is an `opportunity` in the `lead` state, not a separate entity, so
-the worktree needs a single-entity rework (packaging split plus the `lead` state and
-typed `sources`) before further feature work. Remaining local work after the rework is
-capture-eval hardening, composition into a Rizom brain, and focused dashboard
-follow-through. Stale-opportunity alerts are deliberately blocked on the shared
-infrastructure provided by [`@brains/unified-inbox`](../../plugins/unified-inbox/README.md) (`InboxSource` +
-`recurring-checks`); scheduling, dedupe, and notification delivery must not become
-business-development-specific.
+Dormant. The unmerged `feat/opportunity-priority-engine` branch, last touched
+2026-08-04, holds an initial package with the `opportunity` entity, deterministic
+ranking/stack, focus and state suggestions, and a first dashboard widget; nothing of
+it is on main. Decided 2026-08-04: **one entity, two services** — a lead is an
+`opportunity` in the `lead` state, not a separate entity, so the branch needs a
+single-entity rework (packaging split plus the `lead` state and typed `sources`)
+before further feature work. The shared infrastructure stale-opportunity alerts
+waited for has shipped: the `InboxSource` registry behind
+[`@brains/unified-inbox`](../../plugins/unified-inbox/README.md) and
+`shell/recurring-checks`, which the inbox digest already uses through
+`context.recurringCheck`. Scheduling, dedupe, and notification delivery must not
+become business-development-specific. Everything remains: the Phase 0R rework, then
+Phases 1–5.
 
 ## Goal
 
@@ -33,7 +35,7 @@ focus and stale-item alerts. It is **not** a task manager, **not** a CRM, and
   score, owner, or deadline. This feature uses the distinct `opportunity` entity
   and must not overload portfolio's `project`.
 - **No opportunity / pipeline / CRM entity exists on main** — the entity lives only in
-  this plan's worktree. Upstream intake is its own domain: email becomes restricted
+  this plan's unmerged branch. Upstream intake is its own domain: email becomes restricted
   `mail-item` records (the shipped
   [`@brains/email-workflows`](../../plugins/email-workflows/README.md)),
   and [lead-management.md](./lead-management.md) consolidates them into `lead`-state

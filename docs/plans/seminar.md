@@ -2,7 +2,7 @@
 
 ## Status
 
-In progress. The seminar plugin is on main (#1060): on a local test app with the three book brains as approved peers, a seminar of ten turns is held in about 40 seconds, redone from its closing in 8, and published. Live questions reach every approved peer (#1062). The site is on main (#1068) and on npm as `@rizom/site-seminar@0.2.0-alpha.1`. The chair reads the brain's notes on the question (#1074), the plugin carries the rules for live questions (#1080), and a peer's shown name lives in the directory (#1081). `suspicion.rizom.ai` is live on `0.2.0-alpha.802` with its character, its claim and seven notes, each note on its own page (#1088). The three peers are connected, approved and shown as Marx, Nietzsche and Freud, and the first four seminars are held and published (28 November: ten turns each, every source link resolving), each on its page at `suspicion.rizom.ai/seminars/<id>`. Left of Phase 8: each quote checked against the section it links to, and the calls from `yeehaa.io`. The three book brains it reads with are live on `0.2.0-alpha.765` (see [books.md](./books.md)): `friedrich.rizom.ai` (26 books, 3,705 sections), `karl.rizom.ai` (117 books, 5,576 sections) and `sigmund.rizom.ai` (207 books, 3,249 sections), each answering as its author, in the first person, citing book and siglum or page. No brain has them as approved peers yet, so a question asked of the network does not reach them: on 26 November `network_ask` from `yeehaa.io` on resentment went to two other brains and neither held anything on it.
+In progress. The seminar plugin is on main (#1060): on a local test app with the three book brains as approved peers, a seminar of ten turns is held in about 40 seconds, redone from its closing in 8, and published. Live questions reach every approved peer (#1062). The site is on main (#1068) and on npm as `@rizom/site-seminar@0.2.0-alpha.1`. The chair reads the brain's notes on the question (#1074), the plugin carries the rules for live questions (#1080), and a peer's shown name lives in the directory (#1081). The home page opens on the newest seminar (#1145). `suspicion.rizom.ai` is live on `0.2.0-alpha.802` with its character, its claim and seven notes, each note on its own page (#1088). The three peers are connected, approved and shown as Marx, Nietzsche and Freud, and the first four seminars are held and published (28 November: ten turns each, every source link resolving), each on its page at `suspicion.rizom.ai/seminars/<id>`. The three book brains it reads with are live on `0.2.0-alpha.791` (see [books.md](./books.md)): `friedrich.rizom.ai` (26 books, 3,705 sections), `karl.rizom.ai` (117 books, 5,576 sections) and `sigmund.rizom.ai` (207 books, 3,249 sections), each answering as its author, in the first person, citing book and siglum or page. Left of Phase 8: each quote checked against the section it links to, the four questions in Studio chat, and the calls from `yeehaa.io`.
 
 ## Goal
 
@@ -85,8 +85,8 @@ Every message the chair puts to a peer ends with the same two lines: "Answer fro
 
 `sites/seminar` (`@rizom/site-seminar`), with templates in `@brains/seminar`.
 
-- `/` — the seminars, newest first: the question, the date, and the three names
-- `/seminars/<slug>` — the question, then the exchange read top to bottom: the openings in three columns, Marx, Nietzsche and Freud in a fixed order; the chair's turn as a marked aside naming whom it asks and what; the challenges in columns, each marked with whom it answers; the rejoinder; then `Where they meet`. Every quote links to the section on its author's brain; an author whose brain did not answer says so. On a phone the columns stack in reading order.
+- `/` — the newest seminar as the opening: its question as the heading and the speakers as they answered, the one who stood set above those who answer him; under it the brain's claim, the anchor profile's description with its stressed word between asterisks; then the earlier seminars, newest first
+- `/seminars/<slug>` — the question, then the exchange read top to bottom: the openings in three columns, Marx, Nietzsche and Freud in the order `plugins.seminar.peers` gives; the chair's turn as a marked aside naming whom it asks and what; the challenges in columns, each marked with whom it answers; the rejoinder; then `Where they meet`. Every quote links to the section on its author's brain; an author whose brain did not answer says so. On a phone the columns stack in reading order.
 - `/notes/<slug>` — the brain's notes, linked from the seminars that draw on them
 - `/ask` — the question box, as on the books site: the page and its menu link are always there, and it says asking is not open yet until guest chat is available on the brain. A visitor's question gets the live answer, the three authors side by side and where they meet; it is not saved as a seminar.
 - every page names the three brains and links to their sites
@@ -115,46 +115,11 @@ The notes and seminars give `suspicion` its topics and agent-card skills, so a b
 
 ## Phases
 
-Three PRs in this repository: the seminar plugin (Phases 1–3, merged as #1060), live questions (Phase 4, merged as #1062) and the site (Phase 5, merged as #1068). Tests first.
-
-### Phases 1–3 — the seminar plugin (done)
-
-The turn contract, `@brains/seminar` with `seminar_hold`, the exchange, the closing, redo, publishing with `update: never`, the `seminar:entities` data source, the `seminar` test app and the worker's reach to A2A. Held live against the three book brains. A write that publishes a record and changes anything besides its status needs `update` as well (#1063), so a seminar is published as it stands on every path.
-
-### Phase 4 — live questions (done)
-
-- `askAllApproved` in the `agents` capability's config schema, default false
-- `choosePeers` takes it: when on, every approved peer, nearest first, at most `MAX_ASKED_PEERS`; the tool's description follows it
-- tests: on, three approved peers and a question matching none of them, all three asked; off, unchanged
-- the book plugin's language rule in `BOOK_INSTRUCTIONS` (`entities/book/src/plugin.ts`)
-
-### Phase 5 — `@rizom/site-seminar` (built)
-
-The site package, the two page templates and the Ask page are on main. Mockups: the seminar page ([seminar-mockup.html](../seminar-mockup.html)), the home page ([seminar-list-mockup.html](../seminar-list-mockup.html)) and both on a phone ([seminar-phone-mockup.html](../seminar-phone-mockup.html)).
-
-- a peer's shown name is set on his entry in the directory (`shownAs` on the agent, #1081): chat, seminars and pages read it there; `plugins.seminar.peers` lists agent ids and gives the order of their columns
-- the home page's claim is the anchor profile's description, its stressed word between asterisks
-- `/ask` is always in the menu and says asking is not open yet until Web Chat serves the guest box, as on the books site
-- published as `@rizom/site-seminar@0.2.0-alpha.1`
-
-### Phase 6 — content
-
-- the notes above, staged locally and checked against the three brains: every linked section exists and holds the quoted words
-- anchor profile, brain character, site info
-- done (#1074): the chair's first turn is given the public notes nearest the question, at most three, as its own background; a seminar is held without them when they cannot be read
-
-### Phase 7 — fleet
-
-- done: the books cohort is on `0.2.0-alpha.791`, which carries the language rule
-- `users/suspicion.yaml` (organization kinds, `siteOverride` with `@rizom/site-seminar` and `@rizom/theme-books` and their `version` and `themeVersion` pins, `plugins.agents.askAllApproved: true`, `plugins.seminar.guidance`, `plugins.seminar.peers` (the order), `plugins.a2a.turnTimeoutMs`, Discord off, setup email `yeehaa@rizom.ai`) and its cohort in rizom-ai/rover-pilot; `onboard`, content committed to the content repo
-- `agent_connect` to `karl.rizom.ai`, `friedrich.rizom.ai` and `sigmund.rizom.ai`, approved in Studio, each given his shown name: Marx, Nietzsche, Freud
-- the first seminars: what a community should remember and forget, what religion is, whether consciousness is master of itself, where morality comes from; read, then published
+Phases 1–7 are built: the seminar plugin with its turn contract (#1060, #1063), live questions and the book plugin's language rule (#1062), the site with its Ask page and shown names (#1068, #1081, #1145), the chair's reading of the notes (#1074), and `suspicion` on the fleet with its notes, its three peers and its first four seminars published. Mockups: the seminar page ([seminar-mockup.html](../seminar-mockup.html)), the home page ([seminar-home-hero-mockup.html](../seminar-home-hero-mockup.html)) and both on a phone ([seminar-phone-mockup.html](../seminar-phone-mockup.html)).
 
 ### Phase 8 — verify
 
-- `https://suspicion.rizom.ai/health/ready` is 200 and its agent card names Suspicion and its skills
-- each seminar page shows the full exchange, every peer turn in the reader's language, and every quote links to a section that holds it
-- `/ask` says asking is not open yet while public Ask is closed
+- every quote on a seminar page links to a section that holds it
 - the same four questions in Studio chat: each answer reaches all three, gives each author under his name, and every cited section is among the sources his brain returned
 - from `yeehaa.io`: `agent_call` to `suspicion.rizom.ai`, then `agent_connect` and `network_ask`, timing each
 

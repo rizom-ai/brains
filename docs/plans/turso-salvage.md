@@ -1,12 +1,13 @@
 # Plan: Salvage the Turso branch onto libSQL
 
-Last updated: 2026-09-30
+Last updated: 2026-12-05
 
 ## Status
 
 `work/turso-migration` is frozen and is not the `0.3` release vehicle. `0.3` stays on
 libSQL. This plan carries the engine-independent parts of that branch onto `main` as
-small PRs, one at a time.
+small PRs, one at a time. Phases 1–3 are built (#471, #472, #473) and Phase 7 partly;
+Phases 4, 5, 6 and 8 are open.
 
 ## Decisions
 
@@ -33,45 +34,26 @@ Each phase is one PR against current `main`, tests first. Branch commits are ref
 material; most are rebuilt rather than cherry-picked, because they assume the Turso
 adapter or owner transport.
 
-1. **Fail fast on SQLite lock contention.** `@libsql/client` hands each transaction its
-   current connection and opens a new one without the `busy_timeout` that
-   `applySqlitePragmas` set, so the timeout silently drops to 0 after the first
-   transaction. While it is still armed, a write contending with an open in-process
-   transaction busy-waits on the event loop for the full timeout (measured: 2 s for a
-   2 s timeout) and then fails, because the lock holder cannot continue.
-   - Set the timeout to 0 explicitly on every app-thread libSQL connection.
-   - Retry lock acquisition asynchronously through `retrySqliteWrite`:
-     - plain writes as today;
-     - transactions only when `BEGIN IMMEDIATE` fails, never after their callback has
-       started.
-   - Tests:
-     - a contending write fails within milliseconds instead of blocking;
-     - a retried transaction commits after the holder finishes;
-     - a started callback never runs twice.
-2. **Drop the unused libSQL vector index** (`2db69865ab`). Nothing queries
-   `vector_top_k`; existing files get `DROP INDEX IF EXISTS`.
-3. **Bounded job-queue cursor reads** (`dff6ed20d7`). The existing
-   `(runtimeUpdatedAt, id) > (?, ?)` predicate already seeks through the composite
-   index on libSQL. Preserve its cursor ordering and bound page reads; verify the
-   query plan before adopting any predicate rewrite from the Turso branch.
+1. **Fail fast on SQLite lock contention.** Built: every app-thread connection sets
+   `busy_timeout = 0` and retries contention asynchronously (`shared/db/src/sqlite.ts`).
+2. **Drop the unused libSQL vector index.** Built.
+3. **Bounded job-queue cursor reads.** Built.
 4. **Fold embeddings into `brain.db`** (`4aeab88c70`). One-time migration copies rows from
    `embeddings.db` via `ATTACH`; rows that cannot be copied are re-queued, since
    embeddings are derived. Removes the second file, its WAL and the cross-database join.
 5. **Entity/job outbox** (`4f984ab51d`). Entity mutations journal embedding-job intents in
-   the same transaction; an idempotent relay enqueues them into the job queue.
+   the same transaction; an idempotent relay enqueues them into the job queue. Undecided:
+   `embedding-index-coordinator.ts` lets the startup backfill catch a lost enqueue and
+   treats the separate queue database as the reason not to add an outbox.
 6. **Durable bulk coordination capability** (`d6662a14f4`). `context.entityCoordination`
    replaces `source`/`operationId` in plugin code and job payloads. Drop its RPC call
-   parsing.
-7. **Offline backup and restore.** Adapt the branch's `docs/turso-backup-restore.md`
-   runbook to libSQL:
-   - fence writers;
-   - snapshot every database with `VACUUM INTO`;
-   - capture Git refs and dirty files, configuration, private environment and
-     encryption keys;
-   - ship the snapshot off-host;
-   - restore into an isolated destination.
-
-   Asset verification uses `brain assets:verify`.
+   parsing. `context.bulkMutations` exists, but directory-sync job payloads still carry
+   `operationId`.
+7. **Offline backup and restore.** The predeploy backup snapshots the databases with
+   `VACUUM INTO`, captures the content checkout's Git state and prints its asset
+   verification (#989). What remains is a restore runbook adapted from the branch's
+   `docs/turso-backup-restore.md`: fence writers, ship the snapshot off-host and restore
+   into an isolated destination.
 
 8. **Small independent fixes.** Settle durable exports before startup import
    (`9a32c1c49a`). The buffered URL downloader removal (`1fb4acae9d`) is reference

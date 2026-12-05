@@ -21,8 +21,9 @@ never by copying into a second entity.
 
 - No lead-management service and no `lead` entity exist; none will be added.
 - Email triage persists safe derived `mail-item` records before acknowledging inbound
-  mail, and ships its own operator surfaces (worktree, Phases 0–2A).
-- The `opportunity` entity is in flight on `feat/opportunity-priority-engine` and needs
+  mail, and ships its own operator surfaces in `@brains/email-workflows` on main.
+- The `opportunity` entity sits dormant on the unmerged
+  `feat/opportunity-priority-engine` branch and needs
   the single-entity rework described in
   [bd-priority-engine.md](./bd-priority-engine.md): a shared `entities/opportunity`
   package, a `lead` state, and typed `sources`.
@@ -184,10 +185,9 @@ the reworked `entities/opportunity` package landing first.
 ## Related plans
 
 - [`@brains/email-workflows`](../../plugins/email-workflows/README.md) — shipped; required
-  durable source records.
+  durable source records, and owns the per-mail-item draft and confirmed send workflow;
+  lead context remains optional.
 - [bd-priority-engine.md](./bd-priority-engine.md) — owns the shared `opportunity`
   entity and the committed-state surfaces.
 - [`@brains/unified-inbox`](../../plugins/unified-inbox/README.md) — attention remains on open mail items to avoid
   duplicate entries.
-- [`@brains/email-workflows`](../../plugins/email-workflows/README.md) — owns the
-  per-mail-item draft and confirmed send workflow; lead context remains optional.
