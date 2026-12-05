@@ -88,7 +88,6 @@ The runtime identity boundary is shipped: private auth storage, distinct people,
 Plans:
 
 - [identity-and-trust.md](./plans/identity-and-trust.md) — the shared subject, channel, provenance, and trust model.
-- [operator-runtime-db.md](./plans/operator-runtime-db.md) — the runtime mount and backups are in place; a shared operator store waits for a second consumer.
 
 ### 4. Hosting and operations
 
