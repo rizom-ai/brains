@@ -119,7 +119,9 @@ export function applyFieldChange(
 ): Record<string, unknown> {
   const next = { ...draft };
   if (raw === "") {
-    delete next[descriptor.name];
+    // A text whose empty value is a value keeps it.
+    if (descriptor.empty === true) next[descriptor.name] = "";
+    else delete next[descriptor.name];
     return next;
   }
   if (descriptor.widget === "boolean") {

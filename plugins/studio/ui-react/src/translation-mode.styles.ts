@@ -9,7 +9,8 @@ type TranslationStyle =
   | "count"
   | "adding"
   | "tag"
-  | "original";
+  | "original"
+  | "reference";
 export const translationStyles: Record<TranslationStyle, stylex.StyleXStyles> =
   stylex.create({
     // The language switch: above the fields, wrapping on a phone.
@@ -63,4 +64,6 @@ export const translationStyles: Record<TranslationStyle, stylex.StyleXStyles> =
       whiteSpace: "pre-wrap",
       overflowWrap: "anywhere",
     },
+    // The default language's words under a translated site text's field.
+    reference: { margin: "6px 0 0" },
   });

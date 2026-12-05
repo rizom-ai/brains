@@ -490,3 +490,44 @@ describe("translatable texts", () => {
     ).toMatchObject({ widget: "grid", field: { translatable: true } });
   });
 });
+
+describe("a site section's text that may be empty", () => {
+  const section = z.object({
+    headline: z.string(),
+    lead: z.string().min(1),
+    link: z.object({ label: z.string(), href: z.string() }),
+  });
+
+  it("is never asked for, and kept as an empty text", () => {
+    const fields = Object.entries(section.shape).map(([name, field]) =>
+      zodFieldToStudioWidget(name, field, { emptyTexts: true }),
+    );
+    expect(fields[0]).toMatchObject({ required: false, empty: true });
+    expect(fields[1]?.required).toBeUndefined();
+    expect(fields[1]?.empty).toBeUndefined();
+    expect(fields[2]?.fields).toEqual([
+      {
+        name: "label",
+        label: "Label",
+        widget: "string",
+        required: false,
+        empty: true,
+      },
+      {
+        name: "href",
+        label: "Href",
+        widget: "string",
+        required: false,
+        empty: true,
+      },
+    ]);
+  });
+
+  it("is asked for as before everywhere else", () => {
+    expect(zodFieldToStudioWidget("headline", z.string())).toEqual({
+      name: "headline",
+      label: "Headline",
+      widget: "string",
+    });
+  });
+});

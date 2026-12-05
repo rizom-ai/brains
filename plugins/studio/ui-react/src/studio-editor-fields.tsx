@@ -13,6 +13,7 @@ import { StudioStatus } from "./studio-status";
 import { StudioSystemFields } from "./studio-system-fields";
 import { headingTitleField } from "./heading-title";
 import { AtPath, TranslatableFields } from "./translation-mode";
+import { SectionReferenceValue } from "./section-reference";
 
 /** The editor's property fields: system-designed or one row per field. */
 export function StudioEditorFields(
@@ -50,6 +51,8 @@ export function StudioEditorFields(
   const onFieldChange = (descriptor: FieldDescriptor, raw: unknown): void =>
     dispatchEditor({ type: "fieldChanged", descriptor, raw });
   const definitions = selectedEntityType === GROUPING_DEFINITIONS_TYPE;
+  // A translated site text shows its default language's text beside it.
+  const reference = mode.kind === "edit" ? mode.entity.reference : undefined;
 
   return (
     <TranslatableFields
@@ -133,6 +136,12 @@ export function StudioEditorFields(
                       onChange={(raw) => onFieldChange(descriptor, raw)}
                     />
                   </AtPath>
+                  {reference && (
+                    <SectionReferenceValue
+                      descriptor={descriptor}
+                      reference={reference}
+                    />
+                  )}
                   {!translating && assistFor(descriptor)}
                 </div>
               ))

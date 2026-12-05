@@ -48,7 +48,7 @@ import {
 } from "./editor-validation";
 import { titleFolders } from "./folder-titles";
 import { entryVersions } from "./editor-translations";
-import { entryBodyFields } from "./section-fields";
+import { entryBodyFields, sectionReference } from "./section-fields";
 import { GROUPING_DEFINITIONS_TYPE } from "./grouping-definitions-contract";
 import {
   studioCollectionQuerySchema,
@@ -336,6 +336,12 @@ export async function handleGetEntities(
       : await entryBodyFields(context, entity);
     // A type with translatable texts opens with its language versions.
     const versions = await entryVersions(context, entity, access);
+    // A site text in another language opens beside the default language's.
+    const reference = await sectionReference(
+      context,
+      entity,
+      access.visibilityScope,
+    );
     return jsonResponse({
       entity: {
         id: entity.id,
@@ -353,6 +359,7 @@ export async function handleGetEntities(
         created: entity.created,
         updated: entity.updated,
         ...(versions && { versions }),
+        ...(reference && { reference }),
       },
     });
   }
