@@ -1,5 +1,19 @@
 # @brains/studio
 
+## 0.2.0-alpha.868
+
+### Patch Changes
+
+- [#1223](https://github.com/rizom-ai/brains/pull/1223) [`385a578`](https://github.com/rizom-ai/brains/commit/385a578865e1706851a6b1f074204c58c7d8d4b4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Deleting a conversation reads as destructive: "Delete conversation" and "Delete permanently" are red destructive buttons, no longer ghost buttons beside Rename and Archive. When an unsent draft blocks archiving and deleting, the reason is on screen and describes both buttons, instead of a tooltip.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.868
+  - @brains/app-ui-react@0.2.0-alpha.868
+  - @brains/console-theme@0.2.0-alpha.868
+  - @brains/contracts@0.2.0-alpha.868
+  - @brains/document@0.2.0-alpha.868
+  - @brains/operator-view-react@0.2.0-alpha.868
+  - @brains/utils@0.2.0-alpha.868
+
 ## 0.2.0-alpha.867
 
 ### Patch Changes
