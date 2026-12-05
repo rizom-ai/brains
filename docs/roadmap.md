@@ -79,7 +79,6 @@ The substrate exists: scoped conversation memory, first-pass attribution, config
 
 Plans:
 
-- [conversation-insights.md](./plans/conversation-insights.md) — insights picked up from team channels beside action items and decisions, built behind `captureInsights` with Studio's Memory page; a two-week trial on the team brain decides whether it becomes a default.
 - [team-posture-capabilities.md](./plans/team-posture-capabilities.md) — parked, demand-gated team-native capabilities such as meeting notes, shared drafts and a weekly team digest.
 
 ### 3. Trust and identity
