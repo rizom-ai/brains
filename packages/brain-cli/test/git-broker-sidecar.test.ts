@@ -196,6 +196,32 @@ describe("a git-configured brain outside the supervisor", () => {
     expect(harness.spawnImpl).not.toHaveBeenCalled();
   });
 
+  it("starts nothing for a brain whose directory-sync has no git block", async () => {
+    // The mirror to brain-data/ runs in the app itself; only a remote needs
+    // an owner, and a brain without a content repo has none.
+    scratch = await mkdtemp(join(tmpdir(), "broker-sidecar-mirror-only-"));
+    const harness = sidecarHarness();
+    let booted = false;
+
+    await withGitBrokerSidecar(
+      scratch,
+      {
+        brain: "brain",
+        plugins: {
+          "directory-sync": { seedContent: true, initialSync: true },
+        },
+      },
+      () => {
+        booted = true;
+        return Promise.resolve(undefined);
+      },
+      dependencies(harness),
+    );
+
+    expect(booted).toBe(true);
+    expect(harness.spawnImpl).not.toHaveBeenCalled();
+  });
+
   it("stops the owner child even when the boot fails", async () => {
     scratch = await mkdtemp(join(tmpdir(), "broker-sidecar-fail-"));
     const harness = sidecarHarness();

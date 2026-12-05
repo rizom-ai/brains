@@ -28,6 +28,18 @@ describe("formatBootError", () => {
     expect(msg).toContain("Git sync error");
   });
 
+  it("classifies a failed network operation on a remote with no credential as a git sync error", () => {
+    // The shape a pull takes when the remote wants a credential and the
+    // brain has none: it fails here, at the first network operation.
+    const msg = formatBootError(
+      new Error(
+        "Failed to pull: git fetch --no-tags origin main exited with 128: fatal: could not read Username for 'https://github.com': terminal prompts disabled",
+      ),
+    );
+    expect(msg).toContain("Git sync error");
+    expect(msg).toContain("Check GIT_SYNC_TOKEN");
+  });
+
   it("should handle generic errors", () => {
     const msg = formatBootError(new Error("something unexpected"));
     expect(msg).toContain("Boot failed");

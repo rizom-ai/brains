@@ -49,6 +49,21 @@ describe("env schema resolution", () => {
     }
   });
 
+  it("keeps GIT_SYNC_TOKEN sensitive but not required, so a brain without a content repo loads its env", () => {
+    const unavailableWorkspaceLookup = (): string => {
+      throw new Error("workspace lookup unavailable");
+    };
+    const canonicalSchema = resolveDefinitionEnvSchema(
+      "brain",
+      unavailableWorkspaceLookup,
+    );
+
+    expect(canonicalSchema).toContain("# @sensitive\nGIT_SYNC_TOKEN=");
+    expect(canonicalSchema).not.toContain(
+      "@required @sensitive\nGIT_SYNC_TOKEN=",
+    );
+  });
+
   it("declares each canonical variable at most once", () => {
     for (const { decls } of DEFINITIONS) {
       const names = decls.map((decl) => decl.name);
