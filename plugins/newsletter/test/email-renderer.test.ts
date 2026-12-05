@@ -20,3 +20,33 @@ describe("renderNewsletterEmail", () => {
     expect(result.text).toContain("latest");
   });
 });
+
+describe("the unsubscribe link", () => {
+  it("closes the email with a link to unsubscribe, in HTML and plain text", () => {
+    const result = renderNewsletterEmail({
+      subject: "Monthly",
+      content: "Hello",
+      unsubscribeUrl: "{{{RESEND_UNSUBSCRIBE_URL}}}",
+    });
+
+    expect(result.html).toMatch(
+      /<footer class="footer">[^]*<a href="\{\{\{RESEND_UNSUBSCRIBE_URL\}\}\}">Unsubscribe<\/a>[^]*<\/footer>/,
+    );
+    expect(result.html.indexOf("Hello")).toBeLessThan(
+      result.html.indexOf('class="footer"'),
+    );
+    expect(result.text.trimEnd()).toEndWith(
+      "Unsubscribe: {{{RESEND_UNSUBSCRIBE_URL}}}",
+    );
+  });
+
+  it("is left out when the provider adds its own", () => {
+    const result = renderNewsletterEmail({
+      subject: "Monthly",
+      content: "Hello",
+    });
+
+    expect(result.html).not.toContain("Unsubscribe");
+    expect(result.text).not.toContain("Unsubscribe");
+  });
+});

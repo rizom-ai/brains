@@ -6,6 +6,11 @@ export interface RenderNewsletterEmailInput {
   subject: string;
   content: string;
   previewText?: string | undefined;
+  /**
+   * Where a reader unsubscribes, for a provider that does not add its own
+   * footer: the email then closes with the link, in HTML and plain text.
+   */
+  unsubscribeUrl?: string | undefined;
 }
 
 export interface RenderedNewsletterEmail {
@@ -22,6 +27,12 @@ export function renderNewsletterEmail(
   const previewText = input.previewText
     ? `<div class="preview">${escapeHtml(input.previewText)}</div>`
     : "";
+  const unsubscribeUrl = input.unsubscribeUrl;
+  const footer = unsubscribeUrl
+    ? `
+    <footer class="footer"><a href="${escapeHtml(unsubscribeUrl)}">Unsubscribe</a></footer>`
+    : "";
+  const text = stripMarkdown(input.content);
 
   return {
     html: `<!doctype html>
@@ -43,6 +54,8 @@ export function renderNewsletterEmail(
     blockquote { margin-left: 0; padding-left: 20px; border-left: 3px solid #c9c9c0; color: #55554f; }
     code { font-family: 'Courier New', monospace; }
     pre { overflow-x: auto; padding: 16px; background: #f4f4f0; }
+    .footer { max-width: 640px; margin: 16px auto 0; font-family: Arial, Helvetica, sans-serif; font-size: 13px; color: #6b6b63; text-align: center; }
+    .footer a { color: #6b6b63; }
     @media only screen and (max-width: 680px) {
       .shell { padding: 0; }
       .content { padding: 24px; border-left: 0; border-right: 0; }
@@ -52,10 +65,12 @@ export function renderNewsletterEmail(
 <body>
   ${previewText}
   <div class="shell">
-    <main class="content">${body}</main>
+    <main class="content">${body}</main>${footer}
   </div>
 </body>
 </html>`,
-    text: stripMarkdown(input.content),
+    text: unsubscribeUrl
+      ? `${text.trimEnd()}\n\nUnsubscribe: ${unsubscribeUrl}\n`
+      : text,
   };
 }

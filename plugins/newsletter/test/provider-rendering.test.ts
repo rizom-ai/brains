@@ -9,7 +9,7 @@ const logger = createSilentLogger("newsletter-provider-rendering-test");
 const requestBodySchema = z.record(z.string(), z.unknown());
 
 describe("newsletter provider rendering", () => {
-  it("sends the same shared HTML document through both providers", async () => {
+  it("sends the same issue through both providers, with Resend's unsubscribe link", async () => {
     const requests: Array<{ url: string; body: Record<string, unknown> }> = [];
     const fetchFn: ButtondownFetch = (url, options) => {
       requests.push({
@@ -55,8 +55,18 @@ describe("newsletter provider rendering", () => {
     const buttondownHtml = buttondownBody.slice(
       buttondownBody.indexOf("<!doctype html>"),
     );
-    expect(buttondownHtml).toBe(String(requests[1]?.body["html"]));
-    expect(buttondownHtml).toContain("<strong>same</strong>");
+    const resendHtml = String(requests[1]?.body["html"]);
+    const issue = (html: string): string =>
+      html.slice(html.indexOf("<main"), html.indexOf("</main>"));
+    expect(issue(buttondownHtml)).toBe(issue(resendHtml));
+    expect(issue(buttondownHtml)).toContain("<strong>same</strong>");
+    // Resend fills its placeholder with each reader's own unsubscribe link;
+    // Buttondown adds its own footer, so its email carries none of ours.
+    expect(resendHtml).toContain('<a href="{{{RESEND_UNSUBSCRIBE_URL}}}">');
+    expect(String(requests[1]?.body["text"])).toContain(
+      "Unsubscribe: {{{RESEND_UNSUBSCRIBE_URL}}}",
+    );
+    expect(buttondownHtml).not.toContain("Unsubscribe");
   });
 
   it("rejects Buttondown-only tags for Resend", async () => {
