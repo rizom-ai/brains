@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.867
+
+### Patch Changes
+
+- [#1222](https://github.com/rizom-ai/brains/pull/1222) [`2e61146`](https://github.com/rizom-ai/brains/commit/2e61146b7964f8fee2f86fc4905aa7c386382b40) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A section's group with more than one text field now writes each under its own heading even when only one has a value, so it reads back as written. The docs home's "Where to start" doors could not be stored in the brain before.
+
+- [#1219](https://github.com/rizom-ai/brains/pull/1219) [`1a4cd6b`](https://github.com/rizom-ai/brains/commit/1a4cd6b24d6c3397c0f4bfe3944e851ad05b7504) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain writes its defaults, such as a site's starting texts and site-info's default record, only after its startup content has been imported. The plugin that imports it says so once, up front (`withStartupImport`; directory-sync with initial sync), and the shell waits for that import. When the import fails, or that plugin cannot start, no default is written over content that may still be on disk. site-info now creates its default record once startup content settles instead of after any finished sync, a failed one included; a brain that imports no content at startup gets that record at boot, as it gets its other defaults.
+
 ## 0.2.0-alpha.866
 
 ### Patch Changes
