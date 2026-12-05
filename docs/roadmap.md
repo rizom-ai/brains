@@ -127,8 +127,7 @@ Discord, Slack, Matrix, standalone `/ask`, native Studio Chat, the WebDAV drive,
 Plans:
 
 - [public-ask.md](./plans/public-ask.md) — the whole Ask surface: the usage record and guest monitor are built; a production policy shape, launch gates and each site's content, door and enablement decisions remain.
-- [studio-ux-overhaul.md](./plans/studio-ux-overhaul.md) — Studio arranged around what operators come to do: five fixed sections, a focused editor where publishing is an action; shipped, a calendar, a lifecycle declaration, more palette actions and manual accessibility acceptance remain.
-- [studio-ux-pass.md](./plans/studio-ux-pass.md) — the findings of a full UX check of Studio and the dashboard, fixed in phases: actions that say what they do, where people are, plain words, contrast; phases 2 and 3 are built.
+- [studio-ux-pass.md](./plans/studio-ux-pass.md) — the findings of a full UX check of Studio and the dashboard, fixed in phases: actions that say what they do, where people are, plain words, contrast, plus what the Studio overhaul left: per-entry scheduling, a lifecycle declaration, a fuller palette and the manual accessibility checks; phases 2 and 3 are built.
 - [operator-console-pwa.md](./plans/operator-console-pwa.md) — optional network-first installable shell without an offline-authoring claim.
 - [email-reply-drafts.md](./plans/email-reply-drafts.md) — a reply the brain writes on request is saved into the mailbox's Drafts folder and sent from the mail program; the brain never sends a reply, and the dormant send backend is removed.
 - [whatsapp-interface.md](./plans/whatsapp-interface.md) — WhatsApp direct messages and groups through our own Baileys adapter in `@brains/chat`: unofficial, on a dedicated number.
