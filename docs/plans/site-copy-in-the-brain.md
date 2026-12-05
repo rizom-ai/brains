@@ -15,7 +15,7 @@ A site package holds design: layouts, pages, and each section's fields. The word
 - A page in another language is built only from saved text (`collect-build-routes.ts`).
 - Five sites keep text in code, in 85 sections: thefourth 35, rizom-ai 32, rizom-work 8, hub 8, docs 2. The Fourth's home page also has saved text for its seven sections; its other 28 English sections exist only in code.
 - Text also sits outside sections: menu and footer words in The Fourth's `navigation.ts` and `layout.tsx`, and route titles.
-- A section's Zod schema gives its markdown layout. Writing each default and reading it back was tried on all 85: 84 come back identical. `docs-home:doors` cannot be read back ("Text in a section belongs to no single field").
+- A section's Zod schema gives its markdown layout. Writing each default and reading it back was tried on all 85: 84 came back identical; `docs-home:doors` could not be read back ("Text in a section belongs to no single field") until a group with more than one text field kept each under its own heading.
 - `sites/AGENTS.md` puts site-specific content in site packages.
 
 ## Decisions

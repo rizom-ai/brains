@@ -726,8 +726,20 @@ export class StructuredContentFormatter<T> implements ContentFormatter<T> {
           .join("\n"),
       );
     }
+    // Plain text belongs to the group's prose field only when it has no
+    // other, present or not: reading it back, an empty one still claims it.
+    const proseFields = mappings.filter(
+      (mapping) =>
+        (mapping.type === "string" || mapping.type === "number") &&
+        mapping.line !== true,
+    );
     const [only] = prose;
-    if (only && prose.length === 1 && !LOOKS_LABELED.test(text(only))) {
+    if (
+      only &&
+      prose.length === 1 &&
+      proseFields.length === 1 &&
+      !LOOKS_LABELED.test(text(only))
+    ) {
       blocks.push(this.escapeBlockMarkup(text(only)));
     } else {
       for (const mapping of prose)
