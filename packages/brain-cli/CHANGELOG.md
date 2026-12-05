@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.864
+
+### Patch Changes
+
+- [#1212](https://github.com/rizom-ai/brains/pull/1212) [`530ecc6`](https://github.com/rizom-ai/brains/commit/530ecc69bf5cf99bc63a05551c44bd5f3bdae90e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A page of site texts in a language other than the default says in Studio how many of its sections still have no text there, and which; the page is built in that language once every section has its text.
+
 ## 0.2.0-alpha.863
 
 ### Patch Changes
