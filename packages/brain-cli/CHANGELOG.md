@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.863
+
+### Patch Changes
+
+- [#1211](https://github.com/rizom-ai/brains/pull/1211) [`06446c5`](https://github.com/rizom-ai/brains/commit/06446c51af30982abf9395127eeb592f8fe61a0f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio shows the default language's words under each field of a translated site text, for reference. A site section's text that its schema lets be empty is no longer asked for: clearing it keeps an empty text, so a translation that leaves a line empty saves.
+
 ## 0.2.0-alpha.862
 
 ### Patch Changes
