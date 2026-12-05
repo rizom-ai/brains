@@ -5,6 +5,7 @@ import {
   pickedLine,
   refineActionLabel,
   refineNotice,
+  refineSiteWarning,
   togglePick,
   type RefineOutcome,
 } from "./refine";
@@ -128,5 +129,27 @@ describe("what Studio says after a refine was confirmed", () => {
   it("says nothing in any other collection", () => {
     expect(refineNotice(outcome, "note", [])).toBeNull();
     expect(refineNotice(null, "refined-note", [])).toBeNull();
+  });
+});
+
+describe("refining entries that are on the site", () => {
+  const draft = entry("a", { status: "draft" });
+  const live = entry("b", { status: "published" });
+  const switched = entry("c", { published: true });
+
+  it("says nothing when none of them is on the site", () => {
+    expect(refineSiteWarning([draft])).toBeNull();
+  });
+
+  it("names how many are on the site and that they come off it", () => {
+    expect(refineSiteWarning([live])).toBe(
+      "It is on the site: refining takes it off the site.",
+    );
+    expect(refineSiteWarning([draft, live, switched])).toBe(
+      "2 of them are on the site: refining takes them off the site.",
+    );
+    expect(refineSiteWarning([draft, live])).toBe(
+      "1 of them is on the site: refining takes it off the site.",
+    );
   });
 });
