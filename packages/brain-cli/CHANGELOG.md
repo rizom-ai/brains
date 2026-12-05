@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.862
+
+### Patch Changes
+
+- [#1210](https://github.com/rizom-ai/brains/pull/1210) [`14bec36`](https://github.com/rizom-ai/brains/commit/14bec36bead5e57a8d2924eb9ca13099f88147da) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio edits a site text as the fields of the section it is the copy of, in every language, and its section's template writes the text back. A text no page has, or one that does not fit its section, is still edited as text. An optional group left with only empty values, such as a section's link that defaults to an empty label and address, no longer blocks a save.
+
 ## 0.2.0-alpha.861
 
 ### Patch Changes
