@@ -2,10 +2,12 @@ import {
   siteBuilderRouteRegisterContract,
   siteBuilderRoutesContract,
 } from "@brains/site-composition";
+import { siteSectionOfTextContract } from "@brains/contracts";
 import type { RouteRegistry } from "@brains/site-engine";
 import type { ServiceRuntime } from "@brains/sdk/internal/service-runtime";
 import type { Logger } from "@brains/utils/logger";
 import { registerConfigRoutes } from "./route-helpers";
+import { sectionOfText } from "./section-of-text";
 
 /**
  * Answer the route contracts: plugins declare their pages, and plugins that
@@ -18,6 +20,7 @@ export function setupRouteHandlers(
   context: Pick<ServiceRuntime, "answer">,
   routeRegistry: RouteRegistry,
   logger: Logger,
+  languages?: readonly string[],
 ): void {
   context.answer(
     siteBuilderRouteRegisterContract,
@@ -36,4 +39,9 @@ export function setupRouteHandlers(
   context.answer(siteBuilderRoutesContract, async () => routeRegistry.list(), {
     everyProcess: true,
   });
+
+  // Studio edits a site text as the fields of the section it is the copy of.
+  context.answer(siteSectionOfTextContract, async ({ request: { id } }) =>
+    sectionOfText(routeRegistry.list(), languages, id),
+  );
 }

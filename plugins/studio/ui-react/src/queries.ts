@@ -42,7 +42,9 @@ export type AgentTargetsQueryKey = readonly [
   string,
 ];
 export type SyncStatusQueryKey = readonly ["studio", "sync-status"];
-export type EntitySchemaQueryKey = readonly ["studio", "schema", string];
+export type EntitySchemaQueryKey =
+  | readonly ["studio", "schema", string]
+  | readonly ["studio", "schema", string, string];
 export type EntityListScopeKey = readonly ["studio", "entities", string];
 export type EntityListQueryKey = readonly [
   "studio",
@@ -81,11 +83,14 @@ export const studioKeys = {
     entityId: string,
   ): AgentTargetsQueryKey => ["studio", "agent-targets", entityType, entityId],
   syncStatus: (): SyncStatusQueryKey => ["studio", "sync-status"],
-  schema: (entityType: string): EntitySchemaQueryKey => [
-    "studio",
-    "schema",
-    entityType,
-  ],
+  /** A type's fields, or one entry's own where its type has them per entry. */
+  schema: (
+    entityType: string,
+    entryId?: string | null,
+  ): EntitySchemaQueryKey =>
+    entryId
+      ? ["studio", "schema", entityType, entryId]
+      : ["studio", "schema", entityType],
   entityLists: (): readonly ["studio", "entities"] => ["studio", "entities"],
   entities: (entityType: string): EntityListScopeKey => [
     "studio",
@@ -210,10 +215,11 @@ export function syncStatusQueryOptions(
 export function entitySchemaQueryOptions(
   api: StudioApi,
   entityType: string,
+  entryId?: string | null,
 ): UseQueryOptions<TypeSchema, Error, TypeSchema, EntitySchemaQueryKey> {
   return {
-    queryKey: studioKeys.schema(entityType),
-    queryFn: () => api.fetchSchema(entityType),
+    queryKey: studioKeys.schema(entityType, entryId),
+    queryFn: () => api.fetchSchema(entityType, entryId),
     // Collection switching explicitly refreshes schemas. Its mounted observer
     // must share that request rather than immediately issuing another.
     staleTime: Number.POSITIVE_INFINITY,

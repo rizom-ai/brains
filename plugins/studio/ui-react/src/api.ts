@@ -576,9 +576,14 @@ export class StudioApi {
     return result;
   }
 
-  async fetchSchema(entityType: string): Promise<TypeSchema> {
+  /** A type's fields, or one entry's own where its type has them per entry. */
+  async fetchSchema(
+    entityType: string,
+    entryId?: string | null,
+  ): Promise<TypeSchema> {
+    const entry = entryId ? `&id=${encodeURIComponent(entryId)}` : "";
     return this.requestJson<TypeSchema>(
-      this.path(`schema?type=${encodeURIComponent(entityType)}`),
+      this.path(`schema?type=${encodeURIComponent(entityType)}${entry}`),
     );
   }
 

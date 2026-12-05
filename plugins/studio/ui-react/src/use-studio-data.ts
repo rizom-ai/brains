@@ -212,8 +212,14 @@ export function useStudioData(input: StudioDataInput): StudioData {
     : null;
   const entityListTotal = entityListQuery.data?.total;
   const entitySchemaQuery = useQuery({
-    ...entitySchemaQueryOptions(api, entityType ?? ""),
-    enabled: entityType !== null,
+    ...entitySchemaQueryOptions(
+      api,
+      entityType ?? "",
+      activeType?.fieldsPerEntry === true ? activeEntityId : null,
+    ),
+    // An open entry waits for its type, which says whether its fields are
+    // its own.
+    enabled: entityType !== null && (activeEntityId === null || types !== null),
   });
   const schema = entityType ? (entitySchemaQuery.data ?? null) : null;
   const createPath = creationIdPath(mode);

@@ -223,6 +223,21 @@ export interface StoredBodyFields {
   write(document: string, values: Record<string, unknown>): string;
 }
 
+/**
+ * A template's content as fields: what an editor presents, read from the
+ * text the template stores and written back as the template writes it.
+ */
+export interface TemplateFields {
+  readonly schema: z.ZodObject<z.ZodRawShape>;
+  /** The content a stored text holds. Throws when it does not fit. */
+  read(text: string): Record<string, unknown>;
+  /**
+   * The text the template stores for content, its defaults filled in.
+   * Throws when the content does not fit, or would not read back as it is.
+   */
+  write(content: Record<string, unknown>): string;
+}
+
 export interface ServiceEntityShapes {
   /** Every registered entity type. */
   types(): string[];
@@ -376,6 +391,12 @@ export interface ServiceRuntime {
    * a formatter, and when the text would not read back as the same content.
    */
   templateText(templateName: string, content: unknown): string;
+  /**
+   * A template's content as fields, for a template that stores its content
+   * as text and whose content is a record: its schema, the content a stored
+   * text holds, and the text it stores for content. None for any other.
+   */
+  templateFields(templateName: string): TemplateFields | undefined;
   /**
    * Queue a job as the class queued it through `context.jobs`: the type
    * scoped to the plugin unless it names a scope, sourced to the plugin,

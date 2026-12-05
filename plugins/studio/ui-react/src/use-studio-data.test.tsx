@@ -55,6 +55,13 @@ function createApi(requests: string[]): StudioApi {
               label: "Memos",
               containedIn: "note",
             },
+            {
+              ...noteType,
+              entityType: "site-content",
+              label: "Site content",
+              hierarchy: studioTypeHierarchy("site-content"),
+              fieldsPerEntry: true,
+            },
           ],
           workspaces: [],
         });
@@ -155,6 +162,7 @@ describe("useStudioData", () => {
     expect(data.current().types?.map((type) => type.entityType)).toEqual([
       "note",
       "memo",
+      "site-content",
     ]);
     expect(requests.some((path) => path.endsWith("/types"))).toBe(true);
     expect(requests.some((path) => path.includes("/schema"))).toBe(false);
@@ -180,6 +188,35 @@ describe("useStudioData", () => {
     expect(data.current().entities).toEqual([]);
     expect(data.current().activeType?.label).toBe("Notes");
     expect(data.current().activeCapabilities?.canAssist).toBe(true);
+  });
+
+  it("asks for an open entry's own fields when its type has them per entry", async () => {
+    const entity = {
+      id: "zh-tw:contact:intro",
+      entityType: "site-content",
+      frontmatter: {},
+      body: "",
+      contentHash: "hash",
+      created: "2026-12-01T00:00:00.000Z",
+      updated: "2026-12-01T00:00:00.000Z",
+    };
+    const edit = async (entityType: string): Promise<string[]> => {
+      const requests: string[] = [];
+      await renderData({
+        ...baseInput(requests),
+        entityType,
+        editor: {
+          ...initialEditorWorkflowState,
+          mode: { kind: "edit", entity: { ...entity, entityType } },
+        },
+      });
+      return requests.filter((path) => path.includes("/schema?"));
+    };
+
+    expect(await edit("site-content")).toEqual([
+      "/studio/api/schema?type=site-content&id=zh-tw%3Acontact%3Aintro",
+    ]);
+    expect(await edit("note")).toEqual(["/studio/api/schema?type=note"]);
   });
 
   it("lists a contained type's entry within its container's collection", async () => {

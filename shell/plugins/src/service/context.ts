@@ -36,6 +36,7 @@ import { createEnqueueJobFn } from "@brains/job-queue";
 import { serviceCaller, toolCaller } from "./job-authority";
 import type { ToolContext } from "@brains/mcp-service";
 import { TemplateCapabilities } from "@brains/templates";
+import type { z } from "@brains/utils/zod";
 import type { ConfiguredPrincipalSeeds, Template } from "@brains/templates";
 
 /**
@@ -54,6 +55,12 @@ export interface IServiceTemplatesNamespace {
 
   /** A stored copy as the template's formatter writes it now; none without one. */
   layOut: (templateName: string, content: string) => string | undefined;
+
+  /**
+   * The schema of the content a template stores as text; none for a template
+   * without a formatter, or that nobody registered.
+   */
+  textSchema: (templateName: string) => z.ZodType | undefined;
 
   /**
    * Resolve content from a template. Returns `unknown`: resolution validates
@@ -255,6 +262,12 @@ export function createServicePluginContext(
         contentService.parseContent(templateName, content, pluginId),
       layOut: (templateName: string, content: string): string | undefined =>
         contentService.layOutContent(templateName, content, pluginId),
+      textSchema: (templateName: string): z.ZodType | undefined => {
+        const template = shell.getTemplate(
+          scopeTemplateName(templateName, pluginId),
+        );
+        return template?.formatter ? template.schema : undefined;
+      },
       resolve: async (
         templateName: string,
         options?: ResolutionOptions,

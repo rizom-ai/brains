@@ -155,6 +155,33 @@ test("an absent optional group asks for nothing, so the entry saves without it",
   expect(instructions()?.required).toBe(true);
 });
 
+test("an optional group given only empty values asks for nothing, as an absent one", async () => {
+  // A section's link that defaults to an empty label and address: no link.
+  const action: FieldDescriptor = {
+    name: "action",
+    label: "Action",
+    widget: "object",
+    required: false,
+    fields: [
+      { name: "label", label: "Label", widget: "string" },
+      { name: "href", label: "Href", widget: "string" },
+    ],
+  };
+  const changes = await render(action, { label: "", href: "" });
+  const inputs = (): HTMLInputElement[] => [
+    ...document.querySelectorAll<HTMLInputElement>(
+      '[aria-label="Action"] input',
+    ),
+  ];
+  expect(inputs().map((input) => input.required)).toEqual([false, false]);
+  await type(inputs()[0] ?? null, "Mail us");
+  expect(changes.at(-1)).toEqual({ label: "Mail us", href: "" });
+  const given = await render(action, { label: "Mail us", href: "" });
+  expect(inputs().map((input) => input.required)).toEqual([true, true]);
+  await type(inputs()[0] ?? null, "");
+  expect(given.at(-1)).toBe("");
+});
+
 test("a list of groups adds, edits, moves and removes its items", async () => {
   let value: unknown = [{ title: "Identity" }, { title: "Audience" }];
   const changes = await render(steps, value);

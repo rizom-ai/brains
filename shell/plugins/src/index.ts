@@ -1081,6 +1081,8 @@ export {
   type ServiceDataSourceOptions,
   type ServiceEntityReads,
   type ServiceEntityShapes,
+  type StoredBodyFields,
+  type TemplateFields,
   type ServiceClassJobs,
   type ServiceClassMessaging,
   type ServicePermissions,

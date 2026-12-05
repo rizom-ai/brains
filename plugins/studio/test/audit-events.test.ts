@@ -209,19 +209,23 @@ describe("Studio mutation audit events", () => {
     expect(responses.map((response) => response.status)).toEqual([
       403, 403, 403,
     ]);
+    // Each denial once; concurrent requests settle in no set order.
+    expect(fixture.events).toHaveLength(3);
     expect(fixture.events).toEqual(
-      ["create", "update", "delete"].map((operation) => ({
-        actorUserId: "usr_trusted_auditor",
-        action: `studio.entity.${operation}.denied`,
-        targetType: "entity",
-        ...(operation === "create" ? {} : { targetId: existing.id }),
-        metadata: {
-          entityType: "post",
-          interfaceType: "studio",
-          outcome: "denied",
-          reason: "entity-action-policy",
-        },
-      })),
+      expect.arrayContaining(
+        ["create", "update", "delete"].map((operation) => ({
+          actorUserId: "usr_trusted_auditor",
+          action: `studio.entity.${operation}.denied`,
+          targetType: "entity",
+          ...(operation === "create" ? {} : { targetId: existing.id }),
+          metadata: {
+            entityType: "post",
+            interfaceType: "studio",
+            outcome: "denied",
+            reason: "entity-action-policy",
+          },
+        })),
+      ),
     );
     const serialized = JSON.stringify(fixture.events);
     expect(serialized).not.toContain("Denied create body");

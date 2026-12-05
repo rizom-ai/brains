@@ -168,7 +168,7 @@ async function setUpSiteBuilder(
   );
   await status.initialize();
 
-  setupRouteHandlers(runtime, routes, logger);
+  setupRouteHandlers(runtime, routes, logger, config.languages);
 
   for (const [name, template] of Object.entries(config.templates ?? {})) {
     runtime.template(name, template);

@@ -33,6 +33,8 @@ export {
   type ServiceDataSourceDeclaration,
   type ServiceEntityReads,
   type ServiceEntityShapes,
+  type StoredBodyFields,
+  type TemplateFields,
   type ServiceEntityWrites,
   type ServiceGroupings,
   type ServiceGroupingReads,
