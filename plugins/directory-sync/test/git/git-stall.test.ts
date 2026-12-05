@@ -3,6 +3,8 @@ import {
   GitStallError,
   runGitCommandWithStallTimeout,
 } from "../../src/lib/broker/git-stall";
+import { buildGitCredentialEnv } from "../../src/lib/broker/git-credentials";
+import { getErrorMessage } from "@brains/utils/error";
 
 /**
  * A git invocation that produces no output until it is killed.
@@ -111,6 +113,41 @@ describe("runGitCommandWithStallTimeout", () => {
     );
     expect(outcome).toContain("//<redacted>@");
     expect(outcome).not.toContain("secret123");
+  });
+
+  it("names the missing credential when a remote asks for one and none is configured", async () => {
+    // A remote that demands Basic auth. Git, with prompts disabled and no
+    // credential to offer, fails on the first network operation: that is
+    // where a brain without a token learns it needs one, not at env load.
+    const remote = Bun.serve({
+      port: 0,
+      fetch: () =>
+        new Response("unauthorized", {
+          status: 401,
+          headers: { "WWW-Authenticate": 'Basic realm="content"' },
+        }),
+    });
+    try {
+      const outcome = await runGitCommandWithStallTimeout(
+        {
+          baseDir: process.cwd(),
+          timeoutMs: 10_000,
+          credentialEnv: buildGitCredentialEnv(
+            `http://127.0.0.1:${remote.port}/content.git`,
+            undefined,
+          ),
+        },
+        ["ls-remote", `http://127.0.0.1:${remote.port}/content.git`],
+      ).then(
+        () => undefined,
+        (error: unknown) => getErrorMessage(error),
+      );
+
+      expect(outcome).toContain("exited with");
+      expect(outcome).toContain("GIT_SYNC_TOKEN");
+    } finally {
+      await remote.stop(true);
+    }
   });
 
   it("surfaces the exit code and stderr of a failing command", async () => {

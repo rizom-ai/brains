@@ -107,7 +107,7 @@ export function scaffold(dir: string, options: ScaffoldOptions): void {
   writeRecipeSeedContent(dir, recipe);
   writePackageJson(dir);
   writeReadme(dir, recipe);
-  writeEnvExample(dir);
+  writeEnvExample(dir, options.contentRepo);
   writeGitignore(dir);
   writeTsConfig(dir);
   if (shouldScaffoldLocalSiteTheme(recipe)) {
@@ -317,16 +317,19 @@ function writeDeployYml(dir: string, regen = false): void {
   });
 }
 
-function writeEnvExample(dir: string): void {
+function writeEnvExample(dir: string, contentRepo?: string): void {
+  // Only a content repo needs a Git credential; a brain without one keeps
+  // its content in brain-data/ and never asks for a token.
+  const gitSync = contentRepo
+    ? "# Personal access token with write access to the content repo\nGIT_SYNC_TOKEN=\n\n"
+    : "";
   const content = `# AI provider keys: set the ones your brain.yaml models use.
 # The default chat, image and embedding models are OpenAI's.
 OPENAI_API_KEY=
 # ANTHROPIC_API_KEY=
 # GOOGLE_GENERATIVE_AI_API_KEY=
 
-GIT_SYNC_TOKEN=
-
-# Optional static token for MCP HTTP clients: local development only; a production brain refuses it
+${gitSync}# Optional static token for MCP HTTP clients: local development only; a production brain refuses it
 MCP_AUTH_TOKEN=
 
 # Optional

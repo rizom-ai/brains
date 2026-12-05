@@ -1,16 +1,13 @@
 # Git sync credentials: optional remotes and GitHub App installs
 
-Last updated: 2026-09-16
+Last updated: 2026-12-05
 
 ## Status
 
-**Proposed; preserved for revalidation.** No implementation has started. The core problem remains current: remote-less operation is supported below configuration, but `GIT_SYNC_TOKEN` is still declared as required and the hosted fleet still uses static repository credentials. File/line references below describe the 2026-09-05 tree and must be rechecked before implementation.
+**Partial.** Phase 1 is built: a brain without a content repo boots and mirrors to `brain-data/` with no `GIT_SYNC_TOKEN`, and a remote that asks for a credential and gets none fails at its first pull or push with a message naming the variable. Phases 2–4 remain; the hosted fleet still uses static repository credentials. File/line references in those phases describe the 2026-09-05 tree and must be rechecked before implementation.
 
-Today `GIT_SYNC_TOKEN` is declared `required: true` in
-`plugins/directory-sync/src/env-schema.ts:6`, `directory-sync` is a `coreBundle` member
-(`packages/brain-cli/src/model/canonical-bundles.ts:28`), and pilot brains authenticate to
-their content repositories with a personal access token that defaults to a single fleet-wide
-value shared by every user.
+Pilot brains authenticate to their content repositories with a personal access token that
+defaults to a single fleet-wide value shared by every user.
 
 ## Goal
 
@@ -34,7 +31,8 @@ entity DB ──export──> brain-data/*.md          role 1: file mirror
 
 - **Role 1 (file mirror)** is the portability guarantee — Obsidian interop and the promise that
   content is not trapped in SQLite. It stays mandatory. `directory-sync` stays in `coreBundle`.
-- **Role 2 (local history)** needs no credential and costs nothing. It stays on by default.
+- **Role 2 (local history)** needs no credential. Today it exists only alongside a remote: Git
+  runs only in the broker, and no broker starts without a remote.
 - **Role 3 (remote)** is the only role that needs a credential, and it is already optional in
   the config schema.
 
@@ -43,22 +41,12 @@ making the mirror optional.
 
 ## Current behavior
 
-Remote-less operation already works at runtime and is blocked only by env declaration:
+A remote-less brain needs no broker, no network, and no credential:
 
-- `plugins/directory-sync/src/types/config.ts:149` — the whole `git` block is `.optional()`, and
-  `repo` / `gitUrl` inside it are optional.
-- `packages/brain-cli/src/lib/git-broker-spec.ts:64` — with neither `repo` nor `gitUrl`,
-  `resolveGitBrokerSpec` returns `undefined`.
-- `packages/brain-cli/src/lib/git-broker-sidecar.ts:242` — a missing spec makes
-  `withGitBrokerSidecar` run the app without spawning the broker sidecar at all.
-- `docs/directory-sync-git.md` — with no remote configured, startup initializes a local
-  repository (`git init -b main`) and export/import proceeds normally.
-
-So a remote-less brain needs no broker, no network, and no credential. What stops it booting is
-that `required: true` renders `@required` into the generated `.env.schema`
-(`shared/utils/src/env-schema.ts:34`), which varlock (`shell/app/package.json:35`) enforces at
-env load. The declaration contradicts the config field one layer down, which describes itself as
-"Auth token for private repos".
+- the `git` block in `directory-sync` config is optional, and so are `repo` and `gitUrl` inside it;
+- with neither `repo` nor `gitUrl`, `resolveGitBrokerSpec` returns `undefined` and
+  `withGitBrokerSidecar` runs the app without spawning a broker;
+- the plugin then mirrors entities to `brain-data/` and imports them back, with no Git at all.
 
 Credential resolution is currently static and process-wide:
 
@@ -139,29 +127,12 @@ implementation in every phase.
 
 ### Phase 1 — A brain with no remote is a supported configuration
 
-Capability: an operator can configure a brain with no `git` block and boot it; content still
-exports to `brain-data/` and imports back, with local history and no credential anywhere.
-
-Tests first:
-
-- boot a brain whose `brain.yaml` has `directory-sync` with no `git` block and no
-  `GIT_SYNC_TOKEN` in the environment; assert startup succeeds, no broker sidecar is spawned,
-  export and import round-trip, and local commits are made;
-- assert a configured https remote with no resolvable credential fails at the first network
-  operation with the actionable message, not at env load;
-- assert the generated `.env.schema` no longer marks `GIT_SYNC_TOKEN` `@required` while keeping
-  it `@sensitive`.
-
-Implementation:
-
-- `plugins/directory-sync/src/env-schema.ts:6` — `required: false`, `sensitive: true` retained.
-  A conditionally-required declaration is rejected: `EnvVarDecl` is a static list rendered at
-  schema-generation time and cannot see resolved plugin config; the honest enforcement point is
-  the first failing push.
-- `packages/brain-cli/src/lib/boot-errors.ts:39` — keep the existing git/`GIT_SYNC_TOKEN`
-  message and confirm it fires on the network-operation failure path.
-- `packages/brain-cli/src/commands/init.ts` — `init` stops emitting a `git` block and a
-  `GIT_SYNC_TOKEN` line unless a repository is requested.
+Built. `GIT_SYNC_TOKEN` is declared `sensitive` and no longer `required`, `brain init` writes it to
+`.env.example` and `.env` only with `--content-repo`, and a Git network command that fails for
+want of a credential names `GIT_SYNC_TOKEN` in its error. That error reaches the operator in the
+initial-sync or push failure log rather than through `formatBootError`, because a failed pull does
+not fail boot. Local history without a remote is not built: it needs a broker for a remote-less
+brain, which is a separate decision.
 
 ### Phase 2 — A brain authenticates to GitHub with an App installation token
 

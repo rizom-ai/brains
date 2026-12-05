@@ -258,7 +258,7 @@ Recommended local values:
 
 GitHub stores the pushed runtime/deploy values as normal secrets in the default GitHub Secrets mode, including `KAMAL_SSH_PRIVATE_KEY`, `CERTIFICATE_PEM`, and `PRIVATE_KEY_PEM`. In Bitwarden mode, GitHub should keep only `BWS_ACCESS_TOKEN`; Bitwarden stores the app/runtime/deploy secret values.
 
-The generated `.env.schema` marks `GIT_SYNC_TOKEN` and the three `MAIL_*` values as required, so the deploy's Varlock validation needs them set. Other integrations are optional; see the [brain.yaml Reference](/docs/brain-yaml-reference#integrations).
+The generated `.env.schema` marks the three `MAIL_*` values as required, so the deploy's Varlock validation needs them set. `GIT_SYNC_TOKEN` is needed only when `brain.yaml` names a content repo; a remote that asks for a credential and gets none fails at its first pull or push with a message naming the variable. Other integrations are optional; see the [brain.yaml Reference](/docs/brain-yaml-reference#integrations).
 
 `MCP_AUTH_TOKEN` is a static MCP token for local development only; a production brain refuses it at boot. Leave it unset for deployed brains: the brain's OAuth/passkey provider handles MCP authorization when `auth-service` is enabled.
 

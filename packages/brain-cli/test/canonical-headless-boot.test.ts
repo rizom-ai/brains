@@ -3,6 +3,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -145,6 +146,9 @@ plugins:
     }
   }, 120_000);
 
+  // A brain without a content repo: directory-sync has no git block and the
+  // environment carries no GIT_SYNC_TOKEN (getDefaultEnvironment passes only
+  // HOME, PATH and the like). It still boots and mirrors to brain-data/.
   test("writes, confirms, and reads back through canonical basic MCP", async () => {
     const instanceDirectory = mkdtempSync(
       join(tmpdir(), "brain-canonical-basic-mcp-write-"),
@@ -257,6 +261,20 @@ plugins:
         }),
       );
       expect(retrieved["text"]).toContain(
+        "Protocol write confirmation survived.",
+      );
+
+      const exported = join(
+        instanceDirectory,
+        "brain-data",
+        "mcp-basic-evidence-note.md",
+      );
+      await waitUntil(
+        () => existsSync(exported),
+        "the confirmed note to be mirrored to brain-data/",
+        { timeoutMs: 20_000, intervalMs: 100 },
+      );
+      expect(readFileSync(exported, "utf8")).toContain(
         "Protocol write confirmation survived.",
       );
     } finally {
