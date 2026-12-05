@@ -60,11 +60,7 @@ import {
 import { z } from "@brains/utils/zod";
 import { getArrayElement, unwrapField } from "@brains/utils/zod-introspect";
 import { emptyPluginState } from "../base/empty-state";
-import {
-  SYSTEM_CHANNELS,
-  pluginsRegisteredAnswerSchema,
-  type PluginsRegisteredAnswer,
-} from "../system-channels";
+import { SYSTEM_CHANNELS } from "../system-channels";
 import type {
   PluginCapabilities,
   PluginRegistrationContext,
@@ -557,7 +553,9 @@ class DeclarativeServicePlugin<
   }
 
   importsStartupContent(): boolean {
-    return this.declarations.startupImport === true;
+    return (
+      this.declarations.startupImport?.run({ config: this.config }) === true
+    );
   }
 
   getWebRoutes(): WebRouteDefinition[] {
@@ -1210,12 +1208,10 @@ class DeclarativeServicePlugin<
   }
 
   /**
-   * Answer pluginsRegistered with whether startup content is still
-   * importing, as the package, in the main process only and once.
+   * Start the startup import once every plugin has registered, as the
+   * package, in the main process only and once.
    */
-  private answerInitialSync(
-    handler: () => Promise<PluginsRegisteredAnswer>,
-  ): void {
+  private answerInitialSync(handler: () => Promise<void>): void {
     const context = this.getContext();
     if (this.initialSyncAnswered) {
       throw new Error(
@@ -1227,12 +1223,10 @@ class DeclarativeServicePlugin<
     this.answered.push(
       context.messaging.subscribe(
         SYSTEM_CHANNELS.pluginsRegistered,
-        async () => ({
-          success: true,
-          data: pluginsRegisteredAnswerSchema.parse(
-            await this.calls.run(this.packageCall(), handler),
-          ),
-        }),
+        async () => {
+          await this.calls.run(this.packageCall(), handler);
+          return { success: true };
+        },
       ),
     );
   }

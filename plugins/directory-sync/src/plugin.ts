@@ -56,9 +56,10 @@ export function createDirectorySyncPackage(
   });
   return withTools<typeof directorySyncConfigSchema, DirectorySyncState>(
     withJobHandlers<typeof directorySyncConfigSchema, DirectorySyncState>(
-      // It brings the brain's content in at startup: when it cannot start,
-      // the shell writes no default over content still on disk.
-      withStartupImport(service),
+      // With initial sync it brings the brain's content in at startup: the
+      // shell writes no default until that import succeeds, and none when
+      // the service cannot start.
+      withStartupImport(service, ({ config }) => config.initialSync),
       ({ state }) => state.sync.jobHandlers(),
     ),
     ({ state }) => state.sync.tools(),

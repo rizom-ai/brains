@@ -304,7 +304,7 @@ describe("Shell initialization order", () => {
   });
 
   describe("startup content", () => {
-    /** Answers plugins-registered the way directory-sync does with a queued import. */
+    /** Imports startup content the way directory-sync does: declared, started on plugins-registered. */
     function initialSyncPlugin(
       onRegistered: (
         bus: ReturnType<Shell["getMessageBus"]>,
@@ -316,11 +316,12 @@ describe("Shell initialization order", () => {
         type: "service",
         description: "Reports a pending initial sync",
         packageName: "@test/initial-sync",
+        importsStartupContent: () => true,
         register: async (shellInstance) => {
           const bus = shellInstance.getMessageBus();
           bus.subscribe(SYSTEM_CHANNELS.pluginsRegistered, async () => {
             onRegistered(bus);
-            return { success: true, data: { initialSyncPending: true } };
+            return { success: true };
           });
           return { tools: [], resources: [] };
         },

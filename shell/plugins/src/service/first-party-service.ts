@@ -41,7 +41,12 @@ export interface FirstPartyServiceDeclarations {
   /** Whether it is the brain's auth authority (`withAuthAuthority`). */
   readonly authAuthority?: true | undefined;
   /** Whether it brings the brain's content in at startup (`withStartupImport`). */
-  readonly startupImport?: true | undefined;
+  readonly startupImport?: StartupImportSlot | undefined;
+}
+
+/** Whether a package imports startup content, from its config. */
+export interface StartupImportSlot {
+  run(context: { readonly config: unknown }): boolean;
 }
 
 /** The API routes a class served, from its config, as the runtime keeps them. */
@@ -261,20 +266,24 @@ export function withAuthAuthority<
 }
 
 /**
- * The service brings the brain's content in at startup: when it does not
- * start, the shell counts the startup import as failed and writes no
- * default over content that may still be on disk.
+ * The service brings the brain's content in at startup, when its config
+ * says so. The shell then creates no default until that import has
+ * succeeded: it waits for the `initialSyncCompleted` the import sends, and
+ * counts the import as failed when the service does not start.
  */
 export function withStartupImport<
   TConfigSchema extends z.ZodType<object, object>,
->(definition: ServicePackage<TConfigSchema>): ServicePackage<TConfigSchema> {
+>(
+  definition: ServicePackage<TConfigSchema>,
+  imports: (context: { readonly config: z.output<TConfigSchema> }) => boolean,
+): ServicePackage<TConfigSchema> {
   return rebuildServiceWith(definition, "withStartupImport", (declarations) => {
     if (declarations.startupImport) {
       throw new Error(
         `Service "${definition.id}" declares its startup import more than once`,
       );
     }
-    return { ...declarations, startupImport: true };
+    return { ...declarations, startupImport: { run: imports } };
   });
 }
 

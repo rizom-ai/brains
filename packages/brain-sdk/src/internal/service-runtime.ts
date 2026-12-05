@@ -178,7 +178,6 @@ export type {
   EntityCount,
   InitialSyncOutcome,
   InteractionInfo,
-  PluginsRegisteredAnswer,
   RuntimeHealthCheck,
 } from "@brains/plugins";
 export type {

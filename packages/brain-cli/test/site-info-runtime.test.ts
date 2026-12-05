@@ -66,7 +66,7 @@ describe("the declared site-info on the entity store", () => {
   test("writes the default record with what it was configured with, and no default", async () => {
     const opened = await store({ siteInfo: { title: "Configured" } });
 
-    await opened.completeInitialSync({ success: true });
+    await opened.settleStartupContent();
 
     // A file states only what its author stated (docs/external-plugin-authoring.md, The stored format):
     // `represents` is the schema's default, so readers see it unwritten.
@@ -81,7 +81,7 @@ describe("the declared site-info on the entity store", () => {
 
   test("reads a record the class wrote once its metadata is reconciled", async () => {
     const opened = await store();
-    await opened.completeInitialSync({ success: true });
+    await opened.settleStartupContent();
     await opened.rewrite(
       "site-info",
       "site-info",

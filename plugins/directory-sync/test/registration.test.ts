@@ -174,24 +174,17 @@ describe("the directory-sync package's registered surface", () => {
       expect(handlerCount(worker.shell, channel)).toBe(0);
   });
 
-  it("answers once every plugin has registered with whether its initial sync is pending, in the main process only", async () => {
+  it("starts its import once every plugin has registered, as the brain's startup importer, in the main process only", async () => {
     const without = await installed();
     const base = handlerCount(without.shell, SYSTEM_CHANNELS.pluginsRegistered);
     const main = await installed({ initialSync: true });
     expect(handlerCount(main.shell, SYSTEM_CHANNELS.pluginsRegistered)).toBe(
       base + 1,
     );
-    // As the shell collects the answers, once.
-    const answers = await main.shell.getMessageBus().collect({
-      type: SYSTEM_CHANNELS.pluginsRegistered,
-      payload: {},
-      sender: "shell",
-    });
+    // It is the brain's startup importer: the shell waits for its import.
     expect(
-      answers.flatMap((answer) =>
-        "data" in answer && answer.data !== undefined ? [answer.data] : [],
-      ),
-    ).toContainEqual({ initialSyncPending: true });
+      main.plugins.some((plugin) => plugin.importsStartupContent?.() === true),
+    ).toBe(true);
 
     const worker = await installed(
       { initialSync: true },
