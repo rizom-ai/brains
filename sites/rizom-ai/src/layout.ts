@@ -54,13 +54,10 @@ export const AiLayout: SiteLayout = createSiteLayout({
         }
       : { label: "Get started", href: "/#quickstart" },
   footerColumns: rizomFooter("ai"),
-  // The newsletter carries the essays, so it is offered where one ends, and
-  // quietly in the footer everywhere else.
+  // The newsletter is its own monthly letter, offered at the foot of every page.
   signup: {
-    after: (path) => /^\/essays\/[^/]+\/?$/.test(path),
-    heading: "The next essay, by email",
-    line: "New essays from Rizom, sent when they're published.",
-    label: "Essays by email",
+    label: "Newsletter",
+    line: "The Rizom newsletter, once a month.",
   },
   footerNote:
     "Published by the Rizom Foundation, which holds the code: open source, runtime AGPL-3.0, SDK and contracts Apache-2.0.",

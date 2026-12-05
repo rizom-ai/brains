@@ -169,24 +169,19 @@ describe("the newsletter signup the brain offers", () => {
     hasSlot: (): boolean => false,
   };
 
-  const WritingLayout = createSiteLayout({
+  const NewsletterLayout = createSiteLayout({
     room: "brain",
     barLinks: [],
     cta: { label: "Get started", href: "/" },
     footerColumns: [],
     figures: {},
-    signup: {
-      after: (path) => path.startsWith("/essays/"),
-      heading: "The next essay, by email",
-      line: "New essays from Rizom, sent when they are published.",
-      label: "Essays by email",
-    },
+    signup: { label: "Newsletter", line: "A letter from the site, monthly." },
   });
 
   function signupPage(
     path: string,
     slots: SiteLayoutSlots = offered,
-    Layout = WritingLayout,
+    Layout = NewsletterLayout,
   ): string {
     return render(
       <Layout
@@ -200,26 +195,16 @@ describe("the newsletter signup the brain offers", () => {
     );
   }
 
-  test("follows the piece on the pages it closes, and leaves the footer to it", () => {
-    const html = signupPage("/essays/the-future-of-work-is-play");
-    const main = between(html, "<main", "</main>");
-    expect(main.indexOf("The piece")).toBeLessThan(
-      main.indexOf('id="brain-signup"'),
-    );
-    expect(main).toContain("The next essay, by email");
-    expect(main).toContain(
-      "New essays from Rizom, sent when they are published.",
-    );
-    expect(html.slice(html.indexOf("<footer"))).not.toContain("brain-signup");
-    expect(html.match(/id="brain-signup"/g)).toHaveLength(1);
-  });
-
-  test("sits in the footer's first column on every other page", () => {
-    const html = signupPage("/");
-    expect(between(html, "<main", "</main>")).not.toContain("brain-signup");
-    const brand = between(html, 'class="footer-brand"', 'class="footer-base');
-    expect(brand).toContain("Essays by email");
-    expect(brand).toContain('id="brain-signup"');
+  test("sits in the footer's first column, named and described, on every page", () => {
+    for (const path of ["/", "/essays/a-piece", "/foundation"]) {
+      const html = signupPage(path);
+      expect(between(html, "<main", "</main>")).not.toContain("brain-signup");
+      const brand = between(html, 'class="footer-brand"', 'class="footer-base');
+      expect(brand).toContain(">Newsletter</div>");
+      expect(brand).toContain("A letter from the site, monthly.");
+      expect(brand).toContain('id="brain-signup"');
+      expect(html.match(/id="brain-signup"/g)).toHaveLength(1);
+    }
   });
 
   test("brings its own stylesheet", () => {
@@ -227,12 +212,9 @@ describe("the newsletter signup the brain offers", () => {
   });
 
   test("shows nothing when the brain offers no signup", () => {
-    for (const path of ["/", "/essays/the-future-of-work-is-play"]) {
-      const html = signupPage(path, nothingOffered);
-      expect(html).not.toContain("Essays by email");
-      expect(html).not.toContain("The next essay, by email");
-      expect(html).not.toContain("/styles/signup.css");
-    }
+    const html = signupPage("/", nothingOffered);
+    expect(html).not.toContain(">Newsletter</div>");
+    expect(html).not.toContain("/styles/signup.css");
   });
 
   test("a site that names no place for it shows none", () => {

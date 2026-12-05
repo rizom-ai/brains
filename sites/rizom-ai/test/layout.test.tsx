@@ -200,23 +200,18 @@ describe("the newsletter signup, when the brain offers one", () => {
     );
   }
 
-  const main = (html: string): string =>
-    html.slice(html.indexOf("<main"), html.indexOf("</main>"));
   const footer = (html: string): string => html.slice(html.indexOf("<footer"));
 
-  test("closes each essay", () => {
-    const html = withSignup("/essays/the-future-of-work-is-play");
-    expect(main(html)).toContain("The next essay, by email");
-    expect(main(html)).toContain('id="brain-signup"');
-    expect(footer(html)).not.toContain('id="brain-signup"');
-  });
-
-  test("sits in the footer on every other page, the essays' index among them", () => {
-    for (const path of ["/", "/essays", "/writing", "/foundation"]) {
+  test("offers the monthly newsletter in the footer of every page, and promises no essays", () => {
+    for (const path of ["/", "/essays/a-piece", "/writing", "/foundation"]) {
       const html = withSignup(path);
-      expect(main(html)).not.toContain('id="brain-signup"');
-      expect(footer(html)).toContain("Essays by email");
+      expect(
+        html.slice(html.indexOf("<main"), html.indexOf("</main>")),
+      ).not.toContain('id="brain-signup"');
+      expect(footer(html)).toContain(">Newsletter</div>");
+      expect(footer(html)).toContain("The Rizom newsletter, once a month.");
       expect(footer(html)).toContain('id="brain-signup"');
+      expect(html).not.toMatch(/essays? by email|next essay/i);
     }
   });
 });

@@ -132,9 +132,10 @@ describe("what a visitor's answer may cite", () => {
 });
 
 describe("the newsletter signup's pages", () => {
+  const byId = (id: string): (typeof site.routes)[number] | undefined =>
+    site.routes.find((route) => route.id === id);
+
   test("a signup without the form's script lands on a page saying how it went", () => {
-    const byId = (id: string): (typeof site.routes)[number] | undefined =>
-      site.routes.find((route) => route.id === id);
     for (const [id, path] of [
       ["subscribe-thanks", "/subscribe/thanks"],
       ["subscribe-error", "/subscribe/error"],
@@ -147,6 +148,16 @@ describe("the newsletter signup's pages", () => {
         "reading:close",
       ]);
     }
+  });
+
+  test("they speak of the monthly newsletter, not of essays", () => {
+    const words = JSON.stringify([
+      byId("subscribe-thanks"),
+      byId("subscribe-error"),
+    ]);
+    expect(words).toContain("once a month");
+    expect(words).toContain("the newsletter");
+    expect(words).not.toMatch(/essay/i);
   });
 
   test("serves the signup's stylesheet", () => {
