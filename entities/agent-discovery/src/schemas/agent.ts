@@ -50,11 +50,6 @@ export type AgentFrontmatterSchema = z.ZodObject<{
   repoDid: z.ZodOptional<z.ZodString>;
   brainDid: z.ZodOptional<z.ZodString>;
   cardUri: z.ZodOptional<z.ZodString>;
-  cardCid: z.ZodOptional<z.ZodString>;
-  cardLastError: z.ZodOptional<z.ZodString>;
-  cardFailureCount: z.ZodOptional<z.ZodNumber>;
-  cardUnavailableAt: z.ZodOptional<z.ZodString>;
-  cardStaleAfter: z.ZodOptional<z.ZodString>;
   status: AgentStatusSchema;
   discoveredAt: z.ZodString;
   introducedBy: z.ZodOptional<z.ZodArray<z.ZodString>>;
@@ -96,26 +91,6 @@ export const agentFrontmatterSchema: AgentFrontmatterSchema = z.object({
     description: "ATProto brain card URI",
     studioWidget: "provenance",
   }),
-  cardCid: z.string().optional().meta({
-    description: "ATProto brain card CID",
-    studioWidget: "provenance",
-  }),
-  cardLastError: z.string().optional().meta({
-    description: "Last ATProto brain card refresh error",
-    studioWidget: "hidden",
-  }),
-  cardFailureCount: z.number().int().nonnegative().optional().meta({
-    description: "Consecutive ATProto brain card refresh failures",
-    studioWidget: "hidden",
-  }),
-  cardUnavailableAt: z.string().datetime().optional().meta({
-    description: "When the remote ATProto brain card became unavailable",
-    studioWidget: "hidden",
-  }),
-  cardStaleAfter: z.string().datetime().optional().meta({
-    description: "When a never-approved unavailable card may be archived",
-    studioWidget: "hidden",
-  }),
 
   // Relationship
   status: agentStatusSchema,
@@ -150,11 +125,6 @@ export type AgentMetadataSchema = z.ZodObject<{
   repoDid: z.ZodOptional<z.ZodString>;
   brainDid: z.ZodOptional<z.ZodString>;
   cardUri: z.ZodOptional<z.ZodString>;
-  cardCid: z.ZodOptional<z.ZodString>;
-  cardLastError: z.ZodOptional<z.ZodString>;
-  cardFailureCount: z.ZodOptional<z.ZodNumber>;
-  cardUnavailableAt: z.ZodOptional<z.ZodString>;
-  cardStaleAfter: z.ZodOptional<z.ZodString>;
 }>;
 
 /**
@@ -170,11 +140,6 @@ export const agentMetadataSchema: AgentMetadataSchema = z.object({
   repoDid: z.string().optional(),
   brainDid: z.string().optional(),
   cardUri: z.string().optional(),
-  cardCid: z.string().optional(),
-  cardLastError: z.string().optional(),
-  cardFailureCount: z.number().int().nonnegative().optional(),
-  cardUnavailableAt: z.string().datetime().optional(),
-  cardStaleAfter: z.string().datetime().optional(),
 });
 
 export type AgentMetadata = z.infer<typeof agentMetadataSchema>;
