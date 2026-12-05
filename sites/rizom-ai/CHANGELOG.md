@@ -1,5 +1,11 @@
 # @rizom/site-rizom-ai
 
+## 0.2.0-alpha.310
+
+### Patch Changes
+
+- [#1208](https://github.com/rizom-ai/brains/pull/1208) [`c2e1fc8`](https://github.com/rizom-ai/brains/commit/c2e1fc8cb3b90f51ce5950b915574bf23a550f55) Thanks [@yeehaa123](https://github.com/yeehaa123)! - rizom.ai offers its own monthly newsletter, not essays by email. The footer's signup reads "Newsletter" and "The Rizom newsletter, once a month." The band at the end of an essay is gone, along with the layout's option that placed it, and the thanks and error pages speak of the monthly newsletter.
+
 ## 0.2.0-alpha.309
 
 ### Patch Changes
