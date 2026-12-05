@@ -16,6 +16,7 @@ import {
   USERNAME,
   type TestBrain,
 } from "@brains/vault-sync/test";
+import type { HttpResponse } from "@brains/vault-sync";
 import { runVault } from "../src/commands/vault";
 import { jsonVaultIo, linesOf } from "../src/lib/vault-json";
 
@@ -182,6 +183,8 @@ describe("brain vault --json, as an editor runs it", () => {
       conflicts: () => undefined,
       settle: () => undefined,
       related: () => undefined,
+      question: () => undefined,
+      approval: () => undefined,
     });
 
     other.send({ type: "dance" });
@@ -553,6 +556,95 @@ describe("brain vault --json and what the brain relates to a file", () => {
       id: 1,
       status: "no-index",
     });
+    other.close();
+    await running;
+  });
+});
+
+describe("brain vault --json and asking the brain", () => {
+  const turn = {
+    conversation: "ask-1",
+    text: "You steep it.",
+    sources: [{ title: "Tea", path: "tea.md", excerpt: "Steep it." }],
+    confirmations: [{ id: "a1", summary: "Create a link?" }],
+  };
+
+  /** The brain's ask calls answered with the turn above; what they sent, kept. */
+  function answeringAsk(): {
+    fetch: Parameters<typeof jsonRun>[1];
+    bodies: unknown[];
+    urls: string[];
+  } {
+    const bodies: unknown[] = [];
+    const urls: string[] = [];
+    return {
+      bodies,
+      urls,
+      fetch: async (request): Promise<HttpResponse> => {
+        if (!request.url.includes("/.brain/ask")) return brain.fetch(request);
+        urls.push(request.url);
+        bodies.push(JSON.parse(new TextDecoder().decode(request.body)));
+        return {
+          status: 200,
+          headers: {},
+          body: new TextEncoder().encode(JSON.stringify(turn)),
+        };
+      },
+    };
+  }
+
+  it("asks the brain a question by id, about a note, and replies with its turn", async () => {
+    await brain.write("note", "tea", "# Tea\n");
+    const asking = answeringAsk();
+    const other = editor();
+    const { running } = jsonRun(other, asking.fetch);
+    await until(() => states(other.events).includes("in-step"));
+
+    other.send({
+      type: "question",
+      id: 3,
+      question: "What about tea?",
+      path: "tea.md",
+    });
+    await until(() => ofType(other.events, "reply").length === 1);
+
+    expect(ofType(other.events, "reply")[0]).toEqual({
+      type: "reply",
+      id: 3,
+      status: "ok",
+      turn,
+    });
+    expect(asking.bodies[0]).toEqual({
+      question: "What about tea?",
+      path: "tea.md",
+    });
+    other.close();
+    await running;
+  });
+
+  it("says yes or no to a change the brain waits to make, by id", async () => {
+    await brain.write("note", "tea", "# Tea\n");
+    const asking = answeringAsk();
+    const other = editor();
+    const { running } = jsonRun(other, asking.fetch);
+    await until(() => states(other.events).includes("in-step"));
+
+    other.send({
+      type: "approval",
+      id: 4,
+      conversation: "ask-1",
+      approval: "a1",
+      confirmed: true,
+    });
+    await until(() => ofType(other.events, "reply").length === 1);
+
+    expect(ofType(other.events, "reply")[0]).toEqual({
+      type: "reply",
+      id: 4,
+      status: "ok",
+      turn,
+    });
+    expect(asking.urls).toHaveLength(1);
     other.close();
     await running;
   });

@@ -743,6 +743,128 @@ test("offers Telescope pickers of brains, notes and what a note relates to", fun
   brain.setup({})
 end)
 
+-- Asking the brain, in a chat of its own.
+local asking
+
+--- The lines of the chat window's buffer, as one text.
+local function chat_text()
+  for _, window in ipairs(vim.api.nvim_list_wins()) do
+    local buffer = vim.api.nvim_win_get_buf(window)
+    if vim.api.nvim_buf_get_name(buffer):find("brain://", 1, true) then
+      return table.concat(vim.api.nvim_buf_get_lines(buffer, 0, -1, false), "\n"), window
+    end
+  end
+  return ""
+end
+
+local function sent_of(type_name)
+  return vim.tbl_filter(function(line)
+    return line.type == type_name
+  end, received(asking))
+end
+
+test("asks the brain about the open note, and shows its answer in a chat", function()
+  asking = made_folder("asking")
+  local tea = assert(io.open(asking .. "/tea.md", "w"))
+  tea:write("# Tea\n")
+  tea:close()
+  restart(asking)
+  vim.cmd("edit " .. asking .. "/tea.md")
+  wait_for("in step", function()
+    return brain.state() == "in-step"
+  end)
+  vim.cmd("Brain ask What about tea?")
+  wait_for("the answer in the chat", function()
+    return chat_text():find("Three minutes.", 1, true) ~= nil
+  end)
+  local text = chat_text()
+  assert(text:find("What about tea?", 1, true), text)
+  assert(text:find("Tea", 1, true) and text:find("On brewing", 1, true), text)
+  assert(text:find("Create a link to Tea?", 1, true), text)
+  assert(vim.deep_equal(sent_of("question")[1], { type = "question", id = 1, question = "What about tea?", path = "tea.md" }), vim.inspect(sent_of("question")))
+end)
+
+test("goes on in the same conversation, about the same note, from the chat", function()
+  local _, window = chat_text()
+  vim.api.nvim_set_current_win(window)
+  vim.cmd("Brain ask And for green tea?")
+  wait_for("the second question sent", function()
+    return #sent_of("question") == 2
+  end)
+  local second = sent_of("question")[2]
+  assert(second.conversation == "ask-1" and second.path == "tea.md", vim.inspect(second))
+end)
+
+test("opens a source the folder holds from the chat", function()
+  local _, window = chat_text()
+  vim.api.nvim_set_current_win(window)
+  local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+  for number, line in ipairs(lines) do
+    if line:find("Tea", 1, true) and line:find("tea.md", 1, true) then
+      vim.api.nvim_win_set_cursor(0, { number, 0 })
+      break
+    end
+  end
+  vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("<CR>", true, false, true), "x", false)
+  wait_for("tea.md opened", function()
+    return vim.api.nvim_buf_get_name(0) == asking .. "/tea.md"
+  end)
+end)
+
+test("approves a change the brain waits to make, and shows what came of it", function()
+  vim.cmd("Brain approve")
+  wait_for("the approval sent", function()
+    return #sent_of("approval") == 1
+  end)
+  assert(
+    vim.deep_equal(sent_of("approval")[1], { type = "approval", id = 3, conversation = "ask-1", approval = "a1", confirmed = true }),
+    vim.inspect(sent_of("approval"))
+  )
+  wait_for("the outcome in the chat", function()
+    return chat_text():find("Done: linked.", 1, true) ~= nil
+  end)
+  assert(chat_text():find("approved", 1, true), chat_text())
+end)
+
+test("declines by number, and says when nothing waits", function()
+  -- Two answers so far each brought a change to approve; the first was approved.
+  vim.cmd("Brain decline 2")
+  wait_for("the decline sent", function()
+    return #sent_of("approval") == 2
+  end)
+  assert(sent_of("approval")[2].confirmed == false, vim.inspect(sent_of("approval")[2]))
+  notices = {}
+  vim.cmd("Brain approve")
+  wait_for("told nothing waits", function()
+    return told("No change waits for your yes")
+  end)
+end)
+
+test("starts a new conversation", function()
+  vim.cmd("Brain new")
+  assert(not chat_text():find("What about tea?", 1, true), chat_text())
+  vim.cmd("edit " .. asking .. "/tea.md")
+  vim.cmd("Brain ask Fresh start?")
+  wait_for("the question sent", function()
+    return #sent_of("question") == 3
+  end)
+  assert(sent_of("question")[3].conversation == nil, vim.inspect(sent_of("question")[3]))
+end)
+
+test("says why the brain cannot be asked", function()
+  local old = made_folder("old")
+  restart(old)
+  vim.cmd("edit " .. old .. "/a.md")
+  wait_for("in step", function()
+    return brain.state() == "in-step"
+  end)
+  vim.cmd("Brain ask Anyone?")
+  wait_for("the reason in the chat", function()
+    return chat_text():find("bun add -g @rizom/brain", 1, true) ~= nil
+  end)
+  brain.setup({})
+end)
+
 vim.fn.delete(folder, "rf")
 if failures > 0 then
   print(failures .. " failed")

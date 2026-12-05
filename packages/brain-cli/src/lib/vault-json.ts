@@ -28,6 +28,22 @@ const vaultCommandSchema = z.discriminatedUnion("type", [
     path: z.string(),
     limit: z.number().int().positive().optional(),
   }),
+  /** Ask the brain a question, in a conversation and about a file when named; replied by `id`. */
+  z.object({
+    type: z.literal("question"),
+    id: z.number(),
+    question: z.string().min(1),
+    conversation: z.string().optional(),
+    path: z.string().optional(),
+  }),
+  /** Say yes or no to a change the brain waits to make; replied by `id`. */
+  z.object({
+    type: z.literal("approval"),
+    id: z.number(),
+    conversation: z.string(),
+    approval: z.string(),
+    confirmed: z.boolean(),
+  }),
   z.object({ type: z.literal("stop") }),
 ]);
 
@@ -73,6 +89,19 @@ export function jsonVaultIo(
     else if (command.type === "conflicts") commands.conflicts(command.id);
     else if (command.type === "related") {
       commands.related(command.path, command.id, command.limit);
+    } else if (command.type === "question") {
+      const { id, question, conversation, path } = command;
+      commands.question(
+        {
+          question,
+          ...(conversation !== undefined && { conversation }),
+          ...(path !== undefined && { path }),
+        },
+        id,
+      );
+    } else if (command.type === "approval") {
+      const { type: _type, id, ...input } = command;
+      commands.approval(input, id);
     } else if (command.type === "settle") {
       commands.settle(command.copy, command.keep, command.seen);
     } else commands.sync();
@@ -129,6 +158,7 @@ export function jsonVaultIo(
         }),
       settled: (settled): void => send({ type: "settled", ...settled }),
       related: (answer, id): void => send({ type: "related", id, ...answer }),
+      reply: (answer, id): void => send({ type: "reply", id, ...answer }),
     },
     listen: (listening): (() => void) => {
       commands = listening;
