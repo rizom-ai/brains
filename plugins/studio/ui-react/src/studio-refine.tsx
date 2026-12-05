@@ -16,6 +16,7 @@ import {
   pickedInListOrder,
   refineNotice,
   refineQuestion,
+  refineSiteWarning,
   togglePick,
   type RefineNotice,
   type RefineOutcome,
@@ -25,7 +26,7 @@ import { refineStyles as s } from "./studio-refine.styles";
 import { StudioStatus } from "./studio-status";
 import { editorClassName as editorClass } from "./studio-editor.styles";
 import { libraryStyles as library } from "./studio-library.styles";
-import { entityTitle, sentenceLabel } from "./ui-utils";
+import { entityPublicationState, entityTitle, sentenceLabel } from "./ui-utils";
 import { getErrorMessage } from "@brains/utils/error";
 
 /** Where the confirmed refine is kept: outside the lists a refresh re-reads. */
@@ -285,6 +286,7 @@ export function RefineDialog(props: {
   const { entityType, picked, onConfirmed, onRefused } = props;
   const ids = useMemo(() => picked.map(({ id }) => id), [picked]);
   const count = picked.length;
+  const siteWarning = refineSiteWarning(picked);
 
   // Ask the brain once the dialog opens: its answer is what Refine runs.
   useEffect(() => {
@@ -335,6 +337,8 @@ export function RefineDialog(props: {
       title={refineQuestion(count, props.entryLabel, props.collectionLabel)}
       titleId={titleId}
       cancelLabel="Cancel"
+      // Refining removes the entries it uses: a destructive confirmation.
+      confirmVariant="danger"
       confirmLabel={
         running ? "Refining…" : approval === null ? "Checking…" : "Refine"
       }
@@ -347,6 +351,7 @@ export function RefineDialog(props: {
         {count === 1 ? "it. It" : "them. They"} will be removed once it is
         saved.
       </p>
+      {siteWarning && <p {...stylex.props(s.siteWarning)}>{siteWarning}</p>}
       <ol {...stylex.props(s.picked)}>
         {picked.map((entity, index) => (
           <li key={entity.id} {...stylex.props(s.pickedItem)}>
@@ -354,6 +359,9 @@ export function RefineDialog(props: {
               {String(index + 1).padStart(2, "0")}
             </span>
             <span>{entityTitle(entity)}</span>
+            {entityPublicationState(entity) === "published" && (
+              <span {...stylex.props(s.pickedLive)}>on the site</span>
+            )}
           </li>
         ))}
       </ol>

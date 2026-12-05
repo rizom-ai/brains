@@ -1,5 +1,5 @@
 import type { EntitySummary } from "./api";
-import { entityTitle, sentenceLabel } from "./ui-utils";
+import { entityPublicationState, entityTitle, sentenceLabel } from "./ui-utils";
 
 /**
  * Refining from the library: picking entries in a collection whose entries
@@ -121,4 +121,22 @@ export function refineNotice(
       one ? "was" : "were"
     } removed.`,
   };
+}
+
+/**
+ * What refining does to picked entries that are on the site: they are
+ * removed with the rest, so they come off it. Null when none is published.
+ */
+export function refineSiteWarning(
+  picked: readonly EntitySummary[],
+): string | null {
+  const live = picked.filter(
+    (entity) => entityPublicationState(entity) === "published",
+  ).length;
+  if (live === 0) return null;
+  if (picked.length === 1)
+    return "It is on the site: refining takes it off the site.";
+  return live === 1
+    ? "1 of them is on the site: refining takes it off the site."
+    : `${live} of them are on the site: refining takes them off the site.`;
 }

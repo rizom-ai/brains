@@ -12,6 +12,8 @@ export const refineStyles: Record<
   | "notice"
   | "picked"
   | "pickedItem"
+  | "pickedLive"
+  | "siteWarning"
   | "pickedIndex"
   | "direction"
   | "directionLabel"
@@ -112,9 +114,22 @@ export const refineStyles: Record<
     borderTopColor: "var(--console-rule-strong)",
     listStyleType: "none",
   },
+  // A published entry, which refining takes off the site.
+  pickedLive: {
+    color: "var(--console-err)",
+    fontFamily: "var(--console-ui)",
+    fontSize: 12,
+    paddingInlineStart: 8,
+    whiteSpace: "nowrap",
+  },
+  siteWarning: {
+    margin: "8px 0 0",
+    color: "var(--console-err)",
+    fontWeight: 600,
+  },
   pickedItem: {
     display: "grid",
-    gridTemplateColumns: "28px minmax(0, 1fr)",
+    gridTemplateColumns: "28px minmax(0, 1fr) auto",
     alignItems: "baseline",
     padding: "9px 0",
     borderBottomWidth: 1,

@@ -378,6 +378,13 @@ describe("confirming a refine", () => {
     expect(dialog?.textContent).toContain(
       "They will be removed once it is saved.",
     );
+    // Removing entries is destructive: the red button, not the primary one.
+    const confirm = Array.from(dialog?.querySelectorAll("button") ?? []).find(
+      (each) => each.textContent.trim() === "Refine",
+    );
+    expect(confirm?.getAttribute("data-variant")).toBe("danger");
+    // None of these notes is on the site: no warning.
+    expect(dialog?.textContent).not.toContain("on the site");
     expect(state.posted).toEqual([
       {
         path: "/studio/api/refine",
