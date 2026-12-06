@@ -1,5 +1,19 @@
 # @brains/studio
 
+## 0.2.0-alpha.884
+
+### Patch Changes
+
+- [#1255](https://github.com/rizom-ai/brains/pull/1255) [`a147aaf`](https://github.com/rizom-ai/brains/commit/a147aafb11ad32ec8bfa53fd8e1845bac803aefd) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Signed-in sessions are named by the browser and system they signed in from, such as "Firefox on macOS" or "Chrome on Android". The brain keeps only that short name, never the full browser identification string. Studio's account page shows the name on each session, and the current session shows it next to its sign-in date. Sessions from before this change, or from a browser the brain doesn't recognize, keep today's wording.
+- Updated dependencies [[`a147aaf`](https://github.com/rizom-ai/brains/commit/a147aafb11ad32ec8bfa53fd8e1845bac803aefd)]:
+  - @brains/contracts@0.2.0-alpha.884
+  - @brains/sdk@0.2.0-alpha.884
+  - @brains/operator-view-react@0.2.0-alpha.884
+  - @brains/document@0.2.0-alpha.884
+  - @brains/app-ui-react@0.2.0-alpha.884
+  - @brains/console-theme@0.2.0-alpha.884
+  - @brains/utils@0.2.0-alpha.884
+
 ## 0.2.0-alpha.883
 
 ### Minor Changes
