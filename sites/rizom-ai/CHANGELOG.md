@@ -1,5 +1,11 @@
 # @rizom/site-rizom-ai
 
+## 0.2.0-alpha.312
+
+### Patch Changes
+
+- [#1230](https://github.com/rizom-ai/brains/pull/1230) [`6f1ec04`](https://github.com/rizom-ai/brains/commit/6f1ec042fe6f89cd931dba149572514e1de01d51) Thanks [@yeehaa123](https://github.com/yeehaa123)! - rizom.ai keeps its words in the brain: every page with hand-written sections (the home, the Foundation, Common Sense, Support, Events and the newsletter signup's two landing pages) has each section's copy written there once from the site's starting copy, and from then on the brain's text is the only one shown, edited in Studio. Needs brain 0.2.0-alpha.859 or later.
+
 ## 0.2.0-alpha.311
 
 ### Patch Changes
