@@ -1,5 +1,16 @@
 # @brains/identity-service
 
+## 0.2.0-alpha.888
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/content-formatters@0.2.0-alpha.888
+  - @brains/contracts@0.2.0-alpha.888
+  - @brains/utils@0.2.0-alpha.888
+  - @brains/conversation-service@0.2.0-alpha.888
+  - @brains/entity-service@0.2.0-alpha.888
+
 ## 0.2.0-alpha.887
 
 ### Patch Changes
