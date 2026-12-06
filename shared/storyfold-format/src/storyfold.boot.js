@@ -731,12 +731,15 @@
           layer.off = Infinity;
           continue;
         }
+        // A heading names its screen, so a screen that keeps its layers on
+        // keeps them without its heading: the next screen names itself.
         const kept =
           layer.keep ||
           (layer.parent ? layer.parent.keep : false) ||
-          screen.role === "context" ||
-          screen.move === "stay" ||
-          screen.move === "fold";
+          (!layer.heading &&
+            (screen.role === "context" ||
+              screen.move === "stay" ||
+              screen.move === "fold"));
         const offs = [];
         if (!kept) offs.push(ends[layer.screen]);
         if (layer.leave !== undefined)
@@ -807,7 +810,11 @@
             `"${String(act).padStart(2, "0")} — "`,
           );
       }
-      new ResizeObserver(() => this.routeThreads()).observe(this.stage);
+      new ResizeObserver(() => {
+        this.stackRows();
+        this.markWords();
+        this.routeThreads();
+      }).observe(this.stage);
       this.keptBar = null;
       this.controls = el("nav", "sf-controls");
       this.controls.setAttribute("aria-label", "Storyfold controls");
@@ -1016,6 +1023,8 @@
           turn,
         );
       }
+      this.stackRows();
+      this.markWords();
       this.routeThreads();
 
       // Stacks: at each anchor the newest group stands in front, the rest
@@ -1053,11 +1062,14 @@
         }
         if (overlay && !state.front) rank += 1;
         setRank(layer, rank, animate, this.dark);
+        // A thread stands at the back of its plane: a line never covers words.
         const z =
-          10 +
-          (DEPTH_Z[layer.depth] ?? DEPTH_Z.middle) +
-          Math.round(height(state)) * 10 +
-          layer.order;
+          layer.kind === "thread"
+            ? 5 + (DEPTH_Z[layer.depth] ?? DEPTH_Z.middle)
+            : 10 +
+              (DEPTH_Z[layer.depth] ?? DEPTH_Z.middle) +
+              Math.round(height(state)) * 10 +
+              layer.order;
         layer.node.style.zIndex = String(z);
         if (layer.anchor)
           anchorZ.set(
@@ -1128,6 +1140,107 @@
           .querySelectorAll("path")
           .forEach((path, i) => path.setAttribute("d", strands[i] || ""));
       }
+    }
+
+    /**
+     * The places of a row (left, centre, right) stand side by side while
+     * there is room. When their standing words would overlap, on a phone or
+     * with long lines, the row stacks top to bottom instead: the top row
+     * from the top edge down, the bottom row from the bottom edge up, the
+     * middle row centred and below the top row. Anchors at one place still
+     * overlap, as a stack does. Each anchor moves by --sf-shift.
+     */
+    stackRows() {
+      const anchors = [...this.stage.querySelectorAll(".sf-anchor")];
+      const standing = anchors.filter((a) => a.querySelector(".is-on"));
+      for (const anchor of anchors)
+        if (!standing.includes(anchor))
+          anchor.style.removeProperty("--sf-shift");
+      // How far an anchor stands moved now, mid-transition or not.
+      const shiftOf = (a) => parseFloat(getComputedStyle(a).marginTop) || 0;
+      const top = this.stage.getBoundingClientRect().top;
+      const height = this.stage.clientHeight;
+      const gap = 12;
+      // Each place: its anchors, its extent, and where it stands unmoved.
+      const place = (name) => {
+        const at = standing.filter((a) => a.dataset.place === name);
+        if (!at.length) return null;
+        const rects = at.map((a) => a.getBoundingClientRect());
+        return {
+          at,
+          h: Math.max(...rects.map((r) => r.height)),
+          left: Math.min(...rects.map((r) => r.left)),
+          right: Math.max(...rects.map((r) => r.right)),
+          natural: Math.min(
+            ...rects.map((r, i) => r.top - top - shiftOf(at[i])),
+          ),
+        };
+      };
+      const row = (names) => names.map(place).filter(Boolean);
+      const collide = (places) =>
+        places.some((p, i) =>
+          places
+            .slice(i + 1)
+            .some((q) => p.left < q.right - 1 && q.left < p.right - 1),
+        );
+      const move = (p, y) =>
+        p.at.forEach((a) =>
+          a.style.setProperty("--sf-shift", `${y - p.natural}px`),
+        );
+      const still = (places) => places.forEach((p) => move(p, p.natural));
+
+      const upper = row(["top-left", "top", "top-right"]);
+      let below = Math.max(0, ...upper.map((p) => p.natural + p.h + gap));
+      if (collide(upper)) {
+        let y = upper[0].natural;
+        for (const p of upper) {
+          move(p, y);
+          y += p.h + gap;
+        }
+        below = y;
+      } else still(upper);
+
+      const middle = row(["left", "center", "right"]);
+      if (collide(middle)) {
+        const total =
+          middle.reduce((n, p) => n + p.h, 0) + gap * (middle.length - 1);
+        let y = Math.max(below, (height - total) / 2);
+        for (const p of middle) {
+          move(p, y);
+          y += p.h + gap;
+        }
+      } else still(middle);
+
+      const lower = row(["bottom-left", "bottom", "bottom-right"]);
+      if (collide(lower)) {
+        const last = lower[lower.length - 1];
+        let y = last.natural + last.h;
+        for (const p of [...lower].reverse()) {
+          y -= p.h;
+          move(p, y);
+          y -= gap;
+        }
+      } else still(lower);
+    }
+
+    /**
+     * Where the words at the top end, as --sf-words-bottom on the stage: a
+     * portrait stage stands its players hung from the top below them, so a
+     * light never sits in the narration and no thread crosses it. A top
+     * anchor counts with all its words, those of later beats included, so
+     * the players stay put while a screen builds.
+     */
+    markWords() {
+      const top = this.stage.getBoundingClientRect().top;
+      const bottoms = [
+        ...this.stage.querySelectorAll('.sf-anchor[data-place^="top"]'),
+      ]
+        .filter((anchor) => anchor.querySelector(".is-on"))
+        .map((anchor) => anchor.getBoundingClientRect().bottom - top);
+      this.stage.style.setProperty(
+        "--sf-words-bottom",
+        `${Math.max(0, ...bottoms)}px`,
+      );
     }
 
     /** Move the world to a view: the scenery travels, the words stay put. */

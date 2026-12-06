@@ -149,6 +149,15 @@
 .storyfold .sf-anchor[data-place="center"] {
   max-width: 72%;
 }
+
+/* When a row's places would overlap they stack instead (the script measures
+   them): a top anchor moves by its margin-top, a bottom one by its
+   margin-bottom. */
+.storyfold.is-live .sf-anchor {
+  margin-top: var(--sf-shift, 0px);
+  margin-bottom: calc(-1 * var(--sf-shift, 0px));
+  transition: margin 600ms cubic-bezier(0.45, 0, 0.25, 1);
+}
 .storyfold .sf-anchor[data-place="top"],
 .storyfold .sf-anchor[data-place="bottom"] {
   max-width: 80%;
@@ -1038,6 +1047,34 @@ body:has(.storyfold.is-live) {
     .sf-face
     > .sf-actor[data-place^="bottom"][data-size="full"] {
     width: max(100%, calc(var(--sf-stage-h, 100svh) * 0.6));
+  }
+  /* What stands on the ground grows, so the scene reaches up the screen. */
+  .storyfold.is-live
+    .sf-face
+    > .sf-actor[data-place^="bottom"][data-size="full"]
+    .sf-body
+    .sf-actor[data-size="s"] {
+    width: 21%;
+  }
+  .storyfold.is-live
+    .sf-face
+    > .sf-actor[data-place^="bottom"][data-size="full"]
+    .sf-body
+    .sf-actor[data-size="m"] {
+    width: 32%;
+  }
+  /* The words keep the top: what hangs from the top stands below them (the
+     script measures where they end), so no light sits in the narration and
+     no thread crosses it. */
+  .storyfold.is-live .sf-face > .sf-actor[data-place^="top"],
+  .storyfold.is-live .sf-world.is-tall .sf-face > .sf-actor[data-place^="top"] {
+    top: calc(
+      var(--sf-above, 0px) +
+        max(
+          var(--sf-stage-h, 100svh) * 0.18,
+          var(--sf-words-bottom, 0px) + 1.5rem
+        )
+    );
   }
 }
 
