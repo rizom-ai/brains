@@ -449,6 +449,38 @@ export class AuthService implements AuthBackend {
     });
   }
 
+  /**
+   * Sign one of the brain's people in to a client a plugin provisioned, such
+   * as the brain's own homeserver, without the person at a browser. Takes the
+   * authorize URL the client built and returns its callback with a code.
+   * Only provisioned clients qualify: the plugin that owns one acts for the
+   * brain, which could sign its people in there anyway.
+   */
+  async authorizeForUser(input: {
+    authorizeUrl: string;
+    userId: string;
+  }): Promise<string> {
+    return this.operations.run(async () => {
+      await this.initialize();
+      const url = new URL(input.authorizeUrl);
+      const clientId = url.searchParams.get("client_id") ?? "";
+      if (!(await this.runtime.clientStore.isProvisioned(clientId))) {
+        throw new Error(`OAuth client ${clientId} is not provisioned`);
+      }
+      const user = await this.runtime
+        .getUserStore()
+        .ensureUsername(input.userId);
+      if (user?.status !== "active") {
+        throw new Error(`${input.userId} is not an active person`);
+      }
+      return this.runtime.oauthEndpoints.authorizeForSubject(
+        url.searchParams,
+        url.origin,
+        user.id,
+      );
+    });
+  }
+
   async getRegisteredClient(
     clientId: string,
   ): Promise<RegisteredOAuthClient | undefined> {

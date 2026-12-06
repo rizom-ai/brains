@@ -255,22 +255,46 @@ export class OAuthEndpoints {
       });
     }
 
+    return Response.redirect(
+      await this.issueCodeRedirect(validation.params, session.subject),
+      302,
+    );
+  }
+
+  /**
+   * Authorize a request for a subject without a browser: the caller has
+   * already decided the subject may use the client. Returns the client's
+   * callback carrying the code, as an approval at the authorize page does.
+   */
+  async authorizeForSubject(
+    params: URLSearchParams,
+    issuer: string,
+    subject: string,
+  ): Promise<string> {
+    const validation = await this.validateAuthorizationRequest(params, issuer);
+    if (!validation.success) throw new Error(validation.error);
+    return this.issueCodeRedirect(validation.params, subject);
+  }
+
+  private async issueCodeRedirect(
+    params: ValidAuthorizationRequest,
+    subject: string,
+  ): Promise<string> {
     const code = await this.authCodeStore.createCode({
-      clientId: validation.params.clientId,
-      redirectUri: validation.params.redirectUri,
-      codeChallenge: validation.params.codeChallenge,
-      ...(validation.params.scope ? { scope: validation.params.scope } : {}),
-      ...(validation.params.nonce ? { nonce: validation.params.nonce } : {}),
-      subject: session.subject,
+      clientId: params.clientId,
+      redirectUri: params.redirectUri,
+      codeChallenge: params.codeChallenge,
+      ...(params.scope ? { scope: params.scope } : {}),
+      ...(params.nonce ? { nonce: params.nonce } : {}),
+      subject,
     });
 
-    const redirect = new URL(validation.params.redirectUri);
+    const redirect = new URL(params.redirectUri);
     redirect.searchParams.set("code", code.code);
-    if (validation.params.state) {
-      redirect.searchParams.set("state", validation.params.state);
+    if (params.state) {
+      redirect.searchParams.set("state", params.state);
     }
-
-    return Response.redirect(redirect.toString(), 302);
+    return redirect.toString();
   }
 
   private createAuthorizationApprovalToken(
