@@ -62,8 +62,9 @@ export function SaveStateNotice(props: {
         aria-label="Save failed"
       >
         <StudioStatus tone="error" save>
-          {state.message}
-          {state.issues?.length ? " Your draft is unchanged." : ""}
+          {state.issues?.length
+            ? `${state.issues.length === 1 ? "1 field needs" : `${state.issues.length} fields need`} a change; your edits are still here.`
+            : state.message}
         </StudioStatus>
         {state.issues && state.issues.length > 0 && (
           <details>
