@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.873
+
+### Patch Changes
+
+- [#1235](https://github.com/rizom-ai/brains/pull/1235) [`7f4ae9f`](https://github.com/rizom-ai/brains/commit/7f4ae9f7b750c18379e290519dfcc8398c5bdc2f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A failed job on Home links to its plugin's page, "See what failed", where it can be read and run again. A failed site build opens the Site page with its diagnostics and the build actions. It used to lead to History, which only repeated the failure. A job whose plugin has no page still links to History. History's job lines now keep the job type they came from.
+
 ## 0.2.0-alpha.872
 
 ### Patch Changes
