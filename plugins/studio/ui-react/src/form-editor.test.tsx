@@ -61,7 +61,28 @@ const types = (prefix: string): { id: string; title: string }[] =>
 
 const draft = {
   title: "Brand test",
-  steps: [],
+  steps: [
+    {
+      id: "step-1",
+      title: "Who is your brand?",
+      fields: [
+        {
+          kind: "choice",
+          id: "q1",
+          label: "Q1. One feeling",
+          options: [
+            {
+              value: "a",
+              label: "Curiosity",
+              scores: [
+                { dimension: "identity", outcome: "seeking", weight: 2 },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  ],
   scoring: {
     dimensions: [
       { id: "identity", title: "Brand type", outcomes: types("Brand") },
@@ -222,4 +243,69 @@ test("names where a refused save went wrong, and goes there", async () => {
   );
   await act(async () => issue?.click());
   expect(partButton("Types").getAttribute("aria-current")).toBe("true");
+});
+
+test("shows what each answer counts for, by name", async () => {
+  await render();
+  await open("Questions");
+  const point = document.querySelector("[data-form-point]");
+  const select = point?.querySelector("select");
+  expect(select?.selectedOptions[0]?.textContent).toBe(
+    "Brand type: Brand seeking",
+  );
+  expect(point?.textContent).toContain("+2");
+});
+
+test("changes an answer's points right on the answer", async () => {
+  const changes: { name: string; value: unknown }[] = [];
+  await render((descriptor, value) =>
+    changes.push({ name: descriptor.name, value }),
+  );
+  await open("Questions");
+  const more = document.querySelector<HTMLButtonElement>(
+    '[data-form-point] button[aria-label="More points"]',
+  );
+  await act(async () => more?.click());
+  expect(changes.at(-1)).toMatchObject({
+    name: "steps",
+    value: [
+      {
+        fields: [
+          {
+            options: [
+              {
+                value: "a",
+                scores: [
+                  { dimension: "identity", outcome: "seeking", weight: 3 },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  });
+});
+
+test("adds an answer with the next free letter", async () => {
+  const changes: { name: string; value: unknown }[] = [];
+  await render((descriptor, value) =>
+    changes.push({ name: descriptor.name, value }),
+  );
+  await open("Questions");
+  const add = [...document.querySelectorAll("button")].find(
+    (button) => button.textContent === "Add an answer",
+  );
+  await act(async () => add?.click());
+  expect(changes.at(-1)).toMatchObject({
+    value: [
+      {
+        fields: [
+          {
+            options: [{ value: "a" }, { value: "b", label: "", scores: [] }],
+          },
+        ],
+      },
+    ],
+  });
 });

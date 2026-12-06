@@ -2,7 +2,7 @@
 
 ## Status
 
-Approved 2026-12-06; being built phase by phase. Phase 1 adds the parts, with Types, Results and Lines in their own views; Questions and Comparisons still show the fields they had.
+Approved 2026-12-06; being built phase by phase. Phases 1 and 2 add the parts, with Types, Questions, Results and Lines in their own views; Comparisons still shows the fields it had.
 
 Mockup: [form-editor-as-the-test-mockups.html](./form-editor-as-the-test-mockups.html) (the brand test; its loop and lines are invented examples).
 
