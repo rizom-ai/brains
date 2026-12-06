@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.888
+
+### Patch Changes
+
+- [#1261](https://github.com/rizom-ai/brains/pull/1261) [`03251bf`](https://github.com/rizom-ai/brains/commit/03251bfbf496ff2baea37193a6ff1c4e7712890c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Matrix recovery keys and device tokens a brain holds are now stored encrypted. The key comes from `ACCOUNT_SETTINGS_ENCRYPTION_KEY`, derived for this use only. Keys stored earlier are encrypted the next time the brain starts. A brain without that secret no longer holds any Matrix keys: its bot chats without encryption, and people set up their keys in their own Matrix app.
+
+- [#1260](https://github.com/rizom-ai/brains/pull/1260) [`4aa315d`](https://github.com/rizom-ai/brains/commit/4aa315ddd0ad64347d231ef1f72d0f0dd0618c12) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On a touch screen, Present takes the whole screen where the browser allows it (not iPhone Safari), hiding the browser's bars during a talk; Reading mode gives the screen back. On a desktop nothing changes; `f` still toggles full screen there.
+
 ## 0.2.0-alpha.887
 
 ### Patch Changes

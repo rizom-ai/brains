@@ -1,5 +1,15 @@
 # @brains/matrix-server
 
+## 0.2.0-alpha.888
+
+### Patch Changes
+
+- [#1261](https://github.com/rizom-ai/brains/pull/1261) [`03251bf`](https://github.com/rizom-ai/brains/commit/03251bfbf496ff2baea37193a6ff1c4e7712890c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Matrix recovery keys and device tokens a brain holds are now stored encrypted. The key comes from `ACCOUNT_SETTINGS_ENCRYPTION_KEY`, derived for this use only. Keys stored earlier are encrypted the next time the brain starts. A brain without that secret no longer holds any Matrix keys: its bot chats without encryption, and people set up their keys in their own Matrix app.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.888
+  - @brains/contracts@0.2.0-alpha.888
+  - @brains/utils@0.2.0-alpha.888
+
 ## 0.2.0-alpha.887
 
 ### Patch Changes

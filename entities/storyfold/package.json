@@ -1,7 +1,7 @@
 {
   "name": "@brains/storyfold",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.887",
+  "version": "0.2.0-alpha.888",
   "description": "Storyfold: presentations in layers, written as markdown outlines",
   "dependencies": {
     "@brains/media-page-composer": "workspace:*",
