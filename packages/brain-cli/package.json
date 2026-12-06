@@ -111,6 +111,8 @@
     "@brains/site-professional": "workspace:*",
     "@brains/social-media": "workspace:*",
     "@brains/stock-photo": "workspace:*",
+    "@brains/storyfold": "workspace:*",
+    "@brains/storyfold-intake": "workspace:*",
     "@brains/studio": "workspace:*",
     "@brains/style-guide": "workspace:*",
     "@brains/templates": "workspace:*",

@@ -21,6 +21,9 @@ const expectedCatalogIds = [
   "wishlist",
   "topics",
   "decks",
+  "storyfold",
+  "storyfold-answer",
+  "storyfold-intake",
   "directory-sync",
   "atproto-registry",
   "agents",
@@ -143,6 +146,33 @@ describe("canonical brain core", () => {
     expect(ids([])).not.toContain("guides");
     expect(ids(["docs", "guides"])).toEqual(
       expect.arrayContaining(["docs", "guides"]),
+    );
+  });
+
+  test("offers storyfold only through explicit addition", () => {
+    expect(
+      canonicalBrain.bundles?.some((bundle) =>
+        bundle.members.some((member) => member === "storyfold"),
+      ),
+    ).toBe(false);
+    const ids = (add: string[]): string[] =>
+      (
+        resolve(canonicalBrain, {}, { bundleContract, bundles: ["core"], add })
+          .plugins ?? []
+      ).map((plugin) => plugin.id);
+
+    expect(ids([])).not.toContain("storyfold");
+    expect(ids(["storyfold"])).toContain("storyfold");
+    expect(ids(["storyfold"])).not.toContain("storyfold-paste");
+    expect(ids(["storyfold", "storyfold-answer"])).toContain(
+      "storyfold-answer",
+    );
+    expect(ids(["storyfold", "storyfold-intake"])).toEqual(
+      expect.arrayContaining([
+        "storyfold",
+        "storyfold-paste",
+        "storyfold-claims",
+      ]),
     );
   });
 

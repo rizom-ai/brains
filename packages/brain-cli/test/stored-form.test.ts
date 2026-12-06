@@ -50,6 +50,8 @@ const PENDING = new Set([
   "doc",
   "faq",
   "form",
+  "storyfold",
+  "storyfold-claim",
   "grouping-definitions",
   "guide",
   "insight",

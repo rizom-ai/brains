@@ -59,7 +59,7 @@ describe("a form definition", () => {
     ]);
     for (const field of [
       { kind: "email", id: "email", label: "Email", maxLength: 255 },
-      { kind: "longText", id: "message", label: "Message", maxLength: 4001 },
+      { kind: "longText", id: "message", label: "Message", maxLength: 60001 },
       { kind: "text", id: "name", label: "" },
       { kind: "date", id: "when", label: "When" },
     ])

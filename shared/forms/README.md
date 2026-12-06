@@ -14,7 +14,8 @@ owns that type. The engine stores nothing itself. `@brains/contact` and
   `pageTitle`, `intro`, `submitLabel` and `thanks` (`title`, `body`,
   `showResults`);
 - `steps`, each with an optional `title` and `intro` and its fields: `text`,
-  `email`, `longText` (each with `required`, `maxLength`, `autocomplete`),
+  `email`, `longText` (each with `required`, `maxLength`, `autocomplete`;
+  a `longText` takes 4000 characters unless it asks for up to 60000),
   `choice` (radio buttons) and `choices` (checkboxes, at most `max`), whose
   options each have a `value` and a `label`; `token` and `website` are reserved;
 - optional `scoring`: dimensions, each with its outcomes (`title`, `body`); an
@@ -75,9 +76,13 @@ a record's content.
 A target package is `defineFormPackage(...)`: a declarative service with its
 id, label, declared target type, target and built-in forms (`BuiltInForm`: the
 definition and optionally its own engine wording, a prefill from the link,
-legacy state names, an endpoint and a route role), configured by
+legacy state names, an endpoint, a route role and `saved`, where a saved post
+goes instead of the thanks page, given its record's id), configured by
 `formPluginConfigSchema` (the owner's `intake` overrides of the engine's
-policy). It runs one `FormService` on its service runtime, and is composed
+policy, over the package's own `intake` defaults, such as a larger body for a
+long field: up to 256 KB, as a record may be). A package whose target type
+another package owns names no `entity` and runs after that package; its
+extension may add `routes` of its own, such as a page for each record. It runs one `FormService` on its service runtime, and is composed
 after `formPackageDependencies(type)`. The service registers the
 target's Inbox source when it declares one, serves the built-in forms at their paths and every form content defines for its
 target; a content form with a built-in form's id rewords that form and keeps its

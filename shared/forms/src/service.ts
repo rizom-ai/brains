@@ -80,6 +80,10 @@ export interface BuiltInForm {
   endpoint?: { label: string; priority: number } | undefined;
   /** The well-known role its page and post claim. */
   role?: WebRouteRole | undefined;
+  /** Where a saved post sends the visitor instead of its thanks page, such as
+   * the page of the record it became. Given the record's id; a path on the
+   * brain's own origin. */
+  saved?: ((id: string) => string) | undefined;
 }
 
 export interface FormServiceOptions<E extends BaseEntity> {
@@ -725,6 +729,7 @@ export class FormService<E extends BaseEntity = BaseEntity> {
           prefill: form.prefill,
           receipts,
           language,
+          saved: form.saved,
         },
       );
       return { intake, http };

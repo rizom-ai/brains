@@ -31,6 +31,7 @@ const GOLDEN = join(import.meta.dir, "fixtures", "stored-form");
 const STRICT_HEADER = new Set([
   "contact-request",
   "form",
+  "storyfold-claim",
   "mail-item",
   "quiz-result",
 ]);

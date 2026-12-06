@@ -12,6 +12,9 @@ export type DeliveryClaim =
   | { status: "skipped" | "busy" | "sent" | "failed" };
 
 const integer = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
+/** The largest record one submission may become, in bytes: a pasted document
+ * fits; the in-flight ledger keeps only its size. */
+export const MAX_RECORD_BYTES = 262144;
 const deliveryStatusSchema: z.ZodEnum<{
   pending: "pending";
   sent: "sent";
@@ -40,7 +43,7 @@ const storedSlotSchema: z.ZodObject<
   receivedAt: integer,
   // Written while submissions expired; read, never written.
   expiresAt: integer.optional(),
-  bytes: integer.max(32000),
+  bytes: integer.max(MAX_RECORD_BYTES),
   phase: z.enum(["writing", "stored"]),
   delivery: z.strictObject({
     attempts: integer.max(5),
@@ -126,7 +129,10 @@ export class FormStorageSlots {
     return this.mutate<SlotClaim>((state) => {
       const existing = state.slots[id];
       if (existing) return { result: { kind: "existing", slot: existing } };
-      if (Object.keys(state.slots).length >= this.maxInFlight || bytes > 32000)
+      if (
+        Object.keys(state.slots).length >= this.maxInFlight ||
+        bytes > MAX_RECORD_BYTES
+      )
         return { result: { kind: "capacity" } };
       const slot: FormStorageSlot = {
         receivedAt,

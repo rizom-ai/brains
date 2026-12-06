@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 300">
+  <!-- Notes in the soil: the files the roots find. Drawn on the rhizome's canvas. -->
+  <defs><filter id="glow" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="9"/></filter></defs>
+  <g transform="translate(70 141.6) rotate(-6.8) scale(2.1)">
+    <rect x="-12" y="-14" width="24" height="28" fill="#D4AF37" opacity=".28" filter="url(#glow)"/>
+    <rect x="-7" y="-9" width="14" height="18" rx="1.5" fill="#14132B" stroke="#D4AF37" stroke-width="1"/>
+    <rect x="-5" y="-4" width="9" height="1.2" fill="#D4AF37" opacity=".7"/>
+    <rect x="-5" y="-1" width="10" height="1.2" fill="#D4AF37" opacity=".7"/>
+    <rect x="-5" y="2" width="7" height="1.2" fill="#D4AF37" opacity=".7"/>
+    <rect x="-5" y="5" width="9" height="1.2" fill="#D4AF37" opacity=".7"/>
+  </g>
+  <g transform="translate(170 188.3) rotate(10.6) scale(2.3)">
+    <rect x="-12" y="-14" width="24" height="28" fill="#D4AF37" opacity=".28" filter="url(#glow)"/>
+    <rect x="-7" y="-9" width="14" height="18" rx="1.5" fill="#14132B" stroke="#D4AF37" stroke-width="1"/>
+    <rect x="-5" y="-4" width="9" height="1.2" fill="#D4AF37" opacity=".7"/>
+    <rect x="-5" y="-1" width="10" height="1.2" fill="#D4AF37" opacity=".7"/>
+    <rect x="-5" y="2" width="7" height="1.2" fill="#D4AF37" opacity=".7"/>
+    <rect x="-5" y="5" width="9" height="1.2" fill="#D4AF37" opacity=".7"/>
+  </g>
+  <g transform="translate(300 143.8) rotate(10.6) scale(1.8)">
+    <rect x="-12" y="-14" width="24" height="28" fill="#D4AF37" opacity=".28" filter="url(#glow)"/>
+    <rect x="-7" y="-9" width="14" height="18" rx="1.5" fill="#14132B" stroke="#D4AF37" stroke-width="1"/>
+    <rect x="-5" y="-4" width="9" height="1.2" fill="#D4AF37" opacity=".7"/>
+    <rect x="-5" y="-1" width="10" height="1.2" fill="#D4AF37" opacity=".7"/>
+    <rect x="-5" y="2" width="7" height="1.2" fill="#D4AF37" opacity=".7"/>
+    <rect x="-5" y="5" width="9" height="1.2" fill="#D4AF37" opacity=".7"/>
+  </g>
+  <g transform="translate(420 253.5) rotate(-13.4) scale(2)">
+    <rect x="-12" y="-14" width="24" height="28" fill="#D4AF37" opacity=".28" filter="url(#glow)"/>
+    <rect x="-7" y="-9" width="14" height="18" rx="1.5" fill="#14132B" stroke="#D4AF37" stroke-width="1"/>
+    <rect x="-5" y="-4" width="9" height="1.2" fill="#D4AF37" opacity=".7"/>
+    <rect x="-5" y="-1" width="10" height="1.2" fill="#D4AF37" opacity=".7"/>
+    <rect x="-5" y="2" width="7" height="1.2" fill="#D4AF37" opacity=".7"/>
+    <rect x="-5" y="5" width="9" height="1.2" fill="#D4AF37" opacity=".7"/>
+  </g>
+  <g transform="translate(560 113.9) rotate(13.8) scale(1.8)">
+    <rect x="-12" y="-14" width="24" height="28" fill="#D4AF37" opacity=".28" filter="url(#glow)"/>
+    <rect x="-7" y="-9" width="14" height="18" rx="1.5" fill="#14132B" stroke="#D4AF37" stroke-width="1"/>
+    <rect x="-5" y="-4" width="9" height="1.2" fill="#D4AF37" opacity=".7"/>
+    <rect x="-5" y="-1" width="10" height="1.2" fill="#D4AF37" opacity=".7"/>
+    <rect x="-5" y="2" width="7" height="1.2" fill="#D4AF37" opacity=".7"/>
+    <rect x="-5" y="5" width="9" height="1.2" fill="#D4AF37" opacity=".7"/>
+  </g>
+  <g transform="translate(660 139.9) rotate(-13.5) scale(2.1)">
+    <rect x="-12" y="-14" width="24" height="28" fill="#D4AF37" opacity=".28" filter="url(#glow)"/>
+    <rect x="-7" y="-9" width="14" height="18" rx="1.5" fill="#14132B" stroke="#D4AF37" stroke-width="1"/>
+    <rect x="-5" y="-4" width="9" height="1.2" fill="#D4AF37" opacity=".7"/>
+    <rect x="-5" y="-1" width="10" height="1.2" fill="#D4AF37" opacity=".7"/>
+    <rect x="-5" y="2" width="7" height="1.2" fill="#D4AF37" opacity=".7"/>
+    <rect x="-5" y="5" width="9" height="1.2" fill="#D4AF37" opacity=".7"/>
+  </g>
+  <g transform="translate(800 142.7) rotate(-23) scale(1.9)">
+    <rect x="-12" y="-14" width="24" height="28" fill="#D4AF37" opacity=".28" filter="url(#glow)"/>
+    <rect x="-7" y="-9" width="14" height="18" rx="1.5" fill="#14132B" stroke="#D4AF37" stroke-width="1"/>
+    <rect x="-5" y="-4" width="9" height="1.2" fill="#D4AF37" opacity=".7"/>
+    <rect x="-5" y="-1" width="10" height="1.2" fill="#D4AF37" opacity=".7"/>
+    <rect x="-5" y="2" width="7" height="1.2" fill="#D4AF37" opacity=".7"/>
+    <rect x="-5" y="5" width="9" height="1.2" fill="#D4AF37" opacity=".7"/>
+  </g>
+  <g transform="translate(930 182.8) rotate(15.8) scale(2.3)">
+    <rect x="-12" y="-14" width="24" height="28" fill="#D4AF37" opacity=".28" filter="url(#glow)"/>
+    <rect x="-7" y="-9" width="14" height="18" rx="1.5" fill="#14132B" stroke="#D4AF37" stroke-width="1"/>
+    <rect x="-5" y="-4" width="9" height="1.2" fill="#D4AF37" opacity=".7"/>
+    <rect x="-5" y="-1" width="10" height="1.2" fill="#D4AF37" opacity=".7"/>
+    <rect x="-5" y="2" width="7" height="1.2" fill="#D4AF37" opacity=".7"/>
+    <rect x="-5" y="5" width="9" height="1.2" fill="#D4AF37" opacity=".7"/>
+  </g>
+  <g transform="translate(240 255.6) rotate(-3.6) scale(2.2)">
+    <rect x="-12" y="-14" width="24" height="28" fill="#D4AF37" opacity=".28" filter="url(#glow)"/>
+    <rect x="-7" y="-9" width="14" height="18" rx="1.5" fill="#14132B" stroke="#D4AF37" stroke-width="1"/>
+    <rect x="-5" y="-4" width="9" height="1.2" fill="#D4AF37" opacity=".7"/>
+    <rect x="-5" y="-1" width="10" height="1.2" fill="#D4AF37" opacity=".7"/>
+    <rect x="-5" y="2" width="7" height="1.2" fill="#D4AF37" opacity=".7"/>
+    <rect x="-5" y="5" width="9" height="1.2" fill="#D4AF37" opacity=".7"/>
+  </g>
+  <g transform="translate(720 232.7) rotate(-21) scale(1.9)">
+    <rect x="-12" y="-14" width="24" height="28" fill="#D4AF37" opacity=".28" filter="url(#glow)"/>
+    <rect x="-7" y="-9" width="14" height="18" rx="1.5" fill="#14132B" stroke="#D4AF37" stroke-width="1"/>
+    <rect x="-5" y="-4" width="9" height="1.2" fill="#D4AF37" opacity=".7"/>
+    <rect x="-5" y="-1" width="10" height="1.2" fill="#D4AF37" opacity=".7"/>
+    <rect x="-5" y="2" width="7" height="1.2" fill="#D4AF37" opacity=".7"/>
+    <rect x="-5" y="5" width="9" height="1.2" fill="#D4AF37" opacity=".7"/>
+  </g>
+</svg>

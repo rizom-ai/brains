@@ -43,6 +43,14 @@ import conversationMemoryPackage from "@brains/conversation-memory";
 import faqPackage from "@brains/faq";
 import dashboardPackage from "@brains/dashboard";
 import decksPackage from "@brains/decks";
+import storyfoldPackage from "@brains/storyfold";
+import {
+  STORYFOLD_CLAIM_DEPENDENCIES,
+  STORYFOLD_PASTE_DEPENDENCIES,
+  storyfoldAnswerPackage,
+  storyfoldClaimPackage,
+  storyfoldPastePackage,
+} from "@brains/storyfold-intake";
 import directorySyncPackage from "@brains/directory-sync";
 import docsPackage from "@brains/doc";
 import guidesPackage from "@brains/guide";
@@ -306,6 +314,42 @@ export const canonicalBrain: BrainDefinition = defineBrain({
     packageCapability("decks", "@brains/decks", decksPackage, {
       pluginId: "decks",
     }),
+    packageCapability("storyfold", "@brains/storyfold", storyfoldPackage, {
+      pluginId: "storyfold",
+    }),
+    // Answering on stage: a signed-in presenter asks during a showing.
+    packageCapability(
+      "storyfold-answer",
+      "@brains/storyfold-intake",
+      storyfoldAnswerPackage,
+      { pluginId: "storyfold-answer", dependencies: ["storyfold"] },
+    ),
+    // The try-it page and claiming, two form services after the storyfold
+    // type's package: added with it, never on their own.
+    [
+      "storyfold-intake",
+      (config): Plugin[] => [
+        ...instantiatePluginPackageDefinition(
+          storyfoldPastePackage,
+          config,
+          { name: "@brains/storyfold-intake", version: packageJson.version },
+          {
+            pluginId: "storyfold-paste",
+            dependencies: STORYFOLD_PASTE_DEPENDENCIES,
+          },
+        ),
+        ...instantiatePluginPackageDefinition(
+          storyfoldClaimPackage,
+          config,
+          { name: "@brains/storyfold-intake", version: packageJson.version },
+          {
+            pluginId: "storyfold-claims",
+            dependencies: STORYFOLD_CLAIM_DEPENDENCIES,
+          },
+        ),
+      ],
+      undefined,
+    ],
     packageCapability(
       "directory-sync",
       "@brains/directory-sync",

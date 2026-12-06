@@ -26,6 +26,7 @@
         "husky": "^9.1.7",
         "ink-testing-library": "^4.0.0",
         "lint-staged": "^17.0.7",
+        "playwright-core": "^1.65.2",
         "pngjs": "^7.0.0",
         "prettier": "^3.8.4",
         "react": "^19.2.7",
@@ -557,6 +558,30 @@
         "typescript": "^7.0.2",
       },
     },
+    "entities/storyfold": {
+      "name": "@brains/storyfold",
+      "version": "0.2.0-alpha.874",
+      "dependencies": {
+        "@brains/media-page-composer": "workspace:*",
+        "@brains/sdk": "workspace:*",
+        "@brains/storyfold-format": "workspace:*",
+        "@rizom/brain-ui": "workspace:*",
+        "react": "^19.2.7",
+      },
+      "devDependencies": {
+        "@brains/entity-service": "workspace:*",
+        "@brains/eslint-config": "workspace:*",
+        "@brains/plugins": "workspace:*",
+        "@brains/test-utils": "workspace:*",
+        "@brains/typescript-config": "workspace:*",
+        "@brains/utils": "workspace:*",
+        "@types/react": "^19.2.17",
+        "bun-types": "^1.4.0",
+        "eslint": "^10.5.0",
+        "react-dom": "^19.2.7",
+        "typescript": "^7.0.2",
+      },
+    },
     "entities/style-guide": {
       "name": "@brains/style-guide",
       "version": "0.2.0-alpha.874",
@@ -888,6 +913,8 @@
         "@brains/site-professional": "workspace:*",
         "@brains/social-media": "workspace:*",
         "@brains/stock-photo": "workspace:*",
+        "@brains/storyfold": "workspace:*",
+        "@brains/storyfold-intake": "workspace:*",
         "@brains/studio": "workspace:*",
         "@brains/style-guide": "workspace:*",
         "@brains/templates": "workspace:*",
@@ -1630,6 +1657,32 @@
         "typescript": "^7.0.2",
       },
     },
+    "plugins/storyfold-intake": {
+      "name": "@brains/storyfold-intake",
+      "version": "0.2.0-alpha.874",
+      "dependencies": {
+        "@brains/forms": "workspace:*",
+        "@brains/sdk": "workspace:*",
+        "@brains/storyfold-format": "workspace:*",
+        "@brains/utils": "workspace:*",
+        "@rizom/brain-ui": "workspace:*",
+        "react": "^19.2.7",
+        "react-dom": "^19.2.7",
+      },
+      "devDependencies": {
+        "@brains/eslint-config": "workspace:*",
+        "@brains/plugins": "workspace:*",
+        "@brains/runtime-state": "workspace:*",
+        "@brains/test-utils": "workspace:*",
+        "@brains/typescript-config": "workspace:*",
+        "@types/bun": "^1.4.0",
+        "@types/react": "^19.2.17",
+        "@types/react-dom": "^19.0.3",
+        "bun-types": "^1.4.0",
+        "eslint": "^10.5.0",
+        "typescript": "^7.0.2",
+      },
+    },
     "plugins/studio": {
       "name": "@brains/studio",
       "version": "0.2.0-alpha.874",
@@ -2151,6 +2204,24 @@
         "@brains/typescript-config": "workspace:*",
         "@types/bun": "^1.4.0",
         "eslint": "^10.5.0",
+        "typescript": "^7.0.2",
+      },
+    },
+    "shared/storyfold-format": {
+      "name": "@brains/storyfold-format",
+      "version": "0.2.0-alpha.874",
+      "dependencies": {
+        "@brains/utils": "workspace:*",
+        "@rizom/brain-ui": "workspace:*",
+        "react": "^19.2.7",
+      },
+      "devDependencies": {
+        "@brains/eslint-config": "workspace:*",
+        "@brains/typescript-config": "workspace:*",
+        "@types/react": "^19.2.17",
+        "bun-types": "^1.4.0",
+        "eslint": "^10.5.0",
+        "react-dom": "^19.2.7",
         "typescript": "^7.0.2",
       },
     },
@@ -3235,6 +3306,12 @@
     "@brains/social-media": ["@brains/social-media@workspace:entities/social-media"],
 
     "@brains/stock-photo": ["@brains/stock-photo@workspace:plugins/stock-photo"],
+
+    "@brains/storyfold": ["@brains/storyfold@workspace:entities/storyfold"],
+
+    "@brains/storyfold-format": ["@brains/storyfold-format@workspace:shared/storyfold-format"],
+
+    "@brains/storyfold-intake": ["@brains/storyfold-intake@workspace:plugins/storyfold-intake"],
 
     "@brains/studio": ["@brains/studio@workspace:plugins/studio"],
 
@@ -5021,6 +5098,8 @@
     "pino-std-serializers": ["pino-std-serializers@7.1.0", "", {}, "sha512-BndPH67/JxGExRgiX1dX0w1FvZck5Wa4aal9198SrRhZjH3GxKQUKIBnYJTdj2HDN3UQAS06HlfcSbQj2OHmaw=="],
 
     "pkce-challenge": ["pkce-challenge@5.0.1", "", {}, "sha512-wQ0b/W4Fr01qtpHlqSqspcj3EhBvimsdh0KlHhH8HRZnMsEa0ea2fTULOXOS9ccQr3om+GcGRk4e+isrZWV8qQ=="],
+
+    "playwright-core": ["playwright-core@1.65.2", "", { "bin": { "playwright-core": "cli.js" } }, "sha512-aHu9F46Mx5ha9iiB+VLZMUUtex3PBw4am9MHptc0IXaJhz++6YXsH96eEyThwCwMkIUiB8TdZcwXqnb3xKDzmA=="],
 
     "pngjs": ["pngjs@7.0.0", "", {}, "sha512-LKWqWJRhstyYo9pGvgor/ivk2w94eSjE3RGVuzLGlr3NmD8bf7RcYGze1mNdEHRP6TRP6rMuDHk5t44hnTRyow=="],
 
