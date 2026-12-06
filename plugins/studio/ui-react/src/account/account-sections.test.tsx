@@ -64,16 +64,22 @@ afterEach(async () => {
   windowInstance.close();
   restoreGlobals();
 });
-async function select(label: string): Promise<void> {
-  const tab = [...document.querySelectorAll<HTMLElement>('[role="tab"]')].find(
-    (node) => node.textContent === label,
-  );
-  if (!tab) throw Error(`Missing ${label} tab`);
+/** Types into an input the way a person does, so React sees the change. */
+async function type(input: HTMLInputElement, value: string): Promise<void> {
   await act(async () => {
-    tab.dispatchEvent(
-      new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
-    );
+    Object.getOwnPropertyDescriptor(
+      windowInstance.HTMLInputElement.prototype,
+      "value",
+    )?.set?.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
   });
+}
+function buttonNamed(label: string): HTMLButtonElement {
+  const button = [
+    ...document.querySelectorAll<HTMLButtonElement>("button"),
+  ].find((node) => node.textContent === label);
+  if (!button) throw Error(`Missing ${label} button`);
+  return button;
 }
 it("starts Add passkey on its injected client without losing the method receiver", async () => {
   const client = new AccountClient({
@@ -103,11 +109,7 @@ it("starts Add passkey on its injected client without losing the method receiver
       }),
     ),
   );
-  await select("Sign-in & sessions");
-  const button = [
-    ...document.querySelectorAll<HTMLButtonElement>("button"),
-  ].find((node) => node.textContent === "Add passkey");
-  if (!button) throw Error("Missing Add passkey action");
+  const button = buttonNamed("Add a passkey");
   await act(async () => {
     button.click();
   });
@@ -119,50 +121,157 @@ it("starts Add passkey on its injected client without losing the method receiver
   expect(button.disabled).toBe(false);
 });
 
-it("keeps unsaved personal settings mounted when changing sections, without requests", async () => {
-  const client = new AccountClient({
-    fetch: async (): Promise<Response> => {
-      requests += 1;
-      throw Error("No requests expected");
-    },
-  });
-  await act(async () =>
-    root.render(
-      createElement(AccountApp, {
-        bootstrap: {
-          displayName: "Mira",
-          role: "trusted",
-          routePath: "/studio/workspaces/studio%3Aaccount",
-          studioPath: "/studio",
+it("fills Save name once the name differs from the saved one", async () => {
+  await mountAccount(snapshot, []);
+  const input = document.querySelector<HTMLInputElement>("#display-name");
+  if (!input) throw Error("Missing name input");
+  expect(buttonNamed("Save name").getAttribute("data-variant")).toBe("outline");
+
+  await type(input, "Mira Reyes");
+  expect(buttonNamed("Save name").getAttribute("data-variant")).toBe("primary");
+
+  await type(input, "Mira");
+  expect(buttonNamed("Save name").getAttribute("data-variant")).toBe("outline");
+});
+
+it("fills Save once a setting changes, and empties it when changed back", async () => {
+  await mountAccount(
+    {
+      ...snapshot,
+      pluginSettings: [
+        {
+          id: "mailbox",
+          title: "Mailbox",
+          configured: true,
+          revision: 1,
+          fields: [
+            {
+              name: "host",
+              label: "Mail server (IMAP)",
+              control: "text",
+              secret: false,
+              required: true,
+              value: "imap.example.com",
+            },
+          ],
         },
-        initialAccount: snapshot,
-        client,
-      }),
-    ),
+      ],
+    },
+    [],
   );
-  await select("Personal settings");
-  const input = document.querySelector<HTMLInputElement>(
-    "#setting-mailbox-password",
+  const host = document.querySelector<HTMLInputElement>(
+    "#setting-mailbox-host",
   );
-  if (!input) throw Error("Missing personal secret input");
-  input.value = "unsaved-test-value";
-  await select("Sign-in & sessions");
-  expect(input.closest('[role="tabpanel"]')?.hasAttribute("hidden")).toBe(true);
-  expect(
-    document.querySelectorAll('[role="tabpanel"]:not([hidden])'),
-  ).toHaveLength(1);
-  await select("Personal settings");
-  expect(document.querySelector("#setting-mailbox-password")).toBe(input);
-  expect(input.value).toBe("unsaved-test-value");
-  expect(input.closest('[role="tabpanel"]')?.hasAttribute("hidden")).toBe(
-    false,
+  if (!host) throw Error("Missing host input");
+  expect(buttonNamed("Save mailbox").getAttribute("data-variant")).toBe(
+    "outline",
+  );
+
+  await type(host, "imap.elsewhere.test");
+  expect(buttonNamed("Save mailbox").getAttribute("data-variant")).toBe(
+    "primary",
+  );
+
+  await type(host, "imap.example.com");
+  expect(buttonNamed("Save mailbox").getAttribute("data-variant")).toBe(
+    "outline",
   );
   expect(requests).toBe(0);
+});
+
+it("disconnects a mailbox only once it is confirmed", async () => {
+  const sent: Array<{ path: string; body: unknown }> = [];
+  await mountAccount(
+    {
+      ...snapshot,
+      pluginSettings: [
+        {
+          id: "mailbox",
+          title: "Mailbox",
+          configured: true,
+          revision: 1,
+          fields: [],
+        },
+      ],
+    },
+    sent,
+  );
+
+  await press("Disconnect mailbox");
+  expect(sent).toEqual([]);
+  const dialog = document.querySelector(
+    '[role="alertdialog"], [role="dialog"]',
+  );
+  expect(dialog?.textContent).toContain("Disconnect your mailbox?");
+  expect(dialog?.textContent).toContain(
+    "The brain stops reading it. Nothing outside the brain is touched.",
+  );
+
+  await press("Disconnect");
+  expect(sent).toEqual([
+    {
+      path: "/auth/account/plugin-settings",
+      body: { action: "delete", definitionId: "mailbox" },
+    },
+  ]);
+});
+
+it("jumps to a section from the index", async () => {
+  const scrolled: string[] = [];
+  const original = windowInstance.HTMLElement.prototype.scrollIntoView;
+  windowInstance.HTMLElement.prototype.scrollIntoView = function (
+    this: HTMLElement,
+  ): void {
+    scrolled.push(
+      this.id === "" ? (this.className.split(" ")[0] ?? "") : this.id,
+    );
+  };
+  try {
+    await mountAccount(snapshot, []);
+    const link = document.querySelector<HTMLAnchorElement>(
+      '[data-account-index] a[href="#account-identities"]',
+    );
+    if (!link) throw Error("Missing index link");
+    await act(async () => {
+      link.click();
+    });
+    expect(scrolled).toEqual(["account-identities"]);
+
+    // The first section opens the page from its top, head and all.
+    const profile = document.querySelector<HTMLAnchorElement>(
+      '[data-account-index] a[href="#account-profile"]',
+    );
+    await act(async () => {
+      profile?.click();
+    });
+    expect(scrolled).toEqual(["account-identities", "account-page"]);
+  } finally {
+    windowInstance.HTMLElement.prototype.scrollIntoView = original;
+  }
+});
+
+it("opens at the section a link asked for", async () => {
+  const scrolled: string[] = [];
+  const original = windowInstance.HTMLElement.prototype.scrollIntoView;
+  windowInstance.HTMLElement.prototype.scrollIntoView = function (
+    this: HTMLElement,
+  ): void {
+    scrolled.push(
+      this.id === "" ? (this.className.split(" ")[0] ?? "") : this.id,
+    );
+  };
+  try {
+    await mountAccount(snapshot, [], { initialSection: "security" });
+    expect(scrolled).toEqual(["account-sign-in"]);
+  } finally {
+    windowInstance.HTMLElement.prototype.scrollIntoView = original;
+  }
 });
 
 async function mountAccount(
   account: AuthAccountSnapshot,
   sent: Array<{ path: string; body: unknown }>,
+  bootstrap: { initialSection?: string } = {},
 ): Promise<void> {
   const client = new AccountClient({
     fetch: async (input, init): Promise<Response> => {
@@ -183,6 +292,7 @@ async function mountAccount(
           role: "trusted",
           routePath: "/studio/workspaces/studio%3Aaccount",
           studioPath: "/studio",
+          ...bootstrap,
         },
         initialAccount: account,
         client,
@@ -212,7 +322,6 @@ it("ends another browser session only once it is confirmed", async () => {
     },
     sent,
   );
-  await select("Sign-in & sessions");
 
   await press("End");
   expect(document.body.textContent).toContain("End this browser session?");
@@ -270,7 +379,6 @@ it("saves personal settings with checkbox and number values as their types", asy
     },
     sent,
   );
-  await select("Personal settings");
   const host = document.querySelector<HTMLInputElement>(
     "#setting-mailbox-host",
   );
@@ -342,7 +450,6 @@ async function mountDrive(
       }),
     ),
   );
-  await select("Drive");
 }
 
 it("creates a read-only app password and shows its password once", async () => {

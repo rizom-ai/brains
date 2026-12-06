@@ -564,7 +564,9 @@ export function App(): ReactElement {
           selectEntityType={selectEntityType}
           selectWorkspace={selectWorkspace}
         >
-          <Suspense fallback={<StudioStatus>Opening Account…</StudioStatus>}>
+          <Suspense
+            fallback={<StudioStatus>Opening your account…</StudioStatus>}
+          >
             <LazyAccountApp
               bootstrap={accountBootstrap(
                 accountPath,

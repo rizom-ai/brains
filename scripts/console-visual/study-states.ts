@@ -100,7 +100,7 @@ async function verifyStudyStateSource(
           buttons.some(
             (b) =>
               b.textContent.trim() === "Save name" ||
-              b.textContent.trim() === "Revoke",
+              b.textContent.trim() === "Remove",
           )
         )
           throw Error("Anchor/final-passkey protections lost");

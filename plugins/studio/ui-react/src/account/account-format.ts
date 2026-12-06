@@ -1,3 +1,5 @@
+import { capitalize } from "@brains/utils/string-utils";
+
 export function initials(displayName: string): string {
   return displayName
     .split(/\s+/)
@@ -21,7 +23,44 @@ export function studioEntityHref(
   return `${base}/entities/${encodeURIComponent(entityType)}/${encodeURIComponent(entityId)}`;
 }
 
-/** An account timestamp as ISO text; session times arrive in seconds. */
-export function accountTimestamp(value: number, milliseconds = false): string {
-  return new Date(milliseconds ? value : value * 1000).toISOString();
+const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+] as const;
+
+/**
+ * An account date as a person reads it, "1 Jan 2025", on the reader's own
+ * calendar; session and app password times arrive in seconds.
+ */
+export function accountDate(value: number, milliseconds = false): string {
+  const date = new Date(milliseconds ? value : value * 1000);
+  return `${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
+}
+
+const CHANNEL_NAMES: Readonly<Record<string, string>> = {
+  email: "Email",
+  discord: "Discord",
+  slack: "Slack",
+  matrix: "Matrix",
+  mcp: "MCP",
+  telegram: "Telegram",
+  whatsapp: "WhatsApp",
+  signal: "Signal",
+  github: "GitHub",
+  linkedin: "LinkedIn",
+};
+
+/** A linked channel's type as a name: "email" reads "Email". */
+export function channelName(type: string): string {
+  return CHANNEL_NAMES[type] ?? capitalize(type);
 }

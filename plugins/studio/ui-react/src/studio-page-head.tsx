@@ -66,6 +66,8 @@ export function StudioPageHead(props: {
   /** Where the page sits under; on a phone, the top bar's way back. */
   readonly back?: { readonly label: string; readonly onBack: () => void };
   readonly appearance?: "document";
+  /** A sentence under the title saying what the page is for; kept on a phone. */
+  readonly intro?: ReactNode;
 }): ReactElement {
   const metadata = props.model.metadata?.slice(0, 4) ?? [];
   const totals = props.model.totals.slice(0, 4);
@@ -83,12 +85,13 @@ export function StudioPageHead(props: {
       : null,
   );
   // What stays in the page on a phone, once the bar has the rest.
-  const phoneEmpty =
+  const phoneRowEmpty =
     metadata.length === 0 &&
     !props.model.status &&
     totals.length === 0 &&
-    !props.model.facts?.length &&
     !props.control;
+  const phoneEmpty =
+    phoneRowEmpty && !props.model.facts?.length && !props.intro;
 
   if (props.appearance === "document") {
     return (
@@ -157,6 +160,8 @@ export function StudioPageHead(props: {
           "studio-page-head-title-row",
           s.row,
           Boolean(props.action ?? props.control) && s.hasAction,
+          // Only an intro left on a phone: the empty row takes no room.
+          Boolean(props.intro) && phoneRowEmpty && s.phoneHidden,
         )}
       >
         <div {...stylex.props(s.copy)}>
@@ -238,6 +243,11 @@ export function StudioPageHead(props: {
           </div>
         )}
       </div>
+      {props.intro ? (
+        <p className={editorClass("studio-page-head-intro", s.intro)}>
+          {props.intro}
+        </p>
+      ) : null}
       {props.model.facts && props.model.facts.length > 0 && (
         <ul aria-label="Status" {...stylex.props(s.facts)}>
           {props.model.facts.map((fact, index) => (

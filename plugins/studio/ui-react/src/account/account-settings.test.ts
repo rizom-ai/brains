@@ -1,6 +1,10 @@
 import { describe, expect, it } from "bun:test";
 import type { AuthAccountPluginSettingsField } from "@brains/contracts";
-import { settingInputType, settingsFormValues } from "./account-settings";
+import {
+  settingInputType,
+  settingsFormValues,
+  settingsNoun,
+} from "./account-settings";
 
 function field(
   name: string,
@@ -51,5 +55,13 @@ describe("settingInputType", () => {
     expect(settingInputType(field("site", "url"))).toBe("url");
     expect(settingInputType(field("port", "number"))).toBe("number");
     expect(settingInputType(field("host", "text"))).toBe("text");
+  });
+});
+
+describe("settingsNoun", () => {
+  it("reads a common name in running text, and keeps a brand's own capitals", () => {
+    expect(settingsNoun("Mailbox")).toBe("mailbox");
+    expect(settingsNoun("Personal mailbox")).toBe("personal mailbox");
+    expect(settingsNoun("LinkedIn")).toBe("LinkedIn");
   });
 });

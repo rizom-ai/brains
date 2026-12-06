@@ -9,7 +9,7 @@ import {
 } from "@brains/contracts";
 import { getErrorMessage } from "@brains/utils/error";
 import type { AccountClient } from "./account-api";
-import { settingsFormValues } from "./account-settings";
+import { settingsFormValues, settingsNoun } from "./account-settings";
 
 export interface AccountConfirmation {
   title: string;
@@ -29,11 +29,11 @@ interface ConfirmedMutationCopy {
 /** The copy for each account change that asks before it runs. */
 const CONFIRMED_MUTATIONS = {
   revokePasskey: {
-    title: "Revoke this passkey?",
-    message: "You will not be able to use this passkey again.",
-    confirmLabel: "Revoke passkey",
-    pending: "Revoking passkey…",
-    complete: "Passkey revoked.",
+    title: "Remove this passkey?",
+    message: "You will not be able to sign in with it again.",
+    confirmLabel: "Remove passkey",
+    pending: "Removing passkey…",
+    complete: "Passkey removed.",
   },
   revokeSession: {
     title: "End this browser session?",
@@ -280,16 +280,17 @@ export function useAccountActions(input: AccountActionsInput): AccountActions {
         confirmation: AUTH_ACCOUNT_MUTATION_ACTIONS.revokeAppPassword,
         appPasswordId,
       }),
+    // The brain stops using what it was given; nothing outside it changes.
     removeSettings: (settings) =>
       setConfirmation({
-        title: `Remove ${settings.title}?`,
+        title: `Disconnect your ${settingsNoun(settings.title)}?`,
         message:
-          "The stored settings for this integration will be removed from your account only.",
-        confirmLabel: "Remove settings",
+          "The brain stops reading it. Nothing outside the brain is touched.",
+        confirmLabel: "Disconnect",
         action: () => {
           void run(
-            `Removing ${settings.title}…`,
-            `${settings.title} removed.`,
+            `Disconnecting ${settingsNoun(settings.title)}…`,
+            `${settings.title} disconnected.`,
             () =>
               client.mutatePluginSettings({
                 action: "delete",

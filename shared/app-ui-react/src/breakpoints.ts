@@ -17,6 +17,7 @@ export const consoleBreakpoints = {
   abovePhone: "@media (min-width: 641px)",
   tabletOnly: "@media (min-width: 641px) and (max-width: 900px)",
   desktop: "@media (min-width: 901px)",
+  wide: "@media (min-width: 1200px)",
   coarsePointer: "@media (pointer: coarse)",
   reducedMotion: "@media (prefers-reduced-motion: reduce)",
   phoneHost: "@container operator (max-width: 640px)",
