@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.890
+
+### Patch Changes
+
+- [#1266](https://github.com/rizom-ai/brains/pull/1266) [`5dec89e`](https://github.com/rizom-ai/brains/commit/5dec89e9d64958b7289b535a081bc1f28263f638) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The public dashboard is easier to read. Muted text is darker on paper and lighter on the dark climate, so it now meets the WCAG AA contrast minimum on every background the default console theme draws, including the footer, map labels and stat labels. No text that carries meaning is smaller than 11px any more: header buttons, tab counts, card labels, stats, table heads, status badges, map summaries, legends and the footer all grew to the floor. Map labels are sized for the scale the map is drawn at, so they stay 11px on a phone or tablet. A label that would then collide with another, or with the words laid over the map, is hidden instead of shrunk; the territory list, legend and tooltips beside each map still name everything. Studio screens that share these components and the default theme pick up the same darker muted text and larger small labels.
+
+- [#1265](https://github.com/rizom-ai/brains/pull/1265) [`f61db53`](https://github.com/rizom-ai/brains/commit/f61db533114f0aed741da7bfa6b8ad298d6b9b3f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Every fleet brain gets its own encryption key, for its account settings and the Matrix keys it holds. The new `brains-ops secrets:ensure-keys` command, run by the Reconcile workflow with the pilot's age identity, generates the key for any brain that lacks one and stores it in that brain's encrypted secrets file. Deploys pass it to the brain as `ACCOUNT_SETTINGS_ENCRYPTION_KEY`, and the Kamal secret list includes it. `secrets:encrypt` keeps an existing key. It now refuses to rewrite an encrypted secrets file it cannot read, where it used to drop that file's stored secrets without a word.
+
 ## 0.2.0-alpha.889
 
 ### Patch Changes

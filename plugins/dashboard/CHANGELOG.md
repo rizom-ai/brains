@@ -1,5 +1,17 @@
 # @brains/dashboard
 
+## 0.2.0-alpha.890
+
+### Patch Changes
+
+- [#1266](https://github.com/rizom-ai/brains/pull/1266) [`5dec89e`](https://github.com/rizom-ai/brains/commit/5dec89e9d64958b7289b535a081bc1f28263f638) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The public dashboard is easier to read. Muted text is darker on paper and lighter on the dark climate, so it now meets the WCAG AA contrast minimum on every background the default console theme draws, including the footer, map labels and stat labels. No text that carries meaning is smaller than 11px any more: header buttons, tab counts, card labels, stats, table heads, status badges, map summaries, legends and the footer all grew to the floor. Map labels are sized for the scale the map is drawn at, so they stay 11px on a phone or tablet. A label that would then collide with another, or with the words laid over the map, is hidden instead of shrunk; the territory list, legend and tooltips beside each map still name everything. Studio screens that share these components and the default theme pick up the same darker muted text and larger small labels.
+- Updated dependencies [[`5dec89e`](https://github.com/rizom-ai/brains/commit/5dec89e9d64958b7289b535a081bc1f28263f638)]:
+  - @brains/console-theme@0.2.0-alpha.890
+  - @brains/operator-view-react@0.2.0-alpha.890
+  - @brains/sdk@0.2.0-alpha.890
+  - @brains/contracts@0.2.0-alpha.890
+  - @brains/utils@0.2.0-alpha.890
+
 ## 0.2.0-alpha.889
 
 ### Patch Changes
