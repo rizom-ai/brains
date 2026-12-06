@@ -785,7 +785,12 @@ export async function exerciseStudioPalette({
   await clickSelector(page, ".studio-chrome-command");
   await waitForSelector(page, "[data-studio-palette]");
   await waitForSelector(page, '[data-palette-item="ask-entry"]');
-  await waitForText(page, "Home");
+  // The server's groups arrive after the sheet opens. "Home" alone also
+  // matches the navigation behind it, so wait for the item in the palette.
+  await waitForSelector(
+    page,
+    '[data-studio-palette] [data-palette-item="pages:workspace:studio:overview"]',
+  );
 }
 
 /** The writing, or its Markdown, by the quiet toggle at the body's head. */
