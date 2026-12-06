@@ -594,6 +594,30 @@ export function parseStoryfold(body: string): StoryfoldModel {
     recallsAfter(i);
   });
 
+  // A thread or removal must name a layer somewhere in the storyfold.
+  const faces = all.flatMap((screen) =>
+    [screen, ...screen.details].flatMap((s) => s.faces),
+  );
+  const names = new Set(
+    faces.flatMap((face) => face.parts.flatMap((part) => part.id ?? [])),
+  );
+  for (const face of faces) {
+    for (const part of face.parts) {
+      if (part.kind !== "thread") continue;
+      const [from, to] = part.ends;
+      for (const end of [from, to].filter((name) => !names.has(name))) {
+        warnings.push(
+          `Thread "${from}" to "${to}": "${end}" names no layer; it will not show.`,
+        );
+      }
+    }
+    for (const removal of face.removes.filter((r) => !names.has(r.name))) {
+      warnings.push(
+        `Remove "${removal.name}" names no layer; it does nothing.`,
+      );
+    }
+  }
+
   return { screens: all, path, warnings };
 }
 
