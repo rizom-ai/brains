@@ -3,7 +3,7 @@ import { jsonResponse } from "./editor-response";
 import type { StudioContext } from "./studio-context";
 
 /**
- * A form's trial in the editor (docs/plans/form-editor-as-the-test.md):
+ * A form's trial in the editor:
  * the draft and the answers chosen for it, scored by the package that
  * serves the form's target, as the site scores a submission. Nothing is
  * saved or sent.

@@ -4,7 +4,7 @@ import { listOf } from "./form-questions";
 
 /**
  * A form's comparisons and tables as its editor reads them, and the types
- * they are bound to (docs/plans/form-editor-as-the-test.md). A table's rows
+ * they are bound to. A table's rows
  * and columns are the types of the parts it is read with: they come and go
  * with the types, never in the table.
  */
