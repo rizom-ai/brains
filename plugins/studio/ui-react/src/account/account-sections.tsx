@@ -130,7 +130,7 @@ export function AccountProfileSection(
         {role === "admin" ? (
           <>
             {" "}
-            <Button asChild variant="link">
+            <Button asChild variant="link" xstyle={accountLayout.roleLink}>
               <a
                 href={workspaceUrlHref(
                   studioWorkspacePath(studioPath, "admin:administration"),

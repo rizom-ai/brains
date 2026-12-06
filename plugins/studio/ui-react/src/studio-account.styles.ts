@@ -37,6 +37,7 @@ type Name =
   | "actions"
   | "phoneWide"
   | "quietDanger"
+  | "roleLink"
   | "feedback"
   | "feedbackError"
   | "loading"
@@ -301,6 +302,12 @@ export const accountStyles: Record<Name, stylex.StyleXStyles> = stylex.create({
   phoneWide: {
     width: { default: null, [PHONE]: "100%" },
     justifyContent: "center",
+  },
+  // On a phone the link is a finger tall: its own line, so the sentence
+  // above keeps its spacing.
+  roleLink: {
+    display: { default: "inline-flex", [PHONE]: "flex" },
+    width: "fit-content",
   },
   // Apart from Save, quiet until it is meant.
   quietDanger: {
