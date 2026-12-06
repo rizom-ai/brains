@@ -1,5 +1,13 @@
 # @rizom/site-rizom-ai
 
+## 0.2.0-alpha.314
+
+### Patch Changes
+
+- [#1238](https://github.com/rizom-ai/brains/pull/1238) [`295e382`](https://github.com/rizom-ai/brains/commit/295e382c05f216c28e6c25e9e60be2792169fa6d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A route no longer opts its words into the brain with `copy: "brain"`: every page's words live there by default, and the setting is deprecated and ignored. The Fourth's, rizom.ai's and rizom.work's pages drop it and need brain 0.2.0-alpha.875 or later.
+- Updated dependencies [[`295e382`](https://github.com/rizom-ai/brains/commit/295e382c05f216c28e6c25e9e60be2792169fa6d)]:
+  - @rizom/site@0.2.0-alpha.253
+
 ## 0.2.0-alpha.313
 
 ### Patch Changes
