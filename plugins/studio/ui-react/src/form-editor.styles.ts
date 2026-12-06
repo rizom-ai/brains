@@ -72,7 +72,13 @@ type FormEditorStyle =
   | "barWin"
   | "barPoints"
   | "tryButton"
-  | "untranslated";
+  | "untranslated"
+  | "sheet"
+  | "sheetNote"
+  | "fileButton"
+  | "fileInput"
+  | "changes"
+  | "changeWhere";
 
 export const formEditorStyles: Record<FormEditorStyle, stylex.StyleXStyles> =
   stylex.create({
@@ -531,5 +537,49 @@ export const formEditorStyles: Record<FormEditorStyle, stylex.StyleXStyles> =
       color: "var(--console-accent-text)",
       fontSize: 11,
       fontWeight: 600,
+    },
+    sheet: { display: "flex", flexDirection: "column", gap: 10, minWidth: 0 },
+    sheetNote: { fontSize: 13, color: "var(--console-text-dim)" },
+    fileButton: {
+      display: "inline-flex",
+      alignItems: "center",
+      borderRadius: 8,
+      padding: "6px 10px",
+      fontFamily: "var(--console-ui)",
+      fontSize: 13,
+      fontWeight: 500,
+      color: "var(--console-text)",
+      cursor: "pointer",
+      backgroundColor: {
+        default: "transparent",
+        ":hover": "var(--console-card-soft)",
+      },
+      outlineStyle: {
+        default: "none",
+        ":has(+ input:focus-visible)": "solid",
+      },
+      outlineWidth: 2,
+      outlineColor: "var(--console-accent)",
+    },
+    fileInput: {
+      position: "absolute",
+      width: 1,
+      height: 1,
+      overflow: "hidden",
+      clipPath: "inset(50%)",
+    },
+    changes: {
+      display: "flex",
+      flexDirection: "column",
+      gap: 6,
+      margin: 0,
+      paddingLeft: 18,
+      fontSize: 14,
+      fontVariantNumeric: "tabular-nums",
+    },
+    changeWhere: {
+      display: "block",
+      fontSize: 12,
+      color: "var(--console-text-dim)",
     },
   });

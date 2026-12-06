@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed 2026-12-06, for review before anything is built.
+Approved 2026-12-06 with CSV first; phase 1 (points) built.
 
 ## Goal
 

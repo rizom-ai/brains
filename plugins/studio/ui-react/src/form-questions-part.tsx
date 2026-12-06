@@ -31,6 +31,7 @@ import {
   type FormStep,
   type PointChoice,
 } from "./form-questions";
+import { PointsSheetBar } from "./form-sheet-bar";
 import { useTranslating } from "./translation-mode";
 
 /**
@@ -376,6 +377,13 @@ export function QuestionsPart(props: QuestionsPartProps): ReactElement {
           : "The questions, part by part, as the visitor answers them."
       }
     >
+      {!translating && choices.length > 0 && (
+        <PointsSheetBar
+          draft={props.draft}
+          readOnly={readOnly}
+          setSteps={props.setSteps}
+        />
+      )}
       {steps.map((step, stepIndex) => (
         <section
           key={step.id}
