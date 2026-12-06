@@ -12,6 +12,10 @@ export interface BotSessionOptions {
 }
 
 const loginSchema = z.object({ access_token: z.string().min(1) });
+const devicesSchema = z.object({
+  devices: z.array(z.object({ device_id: z.string() })),
+});
+const interactiveAuthSchema = z.object({ session: z.string() });
 
 /** The device the brain's own room work logs in as. */
 export const BOT_ROOMS_DEVICE_ID = "brain-peer-rooms";
@@ -58,6 +62,50 @@ export class BotSession {
       throw new Error(`Matrix ${method} ${path} failed: ${response.status}`);
     }
     return response.json();
+  }
+
+  /** The ids of the bot's devices. */
+  async listDeviceIds(): Promise<string[]> {
+    return devicesSchema
+      .parse(await this.request("GET", "/devices"))
+      .devices.map((device) => device.device_id);
+  }
+
+  /** Remove one of the bot's devices, confirming with its password. */
+  async deleteDevice(deviceId: string): Promise<void> {
+    this.accessToken ??= await this.login();
+    const url = `${this.base}/devices/${encodeURIComponent(deviceId)}`;
+    const remove = (body: unknown): Promise<Response> =>
+      this.fetch(url, {
+        method: "DELETE",
+        headers: {
+          authorization: `Bearer ${this.accessToken ?? ""}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify(body),
+      });
+    const first = await remove({});
+    if (first.ok || first.status === 404) return;
+    if (first.status !== 401) {
+      throw new Error(`Matrix DELETE device failed: ${first.status}`);
+    }
+    // The homeserver asks for the password before removing a device.
+    const { session } = interactiveAuthSchema.parse(await first.json());
+    const confirmed = await remove({
+      auth: {
+        type: "m.login.password",
+        identifier: { type: "m.id.user", user: this.localpart() },
+        password: this.options.botPassword,
+        session,
+      },
+    });
+    if (!confirmed.ok && confirmed.status !== 404) {
+      throw new Error(`Matrix DELETE device failed: ${confirmed.status}`);
+    }
+  }
+
+  private localpart(): string {
+    return this.options.botUserId.slice(1).split(":")[0] ?? "";
   }
 
   private async login(): Promise<string> {

@@ -2,6 +2,7 @@ import {
   matrixBotCredentialsContract,
   spaceNoticeContract,
   type AgentResponse,
+  type MatrixBotCredentials,
 } from "@brains/contracts";
 import {
   interfaceRuntime,
@@ -44,7 +45,7 @@ import { postToThread } from "./chat-post";
 import { DiscordGatewayLoop } from "./discord-gateway-loop";
 import { SlackSocketLoop } from "./slack-socket-loop";
 import { ChatSdkAppHost, type ChatSdkApp } from "./chat-sdk-app";
-import { createChatSdkApp } from "./chat-sdk";
+import { createChatSdkApp, type MatrixCredentials } from "./chat-sdk";
 import { SubscriptionRouter } from "./subscription-router";
 import { ChatInputBuilder, type ChatFetch } from "./chat-input-builder";
 import { postSpaceNotice } from "./space-notice";
@@ -85,13 +86,24 @@ const CHAT_INTERFACE_ID = "chat";
 async function homeserverBotPassword(
   runtime: Pick<InterfaceRuntime, "request">,
 ): Promise<string> {
-  const answer = await runtime.request(matrixBotCredentialsContract, {});
+  return (await homeserverBotCredentials(runtime)).password;
+}
+
+/** The bot's credentials as the brain's homeserver plugin answers them. */
+async function homeserverBotCredentials(
+  runtime: Pick<InterfaceRuntime, "request">,
+  purpose?: "chat",
+): Promise<MatrixBotCredentials> {
+  const answer = await runtime.request(
+    matrixBotCredentialsContract,
+    purpose ? { purpose } : {},
+  );
   if (answer.status !== "answered") {
     throw new Error(
       "No Matrix password: set adapters.matrix.password, or add the matrix bundle so the brain's homeserver provides it",
     );
   }
-  return answer.data.password;
+  return answer.data;
 }
 
 function matrixDelivery(
@@ -143,7 +155,7 @@ interface ChatState {
   readonly slackSocketLoop: SlackSocketLoop;
   readonly chatApp: ChatSdkAppHost;
   /** The Matrix bot's password, when it comes from the brain's homeserver. */
-  readonly matrixCredentials: { password: string | undefined };
+  readonly matrixCredentials: MatrixCredentials;
   /** Fills in the Matrix bot's password before the app logs in. */
   readonly prepareMatrix: () => Promise<void>;
   readonly logger: {
@@ -218,9 +230,7 @@ export function createChatInterface(
         host: runtime,
         logger,
       });
-      const matrixCredentials: { password: string | undefined } = {
-        password: undefined,
-      };
+      const matrixCredentials: MatrixCredentials = { password: undefined };
       const state: ChatState = {
         threadRegistry,
         toolStatusMessenger,
@@ -295,8 +305,16 @@ export function createChatInterface(
         prepareMatrix: async (): Promise<void> => {
           const matrix = config.adapters.matrix;
           if (!matrix) return;
-          matrixCredentials.password ??=
-            matrix.password ?? (await homeserverBotPassword(runtime));
+          if (matrix.password) {
+            matrixCredentials.password = matrix.password;
+          } else {
+            // The brain's own homeserver: its password, and the device and
+            // recovery key of the bot's encryption when it has them.
+            const credentials = await homeserverBotCredentials(runtime, "chat");
+            matrixCredentials.password = credentials.password;
+            matrixCredentials.deviceId = credentials.deviceId;
+            matrixCredentials.recoveryKey = credentials.recoveryKey;
+          }
           await checkMatrixLogin({
             baseUrl: matrix.baseUrl,
             userId: matrix.userId,

@@ -15,6 +15,12 @@ import {
 } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 import { ensureBotAccount, type MatrixFetch } from "./bot-account";
+import {
+  BotKeys,
+  botKeysStateSchema,
+  type BotKeysState,
+  type KeysDevice,
+} from "./bot-keys";
 import { BotSession } from "./bot-session";
 import {
   HOMESERVER_CLIENT_ID,
@@ -70,6 +76,28 @@ type ServiceAuth = NonNullable<
 
 /** How long a person's new device waits for them to compare emoji. */
 const APPROVAL_TIMEOUT_MS = 5 * 60_000;
+
+/** The longest the bot waits when its homeserver limits its sign-ins. */
+const LOGIN_RETRY_CAP_MS = 2 * 60_000;
+
+const rateLimitSchema = z.object({
+  retry_after_ms: z.number().default(LOGIN_RETRY_CAP_MS),
+});
+
+/** How often the brain tends the bot's devices: old ones out, the new one signed. */
+const BOT_DEVICES_ROUND_MS = 15_000;
+
+/** The chat device of this start, with the bot's recovery key. */
+interface ChatEncryption {
+  deviceId: string;
+  recoveryKey: string;
+}
+
+const botLoginSchema = z.object({
+  user_id: z.string().min(1),
+  access_token: z.string().min(1),
+  device_id: z.string().min(1),
+});
 
 /** How often the brain looks for people whose Matrix keys it has not set up. */
 const PEOPLE_ROUND_MS = 60_000;
@@ -169,12 +197,30 @@ export function createMatrixServerPackage(
         return held;
       };
 
+      // The chat device of this start, once the bot's keys are decided; the
+      // job worker delivers without encryption and decides at once.
+      let chatEncryption: { value: ChatEncryption | undefined } | undefined =
+        runtime.executionOnly ? { value: undefined } : undefined;
+      const chatEncryptionReady = (value: ChatEncryption | undefined): void => {
+        chatEncryption = { value };
+      };
+
       runtime.answer(
         matrixBotCredentialsContract,
-        async () => ({
-          userId: botUserId,
-          password: (await requireSecrets()).botPassword,
-        }),
+        async ({ request }) => {
+          const password = (await requireSecrets()).botPassword;
+          if (request.purpose !== "chat") {
+            return { userId: botUserId, password };
+          }
+          // The chat retries its start, so it is refused rather than kept
+          // waiting while the brain becomes ready.
+          if (!chatEncryption) {
+            throw new Error(
+              "The Matrix bot's encryption is still being set up",
+            );
+          }
+          return { userId: botUserId, password, ...chatEncryption.value };
+        },
         { everyProcess: true },
       );
 
@@ -387,6 +433,105 @@ export function createMatrixServerPackage(
         };
         await ensureBot();
 
+        // The chat bot's encryption: its keys, set up once, and a fresh
+        // chat device for this start, signed once the chat brings it up.
+        const homeserverBase = `${config.homeserverUrl.replace(/\/+$/, "")}/_matrix/client/v3`;
+        const fetchForBot = deps.fetch ?? fetch;
+        const botKeysState = runtime.classRuntimeState.scoped({
+          namespace: "matrix-server.bot",
+          schema: botKeysStateSchema,
+        });
+        const botKeys = new BotKeys({
+          store: {
+            get: (): Promise<BotKeysState | null> => botKeysState.get("bot"),
+            set: (value): Promise<void> => botKeysState.set("bot", value),
+          },
+          login: async (deviceId): Promise<PersonSession> => {
+            const attempt = (): Promise<Response> =>
+              fetchForBot(`${homeserverBase}/login`, {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({
+                  type: "m.login.password",
+                  identifier: {
+                    type: "m.id.user",
+                    user: BRAIN_BOT_LOCALPART,
+                  },
+                  password: held.botPassword,
+                  device_id: deviceId,
+                  initial_device_display_name: "your brain's keys",
+                }),
+              });
+            let response = await attempt();
+            if (response.status === 429) {
+              // The bot signs in several times as the brain starts; when the
+              // homeserver asks it to slow down, wait as long as it says.
+              const { retry_after_ms: wait } = rateLimitSchema.parse(
+                await response.json(),
+              );
+              await new Promise((resolve) =>
+                setTimeout(resolve, Math.min(wait, LOGIN_RETRY_CAP_MS)),
+              );
+              response = await attempt();
+            }
+            const login = botLoginSchema.parse(await response.json());
+            return {
+              userId: login.user_id,
+              accessToken: login.access_token,
+              deviceId: login.device_id,
+            };
+          },
+          logout: async (accessToken): Promise<void> => {
+            await fetchForBot(`${homeserverBase}/logout`, {
+              method: "POST",
+              headers: { authorization: `Bearer ${accessToken}` },
+            });
+          },
+          setUpKeys: async ({
+            session,
+            recoveryKey,
+          }): Promise<{ outcome: PersonKeysOutcome; device: KeysDevice }> => {
+            const { outcome, device } = await (
+              deps.setUpPersonKeys ?? setUpPersonKeys
+            )({ homeserverUrl: config.homeserverUrl, session, recoveryKey });
+            return {
+              outcome,
+              device: {
+                stop: (): void => device.stop(),
+                crossSign: async (deviceId): Promise<void> => {
+                  if (isPersonDevice(device)) await device.crossSign(deviceId);
+                },
+              },
+            };
+          },
+          listDeviceIds: async (): Promise<string[]> =>
+            (await botSession)?.listDeviceIds() ?? [],
+          deleteDevice: async (deviceId): Promise<void> => {
+            await (await botSession)?.deleteDevice(deviceId);
+          },
+          newDeviceId: (prefix): string =>
+            `${prefix}${crypto.randomUUID().slice(0, 8)}`,
+          logger: runtime.logger,
+        });
+        // In the background: the set-up may wait on the homeserver, and the
+        // brain must not wait for it to become ready.
+        void botKeys.start().then(chatEncryptionReady, (error: unknown) => {
+          runtime.logger.warn(
+            "Could not set up the Matrix bot's encryption; its chat runs without it",
+            { error },
+          );
+          chatEncryptionReady(undefined);
+        });
+        setInterval(
+          () =>
+            void botKeys.maintain().catch((error: unknown) =>
+              runtime.logger.warn("Could not tend the Matrix bot's devices", {
+                error,
+              }),
+            ),
+          BOT_DEVICES_ROUND_MS,
+        ).unref();
+
         // The brain's device on each person's account sets up their keys
         // before their own Matrix app does, so the app asks them to confirm
         // their identity instead of to create a recovery key.
@@ -444,7 +589,7 @@ export function createMatrixServerPackage(
             });
           }
         };
-        await round();
+        void round();
         setInterval(() => void round(), PEOPLE_ROUND_MS).unref();
       });
 

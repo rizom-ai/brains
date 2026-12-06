@@ -1,18 +1,36 @@
 import { z } from "@brains/utils/zod";
 import { defineBusContract, type BusContract } from "./bus-contract";
 
-type MatrixBotCredentialsRequestSchema = z.ZodObject<Record<never, never>>;
+type MatrixBotCredentialsRequestSchema = z.ZodObject<{
+  purpose: z.ZodOptional<z.ZodEnum<{ chat: "chat" }>>;
+}>;
 type MatrixBotCredentialsSchema = z.ZodObject<{
   userId: z.ZodString;
   password: z.ZodString;
+  deviceId: z.ZodOptional<z.ZodString>;
+  recoveryKey: z.ZodOptional<z.ZodString>;
 }>;
 
 const matrixBotCredentialsRequestSchema: MatrixBotCredentialsRequestSchema =
-  z.object({});
+  z.object({
+    /**
+     * "chat" when the chat interface asks before it starts: it gets the
+     * bot's encryption with the password, and a refusal while that is still
+     * being set up, so it tries again. Delivery asks without a purpose.
+     */
+    purpose: z.enum(["chat"]).optional(),
+  });
 
 export const matrixBotCredentialsSchema: MatrixBotCredentialsSchema = z.object({
   userId: z.string().min(1),
   password: z.string().min(1),
+  /**
+   * The device the chat logs in as for this start, with the recovery key of
+   * the bot's encryption; both or neither, absent while the chat runs
+   * without encryption.
+   */
+  deviceId: z.string().min(1).optional(),
+  recoveryKey: z.string().min(1).optional(),
 });
 
 export type MatrixBotCredentials = z.output<typeof matrixBotCredentialsSchema>;
