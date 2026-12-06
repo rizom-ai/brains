@@ -47,7 +47,16 @@ type FormEditorStyle =
   | "add"
   | "addRow"
   | "itemActions"
-  | "settings";
+  | "settings"
+  | "numberCell"
+  | "numberTd"
+  | "self"
+  | "band"
+  | "bandFrom"
+  | "checks"
+  | "check"
+  | "typeRemove"
+  | "confirm";
 
 export const formEditorStyles: Record<FormEditorStyle, stylex.StyleXStyles> =
   stylex.create({
@@ -363,5 +372,53 @@ export const formEditorStyles: Record<FormEditorStyle, stylex.StyleXStyles> =
       display: "grid",
       gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))",
       gap: "0 16px",
+    },
+    numberCell: {
+      width: 72,
+      minWidth: 56,
+      textAlign: "center",
+      fontFamily: "var(--console-mono)",
+      fontVariantNumeric: "tabular-nums",
+    },
+    numberTd: {
+      padding: "4px",
+      textAlign: "center",
+      verticalAlign: "middle",
+      borderBottomWidth: 1,
+      borderBottomStyle: "solid",
+      borderBottomColor: "var(--console-rule)",
+    },
+    self: { color: "var(--console-text-dim)" },
+    band: {
+      display: "grid",
+      gridTemplateColumns: "minmax(0, 1fr) auto auto auto",
+      alignItems: "center",
+      gap: 8,
+      "@media (max-width: 640px)": {
+        gridTemplateColumns: "minmax(0, 1fr) auto",
+      },
+    },
+    bandFrom: { fontSize: 13, color: "var(--console-text-dim)" },
+    checks: {
+      display: "flex",
+      flexWrap: "wrap",
+      gap: "6px 16px",
+      borderWidth: 0,
+      margin: 0,
+      padding: 0,
+    },
+    check: {
+      display: "inline-flex",
+      alignItems: "center",
+      gap: 6,
+      fontSize: 14,
+      color: "var(--console-text)",
+    },
+    typeRemove: { width: 1, paddingInline: 4 },
+    confirm: {
+      display: "flex",
+      flexWrap: "wrap",
+      alignItems: "center",
+      gap: 8,
     },
   });

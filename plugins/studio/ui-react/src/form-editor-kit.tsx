@@ -1,9 +1,9 @@
 /** @jsxImportSource react */
 import * as stylex from "@stylexjs/stylex";
-import { Input, NativeSelect, Textarea } from "@brains/app-ui-react";
+import { Button, Input, NativeSelect, Textarea } from "@brains/app-ui-react";
 import { formatLabel } from "@brains/utils/string-utils";
 import type { TranslationPath } from "@brains/utils/translation-path";
-import { useId, type ReactElement, type ReactNode } from "react";
+import { useId, useState, type ReactElement, type ReactNode } from "react";
 import type { FieldDescriptor } from "./api";
 import { TranslationText, useTranslating } from "./translation-mode";
 import { formEditorStyles as s } from "./form-editor.styles";
@@ -117,6 +117,7 @@ export interface PartProps {
   scoringField: FieldDescriptor | undefined;
   readOnly: boolean;
   setScoring: (scoring: Record<string, unknown>) => void;
+  setSteps: (steps: Record<string, unknown>[]) => void;
 }
 
 /** A setting chosen from the form's own things, by their names. */
@@ -182,6 +183,83 @@ export function Percent(props: {
         readOnly={props.readOnly}
         onChange={(event) => props.onChange(event.currentTarget.value)}
       />
+    </div>
+  );
+}
+
+/** Move an item up or down its list, or remove it. */
+export function ItemActions(props: {
+  noun: string;
+  readOnly: boolean;
+  first: boolean;
+  last: boolean;
+  onMove: (by: -1 | 1) => void;
+  onRemove: () => void;
+}): ReactElement | null {
+  if (props.readOnly) return null;
+  return (
+    <span {...stylex.props(s.itemActions)}>
+      <button
+        type="button"
+        aria-label={`Move the ${props.noun} up`}
+        disabled={props.first}
+        onClick={() => props.onMove(-1)}
+        {...stylex.props(s.step)}
+      >
+        ↑
+      </button>
+      <button
+        type="button"
+        aria-label={`Move the ${props.noun} down`}
+        disabled={props.last}
+        onClick={() => props.onMove(1)}
+        {...stylex.props(s.step)}
+      >
+        ↓
+      </button>
+      <button
+        type="button"
+        aria-label={`Remove the ${props.noun}`}
+        onClick={props.onRemove}
+        {...stylex.props(s.step)}
+      >
+        ×
+      </button>
+    </span>
+  );
+}
+
+/** A name typed for something new, then added. */
+export function AddNamed(props: {
+  label: string;
+  action: string;
+  onAdd: (name: string) => void;
+}): ReactElement {
+  const [name, setName] = useState("");
+  const add = (): void => {
+    if (name.trim() === "") return;
+    props.onAdd(name.trim());
+    setName("");
+  };
+  return (
+    <div {...stylex.props(s.addRow)}>
+      <Input
+        type="text"
+        aria-label={props.label}
+        placeholder={props.label}
+        value={name}
+        onChange={(event) => setName(event.currentTarget.value)}
+        onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) return;
+          if (event.key === "Enter") {
+            event.preventDefault();
+            add();
+          }
+        }}
+      />
+      <Button type="button" variant="ghost" size="sm" onClick={add}>
+        {props.action}
+      </Button>
     </div>
   );
 }

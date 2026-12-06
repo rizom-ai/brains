@@ -1,5 +1,6 @@
 /** @jsxImportSource react */
 import * as stylex from "@stylexjs/stylex";
+import { Button } from "@brains/app-ui-react";
 import { isRecord } from "@brains/utils/is-record";
 import type { TranslationPath } from "@brains/utils/translation-path";
 import { useState, type ReactElement } from "react";
@@ -8,6 +9,7 @@ import { Field, isFieldVisible } from "./entity-fields";
 import { StudioStatus } from "./studio-status";
 import { AtPath, useTranslating } from "./translation-mode";
 import {
+  AddNamed,
   Choice,
   FormText,
   Part,
@@ -18,6 +20,8 @@ import {
   type PartProps,
 } from "./form-editor-kit";
 import { QuestionsPart } from "./form-questions-part";
+import { ComparisonsPart } from "./form-comparisons-part";
+import { typeUses, withTypeAdded, withoutType } from "./form-comparisons";
 import { listOf, questionsOf } from "./form-questions";
 import { formEditorStyles as s } from "./form-editor.styles";
 import {
@@ -102,73 +106,152 @@ function OwnField(props: {
 function TypesPart(props: PartProps): ReactElement {
   const parts = partsOf(props.draft);
   const translating = useTranslating();
+  const [removing, setRemoving] = useState<{ group: string; type: string }>();
   return (
     <Part
       title="Types"
-      lede="Each part of the test sorts the visitor into one of its types. Parts that share their types show them side by side, each part with its own name for them."
+      lede="Each part of the test sorts the visitor into one of its types. Parts that share their types show them side by side, each part with its own name for them. A type added or removed here is added to or removed from every part beside it, and from the tables and lines they are read with."
     >
-      {typeGroups(parts).map((group) => (
-        <div
-          key={group.parts.map((part) => part.id).join()}
-          {...stylex.props(s.scroll)}
-        >
-          <table {...stylex.props(s.table)}>
-            <thead>
-              <tr>
-                <th scope="col" {...stylex.props(s.head)}>
-                  Type
-                </th>
-                {group.parts.map((part) => (
-                  <th key={part.id} scope="col" {...stylex.props(s.head)}>
-                    <FormText
-                      label={`Part: ${part.title || part.id}`}
-                      hideLabel
-                      value={part.title}
-                      path={partPath(part.id, "title")}
-                      readOnly={props.readOnly}
-                      onChange={(title) =>
-                        props.setScoring(
-                          withPart(props.scoring, part.id, { title }),
-                        )
-                      }
-                    />
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {group.types.map((type) => (
-                <tr key={type}>
-                  <th scope="row" {...stylex.props(s.rowHead)}>
-                    {typeName(type)}
-                  </th>
-                  {group.parts.map((part) => (
-                    <td key={part.id} {...stylex.props(s.cell)}>
-                      <FormText
-                        label={`${part.title}: ${typeName(type)}`}
-                        hideLabel
-                        value={
-                          part.outcomes.find((outcome) => outcome.id === type)
-                            ?.title ?? ""
-                        }
-                        path={outcomePath(part.id, type, "title")}
-                        readOnly={props.readOnly}
-                        onChange={(title) =>
-                          props.setScoring(
-                            withOutcome(props.scoring, part.id, type, {
-                              title,
-                            }),
-                          )
-                        }
-                      />
-                    </td>
+      {typeGroups(parts).map((group) => {
+        const key = group.parts.map((part) => part.id).join();
+        const partIds = group.parts.map((part) => part.id);
+        const named = (type: string): string => {
+          const title = group.parts[0]?.outcomes.find(
+            (outcome) => outcome.id === type,
+          )?.title;
+          return title === undefined || title === "" ? typeName(type) : title;
+        };
+        const confirming = removing?.group === key ? removing.type : undefined;
+        const uses =
+          confirming === undefined
+            ? []
+            : typeUses(props.draft, group.parts, confirming);
+        return (
+          <div key={key} {...stylex.props(s.section)}>
+            <div {...stylex.props(s.scroll)}>
+              <table {...stylex.props(s.table)}>
+                <thead>
+                  <tr>
+                    <th scope="col" {...stylex.props(s.head)}>
+                      Type
+                    </th>
+                    {group.parts.map((part) => (
+                      <th key={part.id} scope="col" {...stylex.props(s.head)}>
+                        <FormText
+                          label={`Part: ${part.title || part.id}`}
+                          hideLabel
+                          value={part.title}
+                          path={partPath(part.id, "title")}
+                          readOnly={props.readOnly}
+                          onChange={(title) =>
+                            props.setScoring(
+                              withPart(props.scoring, part.id, { title }),
+                            )
+                          }
+                        />
+                      </th>
+                    ))}
+                    {!translating && !props.readOnly && (
+                      <td {...stylex.props(s.head, s.typeRemove)} />
+                    )}
+                  </tr>
+                </thead>
+                <tbody>
+                  {group.types.map((type) => (
+                    <tr key={type}>
+                      <th scope="row" {...stylex.props(s.rowHead)}>
+                        {typeName(type)}
+                      </th>
+                      {group.parts.map((part) => (
+                        <td key={part.id} {...stylex.props(s.cell)}>
+                          <FormText
+                            label={`${part.title}: ${typeName(type)}`}
+                            hideLabel
+                            value={
+                              part.outcomes.find(
+                                (outcome) => outcome.id === type,
+                              )?.title ?? ""
+                            }
+                            path={outcomePath(part.id, type, "title")}
+                            readOnly={props.readOnly}
+                            onChange={(title) =>
+                              props.setScoring(
+                                withOutcome(props.scoring, part.id, type, {
+                                  title,
+                                }),
+                              )
+                            }
+                          />
+                        </td>
+                      ))}
+                      {!translating && !props.readOnly && (
+                        <td {...stylex.props(s.cell, s.typeRemove)}>
+                          <button
+                            type="button"
+                            aria-label={`Remove ${named(type)}`}
+                            onClick={() => setRemoving({ group: key, type })}
+                            {...stylex.props(s.step)}
+                          >
+                            ×
+                          </button>
+                        </td>
+                      )}
+                    </tr>
                   ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ))}
+                </tbody>
+              </table>
+            </div>
+            {confirming !== undefined && (
+              <StudioStatus tone="error">
+                <span {...stylex.props(s.confirm)}>
+                  <span>
+                    Remove {named(confirming)} from{" "}
+                    {group.parts.map((part) => part.title).join(", ")}
+                    {uses.length > 0 ? `, with ${uses.join(", ")}?` : "?"}
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="destructive"
+                    onClick={() => {
+                      const without = withoutType(
+                        props.draft,
+                        partIds,
+                        confirming,
+                      );
+                      props.setScoring(without.scoring);
+                      if (Array.isArray(props.draft["steps"]))
+                        props.setSteps(without.steps);
+                      setRemoving(undefined);
+                    }}
+                  >
+                    Remove
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setRemoving(undefined)}
+                  >
+                    Keep it
+                  </Button>
+                </span>
+              </StudioStatus>
+            )}
+            {!translating && !props.readOnly && (
+              <AddNamed
+                label="Name of the new type"
+                action="Add a type"
+                onAdd={(title) =>
+                  props.setScoring(
+                    withTypeAdded(props.scoring, partIds, title).scoring,
+                  )
+                }
+              />
+            )}
+          </div>
+        );
+      })}
       {!translating && <PartSettings {...props} parts={parts} />}
     </Part>
   );
@@ -422,6 +505,10 @@ export function FormEditor(props: FormEditorProps): ReactElement {
     setScoring: (next) => {
       if (scoringField) props.onChange(scoringField, next);
     },
+    setSteps: (next) => {
+      const stepsField = field("steps");
+      if (stepsField) props.onChange(stepsField, next);
+    },
   };
   const own = (path: string[]): ReactElement | null => {
     const [name = "", ...rest] = path;
@@ -510,25 +597,10 @@ export function FormEditor(props: FormEditorProps): ReactElement {
       )}
       {part === "types" && <TypesPart {...partProps} />}
       {part === "questions" && (
-        <QuestionsPart
-          {...partProps}
-          stepsField={field("steps")}
-          setSteps={(steps) => {
-            const stepsField = field("steps");
-            if (stepsField) props.onChange(stepsField, steps);
-          }}
-        />
+        <QuestionsPart {...partProps} stepsField={field("steps")} />
       )}
       {part === "results" && <ResultsPart {...partProps} />}
-      {part === "comparisons" && (
-        <Part
-          title="Comparisons"
-          lede="How the results are read against each other, and the tables they are read with."
-        >
-          {own(["scoring", "readings"])}
-          {own(["scoring", "tables"])}
-        </Part>
-      )}
+      {part === "comparisons" && <ComparisonsPart {...partProps} />}
       {part === "lines" && <LinesPart {...partProps} />}
       {part === "report" && (
         <Part
