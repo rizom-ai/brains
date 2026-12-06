@@ -24,17 +24,22 @@ import type { PersonSession } from "../src/person-sign-in";
 import type { PersonKeysOutcome } from "../src/person-keys";
 import { readHomeserverSecrets } from "../src/homeserver-secrets";
 import packageJson from "../package.json";
+import { z } from "@brains/utils/zod";
+
+const KEYS_SECRET = "a deployment secret of at least thirty-two chars";
 
 /** A config with its own data directory, so no two tests share secrets. */
 async function freshConfig(): Promise<{
   homeserverUrl: string;
   serverName: string;
   dataDir: string;
+  keysEncryptionKey?: string;
 }> {
   return {
     homeserverUrl: "http://homeserver.internal:8008",
     serverName: "brain.example.com",
     dataDir: await mkdtemp(join(tmpdir(), "brains-matrix-server-")),
+    keysEncryptionKey: KEYS_SECRET,
   };
 }
 
@@ -381,6 +386,59 @@ describe("the bot's credentials", () => {
       },
     });
     expect(fromWorker).toEqual({ success: true, data: expected });
+    // What the brain stored holds the bot's recovery key encrypted.
+    const stored = await main
+      .getRuntimeState()
+      .scoped({ namespace: "matrix-server.bot", schema: z.unknown() })
+      .get("bot");
+    expect(JSON.stringify(stored)).toContain("keysAccessToken");
+    expect(JSON.stringify(stored)).not.toContain("BOT KEY");
+  });
+
+  it("hold no keys without the deployment's encryption secret", async () => {
+    const { keysEncryptionKey: _, ...CONFIG } = await freshConfig();
+    const main = createMockShell();
+    let keysSetUp = 0;
+    const plugins = instantiatePluginPackageDefinition(
+      createMatrixServerPackage({
+        fetch: async (): Promise<Response> =>
+          Response.json({
+            user_id: "@_brain:brain.example.com",
+            access_token: "t",
+            device_id: "brain-keys-1",
+          }),
+        setUpPersonKeys: async () => {
+          keysSetUp += 1;
+          return {
+            outcome: { status: "created" as const, recoveryKey: "BOT KEY" },
+            device: { stop: (): void => undefined },
+          };
+        },
+      }),
+      CONFIG,
+      { name: packageJson.name, version: packageJson.version },
+      { pluginId: "matrix-server" },
+    );
+    await registerAll(main, plugins);
+    await Promise.all(
+      plugins.map((plugin) => plugin.ready?.() ?? Promise.resolve()),
+    );
+    const askForChat = (): Promise<unknown> =>
+      main.getMessageBus().send({
+        type: matrixBotCredentialsContract.name,
+        payload: { purpose: "chat" },
+        sender: "chat",
+      });
+    for (const _ of Array.from({ length: 50 })) {
+      if (JSON.stringify(await askForChat()).includes('"success":true')) break;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+
+    // The chat runs, without encryption, and no keys were set up.
+    const answer = await askForChat();
+    expect(answer).toMatchObject({ success: true });
+    expect(JSON.stringify(answer)).not.toContain("recoveryKey");
+    expect(keysSetUp).toBe(0);
   });
 
   it("answers delivery at once, but refuses the chat until the bot's encryption is decided", async () => {
