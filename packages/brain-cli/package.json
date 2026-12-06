@@ -19,6 +19,7 @@
   "bugs": "https://github.com/rizom-ai/brains/issues",
   "dependencies": {
     "@clack/prompts": "^1.5.1",
+    "@matrix-org/matrix-sdk-crypto-wasm": "^18.9.2",
     "@modelcontextprotocol/client": "^2.3.1",
     "@modelcontextprotocol/server": "^2.3.1",
     "@tailwindcss/postcss": "^4.3.1",
