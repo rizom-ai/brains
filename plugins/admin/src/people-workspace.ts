@@ -158,6 +158,7 @@ const updateStatus = defineWorkspaceAction({
 });
 const deletePerson = defineWorkspaceAction({
   name: "delete-person",
+  destructive: true,
   label: "Delete person",
   permission: "admin",
   confirmation: { kind: "prepared" },
@@ -166,6 +167,7 @@ const deletePerson = defineWorkspaceAction({
 });
 const revokePasskey = defineWorkspaceAction({
   name: "revoke-person-passkey",
+  destructive: true,
   label: "Revoke passkey",
   permission: "admin",
   confirmation: { kind: "prepared" },
@@ -185,6 +187,7 @@ const startPasskeyRegistration = defineWorkspaceAction({
 });
 const revokeSessions = defineWorkspaceAction({
   name: "revoke-person-sessions",
+  destructive: true,
   label: "Revoke all sessions",
   permission: "admin",
   confirmation: { kind: "prepared" },
@@ -204,6 +207,7 @@ const attachIdentity = defineWorkspaceAction({
 });
 const detachIdentity = defineWorkspaceAction({
   name: "detach-person-identity",
+  destructive: true,
   label: "Detach channel",
   permission: "admin",
   confirmation: { kind: "prepared" },
@@ -212,6 +216,7 @@ const detachIdentity = defineWorkspaceAction({
 });
 const unlinkExternalPeer = defineWorkspaceAction({
   name: "unlink-external-peer",
+  destructive: true,
   label: "Unlink peer",
   permission: "admin",
   confirmation: { kind: "prepared" },
@@ -467,6 +472,8 @@ const peopleWorkspace = defineStudioWorkspace({
                 disabled:
                   selected.status === "active" &&
                   suspensionProtection !== undefined,
+                // Suspending revokes access; reactivating restores it.
+                destructive: selected.status === "active",
               },
               ...(selected.status === "active" && !selected.isSelf
                 ? [

@@ -562,6 +562,7 @@ const sourceActionControlSchema = z
     capability: capabilityDefinitionSchema.optional(),
     label: labelSchema.optional(),
     disabled: z.boolean().optional(),
+    destructive: z.boolean().optional(),
   })
   .strict();
 

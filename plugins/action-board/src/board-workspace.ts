@@ -269,6 +269,7 @@ const trackResult = {
 
 const dropAction = defineWorkspaceAction({
   name: "drop",
+  destructive: true,
   label: "Drop",
   confirmation: {
     kind: "static",

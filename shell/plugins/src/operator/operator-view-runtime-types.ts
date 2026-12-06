@@ -499,6 +499,8 @@ export interface RuntimeOperatorActionControl {
   readonly dropTarget?: string | undefined;
   /** The action answers with a destination the host sends the browser to. */
   readonly launch?: true | undefined;
+  /** The action destroys or revokes something; drawn as a danger button. */
+  readonly destructive?: true | undefined;
   /** Host-only action transport state; never accepted from an author view. */
   readonly invocation?:
     | { readonly mode: "prepare" }
