@@ -1,4 +1,5 @@
 ---
+"@brains/app-ui-react": minor
 "@brains/studio": minor
 "@rizom/brain": minor
 ---
