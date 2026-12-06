@@ -459,6 +459,31 @@ export class AuthAdministrationService {
     return identity;
   }
 
+  /**
+   * A person removes an identity of their own, such as a Matrix account they
+   * linked. Unlike an administrator's removal it leaves their sessions and
+   * tokens alone: the identity never signed them in.
+   */
+  async detachOwnIdentity(input: {
+    userId: string;
+    identityId: string;
+  }): Promise<AuthIdentityRecord> {
+    const user = await this.users.getUser(input.userId);
+    const identity = await this.identities.getIdentity(input.identityId);
+    if (user?.personId !== identity.personId) {
+      throw new Error("This identity is not yours to remove");
+    }
+    const detached = await this.identities.detachIdentity(identity.id);
+    await this.audit.append({
+      actorUserId: input.userId,
+      action: "auth.identity.unlinked",
+      targetType: "identity",
+      targetId: identity.id,
+      metadata: { type: identity.type, userId: input.userId },
+    });
+    return detached;
+  }
+
   async detachIdentity(
     identityId: string,
     context: AuthMutationContext = {},

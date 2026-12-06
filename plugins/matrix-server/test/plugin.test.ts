@@ -98,6 +98,7 @@ describe("the matrix-server plugin", () => {
     ).toEqual([
       "GET /.well-known/matrix/server exact true",
       "GET /.well-known/matrix/client exact true",
+      "GET /matrix/link exact true",
       ...["/_matrix", "/_tuwunel"].flatMap((path) =>
         ["GET", "HEAD", "POST", "PUT", "DELETE", "OPTIONS"].map(
           (method) => `${method} ${path} prefix true`,

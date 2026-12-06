@@ -756,6 +756,17 @@ export class AuthService implements AuthBackend {
     });
   }
 
+  /** A person removes an identity of their own; their sessions stay. */
+  async detachOwnIdentity(input: {
+    userId: string;
+    identityId: string;
+  }): Promise<void> {
+    await this.operations.run(async () => {
+      await this.runtime.ensureStarted();
+      await this.runtime.getAdministrationService().detachOwnIdentity(input);
+    });
+  }
+
   async detachIdentity(
     identityId: string,
     context: AuthMutationContext = {},

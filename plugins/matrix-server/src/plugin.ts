@@ -11,6 +11,7 @@ import {
   a2aPeerTrustChangedChannel,
   BRAIN_BOT_LOCALPART,
   matrixBotCredentialsContract,
+  notificationsSendContract,
 } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 import { ensureBotAccount, type MatrixFetch } from "./bot-account";
@@ -23,7 +24,18 @@ import {
   readHomeserverSecrets,
   type HomeserverSecrets,
 } from "./homeserver-secrets";
-import { registerMatrixWorkspace } from "./matrix-workspace";
+import { DeviceApprovals } from "./device-approvals";
+import {
+  linkRouteHandler,
+  MATRIX_LINK_PATH,
+  MatrixLinks,
+  matrixLinkStateSchema,
+} from "./matrix-links";
+import {
+  registerMatrixWorkspace,
+  type ApprovalsLike,
+  type LinkedAccount,
+} from "./matrix-workspace";
 import { PeerRooms } from "./peer-rooms";
 import {
   PersonDevices,
@@ -32,6 +44,8 @@ import {
 } from "./person-devices";
 import {
   setUpPersonKeys,
+  watchVerificationRequests,
+  type PersonDevice,
   type PersonKeysOutcome,
   type SetUpPersonKeysOptions,
 } from "./person-keys";
@@ -40,6 +54,20 @@ import { forwardingRoutes, wellKnownRoutes } from "./routes";
 
 /** How long to wait before asking a homeserver that is still starting again. */
 const BOT_RETRY_DELAY_MS = 15_000;
+
+/** How long a link to a Matrix account on another server stays valid. */
+const LINK_TTL_MS = 30 * 60_000;
+
+/** Where Studio serves the Matrix workspace, until it says otherwise. */
+const MATRIX_WORKSPACE_PATH = "/studio/workspaces/matrix-server%3Amatrix";
+
+/** The auth backend as a service plugin reaches it. */
+type ServiceAuth = NonNullable<
+  ReturnType<ReturnType<typeof serviceRuntime>["auth"]>
+>;
+
+/** How long a person's new device waits for them to compare emoji. */
+const APPROVAL_TIMEOUT_MS = 5 * 60_000;
 
 /** How often the brain looks for people whose Matrix keys it has not set up. */
 const PEOPLE_ROUND_MS = 60_000;
@@ -77,6 +105,11 @@ export interface MatrixServerState {
 
 export interface MatrixServerDeps {
   fetch?: MatrixFetch | undefined;
+  /** Replaces the bot's direct message that carries a link. */
+  sendMatrixMessage?:
+    ((matrixUserId: string, body: string) => Promise<void>) | undefined;
+  /** Replaces the device approvals the Matrix workspace reads and settles. */
+  approvals?: ApprovalsLike | undefined;
   /** Replaces the Matrix key set-up, which needs a real homeserver. */
   setUpPersonKeys?:
     | ((input: SetUpPersonKeysOptions) => Promise<{
@@ -151,9 +184,95 @@ export function createMatrixServerPackage(
         namespace: "matrix-server.people",
         schema: personStateSchema,
       });
-      runtime.registered(() =>
-        registerMatrixWorkspace(runtime.studio, peopleState),
-      );
+      // A person's new devices wait here for them to compare emoji.
+      const approvals = new DeviceApprovals({
+        pollMs: 500,
+        timeoutMs: APPROVAL_TIMEOUT_MS,
+        now: Date.now,
+        logger: runtime.logger,
+      });
+      // A person's Matrix accounts on other servers, linked by a one-time
+      // link the brain's bot sends to the account.
+      const links = new MatrixLinks({
+        serverName: config.serverName,
+        publicBaseUrl,
+        ttlMs: LINK_TTL_MS,
+        now: Date.now,
+        store: runtime.classRuntimeState.scoped({
+          namespace: "matrix-server.links",
+          schema: matrixLinkStateSchema,
+        }),
+        send:
+          deps.sendMatrixMessage ??
+          (async (matrixUserId, body): Promise<void> => {
+            const result = await runtime.messaging.request(
+              notificationsSendContract,
+              {
+                recipient: { type: "matrix", address: matrixUserId },
+                title: "Link your Matrix account",
+                body,
+                sensitivity: "secret",
+              },
+            );
+            if (result.status !== "answered" || result.data.status !== "sent") {
+              throw new Error(
+                "The brain could not send a message to that account",
+              );
+            }
+          }),
+        attach: async ({ userId, matrixUserId }): Promise<void> => {
+          await requireAuth().attachIdentity(
+            {
+              userId,
+              type: "matrix",
+              subject: matrixUserId,
+              label: matrixUserId,
+              verifiedAt: Date.now(),
+              source: { kind: "provider", id: "matrix-link" },
+            },
+            { actorUserId: userId },
+          );
+        },
+      });
+      const requireAuth = (): ServiceAuth => {
+        const auth = runtime.auth();
+        if (!auth) throw new Error("This brain runs without sign-in");
+        return auth;
+      };
+      let workspacePath = MATRIX_WORKSPACE_PATH;
+      runtime.registered(async () => {
+        workspacePath =
+          (await registerMatrixWorkspace(runtime.studio, {
+            store: peopleState,
+            approvals: deps.approvals ?? approvals,
+            links,
+            linked: {
+              list: async (userId): Promise<LinkedAccount[]> =>
+                (await requireAuth().listUserIdentities(userId))
+                  .filter(
+                    (identity) =>
+                      identity.type === "matrix" &&
+                      !identity.revokedAt &&
+                      identity.label !== undefined &&
+                      !identity.label.endsWith(`:${config.serverName}`),
+                  )
+                  .map((identity) => ({
+                    id: identity.id,
+                    matrixUserId: identity.label ?? "",
+                  })),
+              unlink: (userId, id): Promise<void> =>
+                requireAuth().detachOwnIdentity({ userId, identityId: id }),
+            },
+          })) ?? MATRIX_WORKSPACE_PATH;
+      });
+      const linkPage = linkRouteHandler({
+        resolveUserId: async (request): Promise<string | undefined> =>
+          (await runtime.auth()?.resolveSession(request))?.userId,
+        complete: (input): Promise<void> => links.complete(input),
+        get workspacePath(): string {
+          return workspacePath;
+        },
+      });
 
       // A room per trusted peer, opened and closed as trust changes.
       const peerRooms = secrets.then(
@@ -268,6 +387,13 @@ export function createMatrixServerPackage(
             );
           },
           logger: runtime.logger,
+          onStarted: (userId, device): void => {
+            if (isPersonDevice(device)) {
+              watchVerificationRequests(device, (request) =>
+                approvals.received(userId, request),
+              );
+            }
+          },
         });
         const round = async (): Promise<void> => {
           try {
@@ -285,6 +411,13 @@ export function createMatrixServerPackage(
       return {
         routes: [
           ...wellKnownRoutes({ serverName: config.serverName, publicBaseUrl }),
+          // Public so a signed-out visitor reaches it; it sends them to sign in.
+          {
+            path: MATRIX_LINK_PATH,
+            method: "GET",
+            public: true,
+            handler: (request): Promise<Response> => linkPage(request),
+          },
           ...forwardingRoutes({
             homeserverUrl: config.homeserverUrl,
             ...(deps.fetch ? { fetch: deps.fetch } : {}),
@@ -308,3 +441,7 @@ export function createMatrixServerPackage(
 export const matrixServerPackage: ServicePackageDefinition<
   typeof matrixServerConfigSchema
 > = createMatrixServerPackage();
+
+function isPersonDevice(device: RunningDevice): device is PersonDevice {
+  return "client" in device;
+}

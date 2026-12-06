@@ -5,6 +5,7 @@ import type {
   AssignableMember,
   AuthAppPasswordGrant,
   AttachAuthIdentityInput,
+  AuthIdentitySummary,
   AuthAdminRole,
   AuthAdminStatus,
   AuthAdminUserSummary,
@@ -77,6 +78,12 @@ export interface AuthBackend {
     identityId: string,
     context?: AuthMutationContext,
   ): Promise<unknown>;
+  /** A person removes an identity of their own; their sessions stay. */
+  detachOwnIdentity(input: {
+    userId: string;
+    identityId: string;
+  }): Promise<void>;
+  listUserIdentities(userId: string): Promise<AuthIdentitySummary[]>;
   revokePasskey(
     credentialId: string,
     context?: AuthMutationContext,
