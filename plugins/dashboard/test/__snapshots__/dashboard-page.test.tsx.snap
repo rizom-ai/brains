@@ -4686,7 +4686,7 @@ html {
                                                     ],
                                                     [
                                                       "data-complete",
-                                                      "true",
+                                                      "false",
                                                     ],
                                                   ],
                                                   "children": [
@@ -4694,7 +4694,7 @@ html {
                                                       "attributes": [
                                                         [
                                                           "class",
-                                                          "x78zum5 x6s0dn4 x1nejdyq xeuugli xj0a0fe x1ar3pfp",
+                                                          "x78zum5 x6s0dn4 x1nejdyq xeuugli xj0a0fe",
                                                         ],
                                                       ],
                                                       "children": [
@@ -4706,7 +4706,7 @@ html {
                                                             ],
                                                             [
                                                               "class",
-                                                              "x2lah0s x1ftt334 x1ycjhwn x16rqkct x1wztykf",
+                                                              "x2lah0s x1ftt334 x1ycjhwn x16rqkct x3ee1ji",
                                                             ],
                                                           ],
                                                           "children": [],
@@ -4767,56 +4767,6 @@ html {
                                                         {
                                                           "type": "text",
                                                           "value": "indexed",
-                                                        },
-                                                      ],
-                                                      "name": "span",
-                                                      "namespace": "http://www.w3.org/1999/xhtml",
-                                                      "type": "element",
-                                                    },
-                                                  ],
-                                                  "name": "li",
-                                                  "namespace": "http://www.w3.org/1999/xhtml",
-                                                  "type": "element",
-                                                },
-                                                {
-                                                  "attributes": [
-                                                    [
-                                                      "class",
-                                                      "x78zum5 x6s0dn4 x98rzlu xeuugli x1j9xkj6 x1cpjm7i xl5i350 x1o45bfl xy80zi5 xrtr2zh",
-                                                    ],
-                                                    [
-                                                      "data-complete",
-                                                      "true",
-                                                    ],
-                                                  ],
-                                                  "children": [
-                                                    {
-                                                      "attributes": [
-                                                        [
-                                                          "class",
-                                                          "x78zum5 x6s0dn4 x1nejdyq xeuugli xj0a0fe x1ar3pfp",
-                                                        ],
-                                                      ],
-                                                      "children": [
-                                                        {
-                                                          "attributes": [
-                                                            [
-                                                              "aria-hidden",
-                                                              "true",
-                                                            ],
-                                                            [
-                                                              "class",
-                                                              "x2lah0s x1ftt334 x1ycjhwn x16rqkct x1wztykf",
-                                                            ],
-                                                          ],
-                                                          "children": [],
-                                                          "name": "i",
-                                                          "namespace": "http://www.w3.org/1999/xhtml",
-                                                          "type": "element",
-                                                        },
-                                                        {
-                                                          "type": "text",
-                                                          "value": "published",
                                                         },
                                                       ],
                                                       "name": "span",
@@ -5036,6 +4986,137 @@ html {
                                                               "children": [
                                                                 {
                                                                 "type": "text",
+                                                                "value": "runtime-readiness",
+                                                                },
+                                                              ],
+                                                              "name": "strong",
+                                                              "namespace": "http://www.w3.org/1999/xhtml",
+                                                              "type": "element",
+                                                            },
+                                                            {
+                                                              "attributes": [
+                                                                [
+                                                                "class",
+                                                                "x1lliihq xr9ek0c x1v3krkk x1k6wstc",
+                                                                ],
+                                                              ],
+                                                              "children": [
+                                                                {
+                                                                "type": "text",
+                                                                "value": "brain · ready and operational",
+                                                                },
+                                                              ],
+                                                              "name": "small",
+                                                              "namespace": "http://www.w3.org/1999/xhtml",
+                                                              "type": "element",
+                                                            },
+                                                          ],
+                                                          "name": "th",
+                                                          "namespace": "http://www.w3.org/1999/xhtml",
+                                                          "type": "element",
+                                                        },
+                                                        {
+                                                          "attributes": [
+                                                            [
+                                                              "class",
+                                                              "x1717udv xo1l8bm xeuugli x1ar3pfp xa9opjo xfmn3hh x1npkx4u xy0nd2e x1ms6mhf x9zojqa xj0a0fe",
+                                                            ],
+                                                          ],
+                                                          "children": [
+                                                            {
+                                                              "attributes": [
+                                                                [
+                                                                "datetime",
+                                                                "<rendered-at-iso>",
+                                                                ],
+                                                              ],
+                                                              "children": [
+                                                                {
+                                                                "attributes": [],
+                                                                "children": [],
+                                                                "name": "rendered-at",
+                                                                "namespace": "http://www.w3.org/1999/xhtml",
+                                                                "type": "element",
+                                                                },
+                                                              ],
+                                                              "name": "time",
+                                                              "namespace": "http://www.w3.org/1999/xhtml",
+                                                              "type": "element",
+                                                            },
+                                                          ],
+                                                          "name": "td",
+                                                          "namespace": "http://www.w3.org/1999/xhtml",
+                                                          "type": "element",
+                                                        },
+                                                        {
+                                                          "attributes": [
+                                                            [
+                                                              "class",
+                                                              "x1717udv xo1l8bm xeuugli x1lqcxt8 x1k3v4rp x1yfacwp x1ms6mhf",
+                                                            ],
+                                                          ],
+                                                          "children": [
+                                                            {
+                                                              "attributes": [
+                                                                [
+                                                                "class",
+                                                                "x1rg5ohu x1y0btm7 xx1zzhd x1xwekrv xa9opjo xtvhhri x193iq5w xj0a0fe x19k5i5u xmfpazt xc342km xlp3en2 x9pfba7 x153t6mt",
+                                                                ],
+                                                              ],
+                                                              "children": [
+                                                                {
+                                                                "type": "text",
+                                                                "value": "ready",
+                                                                },
+                                                              ],
+                                                              "name": "span",
+                                                              "namespace": "http://www.w3.org/1999/xhtml",
+                                                              "type": "element",
+                                                            },
+                                                          ],
+                                                          "name": "td",
+                                                          "namespace": "http://www.w3.org/1999/xhtml",
+                                                          "type": "element",
+                                                        },
+                                                      ],
+                                                      "name": "tr",
+                                                      "namespace": "http://www.w3.org/1999/xhtml",
+                                                      "type": "element",
+                                                    },
+                                                    {
+                                                      "attributes": [
+                                                        [
+                                                          "class",
+                                                          "xrvj5dj x1ibodrf x159c1az x1v2ro7d x66wd9j x6s0dn4 x1jlzkty x178xt8z x13fuv20 xvg7k2t",
+                                                        ],
+                                                        [
+                                                          "data-tone",
+                                                          "good",
+                                                        ],
+                                                      ],
+                                                      "children": [
+                                                        {
+                                                          "attributes": [
+                                                            [
+                                                              "class",
+                                                              "xdpxx8g xeuugli x1717udv xo1l8bm xgkxs2y x1ms6mhf xj0a0fe",
+                                                            ],
+                                                            [
+                                                              "scope",
+                                                              "row",
+                                                            ],
+                                                          ],
+                                                          "children": [
+                                                            {
+                                                              "attributes": [
+                                                                [
+                                                                "class",
+                                                                "x1lliihq xgi1xjn xa9opjo x1s31vzs xk50ysn",
+                                                                ],
+                                                              ],
+                                                              "children": [
+                                                                {
+                                                                "type": "text",
                                                                 "value": "public-card-render",
                                                                 },
                                                               ],
@@ -5187,12 +5268,7 @@ html {
                                                               "x1717udv xo1l8bm xeuugli x1ar3pfp xa9opjo xfmn3hh x1npkx4u xy0nd2e x1ms6mhf x9zojqa xj0a0fe",
                                                             ],
                                                           ],
-                                                          "children": [
-                                                            {
-                                                              "type": "text",
-                                                              "value": "this render",
-                                                            },
-                                                          ],
+                                                          "children": [],
                                                           "name": "td",
                                                           "namespace": "http://www.w3.org/1999/xhtml",
                                                           "type": "element",
@@ -5302,12 +5378,7 @@ html {
                                                               "x1717udv xo1l8bm xeuugli x1ar3pfp xa9opjo xfmn3hh x1npkx4u xy0nd2e x1ms6mhf x9zojqa xj0a0fe",
                                                             ],
                                                           ],
-                                                          "children": [
-                                                            {
-                                                              "type": "text",
-                                                              "value": "this render",
-                                                            },
-                                                          ],
+                                                          "children": [],
                                                           "name": "td",
                                                           "namespace": "http://www.w3.org/1999/xhtml",
                                                           "type": "element",

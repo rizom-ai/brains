@@ -1,4 +1,4 @@
-import { describe, expect, it, beforeEach, afterEach } from "bun:test";
+import { describe, expect, it, beforeEach, afterEach, spyOn } from "bun:test";
 import {
   consoleJumpDestinationsContract,
   directorySyncStatusContract,
@@ -725,6 +725,38 @@ describe("DashboardPlugin", () => {
       expect(html).not.toContain("Job queue");
       expect(html).toContain("Semantic index");
       expect(html).toContain("public projection");
+    });
+
+    it("reports the brain's own readiness, and says so when it cannot read it", async () => {
+      const shell = harness.getMockShell();
+      const reported = await shell.getRuntimeReadiness();
+      const read = spyOn(shell, "getRuntimeReadiness").mockResolvedValue({
+        ...reported,
+        operationalStatus: "degraded",
+        checkedAt: "2026-12-06T08:00:00.000Z",
+        checks: [
+          { name: "private-probe", status: "degraded", message: "secret" },
+        ],
+      });
+      const page = async (): Promise<string> =>
+        (await (
+          await plugin
+            .getWebRoutes()[0]
+            ?.handler(new Request("http://brain/dashboard"))
+        )?.text()) ?? "";
+
+      const degraded = await page();
+      expect(degraded).toContain("degraded · public scope only");
+      expect(degraded).toContain("The brain reports degraded operation");
+      expect(degraded).toContain('dateTime="2026-12-06T08:00:00.000Z"');
+      expect(degraded).not.toContain("private-probe");
+      expect(degraded).not.toContain("secret");
+
+      read.mockRejectedValue(new Error("database locked"));
+      const unread = await page();
+      expect(unread).toContain("status unknown · public scope only");
+      expect(unread).not.toContain("database locked");
+      read.mockRestore();
     });
 
     it("does not project authenticated identity into the public page", async () => {

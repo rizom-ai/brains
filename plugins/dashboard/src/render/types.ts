@@ -51,6 +51,16 @@ export interface DashboardAssetUrls {
   themeStyles?: string;
 }
 
+/**
+ * The brain's own readiness, as `/health/ready` reports it publicly: whether
+ * it is ready and operational, and when it was checked. No check details.
+ */
+export interface DashboardReadiness {
+  status: "ready" | "not_ready";
+  operationalStatus: "operational" | "degraded";
+  checkedAt: string;
+}
+
 export interface DashboardRenderInput {
   title: string;
   baseUrl: string | undefined;
@@ -67,6 +77,8 @@ export interface DashboardRenderInput {
   appInfo: AppInfo;
   themeCSS?: string;
   authAccess?: DashboardAuthAccess;
+  /** Unset when the brain's readiness could not be read. */
+  readiness?: DashboardReadiness;
 }
 
 // exactOptionalPropertyTypes = true treats `x?: string` and

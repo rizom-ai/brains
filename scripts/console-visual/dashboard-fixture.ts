@@ -35,6 +35,11 @@ function dashboardInput(
         "The shared brain of a cooperative agent network — public by choice, private by default.",
     },
     appInfo: dashboardAppInfo(),
+    readiness: {
+      status: "ready",
+      operationalStatus: "operational",
+      checkedAt: "2026-09-08T12:30:00.000Z",
+    },
     widgetStyles: [...rendering.widgetStyles],
     widgetScripts: [...rendering.widgetScripts],
     widgets: {
@@ -95,6 +100,17 @@ function dashboardAppInfo(): DashboardRenderInput["appInfo"] {
         priority: 20,
         visibility: "public",
         status: "available",
+      },
+      {
+        id: "newsletter",
+        label: "Newsletter",
+        description: "Essays and notes, by email.",
+        href: "/newsletter",
+        kind: "human",
+        pluginId: "newsletter",
+        priority: 40,
+        visibility: "public",
+        status: "coming-soon",
       },
     ],
   });

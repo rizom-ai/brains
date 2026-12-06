@@ -212,18 +212,29 @@ function dashboardRoutes(
         const visibleWidgets = widgetRegistry.list({
           permissionLevel: "public",
         });
-        const [dashboardData, appInfo, publicEntityCounts] = await Promise.all([
-          datasource.getDashboardData({
-            permissionLevel: "public",
-            widgets: visibleWidgets,
-            providerContext: {
-              caller: null,
-              signal: request.signal,
-            },
-          }),
-          runtime.identity.getAppInfo(),
-          runtime.entityReads.getEntityCounts("public"),
-        ]);
+        const [dashboardData, appInfo, publicEntityCounts, readiness] =
+          await Promise.all([
+            datasource.getDashboardData({
+              permissionLevel: "public",
+              widgets: visibleWidgets,
+              providerContext: {
+                caller: null,
+                signal: request.signal,
+              },
+            }),
+            runtime.identity.getAppInfo(),
+            runtime.entityReads.getEntityCounts("public"),
+            // What /health/ready says publicly, without its checks. Unread,
+            // the page says it does not know rather than that all is well.
+            runtime.readiness().then(
+              ({ status, operationalStatus, checkedAt }) => ({
+                status,
+                operationalStatus,
+                checkedAt,
+              }),
+              () => undefined,
+            ),
+          ]);
         const character = runtime.identity.get();
         const profile = runtime.identity.getProfile();
 
@@ -280,6 +291,7 @@ function dashboardRoutes(
           character,
           profile,
           appInfo: visibleAppInfo,
+          ...(readiness ? { readiness } : {}),
           ...(config.themeCSS !== undefined && {
             themeCSS: config.themeCSS,
           }),

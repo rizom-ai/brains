@@ -595,13 +595,15 @@ function systemStatus(state: DashboardChromeState): void {
     );
   if (
     checks.querySelectorAll('thead th[scope="col"]').length !== 3 ||
-    checks.querySelectorAll('tbody th[scope="row"]').length !== 3
+    checks.querySelectorAll('tbody th[scope="row"]').length !== 4
   )
     throw new Error("System checks lost their semantic headers");
+  // A check without a time of its own leaves its cell empty.
   for (const updated of checks.querySelectorAll("tbody td:first-of-type"))
     if (
-      getComputedStyle(updated).display === "none" ||
-      updated.getBoundingClientRect().height < 1
+      updated.textContent !== "" &&
+      (getComputedStyle(updated).display === "none" ||
+        updated.getBoundingClientRect().height < 1)
     )
       throw new Error(
         "System check update metadata became unavailable on phones",

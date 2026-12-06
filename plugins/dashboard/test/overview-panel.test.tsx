@@ -166,3 +166,76 @@ test("overview empty states and authored identity remain readable without script
   expect(html).not.toContain("href=");
   expect(html).not.toContain(" hidden");
 });
+
+test("the identity card's status follows the readiness the brain reports", async () => {
+  const window = new Window();
+  const status = (data: DashboardRenderInput): string | null => {
+    window.document.body.innerHTML = renderToStaticMarkup(
+      <OverviewPanel input={data} />,
+    );
+    const element = window.document.querySelector(
+      ".public-identity-card [data-tone]",
+    );
+    return element
+      ? `${element.getAttribute("data-tone")}: ${element.textContent}`
+      : null;
+  };
+  const checkedAt = "2026-12-06T08:00:00.000Z";
+  const data = input();
+
+  data.readiness = {
+    status: "ready",
+    operationalStatus: "operational",
+    checkedAt,
+  };
+  expect(status(data)).toBe("good: alive · public scope only");
+
+  data.readiness = {
+    status: "ready",
+    operationalStatus: "degraded",
+    checkedAt,
+  };
+  expect(status(data)).toBe("warn: degraded · public scope only");
+
+  data.readiness = {
+    status: "not_ready",
+    operationalStatus: "degraded",
+    checkedAt,
+  };
+  expect(status(data)).toBe("error: not ready · public scope only");
+
+  delete data.readiness;
+  expect(status(data)).toBe("neutral: status unknown · public scope only");
+  await window.happyDOM.abort();
+});
+
+test("ways to connect lists only doors that are open now", async () => {
+  const data = input();
+  data.appInfo = createMockAppInfo({
+    interactions: (["available", "disabled", "coming-soon"] as const).map(
+      (status, priority) => ({
+        id: `door-${status}`,
+        label: `Door ${status}`,
+        href: `/${status}`,
+        kind: "human",
+        pluginId: "test",
+        priority,
+        visibility: "public",
+        status,
+      }),
+    ),
+  });
+  const window = new Window();
+  try {
+    window.document.body.innerHTML = renderToStaticMarkup(
+      <OverviewPanel input={data} />,
+    );
+    const panel = window.document.querySelector(".public-contact-card");
+    if (!panel) throw new Error("Missing public contact panel");
+    expect(
+      [...panel.querySelectorAll("a")].map((link) => link.getAttribute("href")),
+    ).toEqual(["https://brain.test/available"]);
+  } finally {
+    await window.happyDOM.abort();
+  }
+});
