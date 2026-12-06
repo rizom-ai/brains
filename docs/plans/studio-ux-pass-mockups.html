@@ -1612,6 +1612,367 @@
         margin-bottom: 12px;
         display: block;
       }
+
+      /* ---------- Account page (scoped: acct-) ---------- */
+      .acct {
+        --danger: #b3261e;
+        --danger-ink: #faf4e6;
+      }
+      .acct.dark {
+        --danger: #fca5a5;
+        --danger-ink: #0a0819;
+      }
+      .acct .acct-seg {
+        display: flex;
+        border: 1px solid var(--rule);
+        border-radius: 999px;
+        padding: 3px;
+        flex: none;
+      }
+      .acct .acct-seg span {
+        width: 32px;
+        height: 28px;
+        display: grid;
+        place-items: center;
+        border-radius: 999px;
+        color: var(--ink-subtle);
+      }
+      .acct .acct-seg span.on {
+        background: var(--bg-soft);
+        color: var(--ink);
+        box-shadow: inset 0 0 0 1px var(--rule);
+      }
+      .acct .ebar .ecaps {
+        margin-left: auto;
+      }
+      .acct .acct-main {
+        display: grid;
+        grid-template-columns: 168px 640px;
+        column-gap: 56px;
+        justify-content: center;
+        align-items: start;
+        padding: 28px 48px 72px;
+      }
+      .acct .acct-head {
+        grid-column: 2;
+        padding-bottom: 20px;
+        border-bottom: 1px solid var(--ink);
+        margin-bottom: 8px;
+      }
+      .acct .acct-head h1 {
+        font:
+          560 40px/1.1 Fraunces,
+          serif;
+        font-variation-settings: "SOFT" 50;
+        letter-spacing: -0.01em;
+        margin: 0 0 10px;
+      }
+      .acct .acct-head p {
+        margin: 0;
+        color: var(--ink-muted);
+        font-size: 15px;
+      }
+      .acct .acct-index {
+        grid-column: 1;
+        grid-row: 2;
+        position: sticky;
+        top: 24px;
+        display: grid;
+        gap: 2px;
+        padding-top: 30px;
+        font-size: 14px;
+      }
+      .acct .acct-index span {
+        padding: 6px 0 6px 12px;
+        border-left: 2px solid var(--rule);
+        color: var(--ink-subtle);
+      }
+      .acct .acct-index span.on {
+        border-left-color: var(--accent);
+        color: var(--ink);
+        font-weight: 600;
+      }
+      .acct .acct-col {
+        grid-column: 2;
+        grid-row: 2;
+        min-width: 0;
+      }
+      .acct .acct-sec {
+        padding: 30px 0 34px;
+        border-bottom: 1px solid var(--rule);
+      }
+      .acct .acct-sec:last-child {
+        border-bottom: 0;
+      }
+      .acct h2.acct-h {
+        font:
+          560 24px/1.2 Fraunces,
+          serif;
+        font-variation-settings: "SOFT" 50;
+        margin: 0 0 16px;
+        color: var(--ink);
+      }
+      .acct h3.acct-sub {
+        font: 600 14px/1.4 "IBM Plex Sans";
+        letter-spacing: 0;
+        text-transform: none;
+        color: var(--ink);
+        margin: 22px 0 6px;
+      }
+      .acct h3.acct-sub:first-of-type {
+        margin-top: 0;
+      }
+      .acct .acct-p {
+        color: var(--ink-muted);
+        font-size: 14px;
+        margin: 0 0 14px;
+      }
+      .acct .acct-note {
+        color: var(--ink-subtle);
+        font-size: 13px;
+        margin: 12px 0 0;
+      }
+      .acct .acct-who {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        margin-bottom: 22px;
+      }
+      .acct .acct-who .avatar {
+        width: 64px;
+        height: 64px;
+        font-size: 24px;
+        letter-spacing: 0.02em;
+        box-shadow:
+          0 0 0 3px var(--bg),
+          0 0 0 4px var(--accent);
+      }
+      .acct .acct-who b {
+        display: block;
+        font:
+          560 22px/1.2 Fraunces,
+          serif;
+        margin-bottom: 4px;
+      }
+      .acct .acct-inline {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+      }
+      .acct .acct-inline .inp {
+        flex: 1;
+      }
+      .acct .btn {
+        height: 40px;
+        flex: none;
+      }
+      .acct .acct-rows {
+        border-top: 1px solid var(--rule);
+        margin-top: 8px;
+      }
+      .acct .acct-row {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        padding: 13px 0;
+        border-bottom: 1px solid var(--rule);
+        min-height: 64px;
+      }
+      .acct .acct-row .acct-what {
+        flex: 1;
+        min-width: 0;
+      }
+      .acct .acct-row .acct-name {
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+        font:
+          540 17px Fraunces,
+          serif;
+      }
+      .acct .acct-row small {
+        display: block;
+        font: 13px "IBM Plex Sans";
+        color: var(--ink-subtle);
+        margin-top: 2px;
+      }
+      .acct .acct-row .btn {
+        height: 34px;
+      }
+      .acct .acct-ic {
+        width: 34px;
+        height: 34px;
+        border-radius: 9px;
+        display: grid;
+        place-items: center;
+        box-shadow: inset 0 0 0 1px var(--rule);
+        color: var(--ink-muted);
+        flex: none;
+      }
+      .acct .acct-textbtn {
+        font: 600 13px "IBM Plex Sans";
+        color: var(--accent);
+      }
+      .acct .acct-here {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font: 600 12px "IBM Plex Sans";
+        color: var(--ok);
+        flex: none;
+      }
+      .acct .acct-here::before {
+        content: "";
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: currentColor;
+      }
+      .acct .acct-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+        margin-top: 16px;
+      }
+      .acct .btn.acct-danger {
+        color: var(--danger);
+        border-color: var(--danger);
+        background: none;
+      }
+      .acct .btn.acct-danger-fill {
+        background: var(--danger);
+        border-color: var(--danger);
+        color: var(--danger-ink);
+      }
+      .acct .acct-quietdanger {
+        margin-left: auto;
+        position: relative;
+        font: 600 13px "IBM Plex Sans";
+        color: var(--danger);
+        padding: 0 4px;
+      }
+      .acct .acct-confirm {
+        position: absolute;
+        right: 0;
+        bottom: calc(100% + 12px);
+        width: 300px;
+        padding: 14px;
+        border-radius: 12px;
+        background: var(--bg-soft);
+        box-shadow:
+          var(--shadow),
+          inset 0 0 0 1px var(--rule);
+        font: 400 14px/1.45 "IBM Plex Sans";
+        color: var(--ink);
+        z-index: 3;
+      }
+      .acct .acct-confirm b {
+        display: block;
+        font-weight: 600;
+        margin-bottom: 4px;
+      }
+      .acct .acct-confirm span.t {
+        color: var(--ink-muted);
+      }
+      .acct .acct-confirm .acct-actions {
+        justify-content: flex-end;
+        margin-top: 12px;
+        gap: 8px;
+      }
+      .acct .acct-confirm .btn {
+        height: 34px;
+      }
+      /* Phone */
+      .acct.acct-phone {
+        min-height: 844px;
+        padding-bottom: 58px;
+      }
+      .acct-phone .r1 {
+        padding: 0 12px 0 16px;
+        gap: 10px;
+      }
+      .acct-phone .r1 .tt i {
+        color: var(--accent);
+      }
+      .acct-phone .r1 .acct-seg {
+        margin-left: auto;
+      }
+      .acct-phone .acct-pills {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 6px;
+        padding: 10px 16px;
+        border-bottom: 1px solid var(--rule);
+        background: var(--bg);
+      }
+      .acct-phone .acct-pills span {
+        height: 36px;
+        display: grid;
+        place-items: center;
+        border-radius: 999px;
+        box-shadow: inset 0 0 0 1px var(--rule);
+        font: 500 13px "IBM Plex Sans";
+        color: var(--ink-muted);
+        white-space: nowrap;
+      }
+      .acct-phone .acct-pills span.on {
+        background: var(--accent-soft);
+        box-shadow: inset 0 0 0 1px var(--accent);
+        color: var(--accent);
+        font-weight: 600;
+      }
+      .acct-phone .body {
+        padding: 20px 16px 24px;
+      }
+      .acct-phone .acct-head {
+        padding-bottom: 16px;
+        border-bottom: 1px solid var(--ink);
+      }
+      .acct-phone .acct-head h1 {
+        font-size: 30px;
+        margin-bottom: 8px;
+      }
+      .acct-phone .acct-sec {
+        padding: 24px 0 28px;
+      }
+      .acct-phone h2.acct-h {
+        font-size: 22px;
+      }
+      .acct-phone .acct-inline {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .acct-phone .btn {
+        height: 44px;
+        justify-content: center;
+        font-size: 14px;
+      }
+      .acct-phone .acct-actions > .btn,
+      .acct-phone .acct-inline > .btn {
+        width: 100%;
+      }
+      .acct-phone .acct-row .btn {
+        height: 40px;
+      }
+      .acct-phone .acct-quietdanger {
+        margin: 6px auto 0;
+        min-height: 44px;
+        display: grid;
+        place-items: center;
+        font-size: 14px;
+      }
+      .acct-phone .tabbar {
+        height: 62px;
+        padding-top: 8px;
+        background: var(--bg-soft);
+      }
+      .acct-phone .tabbar svg.i {
+        display: block;
+        margin: 0 auto 3px;
+        width: 20px;
+        height: 20px;
+      }
     </style>
   </head>
   <body>
@@ -2561,6 +2922,450 @@
             ><span>Read it back on a phone, held in one hand</span>
           </div>
           <p>The <span class="lnk">release checklist</span> has the rest.</p>
+        </div>
+      </div>
+
+      <!-- ================= Account page ================= -->
+      <h2 style="margin-top: 96px">The account page</h2>
+      <p class="lede">
+        One page you scroll, not four tabs. Your name, how you sign in, where
+        the brain knows you from, and your mailbox, each under its own heading,
+        in one readable column. A small index on the left jumps between them; on
+        a phone it becomes a row of four short buttons.
+      </p>
+      <h3>What this fixes</h3>
+      <ul class="why">
+        <li>
+          The form is a 640px column under a rule of the same width, not a 480px
+          form in a full-width column under a rule that runs to the edge.
+        </li>
+        <li>"Your account" in the head and in the bar.</li>
+        <li>
+          One intro sentence, said once. The "not shared services" disclaimer is
+          gone from the page, tab and section intros.
+        </li>
+        <li>
+          On a phone nothing scrolls sideways or starts off screen: four short
+          buttons fit the width, and the sections follow one another.
+        </li>
+        <li>
+          Save name and Save mailbox follow the editor's rule: outlined until
+          there is something to save, then filled.
+        </li>
+        <li>
+          Sessions name the browser and device ("Firefox on macOS") and mark
+          where you are. Dates read "Added 1 Jan 2025", in the page's own type.
+          "Keep at least one passkey" replaces "protected from revocation", and
+          the admin line no longer sits above the session buttons.
+        </li>
+        <li>Each passkey can be renamed.</li>
+        <li>
+          Linked identities read "Email" and "Discord", stay read-only, and say
+          who changes them: an admin.
+        </li>
+        <li>
+          The mailbox says what the brain does with it. Disconnect stands apart
+          from Save and asks before it acts.
+        </li>
+      </ul>
+
+      <h3>Desktop: one page, an index beside it</h3>
+      <div class="scroll">
+        <div class="frame desk paper ed acct">
+          <div class="ebar">
+            <span class="ebrand"><span class="mark">R</span></span>
+            <span class="ecrumbs"><b>Your account</b></span>
+            <span class="ecaps"
+              ><svg class="i" viewBox="0 0 24 24">
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-3.5-3.5" /></svg
+              >Search, open, or ask<span class="ask">Ask</span></span
+            >
+            <span class="acct-seg"
+              ><span class="on"
+                ><svg class="i" viewBox="0 0 24 24">
+                  <circle cx="12" cy="12" r="4" />
+                  <path
+                    d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"
+                  /></svg></span
+              ><span
+                ><svg class="i" viewBox="0 0 24 24">
+                  <path
+                    d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"
+                  /></svg></span
+            ></span>
+            <span class="avatar">M</span>
+          </div>
+          <div
+            class="eshell"
+            style="grid-template-columns: var(--rail) minmax(0, 1fr)"
+          >
+            <nav class="erail">
+              <span>⌂</span><span>▤</span><span>⇪</span><span>◌</span
+              ><span>◐</span>
+            </nav>
+            <div class="acct-main">
+              <div class="acct-head">
+                <h1>Your account</h1>
+                <p>
+                  Your name, how you sign in, and where the brain knows you
+                  from. Only you see this page.
+                </p>
+              </div>
+              <nav class="acct-index">
+                <span class="on">Profile</span><span>Sign-in</span
+                ><span>Linked identities</span><span>Mailbox</span>
+              </nav>
+              <div class="acct-col">
+                <section class="acct-sec">
+                  <h2 class="acct-h">Profile</h2>
+                  <div class="acct-who">
+                    <span class="avatar">MR</span>
+                    <span
+                      ><b>Mira Reyes</b><span class="chip">Admin</span></span
+                    >
+                  </div>
+                  <div class="fld">
+                    <label>Your name</label>
+                    <div class="acct-inline">
+                      <div class="inp">Mira Reyes</div>
+                      <span class="btn">Save name</span>
+                    </div>
+                  </div>
+                  <p class="acct-note">
+                    Your role sets what you can do here. Admins change roles in
+                    People. <span class="acct-textbtn">Open People →</span>
+                  </p>
+                </section>
+
+                <section class="acct-sec">
+                  <h2 class="acct-h">Sign-in</h2>
+                  <h3 class="acct-sub">Passkeys</h3>
+                  <div class="acct-rows">
+                    <div class="acct-row">
+                      <span class="acct-what"
+                        ><span class="acct-name"
+                          >MacBook passkey<span class="acct-textbtn"
+                            >Rename</span
+                          ></span
+                        ><small>Added 1 Jan 2025</small></span
+                      ><span class="btn">Remove</span>
+                    </div>
+                    <div class="acct-row">
+                      <span class="acct-what"
+                        ><span class="acct-name"
+                          >Phone passkey<span class="acct-textbtn"
+                            >Rename</span
+                          ></span
+                        ><small>Added 3 Mar 2025</small></span
+                      ><span class="btn">Remove</span>
+                    </div>
+                  </div>
+                  <div class="acct-actions">
+                    <span class="btn">Add a passkey</span>
+                  </div>
+                  <p class="acct-note">
+                    Keep at least one passkey: the last one can't be removed.
+                  </p>
+
+                  <h3 class="acct-sub" style="margin-top: 30px">Sessions</h3>
+                  <div class="acct-rows">
+                    <div class="acct-row">
+                      <span class="acct-what"
+                        ><span class="acct-name">This browser</span
+                        ><small>Firefox on macOS · signed in 2 Jan</small></span
+                      ><span class="acct-here">You're here</span>
+                    </div>
+                    <div class="acct-row">
+                      <span class="acct-what"
+                        ><span class="acct-name">Chrome on Android</span
+                        ><small>Signed in 5 Jan</small></span
+                      ><span class="btn">End</span>
+                    </div>
+                  </div>
+                  <div class="acct-actions">
+                    <span class="btn">End other sessions</span
+                    ><span class="btn acct-danger">Sign out everywhere</span>
+                  </div>
+                </section>
+
+                <section class="acct-sec">
+                  <h2 class="acct-h">Linked identities</h2>
+                  <div class="acct-rows">
+                    <div class="acct-row">
+                      <span class="acct-ic"
+                        ><svg class="i" viewBox="0 0 24 24">
+                          <rect x="3" y="5" width="18" height="14" rx="2" />
+                          <path d="m3 7 9 6 9-6" /></svg></span
+                      ><span class="acct-what"
+                        ><span class="acct-name">Email</span
+                        ><small
+                          >mira@example.com · verified 1 Jan 2025</small
+                        ></span
+                      >
+                    </div>
+                    <div class="acct-row">
+                      <span class="acct-ic"
+                        ><svg class="i" viewBox="0 0 24 24">
+                          <path
+                            d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"
+                          /></svg></span
+                      ><span class="acct-what"
+                        ><span class="acct-name">Discord</span
+                        ><small>@mira · verified 12 Feb 2025</small></span
+                      >
+                    </div>
+                  </div>
+                  <p class="acct-note">
+                    An admin links or unlinks these. Ask one if something is
+                    missing or wrong.
+                  </p>
+                </section>
+
+                <section class="acct-sec">
+                  <h2 class="acct-h">Mailbox</h2>
+                  <p class="acct-p">
+                    Connect your own mailbox so the brain can read your mail and
+                    draft replies for you to send. It never sends anything
+                    itself.
+                  </p>
+                  <div class="fld">
+                    <label>Mail server (IMAP)</label>
+                    <div class="inp">imap.example.com</div>
+                  </div>
+                  <div class="fld">
+                    <label>Username</label>
+                    <div class="inp">mira@example.com</div>
+                  </div>
+                  <div class="fld">
+                    <label>Password</label>
+                    <div class="inp" style="color: var(--ink-subtle)">
+                      Saved — leave empty to keep
+                    </div>
+                  </div>
+                  <div class="acct-actions">
+                    <span class="btn">Save mailbox</span
+                    ><span class="acct-quietdanger"
+                      >Disconnect mailbox<span class="acct-confirm"
+                        ><b>Disconnect your mailbox?</b
+                        ><span class="t"
+                          >The brain stops reading it. Your mail is not
+                          touched.</span
+                        ><span class="acct-actions"
+                          ><span class="btn">Cancel</span
+                          ><span class="btn acct-danger-fill"
+                            >Disconnect</span
+                          ></span
+                        ></span
+                      ></span
+                    >
+                  </div>
+                </section>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <h3>Phone, dark: the same page, stacked</h3>
+      <div class="row">
+        <div class="frame phone dark edp ed acct acct-phone">
+          <div class="r1">
+            <span class="mark">R</span
+            ><span class="tt">Rover <i>Collective</i></span
+            ><span class="acct-seg"
+              ><span
+                ><svg class="i" viewBox="0 0 24 24">
+                  <circle cx="12" cy="12" r="4" />
+                  <path
+                    d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"
+                  /></svg></span
+              ><span class="on"
+                ><svg class="i" viewBox="0 0 24 24">
+                  <path
+                    d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"
+                  /></svg></span
+            ></span>
+          </div>
+          <div class="r2">
+            <span class="cap"
+              ><svg class="i" viewBox="0 0 24 24">
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-3.5-3.5" /></svg
+              >Search, open, or ask<span class="ask">Ask</span></span
+            ><span
+              class="avatar"
+              style="width: 32px; height: 32px; font-size: 13px"
+              >M</span
+            >
+          </div>
+          <nav class="acct-pills">
+            <span class="on">Profile</span><span>Sign-in</span
+            ><span>Identities</span><span>Mailbox</span>
+          </nav>
+          <div class="body">
+            <div class="acct-head">
+              <h1>Your account</h1>
+              <p>
+                Your name, how you sign in, and where the brain knows you from.
+                Only you see this page.
+              </p>
+            </div>
+
+            <section class="acct-sec">
+              <h2 class="acct-h">Profile</h2>
+              <div class="acct-who">
+                <span class="avatar">MR</span>
+                <span><b>Mira Reyes</b><span class="chip">Admin</span></span>
+              </div>
+              <div class="fld">
+                <label>Your name</label>
+                <div class="acct-inline">
+                  <div class="inp">Mira Reyes</div>
+                  <span class="btn">Save name</span>
+                </div>
+              </div>
+              <p class="acct-note">
+                Your role sets what you can do here. Admins change roles in
+                People. <span class="acct-textbtn">Open People →</span>
+              </p>
+            </section>
+
+            <section class="acct-sec">
+              <h2 class="acct-h">Sign-in</h2>
+              <h3 class="acct-sub">Passkeys</h3>
+              <div class="acct-rows">
+                <div class="acct-row">
+                  <span class="acct-what"
+                    ><span class="acct-name"
+                      >MacBook passkey<span class="acct-textbtn"
+                        >Rename</span
+                      ></span
+                    ><small>Added 1 Jan 2025</small></span
+                  ><span class="btn">Remove</span>
+                </div>
+                <div class="acct-row">
+                  <span class="acct-what"
+                    ><span class="acct-name"
+                      >Phone passkey<span class="acct-textbtn"
+                        >Rename</span
+                      ></span
+                    ><small>Added 3 Mar 2025</small></span
+                  ><span class="btn">Remove</span>
+                </div>
+              </div>
+              <div class="acct-actions">
+                <span class="btn">Add a passkey</span>
+              </div>
+              <p class="acct-note">
+                Keep at least one passkey: the last one can't be removed.
+              </p>
+
+              <h3 class="acct-sub" style="margin-top: 26px">Sessions</h3>
+              <div class="acct-rows">
+                <div class="acct-row">
+                  <span class="acct-what"
+                    ><span class="acct-name">This browser</span
+                    ><small>Firefox on macOS · signed in 2 Jan</small></span
+                  ><span class="acct-here">You're here</span>
+                </div>
+                <div class="acct-row">
+                  <span class="acct-what"
+                    ><span class="acct-name">Chrome on Android</span
+                    ><small>Signed in 5 Jan</small></span
+                  ><span class="btn">End</span>
+                </div>
+              </div>
+              <div class="acct-actions">
+                <span class="btn">End other sessions</span
+                ><span class="btn acct-danger">Sign out everywhere</span>
+              </div>
+            </section>
+
+            <section class="acct-sec">
+              <h2 class="acct-h">Linked identities</h2>
+              <div class="acct-rows">
+                <div class="acct-row">
+                  <span class="acct-ic"
+                    ><svg class="i" viewBox="0 0 24 24">
+                      <rect x="3" y="5" width="18" height="14" rx="2" />
+                      <path d="m3 7 9 6 9-6" /></svg></span
+                  ><span class="acct-what"
+                    ><span class="acct-name">Email</span
+                    ><small>mira@example.com · verified 1 Jan 2025</small></span
+                  >
+                </div>
+                <div class="acct-row">
+                  <span class="acct-ic"
+                    ><svg class="i" viewBox="0 0 24 24">
+                      <path
+                        d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"
+                      /></svg></span
+                  ><span class="acct-what"
+                    ><span class="acct-name">Discord</span
+                    ><small>@mira · verified 12 Feb 2025</small></span
+                  >
+                </div>
+              </div>
+              <p class="acct-note">
+                An admin links or unlinks these. Ask one if something is missing
+                or wrong.
+              </p>
+            </section>
+
+            <section class="acct-sec">
+              <h2 class="acct-h">Mailbox</h2>
+              <p class="acct-p">
+                Connect your own mailbox so the brain can read your mail and
+                draft replies for you to send. It never sends anything itself.
+              </p>
+              <div class="fld">
+                <label>Mail server (IMAP)</label>
+                <div class="inp">imap.example.com</div>
+              </div>
+              <div class="fld">
+                <label>Username</label>
+                <div class="inp">mira@example.com</div>
+              </div>
+              <div class="fld">
+                <label>Password</label>
+                <div class="inp" style="color: var(--ink-subtle)">
+                  Saved — leave empty to keep
+                </div>
+              </div>
+              <div class="acct-actions">
+                <span class="btn">Save mailbox</span
+                ><span class="acct-quietdanger">Disconnect mailbox</span>
+              </div>
+            </section>
+          </div>
+          <nav class="tabbar">
+            <span
+              ><svg class="i" viewBox="0 0 24 24">
+                <path d="M3 11 12 4l9 7v9H3z" /></svg
+              >Home</span
+            ><span
+              ><svg class="i" viewBox="0 0 24 24">
+                <path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z" />
+                <path d="M4 21V5" /></svg
+              >Library</span
+            ><span
+              ><svg class="i" viewBox="0 0 24 24">
+                <path d="M12 15V3M7 8l5-5 5 5M4 15v5h16v-5" /></svg
+              >Publish</span
+            ><span
+              ><svg class="i" viewBox="0 0 24 24">
+                <path
+                  d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"
+                /></svg
+              >Chat</span
+            ><span
+              ><svg class="i" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 3v18" /></svg
+              >Brain</span
+            >
+          </nav>
         </div>
       </div>
     </main>

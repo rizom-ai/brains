@@ -83,6 +83,8 @@ Decided:
 
 ## Phase 4: the account page (mockup)
 
+The mockup is "The account page" in `studio-ux-pass-mockups.html`: one scrolling page with an index, not four tabs. It needs two things from the server: sessions keep the browser and device they signed in from, and a passkey can be renamed.
+
 - At 1440 the page is a 480px form in a 1,136px column, under a rule that runs the full width.
 - "Your account" in the head, "Account" in the bar.
 - The "not shared services" disclaimer appears in the page intro, the tab intro and the section intro.
