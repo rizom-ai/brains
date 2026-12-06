@@ -295,7 +295,7 @@ export const formEditorStyles: Record<FormEditorStyle, stylex.StyleXStyles> =
       borderTopWidth: 1,
       borderTopStyle: "solid",
       borderTopColor: "var(--console-rule)",
-      "@media (max-width: 860px)": { gridTemplateColumns: "minmax(0, 1fr)" },
+      "@media (max-width: 900px)": { gridTemplateColumns: "minmax(0, 1fr)" },
     },
     points: {
       display: "flex",
