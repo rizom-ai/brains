@@ -132,6 +132,26 @@ export class AuthAccountService {
     return this.getSnapshot(context);
   }
 
+  async renamePasskey(
+    context: AuthAccountContext,
+    credentialId: string,
+    name: string,
+  ): Promise<AuthAccountSnapshot> {
+    await this.requireActiveUser(context.userId);
+    await this.credentials.renameOwnedPasskey(
+      credentialId,
+      context.userId,
+      name,
+    );
+    await this.audit.append({
+      actorUserId: context.userId,
+      action: "auth.account.passkey_renamed",
+      targetType: "passkey",
+      targetId: credentialId,
+    });
+    return this.getSnapshot(context);
+  }
+
   async revokePasskey(
     context: AuthAccountContext,
     credentialId: string,

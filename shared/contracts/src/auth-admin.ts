@@ -89,6 +89,8 @@ export interface AuthAuditEventSummary {
 export interface AuthPasskeySummary {
   id: string;
   userId: string;
+  /** What its owner called it; absent until they name it. */
+  name?: string | undefined;
   transports?: string[] | undefined;
   credentialDeviceType?: string | undefined;
   credentialBackedUp: boolean;

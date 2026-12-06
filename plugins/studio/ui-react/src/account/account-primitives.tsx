@@ -39,14 +39,21 @@ export function AccountRow(props: {
   detail?: string | undefined;
   icon?: ReactNode;
   action?: ReactNode;
+  /** Beside the name, quieter than the row's action, such as Rename. */
+  nameAction?: ReactNode;
+  /** Stands in for the name while it is being edited. */
+  nameEditor?: ReactNode;
   /** Marks a session row, for the page and its checks to find. */
   session?: boolean | undefined;
+  /** Marks a passkey row, for the page and its checks to find. */
+  passkey?: boolean | undefined;
 }): ReactElement {
   return (
     <div
       className={cx("account-row", s.row)}
       data-account-row=""
       {...(props.session ? { "data-account-session": "" } : {})}
+      {...(props.passkey ? { "data-account-passkey": "" } : {})}
     >
       {props.icon ? (
         <span className={cx("", s.rowIcon)} aria-hidden="true">
@@ -54,9 +61,12 @@ export function AccountRow(props: {
         </span>
       ) : null}
       <span className={cx("", s.rowWhat)}>
-        <span className={cx("", s.rowName)} data-account-row-name="">
-          {props.name}
-        </span>
+        {props.nameEditor ?? (
+          <span className={cx("", s.rowName)}>
+            <span data-account-row-name="">{props.name}</span>
+            {props.nameAction}
+          </span>
+        )}
         {props.detail ? (
           <small className={cx("", s.rowDetail)}>{props.detail}</small>
         ) : null}

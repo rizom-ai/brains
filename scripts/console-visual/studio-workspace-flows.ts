@@ -10,8 +10,10 @@ import {
   clickSelector,
   clickText,
   evaluatePage,
+  ESCAPE_KEY,
   evaluatePageWith,
   fillLabel,
+  pressKey,
   waitForPage,
   waitForSelector,
   waitForText,
@@ -474,6 +476,96 @@ export async function exerciseStudioAccount({
   await clickText(page, '[role="alertdialog"] button', "Cancel");
   await waitForPage("disconnect confirmation closed", () =>
     evaluatePage(page, () => !document.querySelector('[role="alertdialog"]')),
+  );
+  await exercisePasskeyRename(page, viewport, climate);
+}
+
+/**
+ * Rename turns a passkey's name into a labeled field that takes focus, with
+ * Save and Cancel beside it; Escape puts the name back and returns focus to
+ * Rename, without asking the brain anything.
+ */
+async function exercisePasskeyRename(
+  page: Bun.WebView,
+  viewport: VisualCase["viewport"],
+  climate: VisualCase["climate"],
+): Promise<void> {
+  const rename = 'button[aria-label="Rename MacBook passkey"]';
+  await evaluatePageWith(
+    page,
+    (selector) => {
+      const names = [
+        ...document.querySelectorAll(
+          "#account-sign-in [data-account-passkey] [data-account-row-name]",
+        ),
+      ].map((name) => name.textContent);
+      if (names.join("/") !== "MacBook passkey/Phone passkey")
+        throw new Error(`Passkeys misnamed: ${names.join("/")}`);
+      const button = document.querySelector<HTMLElement>(selector);
+      if (button?.textContent !== "Rename")
+        throw new Error("Rename missing beside the passkey name");
+      // Quiet beside the name: on its line, not pushed under it.
+      const name = button
+        .closest("[data-account-passkey]")
+        ?.querySelector("[data-account-row-name]")
+        ?.getBoundingClientRect();
+      const box = button.getBoundingClientRect();
+      if (
+        !name ||
+        Math.abs(box.top + box.height / 2 - (name.top + name.height / 2)) > 4
+      )
+        throw new Error("Rename sits off the passkey name's line");
+      button.scrollIntoView({ block: "center" });
+    },
+    rename,
+  );
+  await clickSelector(page, rename);
+  await waitForPage("passkey name field focused", () =>
+    evaluatePage(
+      page,
+      () =>
+        document.activeElement?.matches(
+          'input[data-account-passkey-name][aria-label="Name for MacBook passkey"]',
+        ) ?? false,
+    ),
+  );
+  await evaluatePage(page, () => {
+    const input = document.querySelector<HTMLInputElement>(
+      "input[data-account-passkey-name]",
+    );
+    if (input?.value !== "MacBook passkey")
+      throw new Error("The name field must start from the current name");
+    const form = input.form;
+    const labels = [...(form?.querySelectorAll("button") ?? [])].map(
+      (button) => button.textContent,
+    );
+    if (labels.join("/") !== "Save/Cancel")
+      throw new Error(`Rename offers ${labels.join("/")}, not Save/Cancel`);
+    const row = input.closest<HTMLElement>("[data-account-passkey]");
+    if (row && row.scrollWidth > row.clientWidth + 1)
+      throw new Error("The passkey name field overflows its row");
+  });
+  await settleVisualCapture(page);
+  await recordVisualCapture(
+    `studio-account-passkey-rename-${viewport.width}x${viewport.height}-${climate}.png`,
+    await screenshot(page),
+  );
+  await auditStudioAccessibility(
+    page,
+    `studio-account-passkey-rename-${viewport.width}x${viewport.height}-${climate}`,
+  );
+  await pressKey(page, ESCAPE_KEY);
+  await waitForPage("rename cancelled and focus back on Rename", () =>
+    evaluatePageWith(
+      page,
+      (selector) =>
+        !document.querySelector("input[data-account-passkey-name]") &&
+        document.activeElement === document.querySelector(selector) &&
+        document.querySelector(
+          "#account-sign-in [data-account-passkey] [data-account-row-name]",
+        )?.textContent === "MacBook passkey",
+      rename,
+    ),
   );
 }
 

@@ -112,10 +112,15 @@ export function isLinkedIdentity(identity: {
   return identity.revokedAt === undefined && identity.type !== "passkey";
 }
 
-/** The same names Account gives a person's own passkeys. */
+/**
+ * The same names Account gives a person's own passkeys: the one they chose,
+ * or its kind until they name it.
+ */
 export function passkeyKindLabel(passkey: {
+  name?: string | undefined;
   credentialBackedUp: boolean;
 }): string {
+  if (passkey.name) return passkey.name;
   return passkey.credentialBackedUp ? "Synced passkey" : "Device passkey";
 }
 

@@ -38,6 +38,9 @@ type Name =
   | "phoneWide"
   | "quietDanger"
   | "roleLink"
+  | "rename"
+  | "renameForm"
+  | "renameInput"
   | "feedback"
   | "feedbackError"
   | "loading"
@@ -309,6 +312,22 @@ export const accountStyles: Record<Name, stylex.StyleXStyles> = stylex.create({
     display: { default: "inline-flex", [PHONE]: "flex" },
     width: "fit-content",
   },
+  // Quiet beside a passkey's name; a finger tall on a phone.
+  rename: {
+    marginInlineStart: 10,
+    verticalAlign: "middle",
+    fontFamily: "var(--console-ui)",
+    fontSize: 13,
+    fontWeight: 600,
+    minHeight: { default: 24, [PHONE]: 44 },
+  },
+  renameForm: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 8,
+  },
+  renameInput: { flex: "1 1 160px", minWidth: 0, maxWidth: 280 },
   // Apart from Save, quiet until it is meant.
   quietDanger: {
     marginInlineStart: "auto",

@@ -43,6 +43,7 @@ export interface StoredPasskey {
   userId: string;
   publicKey: string;
   counter: number;
+  name?: string;
   transports?: AuthenticatorTransportFuture[];
   credentialDeviceType?: string;
   credentialBackedUp: boolean;
@@ -211,6 +212,27 @@ export class AuthCredentialStore {
     }
   }
 
+  /** Names a person's own active passkey; another's reads as not found. */
+  async renameOwnedPasskey(
+    id: string,
+    userId: string,
+    name: string,
+  ): Promise<StoredPasskey> {
+    const [renamed] = await this.db
+      .update(passkeyCredentials)
+      .set({ name, updatedAt: Date.now() })
+      .where(
+        and(
+          eq(passkeyCredentials.id, id),
+          eq(passkeyCredentials.userId, userId),
+          isNull(passkeyCredentials.revokedAt),
+        ),
+      )
+      .returning();
+    if (!renamed) throw new Error("Passkey not found");
+    return passkeyFromRow(renamed);
+  }
+
   async revokePasskey(id: string): Promise<void> {
     await this.db
       .update(passkeyCredentials)
@@ -310,6 +332,7 @@ function passkeyFromRow(
     userId: row.userId,
     publicKey: row.publicKey,
     counter: row.counter,
+    ...(row.name ? { name: row.name } : {}),
     ...(row.transportsJson
       ? { transports: parseTransports(row.transportsJson) }
       : {}),
