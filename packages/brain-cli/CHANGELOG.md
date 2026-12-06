@@ -1,5 +1,15 @@
 # @rizom/brain
 
+## 0.2.0-alpha.880
+
+### Patch Changes
+
+- [#1248](https://github.com/rizom-ai/brains/pull/1248) [`daa7e2e`](https://github.com/rizom-ai/brains/commit/daa7e2e825fa7550a2e795c9e8d7def62e62102e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In Studio's form editor, Questions shows each step and question as the visitor answers it. Every answer shows what it counts for by name, such as "Brand type: The Cartographer +2"; the type is picked from the form's own types and the points change with − and +. Answers, questions and steps can be added, moved and removed in place, and new ones take the next free id. How each part decides between close types is now set in words: the question that settles a tie, the type when no answer counts, and the shares as percentages.
+
+- [#1249](https://github.com/rizom-ai/brains/pull/1249) [`39e18a1`](https://github.com/rizom-ai/brains/commit/39e18a11d87bb343645f7112684561335d64e5af) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain's Matrix bot reads and answers encrypted rooms. The brain sets up the bot's encryption once and keeps its recovery key. On each start the bot chats on a fresh device, which the brain signs with the bot's cross-signing key, so Matrix apps trust it. Devices from earlier starts are removed. Matrix apps reject a device whose keys change, and the bot's crypto lives in memory, so the bot never reuses an old device. The chat starts once the bot's encryption is ready, trying again in the background meanwhile. The brain's homeserver now allows 20 successful password sign-ins per account, then one every 20 seconds, because the brain signs its bot in several times as it starts; the limits on wrong passwords and per address are unchanged.
+
+- [#1249](https://github.com/rizom-ai/brains/pull/1249) [`422b45f`](https://github.com/rizom-ai/brains/commit/422b45fa153bc2c033e7291daad60da06fb11838) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A Matrix account a person links from another server joins the rooms they already share with the brain's bot. When the link completes, the bot invites the new account into each of those rooms. It skips the person's direct room with the brain, which the new account opens for itself, and rooms the account is already in. A failed invite is logged, and the link stands.
+
 ## 0.2.0-alpha.879
 
 ### Patch Changes
