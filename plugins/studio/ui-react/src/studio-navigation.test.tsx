@@ -682,6 +682,21 @@ describe("area and leaf navigation", () => {
     expect(selected).toEqual(["content-pipeline:publishing"]);
   });
 
+  it("keeps the current-page mark on the section you are in while browsing another", async () => {
+    await render();
+    const here = (): string | undefined =>
+      document.querySelector('.studio-area-link[aria-current="page"]')
+        ?.textContent ?? undefined;
+    expect(here()).toContain("Library");
+    await click(".studio-area-link", "Publish");
+    // Publish is open to look at; you are still in Library.
+    expect(currentArea()).toContain("Publish");
+    expect(here()).toContain("Library");
+    expect(
+      document.querySelector(".studio-area-link.active")?.textContent,
+    ).toContain("Library");
+  });
+
   it("opens Chat directly, without a list under it or losing collapse", async () => {
     await render();
     await click(".studio-navigation-collapse", "⇤");

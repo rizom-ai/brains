@@ -310,7 +310,10 @@ export function DesktopNavigation(props: {
         {sections
           .filter((section) => section.available)
           .map((section) => {
+            // Open to look at, versus where you are: browsing another
+            // section moves its list, never the current-page mark.
             const current = section.id === activeArea;
+            const here = section.id === props.tree.currentArea;
             const listed = current && leafOpen && !collapsed;
             return (
               <section
@@ -320,15 +323,16 @@ export function DesktopNavigation(props: {
               >
                 <button
                   className={navClass(
-                    current ? "studio-area-link active" : "studio-area-link",
+                    here ? "studio-area-link active" : "studio-area-link",
                     nav.areaLink,
-                    current && nav.areaActive,
+                    here && nav.areaActive,
                     collapsed && nav.collapsedLink,
                   )}
                   type="button"
                   aria-label={section.label}
                   title={collapsed ? section.label : undefined}
                   aria-pressed={current}
+                  aria-current={here ? "page" : undefined}
                   aria-description={
                     (section.badge ?? 0) > 0
                       ? `${section.badge} need attention`
