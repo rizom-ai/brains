@@ -1,5 +1,6 @@
 /** @jsxImportSource react */
 import { displayLinkLabel, resolveUrl } from "@brains/utils/string-utils";
+import { endpointsWithoutInteraction } from "./doors";
 import type { JSX } from "react";
 import {
   OperatorSection,
@@ -74,12 +75,14 @@ function publicSurfaces(input: DashboardRenderInput): PublicSurface[] {
             ? ("soon" as const)
             : ("offline" as const),
     })),
-    ...input.appInfo.endpoints.map((endpoint): PublicSurface => ({
-      key: surfaceKey(resolveUrl(endpoint.url, input.baseUrl), input.baseUrl),
-      label: displayLinkLabel(endpoint.label),
-      priority: endpoint.priority,
-      state: "online",
-    })),
+    ...endpointsWithoutInteraction(input.appInfo).map(
+      (endpoint): PublicSurface => ({
+        key: surfaceKey(resolveUrl(endpoint.url, input.baseUrl), input.baseUrl),
+        label: displayLinkLabel(endpoint.label),
+        priority: endpoint.priority,
+        state: "online",
+      }),
+    ),
   ];
   candidates.sort(
     (left, right) =>

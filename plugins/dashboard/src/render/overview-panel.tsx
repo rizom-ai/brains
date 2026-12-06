@@ -1,5 +1,6 @@
 /** @jsxImportSource react */
 import type { InteractionInfo } from "@brains/sdk/internal/service-runtime";
+import { endpointsWithoutInteraction } from "./doors";
 import {
   displayLinkLabel,
   formatLabel,
@@ -140,7 +141,7 @@ function ContactCard({ input }: { input: DashboardRenderInput }): JSX.Element {
       resolveUrl(interaction.href, input.baseUrl),
     ),
   );
-  const shownEndpoints = input.appInfo.endpoints
+  const shownEndpoints = endpointsWithoutInteraction(input.appInfo)
     .filter((endpoint) => endpoint.pluginId !== "dashboard")
     .filter((endpoint) => {
       const href = resolveUrl(endpoint.url, input.baseUrl);

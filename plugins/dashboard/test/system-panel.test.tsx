@@ -222,3 +222,41 @@ test("availability remains capped at five while totals and health include an uns
     await window.happyDOM.abort();
   }
 });
+
+test("a plugin's interaction and its raw endpoint are one surface", async () => {
+  const data = input();
+  data.appInfo.interactions = [
+    {
+      id: "a2a",
+      label: "A2A",
+      href: "/.well-known/agent-card.json",
+      kind: "agent",
+      pluginId: "a2a",
+      priority: 25,
+      visibility: "public",
+      status: "available",
+    },
+  ];
+  data.appInfo.endpoints = [
+    {
+      label: "A2A",
+      url: "/a2a",
+      priority: 25,
+      visibility: "public",
+      pluginId: "a2a",
+    },
+  ];
+  const window = new Window();
+  try {
+    window.document.body.innerHTML = render(data);
+    const doc = window.document;
+    expect(
+      [...doc.querySelectorAll(".system-surfaces-card li")].map(
+        (item) => item.textContent,
+      ),
+    ).toEqual(["DashboardOnline", "A2AOnline"]);
+    expect(doc.body.textContent).toContain("2/2 online");
+  } finally {
+    await window.happyDOM.abort();
+  }
+});
