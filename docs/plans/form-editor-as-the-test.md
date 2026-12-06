@@ -2,7 +2,9 @@
 
 ## Status
 
-Proposed 2026-12-06, for review before anything is built.
+Approved 2026-12-06; being built phase by phase.
+
+Mockup: [form-editor-as-the-test-mockups.html](./form-editor-as-the-test-mockups.html) (the brand test; its loop and lines are invented examples).
 
 ## Goal
 
