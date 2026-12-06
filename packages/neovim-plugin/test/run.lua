@@ -1337,6 +1337,131 @@ test("offers the same completion to nvim-cmp", function()
   brain.setup({})
 end)
 
+test("reads links as the brain does: a heading, .md, the last slash", function()
+  local f = made_folder("parsing")
+  write(f .. "/post/notes.md", "---\ntitle: Notes\n---\n")
+  write(f .. "/site-content/landing/hero.md", "# Hero\n")
+  write(f .. "/book/b1/s1.md", "# Section one\n")
+  write(f .. "/topic/ideas.yaml", "title: Ideas\n")
+  write(f .. "/post/hello.md", "# Hello\n")
+  write(f .. "/post/hello.fr.md", "# Bonjour\n")
+  restart(f)
+  assert(links.target(f, "post/notes#Steps|steps") == f .. "/post/notes.md", "heading")
+  assert(links.target(f, "post/notes.md") == f .. "/post/notes.md", ".md")
+  assert(links.target(f, "site-content/landing:hero|Hero") == f .. "/site-content/landing/hero.md", "nested id")
+  -- A contained type lives in its container's folder: found by its id.
+  assert(links.target(f, "book-section/b1:s1|One") == f .. "/book/b1/s1.md", "contained")
+  assert(links.target(f, "topic/ideas") == f .. "/topic/ideas.yaml", "yaml")
+  local keys = vim.tbl_map(function(entry)
+    return entry.type .. "/" .. entry.id
+  end, links.entries(f))
+  assert(vim.tbl_contains(keys, "site-content/landing:hero"), vim.inspect(keys))
+  assert(vim.tbl_contains(keys, "topic/ideas"), vim.inspect(keys))
+  -- A language version is not an entry of its own.
+  assert(not vim.tbl_contains(keys, "post/hello.fr"), vim.inspect(keys))
+  vim.cmd("edit " .. f .. "/site-content/landing/hero.md")
+  local here = links.entry_here()
+  assert(here and here.type == "site-content" and here.id == "landing:hero", vim.inspect(here))
+end)
+
+test("writes a title into a link as the brain does, and reads quoted titles", function()
+  local f = made_folder("titles")
+  write(f .. "/post/odd.md", "---\ntitle: 'It''s a | b ]] c'\n---\n")
+  write(f .. "/post/quoted.md", '---\ntitle: "Say \\"hi\\""\n---\n')
+  restart(f)
+  local by = {}
+  for _, item in ipairs(links.candidates(f, "")) do
+    by[item.menu] = item
+  end
+  assert(by["post/odd"].word == "post/odd|It's a b c]]", by["post/odd"].word)
+  assert(by["post/quoted"].abbr == 'Say "hi"', by["post/quoted"].abbr)
+end)
+
+test("counts as a backlink only what resolves to the entry, outside code", function()
+  local f = made_folder("backs")
+  write(f .. "/post/notes.md", "# Post notes\n")
+  write(f .. "/topic/notes.md", "# Topic notes\n")
+  write(f .. "/topic/solo.md", "# Solo\n")
+  write(
+    f .. "/a.md",
+    table.concat({
+      "[[notes]] is ambiguous.",
+      "`[[topic/solo]]` is code.",
+      "```",
+      "[[topic/solo]] in a fence",
+      "```",
+      "![[topic/solo]] is an embed.",
+      "[[solo]] and [[topic/solo#Part|part]] count.",
+    }, "\n") .. "\n"
+  )
+  restart(f)
+  local found = links.backlinks(f, f .. "/topic/solo.md")
+  assert(#found == 1 and found[1].lnum == 7, vim.inspect(found))
+  -- An id several types share names neither.
+  assert(#links.backlinks(f, f .. "/post/notes.md") == 0, "ambiguous counted")
+  assert(links.target(f, "notes") == nil, "ambiguous resolved")
+end)
+
+test("does not close a link twice when ]] already follows", function()
+  local f = made_folder("pairs")
+  write(f .. "/tea.md", "# Tea\n")
+  restart(f)
+  vim.cmd("edit " .. f .. "/x.md")
+  vim.api.nvim_buf_set_lines(0, 0, -1, false, { "See [[te]]" })
+  vim.api.nvim_win_set_cursor(0, { 1, #"See [[te" })
+  local items = links.omnifunc(0, "te")
+  assert(items[1].word == "note/tea|Tea", vim.inspect(items[1]))
+  local got
+  require("rizom-brain.cmp").new():complete({ context = { cursor_before_line = "See [[te", cursor_after_line = "]]" } }, function(result)
+    got = result
+  end)
+  assert(got.items[1].insertText == "note/tea|Tea" and got.isIncomplete == false, vim.inspect(got))
+  vim.cmd("set nomodified")
+end)
+
+test("keeps a buffer's own gf and omnifunc, and says why gf finds nothing", function()
+  local f = made_folder("own")
+  write(f .. "/tea.md", "# Tea\n\nno link here\n")
+  restart(f)
+  local own = 0
+  vim.api.nvim_create_autocmd("BufReadPost", {
+    pattern = "*.md",
+    once = true,
+    callback = function(args)
+      vim.bo[args.buf].omnifunc = "v:lua.my_omnifunc"
+      vim.keymap.set("n", "gf", function()
+        own = own + 1
+      end, { buffer = args.buf })
+    end,
+  })
+  vim.cmd("edit " .. f .. "/tea.md")
+  vim.cmd("doautocmd BufEnter")
+  assert(vim.bo.omnifunc == "v:lua.my_omnifunc", vim.bo.omnifunc)
+  vim.api.nvim_win_set_cursor(0, { 3, 0 })
+  vim.api.nvim_feedkeys("gf", "x", false)
+  assert(own == 1, "the buffer's own gf did not run")
+  vim.cmd("enew")
+  write(f .. "/bare.md", "nothing\n")
+  vim.cmd("edit " .. f .. "/bare.md")
+  notices = {}
+  vim.api.nvim_feedkeys("gf", "x", false)
+  wait_for("told", function()
+    return told("E447") or told("No file")
+  end)
+end)
+
+test("sees a note made since it last looked", function()
+  local f = made_folder("fresh")
+  write(f .. "/tea.md", "# Tea\n")
+  restart(f)
+  assert(#links.entries(f) == 1)
+  vim.cmd("edit " .. f .. "/coffee.md")
+  vim.api.nvim_buf_set_lines(0, 0, -1, false, { "# Coffee" })
+  vim.cmd("write")
+  assert(#links.entries(f) == 2, vim.inspect(links.entries(f)))
+  brain.setup({})
+end)
+
 test("picks what links to the note here in Telescope", function()
   restart(linking)
   local pickers = stand_in_telescope()

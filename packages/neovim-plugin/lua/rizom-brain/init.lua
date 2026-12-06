@@ -352,6 +352,11 @@ local handlers = {
     end)
   end,
   report = function(vault, event)
+    -- Files came, went or moved: links read the folder again.
+    local links = package.loaded["rizom-brain.links"]
+    if links then
+      links.invalidate(vault.folder)
+    end
     for _, move in ipairs(event.moved or {}) do
       follow_move(vault, move)
     end
@@ -1164,6 +1169,11 @@ function M.setup(options)
       local vault, path = vault_of(args.file)
       if not vault then
         return
+      end
+      -- A note made or retitled here: links read the folder again.
+      local links = package.loaded["rizom-brain.links"]
+      if links then
+        links.invalidate(vault.folder)
       end
       -- Not unsaved any more first, so the save is not taken for typing.
       tell_unsaved(vault)

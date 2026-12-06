@@ -203,7 +203,7 @@ local function backlinks(opts)
     vim.notify("Open an entry in one of the folders first.", vim.log.levels.WARN, { title = "Brain" })
     return
   end
-  local found = links.backlinks(here.folder, here.type, here.id)
+  local found = links.backlinks(here.folder, here.file)
   if #found == 0 then
     vim.notify("Nothing in this folder links to " .. here.type .. "/" .. here.id .. ".", vim.log.levels.INFO, { title = "Brain" })
     return

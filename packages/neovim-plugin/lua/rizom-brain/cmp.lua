@@ -33,7 +33,8 @@ function source:complete(params, callback)
     callback({ items = {}, isIncomplete = false })
     return
   end
-  local typed = before:sub(start)
+  -- A ]] already after the cursor, as autopairs leaves it, is not doubled.
+  local closed = (params.context.cursor_after_line or ""):sub(1, 2) == "]]"
   local items = vim.tbl_map(function(item)
     return {
       label = item.abbr,
@@ -41,8 +42,9 @@ function source:complete(params, callback)
       filterText = item.abbr .. " " .. item.menu,
       detail = item.menu,
     }
-  end, links.candidates(place.folder, typed))
-  callback({ items = items, isIncomplete = true })
+  end, links.candidates(place.folder, "", closed))
+  -- The whole list: cmp filters it as more is typed.
+  callback({ items = items, isIncomplete = false })
 end
 
 return source

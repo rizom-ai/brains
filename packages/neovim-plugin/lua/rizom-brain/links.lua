@@ -1,7 +1,10 @@
--- Links between a brain's entries, as the brain writes them: [[type/id|words]],
--- or [[id]] for a link the brain could not place, such as one to another
--- brain. In the folder a note is id.md at the top, any other entry
--- type/id.md. Everything here reads the folder; nothing asks the brain.
+-- Links between a brain's entries, read as the brain reads them
+-- (shared/utils/src/wiki-link.ts): [[type/id#heading|words]], or [[id]] for
+-- one the brain could not place, such as a link to another brain. In the
+-- folder an entry is placed as the brain places it
+-- (shared/entity-placement): a note at the top, any other entry in its
+-- type's folder, a nested path an id of segments joined by colons, a
+-- contained type in its container's folder. Nothing here asks the brain.
 
 local brain = require("rizom-brain")
 
@@ -9,18 +12,44 @@ local M = {}
 
 -- Folders in a brain's folder that hold no entries.
 local NOT_ENTRIES = { Conflicts = true, _obsidian = true }
+-- The files that are entries' text.
+local EXTENSIONS = { ".md", ".yaml" }
+-- How long the entries of a folder are taken as read, at most.
+local FRESH_FOR_NS = 10 * 1e9
 
 local function notify(text, level)
   vim.notify(text, level or vim.log.levels.INFO, { title = "Brain" })
 end
 
---- The first lines of a file, enough for its title.
-local function head(file)
-  local lines = {}
+local function extension_of(name)
+  for _, extension in ipairs(EXTENSIONS) do
+    if name:sub(-#extension) == extension then
+      return extension
+    end
+  end
+  return nil
+end
+
+--- A YAML scalar as written: quotes taken off, their escapes read.
+local function unquote(value)
+  local single = value:match("^'(.*)'$")
+  if single then
+    return (single:gsub("''", "'"))
+  end
+  local double = value:match('^"(.*)"$')
+  if double then
+    return (double:gsub('\\(.)', "%1"))
+  end
+  return value
+end
+
+--- An entry's title: its frontmatter (or YAML) title, its first heading, or its id.
+local function title_of(file, id)
   local handle = io.open(file)
   if not handle then
-    return lines
+    return id
   end
+  local lines = {}
   for line in handle:lines() do
     table.insert(lines, line)
     if #lines >= 40 then
@@ -28,20 +57,15 @@ local function head(file)
     end
   end
   handle:close()
-  return lines
-end
-
---- An entry's title: its frontmatter title, its first heading, or its id.
-local function title_of(file, id)
-  local lines = head(file)
-  if lines[1] == "---" then
-    for index = 2, #lines do
-      if lines[index] == "---" then
+  local yaml = file:sub(-5) == ".yaml"
+  if yaml or lines[1] == "---" then
+    for index = yaml and 1 or 2, #lines do
+      if not yaml and lines[index] == "---" then
         break
       end
       local title = lines[index]:match("^title:%s*(.-)%s*$")
       if title and title ~= "" then
-        return (title:gsub('^"(.*)"$', "%1"):gsub("^'(.*)'$", "%1"))
+        return unquote(title)
       end
     end
   end
@@ -54,126 +78,205 @@ local function title_of(file, id)
   return id
 end
 
-local function markdown_in(directory)
+--- The entry files below a folder, as paths relative to it.
+local function entry_files(folder, relative, found)
+  local directory = relative == "" and folder or (folder .. "/" .. relative)
   local names = {}
   for name, kind in vim.fs.dir(directory) do
-    if kind == "file" and name:sub(-3) == ".md" and name:sub(1, 1) ~= "." then
-      table.insert(names, name)
+    table.insert(names, { name = name, kind = kind })
+  end
+  table.sort(names, function(a, b)
+    return a.name < b.name
+  end)
+  local present = {}
+  for _, item in ipairs(names) do
+    present[item.name] = true
+  end
+  for _, item in ipairs(names) do
+    local name = item.name
+    local path = relative == "" and name or (relative .. "/" .. name)
+    if name:sub(1, 1) ~= "." then
+      if item.kind == "directory" and not (relative == "" and NOT_ENTRIES[name]) then
+        entry_files(folder, path, found)
+      elseif item.kind == "file" then
+        local extension = extension_of(name)
+        local base = extension and name:sub(1, -#extension - 1)
+        -- x.fr.md beside x.md is a language version of x, not an entry.
+        local version = base and base:match("^(.+)%.[a-z][a-z][a-z]?%-?[%w%-]*$")
+        if extension and not (version and present[version .. extension]) then
+          table.insert(found, { path = path, base = base })
+        end
+      end
     end
   end
-  table.sort(names)
-  return names
+  return found
+end
+
+-- The entries read per folder, and when.
+local cache = {}
+
+--- Read the folder again next time: something in it changed.
+function M.invalidate(folder)
+  if folder then
+    cache[folder] = nil
+  else
+    cache = {}
+  end
 end
 
 --- The entries of a brain's folder: { type, id, title, file }, notes first.
+--- The type of an entry in a container's folder is the container's; a
+--- link names the contained type, which only the brain knows, and is found
+--- by its id.
 function M.entries(folder)
+  local kept = cache[folder]
+  if kept and vim.uv.hrtime() - kept.at < FRESH_FOR_NS then
+    return kept.entries
+  end
   local entries = {}
-  for _, name in ipairs(markdown_in(folder)) do
-    local id = name:sub(1, -4)
-    table.insert(entries, { type = "note", id = id, title = title_of(folder .. "/" .. name, id), file = folder .. "/" .. name })
+  for _, file in ipairs(entry_files(folder, "", {})) do
+    local segments = vim.split(file.path, "/", { plain = true })
+    segments[#segments] = file.base
+    local entity_type = #segments == 1 and "note" or table.remove(segments, 1)
+    local id = table.concat(segments, ":")
+    local full = folder .. "/" .. file.path
+    table.insert(entries, { type = entity_type, id = id, title = title_of(full, id), file = full })
   end
-  local types = {}
-  for name, kind in vim.fs.dir(folder) do
-    if kind == "directory" and name:sub(1, 1) ~= "." and not NOT_ENTRIES[name] then
-      table.insert(types, name)
+  table.sort(entries, function(a, b)
+    if (a.type == "note") ~= (b.type == "note") then
+      return a.type == "note"
     end
-  end
-  table.sort(types)
-  for _, entity_type in ipairs(types) do
-    local directory = folder .. "/" .. entity_type
-    for _, name in ipairs(markdown_in(directory)) do
-      local id = name:sub(1, -4)
-      local file = directory .. "/" .. name
-      table.insert(entries, { type = entity_type, id = id, title = title_of(file, id), file = file })
-    end
-  end
+    return a.file < b.file
+  end)
+  cache[folder] = { at = vim.uv.hrtime(), entries = entries }
   return entries
 end
 
---- What a link names: { type?, id } from the text between [[ and ]].
-local function parse(inner)
-  local target = vim.trim(inner:match("^([^|]*)") or "")
-  local entity_type, id = target:match("^([^/]+)/(.+)$")
-  if entity_type then
-    return { type = entity_type, id = id }
+--- What a link names, as the brain parses it: { type?, id, heading? }.
+function M.parse(target)
+  local path, heading = target:match("^([^#]*)#?(.*)$")
+  path = vim.trim(path):gsub("%.[mM][dD]$", "")
+  local slash = path:match("^.*()/")
+  local parsed = slash and slash > 1 and { type = path:sub(1, slash - 1), id = path:sub(slash + 1) } or { id = path }
+  if vim.trim(heading) ~= "" then
+    parsed.heading = vim.trim(heading)
   end
-  return { id = target }
+  return parsed
 end
 
---- The file a link leads to in the folder, or nil when the folder has none.
-function M.target(folder, inner)
-  local link = parse(inner)
+--- The file a link's target leads to in the folder, or nil and why not.
+function M.target(folder, target)
+  local link = M.parse((target:match("^([^|]*)") or target))
   if link.id == "" then
-    return nil
+    return nil, "names nothing"
   end
+  local same_id = vim.tbl_filter(function(entry)
+    return entry.id == link.id
+  end, M.entries(folder))
   if link.type then
-    local file = link.type == "note" and (folder .. "/" .. link.id .. ".md")
-      or (folder .. "/" .. link.type .. "/" .. link.id .. ".md")
-    return vim.uv.fs_stat(file) and file or nil
+    for _, entry in ipairs(same_id) do
+      if entry.type == link.type then
+        return entry.file
+      end
+    end
+    -- A contained type, in its container's folder: the one entry with that id.
+    if #same_id == 1 and same_id[1].type ~= "note" then
+      return same_id[1].file
+    end
+    return nil, "is not in this folder"
   end
-  -- A short link: a note of that id first, then an entry of any type.
-  for _, entry in ipairs(M.entries(folder)) do
-    if entry.id == link.id then
-      return entry.file
+  if #same_id == 1 then
+    return same_id[1].file
+  end
+  if #same_id > 1 then
+    return nil, "names entries of several types"
+  end
+  return nil, "is not in this folder"
+end
+
+--- The links on a line, as the brain finds them: [[target]] or
+--- [[target|words]], not an ![[embed]], and nothing in inline code.
+--- Each is { from, to, target, words } with 1-based columns.
+function M.links_on(line)
+  -- Inline code blanked out, keeping every column where it is.
+  local plain = line:gsub("(`+)(.-)%1", function(ticks, inner)
+    return string.rep(" ", #ticks * 2 + #inner)
+  end)
+  local found = {}
+  local from = 1
+  while true do
+    local open = plain:find("[[", from, true)
+    if not open then
+      break
+    end
+    local target, words, close
+    local t_from, t_to = plain:find("^[^%]|%[\n]+", open + 2)
+    if t_from then
+      target = plain:sub(t_from, t_to)
+      if plain:sub(t_to + 1, t_to + 2) == "]]" then
+        close = t_to + 2
+      elseif plain:sub(t_to + 1, t_to + 1) == "|" then
+        local w_from, w_to = plain:find("^[^%]%[\n]+", t_to + 2)
+        if w_from and plain:sub(w_to + 1, w_to + 2) == "]]" then
+          words = plain:sub(w_from, w_to)
+          close = w_to + 2
+        end
+      end
+    end
+    if close and plain:sub(open - 1, open - 1) ~= "!" then
+      table.insert(found, { from = open, to = close, target = vim.trim(target), words = words and vim.trim(words) })
+      from = close + 1
+    else
+      from = open + 2
+    end
+  end
+  return found
+end
+
+--- The link under the cursor, or nil.
+local function link_at_cursor()
+  local column = vim.api.nvim_win_get_cursor(0)[2] + 1
+  for _, link in ipairs(M.links_on(vim.api.nvim_get_current_line())) do
+    if column >= link.from and column <= link.to then
+      return link
     end
   end
   return nil
 end
 
---- The link under the cursor: the text between its [[ and ]], or nil.
-local function link_at_cursor()
-  local line = vim.api.nvim_get_current_line()
-  local column = vim.api.nvim_win_get_cursor(0)[2] + 1
-  local from = 1
-  while true do
-    local open, close = line:find("%[%[[^%]]-%]%]", from)
-    if not open then
-      return nil
-    end
-    if column >= open and column <= close then
-      return line:sub(open + 2, close - 2)
-    end
-    from = close + 1
-  end
-end
-
---- Follow the link under the cursor to its entry's file; elsewhere, gf as
---- Neovim has it.
-function M.follow()
-  local inner = link_at_cursor()
-  local place = brain.place(0)
-  if not inner or not place then
-    vim.cmd("normal! gf")
-    return
-  end
-  local file = M.target(place.folder, inner)
-  if not file then
-    local link = parse(inner)
-    notify(
-      (link.type and (link.type .. "/") or "") .. link.id .. " is not in this folder: it may be in another brain, or not saved here yet.",
-      vim.log.levels.WARN
-    )
-    return
-  end
-  vim.cmd("edit " .. vim.fn.fnameescape(file))
-end
-
---- The places in the folder that link to an entry: quickfix items.
-function M.backlinks(folder, entity_type, id)
-  local wanted = { entity_type .. "/" .. id, id }
+--- The places in the folder whose links lead to a file: quickfix items.
+--- A link counts when it resolves to that file, as gf would follow it.
+function M.backlinks(folder, file)
   local found = {}
+  local resolved = {}
+  local function leads_here(target)
+    local key = target:match("^([^#|]*)") or target
+    if resolved[key] == nil then
+      resolved[key] = M.target(folder, key) or false
+    end
+    return resolved[key] == file
+  end
   for _, entry in ipairs(M.entries(folder)) do
-    if not (entry.type == entity_type and entry.id == id) then
+    if entry.file ~= file and entry.file:sub(-3) == ".md" then
       local handle = io.open(entry.file)
       if handle then
         local number = 0
+        local fence
         for line in handle:lines() do
           number = number + 1
-          for inner in line:gmatch("%[%[([^%]]-)%]%]") do
-            local target = vim.trim(inner:match("^([^|]*)") or "")
-            if vim.tbl_contains(wanted, target) then
-              table.insert(found, { filename = entry.file, lnum = number, text = vim.trim(line) })
-              break
+          local marker = line:match("^(```+)") or line:match("^(~~~+)")
+          if fence then
+            if marker and marker:sub(1, 1) == fence:sub(1, 1) and #marker >= #fence then
+              fence = nil
+            end
+          elseif marker then
+            fence = marker
+          else
+            for _, link in ipairs(M.links_on(line)) do
+              if leads_here(link.target) then
+                table.insert(found, { filename = entry.file, lnum = number, col = link.from, text = vim.trim(line) })
+                break
+              end
             end
           end
         end
@@ -184,32 +287,29 @@ function M.backlinks(folder, entity_type, id)
   return found
 end
 
---- The entry the current buffer is: { folder, type, id }, or nil.
-local function entry_here()
+--- The entry the current buffer is: { folder, type, id, file }, or nil.
+function M.entry_here()
   local place = brain.place(0)
-  if not place or place.path:sub(-3) ~= ".md" then
+  if not place then
     return nil
   end
-  local entity_type, id = place.path:match("^([^/]+)/([^/]+)%.md$")
-  if not entity_type then
-    entity_type, id = "note", place.path:match("^([^/]+)%.md$")
+  local file = place.folder .. "/" .. place.path
+  for _, entry in ipairs(M.entries(place.folder)) do
+    if entry.file == file then
+      return { folder = place.folder, type = entry.type, id = entry.id, file = file }
+    end
   end
-  if not id then
-    return nil
-  end
-  return { folder = place.folder, type = entity_type, id = id }
+  return nil
 end
-
-M.entry_here = entry_here
 
 --- List what links to the entry here in the quickfix list.
 function M.backlinks_here()
-  local here = entry_here()
+  local here = M.entry_here()
   if not here then
     notify("Open an entry in one of the folders first.", vim.log.levels.WARN)
     return
   end
-  local found = M.backlinks(here.folder, here.type, here.id)
+  local found = M.backlinks(here.folder, here.file)
   vim.fn.setqflist({}, " ", { title = "Links to " .. here.type .. "/" .. here.id, items = found })
   if #found == 0 then
     notify("Nothing in this folder links to " .. here.type .. "/" .. here.id .. ".")
@@ -219,9 +319,15 @@ function M.backlinks_here()
   vim.cmd("wincmd p")
 end
 
+--- A title as a link's words, as the brain writes them.
+local function words_of(title)
+  return vim.trim((title:gsub("|", " "):gsub("%]%]", " "):gsub("%[%[", " "):gsub("%s+", " ")))
+end
+
 --- The entries matching what was typed after [[, as completion items:
---- { word, abbr, menu, entry }. Matches at the start of an id or a title come first.
-function M.candidates(folder, typed)
+--- { word, abbr, menu }. The closing ]] is added unless one follows already.
+--- Matches at the start of an id or a title come first.
+function M.candidates(folder, typed, closed)
   local query = typed:lower()
   local first, rest = {}, {}
   for _, entry in ipairs(M.entries(folder)) do
@@ -229,7 +335,11 @@ function M.candidates(folder, typed)
     local title = entry.title:lower()
     local id = entry.id:lower()
     if query == "" or id:find(query, 1, true) or title:find(query, 1, true) or key:lower():find(query, 1, true) then
-      local item = { word = key .. "|" .. entry.title .. "]]", abbr = entry.title, menu = key, entry = entry }
+      local item = {
+        word = key .. "|" .. words_of(entry.title) .. (closed and "" or "]]"),
+        abbr = entry.title,
+        menu = key,
+      }
       if id:sub(1, #query) == query or title:sub(1, #query) == query then
         table.insert(first, item)
       else
@@ -260,7 +370,9 @@ end
 
 --- Completion of links for 'omnifunc': after [[, the folder's entries.
 function M.omnifunc(findstart, base)
-  local before = vim.api.nvim_get_current_line():sub(1, vim.api.nvim_win_get_cursor(0)[2])
+  local line = vim.api.nvim_get_current_line()
+  local column = vim.api.nvim_win_get_cursor(0)[2]
+  local before = line:sub(1, column)
   if findstart == 1 then
     local start = M.link_start(before)
     -- -3: no completion here, quietly.
@@ -270,15 +382,54 @@ function M.omnifunc(findstart, base)
   if not place then
     return {}
   end
-  return vim.tbl_map(function(item)
-    return { word = item.word, abbr = item.abbr, menu = item.menu }
-  end, M.candidates(place.folder, base))
+  return M.candidates(place.folder, base, line:sub(column + 1, column + 2) == "]]")
 end
 
---- Links in a buffer of a folder: completion, and gf on a link.
+--- Follow the link under the cursor to its entry's file. Off a link, gf is
+--- what it was in this buffer: its own mapping, or Neovim's.
+local function follow(own)
+  local link = link_at_cursor()
+  local place = brain.place(0)
+  if link and place then
+    local file, why = M.target(place.folder, link.target)
+    if file then
+      vim.cmd("edit " .. vim.fn.fnameescape(file))
+    else
+      notify(link.target .. " " .. why .. ": it may be in another brain, or not saved here yet.", vim.log.levels.WARN)
+    end
+    return
+  end
+  if own and own.callback then
+    own.callback()
+    return
+  end
+  if own and own.rhs and own.rhs ~= "" then
+    vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes(own.rhs, true, false, true), own.noremap == 1 and "n" or "m", false)
+    return
+  end
+  local ok, err = pcall(vim.cmd, "normal! gf")
+  if not ok then
+    notify(tostring(err):gsub("^.-(E%d+:)", "%1"), vim.log.levels.WARN)
+  end
+end
+
+--- Links in a buffer of a folder, once: completion where the buffer has no
+--- omnifunc of its own, and gf on a link, keeping the buffer's own gf.
 function M.attach(buffer)
-  vim.bo[buffer].omnifunc = "v:lua.require'rizom-brain.links'.omnifunc"
-  vim.keymap.set("n", "gf", M.follow, { buffer = buffer, desc = "Follow the brain link here" })
+  if vim.b[buffer].rizom_brain_links then
+    return
+  end
+  vim.b[buffer].rizom_brain_links = true
+  if vim.bo[buffer].omnifunc == "" then
+    vim.bo[buffer].omnifunc = "v:lua.require'rizom-brain.links'.omnifunc"
+  end
+  local own = vim.api.nvim_buf_call(buffer, function()
+    local mapping = vim.fn.maparg("gf", "n", false, true)
+    return (mapping.buffer == 1) and mapping or nil
+  end)
+  vim.keymap.set("n", "gf", function()
+    follow(own)
+  end, { buffer = buffer, desc = "Follow the brain link here" })
 end
 
 return M
