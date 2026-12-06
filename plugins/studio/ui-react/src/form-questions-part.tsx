@@ -31,7 +31,8 @@ import {
   type FormStep,
   type PointChoice,
 } from "./form-questions";
-import { PointsSheetBar } from "./form-sheet-bar";
+import { SheetBar } from "./form-sheet-bar";
+import { pointsSheetOf } from "./form-sheets";
 import { useTranslating } from "./translation-mode";
 
 /**
@@ -378,10 +379,16 @@ export function QuestionsPart(props: QuestionsPartProps): ReactElement {
       }
     >
       {!translating && choices.length > 0 && (
-        <PointsSheetBar
-          draft={props.draft}
+        <SheetBar
+          sheet={pointsSheetOf(props.draft)}
+          title={
+            typeof props.draft["title"] === "string" ? props.draft["title"] : ""
+          }
+          file="points"
+          noun="points"
+          note="A row per answer and a column per type, to fill in in any spreadsheet app and save as CSV."
           readOnly={readOnly}
-          setSteps={props.setSteps}
+          apply={props.applyChanges}
         />
       )}
       {steps.map((step, stepIndex) => (

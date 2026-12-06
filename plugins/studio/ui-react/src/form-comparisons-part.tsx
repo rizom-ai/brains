@@ -14,6 +14,8 @@ import {
   type PartProps,
 } from "./form-editor-kit";
 import { formEditorStyles as s } from "./form-editor.styles";
+import { SheetBar } from "./form-sheet-bar";
+import { valuesSheetOf } from "./form-sheets";
 import {
   COMPARISON_KINDS,
   isDistances,
@@ -510,6 +512,7 @@ function Table(props: {
   readOnly: boolean;
   scoring: Stored;
   setScoring: (scoring: Stored) => void;
+  apply: PartProps["applyChanges"];
   remove: () => void;
 }): ReactElement {
   const id = text(props.table["id"]);
@@ -627,6 +630,23 @@ function Table(props: {
           </table>
         </div>
       )}
+      {rows.length > 0 && (
+        <SheetBar
+          sheet={valuesSheetOf(props.draft, id)}
+          title={
+            typeof props.draft["title"] === "string" ? props.draft["title"] : ""
+          }
+          file={`values-${id}`}
+          noun="values"
+          note={
+            distances
+              ? "Every cell, both ways; a pair must hold the same value both ways, and a type 0 from itself."
+              : "A row and a column per type the table is read with."
+          }
+          readOnly={props.readOnly}
+          apply={props.apply}
+        />
+      )}
       {distances && (
         <label {...stylex.props(s.check)}>
           <input
@@ -715,6 +735,7 @@ export function ComparisonsPart(props: PartProps): ReactElement {
               readOnly={readOnly}
               scoring={scoring}
               setScoring={props.setScoring}
+              apply={props.applyChanges}
               remove={() =>
                 props.setScoring({
                   ...scoring,
