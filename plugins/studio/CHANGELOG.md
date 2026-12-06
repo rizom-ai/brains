@@ -1,5 +1,19 @@
 # @brains/studio
 
+## 0.2.0-alpha.871
+
+### Patch Changes
+
+- [#1233](https://github.com/rizom-ai/brains/pull/1233) [`0a55d84`](https://github.com/rizom-ai/brains/commit/0a55d84b2b51f8650f1f7d5974acf9ebdb617804) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A refused save says what to do in plain words. The footer reads "1 field needs a change; your edits are still here." instead of the server's "Validation failed" glued to "Your draft is unchanged". The title's issue says "Last save:", as the fields' issues do.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.871
+  - @brains/app-ui-react@0.2.0-alpha.871
+  - @brains/console-theme@0.2.0-alpha.871
+  - @brains/contracts@0.2.0-alpha.871
+  - @brains/document@0.2.0-alpha.871
+  - @brains/operator-view-react@0.2.0-alpha.871
+  - @brains/utils@0.2.0-alpha.871
+
 ## 0.2.0-alpha.870
 
 ### Patch Changes
