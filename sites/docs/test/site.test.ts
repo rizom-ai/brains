@@ -19,6 +19,11 @@ describe("@rizom/site-docs", () => {
     expect(site.entityDisplay["doc"]?.pluralName).toBe("docs");
   });
 
+  test("keeps the home's words in the brain, the docs index drawn from data", () => {
+    expect(route("docs-home")?.copy).toBe("brain");
+    expect(route("docs")?.copy).toBeUndefined();
+  });
+
   test("validates as a site", () => {
     expect(() => defineSite(site)).not.toThrow();
   });

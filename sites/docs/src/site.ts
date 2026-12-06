@@ -17,8 +17,9 @@ const docsQuery = { entityType: "doc", query: { limit: 100 } };
 
 // The home: the docs header, then the site's own opening (what a brain is)
 // and door introductions, then each docs section's guides and reference
-// under its door. The opening and the doors start from the copy in
-// `content` below; once edited in Studio, saved site content takes over.
+// under its door. The opening and the doors are written to the brain once
+// from the copy in `content` below; from then on the brain's text is the
+// only one the site shows (docs/plans/site-copy-in-the-brain.md).
 const homeSections = [
   { id: "header", template: "docs:doc-home-header", dataQuery: docsQuery },
   { id: "hero", template: "docs-home:hero" },
@@ -51,6 +52,8 @@ const docsRoutes: RouteDefinitionInput[] = [
       slot: "primary",
       priority: 10,
     },
+    // The words live in the brain, where they are edited.
+    copy: "brain",
     sections: homeSections,
   },
   {
