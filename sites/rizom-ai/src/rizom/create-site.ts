@@ -10,6 +10,7 @@ import type {
   EntityDisplayEntry,
   RouteDefinitionInput,
   SiteContent,
+  SiteLayoutCopy,
   SiteSectionGroup,
 } from "@rizom/site";
 import { rizomBaseSite } from "./runtime";
@@ -77,6 +78,8 @@ export interface CreateRizomSiteOptions {
   staticAssets?: Record<string, string>;
   /** Advanced runtime hooks for in-repo sites that need custom template/data-source wiring. */
   runtime?: RizomRuntimeHooks;
+  /** The layout's own words, kept in the brain (see ../chrome-words). */
+  layoutCopy?: SiteLayoutCopy;
 }
 
 function siteRuntime(
@@ -97,6 +100,7 @@ export function createRizomSite(options: CreateRizomSiteOptions): SitePackage {
     ...(options.entityDisplay ? { entityDisplay: options.entityDisplay } : {}),
     ...(options.content ? { content: options.content } : {}),
     ...(options.sections ? { sections: options.sections } : {}),
+    ...(options.layoutCopy ? { layoutCopy: options.layoutCopy } : {}),
     headScripts: [buildRizomHeadScript()],
     staticAssets: {
       ...options.staticAssets,

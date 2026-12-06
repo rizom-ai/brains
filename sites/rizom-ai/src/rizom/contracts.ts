@@ -6,6 +6,7 @@ import type {
   SiteContent,
   SiteLayoutInfo,
   SiteLayoutProps,
+  SiteLayoutCopy,
   SiteSectionGroup,
   UserPermissionLevel,
 } from "@rizom/site";
@@ -92,6 +93,8 @@ export interface SitePackage {
   headScripts?: string[] | undefined;
   entityDisplay: Record<string, EntityDisplayEntry>;
   staticAssets?: Record<string, string> | undefined;
+  /** The layout's own words, kept in the brain. */
+  layoutCopy?: SiteLayoutCopy | undefined;
 }
 
 // Keeps this module as the source-owned bridge for the current runtime shape;

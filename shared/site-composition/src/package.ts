@@ -158,6 +158,8 @@ export function extendSite(
   const content = mergeContent(baseSite.content, overrides.content);
   const sections = mergeSections(baseSite.sections, overrides.sections);
   const languages = overrides.languages ?? baseSite.languages;
+  // The layout's words, kept in the brain: the site's own over its base's.
+  const layoutCopy = overrides.layoutCopy ?? baseSite.layoutCopy;
   const dataSources = [
     ...(baseSite.dataSources ?? []),
     ...(overrides.dataSources ?? []),
@@ -172,6 +174,7 @@ export function extendSite(
     ...(themeOverride ? { themeOverride } : {}),
     ...(headScripts.length > 0 ? { headScripts } : {}),
     ...(languages ? { languages } : {}),
+    ...(layoutCopy ? { layoutCopy } : {}),
     ...(dataSources.length > 0 ? { dataSources } : {}),
     ...(staticAssets && Object.keys(staticAssets).length > 0
       ? { staticAssets }

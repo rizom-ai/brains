@@ -25,6 +25,7 @@ describe("@rizom/site-rizom-ai", () => {
         ? [site.sections]
         : [];
     expect(sections.map((group) => group.namespace)).toEqual([
+      "chrome",
       "living-memory",
       "brain",
       "work",

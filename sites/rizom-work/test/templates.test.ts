@@ -37,3 +37,23 @@ describe("the brain can store every section's copy", () => {
     }
   });
 });
+
+describe("the chrome's words", () => {
+  test("read back as they were written", () => {
+    const copy = site.layoutCopy;
+    if (!copy) throw new Error("The site declares no chrome words");
+    const [namespace, id] = copy.template.split(":");
+    const group = [site.sections ?? []]
+      .flat()
+      .find((candidate) => candidate.namespace === namespace);
+    const template =
+      group && id ? sectionGroupToTemplates(group)[id] : undefined;
+    if (!template?.formatter) throw new Error("No template for the words");
+    const written = template.formatter.format(
+      template.schema.parse(copy.content),
+    );
+    expect(template.schema.parse(template.formatter.parse(written))).toEqual(
+      template.schema.parse(copy.content),
+    );
+  });
+});

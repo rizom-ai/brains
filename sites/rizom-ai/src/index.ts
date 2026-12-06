@@ -18,8 +18,9 @@ export type {
   Thread,
 } from "./story/organism";
 export { emphasize } from "./story/emphasis";
-export { createSiteLayout, rizomFooter } from "./site-layout";
+export { createSiteLayout, otherSiteColumns, ownColumns } from "./site-layout";
 export type {
+  ChromeOptions,
   RizomSite,
   Room,
   SiteBarLink,
@@ -28,3 +29,9 @@ export type {
   SiteLayout,
   SiteLayoutOptions,
 } from "./site-layout";
+export {
+  chromeLayoutCopy,
+  chromeSections,
+  chromeWordsSchema,
+  type ChromeWords,
+} from "./chrome-words";

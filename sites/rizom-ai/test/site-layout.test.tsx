@@ -5,7 +5,18 @@ import { renderToStaticMarkup as render } from "react-dom/server";
 import type { SiteLayoutSlots, SiteSlotEntry } from "@rizom/site";
 import site from "../src";
 import { brainOrganism } from "../src/story/brain-organism";
-import { createSiteLayout, rizomFooter } from "../src/site-layout";
+import {
+  createSiteLayout,
+  otherSiteColumns,
+  ownColumns,
+  type RizomSite,
+} from "../src/site-layout";
+
+/** A site's whole footer: the other site's columns, then its own. */
+const rizomFooter = (site: RizomSite): ReturnType<typeof ownColumns> => [
+  ...otherSiteColumns(site),
+  ...ownColumns(site),
+];
 import type { RizomLayoutProps } from "../src/rizom";
 import { rizomRuntimeStaticAssets } from "../src/rizom/runtime/plugin";
 
@@ -22,16 +33,20 @@ const siteInfo: RizomLayoutProps["siteInfo"] = {
 const WorkLayout = createSiteLayout({
   site: "work",
   room: (path) => (path === "/partners" ? "brain" : "work"),
-  barLinks: [
-    { label: "For hubs", href: "/#hubs" },
-    { label: "Partners", href: "/partners" },
-  ],
-  cta: (path) =>
-    path === "/partners"
-      ? { label: "Become a partner", href: "/contact" }
-      : { label: "Talk to us", short: "Talk", href: "/contact" },
-  footerColumns: rizomFooter("work"),
-  footerNote: "Rizom B.V. runs hosting and client work under license.",
+  words: {
+    bar: [
+      { label: "For hubs", href: "/#hubs" },
+      { label: "Partners", href: "/partners" },
+    ],
+    cta: [
+      { room: "work", label: "Talk to us", short: "Talk", href: "/contact" },
+      { room: "brain", label: "Become a partner", short: "", href: "/contact" },
+    ],
+    columns: ownColumns("work"),
+    note: "Rizom B.V. runs hosting and client work under license.",
+    signup: null,
+  },
+  footer: (own) => [...otherSiteColumns("work"), ...own],
   figures: {
     "/": { className: "brain-org", organism: brainOrganism },
   },
@@ -171,11 +186,14 @@ describe("the newsletter signup the brain offers", () => {
 
   const NewsletterLayout = createSiteLayout({
     room: "brain",
-    barLinks: [],
-    cta: { label: "Get started", href: "/" },
-    footerColumns: [],
     figures: {},
-    signup: { label: "Newsletter", line: "A letter from the site, monthly." },
+    words: {
+      bar: [],
+      cta: [{ room: "brain", label: "Get started", short: "", href: "/" }],
+      columns: [],
+      note: "",
+      signup: { label: "Newsletter", line: "A letter from the site, monthly." },
+    },
   });
 
   function signupPage(
@@ -254,5 +272,44 @@ describe("text buttons on brass in light mode", () => {
         "background: var(--color-accent-dark)",
       );
     }
+  });
+});
+
+describe("the chrome's words", () => {
+  test("are the brain's once it has them, in place of the starting words", () => {
+    const html = render(
+      <WorkLayout
+        sections={[]}
+        title="Rizom Work"
+        description={siteInfo.description}
+        path="/contact"
+        siteInfo={siteInfo}
+        copy={{
+          bar: [{ label: "Voor hubs", href: "/#hubs" }],
+          cta: [{ room: "work", label: "Praat met ons", href: "/contact" }],
+          columns: [],
+          note: "Rizom B.V.",
+        }}
+      />,
+    );
+    expect(html).toContain(">Voor hubs</a>");
+    expect(html).toContain(">Praat met ons</a>");
+    expect(html).not.toContain(">For hubs</a>");
+    // The other site's columns stay: they are no one site's words.
+    expect(html).toContain(">Rizom Foundation</div>");
+  });
+
+  test("are the starting words while the brain's do not read as chrome words", () => {
+    const html = render(
+      <WorkLayout
+        sections={[]}
+        title="Rizom Work"
+        description={siteInfo.description}
+        path="/contact"
+        siteInfo={siteInfo}
+        copy={{ menu: "Menu" }}
+      />,
+    );
+    expect(html).toContain(">For hubs</a>");
   });
 });

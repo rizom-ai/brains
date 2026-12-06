@@ -1,5 +1,6 @@
 import { createRizomSite, type SitePackage } from "./rizom";
-import { AiLayout } from "./layout";
+import { AiLayout, aiLayoutCopy } from "./layout";
+import { chromeSections } from "./chrome-words";
 import { livingMemorySections } from "./living-memory";
 import { brainSections } from "./brain";
 import { openingTemplate } from "./opening";
@@ -52,7 +53,10 @@ export const rizomAiSite: SitePackage = createRizomSite({
   },
   // Every page is authored schema-first (see ./living-memory, ./brain,
   // ./work, ./foundation): the Foundation's home and its reading pages.
+  // The bar's and footer's words live in the brain (./chrome-words).
+  layoutCopy: aiLayoutCopy,
   sections: [
+    chromeSections,
     livingMemorySections,
     brainSections,
     workSections,

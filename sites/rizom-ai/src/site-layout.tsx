@@ -3,6 +3,7 @@ import type { JSX, ReactNode } from "react";
 import type { SiteLayoutSlots, SiteSlotEntry } from "@rizom/site";
 import { RizomFrame, type RizomLayoutProps } from "./rizom";
 import { StoryPage, type StoryFigure } from "./story/story-page";
+import { chromeWordsFrom, type ChromeWords } from "./chrome-words";
 
 /**
  * A Rizom site's chrome: one bar (the wordmark, the site's links, the theme
@@ -151,26 +152,32 @@ const COLUMNS: {
   },
 ];
 
+/** A site's own footer columns, its links on itself: its starting words. */
+export function ownColumns(current: RizomSite): SiteFooterColumn[] {
+  return COLUMNS.filter((column) => column.site === current).map(
+    ({ heading, links }) => ({ heading, links }),
+  );
+}
+
 /**
- * The footer of one of the two sites: its own links on this site and the
- * other's on theirs. rizom.ai is the Foundation's own site and sends no one
- * to the company, so its footer leaves out rizom.work's column.
+ * The other site's columns in a site's footer, each link a full address
+ * there. rizom.ai is the Foundation's own site and sends no one to the
+ * company, so it shows none; rizom.work shows rizom.ai's. They link the two
+ * sites and are no one site's words, so they stay here, not in a brain.
  */
-export function rizomFooter(current: RizomSite): SiteFooterColumn[] {
-  const columns =
-    current === "ai"
-      ? COLUMNS.filter((column) => column.site === "ai")
-      : COLUMNS;
-  return columns.map(({ heading, site, links }) => ({
-    heading,
-    links: links.map((link) => ({
-      label: link.label,
-      href:
-        site === current || !link.href.startsWith("/")
-          ? link.href
-          : `${ORIGINS[site]}${link.href === "/" ? "" : link.href}`,
-    })),
-  }));
+export function otherSiteColumns(current: RizomSite): SiteFooterColumn[] {
+  if (current === "ai") return [];
+  return COLUMNS.filter((column) => column.site !== current).map(
+    ({ heading, site, links }) => ({
+      heading,
+      links: links.map((link) => ({
+        label: link.label,
+        href: link.href.startsWith("/")
+          ? `${ORIGINS[site]}${link.href === "/" ? "" : link.href}`
+          : link.href,
+      })),
+    }),
+  );
 }
 
 function isCurrent(path: string, href: string): boolean {
@@ -404,14 +411,75 @@ function SiteChrome({
 
 export type SiteLayout = (props: RizomLayoutProps) => JSX.Element;
 
+/**
+ * A Rizom site's chrome as it declares it: its structure here, and its words,
+ * which its brain keeps once it has them (see ./chrome-words).
+ */
+export interface ChromeOptions {
+  /** One of the two sites: its domain in the wordmark, and the strip above the bar unless `strip` is false. */
+  site?: RizomSite;
+  /** Whether the strip naming both sites sits above the bar (default: true for a site). */
+  strip?: boolean;
+  /** The light the page wears (data-room): fixed, or by path. Its call to action is the one for that room. */
+  room: Room | ((path: string) => Room);
+  /** The pages told as a story, and the drawing each scrolls beside; null for a page that brings its own. */
+  figures: Record<string, StoryFigure | null>;
+  /** The chrome's starting words, until the brain has its own. */
+  words: ChromeWords;
+  /** The light a bar link wears, by its address. */
+  barRooms?: Record<string, Room>;
+  /** The footer's columns around the site's own: the other site's, which link the two. */
+  footer?: (own: SiteFooterColumn[]) => SiteFooterColumn[];
+}
+
+/** The chrome as a page draws it, from the words in the page's language. */
+function chromeOptions(
+  options: ChromeOptions,
+  words: ChromeWords,
+): SiteLayoutOptions {
+  const roomOf = (path: string): Room =>
+    typeof options.room === "function" ? options.room(path) : options.room;
+
+  return {
+    ...(options.site !== undefined && { site: options.site }),
+    ...(options.strip !== undefined && { strip: options.strip }),
+    room: options.room,
+    figures: options.figures,
+    barLinks: words.bar.map((link) => {
+      const room = options.barRooms?.[link.href];
+      return room ? { ...link, room } : link;
+    }),
+    cta: (path): SiteCta => {
+      const room = roomOf(path);
+      const cta =
+        words.cta.find((entry) => entry.room === room) ?? words.cta[0];
+      if (!cta) return { label: "", href: "/" };
+      return cta.short
+        ? { label: cta.label, short: cta.short, href: cta.href }
+        : { label: cta.label, href: cta.href };
+    },
+    footerColumns: (options.footer ?? ((own): SiteFooterColumn[] => own))(
+      words.columns,
+    ),
+    ...(words.note !== "" && { footerNote: words.note }),
+    ...(words.signup && { signup: words.signup }),
+  };
+}
+
 /** A layout for a Rizom site: the chrome above, around whatever sections the page has. */
-export function createSiteLayout(options: SiteLayoutOptions): SiteLayout {
-  return function SiteLayout({ sections, path, siteInfo, slots }): JSX.Element {
+export function createSiteLayout(options: ChromeOptions): SiteLayout {
+  return function SiteLayout({
+    sections,
+    path,
+    siteInfo,
+    slots,
+    copy,
+  }): JSX.Element {
     return (
       <SiteChrome
         path={path}
         siteInfo={siteInfo}
-        options={options}
+        options={chromeOptions(options, chromeWordsFrom(copy, options.words))}
         slots={slots}
       >
         {sections}
