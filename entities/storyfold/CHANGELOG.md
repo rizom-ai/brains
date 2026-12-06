@@ -1,5 +1,16 @@
 # @brains/storyfold
 
+## 0.2.0-alpha.889
+
+### Patch Changes
+
+- [#1263](https://github.com/rizom-ai/brains/pull/1263) [`8b86321`](https://github.com/rizom-ai/brains/commit/8b86321a48f4deb8dcf2f28d89cb4aa3fcc912b7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A storyfold reads cleanly at any size. When the words at a row's places (left, centre, right) would overlap, on a phone or with long lines, they stack top to bottom instead. A thread stands behind the words in its plane, so a line never covers text, and a screen that keeps its layers on lets its heading go when the next screen names itself. In portrait, a player hung from the top stands below the narration, and what stands on the ground grows, so a scene reaches up the screen.
+- Updated dependencies [[`8b86321`](https://github.com/rizom-ai/brains/commit/8b86321a48f4deb8dcf2f28d89cb4aa3fcc912b7)]:
+  - @brains/storyfold-format@0.2.0-alpha.889
+  - @brains/sdk@0.2.0-alpha.889
+  - @rizom/brain-ui@0.2.0-alpha.889
+  - @brains/media-page-composer@0.2.0-alpha.889
+
 ## 0.2.0-alpha.888
 
 ### Patch Changes

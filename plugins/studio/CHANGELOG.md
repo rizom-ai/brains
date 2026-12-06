@@ -1,5 +1,19 @@
 # @brains/studio
 
+## 0.2.0-alpha.889
+
+### Patch Changes
+
+- [#1262](https://github.com/rizom-ai/brains/pull/1262) [`71c3b45`](https://github.com/rizom-ai/brains/commit/71c3b45f96868407af5a064c3c09370b5f57e0b4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A form's points per answer can be filled in in any spreadsheet app. In Studio's form editor, Questions offers "Download points": a CSV with a row per answer and a column per type, each keyed, holding today's points. "Bring in points" reads a filled-in sheet back and lists every change beside the current value; nothing changes until "Apply". Applying puts the changes in the unsaved form, so Try it shows their effect before the form is saved. A sheet that doesn't fit the form, such as one with a missing answer, an unknown type or a cell that is no number, is refused whole, naming each problem. Sheets saved with semicolons or tabs are read too.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.889
+  - @brains/app-ui-react@0.2.0-alpha.889
+  - @brains/console-theme@0.2.0-alpha.889
+  - @brains/contracts@0.2.0-alpha.889
+  - @brains/document@0.2.0-alpha.889
+  - @brains/operator-view-react@0.2.0-alpha.889
+  - @brains/utils@0.2.0-alpha.889
+
 ## 0.2.0-alpha.888
 
 ### Patch Changes

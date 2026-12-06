@@ -1,5 +1,16 @@
 # @brains/storyfold-intake
 
+## 0.2.0-alpha.889
+
+### Patch Changes
+
+- Updated dependencies [[`8b86321`](https://github.com/rizom-ai/brains/commit/8b86321a48f4deb8dcf2f28d89cb4aa3fcc912b7)]:
+  - @brains/storyfold-format@0.2.0-alpha.889
+  - @brains/sdk@0.2.0-alpha.889
+  - @rizom/brain-ui@0.2.0-alpha.889
+  - @brains/forms@0.2.0-alpha.889
+  - @brains/utils@0.2.0-alpha.889
+
 ## 0.2.0-alpha.888
 
 ### Patch Changes

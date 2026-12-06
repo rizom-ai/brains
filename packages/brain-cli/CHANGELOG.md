@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.889
+
+### Patch Changes
+
+- [#1262](https://github.com/rizom-ai/brains/pull/1262) [`71c3b45`](https://github.com/rizom-ai/brains/commit/71c3b45f96868407af5a064c3c09370b5f57e0b4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A form's points per answer can be filled in in any spreadsheet app. In Studio's form editor, Questions offers "Download points": a CSV with a row per answer and a column per type, each keyed, holding today's points. "Bring in points" reads a filled-in sheet back and lists every change beside the current value; nothing changes until "Apply". Applying puts the changes in the unsaved form, so Try it shows their effect before the form is saved. A sheet that doesn't fit the form, such as one with a missing answer, an unknown type or a cell that is no number, is refused whole, naming each problem. Sheets saved with semicolons or tabs are read too.
+
+- [#1263](https://github.com/rizom-ai/brains/pull/1263) [`8b86321`](https://github.com/rizom-ai/brains/commit/8b86321a48f4deb8dcf2f28d89cb4aa3fcc912b7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A storyfold reads cleanly at any size. When the words at a row's places (left, centre, right) would overlap, on a phone or with long lines, they stack top to bottom instead. A thread stands behind the words in its plane, so a line never covers text, and a screen that keeps its layers on lets its heading go when the next screen names itself. In portrait, a player hung from the top stands below the narration, and what stands on the ground grows, so a scene reaches up the screen.
+
 ## 0.2.0-alpha.888
 
 ### Patch Changes
