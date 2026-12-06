@@ -27,6 +27,7 @@ const encryptedUserSecretsSchema: z.ZodObject<{
   resendApiKey: z.ZodOptional<z.ZodString>;
   certificatePem: z.ZodOptional<z.ZodString>;
   privateKeyPem: z.ZodOptional<z.ZodString>;
+  accountSettingsEncryptionKey: z.ZodOptional<z.ZodString>;
 }> = z.strictObject({
   gitSyncToken: z.string().min(1).optional(),
   discordBotToken: z.string().min(1).optional(),
@@ -37,6 +38,12 @@ const encryptedUserSecretsSchema: z.ZodObject<{
   resendApiKey: z.string().min(1).optional(),
   certificatePem: z.string().min(1).optional(),
   privateKeyPem: z.string().min(1).optional(),
+  /**
+   * The brain's own encryption key, for account settings and the Matrix keys
+   * it holds. `secrets:ensure-keys` generates it; nothing here ever replaces
+   * it, since data the brain encrypted with it would be lost.
+   */
+  accountSettingsEncryptionKey: z.string().min(32).optional(),
 });
 
 export type EncryptedUserSecrets = z.output<typeof encryptedUserSecretsSchema>;
@@ -267,6 +274,12 @@ function buildEncryptedUserSecrets(
     ),
   );
 
+  const accountSettingsEncryptionKey = resolveUserOnlySecretValue(
+    plaintextSecrets,
+    existingSecrets,
+    "accountSettingsEncryptionKey",
+  );
+
   return encryptedUserSecretsSchema.parse({
     ...(openaiApiKey ? { openaiApiKey } : {}),
     ...(gitSyncToken ? { gitSyncToken } : {}),
@@ -277,6 +290,7 @@ function buildEncryptedUserSecrets(
     ...(resendApiKey ? { resendApiKey } : {}),
     ...(certificatePem ? { certificatePem } : {}),
     ...(privateKeyPem ? { privateKeyPem } : {}),
+    ...(accountSettingsEncryptionKey ? { accountSettingsEncryptionKey } : {}),
   });
 }
 
@@ -433,9 +447,15 @@ async function readExistingEncryptedUserSecrets(
     return undefined;
   }
 
+  // Re-encrypting without the secrets already stored would drop them, the
+  // brain's own encryption key among them, and with it what the brain
+  // encrypted.
+  const unreadable = new Error(
+    `${encryptedPath} exists but cannot be read without the pilot's age identity (AGE_SECRET_KEY, AGE_SECRET_KEY_FILE or .brains-ops/age/identity.txt); refusing to replace it`,
+  );
   const identity = readAgeIdentity(rootDir, env, localEnvValues);
   if (!identity) {
-    return undefined;
+    throw unreadable;
   }
 
   let plaintext: string;
@@ -445,8 +465,8 @@ async function readExistingEncryptedUserSecrets(
     const decrypter = new Decrypter();
     decrypter.addIdentity(identity);
     plaintext = await decrypter.decrypt(decoded, "text");
-  } catch {
-    return undefined;
+  } catch (error) {
+    throw new Error(unreadable.message, { cause: error });
   }
 
   // The file decrypted, so we hold the right identity: a parse failure here
@@ -492,7 +512,9 @@ export function readAgeIdentity(
   }
 }
 
-function parseUserSecrets(contents: string): Partial<EncryptedUserSecrets> {
+export function parseUserSecrets(
+  contents: string,
+): Partial<EncryptedUserSecrets> {
   const parsed = fromYaml(contents);
   const mapping: Record<string, string> = {};
   if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) {
@@ -510,7 +532,7 @@ function parseUserSecrets(contents: string): Partial<EncryptedUserSecrets> {
 // A writer/reader format mismatch here once truncated stored PEM secrets to
 // stubs, which only surfaced later as a failed deploy. Refuse to write any
 // payload whose emitted YAML does not parse back to the exact same values.
-function assertPlaintextRoundTrip(
+export function assertPlaintextRoundTrip(
   plaintext: string,
   secrets: EncryptedUserSecrets,
 ): void {

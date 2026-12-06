@@ -533,6 +533,32 @@ const secretsEncrypt: OpsCommand = defineCommand({
   },
 });
 
+const secretsEnsureKeys: OpsCommand = defineCommand({
+  name: "secrets:ensure-keys",
+  usage: "<repo>",
+  description:
+    "Give every brain without one its own encryption key, in its encrypted secrets",
+  run: async ({ args }, dependencies): Promise<CommandResult> => {
+    const repo = args[0];
+    if (!repo) {
+      return usageFailure(secretsEnsureKeys);
+    }
+
+    const { ensureBrainEncryptionKeys } = await import("./secrets-ensure-keys");
+    const updated = await ensureBrainEncryptionKeys(repo, {
+      env: dependencies.env,
+      logger: dependencies.logger,
+    });
+    return {
+      success: true,
+      message:
+        updated.length > 0
+          ? `Gave ${updated.length} brain(s) their encryption key: ${updated.join(", ")}`
+          : "Every brain has its encryption key",
+    };
+  },
+});
+
 const retireLegacyProjectionJobCommand: OpsCommand = defineCommand({
   name: "recover:retire-legacy-projection-job",
   usage:
@@ -996,6 +1022,7 @@ export const commands: readonly CommandDefinition<
   certBootstrap,
   secretsPush,
   secretsEncrypt,
+  secretsEnsureKeys,
   retireLegacyProjectionJobCommand,
   directorySyncStress,
   directorySyncStressAccess,
