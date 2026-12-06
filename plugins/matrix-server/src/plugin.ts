@@ -23,6 +23,7 @@ import {
   readHomeserverSecrets,
   type HomeserverSecrets,
 } from "./homeserver-secrets";
+import { registerMatrixWorkspace } from "./matrix-workspace";
 import { PeerRooms } from "./peer-rooms";
 import {
   PersonDevices,
@@ -145,6 +146,15 @@ export function createMatrixServerPackage(
       // A job worker serves no HTTP and leaves the homeserver alone.
       if (runtime.executionOnly) return { routes: [] };
 
+      // What the brain keeps for each person's Matrix account.
+      const peopleState = runtime.classRuntimeState.scoped({
+        namespace: "matrix-server.people",
+        schema: personStateSchema,
+      });
+      runtime.registered(() =>
+        registerMatrixWorkspace(runtime.studio, peopleState),
+      );
+
       // A room per trusted peer, opened and closed as trust changes.
       const peerRooms = secrets.then(
         (held) =>
@@ -230,10 +240,7 @@ export function createMatrixServerPackage(
               userId: person.userId,
               status: person.status,
             })),
-          store: runtime.classRuntimeState.scoped({
-            namespace: "matrix-server.people",
-            schema: personStateSchema,
-          }),
+          store: peopleState,
           signIn: (userId): Promise<PersonSession> =>
             signInAsPerson({
               homeserverUrl: config.homeserverUrl,
