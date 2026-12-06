@@ -93,9 +93,9 @@ Decided:
 - Linked identities heads "email" in lowercase (`kind={channel.type}`) and offers no way to link or unlink.
 - Personal mailbox doesn't say what the brain does with it. Remove sits beside Save, with no confirmation.
 
-Decision:
+Decided:
 
-- Should linked identities be managed here (link, unlink), or stay read-only?
+- Linked identities stay read-only here, shown plainly ("Email" and the address), with the note that an admin links or unlinks them. Linking yourself needs proof that you own the channel, a flow that does not exist yet; an admin attaching it is the trust check today. Revisited in the last phase.
 
 ## Phase 5: the dashboard tells the truth and can be read
 
@@ -190,6 +190,8 @@ Left from the Studio overhaul, which arranged Studio in five sections and made p
 ## Phase 12: what's left
 
 After phase 11, a new capture of every screen and a check against this plan. Whatever is left is fixed here. Then the manual checks the axe audit cannot make: screen-reader announcements and focus order and restoration for the editor, Home and the docked Chat panel, obscured content, dialog background isolation and the contrast cases axe marks incomplete. Then this plan is removed.
+
+Revisit before closing: whether linked identities stay read-only on the account page (Phase 4), or people link and unlink their own, with a verification flow for linking.
 
 ## Deliberate, not findings
 
