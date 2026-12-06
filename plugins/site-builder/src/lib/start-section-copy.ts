@@ -19,9 +19,8 @@ export interface StartSectionCopyDeps {
 }
 
 /**
- * Write the default text of each section on a page whose copy is the
- * brain's, once (docs/plans/site-copy-in-the-brain.md): a section with a text
- * keeps it, and one whose text the owner deleted since is not written again.
+ * Write the default text of each section of every page, once
+ * (docs/plans/site-copy-in-the-brain.md): a section with a text keeps it, and one whose text the owner deleted since is not written again.
  * A default that cannot be written is reported and tried on the next start;
  * until then the build shows the site package's. Returns the sections
  * written.
@@ -29,24 +28,21 @@ export interface StartSectionCopyDeps {
 export async function startSectionCopy(
   deps: StartSectionCopyDeps,
 ): Promise<string[]> {
-  const sections = deps
-    .routes()
-    .filter((route) => route.copy === "brain")
-    .flatMap((route) =>
-      route.sections.flatMap((section) =>
-        section.template &&
-        section.content !== undefined &&
-        section.dataQuery === undefined
-          ? [
-              {
-                id: `${route.id}:${section.id}`,
-                template: section.template,
-                content: section.content,
-              },
-            ]
-          : [],
-      ),
-    );
+  const sections = deps.routes().flatMap((route) =>
+    route.sections.flatMap((section) =>
+      section.template &&
+      section.content !== undefined &&
+      section.dataQuery === undefined
+        ? [
+            {
+              id: `${route.id}:${section.id}`,
+              template: section.template,
+              content: section.content,
+            },
+          ]
+        : [],
+    ),
+  );
   return sections.reduce<Promise<string[]>>(async (previous, section) => {
     const written = await previous;
     try {

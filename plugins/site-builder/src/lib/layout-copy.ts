@@ -23,7 +23,6 @@ function layoutPage(
     path: `/${id}`,
     title: "Layout",
     description: "The words of the site's menu and footer",
-    copy: "brain",
     navigation: { show: false },
     sections: [{ id: LAYOUT_SECTION, template, content }],
   });

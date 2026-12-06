@@ -10,13 +10,12 @@ import { startSectionCopy } from "../../src/lib/start-section-copy";
  * once (docs/plans/site-copy-in-the-brain.md). After that the brain's text is
  * the only one.
  */
-const route = (copy?: "brain"): RouteDefinition =>
+const route = (): RouteDefinition =>
   RouteDefinitionSchema.parse({
     id: "contact",
     path: "/contact",
     title: "Contact",
     description: "",
-    ...(copy && { copy }),
     sections: [
       { id: "intro", template: "talk:intro", content: { text: "Hello" } },
       { id: "rows", template: "talk:rows", content: { text: "Mail" } },
@@ -64,7 +63,7 @@ const start = (
 describe("starting a page's copy in the brain", () => {
   it("writes each section's default once, and leaves live and empty sections alone", async () => {
     const b = brain();
-    expect(await start(b, [route("brain")])).toEqual([
+    expect(await start(b, [route()])).toEqual([
       "contact:intro",
       "contact:rows",
     ]);
@@ -73,35 +72,28 @@ describe("starting a page's copy in the brain", () => {
       "contact:rows": '{"text":"Mail"}',
     });
     expect([...b.started]).toEqual(["contact:intro", "contact:rows"]);
-    expect(await start(b, [route("brain")])).toEqual([]);
-  });
-
-  it("writes nothing for a page whose copy is still the site package's", async () => {
-    const b = brain();
     expect(await start(b, [route()])).toEqual([]);
-    expect(b.saved.size).toBe(0);
-    expect(b.started.size).toBe(0);
   });
 
   it("keeps a text the brain already has, and does not bring back one deleted since", async () => {
     const b = brain({ "contact:intro": "Ours" });
-    expect(await start(b, [route("brain")])).toEqual(["contact:rows"]);
+    expect(await start(b, [route()])).toEqual(["contact:rows"]);
     expect(b.saved.get("contact:intro")).toBe("Ours");
     b.saved.delete("contact:rows");
-    expect(await start(b, [route("brain")])).toEqual([]);
+    expect(await start(b, [route()])).toEqual([]);
     expect(b.saved.has("contact:rows")).toBe(false);
   });
 
   it("goes on past a default that cannot be written, and tries it again next time", async () => {
     const b = brain();
     expect(
-      await start(b, [route("brain")], async (template) => {
+      await start(b, [route()], async (template) => {
         if (template === "talk:intro") throw new Error("does not read back");
         return "ok";
       }),
     ).toEqual(["contact:rows"]);
     expect(b.warnings).toHaveLength(1);
     expect(b.started.has("contact:intro")).toBe(false);
-    expect(await start(b, [route("brain")])).toEqual(["contact:intro"]);
+    expect(await start(b, [route()])).toEqual(["contact:intro"]);
   });
 });
