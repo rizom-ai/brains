@@ -4004,7 +4004,7 @@ html {
                                                       "children": [
                                                         {
                                                           "type": "text",
-                                                          "value": "1 / 1",
+                                                          "value": "1",
                                                         },
                                                       ],
                                                       "name": "dd",
@@ -5003,7 +5003,7 @@ html {
                                                               "children": [
                                                                 {
                                                                 "type": "text",
-                                                                "value": "brain · ready and operational",
+                                                                "value": "brain · readiness and operation",
                                                                 },
                                                               ],
                                                               "name": "small",
@@ -5032,11 +5032,8 @@ html {
                                                               ],
                                                               "children": [
                                                                 {
-                                                                "attributes": [],
-                                                                "children": [],
-                                                                "name": "rendered-at",
-                                                                "namespace": "http://www.w3.org/1999/xhtml",
-                                                                "type": "element",
+                                                                "type": "text",
+                                                                "value": "12:30",
                                                                 },
                                                               ],
                                                               "name": "time",
@@ -5713,7 +5710,7 @@ html {
                                                       "children": [
                                                         {
                                                           "type": "text",
-                                                          "value": "1/1 online",
+                                                          "value": "1 online",
                                                         },
                                                       ],
                                                       "name": "dd",

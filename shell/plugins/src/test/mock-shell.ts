@@ -644,6 +644,13 @@ export function createMockShell(options: MockShellOptions = {}): MockShell {
         (a, b) => a.priority - b.priority || a.label.localeCompare(b.label),
       ),
     registerInteraction: (interaction: InteractionInfoInput) => {
+      // As the shell's registry: the same plugin and id replace the last.
+      const index = interactions.findIndex(
+        (existing) =>
+          existing.pluginId === interaction.pluginId &&
+          existing.id === interaction.id,
+      );
+      if (index !== -1) interactions.splice(index, 1);
       interactions.push({
         ...interaction,
         priority: interaction.priority ?? 100,

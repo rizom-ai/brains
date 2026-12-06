@@ -80,13 +80,14 @@ function dashboardAppInfo(): DashboardRenderInput["appInfo"] {
     ],
     interactions: [
       {
-        id: "chat",
-        label: "Chat",
-        description: "Ask about anything held in public scope.",
+        // Web Chat's public Ask door, as it registers it while guest chat is on.
+        id: "public-ask",
+        label: "Ask",
+        description: "Ask this brain anything it holds in public scope.",
         href: "/ask",
         kind: "human",
         pluginId: "web-chat",
-        priority: 10,
+        priority: 15,
         visibility: "public",
         status: "available",
       },
@@ -512,7 +513,7 @@ function agentProximityWidget(
 /**
  * The Dashboard input for one `fixture-state` query value: a dense atlas, a
  * declarative network without its registered component, or a waiting brain
- * with no widgets and its chat disabled. Any other value is the default.
+ * with no widgets, its guest chat off, and its readiness degraded. Any other value is the default.
  */
 export function dashboardFixtureInput(
   fixtureState: string | null,
@@ -561,10 +562,12 @@ export function dashboardFixtureInput(
     input.widgets = {};
     input.appInfo.interactions = input.appInfo.interactions.map(
       (interaction) =>
-        interaction.id === "chat"
+        interaction.id === "public-ask"
           ? { ...interaction, status: "disabled" }
           : interaction,
     );
+    if (input.readiness)
+      input.readiness = { ...input.readiness, operationalStatus: "degraded" };
   }
   return input;
 }

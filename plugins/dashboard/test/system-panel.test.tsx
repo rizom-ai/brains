@@ -91,7 +91,7 @@ test("System reference facts preserve exact time, zero counts, uptime, waiting m
       [...doc.querySelectorAll("tbody td:first-of-type")].map(
         (item) => item.textContent,
       ),
-    ).toEqual(["2026-09-08 12:30", "now", "", ""]);
+    ).toEqual(["12:30", "now", "", ""]);
     expect(
       doc
         .querySelector("tbody td:first-of-type time")
@@ -110,7 +110,7 @@ test("System reference facts preserve exact time, zero counts, uptime, waiting m
       [...doc.querySelectorAll(".system-runtime-card dd")]
         .slice(0, 4)
         .map((item) => item.textContent),
-    ).toEqual(["v1.2.3-exact", "1d 01h 01m", "0 public", "1/1 online"]);
+    ).toEqual(["v1.2.3-exact", "1d 01h 01m", "0 public", "1 online"]);
     expect(
       doc.querySelector(".system-runtime-card time")?.getAttribute("datetime"),
     ).toBe("2026-09-08T12:34:56.789Z");
@@ -127,7 +127,7 @@ test("System reference facts preserve exact time, zero counts, uptime, waiting m
   }
 });
 
-test("public availability keeps priority order, cross-source deduplication, source labels, and distinct soon/offline tones", async () => {
+test("public availability keeps priority order, cross-source deduplication, source labels, and distinct soon/off tones", async () => {
   const data = input();
   data.appInfo.interactions = [
     {
@@ -185,17 +185,18 @@ test("public availability keeps priority order, cross-source deduplication, sour
       })),
     ).toEqual([
       { text: "DashboardOnline", tone: "good" },
-      { text: "Chat <Script>Offline", tone: "error" },
+      { text: "Chat <Script>Off", tone: "neutral" },
       { text: "DirectorySoon", tone: "warn" },
     ]);
-    expect(doc.body.textContent).toContain("A public surface needs attention");
+    // A door switched off, or not open yet, is no outage.
+    expect(doc.body.textContent).toContain("All public systems operational");
     expect(doc.querySelector(".system-content-card dd")?.textContent).toBe(
       "Current",
     );
-    expect(doc.querySelector('[data-status-summary="warn"]')).not.toBeNull();
+    expect(doc.querySelector('[data-status-summary="good"]')).not.toBeNull();
     expect(doc.querySelector('[data-readiness-tone="good"]')).not.toBeNull();
-    // Directory is coming soon: listed, but not counted against the online total.
-    expect(doc.body.textContent).toContain("1/2 online");
+    // Chat is off and Directory coming soon: listed, but not counted online.
+    expect(doc.body.textContent).toContain("1 online");
     expect(doc.body.textContent).not.toContain("Duplicate");
     expect(doc.querySelector("script")).toBeNull();
   } finally {
@@ -208,7 +209,7 @@ test("public availability keeps priority order, cross-source deduplication, sour
   expect(render(data)).toContain("All public systems operational");
 });
 
-test("availability remains capped at five while totals and health include an unshown offline surface", async () => {
+test("availability remains capped at five while the online total counts an unshown surface", async () => {
   const data = input();
   data.appInfo.interactions = Array.from({ length: 6 }, (_, index) => ({
     id: `surface-${index}`,
@@ -218,7 +219,7 @@ test("availability remains capped at five while totals and health include an uns
     pluginId: "test",
     priority: index + 1,
     visibility: "public",
-    status: index === 5 ? "disabled" : "available",
+    status: "available",
   }));
   const window = new Window();
   try {
@@ -228,8 +229,11 @@ test("availability remains capped at five while totals and health include an uns
     expect(
       doc.querySelector(".system-surfaces-card")?.textContent,
     ).not.toContain("Surface 5");
-    expect(doc.body.textContent).toContain("6/7 online");
-    expect(doc.body.textContent).toContain("A public surface needs attention");
+    expect(
+      [...doc.querySelectorAll(".system-runtime-card dd")].map(
+        (item) => item.textContent,
+      ),
+    ).toContain("7 online");
   } finally {
     await window.happyDOM.abort();
   }
@@ -267,13 +271,13 @@ test("a plugin's interaction and its raw endpoint are one surface", async () => 
         (item) => item.textContent,
       ),
     ).toEqual(["DashboardOnline", "A2AOnline"]);
-    expect(doc.body.textContent).toContain("2/2 online");
+    expect(doc.body.textContent).toContain("2 online");
   } finally {
     await window.happyDOM.abort();
   }
 });
 
-test("a coming-soon surface is listed but not counted, and the verdict agrees with the count", async () => {
+test("a coming-soon surface is listed but not counted, and the verdict stays good", async () => {
   const data = input();
   data.appInfo.interactions = [
     {
@@ -299,8 +303,8 @@ test("a coming-soon surface is listed but not counted, and the verdict agrees wi
     expect(
       doc.querySelector(".system-health-card [data-stats-presentation] dd")
         ?.textContent,
-    ).toBe("1 / 1");
-    expect(doc.body.textContent).toContain("1/1 online");
+    ).toBe("1");
+    expect(doc.body.textContent).toContain("1 online");
     expect(doc.querySelector('[data-status-summary="good"]')).not.toBeNull();
     expect(doc.body.textContent).toContain("All public systems operational");
   } finally {

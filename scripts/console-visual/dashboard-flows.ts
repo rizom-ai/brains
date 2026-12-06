@@ -109,17 +109,16 @@ async function verifyWaitingSystem({
       panel.hidden ||
       !panel.querySelector('[data-status-summary="warn"]') ||
       !panel.querySelector('[data-readiness-tone="neutral"]') ||
-      panel.querySelectorAll('tbody tr[data-tone="warn"]').length !== 2
+      panel.querySelectorAll('tbody tr[data-tone="warn"]').length !== 3
     )
       throw new Error(
         "Production System rendering lost degraded/waiting states",
       );
-    if (
-      !panel.textContent.includes(
-        "One or more advertised public surfaces are unavailable.",
-      )
-    )
-      throw new Error("Missing public outage diagnostic");
+    if (!panel.textContent.includes("The brain reports degraded operation"))
+      throw new Error("Missing degraded readiness diagnostic");
+    // Guest chat is off: its door is listed as off, never as an outage.
+    if (!panel.querySelector('.system-surfaces-card li[data-tone="neutral"]'))
+      throw new Error("A switched-off door lost its off state");
     window.scrollTo(0, 0);
   });
   await saveArtifactScreenshot(

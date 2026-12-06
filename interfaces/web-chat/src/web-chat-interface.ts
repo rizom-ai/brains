@@ -312,12 +312,24 @@ class WebChatHost {
    * chat is configured or the owner has it switched on.
    * Written at startup, before the guest profile is ready, so it follows the
    * switch; the box itself says when chat cannot answer yet.
+   * The public Ask door follows the same switch: open while the box is
+   * served, off otherwise. Registering it again replaces it.
    */
   private async recordAskBoxAvailability(): Promise<void> {
     const served =
       this.guestPolicy.enabled ||
       (this.guestControl?.policy !== undefined &&
         (await this.guestControl.isSwitchedOn()));
+    this.runtime.interaction({
+      id: PUBLIC_ASK_INTERACTION_ID,
+      label: "Ask",
+      description: "Ask this brain anything it holds in public scope.",
+      href: this.config.routePath,
+      kind: "human",
+      priority: 15,
+      visibility: "public",
+      status: served ? "available" : "disabled",
+    });
     await this.askBoxAvailability?.set(ASK_BOX_STATE_KEY, {
       public: served,
       preview: served,
@@ -1412,6 +1424,9 @@ export type WebChatInterfaceDefinition = PluginPackageDefinition<
  * chat for visitors when it is configured or the owner switches it on. The
  * collaborators default to the real ones; a test hands its own.
  */
+/** The public Ask door's id among Web Chat's interactions. */
+export const PUBLIC_ASK_INTERACTION_ID = "public-ask";
+
 export function createWebChatInterface(
   deps: WebChatDeps = {},
 ): WebChatInterfaceDefinition {

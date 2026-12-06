@@ -727,6 +727,60 @@ describe("DashboardPlugin", () => {
       expect(html).toContain("public projection");
     });
 
+    it("offers Ask while Web Chat's public Ask door is open, with the Dashboard's own Ask off", async () => {
+      const shell = harness.getMockShell();
+      shell.registerPlugin({
+        id: "web-chat",
+        version: "1.0.0",
+        type: "interface",
+        packageName: "@brains/web-chat",
+        register: async () => ({
+          tools: [],
+          resources: [],
+          commands: [],
+          handlers: [],
+        }),
+        getWebRoutes: (): WebRouteDefinition[] => [
+          {
+            path: "/ask",
+            role: "ask",
+            method: "GET",
+            public: true,
+            handler: async (): Promise<Response> => new Response("ok"),
+          },
+        ],
+      });
+      const askDoor = (status: "available" | "disabled"): void =>
+        shell.registerInteraction({
+          id: "public-ask",
+          label: "Ask",
+          href: "/ask",
+          kind: "human",
+          pluginId: "web-chat",
+          priority: 15,
+          visibility: "public",
+          status,
+        });
+      const page = async (): Promise<string> =>
+        (await (
+          await plugin
+            .getWebRoutes()[0]
+            ?.handler(new Request("http://brain/dashboard"))
+        )?.text()) ?? "";
+
+      askDoor("available");
+      const on = await page();
+      expect(on).toContain('class="public-header-ask ');
+      expect(on).toContain('href="/ask"');
+      // The Dashboard's own Ask tab stays off; only the header door opens.
+      expect(on).not.toContain('data-dashboard-tab-link="ask"');
+
+      askDoor("disabled");
+      const off = await page();
+      expect(off).not.toContain('class="public-header-ask ');
+      expect(off).not.toContain('href="/ask"');
+    });
+
     it("reports the brain's own readiness, and says so when it cannot read it", async () => {
       const shell = harness.getMockShell();
       const reported = await shell.getRuntimeReadiness();

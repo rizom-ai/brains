@@ -359,7 +359,13 @@ describe("WebChatPlugin", () => {
     const plugin = createWebChatPlugin({ routePath: "/talk" });
     await harness.installPlugin(plugin);
     await harness.finalizeRegistration();
-    expect(harness.getMockShell().listInteractions()).toEqual([]);
+    // Its one interaction is the public Ask door at its own route; no Chat.
+    expect(
+      harness
+        .getMockShell()
+        .listInteractions()
+        .map(({ id, href }) => ({ id, href })),
+    ).toEqual([{ id: "public-ask", href: "/talk" }]);
     expect(harness.getMockShell().listEndpoints()).toEqual([]);
     expect(
       harness

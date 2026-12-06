@@ -5,7 +5,7 @@ import type { ReactElement } from "react";
 import { statusStyles as s } from "./operator-status.styles";
 import { OperatorPanelList } from "./operator-panel-content";
 
-type StatusTone = "good" | "warn" | "error";
+type StatusTone = "good" | "warn" | "error" | "neutral";
 
 /** Decorative indicator; the adjacent host-authored text carries the meaning. */
 export function OperatorStatusDot(props: { tone: StatusTone }): ReactElement {
@@ -14,7 +14,7 @@ export function OperatorStatusDot(props: { tone: StatusTone }): ReactElement {
       {...stylex.props(
         s.dot,
         toneText(props.tone),
-        props.tone !== "good" && s.cautionGlow,
+        (props.tone === "warn" || props.tone === "error") && s.cautionGlow,
       )}
       aria-hidden="true"
     />

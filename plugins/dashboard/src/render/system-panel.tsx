@@ -31,7 +31,8 @@ interface PublicSurface {
   key: string;
   label: string;
   priority: number;
-  state: "online" | "soon" | "offline";
+  /** Off is switched off by its owner: listed, but no outage. */
+  state: "online" | "soon" | "off";
 }
 
 function formatUptime(seconds: number): string {
@@ -47,16 +48,27 @@ function formatUptime(seconds: number): string {
   return `${minutes}m`;
 }
 
+const pad = (value: number): string => String(value).padStart(2, "0");
+
 function formatRendered(date: Date): string {
-  const pad = (value: number): string => String(value).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${formatClock(date)}`;
 }
 
-/** One verdict that agrees with the surface count and the brain's readiness. */
-function healthVerdict(
-  readiness: ReadinessState,
-  hasOfflineSurface: boolean,
-): { tone: Tone; title: string; description: string; status: string } {
+/** A check's time, short like its neighbors' "now"; the full time is in dateTime. */
+function formatClock(date: Date): string {
+  return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+/**
+ * One verdict, from the brain's readiness. No advertised surface reports an
+ * outage: a surface is open, coming soon, or switched off by its owner.
+ */
+function healthVerdict(readiness: ReadinessState): {
+  tone: Tone;
+  title: string;
+  description: string;
+  status: string;
+} {
   if (readiness === "unknown")
     return {
       tone: "neutral",
@@ -78,13 +90,6 @@ function healthVerdict(
       description:
         "It is serving requests, but part of it is not working as it should.",
       status: "Degraded",
-    };
-  if (hasOfflineSurface)
-    return {
-      tone: "warn",
-      title: "A public surface needs attention",
-      description: "One or more advertised public surfaces are unavailable.",
-      status: "Attention",
     };
   return {
     tone: "good",
@@ -122,7 +127,7 @@ function publicSurfaces(input: DashboardRenderInput): PublicSurface[] {
           ? ("online" as const)
           : interaction.status === "coming-soon"
             ? ("soon" as const)
-            : ("offline" as const),
+            : ("off" as const),
     })),
     ...endpointsWithoutInteraction(input.appInfo).map(
       (endpoint): PublicSurface => ({
@@ -164,16 +169,12 @@ export function SystemPanel({
   networkCount: number;
 }): JSX.Element {
   const surfaces = publicSurfaces(input);
-  // A coming-soon surface is listed, but is not meant to be live yet.
-  const liveCount = surfaces.filter(
-    (surface) => surface.state !== "soon",
-  ).length;
+  // Coming-soon and switched-off surfaces are listed, but not counted online.
   const onlineCount = surfaces.filter(
     (surface) => surface.state === "online",
   ).length;
-  const hasOfflineSurface = onlineCount < liveCount;
   const readiness = readinessState(input.readiness);
-  const verdict = healthVerdict(readiness, hasOfflineSurface);
+  const verdict = healthVerdict(readiness);
 
   return (
     <OperatorSection
@@ -210,10 +211,9 @@ export function SystemPanel({
                 items={[
                   {
                     label: "Public surfaces",
-                    value: `${onlineCount} / ${liveCount}`,
+                    value: onlineCount,
                     caption: "online",
-                    // A caption is green only while its value is.
-                    captionTone: hasOfflineSurface ? "warn" : "good",
+                    captionTone: "good",
                   },
                   {
                     label: "Knowledge map",
@@ -316,10 +316,10 @@ export function SystemPanel({
                 items={[
                   {
                     name: "runtime-readiness",
-                    description: "brain · ready and operational",
+                    description: "brain · readiness and operation",
                     updated: input.readiness ? (
                       <time dateTime={input.readiness.checkedAt}>
-                        {formatRendered(new Date(input.readiness.checkedAt))}
+                        {formatClock(new Date(input.readiness.checkedAt))}
                       </time>
                     ) : null,
                     status: readiness,
@@ -375,7 +375,7 @@ export function SystemPanel({
                   },
                   {
                     label: "Surfaces",
-                    value: `${onlineCount}/${liveCount} online`,
+                    value: `${onlineCount} online`,
                   },
                   {
                     label: "Rendered",
@@ -403,13 +403,13 @@ export function SystemPanel({
                       ? "Online"
                       : surface.state === "soon"
                         ? "Soon"
-                        : "Offline",
+                        : "Off",
                   tone:
                     surface.state === "online"
                       ? "good"
                       : surface.state === "soon"
                         ? "warn"
-                        : "error",
+                        : "neutral",
                 }))}
               />
             </OperatorPanel>
