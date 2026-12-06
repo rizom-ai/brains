@@ -23,13 +23,12 @@ permissions:
 
 jobs:
   drive:
-    name: Windows drive (${{ matrix.runner }})
+    name: Windows drive
     timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [windows-2025, windows-11-arm]
-    runs-on: ${{ matrix.runner }}
+    # Desktop Windows: it has the WebDAV client built in. Windows Server
+    # installs it as a feature that needs a restart, which a hosted runner
+    # cannot do.
+    runs-on: windows-11-arm
     steps:
       - name: Check out
         uses: actions/checkout@v5
@@ -44,20 +43,18 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      # Windows Server has the WebDAV client as an optional feature; desktop
-      # Windows has it built in.
       - name: Start the WebDAV client
         shell: pwsh
         run: |
-          if (-not (Get-Service WebClient -ErrorAction SilentlyContinue)) {
-            Install-WindowsFeature WebDAV-Redirector | Out-String | Write-Host
-          }
           Set-Service WebClient -StartupType Manual
           Start-Service WebClient
           Get-Service WebClient | Format-List Name, Status | Out-String | Write-Host
 
       - name: Make a certificate the machine trusts
         shell: bash
+        env:
+          # Git Bash would read /CN=localhost as a path.
+          MSYS_NO_PATHCONV: "1"
         run: |
           openssl req -x509 -newkey rsa:2048 -nodes -days 1 \
             -keyout "$RUNNER_TEMP/drive-key.pem" -out "$RUNNER_TEMP/drive-cert.pem" \
