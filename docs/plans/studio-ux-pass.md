@@ -6,6 +6,8 @@ This plan fixes what it found, and what the Studio overhaul left, in eleven phas
 
 ## Phase 1: actions say what they do
 
+Done: Refine names entries on the site behind a destructive button (#1221); deleting a conversation reads as destructive, and why it waits is on screen (#1223); confirming and destroying are separate flags (#1228); the agent row opens the agent card (#1232); a refused save says what to do (#1233); the navigation keeps its mark where you are (#1234); a failed job opens the page that can fix it (#1235).
+
 No mockup: the patterns exist (danger variant, `ConfirmDialog`).
 
 - Refine removes the picked entries, published ones too, behind a plain primary "Refine". It names no consequence and says nothing about live entries. `studio-refine.tsx` (ConfirmDialog, no `confirmVariant`).
