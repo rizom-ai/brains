@@ -1,5 +1,13 @@
 # @brains/contracts
 
+## 0.2.0-alpha.881
+
+### Patch Changes
+
+- [#1252](https://github.com/rizom-ai/brains/pull/1252) [`f567749`](https://github.com/rizom-ai/brains/commit/f567749b865fc1c1d6b91274b039e24cac15e704) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's form editor can try the test. "Try it" opens a panel beside the parts: choose answers, or answer at random, and the brain scores the form as it is being edited, the way the site scores a submission. The panel shows each part's result with every type's points, each comparison's band and value, and the line a visitor would get. Nothing is saved or sent. When the draft breaks a rule the site needs, the panel names it. The forms package that takes the form's submissions does the scoring. Lines and the trial now read a comparison's bands as the site does: from the top, the first band whose least the value reaches.
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.881
+
 ## 0.2.0-alpha.880
 
 ### Patch Changes

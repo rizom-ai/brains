@@ -7,7 +7,13 @@ import { useState, type ReactElement } from "react";
 import type { FieldDescriptor, ValidationIssue } from "./api";
 import { Field, isFieldVisible } from "./entity-fields";
 import { StudioStatus } from "./studio-status";
-import { AtPath, useTranslating } from "./translation-mode";
+import { textAt } from "@brains/utils/translation-path";
+import { translatableTexts } from "../../src/translation-texts";
+import {
+  AtPath,
+  useTranslating,
+  useTranslationVersion,
+} from "./translation-mode";
 import {
   AddNamed,
   Choice,
@@ -21,6 +27,7 @@ import {
 } from "./form-editor-kit";
 import { QuestionsPart } from "./form-questions-part";
 import { ComparisonsPart } from "./form-comparisons-part";
+import { FormTrialPanel } from "./form-trial-panel";
 import { typeUses, withTypeAdded, withoutType } from "./form-comparisons";
 import { listOf, questionsOf } from "./form-questions";
 import { formEditorStyles as s } from "./form-editor.styles";
@@ -31,6 +38,7 @@ import {
   formPartsShown,
   issuePlace,
   lineOf,
+  partOfText,
   partsOf,
   readingsOf,
   scoringOf,
@@ -492,6 +500,17 @@ export function FormEditor(props: FormEditorProps): ReactElement {
   const { draft, fields, readOnly, issues } = props;
   const shown = formPartsShown(draft);
   const [chosen, choose] = useState<FormEditorPart>("page");
+  const [trying, setTrying] = useState(false);
+  const translating = useTranslating();
+  const version = useTranslationVersion();
+  // Each part's texts the language being written has no translation for.
+  const untranslated = new Map<FormEditorPart, number>();
+  if (version)
+    for (const { path, text } of translatableTexts(fields, draft, version))
+      if (text !== "" && textAt(version, path) === undefined) {
+        const at = partOfText(path);
+        untranslated.set(at, (untranslated.get(at) ?? 0) + 1);
+      }
   const part = shown.includes(chosen) ? chosen : "page";
   const field = (name: string): FieldDescriptor | undefined =>
     fields.find((candidate) => candidate.name === name);
@@ -524,7 +543,7 @@ export function FormEditor(props: FormEditorProps): ReactElement {
       );
     return (
       <OwnField
-        path={path.slice(0, -1)}
+        path={path}
         descriptor={descriptor}
         value={container(draft[name], rest)}
         issues={rest.reduce(issuesUnder, issuesUnder(issues, name))}
@@ -551,20 +570,40 @@ export function FormEditor(props: FormEditorProps): ReactElement {
     FORM_EDITOR_PARTS.find((candidate) => candidate.id === id)?.label ?? id;
   return (
     <div {...stylex.props(s.editor)} data-form-editor="">
-      <nav aria-label="Parts of the test" {...stylex.props(s.bar)}>
-        {shown.map((id, index) => (
+      <div {...stylex.props(s.bar)}>
+        <nav aria-label="Parts of the test" {...stylex.props(s.barRow)}>
+          {shown.map((id, index) => (
+            <button
+              key={id}
+              type="button"
+              aria-current={id === part ? "true" : undefined}
+              onClick={() => choose(id)}
+              {...stylex.props(s.barButton, id === part && s.barCurrent)}
+            >
+              <span {...stylex.props(s.barNumber)}>{index + 1}</span>
+              {label(id)}
+              {(untranslated.get(id) ?? 0) > 0 && (
+                <span
+                  {...stylex.props(s.untranslated)}
+                  data-form-untranslated=""
+                >
+                  {untranslated.get(id)} to translate
+                </span>
+              )}
+            </button>
+          ))}
+        </nav>
+        {!translating && (
           <button
-            key={id}
             type="button"
-            aria-current={id === part ? "true" : undefined}
-            onClick={() => choose(id)}
-            {...stylex.props(s.barButton, id === part && s.barCurrent)}
+            aria-pressed={trying}
+            onClick={() => setTrying(!trying)}
+            {...stylex.props(s.barButton, s.tryButton, trying && s.barCurrent)}
           >
-            <span {...stylex.props(s.barNumber)}>{index + 1}</span>
-            {label(id)}
+            Try it
           </button>
-        ))}
-      </nav>
+        )}
+      </div>
       {located.length > 0 && (
         <StudioStatus tone="error">
           <span {...stylex.props(s.issues)}>
@@ -582,34 +621,45 @@ export function FormEditor(props: FormEditorProps): ReactElement {
           </span>
         </StudioStatus>
       )}
-      {part === "page" && (
-        <Part
-          title="Page"
-          lede="Where the test is, what it is called, what the visitor reads before the first question, and what they see when they send it."
-        >
-          {fields
-            .filter((descriptor) => !OWNED.has(descriptor.name))
-            .filter((descriptor) => isFieldVisible(descriptor, draft))
-            .map((descriptor) => (
-              <div key={descriptor.name}>{own([descriptor.name])}</div>
-            ))}
-        </Part>
-      )}
-      {part === "types" && <TypesPart {...partProps} />}
-      {part === "questions" && (
-        <QuestionsPart {...partProps} stepsField={field("steps")} />
-      )}
-      {part === "results" && <ResultsPart {...partProps} />}
-      {part === "comparisons" && <ComparisonsPart {...partProps} />}
-      {part === "lines" && <LinesPart {...partProps} />}
-      {part === "report" && (
-        <Part
-          title="Report"
-          lede="What the brain is told when it writes the report it emails to the visitor."
-        >
-          {own(["report"])}
-        </Part>
-      )}
+      <div {...stylex.props(s.layout, trying && s.layoutTrying)}>
+        <div {...stylex.props(s.part)}>
+          {part === "page" && (
+            <Part
+              title="Page"
+              lede="Where the test is, what it is called, what the visitor reads before the first question, and what they see when they send it."
+            >
+              {fields
+                .filter((descriptor) => !OWNED.has(descriptor.name))
+                .filter((descriptor) => isFieldVisible(descriptor, draft))
+                .map((descriptor) => (
+                  <div key={descriptor.name}>{own([descriptor.name])}</div>
+                ))}
+            </Part>
+          )}
+          {part === "types" && <TypesPart {...partProps} />}
+          {part === "questions" && (
+            <QuestionsPart {...partProps} stepsField={field("steps")} />
+          )}
+          {part === "results" && <ResultsPart {...partProps} />}
+          {part === "comparisons" && <ComparisonsPart {...partProps} />}
+          {part === "lines" && <LinesPart {...partProps} />}
+          {part === "report" && (
+            <Part
+              title="Report"
+              lede="What the brain is told when it writes the report it emails to the visitor."
+            >
+              {translating ? (
+                <p {...stylex.props(s.lede)}>
+                  Nothing in the report's instructions is translated.
+                </p>
+              ) : (
+                own(["report"])
+              )}
+            </Part>
+          )}
+        </div>
+        {trying && !translating && <FormTrialPanel draft={draft} />}
+      </div>
     </div>
   );
 }

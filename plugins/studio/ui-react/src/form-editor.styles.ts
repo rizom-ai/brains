@@ -56,12 +56,29 @@ type FormEditorStyle =
   | "checks"
   | "check"
   | "typeRemove"
-  | "confirm";
+  | "confirm"
+  | "layout"
+  | "layoutTrying"
+  | "barRow"
+  | "trial"
+  | "trialQuestion"
+  | "trialResult"
+  | "trialLine"
+  | "bars"
+  | "scoreBar"
+  | "barName"
+  | "barTrack"
+  | "barFill"
+  | "barWin"
+  | "barPoints"
+  | "tryButton"
+  | "untranslated";
 
 export const formEditorStyles: Record<FormEditorStyle, stylex.StyleXStyles> =
   stylex.create({
     editor: { display: "flex", flexDirection: "column", gap: 20, minWidth: 0 },
     bar: {
+      alignItems: "center",
       position: "sticky",
       top: 0,
       zIndex: 2,
@@ -420,5 +437,99 @@ export const formEditorStyles: Record<FormEditorStyle, stylex.StyleXStyles> =
       flexWrap: "wrap",
       alignItems: "center",
       gap: 8,
+    },
+    layout: { display: "grid", gap: 24, minWidth: 0 },
+    layoutTrying: {
+      gridTemplateColumns: "minmax(0, 1fr) 320px",
+      alignItems: "start",
+      "@media (max-width: 900px)": { gridTemplateColumns: "minmax(0, 1fr)" },
+    },
+    barRow: { display: "flex", alignItems: "center", gap: 8, minWidth: 0 },
+    trial: {
+      position: { default: "sticky", "@media (max-width: 900px)": "static" },
+      top: 64,
+      display: "flex",
+      flexDirection: "column",
+      gap: 12,
+      minWidth: 0,
+      borderWidth: 1,
+      borderStyle: "solid",
+      borderColor: "var(--console-text)",
+      borderRadius: 14,
+      padding: "16px",
+      backgroundColor: "var(--console-card)",
+    },
+    trialQuestion: {
+      display: "flex",
+      flexDirection: "column",
+      gap: 5,
+      minWidth: 0,
+      borderWidth: 0,
+      margin: 0,
+      padding: 0,
+    },
+    trialResult: {
+      display: "flex",
+      flexDirection: "column",
+      gap: 3,
+      paddingTop: 10,
+      borderTopWidth: 1,
+      borderTopStyle: "solid",
+      borderTopColor: "var(--console-rule)",
+    },
+    trialLine: {
+      margin: "4px 0 0",
+      paddingLeft: 10,
+      borderLeftWidth: 2,
+      borderLeftStyle: "solid",
+      borderLeftColor: "var(--console-accent)",
+      fontSize: 14,
+      color: "var(--console-text-muted)",
+    },
+    bars: { display: "grid", gap: 3, marginTop: 4 },
+    scoreBar: {
+      display: "grid",
+      gridTemplateColumns: "minmax(0, 7.5rem) minmax(0, 1fr) 2rem",
+      alignItems: "center",
+      gap: 6,
+      fontSize: 11,
+      color: "var(--console-text-dim)",
+    },
+    barName: {
+      overflow: "hidden",
+      textOverflow: "ellipsis",
+      whiteSpace: "nowrap",
+    },
+    barTrack: {
+      display: "block",
+      height: 6,
+      borderRadius: 3,
+      backgroundColor: "var(--console-rule)",
+    },
+    barFill: {
+      display: "block",
+      height: "100%",
+      borderRadius: 3,
+      backgroundColor: "var(--console-secondary)",
+    },
+    barWin: { backgroundColor: "var(--console-accent)" },
+    barPoints: {
+      textAlign: "right",
+      fontFamily: "var(--console-mono)",
+      fontVariantNumeric: "tabular-nums",
+    },
+    tryButton: {
+      marginLeft: "auto",
+      borderWidth: 1,
+      borderStyle: "solid",
+      borderColor: "var(--console-rule-strong)",
+    },
+    untranslated: {
+      borderRadius: 999,
+      padding: "1px 7px",
+      backgroundColor: "var(--console-accent-soft)",
+      color: "var(--console-accent-text)",
+      fontSize: 11,
+      fontWeight: 600,
     },
   });

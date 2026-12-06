@@ -2,7 +2,7 @@
 
 ## Status
 
-Approved 2026-12-06; being built phase by phase. Phases 1 to 3 are built: every part has its own view. The trial (4) and translations through the parts (5) remain.
+Approved 2026-12-06; all five phases built (#1244, #1248 and the PRs after them). Verified on a throwaway brain with The Fourth's content; live on The Fourth after the next release.
 
 Mockup: [form-editor-as-the-test-mockups.html](./form-editor-as-the-test-mockups.html) (the brand test; its loop and lines are invented examples).
 

@@ -1,4 +1,5 @@
 import { isRecord } from "@brains/utils/is-record";
+import type { TranslationPath } from "@brains/utils/translation-path";
 
 /**
  * A form as its editor reads it: the parts of its test and their types,
@@ -234,17 +235,13 @@ export function bandsOf(reading: Record<string, unknown>): FormBand[] {
   }));
 }
 
-/** The band a value falls in: the one with the highest least it reaches. */
+/** The band a value falls in, as the site reads it: the first, as listed,
+ * whose least the value reaches. */
 export function bandFor(
   bands: readonly FormBand[],
   value: number,
 ): FormBand | undefined {
-  return bands
-    .filter((band) => band.min <= value)
-    .reduce<FormBand | undefined>(
-      (best, band) => (best && best.min >= band.min ? best : band),
-      undefined,
-    );
+  return bands.find((band) => value >= band.min);
 }
 
 /** A table's cells, row by column; empty when the form has no such table. */
@@ -303,3 +300,14 @@ export function withLine(
 
 /** The form's type that Studio edits as a test. */
 export const FORM_TYPE = "form";
+
+/** The part of the editor that shows a text, by where its translation goes. */
+export function partOfText(path: TranslationPath): FormEditorPart {
+  const [first, second] = path;
+  if (first === "steps") return "questions";
+  if (first === "report") return "report";
+  if (first !== "scoring") return "page";
+  if (second === "dimensions")
+    return path.at(-1) === "body" ? "results" : "types";
+  return path.includes("lines") ? "lines" : "comparisons";
+}

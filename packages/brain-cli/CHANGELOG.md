@@ -1,5 +1,15 @@
 # @rizom/brain
 
+## 0.2.0-alpha.881
+
+### Patch Changes
+
+- [#1251](https://github.com/rizom-ai/brains/pull/1251) [`aceaddf`](https://github.com/rizom-ai/brains/commit/aceaddf3fd951702d829f95e32af5ce49e7d887e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain that starts fresh from its content repository keeps the peers its agent files approve. The one-time carry-over of approvals into runtime state ran after the startup import had already corrected each imported entry to discovered, so it found nothing to carry over. Correcting an entry now waits for the carry-over.
+
+- [#1250](https://github.com/rizom-ai/brains/pull/1250) [`d1a9a78`](https://github.com/rizom-ai/brains/commit/d1a9a78845e7e824dce561eebdca415021ce4d09) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In Studio's form editor, Comparisons writes each comparison out with choices from the form's own parts and tables: what it compares, what it looks up and in which table, what a profile is drawn from. Each comparison's bands are named with the least each starts from, and a profile's axes and values are edited in place. A table's rows and columns are the types of the parts it is read with, and a table of distances is entered once per pair, both halves and the zero diagonal kept for it. Types can be added and removed in Types: a new type joins every part beside it, and removing one first names the answers, table rows and lines it takes with it.
+
+- [#1252](https://github.com/rizom-ai/brains/pull/1252) [`f567749`](https://github.com/rizom-ai/brains/commit/f567749b865fc1c1d6b91274b039e24cac15e704) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's form editor can try the test. "Try it" opens a panel beside the parts: choose answers, or answer at random, and the brain scores the form as it is being edited, the way the site scores a submission. The panel shows each part's result with every type's points, each comparison's band and value, and the line a visitor would get. Nothing is saved or sent. When the draft breaks a rule the site needs, the panel names it. The forms package that takes the form's submissions does the scoring. Lines and the trial now read a comparison's bands as the site does: from the top, the first band whose least the value reaches.
+
 ## 0.2.0-alpha.880
 
 ### Patch Changes
