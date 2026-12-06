@@ -71,7 +71,8 @@ type FormEditorStyle =
   | "barFill"
   | "barWin"
   | "barPoints"
-  | "tryButton";
+  | "tryButton"
+  | "untranslated";
 
 export const formEditorStyles: Record<FormEditorStyle, stylex.StyleXStyles> =
   stylex.create({
@@ -522,5 +523,13 @@ export const formEditorStyles: Record<FormEditorStyle, stylex.StyleXStyles> =
       borderWidth: 1,
       borderStyle: "solid",
       borderColor: "var(--console-rule-strong)",
+    },
+    untranslated: {
+      borderRadius: 999,
+      padding: "1px 7px",
+      backgroundColor: "var(--console-accent-soft)",
+      color: "var(--console-accent-text)",
+      fontSize: 11,
+      fontWeight: 600,
     },
   });

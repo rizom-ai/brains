@@ -8,6 +8,7 @@ import type { FieldDescriptor, ValidationIssue } from "./api";
 import { StudioApi } from "./api";
 import { FormEditor } from "./form-editor";
 import { StudioApiProvider } from "./studio-api-context";
+import { TranslatableFields } from "./translation-mode";
 
 let windowInstance: Window;
 let restoreGlobals: RestoreGlobals;
@@ -32,9 +33,63 @@ afterEach(async () => {
   restoreGlobals();
 });
 
+/** The form's fields as Studio describes them: its texts marked to
+ * translate, its lists keyed as language versions match their items. */
 const fields: FieldDescriptor[] = [
   { name: "title", label: "Title", widget: "string", translatable: true },
-  { name: "steps", label: "Steps", widget: "list", fields: [] },
+  {
+    name: "steps",
+    label: "Steps",
+    widget: "list",
+    translationKey: "id",
+    fields: [
+      { name: "id", label: "ID", widget: "string" },
+      { name: "title", label: "Title", widget: "string", translatable: true },
+      {
+        name: "fields",
+        label: "Fields",
+        widget: "list",
+        translationKey: "id",
+        field: {
+          name: "fields",
+          label: "Fields",
+          widget: "variant",
+          discriminator: "kind",
+          variants: [
+            {
+              value: "choice",
+              label: "Choice",
+              fields: [
+                { name: "id", label: "ID", widget: "string" },
+                {
+                  name: "label",
+                  label: "Label",
+                  widget: "string",
+                  translatable: true,
+                },
+                { name: "required", label: "Required", widget: "boolean" },
+                {
+                  name: "options",
+                  label: "Options",
+                  widget: "list",
+                  translationKey: "value",
+                  fields: [
+                    { name: "value", label: "Value", widget: "string" },
+                    {
+                      name: "label",
+                      label: "Label",
+                      widget: "string",
+                      translatable: true,
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      },
+    ],
+  },
   {
     name: "scoring",
     label: "Scoring",
@@ -44,14 +99,93 @@ const fields: FieldDescriptor[] = [
         name: "dimensions",
         label: "Dimensions",
         widget: "list",
+        translationKey: "id",
         fields: [
           { name: "id", label: "ID", widget: "string" },
-          { name: "title", label: "Title", widget: "string" },
+          {
+            name: "title",
+            label: "Title",
+            widget: "string",
+            translatable: true,
+          },
           { name: "tieBreaker", label: "Tie Breaker", widget: "string" },
-          { name: "outcomes", label: "Outcomes", widget: "list", fields: [] },
+          {
+            name: "outcomes",
+            label: "Outcomes",
+            widget: "list",
+            translationKey: "id",
+            fields: [
+              { name: "id", label: "ID", widget: "string" },
+              {
+                name: "title",
+                label: "Title",
+                widget: "string",
+                translatable: true,
+              },
+              {
+                name: "body",
+                label: "Body",
+                widget: "text",
+                translatable: true,
+              },
+            ],
+          },
         ],
       },
-      { name: "readings", label: "Readings", widget: "list", fields: [] },
+      {
+        name: "readings",
+        label: "Readings",
+        widget: "list",
+        translationKey: "id",
+        field: {
+          name: "readings",
+          label: "Readings",
+          widget: "variant",
+          discriminator: "kind",
+          variants: [
+            {
+              value: "lookup",
+              label: "Lookup",
+              fields: [
+                { name: "id", label: "ID", widget: "string" },
+                {
+                  name: "title",
+                  label: "Title",
+                  widget: "string",
+                  translatable: true,
+                },
+                {
+                  name: "bands",
+                  label: "Bands",
+                  widget: "list",
+                  translationKey: "id",
+                  fields: [
+                    { name: "id", label: "ID", widget: "string" },
+                    {
+                      name: "title",
+                      label: "Title",
+                      widget: "string",
+                      translatable: true,
+                    },
+                    { name: "min", label: "Min", widget: "number" },
+                  ],
+                },
+                {
+                  name: "lines",
+                  label: "Lines",
+                  widget: "grid",
+                  field: {
+                    name: "value",
+                    label: "Value",
+                    widget: "string",
+                    translatable: true,
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      },
       { name: "tables", label: "Tables", widget: "list", fields: [] },
     ],
   },
@@ -138,7 +272,12 @@ async function render(
 function partButton(name: string): HTMLButtonElement {
   const button = [
     ...document.querySelectorAll<HTMLButtonElement>("nav button"),
-  ].find((candidate) => candidate.textContent.endsWith(name));
+  ].find(
+    (candidate) =>
+      candidate.textContent
+        .replace(/^\d+/, "")
+        .replace(/\d+ to translate$/, "") === name,
+  );
   if (!button) throw new Error(`No part ${name}`);
   return button;
 }
@@ -444,4 +583,91 @@ test("tries the test against the form as it is, and shows what a visitor gets", 
   expect(outcome).toContain("Brand typeBrand seeking");
   expect(outcome).toContain("AudienceGuest care");
   expect(outcome).toContain("FitHard · 2Calm them first.");
+});
+
+async function renderTranslating(
+  onVersionChange: (language: string, texts: Record<string, unknown>) => void,
+  version: Record<string, unknown> = {},
+): Promise<void> {
+  await act(async () =>
+    root.render(
+      <TranslatableFields
+        fields={fields}
+        draft={draft}
+        versions={{ "zh-TW": version }}
+        onVersionChange={onVersionChange}
+      >
+        {() => (
+          <FormEditor
+            fields={fields}
+            draft={draft}
+            readOnly={false}
+            issues={undefined}
+            onChange={() => {}}
+          />
+        )}
+      </TranslatableFields>,
+    ),
+  );
+  const language = document.querySelector<HTMLButtonElement>(
+    'button[lang="zh-TW"]',
+  );
+  await act(async () => language?.click());
+}
+
+test("writes a page text's translation under the text's own name", async () => {
+  const versions: Record<string, unknown>[] = [];
+  await renderTranslating((_language, texts) => versions.push(texts));
+  const title = document.querySelector<HTMLInputElement>(
+    '[data-studio-field="translation"] input',
+  );
+  if (!title) throw new Error("No translation");
+  await act(async () => type(title, "品牌測驗"));
+  expect(versions.at(-1)).toEqual({ title: "品牌測驗" });
+});
+
+test("writes a line's translation beside its original", async () => {
+  const versions: Record<string, unknown>[] = [];
+  await renderTranslating((_language, texts) => versions.push(texts));
+  await open("Lines");
+  const original = document.querySelector("[data-studio-original]");
+  expect(original?.textContent).toBe("Same map.");
+  const line = document.querySelector<HTMLTextAreaElement>(
+    '[data-studio-field="translation"] textarea',
+  );
+  if (!line) throw new Error("No line");
+  await act(async () => type(line, "同一張地圖。"));
+  expect(versions.at(-1)).toEqual({
+    scoring: {
+      readings: [
+        { id: "fit", lines: { seeking: { seeking: "同一張地圖。" } } },
+      ],
+    },
+  });
+});
+
+test("counts what each part has left to translate", async () => {
+  await renderTranslating(() => {}, {
+    title: "品牌測驗",
+    scoring: {
+      readings: [
+        { id: "fit", lines: { seeking: { seeking: "同一張地圖。" } } },
+      ],
+    },
+  });
+  const counts = Object.fromEntries(
+    [...document.querySelectorAll("nav button")].map((button) => [
+      button.textContent.replace(/^\d+/, "").replace(/\d+ to translate$/, ""),
+      button.querySelector("[data-form-untranslated]")?.textContent,
+    ]),
+  );
+  expect(counts).toEqual({
+    Page: undefined,
+    Types: "6 to translate",
+    Questions: "3 to translate",
+    Results: undefined,
+    Comparisons: "3 to translate",
+    Lines: "1 to translate",
+    Report: undefined,
+  });
 });
