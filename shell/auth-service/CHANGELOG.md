@@ -1,5 +1,17 @@
 # @brains/auth-service
 
+## 0.2.0-alpha.885
+
+### Patch Changes
+
+- [#1256](https://github.com/rizom-ai/brains/pull/1256) [`fa887ff`](https://github.com/rizom-ai/brains/commit/fa887ff3af9052cd4d6f7d5ff1803b1be93ad9e1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A person can rename their own passkeys, such as "MacBook" or "Phone", to tell them apart. On Studio's account page each passkey has a quiet Rename link beside its name: it turns the name into a field, Enter saves and Escape puts it back. A name is 1 to 60 characters. Nobody can rename another person's passkey. Administration shows the same name in People. A passkey that was never renamed keeps "Synced passkey" or "Device passkey".
+- Updated dependencies [[`fa887ff`](https://github.com/rizom-ai/brains/commit/fa887ff3af9052cd4d6f7d5ff1803b1be93ad9e1)]:
+  - @brains/contracts@0.2.0-alpha.885
+  - @brains/notifications@0.2.0-alpha.885
+  - @brains/plugins@0.2.0-alpha.885
+  - @brains/db@0.2.0-alpha.885
+  - @brains/utils@0.2.0-alpha.885
+
 ## 0.2.0-alpha.884
 
 ### Patch Changes

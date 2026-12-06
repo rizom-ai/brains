@@ -1,5 +1,12 @@
 # @brains/assets
 
+## 0.2.0-alpha.885
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.885
+
 ## 0.2.0-alpha.884
 
 ### Patch Changes
