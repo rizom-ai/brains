@@ -19,6 +19,8 @@ export interface NavigationTreeInput {
 export interface NavigationTree {
   /** The area being shown, which is not necessarily the one you are in. */
   activeArea: StudioArea | null;
+  /** The area you are in: it keeps the current-page mark while you browse. */
+  currentArea: StudioArea | null;
   /** Whether this area has a list of destinations under it. */
   leafOpen: boolean;
   /** Whether an area was opened to browse, rather than shown for where you are. */
@@ -82,6 +84,7 @@ export function useNavigationTree(input: NavigationTreeInput): NavigationTree {
 
   return {
     activeArea,
+    currentArea,
     leafOpen: activeArea !== null && input.hasList(activeArea),
     browsing: browsingArea !== null,
     endBrowsing: () => setBrowsingArea(null),

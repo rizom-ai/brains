@@ -11,5 +11,5 @@ packages:
 bundles: [core, web]
 docs: [docs/interface-setup]
 maturity: Production
-checkedAt: 0.2.0-alpha.871
+checkedAt: 0.2.0-alpha.872
 ---
