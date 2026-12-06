@@ -35,13 +35,23 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Setup Bun
+      - name: Read the Bun version
+        id: bun
+        shell: bash
+        run: echo "version=$(node -p 'require("./package.json").packageManager.split("@")[1]')" >> "$GITHUB_OUTPUT"
+
+      # The x64 build, which Windows on ARM runs emulated: the database
+      # driver the brain uses has no ARM build for Windows.
+      - name: Setup Bun (x64)
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version-file: package.json
+          bun-download-url: https://github.com/oven-sh/bun/releases/download/bun-v${{ steps.bun.outputs.version }}/bun-windows-x64.zip
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
+
+      - name: Check Bun runs as x64
+        run: bun -e "console.log(process.platform, process.arch)"
 
       - name: Start the WebDAV client
         shell: pwsh
