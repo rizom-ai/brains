@@ -313,7 +313,7 @@ The first storyboard (an owner carrying a lantern, a cage, lanterns multiplying)
 
 **Today** the format cannot leave the brain. `@brains/storyfold-format` depends on brain internals (`@brains/utils` for Zod, `@rizom/brain-ui` for rendering markdown, React for the page), and the engine exists twice: the prototype's `storyfold.js`, which renders from the parsed model, and the brain's `storyfold.boot.js`, which reads the page's markup.
 
-**The package: `@rizom/storyfold`** in `packages/storyfold`, Apache-2.0 (copyright Stichting Rizom Foundation), on its own version line from 0.1.0, outside the changesets `fixed` group, published by the core Release (`release.yml`). It has no brain dependency and no framework:
+**The package: `storyfold`**, unscoped on npm (`npm install storyfold`; decided by the owner on 2026-12-06: shorter to install and to load from a CDN, and the name people search for), in `packages/storyfold`, Apache-2.0 (copyright Stichting Rizom Foundation), on its own version line from 0.1.0, outside the changesets `fixed` group, published by the core Release (`release.yml`). It has no brain dependency and no framework:
 
 | Part                            | What it is                                                                                                                                                                                                                                                  |
 | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -336,7 +336,7 @@ The first storyboard (an owner carrying a lantern, a cage, lanterns multiplying)
 
 **Later, in the language** (once the spec exists): shorter forms where the showcase repeats itself, such as a named preset for a long `.actor` line, or a constellation form that joins several lights at once, instead of redeclaring threads after a turn.
 
-**Open: the name.** `@rizom/storyfold` is free on npm, but the unscoped `storyfold` is taken by a markdown slide tool (version 2.8.4, "easily make slides with markdown"), in the same field. The owner decides whether to keep the name before the first publish; the trademark search (open question 1) belongs here too.
+**Open: the name.** `storyfold` is free on npm, but the unscoped `storyfold` is taken by a markdown slide tool (version 2.8.4, "easily make slides with markdown"), in the same field. The owner decides whether to keep the name before the first publish; the trademark search (open question 1) belongs here too.
 
 ## Phases
 
@@ -365,11 +365,11 @@ Each phase ends with something a person can open and use.
    - [x] `rizom` as the default stage on Rizom sites: the stage a storyfold states wins; otherwise the site's default, set by its theme. Built as Stages from outside: `rizom` lives in `@rizom/theme-rizom-ai`, which makes it its default.
    - [x] Teach generation the new devices (`entities/storyfold/src/lib/generation.ts`, the prompt: threads, `straight`, depth, views, `raise`, `turn`, `on` across screens) and add an eval case for threads (`evals/test-cases/generate-storyfold-threads.yaml`; `evalReport` counts `threads` and `usesThreads`). Not run: no model key.
 
-7. **The library.** `@rizom/storyfold`, Apache-2.0, usable by any website; the brain uses it (see The library). Its five steps; not started.
+7. **The library.** `storyfold`, Apache-2.0, usable by any website; the brain uses it (see The library). Its five steps; not started.
 
 ## Open questions
 
-1. **Name.** Storyfold, chosen by the owner on 2026-12-06. It replaced "fusuma" (the painted sliding screens of a Japanese room, after the dōgugaeshi scene changes the format is modelled on), because npm already has an unscoped `fusuma`, a markdown slide tool, and "stage" before that. `@rizom/storyfold` and `storyfold` are free on npm, and the web shows no product of that name; "Understory" was weighed and dropped (a notes-to-outline publishing app, among others, already carries it). The trademark search comes before the first publish (Phase 7).
+1. **Name.** Storyfold, chosen by the owner on 2026-12-06. It replaced "fusuma" (the painted sliding screens of a Japanese room, after the dōgugaeshi scene changes the format is modelled on), because npm already has an unscoped `fusuma`, a markdown slide tool, and "stage" before that. the unscoped `storyfold` and `@rizom/storyfold` were both free on npm, and the web shows no product of that name; the library takes the unscoped one, reserved on npm with a placeholder; "Understory" was weighed and dropped (a notes-to-outline publishing app, among others, already carries it). The trademark search comes before the first publish (Phase 7).
 2. **Ownership and repository.** The `storyfold` package starts in this monorepo as `entities/storyfold`, written against the public authoring API so it can move to its own repository. Who holds its copyright is the owner's decision. The intake package stays here because it runs on the forms engine.
 3. **Expiry and limits.** Settled 2026-12-06: 30 days unless claimed, 60,000 characters, as built in Phase 3.
 4. **Unlisted entities.** Settled in Phase 3: a restricted record served at request time by its key; no new rule in the brain.
