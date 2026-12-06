@@ -673,3 +673,71 @@ test("counts what each part has left to translate", async () => {
     Report: undefined,
   });
 });
+
+async function bringIn(text: string): Promise<void> {
+  const input = document.querySelector<HTMLInputElement>(
+    '[data-form-sheet="points"] input[type="file"]',
+  );
+  if (!input) throw new Error("No file input");
+  const file = new File([text], "points.csv", { type: "text/csv" });
+  Object.defineProperty(input, "files", { value: [file], configurable: true });
+  await act(async () => {
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  });
+}
+
+test("brings in a filled-in points sheet, shows each change, and applies them", async () => {
+  const changes: { name: string; value: unknown }[] = [];
+  await render((descriptor, value) =>
+    changes.push({ name: descriptor.name, value }),
+  );
+  await open("Questions");
+  await bringIn(
+    [
+      "key,Question,Answer,Brand type: Brand seeking [identity/seeking],Brand type: Brand care [identity/care],Audience: Guest seeking [audience/seeking],Audience: Guest care [audience/care]",
+      "q1/a,Q1. One feeling,Curiosity,3,,,1",
+    ].join("\n"),
+  );
+  const review = document.querySelector("[data-form-review]");
+  expect(review?.textContent).toContain(
+    "Q1. One feeling · CuriosityBrand type: Brand seeking: 2 → 3",
+  );
+  expect(review?.textContent).toContain("Audience: Guest care: 0 → 1");
+  expect(changes).toEqual([]);
+  const apply = [...document.querySelectorAll("button")].find(
+    (button) => button.textContent === "Apply 2 changes",
+  );
+  await act(async () => apply?.click());
+  expect(changes.at(-1)).toMatchObject({
+    name: "steps",
+    value: [
+      {
+        fields: [
+          {
+            options: [
+              {
+                scores: [
+                  { dimension: "identity", outcome: "seeking", weight: 3 },
+                  { dimension: "audience", outcome: "care", weight: 1 },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  });
+});
+
+test("refuses a sheet that does not fit, taking nothing from it", async () => {
+  const changes: unknown[] = [];
+  await render(() => changes.push(1));
+  await open("Questions");
+  await bringIn("Name,Score\nSam,3");
+  expect(document.body.textContent).toContain(
+    "points.csv does not fit the form, so nothing was taken from it:",
+  );
+  expect(document.querySelector("[data-form-review]")).toBeNull();
+  expect(changes).toEqual([]);
+});
