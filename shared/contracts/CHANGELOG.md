@@ -1,5 +1,12 @@
 # @brains/contracts
 
+## 0.2.0-alpha.891
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.891
+
 ## 0.2.0-alpha.890
 
 ### Patch Changes
