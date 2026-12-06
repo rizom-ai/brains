@@ -111,6 +111,16 @@ function apiRouteRequests(): RouteRequest[] {
       request: (cookie) => request("/studio/api/home", { cookie }),
     },
     {
+      routePath: "/studio/api/form-trial",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/form-trial", {
+          cookie,
+          method: "POST",
+          body: {},
+        }),
+    },
+    {
       routePath: "/studio/api/schema",
       request: (cookie) => request("/studio/api/schema", { cookie }),
     },

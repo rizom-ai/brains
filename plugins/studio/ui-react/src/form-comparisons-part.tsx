@@ -105,7 +105,8 @@ function Bands(props: {
   return (
     <div {...stylex.props(s.section)}>
       <span {...stylex.props(s.textLabel)}>
-        What the visitor is told, from the least {props.unit} up
+        What the visitor is told, from the highest band down: a {props.unit}{" "}
+        gets the first band whose least it reaches
       </span>
       {bands.map((band, index) => (
         <div key={text(band["id"]) || index} {...stylex.props(s.band)}>
@@ -152,7 +153,7 @@ function Bands(props: {
       {!props.translating && !props.readOnly && (
         <button
           type="button"
-          onClick={() => props.onChange([...bands, newBand(bands)])}
+          onClick={() => props.onChange([newBand(bands), ...bands])}
           {...stylex.props(s.add)}
         >
           Add a band

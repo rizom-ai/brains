@@ -183,11 +183,13 @@ describe("a comparison's bands", () => {
     { id: "good", title: "Good", min: 1 },
     { id: "best", title: "Best", min: 0 },
   ];
-  test("give a value the band with the highest least it reaches", () => {
+  test("give a value the first band, as listed, whose least it reaches", () => {
     expect(bandFor(bands, 0)?.title).toBe("Best");
     expect(bandFor(bands, 2)?.title).toBe("Good");
     expect(bandFor(bands, 4)?.title).toBe("Hard");
     expect(bandFor(bands, -1)).toBeUndefined();
+    // Listed from the least up, the first band takes every value.
+    expect(bandFor([...bands].reverse(), 4)?.title).toBe("Best");
   });
 });
 

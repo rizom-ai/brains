@@ -23,6 +23,11 @@ import type {
 } from "../../src/grouping-definitions-contract";
 import type { FetchLike } from "@brains/utils/fetch-like";
 import {
+  formTrialResponseSchema,
+  type FormTrialRequest,
+  type FormTrialResponse,
+} from "@brains/contracts";
+import {
   studioCollectionQuerySchema,
   type StudioCollectionQuery,
 } from "../../src/collection-query";
@@ -793,6 +798,21 @@ export class StudioApi {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(input),
     });
+  }
+
+  /** A draft form's answers scored as the site would; nothing is saved. */
+  async tryForm(
+    input: FormTrialRequest,
+    signal?: AbortSignal,
+  ): Promise<FormTrialResponse> {
+    return formTrialResponseSchema.parse(
+      await this.requestJson<unknown>(this.path("form-trial"), {
+        ...(signal && { signal }),
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input),
+      }),
+    );
   }
 
   async previewDestination(

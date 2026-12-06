@@ -5,7 +5,9 @@ import { Window } from "happy-dom";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type { FieldDescriptor, ValidationIssue } from "./api";
+import { StudioApi } from "./api";
 import { FormEditor } from "./form-editor";
+import { StudioApiProvider } from "./studio-api-context";
 
 let windowInstance: Window;
 let restoreGlobals: RestoreGlobals;
@@ -375,4 +377,71 @@ test("names what removing a type takes with it, and removes it on confirmation",
   expect(changes[0]?.value).toMatchObject({
     tables: [{ cells: { care: { care: 0 } } }],
   });
+});
+
+test("tries the test against the form as it is, and shows what a visitor gets", async () => {
+  const sent: unknown[] = [];
+  const api = new StudioApi({
+    basePath: "/studio",
+    fetch: async (_url, init): Promise<Response> => {
+      sent.push(JSON.parse(String(init?.body)));
+      return new Response(
+        JSON.stringify({
+          status: "scored",
+          scores: [
+            { dimension: "identity", outcome: "seeking", points: 2 },
+            { dimension: "identity", outcome: "care", points: 0 },
+          ],
+          results: [
+            { dimension: "identity", outcome: "seeking" },
+            { dimension: "audience", outcome: "care" },
+          ],
+          readings: [
+            {
+              kind: "lookup",
+              reading: "fit",
+              row: "seeking",
+              column: "care",
+              value: 2,
+              band: "hard",
+              line: "Calm them first.",
+            },
+          ],
+        }),
+        { headers: { "Content-Type": "application/json" } },
+      );
+    },
+  });
+  await act(async () =>
+    root.render(
+      <StudioApiProvider api={api}>
+        <FormEditor
+          fields={fields}
+          draft={draft}
+          readOnly={false}
+          issues={undefined}
+          onChange={() => {}}
+        />
+      </StudioApiProvider>,
+    ),
+  );
+  const tryIt = [...document.querySelectorAll("button")].find(
+    (button) => button.textContent === "Try it",
+  );
+  await act(async () => tryIt?.click());
+  const answer = document.querySelector<HTMLSelectElement>(
+    "[data-form-trial] select",
+  );
+  if (!answer) throw new Error("No answer");
+  await act(async () => {
+    answer.value = "a";
+    answer.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 400)));
+  expect(sent).toEqual([{ form: draft, answers: { q1: "a" } }]);
+  const outcome =
+    document.querySelector("[data-form-trial-outcome]")?.textContent ?? "";
+  expect(outcome).toContain("Brand typeBrand seeking");
+  expect(outcome).toContain("AudienceGuest care");
+  expect(outcome).toContain("FitHard · 2Calm them first.");
 });

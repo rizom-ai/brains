@@ -10,5 +10,5 @@ packages:
 bundles: [web, chat]
 docs: [docs/studio]
 maturity: Pilot
-checkedAt: 0.2.0-alpha.878
+checkedAt: 0.2.0-alpha.879
 ---

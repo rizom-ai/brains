@@ -2,7 +2,7 @@
 
 ## Status
 
-Approved 2026-12-06; being built phase by phase. Phases 1 to 3 are built: every part has its own view. The trial (4) and translations through the parts (5) remain.
+Approved 2026-12-06; being built phase by phase. Phases 1 to 4 are built: every part has its own view, and Try it scores the draft through the forms package. Translations through the parts (5) remain.
 
 Mockup: [form-editor-as-the-test-mockups.html](./form-editor-as-the-test-mockups.html) (the brand test; its loop and lines are invented examples).
 
