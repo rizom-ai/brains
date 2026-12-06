@@ -1,5 +1,16 @@
 # @brains/storyfold-format
 
+## 0.2.0-alpha.878
+
+### Patch Changes
+
+- [#1245](https://github.com/rizom-ai/brains/pull/1245) [`c2c0f27`](https://github.com/rizom-ai/brains/commit/c2c0f27895054b608a2b148e12879e841b7ac720) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A storyfold fills a phone better. On a portrait stage the ground is wider than the screen, which shows its middle, and everything standing on it grows with it; the controls stay on one row, the next button saying "Next →" without the screen it leads to, and a long detail link is cut short.
+
+- [#1243](https://github.com/rizom-ai/brains/pull/1243) [`8d50b3f`](https://github.com/rizom-ai/brains/commit/8d50b3f18ccd3f2fb4e503366820b05f93c46b1e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A storyfold that looks down or up plays on a phone: the room a view travels is measured by the stage's width as well as its height, as its players are, so on a portrait stage the ground and everything standing on it are in sight instead of below the screen.
+- Updated dependencies []:
+  - @rizom/brain-ui@0.2.0-alpha.878
+  - @brains/utils@0.2.0-alpha.878
+
 ## 0.2.0-alpha.877
 
 ### Patch Changes
