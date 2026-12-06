@@ -1,0 +1,17 @@
+# @brains/storyfold-intake
+
+## 0.2.0-alpha.877
+
+### Patch Changes
+
+- [#1241](https://github.com/rizom-ai/brains/pull/1241) [`02c0e78`](https://github.com/rizom-ai/brains/commit/02c0e78709eedc4025ba83107e96211683daea52) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Storyfold are played as layers: each part slides in from the edge it is attached to, layers can be kept across screens and removed one by one with `<!-- .remove: name -->`, and layers at one anchor stack with the newest in front. A storyfold can be generated from a prompt and the brain's notes, converted from a deck, has a social card and Studio columns, and with `storyfold-answer` a signed-in presenter can ask a question during a showing and get a detail screen written from the brain's notes.
+
+- [#1241](https://github.com/rizom-ai/brains/pull/1241) [`02c0e78`](https://github.com/rizom-ai/brains/commit/02c0e78709eedc4025ba83107e96211683daea52) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Fusuma is renamed Storyfold (the entity type `storyfold`, the capabilities `storyfold`, `storyfold-intake` and `storyfold-answer`, the routes `/storyfolds` and `/storyfold/…`). Storyfold stages are open: a stage is a stylesheet rule, `.storyfold[data-stage="name"]`, that the format or a site's theme defines, setting colour and font tokens and switches the script reads (`--sf-motion`, `--sf-pushed-back`, `--sf-spotlight`, `--sf-flats`); a stage the site does not define plays on paper with a console warning. Threads (`<!-- .thread: from="a" to="b" -->`, `straight` for a line of light) join named layers; `<!-- .screen: view="down|level|up" -->` moves the scene to look into the ground or up into the sky while the words stay put; `depth="back|middle|front"` puts a layer in a plane, so one can be taken out of the middle of the scene; an actor may stand `on` one from an earlier screen; `raise` and `turn` are new moves. A counter's words slide instead of flipping and its heading stays through the turn, and a quoted attribute may hold an apostrophe. Generation knows threads, views and depth.
+
+- [#1241](https://github.com/rizom-ai/brains/pull/1241) [`02c0e78`](https://github.com/rizom-ai/brains/commit/02c0e78709eedc4025ba83107e96211683daea52) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain with `storyfold` can add `storyfold-intake`: a try-it page at `/storyfold/new` where anyone pastes an outline and gets a link to a storyfold, kept for 30 days unless they claim it with an email, which reaches the owner's Inbox. The forms engine takes longer fields and bodies when a form asks for them, and can send a saved post to its record's own page.
+- Updated dependencies [[`02c0e78`](https://github.com/rizom-ai/brains/commit/02c0e78709eedc4025ba83107e96211683daea52), [`02c0e78`](https://github.com/rizom-ai/brains/commit/02c0e78709eedc4025ba83107e96211683daea52), [`02c0e78`](https://github.com/rizom-ai/brains/commit/02c0e78709eedc4025ba83107e96211683daea52), [`02c0e78`](https://github.com/rizom-ai/brains/commit/02c0e78709eedc4025ba83107e96211683daea52)]:
+  - @brains/storyfold-format@0.2.0-alpha.877
+  - @brains/forms@0.2.0-alpha.877
+  - @brains/sdk@0.2.0-alpha.877
+  - @rizom/brain-ui@0.2.0-alpha.877
+  - @brains/utils@0.2.0-alpha.877

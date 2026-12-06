@@ -1,5 +1,17 @@
 # @brains/forms
 
+## 0.2.0-alpha.877
+
+### Patch Changes
+
+- [#1241](https://github.com/rizom-ai/brains/pull/1241) [`02c0e78`](https://github.com/rizom-ai/brains/commit/02c0e78709eedc4025ba83107e96211683daea52) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain with `storyfold` can add `storyfold-intake`: a try-it page at `/storyfold/new` where anyone pastes an outline and gets a link to a storyfold, kept for 30 days unless they claim it with an email, which reaches the owner's Inbox. The forms engine takes longer fields and bodies when a form asks for them, and can send a saved post to its record's own page.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.877
+  - @brains/console-theme@0.2.0-alpha.877
+  - @brains/contracts@0.2.0-alpha.877
+  - @brains/site-composition@0.2.0-alpha.877
+  - @brains/utils@0.2.0-alpha.877
+
 ## 0.2.0-alpha.876
 
 ### Patch Changes

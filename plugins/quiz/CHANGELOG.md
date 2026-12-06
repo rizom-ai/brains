@@ -1,5 +1,16 @@
 # @brains/quiz
 
+## 0.2.0-alpha.877
+
+### Patch Changes
+
+- Updated dependencies [[`02c0e78`](https://github.com/rizom-ai/brains/commit/02c0e78709eedc4025ba83107e96211683daea52)]:
+  - @brains/forms@0.2.0-alpha.877
+  - @brains/sdk@0.2.0-alpha.877
+  - @rizom/brain-ui@0.2.0-alpha.877
+  - @brains/content-formatters@0.2.0-alpha.877
+  - @brains/utils@0.2.0-alpha.877
+
 ## 0.2.0-alpha.876
 
 ### Patch Changes

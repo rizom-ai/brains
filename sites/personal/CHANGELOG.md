@@ -1,5 +1,19 @@
 # @brains/site-personal
 
+## 0.2.0-alpha.877
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/blog@0.2.0-alpha.877
+  - @brains/sdk@0.2.0-alpha.877
+  - @brains/profile@0.2.0-alpha.877
+  - @brains/site-info@0.2.0-alpha.877
+  - @rizom/brain-ui@0.2.0-alpha.877
+  - @brains/site-composition@0.2.0-alpha.877
+  - @brains/site-engine@0.2.0-alpha.877
+  - @brains/utils@0.2.0-alpha.877
+
 ## 0.2.0-alpha.876
 
 ### Patch Changes

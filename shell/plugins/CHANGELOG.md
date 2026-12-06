@@ -1,5 +1,28 @@
 # @brains/plugins
 
+## 0.2.0-alpha.877
+
+### Patch Changes
+
+- [#1242](https://github.com/rizom-ai/brains/pull/1242) [`79f87e8`](https://github.com/rizom-ai/brains/commit/79f87e8cadb05f65ca1f565784ace8ce0c0d48ac) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A person can link a Matrix account from another server to their account on a brain, and unlink it. On the Matrix page in Studio they enter the account, and the brain's bot sends it a one-time link. Opening that link while signed in to the brain records the account as theirs, so messages from it count as theirs there. A link is valid for 30 minutes, once, and only for the person who asked for it. Unlinking leaves the person signed in. That uses a new `detachOwnIdentity` on the auth backend; `listUserIdentities` is now on the plugin contract too.
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.877
+  - @brains/content-formatters@0.2.0-alpha.877
+  - @brains/contracts@0.2.0-alpha.877
+  - @brains/site-composition@0.2.0-alpha.877
+  - @brains/utils@0.2.0-alpha.877
+  - @brains/ai-service@0.2.0-alpha.877
+  - @brains/content-service@0.2.0-alpha.877
+  - @brains/conversation-service@0.2.0-alpha.877
+  - @brains/entity-service@0.2.0-alpha.877
+  - @brains/identity-service@0.2.0-alpha.877
+  - @brains/job-queue@0.2.0-alpha.877
+  - @brains/mcp-service@0.2.0-alpha.877
+  - @brains/messaging-service@0.2.0-alpha.877
+  - @brains/recurring-checks@0.2.0-alpha.877
+  - @brains/runtime-state@0.2.0-alpha.877
+  - @brains/templates@0.2.0-alpha.877
+
 ## 0.2.0-alpha.876
 
 ### Patch Changes
