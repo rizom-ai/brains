@@ -1393,7 +1393,20 @@
         const dx = event.clientX - start.x;
         const dy = event.clientY - start.y;
         start = null;
-        if (Math.max(Math.abs(dx), Math.abs(dy)) < 50) return;
+        const distance = Math.max(Math.abs(dx), Math.abs(dy));
+        // A tap on a touch screen turns the page as a reader expects: the
+        // left third goes back, the rest goes on. What can be tapped keeps it.
+        if (
+          distance < 10 &&
+          event.pointerType === "touch" &&
+          !event.target.closest("a, button, input, textarea, select, label")
+        ) {
+          const { left, width } = this.stage.getBoundingClientRect();
+          if (event.clientX - left < width / 3) this.prev();
+          else this.next();
+          return;
+        }
+        if (distance < 50) return;
         if (Math.abs(dx) > Math.abs(dy)) {
           if (dx < 0) this.next();
           else this.prev();
