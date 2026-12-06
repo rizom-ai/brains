@@ -33,6 +33,13 @@ jobs:
       - name: Reconcile generated pilot outputs
         run: bunx brains-ops reconcile-all "$GITHUB_WORKSPACE"
 
+      # Every brain gets its own encryption key, kept in its encrypted
+      # secrets file; the commit below saves the files it changed.
+      - name: Give every brain its encryption key
+        env:
+          AGE_SECRET_KEY: ${{ secrets.AGE_SECRET_KEY }}
+        run: bunx brains-ops secrets:ensure-keys "$GITHUB_WORKSPACE"
+
       - name: Commit generated outputs
         run: |
           # A newly added user's generated directory is untracked, and

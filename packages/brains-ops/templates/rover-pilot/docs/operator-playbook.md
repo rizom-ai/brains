@@ -472,6 +472,13 @@ Notes:
 - `secrets:encrypt` takes `resendApiKey` only from the user's secrets file or the existing encrypted payload, never from `RESEND_API_KEY` in the operator environment: that key belongs to the operator's own Resend account.
 - The segment ID and sender are public config and belong in `users/<handle>.yaml`; the sender's domain must be verified in the same Resend account.
 
+## Each brain's encryption key
+
+Every brain has its own `accountSettingsEncryptionKey` in `users/<handle>.secrets.yaml.age`. It encrypts the brain's account settings and the Matrix keys it holds, and reaches the brain as `ACCOUNT_SETTINGS_ENCRYPTION_KEY`. The Reconcile workflow runs `brains-ops secrets:ensure-keys`, which generates the key for any brain without one and commits the file.
+
+- Never replace or remove the key: what the brain encrypted with it would be lost.
+- `secrets:encrypt` keeps the key from the existing encrypted file, and refuses to rewrite a file it cannot read without the age identity.
+
 ## Discord application credential checklist
 
 Discord is optional. Browser chat with passkey setup is the default pilot interface. Use this checklist only when enabling Discord for a user.

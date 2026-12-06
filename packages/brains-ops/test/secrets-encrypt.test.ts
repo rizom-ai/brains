@@ -657,4 +657,89 @@ discord:
     );
     expect(decrypted).not.toContain("re_operator");
   });
+
+  it("keeps a brain's encryption key when it re-encrypts its secrets", async () => {
+    const identity = await generateIdentity();
+    const agePublicKey = await identityToRecipient(identity);
+    const root = await createPilotRepo({
+      "pilot.yaml": `brainVersion: 0.2.0-alpha.1
+bundleContract: capability-bundles-v1
+githubOrg: rizom-ai
+contentRepoPrefix: rover-
+domainSuffix: .rizom.ai
+bundles:
+  - core
+openaiApiKey: OPENAI_API_KEY
+gitSyncToken: GIT_SYNC_TOKEN
+contentRepoAdminToken: CONTENT_REPO_ADMIN_TOKEN
+agePublicKey: ${agePublicKey}
+`,
+      "users/smoke.yaml": "handle: smoke\ndiscord:\n  enabled: false\n",
+      "cohorts/smoke.yaml": "members:\n  - smoke\n",
+      "users/smoke.secrets.yaml":
+        "accountSettingsEncryptionKey: the-brains-own-encryption-key-0123456789\n",
+    });
+    await encryptPilotSecrets(root, "smoke");
+
+    await writeFile(
+      join(root, "users/smoke.secrets.yaml"),
+      "resendApiKey: re_newsletter\n",
+    );
+    await encryptPilotSecrets(root, "smoke", {
+      env: { AGE_SECRET_KEY: identity },
+    });
+
+    const decrypted = parseSecretsYaml(
+      await decryptYamlFile(
+        join(root, "users/smoke.secrets.yaml.age"),
+        identity,
+      ),
+    );
+    expect(decrypted["accountSettingsEncryptionKey"]).toBe(
+      "the-brains-own-encryption-key-0123456789",
+    );
+    expect(decrypted["resendApiKey"]).toBe("re_newsletter");
+  });
+
+  it("refuses to replace secrets it cannot read, which would lose the brain's encryption key", async () => {
+    const identity = await generateIdentity();
+    const agePublicKey = await identityToRecipient(identity);
+    const root = await createPilotRepo({
+      "pilot.yaml": `brainVersion: 0.2.0-alpha.1
+bundleContract: capability-bundles-v1
+githubOrg: rizom-ai
+contentRepoPrefix: rover-
+domainSuffix: .rizom.ai
+bundles:
+  - core
+openaiApiKey: OPENAI_API_KEY
+gitSyncToken: GIT_SYNC_TOKEN
+contentRepoAdminToken: CONTENT_REPO_ADMIN_TOKEN
+agePublicKey: ${agePublicKey}
+`,
+      "users/smoke.yaml": "handle: smoke\ndiscord:\n  enabled: false\n",
+      "cohorts/smoke.yaml": "members:\n  - smoke\n",
+      "users/smoke.secrets.yaml":
+        "accountSettingsEncryptionKey: the-brains-own-encryption-key-0123456789\n",
+    });
+    await encryptPilotSecrets(root, "smoke");
+    const before = await readFile(
+      join(root, "users/smoke.secrets.yaml.age"),
+      "utf8",
+    );
+    await writeFile(
+      join(root, "users/smoke.secrets.yaml"),
+      "resendApiKey: re_newsletter\n",
+    );
+
+    const error = await encryptPilotSecrets(root, "smoke").then(
+      () => undefined,
+      (failure: unknown) => failure,
+    );
+
+    expect(String(error)).toContain("age identity");
+    expect(
+      await readFile(join(root, "users/smoke.secrets.yaml.age"), "utf8"),
+    ).toBe(before);
+  });
 });

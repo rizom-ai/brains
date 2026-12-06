@@ -1292,6 +1292,55 @@ describe("initPilotRepo", () => {
     );
   });
 
+  it("adds each brain's encryption key to a fleet generated before it existed", async () => {
+    const root = await createTempDir("brains-ops-init-");
+    const repo = join(root, "rover-pilot");
+
+    await initPilotRepo(repo);
+
+    const envSchemaPath = join(repo, ".env.schema");
+    const deployConfigPath = join(repo, "deploy", "kamal", "deploy.yml");
+    const decryptScriptPath = join(
+      repo,
+      "deploy",
+      "scripts",
+      "decrypt-user-secrets.ts",
+    );
+    const reconcilePath = join(repo, ".github", "workflows", "reconcile.yml");
+    const without = async (path: string, snippet: string): Promise<void> => {
+      const current = await readFile(path, "utf8");
+      expect(current).toContain(snippet);
+      await writeFile(path, current.replace(snippet, ""));
+    };
+
+    await without(
+      envSchemaPath,
+      "\n# The brain's own encryption key, for account settings and the Matrix keys it holds\n# brains-ops secrets:ensure-keys keeps it in users/<handle>.secrets.yaml.age.\n# @sensitive\nACCOUNT_SETTINGS_ENCRYPTION_KEY=\n",
+    );
+    await without(deployConfigPath, "    - ACCOUNT_SETTINGS_ENCRYPTION_KEY\n");
+    await without(
+      decryptScriptPath,
+      '// The brain\'s own encryption key, which secrets:ensure-keys generates.\nwriteSecretGitHubEnv(\n  "ACCOUNT_SETTINGS_ENCRYPTION_KEY",\n  secrets["accountSettingsEncryptionKey"],\n);\n',
+    );
+
+    await initPilotRepo(repo);
+
+    expect(await readFile(envSchemaPath, "utf8")).toContain(
+      "ACCOUNT_SETTINGS_ENCRYPTION_KEY=",
+    );
+    expect(await readFile(deployConfigPath, "utf8")).toContain(
+      "- ACCOUNT_SETTINGS_ENCRYPTION_KEY",
+    );
+    expect(await readFile(decryptScriptPath, "utf8")).toContain(
+      'secrets["accountSettingsEncryptionKey"]',
+    );
+    const reconcile = await readFile(reconcilePath, "utf8");
+    expect(reconcile).toContain("brains-ops secrets:ensure-keys");
+    expect(reconcile).toContain(
+      "AGE_SECRET_KEY: ${{ secrets.AGE_SECRET_KEY }}",
+    );
+  });
+
   it("reconciles stale deploy volume mounts on rerun", async () => {
     const root = await createTempDir("brains-ops-init-");
     const repo = join(root, "rover-pilot");

@@ -45,6 +45,7 @@ When a push changes only deploy contract files, CI prints `No affected user conf
 - `brains-ops ssh-key:bootstrap <repo>`
 - `brains-ops cert:bootstrap <repo>`
 - `brains-ops secrets:encrypt <repo> <handle>`
+- `brains-ops secrets:ensure-keys <repo>`: gives every brain without one its own encryption key; the Reconcile workflow runs it
 - `brains-ops reconcile-cohort <repo> <cohort>`
 - `brains-ops reconcile-all <repo>`
 - `brains-ops reconcile-all <repo> --dry-run` (isolated, no external content-repository access; lists both passes' changed files)
