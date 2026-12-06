@@ -1,5 +1,28 @@
 # @brains/plugins
 
+## 0.2.0-alpha.887
+
+### Patch Changes
+
+- [#1259](https://github.com/rizom-ai/brains/pull/1259) [`59d822e`](https://github.com/rizom-ai/brains/commit/59d822e80f82fdedf64ffbd6a38c91632d2e4011) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The public dashboard now tells the truth about the brain. The "alive" mark on the overview follows what the brain reports about itself: it turns amber when the brain is degraded, red when it is not ready, and says "status unknown" when the brain could not be asked. The System tab's verdict follows the same signal and adds a readiness check with the time it was taken. Web Chat now advertises its public Ask as a way in: open while guest chat is on, off while it is off. The dashboard's Ask button and its "Ways to connect" follow that door, so Ask shows whenever guest chat is on and disappears when it is switched off. A surface that is coming soon or switched off is still listed, as "Soon" or "Off", but no longer counts as down. The content pipeline no longer claims everything is published, and checks without a time of their own no longer show the page's render time as their update.
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.887
+  - @brains/content-formatters@0.2.0-alpha.887
+  - @brains/contracts@0.2.0-alpha.887
+  - @brains/site-composition@0.2.0-alpha.887
+  - @brains/utils@0.2.0-alpha.887
+  - @brains/ai-service@0.2.0-alpha.887
+  - @brains/content-service@0.2.0-alpha.887
+  - @brains/conversation-service@0.2.0-alpha.887
+  - @brains/entity-service@0.2.0-alpha.887
+  - @brains/identity-service@0.2.0-alpha.887
+  - @brains/job-queue@0.2.0-alpha.887
+  - @brains/mcp-service@0.2.0-alpha.887
+  - @brains/messaging-service@0.2.0-alpha.887
+  - @brains/recurring-checks@0.2.0-alpha.887
+  - @brains/runtime-state@0.2.0-alpha.887
+  - @brains/templates@0.2.0-alpha.887
+
 ## 0.2.0-alpha.886
 
 ### Patch Changes

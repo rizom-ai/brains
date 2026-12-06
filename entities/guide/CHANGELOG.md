@@ -1,5 +1,17 @@
 # @brains/guide
 
+## 0.2.0-alpha.887
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @rizom/brain-ui@0.2.0-alpha.887
+  - @brains/sdk@0.2.0-alpha.887
+  - @brains/atproto-contracts@0.2.0-alpha.887
+  - @brains/content-formatters@0.2.0-alpha.887
+  - @brains/docs-chrome@0.2.0-alpha.887
+  - @brains/utils@0.2.0-alpha.887
+
 ## 0.2.0-alpha.886
 
 ### Patch Changes
