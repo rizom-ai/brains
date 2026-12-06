@@ -117,7 +117,7 @@ export const panelContentStyles: Record<
     maxWidth: "55ch",
     marginTop: 1,
     color: "var(--console-text-muted)",
-    fontSize: { default: 11.5, "@media (max-width: 640px)": 10.5 },
+    fontSize: { default: 11.5, "@media (max-width: 640px)": 11 },
     fontStyle: "normal",
   },
   badge: {
@@ -132,7 +132,7 @@ export const panelContentStyles: Record<
     borderRadius: 4,
     color: "var(--console-text-muted)",
     fontFamily: "var(--console-mono)",
-    fontSize: 8,
+    fontSize: 11,
     letterSpacing: "0.12em",
     textTransform: "uppercase",
   },

@@ -39,7 +39,7 @@ export const statusStyles: Record<
   },
   status: {
     fontFamily: "var(--console-mono)",
-    fontSize: 8.5,
+    fontSize: 11,
     letterSpacing: "0.1em",
     textTransform: "uppercase",
     flexShrink: 0,

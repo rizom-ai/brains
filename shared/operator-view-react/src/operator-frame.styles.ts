@@ -98,7 +98,7 @@ export const frameStyles: Record<
     flexDirection: { default: "row", "@media (max-width: 720px)": "column" },
     gap: 18,
     fontFamily: "var(--console-mono)",
-    fontSize: 10,
+    fontSize: 11,
     letterSpacing: "0.18em",
     textTransform: "uppercase",
     color: "var(--console-text-faint)",

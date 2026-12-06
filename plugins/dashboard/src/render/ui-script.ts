@@ -17,6 +17,107 @@ export const DASHBOARD_UI_SCRIPT = `(function () {
     });
   }
 
+  // Text that carries meaning never renders below 11px. An SVG map scales its
+  // text with its viewBox, so each label is sized for the scale the map is
+  // drawn at (a hidden tab cannot be measured, so it is sized when shown).
+  // A label that then runs off the map is moved back inside it; one that
+  // still collides with an earlier label, or with words laid over the map,
+  // is hidden rather than shrunk, since the index, legend and tooltips
+  // beside each map carry the same words.
+  var MAP_TEXT_FLOOR = 11;
+  var MAP_TEXT_INSET = 4;
+
+  function drawnScale(element) {
+    var matrix = element.getScreenCTM ? element.getScreenCTM() : null;
+    return matrix ? Math.sqrt(Math.abs(matrix.a * matrix.d - matrix.b * matrix.c)) : 0;
+  }
+
+  function boxesOverlap(a, b) {
+    return (
+      a.left < b.right + 2 &&
+      a.right + 2 > b.left &&
+      a.top < b.bottom + 2 &&
+      a.bottom + 2 > b.top
+    );
+  }
+
+  // Words the page lays over a map (its coordinates, its count and legend)
+  // stay put, so a label gives way to them as it does to an earlier label.
+  function overlayBoxes(svg) {
+    var pan = svg.closest("[data-map-pan], .proximity-pan") || svg;
+    var frame = pan.parentElement;
+    if (!frame) return [];
+    var boxes = [];
+    var walker = document.createTreeWalker(frame, NodeFilter.SHOW_TEXT);
+    for (var node = walker.nextNode(); node; node = walker.nextNode()) {
+      var element = node.parentElement;
+      if (!node.textContent.trim() || !element || pan.contains(element)) continue;
+      var range = document.createRange();
+      range.selectNodeContents(node);
+      var box = range.getBoundingClientRect();
+      if (box.width && box.height) boxes.push(box);
+    }
+    return boxes;
+  }
+
+  function floorMapText(svg) {
+    var matrix = svg.getScreenCTM ? svg.getScreenCTM() : null;
+    var view = svg.viewBox && svg.viewBox.baseVal;
+    if (!matrix || !view || !view.width || !drawnScale(svg)) return;
+    var bounds = {
+      left: matrix.e + view.x * matrix.a + MAP_TEXT_INSET,
+      right: matrix.e + (view.x + view.width) * matrix.a - MAP_TEXT_INSET,
+    };
+    var texts = Array.prototype.slice.call(svg.querySelectorAll("text"));
+    var runs = Array.prototype.slice.call(svg.querySelectorAll("text, tspan"));
+    runs.forEach(function (run) {
+      run.style.removeProperty("font-size");
+      run.style.removeProperty("display");
+    });
+    texts.forEach(function (text) {
+      if (!text.hasAttribute("data-map-text-x"))
+        text.setAttribute("data-map-text-x", text.getAttribute("x") || "0");
+      text.setAttribute("x", text.getAttribute("data-map-text-x"));
+    });
+    runs.forEach(function (run) {
+      var scale = drawnScale(run);
+      var size = parseFloat(window.getComputedStyle(run).fontSize);
+      if (scale && size * scale < MAP_TEXT_FLOOR)
+        // A hair over the floor, so rounding never draws it at 10.99px.
+        run.style.setProperty("font-size", (MAP_TEXT_FLOOR * 1.001) / scale + "px");
+    });
+    var placed = overlayBoxes(svg);
+    texts.forEach(function (text) {
+      // Labels a dense map reveals only on hover or focus claim no space.
+      if (text.checkVisibility && !text.checkVisibility({ opacityProperty: true })) return;
+      var box = text.getBoundingClientRect();
+      if (!box.width) return;
+      var shift =
+        box.left < bounds.left
+          ? bounds.left - box.left
+          : box.right > bounds.right
+            ? bounds.right - box.right
+            : 0;
+      if (shift) {
+        text.setAttribute(
+          "x",
+          String(parseFloat(text.getAttribute("data-map-text-x")) + shift / drawnScale(text)),
+        );
+        box = text.getBoundingClientRect();
+      }
+      var fits = box.left >= bounds.left - 0.5 && box.right <= bounds.right + 0.5;
+      if (!fits || placed.some(function (other) { return boxesOverlap(box, other); })) {
+        text.style.setProperty("display", "none");
+        return;
+      }
+      placed.push(box);
+    });
+  }
+
+  function floorMaps(root) {
+    root.querySelectorAll("svg[viewBox]").forEach(floorMapText);
+  }
+
   function setupTabs(root) {
     var tabs = ownedBy(root, "[data-ui-tab]", "[data-ui-tabs]");
     var panels = ownedBy(root, "[data-ui-panel]", "[data-ui-tabs]");
@@ -57,6 +158,7 @@ export const DASHBOARD_UI_SCRIPT = `(function () {
         panel.classList.toggle("is-active", active);
         panel.toggleAttribute("hidden", !active);
       });
+      floorMaps(document);
       centreMaps(document);
 
       if (useHash && updateHash && window.history && window.history.pushState) {
@@ -349,5 +451,13 @@ export const DASHBOARD_UI_SCRIPT = `(function () {
     document.querySelectorAll("[data-knowledge-atlas]"),
   );
   knowledgeAtlasRoots.forEach(setupKnowledgeAtlas);
+  floorMaps(document);
   centreMaps(document);
+  window.addEventListener("resize", function () {
+    floorMaps(document);
+  });
+  if (document.fonts && document.fonts.ready)
+    document.fonts.ready.then(function () {
+      floorMaps(document);
+    });
 })();`;

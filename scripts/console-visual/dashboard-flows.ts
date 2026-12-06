@@ -2,6 +2,7 @@ import { type VisualCase, saveArtifactScreenshot } from "./capture";
 import {
   verifyDashboardChrome,
   verifyDashboardSummary,
+  verifyDashboardTextFloor,
   verifyMapMotion,
 } from "./dashboard-checks";
 import {
@@ -23,13 +24,16 @@ export async function exerciseDashboard({
 }: VisualCase): Promise<void> {
   await verifyDashboardChrome(page);
   await verifyDashboardSummary(page);
+  const context = `${surface} ${viewport.width}x${viewport.height} ${climate}`;
   if (surface === "dashboard") {
+    await verifyDashboardTextFloor(page, `${context} overview`);
     const previousHash = await evaluatePage(page, () => window.location.hash);
     await clickSelector(page, '[data-dashboard-tab-link="system"]');
     await evaluatePage(page, async () => {
       await document.fonts.ready;
       window.scrollTo(0, 0);
     });
+    await verifyDashboardTextFloor(page, `${context} system`);
     await saveArtifactScreenshot(
       page,
       `dashboard-system-${viewport.width}x${viewport.height}-${climate}.png`,
@@ -74,6 +78,7 @@ export async function exerciseDashboard({
     const tab = surface === "dashboard-knowledge" ? "knowledge" : "network";
     await clickSelector(page, `[data-dashboard-tab-link="${tab}"]`);
     await evaluatePage(page, () => window.scrollTo(0, 0));
+    await verifyDashboardTextFloor(page, context);
   }
 }
 
@@ -121,6 +126,10 @@ async function verifyWaitingSystem({
       throw new Error("A switched-off door lost its off state");
     window.scrollTo(0, 0);
   });
+  await verifyDashboardTextFloor(
+    page,
+    `waiting system ${viewport.width} ${climate}`,
+  );
   await saveArtifactScreenshot(
     page,
     `dashboard-system-waiting-${viewport.width}x${viewport.height}-${climate}.png`,
@@ -155,6 +164,10 @@ async function verifyEmptyMaps({
         window.scrollTo(0, 0);
       },
       tab,
+    );
+    await verifyDashboardTextFloor(
+      page,
+      `empty ${tab} ${viewport.width} ${climate}`,
     );
     await saveArtifactScreenshot(
       page,
@@ -193,6 +206,10 @@ async function verifyDeclarativeNetwork({
     window.scrollTo(0, 0);
   });
   await verifyMapMotion(page);
+  await verifyDashboardTextFloor(
+    page,
+    `declarative network ${viewport.width} ${climate}`,
+  );
   await saveArtifactScreenshot(
     page,
     `dashboard-network-declarative-${viewport.width}x${viewport.height}-${climate}.png`,
@@ -255,6 +272,10 @@ async function verifyDenseAtlas({
     );
     if (labels.length !== 7)
       throw Error("Dense atlas lost its seven source labels");
+    // Labels the 11px floor cannot fit are hidden, never shrunk; the
+    // territory index beside the map still names every territory.
+    const drawn = labels.filter((label) => label.checkVisibility());
+    if (drawn.length === 0) throw Error("Dense atlas draws none of its labels");
     for (const label of labels) {
       if (
         label.querySelector("title")?.textContent !==
@@ -264,6 +285,7 @@ async function verifyDenseAtlas({
         throw Error(
           "Crowded label lost its full source title or explicit truncation",
         );
+      if (!drawn.includes(label)) continue;
       const box = label.getBBox();
       if (
         box.x < 4 ||
@@ -272,7 +294,7 @@ async function verifyDenseAtlas({
         box.y + box.height > 480
       )
         throw Error("Territory label is outside its SVG bounds");
-      for (const other of labels) {
+      for (const other of drawn) {
         if (other === label) continue;
         const target = other.getBBox();
         if (
@@ -286,6 +308,10 @@ async function verifyDenseAtlas({
     }
     index.scrollIntoView({ block: "start" });
   });
+  await verifyDashboardTextFloor(
+    page,
+    `dense atlas ${viewport.width} ${climate}`,
+  );
   await saveArtifactScreenshot(
     page,
     `dashboard-knowledge-index-dense-${viewport.width}x${viewport.height}-${climate}.png`,

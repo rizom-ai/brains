@@ -127,7 +127,7 @@ export const statsStyles: Record<
     overflow: "hidden",
     color: "var(--console-text-muted)",
     fontFamily: "var(--console-mono)",
-    fontSize: 8.5,
+    fontSize: 11,
     letterSpacing: "0.1em",
     textOverflow: "ellipsis",
     textTransform: "uppercase",

@@ -95,13 +95,13 @@ export const factStyles: Record<
   },
   referenceLabel: {
     fontFamily: "var(--console-mono)",
-    fontSize: 9.5,
+    fontSize: 11,
     lineHeight: 1.5,
     letterSpacing: "0.07em",
     textTransform: "uppercase",
   },
   referenceValue: {
-    fontSize: 10.5,
+    fontSize: 11,
     lineHeight: 1.5,
     fontVariantNumeric: "normal",
     textAlign: "right",
