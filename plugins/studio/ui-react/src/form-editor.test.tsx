@@ -674,9 +674,9 @@ test("counts what each part has left to translate", async () => {
   });
 });
 
-async function bringIn(text: string): Promise<void> {
+async function bringIn(text: string, sheet = "points"): Promise<void> {
   const input = document.querySelector<HTMLInputElement>(
-    '[data-form-sheet="points"] input[type="file"]',
+    `[data-form-sheet="${sheet}"] input[type="file"]`,
   );
   if (!input) throw new Error("No file input");
   const file = new File([text], "points.csv", { type: "text/csv" });
@@ -740,4 +740,32 @@ test("refuses a sheet that does not fit, taking nothing from it", async () => {
   );
   expect(document.querySelector("[data-form-review]")).toBeNull();
   expect(changes).toEqual([]);
+});
+
+test("brings in a sheet of lines into the language being written", async () => {
+  const versions: Record<string, unknown>[] = [];
+  await renderTranslating((_language, texts) => versions.push(texts));
+  await open("Lines");
+  await bringIn(
+    [
+      "key,Brand type,Guest seeking [seeking],Guest care [care]",
+      "seeking,Brand seeking,同一張地圖。,",
+      "care,Brand care,,",
+    ].join("\n"),
+    "lines-fit",
+  );
+  expect(document.querySelector("[data-form-review]")?.textContent).toContain(
+    "Brand seekingGuest seeking: (none) → 同一張地圖。",
+  );
+  const apply = [...document.querySelectorAll("button")].find(
+    (button) => button.textContent === "Apply 1 change",
+  );
+  await act(async () => apply?.click());
+  expect(versions.at(-1)).toEqual({
+    scoring: {
+      readings: [
+        { id: "fit", lines: { seeking: { seeking: "同一張地圖。" } } },
+      ],
+    },
+  });
 });

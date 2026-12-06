@@ -2,7 +2,7 @@
 
 ## Status
 
-Approved 2026-12-06 with CSV first; phase 1 (points) built.
+Approved 2026-12-06 with CSV first; phases 1 (points) and 2 (lines, texts, values) built.
 
 ## Goal
 

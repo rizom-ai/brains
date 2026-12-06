@@ -5,6 +5,7 @@ import { formatLabel } from "@brains/utils/string-utils";
 import type { TranslationPath } from "@brains/utils/translation-path";
 import { useId, useState, type ReactElement, type ReactNode } from "react";
 import type { FieldDescriptor } from "./api";
+import type { FormChange } from "./form-sheets";
 import { TranslationText, useTranslating } from "./translation-mode";
 import { formEditorStyles as s } from "./form-editor.styles";
 
@@ -118,6 +119,9 @@ export interface PartProps {
   readOnly: boolean;
   setScoring: (scoring: Record<string, unknown>) => void;
   setSteps: (steps: Record<string, unknown>[]) => void;
+  /** Applies a sheet's changes to the draft, or to the language version
+   * being written. */
+  applyChanges: (changes: readonly FormChange[]) => void;
 }
 
 /** A setting chosen from the form's own things, by their names. */

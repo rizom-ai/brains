@@ -58,6 +58,8 @@ interface Translating {
   /** The language's version, as edited. */
   version: Record<string, unknown>;
   setText: (path: TranslationPath, text: string) => void;
+  /** Several texts written at once, as one change of the version. */
+  setTexts: (texts: readonly { path: TranslationPath; text: string }[]) => void;
 }
 
 const TranslatingContext = createContext<Translating | undefined>(undefined);
@@ -71,6 +73,22 @@ export function useTranslating(): boolean {
 /** The language version being written; none in the entry's own language. */
 export function useTranslationVersion(): Record<string, unknown> | undefined {
   return useContext(TranslatingContext)?.version;
+}
+
+/** Writes several texts of the version being written at once, with the
+ * language it is in; none in the entry's own language. */
+export function useTranslationWriter():
+  | {
+      language: string;
+      write: (
+        texts: readonly { path: TranslationPath; text: string }[],
+      ) => void;
+    }
+  | undefined {
+  const translating = useContext(TranslatingContext);
+  return translating
+    ? { language: translating.language, write: translating.setTexts }
+    : undefined;
 }
 
 /** What a field is to the translation being written: a text, with where its
@@ -357,6 +375,14 @@ export function TranslatableFields(props: {
           version,
           setText: (path, text): void =>
             props.onVersionChange(language, withText(version, path, text)),
+          setTexts: (texts): void =>
+            props.onVersionChange(
+              language,
+              texts.reduce(
+                (written, { path, text }) => withText(written, path, text),
+                version,
+              ),
+            ),
         };
   return (
     <>

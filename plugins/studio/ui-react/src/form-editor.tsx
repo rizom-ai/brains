@@ -11,9 +11,13 @@ import { textAt } from "@brains/utils/translation-path";
 import { translatableTexts } from "../../src/translation-texts";
 import {
   AtPath,
+  languageName,
   useTranslating,
   useTranslationVersion,
+  useTranslationWriter,
 } from "./translation-mode";
+import { SheetBar } from "./form-sheet-bar";
+import { applyChanges, linesSheetOf, textsSheetOf } from "./form-sheets";
 import {
   AddNamed,
   Choice,
@@ -355,6 +359,8 @@ const outcomePath = (
 
 function ResultsPart(props: PartProps): ReactElement {
   const parts = partsOf(props.draft);
+  const version = useTranslationVersion();
+  const writer = useTranslationWriter();
   const [chosen, choose] = useState<string>();
   const part = parts.find((candidate) => candidate.id === chosen) ?? parts[0];
   return (
@@ -370,6 +376,18 @@ function ResultsPart(props: PartProps): ReactElement {
         }))}
         chosen={part?.id}
         onChoose={choose}
+      />
+      <SheetBar
+        sheet={textsSheetOf(props.draft, version)}
+        title={
+          typeof props.draft["title"] === "string" ? props.draft["title"] : ""
+        }
+        file="result-texts"
+        language={writer?.language}
+        noun="texts"
+        note={`A row per type of each part, with the text a visitor reads${writer ? ` in ${languageName(writer.language)}` : ""}.`}
+        readOnly={props.readOnly}
+        apply={props.applyChanges}
       />
       {part && (
         <div {...stylex.props(s.cards)}>
@@ -410,6 +428,8 @@ function LinesPart(props: PartProps): ReactElement {
     lookups.find((candidate) => candidate["id"] === chosenReading) ??
     lookups[0];
   const [chosenRow, chooseRow] = useState<string>();
+  const version = useTranslationVersion();
+  const writer = useTranslationWriter();
   if (!reading) return <></>;
   const readingId = String(reading["id"]);
   const rowsPart = parts.find((part) => part.id === reading["rows"]);
@@ -434,6 +454,18 @@ function LinesPart(props: PartProps): ReactElement {
           onChoose={chooseReading}
         />
       )}
+      <SheetBar
+        sheet={linesSheetOf(props.draft, readingId, version)}
+        title={
+          typeof props.draft["title"] === "string" ? props.draft["title"] : ""
+        }
+        file={`lines-${readingId}`}
+        language={writer?.language}
+        noun="lines"
+        note={`A row per ${rowsPart?.title ?? "row"} type and a column per type it meets, with its line${writer ? ` in ${languageName(writer.language)}` : ""}.`}
+        readOnly={props.readOnly}
+        apply={props.applyChanges}
+      />
       <Tabs
         label={rowsPart?.title ?? "Row"}
         choices={rows.map((outcome) => ({
@@ -504,6 +536,7 @@ export function FormEditor(props: FormEditorProps): ReactElement {
   const [trying, setTrying] = useState(false);
   const translating = useTranslating();
   const version = useTranslationVersion();
+  const writer = useTranslationWriter();
   // Each part's texts the language being written has no translation for.
   const untranslated = new Map<FormEditorPart, number>();
   if (version)
@@ -528,6 +561,15 @@ export function FormEditor(props: FormEditorProps): ReactElement {
     setSteps: (next) => {
       const stepsField = field("steps");
       if (stepsField) props.onChange(stepsField, next);
+    },
+    applyChanges: (changes) => {
+      const applied = applyChanges(draft, changes, writer !== undefined);
+      const stepsField = field("steps");
+      if (applied.steps && stepsField)
+        props.onChange(stepsField, applied.steps);
+      if (applied.scoring && scoringField)
+        props.onChange(scoringField, applied.scoring);
+      if (applied.texts.length > 0) writer?.write(applied.texts);
     },
   };
   const own = (path: string[]): ReactElement | null => {

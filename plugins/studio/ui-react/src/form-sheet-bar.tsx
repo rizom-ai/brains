@@ -6,24 +6,24 @@ import { keyFrom } from "./form-comparisons";
 import { readCsv, writeCsv } from "./form-csv";
 import { formEditorStyles as s } from "./form-editor.styles";
 import {
-  applyChanges,
   describeChange,
-  pointsChanges,
-  pointsSheet,
+  sheetChanges,
+  sheetRows,
   type FormChange,
-} from "./form-points-sheet";
+  type Sheet,
+} from "./form-sheets";
 import { StudioStatus } from "./studio-status";
 
 /**
- * The points per answer as a sheet to fill in elsewhere, and a filled-in
+ * A table of the form as a sheet to fill in elsewhere, and a filled-in
  * sheet brought back (docs/plans/form-from-files.md): every change it makes
  * is shown beside what the form holds, and nothing changes until it is
- * applied. Applying changes the draft; the save keeps it.
+ * applied. Applying changes the draft, or the language version being
+ * written; the save keeps it.
  */
 
 type Review =
   | { kind: "none" }
-  | { kind: "reading" }
   | { kind: "refused"; file: string; refusals: string[] }
   | { kind: "changes"; file: string; changes: FormChange[] };
 
@@ -39,20 +39,34 @@ function saveFile(name: string, text: string): void {
   URL.revokeObjectURL(url);
 }
 
-export function PointsSheetBar(props: {
-  draft: Record<string, unknown>;
+const shown = (value: string | number | undefined): string =>
+  value === undefined || value === "" ? "(none)" : String(value);
+
+export function SheetBar(props: {
+  sheet: Sheet;
+  /** The form's title, which names the file. */
+  title: string;
+  /** What the file is of, in its name: "points", "lines-fit". */
+  file: string;
+  /** The language the sheet's texts are in; none for the form's own. */
+  language?: string | undefined;
+  /** What the buttons say they move: "points", "lines". */
+  noun: string;
+  /** What a row and a column are, for the note under the buttons. */
+  note: string;
   readOnly: boolean;
-  setSteps: (steps: Record<string, unknown>[]) => void;
+  apply: (changes: readonly FormChange[]) => void;
 }): ReactElement {
   const inputId = useId();
   const [review, setReview] = useState<Review>({ kind: "none" });
-  const title =
-    typeof props.draft["title"] === "string" ? props.draft["title"] : "";
-  const fileName = `${keyFrom(title, new Set())}-points.csv`;
+  const fileName = [
+    keyFrom(props.title, new Set()),
+    props.file,
+    ...(props.language ? [props.language] : []),
+  ].join("-");
   const bring = async (file: File): Promise<void> => {
-    setReview({ kind: "reading" });
-    const { changes, refusals } = pointsChanges(
-      props.draft,
+    const { changes, refusals } = sheetChanges(
+      props.sheet,
       readCsv(await file.text()),
     );
     setReview(
@@ -62,20 +76,22 @@ export function PointsSheetBar(props: {
     );
   };
   return (
-    <div {...stylex.props(s.sheet)} data-form-sheet="points">
+    <div {...stylex.props(s.sheet)} data-form-sheet={props.file}>
       <div {...stylex.props(s.addRow)}>
         <Button
           type="button"
           size="sm"
           variant="ghost"
-          onClick={() => saveFile(fileName, writeCsv(pointsSheet(props.draft)))}
+          onClick={() =>
+            saveFile(`${fileName}.csv`, writeCsv(sheetRows(props.sheet)))
+          }
         >
-          Download points
+          Download {props.noun}
         </Button>
         {!props.readOnly && (
           <>
             <label htmlFor={inputId} {...stylex.props(s.fileButton)}>
-              Bring in points
+              Bring in {props.noun}
             </label>
             <input
               id={inputId}
@@ -90,10 +106,7 @@ export function PointsSheetBar(props: {
             />
           </>
         )}
-        <span {...stylex.props(s.sheetNote)}>
-          A sheet with a row per answer and a column per type, to fill in in any
-          spreadsheet app and save as CSV.
-        </span>
+        <span {...stylex.props(s.sheetNote)}>{props.note}</span>
       </div>
       {review.kind === "refused" && (
         <StudioStatus tone="error">
@@ -122,17 +135,18 @@ export function PointsSheetBar(props: {
           <span {...stylex.props(s.cardKey)}>From {review.file}</span>
           {review.changes.length === 0 ? (
             <p {...stylex.props(s.lede)}>
-              The sheet holds the same points as the form.
+              The sheet holds the same {props.noun} as the form.
             </p>
           ) : (
             <ul {...stylex.props(s.changes)}>
               {review.changes.map((change) => {
-                const words = describeChange(props.draft, change);
+                const words = describeChange(props.sheet, change);
                 return (
                   <li key={`${change.row} ${change.column}`}>
                     <span {...stylex.props(s.changeWhere)}>{words.where}</span>
                     <span>
-                      {words.what}: <del>{change.from}</del> → {change.to}
+                      {words.what && `${words.what}: `}
+                      <del>{shown(change.from)}</del> → {shown(change.to)}
                     </span>
                   </li>
                 );
@@ -145,9 +159,7 @@ export function PointsSheetBar(props: {
                 type="button"
                 size="sm"
                 onClick={() => {
-                  props.setSteps(
-                    applyChanges(props.draft["steps"], review.changes),
-                  );
+                  props.apply(review.changes);
                   setReview({ kind: "none" });
                 }}
               >
