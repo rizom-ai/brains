@@ -1,5 +1,13 @@
 # @rizom/site-rizom-work
 
+## 0.2.0-alpha.255
+
+### Patch Changes
+
+- [#1236](https://github.com/rizom-ai/brains/pull/1236) [`089efc4`](https://github.com/rizom-ai/brains/commit/089efc4f198d4b29d391c7ce9ae28c7a9de25c66) Thanks [@yeehaa123](https://github.com/yeehaa123)! - rizom.ai's and rizom.work's bar, call to action, own footer columns, footer note and newsletter words live in each site's brain, edited in Studio under the chrome's section. The links between the two sites stay in the shared chrome. `createSiteLayout` takes a site's starting words (`words`) and its structure; `rizomFooter` becomes `ownColumns` and `otherSiteColumns`. Needs brain 0.2.0-alpha.865 or later.
+- Updated dependencies [[`089efc4`](https://github.com/rizom-ai/brains/commit/089efc4f198d4b29d391c7ce9ae28c7a9de25c66)]:
+  - @rizom/site-rizom-ai@0.2.0-alpha.313
+
 ## 0.2.0-alpha.254
 
 ### Patch Changes
