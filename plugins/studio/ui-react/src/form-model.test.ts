@@ -69,8 +69,9 @@ describe("a form's parts", () => {
 describe("the editor's parts", () => {
   test("show only what the form holds", () => {
     expect(formPartsShown({ title: "Contact", steps: [] })).toEqual([
-      "page",
+      "start",
       "questions",
+      "end",
       "report",
     ]);
     expect(
@@ -82,12 +83,13 @@ describe("the editor's parts", () => {
         },
       }),
     ).toEqual([
-      "page",
+      "start",
       "types",
       "questions",
       "results",
       "comparisons",
       "lines",
+      "end",
       "report",
     ]);
   });
@@ -153,10 +155,21 @@ describe("where a save's issue lies", () => {
     ).toEqual({ part: "questions", where: "Part one › Q1. Pick one › 4" });
   });
 
-  test("of a page setting is on the page", () => {
+  test("of the page's opening is at the start", () => {
+    expect(issuePlace({}, ["title"])).toEqual({
+      part: "start",
+      where: "title",
+    });
+  });
+
+  test("of what follows sending is at the end", () => {
     expect(issuePlace({}, ["submitLabel"])).toEqual({
-      part: "page",
+      part: "end",
       where: "submitLabel",
+    });
+    expect(issuePlace({}, ["thanks", "title"])).toEqual({
+      part: "end",
+      where: "thanks › title",
     });
   });
 });

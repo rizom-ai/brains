@@ -30,24 +30,26 @@ export interface TypeGroup {
 
 /** Where the editor shows something, in the order a visitor meets it. */
 export type FormEditorPart =
-  | "page"
+  | "start"
   | "types"
   | "questions"
   | "results"
   | "comparisons"
   | "lines"
+  | "end"
   | "report";
 
 export const FORM_EDITOR_PARTS: readonly {
   id: FormEditorPart;
   label: string;
 }[] = [
-  { id: "page", label: "Page" },
+  { id: "start", label: "Start" },
   { id: "types", label: "Types" },
   { id: "questions", label: "Questions" },
   { id: "results", label: "Results" },
   { id: "comparisons", label: "Comparisons" },
   { id: "lines", label: "Lines" },
+  { id: "end", label: "End" },
   { id: "report", label: "Report" },
 ];
 
@@ -111,12 +113,13 @@ export function formPartsShown(
   const scored = partsOf(draft).length > 0;
   const readings = readingsOf(draft);
   const has: Record<FormEditorPart, boolean> = {
-    page: true,
+    start: true,
     types: scored,
     questions: true,
     results: scored,
     comparisons: readings.length > 0,
     lines: readings.some((reading) => isRecord(reading["lines"])),
+    end: true,
     report: true,
   };
   return FORM_EDITOR_PARTS.map((part) => part.id).filter((id) => has[id]);
@@ -150,9 +153,22 @@ export function withOutcome(
   }));
 }
 
+/**
+ * The form's own fields for what follows the last question: the button
+ * that sends it, the thanks page, the owner's alert and where submissions
+ * go. Every other field of the form's own is its start.
+ */
+export const END_FIELDS: readonly string[] = [
+  "submitLabel",
+  "thanks",
+  "notify",
+  "target",
+];
+
 const PART_OF_FIELD: Record<string, FormEditorPart> = {
   steps: "questions",
   report: "report",
+  ...Object.fromEntries(END_FIELDS.map((name) => [name, "end" as const])),
 };
 
 /** What an item in a list is called: its title or label, else its place. */
@@ -200,7 +216,7 @@ export function issuePlace(
         : path.includes("lines")
           ? "lines"
           : "comparisons"
-      : (PART_OF_FIELD[String(first)] ?? "page");
+      : (PART_OF_FIELD[String(first)] ?? "start");
   return { part, where: names.join(" › ") };
 }
 
@@ -306,7 +322,8 @@ export function partOfText(path: TranslationPath): FormEditorPart {
   const [first, second] = path;
   if (first === "steps") return "questions";
   if (first === "report") return "report";
-  if (first !== "scoring") return "page";
+  if (first !== "scoring")
+    return END_FIELDS.includes(String(first)) ? "end" : "start";
   if (second === "dimensions")
     return path.at(-1) === "body" ? "results" : "types";
   return path.includes("lines") ? "lines" : "comparisons";

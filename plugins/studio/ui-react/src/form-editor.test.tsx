@@ -305,12 +305,13 @@ test("lays the form out in the parts of its test", async () => {
       button.textContent.replace(/^\d+/, ""),
     ),
   ).toEqual([
-    "Page",
+    "Start",
     "Types",
     "Questions",
     "Results",
     "Comparisons",
     "Lines",
+    "End",
     "Report",
   ]);
 });
@@ -662,12 +663,13 @@ test("counts what each part has left to translate", async () => {
     ]),
   );
   expect(counts).toEqual({
-    Page: undefined,
+    Start: undefined,
     Types: "6 to translate",
     Questions: "3 to translate",
     Results: undefined,
     Comparisons: "3 to translate",
     Lines: "1 to translate",
+    End: undefined,
     Report: undefined,
   });
 });
