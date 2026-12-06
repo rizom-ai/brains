@@ -62,10 +62,10 @@ for (const width of [1440, 768, 390]) {
         expect(window.getComputedStyle(header).marginBottom).toBe(
           width <= 640 ? "10px" : "12px",
         );
-        expect(window.getComputedStyle(title).fontSize).toBe("10.5px");
+        expect(window.getComputedStyle(title).fontSize).toBe("11px");
         // The title keeps its line; the source is cut, not shrunk.
         expect(window.getComputedStyle(title).whiteSpace).toBe("nowrap");
-        expect(window.getComputedStyle(source).fontSize).toBe("10px");
+        expect(window.getComputedStyle(source).fontSize).toBe("11px");
         expect(window.getComputedStyle(source).textOverflow).toBe("ellipsis");
         expect(panel.getAttribute("data-source-id")).toBe("provider:content");
         expect(panel.getAttribute("aria-label")).toBe("Public content");

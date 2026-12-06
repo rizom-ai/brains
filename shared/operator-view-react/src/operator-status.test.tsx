@@ -118,8 +118,8 @@ for (const width of [1440, 768, 390]) {
       ).toBe("8px");
       expect(window.getComputedStyle(row).borderTopWidth).toBe("0px");
       expect(window.getComputedStyle(row).borderBottomWidth).toBe("0px");
-      expect(window.getComputedStyle(label).fontSize).toBe("9.5px");
-      expect(window.getComputedStyle(value).fontSize).toBe("10.5px");
+      expect(window.getComputedStyle(label).fontSize).toBe("11px");
+      expect(window.getComputedStyle(value).fontSize).toBe("11px");
       expect(window.getComputedStyle(value).textAlign).toBe("right");
       expect(facts.querySelector("time")?.getAttribute("datetime")).toBe(
         "2026-09-08T12:34:56.789Z",

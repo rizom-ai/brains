@@ -354,7 +354,7 @@ function knowledgeMapSummary(state: DashboardChromeState): void {
     !values[0] ||
     !labels[0] ||
     getComputedStyle(values[0]).fontSize !== (phoneMap ? "20px" : "23px") ||
-    getComputedStyle(labels[0]).fontSize !== (phoneMap ? "6.5px" : "8px")
+    getComputedStyle(labels[0]).fontSize !== "11px"
   )
     throw new Error("Map summary lost its numeric hierarchy");
   const mapStatus = atlasSummary.querySelector("p");
@@ -657,8 +657,8 @@ function referenceFacts(state: DashboardChromeState): void {
       !label ||
       !value ||
       getComputedStyle(row).paddingTop !== "8px" ||
-      getComputedStyle(label).fontSize !== "9.5px" ||
-      getComputedStyle(value).fontSize !== "10.5px"
+      getComputedStyle(label).fontSize !== "11px" ||
+      getComputedStyle(value).fontSize !== "11px"
     )
       throw new Error("Reference facts lost their compiled row hierarchy");
   }
@@ -864,4 +864,59 @@ export async function verifyDashboardSummary(page: Bun.WebView): Promise<void> {
       }),
     );
   }
+}
+
+/** Text that carries meaning, as drawn: below this it fails the floor. */
+export const DASHBOARD_TEXT_FLOOR_PX = 11;
+
+/**
+ * Holds the dashboard's 11px text floor: every visible run of text, as the
+ * browser draws it. HTML text reads its computed size; SVG text reads its
+ * computed size scaled by the map's current transform, since a viewBox
+ * shrinks or grows everything drawn inside it.
+ */
+export async function verifyDashboardTextFloor(
+  page: Bun.WebView,
+  context: string,
+): Promise<void> {
+  const small = await evaluatePageWith(
+    page,
+    (floor) => {
+      const found: string[] = [];
+      const walker = document.createTreeWalker(
+        document.body,
+        NodeFilter.SHOW_TEXT,
+      );
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const element = node.parentElement;
+        const text = (node.textContent ?? "").trim();
+        if (!text || !element) continue;
+        if (
+          !element.checkVisibility({
+            visibilityProperty: true,
+            opacityProperty: true,
+          })
+        )
+          continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const drawn = range.getBoundingClientRect();
+        if (drawn.width === 0 || drawn.height === 0) continue;
+        const matrix =
+          element instanceof SVGGraphicsElement ? element.getScreenCTM() : null;
+        const scale = matrix
+          ? Math.sqrt(Math.abs(matrix.a * matrix.d - matrix.b * matrix.c))
+          : 1;
+        const size = parseFloat(getComputedStyle(element).fontSize) * scale;
+        if (size < floor - 0.01)
+          found.push(`"${text.slice(0, 32)}" at ${size.toFixed(2)}px`);
+      }
+      return found;
+    },
+    DASHBOARD_TEXT_FLOOR_PX,
+  );
+  if (small.length)
+    throw new Error(
+      `Dashboard text below the ${DASHBOARD_TEXT_FLOOR_PX}px floor (${context}): ${small.join("; ")}`,
+    );
 }

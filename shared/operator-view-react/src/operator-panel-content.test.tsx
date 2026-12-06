@@ -97,7 +97,7 @@ for (const width of [1440, 768, 390]) {
       const description = first.querySelector("em");
       if (!description) throw new Error("Missing description");
       expect(window.getComputedStyle(description).fontSize).toBe(
-        width <= 640 ? "10.5px" : "11.5px",
+        width <= 640 ? "11px" : "11.5px",
       );
       expect(window.getComputedStyle(ledger).gridTemplateColumns).toBe(
         width <= 640 ? "repeat(2,minmax(0,1fr))" : "repeat(4,minmax(0,1fr))",
