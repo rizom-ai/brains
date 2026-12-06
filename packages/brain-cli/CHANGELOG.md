@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.874
+
+### Patch Changes
+
+- [#1236](https://github.com/rizom-ai/brains/pull/1236) [`089efc4`](https://github.com/rizom-ai/brains/commit/089efc4f198d4b29d391c7ce9ae28c7a9de25c66) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A site built on another with `extendSite` keeps its `layoutCopy`, its layout's words in the brain; before, they were dropped and the layout kept its words in code.
+
 ## 0.2.0-alpha.873
 
 ### Patch Changes
