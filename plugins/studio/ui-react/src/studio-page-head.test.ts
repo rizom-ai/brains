@@ -189,6 +189,32 @@ describe("Studio page-head normalization", () => {
     expect(html).toContain('data-tone="warn"');
   });
 
+  it("says under the title what the page is for, kept as the head's only content on a phone", () => {
+    const model = {
+      access: studioAccessRequirement("public"),
+      title: "Your account",
+      totals: [],
+    };
+    const plain = renderToStaticMarkup(
+      createElement(StudioPageHead, { model }),
+    );
+    const html = renderToStaticMarkup(
+      createElement(StudioPageHead, {
+        model,
+        intro: "Only you see this page.",
+      }),
+    );
+
+    expect(html).toMatch(
+      /<\/h1>.*<p class="studio-page-head-intro [^"]*">Only you see this page\.<\/p>/,
+    );
+    expect(plain).not.toContain("studio-page-head-intro");
+    // Without an intro a bare head is hidden on a phone; with one it shows.
+    const headClass = (markup: string): string =>
+      /<header class="([^"]*)"/.exec(markup)?.[1] ?? "";
+    expect(headClass(html)).not.toBe(headClass(plain));
+  });
+
   it("prefers a source title and otherwise falls back to the admitted workspace", () => {
     expect(
       declarativeStudioPageHead(workspace, { title: "People", blocks: [] })

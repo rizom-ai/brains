@@ -299,7 +299,7 @@ async function checkPhoneContextPicker(
 function pageHeadingInsets(): void {
   const head = document.querySelector<HTMLElement>("[data-studio-page-head]");
   const frame = head?.closest<HTMLElement>(
-    "[data-studio-editor], [data-studio-library], .studio-workspace-frame, .studio-chat-workspace, .account-shell",
+    "[data-studio-editor], [data-studio-library], .studio-workspace-frame, .studio-chat-workspace, .account-column",
   );
   if (!head || !frame) return;
   // A head with nothing left on a phone (a singleton) is not drawn there.
@@ -363,7 +363,8 @@ function pageHeadingInsets(): void {
 function studioTypeRoles(): void {
   const typeRoles = [
     {
-      selector: ".people-detail-name, .studio-leaf-head h2",
+      selector:
+        ".people-detail-name, .account-section-title, .studio-leaf-head h2",
       size: "24px",
       weight: "500",
       tracking: -0.48,

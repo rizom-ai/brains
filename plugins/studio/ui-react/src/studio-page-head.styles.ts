@@ -28,7 +28,8 @@ export const headStyles: Record<
   | "totalLabel"
   | "totalValue"
   | "action"
-  | "navigation",
+  | "navigation"
+  | "intro",
   stylex.StyleXStyles
 > = stylex.create({
   // A draft's save state, where Save changes stands for other entries.
@@ -186,6 +187,15 @@ export const headStyles: Record<
     color: "var(--console-text-muted)",
     fontSize: 11.5,
     "@media (max-width: 640px)": { fontSize: 10.5 },
+  },
+  intro: {
+    margin: 0,
+    maxWidth: 640,
+    color: "var(--console-text-muted)",
+    fontFamily: "var(--console-ui)",
+    fontSize: 15,
+    lineHeight: 1.55,
+    "@media (max-width: 640px)": { fontSize: 14 },
   },
   phoneHidden: {
     minWidth: 0,

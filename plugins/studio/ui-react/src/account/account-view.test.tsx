@@ -14,6 +14,10 @@ const bootstrap: AccountBootstrap = {
   studioPath: "/studio",
 };
 
+// Noon UTC: the same calendar day in every time zone the page is read in.
+const JAN_1 = Date.UTC(2025, 0, 1, 12);
+const MAR_3 = Date.UTC(2025, 2, 3, 12);
+
 const account: AuthAccountSnapshot = {
   displayName: "Mira Reyes",
   role: "trusted",
@@ -23,23 +27,50 @@ const account: AuthAccountSnapshot = {
     {
       type: "email",
       label: "mira@example.com",
-      verifiedAt: 1_735_689_600_000,
+      verifiedAt: JAN_1,
     },
   ],
   passkeys: [
     {
       id: "credential-1",
       credentialBackedUp: true,
-      createdAt: 1_735_689_600_000,
-      updatedAt: 1_735_689_600_000,
+      createdAt: JAN_1,
+      updatedAt: JAN_1,
     },
   ],
   sessions: [
     {
       id: "session-1",
       current: true,
-      createdAt: 1_735_689_600,
-      expiresAt: 1_738_281_600,
+      createdAt: JAN_1 / 1000,
+      expiresAt: MAR_3 / 1000,
+    },
+  ],
+};
+
+const mailbox: AuthAccountSnapshot["pluginSettings"][number] = {
+  id: "mailbox",
+  title: "Mailbox",
+  description:
+    "Connect your own mailbox so the brain can read your mail and draft replies for you to send. It never sends anything itself.",
+  configured: true,
+  revision: 1,
+  fields: [
+    {
+      name: "host",
+      label: "Mail server (IMAP)",
+      control: "text",
+      secret: false,
+      required: true,
+      value: "imap.example.com",
+    },
+    {
+      name: "password",
+      label: "Password",
+      control: "text",
+      secret: true,
+      required: true,
+      set: true,
     },
   ],
 };
@@ -69,168 +100,322 @@ function withDocument<T>(
   }
 }
 
-describe("Account surface", () => {
-  it("renders self-service identity, credential, and session controls", () => {
-    const html = render();
+/** The page's sections, by their headings, in order. */
+function sectionTitles(html: string): string[] {
+  return withDocument(html, (document) =>
+    [...document.querySelectorAll("section[data-account-section] > h2")].map(
+      (heading) => heading.textContent,
+    ),
+  );
+}
 
-    expect(html).toContain("Mira Reyes");
-    expect(html).toContain("trusted");
-    expect(html).toContain("Display name");
-    expect(html).toContain("Linked identities");
-    expect(html).toContain("Passkeys");
-    expect(html).toContain("Signed-in sessions");
-    expect(html).toContain("mira@example.com");
-    expect(html).toContain("mira@example.com");
-    expect(html).toContain("Verified:");
-    expect(html).toContain('title="2025-01-01T00:00:00.000Z"');
-    expect(html).toContain("This session");
-    expect(html).toContain("Sign out everywhere");
-    expect(html).not.toContain("Members");
-    expect(html).not.toContain("Invitations");
-    expect(html).not.toContain("Audit");
+/** The in-page index: each link's label and the section it jumps to. */
+function indexLinks(
+  html: string,
+  selector = "[data-account-index]",
+): Array<[string, string]> {
+  return withDocument(html, (document) =>
+    [...document.querySelectorAll(`${selector} a`)].map((link) => [
+      link.textContent,
+      link.getAttribute("href") ?? "",
+    ]),
+  );
+}
+
+function sectionText(html: string, id: string): string {
+  return withDocument(
+    html,
+    (document) => document.getElementById(id)?.textContent ?? "",
+  );
+}
+
+function sectionHtml(html: string, id: string): string {
+  return withDocument(
+    html,
+    (document) => document.getElementById(id)?.innerHTML ?? "",
+  );
+}
+
+describe("Account page", () => {
+  it("is one page of sections, with no tabs", () => {
+    const html = render({ ...account, pluginSettings: [mailbox] });
+
+    expect(html).not.toContain('role="tab"');
+    expect(html).not.toContain('role="tabpanel"');
+    expect(sectionTitles(html)).toEqual([
+      "Profile",
+      "Sign-in",
+      "Linked identities",
+      "Mailbox",
+    ]);
   });
 
-  it("separates personal profile, security and identities without invented capabilities", () => {
-    const window = new Window();
-    try {
-      window.document.body.innerHTML = render();
-      const tabs = [...window.document.querySelectorAll('[role="tab"]')];
-      expect(tabs.map((tab) => tab.textContent)).toEqual([
-        "Profile",
-        "Sign-in & sessions",
-        "Linked identities",
-      ]);
+  it("says once what the page is for, without the shared-services disclaimers", () => {
+    const html = render({ ...account, pluginSettings: [mailbox] });
+
+    expect(html).toContain("<h1");
+    expect(html).toContain("Your account");
+    expect(
+      html.split(
+        "Your name, how you sign in, and where the brain knows you from. Only you see this page.",
+      ),
+    ).toHaveLength(2);
+    expect(html).not.toContain("not shared services");
+    expect(html).not.toContain("not services configured");
+    expect(html).not.toContain("do not configure shared services");
+    expect(html).not.toContain("Your account on this brain");
+  });
+
+  it("indexes each section, with a short label for a phone", () => {
+    const html = render({ ...account, pluginSettings: [mailbox] });
+
+    expect(indexLinks(html)).toEqual([
+      ["Profile", "#account-profile"],
+      ["Sign-in", "#account-sign-in"],
+      ["Linked identities", "#account-identities"],
+      ["Mailbox", "#account-settings-mailbox"],
+    ]);
+    expect(indexLinks(html, "[data-account-pills]")).toEqual([
+      ["Profile", "#account-profile"],
+      ["Sign-in", "#account-sign-in"],
+      ["Identities", "#account-identities"],
+      ["Mailbox", "#account-settings-mailbox"],
+    ]);
+    for (const [, href] of indexLinks(html)) {
       expect(
-        tabs
-          .filter((tab) => tab.getAttribute("aria-selected") === "true")
-          .map((tab) => tab.textContent),
-      ).toEqual(["Profile"]);
-      const panels = [...window.document.querySelectorAll('[role="tabpanel"]')];
-      expect(panels).toHaveLength(3);
-      expect(
-        panels.filter((panel) => !panel.hasAttribute("hidden")),
-      ).toHaveLength(1);
-      expect(
-        panels.find((panel) => !panel.hasAttribute("hidden"))?.textContent,
-      ).toContain("Display name");
-      expect(render()).toContain("Your account on this brain");
-      expect(render()).not.toContain("Applications acting as you");
-      expect(render()).not.toContain("Shared integrations");
-    } finally {
-      window.close();
+        withDocument(html, (document) =>
+          document.querySelector(`section${href}`),
+        ),
+      ).not.toBeNull();
     }
   });
 
-  it("offers administrators a separate access-management destination", () => {
-    expect(render({ ...account, role: "admin" })).toContain(
-      'href="/studio/workspaces/admin%3Aadministration"',
+  it("marks the first section as the one in view before anything scrolls", () => {
+    const current = withDocument(render(), (document) =>
+      [
+        ...document.querySelectorAll(
+          '[data-account-index] [aria-current="true"]',
+        ),
+      ].map((link) => link.textContent),
     );
-    expect(render()).not.toContain(
-      'href="/studio/workspaces/admin%3Aadministration"',
-    );
+    expect(current).toEqual(["Profile"]);
   });
 
-  it("renders schema-derived plugin settings without secret values", () => {
-    const html = render({
-      ...account,
-      pluginSettings: [
-        {
-          id: "mailbox",
-          title: "Inbound mailbox",
-          description: "Connect a mailbox.",
-          configured: true,
-          revision: 1,
-          fields: [
-            {
-              name: "host",
-              label: "IMAP host",
-              control: "text",
-              secret: false,
-              required: true,
-              value: "imap.example.com",
-            },
-            {
-              name: "password",
-              label: "Password",
-              control: "text",
-              secret: true,
-              required: true,
-              set: true,
-            },
-          ],
-        },
-      ],
+  describe("Profile", () => {
+    it("shows the person with their initials and their role as a chip", () => {
+      const profile = sectionHtml(render(), "account-profile");
+
+      expect(profile).toContain(">MR</span>");
+      expect(profile).toMatch(/class="people-detail-name [^"]+">Mira Reyes/);
+      expect(profile).toContain('data-account-role="trusted"');
+      expect(profile).toContain(">Trusted</span>");
+      expect(profile).toContain("Your name");
+      expect(profile).toContain('id="display-name"');
     });
 
-    expect(html).toContain("Personal settings");
-    expect(html).toContain("Settings for your account only");
-    expect(html).toContain("Inbound mailbox");
-    expect(html).toContain("imap.example.com");
-    expect(html).toContain('type="password"');
-    expect(html).toContain("Stored — leave blank to keep");
-    expect(html).not.toContain("mailbox-secret");
-  });
-
-  it("uses the shared Studio head and console detail layout", () => {
-    const html = render();
-
-    expect(html).toContain('data-studio-page-head="true"');
-    expect(html).not.toContain("<style");
-    expect(html).not.toContain("studio-head-access");
-    expect(html).not.toContain("Mira Reyes · Trusted");
-    expect(html).toMatch(/class="people-detail-name [^"]+">Mira Reyes/);
-    expect(html).toContain('data-account-role="trusted"');
-    expect(html).toContain(">Trusted</span>");
-    expect(html).not.toContain('data-studio-primary-action="true"');
-    expect(html).not.toContain("account-hero");
-    // Sections keep the existing identity and flat access-row presentation.
-    expect(html).toContain("account-identity");
-    expect(html).toContain("people-detail-name");
-    expect(html).toContain("account-detail-sections");
-    expect(html).toContain("account-detail-section");
-    expect(html).toContain("account-access-item");
-    expect(html).toContain("account-session-actions");
-    expect(html).not.toContain("people-facets");
-    expect(html).not.toContain('class="card people-detail"');
-    expect(html).not.toContain("panel-heading");
-    // A single live status region exists at surface level.
-    expect(html).toContain('role="status"');
-  });
-
-  it("locks a profile-managed Anchor display name to the Studio", () => {
-    const html = render({
-      ...account,
-      profileEntityId: "anchor-profile/anchor-profile",
+    it("keeps Save name outlined until the name differs from the saved one", () => {
+      const save = withDocument(render(), (document) =>
+        [...document.querySelectorAll("button")].find(
+          (button) => button.textContent === "Save name",
+        ),
+      );
+      expect(save?.getAttribute("data-variant")).toBe("outline");
     });
 
-    expect(html).toContain("Managed by the Anchor profile");
-    expect(html).toContain("Edit Anchor Profile");
-    expect(html).toContain(
-      'href="/studio/entities/anchor-profile/anchor-profile"',
-    );
-    expect(html).not.toContain("Save name");
-    expect(html).not.toContain('id="display-name"');
+    it("says who changes roles, linking People only for an admin", () => {
+      const peopleHref =
+        'href="/studio/workspaces/admin%3Aadministration?tab=people"';
+      const admin = render({ ...account, role: "admin" });
+
+      expect(sectionText(admin, "account-profile")).toContain(
+        "Your role sets what you can do here. Admins change roles in People.",
+      );
+      expect(admin).toContain(peopleHref);
+      expect(admin).toContain("Open People →");
+      expect(render()).not.toContain(peopleHref);
+      expect(render()).not.toContain("Open People");
+    });
+
+    it("locks a profile-managed Anchor display name to the Studio", () => {
+      const html = render({
+        ...account,
+        profileEntityId: "anchor-profile/anchor-profile",
+      });
+
+      expect(html).toContain("Managed by the Anchor profile");
+      expect(html).toContain("Edit Anchor Profile");
+      expect(html).toContain(
+        'href="/studio/entities/anchor-profile/anchor-profile"',
+      );
+      expect(html).not.toContain("Save name");
+      expect(html).not.toContain('id="display-name"');
+    });
   });
 
-  it("does not render a revoke action for the final passkey", () => {
-    expect(render()).not.toContain(">Revoke</button>");
-  });
-
-  it("renders passkey revocation only when another credential remains", () => {
-    const html = render({
+  describe("Sign-in", () => {
+    const twoPasskeys: AuthAccountSnapshot = {
       ...account,
       passkeys: [
         ...account.passkeys,
         {
           id: "credential-2",
           credentialBackedUp: false,
-          createdAt: 1_735_689_700_000,
-          updatedAt: 1_735_689_700_000,
+          createdAt: MAR_3,
+          updatedAt: MAR_3,
         },
       ],
+      sessions: [
+        ...account.sessions,
+        {
+          id: "session-2",
+          current: false,
+          createdAt: MAR_3 / 1000,
+          expiresAt: MAR_3 / 1000 + 86_400,
+        },
+      ],
+    };
+
+    it("dates passkeys in plain words, with no time or zone", () => {
+      const signIn = sectionText(render(twoPasskeys), "account-sign-in");
+
+      expect(signIn).toContain("Added 1 Jan 2025");
+      expect(signIn).toContain("Added 3 Mar 2025");
+      expect(signIn).not.toContain("UTC");
+      expect(signIn).not.toContain("2025-01-01");
+      expect(signIn).not.toContain(":00");
     });
 
-    expect(html.match(/>Revoke<\/button>/g)).toHaveLength(2);
+    it("says the last passkey stays, and offers no Remove for it", () => {
+      const html = render();
+
+      expect(sectionText(html, "account-sign-in")).toContain(
+        "Keep at least one passkey: the last one can't be removed.",
+      );
+      expect(html).not.toContain("protected from revocation");
+      expect(html).not.toContain(">Remove</button>");
+      expect(html).toContain(">Add a passkey</button>");
+    });
+
+    it("offers Remove on every passkey while another remains", () => {
+      expect(render(twoPasskeys).match(/>Remove<\/button>/g)).toHaveLength(2);
+    });
+
+    it("marks this browser as where you are, and ends only the others", () => {
+      const html = render(twoPasskeys);
+      const rows = withDocument(html, (document) =>
+        [...document.querySelectorAll("[data-account-session]")].map((row) => ({
+          name: row.querySelector("[data-account-row-name]")?.textContent,
+          detail: row.querySelector("small")?.textContent,
+          end: [...row.querySelectorAll("button")].some(
+            (button) => button.textContent === "End",
+          ),
+          here: row.textContent.includes("You're here"),
+        })),
+      );
+
+      expect(rows).toEqual([
+        {
+          name: "This browser",
+          detail: "Signed in 1 Jan 2025",
+          end: false,
+          here: true,
+        },
+        {
+          name: "Browser session",
+          detail: "Signed in 3 Mar 2025",
+          end: true,
+          here: false,
+        },
+      ]);
+      expect(html).toContain(">End other sessions</button>");
+      expect(html).toContain(">Sign out everywhere</button>");
+      expect(html).not.toContain("Access changes require an Admin.");
+    });
+  });
+
+  describe("Linked identities", () => {
+    it("names each channel plainly with its address and when it was verified", () => {
+      const html = render({
+        ...account,
+        connectedChannels: [
+          ...account.connectedChannels,
+          { type: "discord", label: "@mira", verifiedAt: MAR_3 },
+          { type: "carrier-pigeon", label: "loft 4", verifiedAt: MAR_3 },
+        ],
+      });
+      const rows = withDocument(html, (document) =>
+        [
+          ...document.querySelectorAll(
+            "#account-identities [data-account-row]",
+          ),
+        ].map((row) => [
+          row.querySelector("[data-account-row-name]")?.textContent,
+          row.querySelector("small")?.textContent,
+        ]),
+      );
+
+      expect(rows).toEqual([
+        ["Email", "mira@example.com · verified 1 Jan 2025"],
+        ["Discord", "@mira · verified 3 Mar 2025"],
+        ["Carrier-pigeon", "loft 4 · verified 3 Mar 2025"],
+      ]);
+    });
+
+    it("is read-only and says who links them", () => {
+      const html = render();
+
+      expect(sectionText(html, "account-identities")).toContain(
+        "An admin links or unlinks these. Ask one if something is missing or wrong.",
+      );
+      expect(sectionHtml(html, "account-identities")).not.toContain("<button");
+    });
+  });
+
+  describe("plugin settings", () => {
+    it("give each form its own section, explained by its plugin, without secret values", () => {
+      const html = render({ ...account, pluginSettings: [mailbox] });
+      const section = sectionHtml(html, "account-settings-mailbox");
+
+      expect(section).toContain(
+        "Connect your own mailbox so the brain can read your mail and draft replies for you to send. It never sends anything itself.",
+      );
+      expect(section).toContain("Mail server (IMAP)");
+      expect(section).toContain("imap.example.com");
+      expect(section).toContain('type="password"');
+      expect(section).toContain('placeholder="Saved — leave empty to keep"');
+      expect(section).not.toContain("mailbox-secret");
+    });
+
+    it("keep Save outlined until something changes, and Disconnect apart from it", () => {
+      const html = render({ ...account, pluginSettings: [mailbox] });
+      const buttons = withDocument(html, (document) =>
+        [...document.querySelectorAll("#account-settings-mailbox button")].map(
+          (button) => [button.textContent, button.getAttribute("data-variant")],
+        ),
+      );
+
+      expect(buttons).toEqual([
+        ["Save mailbox", "outline"],
+        ["Disconnect mailbox", "link"],
+      ]);
+    });
+
+    it("offer no Disconnect before anything is saved", () => {
+      const html = render({
+        ...account,
+        pluginSettings: [{ ...mailbox, configured: false, revision: null }],
+      });
+
+      expect(html).not.toContain("Disconnect");
+    });
+  });
+
+  it("keeps a single live status region for the whole page", () => {
+    const html = render();
+
+    expect(html).toContain('data-studio-page-head="true"');
+    expect(html).not.toContain("<style");
+    expect(html.match(/role="status"/g)).toHaveLength(1);
   });
 
   describe("Drive", () => {
@@ -243,64 +428,42 @@ describe("Account surface", () => {
           username: "dav-k3x9",
           label: "Laptop",
           access: "read",
-          createdAt: 1_735_689_600,
-          expiresAt: 4_102_444_800,
-          lastUsedAt: 1_735_776_000,
+          createdAt: JAN_1 / 1000,
+          expiresAt: Date.UTC(2100, 0, 1, 12) / 1000,
+          lastUsedAt: MAR_3 / 1000,
         },
       ],
     };
-    const visiblePanel = (html: string): string =>
-      withDocument(
-        html,
-        (document) =>
-          [...document.querySelectorAll('[role="tabpanel"]')].find(
-            (panel) => !panel.hasAttribute("hidden"),
-          )?.innerHTML ?? "",
-      );
+    const drive = (html: string): string => sectionHtml(html, "account-drive");
 
-    it("adds a Drive tab after AI tools when the brain serves a drive", () => {
-      const tabs = withDocument(
-        render(account, { davUrl, mcpUrl: "https://becca.rizom.ai/mcp" }),
-        (document) =>
-          [...document.querySelectorAll('[role="tab"]')].map(
-            (tab) => tab.textContent,
-          ),
-      );
+    it("follows AI tools as the last section when the brain serves a drive", () => {
+      const html = render(account, {
+        davUrl,
+        mcpUrl: "https://becca.rizom.ai/mcp",
+      });
 
-      expect(tabs).toEqual([
+      expect(sectionTitles(html)).toEqual([
         "Profile",
-        "Sign-in & sessions",
+        "Sign-in",
         "Linked identities",
         "AI tools",
         "Drive",
       ]);
+      expect(indexLinks(html).slice(-2)).toEqual([
+        ["AI tools", "#account-ai-tools"],
+        ["Drive", "#account-drive"],
+      ]);
     });
 
-    it("names the drive in the account scope only when the tab is there", () => {
-      expect(render(account, { davUrl })).toContain(
-        "sign-in security, linked identities and your drive here",
-      );
-      expect(render()).not.toContain("your drive");
-    });
-
-    it("has no Drive tab without a drive address", () => {
+    it("has no Drive section without a drive address", () => {
       const html = render(withPassword, { initialSection: "drive" });
 
       expect(html).not.toContain("Drive");
       expect(html).not.toContain("dav-k3x9");
-      expect(
-        withDocument(html, (document) =>
-          [...document.querySelectorAll('[role="tab"]')]
-            .filter((tab) => tab.getAttribute("aria-selected") === "true")
-            .map((tab) => tab.textContent),
-        ),
-      ).toEqual(["Profile"]);
     });
 
-    it("opens on Drive from the section link with the address and the steps per client", () => {
-      const visible = visiblePanel(
-        render(account, { davUrl, initialSection: "drive" }),
-      );
+    it("shows the address and the steps per client", () => {
+      const visible = drive(render(account, { davUrl }));
 
       expect(visible).toContain(davUrl);
       expect(visible).toContain("GNOME Files");
@@ -314,9 +477,7 @@ describe("Account surface", () => {
     });
 
     it("leads with macOS and Windows, then GNOME Files, and keeps the command line closed", () => {
-      const visible = visiblePanel(
-        render(account, { davUrl, initialSection: "drive" }),
-      );
+      const visible = drive(render(account, { davUrl }));
       const cards = withDocument(visible, (document) =>
         [...document.querySelectorAll(".drive-clients > article h4")].map(
           (heading) => heading.textContent,
@@ -345,48 +506,45 @@ describe("Account surface", () => {
       expect(commandLine.cards).toEqual(["rclone"]);
     });
 
-    it("opens on Drive with the Connect card when Obsidian asked to connect", () => {
-      const html = render(account, {
-        davUrl,
-        connect: { client: "obsidian", state: "ab12cd34ef56" },
-      });
-      const visible = visiblePanel(html);
+    it("shows the Connect card when Obsidian asked to connect", () => {
+      const visible = drive(
+        render(account, {
+          davUrl,
+          connect: { client: "obsidian", state: "ab12cd34ef56" },
+        }),
+      );
 
       expect(visible).toContain("data-drive-connect");
       expect(visible).toContain(">Connect Obsidian</button>");
       expect(visible).toContain(davUrl);
     });
 
-    it("opens on Drive with the Connect card when brain vault asked to connect", () => {
-      const html = render(account, {
-        davUrl,
-        connect: {
-          client: "vault",
-          state: "ab12cd34ef56",
-          callback: "http://127.0.0.1:53817/",
-          code: "ABC-234",
-        },
-      });
-      const visible = visiblePanel(html);
+    it("shows the Connect card when brain vault asked to connect", () => {
+      const visible = drive(
+        render(account, {
+          davUrl,
+          connect: {
+            client: "vault",
+            state: "ab12cd34ef56",
+            callback: "http://127.0.0.1:53817/",
+            code: "ABC-234",
+          },
+        }),
+      );
 
       expect(visible).toContain('data-drive-connect="vault"');
       expect(visible).toContain(">Connect brain vault</button>");
     });
 
     it("shows no Connect card when no client asked", () => {
-      const visible = visiblePanel(
-        render(account, { davUrl, initialSection: "drive" }),
+      expect(drive(render(account, { davUrl }))).not.toContain(
+        "data-drive-connect",
       );
-
-      expect(visible).not.toContain("data-drive-connect");
     });
 
     it("says how to use the brain in Obsidian", () => {
-      const visible = visiblePanel(
-        render(account, { davUrl, initialSection: "drive" }),
-      );
       const obsidian = withDocument(
-        visible,
+        drive(render(account, { davUrl })),
         (document) =>
           document.querySelector(".drive-obsidian")?.textContent ?? "",
       );
@@ -397,22 +555,25 @@ describe("Account surface", () => {
     });
 
     it("lists each app password with its username, access and dates, never a password", () => {
-      const visible = visiblePanel(
-        render(withPassword, { davUrl, initialSection: "drive" }),
+      const visible = withDocument(
+        drive(render(withPassword, { davUrl })),
+        (document) => document.body.textContent,
       );
 
       expect(visible).toContain("Laptop");
       expect(visible).toContain("dav-k3x9");
       expect(visible).toContain("Read-only");
-      expect(visible).toContain("Created:");
-      expect(visible).toContain("Expires:");
-      expect(visible).toContain("Last used:");
-      expect(visible).toContain(">Revoke</button>");
+      expect(visible).toContain("Created 1 Jan 2025");
+      expect(visible).toContain("Expires 1 Jan 2100");
+      expect(visible).toContain("Last used 3 Mar 2025");
+      expect(drive(render(withPassword, { davUrl }))).toContain(
+        ">Revoke</button>",
+      );
       expect(visible).not.toContain("No app passwords yet.");
     });
 
     it("says when an app password has never been used or has expired", () => {
-      const visible = visiblePanel(
+      const visible = drive(
         render(
           {
             ...account,
@@ -427,80 +588,37 @@ describe("Account surface", () => {
               },
             ],
           },
-          { davUrl, initialSection: "drive" },
+          { davUrl },
         ),
       );
 
       expect(visible).toContain("Never used");
-      expect(visible).toContain("Expired:");
+      expect(visible).toContain("Expired ");
     });
   });
 
   describe("AI tools", () => {
     const mcpUrl = "https://becca.rizom.ai/mcp";
 
-    it("adds an AI tools tab when the brain serves MCP", () => {
-      const tabs = withDocument(render(account, { mcpUrl }), (document) =>
-        [...document.querySelectorAll('[role="tab"]')].map(
-          (tab) => tab.textContent,
-        ),
-      );
-
-      expect(tabs).toEqual([
+    it("adds an AI tools section when the brain serves MCP", () => {
+      expect(sectionTitles(render(account, { mcpUrl }))).toEqual([
         "Profile",
-        "Sign-in & sessions",
+        "Sign-in",
         "Linked identities",
         "AI tools",
       ]);
     });
 
-    it("names AI tools in the account scope only when the tab is there", () => {
-      expect(render(account, { mcpUrl })).toContain(
-        "sign-in security, linked identities and AI tools here",
-      );
-      expect(render()).not.toContain("AI tools here");
-    });
-
-    it("names personal settings in the account scope only when they exist", () => {
-      expect(render()).not.toContain("personal settings");
-      expect(
-        render({
-          ...account,
-          pluginSettings: [
-            {
-              id: "mailbox",
-              title: "Inbound mailbox",
-              description: "Connect a mailbox.",
-              configured: false,
-              revision: 0,
-              fields: [],
-            },
-          ],
-        }),
-      ).toContain("linked identities and personal settings here");
-    });
-
-    it("has no AI tools tab without an MCP address", () => {
+    it("has no AI tools section without an MCP address", () => {
       const html = render(account, { initialSection: "ai-tools" });
 
       expect(html).not.toContain("AI tools");
-      expect(
-        withDocument(html, (document) =>
-          [...document.querySelectorAll('[role="tab"]')]
-            .filter((tab) => tab.getAttribute("aria-selected") === "true")
-            .map((tab) => tab.textContent),
-        ),
-      ).toEqual(["Profile"]);
     });
 
-    it("opens on AI tools from the section link with the address, chat apps and a closed developer section", () => {
-      const html = render(account, { mcpUrl, initialSection: "ai-tools" });
-      const visible = withDocument(
-        html,
-        (document) =>
-          [...document.querySelectorAll('[role="tabpanel"]')].find(
-            (panel) => !panel.hasAttribute("hidden"),
-          )?.innerHTML ?? "",
+    it("shows the address, chat apps and a closed developer section", () => {
+      const visible = sectionHtml(
+        render(account, { mcpUrl }),
+        "account-ai-tools",
       );
 
       expect(visible).toContain(mcpUrl);

@@ -222,7 +222,7 @@ export async function verifyDirectStudioNavigation(
       ? "Chat"
       : surface === "studio-administration"
         ? "Administration"
-        : "Account";
+        : "Your account";
   // Chat is a section; Administration is a page in Brain; Account is in none.
   const section =
     surface === "studio-chat"
@@ -288,7 +288,7 @@ export async function verifyStudioProfileNavigation(
     document.body.dataset["navigationProbe"] = "same-document";
   });
   if (surface === "studio-account") {
-    await fillLabel(page, "Display name", "Unsaved profile name");
+    await fillLabel(page, "Your name", "Unsaved profile name");
     await pointerDownSelector(page, ".studio-chrome-identity");
     await waitForSelector(page, '[role="menuitem"]');
     await clickText(page, '[role="menuitem"]', "Your account");
@@ -337,7 +337,7 @@ export async function verifyStudioProfileNavigation(
     '[role="dialog"] button, [role="alertdialog"] button',
     "Leave",
   );
-  await waitForText(page, "Signed-in sessions");
+  await waitForText(page, "Sessions");
   if (
     !(await page.evaluate<boolean>(
       'document.body.dataset.navigationProbe === "same-document"',

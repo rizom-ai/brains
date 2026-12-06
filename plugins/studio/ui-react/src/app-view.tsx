@@ -117,7 +117,7 @@ export function StudioAccountWorkspaceView(props: {
       data-studio-shell=""
     >
       <StudioChrome
-        contextLabel="Account"
+        contextLabel="Your account"
         navigation={{
           types: props.types,
           workspaces: props.workspaces,

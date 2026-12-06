@@ -1,12 +1,6 @@
 /** @jsxImportSource react */
 import { headStyles } from "../studio-page-head.styles";
-import {
-  ConfirmDialog,
-  Tabs,
-  TabsList,
-  TabsTrigger,
-  TabsContent,
-} from "@brains/app-ui-react";
+import { ConfirmDialog } from "@brains/app-ui-react";
 import {
   accountClass,
   accountStyles as accountLayout,
@@ -16,16 +10,16 @@ import {
   STUDIO_AI_TOOLS_SECTION,
   STUDIO_DRIVE_SECTION,
 } from "@brains/contracts";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { AccountClient } from "./account-api";
 import {
-  AccountIdentitiesTab,
-  AccountProfileTab,
-  AccountSecurityTab,
-  AccountSettingsTab,
-} from "./account-tabs";
-import { AccountAiToolsTab } from "./account-ai-tools";
-import { AccountDriveTab } from "./account-drive";
+  AccountIdentitiesSection,
+  AccountProfileSection,
+  AccountSettingsSection,
+  AccountSignInSection,
+} from "./account-sections";
+import { AccountAiToolsSection } from "./account-ai-tools";
+import { AccountDriveSection } from "./account-drive";
 import type { DriveConnect } from "./drive-connect";
 import { useAccountActions } from "./use-account-actions";
 import { useStudioApi } from "../studio-api-context";
@@ -40,51 +34,192 @@ export interface AccountBootstrap {
   mcpUrl?: string | undefined;
   /** This brain's WebDAV address, present when the person can mount it. */
   davUrl?: string | undefined;
-  /** Tab to open first, from the `section` query parameter. */
+  /** Section to open at, from the `section` query parameter. */
   initialSection?: string | undefined;
-  /** Obsidian asked to connect to this brain: Drive opens with its card. */
+  /** Obsidian asked to connect to this brain: the page opens at Drive. */
   connect?: DriveConnect | undefined;
 }
 
-const ACCOUNT_SECTIONS = [
-  "profile",
-  "security",
-  "identities",
-  "settings",
-  STUDIO_AI_TOOLS_SECTION,
-  STUDIO_DRIVE_SECTION,
-] as const;
+const INTRO =
+  "Your name, how you sign in, and where the brain knows you from. Only you see this page.";
 
-function openingSection(bootstrap: AccountBootstrap): string {
-  const requested = bootstrap.connect
-    ? STUDIO_DRIVE_SECTION
-    : ACCOUNT_SECTIONS.find((section) => section === bootstrap.initialSection);
-  if (
-    !requested ||
-    (requested === STUDIO_AI_TOOLS_SECTION && !bootstrap.mcpUrl) ||
-    (requested === STUDIO_DRIVE_SECTION && !bootstrap.davUrl)
-  ) {
-    return "profile";
-  }
-  return requested;
+/** A section of the page, as the index names it. */
+interface AccountSectionEntry {
+  /** The section's anchor. */
+  id: string;
+  /** The `section` query value that opens the page at it. */
+  query: string;
+  label: string;
+  /** The label on a phone, where every one shares a single row. */
+  short: string;
 }
 
-/** What Account covers, naming only the sections it shows. */
-function accountScope(sections: {
-  settings: boolean;
-  aiTools: boolean;
-  drive: boolean;
-}): string {
-  const parts = [
-    "your profile",
-    "sign-in security",
-    "linked identities",
-    ...(sections.settings ? ["personal settings"] : []),
-    ...(sections.aiTools ? ["AI tools"] : []),
-    ...(sections.drive ? ["your drive"] : []),
+function accountSections(
+  account: AuthAccountSnapshot,
+  bootstrap: AccountBootstrap,
+): AccountSectionEntry[] {
+  return [
+    {
+      id: "account-profile",
+      query: "profile",
+      label: "Profile",
+      short: "Profile",
+    },
+    {
+      id: "account-sign-in",
+      query: "security",
+      label: "Sign-in",
+      short: "Sign-in",
+    },
+    {
+      id: "account-identities",
+      query: "identities",
+      label: "Linked identities",
+      short: "Identities",
+    },
+    ...account.pluginSettings.map((settings, index) => ({
+      id: `account-settings-${settings.id}`,
+      // The old Personal settings tab opens at the first form.
+      query: index === 0 ? "settings" : `settings-${settings.id}`,
+      label: settings.title,
+      short: settings.title,
+    })),
+    ...(bootstrap.mcpUrl
+      ? [
+          {
+            id: "account-ai-tools",
+            query: STUDIO_AI_TOOLS_SECTION,
+            label: "AI tools",
+            short: "AI tools",
+          },
+        ]
+      : []),
+    ...(bootstrap.davUrl
+      ? [
+          {
+            id: "account-drive",
+            query: STUDIO_DRIVE_SECTION,
+            label: "Drive",
+            short: "Drive",
+          },
+        ]
+      : []),
   ];
-  const list = `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
-  return `Your account on this brain. Manage ${list} here—not shared services or other people’s access.`;
+}
+
+/** The section a link asked to open at, when the page has it. */
+function openingSection(
+  sections: readonly AccountSectionEntry[],
+  bootstrap: AccountBootstrap,
+): string | undefined {
+  const query = bootstrap.connect
+    ? STUDIO_DRIVE_SECTION
+    : bootstrap.initialSection;
+  return sections.find((section) => section.query === query)?.id;
+}
+
+/** The first section opens the page from its top, head and all. */
+function jumpTo(id: string): void {
+  const target =
+    id === "account-profile"
+      ? document.querySelector(".account-page")
+      : document.getElementById(id);
+  target?.scrollIntoView({ block: "start" });
+}
+
+/** What a person does to move through the page themselves. */
+const READER_MOVES = ["wheel", "touchstart", "keydown"] as const;
+
+/**
+ * Which section is being read: the first one in the top part of the view.
+ * A section jumped to stays marked until the reader moves on themselves, so
+ * a short last section the page cannot scroll to the top still reads as the
+ * one asked for. Without IntersectionObserver the first section stays marked.
+ */
+function useSectionInView(
+  ids: readonly string[],
+  initial: string | undefined,
+): [string | undefined, (id: string) => void] {
+  const [inView, setInView] = useState(initial);
+  const pinned = useRef(initial !== undefined);
+  const key = ids.join(" ");
+  useEffect(() => {
+    if (typeof IntersectionObserver === "undefined" || ids.length === 0) return;
+    const visible = new Map<string, boolean>();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries)
+          visible.set(entry.target.id, entry.isIntersecting);
+        const first = ids.find((id) => visible.get(id) === true);
+        if (first && !pinned.current) setInView(first);
+      },
+      { rootMargin: "0px 0px -55% 0px" },
+    );
+    for (const id of ids) {
+      const section = document.getElementById(id);
+      if (section) observer.observe(section);
+    }
+    const unpin = (): void => {
+      pinned.current = false;
+    };
+    for (const move of READER_MOVES)
+      window.addEventListener(move, unpin, { passive: true });
+    return (): void => {
+      observer.disconnect();
+      for (const move of READER_MOVES) window.removeEventListener(move, unpin);
+    };
+    // The ids are read through their joined key.
+  }, [key]);
+  const jumpedTo = (id: string): void => {
+    pinned.current = true;
+    setInView(id);
+  };
+  return [inView ?? ids[0], jumpedTo];
+}
+
+function SectionLinks(props: {
+  sections: readonly AccountSectionEntry[];
+  current: string | undefined;
+  onJump: (id: string) => void;
+  phone?: boolean;
+}): ReactElement {
+  return (
+    <nav
+      aria-label="Account sections"
+      className={accountClass(
+        props.phone ? "account-pills" : "account-index",
+        props.phone ? accountLayout.pills : accountLayout.index,
+      )}
+      {...(props.phone
+        ? { "data-account-pills": "" }
+        : { "data-account-index": "" })}
+    >
+      {props.sections.map((section) => {
+        const current = section.id === props.current;
+        return (
+          <a
+            key={section.id}
+            href={`#${section.id}`}
+            aria-current={current ? "true" : undefined}
+            className={accountClass(
+              "",
+              props.phone ? accountLayout.pill : accountLayout.indexLink,
+              current &&
+                (props.phone
+                  ? accountLayout.pillCurrent
+                  : accountLayout.indexLinkCurrent),
+            )}
+            onClick={(event) => {
+              event.preventDefault();
+              props.onJump(section.id);
+            }}
+          >
+            {props.phone ? section.short : section.label}
+          </a>
+        );
+      })}
+    </nav>
+  );
 }
 
 export interface AccountAppProps {
@@ -111,158 +246,103 @@ export function AccountApp({
     routePath: bootstrap.routePath,
   });
   const { account: current, status, error, busy, confirmation } = actions;
-  const [section, setSection] = useState(() => openingSection(bootstrap));
-  // On a phone the tabs scroll as one row: the open one is kept in view.
+  const sections = current ? accountSections(current, bootstrap) : [];
+  const opening = openingSection(sections, bootstrap);
+  const [inView, setInView] = useSectionInView(
+    sections.map((section) => section.id),
+    opening,
+  );
+  const jump = (id: string): void => {
+    setInView(id);
+    jumpTo(id);
+  };
+  // A link that named a section opens the page there, once it has loaded.
+  const loaded = current !== undefined;
   useEffect(() => {
-    document
-      .querySelector('.account-tabs [role="tab"][aria-selected="true"]')
-      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [section]);
+    if (loaded && opening) jumpTo(opening);
+    // Only on arrival: later changes to the account keep the reader's place.
+  }, [loaded]);
   const title = current?.displayName ?? bootstrap.displayName;
 
   return (
     <>
-      <div
-        className={accountClass(
-          "account-shell",
-          accountLayout.shell,
-          headStyles.inset,
-        )}
-      >
-        <StudioPageHead
-          model={{
-            access: studioAccessRequirement("public"),
-            title: "Your account",
-            totals: [],
-          }}
-        />
-        <p className={accountClass("account-scope", accountLayout.description)}>
-          {accountScope({
-            settings: (current?.pluginSettings.length ?? 0) > 0,
-            aiTools: Boolean(bootstrap.mcpUrl),
-            drive: Boolean(bootstrap.davUrl),
-          })}
-        </p>
-        <p
+      <div className={accountClass("account-page", accountLayout.page)}>
+        {current ? (
+          <SectionLinks sections={sections} current={inView} onJump={jump} />
+        ) : null}
+        <div
           className={accountClass(
-            `account-status${error ? " is-error" : ""}`,
-            accountLayout.feedback,
-            error && accountLayout.feedbackError,
+            "account-column",
+            accountLayout.column,
+            headStyles.inset,
           )}
-          role="status"
-          aria-live="polite"
         >
-          {status}
-        </p>
-
-        {!current ? (
-          <p className={accountClass("account-loading", accountLayout.loading)}>
-            Reading your account…
-          </p>
-        ) : (
-          <Tabs
-            className="account-details"
-            value={section}
-            onValueChange={setSection}
+          <StudioPageHead
+            model={{
+              access: studioAccessRequirement("public"),
+              title: "Your account",
+              totals: [],
+            }}
+            intro={INTRO}
+          />
+          {current ? (
+            <SectionLinks
+              sections={sections}
+              current={inView}
+              onJump={jump}
+              phone
+            />
+          ) : null}
+          <p
+            className={accountClass(
+              `account-status${error ? " is-error" : ""}`,
+              accountLayout.feedback,
+              error && accountLayout.feedbackError,
+            )}
+            role="status"
+            aria-live="polite"
           >
-            <TabsList
-              aria-label="Account sections"
-              className={accountClass("account-tabs", accountLayout.tabs)}
+            {status}
+          </p>
+
+          {!current ? (
+            <p
+              className={accountClass("account-loading", accountLayout.loading)}
             >
-              <TabsTrigger value="profile" disabled={busy}>
-                Profile
-              </TabsTrigger>
-              <TabsTrigger value="security" disabled={busy}>
-                Sign-in &amp; sessions
-              </TabsTrigger>
-              <TabsTrigger value="identities" disabled={busy}>
-                Linked identities
-              </TabsTrigger>
-              {current.pluginSettings.length > 0 && (
-                <TabsTrigger value="settings" disabled={busy}>
-                  Personal settings
-                </TabsTrigger>
-              )}
-              {bootstrap.mcpUrl && (
-                <TabsTrigger value={STUDIO_AI_TOOLS_SECTION} disabled={busy}>
-                  AI tools
-                </TabsTrigger>
-              )}
-              {bootstrap.davUrl && (
-                <TabsTrigger value={STUDIO_DRIVE_SECTION} disabled={busy}>
-                  Drive
-                </TabsTrigger>
-              )}
-            </TabsList>
-            <TabsContent
-              value="profile"
-              forceMount
-              hidden={section !== "profile"}
-              className={accountClass(
-                "account-detail-sections",
-                accountLayout.tabPanel,
-              )}
-            >
-              <AccountProfileTab
+              Reading your account…
+            </p>
+          ) : (
+            <div className="account-sections">
+              <AccountProfileSection
                 account={current}
                 actions={actions}
                 title={title}
                 studioPath={bootstrap.studioPath}
               />
-            </TabsContent>
-            <TabsContent
-              value="identities"
-              forceMount
-              hidden={section !== "identities"}
-              className={accountClass("", accountLayout.tabPanel)}
-            >
-              <AccountIdentitiesTab account={current} />
-            </TabsContent>
-            {current.pluginSettings.length > 0 && (
-              <TabsContent
-                value="settings"
-                forceMount
-                hidden={section !== "settings"}
-                className={accountClass("", accountLayout.tabPanel)}
-              >
-                <AccountSettingsTab account={current} actions={actions} />
-              </TabsContent>
-            )}
-            <TabsContent
-              value="security"
-              forceMount
-              hidden={section !== "security"}
-              className={accountClass("", accountLayout.tabPanel)}
-            >
-              <AccountSecurityTab account={current} actions={actions} />
-            </TabsContent>
-            {bootstrap.mcpUrl && (
-              <TabsContent
-                value={STUDIO_AI_TOOLS_SECTION}
-                forceMount
-                hidden={section !== STUDIO_AI_TOOLS_SECTION}
-                className={accountClass("", accountLayout.tabPanel)}
-              >
-                <AccountAiToolsTab mcpUrl={bootstrap.mcpUrl} />
-              </TabsContent>
-            )}
-            {bootstrap.davUrl && (
-              <TabsContent
-                value={STUDIO_DRIVE_SECTION}
-                forceMount
-                hidden={section !== STUDIO_DRIVE_SECTION}
-                className={accountClass("", accountLayout.tabPanel)}
-              >
-                <AccountDriveTab
+              <AccountSignInSection account={current} actions={actions} />
+              <AccountIdentitiesSection account={current} />
+              {current.pluginSettings.map((settings) => (
+                <AccountSettingsSection
+                  key={settings.id}
+                  id={`account-settings-${settings.id}`}
+                  settings={settings}
+                  actions={actions}
+                />
+              ))}
+              {bootstrap.mcpUrl ? (
+                <AccountAiToolsSection mcpUrl={bootstrap.mcpUrl} />
+              ) : null}
+              {bootstrap.davUrl ? (
+                <AccountDriveSection
                   davUrl={bootstrap.davUrl}
                   account={current}
                   actions={actions}
                   connect={bootstrap.connect}
                 />
-              </TabsContent>
-            )}
-          </Tabs>
-        )}
+              ) : null}
+            </div>
+          )}
+        </div>
       </div>
       {confirmation && (
         <ConfirmDialog

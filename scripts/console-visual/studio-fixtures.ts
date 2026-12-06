@@ -577,19 +577,27 @@ export function accountFixture(
         : [
             {
               id: "mailbox",
-              title: "Personal mailbox",
+              title: "Mailbox",
               configured: true,
               revision: 1,
               description:
-                "Mailbox settings for your account, not the brain’s shared email service.",
+                "Connect your own mailbox so the brain can read your mail and draft replies for you to send. It never sends anything itself.",
               fields: [
                 {
                   name: "host",
-                  label: "IMAP host",
+                  label: "Mail server (IMAP)",
                   control: "text",
                   secret: false,
                   required: true,
                   value: "imap.example.test",
+                },
+                {
+                  name: "username",
+                  label: "Username",
+                  control: "text",
+                  secret: false,
+                  required: true,
+                  value: "mira@example.com",
                 },
                 {
                   name: "password",

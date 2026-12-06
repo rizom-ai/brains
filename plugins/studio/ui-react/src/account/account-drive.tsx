@@ -11,8 +11,13 @@ import {
 } from "../studio-account.styles";
 import { aiToolsStyles as s } from "../studio-ai-tools.styles";
 import { ClientCard, Snippet } from "./account-ai-tools";
-import { accountTimestamp } from "./account-format";
-import { AccountAccessItem, AccountDetailSection } from "./account-primitives";
+import { accountDate } from "./account-format";
+import {
+  AccountDetailSection,
+  AccountRow,
+  AccountRows,
+  AccountSection,
+} from "./account-primitives";
 import { driveClients } from "./drive-clients";
 import {
   DriveConnectCard,
@@ -27,20 +32,16 @@ const LABEL_FIELD = "app-password-label";
 const WRITE_FIELD = "app-password-write";
 
 /** App password times arrive in seconds; the day is what a person plans by. */
-function day(seconds: number): string {
-  return accountTimestamp(seconds).slice(0, 10);
-}
-
 function appPasswordDates(
   appPassword: AuthAccountAppPassword,
   nowSeconds: number,
 ): string[] {
   return [
-    `Created: ${day(appPassword.createdAt)}`,
-    `${appPassword.expiresAt <= nowSeconds ? "Expired" : "Expires"}: ${day(appPassword.expiresAt)}`,
+    `Created ${accountDate(appPassword.createdAt)}`,
+    `${appPassword.expiresAt <= nowSeconds ? "Expired" : "Expires"} ${accountDate(appPassword.expiresAt)}`,
     appPassword.lastUsedAt === undefined
       ? "Never used"
-      : `Last used: ${day(appPassword.lastUsedAt)}`,
+      : `Last used ${accountDate(appPassword.lastUsedAt)}`,
   ];
 }
 
@@ -48,7 +49,7 @@ function appPasswordDates(
  * The brain as a network drive: its address, the app passwords that sign a
  * mount in, and the steps for each client.
  */
-export function AccountDriveTab(props: {
+export function AccountDriveSection(props: {
   davUrl: string;
   account: AuthAccountSnapshot;
   actions: AccountActions;
@@ -86,11 +87,12 @@ export function AccountDriveTab(props: {
     (client) => client.group === "command-line",
   );
   return (
-    <div className={accountClass("", accountLayout.column)}>
-      <AccountDetailSection
-        title="Drive"
-        description="Mount this brain as a network drive. It shows the notes, posts and files you can see here, as folders and files, to open and edit on your computer."
-      >
+    <AccountSection
+      id="account-drive"
+      title="Drive"
+      intro="Mount this brain as a network drive. It shows the notes, posts and files you can see here, as folders and files, to open and edit on your computer."
+    >
+      <div className={accountClass("", accountLayout.stack)}>
         {connect ? (
           <DriveConnectCard
             connect={connect}
@@ -108,9 +110,10 @@ export function AccountDriveTab(props: {
           </h4>
           <Snippet label="drive address" code={props.davUrl} />
         </article>
-      </AccountDetailSection>
+      </div>
 
       <AccountDetailSection
+        stacked
         title="App passwords"
         description="A mount signs in with an app password instead of your passkey. It works only for the drive, expires after a year and can be revoked here. It can only read unless you allow saving changes."
       >
@@ -130,7 +133,7 @@ export function AccountDriveTab(props: {
             <div
               className={accountClass(
                 "people-inline-actions",
-                accountLayout.inlineActions,
+                accountLayout.actions,
               )}
             >
               <Button
@@ -146,24 +149,31 @@ export function AccountDriveTab(props: {
         {account.appPasswords.length === 0 ? (
           <p className={accountClass("", s.text)}>No app passwords yet.</p>
         ) : (
-          account.appPasswords.map((appPassword) => (
-            <AccountAccessItem
-              key={appPassword.id}
-              kind={appPassword.label}
-              description={`${appPassword.username} · ${appPassword.access === "write" ? "Read and write" : "Read-only"}`}
-              metadata={appPasswordDates(appPassword, nowSeconds)}
-              action={
-                <Button
-                  variant="danger"
-                  disabled={busy}
-                  type="button"
-                  onClick={() => actions.revokeAppPassword(appPassword.id)}
-                >
-                  Revoke
-                </Button>
-              }
-            />
-          ))
+          <AccountRows>
+            {account.appPasswords.map((appPassword) => (
+              <AccountRow
+                key={appPassword.id}
+                name={appPassword.label}
+                detail={[
+                  appPassword.username,
+                  appPassword.access === "write"
+                    ? "Read and write"
+                    : "Read-only",
+                  ...appPasswordDates(appPassword, nowSeconds),
+                ].join(" · ")}
+                action={
+                  <Button
+                    variant="danger"
+                    disabled={busy}
+                    type="button"
+                    onClick={() => actions.revokeAppPassword(appPassword.id)}
+                  >
+                    Revoke
+                  </Button>
+                }
+              />
+            ))}
+          </AccountRows>
         )}
         <form
           className={accountClass("name-form", accountLayout.form)}
@@ -214,7 +224,7 @@ export function AccountDriveTab(props: {
           <div
             className={accountClass(
               "people-inline-actions",
-              accountLayout.inlineActions,
+              accountLayout.actions,
             )}
           >
             <Button variant="outline" disabled={busy} type="submit">
@@ -225,6 +235,7 @@ export function AccountDriveTab(props: {
       </AccountDetailSection>
 
       <AccountDetailSection
+        stacked
         title="Use it in Obsidian"
         description="Keep an Obsidian vault on your computer in step with your brain. Obsidian stays fast and works offline; notes and images sync in the background."
       >
@@ -242,6 +253,7 @@ export function AccountDriveTab(props: {
       </AccountDetailSection>
 
       <AccountDetailSection
+        stacked
         title="Connect your computer"
         description="Use your computer’s own file manager. The brain then appears as a drive beside your other folders."
       >
@@ -270,6 +282,6 @@ export function AccountDriveTab(props: {
           </div>
         </details>
       </AccountDetailSection>
-    </div>
+    </AccountSection>
   );
 }

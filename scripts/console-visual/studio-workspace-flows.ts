@@ -370,71 +370,111 @@ export async function exerciseStudioPublishing(
   await waitForText(page, "Quiet infrastructure");
 }
 
-/** Exercises the real account tabs, including native hidden-panel layout. */
+/**
+ * The account page is one page: its index (pills below 1200px) fits without
+ * scrolling sideways or cutting a label, and each link brings its section to
+ * the top and marks it.
+ */
 export async function exerciseStudioAccount({
   page,
   viewport,
   climate,
 }: VisualCase): Promise<void> {
-  for (const index of [1, 2, 3, 0]) {
+  await evaluatePage(page, () => {
+    if (document.querySelector('[role="tab"], [role="tabpanel"]'))
+      throw new Error("The account page must not use tabs");
+    const titles = [
+      ...document.querySelectorAll("section[data-account-section] > h2"),
+    ].map((heading) => heading.textContent.trim());
+    if (titles.join("/") !== "Profile/Sign-in/Linked identities/Mailbox")
+      throw new Error(`Account sections out of order: ${titles.join("/")}`);
+    const index = document.querySelector<HTMLElement>("[data-account-index]");
+    const pills = document.querySelector<HTMLElement>("[data-account-pills]");
+    if (!index || !pills) throw new Error("Account index missing");
+    const wide = innerWidth >= 1200;
+    if ((getComputedStyle(index).display !== "none") !== wide)
+      throw new Error(
+        "The account index shows beside the column only when wide",
+      );
+    if ((getComputedStyle(pills).display !== "none") === wide)
+      throw new Error("The account pills show only where the index does not");
+    if (!wide) {
+      const links = [...pills.querySelectorAll<HTMLElement>("a")];
+      const top = links[0]?.getBoundingClientRect().top;
+      const row = pills.getBoundingClientRect();
+      for (const link of links) {
+        const box = link.getBoundingClientRect();
+        if (
+          box.top !== top ||
+          link.scrollWidth > link.clientWidth ||
+          box.left < row.left - 1 ||
+          box.right > row.right + 1
+        )
+          throw new Error(`Account pill "${link.textContent}" is cut or wraps`);
+      }
+      if (pills.scrollWidth > pills.clientWidth)
+        throw new Error("Account pills scroll sideways");
+    }
+  });
+  for (const [anchor, name] of [
+    ["account-sign-in", "sign-in"],
+    ["account-identities", "identities"],
+    ["account-settings-mailbox", "mailbox"],
+    ["account-profile", null],
+  ] as const) {
     await evaluatePageWith(
       page,
-      (tabIndex) => {
-        const tab = document.querySelectorAll<HTMLElement>(
-          '.account-details [role="tab"]',
-        )[tabIndex];
-        if (!tab) throw new Error("Account section missing");
-        tab.focus();
-        tab.dispatchEvent(
-          new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+      (id) => {
+        const link = [
+          ...document.querySelectorAll<HTMLAnchorElement>(
+            "[data-account-index] a, [data-account-pills] a",
+          ),
+        ].find(
+          (candidate) =>
+            candidate.getAttribute("href") === `#${id}` &&
+            candidate.offsetParent !== null,
         );
+        if (!link) throw new Error(`No visible index link to ${id}`);
+        link.click();
       },
-      index,
+      anchor,
     );
-    await waitForSelector(
-      page,
-      `.account-details [role="tab"]:nth-child(${index + 1})[aria-selected="true"]`,
-    );
-    await evaluatePage(page, () => {
-      const panels = [
-        ...document.querySelectorAll<HTMLElement>(
-          '.account-details [role="tabpanel"]',
-        ),
-      ];
-      if (
-        panels.filter((panel) => getComputedStyle(panel).display !== "none")
-          .length !== 1
-      )
-        throw new Error("Inactive account sections must stay hidden");
-      const selected = document.querySelector<HTMLElement>(
-        '.account-details [role="tab"][aria-selected="true"]',
-      );
-      const list = selected
-        ?.closest('[role="tablist"]')
-        ?.getBoundingClientRect();
-      const rect = selected?.getBoundingClientRect();
-      if (
-        !list ||
-        !rect ||
-        rect.left < list.left - 1 ||
-        rect.right > list.right + 1
-      )
-        throw new Error("Selected account tab must remain fully visible");
-    });
-    if (index === 3) {
-      await clickSelector(
+    await waitForPage(`account section ${anchor} in view`, () =>
+      evaluatePageWith(
         page,
-        '.account-details [role="tabpanel"]:not([hidden]) summary',
-      );
-    }
-    if (index !== 0) {
+        (id) => {
+          const heading = document.querySelector(`#${id} > h2`);
+          const bar = document
+            .querySelector(".studio > .studio-chrome")
+            ?.getBoundingClientRect();
+          const box = heading?.getBoundingClientRect();
+          // On a phone the top bar stays over the page; the heading clears it.
+          const floor = innerWidth <= 640 && bar ? bar.bottom : 0;
+          const marked = document.querySelector(
+            `[aria-current="true"][href="#${id}"]`,
+          );
+          return Boolean(
+            box && marked && box.top >= floor - 1 && box.top < innerHeight / 2,
+          );
+        },
+        anchor,
+      ),
+    );
+    if (name) {
       await settleVisualCapture(page);
       await recordVisualCapture(
-        `studio-account-${index === 1 ? "security" : index === 2 ? "identities" : "settings"}-${viewport.width}x${viewport.height}-${climate}.png`,
+        `studio-account-${name}-${viewport.width}x${viewport.height}-${climate}.png`,
         await screenshot(page),
       );
     }
   }
+  // Disconnect asks before it acts, and Cancel leaves the mailbox as it was.
+  await clickText(page, "button", "Disconnect mailbox");
+  await waitForText(page, "Disconnect your mailbox?");
+  await clickText(page, '[role="alertdialog"] button', "Cancel");
+  await waitForPage("disconnect confirmation closed", () =>
+    evaluatePage(page, () => !document.querySelector('[role="alertdialog"]')),
+  );
 }
 
 /**

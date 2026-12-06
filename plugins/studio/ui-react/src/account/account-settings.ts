@@ -34,3 +34,15 @@ export function settingInputType(
     return field.control;
   return "text";
 }
+
+/**
+ * A settings form's title as it reads inside a sentence: "Mailbox" becomes
+ * "mailbox" in "Disconnect mailbox", while a name with capitals of its own,
+ * such as "LinkedIn", keeps them.
+ */
+export function settingsNoun(title: string): string {
+  const rest = title.slice(1);
+  return rest === rest.toLowerCase()
+    ? `${title.slice(0, 1).toLowerCase()}${rest}`
+    : title;
+}

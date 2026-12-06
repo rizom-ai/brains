@@ -109,7 +109,7 @@ describe("Studio split UI assets", () => {
     expect(entrySource).toContain(accountEntry[0]);
     expect(entrySource).not.toContain("/auth/account/passkeys/options");
     expect(accountSource).toContain("/auth/account/passkeys/options");
-    expect(accountSource).toContain("Signed-in sessions");
+    expect(accountSource).toContain("Keep at least one passkey");
 
     const chatEntry = entries.find(([publicPath]) =>
       /^studio-chunks\/studio-chat-workspace-[a-z0-9]+\.js$/.test(publicPath),
