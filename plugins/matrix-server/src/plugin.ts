@@ -23,7 +23,11 @@ import {
   readHomeserverSecrets,
   type HomeserverSecrets,
 } from "./homeserver-secrets";
-import { registerMatrixWorkspace } from "./matrix-workspace";
+import { DeviceApprovals } from "./device-approvals";
+import {
+  registerMatrixWorkspace,
+  type ApprovalsLike,
+} from "./matrix-workspace";
 import { PeerRooms } from "./peer-rooms";
 import {
   PersonDevices,
@@ -32,6 +36,8 @@ import {
 } from "./person-devices";
 import {
   setUpPersonKeys,
+  watchVerificationRequests,
+  type PersonDevice,
   type PersonKeysOutcome,
   type SetUpPersonKeysOptions,
 } from "./person-keys";
@@ -40,6 +46,9 @@ import { forwardingRoutes, wellKnownRoutes } from "./routes";
 
 /** How long to wait before asking a homeserver that is still starting again. */
 const BOT_RETRY_DELAY_MS = 15_000;
+
+/** How long a person's new device waits for them to compare emoji. */
+const APPROVAL_TIMEOUT_MS = 5 * 60_000;
 
 /** How often the brain looks for people whose Matrix keys it has not set up. */
 const PEOPLE_ROUND_MS = 60_000;
@@ -77,6 +86,8 @@ export interface MatrixServerState {
 
 export interface MatrixServerDeps {
   fetch?: MatrixFetch | undefined;
+  /** Replaces the device approvals the Matrix workspace reads and settles. */
+  approvals?: ApprovalsLike | undefined;
   /** Replaces the Matrix key set-up, which needs a real homeserver. */
   setUpPersonKeys?:
     | ((input: SetUpPersonKeysOptions) => Promise<{
@@ -151,8 +162,19 @@ export function createMatrixServerPackage(
         namespace: "matrix-server.people",
         schema: personStateSchema,
       });
+      // A person's new devices wait here for them to compare emoji.
+      const approvals = new DeviceApprovals({
+        pollMs: 500,
+        timeoutMs: APPROVAL_TIMEOUT_MS,
+        now: Date.now,
+        logger: runtime.logger,
+      });
       runtime.registered(() =>
-        registerMatrixWorkspace(runtime.studio, peopleState),
+        registerMatrixWorkspace(
+          runtime.studio,
+          peopleState,
+          deps.approvals ?? approvals,
+        ),
       );
 
       // A room per trusted peer, opened and closed as trust changes.
@@ -268,6 +290,13 @@ export function createMatrixServerPackage(
             );
           },
           logger: runtime.logger,
+          onStarted: (userId, device): void => {
+            if (isPersonDevice(device)) {
+              watchVerificationRequests(device, (request) =>
+                approvals.received(userId, request),
+              );
+            }
+          },
         });
         const round = async (): Promise<void> => {
           try {
@@ -308,3 +337,7 @@ export function createMatrixServerPackage(
 export const matrixServerPackage: ServicePackageDefinition<
   typeof matrixServerConfigSchema
 > = createMatrixServerPackage();
+
+function isPersonDevice(device: RunningDevice): device is PersonDevice {
+  return "client" in device;
+}

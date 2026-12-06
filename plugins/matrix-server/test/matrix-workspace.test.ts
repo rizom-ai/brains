@@ -16,6 +16,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createMatrixServerPackage } from "../src";
 import { personStateSchema, type PersonState } from "../src/person-devices";
+import type { PendingApproval } from "../src/device-approvals";
 import { toSdkError } from "@brains/contracts";
 import packageJson from "../package.json";
 
@@ -37,11 +38,32 @@ function actor(userId: string): StudioWorkspaceActor {
 
 const signal = (): AbortSignal => new AbortController().signal;
 
-async function fixture(state: Record<string, PersonState>): Promise<{
+interface Approvals {
+  pending: Map<string, PendingApproval>;
+  confirmed: string[];
+  declined: string[];
+}
+
+async function fixture(
+  state: Record<string, PersonState>,
+  approvals: Approvals = { pending: new Map(), confirmed: [], declined: [] },
+): Promise<{
   workspace: StudioWorkspaceRegistration;
   view(userId: string): Promise<string>;
-  act(userId: string, actionId: string): Promise<unknown>;
+  act(
+    userId: string,
+    actionId: string,
+    input?: Record<string, unknown>,
+  ): Promise<unknown>;
 }> {
+  const settle =
+    (into: string[]) =>
+    async (userId: string, id: string): Promise<void> => {
+      if (approvals.pending.get(userId)?.id !== id) {
+        throw new Error("No such device approval");
+      }
+      into.push(`${userId}:${id}`);
+    };
   const harness = createPluginHarness<Plugin>({ logContext: "matrix-test" });
   harnesses.push(harness);
   const shell = harness.getMockShell();
@@ -67,6 +89,12 @@ async function fixture(state: Record<string, PersonState>): Promise<{
     createMatrixServerPackage({
       fetch: async (): Promise<Response> =>
         Response.json({ access_token: "t" }),
+      approvals: {
+        pending: (userId): PendingApproval | undefined =>
+          approvals.pending.get(userId),
+        confirm: settle(approvals.confirmed),
+        decline: settle(approvals.declined),
+      },
     }),
     {
       homeserverUrl: "http://homeserver.internal:8008",
@@ -86,10 +114,10 @@ async function fixture(state: Record<string, PersonState>): Promise<{
     workspace,
     view: async (userId): Promise<string> =>
       JSON.stringify(await workspace.dataProvider(actor(userId), {}, signal())),
-    act: async (userId, actionId): Promise<unknown> => {
+    act: async (userId, actionId, input = {}): Promise<unknown> => {
       if (!workspace.actionHandler) throw new Error("No actions");
       return workspace.actionHandler(
-        { actionId, input: {} },
+        { actionId, input },
         actor(userId),
         signal(),
       );
@@ -156,5 +184,40 @@ describe("the Matrix workspace", () => {
     expect(await refusal(state.act("cleo", "show-recovery-key"))).toContain(
       "does not hold",
     );
+  });
+
+  it("shows a new device waiting for the person, with the emoji to compare, and settles it as they answer", async () => {
+    const approvals: Approvals = {
+      pending: new Map([
+        [
+          "ada",
+          {
+            id: "req-1",
+            deviceId: "PHONE",
+            emoji: [
+              { symbol: "🚀", name: "Rocket" },
+              { symbol: "🐟", name: "Fish" },
+            ],
+            receivedAt: 0,
+          },
+        ],
+      ]),
+      confirmed: [],
+      declined: [],
+    };
+    const state = await fixture({ ada: HELD }, approvals);
+
+    const view = await state.view("ada");
+    expect(view).toContain("PHONE");
+    expect(view).toContain("🚀 Rocket");
+    expect(await state.view("bob")).not.toContain("PHONE");
+
+    await state.act("ada", "approve-device", { id: "req-1" });
+    expect(approvals.confirmed).toEqual(["ada:req-1"]);
+    expect(
+      await refusal(state.act("bob", "approve-device", { id: "req-1" })),
+    ).not.toBe("");
+    await state.act("ada", "decline-device", { id: "req-1" });
+    expect(approvals.declined).toEqual(["ada:req-1"]);
   });
 });

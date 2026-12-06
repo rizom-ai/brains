@@ -60,6 +60,8 @@ export interface PersonDevicesDeps {
     info(message: string, context?: Record<string, unknown>): void;
     warn(message: string, context?: Record<string, unknown>): void;
   };
+  /** Told of each device the brain starts on a person's account. */
+  onStarted?: ((userId: string, device: RunningDevice) => void) | undefined;
 }
 
 /**
@@ -130,6 +132,7 @@ export class PersonDevices {
       recoveryKey,
     });
     this.running.set(userId, device);
+    this.deps.onStarted?.(userId, device);
     if (outcome.status === "created") {
       this.deps.logger.info("Set up Matrix keys for a person", { userId });
     }

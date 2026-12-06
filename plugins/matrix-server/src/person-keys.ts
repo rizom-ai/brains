@@ -1,6 +1,12 @@
 import { ClientEvent, createClient, type MatrixClient } from "matrix-js-sdk";
-import { decodeRecoveryKey } from "matrix-js-sdk/lib/crypto-api/recovery-key";
+import {
+  CryptoEvent,
+  decodeRecoveryKey,
+  VerifierEvent,
+  type VerificationRequest,
+} from "matrix-js-sdk/lib/crypto-api";
 import { logger as matrixSDKLogger } from "matrix-js-sdk/lib/logger";
+import type { SasLike, VerificationRequestLike } from "./device-approvals";
 import type { PersonSession } from "./person-sign-in";
 
 /**
@@ -118,4 +124,39 @@ async function startSync(client: MatrixClient): Promise<void> {
   });
   await client.startClient({ initialSyncLimit: 1 });
   await prepared;
+}
+
+/**
+ * Hand each verification request that reaches the brain's device to
+ * `onRequest`, in the shape the brain's approvals use.
+ */
+export function watchVerificationRequests(
+  device: PersonDevice,
+  onRequest: (request: VerificationRequestLike) => void,
+): void {
+  device.client.on(CryptoEvent.VerificationRequestReceived, (request) =>
+    onRequest(verificationRequest(request)),
+  );
+}
+
+function verificationRequest(
+  request: VerificationRequest,
+): VerificationRequestLike {
+  return {
+    isSelfVerification: request.isSelfVerification,
+    otherDeviceId: request.otherDeviceId,
+    get verifier(): VerificationRequestLike["verifier"] {
+      const verifier = request.verifier;
+      return verifier
+        ? {
+            on: (_event: "show_sas", handler: (sas: SasLike) => void): void => {
+              verifier.on(VerifierEvent.ShowSas, (sas) => handler(sas));
+            },
+            verify: (): Promise<void> => verifier.verify(),
+          }
+        : undefined;
+    },
+    accept: (): Promise<void> => request.accept(),
+    cancel: (): Promise<void> => request.cancel(),
+  };
 }
