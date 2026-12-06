@@ -1295,11 +1295,17 @@
       const nav = el("div", "sf-nav");
       const prev = button("←", () => this.prev(), "sf-prev");
       prev.setAttribute("aria-label", "Back");
-      const next = button(
-        `${this.nextLabel()} →`,
-        () => this.next(),
-        "sf-next",
-      );
+      const nextLabel = this.nextLabel();
+      const next = button(`${nextLabel} →`, () => this.next(), "sf-next");
+      // Where it leads is its own part, which a narrow bar leaves out.
+      const where = nextLabel.match(/^(Next|Recall)(: .+)$/);
+      if (where) {
+        next.replaceChildren(
+          where[1],
+          el("span", "sf-next-where", where[2]),
+          " →",
+        );
+      }
       next.disabled =
         this.position === this.steps.length - 1 && this.detail === null;
       nav.append(prev, next);
