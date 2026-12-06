@@ -1,0 +1,403 @@
+import { describe, expect, it } from "bun:test";
+import {
+  FormAdmission,
+  FormHttpHandlers,
+  FormIntake,
+  formDefinitionSchema,
+  type FormAdmissionPolicy,
+  type FormDefinition,
+} from "@brains/forms";
+import { storyfoldMetadataSchema } from "@brains/storyfold-format";
+import { defineEntity, defineEntityPackage } from "@brains/sdk/entities";
+import { instantiatePluginPackageDefinition } from "@brains/plugins";
+import { createPluginHarness } from "@brains/plugins/test";
+import { createSilentLogger } from "@brains/test-utils";
+import {
+  CLAIM_FORM,
+  PASTE_FORM,
+  applyClaim,
+  createStoryfoldClaimPackage,
+  storyfoldClaimTarget,
+  pastePageRoute,
+  pastedStoryfoldTarget,
+  removeExpired,
+} from "../src";
+import {
+  CLAIM_ADMISSION,
+  CLAIM_SLOTS,
+  PASTE_ADMISSION,
+  PASTE_SLOTS,
+} from "../src/state";
+
+const origin = "https://brain.test";
+const peer = "192.0.2.1";
+const start = Date.parse("2026-12-04T10:00:00.000Z");
+const DAY = 86_400_000;
+const policy: FormAdmissionPolicy = {
+  windowSeconds: 60,
+  globalRequests: 100,
+  networkRequests: 50,
+  globalForms: 10,
+  networkForms: 5,
+  globalSubmissions: 8,
+  networkSubmissions: 4,
+  tokenTtlSeconds: 30,
+  receiptTtlSeconds: 120,
+  maxEntries: 20,
+};
+
+const OUTLINE = `---
+title: Pasted with a title
+stage: night
+backdrop: my-own-image
+---
+
+# How a brain works
+
+What you know.
+
+## Files
+
+<!-- .actor: src="https://tracker.example/pixel.png" -->
+
+Plain text. <script>alert("x")</script>
+
+### Underneath
+
+Markdown.
+`;
+
+type Harness = ReturnType<typeof createPluginHarness>;
+
+/** The storyfold type, as the storyfold package installs it; its frontmatter is its metadata. */
+const storyfoldPackage = defineEntityPackage({
+  id: "storyfold",
+  entities: [
+    defineEntity({
+      type: "storyfold",
+      purpose: "A presentation in layers.",
+      metadata: storyfoldMetadataSchema,
+    }),
+  ],
+});
+
+async function brain(): Promise<{ harness: Harness; now: { value: number } }> {
+  const harness = createPluginHarness({
+    logger: createSilentLogger("storyfold-intake"),
+  });
+  const [storyfoldPlugin] = instantiatePluginPackageDefinition(
+    storyfoldPackage,
+    {},
+    { name: "@brains/storyfold", version: "0.0.0-test" },
+    { pluginId: "storyfold" },
+  );
+  const [claimPlugin] = instantiatePluginPackageDefinition(
+    createStoryfoldClaimPackage(),
+    {},
+    { name: "@brains/storyfold-intake", version: "0.0.0-test" },
+    { pluginId: "storyfold-claims" },
+  );
+  if (!storyfoldPlugin || !claimPlugin) throw new Error("No plugins");
+  await harness.installPlugin(storyfoldPlugin);
+  await harness.installPlugin(claimPlugin);
+  return { harness, now: { value: start } };
+}
+
+function handlers(
+  harness: Harness,
+  now: { value: number },
+  which: "paste" | "claim",
+): { http: FormHttpHandlers; admission: FormAdmission } {
+  const state = harness.getMockShell().getRuntimeState();
+  const form = which === "paste" ? PASTE_FORM : CLAIM_FORM;
+  const definition: FormDefinition = formDefinitionSchema.parse(
+    form.definition,
+  );
+  const admission = new FormAdmission(
+    state,
+    policy,
+    which === "paste" ? PASTE_ADMISSION : CLAIM_ADMISSION,
+    () => now.value,
+  );
+  const entities = harness.getEntityService();
+  const common = {
+    form: definition,
+    admission,
+    entities,
+    state,
+    enqueueNotification: async (): Promise<void> => {},
+    now: (): number => now.value,
+  };
+  const intake =
+    which === "paste"
+      ? new FormIntake({
+          ...common,
+          target: pastedStoryfoldTarget,
+          slots: PASTE_SLOTS,
+        })
+      : new FormIntake({
+          ...common,
+          target: storyfoldClaimTarget,
+          slots: CLAIM_SLOTS,
+          afterStored: async (id): Promise<void> => {
+            await applyClaim(
+              { entityReads: entities, entityWrites: entities },
+              id,
+            );
+          },
+        });
+  const http = new FormHttpHandlers(
+    definition,
+    admission,
+    intake,
+    { origin, maxBodyBytes: 262144, readTimeoutMs: 10000 },
+    { copy: form.copy, prefill: form.prefill, saved: form.saved },
+  );
+  return { http, admission };
+}
+
+async function submit(
+  http: FormHttpHandlers,
+  path: string,
+  values: Record<string, string>,
+): Promise<Response> {
+  const page = await http.handle(new Request(`${origin}${path}`), {
+    remoteAddress: peer,
+  });
+  const token = /name="token" value="([a-f0-9]{64})"/.exec(
+    await page.text(),
+  )?.[1];
+  if (!token) throw new Error("No form token");
+  return http.handle(
+    new Request(`${origin}${path}`, {
+      method: "POST",
+      body: new URLSearchParams({ token, ...values, website: "" }).toString(),
+      headers: { origin, "content-type": "application/x-www-form-urlencoded" },
+    }),
+    { remoteAddress: peer },
+  );
+}
+
+function pageRoute(harness: Harness): ReturnType<typeof pastePageRoute> {
+  return pastePageRoute({
+    entityReads: harness.getEntityService(),
+    themeCSS: ":root { --color-brand: #c45a08; }",
+    siteUrl: origin,
+    localSiteUrl: undefined,
+    preferLocalUrls: false,
+  });
+}
+
+async function open(harness: Harness, path: string): Promise<Response> {
+  return pageRoute(harness).handler(new Request(`${origin}${path}`));
+}
+
+describe("pasting a storyfold", () => {
+  it("offers the format and an example to start from", async () => {
+    const { harness, now } = await brain();
+    const { http } = handlers(harness, now, "paste");
+    const page = await http.handle(new Request(`${origin}/storyfold/new`), {
+      remoteAddress: peer,
+    });
+    const html = await page.text();
+    expect(html).toContain("Make a storyfold");
+    expect(html).toContain("# How a brain works");
+    expect(html).toContain('maxlength="60000"');
+  });
+
+  it("stores a restricted storyfold with an unguessable link, and sends the visitor to it", async () => {
+    const { harness, now } = await brain();
+    const { http } = handlers(harness, now, "paste");
+    const response = await submit(http, "/storyfold/new", {
+      markdown: OUTLINE,
+    });
+    expect(response.status).toBe(303);
+    const location = response.headers.get("location") ?? "";
+    expect(location).toMatch(/^\/storyfold\/[a-f0-9]{64}\?new=1$/);
+
+    const key = /\/storyfold\/([a-f0-9]{64})/.exec(location)?.[1];
+    const stored = await harness.getEntityService().getEntity({
+      entityType: "storyfold",
+      id: `storyfold-paste-${key}`,
+      visibilityScope: "restricted",
+    });
+    expect(stored?.visibility).toBe("restricted");
+    expect(stored?.metadata).toMatchObject({
+      title: "Pasted with a title",
+      status: "draft",
+      expiresAt: new Date(start + 30 * DAY).toISOString(),
+    });
+    expect(stored?.content.startsWith("# How a brain works")).toBe(true);
+  });
+
+  it("refuses an empty paste and one past the limit, keeping the text", async () => {
+    const { harness, now } = await brain();
+    const { http } = handlers(harness, now, "paste");
+    const empty = await submit(http, "/storyfold/new", { markdown: "   " });
+    expect(empty.status).toBe(400);
+    const long = "## A\n\n" + "x".repeat(60001);
+    const tooLong = await submit(http, "/storyfold/new", { markdown: long });
+    expect(tooLong.status).toBe(400);
+    expect(await tooLong.text()).toContain("x".repeat(100));
+  });
+
+  it("takes a long outline whole", async () => {
+    const { harness, now } = await brain();
+    const { http } = handlers(harness, now, "paste");
+    const long = `# Long\n\n${"## Screen\n\nA line of text & more, ".repeat(1500)}`;
+    expect(long.length).toBeGreaterThan(40000);
+    const response = await submit(http, "/storyfold/new", {
+      markdown: long.slice(0, 59000),
+    });
+    expect(response.status).toBe(303);
+  });
+});
+
+describe("a pasted storyfold's page", () => {
+  async function pasted(): Promise<{
+    harness: Harness;
+    now: { value: number };
+    key: string;
+  }> {
+    const { harness, now } = await brain();
+    const { http } = handlers(harness, now, "paste");
+    const response = await submit(http, "/storyfold/new", {
+      markdown: OUTLINE,
+    });
+    const key = /\/storyfold\/([a-f0-9]{64})/.exec(
+      response.headers.get("location") ?? "",
+    )?.[1];
+    if (!key) throw new Error("No key");
+    return { harness, now, key };
+  }
+
+  it("shows the storyfold, its link and how to keep it, and stays out of search", async () => {
+    const { harness, key } = await pasted();
+    const response = await open(harness, `/storyfold/${key}?new=1`);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+    const html = await response.text();
+    expect(html).toContain('class="sf-screen sf-curtain"');
+    expect(html).toContain('id="files--underneath"');
+    expect(html).toContain("Your storyfold is ready.");
+    expect(html).toContain(`value="${origin}/storyfold/${key}"`);
+    expect(html).toContain(`href="/storyfold/claim?link=${key}"`);
+    expect(html).toContain('<script src="/storyfold/storyfold.js" defer>');
+    // Its stage is kept; an image backdrop is not, since nothing was uploaded.
+    expect(html).toContain('data-stage="night"');
+    expect(html).toContain('class="sf-ridge sf-ridge-1"');
+  });
+
+  it("shows text only: no cut-outs, no raw HTML", async () => {
+    const { harness, key } = await pasted();
+    const html = await (await open(harness, `/storyfold/${key}`)).text();
+    expect(html).not.toContain("tracker.example");
+    expect(html).not.toContain('<script>alert("x")</script>');
+  });
+
+  it("serves its script", async () => {
+    const { harness } = await brain();
+    const response = await open(harness, "/storyfold/storyfold.js");
+    expect(response.headers.get("content-type")).toContain("javascript");
+    expect(await response.text()).toContain("class Storyfold");
+    const theme = await open(harness, "/storyfold/theme.js");
+    expect(await theme.text()).toContain('localStorage.getItem("theme")');
+  });
+
+  it("says a link names nothing, and that an expired storyfold expired", async () => {
+    const { harness, key } = await pasted();
+    expect((await open(harness, `/storyfold/${"0".repeat(64)}`)).status).toBe(
+      404,
+    );
+    expect((await open(harness, "/storyfold/not-a-key")).status).toBe(404);
+    // An owner's own storyfold is never reachable through a pasted link.
+    expect((await open(harness, "/storyfold/how-a-brain-works")).status).toBe(
+      404,
+    );
+
+    const realNow = Date.now;
+    Date.now = (): number => start + 31 * DAY;
+    try {
+      const response = await open(harness, `/storyfold/${key}`);
+      expect(response.status).toBe(410);
+      expect(await response.text()).toContain("This storyfold has expired");
+    } finally {
+      Date.now = realNow;
+    }
+  });
+});
+
+describe("expiry and claiming", () => {
+  it("removes unclaimed storyfold once their time runs out, and only those", async () => {
+    const { harness, now } = await brain();
+    const { http } = handlers(harness, now, "paste");
+    const first = await submit(http, "/storyfold/new", {
+      markdown: "# One\n\n## A\n",
+    });
+    now.value += 2 * DAY;
+    await submit(http, "/storyfold/new", { markdown: "# Two\n\n## B\n" });
+    const entities = harness.getEntityService();
+    const runtime = { entityReads: entities, entityWrites: entities };
+    const signal = new AbortController().signal;
+
+    expect(await removeExpired(runtime, signal, start + 29 * DAY)).toBe(0);
+    expect(await removeExpired(runtime, signal, start + 31 * DAY)).toBe(1);
+    const firstKey = /\/storyfold\/([a-f0-9]{64})/.exec(
+      first.headers.get("location") ?? "",
+    )?.[1];
+    expect((await open(harness, `/storyfold/${firstKey}`)).status).toBe(404);
+  });
+
+  it("keeps a claimed storyfold: its expiry goes, and the claim is an Inbox to-do", async () => {
+    const { harness, now } = await brain();
+    const paste = handlers(harness, now, "paste");
+    const response = await submit(paste.http, "/storyfold/new", {
+      markdown: OUTLINE,
+    });
+    const key = /\/storyfold\/([a-f0-9]{64})/.exec(
+      response.headers.get("location") ?? "",
+    )?.[1];
+
+    const claim = handlers(harness, now, "claim");
+    const form = await claim.http.handle(
+      new Request(`${origin}/storyfold/claim?link=${key}`),
+      { remoteAddress: peer },
+    );
+    expect(await form.text()).toContain(`value="${origin}/storyfold/${key}"`);
+    const claimed = await submit(claim.http, "/storyfold/claim", {
+      link: `${origin}/storyfold/${key}`,
+      email: "visitor@example.com",
+    });
+    expect(claimed.status).toBe(303);
+    expect(claimed.headers.get("location")).toBe("/storyfold/claim/thanks");
+
+    const entities = harness.getEntityService();
+    const storyfold = await entities.getEntity({
+      entityType: "storyfold",
+      id: `storyfold-paste-${key}`,
+      visibilityScope: "restricted",
+    });
+    if (!storyfold) throw new Error("The claimed storyfold is gone");
+    expect(storyfold.metadata["expiresAt"]).toBeUndefined();
+    const runtime = { entityReads: entities, entityWrites: entities };
+    expect(
+      await removeExpired(
+        runtime,
+        new AbortController().signal,
+        start + 365 * DAY,
+      ),
+    ).toBe(0);
+
+    const claims = await entities.listEntities({
+      entityType: "storyfold-claim",
+      options: { filter: { visibilityScope: "restricted" } },
+    });
+    expect(claims).toHaveLength(1);
+    expect(claims[0]?.visibility).toBe("restricted");
+    expect(claims[0]?.content).toContain("visitor@example.com");
+    expect(claims[0]?.metadata).not.toHaveProperty("email");
+    // Once kept, the page shows no expiry.
+    const html = await (await open(harness, `/storyfold/${key}`)).text();
+    expect(html).not.toContain("Kept until");
+  });
+});

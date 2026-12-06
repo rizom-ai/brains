@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 80">
+  <!-- Three notes springing up out of an opened head. -->
+  <g stroke="#2b2118" stroke-width="1.5" stroke-linejoin="round">
+    <g transform="rotate(-18 30 70)"><rect x="18" y="12" width="26" height="60" fill="#fffdf4"/><path d="M22 22 h18 M22 30 h18 M22 38 h12" /></g>
+    <g transform="rotate(16 70 70)"><rect x="56" y="12" width="26" height="60" fill="#fff6dc"/><path d="M60 22 h18 M60 30 h14 M60 38 h18" /></g>
+    <rect x="37" y="2" width="26" height="72" fill="#fff"/>
+    <path d="M41 12 h18 M41 20 h18 M41 28 h10" />
+    <text x="50" y="52" font-family="Georgia, serif" font-size="11" text-anchor="middle" fill="#b5442c" stroke="none" font-style="italic">.md</text>
+  </g>
+</svg>

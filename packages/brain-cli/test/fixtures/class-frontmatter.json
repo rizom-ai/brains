@@ -215,7 +215,7 @@
                           "default": 4000,
                           "type": "integer",
                           "minimum": 1,
-                          "maximum": 4000
+                          "maximum": 60000
                         },
                         "autocomplete": {
                           "type": "string",
@@ -2763,6 +2763,94 @@
     "translation": {
       "type": "object",
       "properties": {}
+    },
+    "storyfold": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "studioColumn": "excerpt",
+          "type": "string"
+        },
+        "author": {
+          "type": "string"
+        },
+        "status": {
+          "default": "draft",
+          "type": "string",
+          "enum": ["draft", "published"]
+        },
+        "publishedAt": {
+          "studioColumn": "date",
+          "type": "string"
+        },
+        "event": {
+          "type": "string"
+        },
+        "coverImageId": {
+          "type": "string"
+        },
+        "ogImageId": {
+          "type": "string"
+        },
+        "expiresAt": {
+          "type": "string"
+        },
+        "stage": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$"
+        },
+        "backdrop": {
+          "type": "string"
+        }
+      },
+      "required": ["title", "slug"]
+    },
+    "storyfold-claim": {
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 254,
+          "format": "email",
+          "pattern": "^(?!\\.)(?!.*\\.\\.)([A-Za-z0-9_'+\\-\\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+          "studioWidget": "provenance"
+        },
+        "link": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300,
+          "studioWidget": "provenance"
+        },
+        "storyfoldId": {
+          "studioWidget": "provenance",
+          "type": "string"
+        },
+        "receivedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+          "studioWidget": "provenance"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["new", "handled"]
+        },
+        "notification": {
+          "type": "string",
+          "enum": ["pending", "sent", "failed"],
+          "studioWidget": "provenance"
+        }
+      },
+      "required": ["email", "link", "receivedAt", "status", "notification"],
+      "additionalProperties": false
     }
   },
   "obsidian": {

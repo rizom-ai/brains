@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300">
+  <!-- A brain, drawn to sit on top of stack.svg at the same anchor and size. -->
+  <g stroke="#2b2118" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M80 188 C56 186 50 160 64 146 C48 126 64 100 88 104 C92 80 124 72 140 88 C156 70 192 76 196 100 C222 96 238 120 226 140 C244 156 234 186 210 188 Z" fill="#fff" stroke="#fff" stroke-width="12"/>
+    <path d="M80 188 C56 186 50 160 64 146 C48 126 64 100 88 104 C92 80 124 72 140 88 C156 70 192 76 196 100 C222 96 238 120 226 140 C244 156 234 186 210 188 Z" fill="#f0a3a8"/>
+    <path d="M146 90 C138 110 150 130 142 150 C136 166 148 178 146 188" fill="none"/>
+    <path d="M88 112 C100 120 96 134 110 138 M74 150 C90 148 96 162 112 160 M100 176 C108 166 124 170 128 160 M118 100 C116 112 128 118 126 128" fill="none" stroke-width="2"/>
+    <path d="M196 106 C186 116 192 128 180 134 M226 146 C210 144 204 156 190 154 M206 180 C198 170 184 172 180 162 M170 92 C172 104 162 110 166 122" fill="none" stroke-width="2"/>
+    <ellipse cx="150" cy="190" rx="66" ry="4" fill="#2b2118" opacity=".25" stroke="none"/>
+  </g>
+</svg>

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 780">
+  <!-- A brain: one trunk, its roots in the soil. Ground at y=437. -->
+  <defs><filter id="glow" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="9"/></filter><g id="t"><polygon points="83,437 85.7,326.9 89.8,198.4 94.6,70 105.4,70 110.9,216.8 115,334.2 117,437"/><polygon points="104.3,437.1 160.3,507.6 162.1,506.4 116.1,428.9"/><polygon points="84,428.9 41.3,500.4 43.1,501.6 95.6,437.1"/><polygon points="91.5,435.4 112.3,737.1 114.9,736.9 108.5,434.6"/><polygon points="150.8,500.1 194.7,627.2 195.7,626.8 158,497.9"/><polygon points="45.3,494.2 11.1,666.9 12.1,667.1 52.7,495.8"/><polygon points="105.7,588.2 154,699.2 154.8,698.8 111.3,585.8"/><polygon points="100.4,546.3 58.8,726.9 59.6,727.1 106.4,547.7"/></g></defs>
+  <use href="#t" fill="#D4AF37" transform="translate(-1.6 -2)"/><use href="#t" fill="#4A2378"/>
+</svg>

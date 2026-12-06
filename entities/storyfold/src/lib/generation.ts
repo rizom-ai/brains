@@ -1,0 +1,273 @@
+import {
+  z,
+  type EntityEvalDeclaration,
+  type EntityGenerationDeclaration,
+  type EntityGenerationResult,
+  type EntityReader,
+} from "@brains/sdk/entities";
+import {
+  STAGE_NAME,
+  parseStoryfold,
+  slugify,
+  type storyfoldMetadataSchema,
+} from "@brains/storyfold-format";
+import { imageShape } from "./cutouts";
+
+/** What the model writes: a storyfold's outline, its title and its description. */
+export const generatedStoryfoldSchema: z.ZodObject<{
+  title: z.ZodString;
+  description: z.ZodString;
+  content: z.ZodString;
+}> = z.object({
+  title: z
+    .string()
+    .max(80)
+    .describe("A short, memorable title of 2 to 6 words"),
+  description: z
+    .string()
+    .describe("One or two sentences on what the presentation argues"),
+  content: z
+    .string()
+    .describe(
+      "The storyfold's outline in markdown, following the format rules exactly, without frontmatter",
+    ),
+});
+
+export type GeneratedStoryfold = z.output<typeof generatedStoryfoldSchema>;
+
+/** The format, as the model is taught it. */
+export const STORYFOLD_GENERATION_PROMPT = `Write a storyfold: a presentation in layers, as a markdown outline. It reads as an ordinary document; the stage plays it as layers that slide in from the edge they are attached to and come off one at a time, as set pieces do in an old theatre.
+
+Structure:
+- Before the first "##": the curtain. A "# Title" and one opening line.
+- Each "## Heading" is a screen on the main path: one idea, a few lines at most. 6 to 12 screens.
+- A "### Heading" under a screen is detail behind it, opened only on request: put depth, evidence and technical detail there, not on the main path.
+- "> note: …" is a speaker note, never shown.
+
+Layers (HTML comments; use them with purpose, most screens need one or two):
+- <!-- .place: top-left --> puts the text after it at a named anchor: top-left, top, top-right, left, center, right, bottom-left, bottom, bottom-right. Text slides in from its anchor's edge; centred text rises from below.
+- beat="n" on a .place or .actor brings it in on the nth press of → within the screen, to build an argument step by step.
+- keep on a .place or .actor keeps that layer on stage through the following screens, so the problem stays visible while the answers arrive. Give it a name: id="problem".
+- <!-- .remove: problem --> on a later screen (optionally beat="2") takes that one layer off, revealing what stood behind it. Use this instead of repeating content.
+- <!-- .screen: role="counter" --> with <!-- .back --> turns the screen over: the front states one side, the back the other. Use it once or twice for a real contrast.
+- <!-- .screen: role="context" --> keeps every layer of a screen on stage until removed.
+- <!-- .recall: name --> brings a named screen (<!-- .screen: id="name" -->) back for one step, to compare.
+- <!-- .screen: heading="top-left" --> moves a screen's heading to an anchor, to leave room for other layers.
+- <!-- .thread: from="you" to="team" --> draws a line between two named layers (their ids), growing stroke by stroke; it is a layer itself (beat, keep, id, .remove) and shows only while both layers stand. Add straight for a line of light (a constellation); without it the line sags like a root. Use threads to show what connects, not to decorate.
+- depth="back" on a .place or .actor stands it behind the other layers, whatever order they came on in (also middle, the default, and front). Use it for scenery, or to take something out of the middle of the scene later with .remove.
+- <!-- .screen: view="down" --> says where the stage looks: down into the ground, level (the default) or up into the sky; it holds until a later screen names another. Use it only for a story that moves from roots to sky, never to decorate.
+
+Cut-outs:
+- <!-- .actor: src="image-id" alt="what it shows" place="bottom-right" size="m" --> places an image with a transparent background. Sizes: xs, s, m, l, xl, full. Optional enter="drop|pop|stomp|hinge|grow|squash|wobble|raise|turn" for a cut-out move, keep, beat, id, from="left|right|top|bottom", depth, and on="id" to stand it on another actor (a branch on its trunk), even one from an earlier screen.
+- Use only image ids from the list of available cut-outs below. If the list is empty, use no actors.
+
+Writing:
+- Build an argument, not a list of features. Open with a claim, a question or a tension, not an agenda.
+- Real, specific material from the supplied brain context, in the owner's voice and per the style guide.
+- No "Thank you" or "Questions?" screen. No agenda screen.`;
+
+/** An image as the model is told of it. */
+export interface CutoutImage {
+  readonly id: string;
+  readonly metadata: Readonly<Record<string, unknown>>;
+}
+
+/** The image entities a storyfold may use as cut-outs, as the model is told of them. */
+export function describeCutouts(images: readonly CutoutImage[]): string {
+  const lines = images.map((image) => {
+    const described = [image.metadata["title"], image.metadata["alt"]].find(
+      (value): value is string => typeof value === "string" && value.length > 0,
+    );
+    return `- ${image.id}${described ? `: ${described}` : ""}`;
+  });
+  return lines.length ? lines.join("\n") : "(none)";
+}
+
+async function listCutouts(
+  entities: EntityReader,
+): Promise<readonly CutoutImage[]> {
+  return entities.list(imageShape, { limit: 40 }).catch(() => []);
+}
+
+/** Problems a generated outline has, as the parser reports them. */
+export function outlineProblems(content: string): string[] {
+  const model = parseStoryfold(content);
+  const problems = [...model.warnings];
+  const screens = model.screens.filter((screen) => screen.title);
+  if (screens.length === 0) problems.push(NO_SCREENS);
+  return problems;
+}
+
+const NO_SCREENS = "It has no ## screens.";
+
+export const storyfoldGenerationInputSchema: z.ZodObject<{
+  prompt: z.ZodOptional<z.ZodString>;
+  title: z.ZodOptional<z.ZodString>;
+  event: z.ZodOptional<z.ZodString>;
+  stage: z.ZodOptional<z.ZodString>;
+}> = z.object({
+  prompt: z.string().optional(),
+  title: z.string().optional(),
+  event: z.string().optional(),
+  stage: z.string().regex(STAGE_NAME).optional(),
+});
+
+export type StoryfoldGenerationInput = z.output<
+  typeof storyfoldGenerationInputSchema
+>;
+
+/** What writing a storyfold asks of the model. */
+export interface StoryfoldWriter {
+  generate(
+    request: {
+      template: string;
+      prompt: string;
+      representedIdentity?: "anchor";
+      voice?: boolean;
+    },
+    schema: typeof generatedStoryfoldSchema,
+  ): Promise<GeneratedStoryfold>;
+}
+
+/**
+ * The model's outline for a prompt, told of the cut-outs it may use. An
+ * outline the parser finds fault with is written once more, the model told
+ * what was found.
+ */
+export async function writeStoryfold(
+  ai: StoryfoldWriter,
+  cutouts: string,
+  input: StoryfoldGenerationInput,
+): Promise<GeneratedStoryfold> {
+  const ask = [
+    input.prompt ??
+      "A presentation about an important idea from my knowledge base",
+    input.title ? `Title it "${input.title}".` : "",
+    input.event ? `It is for "${input.event}".` : "",
+    `Available cut-outs:\n${cutouts}`,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  const request = {
+    template: "generation",
+    representedIdentity: "anchor" as const,
+    voice: true,
+  };
+  const first = await ai.generate(
+    { ...request, prompt: ask },
+    generatedStoryfoldSchema,
+  );
+  const problems = outlineProblems(first.content);
+  if (problems.length === 0) return first;
+  return ai.generate(
+    {
+      ...request,
+      prompt: `${ask}\n\nA first draft had these problems; write it again without them:\n${problems.map((p) => `- ${p}`).join("\n")}\n\nThe draft:\n${first.content}`,
+    },
+    generatedStoryfoldSchema,
+  );
+}
+
+/** The record a written outline becomes: a draft, or a refusal with no screens. */
+export function storyfoldResult(
+  written: GeneratedStoryfold,
+  input: StoryfoldGenerationInput,
+): EntityGenerationResult<typeof storyfoldMetadataSchema> {
+  const problems = outlineProblems(written.content);
+  if (problems.includes(NO_SCREENS)) {
+    return { success: false, error: "The generated outline has no screens" };
+  }
+  const title = input.title ?? written.title;
+  return {
+    success: true,
+    content: written.content.trim(),
+    metadata: {
+      title,
+      slug: slugify(title),
+      status: "draft" as const,
+      description: written.description,
+      ...(input.event !== undefined && { event: input.event }),
+      ...(input.stage !== undefined && { stage: input.stage }),
+    },
+    resultExtras: { title, warnings: problems },
+  };
+}
+
+/**
+ * A storyfold's `storyfold:generation`: the outline, title and description from
+ * the model, in the brain's voice and as the anchor, taught the format and
+ * the cut-outs the brain holds, and drawing on the brain's notes. Saved as a
+ * draft.
+ */
+export const storyfoldGeneration: EntityGenerationDeclaration<
+  typeof storyfoldGenerationInputSchema,
+  typeof storyfoldMetadataSchema
+> = {
+  input: storyfoldGenerationInputSchema,
+  generate: async ({ input, ai, entities, progress }) => {
+    await progress.report({ progress: 10, message: "Writing the storyfold" });
+    const cutouts = describeCutouts(await listCutouts(entities));
+    const result = storyfoldResult(
+      await writeStoryfold(ai, cutouts, input),
+      input,
+    );
+    await progress.report({ progress: 90, message: "Storyfold written" });
+    return result;
+  },
+};
+
+/** What an eval case can require of a written outline, as plain checks. */
+export function evalReport(
+  written: GeneratedStoryfold,
+): Record<string, unknown> {
+  const model = parseStoryfold(written.content);
+  const parts = model.screens.flatMap((screen) =>
+    screen.faces.flatMap((face) => face.parts),
+  );
+  const screens = model.screens.filter((screen) => screen.title).length;
+  const keptLayers = parts.filter((part) => part.keep).length;
+  const removals = model.screens.reduce(
+    (n, screen) =>
+      n + screen.faces.reduce((m, face) => m + face.removes.length, 0),
+    0,
+  );
+  const details = model.screens.reduce(
+    (n, screen) => n + screen.details.length,
+    0,
+  );
+  const counters = model.screens.filter(
+    (screen) => screen.role === "counter" && screen.faces.length > 1,
+  ).length;
+  const threads = parts.filter((part) => part.kind === "thread").length;
+  return {
+    ...written,
+    clean: model.warnings.length === 0,
+    screensInRange: screens >= 5 && screens <= 14,
+    hasCurtain: !model.screens[0]?.title,
+    usesLayers: keptLayers > 0 && removals > 0,
+    hasDetail: details > 0,
+    hasCounter: counters > 0,
+    usesThreads: threads > 0,
+    screens,
+    details,
+    keptLayers,
+    removals,
+    counters,
+    threads,
+    warnings: model.warnings.length,
+  };
+}
+
+const generateEvalInputSchema = z.object({
+  prompt: z.string(),
+  event: z.string().optional(),
+});
+
+/** The storyfold's evals: an outline generated from a prompt, and what the parser makes of it. */
+export const storyfoldEvals: EntityEvalDeclaration = {
+  generateStoryfold: async (input, { ai, entities }) => {
+    const parsed = generateEvalInputSchema.parse(input);
+    const cutouts = describeCutouts(await listCutouts(entities));
+    return evalReport(await writeStoryfold(ai, cutouts, parsed));
+  },
+};

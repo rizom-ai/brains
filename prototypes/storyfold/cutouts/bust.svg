@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 200">
+  <!-- A cameo: another brain, another owner. -->
+  <g stroke="#2b2118" stroke-linejoin="round">
+    <ellipse cx="80" cy="100" rx="74" ry="94" fill="#fff" stroke="#fff" stroke-width="10"/>
+    <ellipse cx="80" cy="100" rx="72" ry="92" fill="#c9a24a" stroke-width="2.5"/>
+    <ellipse cx="80" cy="100" rx="60" ry="80" fill="#3d3a6b" stroke-width="2"/>
+    <path d="M56 170 C50 150 58 140 62 130 C48 120 44 92 58 70 C70 52 100 50 112 66 C122 80 118 92 124 100 L132 112 L122 116 L124 126 L118 130 L120 140 C110 146 100 144 96 146 L100 170 Z" fill="#f2eee8" stroke-width="2"/>
+    <path d="M58 70 C70 52 100 50 112 66 C104 60 84 60 74 70 C66 78 64 92 66 104 C56 96 52 82 58 70 Z" fill="#d9cfc0" stroke="none"/>
+    <circle cx="104" cy="96" r="2.4" fill="#2b2118" stroke="none"/>
+    <circle cx="80" cy="12" r="5" fill="#e87722" stroke-width="1.5"/>
+  </g>
+</svg>

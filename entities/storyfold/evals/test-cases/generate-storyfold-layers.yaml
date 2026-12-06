@@ -1,0 +1,31 @@
+id: storyfold-generate-layers
+name: Generate a storyfold that uses layers
+description: The model keeps a layer on stage across screens and later removes it, and puts depth in detail screens rather than on the main path
+type: plugin
+tags:
+  - storyfold
+  - generation
+  - layers
+plugin: storyfold
+handler: generateStoryfold
+
+input:
+  prompt: "A talk that states one problem, keeps it in view while three answers arrive, and then takes it away once it is solved"
+
+expectedOutput:
+  validateEach:
+    - path: clean
+      equals: true
+    - path: usesLayers
+      equals: true
+    - path: hasDetail
+      equals: true
+  qualityCriteria:
+    minRelevanceScore: 4
+    minAccuracyScore: 4
+    minQualityScore: 4
+    evaluationPrompt: |
+      In addition to the standard criteria, check that the outline uses the format with purpose:
+      - The problem is a kept layer (keep and an id) that stays visible while the answers arrive, and is removed with <!-- .remove: id --> when it is solved.
+      - Each main screen holds one idea in a few lines; evidence and detail sit in ### detail screens.
+      - It opens with a claim, a question or a tension, not an agenda, and does not end with "Thank you" or "Questions?".

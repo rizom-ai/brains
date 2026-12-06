@@ -1,0 +1,1089 @@
+/*
+ * Storyfold: two modes on one DOM.
+ * - The outline (no script, and print): every screen and face as a 16:9
+ *   page in order, details after their parent, all parts in their final place.
+ * - Live (.is-live, set by storyfold.js): a lamp-lit paper stage with flats in
+ *   depth before it. What stands further back is paler, hazier and smaller,
+ *   and follows the eye less. Text is ink on the paper.
+ * Its stage (data-stage) dresses it: paper (the default), night, or site,
+ * which takes the site's theme colours; a site's theme may define more (the
+ * rizom.ai theme defines rizom). The site's fonts are used throughout.
+ */
+.storyfold {
+  --sf-stage: paper;
+  --sf-paper: #f1e3c6;
+  --sf-lamp: #fff7e6;
+  --sf-paper-edge: #d8bd8e;
+  --sf-room: #6b4a2b;
+  --sf-ink: #1d1611;
+  --sf-ink-soft: #4a3a2c;
+  --sf-haze: #efe2c8;
+  --sf-accent: #a8281e;
+  --sf-on-accent: #fff7e6;
+  --sf-shadow: rgba(60, 32, 10, 0.32);
+  --sf-ridge-1: #312419;
+  --sf-ridge-2: #493628;
+  --sf-ridge-3: #604a35;
+  --sf-ridge-opacity-1: 0.5;
+  --sf-ridge-opacity-2: 0.32;
+  --sf-ridge-opacity-3: 0.22;
+  --sf-grain: 0.55;
+  --sf-grain-blend: multiply;
+  --sf-edge: 5vmin;
+  --sf-font-heading: var(--font-heading, Georgia, serif);
+  --sf-font-body: var(--font-sans, system-ui, sans-serif);
+  background: var(--sf-room);
+  color: var(--sf-ink);
+  font-family: var(--sf-font-body);
+}
+
+/* night: a dark room, a dim amber lamp, pale ink. */
+.storyfold[data-stage="night"] {
+  --sf-stage: night;
+  --sf-paper: #2b2118;
+  --sf-lamp: #5a3f22;
+  --sf-paper-edge: #17110b;
+  --sf-room: #050304;
+  --sf-ink: #f3e6cc;
+  --sf-ink-soft: #cbb58e;
+  --sf-haze: #2a2018;
+  --sf-accent: #e2763c;
+  --sf-on-accent: #050304;
+  --sf-shadow: rgba(0, 0, 0, 0.6);
+  --sf-ridge-1: #050302;
+  --sf-ridge-2: #0d0906;
+  --sf-ridge-3: #1a120b;
+  --sf-ridge-opacity-1: 0.85;
+  --sf-ridge-opacity-2: 0.7;
+  --sf-ridge-opacity-3: 0.55;
+  --sf-grain: 0.35;
+  --sf-grain-blend: soft-light;
+}
+
+/* site: the site's own colours, with the same depth and haze. */
+.storyfold[data-stage="site"] {
+  --sf-stage: site;
+  --sf-paper: var(--color-bg, #f2eee8);
+  --sf-lamp: color-mix(in srgb, var(--color-bg, #f2eee8) 80%, white);
+  --sf-paper-edge: color-mix(in srgb, var(--color-bg, #f2eee8) 88%, black);
+  --sf-room: var(--color-bg-dark, #1a1625);
+  --sf-ink: var(--color-text, #1a1625);
+  --sf-ink-soft: var(--color-text-muted, #6b6477);
+  --sf-haze: var(--color-bg-subtle, #ebe5dc);
+  --sf-accent: var(--color-brand, #e87722);
+  --sf-on-accent: var(--color-on-accent, #fff);
+  --sf-shadow: color-mix(in srgb, var(--color-text, #1a1625) 25%, transparent);
+  --sf-ridge-1: var(--color-text, #1a1625);
+  --sf-ridge-2: var(--color-text, #1a1625);
+  --sf-ridge-3: var(--color-text, #1a1625);
+  --sf-ridge-opacity-1: 0.16;
+  --sf-ridge-opacity-2: 0.1;
+  --sf-ridge-opacity-3: 0.06;
+  --sf-grain: 0.12;
+}
+
+.storyfold *,
+.storyfold *::before,
+.storyfold *::after {
+  box-sizing: border-box;
+}
+
+/* ---------- The outline ---------- */
+
+.storyfold .sf-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+  padding: 2rem;
+  max-width: 80rem;
+  margin: 0 auto;
+}
+
+.storyfold .sf-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.storyfold .sf-face {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: radial-gradient(
+    ellipse 75% 65% at 50% 42%,
+    var(--sf-lamp) 0%,
+    var(--sf-paper) 52%,
+    var(--sf-paper-edge) 100%
+  );
+  container-type: inline-size;
+  --sf-edge: 4cqw;
+}
+
+/* The curtain's backdrop is a layer of its first face. */
+.storyfold .sf-backdrop-layer,
+.storyfold .sf-backdrop-layer > .sf-body {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Parts that leave are not in the final picture. */
+.storyfold:not(.is-live) .sf-part[data-leave] {
+  display: none;
+}
+
+/* ---------- Named anchors ---------- */
+
+.storyfold .sf-anchor,
+.storyfold .sf-actor {
+  position: absolute;
+}
+
+.storyfold .sf-anchor {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  max-width: 42%;
+}
+
+.storyfold .sf-anchor[data-place="center"] {
+  max-width: 72%;
+}
+.storyfold .sf-anchor[data-place="top"],
+.storyfold .sf-anchor[data-place="bottom"] {
+  max-width: 80%;
+}
+
+.storyfold [data-place="top-left"] {
+  top: var(--sf-edge);
+  left: var(--sf-edge);
+}
+.storyfold [data-place="top"] {
+  top: var(--sf-edge);
+  left: 50%;
+  transform: translateX(-50%);
+}
+.storyfold [data-place="top-right"] {
+  top: var(--sf-edge);
+  right: var(--sf-edge);
+}
+.storyfold [data-place="left"] {
+  top: 50%;
+  left: var(--sf-edge);
+  transform: translateY(-50%);
+}
+.storyfold [data-place="center"] {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+.storyfold [data-place="right"] {
+  top: 50%;
+  right: var(--sf-edge);
+  transform: translateY(-50%);
+}
+.storyfold [data-place="bottom-left"] {
+  bottom: var(--sf-edge);
+  left: var(--sf-edge);
+}
+.storyfold [data-place="bottom"] {
+  bottom: var(--sf-edge);
+  left: 50%;
+  transform: translateX(-50%);
+}
+.storyfold [data-place="bottom-right"] {
+  bottom: var(--sf-edge);
+  right: var(--sf-edge);
+}
+
+.storyfold .sf-anchor[data-place$="right"] {
+  align-items: flex-end;
+  text-align: right;
+}
+.storyfold .sf-anchor[data-place="top"],
+.storyfold .sf-anchor[data-place="center"],
+.storyfold .sf-anchor[data-place="bottom"] {
+  align-items: center;
+  text-align: center;
+}
+
+/* Actors stand on the floor; the bottom row has no margin. */
+.storyfold .sf-actor[data-place^="bottom"] {
+  bottom: 0;
+}
+.storyfold .sf-body .sf-actor[data-place^="top"] {
+  top: 0;
+}
+.storyfold .sf-body .sf-actor[data-place$="left"] {
+  left: 0;
+}
+.storyfold .sf-body .sf-actor[data-place$="right"] {
+  right: 0;
+}
+
+.storyfold .sf-actor[data-size="xs"] {
+  width: 8%;
+}
+.storyfold .sf-actor[data-size="s"] {
+  width: 14%;
+}
+.storyfold .sf-actor[data-size="m"] {
+  width: 24%;
+}
+.storyfold .sf-actor[data-size="l"] {
+  width: 36%;
+}
+.storyfold .sf-actor[data-size="xl"] {
+  width: 52%;
+}
+.storyfold .sf-actor[data-size="full"] {
+  width: 100%;
+}
+
+.storyfold .sf-body {
+  position: relative;
+}
+
+.storyfold .sf-actor img {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0;
+  border-radius: 0;
+  box-shadow: none;
+  filter: drop-shadow(0.3vmin 0.9vmin 0.7vmin var(--sf-shadow));
+}
+
+.storyfold .sf-body .sf-actor img {
+  filter: none;
+}
+
+.storyfold .sf-actor .sf-actor-image,
+.storyfold .sf-actor .sf-actor-image p {
+  margin: 0;
+  max-width: none;
+}
+
+/* ---------- Blocks ---------- */
+
+.storyfold .sf-block .sf-body {
+  color: var(--sf-ink);
+  padding: clamp(0.5rem, 1.4cqw, 1.4rem) clamp(0.7rem, 1.8cqw, 1.8rem);
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--sf-lamp) 70%, transparent) 55%,
+    transparent
+  );
+  font-size: clamp(0.8rem, 1.6cqw, 1.55rem);
+  line-height: 1.45;
+}
+
+.storyfold .sf-heading .sf-body {
+  background: none;
+  padding: 0;
+}
+
+.storyfold .sf-curtain .sf-block .sf-body {
+  background: none;
+  color: var(--sf-ink-soft);
+  font-size: clamp(1rem, 2cqw, 1.9rem);
+}
+
+.storyfold .sf-prose {
+  font-size: inherit;
+  line-height: inherit;
+  color: inherit;
+  max-width: none;
+}
+
+.storyfold .sf-prose > :first-child {
+  margin-top: 0;
+}
+.storyfold .sf-prose > :last-child {
+  margin-bottom: 0;
+}
+.storyfold .sf-prose p,
+.storyfold .sf-prose ul,
+.storyfold .sf-prose ol {
+  font-size: inherit;
+  margin: 0 0 0.6em;
+}
+/* Text takes its block's color, the curtain's included, over the site's prose. */
+.storyfold .sf-prose p,
+.storyfold .sf-prose li,
+.storyfold .sf-prose td,
+.storyfold .sf-prose th,
+.storyfold .sf-prose strong,
+.storyfold .sf-prose blockquote {
+  color: inherit;
+}
+
+.storyfold .sf-prose h1,
+.storyfold .sf-prose h2,
+.storyfold .sf-prose h3 {
+  font-family: var(--sf-font-heading);
+  font-weight: 520;
+  letter-spacing: -0.02em;
+  line-height: 1.02;
+  margin: 0 0 0.4em;
+  padding: 0;
+  border: 0;
+  color: inherit;
+}
+
+.storyfold .sf-prose h1,
+.storyfold .sf-heading .sf-prose h2,
+.storyfold .sf-heading .sf-prose h3 {
+  color: var(--sf-ink);
+  font-weight: 480;
+  letter-spacing: -0.015em;
+}
+.storyfold .sf-prose h1 {
+  font-size: clamp(2rem, 5.2cqw, 5.5rem);
+}
+.storyfold .sf-prose h2 {
+  font-size: clamp(1.6rem, 4.6cqw, 4.4rem);
+}
+.storyfold .sf-prose h3 {
+  font-size: clamp(1.3rem, 3.2cqw, 3rem);
+}
+.storyfold .sf-prose em {
+  color: var(--sf-accent);
+  font-style: italic;
+}
+.storyfold .sf-prose a {
+  color: var(--sf-accent);
+}
+.storyfold .sf-prose blockquote {
+  margin: 0;
+  font-family: var(--sf-font-heading);
+  font-size: 1.5em;
+  border-left: 0.12em solid var(--sf-accent);
+  padding: 0 0 0 0.6em;
+}
+.storyfold .sf-prose table {
+  border-collapse: collapse;
+  font-size: 0.82em;
+  text-align: left;
+  margin: 0;
+}
+.storyfold .sf-prose th,
+.storyfold .sf-prose td {
+  padding: 0.45em 0.7em;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  vertical-align: top;
+}
+.storyfold .sf-prose ul,
+.storyfold .sf-prose ol {
+  padding-left: 1.2em;
+  text-align: left;
+}
+.storyfold .sf-prose li {
+  margin: 0;
+}
+.storyfold .sf-prose li + li {
+  margin-top: 0.35em;
+}
+
+/* ---------- Live ---------- */
+
+html:has(.storyfold.is-live),
+body:has(.storyfold.is-live) {
+  overflow: hidden;
+}
+
+/* Paper lit from behind. */
+.storyfold.is-live .sf-stage {
+  position: fixed;
+  inset: 0 0 var(--sf-controls-height, 3.4rem);
+  display: block;
+  padding: 0;
+  max-width: none;
+  margin: 0;
+  perspective: 1400px;
+  perspective-origin: 50% 45%;
+  overflow: hidden;
+  background: radial-gradient(
+    ellipse 75% 65% at 50% 42%,
+    var(--sf-lamp) 0%,
+    var(--sf-paper) 52%,
+    var(--sf-paper-edge) 86%,
+    var(--sf-room) 118%
+  );
+  touch-action: none;
+  user-select: none;
+}
+
+/* The paper's grain and fibres lie over everything on it. */
+.storyfold.is-live .sf-stage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 70;
+  pointer-events: none;
+  mix-blend-mode: var(--sf-grain-blend);
+  opacity: var(--sf-grain);
+  background-image:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='260' height='260'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.42 0 0 0 0 0.3 0 0 0 0 0.16 0 0 0 0.16 0'/></filter><rect width='100%' height='100%' filter='url(%23g)'/></svg>"),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='600' height='600'><filter id='f'><feTurbulence type='fractalNoise' baseFrequency='0.015 0.05' numOctaves='2' seed='7' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.45 0 0 0 0 0.32 0 0 0 0 0.18 0 0 0 0.09 0'/></filter><rect width='100%' height='100%' filter='url(%23f)'/></svg>");
+}
+
+/* The lamp falls off towards the frame. */
+.storyfold.is-live .sf-stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 71;
+  pointer-events: none;
+  box-shadow: inset 0 0 18vmin 4vmin
+    color-mix(in srgb, var(--sf-room) 70%, transparent);
+}
+
+.storyfold.is-live[data-mode="present"] .sf-stage {
+  bottom: 0;
+}
+
+/* Every screen is a scene of layers on the one stage; it has no surface. */
+.storyfold.is-live .sf-screen,
+.storyfold.is-live .sf-flipper,
+.storyfold.is-live .sf-face {
+  position: absolute;
+  inset: 0;
+  display: block;
+  pointer-events: none;
+}
+
+.storyfold.is-live .sf-face {
+  aspect-ratio: auto;
+  overflow: visible;
+  background: none;
+  container-type: normal;
+  --sf-edge: 5vmin;
+}
+
+/* Layers start off stage; the script moves each on and off. */
+.storyfold.is-live .sf-part > .sf-body {
+  visibility: hidden;
+}
+
+.storyfold.is-live .sf-part.is-on {
+  pointer-events: auto;
+}
+
+/* A layer pushed back in its stack shrinks, dims and rises a little, as if
+   further upstage; when the layer in front goes, it comes forward again. */
+.storyfold.is-live .sf-part > .sf-body {
+  transition:
+    scale 700ms cubic-bezier(0.22, 1, 0.36, 1),
+    translate 700ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 700ms ease;
+  transform-origin: 50% 100%;
+}
+
+.storyfold.is-live .sf-part.is-back {
+  pointer-events: none;
+}
+
+/* The curtain's backdrop: ridges one behind the other in the haze, or an image. */
+.storyfold .sf-ridge {
+  position: absolute;
+  left: -6%;
+  right: -6%;
+  bottom: -2%;
+  pointer-events: none;
+  transition: translate 700ms ease-out;
+}
+.storyfold .sf-ridge-3 {
+  height: 46%;
+  opacity: var(--sf-ridge-opacity-3);
+  filter: blur(2px);
+  background-color: var(--sf-ridge-3);
+  translate: calc(var(--sf-px, 0) * -6px) 0;
+  -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 300' preserveAspectRatio='none'><path d='M0 300 L0 170 C80 150 120 90 190 80 C250 70 280 130 340 120 C420 105 450 40 520 30 C590 20 620 100 690 110 C760 120 800 60 880 55 C960 50 1000 120 1080 115 C1140 110 1170 90 1200 95 L1200 300 Z' fill='black'/></svg>")
+    no-repeat 0 0 / 100% 100%;
+  mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 300' preserveAspectRatio='none'><path d='M0 300 L0 170 C80 150 120 90 190 80 C250 70 280 130 340 120 C420 105 450 40 520 30 C590 20 620 100 690 110 C760 120 800 60 880 55 C960 50 1000 120 1080 115 C1140 110 1170 90 1200 95 L1200 300 Z' fill='black'/></svg>")
+    no-repeat 0 0 / 100% 100%;
+}
+.storyfold .sf-ridge-2 {
+  height: 36%;
+  opacity: var(--sf-ridge-opacity-2);
+  filter: blur(1px);
+  background-color: var(--sf-ridge-2);
+  translate: calc(var(--sf-px, 0) * -14px) 0;
+  -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 300' preserveAspectRatio='none'><path d='M0 300 L0 200 C60 190 110 130 170 135 C240 140 260 200 330 190 C410 180 430 100 510 95 C580 90 610 170 680 175 C760 180 790 120 860 115 C930 110 960 180 1040 185 C1110 190 1160 150 1200 150 L1200 300 Z' fill='black'/></svg>")
+    no-repeat 0 0 / 100% 100%;
+  mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 300' preserveAspectRatio='none'><path d='M0 300 L0 200 C60 190 110 130 170 135 C240 140 260 200 330 190 C410 180 430 100 510 95 C580 90 610 170 680 175 C760 180 790 120 860 115 C930 110 960 180 1040 185 C1110 190 1160 150 1200 150 L1200 300 Z' fill='black'/></svg>")
+    no-repeat 0 0 / 100% 100%;
+}
+.storyfold .sf-ridge-1 {
+  height: 26%;
+  opacity: var(--sf-ridge-opacity-1);
+  background-color: var(--sf-ridge-1);
+  translate: calc(var(--sf-px, 0) * -26px) 0;
+  -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 300' preserveAspectRatio='none'><path d='M0 300 L0 230 C70 225 100 175 160 170 C230 165 250 230 320 235 C400 240 420 160 500 150 C570 142 600 210 670 215 C750 220 780 170 850 165 C930 160 950 230 1030 228 C1100 226 1150 200 1200 205 L1200 300 Z' fill='black'/></svg>")
+    no-repeat 0 0 / 100% 100%;
+  mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 300' preserveAspectRatio='none'><path d='M0 300 L0 230 C70 225 100 175 160 170 C230 165 250 230 320 235 C400 240 420 160 500 150 C570 142 600 210 670 215 C750 220 780 170 850 165 C930 160 950 230 1030 228 C1100 226 1150 200 1200 205 L1200 300 Z' fill='black'/></svg>")
+    no-repeat 0 0 / 100% 100%;
+}
+.storyfold .sf-backdrop {
+  position: absolute;
+  left: -4%;
+  bottom: -2%;
+  width: 108%;
+  max-height: 70%;
+  object-fit: cover;
+  object-position: bottom;
+  opacity: 0.45;
+  filter: blur(1px) sepia(0.3);
+  mix-blend-mode: multiply;
+  pointer-events: none;
+  translate: calc(var(--sf-px, 0) * -10px) 0;
+  transition: translate 700ms ease-out;
+}
+.storyfold[data-stage="night"] .sf-backdrop {
+  mix-blend-mode: screen;
+  opacity: 0.35;
+}
+
+.storyfold.is-live .sf-block .sf-body {
+  padding: clamp(0.6rem, 1.4vw, 1.4rem) clamp(0.8rem, 1.8vw, 1.8rem);
+  font-size: clamp(1rem, 1.6vw, 1.55rem);
+}
+.storyfold.is-live .sf-heading .sf-body {
+  padding: 0;
+}
+.storyfold.is-live .sf-curtain .sf-block .sf-body {
+  font-size: clamp(1.2rem, 2vw, 1.9rem);
+}
+.storyfold.is-live .sf-prose h1 {
+  font-size: clamp(2.6rem, 6vw, 6rem);
+}
+.storyfold.is-live .sf-prose h2 {
+  font-size: clamp(2rem, 4.4vw, 4.2rem);
+}
+.storyfold.is-live .sf-prose h3 {
+  font-size: clamp(1.6rem, 3vw, 2.8rem);
+}
+.storyfold.is-live .sf-anchor {
+  max-width: min(42vw, 34rem);
+}
+.storyfold.is-live .sf-anchor[data-place="center"] {
+  max-width: min(72vw, 62rem);
+}
+.storyfold.is-live .sf-anchor[data-place="top"],
+.storyfold.is-live .sf-anchor[data-place="bottom"] {
+  max-width: min(80vw, 64rem);
+}
+
+/* A screen pulled back in front, over the haze. */
+.storyfold .sf-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  background: radial-gradient(
+    ellipse at 50% 45%,
+    color-mix(in srgb, var(--sf-haze) 80%, transparent),
+    color-mix(in srgb, var(--sf-paper-edge) 85%, transparent)
+  );
+  backdrop-filter: blur(3px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 500ms;
+}
+
+.storyfold .sf-scrim.is-on {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* ---------- The world, views and depth ---------- */
+
+/* Everything that plays stands in the world. A storyfold that names views has
+   a taller world, with room below the stage (what "down" shows) and above it
+   (what "up" shows), which a view moves into sight; the words, the lamp and
+   the title's night move back by as much, so they stay put. The world stands
+   above the stage's grain and vignette, which would otherwise dim the words. */
+.storyfold.is-live .sf-world {
+  position: absolute;
+  inset: 0;
+  z-index: 72;
+  transform: translateY(var(--sf-view, 0px));
+  transition: transform 1.8s cubic-bezier(0.45, 0, 0.25, 1);
+}
+.storyfold.is-live .sf-world.is-tall {
+  inset: calc(-1 * var(--sf-above)) 0 calc(-1 * var(--sf-below));
+}
+.storyfold.is-live .sf-world .sf-anchor,
+.storyfold.is-live .sf-world > .sf-fixed {
+  translate: 0 calc(-1 * var(--sf-view, 0px));
+  transition: translate 1.8s cubic-bezier(0.45, 0, 0.25, 1);
+}
+.storyfold.is-live .sf-world.is-tall > .sf-fixed {
+  inset: var(--sf-above) 0 var(--sf-below);
+}
+.storyfold.is-live .sf-world.is-still,
+.storyfold.is-live .sf-world.is-still .sf-anchor,
+.storyfold.is-live .sf-world.is-still > .sf-fixed {
+  transition: none;
+}
+.storyfold.is-live .sf-world.is-tall .sf-anchor[data-place^="top"] {
+  top: calc(var(--sf-above) + var(--sf-edge));
+}
+.storyfold.is-live .sf-world.is-tall .sf-anchor[data-place^="bottom"] {
+  bottom: calc(var(--sf-below) + var(--sf-edge));
+}
+.storyfold.is-live .sf-world.is-tall .sf-anchor[data-place="left"],
+.storyfold.is-live .sf-world.is-tall .sf-anchor[data-place="center"],
+.storyfold.is-live .sf-world.is-tall .sf-anchor[data-place="right"] {
+  top: calc(var(--sf-above) + 0.5 * var(--sf-stage-h));
+}
+/* Players hung from the top stand at the stage's top edge when level. */
+.storyfold.is-live .sf-world.is-tall .sf-face > .sf-actor[data-place^="top"] {
+  top: calc(var(--sf-above) + var(--sf-edge));
+}
+
+/* A counter's back keeps its heading's place. */
+.storyfold .sf-spacer {
+  visibility: hidden;
+}
+
+/* ---------- Threads: lines between two named layers ---------- */
+
+.storyfold.is-live .sf-thread,
+.storyfold.is-live .sf-thread > .sf-body {
+  position: absolute;
+  inset: 0;
+  pointer-events: none !important;
+}
+.storyfold .sf-thread svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.storyfold .sf-strand {
+  fill: none;
+  stroke: var(--sf-thread, var(--sf-accent));
+  stroke-linecap: round;
+  stroke-dasharray: 1 2;
+  stroke-dashoffset: 1;
+}
+.storyfold .sf-strand.sf-main {
+  stroke-width: 2.2;
+}
+.storyfold .sf-strand.sf-fine {
+  stroke-width: 1;
+  opacity: 0.65;
+}
+.storyfold .sf-strand.sf-tendril {
+  stroke-width: 1;
+  opacity: 0.5;
+}
+/* The outline has no layout to lay threads in. */
+.storyfold:not(.is-live) .sf-thread {
+  display: none;
+}
+
+/* ---------- What a stage can switch on: flats, a lamp, glowing threads ---------- */
+
+/*
+ * A stage is a rule `.storyfold[data-stage="name"]`, here or in a site's theme.
+ * It names itself (`--sf-stage: name`), sets the colour and font tokens, and
+ * may switch these on: `--sf-motion: smooth` (no stop-motion steps),
+ * `--sf-pushed-back: dark` (a layer behind goes dark instead of shrinking),
+ * `--sf-spotlight: on` (a lamp that follows what just came on) and
+ * `--sf-flats: on` (far flats in depth). The tokens below dress what they
+ * switch on.
+ */
+
+@property --sf-lamp-x {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 50%;
+}
+@property --sf-lamp-y {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 50%;
+}
+
+/* Far flats: cut paper, the shape in a fill and the same shape a hair
+   towards the lamp behind it, so only the lit edge shows. They come on with
+   the first screen, not on the title. */
+.storyfold.is-live .sf-set {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: opacity 1.4s cubic-bezier(0.45, 0, 0.25, 1);
+}
+.storyfold.is-opening .sf-set {
+  opacity: 0;
+}
+.storyfold .sf-flat {
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+.storyfold .sf-flat::before,
+.storyfold .sf-flat::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  -webkit-mask: var(--sf-shape) no-repeat 0 0 / 100% 100%;
+  mask: var(--sf-shape) no-repeat 0 0 / 100% 100%;
+}
+.storyfold .sf-flat::before {
+  background: var(--sf-rim);
+  translate: var(--sf-rim-offset);
+}
+.storyfold .sf-flat::after {
+  background: var(--sf-fill);
+}
+.storyfold .sf-flat-far {
+  z-index: 1;
+  bottom: 18%;
+  height: 30%;
+  --sf-shape: var(
+    --sf-flat-far-shape,
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 300' preserveAspectRatio='none'><path d='M0 300 L0 150 L90 110 L170 140 L260 70 L340 120 L430 90 L520 30 L600 100 L690 80 L780 130 L860 60 L950 110 L1040 85 L1120 125 L1200 95 L1200 300Z'/></svg>")
+  );
+  --sf-fill: var(--sf-flat-far-fill, var(--sf-paper-edge));
+  --sf-rim: var(--sf-flat-far-rim, transparent);
+  --sf-rim-offset: 0 -1px;
+}
+.storyfold .sf-flat-middle {
+  z-index: 2;
+  bottom: 15%;
+  height: 20%;
+  --sf-shape: var(
+    --sf-flat-middle-shape,
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 300' preserveAspectRatio='none'><path d='M0 300 L0 190 L110 160 L200 200 L300 130 L390 175 L470 150 L560 205 L660 160 L760 190 L850 140 L940 185 L1040 165 L1130 200 L1200 170 L1200 300Z'/></svg>")
+  );
+  --sf-fill: var(--sf-flat-middle-fill, var(--sf-room));
+  --sf-rim: var(--sf-flat-middle-rim, var(--sf-accent));
+  --sf-rim-offset: 0 -2px;
+}
+.storyfold.is-live .sf-world.is-tall .sf-flat-far {
+  bottom: calc(var(--sf-below) + 0.18 * var(--sf-stage-h));
+}
+.storyfold.is-live .sf-world.is-tall .sf-flat-middle {
+  bottom: calc(var(--sf-below) + 0.15 * var(--sf-stage-h));
+}
+
+/* The lamp: a pool where the eye should be, darkness everywhere else. It
+   lies over the players; words and threads stand above it. */
+.storyfold.is-live .sf-world > .sf-lamp {
+  position: absolute;
+  inset: 0;
+  z-index: 15000000;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at var(--sf-lamp-x) var(--sf-lamp-y),
+    var(--sf-pool, rgb(255 255 255 / 0.1)) 0,
+    var(--sf-pool-edge, rgb(255 255 255 / 0.035)) 16vmin,
+    transparent 26vmin,
+    var(--sf-darkness, rgb(0 0 0 / 0.66)) 72vmin
+  );
+  transition:
+    --sf-lamp-x 1.4s cubic-bezier(0.45, 0, 0.25, 1),
+    --sf-lamp-y 1.4s cubic-bezier(0.45, 0, 0.25, 1),
+    translate 1.8s cubic-bezier(0.45, 0, 0.25, 1);
+}
+.storyfold.is-live .sf-world.is-still > .sf-lamp {
+  transition:
+    --sf-lamp-x 1.4s cubic-bezier(0.45, 0, 0.25, 1),
+    --sf-lamp-y 1.4s cubic-bezier(0.45, 0, 0.25, 1);
+}
+.storyfold.has-spotlight.is-live .sf-thread {
+  z-index: 15500000 !important;
+}
+.storyfold.has-spotlight.is-live .sf-anchor {
+  z-index: 19000000 !important;
+}
+
+/* Threads glow as their stage says; a straight one is a line of light. */
+.storyfold .sf-thread svg {
+  filter: var(--sf-thread-glow, none);
+}
+.storyfold .sf-thread[data-straight] .sf-strand {
+  stroke: var(--sf-thread-straight, var(--sf-thread, var(--sf-accent)));
+}
+.storyfold .sf-thread[data-straight] .sf-strand.sf-main {
+  stroke-width: 1.6;
+}
+.storyfold .sf-thread[data-straight] svg {
+  filter: var(--sf-thread-straight-glow, var(--sf-thread-glow, none));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .storyfold.is-live .sf-world,
+  .storyfold.is-live .sf-world .sf-anchor,
+  .storyfold.is-live .sf-world > .sf-fixed {
+    transition: none;
+  }
+}
+
+/* ---------- Controls ---------- */
+
+.storyfold .sf-controls,
+.storyfold .sf-kept-bar {
+  display: none;
+}
+
+.storyfold.is-live .sf-controls {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 100;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.55rem 1rem;
+  font: 0.9rem/1.2 var(--sf-font-heading);
+  background: var(--sf-room);
+  color: var(--sf-paper);
+  transition: opacity 200ms;
+}
+.storyfold[data-stage="night"].is-live .sf-controls {
+  color: var(--sf-ink-soft);
+}
+
+.storyfold.is-live[data-mode="present"] .sf-controls {
+  opacity: 0;
+  background: transparent;
+}
+
+.storyfold.is-live[data-mode="present"] .sf-controls:hover,
+.storyfold.is-live[data-mode="present"] .sf-controls:focus-within {
+  opacity: 1;
+}
+
+.storyfold .sf-controls > div {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.storyfold .sf-controls button,
+.storyfold .sf-kept-bar button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+  padding: 0.3rem 0.2rem;
+  cursor: pointer;
+}
+
+.storyfold .sf-controls button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.storyfold .sf-controls .sf-next {
+  border-bottom: 2px solid var(--sf-accent);
+}
+.storyfold .sf-controls .sf-open-detail {
+  font-style: italic;
+}
+.storyfold .sf-controls .sf-dots {
+  display: flex;
+  gap: 0.35rem;
+}
+.storyfold .sf-controls .sf-dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, currentColor 60%, transparent);
+  border-radius: 50%;
+}
+.storyfold .sf-controls .sf-dot.is-on {
+  background: var(--sf-accent);
+  border-color: var(--sf-accent);
+}
+
+.storyfold.is-live .sf-kept-bar {
+  position: fixed;
+  top: 0.8rem;
+  left: 1rem;
+  z-index: 100;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1rem;
+  max-width: 70vw;
+  color: var(--sf-ink-soft);
+  font: italic 0.85rem/1.2 var(--sf-font-heading);
+}
+
+.storyfold .sf-kept-bar button.is-on {
+  color: var(--sf-accent);
+  border-color: var(--sf-accent);
+}
+
+/* Asking during a showing. */
+.storyfold .sf-ask {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--sf-controls-height, 3.4rem) + 1rem);
+  transform: translateX(-50%);
+  z-index: 120;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  width: min(40rem, 92vw);
+  padding: 0.8rem;
+  background: var(--sf-room);
+  color: var(--sf-paper);
+  font: 1rem/1.3 var(--sf-font-body);
+  box-shadow: 0 0.6rem 2rem rgba(0, 0, 0, 0.35);
+}
+.storyfold .sf-ask input {
+  flex: 1 1 18rem;
+  font: inherit;
+  padding: 0.5rem 0.6rem;
+  border: 0;
+  background: var(--sf-lamp);
+  color: var(--sf-ink);
+}
+.storyfold .sf-ask button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--sf-accent);
+  cursor: pointer;
+}
+.storyfold .sf-ask-status {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.85rem;
+  opacity: 0.8;
+}
+.storyfold .sf-answer .sf-asked {
+  font-style: italic;
+  color: var(--sf-ink-soft);
+  margin: 0 0 0.6em;
+}
+.storyfold .sf-answer .sf-sources {
+  font-size: 0.75em;
+  color: var(--sf-ink-soft);
+  margin: 0.8em 0 0;
+}
+
+/* Phone width: tighter edges, wider text. */
+@media (max-width: 700px) {
+  .storyfold.is-live .sf-controls .sf-dots {
+    display: none;
+  }
+  .storyfold.is-live .sf-face {
+    --sf-edge: 4vmin;
+  }
+  .storyfold.is-live .sf-anchor {
+    max-width: 88vw;
+  }
+  .storyfold.is-live .sf-anchor[data-place^="top"] {
+    top: calc(var(--sf-edge) + 2rem);
+  }
+}
+
+/* Portrait: actors are sized by width, so they grow. */
+@media (max-aspect-ratio: 1/1) {
+  .storyfold.is-live .sf-face > .sf-actor[data-size="xs"] {
+    width: 14%;
+  }
+  .storyfold.is-live .sf-face > .sf-actor[data-size="s"] {
+    width: 24%;
+  }
+  .storyfold.is-live .sf-face > .sf-actor[data-size="m"] {
+    width: 40%;
+  }
+  .storyfold.is-live .sf-face > .sf-actor[data-size="l"] {
+    width: 60%;
+  }
+  .storyfold.is-live .sf-face > .sf-actor[data-size="xl"] {
+    width: 80%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .storyfold.is-live .sf-flipper,
+  .storyfold .sf-ridge,
+  .storyfold .sf-backdrop {
+    transition: none;
+    translate: none;
+  }
+}
+
+/* ---------- Print: the outline, whatever the live state ---------- */
+
+@media print {
+  @page {
+    size: landscape;
+    margin: 0;
+  }
+  html:has(.storyfold.is-live),
+  body:has(.storyfold.is-live) {
+    overflow: visible;
+  }
+  .storyfold .sf-set,
+  .storyfold .sf-lamp,
+  .storyfold .sf-thread,
+  .storyfold .sf-controls,
+  .storyfold .sf-kept-bar,
+  .storyfold .sf-scrim,
+  .storyfold .sf-screen.is-door {
+    display: none !important;
+  }
+  .storyfold .sf-world,
+  .storyfold.is-live .sf-world {
+    position: static !important;
+    transform: none !important;
+  }
+  .storyfold .sf-stage,
+  .storyfold.is-live .sf-stage {
+    position: static !important;
+    display: block !important;
+    padding: 0 !important;
+    perspective: none !important;
+    overflow: visible !important;
+  }
+  .storyfold .sf-screen,
+  .storyfold.is-live .sf-screen {
+    position: static !important;
+    transform: none !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+  }
+  .storyfold.is-live .sf-flipper {
+    position: static !important;
+    transform: none !important;
+  }
+  .storyfold .sf-face,
+  .storyfold.is-live .sf-face {
+    position: relative !important;
+    aspect-ratio: 16 / 9 !important;
+    overflow: hidden !important;
+    transform: none !important;
+    visibility: visible !important;
+    display: block !important;
+    break-after: page;
+    container-type: inline-size;
+    --sf-edge: 4cqw;
+  }
+  .storyfold .sf-body {
+    opacity: 1 !important;
+    transform: none !important;
+    clip-path: none !important;
+    visibility: visible !important;
+    scale: none !important;
+    translate: none !important;
+    filter: none !important;
+  }
+  .storyfold .sf-part[data-leave] {
+    display: none !important;
+  }
+}

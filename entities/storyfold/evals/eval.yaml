@@ -1,0 +1,4 @@
+plugin: "@brains/storyfold"
+export: default
+pluginId: storyfold
+model: gpt-5.4-mini

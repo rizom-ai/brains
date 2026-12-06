@@ -13,6 +13,12 @@ bundles:
   - federation
 domain: alex.example.com
 
+add:
+  - storyfold
+  - storyfold-intake
+  - storyfold-answer
+  - notifications
+
 
 permissions:
   rules:

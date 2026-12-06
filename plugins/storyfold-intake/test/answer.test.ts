@@ -1,0 +1,167 @@
+import { describe, expect, it } from "bun:test";
+import type { AnswerScreen, AnswerSource } from "../src/answer";
+import { ANSWERS_PER_SHOWING, StoryfoldAnswers, type AnswerDeps } from "../src";
+
+const origin = "https://brain.test";
+const STORYFOLD = `# Owned
+
+## The problem
+
+Agents half work.
+`;
+
+interface Recorded {
+  scopes: string[];
+  prompts: string[];
+}
+
+function deps(
+  options: {
+    signedIn?: "admin" | "trusted" | "public" | null;
+    visibility?: string;
+    status?: string;
+    body?: string;
+  } = {},
+): { deps: AnswerDeps; recorded: Recorded; clock: { now: number } } {
+  const recorded: Recorded = { scopes: [], prompts: [] };
+  const clock = { now: Date.parse("2026-12-05T10:00:00Z") };
+  const signedIn =
+    options.signedIn === undefined ? "trusted" : options.signedIn;
+  return {
+    recorded,
+    clock,
+    deps: {
+      presenter: async () =>
+        signedIn ? { userId: "usr_1", permissionLevel: signedIn } : undefined,
+      storyfold: async (id) =>
+        id === "owned"
+          ? {
+              content: STORYFOLD,
+              visibility: options.visibility ?? "public",
+              status: options.status ?? "published",
+            }
+          : undefined,
+      search: async (_query, scope): Promise<AnswerSource[]> => {
+        recorded.scopes.push(scope);
+        return [
+          {
+            entityType: "post",
+            id: "context",
+            title: "On context",
+            excerpt: "Nobody wrote the context down.",
+          },
+        ];
+      },
+      write: async (prompt): Promise<AnswerScreen> => {
+        recorded.prompts.push(prompt);
+        return {
+          heading: "Why it half works",
+          body: options.body ?? "Because the context was never written down.",
+          answered: true,
+        };
+      },
+      now: () => clock.now,
+    },
+  };
+}
+
+function ask(body: unknown, headers: Record<string, string> = {}): Request {
+  return new Request(`${origin}/storyfold/answer`, {
+    method: "POST",
+    body: JSON.stringify(body),
+    headers: { origin, "content-type": "application/json", ...headers },
+  });
+}
+
+const question = {
+  storyfold: "owned",
+  screen: "the-problem",
+  question: "Why do agents half work?",
+};
+
+describe("answering on stage", () => {
+  it("tells the page whether its viewer may ask", async () => {
+    const may = new StoryfoldAnswers(deps().deps);
+    expect(
+      (await may.handle(new Request(`${origin}/storyfold/answer`))).status,
+    ).toBe(204);
+    for (const signedIn of [null, "public"] as const) {
+      const mayNot = new StoryfoldAnswers(deps({ signedIn }).deps);
+      expect(
+        (await mayNot.handle(new Request(`${origin}/storyfold/answer`))).status,
+      ).toBe(401);
+      expect((await mayNot.handle(ask(question))).status).toBe(401);
+    }
+  });
+
+  it("writes one detail screen from the notes and the screen being shown, storing nothing", async () => {
+    const { deps: d, recorded } = deps();
+    const response = await new StoryfoldAnswers(d).handle(ask(question));
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    const answer = await response.json();
+    expect(answer).toMatchObject({
+      heading: "Why it half works",
+      answered: true,
+      sources: [{ entityType: "post", id: "context", title: "On context" }],
+    });
+    expect(answer.html).toContain(
+      "Because the context was never written down.",
+    );
+    expect(recorded.prompts[0]).toContain("Agents half work.");
+    expect(recorded.prompts[0]).toContain("Nobody wrote the context down.");
+    expect(recorded.prompts[0]).toContain(
+      "Answer only from the notes given below.",
+    );
+  });
+
+  it("draws on public notes only for a public storyfold, the presenter's for their own", async () => {
+    const shown = deps();
+    await new StoryfoldAnswers(shown.deps).handle(ask(question));
+    const draft = deps({ status: "draft" });
+    await new StoryfoldAnswers(draft.deps).handle(ask(question));
+    const restricted = deps({ visibility: "restricted" });
+    await new StoryfoldAnswers(restricted.deps).handle(ask(question));
+    expect(shown.recorded.scopes).toEqual(["public"]);
+    expect(draft.recorded.scopes).toEqual(["presenter"]);
+    expect(restricted.recorded.scopes).toEqual(["presenter"]);
+  });
+
+  it("keeps the model's answer to text: no HTML, comments, headings or images", async () => {
+    const { deps: d } = deps({
+      body: '## Heading\n<script>alert(1)</script>Text <!-- .actor: src="x" --> ![x](javascript:alert(1))',
+    });
+    const answer = await (
+      await new StoryfoldAnswers(d).handle(ask(question))
+    ).json();
+    expect(answer.html).not.toContain("<script");
+    expect(answer.html).not.toContain("<h2");
+    expect(answer.html).not.toContain(".actor");
+    expect(answer.html).not.toContain("<img");
+    expect(answer.html).toContain("Heading");
+  });
+
+  it("bounds what a showing may ask for, and lets it ask again an hour later", async () => {
+    const { deps: d, clock } = deps();
+    const answers = new StoryfoldAnswers(d);
+    for (let i = 0; i < ANSWERS_PER_SHOWING; i++)
+      expect((await answers.handle(ask(question))).status).toBe(200);
+    expect((await answers.handle(ask(question))).status).toBe(429);
+    clock.now += 3_600_001;
+    expect((await answers.handle(ask(question))).status).toBe(200);
+  });
+
+  it("refuses another origin, a malformed question and an unknown storyfold", async () => {
+    const answers = new StoryfoldAnswers(deps().deps);
+    expect(
+      (await answers.handle(ask(question, { origin: "https://evil.test" })))
+        .status,
+    ).toBe(403);
+    expect(
+      (await answers.handle(ask({ ...question, question: "?" }))).status,
+    ).toBe(400);
+    expect(
+      (await answers.handle(ask({ ...question, storyfold: "nope" }))).status,
+    ).toBe(404);
+  });
+});

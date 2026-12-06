@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 360">
+  <!-- The foot. Comes down from above; the sole is the bottom edge of the box. -->
+  <g stroke="#2b2118" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M110 0 L190 0 L192 230 C200 260 240 280 272 300 C292 310 298 330 292 344 C288 354 278 356 268 356 L92 356 C78 356 74 340 78 320 C82 300 100 280 106 250 Z" fill="#fff" stroke="#fff" stroke-width="12"/>
+    <path d="M110 0 L190 0 L192 230 C200 260 240 280 272 300 C292 310 298 330 292 344 C288 354 278 356 268 356 L92 356 C78 356 74 340 78 320 C82 300 100 280 106 250 Z" fill="#edc9a0" stroke-width="3"/>
+    <path d="M116 0 C112 80 118 160 112 240 C104 280 88 300 86 330" fill="none" stroke-width="1.5" opacity=".5"/>
+    <path d="M120 20 h14 M120 50 h12 M118 80 h14 M118 110 h12 M118 140 h14 M116 170 h12 M114 200 h12" stroke-width="1.2" opacity=".45"/>
+    <circle cx="176" cy="246" r="9" fill="none" stroke-width="1.8"/>
+    <path d="M258 318 C266 314 272 320 270 330 M240 312 C248 308 252 314 250 324 M222 304 C230 302 234 308 232 316" fill="none" stroke-width="2"/>
+    <path d="M280 318 C288 320 290 330 284 334 C278 332 276 324 280 318 Z" fill="#f7e3cd" stroke-width="1.5"/>
+    <path d="M78 356 L294 356" stroke-width="4"/>
+    <path d="M100 0 L200 0 L200 24 L100 24 Z" fill="#b5442c" stroke-width="2.5"/>
+  </g>
+</svg>

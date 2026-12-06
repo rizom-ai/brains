@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300">
+  <!-- A pile of markdown files, drawn in the lower part of the box so brain.svg can sit on it. -->
+  <g stroke="#2b2118" stroke-width="2" stroke-linejoin="round">
+    <path d="M40 300 L60 196 L250 192 L266 300 Z" fill="#fff" stroke="#fff" stroke-width="10"/>
+    <path d="M38 300 L44 268 L262 262 L268 300 Z" fill="#efe3c6"/>
+    <path d="M46 268 L54 240 L252 236 L260 264 Z" fill="#fffdf4" transform="rotate(-1.5 150 250)"/>
+    <path d="M52 240 L60 214 L246 210 L252 238 Z" fill="#fff6dc" transform="rotate(2 150 225)"/>
+    <path d="M58 214 L64 194 L238 190 L244 212 Z" fill="#fffdf4" transform="rotate(-1 150 200)"/>
+    <g font-family="Georgia, serif" font-style="italic" fill="#3d3a6b" stroke="none" font-size="15">
+      <text x="80" y="290">decisions.md</text>
+      <text x="168" y="258" transform="rotate(-1.5 150 250)">essay.md</text>
+      <text x="76" y="232" transform="rotate(2 150 225)">notes.md</text>
+      <text x="150" y="207" fill="#b5442c" transform="rotate(-1 150 200)">voice.md</text>
+    </g>
+    <path d="M70 280 h60 M178 248 h50 M70 222 h60" stroke-width="1" opacity=".5"/>
+  </g>
+</svg>

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 220">
+  <!-- Notes: four small lit sheets, the owner's files. -->
+  <defs><filter id="glow" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="9"/></filter></defs>
+  <g transform="translate(22 92) rotate(-12) scale(1)">
+    <rect x="-6" y="-6" width="72" height="88" fill="#D4AF37" opacity=".5" filter="url(#glow)"/>
+    <polygon points="0,0 46,0 60,14 60,76 0,76" fill="#FAF8F3"/>
+    <polygon points="46,0 46,14 60,14" fill="#E8CC6A"/><rect x="8" y="22" width="40" height="3" fill="#D4AF37" opacity=".55"/><rect x="8" y="32" width="44" height="3" fill="#D4AF37" opacity=".55"/><rect x="8" y="42" width="34" height="3" fill="#D4AF37" opacity=".55"/><rect x="8" y="52" width="42" height="3" fill="#D4AF37" opacity=".55"/><rect x="8" y="62" width="28" height="3" fill="#D4AF37" opacity=".55"/>
+  </g>
+  <g transform="translate(104 34) rotate(6) scale(0.95)">
+    <rect x="-6" y="-6" width="72" height="88" fill="#D4AF37" opacity=".5" filter="url(#glow)"/>
+    <polygon points="0,0 46,0 60,14 60,76 0,76" fill="#FAF8F3"/>
+    <polygon points="46,0 46,14 60,14" fill="#E8CC6A"/><rect x="8" y="22" width="40" height="3" fill="#D4AF37" opacity=".55"/><rect x="8" y="32" width="44" height="3" fill="#D4AF37" opacity=".55"/><rect x="8" y="42" width="34" height="3" fill="#D4AF37" opacity=".55"/><rect x="8" y="52" width="42" height="3" fill="#D4AF37" opacity=".55"/><rect x="8" y="62" width="28" height="3" fill="#D4AF37" opacity=".55"/>
+  </g>
+  <g transform="translate(170 112) rotate(-5) scale(0.9)">
+    <rect x="-6" y="-6" width="72" height="88" fill="#D4AF37" opacity=".5" filter="url(#glow)"/>
+    <polygon points="0,0 46,0 60,14 60,76 0,76" fill="#FAF8F3"/>
+    <polygon points="46,0 46,14 60,14" fill="#E8CC6A"/><rect x="8" y="22" width="40" height="3" fill="#D4AF37" opacity=".55"/><rect x="8" y="32" width="44" height="3" fill="#D4AF37" opacity=".55"/><rect x="8" y="42" width="34" height="3" fill="#D4AF37" opacity=".55"/><rect x="8" y="52" width="42" height="3" fill="#D4AF37" opacity=".55"/><rect x="8" y="62" width="28" height="3" fill="#D4AF37" opacity=".55"/>
+  </g>
+  <g transform="translate(226 40) rotate(13) scale(0.85)">
+    <rect x="-6" y="-6" width="72" height="88" fill="#D4AF37" opacity=".5" filter="url(#glow)"/>
+    <polygon points="0,0 46,0 60,14 60,76 0,76" fill="#FAF8F3"/>
+    <polygon points="46,0 46,14 60,14" fill="#E8CC6A"/><rect x="8" y="22" width="40" height="3" fill="#D4AF37" opacity=".55"/><rect x="8" y="32" width="44" height="3" fill="#D4AF37" opacity=".55"/><rect x="8" y="42" width="34" height="3" fill="#D4AF37" opacity=".55"/><rect x="8" y="52" width="42" height="3" fill="#D4AF37" opacity=".55"/><rect x="8" y="62" width="28" height="3" fill="#D4AF37" opacity=".55"/>
+  </g>
+</svg>

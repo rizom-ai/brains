@@ -69,7 +69,7 @@ export const formHttpPolicyShape: z.ZodObject<
   z.core.$strict
 > = z.strictObject({
   origin: originSchema,
-  maxBodyBytes: z.number().int().min(256).max(65536),
+  maxBodyBytes: z.number().int().min(256).max(262144),
   readTimeoutMs: z.number().int().min(100).max(30000),
   /** Behind a TLS-terminating proxy on a private network (Kamal's), believe
    * its X-Forwarded-Proto: https. Only the protocol; never a visitor address. */
@@ -95,6 +95,8 @@ export interface FormHttpOptions {
   receipts?: FormReceipts | undefined;
   /** The page's language, when not English. */
   language?: string | undefined;
+  /** Where a saved post goes instead of the thanks page, given its record's id. */
+  saved?: ((id: string) => string) | undefined;
 }
 
 const headers = {
@@ -124,6 +126,7 @@ export class FormHttpHandlers {
   private readonly prefill: (url: URL) => FormDraft;
   private readonly receipts: FormReceipts | undefined;
   private readonly language: string | undefined;
+  private readonly saved: ((id: string) => string) | undefined;
   private readonly origins: readonly string[];
   /** Every name the form posts: its fields, the token and the honeypot. */
   private readonly fields: ReadonlySet<string>;
@@ -144,6 +147,7 @@ export class FormHttpHandlers {
     this.prefill = options.prefill ?? ((): FormDraft => ({}));
     this.receipts = options.receipts;
     this.language = options.language;
+    this.saved = options.saved;
     this.admission = admission;
     this.intake = intake;
     this.policy = formHttpPolicySchema.parse(policy);
@@ -330,6 +334,17 @@ export class FormHttpHandlers {
         errors = result.errors ?? {};
         throw this.denial(result.reason);
       }
+      // A form whose record has a page of its own sends the visitor there.
+      const saved = this.saved?.(result.id);
+      if (
+        saved !== undefined &&
+        saved.startsWith("/") &&
+        !saved.startsWith("//")
+      )
+        return new Response(null, {
+          status: 303,
+          headers: { ...headers, Location: saved },
+        });
       // The thanks page shows a scored submission's results through an
       // opaque receipt; what was submitted never goes in the URL.
       const query = new URLSearchParams({

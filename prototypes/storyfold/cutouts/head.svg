@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 240">
+  <!-- A Victorian gentleman in profile, skull cut flat at y=80 so lid.svg sits on top. -->
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <path d="M14 80 L172 80 C177 90 179 96 178 103 L195 128 L181 137 L185 148 L179 156 L183 170 C178 182 165 186 150 188 L143 206 L152 240 L28 240 L42 206 C24 186 11 150 14 80 Z" fill="#fff" stroke="#fff" stroke-width="10"/>
+    <path d="M14 80 L172 80 C177 90 179 96 178 103 L195 128 L181 137 L185 148 L179 156 L183 170 C178 182 165 186 150 188 L143 206 L152 240 L28 240 L42 206 C24 186 11 150 14 80 Z" fill="#e9c9a3" stroke="#2b2118" stroke-width="2.5"/>
+    <ellipse cx="93" cy="81" rx="79" ry="5" fill="#3a1f1a"/>
+    <path d="M16 96 C30 92 40 98 44 112 M18 112 C28 108 36 114 38 126 M20 128 C28 126 32 132 34 140" fill="none" stroke="#2b2118" stroke-width="1.4" opacity=".6"/>
+    <path d="M14 82 C12 120 20 150 40 170 C30 140 28 110 30 82 Z" fill="#6b4a32"/>
+    <ellipse cx="88" cy="128" rx="13" ry="19" fill="#ddb58c" stroke="#2b2118" stroke-width="2"/>
+    <path d="M84 120 C90 124 90 134 85 138" fill="none" stroke="#2b2118" stroke-width="1.5"/>
+    <path d="M146 104 C152 100 160 100 165 104 C160 108 152 108 146 104 Z" fill="#fff" stroke="#2b2118" stroke-width="1.8"/>
+    <circle cx="157" cy="104" r="2.6" fill="#2b2118"/>
+    <path d="M142 96 C150 91 160 91 170 95" fill="none" stroke="#2b2118" stroke-width="3"/>
+    <path d="M150 143 C160 136 176 136 190 145 C178 146 172 150 166 154 C160 150 156 147 150 143 Z" fill="#4a3424" stroke="#2b2118" stroke-width="1.5"/>
+    <path d="M30 214 L150 214 L170 240 L10 240 Z" fill="#3d3a6b" stroke="#2b2118" stroke-width="2.5"/>
+    <path d="M78 214 L96 240 L114 214" fill="#fff" stroke="#2b2118" stroke-width="2"/>
+    <path d="M90 222 L96 230 L102 222 L96 216 Z" fill="#b5442c"/>
+  </g>
+</svg>
