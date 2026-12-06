@@ -56,3 +56,27 @@ describe("rizom.ai's words in the brain", () => {
     }
   });
 });
+
+describe("the chrome's words in the brain", () => {
+  test("read back as they were written", () => {
+    const [template] = Object.values(
+      sectionGroupToTemplates(
+        [site.sections ?? []].flat().find((g) => g.namespace === "chrome") ??
+          ((): never => {
+            throw new Error("No chrome group");
+          })(),
+      ),
+    );
+    if (!template?.formatter) throw new Error("No chrome template");
+    for (const copy of [site.layoutCopy]) {
+      if (!copy) throw new Error("No layout copy");
+      expect(copy.template).toBe("chrome:words");
+      const written = template.formatter.format(
+        template.schema.parse(copy.content),
+      );
+      expect(template.schema.parse(template.formatter.parse(written))).toEqual(
+        template.schema.parse(copy.content),
+      );
+    }
+  });
+});

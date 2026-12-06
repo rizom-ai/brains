@@ -1,9 +1,5 @@
-import {
-  createSiteLayout,
-  rizomFooter,
-  type SiteBarLink,
-  type SiteLayout,
-} from "./site-layout";
+import { createSiteLayout, ownColumns, type SiteLayout } from "./site-layout";
+import { chromeLayoutCopy, type ChromeWords } from "./chrome-words";
 import { brainOrganism } from "./story/brain-organism";
 import { foundationOrganism } from "./foundation/organism";
 
@@ -21,46 +17,51 @@ const FOUNDATION_PAGES = new Set([
 const isFoundationPage = (path: string): boolean => FOUNDATION_PAGES.has(path);
 
 /**
- * One bar for the whole site: the platform the Foundation holds and the
- * Foundation's own pages. The code is linked from the footer and the docs.
+ * rizom.ai's chrome words, its brain's from its first start: one bar for the
+ * whole site, the platform the Foundation holds and the Foundation's own
+ * pages (the code is linked from the footer and the docs); the platform's
+ * pages offer to get started, the Foundation's own ask for founding support;
+ * the newsletter is its own monthly letter, offered at the foot of every page.
  */
-const BAR: SiteBarLink[] = [
-  { label: "Docs", href: "/docs" },
-  { label: "Ask", href: "/ask" },
-  { label: "Writing", href: "/writing" },
-  { label: "Events", href: "/events" },
-  { label: "Foundation", href: "/foundation", room: "foundation" },
-];
+const AI_WORDS: ChromeWords = {
+  bar: [
+    { label: "Docs", href: "/docs" },
+    { label: "Ask", href: "/ask" },
+    { label: "Writing", href: "/writing" },
+    { label: "Events", href: "/events" },
+    { label: "Foundation", href: "/foundation" },
+  ],
+  cta: [
+    { room: "brain", label: "Get started", short: "", href: "/#quickstart" },
+    {
+      room: "foundation",
+      label: "Become a founding supporter",
+      short: "Pledge",
+      href: "/support",
+    },
+  ],
+  columns: ownColumns("ai"),
+  note: "Published by the Rizom Foundation, which holds the code: open source, runtime AGPL-3.0, SDK and contracts Apache-2.0.",
+  signup: { label: "Newsletter", line: "The Rizom newsletter, once a month." },
+};
+
+/** rizom.ai's chrome words as the layout copy its brain starts from. */
+export const aiLayoutCopy: ReturnType<typeof chromeLayoutCopy> =
+  chromeLayoutCopy(AI_WORDS);
 
 /**
  * rizom.ai's chrome: the Rizom Foundation's own site, the platform it holds
  * among its pages. It has no strip naming rizom.work and links nowhere on
  * the company's site. Every page carries the same bar; the platform's pages
- * wear brass and offer to get started, the Foundation's own wear moss and
- * ask for founding support. The homepage is told beside the Brain's drawing,
- * the Foundation's home beside its own.
+ * wear brass, the Foundation's own wear moss. The homepage is told beside
+ * the Brain's drawing, the Foundation's home beside its own.
  */
 export const AiLayout: SiteLayout = createSiteLayout({
   site: "ai",
   strip: false,
   room: (path) => (isFoundationPage(path) ? "foundation" : "brain"),
-  barLinks: BAR,
-  cta: (path) =>
-    isFoundationPage(path)
-      ? {
-          label: "Become a founding supporter",
-          short: "Pledge",
-          href: "/support",
-        }
-      : { label: "Get started", href: "/#quickstart" },
-  footerColumns: rizomFooter("ai"),
-  // The newsletter is its own monthly letter, offered at the foot of every page.
-  signup: {
-    label: "Newsletter",
-    line: "The Rizom newsletter, once a month.",
-  },
-  footerNote:
-    "Published by the Rizom Foundation, which holds the code: open source, runtime AGPL-3.0, SDK and contracts Apache-2.0.",
+  words: AI_WORDS,
+  barRooms: { "/foundation": "foundation" },
   // The Ask room brings its own drawing and has no figure.
   figures: {
     "/": { className: "brain-org", organism: brainOrganism },

@@ -130,3 +130,20 @@ describe("a site's attached runtime", () => {
     expect(siteRuntimeOf(makeBase())).toBeUndefined();
   });
 });
+
+describe("extendSite layoutCopy", () => {
+  const copy = { template: "chrome:words", content: { menu: "Menu" } };
+
+  test("keeps the layout's words a site declares over its base", () => {
+    expect(extendSite(makeBase(), { layoutCopy: copy }).layoutCopy).toEqual(
+      copy,
+    );
+  });
+
+  test("keeps the base's when the site declares none", () => {
+    expect(
+      extendSite({ ...makeBase(), layoutCopy: copy }, { headScripts: [] })
+        .layoutCopy,
+    ).toEqual(copy);
+  });
+});
