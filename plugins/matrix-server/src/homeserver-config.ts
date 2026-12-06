@@ -30,6 +30,11 @@ function toml(value: string): string {
  * Tuwunel reads identity providers at start, so this is written before the
  * homeserver first starts and never at runtime. A SIGUSR2 takes an online
  * backup into the backup path, which the predeploy backup sends.
+ *
+ * The brain signs its bot in by password several times as it starts, which
+ * Tuwunel's default of five successful sign-ins per account would refuse
+ * on a quick restart. Twenty, then one every twenty seconds, keeps it
+ * working; the limits on wrong passwords and per address stay as they are.
  */
 export function renderHomeserverConfig(input: HomeserverConfigInput): string {
   const origin = input.publicBaseUrl.replace(/\/+$/, "");
@@ -50,6 +55,10 @@ path = ${toml(input.backupPath)}
 
 [global.admin]
 signal_execute = ["server backup-database"]
+
+[global.rate_limiting.login.account]
+burst_count = 20
+per_second = 0.05
 
 [[global.identity_provider]]
 brand = "brain"

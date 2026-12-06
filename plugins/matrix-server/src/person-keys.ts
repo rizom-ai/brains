@@ -26,6 +26,8 @@ export type PersonKeysOutcome =
 export interface PersonDevice {
   readonly client: MatrixClient;
   stop(): void;
+  /** Sign another device of the account with its cross-signing key. */
+  crossSign(deviceId: string): Promise<void>;
 }
 
 export interface SetUpPersonKeysOptions {
@@ -73,6 +75,13 @@ export async function setUpPersonKeys(
   const device: PersonDevice = {
     client,
     stop: () => client.stopClient(),
+    crossSign: async (deviceId): Promise<void> => {
+      const crypto = client.getCrypto();
+      if (!crypto) throw new Error("Matrix encryption did not start");
+      // Fetch the account's devices fresh, so the new one is known.
+      await crypto.getUserDeviceInfo([options.session.userId], true);
+      await crypto.crossSignDevice(deviceId);
+    },
   };
   try {
     await client.initRustCrypto({ useIndexedDB: false });

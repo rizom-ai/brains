@@ -21,6 +21,7 @@ import { join } from "node:path";
 import { createMatrixServerPackage } from "../src";
 import type { MatrixServerDeps } from "../src/plugin";
 import type { PersonSession } from "../src/person-sign-in";
+import type { PersonKeysOutcome } from "../src/person-keys";
 import { readHomeserverSecrets } from "../src/homeserver-secrets";
 import packageJson from "../package.json";
 
@@ -71,7 +72,17 @@ async function installed(
       fetch:
         options.fetch ??
         (async (): Promise<Response> => Response.json({ access_token: "t" })),
-      setUpPersonKeys: options.setUpPersonKeys,
+      // Real key set-up needs a homeserver; by default the bot's and every
+      // person's keys belong to another app, which ends the set-up at once.
+      setUpPersonKeys:
+        options.setUpPersonKeys ??
+        (async (): Promise<{
+          outcome: PersonKeysOutcome;
+          device: { stop(): void };
+        }> => ({
+          outcome: { status: "elsewhere" },
+          device: { stop: (): void => undefined },
+        })),
     }),
     CONFIG,
     { name: packageJson.name, version: packageJson.version },
@@ -143,7 +154,11 @@ describe("the matrix-server plugin", () => {
         },
       },
     ]);
-    expect(requests).toEqual(["/_matrix/client/v3/login"]);
+    // The bot's account check, then its keys device signing in.
+    expect(requests).toEqual([
+      "/_matrix/client/v3/login",
+      "/_matrix/client/v3/login",
+    ]);
   });
 });
 
@@ -168,7 +183,7 @@ describe("the brain's device on each person's account", () => {
       "https://brain.example.com/_matrix/client/unstable/login/sso/callback/matrix-homeserver";
     const setUps: PersonSession[] = [];
     const { plugins } = await installed({
-      fetch: async (input) => {
+      fetch: async (input, init) => {
         const url = new URL(String(input));
         if (url.pathname.endsWith("/login/sso/redirect/matrix-homeserver")) {
           return new Response(null, {
@@ -176,6 +191,13 @@ describe("the brain's device on each person's account", () => {
             headers: {
               location: `https://brain.example.com/authorize?client_id=matrix-homeserver&redirect_uri=${encodeURIComponent(callback)}`,
             },
+          });
+        }
+        if (String(init?.body ?? "").includes("m.login.password")) {
+          return Response.json({
+            user_id: "@_brain:brain.example.com",
+            access_token: "bot",
+            device_id: "brain-keys-1",
           });
         }
         if (url.pathname.endsWith("/sso/callback/matrix-homeserver")) {
@@ -212,7 +234,21 @@ describe("the brain's device on each person's account", () => {
       plugins.map((plugin) => plugin.ready?.() ?? Promise.resolve()),
     );
 
-    expect(setUps).toEqual([
+    // The round runs in the background, so the brain is ready first.
+    const people = (): PersonSession[] =>
+      setUps.filter(
+        (session) => session.userId !== "@_brain:brain.example.com",
+      );
+    for (const _ of Array.from({ length: 50 })) {
+      if (people().length > 0) break;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    // The bot's own keys go through the same set-up; these are the people's.
+    expect(
+      setUps.filter(
+        (session) => session.userId !== "@_brain:brain.example.com",
+      ),
+    ).toEqual([
       { userId: "@ada:brain.example.com", accessToken: "AT", deviceId: "DEV" },
     ]);
   });
@@ -279,20 +315,40 @@ describe("the bot's credentials", () => {
   it("are answered in the main process and in the job worker alike", async () => {
     const CONFIG = await freshConfig();
     const main = createMockShell();
-    await registerAll(
-      main,
-      instantiatePluginPackageDefinition(
-        createMatrixServerPackage(),
-        CONFIG,
-        { name: packageJson.name, version: packageJson.version },
-        { pluginId: "matrix-server" },
-      ),
+    const mainPlugins = instantiatePluginPackageDefinition(
+      createMatrixServerPackage({
+        fetch: async (): Promise<Response> =>
+          Response.json({
+            user_id: "@_brain:brain.example.com",
+            access_token: "t",
+            device_id: "brain-keys-1",
+          }),
+        setUpPersonKeys: async () => ({
+          outcome: { status: "created", recoveryKey: "BOT KEY" },
+          device: { stop: (): void => undefined },
+        }),
+      }),
+      CONFIG,
+      { name: packageJson.name, version: packageJson.version },
+      { pluginId: "matrix-server" },
     );
-    const fromMain = await main.getMessageBus().send({
-      type: matrixBotCredentialsContract.name,
-      payload: {},
-      sender: "chat",
-    });
+    await registerAll(main, mainPlugins);
+    await Promise.all(
+      mainPlugins.map((plugin) => plugin.ready?.() ?? Promise.resolve()),
+    );
+    // The bot's keys are set up in the background; the chat asks until
+    // they are decided.
+    const askForChat = (): Promise<unknown> =>
+      main.getMessageBus().send({
+        type: matrixBotCredentialsContract.name,
+        payload: { purpose: "chat" },
+        sender: "chat",
+      });
+    for (const _ of Array.from({ length: 50 })) {
+      if (JSON.stringify(await askForChat()).includes("BOT KEY")) break;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    const fromMain = await askForChat();
     const worker = createMockShell();
     await registerAll(
       worker,
@@ -314,7 +370,73 @@ describe("the bot's credentials", () => {
       userId: "@_brain:brain.example.com",
       password: (await readHomeserverSecrets(CONFIG.dataDir))?.botPassword,
     };
-    expect(fromMain).toMatchObject({ success: true, data: expected });
-    expect(fromWorker).toMatchObject({ success: true, data: expected });
+    // The main process hands the chat this start's device and the bot's
+    // recovery key; the job worker delivers without encryption.
+    expect(fromMain).toMatchObject({
+      success: true,
+      data: {
+        ...expected,
+        deviceId: expect.stringMatching(/^brain-chat-/),
+        recoveryKey: "BOT KEY",
+      },
+    });
+    expect(fromWorker).toEqual({ success: true, data: expected });
+  });
+
+  it("answers delivery at once, but refuses the chat until the bot's encryption is decided", async () => {
+    const CONFIG = await freshConfig();
+    const main = createMockShell();
+    let release: () => void = () => undefined;
+    const keysReady = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const plugins = instantiatePluginPackageDefinition(
+      createMatrixServerPackage({
+        fetch: async (): Promise<Response> =>
+          Response.json({
+            user_id: "@_brain:brain.example.com",
+            access_token: "t",
+            device_id: "brain-keys-1",
+          }),
+        setUpPersonKeys: async () => {
+          await keysReady;
+          return {
+            outcome: { status: "created" as const, recoveryKey: "BOT KEY" },
+            device: { stop: (): void => undefined },
+          };
+        },
+      }),
+      CONFIG,
+      { name: packageJson.name, version: packageJson.version },
+      { pluginId: "matrix-server" },
+    );
+    await registerAll(main, plugins);
+    // The brain is ready while the bot's keys are still being set up.
+    await Promise.all(
+      plugins.map((plugin) => plugin.ready?.() ?? Promise.resolve()),
+    );
+    const ask = (purpose?: "chat"): Promise<unknown> =>
+      main.getMessageBus().send({
+        type: matrixBotCredentialsContract.name,
+        payload: purpose ? { purpose } : {},
+        sender: "chat",
+      });
+
+    expect(await ask()).toMatchObject({ success: true });
+    expect(await ask("chat")).toMatchObject({ success: false });
+
+    release();
+    for (const _ of Array.from({ length: 50 })) {
+      const answer = await ask("chat");
+      if (JSON.stringify(answer).includes("BOT KEY")) break;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    expect(await ask("chat")).toMatchObject({
+      success: true,
+      data: {
+        recoveryKey: "BOT KEY",
+        deviceId: expect.stringMatching(/^brain-chat-/),
+      },
+    });
   });
 });

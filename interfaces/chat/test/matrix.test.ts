@@ -45,6 +45,7 @@ describe("Matrix in the chat interface", () => {
       },
       userName: "brain",
       inviteAutoJoin: { accept: expect.any(Function) },
+      encryption: expect.any(Function),
       matrixSDKLogLevel: "warn",
     });
     expect(MockChatSdk.instances[0]?.config.adapters).toMatchObject({
@@ -449,6 +450,42 @@ describe("Matrix on the brain's own homeserver", () => {
     expect(createMatrixAdapterMock.mock.calls[0]?.[0].auth.password).toBe(
       "from-homeserver",
     );
+  });
+
+  it("chats encrypted, on the device the brain's homeserver hands it with the bot's recovery key", async () => {
+    suite.harness
+      .getMockShell()
+      .getMessageBus()
+      .subscribe(matrixBotCredentialsContract.name, async () => ({
+        success: true,
+        data: {
+          userId: "@_brain:brain.example.com",
+          password: "from-homeserver",
+          deviceId: "brain-chat-1",
+          recoveryKey: "BOT KEY",
+        },
+      }));
+    await suite.harness.installPlugin(
+      createChatPlugin(
+        { adapters: { matrix: withoutPassword } },
+        undefined,
+        loginAccepted,
+      ),
+    );
+    const config = createMatrixAdapterMock.mock.calls[0]?.[0];
+    // Built before the credentials arrive; read when the adapter starts.
+    expect(config?.encryption?.()).toBeUndefined();
+
+    await suite.harness
+      .getMockShell()
+      .getDaemonRegistry()
+      .getByPlugin("chat")[0]
+      ?.daemon.start();
+
+    expect(config?.encryption?.()).toEqual({
+      deviceID: "brain-chat-1",
+      recoveryKey: "BOT KEY",
+    });
   });
 
   it("delivers with that password in the worker too", async () => {

@@ -118,6 +118,7 @@ export interface MockMatrixAdapter {
 
 export interface MatrixAdapterFactoryConfig {
   baseURL: string;
+  encryption?: () => { deviceID: string; recoveryKey: string } | undefined;
   auth: {
     type: "password";
     username: string;
