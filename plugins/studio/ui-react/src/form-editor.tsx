@@ -7,7 +7,13 @@ import { useState, type ReactElement } from "react";
 import type { FieldDescriptor, ValidationIssue } from "./api";
 import { Field, isFieldVisible } from "./entity-fields";
 import { StudioStatus } from "./studio-status";
-import { AtPath, useTranslating } from "./translation-mode";
+import { textAt } from "@brains/utils/translation-path";
+import { translatableTexts } from "../../src/translation-texts";
+import {
+  AtPath,
+  useTranslating,
+  useTranslationVersion,
+} from "./translation-mode";
 import {
   AddNamed,
   Choice,
@@ -32,6 +38,7 @@ import {
   formPartsShown,
   issuePlace,
   lineOf,
+  partOfText,
   partsOf,
   readingsOf,
   scoringOf,
@@ -495,6 +502,15 @@ export function FormEditor(props: FormEditorProps): ReactElement {
   const [chosen, choose] = useState<FormEditorPart>("page");
   const [trying, setTrying] = useState(false);
   const translating = useTranslating();
+  const version = useTranslationVersion();
+  // Each part's texts the language being written has no translation for.
+  const untranslated = new Map<FormEditorPart, number>();
+  if (version)
+    for (const { path, text } of translatableTexts(fields, draft, version))
+      if (text !== "" && textAt(version, path) === undefined) {
+        const at = partOfText(path);
+        untranslated.set(at, (untranslated.get(at) ?? 0) + 1);
+      }
   const part = shown.includes(chosen) ? chosen : "page";
   const field = (name: string): FieldDescriptor | undefined =>
     fields.find((candidate) => candidate.name === name);
@@ -527,7 +543,7 @@ export function FormEditor(props: FormEditorProps): ReactElement {
       );
     return (
       <OwnField
-        path={path.slice(0, -1)}
+        path={path}
         descriptor={descriptor}
         value={container(draft[name], rest)}
         issues={rest.reduce(issuesUnder, issuesUnder(issues, name))}
@@ -566,6 +582,14 @@ export function FormEditor(props: FormEditorProps): ReactElement {
             >
               <span {...stylex.props(s.barNumber)}>{index + 1}</span>
               {label(id)}
+              {(untranslated.get(id) ?? 0) > 0 && (
+                <span
+                  {...stylex.props(s.untranslated)}
+                  data-form-untranslated=""
+                >
+                  {untranslated.get(id)} to translate
+                </span>
+              )}
             </button>
           ))}
         </nav>
@@ -624,7 +648,13 @@ export function FormEditor(props: FormEditorProps): ReactElement {
               title="Report"
               lede="What the brain is told when it writes the report it emails to the visitor."
             >
-              {own(["report"])}
+              {translating ? (
+                <p {...stylex.props(s.lede)}>
+                  Nothing in the report's instructions is translated.
+                </p>
+              ) : (
+                own(["report"])
+              )}
             </Part>
           )}
         </div>

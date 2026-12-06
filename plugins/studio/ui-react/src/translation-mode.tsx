@@ -68,6 +68,11 @@ export function useTranslating(): boolean {
   return useContext(TranslatingContext) !== undefined;
 }
 
+/** The language version being written; none in the entry's own language. */
+export function useTranslationVersion(): Record<string, unknown> | undefined {
+  return useContext(TranslatingContext)?.version;
+}
+
 /** What a field is to the translation being written: a text, with where its
  * translation goes; a structure holding texts; or nothing to translate. */
 export type TranslationPlace =

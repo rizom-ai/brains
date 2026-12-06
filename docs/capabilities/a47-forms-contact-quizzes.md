@@ -2,7 +2,7 @@
 id: A47
 theme: Publishing and external presence
 title: Forms, contact and quizzes on the site
-canDo: Put a contact form, custom multi-step forms or a scored quiz with an emailed report on the site; submissions are private and show up in the Inbox
+canDo: Put a contact form, custom multi-step forms or a scored quiz with an emailed report on the site, edited in Studio as the test a visitor takes and tried there before it goes live; submissions are private and show up in the Inbox
 feature: "`form` (site bundle), `contact` and `quiz` add-ons"
 packages:
   - "@brains/form"
@@ -11,5 +11,5 @@ packages:
 bundles: [site, add-on]
 docs: [docs/publishing-integrations]
 maturity: Shipped
-checkedAt: 0.2.0-alpha.843
+checkedAt: 0.2.0-alpha.880
 ---

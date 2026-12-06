@@ -1,4 +1,5 @@
 import { isRecord } from "@brains/utils/is-record";
+import type { TranslationPath } from "@brains/utils/translation-path";
 
 /**
  * A form as its editor reads it: the parts of its test and their types,
@@ -299,3 +300,14 @@ export function withLine(
 
 /** The form's type that Studio edits as a test. */
 export const FORM_TYPE = "form";
+
+/** The part of the editor that shows a text, by where its translation goes. */
+export function partOfText(path: TranslationPath): FormEditorPart {
+  const [first, second] = path;
+  if (first === "steps") return "questions";
+  if (first === "report") return "report";
+  if (first !== "scoring") return "page";
+  if (second === "dimensions")
+    return path.at(-1) === "body" ? "results" : "types";
+  return path.includes("lines") ? "lines" : "comparisons";
+}
