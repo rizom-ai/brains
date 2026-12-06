@@ -12,9 +12,14 @@ export interface ServedBrain {
  * process of its own. Close the brain before stopping the server: closing it
  * answers the asks for changes it holds.
  */
-export function serveBrain(brain: TestBrain): ServedBrain {
+export function serveBrain(
+  brain: TestBrain,
+  /** A certificate and key, as PEM: served over HTTPS, as a deployed brain is. */
+  tls?: { cert: string; key: string },
+): ServedBrain {
   const server = Bun.serve({
     port: 0,
+    ...(tls && { tls }),
     // As the brain's own host has it: the change feed holds an ask for 25 s.
     idleTimeout: 255,
     fetch: async (request) => {
@@ -41,7 +46,7 @@ export function serveBrain(brain: TestBrain): ServedBrain {
     },
   });
   return {
-    address: `http://localhost:${server.port}`,
+    address: `${tls ? "https" : "http"}://localhost:${server.port}`,
     stop: (): Promise<void> => server.stop(true),
   };
 }
