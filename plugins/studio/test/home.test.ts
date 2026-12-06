@@ -81,6 +81,45 @@ function input(overrides: Partial<StudioHomeInput> = {}): StudioHomeInput {
 }
 
 describe("Home", () => {
+  it("sends a failed job to its plugin's page, where it can be read and run again", () => {
+    const failed = (
+      id: string,
+      source?: string,
+    ): StudioHomeInput["failedJobs"][number] => ({
+      id,
+      at: "2026-11-26T16:40:00.000Z",
+      title: "Site build failed",
+      metadata: ["Job activity"],
+      tone: "error",
+      ...(source ? { source } : {}),
+    });
+    const home = composeStudioHome(
+      input({
+        failedJobs: [
+          failed("build", "site-builder:site-build"),
+          failed("orphan", "gone:job"),
+          failed("old"),
+        ],
+        paths: {
+          ...input().paths,
+          pluginPage: (pluginId) =>
+            pluginId === "site-builder"
+              ? "/studio/workspaces/site-builder%3Asite"
+              : undefined,
+        },
+      }),
+    );
+    expect(home.needsYou.map((item) => item.action)).toEqual([
+      {
+        label: "See what failed",
+        href: "/studio/workspaces/site-builder%3Asite",
+      },
+      // No page to open: the history is where it is told.
+      { label: "See history", href: "/studio/workspaces/studio%3Ahistory" },
+      { label: "See history", href: "/studio/workspaces/studio%3Ahistory" },
+    ]);
+  });
+
   it("lists only what needs the person, failures first, each with its verb", () => {
     const home = composeStudioHome(
       input({

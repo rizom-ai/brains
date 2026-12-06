@@ -210,6 +210,22 @@ describe("Overview composition", () => {
     expect(await workspace.badgeProvider?.(admin)).toBe(2);
   });
 
+  it("keeps the job type on a job's line, naming the plugin it belongs to", () => {
+    const registry = new StudioOverviewRegistry();
+    registry.recordJob({
+      id: "preview-build",
+      type: "job",
+      metadata: JOB_METADATA,
+      status: "failed",
+      jobDetails: {
+        jobType: "site-builder:site-build",
+        priority: 0,
+        retryCount: 0,
+      },
+    });
+    expect(registry.listActivity()[0]?.source).toBe("site-builder:site-build");
+  });
+
   it("lists failures in History beside everything else", async () => {
     const registry = new StudioOverviewRegistry();
     await registry.recordEntity("updated", {

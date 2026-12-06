@@ -10,5 +10,5 @@ packages:
 bundles: [web, chat]
 docs: [docs/studio]
 maturity: Production
-checkedAt: 0.2.0-alpha.872
+checkedAt: 0.2.0-alpha.873
 ---

@@ -81,6 +81,7 @@ export const overviewActivitySchema: z.ZodObject<{
     neutral: "neutral";
     error: "error";
   }>;
+  source: z.ZodOptional<z.ZodString>;
   link: z.ZodOptional<
     z.ZodObject<{
       kind: z.ZodLiteral<"entity">;
@@ -96,6 +97,8 @@ export const overviewActivitySchema: z.ZodObject<{
   description: z.string().optional(),
   metadata: z.array(z.string()),
   tone: z.enum(["good", "warn", "neutral", "error"]),
+  /** The job type behind a job's line, `plugin:name`, naming its plugin. */
+  source: z.string().optional(),
   link: z
     .object({
       kind: z.literal("entity"),
@@ -516,6 +519,7 @@ export class StudioOverviewRegistry {
         ? { description: truncateText(event.message, JOB_MESSAGE_LIMIT) }
         : {}),
       metadata: [JOB_ACTIVITY, timestamp, ...(progress ? [progress] : [])],
+      source: jobType,
       tone:
         event.status === "failed"
           ? "error"

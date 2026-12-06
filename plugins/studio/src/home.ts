@@ -103,6 +103,28 @@ function statusLine(facts: BrainFacts, history: string): StudioHome["status"] {
   };
 }
 
+/** The plugin a job type names (`site-builder:site-build`), if it names one. */
+function jobPlugin(source: string | undefined): string | undefined {
+  if (!source?.includes(":")) return undefined;
+  // An empty prefix finds no page, so it falls back to History too.
+  return source.split(":")[0];
+}
+
+/**
+ * Where a failed job is dealt with: its plugin's page, which shows what
+ * failed and runs it again, else History, which only says that it did.
+ */
+function jobAction(
+  source: string | undefined,
+  paths: StudioHomePaths,
+): StudioHomeAttention["action"] {
+  const plugin = jobPlugin(source);
+  const page = plugin ? paths.pluginPage(plugin) : undefined;
+  return page
+    ? { label: "See what failed", href: page }
+    : { label: "See history", href: paths.history };
+}
+
 export function composeStudioHome(input: StudioHomeInput): StudioHome {
   const fromWorkspaces = input.workspaceAttention.flatMap((workspace) =>
     workspace.items.map((item): StudioHomeAttention => ({
@@ -128,7 +150,7 @@ export function composeStudioHome(input: StudioHomeInput): StudioHome {
     ...(job.description ? { detail: job.description } : {}),
     severity: "error",
     source: "Jobs",
-    action: { label: "See history", href: input.paths.history },
+    action: jobAction(job.source, input.paths),
   }));
   // Failures first; within a severity, jobs, then workspaces in priority order.
   const needsYou = [...fromJobs, ...fromWorkspaces, ...fromWidgets].sort(
