@@ -1,5 +1,11 @@
 # @brains/theme-rizom-ai
 
+## 0.2.0-alpha.238
+
+### Patch Changes
+
+- [#1241](https://github.com/rizom-ai/brains/pull/1241) [`02c0e78`](https://github.com/rizom-ai/brains/commit/02c0e78709eedc4025ba83107e96211683daea52) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The rizom.ai theme defines the `rizom` storyfold stage, the rizom.ai night (night, cream and brass, Fraunces narration with mono act numbers, the title screen as the site's hero, a lamp, far flats and glowing threads), and makes it its default: a storyfold on a site with this theme that states no stage plays on it.
+
 ## 0.2.0-alpha.237
 
 ### Patch Changes
