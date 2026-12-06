@@ -113,6 +113,7 @@ Plans:
 - [message-feedback.md](./plans/message-feedback.md) — parked transport-neutral response feedback pending a real sink.
 - [translations.md](./plans/translations.md) — translation as one platform capability: a type marks its translatable fields, a translation is a language version file next to its entry, one merge for every type; replaces the translation blocks of forms and site-info, both live; site copy keeps its own entry per language.
 - [site-copy-in-the-brain.md](./plans/site-copy-in-the-brain.md) — a site's words live in the brain: the default text is written once, then the brain's is the only one a build reads; every page and menu of The Fourth, rizom.ai and rizom.work is done and the option is gone; only The Fourth's `{email}` remains.
+- [form-from-files.md](./plans/form-from-files.md) — a form's tables come in from files: Studio hands out a table as CSV and reads it back, or the brain reads the owner's own file and proposes the changes; every change is reviewed beside the current value before it is applied. Proposed, for review.
 
 ### 6. Ecosystem
 
