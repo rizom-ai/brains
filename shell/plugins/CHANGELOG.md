@@ -1,5 +1,31 @@
 # @brains/plugins
 
+## 0.2.0-alpha.869
+
+### Minor Changes
+
+- [#1228](https://github.com/rizom-ai/brains/pull/1228) [`22db4dc`](https://github.com/rizom-ai/brains/commit/22db4dc0b507720924d040aa9184144678c57d76) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An action that asks for confirmation is no longer drawn as a danger button for that reason alone. A workspace action, or one control of it, declares `destructive: true` when it deletes, cancels or revokes something, and only that draws the red button. "Publish site" and "Publish now" are primary again. Deleting a person, cancelling an invitation, revoking passkeys or sessions, detaching a channel, unlinking a peer, dropping an action item and suspending a person are red. Reactivating a person is not.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.869
+  - @brains/content-formatters@0.2.0-alpha.869
+  - @brains/contracts@0.2.0-alpha.869
+  - @brains/site-composition@0.2.0-alpha.869
+  - @brains/utils@0.2.0-alpha.869
+  - @brains/ai-service@0.2.0-alpha.869
+  - @brains/content-service@0.2.0-alpha.869
+  - @brains/conversation-service@0.2.0-alpha.869
+  - @brains/entity-service@0.2.0-alpha.869
+  - @brains/identity-service@0.2.0-alpha.869
+  - @brains/job-queue@0.2.0-alpha.869
+  - @brains/mcp-service@0.2.0-alpha.869
+  - @brains/messaging-service@0.2.0-alpha.869
+  - @brains/recurring-checks@0.2.0-alpha.869
+  - @brains/runtime-state@0.2.0-alpha.869
+  - @brains/templates@0.2.0-alpha.869
+
 ## 0.2.0-alpha.868
 
 ### Patch Changes
