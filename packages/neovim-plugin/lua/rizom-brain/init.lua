@@ -893,7 +893,7 @@ local publish_said = {
     return "Your brain did not take the app password: :Brain connect. Nothing was published."
   end,
   stopped = function()
-    return "Brain stopped before your brain answered. Nothing was published."
+    return "Brain stopped before your brain answered: it may or may not have been published. Look in your brain."
   end,
   ["old-cli"] = function()
     return "Your brain command is too old to publish: update it with bun add -g @rizom/brain."
@@ -931,6 +931,14 @@ function M.publish()
     end
     notify("Publishing " .. name .. "…", nil, vault)
     request(vault, { type = "publish", path = path }, function(event)
+      -- Not published: a publish that lost to the brain's version put that
+      -- version into the file, which the buffer then shows.
+      if event.status ~= "published" then
+        local buffer = buffer_for(vault, path)
+        if buffer and not vim.bo[buffer].modified then
+          read_again(buffer)
+        end
+      end
       if event.status == "published" then
         notify("Published " .. name .. "." .. (event.url and (" It is at " .. event.url .. ".") or ""), nil, vault)
       elseif event.status == "refused" then

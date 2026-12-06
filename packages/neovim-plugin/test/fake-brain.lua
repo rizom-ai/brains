@@ -117,7 +117,21 @@ for line in io.stdin:lines() do
     send({ type = "refused", line = line })
   elseif command.type == "publish" then
     -- post/draft.md is refused with the brain's reason; any other entry is published.
-    if command.path == "post/draft.md" then
+    if command.path == "post/clash.md" then
+      -- Lost to a newer version in the brain: the brain's goes into the
+      -- file, yours into Conflicts/, and the conflict is told.
+      vim.fn.mkdir(folder .. "/Conflicts", "p")
+      local mine = assert(io.open(folder .. "/post/clash.md")):read("*a")
+      assert(io.open(folder .. "/Conflicts/post - clash 1.md", "w")):write(mine)
+      local file = assert(io.open(folder .. "/post/clash.md", "w"))
+      file:write("# Clash, the brain's\n")
+      file:close()
+      send({ type = "published", id = command.id, status = "conflict" })
+      send({
+        type = "conflicts",
+        conflicts = { { path = "post/clash.md", copy = "Conflicts/post - clash 1.md", flavor = "text" } },
+      })
+    elseif command.path == "post/draft.md" then
       send({ type = "published", id = command.id, status = "refused", reason = "It has no cover image yet." })
     else
       send({ type = "published", id = command.id, status = "published", url = "https://brain.example/" .. command.path })

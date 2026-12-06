@@ -465,11 +465,24 @@ export async function runVault(
         .then((answer) => deps.io.events?.reply(answer, id));
     },
     publish: (path, id): void => {
+      // What the editor shows is not what the file holds: nothing is sent.
+      if (vault.holdsUnsaved(path)) {
+        deps.io.events?.published(
+          {
+            status: "unsent",
+            reason: "Save it first: what is published is what the file holds.",
+          },
+          id,
+        );
+        return;
+      }
       void engine
         .publish(path)
         .catch((): PublishAnswer => ({ status: "unavailable" }))
         .then((answer) => {
           deps.io.events?.published(answer, id);
+          // A publish that lost to the brain's version made a conflict: told.
+          relay.conflicts?.();
           // The brain marked it published: that comes into the file.
           if (answer.status !== "published") return;
           if (relay.sync) relay.sync();

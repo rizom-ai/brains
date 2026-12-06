@@ -1150,6 +1150,22 @@ test("passes on the brain's reason for not publishing", function()
   end)
 end)
 
+test("shows the brain's version when a publish lost to it, and counts the conflict", function()
+  local clash = assert(io.open(publishing .. "/post/clash.md", "w"))
+  clash:write("# Clash, mine\n")
+  clash:close()
+  answering("Yes")
+  vim.cmd("edit " .. publishing .. "/post/clash.md")
+  vim.cmd("Brain publish")
+  wait_for("the buffer read again", function()
+    return vim.api.nvim_buf_get_lines(0, 0, 1, false)[1] == "# Clash, the brain's"
+  end)
+  wait_for("the conflict counted", function()
+    return brain.status():find("1 conflict", 1, true) ~= nil
+  end)
+  assert(told("was also changed in your brain"), "not told")
+end)
+
 test("publishes nothing on a no, from a note, or with unsaved changes", function()
   local before = #sent_publish()
   answering("No")

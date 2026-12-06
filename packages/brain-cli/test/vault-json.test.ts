@@ -722,6 +722,27 @@ describe("brain vault --json and publishing", () => {
     other.close();
     await running;
   });
+
+  it("publishes nothing of a file the editor holds unsaved", async () => {
+    await brain.write("note", "brewing", "# Brewing\n");
+    const publishing = answeringPublish(200, { published: true });
+    const other = editor();
+    const { running } = jsonRun(other, publishing.fetch);
+    await until(() => states(other.events).includes("in-step"));
+
+    other.send({ type: "unsaved", paths: ["brewing.md"] });
+    other.send({ type: "publish", id: 7, path: "brewing.md" });
+    await until(() => ofType(other.events, "published").length === 1);
+
+    expect(ofType(other.events, "published")[0]).toMatchObject({
+      type: "published",
+      id: 7,
+      status: "unsent",
+    });
+    expect(publishing.asked).toEqual([]);
+    other.close();
+    await running;
+  });
 });
 
 describe("lines of a stream", () => {
