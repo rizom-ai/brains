@@ -19,7 +19,7 @@ turns:
 successCriteria:
   expectedSources:
     - id: guide:team
-      url: https://docs.rizom.ai/guides/team
+      url: https://rizom.ai/guides/team
   minHelpfulnessScore: 3
   minAccuracyScore: 3
   responseCriteria:

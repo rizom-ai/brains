@@ -19,7 +19,7 @@ turns:
 successCriteria:
   expectedSources:
     - id: guide:writer
-      url: https://docs.rizom.ai/guides/writer
+      url: https://rizom.ai/guides/writer
   minHelpfulnessScore: 3
   minAccuracyScore: 3
   responseCriteria:

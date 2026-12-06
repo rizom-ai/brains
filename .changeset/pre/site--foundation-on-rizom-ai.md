@@ -1,7 +1,6 @@
 ---
 "@rizom/site-rizom-ai": patch
 "@rizom/site-rizom-work": patch
-"@rizom/site-hub": patch
 ---
 
 The Rizom Foundation's pages move to rizom.ai: its home at `/foundation`, told beside its drawing, with Common Sense at `/common-sense` and the founding-supporters page at `/support`. They wear the Foundation's moss and ask for founding support in the bar.

@@ -18,7 +18,7 @@ turns:
 successCriteria:
   expectedSources:
     - id: doc:interface-setup
-      url: https://docs.rizom.ai/docs/interface-setup
+      url: https://rizom.ai/docs/interface-setup
     - id: guide:writer
       cited: false
     - id: guide:researcher

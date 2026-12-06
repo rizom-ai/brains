@@ -52,7 +52,7 @@ A site package holds design: layouts, pages, and each section's fields. The word
 1. **The Fourth's contact page.** The option, the writing, the record, and the build without defaults. Proof: the built English and Chinese pages are identical before and after, and the five English sections are in The Fourth's content.
 2. **The rest of The Fourth**: the other five pages first (#1205), then the menu and footer words. `{email}` waits: the site shows two contact addresses, which is The Fourth's to settle, and filling one in would change what visitors see.
 3. **Studio.** A page's sections as fields from the site's schemas, with the default language beside each translation and missing sections counted.
-4. **The other four sites**, the `doors` layout fixed first; `sites/AGENTS.md` changed; the option removed.
+4. **rizom-ai and rizom-work**; `sites/AGENTS.md` changed; the option removed. The hub and docs sites were deleted instead (2026-12-06): neither brain served them any more.
 
 ## Validation
 

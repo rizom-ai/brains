@@ -19,7 +19,7 @@ turns:
 successCriteria:
   expectedSources:
     - id: guide:consultant
-      url: https://docs.rizom.ai/guides/consultant
+      url: https://rizom.ai/guides/consultant
   minHelpfulnessScore: 3
   minAccuracyScore: 3
   responseCriteria:
