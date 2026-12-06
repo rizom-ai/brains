@@ -1,5 +1,17 @@
 # @brains/dashboard
 
+## 0.2.0-alpha.870
+
+### Patch Changes
+
+- [#1232](https://github.com/rizom-ai/brains/pull/1232) [`6e34274`](https://github.com/rizom-ai/brains/commit/6e34274a25c5d95344932274e80d306b860f4f94) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The dashboard's agent row opens the brain's agent card (`/.well-known/agent-card.json`), not `/a2a`, which answers a browser with 405. Its description says so. A plugin whose interaction the dashboard shows no longer has its raw endpoint listed as a second way to connect.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.870
+  - @brains/console-theme@0.2.0-alpha.870
+  - @brains/contracts@0.2.0-alpha.870
+  - @brains/operator-view-react@0.2.0-alpha.870
+  - @brains/utils@0.2.0-alpha.870
+
 ## 0.2.0-alpha.869
 
 ### Patch Changes

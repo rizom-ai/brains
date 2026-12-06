@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.870
+
+### Patch Changes
+
+- [#1232](https://github.com/rizom-ai/brains/pull/1232) [`6e34274`](https://github.com/rizom-ai/brains/commit/6e34274a25c5d95344932274e80d306b860f4f94) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The dashboard's agent row opens the brain's agent card (`/.well-known/agent-card.json`), not `/a2a`, which answers a browser with 405. Its description says so. A plugin whose interaction the dashboard shows no longer has its raw endpoint listed as a second way to connect.
+
+- [#1231](https://github.com/rizom-ai/brains/pull/1231) [`6869451`](https://github.com/rizom-ai/brains/commit/686945174e08c4fd3a1bdf3b67c7de5aa07aa5dd) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain vault --json` publishes for an editor: `{"type":"publish","id":1,"path":"post/brewing.md"}` sends up what changed in the file, asks the brain to publish its entry, and answers `{"type":"published","id":1,"status":"published","url":"…"}`, or the brain's reason for not publishing. After a publish it syncs, so the file shows what the brain changed. Rizom Brain for Neovim uses it for `:Brain publish`.
+
 ## 0.2.0-alpha.869
 
 ### Minor Changes
