@@ -5,7 +5,13 @@ import type { TranslationPath } from "@brains/utils/translation-path";
 import { useState, type ReactElement } from "react";
 import type { FieldDescriptor } from "./api";
 import { Field } from "./entity-fields";
-import { FormText, Part, child, type PartProps } from "./form-editor-kit";
+import {
+  FormText,
+  ItemActions,
+  Part,
+  child,
+  type PartProps,
+} from "./form-editor-kit";
 import { formEditorStyles as s } from "./form-editor.styles";
 import { partsOf } from "./form-model";
 import {
@@ -34,7 +40,6 @@ import { useTranslating } from "./translation-mode";
  */
 export interface QuestionsPartProps extends PartProps {
   stepsField: FieldDescriptor | undefined;
-  setSteps: (steps: Record<string, unknown>[]) => void;
 }
 
 type Stored = Record<string, unknown>;
@@ -173,47 +178,6 @@ function Points(props: {
         </button>
       )}
     </div>
-  );
-}
-
-function ItemActions(props: {
-  noun: string;
-  readOnly: boolean;
-  first: boolean;
-  last: boolean;
-  onMove: (by: -1 | 1) => void;
-  onRemove: () => void;
-}): ReactElement | null {
-  if (props.readOnly) return null;
-  return (
-    <span {...stylex.props(s.itemActions)}>
-      <button
-        type="button"
-        aria-label={`Move the ${props.noun} up`}
-        disabled={props.first}
-        onClick={() => props.onMove(-1)}
-        {...stylex.props(s.step)}
-      >
-        ↑
-      </button>
-      <button
-        type="button"
-        aria-label={`Move the ${props.noun} down`}
-        disabled={props.last}
-        onClick={() => props.onMove(1)}
-        {...stylex.props(s.step)}
-      >
-        ↓
-      </button>
-      <button
-        type="button"
-        aria-label={`Remove the ${props.noun}`}
-        onClick={props.onRemove}
-        {...stylex.props(s.step)}
-      >
-        ×
-      </button>
-    </span>
   );
 }
 
