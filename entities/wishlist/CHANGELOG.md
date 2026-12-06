@@ -1,5 +1,13 @@
 # @brains/wishlist
 
+## 0.2.0-alpha.882
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.882
+  - @brains/utils@0.2.0-alpha.882
+
 ## 0.2.0-alpha.881
 
 ### Patch Changes

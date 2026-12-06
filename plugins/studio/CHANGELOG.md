@@ -1,5 +1,19 @@
 # @brains/studio
 
+## 0.2.0-alpha.882
+
+### Patch Changes
+
+- [#1253](https://github.com/rizom-ai/brains/pull/1253) [`ce3954c`](https://github.com/rizom-ai/brains/commit/ce3954cd797ae3c6d9bd37d0bd18cc77eff52cb1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's form editor writes translations through the same parts. In another language each part shows its texts, each original over its translation, and each part's tab counts the texts it has left to translate. A page text's translation, such as the form's title, is now written under that text's own name; before, it could land in the wrong place.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.882
+  - @brains/app-ui-react@0.2.0-alpha.882
+  - @brains/console-theme@0.2.0-alpha.882
+  - @brains/contracts@0.2.0-alpha.882
+  - @brains/document@0.2.0-alpha.882
+  - @brains/operator-view-react@0.2.0-alpha.882
+  - @brains/utils@0.2.0-alpha.882
+
 ## 0.2.0-alpha.881
 
 ### Patch Changes
