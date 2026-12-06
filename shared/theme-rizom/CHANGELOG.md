@@ -1,5 +1,13 @@
 # @brains/theme-rizom
 
+## 0.2.0-alpha.243
+
+### Patch Changes
+
+- [#1268](https://github.com/rizom-ai/brains/pull/1268) [`b3672ac`](https://github.com/rizom-ai/brains/commit/b3672aca42f28facd998fd94601dcc1d3ccddff3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In the Rizom theme's dark mode, small muted text (dates, labels, counts) is a shade brighter, so it meets WCAG AA contrast (4.5:1) on every dark background, including the public dashboard. Light mode is unchanged.
+- Updated dependencies []:
+  - @rizom/theme-default@0.2.0-alpha.236
+
 ## 0.2.0-alpha.242
 
 ### Patch Changes

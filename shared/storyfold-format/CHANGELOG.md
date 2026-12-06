@@ -1,5 +1,13 @@
 # @brains/storyfold-format
 
+## 0.2.0-alpha.892
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @rizom/brain-ui@0.2.0-alpha.892
+  - @brains/utils@0.2.0-alpha.892
+
 ## 0.2.0-alpha.891
 
 ### Patch Changes
