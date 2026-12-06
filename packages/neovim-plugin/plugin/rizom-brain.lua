@@ -31,6 +31,13 @@ local actions = {
   decline = function(_, number)
     require("rizom-brain.chat").decline(number)
   end,
+  capture = function(_, _, rest, command)
+    -- With a range, as from a visual selection: those lines.
+    if command.range > 0 then
+      rest = table.concat(vim.api.nvim_buf_get_lines(0, command.line1 - 1, command.line2, false), "\n")
+    end
+    require("rizom-brain.capture").capture(rest)
+  end,
   new = function()
     require("rizom-brain.chat").new()
   end,
@@ -48,19 +55,20 @@ local actions = {
 vim.api.nvim_create_user_command("Brain", function(command)
   local action = actions[command.fargs[1] or "status"]
   if not action then
-    vim.notify("Brain: start, stop, sync, status, connect, conflicts, keep, ask, approve, decline or new", vim.log.levels.ERROR, { title = "Brain" })
+    vim.notify("Brain: start, stop, sync, status, connect, conflicts, keep, ask, approve, decline, new or capture", vim.log.levels.ERROR, { title = "Brain" })
     return
   end
   -- What follows the action, as typed: a question keeps its own spacing.
   local rest = command.args:match("^%s*%S+%s*(.-)%s*$") or ""
-  action(require("rizom-brain"), command.fargs[2], rest)
+  action(require("rizom-brain"), command.fargs[2], rest, command)
 end, {
   nargs = "*",
+  range = true,
   complete = function(_, line)
     if line:match("^%s*Brain%s+keep%s+") then
       return { "mine", "brain" }
     end
-    return { "start", "stop", "sync", "status", "connect", "conflicts", "keep", "ask", "approve", "decline", "new" }
+    return { "start", "stop", "sync", "status", "connect", "conflicts", "keep", "ask", "approve", "decline", "new", "capture" }
   end,
-  desc = "Rizom Brain: start, stop, sync, status, connect, conflicts, keep mine|brain, ask, approve, decline, new",
+  desc = "Rizom Brain: start, stop, sync, status, connect, conflicts, keep mine|brain, ask, approve, decline, new, capture",
 })

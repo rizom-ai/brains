@@ -37,6 +37,10 @@ Opening a file in a folder starts that folder's `brain vault`, run from that fol
 
 `:Brain ask <question>`, or `:Brain ask` to be asked for one, asks the brain of the folder you are in. The question is about the note it is asked from, as Obsidian's Ask panel is by default. The answer opens in a pane to the right, as Markdown, with its sources: Enter on a source the folder holds opens it, and `a` in the pane asks the next question in the same conversation. A change the brain waits to make, such as saving a link, is listed with a number; `:Brain approve` or `:Brain decline` answers the first that waits, `:Brain approve 2` the one numbered 2. `:Brain new` starts a new conversation. While your brain is answering, a new question, a decision or a new conversation waits for it, so an answer always lands in its own conversation. It needs a brain recent enough to be asked, with chat turned on, and a `brain` command recent enough to ask: an older one says so in the pane.
 
+## Capture
+
+`:Brain capture <text>`, or `:Brain capture` to be asked for it, sends a thought to the brain of the folder you are in. On a visual selection, `:'<,'>Brain capture` sends the lines selected. It offers a title from the text's first line that says something; the note is made at the top of the folder under that title, the next free name when it is taken, and goes up at once. A web address on its own is not made a note: the brain is asked to save it as a link, in the Ask pane, where you approve it.
+
 ## With Telescope
 
 With telescope.nvim, `require("telescope").load_extension("rizom_brain")` adds four pickers:

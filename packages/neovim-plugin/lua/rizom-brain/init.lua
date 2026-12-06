@@ -862,6 +862,23 @@ function M.place(buffer)
   return { name = vault.name, folder = vault.folder, path = path }
 end
 
+--- The folder meant here, as commands find it: the current buffer's, the
+--- only one, or the one picked. `act` gets { name, folder, running }.
+function M.pick(act)
+  with_vault(function(vault)
+    act({ name = vault.name, folder = vault.folder, running = vault.job ~= nil })
+  end)
+end
+
+--- A file made in a folder outside the editor's buffers: sent up now, not
+--- after the pause for typing.
+function M.saved(folder, path)
+  local vault = vault_named(folder)
+  if vault then
+    send(vault, { type = "saved", path = path })
+  end
+end
+
 --- The conflict meant from the current window: its copy, the one shown, or
 --- the only one on its file. Several on its file: none, with why.
 local function conflict_here(vault)

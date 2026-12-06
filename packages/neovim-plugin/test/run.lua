@@ -977,6 +977,105 @@ test("runs brain vault from the folder, not from where Neovim was started", func
   brain.setup({})
 end)
 
+-- Capture: a thought or a selection becomes a note at the top of the folder.
+local capture = require("rizom-brain.capture")
+
+test("titles a captured text by its first line that says something", function()
+  assert(capture.title_of("\n\n## A *thought* about [tea](https://t.example)\nmore") == "A thought about tea", capture.title_of("\n\n## A *thought* about [tea](https://t.example)\nmore"))
+  assert(capture.title_of("- 1. > quoted list") == "quoted list", capture.title_of("- 1. > quoted list"))
+  local long = string.rep("word ", 20)
+  local title = capture.title_of(long)
+  assert(#title <= 60 and title:sub(-4) == "word", title)
+  assert(capture.title_of("   \n  ") == "", "a blank text has a title")
+end)
+
+test("knows a lone web address, and nothing else, as a link", function()
+  assert(capture.link_of("  https://example.com/a?b=1 ") == "https://example.com/a?b=1")
+  assert(capture.link_of("http://x.example") == "http://x.example")
+  assert(capture.link_of("see https://example.com") == nil)
+  assert(capture.link_of("ftp://example.com") == nil)
+  assert(capture.link_of("example.com") == nil)
+end)
+
+test("names a captured note after its title, the next free name, safe for any drive", function()
+  local taken = { ["Tea time.md"] = true, ["Tea time 2.md"] = true }
+  local note = capture.note_of("text", "Tea time", function(path)
+    return taken[path] == true
+  end)
+  assert(note.path == "Tea time 3.md", vim.inspect(note))
+  assert(note.content == "text\n", vim.inspect(note))
+  assert(capture.note_of("text", "a/b: c?", function()
+    return false
+  end).path == "a b c.md")
+  assert(capture.note_of("  ", "Title", function()
+    return false
+  end) == nil)
+  assert(capture.note_of("text", "...", function()
+    return false
+  end) == nil)
+end)
+
+local capturing
+
+test("sends a thought to the brain as a note at the top of the folder", function()
+  capturing = made_folder("capturing")
+  restart(capturing)
+  vim.cmd("edit " .. capturing .. "/a.md")
+  wait_for("in step", function()
+    return brain.state() == "in-step"
+  end)
+  local input = vim.ui.input
+  vim.ui.input = function(options, on_confirm)
+    on_confirm(options.default)
+  end
+  notices = {}
+  vim.cmd("Brain capture A thought about tea")
+  vim.ui.input = input
+  local file = capturing .. "/A thought about tea.md"
+  wait_for("the note made", function()
+    return vim.uv.fs_stat(file) ~= nil
+  end)
+  assert(table.concat(vim.fn.readfile(file), "\n") == "A thought about tea", table.concat(vim.fn.readfile(file), "\n"))
+  wait_for("sent up at once", function()
+    return has(received(capturing), { type = "saved", path = "A thought about tea.md" })
+  end)
+  wait_for("told", function()
+    return told("Sent to your brain as A thought about tea.md")
+  end)
+end)
+
+test("sends the selected lines, titled by their first", function()
+  vim.cmd("edit " .. capturing .. "/a.md")
+  vim.api.nvim_buf_set_lines(0, 0, -1, false, { "intro", "# Steeping", "Three minutes.", "outro" })
+  local input = vim.ui.input
+  vim.ui.input = function(options, on_confirm)
+    on_confirm(options.default)
+  end
+  vim.cmd("2,3Brain capture")
+  vim.ui.input = input
+  local file = capturing .. "/Steeping.md"
+  wait_for("the note made", function()
+    return vim.uv.fs_stat(file) ~= nil
+  end)
+  assert(table.concat(vim.fn.readfile(file), "\n") == "# Steeping\nThree minutes.", table.concat(vim.fn.readfile(file), "\n"))
+  vim.cmd("set nomodified")
+end)
+
+test("asks the brain to save a lone web address as a link", function()
+  vim.cmd("edit " .. capturing .. "/a.md")
+  vim.cmd("Brain capture https://example.com/tea")
+  wait_for("asked to save the link", function()
+    for _, line in ipairs(received(capturing)) do
+      if line.type == "question" and line.question == "Save this link: https://example.com/tea" then
+        return true
+      end
+    end
+    return false
+  end)
+  assert(vim.uv.fs_stat(capturing .. "/https example.com tea.md") == nil, "a note was made of it")
+  brain.setup({})
+end)
+
 vim.fn.delete(folder, "rf")
 if failures > 0 then
   print(failures .. " failed")
