@@ -1,5 +1,16 @@
 # @brains/storyfold
 
+## 0.2.0-alpha.879
+
+### Patch Changes
+
+- [#1247](https://github.com/rizom-ai/brains/pull/1247) [`5099084`](https://github.com/rizom-ai/brains/commit/509908439989a0eab392d652684eee412a90bce9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A generated storyfold now builds a scene: layers stay on stage across screens and come off when their part is done, threads join layers that really exist, and at least two screens have detail behind them. A thread or a remove that names no layer in the storyfold is now reported as a warning, instead of silently showing nothing.
+- Updated dependencies [[`5099084`](https://github.com/rizom-ai/brains/commit/509908439989a0eab392d652684eee412a90bce9)]:
+  - @brains/storyfold-format@0.2.0-alpha.879
+  - @brains/sdk@0.2.0-alpha.879
+  - @rizom/brain-ui@0.2.0-alpha.879
+  - @brains/media-page-composer@0.2.0-alpha.879
+
 ## 0.2.0-alpha.878
 
 ### Patch Changes
