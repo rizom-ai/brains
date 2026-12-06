@@ -189,12 +189,13 @@ local function heard(chat, turn, why)
   render(chat)
 end
 
---- Put a question to the brain in a chat, and show the chat.
-local function put(chat, question)
+--- Put a question to the brain in a chat, about the note named (or none),
+--- and show the chat.
+local function put(chat, question, about)
   table.insert(chat.entries, { kind = "you", text = question })
   chat.waiting = true
   show(chat)
-  brain.ask({ question = question, conversation = chat.conversation, path = chat.about }, function(turn, why)
+  brain.ask({ question = question, conversation = chat.conversation, path = about }, function(turn, why)
     heard(chat, turn, why)
   end, chat.folder)
 end
@@ -214,7 +215,7 @@ function M.ask(question)
     end)
     return
   end
-  put(chat, question)
+  put(chat, question, chat.about)
 end
 
 --- Ask the brain of a folder, wherever the cursor is: for a captured link.
@@ -230,7 +231,9 @@ function M.ask_in(folder, question)
     notify("Not sent: your brain is still answering. Try again in a moment. " .. question, vim.log.levels.WARN)
     return
   end
-  put(chat, question)
+  -- About no note, as Obsidian sends a link.
+  chat.about = nil
+  put(chat, question, nil)
 end
 
 --- Say yes or no to a change the brain waits to make: the one numbered, or

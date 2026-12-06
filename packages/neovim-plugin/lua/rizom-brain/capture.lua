@@ -41,12 +41,13 @@ function M.title_of(text)
       break
     end
   end
-  if #line <= TITLE_LENGTH then
+  -- Counted and cut in characters, never inside one.
+  if vim.fn.strchars(line) <= TITLE_LENGTH then
     return line
   end
-  local cut = line:sub(1, TITLE_LENGTH + 1)
+  local cut = vim.fn.strcharpart(line, 0, TITLE_LENGTH + 1)
   local space = cut:find(" [^ ]*$")
-  return vim.trim(space and space > 1 and cut:sub(1, space - 1) or cut:sub(1, TITLE_LENGTH))
+  return vim.trim(space and space > 1 and cut:sub(1, space - 1) or vim.fn.strcharpart(cut, 0, TITLE_LENGTH))
 end
 
 --- The address a captured text is, when it is one web address and nothing else.
@@ -55,7 +56,8 @@ function M.link_of(text)
   if candidate == "" or candidate:find("%s") then
     return nil
   end
-  if candidate:match("^https?://[^/?#]+") then
+  -- A scheme in any case, as an address reads it.
+  if candidate:lower():match("^https?://[^/?#]+") then
     return candidate
   end
   return nil

@@ -1015,6 +1015,18 @@ test("names a captured note after its title, the next free name, safe for any dr
   end) == nil)
 end)
 
+test("cuts a title by characters, never inside one", function()
+  local tea = "a" .. string.rep("茶", 70)
+  local title = capture.title_of(tea)
+  assert(vim.fn.strchars(title) == 60 and vim.fn.strcharpart(title, 59, 1) == "茶", title)
+  local accented = "Één " .. string.rep("é", 40) .. " x"
+  assert(capture.title_of(accented) == accented, capture.title_of(accented))
+end)
+
+test("knows a web address whatever the case of its scheme", function()
+  assert(capture.link_of("HTTPS://Example.com/Tea") == "HTTPS://Example.com/Tea")
+end)
+
 local capturing
 
 test("sends a thought to the brain as a note at the top of the folder", function()
@@ -1062,11 +1074,20 @@ test("sends the selected lines, titled by their first", function()
 end)
 
 test("asks the brain to save a lone web address as a link", function()
+  -- A question asked from a note first: the link is not about that note.
+  vim.cmd("edit " .. capturing .. "/a.md")
+  vim.cmd("Brain ask About a?")
+  wait_for("its answer", function()
+    return #vim.tbl_filter(function(line)
+      return line.type == "reply" or line.type == "question"
+    end, received(capturing)) > 0 and not chat_text():find("Asking", 1, true)
+  end)
   vim.cmd("edit " .. capturing .. "/a.md")
   vim.cmd("Brain capture https://example.com/tea")
   wait_for("asked to save the link", function()
     for _, line in ipairs(received(capturing)) do
       if line.type == "question" and line.question == "Save this link: https://example.com/tea" then
+        assert(line.path == nil, "the link was asked about " .. tostring(line.path))
         return true
       end
     end
