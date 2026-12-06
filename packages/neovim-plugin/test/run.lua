@@ -662,6 +662,9 @@ local function stand_in_telescope()
         generic_sorter = function()
           return "sorter"
         end,
+        grep_previewer = function()
+          return "grep previewer"
+        end,
         buffer_previewer_maker = function(path, bufnr)
           previewed_file = { path = path, bufnr = bufnr }
         end,
@@ -1207,6 +1210,147 @@ test("says the brain command is too old to publish", function()
   wait_for("told to update", function()
     return told("bun add -g @rizom/brain")
   end)
+  brain.setup({})
+end)
+
+-- Links between entries: [[type/id|words]], as the brain writes them.
+local links = require("rizom-brain.links")
+local linking
+
+local function write(path, text)
+  vim.fn.mkdir(vim.fs.dirname(path), "p")
+  local file = assert(io.open(path, "w"))
+  file:write(text)
+  file:close()
+end
+
+test("knows the entries of a folder, each by type, id and title", function()
+  linking = made_folder("linking")
+  write(linking .. "/tea.md", "---\ntitle: Tea\n---\n# Tea\n")
+  write(linking .. "/untitled-thought.md", "Just a thought.\n")
+  write(linking .. "/post/brewing.md", "---\ntitle: On brewing\n---\nSteep it.\n")
+  write(linking .. "/Conflicts/tea 1.md", "# Mine\n")
+  write(linking .. "/.rizom-brain/state.json", "{}")
+  write(linking .. "/links.md", "# Links\n\nSee [[post/brewing|On brewing]] and [[note/tea|Tea]].\nAlso [[tea]] and [[elsewhere-id]].\n")
+  restart(linking)
+  local entries = links.entries(linking)
+  local by = {}
+  for _, entry in ipairs(entries) do
+    by[entry.type .. "/" .. entry.id] = entry
+  end
+  assert(by["note/tea"] and by["note/tea"].title == "Tea", vim.inspect(by["note/tea"]))
+  assert(by["post/brewing"] and by["post/brewing"].title == "On brewing", vim.inspect(by["post/brewing"]))
+  assert(by["note/untitled-thought"] and by["note/untitled-thought"].title == "untitled-thought", vim.inspect(by["note/untitled-thought"]))
+  -- Conflict copies and hidden files are not entries.
+  for key in pairs(by) do
+    assert(not key:find("Conflicts", 1, true) and not key:find("rizom-brain", 1, true), key)
+  end
+end)
+
+--- Put the cursor inside the text on the line that holds it.
+local function cursor_on(text)
+  for number, line in ipairs(vim.api.nvim_buf_get_lines(0, 0, -1, false)) do
+    local at = line:find(text, 1, true)
+    if at then
+      vim.api.nvim_win_set_cursor(0, { number, at })
+      return
+    end
+  end
+  error("no " .. text)
+end
+
+test("follows a link to the entry's file, with gf", function()
+  vim.cmd("edit " .. linking .. "/links.md")
+  cursor_on("post/brewing")
+  vim.cmd("normal gf")
+  assert(vim.api.nvim_buf_get_name(0) == linking .. "/post/brewing.md", vim.api.nvim_buf_get_name(0))
+
+  vim.cmd("edit " .. linking .. "/links.md")
+  cursor_on("note/tea")
+  vim.cmd("normal gf")
+  assert(vim.api.nvim_buf_get_name(0) == linking .. "/tea.md", vim.api.nvim_buf_get_name(0))
+
+  -- A short link to an entry the folder holds.
+  vim.cmd("edit " .. linking .. "/links.md")
+  cursor_on("[[tea]]")
+  vim.cmd("normal ll")
+  vim.cmd("normal gf")
+  assert(vim.api.nvim_buf_get_name(0) == linking .. "/tea.md", vim.api.nvim_buf_get_name(0))
+end)
+
+test("says where a link goes that the folder does not hold", function()
+  vim.cmd("edit " .. linking .. "/links.md")
+  cursor_on("elsewhere-id")
+  notices = {}
+  vim.cmd("normal gf")
+  assert(vim.api.nvim_buf_get_name(0) == linking .. "/links.md", "it left the note")
+  wait_for("told", function()
+    return told("elsewhere-id is not in this folder")
+  end)
+end)
+
+test("lists what links to the note here, in the quickfix list", function()
+  vim.cmd("edit " .. linking .. "/post/brewing.md")
+  vim.cmd("Brain backlinks")
+  local list = vim.fn.getqflist()
+  assert(#list == 1, vim.inspect(list))
+  assert(vim.api.nvim_buf_get_name(list[1].bufnr) == linking .. "/links.md" and list[1].lnum == 3, vim.inspect(list[1]))
+
+  vim.cmd("edit " .. linking .. "/tea.md")
+  vim.cmd("Brain backlinks")
+  -- [[note/tea|Tea]] and the short [[tea]], on two lines.
+  assert(#vim.fn.getqflist() == 2, vim.inspect(vim.fn.getqflist()))
+end)
+
+test("completes a link by title after [[", function()
+  vim.cmd("edit " .. linking .. "/links.md")
+  vim.api.nvim_buf_set_lines(0, -1, -1, false, { "More on [[bre" })
+  vim.api.nvim_win_set_cursor(0, { vim.api.nvim_buf_line_count(0), #"More on [[bre" })
+  local start = links.omnifunc(1, "")
+  assert(start == #"More on [[", tostring(start))
+  local items = links.omnifunc(0, "bre")
+  assert(#items >= 1 and items[1].word == "post/brewing|On brewing]]", vim.inspect(items))
+  assert(items[1].abbr == "On brewing", vim.inspect(items[1]))
+  -- By title too, not only by id.
+  local by_title = links.omnifunc(0, "On br")
+  assert(by_title[1] and by_title[1].word == "post/brewing|On brewing]]", vim.inspect(by_title))
+  assert(vim.bo.omnifunc == "v:lua.require'rizom-brain.links'.omnifunc", vim.bo.omnifunc)
+  vim.cmd("set nomodified")
+end)
+
+test("offers the same completion to nvim-cmp", function()
+  local source = require("rizom-brain.cmp").new()
+  vim.cmd("edit " .. linking .. "/links.md")
+  assert(source:is_available(), "not available in a note")
+  assert(vim.tbl_contains(source:get_trigger_characters(), "["), "no [ trigger")
+  vim.api.nvim_buf_set_lines(0, -1, -1, false, { "And [[te" })
+  vim.api.nvim_win_set_cursor(0, { vim.api.nvim_buf_line_count(0), #"And [[te" })
+  local got
+  source:complete({ context = { cursor_before_line = "And [[te" } }, function(result)
+    got = result
+  end)
+  local words = vim.tbl_map(function(item)
+    return item.insertText
+  end, got.items or got)
+  assert(vim.tbl_contains(words, "note/tea|Tea]]"), vim.inspect(words))
+  vim.cmd("set nomodified")
+  brain.setup({})
+end)
+
+test("picks what links to the note here in Telescope", function()
+  restart(linking)
+  local pickers = stand_in_telescope()
+  vim.cmd("edit " .. linking .. "/tea.md")
+  shown_picker = nil
+  pickers.backlinks()
+  assert(shown_picker, "no picker")
+  local rows = vim.tbl_map(function(item)
+    return shown_picker.finder.entry_maker(item)
+  end, shown_picker.finder.results)
+  assert(#rows == 2, vim.inspect(rows))
+  assert(rows[1].filename == linking .. "/links.md" and rows[1].lnum == 3, vim.inspect(rows[1]))
+  assert(rows[1].display:find("links.md:3", 1, true), rows[1].display)
+  assert(shown_picker.previewer == "grep previewer", tostring(shown_picker.previewer))
   brain.setup({})
 end)
 

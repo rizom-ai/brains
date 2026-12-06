@@ -15,12 +15,17 @@ local defaults = {
   cmd = { "brain" },
   -- Start following a folder when a file in it is opened.
   autostart = true,
+  -- Links in a note: completion after [[, gf on a link, backlinks.
+  links = true,
 }
 
 local config = vim.deepcopy(defaults)
 
 -- The folders kept in step, in the order set, each with its run.
 local vaults = {}
+
+-- Whether the nvim-cmp source for links is registered, once.
+local cmp_registered = false
 
 local function notify(text, level, vault)
   local title = (vault and #vaults > 1) and ("Brain " .. vault.name) or "Brain"
@@ -1175,6 +1180,22 @@ function M.setup(options)
       end)
     end,
   })
+  if config.links then
+    -- Links in a note: completion after [[, gf on a link.
+    vim.api.nvim_create_autocmd({ "BufEnter", "BufReadPost", "BufNewFile" }, {
+      group = group,
+      callback = function(args)
+        if args.file:sub(-3) == ".md" and vault_of(args.file) then
+          require("rizom-brain.links").attach(args.buf)
+        end
+      end,
+    })
+    local has_cmp, cmp = pcall(require, "cmp")
+    if has_cmp and not cmp_registered then
+      cmp.register_source("rizom_brain", require("rizom-brain.cmp").new())
+      cmp_registered = true
+    end
+  end
   vim.api.nvim_create_autocmd("VimLeavePre", {
     group = group,
     callback = stop_all,

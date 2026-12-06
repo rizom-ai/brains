@@ -194,8 +194,45 @@ local function related(opts)
   end)
 end
 
+--- What links to the note here: Enter opens the linking line.
+local function backlinks(opts)
+  opts = opts or {}
+  local links = require("rizom-brain.links")
+  local here = links.entry_here()
+  if not here then
+    vim.notify("Open an entry in one of the folders first.", vim.log.levels.WARN, { title = "Brain" })
+    return
+  end
+  local found = links.backlinks(here.folder, here.type, here.id)
+  if #found == 0 then
+    vim.notify("Nothing in this folder links to " .. here.type .. "/" .. here.id .. ".", vim.log.levels.INFO, { title = "Brain" })
+    return
+  end
+  pickers
+    .new(opts, {
+      prompt_title = "Links to " .. here.type .. "/" .. here.id,
+      finder = finders.new_table({
+        results = found,
+        entry_maker = function(item)
+          local shown = item.filename:sub(#here.folder + 2) .. ":" .. item.lnum
+          return {
+            value = item,
+            display = shown .. "  " .. item.text,
+            ordinal = shown .. " " .. item.text,
+            filename = item.filename,
+            lnum = item.lnum,
+          }
+        end,
+      }),
+      sorter = conf.generic_sorter(opts),
+      previewer = conf.grep_previewer(opts),
+    })
+    :find()
+end
+
 return telescope.register_extension({
   exports = {
+    backlinks = backlinks,
     brains = brains,
     notes = notes,
     grep = grep,

@@ -11,6 +11,7 @@ CONTENTS                                                 *rizom-brain-contents*
   6. Ask ............................................. |rizom-brain-ask|
   7. Capture ......................................... |rizom-brain-capture|
   8. Publish ......................................... |rizom-brain-publish|
+  9. Links ........................................... |rizom-brain-links|
 
 ==============================================================================
 1. SETUP                                                    *rizom-brain-setup*
@@ -128,5 +129,20 @@ on its own is asked of the brain to save as a link, in the Ask pane.
                         first; what changed goes up before the brain is
                         asked. The brain decides whether it is ready, and
                         says why when it is not.
+
+==============================================================================
+9. LINKS                                                    *rizom-brain-links*
+
+Your brain links its entries as [[type/id|words]]. In a note of a folder:
+
+[[ {typing}             Completion offers the folder's entries by title. With
+                        nvim-cmp, add { name = "rizom_brain" } to its sources;
+                        without it, CTRL-X CTRL-O completes the same.
+gf                      On a link, open the entry's file; off one, Neovim's gf.
+:Brain backlinks        What links to the note here, in the quickfix list.
+:Telescope rizom_brain backlinks
+                        The same, picked with a preview.
+
+`links = false` in the setup leaves links alone.
 
  vim:tw=78:ts=8:ft=help:norl:
