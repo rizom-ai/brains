@@ -2,6 +2,8 @@ import { describe, expect, it } from "bun:test";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { computeContentHash } from "@brains/utils/hash";
+// As every write stores a note: one newline at its end.
+import { framedDocument } from "@brains/entity-service";
 import {
   evaluateCriteria,
   YAMLLoader,
@@ -71,11 +73,11 @@ describe("long-note agent eval coverage", () => {
       testCase.turns[2]?.successCriteria?.expectedTools?.[0]?.resultContains?.[
         "entity.contentHash"
       ],
-    ).toBe(computeContentHash(original));
+    ).toBe(computeContentHash(framedDocument(original)));
     expect(
       testCase.turns[5]?.successCriteria?.expectedTools?.[0]?.resultContains,
     ).toEqual({
-      "entity.contentHash": computeContentHash(expected),
+      "entity.contentHash": computeContentHash(framedDocument(expected)),
       "entity.metadata.title": "Approved Plan",
     });
     // Approval checks the executed operation and storage result, not a success phrase.
@@ -138,10 +140,10 @@ describe("long-note agent eval coverage", () => {
         (tool) => tool.toolName === "system_get",
       );
       expect(cancelledRead?.resultContains?.["entity.contentHash"]).toBe(
-        computeContentHash(original),
+        computeContentHash(framedDocument(original)),
       );
       expect(savedRead?.resultContains?.["entity.contentHash"]).toBe(
-        computeContentHash(expected),
+        computeContentHash(framedDocument(expected)),
       );
       if (combined)
         expect(savedRead?.resultContains?.["entity.metadata.title"]).toBe(
@@ -163,7 +165,7 @@ describe("long-note agent eval coverage", () => {
             result: {
               entity: {
                 content,
-                contentHash: computeContentHash(stored),
+                contentHash: computeContentHash(framedDocument(stored)),
                 metadata: {
                   title: combined ? "Approved Plan" : "Working Plan",
                 },
