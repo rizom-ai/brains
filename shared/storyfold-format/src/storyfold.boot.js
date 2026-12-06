@@ -1257,6 +1257,15 @@
       else url.searchParams.delete("mode");
       history.replaceState(null, "", url);
       this.renderControls();
+      // On a touch screen presenting takes the whole screen, browser bars
+      // and all, where the browser allows it; reading gives it back.
+      if (!matchMedia("(pointer: coarse)").matches) return;
+      const root = document.documentElement;
+      if (mode === "present" && !document.fullscreenElement) {
+        root.requestFullscreen?.().catch(() => {});
+      } else if (mode === "reading" && document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+      }
     }
 
     labelOf(index) {
