@@ -23,11 +23,26 @@ import {
   readHomeserverSecrets,
   type HomeserverSecrets,
 } from "./homeserver-secrets";
+import { registerMatrixWorkspace } from "./matrix-workspace";
 import { PeerRooms } from "./peer-rooms";
+import {
+  PersonDevices,
+  personStateSchema,
+  type RunningDevice,
+} from "./person-devices";
+import {
+  setUpPersonKeys,
+  type PersonKeysOutcome,
+  type SetUpPersonKeysOptions,
+} from "./person-keys";
+import { signInAsPerson, type PersonSession } from "./person-sign-in";
 import { forwardingRoutes, wellKnownRoutes } from "./routes";
 
 /** How long to wait before asking a homeserver that is still starting again. */
 const BOT_RETRY_DELAY_MS = 15_000;
+
+/** How often the brain looks for people whose Matrix keys it has not set up. */
+const PEOPLE_ROUND_MS = 60_000;
 
 export const matrixServerConfigSchema: z.ZodObject<{
   homeserverUrl: z.ZodURL;
@@ -62,6 +77,13 @@ export interface MatrixServerState {
 
 export interface MatrixServerDeps {
   fetch?: MatrixFetch | undefined;
+  /** Replaces the Matrix key set-up, which needs a real homeserver. */
+  setUpPersonKeys?:
+    | ((input: SetUpPersonKeysOptions) => Promise<{
+        outcome: PersonKeysOutcome;
+        device: RunningDevice;
+      }>)
+    | undefined;
 }
 
 /**
@@ -123,6 +145,15 @@ export function createMatrixServerPackage(
 
       // A job worker serves no HTTP and leaves the homeserver alone.
       if (runtime.executionOnly) return { routes: [] };
+
+      // What the brain keeps for each person's Matrix account.
+      const peopleState = runtime.classRuntimeState.scoped({
+        namespace: "matrix-server.people",
+        schema: personStateSchema,
+      });
+      runtime.registered(() =>
+        registerMatrixWorkspace(runtime.studio, peopleState),
+      );
 
       // A room per trusted peer, opened and closed as trust changes.
       const peerRooms = secrets.then(
@@ -196,6 +227,59 @@ export function createMatrixServerPackage(
           }
         };
         await ensureBot();
+
+        // The brain's device on each person's account sets up their keys
+        // before their own Matrix app does, so the app asks them to confirm
+        // their identity instead of to create a recovery key.
+        const auth = runtime.auth();
+        if (!auth) return;
+        const fetchFn = deps.fetch ?? fetch;
+        const people = new PersonDevices({
+          listPeople: async (): Promise<{ userId: string; status: string }[]> =>
+            (await auth.listUsers()).map((person) => ({
+              userId: person.userId,
+              status: person.status,
+            })),
+          store: peopleState,
+          signIn: (userId): Promise<PersonSession> =>
+            signInAsPerson({
+              homeserverUrl: config.homeserverUrl,
+              userId,
+              authorize: (input) => auth.authorizeForUser(input),
+              deviceName: "your brain",
+              fetch: fetchFn,
+            }),
+          setUpKeys: ({
+            session,
+            recoveryKey,
+          }): Promise<{ outcome: PersonKeysOutcome; device: RunningDevice }> =>
+            (deps.setUpPersonKeys ?? setUpPersonKeys)({
+              homeserverUrl: config.homeserverUrl,
+              session,
+              recoveryKey,
+            }),
+          logout: async (accessToken): Promise<void> => {
+            await fetchFn(
+              `${config.homeserverUrl.replace(/\/+$/, "")}/_matrix/client/v3/logout`,
+              {
+                method: "POST",
+                headers: { authorization: `Bearer ${accessToken}` },
+              },
+            );
+          },
+          logger: runtime.logger,
+        });
+        const round = async (): Promise<void> => {
+          try {
+            await people.ensureAll();
+          } catch (error) {
+            runtime.logger.warn("Could not list people for Matrix keys", {
+              error,
+            });
+          }
+        };
+        await round();
+        setInterval(() => void round(), PEOPLE_ROUND_MS).unref();
       });
 
       return {

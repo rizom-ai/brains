@@ -12,12 +12,15 @@ import {
 import {
   a2aPeerTrustChangedChannel,
   matrixBotCredentialsContract,
+  type AuthPrincipal,
   type ProvisionOAuthClientInput,
 } from "@brains/contracts";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createMatrixServerPackage } from "../src";
+import type { MatrixServerDeps } from "../src/plugin";
+import type { PersonSession } from "../src/person-sign-in";
 import { readHomeserverSecrets } from "../src/homeserver-secrets";
 import packageJson from "../package.json";
 
@@ -40,7 +43,12 @@ type Fetch = (
 ) => Promise<Response>;
 
 async function installed(
-  options: { executionOnly?: boolean; fetch?: Fetch } = {},
+  options: {
+    executionOnly?: boolean;
+    fetch?: Fetch;
+    auth?: Parameters<typeof createMockAuthBackend>[0];
+    setUpPersonKeys?: MatrixServerDeps["setUpPersonKeys"];
+  } = {},
 ): Promise<{
   plugins: Plugin[];
   routes: WebRouteDefinition[];
@@ -55,6 +63,7 @@ async function installed(
       provisionOAuthClient: async (input) => {
         provisioned.push(input);
       },
+      ...options.auth,
     }),
   );
   const plugins = instantiatePluginPackageDefinition(
@@ -62,6 +71,7 @@ async function installed(
       fetch:
         options.fetch ??
         (async (): Promise<Response> => Response.json({ access_token: "t" })),
+      setUpPersonKeys: options.setUpPersonKeys,
     }),
     CONFIG,
     { name: packageJson.name, version: packageJson.version },
@@ -133,6 +143,77 @@ describe("the matrix-server plugin", () => {
       },
     ]);
     expect(requests).toEqual(["/_matrix/client/v3/login"]);
+  });
+});
+
+function person(
+  userId: string,
+  status: AuthPrincipal["status"],
+): AuthPrincipal {
+  return {
+    userId,
+    personId: `prs_${userId}`,
+    displayName: userId,
+    role: "trusted",
+    status,
+    permissionLevel: "trusted",
+    isAnchor: false,
+  };
+}
+
+describe("the brain's device on each person's account", () => {
+  it("signs each active person in through the homeserver and sets up their keys when the brain is ready", async () => {
+    const callback =
+      "https://brain.example.com/_matrix/client/unstable/login/sso/callback/matrix-homeserver";
+    const setUps: PersonSession[] = [];
+    const { plugins } = await installed({
+      fetch: async (input) => {
+        const url = new URL(String(input));
+        if (url.pathname.endsWith("/login/sso/redirect/matrix-homeserver")) {
+          return new Response(null, {
+            status: 302,
+            headers: {
+              location: `https://brain.example.com/authorize?client_id=matrix-homeserver&redirect_uri=${encodeURIComponent(callback)}`,
+            },
+          });
+        }
+        if (url.pathname.endsWith("/sso/callback/matrix-homeserver")) {
+          return new Response(
+            `<a href="http://127.0.0.1:9/x?loginToken=LT">Continue</a>`,
+          );
+        }
+        return Response.json({
+          user_id: "@ada:brain.example.com",
+          access_token: "AT",
+          device_id: "DEV",
+        });
+      },
+      auth: {
+        listUsers: async () => [
+          person("usr_ada", "active"),
+          person("usr_bob", "suspended"),
+        ],
+        authorizeForUser: async ({ userId }) => {
+          expect(userId).toBe("usr_ada");
+          return `${callback}?code=C&state=S`;
+        },
+      },
+      setUpPersonKeys: async ({ session }) => {
+        setUps.push(session);
+        return {
+          outcome: { status: "created", recoveryKey: "key" },
+          device: { stop: (): void => undefined },
+        };
+      },
+    });
+
+    await Promise.all(
+      plugins.map((plugin) => plugin.ready?.() ?? Promise.resolve()),
+    );
+
+    expect(setUps).toEqual([
+      { userId: "@ada:brain.example.com", accessToken: "AT", deviceId: "DEV" },
+    ]);
   });
 });
 

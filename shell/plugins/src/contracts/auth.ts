@@ -139,6 +139,16 @@ export interface AuthBackend {
    * plugin chose, such as a homeserver that signs people in with the brain.
    */
   provisionOAuthClient(input: ProvisionOAuthClientInput): Promise<void>;
+
+  /**
+   * Sign one of the brain's people in to a provisioned client without a
+   * browser: takes the authorize URL the client built and returns the
+   * client's callback carrying a code. Refused for any other client.
+   */
+  authorizeForUser(input: {
+    authorizeUrl: string;
+    userId: string;
+  }): Promise<string>;
 }
 
 /** Access to the brain's auth backend, when the brain runs one. */

@@ -141,6 +141,8 @@ console.log("Building @rizom/brain...");
 // Native modules, lazy-loaded SDKs, and the JSX runtime.
 const sharedExternals = [
   "@libsql/client",
+  // Loads its WebAssembly from beside its own module, so it cannot be bundled.
+  "@matrix-org/matrix-sdk-crypto-wasm",
   "libsql",
   "lightningcss",
   "@tailwindcss/oxide",

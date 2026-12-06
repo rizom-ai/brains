@@ -198,6 +198,14 @@ export class RuntimeOAuthClientStore implements OAuthClientPersistence {
     return client;
   }
 
+  /** Whether a plugin provisioned this client, rather than a visitor registering it. */
+  async isProvisioned(clientId: string): Promise<boolean> {
+    return (
+      (await this.getPersistedClient(clientId))?.registration.method ===
+      "provisioned"
+    );
+  }
+
   /** The identity a sign-in through this client proves, if it declares one. */
   async getIdentityClaim(
     clientId: string,
