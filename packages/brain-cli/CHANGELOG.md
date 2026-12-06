@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.875
+
+### Patch Changes
+
+- [#1238](https://github.com/rizom-ai/brains/pull/1238) [`295e382`](https://github.com/rizom-ai/brains/commit/295e382c05f216c28e6c25e9e60be2792169fa6d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Every page's words live in the brain: a section's starting copy in a site package is written there once and from then on only the brain's text is shown, without the page opting in. A route that still says `copy: "brain"` loads as before; the setting no longer does anything.
+
 ## 0.2.0-alpha.874
 
 ### Patch Changes
