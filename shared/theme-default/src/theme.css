@@ -40,7 +40,7 @@
     --palette-paper-deep: #e3d9bf;
     --palette-ink: #18132a;
     --palette-ink-muted: #443c54;
-    --palette-ink-subtle: #756c80;
+    --palette-ink-subtle: #635a6e;
     --palette-border: #ddd2c4;
     --palette-white: #ffffff;
 
@@ -182,7 +182,7 @@
 
     --color-text: var(--palette-paper-soft);
     --color-text-muted: rgb(251 247 239 / 0.68);
-    --color-text-light: rgb(251 247 239 / 0.46);
+    --color-text-light: rgb(251 247 239 / 0.49);
     --color-text-inverse: var(--palette-dark-bg);
     --color-text-on-dark: var(--palette-paper-soft);
     --color-heading: var(--palette-paper-soft);

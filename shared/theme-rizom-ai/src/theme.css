@@ -95,7 +95,7 @@
 
     --color-text: var(--palette-cream);
     --color-text-muted: rgb(from var(--palette-cream) r g b / 0.72);
-    --color-text-light: rgb(from var(--palette-cream) r g b / 0.46);
+    --color-text-light: rgb(from var(--palette-cream) r g b / 0.5);
     --color-text-inverse: var(--palette-night-deep);
     --color-heading: var(--palette-cream);
 
@@ -288,8 +288,9 @@
 
     --color-text: var(--palette-ink);
     --color-text-muted: rgb(from var(--palette-ink) r g b / 0.76);
-    /* Strong enough for small type: 4.5:1 on every paper surface. */
-    --color-text-light: rgb(from var(--palette-ink) r g b / 0.6);
+    /* Strong enough for small type: 4.5:1 on every paper surface, the
+       deep well under maps and timelines included. */
+    --color-text-light: rgb(from var(--palette-ink) r g b / 0.68);
     /* :root's terminal green is for the night ground; paper takes the
        base's readable success ink. */
     --color-success: var(--color-status-success-text);

@@ -94,7 +94,7 @@
     /* Text */
     --color-text: var(--palette-white);
     --color-text-muted: rgb(from var(--palette-white) r g b / 0.6);
-    --color-text-light: rgb(from var(--palette-white) r g b / 0.4);
+    --color-text-light: rgb(from var(--palette-white) r g b / 0.48);
     --color-text-inverse: var(--palette-bg-deep);
     --color-heading: var(--palette-white);
 
