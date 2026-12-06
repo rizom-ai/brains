@@ -7,7 +7,7 @@ import {
   tableCellsOf,
   withCell,
 } from "./form-comparisons";
-import { typeName } from "./form-editor-kit";
+import { formatLabel } from "@brains/utils/string-utils";
 import {
   lineOf,
   partsOf,
@@ -136,7 +136,7 @@ export interface Sheet {
 }
 
 const name = (title: string, id: string): string =>
-  title === "" ? typeName(id) : title;
+  title === "" ? formatLabel(id) : title;
 
 // The points per answer.
 
