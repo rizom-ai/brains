@@ -22,6 +22,9 @@ const FOUNDATION_CHAPTERS = [
  * rizom.ai's routes: the platform's site. The homepage tells the Brain story;
  * the layout owns navigation (the one bar), so routes stay out of the entity nav.
  */
+// Every page with hand-written sections keeps its words in the brain
+// (`copy: "brain"`): each section's copy below is written there once, then
+// only the brain's is shown (docs/plans/site-copy-in-the-brain.md).
 export const aiRoutes: RouteDefinitionInput[] = [
   {
     // The homepage is the Brain's story, told beside its drawing, which opens
@@ -38,6 +41,7 @@ export const aiRoutes: RouteDefinitionInput[] = [
       "Intelligence of your own, connected to everyone else's: an open-source Brain that keeps what you know in files you own and shares only what you decide.",
     layout: "default",
     navigation: { show: false },
+    copy: "brain",
     sections: [
       { id: "hero", template: "brain:hero" },
       { id: "why", template: "brain:why" },
@@ -121,6 +125,7 @@ export const aiRoutes: RouteDefinitionInput[] = [
       "The case for collective intelligence: memory that people and organizations own, connections no one in the middle owns, held as a commons that cannot be sold.",
     layout: "default",
     navigation: { show: false },
+    copy: "brain",
     sections: FOUNDATION_CHAPTERS.flatMap((id): Sections => {
       if (id === "writing") {
         return [{ id, template: "rizom:foundation-writing", dataQuery: {} }];
@@ -137,6 +142,7 @@ export const aiRoutes: RouteDefinitionInput[] = [
       "Common Sense: the case for collective intelligence, by the Rizom Foundation.",
     layout: "default",
     navigation: { show: false },
+    copy: "brain",
     sections: commonSenseParts,
   },
   {
@@ -147,6 +153,7 @@ export const aiRoutes: RouteDefinitionInput[] = [
       "The Rizom Foundation takes no investors. Its first year is started by founding supporters.",
     layout: "default",
     navigation: { show: false },
+    copy: "brain",
     sections: supportParts,
   },
   // Where the newsletter signup lands when its form's script did not run:
@@ -158,6 +165,7 @@ export const aiRoutes: RouteDefinitionInput[] = [
     description: "The Rizom newsletter will arrive once a month.",
     layout: "default",
     navigation: { show: false },
+    copy: "brain",
     sections: [
       {
         id: "head",
@@ -185,6 +193,7 @@ export const aiRoutes: RouteDefinitionInput[] = [
     description: "The newsletter signup did not go through.",
     layout: "default",
     navigation: { show: false },
+    copy: "brain",
     sections: [
       {
         id: "head",
@@ -213,6 +222,7 @@ export const aiRoutes: RouteDefinitionInput[] = [
       "Roundtables, sessions and public programs: where the people around the Rizom Foundation's work meet.",
     layout: "default",
     navigation: { show: false },
+    copy: "brain",
     sections: [
       {
         id: "calendar",
