@@ -1,5 +1,11 @@
 # @rizom/site-rizom-work
 
+## 0.2.0-alpha.253
+
+### Patch Changes
+
+- [#1229](https://github.com/rizom-ai/brains/pull/1229) [`f2cef45`](https://github.com/rizom-ai/brains/commit/f2cef45f825c62a932895474424a1f52cef1136f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - rizom.work's home keeps its words in the brain: each of its eight chapters is written there once from the site's starting copy, and from then on the brain's text is the only one shown, edited in Studio. Needs brain 0.2.0-alpha.859 or later.
+
 ## 0.2.0-alpha.252
 
 ### Patch Changes

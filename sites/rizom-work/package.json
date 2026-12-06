@@ -1,6 +1,6 @@
 {
   "name": "@rizom/site-rizom-work",
-  "version": "0.2.0-alpha.252",
+  "version": "0.2.0-alpha.253",
   "description": "rizom.work: Rizom B.V.'s site for hubs and teams, told as a story beside its drawing",
   "type": "module",
   "exports": {
