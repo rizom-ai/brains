@@ -1,5 +1,17 @@
 # @brains/auth-service
 
+## 0.2.0-alpha.876
+
+### Patch Changes
+
+- [#1240](https://github.com/rizom-ai/brains/pull/1240) [`c7f3521`](https://github.com/rizom-ai/brains/commit/c7f35218c1b541ca195fccf3aff7d3ad3baeaa64) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain with its own Matrix homeserver now sets up each person's Matrix encryption before their Matrix app does. It signs in to the person's account as a device named "your brain", sets up cross-signing, secret storage and key backup, and keeps the recovery key. A person's first Matrix sign-in then asks them to confirm their identity instead of to create and keep a recovery key. On each start the brain replaces its previous device, so a person's device list holds one "your brain". An account whose keys another app already set up is left alone.
+- Updated dependencies [[`c7f3521`](https://github.com/rizom-ai/brains/commit/c7f35218c1b541ca195fccf3aff7d3ad3baeaa64)]:
+  - @brains/plugins@0.2.0-alpha.876
+  - @brains/notifications@0.2.0-alpha.876
+  - @brains/contracts@0.2.0-alpha.876
+  - @brains/db@0.2.0-alpha.876
+  - @brains/utils@0.2.0-alpha.876
+
 ## 0.2.0-alpha.875
 
 ### Patch Changes
