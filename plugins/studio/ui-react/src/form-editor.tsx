@@ -1,14 +1,24 @@
 /** @jsxImportSource react */
 import * as stylex from "@stylexjs/stylex";
-import { Input, Textarea } from "@brains/app-ui-react";
 import { isRecord } from "@brains/utils/is-record";
-import { formatLabel } from "@brains/utils/string-utils";
 import type { TranslationPath } from "@brains/utils/translation-path";
-import { useId, useState, type ReactElement, type ReactNode } from "react";
+import { useState, type ReactElement } from "react";
 import type { FieldDescriptor, ValidationIssue } from "./api";
 import { Field, isFieldVisible } from "./entity-fields";
 import { StudioStatus } from "./studio-status";
-import { AtPath, TranslationText, useTranslating } from "./translation-mode";
+import { AtPath, useTranslating } from "./translation-mode";
+import {
+  Choice,
+  FormText,
+  Part,
+  Percent,
+  Tabs,
+  child,
+  typeName,
+  type PartProps,
+} from "./form-editor-kit";
+import { QuestionsPart } from "./form-questions-part";
+import { listOf, questionsOf } from "./form-questions";
 import { formEditorStyles as s } from "./form-editor.styles";
 import {
   FORM_EDITOR_PARTS,
@@ -48,18 +58,6 @@ export interface FormEditorProps {
 /** The fields the parts own; every other field is the page's. */
 const OWNED = new Set(["steps", "scoring", "report"]);
 
-function child(
-  descriptor: FieldDescriptor | undefined,
-  name: string,
-): FieldDescriptor | undefined {
-  return (
-    descriptor?.fields?.find((field) => field.name === name) ??
-    descriptor?.variants
-      ?.flatMap((variant) => variant.fields)
-      .find((field) => field.name === name)
-  );
-}
-
 /** Issues under a field, as the field itself sees them. */
 function issuesUnder(
   issues: ValidationIssue[] | undefined,
@@ -74,91 +72,6 @@ function issuesUnder(
  * One of the form's texts: written as ever in the form's own language, its
  * original over its translation while a translation is written.
  */
-function FormText(props: {
-  label: string;
-  value: string;
-  path: TranslationPath;
-  onChange: (value: string) => void;
-  readOnly: boolean;
-  long?: boolean;
-  hideLabel?: boolean;
-}): ReactElement {
-  const id = useId();
-  const translating = useTranslating();
-  if (translating)
-    return (
-      <TranslationText
-        descriptor={{
-          name: props.label,
-          label: props.label,
-          widget: props.long ? "text" : "string",
-          translatable: true,
-        }}
-        original={props.value}
-        path={props.path}
-        readOnly={props.readOnly}
-      />
-    );
-  const control = {
-    id,
-    value: props.value,
-    readOnly: props.readOnly,
-    "aria-label": props.hideLabel ? props.label : undefined,
-    onChange: (event: { currentTarget: { value: string } }): void =>
-      props.onChange(event.currentTarget.value),
-  };
-  return (
-    <div {...stylex.props(s.text)}>
-      {!props.hideLabel && (
-        <label htmlFor={id} {...stylex.props(s.textLabel)}>
-          {props.label}
-        </label>
-      )}
-      {props.long ? (
-        <Textarea {...control} rows={3} />
-      ) : (
-        <Input {...control} type="text" />
-      )}
-    </div>
-  );
-}
-
-function Tabs<T extends string>(props: {
-  label: string;
-  choices: readonly { id: T; label: string }[];
-  chosen: T | undefined;
-  onChoose: (id: T) => void;
-}): ReactElement {
-  return (
-    <div role="group" aria-label={props.label} {...stylex.props(s.tabs)}>
-      {props.choices.map((choice) => (
-        <button
-          key={choice.id}
-          type="button"
-          aria-pressed={choice.id === props.chosen}
-          onClick={() => props.onChoose(choice.id)}
-          {...stylex.props(s.tab, choice.id === props.chosen && s.tabChosen)}
-        >
-          {choice.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function Part(props: {
-  title: string;
-  lede: string;
-  children: ReactNode;
-}): ReactElement {
-  return (
-    <section {...stylex.props(s.part)} data-form-editor-part={props.title}>
-      <h2 {...stylex.props(s.partTitle)}>{props.title}</h2>
-      <p {...stylex.props(s.lede)}>{props.lede}</p>
-      {props.children}
-    </section>
-  );
-}
 
 /** A field of the form drawn as Studio draws it, at its place. */
 function OwnField(props: {
@@ -186,12 +99,9 @@ function OwnField(props: {
   );
 }
 
-const typeName = (id: string): string => formatLabel(id);
-
 function TypesPart(props: PartProps): ReactElement {
   const parts = partsOf(props.draft);
   const translating = useTranslating();
-  const dimension = child(props.scoringField, "dimensions");
   return (
     <Part
       title="Types"
@@ -259,55 +169,74 @@ function TypesPart(props: PartProps): ReactElement {
           </table>
         </div>
       ))}
-      {!translating && dimension && (
-        <PartSettings {...props} parts={parts} dimension={dimension} />
-      )}
+      {!translating && <PartSettings {...props} parts={parts} />}
     </Part>
   );
 }
 
 /** How each part picks its type when answers tie or split: its own
- * settings, kept out of the way. */
-function PartSettings(
-  props: PartProps & { parts: FormPart[]; dimension: FieldDescriptor },
-): ReactElement {
-  const settings = (props.dimension.fields ?? []).filter(
-    (field) => !["id", "title", "outcomes"].includes(field.name),
+ * settings, each in words, kept out of the way. */
+function PartSettings(props: PartProps & { parts: FormPart[] }): ReactElement {
+  const questions = questionsOf(props.draft).flatMap((step) =>
+    step.fields.filter((field) => field.options !== undefined),
   );
-  const dimensions = Array.isArray(props.scoring["dimensions"])
-    ? props.scoring["dimensions"]
-    : [];
+  const dimensions = listOf(props.scoring["dimensions"]);
+  const set = (partId: string, settings: Record<string, unknown>): void =>
+    props.setScoring(withPart(props.scoring, partId, settings));
   return (
     <details {...stylex.props(s.details)}>
       <summary {...stylex.props(s.summary)}>
         How each part decides between close types
       </summary>
       {props.parts.map((part, index) => {
-        const stored: unknown = dimensions[index];
-        const values = isRecord(stored) ? stored : {};
+        const values = dimensions[index] ?? {};
+        const ratio = (name: string): string =>
+          typeof values[name] === "number"
+            ? String(Math.round(Number(values[name]) * 100))
+            : "";
+        const setRatio = (name: string, typed: string): void =>
+          set(part.id, {
+            [name]: typed.trim() === "" ? undefined : Number(typed) / 100,
+          });
         return (
           <div key={part.id} {...stylex.props(s.section)}>
             <h3 {...stylex.props(s.sectionTitle)}>{part.title}</h3>
-            {settings
-              .filter((field) => isFieldVisible(field, values))
-              .map((field) => (
-                <Field
-                  key={field.name}
-                  descriptor={field}
-                  value={values[field.name]}
-                  readOnly={props.readOnly}
-                  onChange={(raw) =>
-                    props.setScoring(
-                      withPart(props.scoring, part.id, {
-                        [field.name]:
-                          field.widget === "number" && raw !== ""
-                            ? Number(raw)
-                            : raw,
-                      }),
-                    )
-                  }
-                />
-              ))}
+            <div {...stylex.props(s.settings)}>
+              <Choice
+                label="A tie is settled by the answer to"
+                value={String(values["tieBreaker"] ?? "")}
+                none="No question: the first type listed wins"
+                choices={questions.map((question) => ({
+                  value: question.id,
+                  label: question.label || question.id,
+                }))}
+                readOnly={props.readOnly}
+                onChange={(tieBreaker) => set(part.id, { tieBreaker })}
+              />
+              <Choice
+                label="When no answer counts for this part"
+                value={String(values["default"] ?? "")}
+                none="It has no result"
+                choices={part.outcomes.map((outcome) => ({
+                  value: outcome.id,
+                  label: outcome.title || typeName(outcome.id),
+                }))}
+                readOnly={props.readOnly}
+                onChange={(chosen) => set(part.id, { default: chosen })}
+              />
+              <Percent
+                label="Name a second type when it scores at least this share of the first"
+                value={ratio("secondaryRatio")}
+                readOnly={props.readOnly}
+                onChange={(typed) => setRatio("secondaryRatio", typed)}
+              />
+              <Percent
+                label="No clear result when the first type has less than this share of the points"
+                value={ratio("minShare")}
+                readOnly={props.readOnly}
+                onChange={(typed) => setRatio("minShare", typed)}
+              />
+            </div>
           </div>
         );
       })}
@@ -476,14 +405,6 @@ function LinesPart(props: PartProps): ReactElement {
   );
 }
 
-interface PartProps {
-  draft: Record<string, unknown>;
-  scoring: Record<string, unknown>;
-  scoringField: FieldDescriptor | undefined;
-  readOnly: boolean;
-  setScoring: (scoring: Record<string, unknown>) => void;
-}
-
 export function FormEditor(props: FormEditorProps): ReactElement {
   const { draft, fields, readOnly, issues } = props;
   const shown = formPartsShown(draft);
@@ -589,12 +510,14 @@ export function FormEditor(props: FormEditorProps): ReactElement {
       )}
       {part === "types" && <TypesPart {...partProps} />}
       {part === "questions" && (
-        <Part
-          title="Questions"
-          lede="The questions, part by part, as the visitor answers them, and what each answer counts for."
-        >
-          {own(["steps"])}
-        </Part>
+        <QuestionsPart
+          {...partProps}
+          stepsField={field("steps")}
+          setSteps={(steps) => {
+            const stepsField = field("steps");
+            if (stepsField) props.onChange(stepsField, steps);
+          }}
+        />
       )}
       {part === "results" && <ResultsPart {...partProps} />}
       {part === "comparisons" && (
