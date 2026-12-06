@@ -66,4 +66,9 @@ export {
   type VaultShape,
 } from "./shapes";
 export { UNWATCHED_MINUTES, fullSyncDue } from "./schedule";
+export {
+  filledTemplate,
+  generateTemplate,
+  type FilledTemplate,
+} from "./template";
 export { sha256Hex } from "./hash";

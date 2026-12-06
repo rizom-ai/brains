@@ -113,6 +113,21 @@ for line in io.stdin:lines() do
       out:close()
     end
     send({ type = "conflicts", conflicts = conflicts, id = command.type == "conflicts" and command.id or nil })
+  elseif (command.type == "shapes" or command.type == "template") and vim.fs.basename(folder) == "old" then
+    send({ type = "refused", line = line })
+  elseif command.type == "shapes" then
+    send({ type = "shapes", id = command.id, status = "ok", types = { "note", "post" } })
+  elseif command.type == "template" then
+    if command.entityType == "note" or command.entityType == "post" then
+      send({
+        type = "template",
+        id = command.id,
+        status = "ok",
+        content = "---\ntitle: " .. vim.json.encode(command.title) .. "\n---\n\n<!-- Write your content here -->\n",
+      })
+    else
+      send({ type = "template", id = command.id, status = "unknown-type" })
+    end
   elseif command.type == "publish" and vim.fs.basename(folder) == "old" then
     send({ type = "refused", line = line })
   elseif command.type == "publish" then

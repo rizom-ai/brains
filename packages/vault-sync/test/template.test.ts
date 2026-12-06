@@ -1,6 +1,6 @@
 import { describe, it, expect } from "bun:test";
-import { generateTemplate } from "../src/vault-files/template-generator";
-import type { FieldInfo } from "@brains/vault-sync";
+import { filledTemplate, generateTemplate } from "../src/template";
+import type { FieldInfo, VaultShape } from "../src/shapes";
 
 describe("generateTemplate", () => {
   it("should generate frontmatter with title using Obsidian variable", () => {
@@ -209,5 +209,63 @@ describe("generateTemplate", () => {
     ];
     const result = generateTemplate("social-post", fields);
     expect(result).toContain("platform: linkedin");
+  });
+});
+
+describe("filledTemplate", () => {
+  const post: VaultShape = {
+    entityType: "post",
+    singleton: false,
+    bodyTemplate: "## Summary\n",
+    fields: [
+      { name: "title", type: "string", required: true },
+      { name: "created", type: "date", required: false },
+      {
+        name: "status",
+        type: "enum",
+        required: true,
+        enumValues: ["draft", "published"],
+      },
+    ],
+  };
+
+  it("fills in the title, quoted for YAML, and the date", () => {
+    const filled = filledTemplate([post], "post", {
+      title: 'Tea: a "short" history',
+      date: "2026-12-06",
+    });
+
+    expect(filled).toEqual({
+      status: "ok",
+      content: [
+        "---",
+        'title: "Tea: a \\"short\\" history"',
+        'created: "2026-12-06"',
+        "status: draft",
+        "---",
+        "",
+        "## Summary\n",
+      ].join("\n"),
+    });
+  });
+
+  it("says so for a type the brain has no shape for, or one there is only one of", () => {
+    const profile: VaultShape = {
+      ...post,
+      entityType: "profile",
+      singleton: true,
+    };
+
+    expect(
+      filledTemplate([post], "deck", { title: "x", date: "2026-12-06" }),
+    ).toEqual({
+      status: "unknown-type",
+    });
+    expect(
+      filledTemplate([post, profile], "profile", {
+        title: "x",
+        date: "2026-12-06",
+      }),
+    ).toEqual({ status: "singleton" });
   });
 });

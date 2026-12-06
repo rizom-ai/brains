@@ -256,6 +256,8 @@ describe("brain vault <folder> --once", () => {
             related: () => undefined,
             reply: () => undefined,
             published: () => undefined,
+            shapes: () => undefined,
+            template: () => undefined,
           },
         },
         env: {},

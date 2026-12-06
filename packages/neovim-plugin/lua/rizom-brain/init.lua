@@ -423,7 +423,7 @@ local handlers = {
     -- A request refused by a brain vault from before it could take it:
     -- answered with that, not told as a refusal.
     local ok, refused = pcall(vim.json.decode, event.line)
-    local requests = { related = true, question = true, approval = true, publish = true }
+    local requests = { related = true, question = true, approval = true, publish = true, shapes = true, template = true }
     if ok and type(refused) == "table" and requests[refused.type] and vault.waiting[refused.id] then
       local answer = vault.waiting[refused.id]
       vault.waiting[refused.id] = nil
@@ -446,6 +446,8 @@ end
 handlers.related = answered
 handlers.reply = answered
 handlers.published = answered
+handlers.shapes = answered
+handlers.template = answered
 
 --- Send a request answered by its id; `on_answer` gets the answer, or
 --- { status = "stopped" } when the run ends first.
@@ -964,6 +966,54 @@ function M.publish()
         notify(said and said(name) or ("Your brain answered " .. tostring(event.status) .. "."), vim.log.levels.WARN, vault)
       end
     end)
+  end)
+end
+
+-- Why the brain's types or a template could not be had.
+local shapes_why = {
+  ["old-brain"] = "Your brain is from before it could tell its types.",
+  offline = "Your brain is away.",
+  unavailable = "Your brain could not be asked just now.",
+  ["signed-out"] = "Your brain did not take the app password: :Brain connect.",
+  stopped = "Brain stopped before your brain answered.",
+  ["old-cli"] = "Your brain command is too old to ask this: update it with bun add -g @rizom/brain.",
+}
+
+--- A request to a folder's brain vault, which must be running there.
+local function running_request(folder, command, callback, on_answer)
+  local vault = vault_named(folder)
+  if not vault or not vault.job then
+    callback(nil, "Brain is not running here: :Brain start first.")
+    return
+  end
+  request(vault, command, on_answer)
+end
+
+--- The types a new entry can be made of in a folder: callback(types) or
+--- callback(nil, why).
+function M.shapes(callback, folder)
+  running_request(folder, { type = "shapes" }, callback, function(event)
+    if event.status == "ok" then
+      callback(event.types or {})
+    else
+      callback(nil, shapes_why[event.status] or ("Your brain answered " .. tostring(event.status) .. "."))
+    end
+  end)
+end
+
+--- A new entry's text from its type's template: callback(content) or
+--- callback(nil, why).
+function M.template(input, callback, folder)
+  running_request(folder, { type = "template", entityType = input.entityType, title = input.title }, callback, function(event)
+    if event.status == "ok" then
+      callback(event.content)
+    elseif event.status == "unknown-type" then
+      callback(nil, "Your brain has no type " .. input.entityType .. ".")
+    elseif event.status == "singleton" then
+      callback(nil, "Your brain keeps one " .. input.entityType .. "; edit it rather than make another.")
+    else
+      callback(nil, shapes_why[event.status] or ("Your brain answered " .. tostring(event.status) .. "."))
+    end
   end)
 end
 

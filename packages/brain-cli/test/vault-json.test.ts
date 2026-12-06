@@ -186,6 +186,8 @@ describe("brain vault --json, as an editor runs it", () => {
       question: () => undefined,
       approval: () => undefined,
       publish: () => undefined,
+      shapes: () => undefined,
+      template: () => undefined,
     });
 
     other.send({ type: "dance" });
@@ -740,6 +742,78 @@ describe("brain vault --json and publishing", () => {
       status: "unsent",
     });
     expect(publishing.asked).toEqual([]);
+    other.close();
+    await running;
+  });
+});
+
+describe("brain vault --json and new entries", () => {
+  const shapes = {
+    shapes: [
+      {
+        entityType: "post",
+        singleton: false,
+        bodyTemplate: "",
+        fields: [
+          { name: "title", type: "string", required: true },
+          {
+            name: "status",
+            type: "enum",
+            required: true,
+            enumValues: ["draft", "published"],
+          },
+        ],
+      },
+      { entityType: "profile", singleton: true, bodyTemplate: "", fields: [] },
+    ],
+  };
+  const answeringShapes: Parameters<typeof jsonRun>[1] = async (request) =>
+    request.url.includes("/.brain/vault-shapes.json")
+      ? {
+          status: 200,
+          headers: {},
+          body: new TextEncoder().encode(JSON.stringify(shapes)),
+        }
+      : brain.fetch(request);
+
+  it("lists the types an entry can be made of, and fills one's template", async () => {
+    const other = editor();
+    const { running } = jsonRun(other, answeringShapes);
+    await until(() => states(other.events).includes("in-step"));
+
+    other.send({ type: "shapes", id: 1 });
+    other.send({
+      type: "template",
+      id: 2,
+      entityType: "post",
+      title: "On brewing",
+      date: "2026-12-06",
+    });
+    other.send({ type: "template", id: 3, entityType: "profile", title: "x" });
+    await until(
+      () =>
+        ofType(other.events, "shapes").length === 1 &&
+        ofType(other.events, "template").length === 2,
+    );
+
+    expect(ofType(other.events, "shapes")[0]).toEqual({
+      type: "shapes",
+      id: 1,
+      status: "ok",
+      types: ["post"],
+    });
+    expect(ofType(other.events, "template")).toContainEqual({
+      type: "template",
+      id: 2,
+      status: "ok",
+      content:
+        '---\ntitle: "On brewing"\nstatus: draft\n---\n\n<!-- Write your content here -->\n',
+    });
+    expect(ofType(other.events, "template")).toContainEqual({
+      type: "template",
+      id: 3,
+      status: "singleton",
+    });
     other.close();
     await running;
   });
