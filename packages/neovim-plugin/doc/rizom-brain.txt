@@ -10,6 +10,7 @@ CONTENTS                                                 *rizom-brain-contents*
   5. Telescope ....................................... |rizom-brain-telescope|
   6. Ask ............................................. |rizom-brain-ask|
   7. Capture ......................................... |rizom-brain-capture|
+  8. Publish ......................................... |rizom-brain-publish|
 
 ==============================================================================
 1. SETUP                                                    *rizom-brain-setup*
@@ -118,5 +119,14 @@ a `brain` command recent enough to ask.
 The title offered is the text's first line that says something; the note
 takes the next free name when it is taken, and goes up at once. A web address
 on its own is asked of the brain to save as a link, in the Ask pane.
+
+==============================================================================
+8. PUBLISH                                                *rizom-brain-publish*
+
+:Brain publish          Publish the entry the file is, after one yes: a post,
+                        a deck or a project, in its type's folder. Save it
+                        first; what changed goes up before the brain is
+                        asked. The brain decides whether it is ready, and
+                        says why when it is not.
 
  vim:tw=78:ts=8:ft=help:norl:

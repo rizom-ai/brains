@@ -413,7 +413,7 @@ local handlers = {
     -- A request refused by a brain vault from before it could take it:
     -- answered with that, not told as a refusal.
     local ok, refused = pcall(vim.json.decode, event.line)
-    local requests = { related = true, question = true, approval = true }
+    local requests = { related = true, question = true, approval = true, publish = true }
     if ok and type(refused) == "table" and requests[refused.type] and vault.waiting[refused.id] then
       local answer = vault.waiting[refused.id]
       vault.waiting[refused.id] = nil
@@ -435,6 +435,7 @@ local function answered(vault, event)
 end
 handlers.related = answered
 handlers.reply = answered
+handlers.published = answered
 
 --- Send a request answered by its id; `on_answer` gets the answer, or
 --- { status = "stopped" } when the run ends first.
@@ -867,6 +868,84 @@ end
 function M.pick(act)
   with_vault(function(vault)
     act({ name = vault.name, folder = vault.folder, running = vault.job ~= nil })
+  end)
+end
+
+
+-- What came of publishing, other than published, refused or unsent, by name.
+local publish_said = {
+  ["not-in-brain"] = function(name)
+    return name .. " is not in your brain yet, so it cannot be published."
+  end,
+  conflict = function(name)
+    return name .. " was also changed in your brain, so nothing was published. Settle the conflict first (:Brain conflicts), then publish."
+  end,
+  ["old-brain"] = function()
+    return "Your brain is from before it could publish from here. Update it to use this."
+  end,
+  offline = function()
+    return "Your brain cannot be reached. Nothing was published."
+  end,
+  unavailable = function()
+    return "Your brain cannot publish right now. Nothing was published."
+  end,
+  ["signed-out"] = function()
+    return "Your brain did not take the app password: :Brain connect. Nothing was published."
+  end,
+  stopped = function()
+    return "Brain stopped before your brain answered. Nothing was published."
+  end,
+  ["old-cli"] = function()
+    return "Your brain command is too old to publish: update it with bun add -g @rizom/brain."
+  end,
+}
+
+--- Publish the entry the file here is, after a yes: a post, a deck, a
+--- project, in its type's folder. What the file holds is what is published,
+--- so a buffer with unsaved changes is saved first; the brain decides
+--- whether it may be published, and its reason is told when it says no.
+function M.publish()
+  local vault, path = vault_of(vim.api.nvim_buf_get_name(0))
+  if not vault then
+    notify("Open an entry in one of the folders first.", vim.log.levels.WARN)
+    return
+  end
+  local name = vim.fn.fnamemodify(path, ":t:r")
+  if not path:find("/", 1, true) or not path:match("%.md$") then
+    notify("Only an entry in a type's folder, such as a post, a deck or a project, is published.", vim.log.levels.WARN, vault)
+    return
+  end
+  if vim.bo.modified then
+    notify("Save " .. name .. " first: what is published is what the file holds.", vim.log.levels.WARN, vault)
+    return
+  end
+  if not vault.job then
+    notify("Brain is not running here: :Brain start first.", vim.log.levels.WARN, vault)
+    return
+  end
+  vim.ui.select({ "Yes", "No" }, {
+    prompt = "Publish " .. name .. "? Your brain publishes it now, where entries of its kind are published.",
+  }, function(choice)
+    if choice ~= "Yes" then
+      return
+    end
+    notify("Publishing " .. name .. "…", nil, vault)
+    request(vault, { type = "publish", path = path }, function(event)
+      if event.status == "published" then
+        notify("Published " .. name .. "." .. (event.url and (" It is at " .. event.url .. ".") or ""), nil, vault)
+      elseif event.status == "refused" then
+        notify("Your brain did not publish " .. name .. ": " .. tostring(event.reason), vim.log.levels.WARN, vault)
+      elseif event.status == "unsent" then
+        notify(
+          "Nothing was published: what you changed in " .. name .. " could not be sent first. " .. tostring(event.reason),
+          vim.log.levels.WARN,
+          vault
+        )
+      else
+        local said = publish_said[event.status]
+        notify(said and said(name) or ("Your brain answered " .. tostring(event.status) .. "."), vim.log.levels.WARN, vault)
+      end
+    end)
   end)
 end
 

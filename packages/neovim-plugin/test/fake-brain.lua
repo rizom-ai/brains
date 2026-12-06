@@ -113,6 +113,15 @@ for line in io.stdin:lines() do
       out:close()
     end
     send({ type = "conflicts", conflicts = conflicts, id = command.type == "conflicts" and command.id or nil })
+  elseif command.type == "publish" and vim.fs.basename(folder) == "old" then
+    send({ type = "refused", line = line })
+  elseif command.type == "publish" then
+    -- post/draft.md is refused with the brain's reason; any other entry is published.
+    if command.path == "post/draft.md" then
+      send({ type = "published", id = command.id, status = "refused", reason = "It has no cover image yet." })
+    else
+      send({ type = "published", id = command.id, status = "published", url = "https://brain.example/" .. command.path })
+    end
   elseif (command.type == "question" or command.type == "approval") and vim.fs.basename(folder) == "old" then
     send({ type = "refused", line = line })
   elseif command.type == "question" then
