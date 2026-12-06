@@ -1,5 +1,19 @@
 # @brains/studio
 
+## 0.2.0-alpha.880
+
+### Patch Changes
+
+- [#1248](https://github.com/rizom-ai/brains/pull/1248) [`daa7e2e`](https://github.com/rizom-ai/brains/commit/daa7e2e825fa7550a2e795c9e8d7def62e62102e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In Studio's form editor, Questions shows each step and question as the visitor answers it. Every answer shows what it counts for by name, such as "Brand type: The Cartographer +2"; the type is picked from the form's own types and the points change with − and +. Answers, questions and steps can be added, moved and removed in place, and new ones take the next free id. How each part decides between close types is now set in words: the question that settles a tie, the type when no answer counts, and the shares as percentages.
+- Updated dependencies [[`39e18a1`](https://github.com/rizom-ai/brains/commit/39e18a11d87bb343645f7112684561335d64e5af)]:
+  - @brains/contracts@0.2.0-alpha.880
+  - @brains/sdk@0.2.0-alpha.880
+  - @brains/operator-view-react@0.2.0-alpha.880
+  - @brains/document@0.2.0-alpha.880
+  - @brains/app-ui-react@0.2.0-alpha.880
+  - @brains/console-theme@0.2.0-alpha.880
+  - @brains/utils@0.2.0-alpha.880
+
 ## 0.2.0-alpha.879
 
 ### Patch Changes

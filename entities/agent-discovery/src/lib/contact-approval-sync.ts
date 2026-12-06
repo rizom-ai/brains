@@ -26,14 +26,21 @@ type SyncContext = Pick<AgentContext, "entityService" | "runtimeState">;
  * `status`, once: the first time startup content is in place after the move.
  * From then on an entry's status approves nobody.
  */
+/** Whether earlier approvals were carried over yet, kept in runtime state. */
+function carryOverMarker(
+  context: SyncContext,
+): ReturnType<SyncContext["runtimeState"]["scoped"]> {
+  return context.runtimeState.scoped({
+    namespace: "agent-discovery.contact-approval-move",
+    schema: carriedOverSchema,
+  });
+}
+
 async function carryOverApprovals(
   context: SyncContext,
   approvals: ContactApprovals,
 ): Promise<void> {
-  const marker = context.runtimeState.scoped({
-    namespace: "agent-discovery.contact-approval-move",
-    schema: carriedOverSchema,
-  });
+  const marker = carryOverMarker(context);
   if (await marker.has(CARRIED_OVER_KEY)) return;
   const agents = await context.entityService.listEntities(
     {
@@ -108,6 +115,10 @@ export function registerContactApprovalSync(
       channel,
       async ({ payload }) => {
         if (payload.entityType !== AGENT_ENTITY_TYPE) return;
+        // Not before the carry-over: an entry the startup import writes still
+        // holds an approval to carry over, which correcting it would lose.
+        // Settling corrects every entry right after the carry-over.
+        if (!(await carryOverMarker(context).has(CARRIED_OVER_KEY))) return;
         const agent = await readAgent(payload.entityId);
         if (agent) await showTrueStanding(context, approvals, agent);
       },

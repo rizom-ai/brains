@@ -1,6 +1,7 @@
 import { BRAIN_BOT_LOCALPART } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 import type { MatrixFetch } from "./bot-account";
+import { BOT_ROOMS_DEVICE_ID, BotSession } from "./bot-session";
 
 export interface PeerRoomsOptions {
   homeserverUrl: string;
@@ -10,7 +11,6 @@ export interface PeerRoomsOptions {
   fetch?: MatrixFetch;
 }
 
-const loginSchema = z.object({ access_token: z.string().min(1) });
 const roomIdSchema = z.object({ room_id: z.string().min(1) });
 
 /**
@@ -24,15 +24,18 @@ const roomIdSchema = z.object({ room_id: z.string().min(1) });
  * arrived before this brain's grant stays pending until this join.
  */
 export class PeerRooms {
-  private readonly base: string;
   private readonly options: PeerRoomsOptions;
-  private readonly fetch: MatrixFetch;
-  private accessToken: string | undefined;
+  private readonly bot: BotSession;
 
   constructor(options: PeerRoomsOptions) {
-    this.base = `${options.homeserverUrl.replace(/\/+$/, "")}/_matrix/client/v3`;
     this.options = options;
-    this.fetch = options.fetch ?? fetch;
+    this.bot = new BotSession({
+      homeserverUrl: options.homeserverUrl,
+      botUserId: options.botUserId,
+      botPassword: options.botPassword,
+      deviceId: BOT_ROOMS_DEVICE_ID,
+      fetch: options.fetch,
+    });
   }
 
   async trusted(domain: string): Promise<void> {
@@ -114,51 +117,14 @@ export class PeerRooms {
     return found ? roomIdSchema.parse(found).room_id : undefined;
   }
 
-  private async login(): Promise<string> {
-    const response = await this.fetch(`${this.base}/login`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        type: "m.login.password",
-        identifier: {
-          type: "m.id.user",
-          user: this.options.botUserId.slice(1).split(":")[0] ?? "",
-        },
-        password: this.options.botPassword,
-        device_id: "brain-peer-rooms",
-      }),
-    });
-    if (!response.ok) {
-      throw new Error(`Matrix bot login failed: ${response.status}`);
-    }
-    return loginSchema.parse(await response.json()).access_token;
-  }
-
   /** A JSON request as the bot; undefined when the status is one allowed. */
-  private async request(
+  private request(
     method: "GET" | "POST" | "PUT",
     path: string,
     body?: unknown,
     allowedStatuses: readonly number[] = [],
   ): Promise<unknown> {
-    this.accessToken ??= await this.login();
-    const response = await this.fetch(`${this.base}${path}`, {
-      method,
-      headers: {
-        authorization: `Bearer ${this.accessToken}`,
-        ...(body === undefined ? {} : { "content-type": "application/json" }),
-      },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
-    if (allowedStatuses.includes(response.status)) return undefined;
-    if (response.status === 401) {
-      // The homeserver forgot the session; the next request logs in again.
-      this.accessToken = undefined;
-    }
-    if (!response.ok) {
-      throw new Error(`Matrix ${method} ${path} failed: ${response.status}`);
-    }
-    return response.json();
+    return this.bot.request(method, path, body, allowedStatuses);
   }
 }
 

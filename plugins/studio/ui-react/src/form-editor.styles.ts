@@ -33,7 +33,30 @@ type FormEditorStyle =
   | "lineKey"
   | "rating"
   | "details"
-  | "summary";
+  | "summary"
+  | "stepCard"
+  | "question"
+  | "questionHead"
+  | "answers"
+  | "answer"
+  | "points"
+  | "point"
+  | "pointSelect"
+  | "step"
+  | "weight"
+  | "add"
+  | "addRow"
+  | "itemActions"
+  | "settings"
+  | "numberCell"
+  | "numberTd"
+  | "self"
+  | "band"
+  | "bandFrom"
+  | "checks"
+  | "check"
+  | "typeRemove"
+  | "confirm";
 
 export const formEditorStyles: Record<FormEditorStyle, stylex.StyleXStyles> =
   stylex.create({
@@ -240,5 +263,162 @@ export const formEditorStyles: Record<FormEditorStyle, stylex.StyleXStyles> =
       fontSize: 13,
       fontWeight: 500,
       color: "var(--console-text-muted)",
+    },
+    stepCard: {
+      display: "flex",
+      flexDirection: "column",
+      gap: 12,
+      minWidth: 0,
+      borderWidth: 1,
+      borderStyle: "solid",
+      borderColor: "var(--console-rule-strong)",
+      borderRadius: 14,
+      padding: "16px 18px",
+      backgroundColor: "var(--console-card-soft)",
+    },
+    question: {
+      display: "flex",
+      flexDirection: "column",
+      gap: 10,
+      minWidth: 0,
+      borderWidth: 1,
+      borderStyle: "solid",
+      borderColor: "var(--console-rule)",
+      borderRadius: 12,
+      padding: "14px 16px",
+      backgroundColor: "var(--console-card)",
+    },
+    questionHead: {
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 10,
+    },
+    answers: { display: "flex", flexDirection: "column", gap: 0 },
+    answer: {
+      display: "grid",
+      gridTemplateColumns: "minmax(0, 1fr) auto auto",
+      alignItems: "center",
+      gap: 12,
+      paddingBlock: 8,
+      borderTopWidth: 1,
+      borderTopStyle: "solid",
+      borderTopColor: "var(--console-rule)",
+      "@media (max-width: 900px)": { gridTemplateColumns: "minmax(0, 1fr)" },
+    },
+    points: {
+      display: "flex",
+      flexWrap: "wrap",
+      alignItems: "center",
+      justifyContent: "flex-end",
+      gap: 6,
+    },
+    point: {
+      display: "inline-flex",
+      alignItems: "center",
+      gap: 2,
+      borderWidth: 1,
+      borderStyle: "solid",
+      borderColor: "var(--console-rule-strong)",
+      borderRadius: 999,
+      padding: "2px 4px 2px 6px",
+      backgroundColor: "var(--console-bg)",
+    },
+    pointSelect: {
+      width: "auto",
+      maxWidth: 260,
+      minHeight: 0,
+      paddingBlock: 3,
+      fontSize: 13,
+    },
+    step: {
+      display: "inline-grid",
+      placeItems: "center",
+      width: 26,
+      height: 26,
+      borderWidth: 0,
+      borderRadius: 999,
+      backgroundColor: {
+        default: "transparent",
+        ":hover": "var(--console-accent-soft)",
+      },
+      color: "var(--console-text-muted)",
+      fontSize: 14,
+      cursor: { default: "pointer", ":disabled": "default" },
+      opacity: { default: 1, ":disabled": 0.35 },
+    },
+    weight: {
+      minWidth: 28,
+      textAlign: "center",
+      fontFamily: "var(--console-mono)",
+      fontSize: 13,
+      fontWeight: 600,
+      color: "var(--console-accent-text)",
+    },
+    add: {
+      alignSelf: "flex-start",
+      borderWidth: 0,
+      padding: "6px 0",
+      backgroundColor: "transparent",
+      color: "var(--console-accent-text)",
+      fontFamily: "var(--console-ui)",
+      fontSize: 13,
+      fontWeight: 500,
+      cursor: "pointer",
+    },
+    addRow: { display: "flex", alignItems: "center", gap: 8 },
+    itemActions: { display: "inline-flex", gap: 2 },
+    settings: {
+      display: "grid",
+      gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))",
+      gap: "0 16px",
+    },
+    numberCell: {
+      width: 72,
+      minWidth: 56,
+      textAlign: "center",
+      fontFamily: "var(--console-mono)",
+      fontVariantNumeric: "tabular-nums",
+    },
+    numberTd: {
+      padding: "4px",
+      textAlign: "center",
+      verticalAlign: "middle",
+      borderBottomWidth: 1,
+      borderBottomStyle: "solid",
+      borderBottomColor: "var(--console-rule)",
+    },
+    self: { color: "var(--console-text-dim)" },
+    band: {
+      display: "grid",
+      gridTemplateColumns: "minmax(0, 1fr) auto auto auto",
+      alignItems: "center",
+      gap: 8,
+      "@media (max-width: 640px)": {
+        gridTemplateColumns: "minmax(0, 1fr) auto",
+      },
+    },
+    bandFrom: { fontSize: 13, color: "var(--console-text-dim)" },
+    checks: {
+      display: "flex",
+      flexWrap: "wrap",
+      gap: "6px 16px",
+      borderWidth: 0,
+      margin: 0,
+      padding: 0,
+    },
+    check: {
+      display: "inline-flex",
+      alignItems: "center",
+      gap: 6,
+      fontSize: 14,
+      color: "var(--console-text)",
+    },
+    typeRemove: { width: 1, paddingInline: 4 },
+    confirm: {
+      display: "flex",
+      flexWrap: "wrap",
+      alignItems: "center",
+      gap: 8,
     },
   });

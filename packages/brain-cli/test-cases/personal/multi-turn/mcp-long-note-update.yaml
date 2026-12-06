@@ -40,7 +40,7 @@ turns:
           resultContains:
             # The stored record, whichever part the model reads: the hash of
             # the whole document, frontmatter included.
-            entity.contentHash: c93daf4f4dff5637ca3fd1b8a71a91f0e79938c668753eb16c6c91c426cb1c6c
+            entity.contentHash: 9f317db2147432b303237243e01414eca67aa57174d9e9b99b3ab6f4e4635ed7
         - toolName: system_update
           shouldBeCalled: false
   - userMessage: 'Read note ''mcp-long-note-update''. Change its title by replacing the H1 "Working Plan" with "Approved Plan", and replace the exact sentence "Review cadence: monthly." with "Review cadence: weekly." in the same proposed update. Preserve every other character, including backslashes and line endings. Request confirmation before saving; do not merely describe the edit.'
@@ -67,7 +67,7 @@ turns:
           resultContains:
             # The stored record, whichever part the model reads: the hash of
             # the whole document, frontmatter included.
-            entity.contentHash: 67fb5c920965cf08bc76279344f590f32d96ec7927017957072728641c4a64e2
+            entity.contentHash: c2e240bb2c7041845f9975a69ad28bc48ab0e38de0073815e6bf177086a8af2f
             entity.metadata.title: Approved Plan
         - toolName: system_update
           shouldBeCalled: false

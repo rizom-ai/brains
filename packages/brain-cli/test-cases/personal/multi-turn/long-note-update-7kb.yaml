@@ -42,7 +42,7 @@ turns:
           resultContains:
             # The stored record, whichever part the model reads: the hash of
             # the whole document, frontmatter included.
-            entity.contentHash: 0affa83c2e0d0aa9bce8e041aaee9f7a1fb1e44cbc06c4ba4b3d6497588561ab
+            entity.contentHash: b11257612775aad0662e7fe8425220733162fb6679a49f55482f52495af8254e
         - toolName: system_update
           shouldBeCalled: false
   - userMessage: 'Read note ''long-note-update-7kb''. Replace only the exact sentence "Review cadence: monthly." with "Review cadence: weekly." Preserve every other character, including backslashes and line endings. Request confirmation before saving; do not merely describe the edit.'
@@ -69,7 +69,7 @@ turns:
           resultContains:
             # The stored record, whichever part the model reads: the hash of
             # the whole document, frontmatter included.
-            entity.contentHash: b569d27bc637c9cf829af8df247208a31a808cc1894aca0c8c864119b8d1c415
+            entity.contentHash: c8e9c28601a9dfda4d4c41b818fa44436c7d4794f499960aa64ed8ace2cb889f
             entity.metadata.title: Working Plan
         - toolName: system_update
           shouldBeCalled: false

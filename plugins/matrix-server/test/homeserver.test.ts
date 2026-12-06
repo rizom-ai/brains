@@ -135,6 +135,10 @@ path = "/var/lib/tuwunel/backup"
 [global.admin]
 signal_execute = ["server backup-database"]
 
+[global.rate_limiting.login.account]
+burst_count = 20
+per_second = 0.05
+
 [[global.identity_provider]]
 brand = "brain"
 name = "your brain"

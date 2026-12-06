@@ -61,7 +61,28 @@ const types = (prefix: string): { id: string; title: string }[] =>
 
 const draft = {
   title: "Brand test",
-  steps: [],
+  steps: [
+    {
+      id: "step-1",
+      title: "Who is your brand?",
+      fields: [
+        {
+          kind: "choice",
+          id: "q1",
+          label: "Q1. One feeling",
+          options: [
+            {
+              value: "a",
+              label: "Curiosity",
+              scores: [
+                { dimension: "identity", outcome: "seeking", weight: 2 },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  ],
   scoring: {
     dimensions: [
       { id: "identity", title: "Brand type", outcomes: types("Brand") },
@@ -222,4 +243,136 @@ test("names where a refused save went wrong, and goes there", async () => {
   );
   await act(async () => issue?.click());
   expect(partButton("Types").getAttribute("aria-current")).toBe("true");
+});
+
+test("shows what each answer counts for, by name", async () => {
+  await render();
+  await open("Questions");
+  const point = document.querySelector("[data-form-point]");
+  const select = point?.querySelector("select");
+  expect(select?.selectedOptions[0]?.textContent).toBe(
+    "Brand type: Brand seeking",
+  );
+  expect(point?.textContent).toContain("+2");
+});
+
+test("changes an answer's points right on the answer", async () => {
+  const changes: { name: string; value: unknown }[] = [];
+  await render((descriptor, value) =>
+    changes.push({ name: descriptor.name, value }),
+  );
+  await open("Questions");
+  const more = document.querySelector<HTMLButtonElement>(
+    '[data-form-point] button[aria-label="More points"]',
+  );
+  await act(async () => more?.click());
+  expect(changes.at(-1)).toMatchObject({
+    name: "steps",
+    value: [
+      {
+        fields: [
+          {
+            options: [
+              {
+                value: "a",
+                scores: [
+                  { dimension: "identity", outcome: "seeking", weight: 3 },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  });
+});
+
+test("adds an answer with the next free letter", async () => {
+  const changes: { name: string; value: unknown }[] = [];
+  await render((descriptor, value) =>
+    changes.push({ name: descriptor.name, value }),
+  );
+  await open("Questions");
+  const add = [...document.querySelectorAll("button")].find(
+    (button) => button.textContent === "Add an answer",
+  );
+  await act(async () => add?.click());
+  expect(changes.at(-1)).toMatchObject({
+    value: [
+      {
+        fields: [
+          {
+            options: [{ value: "a" }, { value: "b", label: "", scores: [] }],
+          },
+        ],
+      },
+    ],
+  });
+});
+
+test("writes a comparison out with the form's own parts and tables", async () => {
+  await render();
+  await open("Comparisons");
+  const comparison = document.querySelector("[data-form-comparison='fit']");
+  const chosen = [
+    ...(comparison?.querySelectorAll<HTMLSelectElement>("select") ?? []),
+  ].map((select) => select.selectedOptions[0]?.textContent);
+  expect(chosen).toEqual(["Brand type", "Audience", "Loop"]);
+});
+
+test("edits a table of distances once per pair, both ways at once", async () => {
+  const changes: { name: string; value: unknown }[] = [];
+  await render((descriptor, value) =>
+    changes.push({ name: descriptor.name, value }),
+  );
+  await open("Comparisons");
+  const table = document.querySelector("[data-form-table='loop']");
+  const cells = [
+    ...(table?.querySelectorAll<HTMLInputElement>("td input") ?? []),
+  ];
+  // Two types: one pair.
+  expect(cells.map((cell) => cell.getAttribute("aria-label"))).toEqual([
+    "Brand seeking to Guest care",
+  ]);
+  const [cell] = cells;
+  if (!cell) throw new Error("No cell");
+  await act(async () => type(cell, "3"));
+  expect(changes.at(-1)).toMatchObject({
+    name: "scoring",
+    value: {
+      tables: [
+        {
+          id: "loop",
+          cells: {
+            seeking: { seeking: 0, care: 3 },
+            care: { seeking: 3, care: 0 },
+          },
+        },
+      ],
+    },
+  });
+});
+
+test("names what removing a type takes with it, and removes it on confirmation", async () => {
+  const changes: { name: string; value: unknown }[] = [];
+  await render((descriptor, value) =>
+    changes.push({ name: descriptor.name, value }),
+  );
+  await open("Types");
+  const remove = document.querySelector<HTMLButtonElement>(
+    'button[aria-label="Remove Brand seeking"]',
+  );
+  await act(async () => remove?.click());
+  expect(document.body.textContent).toContain(
+    'Remove Brand seeking from Brand type, Audience, with the points of 1 answer, its row and column in the table "loop", its lines in "Fit"?',
+  );
+  expect(changes).toEqual([]);
+  const confirm = [...document.querySelectorAll("button")].find(
+    (button) => button.textContent === "Remove",
+  );
+  await act(async () => confirm?.click());
+  expect(changes.map((change) => change.name)).toEqual(["scoring", "steps"]);
+  expect(changes[0]?.value).toMatchObject({
+    tables: [{ cells: { care: { care: 0 } } }],
+  });
 });

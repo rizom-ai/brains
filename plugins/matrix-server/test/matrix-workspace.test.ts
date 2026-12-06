@@ -17,7 +17,12 @@ import { join } from "node:path";
 import { createMatrixServerPackage } from "../src";
 import { personStateSchema, type PersonState } from "../src/person-devices";
 import type { PendingApproval } from "../src/device-approvals";
-import type { AuthIdentitySummary } from "@brains/contracts";
+import type {
+  AttachAuthIdentityInput,
+  AuthIdentitySummary,
+  AuthPrincipal,
+} from "@brains/contracts";
+import { z } from "@brains/utils/zod";
 import { toSdkError } from "@brains/contracts";
 import packageJson from "../package.json";
 
@@ -49,8 +54,12 @@ async function fixture(
   state: Record<string, PersonState>,
   approvals: Approvals = { pending: new Map(), confirmed: [], declined: [] },
   identities: AuthIdentitySummary[] = [],
+  rooms: Record<string, string[]> = {},
 ): Promise<{
   workspace: StudioWorkspaceRegistration;
+  attached: AttachAuthIdentityInput[];
+  invites: { roomId: string; userId: string }[];
+  get(path: string): Promise<Response>;
   sent: { to: string; body: string }[];
   unlinked: { userId: string; identityId: string }[];
   view(userId: string, query?: Record<string, string>): Promise<string>;
@@ -73,12 +82,27 @@ async function fixture(
   const shell = harness.getMockShell();
   const sent: { to: string; body: string }[] = [];
   const unlinked: { userId: string; identityId: string }[] = [];
+  const attached: AttachAuthIdentityInput[] = [];
+  const invites: { roomId: string; userId: string }[] = [];
   shell.getAuthRegistry().bindBackend(
     createMockAuthBackend({
       listUserIdentities: async (userId): Promise<AuthIdentitySummary[]> =>
         identities.filter((identity) => identity.userId === userId),
       detachOwnIdentity: async (input): Promise<void> => {
         unlinked.push(input);
+      },
+      resolveSession: async (): Promise<AuthPrincipal> => ({
+        userId: "ada",
+        personId: "prs_ada",
+        displayName: "Ada",
+        role: "trusted",
+        status: "active",
+        permissionLevel: "trusted",
+        isAnchor: false,
+      }),
+      attachIdentity: async (input): Promise<unknown> => {
+        attached.push(input);
+        return { id: "idn_new" };
       },
     }),
   );
@@ -101,8 +125,31 @@ async function fixture(
     );
   const plugins = instantiatePluginPackageDefinition(
     createMatrixServerPackage({
-      fetch: async (): Promise<Response> =>
-        Response.json({ access_token: "t" }),
+      fetch: async (input, init): Promise<Response> => {
+        const path = decodeURIComponent(
+          new URL(String(input)).pathname,
+        ).replace("/_matrix/client/v3", "");
+        if (path === "/joined_rooms") {
+          return Response.json({ joined_rooms: Object.keys(rooms) });
+        }
+        const members = /^\/rooms\/([^/]+)\/joined_members$/.exec(path)?.[1];
+        if (members) {
+          return Response.json({
+            joined: Object.fromEntries(
+              (rooms[members] ?? []).map((member) => [member, {}]),
+            ),
+          });
+        }
+        const invited = /^\/rooms\/([^/]+)\/invite$/.exec(path)?.[1];
+        if (invited) {
+          const body = z
+            .object({ user_id: z.string() })
+            .parse(JSON.parse(String(init?.body)));
+          invites.push({ roomId: invited, userId: body.user_id });
+          return Response.json({});
+        }
+        return Response.json({ access_token: "t" });
+      },
       sendMatrixMessage: async (to, body): Promise<void> => {
         sent.push({ to, body });
       },
@@ -131,6 +178,16 @@ async function fixture(
     workspace,
     sent,
     unlinked,
+    attached,
+    invites,
+    get: async (path): Promise<Response> => {
+      const url = new URL(path, "https://brain.example.com");
+      const route = plugins
+        .flatMap((plugin) => plugin.getWebRoutes?.() ?? [])
+        .find((candidate) => candidate.path === url.pathname);
+      if (!route) return new Response("Not found", { status: 404 });
+      return route.handler(new Request(url), { remoteAddress: "127.0.0.1" });
+    },
     view: async (userId, query = {}): Promise<string> =>
       JSON.stringify(
         await workspace.dataProvider(actor(userId), query, signal()),
@@ -285,5 +342,43 @@ describe("the Matrix workspace", () => {
     expect(await state.view("ada", { link: "linked" })).toContain(
       "Your Matrix account is linked.",
     );
+  });
+
+  it("records the account when the person opens the link, and invites it into the rooms they share with the bot", async () => {
+    const own: AuthIdentitySummary = {
+      id: "idn_own",
+      personId: "prs_ada",
+      userId: "ada",
+      type: "matrix",
+      visibility: "private",
+      evidence: [],
+      label: "@ada:brain.example.com",
+      createdAt: 0,
+    };
+    const state = await fixture({ ada: HELD }, undefined, [own], {
+      "!team": [
+        "@_brain:brain.example.com",
+        "@ada:brain.example.com",
+        "@cleo:brain.example.com",
+      ],
+      "!direct": ["@_brain:brain.example.com", "@ada:brain.example.com"],
+    });
+    await state.act("ada", "link-account", { matrixUserId: "@ada:other.org" });
+    const token = /token=([A-Za-z0-9_-]+)/.exec(state.sent[0]?.body ?? "")?.[1];
+
+    const response = await state.get(`/matrix/link?token=${token ?? ""}`);
+
+    expect(response.headers.get("location")).toContain("link=linked");
+    expect(state.attached).toEqual([
+      expect.objectContaining({
+        userId: "ada",
+        type: "matrix",
+        subject: "@ada:other.org",
+        source: { kind: "provider", id: "matrix-link" },
+      }),
+    ]);
+    expect(state.invites).toEqual([
+      { roomId: "!team", userId: "@ada:other.org" },
+    ]);
   });
 });
