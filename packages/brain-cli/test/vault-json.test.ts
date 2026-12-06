@@ -185,6 +185,7 @@ describe("brain vault --json, as an editor runs it", () => {
       related: () => undefined,
       question: () => undefined,
       approval: () => undefined,
+      publish: () => undefined,
     });
 
     other.send({ type: "dance" });
@@ -645,6 +646,100 @@ describe("brain vault --json and asking the brain", () => {
       turn,
     });
     expect(asking.urls).toHaveLength(1);
+    other.close();
+    await running;
+  });
+});
+
+describe("brain vault --json and publishing", () => {
+  /** The brain's publish call answered with this; the paths asked, kept. */
+  function answeringPublish(
+    status: number,
+    body: unknown,
+  ): {
+    fetch: Parameters<typeof jsonRun>[1];
+    asked: unknown[];
+  } {
+    const asked: unknown[] = [];
+    return {
+      asked,
+      fetch: async (request): Promise<HttpResponse> => {
+        if (!request.url.includes("/.brain/publish")) {
+          return brain.fetch(request);
+        }
+        asked.push(JSON.parse(new TextDecoder().decode(request.body)));
+        return {
+          status,
+          headers: {},
+          body: new TextEncoder().encode(
+            typeof body === "string" ? body : JSON.stringify(body),
+          ),
+        };
+      },
+    };
+  }
+
+  it("publishes the entry a file is, by id, and says where", async () => {
+    await brain.write("note", "brewing", "# Brewing\n");
+    const publishing = answeringPublish(200, {
+      published: true,
+      url: "https://brain.example/posts/brewing",
+    });
+    const other = editor();
+    const { running } = jsonRun(other, publishing.fetch);
+    await until(() => states(other.events).includes("in-step"));
+
+    other.send({ type: "publish", id: 5, path: "brewing.md" });
+    await until(() => ofType(other.events, "published").length === 1);
+
+    expect(ofType(other.events, "published")[0]).toEqual({
+      type: "published",
+      id: 5,
+      status: "published",
+      url: "https://brain.example/posts/brewing",
+    });
+    expect(publishing.asked).toEqual([{ path: "brewing.md" }]);
+    other.close();
+    await running;
+  });
+
+  it("passes on the brain's reason for not publishing", async () => {
+    await brain.write("note", "brewing", "# Brewing\n");
+    const publishing = answeringPublish(422, "It has no cover image yet.");
+    const other = editor();
+    const { running } = jsonRun(other, publishing.fetch);
+    await until(() => states(other.events).includes("in-step"));
+
+    other.send({ type: "publish", id: 6, path: "brewing.md" });
+    await until(() => ofType(other.events, "published").length === 1);
+
+    expect(ofType(other.events, "published")[0]).toEqual({
+      type: "published",
+      id: 6,
+      status: "refused",
+      reason: "It has no cover image yet.",
+    });
+    other.close();
+    await running;
+  });
+
+  it("publishes nothing of a file the editor holds unsaved", async () => {
+    await brain.write("note", "brewing", "# Brewing\n");
+    const publishing = answeringPublish(200, { published: true });
+    const other = editor();
+    const { running } = jsonRun(other, publishing.fetch);
+    await until(() => states(other.events).includes("in-step"));
+
+    other.send({ type: "unsaved", paths: ["brewing.md"] });
+    other.send({ type: "publish", id: 7, path: "brewing.md" });
+    await until(() => ofType(other.events, "published").length === 1);
+
+    expect(ofType(other.events, "published")[0]).toMatchObject({
+      type: "published",
+      id: 7,
+      status: "unsent",
+    });
+    expect(publishing.asked).toEqual([]);
     other.close();
     await running;
   });

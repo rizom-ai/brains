@@ -1097,6 +1097,119 @@ test("asks the brain to save a lone web address as a link", function()
   brain.setup({})
 end)
 
+-- Publishing the entry a file is.
+local publishing
+
+local function sent_publish()
+  return vim.tbl_filter(function(line)
+    return line.type == "publish"
+  end, received(publishing))
+end
+
+--- Answer the confirmation with this, and keep what it asked.
+local function answering(choice)
+  local asked_now = {}
+  vim.ui.select = function(items, options, on_choice)
+    table.insert(asked_now, options.prompt)
+    on_choice(choice == "Yes" and items[1] or items[2])
+  end
+  return asked_now
+end
+
+test("publishes the entry a file is, after a yes, and says where", function()
+  publishing = made_folder("publishing")
+  vim.fn.mkdir(publishing .. "/post", "p")
+  for _, name in ipairs({ "post/brewing.md", "post/draft.md", "tea.md" }) do
+    local file = assert(io.open(publishing .. "/" .. name, "w"))
+    file:write("# " .. name .. "\n")
+    file:close()
+  end
+  restart(publishing)
+  local asked_now = answering("Yes")
+  vim.cmd("edit " .. publishing .. "/post/brewing.md")
+  wait_for("in step", function()
+    return brain.state() == "in-step"
+  end)
+  vim.cmd("Brain publish")
+  wait_for("the publish sent", function()
+    return #sent_publish() == 1
+  end)
+  assert(sent_publish()[1].path == "post/brewing.md", vim.inspect(sent_publish()))
+  assert(vim.tbl_contains(asked_now, "Publish brewing? Your brain publishes it now, where entries of its kind are published."), vim.inspect(asked_now))
+  wait_for("told where", function()
+    return told("Published brewing. It is at https://brain.example/post/brewing.md")
+  end)
+end)
+
+test("passes on the brain's reason for not publishing", function()
+  answering("Yes")
+  vim.cmd("edit " .. publishing .. "/post/draft.md")
+  vim.cmd("Brain publish")
+  wait_for("told why not", function()
+    return told("Your brain did not publish draft: It has no cover image yet.")
+  end)
+end)
+
+test("shows the brain's version when a publish lost to it, and counts the conflict", function()
+  local clash = assert(io.open(publishing .. "/post/clash.md", "w"))
+  clash:write("# Clash, mine\n")
+  clash:close()
+  answering("Yes")
+  vim.cmd("edit " .. publishing .. "/post/clash.md")
+  vim.cmd("Brain publish")
+  wait_for("the buffer read again", function()
+    return vim.api.nvim_buf_get_lines(0, 0, 1, false)[1] == "# Clash, the brain's"
+  end)
+  wait_for("the conflict counted", function()
+    return brain.status():find("1 conflict", 1, true) ~= nil
+  end)
+  assert(told("was also changed in your brain"), "not told")
+end)
+
+test("publishes nothing on a no, from a note, or with unsaved changes", function()
+  local before = #sent_publish()
+  answering("No")
+  vim.cmd("edit " .. publishing .. "/post/brewing.md")
+  vim.cmd("Brain publish")
+  vim.wait(300)
+  assert(#sent_publish() == before, "published on a no")
+
+  answering("Yes")
+  notices = {}
+  vim.cmd("edit " .. publishing .. "/tea.md")
+  vim.cmd("Brain publish")
+  wait_for("told only entries publish", function()
+    return told("Only an entry in a type's folder, such as a post, a deck or a project, is published")
+  end)
+
+  vim.cmd("edit " .. publishing .. "/post/brewing.md")
+  vim.api.nvim_buf_set_lines(0, -1, -1, false, { "more" })
+  vim.cmd("Brain publish")
+  wait_for("told to save first", function()
+    return told("Save brewing first")
+  end)
+  vim.wait(300)
+  assert(#sent_publish() == before, "published with unsaved changes")
+  vim.cmd("set nomodified")
+end)
+
+test("says the brain command is too old to publish", function()
+  local old = made_folder("old")
+  vim.fn.mkdir(old .. "/post", "p")
+  restart(old)
+  answering("Yes")
+  vim.cmd("edit " .. old .. "/post/a.md")
+  wait_for("in step", function()
+    return brain.state() == "in-step"
+  end)
+  notices = {}
+  vim.cmd("Brain publish")
+  wait_for("told to update", function()
+    return told("bun add -g @rizom/brain")
+  end)
+  brain.setup({})
+end)
+
 vim.fn.delete(folder, "rf")
 if failures > 0 then
   print(failures .. " failed")

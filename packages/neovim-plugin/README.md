@@ -41,6 +41,10 @@ Opening a file in a folder starts that folder's `brain vault`, run from that fol
 
 `:Brain capture <text>`, or `:Brain capture` to be asked for it, sends a thought to the brain of the folder you are in. On a visual selection, `:'<,'>Brain capture` sends the lines selected. It offers a title from the text's first line that says something; the note is made at the top of the folder under that title, the next free name when it is taken, and goes up at once. A web address on its own is not made a note: the brain is asked to save it as a link, in the Ask pane, where you approve it.
 
+## Publish
+
+`:Brain publish` in a post, a deck or a project (an entry in its type's folder) asks your brain to publish it now, after one yes. It is for an admin of the brain, as publishing in chat is. What the file holds is what is published: a buffer with unsaved changes is to be saved first, and what changed goes up before the brain is asked. Your brain decides whether the entry is ready, and its reason is told when it says no; a published entry says where it is. It needs a brain recent enough to be asked, and a `brain` command recent enough to ask.
+
 ## With Telescope
 
 With telescope.nvim, `require("telescope").load_extension("rizom_brain")` adds four pickers:

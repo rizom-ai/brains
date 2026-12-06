@@ -15,6 +15,7 @@ import {
   type HttpFetch,
   type Notice,
   type AskAnswer,
+  type PublishAnswer,
   type RelatedAnswer,
   type SyncReport,
 } from "@brains/vault-sync";
@@ -84,6 +85,8 @@ export interface VaultEvents {
   related(answer: RelatedAnswer, id: number): void;
   /** The brain's reply to a question or an approval, by the editor's id. */
   reply(answer: AskAnswer, id: number): void;
+  /** What came of publishing a file's entry, by the editor's id. */
+  published(answer: PublishAnswer, id: number): void;
 }
 
 /** A conflict as an editor shows it. */
@@ -119,6 +122,8 @@ export interface VaultCommands {
     input: { conversation: string; approval: string; confirmed: boolean },
     id: number,
   ): void;
+  /** Publish the entry a file is, now; what changed goes up first. Answered by `id`. */
+  publish(path: string, id: number): void;
 }
 
 export interface VaultDeps {
@@ -458,6 +463,31 @@ export async function runVault(
         .answerAsk(input)
         .catch((): AskAnswer => ({ status: "unavailable" }))
         .then((answer) => deps.io.events?.reply(answer, id));
+    },
+    publish: (path, id): void => {
+      // What the editor shows is not what the file holds: nothing is sent.
+      if (vault.holdsUnsaved(path)) {
+        deps.io.events?.published(
+          {
+            status: "unsent",
+            reason: "Save it first: what is published is what the file holds.",
+          },
+          id,
+        );
+        return;
+      }
+      void engine
+        .publish(path)
+        .catch((): PublishAnswer => ({ status: "unavailable" }))
+        .then((answer) => {
+          deps.io.events?.published(answer, id);
+          // A publish that lost to the brain's version made a conflict: told.
+          relay.conflicts?.();
+          // The brain marked it published: that comes into the file.
+          if (answer.status !== "published") return;
+          if (relay.sync) relay.sync();
+          else relay.syncEarly = true;
+        });
     },
   });
   try {

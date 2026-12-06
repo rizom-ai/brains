@@ -44,6 +44,8 @@ const vaultCommandSchema = z.discriminatedUnion("type", [
     approval: z.string(),
     confirmed: z.boolean(),
   }),
+  /** Publish the entry a file is; answered by `id`. */
+  z.object({ type: z.literal("publish"), id: z.number(), path: z.string() }),
   z.object({ type: z.literal("stop") }),
 ]);
 
@@ -102,6 +104,8 @@ export function jsonVaultIo(
     } else if (command.type === "approval") {
       const { type: _type, id, ...input } = command;
       commands.approval(input, id);
+    } else if (command.type === "publish") {
+      commands.publish(command.path, command.id);
     } else if (command.type === "settle") {
       commands.settle(command.copy, command.keep, command.seen);
     } else commands.sync();
@@ -159,6 +163,8 @@ export function jsonVaultIo(
       settled: (settled): void => send({ type: "settled", ...settled }),
       related: (answer, id): void => send({ type: "related", id, ...answer }),
       reply: (answer, id): void => send({ type: "reply", id, ...answer }),
+      published: (answer, id): void =>
+        send({ type: "published", id, ...answer }),
     },
     listen: (listening): (() => void) => {
       commands = listening;
