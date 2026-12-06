@@ -1,10 +1,10 @@
 # Plan: Public authoring API compatibility for `v0.2.0`
 
-Last updated: 2026-12-05
+Last updated: 2026-12-06
 
 ## Status
 
-**Active stable-release gate. The nominated candidate is superseded; a new final alpha must be nominated.**
+**Active stable-release gate. `@rizom/brain@0.2.0-alpha.881` with `@rizom/site@0.2.0-alpha.253`, from source `ca6bb29be4`, is nominated and passes gates 1–4; gate 5 waits for explicit authorization.**
 
 The alpha authoring foundation, external fixtures, declaration checks, packed harnesses, exact-registry harness, and site-first stable release orchestration are implemented. The declarative boundary landed on `main` in #867–#943: every package is a declarative definition importing only the SDK, and dependency-cruiser enforces the boundary.
 
