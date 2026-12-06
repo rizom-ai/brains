@@ -26,6 +26,8 @@ export function createMockAuthBackend(
     deleteSuspendedUser: unstubbed("deleteSuspendedUser"),
     attachIdentity: unstubbed("attachIdentity"),
     detachIdentity: unstubbed("detachIdentity"),
+    detachOwnIdentity: unstubbed("detachOwnIdentity"),
+    listUserIdentities: unstubbed("listUserIdentities"),
     revokePasskey: unstubbed("revokePasskey"),
     startPasskeyRegistrationForUser: unstubbed(
       "startPasskeyRegistrationForUser",

@@ -17,6 +17,7 @@ import { join } from "node:path";
 import { createMatrixServerPackage } from "../src";
 import { personStateSchema, type PersonState } from "../src/person-devices";
 import type { PendingApproval } from "../src/device-approvals";
+import type { AuthIdentitySummary } from "@brains/contracts";
 import { toSdkError } from "@brains/contracts";
 import packageJson from "../package.json";
 
@@ -47,9 +48,12 @@ interface Approvals {
 async function fixture(
   state: Record<string, PersonState>,
   approvals: Approvals = { pending: new Map(), confirmed: [], declined: [] },
+  identities: AuthIdentitySummary[] = [],
 ): Promise<{
   workspace: StudioWorkspaceRegistration;
-  view(userId: string): Promise<string>;
+  sent: { to: string; body: string }[];
+  unlinked: { userId: string; identityId: string }[];
+  view(userId: string, query?: Record<string, string>): Promise<string>;
   act(
     userId: string,
     actionId: string,
@@ -67,7 +71,17 @@ async function fixture(
   const harness = createPluginHarness<Plugin>({ logContext: "matrix-test" });
   harnesses.push(harness);
   const shell = harness.getMockShell();
-  shell.getAuthRegistry().bindBackend(createMockAuthBackend({}));
+  const sent: { to: string; body: string }[] = [];
+  const unlinked: { userId: string; identityId: string }[] = [];
+  shell.getAuthRegistry().bindBackend(
+    createMockAuthBackend({
+      listUserIdentities: async (userId): Promise<AuthIdentitySummary[]> =>
+        identities.filter((identity) => identity.userId === userId),
+      detachOwnIdentity: async (input): Promise<void> => {
+        unlinked.push(input);
+      },
+    }),
+  );
   const store = shell.getRuntimeState().scoped({
     namespace: "matrix-server.people",
     schema: personStateSchema,
@@ -89,6 +103,9 @@ async function fixture(
     createMatrixServerPackage({
       fetch: async (): Promise<Response> =>
         Response.json({ access_token: "t" }),
+      sendMatrixMessage: async (to, body): Promise<void> => {
+        sent.push({ to, body });
+      },
       approvals: {
         pending: (userId): PendingApproval | undefined =>
           approvals.pending.get(userId),
@@ -112,8 +129,12 @@ async function fixture(
   if (!workspace) throw new Error("No Matrix workspace");
   return {
     workspace,
-    view: async (userId): Promise<string> =>
-      JSON.stringify(await workspace.dataProvider(actor(userId), {}, signal())),
+    sent,
+    unlinked,
+    view: async (userId, query = {}): Promise<string> =>
+      JSON.stringify(
+        await workspace.dataProvider(actor(userId), query, signal()),
+      ),
     act: async (userId, actionId, input = {}): Promise<unknown> => {
       if (!workspace.actionHandler) throw new Error("No actions");
       return workspace.actionHandler(
@@ -219,5 +240,50 @@ describe("the Matrix workspace", () => {
     ).not.toBe("");
     await state.act("ada", "decline-device", { id: "req-1" });
     expect(approvals.declined).toEqual(["ada:req-1"]);
+  });
+
+  it("sends a link to a Matrix account on another server, lists linked accounts and unlinks one", async () => {
+    const linkedIdentity = (
+      id: string,
+      userId: string,
+      label: string,
+    ): AuthIdentitySummary => ({
+      id,
+      personId: `prs_${userId}`,
+      userId,
+      type: "matrix",
+      visibility: "private",
+      evidence: [],
+      label,
+      createdAt: 0,
+    });
+    const state = await fixture({ ada: HELD }, undefined, [
+      linkedIdentity("idn_1", "ada", "@ada:other.org"),
+      linkedIdentity("idn_2", "ada", "@ada:brain.example.com"),
+      linkedIdentity("idn_3", "bob", "@bob:other.org"),
+    ]);
+
+    const view = await state.view("ada");
+    expect(view).toContain("@ada:other.org");
+    // The account on this brain's own server is theirs anyway, not linked.
+    expect(view).not.toContain("idn_2");
+    expect(view).not.toContain("@bob:other.org");
+
+    await state.act("ada", "link-account", {
+      matrixUserId: "@ada:elsewhere.net",
+    });
+    expect(state.sent.map((message) => message.to)).toEqual([
+      "@ada:elsewhere.net",
+    ]);
+    expect(state.sent[0]?.body).toContain(
+      "https://brain.example.com/matrix/link?token=",
+    );
+
+    await state.act("ada", "unlink-account", { id: "idn_1" });
+    expect(state.unlinked).toEqual([{ userId: "ada", identityId: "idn_1" }]);
+
+    expect(await state.view("ada", { link: "linked" })).toContain(
+      "Your Matrix account is linked.",
+    );
   });
 });
