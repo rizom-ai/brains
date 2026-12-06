@@ -1,5 +1,32 @@
 # @brains/studio
 
+## 0.2.0-alpha.879
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.879
+  - @brains/app-ui-react@0.2.0-alpha.879
+  - @brains/console-theme@0.2.0-alpha.879
+  - @brains/contracts@0.2.0-alpha.879
+  - @brains/document@0.2.0-alpha.879
+  - @brains/operator-view-react@0.2.0-alpha.879
+  - @brains/utils@0.2.0-alpha.879
+
+## 0.2.0-alpha.878
+
+### Patch Changes
+
+- [#1244](https://github.com/rizom-ai/brains/pull/1244) [`82d7c41`](https://github.com/rizom-ai/brains/commit/82d7c41b6d0526803856118bfa69dd9a2604f077) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio edits a form as the test it is, part by part: Page, Types, Questions, Results, Comparisons, Lines and Report, each shown only when the form has it. Types shows parts that share their types side by side, each with its own name, and every name is edited in place. Results shows what a visitor reads for each type. Lines picks one row type and shows its lines in full, each with its column type and the rating its table gives. A refused save names the part and the titles that lead to the problem, and goes there.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.878
+  - @brains/app-ui-react@0.2.0-alpha.878
+  - @brains/console-theme@0.2.0-alpha.878
+  - @brains/contracts@0.2.0-alpha.878
+  - @brains/document@0.2.0-alpha.878
+  - @brains/operator-view-react@0.2.0-alpha.878
+  - @brains/utils@0.2.0-alpha.878
+
 ## 0.2.0-alpha.877
 
 ### Patch Changes

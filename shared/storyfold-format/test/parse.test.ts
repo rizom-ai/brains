@@ -243,6 +243,29 @@ describe("layers", () => {
     expect(sideOf("center")).toBe("bottom");
   });
 
+  it("warns when a thread or a removal names no layer in the storyfold", () => {
+    const result = parseStoryfold(
+      [
+        "## One",
+        '<!-- .place: left keep id="files" -->',
+        "Files.",
+        '<!-- .thread: id="link" from="files" to="ghost" -->',
+        "## Two",
+        '<!-- .thread: from="files" to="link" -->',
+        "<!-- .remove: link -->",
+        "<!-- .remove: nowhere -->",
+      ].join("\n"),
+    );
+    expect(result.warnings).toEqual([
+      'Thread "files" to "ghost": "ghost" names no layer; it will not show.',
+      'Remove "nowhere" names no layer; it does nothing.',
+    ]);
+  });
+
+  it("finds a layer named on another screen", () => {
+    expect(model.warnings).toEqual([]);
+  });
+
   it("reports an unknown edge and a nameless removal", () => {
     const result = parseStoryfold(
       '## A\n<!-- .place: from="above" -->\nA.\n<!-- .remove: -->\n',

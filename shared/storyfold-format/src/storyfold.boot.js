@@ -1133,10 +1133,14 @@
     /** Move the world to a view: the scenery travels, the words stay put. */
     setView(view, animate) {
       const height = this.stage.clientHeight;
-      this.viewTarget = (VIEW_SHIFT[view] || 0) * height;
+      // Players are sized by the stage's width, so the room a view travels
+      // is too: on a portrait stage a height's share would be deeper than
+      // the ground standing in it, and hide everything that stands on it.
+      const reach = Math.min(height, this.stage.clientWidth * 0.625);
+      this.viewTarget = (VIEW_SHIFT[view] || 0) * reach;
       const world = this.world;
-      world.style.setProperty("--sf-below", `${-VIEW_SHIFT.down * height}px`);
-      world.style.setProperty("--sf-above", `${VIEW_SHIFT.up * height}px`);
+      world.style.setProperty("--sf-below", `${-VIEW_SHIFT.down * reach}px`);
+      world.style.setProperty("--sf-above", `${VIEW_SHIFT.up * reach}px`);
       world.style.setProperty("--sf-stage-h", `${height}px`);
       world.classList.toggle("is-still", !animate || reducedMotion.matches);
       world.style.setProperty("--sf-view", `${this.viewTarget}px`);
@@ -1291,11 +1295,17 @@
       const nav = el("div", "sf-nav");
       const prev = button("←", () => this.prev(), "sf-prev");
       prev.setAttribute("aria-label", "Back");
-      const next = button(
-        `${this.nextLabel()} →`,
-        () => this.next(),
-        "sf-next",
-      );
+      const nextLabel = this.nextLabel();
+      const next = button(`${nextLabel} →`, () => this.next(), "sf-next");
+      // Where it leads is its own part, which a narrow bar leaves out.
+      const where = nextLabel.match(/^(Next|Recall)(: .+)$/);
+      if (where) {
+        next.replaceChildren(
+          where[1],
+          el("span", "sf-next-where", where[2]),
+          " →",
+        );
+      }
       next.disabled =
         this.position === this.steps.length - 1 && this.detail === null;
       nav.append(prev, next);

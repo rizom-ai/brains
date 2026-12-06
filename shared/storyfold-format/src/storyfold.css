@@ -988,6 +988,31 @@ body:has(.storyfold.is-live) {
   .storyfold.is-live .sf-anchor[data-place^="top"] {
     top: calc(var(--sf-edge) + 2rem);
   }
+  /* One row: the next button drops where it leads, a long detail is cut. */
+  .storyfold.is-live .sf-controls,
+  .storyfold.is-live .sf-controls > div {
+    flex-wrap: nowrap;
+    min-width: 0;
+  }
+  .storyfold.is-live .sf-controls {
+    gap: 0.6rem;
+    padding: 0.45rem 0.75rem;
+  }
+  .storyfold.is-live .sf-controls .sf-extra {
+    flex: 1 1 auto;
+    justify-content: flex-end;
+  }
+  .storyfold.is-live .sf-controls button {
+    white-space: nowrap;
+  }
+  .storyfold.is-live .sf-controls .sf-extra button {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .storyfold.is-live .sf-controls .sf-next-where {
+    display: none;
+  }
 }
 
 /* Portrait: actors are sized by width, so they grow. */
@@ -1006,6 +1031,13 @@ body:has(.storyfold.is-live) {
   }
   .storyfold.is-live .sf-face > .sf-actor[data-size="xl"] {
     width: 80%;
+  }
+  /* The ground is wider than the screen: the stage shows its middle, and
+     everything standing on it grows with it. */
+  .storyfold.is-live
+    .sf-face
+    > .sf-actor[data-place^="bottom"][data-size="full"] {
+    width: max(100%, calc(var(--sf-stage-h, 100svh) * 0.6));
   }
 }
 
