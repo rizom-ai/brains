@@ -52,7 +52,7 @@ import {
 } from "./form-model";
 
 /**
- * A form edited as the test it is (docs/plans/form-editor-as-the-test.md):
+ * A form edited as the test it is:
  * its page, the types, the questions, the results, the comparisons, the
  * lines and the report, each a part of its own, named as a visitor meets
  * it. Every change is a change of one of the form's own fields; a save

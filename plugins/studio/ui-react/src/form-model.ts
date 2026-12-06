@@ -3,7 +3,7 @@ import type { TranslationPath } from "@brains/utils/translation-path";
 
 /**
  * A form as its editor reads it: the parts of its test and their types,
- * named by their titles (docs/plans/form-editor-as-the-test.md). The form's
+ * named by their titles. The form's
  * own rules stay the authority: what is read here is shown and edited, and
  * a save checks the whole form as ever.
  */

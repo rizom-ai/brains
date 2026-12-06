@@ -10,7 +10,7 @@ import { studioPlugin } from "./studio-plugins";
 
 /**
  * A form tried in the editor is scored by the forms package that serves its
- * target, as the site scores a submission (docs/plans/form-editor-as-the-test.md).
+ * target, as the site scores a submission.
  */
 
 async function studio(options: { serves: boolean }): Promise<{

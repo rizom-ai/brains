@@ -4,7 +4,7 @@ import type { FormPart } from "./form-model";
 
 /**
  * A form's questions as its editor reads them: step by step, each answer
- * with what it counts for (docs/plans/form-editor-as-the-test.md). Every
+ * with what it counts for. Every
  * change returns the form's `steps` as stored, changed in one place.
  */
 

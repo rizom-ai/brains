@@ -12,7 +12,7 @@ import { useStudioApi } from "./studio-api-context";
 import { StudioStatus } from "./studio-status";
 
 /**
- * The test taken inside the editor (docs/plans/form-editor-as-the-test.md):
+ * The test taken inside the editor:
  * answers chosen here are scored by the brain as the site scores a
  * submission, against the form as it is being edited, and the results,
  * the readings and the line a visitor would get show beside it. Nothing is
