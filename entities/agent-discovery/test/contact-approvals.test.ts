@@ -94,6 +94,27 @@ describe("which peers a brain may contact", () => {
     await harness.reset();
   });
 
+  it("carries over a peer approved in a file imported as a fresh brain starts", async () => {
+    const harness = await brain();
+    // The startup import writes the entry, and says so, before content settles.
+    await save(harness, "old-friend.example", "approved");
+    await harness
+      .getMockShell()
+      .getMessageBus()
+      .send({
+        type: "entity:created",
+        payload: { entityType: "agent", entityId: "old-friend.example" },
+        sender: "test",
+        broadcast: true,
+      });
+
+    await settle(harness);
+
+    expect(await approved(harness, "old-friend.example")).toBe(true);
+    expect(await statusOf(harness, "old-friend.example")).toBe("approved");
+    await harness.reset();
+  });
+
   it("does not approve a peer whose file is edited to approved after the move", async () => {
     const harness = await brain();
     await save(harness, "stranger.example", "discovered");
