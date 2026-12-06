@@ -209,7 +209,13 @@ export async function openBrain(): Promise<TestBrain> {
       }),
     close: async () => {
       service.close();
-      rmSync(directory, { recursive: true, force: true });
+      // Windows holds the database a moment after it closes.
+      rmSync(directory, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 100,
+      });
     },
   };
   return brain;
