@@ -1,5 +1,6 @@
 /** @jsxImportSource react */
 import type { InteractionInfo } from "@brains/sdk/internal/service-runtime";
+import { endpointsWithoutInteraction } from "./doors";
 import {
   displayLinkLabel,
   formatLabel,
@@ -140,14 +141,8 @@ function ContactCard({ input }: { input: DashboardRenderInput }): JSX.Element {
       resolveUrl(interaction.href, input.baseUrl),
     ),
   );
-  // A plugin that offers an interaction has its door there; its raw
-  // endpoint (A2A's /a2a answers only agents) is not a second one.
-  const interactionPlugins = new Set(
-    shownInteractions.map((interaction) => interaction.pluginId),
-  );
-  const shownEndpoints = input.appInfo.endpoints
+  const shownEndpoints = endpointsWithoutInteraction(input.appInfo)
     .filter((endpoint) => endpoint.pluginId !== "dashboard")
-    .filter((endpoint) => !interactionPlugins.has(endpoint.pluginId))
     .filter((endpoint) => {
       const href = resolveUrl(endpoint.url, input.baseUrl);
       if (seenHrefs.has(href)) return false;
