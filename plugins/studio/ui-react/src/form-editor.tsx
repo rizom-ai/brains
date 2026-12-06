@@ -32,6 +32,7 @@ import { typeUses, withTypeAdded, withoutType } from "./form-comparisons";
 import { listOf, questionsOf } from "./form-questions";
 import { formEditorStyles as s } from "./form-editor.styles";
 import {
+  END_FIELDS,
   FORM_EDITOR_PARTS,
   bandFor,
   bandsOf,
@@ -499,7 +500,7 @@ function LinesPart(props: PartProps): ReactElement {
 export function FormEditor(props: FormEditorProps): ReactElement {
   const { draft, fields, readOnly, issues } = props;
   const shown = formPartsShown(draft);
-  const [chosen, choose] = useState<FormEditorPart>("page");
+  const [chosen, choose] = useState<FormEditorPart>("start");
   const [trying, setTrying] = useState(false);
   const translating = useTranslating();
   const version = useTranslationVersion();
@@ -511,7 +512,7 @@ export function FormEditor(props: FormEditorProps): ReactElement {
         const at = partOfText(path);
         untranslated.set(at, (untranslated.get(at) ?? 0) + 1);
       }
-  const part = shown.includes(chosen) ? chosen : "page";
+  const part = shown.includes(chosen) ? chosen : "start";
   const field = (name: string): FieldDescriptor | undefined =>
     fields.find((candidate) => candidate.name === name);
   const scoringField = field("scoring");
@@ -562,6 +563,15 @@ export function FormEditor(props: FormEditorProps): ReactElement {
       />
     );
   };
+  // The form's own fields at the start, or those for what follows sending.
+  const pageFields = (atEnd: boolean): ReactElement[] =>
+    fields
+      .filter((descriptor) => !OWNED.has(descriptor.name))
+      .filter((descriptor) => END_FIELDS.includes(descriptor.name) === atEnd)
+      .filter((descriptor) => isFieldVisible(descriptor, draft))
+      .map((descriptor) => (
+        <div key={descriptor.name}>{own([descriptor.name])}</div>
+      ));
   const located = (issues ?? []).map((issue) => ({
     issue,
     place: issuePlace(draft, issue.path),
@@ -623,17 +633,12 @@ export function FormEditor(props: FormEditorProps): ReactElement {
       )}
       <div {...stylex.props(s.layout, trying && s.layoutTrying)}>
         <div {...stylex.props(s.part)}>
-          {part === "page" && (
+          {part === "start" && (
             <Part
-              title="Page"
-              lede="Where the test is, what it is called, what the visitor reads before the first question, and what they see when they send it."
+              title="Start"
+              lede="What the visitor finds before the first question: the page's address, its name and the introduction."
             >
-              {fields
-                .filter((descriptor) => !OWNED.has(descriptor.name))
-                .filter((descriptor) => isFieldVisible(descriptor, draft))
-                .map((descriptor) => (
-                  <div key={descriptor.name}>{own([descriptor.name])}</div>
-                ))}
+              {pageFields(false)}
             </Part>
           )}
           {part === "types" && <TypesPart {...partProps} />}
@@ -643,6 +648,14 @@ export function FormEditor(props: FormEditorProps): ReactElement {
           {part === "results" && <ResultsPart {...partProps} />}
           {part === "comparisons" && <ComparisonsPart {...partProps} />}
           {part === "lines" && <LinesPart {...partProps} />}
+          {part === "end" && (
+            <Part
+              title="End"
+              lede="What happens when the visitor sends their answers: the button they press, the thanks page they see, the alert you get and where their answers are kept."
+            >
+              {pageFields(true)}
+            </Part>
+          )}
           {part === "report" && (
             <Part
               title="Report"
