@@ -625,7 +625,7 @@ export function accountFixture(
         createdAt: 1_740_960_000_000,
         updatedAt: 1_740_960_000_000,
       },
-    ],
+    ].slice(0, studyState === "empty" ? 1 : undefined),
     sessions: [
       {
         id: "session-current",
