@@ -389,5 +389,6 @@ function sessionSummary(
     current: session.id === currentSessionId,
     createdAt: session.createdAt,
     expiresAt: session.expiresAt,
+    ...(session.device ? { device: session.device } : {}),
   };
 }

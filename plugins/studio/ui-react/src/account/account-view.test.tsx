@@ -418,6 +418,57 @@ describe("Account page", () => {
     expect(html.match(/role="status"/g)).toHaveLength(1);
   });
 
+  describe("session rows", () => {
+    const sessionRows = (snapshot: AuthAccountSnapshot): string[] =>
+      withDocument(render(snapshot), (document) => {
+        const heading = [...document.querySelectorAll("h3")].find(
+          (element) => element.textContent === "Sessions",
+        );
+        return [
+          ...(heading
+            ?.closest(".account-subsection")
+            ?.querySelectorAll("[data-account-row]") ?? []),
+        ].map((item) => item.textContent);
+      });
+    const current = {
+      id: "session-1",
+      current: true,
+      createdAt: 1_735_689_600,
+      expiresAt: 1_738_281_600,
+    };
+    const other = {
+      id: "session-2",
+      current: false,
+      createdAt: 1_735_776_000,
+      expiresAt: 1_738_368_000,
+    };
+
+    it("names another session by its device and keeps the current one's name", () => {
+      const rows = sessionRows({
+        ...account,
+        sessions: [
+          { ...current, device: "Firefox on macOS" },
+          { ...other, device: "Chrome on Android" },
+        ],
+      });
+
+      expect(rows).toHaveLength(2);
+      expect(rows[0]).toStartWith("This browser");
+      expect(rows[0]).toContain("Firefox on macOS · signed in 1 Jan 2025");
+      expect(rows[1]).toStartWith("Chrome on Android");
+      expect(rows[1]).not.toContain("Browser session");
+    });
+
+    it("keeps today's wording for sessions without a device", () => {
+      const rows = sessionRows({ ...account, sessions: [current, other] });
+
+      expect(rows[0]).toStartWith("This browser");
+      expect(rows[0]).toContain("Signed in 1 Jan 2025");
+      expect(rows[0]).not.toContain(" on ");
+      expect(rows[1]).toStartWith("Browser session");
+    });
+  });
+
   describe("Drive", () => {
     const davUrl = "https://becca.rizom.ai/dav/";
     const withPassword: AuthAccountSnapshot = {

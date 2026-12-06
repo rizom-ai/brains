@@ -87,6 +87,8 @@ export interface AuthAccountSessionSummary {
   current: boolean;
   createdAt: number;
   expiresAt: number;
+  /** The browser and system it signed in from, e.g. "Firefox on macOS"; absent when unknown. */
+  device?: string | undefined;
 }
 
 export interface AuthAccountPluginSettingsField {

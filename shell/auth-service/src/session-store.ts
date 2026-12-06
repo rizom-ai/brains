@@ -4,6 +4,7 @@ import { and, eq, gt, isNull, ne, sql, type SQL } from "drizzle-orm";
 import { nowSeconds } from "@brains/utils/date";
 import type { AuthRuntimeDatabase } from "./runtime-db";
 import { authSessions } from "./runtime-schema";
+import { describeUserAgent } from "./user-agent";
 
 const SESSION_TTL_SECONDS = 12 * 60 * 60;
 export const AUTH_SESSION_COOKIE = "brains_auth_session";
@@ -13,6 +14,14 @@ export interface AuthSessionRecord {
   subject: string;
   createdAt: number;
   expiresAt: number;
+  /** The browser and system it signed in from, e.g. "Firefox on macOS". */
+  device?: string;
+}
+
+export interface CreateAuthSessionOptions {
+  secure?: boolean;
+  /** The signing-in request's User-Agent; only a short label from it is kept. */
+  userAgent?: string | null;
 }
 
 export interface CreateAuthSessionResult {
@@ -24,7 +33,7 @@ export interface CreateAuthSessionResult {
 export interface AuthSessionPersistence {
   createSession(
     subject: string,
-    options?: { secure?: boolean },
+    options?: CreateAuthSessionOptions,
   ): Promise<CreateAuthSessionResult>;
   getSessionFromRequest(
     request: Request,
@@ -63,7 +72,7 @@ export class RuntimeAuthSessionStore implements AuthSessionPersistence {
 
   async createSession(
     subject: string,
-    options: { secure?: boolean } = {},
+    options: CreateAuthSessionOptions = {},
   ): Promise<CreateAuthSessionResult> {
     const token = `sess_${randomUUID()}`;
     const createdAt = nowSeconds();
@@ -74,6 +83,7 @@ export class RuntimeAuthSessionStore implements AuthSessionPersistence {
       expiresAt,
       revokedAt: null,
       createdAt,
+      device: describeUserAgent(options.userAgent ?? "") ?? null,
     });
     return {
       subject,
@@ -99,14 +109,7 @@ export class RuntimeAuthSessionStore implements AuthSessionPersistence {
         ),
       )
       .limit(1);
-    return row
-      ? {
-          id: row.tokenHash,
-          subject: row.userId,
-          createdAt: row.createdAt,
-          expiresAt: row.expiresAt,
-        }
-      : undefined;
+    return row ? sessionRecord(row) : undefined;
   }
 
   async listActiveSessionsForSubject(
@@ -123,12 +126,7 @@ export class RuntimeAuthSessionStore implements AuthSessionPersistence {
         ),
       )
       .orderBy(authSessions.createdAt, sql`rowid`);
-    return rows.map((row) => ({
-      id: row.tokenHash,
-      subject: row.userId,
-      createdAt: row.createdAt,
-      expiresAt: row.expiresAt,
-    }));
+    return rows.map(sessionRecord);
   }
 
   /**
@@ -191,6 +189,18 @@ export class RuntimeAuthSessionStore implements AuthSessionPersistence {
   async revokeSessionsForSubject(subject: string): Promise<number> {
     return this.revokeSessions(eq(authSessions.userId, subject));
   }
+}
+
+function sessionRecord(
+  row: typeof authSessions.$inferSelect,
+): AuthSessionRecord {
+  return {
+    id: row.tokenHash,
+    subject: row.userId,
+    createdAt: row.createdAt,
+    expiresAt: row.expiresAt,
+    ...(row.device ? { device: row.device } : {}),
+  };
 }
 
 function getSessionTokenFromRequest(request: Request): string | undefined {

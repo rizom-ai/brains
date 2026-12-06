@@ -672,6 +672,7 @@ type AuthSessionsTable = AuthTable<
     expiresAt: AuthIntegerColumn<"auth_sessions", "expires_at", true>;
     revokedAt: AuthIntegerColumn<"auth_sessions", "revoked_at", false>;
     createdAt: AuthIntegerColumn<"auth_sessions", "created_at", true>;
+    device: AuthTextColumn<"auth_sessions", "device", false>;
   }
 >;
 
@@ -685,6 +686,8 @@ export const authSessions: AuthSessionsTable = sqliteTable(
     expiresAt: integer("expires_at").notNull(),
     revokedAt: integer("revoked_at"),
     createdAt: integer("created_at").notNull(),
+    /** A short browser-and-system name, e.g. "Firefox on macOS"; never the raw User-Agent. */
+    device: text("device"),
   },
   (table) => ({
     userIdIdx: index("idx_auth_sessions_user_id").on(table.userId),

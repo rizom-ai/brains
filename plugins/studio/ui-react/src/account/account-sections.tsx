@@ -16,6 +16,7 @@ import { typographyStyles } from "../studio-typography.styles";
 import { capitalize } from "@brains/utils/string-utils";
 import {
   accountDate,
+  accountSessionRow,
   channelName,
   initials,
   studioEntityHref,
@@ -377,30 +378,41 @@ export function AccountSignInSection(props: AccountSectionProps): ReactElement {
 
       <AccountDetailSection title="Sessions">
         <AccountRows>
-          {account.sessions.map((session) => (
-            <AccountRow
-              key={session.id}
-              session
-              name={session.current ? "This browser" : "Browser session"}
-              detail={`Signed in ${accountDate(session.createdAt)}`}
-              action={
-                session.current ? (
-                  <span className={accountClass("", accountLayout.here)}>
-                    You&apos;re here
-                  </span>
-                ) : (
-                  <Button
-                    variant="outline"
-                    disabled={busy}
-                    type="button"
-                    onClick={() => actions.revokeSession(session.id)}
-                  >
-                    End
-                  </Button>
-                )
-              }
-            />
-          ))}
+          {account.sessions.map((session) => {
+            const row = accountSessionRow(session, {
+              current: "This browser",
+              unlabeled: "Browser session",
+            });
+            const signedIn = `signed in ${accountDate(session.createdAt)}`;
+            return (
+              <AccountRow
+                key={session.id}
+                session
+                name={row.name}
+                detail={
+                  row.device
+                    ? `${row.device} · ${signedIn}`
+                    : capitalize(signedIn)
+                }
+                action={
+                  session.current ? (
+                    <span className={accountClass("", accountLayout.here)}>
+                      You&apos;re here
+                    </span>
+                  ) : (
+                    <Button
+                      variant="outline"
+                      disabled={busy}
+                      type="button"
+                      onClick={() => actions.revokeSession(session.id)}
+                    >
+                      End
+                    </Button>
+                  )
+                }
+              />
+            );
+          })}
         </AccountRows>
         <div
           className={accountClass(

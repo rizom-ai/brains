@@ -74,6 +74,7 @@ import type {
 } from "./user-store";
 import type {
   AuthSessionRecord,
+  CreateAuthSessionOptions,
   CreateAuthSessionResult,
 } from "./session-store";
 import { absoluteUrl } from "./issuer";
@@ -822,7 +823,7 @@ export class AuthService implements AuthBackend {
 
   async createAuthSession(
     subject?: string,
-    options: { secure?: boolean } = {},
+    options: CreateAuthSessionOptions = {},
   ): Promise<CreateAuthSessionResult> {
     return this.operations.run(async () => {
       await this.runtime.ensureStarted();
