@@ -41,21 +41,38 @@ export const STORYFOLD_GENERATION_PROMPT = `Write a storyfold: a presentation in
 Structure:
 - Before the first "##": the curtain. A "# Title" and one opening line.
 - Each "## Heading" is a screen on the main path: one idea, a few lines at most. 6 to 12 screens.
-- A "### Heading" under a screen is detail behind it, opened only on request: put depth, evidence and technical detail there, not on the main path.
+- A "### Heading" under a screen is detail behind it, opened only on request: put depth, evidence and technical detail there, not on the main path. Give at least two screens detail behind them; a storyfold without it has nowhere to go deeper.
 - "> note: …" is a speaker note, never shown.
 
-Layers (HTML comments; use them with purpose, most screens need one or two):
+Layers (HTML comments; use them with purpose, most screens need one or two). A .place comes before the text it places, never after it: the text that follows it, up to the next directive, is that layer, and a .place with no text after it on its screen makes no layer. A .screen comment goes directly under its own "##" heading. Build a scene, not a row of slides: keep at least one named layer across several screens, so the later screens add to what stands instead of starting over, and take it off with .remove when its part is done.
 - <!-- .place: top-left --> puts the text after it at a named anchor: top-left, top, top-right, left, center, right, bottom-left, bottom, bottom-right. Text slides in from its anchor's edge; centred text rises from below.
 - beat="n" on a .place or .actor brings it in on the nth press of → within the screen, to build an argument step by step.
 - keep on a .place or .actor keeps that layer on stage through the following screens, so the problem stays visible while the answers arrive. Give it a name: id="problem".
 - <!-- .remove: problem --> on a later screen (optionally beat="2") takes that one layer off, revealing what stood behind it. Use this instead of repeating content.
-- <!-- .screen: role="counter" --> with <!-- .back --> turns the screen over: the front states one side, the back the other. Use it once or twice for a real contrast.
+- <!-- .screen: role="counter" --> with <!-- .back --> turns the screen over: the front states one side, the back the other. Use it once or twice for a real contrast; when the subject sets two sides against each other (this versus that), carry that contrast on a counter screen.
 - <!-- .screen: role="context" --> keeps every layer of a screen on stage until removed.
-- <!-- .recall: name --> brings a named screen (<!-- .screen: id="name" -->) back for one step, to compare.
+- <!-- .recall: name --> brings a named screen (<!-- .screen: id="name" -->) back for one step, to compare. It names a screen, never a layer: give that screen the id first.
 - <!-- .screen: heading="top-left" --> moves a screen's heading to an anchor, to leave room for other layers.
-- <!-- .thread: from="you" to="team" --> draws a line between two named layers (their ids), growing stroke by stroke; it is a layer itself (beat, keep, id, .remove) and shows only while both layers stand. Add straight for a line of light (a constellation); without it the line sags like a root. Use threads to show what connects, not to decorate.
+- <!-- .thread: from="you" to="team" --> draws a line between two named layers, growing stroke by stroke; it is a layer itself (beat, keep, id, .remove) and shows only while both layers stand. Add straight for a line of light (a constellation); without it the line sags like a root. Use threads to show what connects, not to decorate: join a kept layer from an earlier screen to one that arrives later, so the connection is made in front of the audience. A thread's from and to, and a .remove's name, must each be the id of a layer in this storyfold; give those layers ids first.
 - depth="back" on a .place or .actor stands it behind the other layers, whatever order they came on in (also middle, the default, and front). Use it for scenery, or to take something out of the middle of the scene later with .remove.
 - <!-- .screen: view="down" --> says where the stage looks: down into the ground, level (the default) or up into the sky; it holds until a later screen names another. Use it only for a story that moves from roots to sky, never to decorate.
+
+A scene across three screens, with ids set on the layers themselves (a screen's id is not a layer's; never thread or remove a screen):
+
+## Notes stay yours
+<!-- .place: left keep id="notes" -->
+Your notes, as plain files.
+
+## A team joins
+<!-- .place: right keep id="team" -->
+The team's brain, owned by the team.
+<!-- .thread: from="notes" to="team" beat="1" -->
+
+## Nobody in the middle
+<!-- .remove: notes -->
+<!-- .remove: team -->
+<!-- .place: center -->
+The line holds without a platform.
 
 Cut-outs:
 - <!-- .actor: src="image-id" alt="what it shows" place="bottom-right" size="m" --> places an image with a transparent background. Sizes: xs, s, m, l, xl, full. Optional enter="drop|pop|stomp|hinge|grow|squash|wobble|raise|turn" for a cut-out move, keep, beat, id, from="left|right|top|bottom", depth, and on="id" to stand it on another actor (a branch on its trunk), even one from an earlier screen.
