@@ -1,5 +1,6 @@
 /** @jsxImportSource react */
 import * as stylex from "@stylexjs/stylex";
+import { useFieldIssueOrigin } from "./field-issue-source";
 import { useEffect, useId, useRef, type ReactElement } from "react";
 import type { FieldDescriptor, TypeSchema, ValidationIssue } from "./api";
 import { headStyles } from "./studio-page-head.styles";
@@ -33,6 +34,8 @@ export function HeadingTitle(props: {
   onChange: (value: string) => void;
 }): ReactElement {
   const issueId = useId();
+  // As the fields do: an issue from the last save says so.
+  const origin = useFieldIssueOrigin();
   const frame = useRef<HTMLSpanElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const issue = props.issues?.find(
@@ -75,6 +78,7 @@ export function HeadingTitle(props: {
       </span>
       {issue && (
         <span id={issueId} {...stylex.props(headStyles.titleIssue)}>
+          {origin === "save" && "Last save: "}
           {issue.message}
         </span>
       )}
