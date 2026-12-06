@@ -77,12 +77,26 @@ export function resolveMigrationsFolder(
 ): string {
   const distSegment = "/dist/";
   const distIndex = moduleUrl.lastIndexOf(distSegment);
-  return distIndex >= 0
-    ? new URL(
-        `migrations/${bundledSubpath}`,
-        moduleUrl.slice(0, distIndex + distSegment.length),
-      ).pathname
-    : new URL("../drizzle", moduleUrl).pathname;
+  // A path the file system reads: not a URL's pathname, which keeps %20
+  // and, on Windows, a slash before the drive.
+  return pathOf(
+    distIndex >= 0
+      ? new URL(
+          `migrations/${bundledSubpath}`,
+          moduleUrl.slice(0, distIndex + distSegment.length),
+        )
+      : new URL("../drizzle", moduleUrl),
+  );
+}
+
+/**
+ * A file URL as a path: decoded, and on Windows without the slash before the
+ * drive. Not node:url's fileURLToPath, which a browser bundle that takes this
+ * module in has no polyfill for.
+ */
+function pathOf(url: URL): string {
+  const path = decodeURIComponent(url.pathname);
+  return /^\/[A-Za-z]:\//.test(path) ? path.slice(1) : path;
 }
 
 /**

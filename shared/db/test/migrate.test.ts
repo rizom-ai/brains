@@ -186,4 +186,21 @@ describe("resolveMigrationsFolder", () => {
       resolveMigrationsFolder(`${bundle}/chunks/index-abc123.js`, "job-queue"),
     ).toBe(copied);
   });
+
+  it("gives a path the file system reads, with spaces as spaces", () => {
+    // A URL's pathname keeps %20, and on Windows a leading slash before the
+    // drive: neither is a path that opens.
+    expect(
+      resolveMigrationsFolder(
+        "file:///home/me/my%20brains/shell/job-queue/src/migrate.ts",
+        "job-queue",
+      ),
+    ).toBe("/home/me/my brains/shell/job-queue/drizzle");
+    expect(
+      resolveMigrationsFolder(
+        "file:///D:/a/brains/shell/job-queue/src/migrate.ts",
+        "job-queue",
+      ),
+    ).toBe("D:/a/brains/shell/job-queue/drizzle");
+  });
 });
