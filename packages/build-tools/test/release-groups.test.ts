@@ -115,8 +115,6 @@ test("deployable site and theme inventory declares brain compatibility", async (
   expect(deployablePackages.map(({ packageJson }) => packageJson.name)).toEqual(
     [
       "@rizom/site-books",
-      "@rizom/site-docs",
-      "@rizom/site-hub",
       "@rizom/site-rizom-ai",
       "@rizom/site-rizom-work",
       "@rizom/site-seminar",
@@ -203,9 +201,9 @@ test("publishable packages do not restore their manifest mid-publish", async () 
 });
 
 test("public site and theme packages release independently", async () => {
-  const siteRelease = await publishedPackagesFor("@rizom/site-docs");
+  const siteRelease = await publishedPackagesFor("@rizom/site-rizom-work");
   expect([...siteRelease].filter(isPublicSiteOrTheme)).toEqual([
-    "@rizom/site-docs",
+    "@rizom/site-rizom-work",
   ]);
   expect(() =>
     assertReleasePlanMatchesLane(
@@ -303,8 +301,6 @@ test("each lane's publish prepares the manifests of its own publishable packages
   expect(names("core")).toEqual(["@rizom/brain-ui"]);
   expect(names("site")).toEqual([
     "@rizom/site-books",
-    "@rizom/site-docs",
-    "@rizom/site-hub",
     "@rizom/site-rizom-ai",
     "@rizom/site-rizom-work",
     "@rizom/site-seminar",

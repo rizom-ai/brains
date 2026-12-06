@@ -1,5 +1,4 @@
 ---
-"@rizom/site-docs": patch
 "@rizom/site-rizom-ai": patch
 ---
 

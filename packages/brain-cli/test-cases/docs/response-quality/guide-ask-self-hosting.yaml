@@ -19,7 +19,7 @@ turns:
 successCriteria:
   expectedSources:
     - id: guide:self-hosting
-      url: https://docs.rizom.ai/guides/self-hosting
+      url: https://rizom.ai/guides/self-hosting
   minHelpfulnessScore: 3
   minAccuracyScore: 3
   responseCriteria:

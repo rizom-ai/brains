@@ -2741,47 +2741,6 @@
         "typescript": "^7.0.2",
       },
     },
-    "sites/docs": {
-      "name": "@rizom/site-docs",
-      "version": "0.2.0-alpha.258",
-      "dependencies": {
-        "@rizom/site": "0.2.0-alpha.252",
-      },
-      "devDependencies": {
-        "@brains/build-tools": "workspace:*",
-        "@brains/eslint-config": "workspace:*",
-        "@brains/site-composition": "workspace:*",
-        "@brains/typescript-config": "workspace:*",
-        "@types/bun": "^1.4.0",
-        "@types/react": "^19.2.17",
-        "@types/react-dom": "^19.0.3",
-        "eslint": "^10.5.0",
-        "react": "^19.2.7",
-        "react-dom": "^19.2.7",
-        "typescript": "^7.0.2",
-      },
-    },
-    "sites/hub": {
-      "name": "@rizom/site-hub",
-      "version": "0.2.0-alpha.20",
-      "dependencies": {
-        "@rizom/site": "0.2.0-alpha.247",
-      },
-      "devDependencies": {
-        "@brains/build-tools": "workspace:*",
-        "@brains/eslint-config": "workspace:*",
-        "@brains/test-utils": "workspace:*",
-        "@brains/typescript-config": "workspace:*",
-        "@types/bun": "^1.4.0",
-        "@types/react": "^19.2.17",
-        "@types/react-dom": "^19.0.3",
-        "eslint": "^10.5.0",
-        "happy-dom": "^20.10.6",
-        "react": "^19.2.7",
-        "react-dom": "^19.2.7",
-        "typescript": "^7.0.2",
-      },
-    },
     "sites/organization": {
       "name": "@brains/site-organization",
       "version": "0.2.0-alpha.868",
@@ -3796,10 +3755,6 @@
     "@rizom/site": ["@rizom/site@workspace:packages/site"],
 
     "@rizom/site-books": ["@rizom/site-books@workspace:sites/books"],
-
-    "@rizom/site-docs": ["@rizom/site-docs@workspace:sites/docs"],
-
-    "@rizom/site-hub": ["@rizom/site-hub@workspace:sites/hub"],
 
     "@rizom/site-rizom-ai": ["@rizom/site-rizom-ai@workspace:sites/rizom-ai"],
 

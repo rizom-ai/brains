@@ -301,8 +301,8 @@ describe("canonical eval recipe ladder", () => {
     expect(suiteSelection("docs")).toMatchObject({
       bundles: ["core", "web", "chat", "site", "publishing"],
       add: ["docs", "guides"],
-      site: { package: "@rizom/site-docs" },
-      domain: "docs.rizom.ai",
+      site: { package: "@brains/site-default" },
+      domain: "rizom.ai",
       tags: ["recipe-docs"],
     });
   });

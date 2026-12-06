@@ -115,8 +115,9 @@ suites:
         requestTimeoutMs: 1000
         streamIdleTimeoutMs: 1000
         maxNetworkAttempts: 1
-  # The doc-brain at docs.rizom.ai: reference docs and moving-in guides on
-  # the docs site, so answers cite each at its page.
+  # Reference docs and moving-in guides as rizom.ai serves them, each doc at
+  # /docs/<slug> and each guide at /guides/<slug>, so answers cite each at
+  # its page.
   # Its seeded docs and guides are what the docs sync writes for them:
   # `bun run docs:seed` rewrites them, and `bun run docs:seed:check` (part of
   # docs:check) fails when they drift from their sources.
@@ -140,8 +141,8 @@ suites:
       - newsletter
       - stock-photo
     site:
-      package: "@rizom/site-docs"
-    domain: docs.rizom.ai
+      package: "@brains/site-default"
+    domain: rizom.ai
     tags:
       - recipe-docs
     plugins:
