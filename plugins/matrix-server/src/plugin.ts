@@ -15,6 +15,7 @@ import {
 } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 import { ensureBotAccount, type MatrixFetch } from "./bot-account";
+import { BotSession } from "./bot-session";
 import {
   HOMESERVER_CLIENT_ID,
   homeserverCallbackUrl,
@@ -51,6 +52,7 @@ import {
 } from "./person-keys";
 import { signInAsPerson, type PersonSession } from "./person-sign-in";
 import { forwardingRoutes, wellKnownRoutes } from "./routes";
+import { inviteToSharedRooms } from "./shared-room-invites";
 
 /** How long to wait before asking a homeserver that is still starting again. */
 const BOT_RETRY_DELAY_MS = 15_000;
@@ -179,6 +181,18 @@ export function createMatrixServerPackage(
       // A job worker serves no HTTP and leaves the homeserver alone.
       if (runtime.executionOnly) return { routes: [] };
 
+      // The bot, signed in for the brain's own room work.
+      const botSession = secrets.then(
+        (held) =>
+          held &&
+          new BotSession({
+            homeserverUrl: config.homeserverUrl,
+            botUserId,
+            botPassword: held.botPassword,
+            fetch: deps.fetch,
+          }),
+      );
+
       // What the brain keeps for each person's Matrix account.
       const peopleState = runtime.classRuntimeState.scoped({
         namespace: "matrix-server.people",
@@ -232,6 +246,32 @@ export function createMatrixServerPackage(
             },
             { actorUserId: userId },
           );
+          // The new account picks up where the person already is. A room it
+          // misses can still invite it; the link stands either way.
+          try {
+            const bot = await botSession;
+            if (!bot) return;
+            const accounts = (await requireAuth().listUserIdentities(userId))
+              .filter(
+                (identity) =>
+                  identity.type === "matrix" &&
+                  !identity.revokedAt &&
+                  identity.label !== undefined &&
+                  identity.label !== matrixUserId,
+              )
+              .map((identity) => identity.label ?? "");
+            await inviteToSharedRooms({
+              bot,
+              botUserId,
+              personAccounts: accounts,
+              newAccount: matrixUserId,
+            });
+          } catch (error) {
+            runtime.logger.warn(
+              "Could not invite a linked Matrix account to the person's rooms",
+              { error, userId },
+            );
+          }
         },
       });
       const requireAuth = (): ServiceAuth => {
