@@ -123,6 +123,12 @@ export interface WorkspaceActionDefinition<
   readonly name: TName;
   readonly label: string;
   readonly confirmation?: WorkspaceActionConfirmation | undefined;
+  /**
+   * The action destroys or revokes something (deletes, cancels, revokes).
+   * Studio draws it as a danger button; asking for confirmation alone does
+   * not.
+   */
+  readonly destructive?: true | undefined;
   readonly catalog?: true | undefined;
   /**
    * Offered in Studio's ⌘K palette, which runs it from any page. Only an
@@ -283,6 +289,12 @@ interface WorkspaceActionDeclaration<
   readonly name: TName;
   readonly label: string;
   readonly confirmation?: WorkspaceActionConfirmation | undefined;
+  /**
+   * The action destroys or revokes something (deletes, cancels, revokes).
+   * Studio draws it as a danger button; asking for confirmation alone does
+   * not.
+   */
+  readonly destructive?: true | undefined;
   readonly catalog?: true | undefined;
   readonly palette?: true | undefined;
   readonly input: TInputSchema;

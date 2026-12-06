@@ -107,6 +107,7 @@
                         },
                         {
                           "actionId": "drop",
+                          "destructive": true,
                           "label": "Drop",
                           "input": {
                             "id": "book-the-venue",
@@ -215,6 +216,7 @@
                         },
                         {
                           "actionId": "drop",
+                          "destructive": true,
                           "label": "Drop",
                           "input": {
                             "id": "conv-2:action-item:1:ef3456",
@@ -322,6 +324,7 @@
                         },
                         {
                           "actionId": "drop",
+                          "destructive": true,
                           "label": "Drop",
                           "input": {
                             "id": "board:roof",
@@ -411,6 +414,7 @@
                         },
                         {
                           "actionId": "drop",
+                          "destructive": true,
                           "label": "Drop",
                           "input": {
                             "id": "fix-the-gutter",
@@ -720,6 +724,7 @@
                         },
                         {
                           "actionId": "drop",
+                          "destructive": true,
                           "label": "Drop",
                           "input": {
                             "id": "book-the-venue",
@@ -809,6 +814,7 @@
                         },
                         {
                           "actionId": "drop",
+                          "destructive": true,
                           "label": "Drop",
                           "input": {
                             "id": "board:roof",
@@ -878,6 +884,7 @@
                         },
                         {
                           "actionId": "drop",
+                          "destructive": true,
                           "label": "Drop",
                           "input": {
                             "id": "fix-the-gutter",
@@ -1048,6 +1055,7 @@
                         },
                         {
                           "actionId": "drop",
+                          "destructive": true,
                           "label": "Drop",
                           "input": {
                             "id": "inbox-contact-requests-req-<new>",
@@ -1148,6 +1156,7 @@
                         },
                         {
                           "actionId": "drop",
+                          "destructive": true,
                           "label": "Drop",
                           "input": {
                             "id": "order-name-badges-<new>",
@@ -1256,6 +1265,7 @@
                         },
                         {
                           "actionId": "drop",
+                          "destructive": true,
                           "label": "Drop",
                           "input": {
                             "id": "print-the-posters-<new>",
@@ -1371,6 +1381,7 @@
                         },
                         {
                           "actionId": "drop",
+                          "destructive": true,
                           "label": "Drop",
                           "input": {
                             "id": "book-the-venue",
@@ -1460,6 +1471,7 @@
                         },
                         {
                           "actionId": "drop",
+                          "destructive": true,
                           "label": "Drop",
                           "input": {
                             "id": "board:roof",
@@ -1529,6 +1541,7 @@
                         },
                         {
                           "actionId": "drop",
+                          "destructive": true,
                           "label": "Drop",
                           "input": {
                             "id": "fix-the-gutter",
@@ -1699,6 +1712,7 @@
                         },
                         {
                           "actionId": "drop",
+                          "destructive": true,
                           "label": "Drop",
                           "input": {
                             "id": "inbox-contact-requests-req-<new>",
@@ -1799,6 +1813,7 @@
                         },
                         {
                           "actionId": "drop",
+                          "destructive": true,
                           "label": "Drop",
                           "input": {
                             "id": "order-name-badges-<new>",
@@ -1907,6 +1922,7 @@
                         },
                         {
                           "actionId": "drop",
+                          "destructive": true,
                           "label": "Drop",
                           "input": {
                             "id": "print-the-posters-<new>",
@@ -2022,6 +2038,7 @@
                         },
                         {
                           "actionId": "drop",
+                          "destructive": true,
                           "label": "Drop",
                           "input": {
                             "id": "book-the-venue",
@@ -2111,6 +2128,7 @@
                         },
                         {
                           "actionId": "drop",
+                          "destructive": true,
                           "label": "Drop",
                           "input": {
                             "id": "board:roof",
@@ -2180,6 +2198,7 @@
                         },
                         {
                           "actionId": "drop",
+                          "destructive": true,
                           "label": "Drop",
                           "input": {
                             "id": "fix-the-gutter",
@@ -2475,6 +2494,7 @@
                         },
                         {
                           "actionId": "drop",
+                          "destructive": true,
                           "label": "Drop",
                           "input": {
                             "id": "book-the-venue",
@@ -2564,6 +2584,7 @@
                         },
                         {
                           "actionId": "drop",
+                          "destructive": true,
                           "label": "Drop",
                           "input": {
                             "id": "board:roof",
@@ -2633,6 +2654,7 @@
                         },
                         {
                           "actionId": "drop",
+                          "destructive": true,
                           "label": "Drop",
                           "input": {
                             "id": "fix-the-gutter",

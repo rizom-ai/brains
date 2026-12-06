@@ -686,6 +686,11 @@ interface OperatorActionControlBase<
   readonly label?: string | undefined;
   readonly capability?: OperatorCapabilityDefinition | undefined;
   readonly disabled?: boolean | undefined;
+  /**
+   * This control destroys or revokes, where its action may not always do
+   * (one action that suspends or reactivates). Overrides the action's flag.
+   */
+  readonly destructive?: boolean | undefined;
   readonly result?:
     WorkspaceActionResultDefinition<TDefinition["output"]> | undefined;
 }

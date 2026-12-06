@@ -531,21 +531,27 @@ describe("OperatorViewRenderer", () => {
     expect(html).toContain('data-block="notice" data-span="wide"');
   });
 
-  it("retains consequence styling for confirmed page primaries", () => {
-    const html = renderToStaticMarkup(
-      createElement(OperatorActionButton, {
-        primary: true,
-        action: {
-          actionId: "purge",
-          label: "Purge exports",
-          input: {},
-          confirmation: { kind: "prepared" },
-        },
-        onAction: async () => ({}),
-      }),
-    );
-    expect(html).toContain('data-variant="danger"');
-    expect(html).not.toContain('data-variant="primary"');
+  it("draws a destructive action as danger, and a confirmed one as what it is", () => {
+    const render = (action: {
+      confirmation?: { kind: "prepared" };
+      destructive?: true;
+    }): string =>
+      renderToStaticMarkup(
+        createElement(OperatorActionButton, {
+          primary: true,
+          action: { actionId: "act", label: "Act", input: {}, ...action },
+          onAction: async () => ({}),
+        }),
+      );
+    // Asking for confirmation is not destroying: Publish site is a primary.
+    const confirmed = render({ confirmation: { kind: "prepared" } });
+    expect(confirmed).toContain('data-variant="primary"');
+    expect(confirmed).not.toContain('data-variant="danger"');
+    // A destructive action is danger, asked about or not.
+    expect(
+      render({ confirmation: { kind: "prepared" }, destructive: true }),
+    ).toContain('data-variant="danger"');
+    expect(render({ destructive: true })).toContain('data-variant="danger"');
   });
 
   it("ranks action buttons by consequence rather than styling them all alike", async () => {
@@ -565,6 +571,7 @@ describe("OperatorViewRenderer", () => {
                     label: "Purge exports",
                     input: {},
                     confirmation: { kind: "prepared" },
+                    destructive: true,
                   },
                 ],
               },

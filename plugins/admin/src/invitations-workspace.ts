@@ -99,6 +99,7 @@ const resendInvitation = defineWorkspaceAction({
 
 const cancelInvitation = defineWorkspaceAction({
   name: "cancel-invitation",
+  destructive: true,
   label: "Cancel",
   permission: "admin",
   confirmation: { kind: "prepared" },

@@ -58,6 +58,7 @@ export interface SourceActionControl {
       }
     | undefined;
   readonly disabled?: boolean | undefined;
+  readonly destructive?: boolean | undefined;
 }
 
 const jsonValueSchema: ReturnType<typeof z.json> = z.json();
@@ -495,6 +496,9 @@ export function normalizeActionControls(
         ...(control.disabled ? { disabled: true } : {}),
         ...(confirmation ? { confirmation } : {}),
         ...(control.action.launch ? { launch: true } : {}),
+        ...((control.destructive ?? control.action.destructive === true)
+          ? { destructive: true }
+          : {}),
         ...(control.dropTarget ? { dropTarget: control.dropTarget } : {}),
       }),
     );

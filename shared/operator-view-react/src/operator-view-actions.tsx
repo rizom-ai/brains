@@ -92,7 +92,8 @@ function actionVariant(
   subordinate: boolean,
   primary: boolean,
 ): OperatorControlVariant {
-  if (action.confirmation) return "danger";
+  // Destroying, not asking for confirmation, makes an action a danger.
+  if (action.destructive) return "danger";
   return subordinate ? "link" : primary ? "primary" : "secondary";
 }
 
