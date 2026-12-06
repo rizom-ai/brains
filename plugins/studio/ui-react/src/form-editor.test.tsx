@@ -1,0 +1,225 @@
+/** @jsxImportSource react */
+import { afterEach, beforeEach, expect, test } from "bun:test";
+import { installDomGlobals, type RestoreGlobals } from "@brains/test-utils";
+import { Window } from "happy-dom";
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import type { FieldDescriptor, ValidationIssue } from "./api";
+import { FormEditor } from "./form-editor";
+
+let windowInstance: Window;
+let restoreGlobals: RestoreGlobals;
+let root: Root;
+
+beforeEach(() => {
+  windowInstance = new Window();
+  restoreGlobals = installDomGlobals(windowInstance, {
+    Event: windowInstance.Event,
+    HTMLInputElement: windowInstance.HTMLInputElement,
+    HTMLTextAreaElement: windowInstance.HTMLTextAreaElement,
+    HTMLSelectElement: windowInstance.HTMLSelectElement,
+    MouseEvent: windowInstance.MouseEvent,
+    getComputedStyle: windowInstance.getComputedStyle.bind(windowInstance),
+  });
+  root = createRoot(document.body.appendChild(document.createElement("div")));
+});
+afterEach(async () => {
+  await act(async () => root.unmount());
+  await windowInstance.happyDOM.abort();
+  windowInstance.close();
+  restoreGlobals();
+});
+
+const fields: FieldDescriptor[] = [
+  { name: "title", label: "Title", widget: "string", translatable: true },
+  { name: "steps", label: "Steps", widget: "list", fields: [] },
+  {
+    name: "scoring",
+    label: "Scoring",
+    widget: "object",
+    fields: [
+      {
+        name: "dimensions",
+        label: "Dimensions",
+        widget: "list",
+        fields: [
+          { name: "id", label: "ID", widget: "string" },
+          { name: "title", label: "Title", widget: "string" },
+          { name: "tieBreaker", label: "Tie Breaker", widget: "string" },
+          { name: "outcomes", label: "Outcomes", widget: "list", fields: [] },
+        ],
+      },
+      { name: "readings", label: "Readings", widget: "list", fields: [] },
+      { name: "tables", label: "Tables", widget: "list", fields: [] },
+    ],
+  },
+  { name: "report", label: "Report", widget: "object", fields: [] },
+];
+
+const types = (prefix: string): { id: string; title: string }[] =>
+  ["seeking", "care"].map((id) => ({ id, title: `${prefix} ${id}` }));
+
+const draft = {
+  title: "Brand test",
+  steps: [],
+  scoring: {
+    dimensions: [
+      { id: "identity", title: "Brand type", outcomes: types("Brand") },
+      { id: "audience", title: "Audience", outcomes: types("Guest") },
+    ],
+    tables: [
+      {
+        id: "loop",
+        title: "Loop",
+        cells: {
+          seeking: { seeking: 0, care: 2 },
+          care: { seeking: 2, care: 0 },
+        },
+      },
+    ],
+    readings: [
+      {
+        kind: "lookup",
+        id: "fit",
+        title: "Fit",
+        rows: "identity",
+        columns: "audience",
+        table: "loop",
+        bands: [
+          { id: "hard", title: "Hard", min: 2 },
+          { id: "best", title: "Best", min: 0 },
+        ],
+        lines: { seeking: { seeking: "Same map.", care: "Calm them first." } },
+      },
+    ],
+  },
+};
+
+async function render(
+  onChange: (descriptor: FieldDescriptor, value: unknown) => void = () => {},
+  issues?: ValidationIssue[],
+): Promise<void> {
+  await act(async () =>
+    root.render(
+      <FormEditor
+        fields={fields}
+        draft={draft}
+        readOnly={false}
+        issues={issues}
+        onChange={onChange}
+      />,
+    ),
+  );
+}
+
+function partButton(name: string): HTMLButtonElement {
+  const button = [
+    ...document.querySelectorAll<HTMLButtonElement>("nav button"),
+  ].find((candidate) => candidate.textContent.endsWith(name));
+  if (!button) throw new Error(`No part ${name}`);
+  return button;
+}
+
+async function open(name: string): Promise<void> {
+  await act(async () => partButton(name).click());
+}
+
+function type(
+  control: HTMLInputElement | HTMLTextAreaElement,
+  text: string,
+): void {
+  const setter = Object.getOwnPropertyDescriptor(
+    Object.getPrototypeOf(control),
+    "value",
+  )?.set;
+  setter?.call(control, text);
+  control.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+test("lays the form out in the parts of its test", async () => {
+  await render();
+  expect(
+    [...document.querySelectorAll("nav button")].map((button) =>
+      button.textContent.replace(/^\d+/, ""),
+    ),
+  ).toEqual([
+    "Page",
+    "Types",
+    "Questions",
+    "Results",
+    "Comparisons",
+    "Lines",
+    "Report",
+  ]);
+});
+
+test("shows shared types side by side, each part with its own name", async () => {
+  await render();
+  await open("Types");
+  const rows = [...document.querySelectorAll("tbody tr")].map((row) => [
+    row.querySelector("th")?.textContent,
+    ...[...row.querySelectorAll("input")].map((input) => input.value),
+  ]);
+  expect(rows).toEqual([
+    ["Seeking", "Brand seeking", "Guest seeking"],
+    ["Care", "Brand care", "Guest care"],
+  ]);
+});
+
+test("renames a type in its part by writing the form's scoring", async () => {
+  const changes: { name: string; value: unknown }[] = [];
+  await render((descriptor, value) =>
+    changes.push({ name: descriptor.name, value }),
+  );
+  await open("Types");
+  const input = document.querySelector<HTMLInputElement>(
+    'input[aria-label="Audience: Care"]',
+  );
+  if (!input) throw new Error("No cell");
+  await act(async () => type(input, "The Guest"));
+  const last = changes.at(-1);
+  expect(last?.name).toBe("scoring");
+  expect(last?.value).toMatchObject({
+    dimensions: [
+      { outcomes: [{ title: "Brand seeking" }, { title: "Brand care" }] },
+      {
+        outcomes: [
+          { title: "Guest seeking" },
+          { id: "care", title: "The Guest" },
+        ],
+      },
+    ],
+  });
+});
+
+test("reads a row's lines in full, each with the rating its table gives", async () => {
+  await render();
+  await open("Lines");
+  const lines = [
+    ...document.querySelectorAll<HTMLTextAreaElement>(
+      "[data-form-editor-part] textarea",
+    ),
+  ];
+  expect(lines.map((line) => line.value)).toEqual([
+    "Same map.",
+    "Calm them first.",
+  ]);
+  expect(document.body.textContent).toContain("Guest careCare · 2Hard");
+});
+
+test("names where a refused save went wrong, and goes there", async () => {
+  await render(undefined, [
+    {
+      path: ["scoring", "dimensions", 1, "outcomes", 0, "title"],
+      message: "Required",
+    },
+  ]);
+  const issue = [...document.querySelectorAll("button")].find((button) =>
+    button.textContent.includes("Required"),
+  );
+  expect(issue?.textContent).toBe(
+    "Types › Audience › Guest seeking › title: Required",
+  );
+  await act(async () => issue?.click());
+  expect(partButton("Types").getAttribute("aria-current")).toBe("true");
+});

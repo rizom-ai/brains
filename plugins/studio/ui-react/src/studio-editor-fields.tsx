@@ -14,6 +14,8 @@ import { StudioSystemFields } from "./studio-system-fields";
 import { headingTitleField } from "./heading-title";
 import { AtPath, TranslatableFields } from "./translation-mode";
 import { SectionReferenceValue } from "./section-reference";
+import { FormEditor } from "./form-editor";
+import { FORM_TYPE } from "./form-model";
 
 /** The editor's property fields: system-designed or one row per field. */
 export function StudioEditorFields(
@@ -106,6 +108,15 @@ export function StudioEditorFields(
                 renderAssist={translating ? undefined : assistFor}
               />
             </>
+          ) : selectedEntityType === FORM_TYPE ? (
+            // A form is edited as the test it is, part by part.
+            <FormEditor
+              fields={entitySchema.fields}
+              draft={draft}
+              readOnly={!canEdit}
+              issues={fieldIssues}
+              onChange={onFieldChange}
+            />
           ) : (
             entitySchema.fields
               .filter((descriptor) => isFieldVisible(descriptor, draft))
