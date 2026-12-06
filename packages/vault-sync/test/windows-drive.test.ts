@@ -1,12 +1,15 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { readFileSync } from "node:fs";
+// Asynchronous: the brain the drive reaches answers from this same process,
+// so a call that blocks it would wait for itself.
 import {
-  existsSync,
-  readdirSync,
-  readFileSync,
-  renameSync,
-  unlinkSync,
-  writeFileSync,
-} from "node:fs";
+  access,
+  readdir,
+  readFile,
+  rename,
+  unlink,
+  writeFile,
+} from "node:fs/promises";
 import {
   openBrain,
   PASSWORD,
@@ -93,13 +96,13 @@ describe.skipIf(!onWindows)("the drive, mounted by Windows", () => {
     await served?.stop();
   });
 
-  it("lists the brain's notes and reads one", () => {
-    expect(readdirSync(`${DRIVE}\\`)).toContain("tea.md");
-    expect(readFileSync(at("tea.md"), "utf8")).toBe("# Tea\n\nSteep it.\n");
+  it("lists the brain's notes and reads one", async () => {
+    expect(await readdir(`${DRIVE}\\`)).toContain("tea.md");
+    expect(await readFile(at("tea.md"), "utf8")).toBe("# Tea\n\nSteep it.\n");
   });
 
   it("makes a note in the brain from a new file", async () => {
-    writeFileSync(at("coffee.md"), "# Coffee\n");
+    await writeFile(at("coffee.md"), "# Coffee\n");
     await until(
       async () =>
         (await opened().get("note", "coffee"))?.content.includes("# Coffee") ??
@@ -112,7 +115,7 @@ describe.skipIf(!onWindows)("the drive, mounted by Windows", () => {
   });
 
   it("saves an edit into the brain", async () => {
-    writeFileSync(at("tea.md"), "# Tea\n\nThree minutes.\n");
+    await writeFile(at("tea.md"), "# Tea\n\nThree minutes.\n");
     await until(
       async () =>
         (await opened().get("note", "tea"))?.content.includes(
@@ -126,7 +129,7 @@ describe.skipIf(!onWindows)("the drive, mounted by Windows", () => {
   });
 
   it("renames a note in the brain", async () => {
-    renameSync(at("coffee.md"), at("espresso.md"));
+    await rename(at("coffee.md"), at("espresso.md"));
     await until(
       async () =>
         (await opened().get("note", "espresso")) !== null &&
@@ -138,11 +141,16 @@ describe.skipIf(!onWindows)("the drive, mounted by Windows", () => {
   });
 
   it("deletes a note from the brain", async () => {
-    unlinkSync(at("espresso.md"));
+    await unlink(at("espresso.md"));
     await until(
       async () => (await opened().get("note", "espresso")) === null,
       "the delete in the brain",
     );
-    expect(existsSync(at("espresso.md"))).toBe(false);
+    expect(
+      await access(at("espresso.md")).then(
+        () => true,
+        () => false,
+      ),
+    ).toBe(false);
   });
 });
