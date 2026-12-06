@@ -124,6 +124,9 @@ for line in io.stdin:lines() do
         id = command.id,
         status = "ok",
         content = "---\ntitle: " .. vim.json.encode(command.title) .. "\n---\n\n<!-- Write your content here -->\n",
+        -- The brain's id for the title; here, punctuation and spaces made dashes.
+        entryId = (command.title:lower():gsub("[%p%s]+", "-"):gsub("^-+", ""):gsub("-+$", "")),
+        date = command.date,
       })
     else
       send({ type = "template", id = command.id, status = "unknown-type" })

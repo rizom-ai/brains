@@ -33,6 +33,7 @@ import {
   watchFolder,
 } from "@brains/vault-sync/folder";
 import { getErrorMessage } from "@brains/utils/error";
+import { generateIdFromText } from "@brains/utils/string-utils";
 import type { CommandResult } from "../lib/command-result";
 import { connectInBrowser } from "../lib/vault-connect";
 import {
@@ -94,7 +95,7 @@ export interface VaultEvents {
   published(answer: PublishAnswer, id: number): void;
   /** The types an entry can be made of, by the editor's id. */
   shapes(answer: ShapesAnswer, id: number): void;
-  /** A new entry's text from its type's template, by the editor's id. */
+  /** A new entry's text from its type's template, and the id the brain makes of its title, by the editor's id. */
   template(answer: TemplateAnswer, id: number): void;
 }
 
@@ -106,8 +107,11 @@ export interface ShapesFailure {
 /** The types a new entry can be made of: every one the brain keeps more than one of. */
 export type ShapesAnswer = { status: "ok"; types: string[] } | ShapesFailure;
 
-/** A type's template filled in, or why not. */
-export type TemplateAnswer = FilledTemplate | ShapesFailure;
+/** A type's template filled in, with the id the brain makes of the title, or why not. */
+export type TemplateAnswer =
+  | (Extract<FilledTemplate, { status: "ok" }> & { entryId: string })
+  | Exclude<FilledTemplate, { status: "ok" }>
+  | ShapesFailure;
 
 /** A conflict as an editor shows it. */
 export interface VaultConflict {
@@ -332,6 +336,12 @@ async function login(
 /** A brain's address as the drive's, the one form two spellings share. */
 const keyOf = (address: string): string => driveUrl(address).href;
 
+/** A day as the person sees it, in their own time zone: YYYY-MM-DD. */
+function localDate(now: Date): string {
+  const two = (value: number): string => String(value).padStart(2, "0");
+  return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+}
+
 /** The brain's types as the drive describes them, or why they could not be read. */
 async function readShapes(
   drive: DriveClient,
@@ -547,17 +557,23 @@ export async function runVault(
       );
     },
     template: (input, id): void => {
-      void readShapes(drive).then((shapes) =>
+      void readShapes(drive).then((shapes) => {
+        if (!Array.isArray(shapes)) {
+          deps.io.events?.template(shapes, id);
+          return;
+        }
+        const filled = filledTemplate(shapes, input.entityType, {
+          title: input.title,
+          date: input.date ?? localDate(new Date()),
+        });
         deps.io.events?.template(
-          Array.isArray(shapes)
-            ? filledTemplate(shapes, input.entityType, {
-                title: input.title,
-                date: input.date ?? new Date().toISOString().slice(0, 10),
-              })
-            : shapes,
+          filled.status === "ok"
+            ? // The id the brain itself makes of a title, in any script.
+              { ...filled, entryId: generateIdFromText(input.title) }
+            : filled,
           id,
-        ),
-      );
+        );
+      });
     },
   });
   try {

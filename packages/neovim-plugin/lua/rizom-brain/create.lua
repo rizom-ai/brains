@@ -10,13 +10,7 @@ local function notify(text, level)
   vim.notify(text, level or vim.log.levels.INFO, { title = "Brain" })
 end
 
---- A title as an id: lowercase letters, digits and dashes.
-function M.slug_of(title)
-  local slug = title:lower():gsub("[^%w]+", "-"):gsub("^-+", ""):gsub("-+$", "")
-  return slug
-end
-
---- The file a new entry takes: its slug, or the next free name after it.
+--- The file a new entry takes: its id, or the next free name after it.
 local function free_file(folder, entity_type, slug)
   local directory = entity_type == "note" and folder or (folder .. "/" .. entity_type)
   local function taken(name)
@@ -31,26 +25,22 @@ local function free_file(folder, entity_type, slug)
   return directory, directory .. "/" .. name .. ".md"
 end
 
---- Make the entry once the type and title are known.
+--- Make the entry once the type and title are known, named by the id the
+--- brain makes of the title.
 local function make(vault, entity_type, title)
-  local slug = M.slug_of(title)
-  if slug == "" then
-    notify("A new " .. entity_type .. " needs a title with letters or digits.", vim.log.levels.WARN)
-    return
-  end
-  brain.template({ entityType = entity_type, title = title }, function(content, why)
-    if not content then
+  brain.template({ entityType = entity_type, title = title }, function(made, why)
+    if not made then
       notify(why, vim.log.levels.WARN)
       return
     end
-    local directory, file = free_file(vault.folder, entity_type, slug)
+    local directory, file = free_file(vault.folder, entity_type, made.id)
     vim.fn.mkdir(directory, "p")
     local handle, err = io.open(file, "w")
     if not handle then
       notify("The entry could not be made: " .. tostring(err), vim.log.levels.ERROR)
       return
     end
-    handle:write(content)
+    handle:write(made.content)
     handle:close()
     local links = package.loaded["rizom-brain.links"]
     if links then

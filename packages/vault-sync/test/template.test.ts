@@ -269,3 +269,29 @@ describe("filledTemplate", () => {
     ).toEqual({ status: "singleton" });
   });
 });
+
+describe("filledTemplate with a title holding $", () => {
+  it("writes the title as it is, whatever it holds", () => {
+    const shape: VaultShape = {
+      entityType: "post",
+      singleton: false,
+      bodyTemplate: "## Body\n",
+      fields: [{ name: "title", type: "string", required: true }],
+    };
+    for (const title of [
+      "Earn $$ fast",
+      "Tips $& tricks",
+      "What's $' next",
+      "$` back",
+    ]) {
+      const filled = filledTemplate([shape], "post", {
+        title,
+        date: "2026-12-06",
+      });
+      expect(filled).toEqual({
+        status: "ok",
+        content: `---\ntitle: ${JSON.stringify(title)}\n---\n\n## Body\n`,
+      });
+    }
+  });
+});

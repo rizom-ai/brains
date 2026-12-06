@@ -1001,12 +1001,14 @@ function M.shapes(callback, folder)
   end)
 end
 
---- A new entry's text from its type's template: callback(content) or
---- callback(nil, why).
+--- A new entry's text from its type's template and the id the brain makes
+--- of its title: callback({ content, id }) or callback(nil, why). The date
+--- is the day as this computer sees it.
 function M.template(input, callback, folder)
-  running_request(folder, { type = "template", entityType = input.entityType, title = input.title }, callback, function(event)
+  local command = { type = "template", entityType = input.entityType, title = input.title, date = os.date("%Y-%m-%d") }
+  running_request(folder, command, callback, function(event)
     if event.status == "ok" then
-      callback(event.content)
+      callback({ content = event.content, id = event.entryId })
     elseif event.status == "unknown-type" then
       callback(nil, "Your brain has no type " .. input.entityType .. ".")
     elseif event.status == "singleton" then

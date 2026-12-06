@@ -1553,12 +1553,21 @@ test("says why no entry can be made", function()
     return told("Your brain has no type deck")
   end)
   done()
-  done = answers({ "!!!" })
+  -- Named by the brain's id for the title, in any script.
+  done = answers({ "日本語のメモ" })
   vim.cmd("Brain create note")
-  wait_for("told the title makes no name", function()
-    return told("needs a title with letters or digits")
+  wait_for("the note opened", function()
+    return vim.api.nvim_buf_get_name(0) == creating .. "/日本語のメモ.md"
   end)
   done()
+  -- Asked with the day as Neovim sees it.
+  local asked_date
+  for _, line in ipairs(received(creating)) do
+    if line.type == "template" then
+      asked_date = line.date
+    end
+  end
+  assert(asked_date == os.date("%Y-%m-%d"), tostring(asked_date))
   local old = made_folder("old")
   restart(old)
   vim.cmd("edit " .. old .. "/a.md")

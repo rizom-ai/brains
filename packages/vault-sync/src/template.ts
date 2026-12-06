@@ -139,7 +139,7 @@ export function filledTemplate(
     shape.fields,
     shape.bodyTemplate,
   )
-    .replaceAll('"{{title}}"', JSON.stringify(values.title))
-    .replaceAll('"{{date}}"', JSON.stringify(values.date));
+    .replaceAll('"{{title}}"', () => JSON.stringify(values.title))
+    .replaceAll('"{{date}}"', () => JSON.stringify(values.date));
   return { status: "ok", content };
 }
