@@ -21,13 +21,14 @@
     "@rizom/site-rizom-ai": "0.2.0-alpha.311"
   },
   "publishPeerDependencies": {
-    "@rizom/brain": ">=0.2.0-alpha.608 <0.3.0",
+    "@rizom/brain": ">=0.2.0-alpha.859 <0.3.0",
     "react": "^19.2.7",
     "react-dom": "^19.2.7"
   },
   "devDependencies": {
     "@brains/build-tools": "workspace:*",
     "@brains/eslint-config": "workspace:*",
+    "@brains/site-composition": "workspace:*",
     "@brains/typescript-config": "workspace:*",
     "@types/bun": "^1.4.0",
     "@types/react": "^19.2.17",

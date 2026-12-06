@@ -24,6 +24,10 @@ export const workRoutes: RouteDefinitionInput[] = [
       "Brains for hubs and teams, set up and kept running by Rizom B.V.",
     layout: "default",
     navigation: { show: false },
+    // The words live in the brain, where they are edited: each chapter's
+    // copy below is written there once, then only the brain's is shown
+    // (docs/plans/site-copy-in-the-brain.md).
+    copy: "brain",
     sections: HOME_CHAPTERS.flatMap((id) => {
       const content = homeCopy[id];
       return content ? [{ id, template: `work:${id}`, content }] : [];
