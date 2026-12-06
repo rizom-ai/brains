@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.886
+
+### Patch Changes
+
+- [#1258](https://github.com/rizom-ai/brains/pull/1258) [`bc9a8b4`](https://github.com/rizom-ai/brains/commit/bc9a8b4f4f7cccf5aabe003d32ef3ed753787a20) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's form editor splits its Page part in two, following the visitor's path. Start holds what the visitor finds before the first question: the address, the name and the introduction. End holds what happens when they send it: the button, the thanks page, the owner's alert and where submissions go. End sits after Lines, before Report.
+
+- [#1257](https://github.com/rizom-ai/brains/pull/1257) [`5757b32`](https://github.com/rizom-ai/brains/commit/5757b329dee6b98195e3a25a3cb0f3fb45333e54) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On a touch screen a tap on the stage turns the page: the left third goes back, the rest goes on. Links, buttons and form fields keep their own taps, and a mouse click does what it did.
+
 ## 0.2.0-alpha.885
 
 ### Patch Changes

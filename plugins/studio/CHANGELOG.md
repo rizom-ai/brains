@@ -1,5 +1,19 @@
 # @brains/studio
 
+## 0.2.0-alpha.886
+
+### Patch Changes
+
+- [#1258](https://github.com/rizom-ai/brains/pull/1258) [`bc9a8b4`](https://github.com/rizom-ai/brains/commit/bc9a8b4f4f7cccf5aabe003d32ef3ed753787a20) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's form editor splits its Page part in two, following the visitor's path. Start holds what the visitor finds before the first question: the address, the name and the introduction. End holds what happens when they send it: the button, the thanks page, the owner's alert and where submissions go. End sits after Lines, before Report.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.886
+  - @brains/app-ui-react@0.2.0-alpha.886
+  - @brains/console-theme@0.2.0-alpha.886
+  - @brains/contracts@0.2.0-alpha.886
+  - @brains/document@0.2.0-alpha.886
+  - @brains/operator-view-react@0.2.0-alpha.886
+  - @brains/utils@0.2.0-alpha.886
+
 ## 0.2.0-alpha.885
 
 ### Patch Changes

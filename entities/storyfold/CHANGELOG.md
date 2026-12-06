@@ -1,5 +1,16 @@
 # @brains/storyfold
 
+## 0.2.0-alpha.886
+
+### Patch Changes
+
+- [#1257](https://github.com/rizom-ai/brains/pull/1257) [`5757b32`](https://github.com/rizom-ai/brains/commit/5757b329dee6b98195e3a25a3cb0f3fb45333e54) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On a touch screen a tap on the stage turns the page: the left third goes back, the rest goes on. Links, buttons and form fields keep their own taps, and a mouse click does what it did.
+- Updated dependencies [[`5757b32`](https://github.com/rizom-ai/brains/commit/5757b329dee6b98195e3a25a3cb0f3fb45333e54)]:
+  - @brains/storyfold-format@0.2.0-alpha.886
+  - @brains/sdk@0.2.0-alpha.886
+  - @rizom/brain-ui@0.2.0-alpha.886
+  - @brains/media-page-composer@0.2.0-alpha.886
+
 ## 0.2.0-alpha.885
 
 ### Patch Changes
