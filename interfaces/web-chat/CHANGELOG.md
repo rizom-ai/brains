@@ -1,5 +1,16 @@
 # @brains/web-chat
 
+## 0.2.0-alpha.883
+
+### Patch Changes
+
+- Updated dependencies [[`48788ee`](https://github.com/rizom-ai/brains/commit/48788ee6cc001d0f1ed10af781249220483cd13c)]:
+  - @brains/app-ui-react@0.2.0-alpha.883
+  - @brains/sdk@0.2.0-alpha.883
+  - @brains/console-theme@0.2.0-alpha.883
+  - @brains/contracts@0.2.0-alpha.883
+  - @brains/utils@0.2.0-alpha.883
+
 ## 0.2.0-alpha.882
 
 ### Patch Changes

@@ -1,5 +1,22 @@
 # @brains/studio
 
+## 0.2.0-alpha.883
+
+### Minor Changes
+
+- [#1246](https://github.com/rizom-ai/brains/pull/1246) [`48788ee`](https://github.com/rizom-ai/brains/commit/48788ee6cc001d0f1ed10af781249220483cd13c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Your account in Studio is now one page you scroll instead of four tabs: Profile, Sign-in, Linked identities, then each personal setting such as your mailbox, then AI tools and Drive where the brain offers them. An index beside the page jumps between the sections and marks the one you are reading; on a tablet or phone it is a row of short buttons. The page says once what it is for, dates read "Added 1 Jan 2025", your current browser is marked "You're here", and linked identities read "Email" or "Discord" with a note that an admin links them. Save stays outlined until there is something to save, and disconnecting a mailbox now asks first. The top bar names the page "Your account".
+
+### Patch Changes
+
+- Updated dependencies [[`48788ee`](https://github.com/rizom-ai/brains/commit/48788ee6cc001d0f1ed10af781249220483cd13c)]:
+  - @brains/app-ui-react@0.2.0-alpha.883
+  - @brains/operator-view-react@0.2.0-alpha.883
+  - @brains/sdk@0.2.0-alpha.883
+  - @brains/console-theme@0.2.0-alpha.883
+  - @brains/contracts@0.2.0-alpha.883
+  - @brains/document@0.2.0-alpha.883
+  - @brains/utils@0.2.0-alpha.883
+
 ## 0.2.0-alpha.882
 
 ### Patch Changes
