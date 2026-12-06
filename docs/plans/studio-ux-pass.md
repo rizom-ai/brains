@@ -83,6 +83,8 @@ Decided:
 
 ## Phase 4: the account page (mockup)
 
+Done: one scrolling page with an index (#1246), sessions named by browser and device (#1255), passkeys renamed (#1256). Personal settings are one section per plugin; the only real one today is LinkedIn's token, so the mailbox in the mockup lives only in the visual fixture.
+
 The mockup is "The account page" in `studio-ux-pass-mockups.html`: one scrolling page with an index, not four tabs. It needs two things from the server: sessions keep the browser and device they signed in from, and a passkey can be renamed.
 
 - At 1440 the page is a 480px form in a 1,136px column, under a rule that runs the full width.
