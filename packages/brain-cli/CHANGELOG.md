@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.872
+
+### Patch Changes
+
+- [#1234](https://github.com/rizom-ai/brains/pull/1234) [`d9bf1aa`](https://github.com/rizom-ai/brains/commit/d9bf1aaa37aeb4a12bc83f265ad07f9a8aa62a39) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's desktop navigation keeps its current-page mark on the section you are in. Opening another section to look at its list no longer moves the mark there, and the collapsed rail points at the section you are in. The current section carries `aria-current="page"`.
+
 ## 0.2.0-alpha.871
 
 ### Patch Changes
