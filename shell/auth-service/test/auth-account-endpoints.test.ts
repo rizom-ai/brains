@@ -139,6 +139,32 @@ describe("auth account API", () => {
     await service.close();
   });
 
+  it("names each session by its browser and system when known", async () => {
+    const { service } = await createService();
+    const user = await service.createUser({
+      displayName: "Mira",
+      role: "trusted",
+    });
+    const session = await service.createAuthSession(user.userId, {
+      userAgent:
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:133.0) Gecko/20100101 Firefox/133.0",
+    });
+    await service.createAuthSession(user.userId);
+
+    const response = await service.handleRequest(
+      accountRequest("/auth/account", session.cookie),
+    );
+    expect(await response.json()).toMatchObject({
+      account: {
+        sessions: [
+          { current: true, device: "Firefox on macOS" },
+          expect.not.objectContaining({ device: expect.anything() }),
+        ],
+      },
+    });
+    await service.close();
+  });
+
   it("stores schema-validated plugin settings and never returns secret values", async () => {
     const storageDir = await mkdtemp(join(tmpdir(), "brains-auth-account-"));
     tempDirs.push(storageDir);

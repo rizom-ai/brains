@@ -21,6 +21,7 @@ import type { AuthBrainAnchor, AuthUser } from "./runtime-schema";
 import type {
   AuthSessionPersistence,
   AuthSessionRecord,
+  CreateAuthSessionOptions,
   CreateAuthSessionResult,
 } from "./session-store";
 import { getBearerToken, verifyAccessToken } from "./token-verifier";
@@ -103,7 +104,7 @@ export class AuthPrincipalService {
 
   async createSession(
     subject?: string,
-    options: { secure?: boolean } = {},
+    options: CreateAuthSessionOptions = {},
   ): Promise<CreateAuthSessionResult> {
     const sessionSubject = subject ?? (await this.ensureFirstAdminUser()).id;
     return this.sessions.createSession(sessionSubject, options);

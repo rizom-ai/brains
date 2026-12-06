@@ -624,12 +624,14 @@ export function accountFixture(
         current: true,
         createdAt: 1_735_689_600,
         expiresAt: 1_738_281_600,
+        device: "Firefox on macOS",
       },
       {
         id: "session-tablet",
         current: false,
         createdAt: 1_735_776_000,
         expiresAt: 1_738_368_000,
+        device: "Chrome on Android",
       },
     ].slice(0, studyState === "empty" ? 1 : undefined),
   };

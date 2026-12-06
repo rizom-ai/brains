@@ -1,5 +1,8 @@
 import { describe, expect, it } from "bun:test";
-import type { CreateAuthSessionResult } from "../src/session-store";
+import type {
+  CreateAuthSessionOptions,
+  CreateAuthSessionResult,
+} from "../src/session-store";
 import {
   WebAuthnEndpoints,
   type EndpointPasskeys,
@@ -91,8 +94,9 @@ describe("WebAuthnEndpoints", () => {
       sessionStore: {
         createSession: async (
           subject: string,
+          options?: CreateAuthSessionOptions,
         ): Promise<CreateAuthSessionResult> => {
-          calls.push(`session:${subject}`);
+          calls.push(`session:${subject}:${options?.userAgent ?? "none"}`);
           return {
             subject,
             cookie: "brains_auth_session=session-token",
@@ -133,7 +137,10 @@ describe("WebAuthnEndpoints", () => {
         "https://brain.example.com/webauthn/register/verify?setup_token=setup-token",
         {
           method: "POST",
-          headers: { "content-type": "application/json" },
+          headers: {
+            "content-type": "application/json",
+            "user-agent": "Firefox/133.0",
+          },
           body: registrationCredential,
         },
       ),
@@ -143,7 +150,7 @@ describe("WebAuthnEndpoints", () => {
     expect(calls).toEqual([
       "validate:usr_invited:aid_email",
       "complete:usr_invited:aid_email",
-      "session:usr_invited",
+      "session:usr_invited:Firefox/133.0",
     ]);
   });
 
@@ -289,8 +296,9 @@ describe("WebAuthnEndpoints", () => {
       sessionStore: {
         createSession: async (
           subject: string,
+          options?: CreateAuthSessionOptions,
         ): Promise<CreateAuthSessionResult> => {
-          calls.push(`session:${subject}`);
+          calls.push(`session:${subject}:${options?.userAgent ?? "none"}`);
           return {
             subject,
             cookie: "brains_auth_session=session-token",
@@ -315,13 +323,16 @@ describe("WebAuthnEndpoints", () => {
     const response = await endpoints.handleAuthenticationVerify(
       new Request("https://brain.example.com/webauthn/authenticate/verify", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: {
+          "content-type": "application/json",
+          "user-agent": "Firefox/133.0",
+        },
         body: authenticationCredential,
       }),
     );
 
     expect(response.status).toBe(200);
-    expect(calls).toEqual(["session:usr_member"]);
+    expect(calls).toEqual(["session:usr_member:Firefox/133.0"]);
   });
 
   /**

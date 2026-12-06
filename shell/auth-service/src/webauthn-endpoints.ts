@@ -168,6 +168,7 @@ export class WebAuthnEndpoints {
     }
     const session = await this.sessionStore.createSession(result.subject, {
       secure: isSecureRequest(request),
+      userAgent: request.headers.get("user-agent"),
     });
     return jsonResponse({ verified: true }, 200, {
       "Set-Cookie": session.cookie,
@@ -256,6 +257,7 @@ export class WebAuthnEndpoints {
 
     const session = await this.sessionStore.createSession(result.subject, {
       secure: isSecureRequest(request),
+      userAgent: request.headers.get("user-agent"),
     });
     return jsonResponse({ verified: true }, 200, {
       "Set-Cookie": session.cookie,

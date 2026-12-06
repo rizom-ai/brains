@@ -129,6 +129,7 @@ export { AuthUserStore } from "./user-store";
 export type {
   AuthSessionPersistence,
   AuthSessionRecord,
+  CreateAuthSessionOptions,
   CreateAuthSessionResult,
 } from "./session-store";
 export type {

@@ -12,5 +12,5 @@ bundles: [web]
 docs: [docs/studio]
 maturity: Shipped
 note: passkey login is proven; the people and invitations console is newer
-checkedAt: 0.2.0-alpha.882
+checkedAt: 0.2.0-alpha.883
 ---
