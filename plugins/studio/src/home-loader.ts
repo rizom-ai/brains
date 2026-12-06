@@ -122,14 +122,22 @@ export async function loadStudioHome(
       recentEntries(sources, access, types, "published", "publishedAt"),
     ]);
   const pluginsWithAttention = workspaces.pluginsWithAttention();
+  const failedJobs = overview
+    .listActivity()
+    .filter((activity) => activity.tone === "error");
+  // The pages of the plugins whose widgets show, and of the plugins whose
+  // jobs failed, where those failures can be read and run again.
+  const pagePlugins = new Set([
+    ...contributions.map((loaded) => loaded.contribution.pluginId),
+    ...failedJobs.flatMap((job) =>
+      job.source?.includes(":") ? [job.source.split(":")[0] ?? ""] : [],
+    ),
+  ]);
   const pages = new Map(
     await Promise.all(
-      contributions.map(
-        async (loaded) =>
-          [
-            loaded.contribution.pluginId,
-            await workspaces.pageOf(loaded.contribution.pluginId, actor),
-          ] as const,
+      [...pagePlugins].map(
+        async (pluginId) =>
+          [pluginId, await workspaces.pageOf(pluginId, actor)] as const,
       ),
     ),
   );
@@ -138,9 +146,7 @@ export async function loadStudioHome(
     workspaceAttention,
     pluginsWithAttention,
     contributions,
-    failedJobs: overview
-      .listActivity()
-      .filter((activity) => activity.tone === "error"),
+    failedJobs,
     drafts: drafts.map(({ entity, at }) => ({
       ...entryOf(sources, entity),
       updated: at,
