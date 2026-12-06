@@ -21,10 +21,7 @@ function renderPage(routeId: string): string {
 }
 
 describe("the site's pages", () => {
-  test("keeps every page's words in the brain, each section starting from its default", () => {
-    expect(site.routes.map(({ copy }) => copy)).toEqual(
-      site.routes.map(() => "brain"),
-    );
+  test("starts every section of every page from its default", () => {
     expect(
       site.routes
         .flatMap(({ sections }) => sections ?? [])

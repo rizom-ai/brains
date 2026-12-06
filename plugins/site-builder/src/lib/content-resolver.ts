@@ -16,7 +16,7 @@ export interface SiteContentResolverOptions {
 
 export async function resolveSiteSectionContent(
   section: SectionDefinition,
-  route: Pick<RouteDefinition, "id" | "copy">,
+  route: Pick<RouteDefinition, "id">,
   publishedOnly: boolean,
   visibilityScope: ContentVisibility,
   options: SiteContentResolverOptions,
@@ -36,13 +36,11 @@ export async function resolveSiteSectionContent(
     entityId: `${route.id}:${section.id}`,
   } as const;
   const { services } = options.pipelineContext;
-  // Once a page's copy is the brain's, the site package's default is never
-  // shown: a text the owner deleted leaves its section out.
-  const fallback =
-    route.copy === "brain" &&
-    (await services.isCopyStarted(savedContent.entityId))
-      ? undefined
-      : section.content;
+  // Once a section's copy is started in the brain, the site package's
+  // default is never shown: a text the owner deleted leaves its section out.
+  const fallback = (await services.isCopyStarted(savedContent.entityId))
+    ? undefined
+    : section.content;
   const resolutionOptions: SiteContentResolutionOptions = section.dataQuery
     ? {
         dataParams: section.dataQuery,

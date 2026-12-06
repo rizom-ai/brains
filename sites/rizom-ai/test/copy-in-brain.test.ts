@@ -4,26 +4,10 @@ import site from "../src";
 
 /**
  * rizom.ai's words live in the brain (docs/plans/site-copy-in-the-brain.md):
- * every page with hand-written sections opts in, and each section's
- * starting copy reads back as it was written, so it can be stored there.
+ * each section's starting copy reads back as it was written, so it can be
+ * stored there.
  */
-const HAND_WRITTEN = [
-  "brain",
-  "foundation",
-  "common-sense",
-  "support",
-  "subscribe-thanks",
-  "subscribe-error",
-  "events",
-];
-
 describe("rizom.ai's words in the brain", () => {
-  test("are kept for every page with hand-written sections, and only those", () => {
-    expect(
-      site.routes.filter((route) => route.copy === "brain").map((r) => r.id),
-    ).toEqual(HAND_WRITTEN);
-  });
-
   test("start from copy that reads back as it was written", () => {
     const templates = Object.fromEntries(
       [site.sections ?? []]
@@ -34,14 +18,12 @@ describe("rizom.ai's words in the brain", () => {
           ),
         ),
     );
-    const started = site.routes
-      .filter((route) => route.copy === "brain")
-      .flatMap((route) =>
-        (route.sections ?? []).filter(
-          (section) =>
-            section.content !== undefined && section.dataQuery === undefined,
-        ),
-      );
+    const started = site.routes.flatMap((route) =>
+      (route.sections ?? []).filter(
+        (section) =>
+          section.content !== undefined && section.dataQuery === undefined,
+      ),
+    );
     expect(started.length).toBeGreaterThan(0);
     for (const section of started) {
       const template = templates[section.template];

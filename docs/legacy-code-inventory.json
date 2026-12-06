@@ -597,6 +597,18 @@
       "removalPrerequisite": "Every brain in the fleet has started on a release with language versions, and zero site-info files with a translations block observed in supported upgrade sources.",
       "rollbackDependency": "A brain rolled back to a release before language versions builds no translated site chrome after the move, so no language other than the default is built.",
       "targetRelease": "0.3.0"
+    },
+    {
+      "id": "route-copy-option",
+      "paths": ["packages/site/src/index.ts"],
+      "symbol": "RouteDefinitionInput.copy",
+      "owner": "@rizom/site",
+      "class": "runtime-compatibility",
+      "behavior": "A route definition may still say copy: \"brain\", which every page now does by default: the field is accepted and ignored, so site package versions published while it was an opt-in still load.",
+      "currentConsumers": "Versions of @rizom/site-thefourth, @rizom/site-rizom-ai and @rizom/site-rizom-work published from 2026-12-03 until this release, which set it on their pages.",
+      "removalPrerequisite": "Every deployed brain runs a site package version that no longer sets copy.",
+      "rollbackDependency": "A brain rolled back to a release where copy was an opt-in builds pages without it from the site package's defaults again.",
+      "targetRelease": "0.3.0-or-later"
     }
   ],
   "exemptions": [

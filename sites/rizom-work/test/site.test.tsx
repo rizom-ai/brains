@@ -38,10 +38,6 @@ describe("rizom.work", () => {
     ]);
   });
 
-  test("keeps its words in the brain, where they are edited", () => {
-    expect(site.routes.map((entry) => entry.copy)).toEqual(["brain"]);
-  });
-
   test("runs through eight chapters, in the mockup's order", () => {
     expect((home?.sections ?? []).map((section) => section.id)).toEqual([
       "hero",

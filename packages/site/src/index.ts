@@ -145,10 +145,12 @@ export interface RouteDefinitionInput {
   /** Languages its plugin fills the page in per request: built in each
    * without saved copy. */
   languages?: string[] | undefined;
-  /** Where the page's words live. `brain`: each section's `content` is
-   * written to the brain once, and the brain's text is the only one the page
-   * is built from after that. Left out, `content` shows wherever the brain
-   * has no text of its own. */
+  /**
+   * @deprecated Every page's words live in the brain: each section's
+   * `content` is written there once, then only the brain's text is shown.
+   * Legacy: accepted and ignored, so site versions that still set it load;
+   * removed with route-copy-option (docs/legacy-code-inventory.json).
+   */
   copy?: "brain" | undefined;
 }
 
@@ -169,7 +171,6 @@ export interface RouteDefinition {
   navigation?: NavigationMetadata | undefined;
   translations?: Record<string, RouteTranslation> | undefined;
   languages?: string[] | undefined;
-  copy?: "brain" | undefined;
 }
 
 export interface SiteContentStringFieldDefinition {
@@ -623,6 +624,8 @@ const routeInputSchema: Strict<{
   external: z.boolean().optional(),
   navigation: navigationInputSchema.optional(),
   translations: z.record(languageTagSchema, routeTranslationSchema).optional(),
+  // Legacy: accepted and ignored for site versions that still opt in;
+  // removed with route-copy-option (docs/legacy-code-inventory.json).
   copy: z.literal("brain").optional(),
 });
 

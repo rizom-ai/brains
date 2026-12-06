@@ -21,7 +21,7 @@
     "@rizom/site-rizom-ai": "0.2.0-alpha.313"
   },
   "publishPeerDependencies": {
-    "@rizom/brain": ">=0.2.0-alpha.865 <0.3.0",
+    "@rizom/brain": ">=0.2.0-alpha.875 <0.3.0",
     "react": "^19.2.7",
     "react-dom": "^19.2.7"
   },
