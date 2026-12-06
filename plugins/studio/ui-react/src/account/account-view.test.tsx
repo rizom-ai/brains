@@ -300,6 +300,37 @@ describe("Account page", () => {
       expect(render(twoPasskeys).match(/>Remove<\/button>/g)).toHaveLength(2);
     });
 
+    it("names a passkey as its owner did, or by its kind until then, with Rename beside the name", () => {
+      const named: AuthAccountSnapshot = {
+        ...twoPasskeys,
+        passkeys: twoPasskeys.passkeys.map((passkey, index) =>
+          index === 0 ? { ...passkey, name: "MacBook passkey" } : passkey,
+        ),
+      };
+      const html = render(named);
+      const rows = withDocument(html, (document) =>
+        [
+          ...document.querySelectorAll(
+            "#account-sign-in [data-account-passkey]",
+          ),
+        ].map((row) => ({
+          name: row.querySelector("[data-account-row-name]")?.textContent,
+          rename: row
+            .querySelector("button[data-variant='link']")
+            ?.getAttribute("aria-label"),
+        })),
+      );
+
+      expect(rows).toEqual([
+        { name: "MacBook passkey", rename: "Rename MacBook passkey" },
+        { name: "Device passkey", rename: "Rename Device passkey" },
+      ]);
+    });
+
+    it("offers Rename on the last passkey too", () => {
+      expect(render()).toContain('aria-label="Rename Synced passkey"');
+    });
+
     it("marks this browser as where you are, and ends only the others", () => {
       const html = render(twoPasskeys);
       const rows = withDocument(html, (document) =>

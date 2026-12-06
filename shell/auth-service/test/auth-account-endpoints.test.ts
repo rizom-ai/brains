@@ -425,6 +425,81 @@ describe("auth account API", () => {
     await service.close();
   });
 
+  it("renames only the caller's own passkey, to a name of 1 to 60 characters", async () => {
+    const { service, storageDir } = await createService();
+    const admin = await service.createUser({
+      displayName: "Anchor",
+      role: "admin",
+    });
+    const member = await service.createUser({
+      displayName: "Mira",
+      role: "trusted",
+    });
+    await addPasskey(storageDir, admin.userId, "admin-passkey");
+    await addPasskey(storageDir, member.userId, "member-passkey");
+    const session = await service.createAuthSession(member.userId);
+    const rename = (
+      credentialId: string,
+      name: string,
+      origin?: string,
+    ): Promise<Response> =>
+      service.handleRequest(
+        accountRequest(
+          "/auth/account/mutations",
+          session.cookie,
+          {
+            action: "renamePasskey",
+            confirmation: "renamePasskey",
+            credentialId,
+            name,
+          },
+          origin,
+        ),
+      );
+
+    const forged = await rename("admin-passkey", "Mine now");
+    expect(forged.status).toBe(400);
+    expect(await forged.json()).toEqual({ error: "Passkey not found" });
+
+    const crossOrigin = await rename(
+      "member-passkey",
+      "MacBook",
+      "https://evil.example.com",
+    );
+    expect(crossOrigin.status).toBe(403);
+
+    for (const name of ["", "   ", "x".repeat(61)]) {
+      const invalid = await rename("member-passkey", name);
+      expect(invalid.status).toBe(400);
+      expect(await invalid.json()).toEqual({
+        error: "Invalid or unconfirmed account mutation",
+      });
+    }
+
+    const renamed = await rename("member-passkey", "  MacBook passkey  ");
+    expect(renamed.status).toBe(200);
+    expect((await renamed.json()).account.passkeys).toEqual([
+      expect.objectContaining({
+        id: "member-passkey",
+        name: "MacBook passkey",
+      }),
+    ]);
+    const longest = await rename("member-passkey", "x".repeat(60));
+    expect(longest.status).toBe(200);
+
+    expect(await service.listUserPasskeys(admin.userId)).toEqual([
+      expect.not.objectContaining({ name: expect.anything() }),
+    ]);
+    expect(await service.listAuditEvents()).toContainEqual(
+      expect.objectContaining({
+        actorUserId: member.userId,
+        action: "auth.account.passkey_renamed",
+        targetId: "member-passkey",
+      }),
+    );
+    await service.close();
+  });
+
   it("revokes only the caller's selected, other, or all sessions", async () => {
     const { service } = await createService();
     const admin = await service.createUser({

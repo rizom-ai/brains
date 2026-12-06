@@ -579,3 +579,143 @@ it("creates a read-and-write app password when saving is allowed", async () => {
       ?.getAttribute("aria-checked"),
   ).toBe("false");
 });
+
+const macbook: AuthAccountSnapshot = {
+  ...snapshot,
+  pluginSettings: [],
+  passkeys: [
+    {
+      id: "macbook",
+      name: "MacBook passkey",
+      credentialBackedUp: true,
+      createdAt: 1,
+      updatedAt: 1,
+    },
+  ],
+};
+
+function renameInput(): HTMLInputElement | null {
+  return document.querySelector<HTMLInputElement>(
+    "#account-sign-in input[data-account-passkey-name]",
+  );
+}
+
+async function keyDown(target: HTMLElement, key: string): Promise<void> {
+  await act(async () => {
+    target.dispatchEvent(
+      new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
+    );
+  });
+}
+
+function renameButton(name: string): HTMLButtonElement {
+  const button = document.querySelector<HTMLButtonElement>(
+    `button[aria-label="Rename ${name}"]`,
+  );
+  if (!button) throw Error(`Missing Rename ${name} button`);
+  return button;
+}
+
+it("renames a passkey inline, saving on Enter and returning focus to Rename", async () => {
+  const sent: Array<{ path: string; body: unknown }> = [];
+  await mountAccount(macbook, sent);
+
+  await act(async () => renameButton("MacBook passkey").click());
+  const input = renameInput();
+  if (!input) throw Error("Missing passkey name input");
+  expect(document.activeElement).toBe(input);
+  expect(input.value).toBe("MacBook passkey");
+  expect(input.getAttribute("aria-label")).toBe("Name for MacBook passkey");
+  expect(input.maxLength).toBe(60);
+
+  await type(input, "  Work laptop  ");
+  await act(async () => {
+    input.form?.requestSubmit();
+  });
+
+  expect(sent).toEqual([
+    {
+      path: "/auth/account/mutations",
+      body: {
+        action: "renamePasskey",
+        confirmation: "renamePasskey",
+        credentialId: "macbook",
+        name: "Work laptop",
+      },
+    },
+  ]);
+  expect(renameInput()).toBeNull();
+  expect(document.querySelector('[role="status"]')?.textContent).toBe(
+    "Passkey renamed.",
+  );
+  expect(document.activeElement).toBe(renameButton("MacBook passkey"));
+});
+
+it("cancels a rename on Escape without asking the server", async () => {
+  const sent: Array<{ path: string; body: unknown }> = [];
+  await mountAccount(macbook, sent);
+
+  await act(async () => renameButton("MacBook passkey").click());
+  const input = renameInput();
+  if (!input) throw Error("Missing passkey name input");
+  await type(input, "Phone");
+  await keyDown(input, "Escape");
+
+  expect(renameInput()).toBeNull();
+  expect(sent).toEqual([]);
+  expect(document.activeElement).toBe(renameButton("MacBook passkey"));
+  expect(
+    document.querySelector("#account-sign-in [data-account-row-name]")
+      ?.textContent,
+  ).toBe("MacBook passkey");
+});
+
+it("cancels a rename with Cancel, and cannot save an empty name", async () => {
+  const sent: Array<{ path: string; body: unknown }> = [];
+  await mountAccount(macbook, sent);
+
+  await act(async () => renameButton("MacBook passkey").click());
+  const input = renameInput();
+  if (!input) throw Error("Missing passkey name input");
+  await type(input, "   ");
+  expect(buttonNamed("Save").disabled).toBe(true);
+
+  await press("Cancel");
+  expect(renameInput()).toBeNull();
+  expect(sent).toEqual([]);
+  expect(document.activeElement).toBe(renameButton("MacBook passkey"));
+});
+
+it("keeps the name editor open when the server refuses the rename", async () => {
+  const client = new AccountClient({
+    fetch: async (): Promise<Response> =>
+      Response.json({ error: "Passkey not found" }, { status: 400 }),
+  });
+  await act(async () =>
+    root.render(
+      createElement(AccountApp, {
+        bootstrap: {
+          displayName: "Mira",
+          role: "trusted",
+          routePath: "/studio/workspaces/studio%3Aaccount",
+          studioPath: "/studio",
+        },
+        initialAccount: macbook,
+        client,
+      }),
+    ),
+  );
+
+  await act(async () => renameButton("MacBook passkey").click());
+  const input = renameInput();
+  if (!input) throw Error("Missing passkey name input");
+  await type(input, "Work laptop");
+  await act(async () => {
+    input.form?.requestSubmit();
+  });
+
+  expect(document.querySelector('[role="status"]')?.textContent).toBe(
+    "Passkey not found",
+  );
+  expect(renameInput()?.value).toBe("Work laptop");
+});

@@ -83,6 +83,8 @@ export interface AccountActions {
   confirm: () => void;
   saveName: () => void;
   addPasskey: () => void;
+  /** Resolves true once the passkey carries its new name. */
+  renamePasskey: (credentialId: string, name: string) => Promise<boolean>;
   revokePasskey: (credentialId: string) => void;
   revokeSession: (sessionId: string) => void;
   revokeOtherSessions: () => void;
@@ -144,7 +146,7 @@ export function useAccountActions(input: AccountActionsInput): AccountActions {
       pending: string,
       complete: string,
       action: () => Promise<AuthAccountSnapshot | undefined>,
-    ): Promise<void> => {
+    ): Promise<boolean> => {
       setBusy(true);
       setError(false);
       setStatus(pending);
@@ -155,9 +157,13 @@ export function useAccountActions(input: AccountActionsInput): AccountActions {
           setDisplayName(next.displayName);
         }
         setStatus(complete);
+        return true;
       } catch (nextError) {
+        // Every failure is the person's to read: the status line says what
+        // went wrong, and false tells a caller such as Rename to stay open.
         setError(true);
         setStatus(messageOf(nextError));
+        return false;
       } finally {
         setBusy(false);
       }
@@ -211,6 +217,15 @@ export function useAccountActions(input: AccountActionsInput): AccountActions {
         client.registerPasskey(),
       );
     },
+    renamePasskey: (credentialId, name) =>
+      run("Renaming passkey…", "Passkey renamed.", () =>
+        mutate({
+          action: AUTH_ACCOUNT_MUTATION_ACTIONS.renamePasskey,
+          confirmation: AUTH_ACCOUNT_MUTATION_ACTIONS.renamePasskey,
+          credentialId,
+          name,
+        }),
+      ),
     revokePasskey: (credentialId) =>
       confirmMutation(CONFIRMED_MUTATIONS.revokePasskey, {
         action: AUTH_ACCOUNT_MUTATION_ACTIONS.revokePasskey,

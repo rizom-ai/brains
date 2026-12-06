@@ -32,6 +32,12 @@ const accountMutationSchema = z.union([
     displayName: z.string().trim().min(1).max(200),
   }),
   z.strictObject({
+    action: z.literal(AUTH_ACCOUNT_MUTATION_ACTIONS.renamePasskey),
+    confirmation: z.literal(AUTH_ACCOUNT_MUTATION_ACTIONS.renamePasskey),
+    credentialId: z.string().trim().min(1).max(2_000),
+    name: z.string().trim().min(1).max(60),
+  }),
+  z.strictObject({
     action: z.literal(AUTH_ACCOUNT_MUTATION_ACTIONS.revokePasskey),
     confirmation: z.literal(AUTH_ACCOUNT_MUTATION_ACTIONS.revokePasskey),
     credentialId: z.string().trim().min(1).max(2_000),
@@ -154,6 +160,13 @@ async function handleAccountMutation(
       await context.service.updateDisplayName(
         context.account,
         parsed.data.displayName,
+      );
+      return accountResponse(await accountSnapshot(context));
+    case "renamePasskey":
+      await context.service.renamePasskey(
+        context.account,
+        parsed.data.credentialId,
+        parsed.data.name,
       );
       return accountResponse(await accountSnapshot(context));
     case "revokePasskey":

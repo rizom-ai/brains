@@ -37,6 +37,7 @@ const rawAccountSnapshotSchema = z.object({
   passkeys: z.array(
     z.object({
       id: z.string(),
+      name: z.string().optional(),
       transports: z.array(z.string()).optional(),
       credentialDeviceType: z.string().optional(),
       credentialBackedUp: z.boolean(),

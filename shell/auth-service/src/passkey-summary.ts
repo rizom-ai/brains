@@ -5,6 +5,7 @@ import type { StoredPasskey } from "./credential-store";
 export function passkeySummary(passkey: StoredPasskey): AuthAccountPasskey {
   return {
     id: passkey.id,
+    ...(passkey.name ? { name: passkey.name } : {}),
     ...(passkey.transports ? { transports: passkey.transports } : {}),
     ...(passkey.credentialDeviceType
       ? { credentialDeviceType: passkey.credentialDeviceType }

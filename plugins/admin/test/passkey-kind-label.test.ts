@@ -6,6 +6,9 @@ test("passkeys read as synced or device passkeys, as in Account", () => {
   expect(passkeyKindLabel({ credentialBackedUp: false })).toBe(
     "Device passkey",
   );
+  expect(
+    passkeyKindLabel({ name: "MacBook passkey", credentialBackedUp: true }),
+  ).toBe("MacBook passkey");
 });
 
 test("a passkey is a sign-in credential, not a linked identity", () => {

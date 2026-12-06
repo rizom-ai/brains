@@ -575,6 +575,7 @@ type PasskeyCredentialsTable = AuthTable<
     userId: AuthTextColumn<"passkey_credentials", "user_id", true>;
     publicKey: AuthTextColumn<"passkey_credentials", "public_key", true>;
     counter: AuthIntegerColumn<"passkey_credentials", "counter", true>;
+    name: AuthTextColumn<"passkey_credentials", "name", false>;
     transportsJson: AuthTextColumn<
       "passkey_credentials",
       "transports_json",
@@ -605,6 +606,8 @@ export const passkeyCredentials: PasskeyCredentialsTable = sqliteTable(
       .references(() => authUsers.id, { onDelete: "cascade" }),
     publicKey: text("public_key").notNull(),
     counter: integer("counter").notNull(),
+    /** What its owner called it; null until they name it. */
+    name: text("name"),
     transportsJson: text("transports_json"),
     credentialDeviceType: text("credential_device_type"),
     credentialBackedUp: integer("credential_backed_up", {

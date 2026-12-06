@@ -613,11 +613,19 @@ export function accountFixture(
     passkeys: [
       {
         id: "passkey-1",
+        name: "MacBook passkey",
         credentialBackedUp: true,
         createdAt: 1_735_689_600_000,
         updatedAt: 1_735_689_600_000,
       },
-    ],
+      {
+        id: "passkey-2",
+        name: "Phone passkey",
+        credentialBackedUp: true,
+        createdAt: 1_740_960_000_000,
+        updatedAt: 1_740_960_000_000,
+      },
+    ].slice(0, studyState === "empty" ? 1 : undefined),
     sessions: [
       {
         id: "session-current",

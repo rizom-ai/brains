@@ -3,6 +3,7 @@ import type { AuthAppPasswordAccess } from "./auth-access";
 /** Browser-safe, session-derived own-account contracts. */
 export const AUTH_ACCOUNT_MUTATION_ACTIONS = {
   updateDisplayName: "updateDisplayName",
+  renamePasskey: "renamePasskey",
   revokePasskey: "revokePasskey",
   revokeSession: "revokeSession",
   revokeOtherSessions: "revokeOtherSessions",
@@ -18,6 +19,13 @@ export type AuthAccountMutation =
       action: typeof AUTH_ACCOUNT_MUTATION_ACTIONS.updateDisplayName;
       confirmation: typeof AUTH_ACCOUNT_MUTATION_ACTIONS.updateDisplayName;
       displayName: string;
+    }
+  | {
+      action: typeof AUTH_ACCOUNT_MUTATION_ACTIONS.renamePasskey;
+      confirmation: typeof AUTH_ACCOUNT_MUTATION_ACTIONS.renamePasskey;
+      credentialId: string;
+      /** Trimmed, 1 to 60 characters. */
+      name: string;
     }
   | {
       action: typeof AUTH_ACCOUNT_MUTATION_ACTIONS.revokePasskey;
@@ -69,6 +77,8 @@ export interface AuthAccountAppPasswordSecret {
 
 export interface AuthAccountPasskey {
   id: string;
+  /** What its owner called it, e.g. "MacBook"; absent until they name it. */
+  name?: string | undefined;
   transports?: string[] | undefined;
   credentialDeviceType?: string | undefined;
   credentialBackedUp: boolean;

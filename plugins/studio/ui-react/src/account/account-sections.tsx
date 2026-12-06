@@ -1,11 +1,12 @@
 /** @jsxImportSource react */
 import { Button, Input, Switch } from "@brains/app-ui-react";
 import type {
+  AuthAccountPasskey,
   AuthAccountPluginSettingsField,
   AuthAccountPluginSettingsForm,
   AuthAccountSnapshot,
 } from "@brains/contracts";
-import { useState, type ReactElement } from "react";
+import { useEffect, useRef, useState, type ReactElement } from "react";
 import { studioWorkspacePath } from "../../../src/studio-paths";
 import { workspaceUrlHref } from "../workspace-url-query";
 import {
@@ -336,6 +337,124 @@ export function AccountSettingsSection(props: {
   );
 }
 
+/**
+ * One passkey: the name its owner gave it, or its kind until then. Rename
+ * turns the name into a field in place; Enter saves, Escape puts it back,
+ * and focus returns to Rename either way.
+ */
+function PasskeyRow(props: {
+  passkey: AuthAccountPasskey;
+  removable: boolean;
+  actions: AccountActions;
+}): ReactElement {
+  const { passkey, actions } = props;
+  const name =
+    passkey.name ??
+    (passkey.credentialBackedUp ? "Synced passkey" : "Device passkey");
+  const [draft, setDraft] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const renameRef = useRef<HTMLSpanElement>(null);
+  const returnFocus = useRef(false);
+  const editing = draft !== null;
+
+  useEffect(() => {
+    if (editing) {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    } else if (returnFocus.current) {
+      returnFocus.current = false;
+      renameRef.current?.querySelector("button")?.focus();
+    }
+  }, [editing]);
+
+  const close = (): void => {
+    returnFocus.current = true;
+    setDraft(null);
+  };
+  const trimmed = draft?.trim() ?? "";
+
+  return (
+    <AccountRow
+      passkey
+      name={name}
+      detail={`Added ${accountDate(passkey.createdAt, true)}`}
+      nameAction={
+        <span ref={renameRef}>
+          <Button
+            variant="link"
+            type="button"
+            aria-label={`Rename ${name}`}
+            disabled={actions.busy}
+            xstyle={accountLayout.rename}
+            onClick={() => setDraft(name)}
+          >
+            Rename
+          </Button>
+        </span>
+      }
+      nameEditor={
+        editing ? (
+          <form
+            className={accountClass("", accountLayout.renameForm)}
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!trimmed) return;
+              if (trimmed === name) {
+                close();
+                return;
+              }
+              void actions.renamePasskey(passkey.id, trimmed).then((saved) => {
+                if (saved) close();
+              });
+            }}
+          >
+            <Input
+              ref={inputRef}
+              data-account-passkey-name=""
+              aria-label={`Name for ${name}`}
+              maxLength={60}
+              spellCheck={false}
+              required
+              value={draft}
+              xstyle={accountLayout.renameInput}
+              onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key !== "Escape") return;
+                event.preventDefault();
+                close();
+              }}
+            />
+            <Button
+              variant="outline"
+              size="sm"
+              type="submit"
+              disabled={actions.busy || !trimmed}
+            >
+              Save
+            </Button>
+            <Button variant="link" type="button" onClick={close}>
+              Cancel
+            </Button>
+          </form>
+        ) : undefined
+      }
+      // While the name is a field, it has the row to itself.
+      action={
+        props.removable && !editing ? (
+          <Button
+            variant="outline"
+            disabled={actions.busy}
+            type="button"
+            onClick={() => actions.revokePasskey(passkey.id)}
+          >
+            Remove
+          </Button>
+        ) : undefined
+      }
+    />
+  );
+}
+
 /** Passkeys and browser sessions, and ending them. */
 export function AccountSignInSection(props: AccountSectionProps): ReactElement {
   const { account, actions } = props;
@@ -345,24 +464,11 @@ export function AccountSignInSection(props: AccountSectionProps): ReactElement {
       <AccountDetailSection title="Passkeys">
         <AccountRows>
           {account.passkeys.map((passkey) => (
-            <AccountRow
+            <PasskeyRow
               key={passkey.id}
-              name={
-                passkey.credentialBackedUp ? "Synced passkey" : "Device passkey"
-              }
-              detail={`Added ${accountDate(passkey.createdAt, true)}`}
-              action={
-                account.passkeys.length > 1 ? (
-                  <Button
-                    variant="outline"
-                    disabled={busy}
-                    type="button"
-                    onClick={() => actions.revokePasskey(passkey.id)}
-                  >
-                    Remove
-                  </Button>
-                ) : undefined
-              }
+              passkey={passkey}
+              removable={account.passkeys.length > 1}
+              actions={actions}
             />
           ))}
         </AccountRows>
