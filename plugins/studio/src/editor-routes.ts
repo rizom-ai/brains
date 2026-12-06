@@ -44,6 +44,7 @@ import {
 } from "./chat-workspace";
 import type { StudioWorkspaceRegistry } from "./workspace-registry";
 import { jsonResponse } from "./editor-response";
+import { handleFormTrial } from "./form-trial";
 import {
   collectionMembersPage,
   collectionMemberCounts,
@@ -473,6 +474,18 @@ export function createEditorRoutes(
         if (!options.loadHome)
           return jsonResponse({ error: "Home is unavailable" }, 404);
         return jsonResponse(await options.loadHome(access, request.signal));
+      },
+    },
+    {
+      path: apiPath("form-trial"),
+      method: "POST",
+      public: true,
+      handler: async (request): Promise<Response> => {
+        const access = await requireTrustedAccess(request);
+        if (access instanceof Response) return access;
+        const requestDenied = requireSameOriginJson(request);
+        if (requestDenied) return requestDenied;
+        return handleFormTrial(getContext(), request);
       },
     },
     {

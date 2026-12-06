@@ -383,6 +383,15 @@ export {
   type EntityStarter,
 } from "./entity-starters";
 export {
+  formTrialContract,
+  formTrialRequestSchema,
+  formTrialResponseSchema,
+  formTrialScoredSchema,
+  type FormTrialRequest,
+  type FormTrialResponse,
+  type FormTrialScored,
+} from "./form-trial";
+export {
   SITE_BUILD_MANIFEST_FILE,
   SITE_BUILD_MANIFEST_PATH,
   siteBuildRequestContract,

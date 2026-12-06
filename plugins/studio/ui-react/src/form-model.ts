@@ -234,17 +234,13 @@ export function bandsOf(reading: Record<string, unknown>): FormBand[] {
   }));
 }
 
-/** The band a value falls in: the one with the highest least it reaches. */
+/** The band a value falls in, as the site reads it: the first, as listed,
+ * whose least the value reaches. */
 export function bandFor(
   bands: readonly FormBand[],
   value: number,
 ): FormBand | undefined {
-  return bands
-    .filter((band) => band.min <= value)
-    .reduce<FormBand | undefined>(
-      (best, band) => (best && best.min >= band.min ? best : band),
-      undefined,
-    );
+  return bands.find((band) => value >= band.min);
 }
 
 /** A table's cells, row by column; empty when the form has no such table. */

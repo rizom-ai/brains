@@ -1,5 +1,6 @@
 import {
   entityStartersContract,
+  formTrialContract,
   notificationsSendContract,
   type WebRouteRole,
 } from "@brains/contracts";
@@ -65,6 +66,7 @@ import { FormRecords, type FormEntityService } from "./records";
 import type { FormDraft } from "./render";
 import { FormStorageSlots, type FormStorageOptions } from "./storage-slots";
 import { formEntityStarters, type FormStarter } from "./starters";
+import { trialOf } from "./trial";
 import type { FormInboxTarget, FormTarget } from "./target";
 
 /** A form a target package ships. */
@@ -289,6 +291,11 @@ export class FormService<E extends BaseEntity = BaseEntity> {
           );
       },
       { everyProcess: true },
+    );
+    // A draft of a form scored as the site would score it, for Studio's
+    // trial: by the package whose target the form's submissions go to.
+    runtime.answer(formTrialContract, ({ request }) =>
+      trialOf(target.entityType, request),
     );
     // The forms Studio offers to start a new one from, for the target.
     if (starters.length > 0)
