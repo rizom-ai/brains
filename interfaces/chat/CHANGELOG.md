@@ -1,5 +1,15 @@
 # @brains/chat
 
+## 0.2.0-alpha.880
+
+### Patch Changes
+
+- [#1249](https://github.com/rizom-ai/brains/pull/1249) [`39e18a1`](https://github.com/rizom-ai/brains/commit/39e18a11d87bb343645f7112684561335d64e5af) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain's Matrix bot reads and answers encrypted rooms. The brain sets up the bot's encryption once and keeps its recovery key. On each start the bot chats on a fresh device, which the brain signs with the bot's cross-signing key, so Matrix apps trust it. Devices from earlier starts are removed. Matrix apps reject a device whose keys change, and the bot's crypto lives in memory, so the bot never reuses an old device. The chat starts once the bot's encryption is ready, trying again in the background meanwhile. The brain's homeserver now allows 20 successful password sign-ins per account, then one every 20 seconds, because the brain signs its bot in several times as it starts; the limits on wrong passwords and per address are unchanged.
+- Updated dependencies [[`39e18a1`](https://github.com/rizom-ai/brains/commit/39e18a11d87bb343645f7112684561335d64e5af)]:
+  - @brains/contracts@0.2.0-alpha.880
+  - @brains/sdk@0.2.0-alpha.880
+  - @brains/utils@0.2.0-alpha.880
+
 ## 0.2.0-alpha.879
 
 ### Patch Changes
