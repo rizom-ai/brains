@@ -11,5 +11,5 @@ bundles: [core]
 docs: [docs/agent-discovery]
 maturity: Shipped
 note: exercised by the seminar brains
-checkedAt: 0.2.0-alpha.843
+checkedAt: 0.2.0-alpha.870
 ---

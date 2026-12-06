@@ -684,6 +684,50 @@ describe("renderDashboardPageHtml", () => {
     expect(html).toContain('href="/login?return_to=%2Fdashboard"');
   });
 
+  it("lists a plugin's door once: its interaction, not also its raw endpoint", () => {
+    const html = renderDashboardPageHtml({
+      title: "Test Owner",
+      baseUrl: "https://brain.test",
+      character: { role: "Research brain", purpose: "Help", values: [] },
+      profile: { name: "Test Owner" },
+      appInfo: createMockAppInfo({
+        uptime: 100,
+        interactions: [
+          {
+            id: "a2a",
+            label: "A2A",
+            description: "This brain's agent card.",
+            href: "/.well-known/agent-card.json",
+            kind: "agent",
+            pluginId: "a2a",
+            priority: 25,
+            visibility: "public",
+            status: "available",
+          },
+        ],
+        endpoints: [
+          {
+            label: "A2A",
+            url: "/a2a",
+            priority: 25,
+            pluginId: "a2a",
+            visibility: "public",
+          },
+        ],
+      }),
+      widgets: {},
+      authAccess: {
+        loginUrl: "/login?return_to=%2Fdashboard",
+        logoutUrl: "/logout?return_to=%2Fdashboard",
+      },
+    });
+    expect(html).toContain(
+      'href="https://brain.test/.well-known/agent-card.json"',
+    );
+    // /a2a answers only agents: a browser sent there gets an error.
+    expect(html).not.toContain('href="https://brain.test/a2a"');
+  });
+
   it("renders identity and interaction entry points on Overview", () => {
     const input: DashboardRenderInput = {
       title: "Test Owner",

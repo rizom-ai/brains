@@ -472,8 +472,10 @@ export function createA2AInterface(
         runtime.interaction({
           id: "a2a",
           label: "A2A",
-          description: "Let other agents discover and talk to this brain.",
-          href: "/a2a",
+          // The door a person can open: /a2a answers only agents (POST).
+          description:
+            "This brain's agent card: how other agents discover and talk to it.",
+          href: "/.well-known/agent-card.json",
           kind: "agent",
           priority: 25,
         });

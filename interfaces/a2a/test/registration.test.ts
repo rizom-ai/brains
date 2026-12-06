@@ -74,8 +74,10 @@ describe("the A2A interface's registered surface", () => {
       {
         id: "a2a",
         label: "A2A",
-        description: "Let other agents discover and talk to this brain.",
-        href: "/a2a",
+        // A browser opens the agent card; /a2a only answers agents (POST).
+        description:
+          "This brain's agent card: how other agents discover and talk to it.",
+        href: "/.well-known/agent-card.json",
         kind: "agent",
         priority: 25,
         pluginId: "a2a",
