@@ -12,9 +12,14 @@ export interface ServedBrain {
  * process of its own. Close the brain before stopping the server: closing it
  * answers the asks for changes it holds.
  */
-export function serveBrain(brain: TestBrain): ServedBrain {
+export function serveBrain(
+  brain: TestBrain,
+  /** A certificate and key, as PEM: served over HTTPS, as a deployed brain is. */
+  tls?: { cert: string; key: string },
+): ServedBrain {
   const server = Bun.serve({
     port: 0,
+    ...(tls && { tls }),
     // As the brain's own host has it: the change feed holds an ask for 25 s.
     idleTimeout: 255,
     fetch: async (request) => {
@@ -28,7 +33,7 @@ export function serveBrain(brain: TestBrain): ServedBrain {
         brain.fetch({
           url: `https://brain.example${pathname}${search}`,
           method: request.method,
-          headers: Object.fromEntries(request.headers),
+          headers: headersFor(request),
           body,
         }),
         gone,
@@ -41,7 +46,22 @@ export function serveBrain(brain: TestBrain): ServedBrain {
     },
   });
   return {
-    address: `http://localhost:${server.port}`,
+    address: `${tls ? "https" : "http"}://localhost:${server.port}`,
     stop: (): Promise<void> => server.stop(true),
   };
+}
+
+/**
+ * The request's headers as the brain is asked them: a WebDAV Destination
+ * names this server, which the brain sees as https://brain.example, as it
+ * sees the request itself.
+ */
+function headersFor(request: Request): Record<string, string> {
+  const headers = Object.fromEntries(request.headers);
+  const destination = headers["destination"];
+  if (destination !== undefined && URL.canParse(destination)) {
+    const { pathname, search } = new URL(destination);
+    headers["destination"] = `https://brain.example${pathname}${search}`;
+  }
+  return headers;
 }

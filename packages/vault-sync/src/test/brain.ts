@@ -209,8 +209,28 @@ export async function openBrain(): Promise<TestBrain> {
       }),
     close: async () => {
       service.close();
-      rmSync(directory, { recursive: true, force: true });
+      await removeFolder(directory, 20);
     },
   };
   return brain;
+}
+
+/**
+ * Remove a test brain's folder. Windows holds its database a moment after it
+ * closes, so a busy folder is tried again; one still held after that is left
+ * on Windows, in its temporary folder, and fails anywhere else.
+ */
+async function removeFolder(directory: string, tries: number): Promise<void> {
+  try {
+    rmSync(directory, { recursive: true, force: true });
+  } catch (error) {
+    const busy =
+      error instanceof Error && "code" in error && error.code === "EBUSY";
+    if (!busy) throw error;
+    if (tries > 1) {
+      await Bun.sleep(100);
+      return removeFolder(directory, tries - 1);
+    }
+    if (process.platform !== "win32") throw error;
+  }
 }
