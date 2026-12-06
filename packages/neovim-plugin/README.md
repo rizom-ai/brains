@@ -23,7 +23,7 @@ It is published as `rizom-ai/rizom-brain.nvim`, whose README (`public/README.md`
 
 To connect, run `:Brain connect`: your brain opens in the browser on its Drive section. Its Connect card shows a code and a port; Neovim shows the same two, and you connect only if they match. `brain vault` then has an app password of its own and keeps it. Neovim does not connect on its own: without an app password, opening a file in the folder says so. Your brain needs a version with Connect for `brain vault`; with an older one, create an app password in the Drive section and run `brain vault ~/brain --address yourbrain.example --once` on a terminal once to enter it, or set `BRAIN_VAULT_USERNAME` and `BRAIN_VAULT_PASSWORD` for Neovim.
 
-Opening a file in a folder starts that folder's `brain vault`. A folder syncs with one brain; a folder inside another, or set twice, is refused. The first sync asks before it does anything, with what it will download, send up and replace.
+Opening a file in a folder starts that folder's `brain vault`, run from that folder: the `brain` you installed answers, not a copy pinned by a project Neovim was started in. A folder syncs with one brain; a folder inside another, or set twice, is refused. The first sync asks before it does anything, with what it will download, send up and replace.
 
 ## Use
 

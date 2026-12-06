@@ -523,6 +523,9 @@ local function start(vault, options)
   local this = {}
   vault.this = this
   local ok, job = pcall(vim.system, cmd, {
+    -- From the folder, not from where Neovim was started: inside a project
+    -- with an @rizom/brain of its own, `brain` would run that project's copy.
+    cwd = vim.fn.isdirectory(vault.folder) == 1 and vault.folder or vim.uv.os_homedir(),
     stdin = true,
     stdout = function(_, data)
       if vault.this == this then
