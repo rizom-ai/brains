@@ -28,7 +28,7 @@ const widgetIds = [
 
 function chatStatus(fixtureState: string | null): string | undefined {
   return dashboardFixtureInput(fixtureState).appInfo.interactions.find(
-    (interaction) => interaction.id === "chat",
+    (interaction) => interaction.id === "public-ask",
   )?.status;
 }
 
@@ -92,6 +92,8 @@ describe("dashboardFixtureInput", () => {
     const input = dashboardFixtureInput("waiting");
     expect(input.widgets).toEqual({});
     expect(chatStatus("waiting")).toBe("disabled");
+    // Waiting on its projection, the brain reports itself degraded.
+    expect(input.readiness?.operationalStatus).toBe("degraded");
     expect(
       input.appInfo.interactions.find((interaction) => interaction.id === "a2a")
         ?.status,

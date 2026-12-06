@@ -2,7 +2,7 @@ import {
   safeParseRuntimeDashboardWidgetData,
   type RuntimeDashboardOperatorPanelBlock,
 } from "@brains/sdk/internal/service-runtime";
-import type { RenderableWidgetData } from "./types";
+import type { DashboardReadiness, RenderableWidgetData } from "./types";
 import { isRecord } from "@brains/utils/is-record";
 
 export type CartesianMapBlock = Extract<
@@ -101,4 +101,25 @@ export function findSkills(
       (block): block is ListBlock => block.type === "list",
     )?.items ?? []
   );
+}
+
+/** What the brain's readiness says, in one of four plain states. */
+export type ReadinessState = "ready" | "degraded" | "not ready" | "unknown";
+
+export const READINESS_TONES: Record<
+  ReadinessState,
+  "good" | "warn" | "error" | "neutral"
+> = {
+  ready: "good",
+  degraded: "warn",
+  "not ready": "error",
+  unknown: "neutral",
+};
+
+export function readinessState(
+  readiness: DashboardReadiness | undefined,
+): ReadinessState {
+  if (!readiness) return "unknown";
+  if (readiness.status !== "ready") return "not ready";
+  return readiness.operationalStatus === "operational" ? "ready" : "degraded";
 }

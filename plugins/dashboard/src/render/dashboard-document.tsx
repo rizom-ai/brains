@@ -16,6 +16,7 @@ import {
 } from "@brains/operator-view-react";
 import { Colophon } from "./colophon";
 import { AskPanel } from "./ask-panel";
+import { openAskHref } from "./doors";
 import { TabBar } from "./dashboard-tabs";
 import { KnowledgeMapPanel } from "./knowledge-map";
 import { Masthead } from "./masthead";
@@ -107,7 +108,7 @@ export function DashboardDocument({
         <PublicHeader
           title={input.title}
           homeHref={dashboardPath}
-          askHref={input.askHref}
+          askHref={openAskHref(input)}
           loginHref={input.authAccess?.loginUrl ?? "/login"}
         />
         <OperatorPage className="console" data-component="dashboard:dashboard">

@@ -75,6 +75,12 @@ for (const width of [1440, 768, 390]) {
                   status: "Offline",
                   tone: "error",
                 },
+                {
+                  id: "off",
+                  label: "Ask",
+                  status: "Off",
+                  tone: "neutral",
+                },
               ]}
             />
           }
@@ -126,11 +132,12 @@ for (const width of [1440, 768, 390]) {
         "good",
         "warn",
         "error",
+        "neutral",
       ]);
       expect(
         states.map((item) => item.querySelector("small")?.textContent),
-      ).toEqual(["Online", "Soon", "Offline"]);
-      expect(aside.querySelectorAll('[aria-hidden="true"]')).toHaveLength(3);
+      ).toEqual(["Online", "Soon", "Offline", "Off"]);
+      expect(aside.querySelectorAll('[aria-hidden="true"]')).toHaveLength(4);
       expect(aside.querySelector("a")).toBeNull();
       expect(doc.body.innerHTML).not.toContain("not-a-dom-id");
       expect(doc.body.querySelector("style,[style]")).toBeNull();

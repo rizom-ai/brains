@@ -15,6 +15,11 @@ describe("renderDashboardPageHtml", () => {
       profile: { name: "Test Owner" },
       appInfo: createMockAppInfo({ uptime: 100 }),
       widgets: {},
+      readiness: {
+        status: "ready",
+        operationalStatus: "operational",
+        checkedAt: "2026-09-08T12:30:00.000Z",
+      },
       authAccess: {
         loginUrl: "/login?return_to=%2Fdashboard",
         logoutUrl: "/logout?return_to=%2Fdashboard",
@@ -559,6 +564,7 @@ describe("renderDashboardPageHtml", () => {
       baseUrl: "https://brain.test",
       dashboardPath: "/console",
       askHref: "/ask",
+      askEnabled: true,
       character: { role: "", purpose: "", values: [] },
       profile: { name: "Test Owner" },
       appInfo: createMockAppInfo({ uptime: 100 }),
@@ -615,6 +621,47 @@ describe("renderDashboardPageHtml", () => {
 
     expect(html).not.toContain('class="public-header-ask ');
     expect(html).not.toContain('href="/ask"');
+  });
+
+  it("offers Ask only while chat is on for the public", () => {
+    const chat = (
+      status: "available" | "disabled",
+    ): DashboardRenderInput["appInfo"]["interactions"][number] => ({
+      id: "chat",
+      label: "Chat",
+      href: "/ask",
+      kind: "human",
+      pluginId: "web-chat",
+      priority: 10,
+      visibility: "public",
+      status,
+    });
+    const page = (
+      overrides: Partial<DashboardRenderInput>,
+      interactions: DashboardRenderInput["appInfo"]["interactions"] = [],
+    ): string =>
+      renderDashboardPageHtml({
+        title: "Test Owner",
+        baseUrl: "https://brain.test",
+        askHref: "/ask",
+        character: { role: "", purpose: "", values: [] },
+        profile: { name: "Test Owner" },
+        appInfo: createMockAppInfo({ uptime: 100, interactions }),
+        widgets: {},
+        ...overrides,
+      });
+    const offersAsk = (html: string): boolean =>
+      html.includes('class="public-header-ask ');
+
+    // The route exists, but neither the Dashboard nor a public door offers it.
+    expect(offersAsk(page({}))).toBe(false);
+    // Chat is switched off: its door and Ask both go.
+    const off = page({}, [chat("disabled")]);
+    expect(offersAsk(off)).toBe(false);
+    expect(off).not.toContain('href="https://brain.test/ask"');
+    // Chat is on, as a public door or as the Dashboard's own Ask.
+    expect(offersAsk(page({}, [chat("available")]))).toBe(true);
+    expect(offersAsk(page({ askEnabled: true }))).toBe(true);
   });
 
   it("should align the initial theme mode and apply stored climate before styles", () => {

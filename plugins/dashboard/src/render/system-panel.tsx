@@ -18,13 +18,21 @@ import {
   OperatorStats,
   OperatorPanelParagraph,
 } from "@brains/operator-view-react";
+import {
+  READINESS_TONES,
+  readinessState,
+  type ReadinessState,
+} from "./public-card-data";
 import type { DashboardRenderInput } from "./types";
+
+type Tone = "neutral" | "good" | "warn" | "error";
 
 interface PublicSurface {
   key: string;
   label: string;
   priority: number;
-  state: "online" | "soon" | "offline";
+  /** Off is switched off by its owner: listed, but no outage. */
+  state: "online" | "soon" | "off";
 }
 
 function formatUptime(seconds: number): string {
@@ -40,9 +48,55 @@ function formatUptime(seconds: number): string {
   return `${minutes}m`;
 }
 
+const pad = (value: number): string => String(value).padStart(2, "0");
+
 function formatRendered(date: Date): string {
-  const pad = (value: number): string => String(value).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${formatClock(date)}`;
+}
+
+/** A check's time, short like its neighbors' "now"; the full time is in dateTime. */
+function formatClock(date: Date): string {
+  return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+/**
+ * One verdict, from the brain's readiness. No advertised surface reports an
+ * outage: a surface is open, coming soon, or switched off by its owner.
+ */
+function healthVerdict(readiness: ReadinessState): {
+  tone: Tone;
+  title: string;
+  description: string;
+  status: string;
+} {
+  if (readiness === "unknown")
+    return {
+      tone: "neutral",
+      title: "The brain's health could not be read",
+      description: "This page cannot say whether the brain is ready.",
+      status: "Unknown",
+    };
+  if (readiness === "not ready")
+    return {
+      tone: "error",
+      title: "The brain is not ready",
+      description: "The brain reports that it cannot serve requests yet.",
+      status: "Not ready",
+    };
+  if (readiness === "degraded")
+    return {
+      tone: "warn",
+      title: "The brain reports degraded operation",
+      description:
+        "It is serving requests, but part of it is not working as it should.",
+      status: "Degraded",
+    };
+  return {
+    tone: "good",
+    title: "All public systems operational",
+    description: "No advertised public surface reports an outage.",
+    status: "Healthy",
+  };
 }
 
 function surfaceKey(href: string, baseUrl: string | undefined): string {
@@ -73,7 +127,7 @@ function publicSurfaces(input: DashboardRenderInput): PublicSurface[] {
           ? ("online" as const)
           : interaction.status === "coming-soon"
             ? ("soon" as const)
-            : ("offline" as const),
+            : ("off" as const),
     })),
     ...endpointsWithoutInteraction(input.appInfo).map(
       (endpoint): PublicSurface => ({
@@ -115,13 +169,12 @@ export function SystemPanel({
   networkCount: number;
 }): JSX.Element {
   const surfaces = publicSurfaces(input);
+  // Coming-soon and switched-off surfaces are listed, but not counted online.
   const onlineCount = surfaces.filter(
     (surface) => surface.state === "online",
   ).length;
-  const hasOfflineSurface = surfaces.some(
-    (surface) => surface.state === "offline",
-  );
-  const healthy = !hasOfflineSurface;
+  const readiness = readinessState(input.readiness);
+  const verdict = healthVerdict(readiness);
 
   return (
     <OperatorSection
@@ -147,18 +200,10 @@ export function SystemPanel({
               inset="flush-bottom"
             >
               <OperatorStatusSummary
-                tone={healthy ? "good" : "warn"}
-                title={
-                  healthy
-                    ? "All public systems operational"
-                    : "A public surface needs attention"
-                }
-                description={
-                  healthy
-                    ? "No advertised public surface reports an outage."
-                    : "One or more advertised public surfaces are unavailable."
-                }
-                status={healthy ? "Healthy" : "Attention"}
+                tone={verdict.tone}
+                title={verdict.title}
+                description={verdict.description}
+                status={verdict.status}
               />
               <OperatorStats
                 density="compact"
@@ -166,10 +211,9 @@ export function SystemPanel({
                 items={[
                   {
                     label: "Public surfaces",
-                    value: `${onlineCount} / ${surfaces.length}`,
+                    value: onlineCount,
                     caption: "online",
-                    // A caption is green only while its value is.
-                    captionTone: healthy ? "good" : "warn",
+                    captionTone: "good",
                   },
                   {
                     label: "Knowledge map",
@@ -251,9 +295,11 @@ export function SystemPanel({
               <OperatorSteps
                 label="Public content pipeline"
                 items={[
-                  { label: "entities", complete: true },
+                  {
+                    label: "entities",
+                    complete: input.appInfo.entities > 0,
+                  },
                   { label: "indexed", complete: hasKnowledgeMap },
-                  { label: "published", complete: true },
                 ]}
               />
             </OperatorPanel>
@@ -269,6 +315,17 @@ export function SystemPanel({
                 headings={["Operation", "Updated", "Status"]}
                 items={[
                   {
+                    name: "runtime-readiness",
+                    description: "brain · readiness and operation",
+                    updated: input.readiness ? (
+                      <time dateTime={input.readiness.checkedAt}>
+                        {formatClock(new Date(input.readiness.checkedAt))}
+                      </time>
+                    ) : null,
+                    status: readiness,
+                    tone: READINESS_TONES[readiness],
+                  },
+                  {
                     name: "public-card-render",
                     description: `dashboard · ${input.appInfo.entities} public entities`,
                     updated: "now",
@@ -276,16 +333,17 @@ export function SystemPanel({
                     tone: "good",
                   },
                   {
+                    // The map carries no time of its own.
                     name: "knowledge-map-refresh",
                     description: `topics · ${knowledgeMapZones} public territories`,
-                    updated: "this render",
+                    updated: null,
                     status: hasKnowledgeMap ? "current" : "waiting",
                     tone: hasKnowledgeMap ? "good" : "warn",
                   },
                   {
                     name: "agent-proximity-scan",
                     description: `agent-discovery · ${networkCount} public agents`,
-                    updated: "this render",
+                    updated: null,
                     status: hasNetworkMap ? "current" : "waiting",
                     tone: hasNetworkMap ? "good" : "warn",
                   },
@@ -317,7 +375,7 @@ export function SystemPanel({
                   },
                   {
                     label: "Surfaces",
-                    value: `${onlineCount}/${surfaces.length} online`,
+                    value: `${onlineCount} online`,
                   },
                   {
                     label: "Rendered",
@@ -345,13 +403,13 @@ export function SystemPanel({
                       ? "Online"
                       : surface.state === "soon"
                         ? "Soon"
-                        : "Offline",
+                        : "Off",
                   tone:
                     surface.state === "online"
                       ? "good"
                       : surface.state === "soon"
                         ? "warn"
-                        : "error",
+                        : "neutral",
                 }))}
               />
             </OperatorPanel>

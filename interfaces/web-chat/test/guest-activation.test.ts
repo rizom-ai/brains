@@ -9,6 +9,7 @@ import {
   studioWorkspaceRegisterContract,
   type IRuntimeStateNamespace,
   type IRuntimeStateStore,
+  type InteractionInfo,
   type StudioWorkspaceRegistration,
 } from "@brains/plugins";
 import { z } from "@brains/utils/zod";
@@ -54,6 +55,8 @@ interface Fixture {
   budget(monthlyUsd: number): Promise<void>;
   /** A Studio action request on the guest chat monitor, as the owner. */
   studio(request: Record<string, unknown>): Promise<unknown>;
+  /** The public Ask door Web Chat advertises, as the brain lists it. */
+  askDoor(): InteractionInfo | undefined;
 }
 
 async function fixture(
@@ -205,6 +208,15 @@ async function fixture(
       await studio({ actionId: "switch-on", input, confirmationToken: token });
     },
     askBox,
+    askDoor: (): InteractionInfo | undefined =>
+      harness
+        .getMockShell()
+        .listInteractions()
+        .find(
+          (interaction) =>
+            interaction.pluginId === "web-chat" &&
+            interaction.id === "public-ask",
+        ),
     buildRequests,
     previewPaths: plugin
       .getWebRoutes()
@@ -270,6 +282,50 @@ describe("Ask box availability for site builds in any process", () => {
     const f = await fixture("admin", "rizom.ai", { disabled: true });
     expect(f.previewPaths).not.toContain("GET /ask/assets/box.js");
     expect(await f.askBox()).toEqual({ public: false, preview: false });
+  });
+});
+
+describe("the public Ask door", () => {
+  it("is advertised, off, until the owner switches guest chat on", async () => {
+    const f = await fixture();
+    expect(f.askDoor()).toMatchObject({
+      label: "Ask",
+      href: "/ask",
+      kind: "human",
+      visibility: "public",
+      status: "disabled",
+    });
+  });
+
+  it("opens with the budget form and closes with the switch, once each", async () => {
+    const f = await fixture();
+    await f.budget(10);
+    expect(f.askDoor()?.status).toBe("available");
+    expect((await f.send(access, { enabled: false })).status).toBe(200);
+    expect(f.askDoor()?.status).toBe("disabled");
+    expect((await f.send(access, { enabled: true })).status).toBe(200);
+    expect(f.askDoor()?.status).toBe("available");
+    await f.studio({ actionId: "switch-off", input: {} });
+    expect(f.askDoor()?.status).toBe("disabled");
+  });
+
+  it("stays open across a restart, as the owner left it", async () => {
+    const running = await fixture();
+    await running.budget(10);
+    const restarted = await fixture("admin", "rizom.ai", {
+      profileAvailable: false,
+      state: running.state,
+    });
+    expect(restarted.askDoor()?.status).toBe("available");
+  });
+
+  it("is open with a configured guest policy, and off when guest chat is disabled", async () => {
+    const configured = await fixture("admin", "rizom.ai", {
+      guest: "local-test",
+    });
+    expect(configured.askDoor()?.status).toBe("available");
+    const disabled = await fixture("admin", "rizom.ai", { disabled: true });
+    expect(disabled.askDoor()?.status).toBe("disabled");
   });
 });
 

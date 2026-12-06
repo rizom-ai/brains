@@ -85,7 +85,22 @@ describe("the web chat interface's registered surface", () => {
     });
     expect(shell.getChannelRegistry().listDescriptors()).toEqual([]);
     expect(shell.listEndpoints()).toEqual([]);
-    expect(shell.listInteractions()).toEqual([]);
+    // Only the public Ask door, off until guest chat is switched on.
+    expect(
+      shell.listInteractions().map(({ id, href, status, visibility }) => ({
+        id,
+        href,
+        status,
+        visibility,
+      })),
+    ).toEqual([
+      {
+        id: "public-ask",
+        href: "/ask",
+        status: "disabled",
+        visibility: "public",
+      },
+    ]);
     expect(
       "requiresDaemonStartup" in plugin &&
         typeof plugin.requiresDaemonStartup === "function"

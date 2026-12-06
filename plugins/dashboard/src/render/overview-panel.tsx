@@ -18,7 +18,12 @@ import {
   OperatorPanelListItem,
   OperatorStats,
 } from "@brains/operator-view-react";
-import { findSkills } from "./public-card-data";
+import {
+  findSkills,
+  READINESS_TONES,
+  readinessState,
+  type ReadinessState,
+} from "./public-card-data";
 import type { DashboardRenderInput } from "./types";
 
 const INTERACTION_KIND_LABELS: Record<InteractionInfo["kind"], string> = {
@@ -40,8 +45,16 @@ function identitySource(input: DashboardRenderInput): string {
   return "brain";
 }
 
+const ALIVE_LABELS: Record<ReadinessState, string> = {
+  ready: "alive",
+  degraded: "degraded",
+  "not ready": "not ready",
+  unknown: "status unknown",
+};
+
 function IdentityCard({ input }: { input: DashboardRenderInput }): JSX.Element {
   const identityStatement = input.character.role || "A shared digital brain";
+  const alive = readinessState(input.readiness);
   return (
     <OperatorPanel
       className="card public-identity-card"
@@ -58,8 +71,8 @@ function IdentityCard({ input }: { input: DashboardRenderInput }): JSX.Element {
         share, and belongs to them. Ask it anything it holds; answers stay in
         public scope. Private memory and operator activity stay behind Studio.
       </OperatorPanelParagraph>
-      <OperatorPanelStatus tone="good">
-        alive · public scope only
+      <OperatorPanelStatus tone={READINESS_TONES[alive]}>
+        {ALIVE_LABELS[alive]} · public scope only
       </OperatorPanelStatus>
     </OperatorPanel>
   );
@@ -133,8 +146,12 @@ function profileDoors(input: DashboardRenderInput): ProfileDoor[] {
 }
 
 function ContactCard({ input }: { input: DashboardRenderInput }): JSX.Element {
+  // A door that is switched off or not open yet is no way to connect.
   const shownInteractions = input.appInfo.interactions
-    .filter((interaction) => interaction.id !== "dashboard")
+    .filter(
+      (interaction) =>
+        interaction.id !== "dashboard" && interaction.status === "available",
+    )
     .slice(0, 5);
   const seenHrefs = new Set(
     shownInteractions.map((interaction) =>
