@@ -9,6 +9,9 @@
 #   MATRIX_DATA_DIR=<a directory both share>
 #   MATRIX_BASE_URL=http://localhost:8080     # the chat bot goes through the brain
 #   MATRIX_USER_ID=@_brain:localhost
+# For the brain to hold Matrix keys, also export a secret of 32 or more
+# characters in the app shell:
+#   ACCOUNT_SETTINGS_ENCRYPTION_KEY=$(openssl rand -base64 32)
 brain: brain
 bundleContract: capability-bundles-v1
 anchor: person

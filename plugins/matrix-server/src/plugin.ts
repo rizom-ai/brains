@@ -21,6 +21,7 @@ import {
   type BotKeysState,
   type KeysDevice,
 } from "./bot-keys";
+import { createSealer, sealedFields } from "./sealed-state";
 import { BotSession } from "./bot-session";
 import {
   HOMESERVER_CLIENT_ID,
@@ -107,6 +108,7 @@ export const matrixServerConfigSchema: z.ZodObject<{
   serverName: z.ZodString;
   publicBaseUrl: z.ZodOptional<z.ZodURL>;
   dataDir: z.ZodString;
+  keysEncryptionKey: z.ZodOptional<z.ZodString>;
 }> = z.strictObject({
   homeserverUrl: z
     .url()
@@ -124,6 +126,13 @@ export const matrixServerConfigSchema: z.ZodObject<{
     .min(1)
     .describe(
       "The directory the brain shares with the homeserver, where the brain writes its configuration",
+    ),
+  keysEncryptionKey: z
+    .string()
+    .min(32)
+    .optional()
+    .describe(
+      "Encrypts the Matrix keys the brain holds; without it the brain holds none",
     ),
 });
 
@@ -239,11 +248,24 @@ export function createMatrixServerPackage(
           }),
       );
 
-      // What the brain keeps for each person's Matrix account.
-      const peopleState = runtime.classRuntimeState.scoped({
+      // What the brain keeps for each person's Matrix account, with their
+      // recovery key and the device's token encrypted. Without the
+      // deployment's secret the brain holds no one's keys.
+      const sealer = config.keysEncryptionKey
+        ? createSealer(config.keysEncryptionKey)
+        : undefined;
+      const peopleRows = runtime.classRuntimeState.scoped({
         namespace: "matrix-server.people",
         schema: personStateSchema,
       });
+      const peopleState = sealer
+        ? sealedFields(
+            peopleRows,
+            sealer,
+            ["recoveryKey", "accessToken"],
+            personStateSchema,
+          )
+        : peopleRows;
       // A person's new devices wait here for them to compare emoji.
       const approvals = new DeviceApprovals({
         pollMs: 500,
@@ -437,10 +459,22 @@ export function createMatrixServerPackage(
         // chat device for this start, signed once the chat brings it up.
         const homeserverBase = `${config.homeserverUrl.replace(/\/+$/, "")}/_matrix/client/v3`;
         const fetchForBot = deps.fetch ?? fetch;
-        const botKeysState = runtime.classRuntimeState.scoped({
-          namespace: "matrix-server.bot",
-          schema: botKeysStateSchema,
-        });
+        if (!sealer) {
+          runtime.logger.warn(
+            "ACCOUNT_SETTINGS_ENCRYPTION_KEY is not set, so the brain holds no Matrix keys: the bot chats without encryption and people set up their own keys",
+          );
+          chatEncryptionReady(undefined);
+          return;
+        }
+        const botKeysState = sealedFields(
+          runtime.classRuntimeState.scoped({
+            namespace: "matrix-server.bot",
+            schema: botKeysStateSchema,
+          }),
+          sealer,
+          ["recoveryKey", "keysAccessToken"],
+          botKeysStateSchema,
+        );
         const botKeys = new BotKeys({
           store: {
             get: (): Promise<BotKeysState | null> => botKeysState.get("bot"),
