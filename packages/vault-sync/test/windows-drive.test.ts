@@ -2,14 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
 // Asynchronous: the brain the drive reaches answers from this same process,
 // so a call that blocks it would wait for itself.
-import {
-  access,
-  readdir,
-  readFile,
-  rename,
-  unlink,
-  writeFile,
-} from "node:fs/promises";
+import { access, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import {
   openBrain,
   PASSWORD,
@@ -97,7 +90,10 @@ describe.skipIf(!onWindows)("the drive, mounted by Windows", () => {
   });
 
   it("lists the brain's notes and reads one", async () => {
-    expect(await readdir(`${DRIVE}\\`)).toContain("tea.md");
+    // Listed by Windows itself: Bun's listing of a network drive ends each
+    // name with a NUL.
+    const listed = await run(["cmd", "/c", "dir", "/b", `${DRIVE}\\`]);
+    expect(listed.split(/\r?\n/)).toContain("tea.md");
     expect(await readFile(at("tea.md"), "utf8")).toBe("# Tea\n\nSteep it.\n");
   });
 

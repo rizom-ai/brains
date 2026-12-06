@@ -33,7 +33,7 @@ export function serveBrain(
         brain.fetch({
           url: `https://brain.example${pathname}${search}`,
           method: request.method,
-          headers: Object.fromEntries(request.headers),
+          headers: headersFor(request),
           body,
         }),
         gone,
@@ -49,4 +49,19 @@ export function serveBrain(
     address: `${tls ? "https" : "http"}://localhost:${server.port}`,
     stop: (): Promise<void> => server.stop(true),
   };
+}
+
+/**
+ * The request's headers as the brain is asked them: a WebDAV Destination
+ * names this server, which the brain sees as https://brain.example, as it
+ * sees the request itself.
+ */
+function headersFor(request: Request): Record<string, string> {
+  const headers = Object.fromEntries(request.headers);
+  const destination = headers["destination"];
+  if (destination !== undefined && URL.canParse(destination)) {
+    const { pathname, search } = new URL(destination);
+    headers["destination"] = `https://brain.example${pathname}${search}`;
+  }
+  return headers;
 }
