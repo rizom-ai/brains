@@ -742,7 +742,7 @@
 /* ---------- Storyfold: the rizom stage ---------- */
 
 /*
- * A storyfold's stage (see @brains/storyfold-format's storyfold.css): the rizom.ai
+ * A storyfold's stage (see the storyfold library's stage contract): the rizom.ai
  * night. The colour and font tokens, the switches its script reads, the
  * lamp, flats and threads dressed in brass, and the narration: one line per
  * scene in Fraunces with its act number in mono, the title as the site's

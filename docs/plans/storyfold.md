@@ -296,7 +296,7 @@ The first storyboard (an owner carrying a lantern, a cage, lanterns multiplying)
 - It states none: the theme's default stage if it names one, else paper.
 - The outline and print use the tokens only; the switches are the live script's.
 
-**The contract** (the `--sf-*` tokens, the switches and the hooks) is documented in `shared/storyfold-format/README.md` and versioned with the package. It is a stylesheet contract, not a TypeScript one, so it belongs on the authoring API plan's list for when the package leaves this monorepo.
+**The contract** (the `--sf-*` tokens, the switches and the hooks) is documented in the `storyfold` library's README and versioned with it. It is a stylesheet contract, not a TypeScript one, so it belongs on the authoring API plan's list for when the package leaves this monorepo.
 
 **Steps**, each ending with the showcase playing as now (all four built on 2026-12-06):
 
@@ -307,36 +307,15 @@ The first storyboard (an owner carrying a lantern, a cage, lanterns multiplying)
 
 **Decided (owner, 2026-12-06):** `rizom` moves out of the format into the theme. The `rizom` stage stays the night in the site's light mode too, and keeps brass on every section (not ruby on /work or moss on /foundation): the story is a night sky. A storyfold written for it plays on paper anywhere else (another brain, the try-it page), with the warning.
 
-### The library (Phase 7, designed, not built)
+### The library (Phase 7, built)
 
-**Goal.** Any website can present a storyfold; the brain becomes one user of the library rather than its only home. Asked for by the owner on 2026-12-06, with Apache-2.0.
+**What it is.** The format is the `storyfold` library, its own project: [github.com/yeehaa123/storyfold](https://github.com/yeehaa123/storyfold), published on npm as `storyfold` (0.1.0, 2026-12-06), Apache-2.0, copyright Jan Hein Hoogstad. It has no brain dependency and no framework. It holds the parser and its tests, the outline renderer (markdown through `marked`, raw HTML escaped, unsafe links dropped), the stage script and the stylesheet with the built-in stages, and `renderPage`, which turns a storyfold file into one self-contained page. Its repository also builds storyfold.tech: a home page that is itself a storyfold, and a try page where anyone writes one and watches it play.
 
-**Today** the format cannot leave the brain. `@brains/storyfold-format` depends on brain internals (`@brains/utils` for Zod, `@rizom/brain-ui` for rendering markdown, React for the page), and the engine exists twice: the prototype's `storyfold.js`, which renders from the parsed model, and the brain's `storyfold.boot.js`, which reads the page's markup.
+**What stays in the brain.** `@brains/storyfold-format` is the brain's side of it: it re-exports the library, and adds the frontmatter as a brain schema (the brain's own Zod), the page as a template (`StoryfoldDetail`, which renders the library's outline) and where the script is served. `@brains/storyfold` keeps the entity type, generation, the routes, reading image entities into data URLs, the social card, the Studio columns and the evals; `@brains/storyfold-intake` is unchanged. The `rizom` stage stays in `@rizom/theme-rizom-ai`. `@rizom/brain` bundles the library.
 
-**The package: `storyfold`**, unscoped on npm (`npm install storyfold`; decided by the owner on 2026-12-06: shorter to install and to load from a CDN, and the name people search for), in `packages/storyfold`, Apache-2.0 (copyright Stichting Rizom Foundation), on its own version line from 0.1.0, outside the changesets `fixed` group, published by the core Release (`release.yml`). It has no brain dependency and no framework:
+**Changing the format** now means a library release, then a bump of `storyfold` in `shared/storyfold-format/package.json`.
 
-| Part                            | What it is                                                                                                                                                                                                                                                  |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `parse(markdown)`               | The outline to the model (from `shared/storyfold-format/src/parse.ts`, with its tests), and the frontmatter read plainly.                                                                                                                                   |
-| `renderOutline(model, options)` | The page without JavaScript, as an HTML string: every screen in order, readable and printable. Markdown is rendered with raw HTML escaped. `options.image(src)` resolves a cut-out's source, so a host decides where images come from.                      |
-| `play(element, options)`        | The live storyfold on an outline: layers, views, threads, the lamp, counters, details, controls, keys and touch (from `storyfold.boot.js`). Also a browser bundle for a plain `<script>`.                                                                   |
-| `storyfold.css`                 | Both modes and the built-in stages (`paper`, `night`, `site`), with the stage contract (see Stages from outside).                                                                                                                                           |
-| `<storyfold-deck>`              | A web component: `<storyfold-deck src="talk.md">`, or the markdown inline. The simplest way for another website to use it.                                                                                                                                  |
-| `SPEC.md`                       | The format as a language: every directive, attribute, default and the rules (stacks, views, depth, threads), versioned with the package, and a JSON Schema of the model for editors (the Neovim and Obsidian plugins can validate and complete against it). |
-
-**What stays in the brain.** `@brains/storyfold` keeps the entity type, its Zod frontmatter schema, generation, the routes, reading image entities into data URLs (passed as `options.image`), the social card, the Studio columns and the evals; its detail template renders `renderOutline` and serves the library's browser bundle as `/scripts/storyfold.js`. `@brains/storyfold-intake` is unchanged. `@brains/storyfold-format` shrinks to the brain-side adapters, or goes. The `rizom` stage stays in `@rizom/theme-rizom-ai`. The prototype's engine and parser are replaced by the library, so the engine exists once; the prototype becomes its demo page.
-
-**Steps**, each ending with the showcase playing on the test app as now:
-
-1. The package with `parse` and its tests; the brain imports the parser from it.
-2. `renderOutline`; the brain's detail template uses it, and the template tests pass on its output.
-3. `play` and `storyfold.css` move; the brain serves the library's bundle; the prototype runs on the library.
-4. `<storyfold-deck>` and a plain HTML example page that uses nothing but the package; `README.md` and `SPEC.md`.
-5. Publishing: the npm name registered and trusted for `release.yml` (see the npm bootstrap steps), a changeset, the first release.
-
-**Later, in the language** (once the spec exists): shorter forms where the showcase repeats itself, such as a named preset for a long `.actor` line, or a constellation form that joins several lights at once, instead of redeclaring threads after a turn.
-
-**Open: the name.** `storyfold` is free on npm, but the unscoped `storyfold` is taken by a markdown slide tool (version 2.8.4, "easily make slides with markdown"), in the same field. The owner decides whether to keep the name before the first publish; the trademark search (open question 1) belongs here too.
+**Later, in the language:** a `SPEC.md` with every directive, attribute and default, and a JSON Schema of the model for editors (the Neovim and Obsidian plugins); shorter forms where the showcase repeats itself, such as a named preset for a long `.actor` line, or a constellation form that joins several lights at once.
 
 ## Phases
 
@@ -400,7 +379,7 @@ For a colleague picking this up. Everything below is in the working tree and **n
 | Path                                              | What it is                                                                                                                                                                                                                                                                                                        |
 | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `prototypes/storyfold/`                           | The prototype: `index.html`, `app.js` (start page, paste, deck view), `parse.js`, `storyfold.js` (the layer engine), `moves.js`, `markdown.js`, `storyfold.css` (stages), `showcase.md`, `cutouts/*.svg`, `serve.js`. `local/` (gitignored) holds the restricted Rizom pitch and its storyfold for the yardstick. |
-| `shared/storyfold-format/`                        | The format, shared by both packages: `parse.ts`, `metadata.ts`, `storyfold-detail.tsx` (the outline page), `storyfold.boot.js` (the live script, served as `/scripts/storyfold.js`), `storyfold.css`.                                                                                                             |
+| `shared/storyfold-format/`                        | The brain's side of the `storyfold` library: re-exports it, with the frontmatter schema (`metadata.ts`), the page template (`storyfold-detail.tsx`) and where the script is served.                                                                                                                               |
 | `entities/storyfold/`                             | The entity package: the type, list and detail templates, data source, codec, cut-out reading, generation, create routes, deck conversion, social card, evals.                                                                                                                                                     |
 | `plugins/storyfold-intake/`                       | Three services: the try-it page (`storyfold-paste`), claiming (`storyfold-claims`), answering on stage (`storyfold-answer`).                                                                                                                                                                                      |
 | `shared/forms/`                                   | The forms engine, with the Phase 3 changes listed under The try-it page.                                                                                                                                                                                                                                          |
@@ -413,12 +392,12 @@ The prototype's `storyfold.js` and the brain's `storyfold.boot.js` are two copie
 
 - Prototype: `bun prototypes/storyfold/serve.js`, then http://localhost:4321/?src=showcase.md (`&mode=present`, `&stage=night`, `&backdrop=none`). The start page takes pasted markdown.
 - Test app: from `packages/brain-cli`, `TURBO_TELEMETRY_DISABLED=1 bun scripts/build.ts`, **wait a few seconds after "Built dist/brain.js"** (the bundle is written again after that line; a brain started at once serves the old code), then from `test-apps/publishing`: `OPENAI_API_KEY=… MCP_AUTH_TOKEN=local-check-token INIT_CWD="$PWD" bun --no-orphans ../../dist/brain.js start`. The app has no `.env`; a placeholder key is enough for the site, not for AI. The site builds at start: the preview is http://preview.localhost:8080/storyfolds/how-a-brain-works/, the try-it page http://localhost:8080/storyfold/new.
-- After changing `shared/storyfold-format`, rebuild the bundle and restart: the site build runs at start, and automatic rebuilds wait for AI jobs that fail with a placeholder key.
+- After changing the format (a `storyfold` release, bumped in `shared/storyfold-format`), rebuild the bundle and restart: the site build runs at start, and automatic rebuilds wait for AI jobs that fail with a placeholder key.
 - The showcase in the test app is a copy of the prototype's, with `src="cutouts/x.svg"` replaced by `src="storyfold-x"` (image entities, PNGs in `brain-data/image/`).
 
 **Checks**
 
-- Per package: `bun test` and `bun run typecheck` in `shared/storyfold-format` (27 tests), `entities/storyfold` (20), `plugins/storyfold-intake` (16); `shared/forms`, `plugins/contact`, `plugins/quiz` and `entities/form` still pass with the engine changes.
+- Per package: `bun test` and `bun run typecheck` in `shared/storyfold-format` (3 tests; the format's own 47 run in the library), `entities/storyfold` (20), `plugins/storyfold-intake` (16); `shared/forms`, `plugins/contact`, `plugins/quiz` and `entities/form` still pass with the engine changes.
 - Lint only through `bun scripts/lint.mjs --skip-scripts --filter=<package>`; plain `eslint` crashes in this repo. Tests may not use type assertions (`as`); narrow what the code under test asks for instead, as `generation.ts` and `answer.ts` do.
 - `packages/brain-cli` tests (in the commit hook) record every type and route the canonical brain registers; `storyfold` and `storyfold-claim` were added on 2026-12-06: their frontmatter schemas in `test/fixtures/class-frontmatter.json` (with `form`'s long-text limit, now 60,000), golden stored files under `test/fixtures/stored-form/` with their hashes in `ledger.json`, both on the stored-form test's not-yet-moved list (`storyfold-claim`'s header is strict), and the try-it, claim and answer routes in `test/fixtures/http-route-manifests/publishing.delta.txt`.
 - `bun run arch:check`: a plugin may not import an entity package (why the format is in `shared/`). `bun run docs:check` and `bunx syncpack lint` pass.
