@@ -31,9 +31,6 @@ function contextOf(
   ]);
 }
 
-/** A sealed value; account settings are never stored unsealed. */
-const SEALED_PREFIX = "sealed.v1.";
-
 /** Auth-DB persistence with authenticated encryption for every stored field. */
 export class AuthAccountSettingsStore implements AccountSettingsBackend {
   private readonly db: AuthRuntimeDB;
@@ -164,9 +161,7 @@ export class AuthAccountSettingsStore implements AccountSettingsBackend {
     revision: number,
     payload: string,
   ): Promise<AccountSettingsStoredValues> {
-    if (!payload.startsWith(SEALED_PREFIX)) {
-      throw new Error("Stored account settings payload is invalid");
-    }
+    // The sealer refuses a payload that is not sealed.
     try {
       const parsedValues: unknown = JSON.parse(
         this.sealer.open(payload, contextOf(identity, revision)),

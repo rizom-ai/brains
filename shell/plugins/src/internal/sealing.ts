@@ -6,7 +6,7 @@ import {
 } from "node:crypto";
 import type { ISealingNamespace, Sealer } from "../contracts/sealing";
 
-/** Marks a sealed value; anything else was stored before encryption. */
+/** Marks a sealed value; a value without it is refused. */
 const SEALED_PREFIX = "sealed.v1.";
 const IV_BYTES = 12;
 const TAG_BYTES = 16;
@@ -39,7 +39,9 @@ function sealerFor(secret: string, purpose: string): Sealer {
       return `${SEALED_PREFIX}${Buffer.concat([iv, body, cipher.getAuthTag()]).toString("base64url")}`;
     },
     open: (stored, context): string => {
-      if (!stored.startsWith(SEALED_PREFIX)) return stored;
+      if (!stored.startsWith(SEALED_PREFIX)) {
+        throw new Error(`A value for "${purpose}" is not sealed`);
+      }
       const bytes = Buffer.from(
         stored.slice(SEALED_PREFIX.length),
         "base64url",

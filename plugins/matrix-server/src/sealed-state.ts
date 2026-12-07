@@ -7,9 +7,8 @@ interface KeyedStore<T> {
 }
 
 /**
- * A store that keeps the named string fields sealed by the shell. A value
- * stored before encryption reads as it is and is sealed the next time it is
- * saved, which the brain does on every start.
+ * A store that keeps the named string fields sealed by the shell. Reading a
+ * value whose field is not sealed throws, as the sealer refuses it.
  */
 export function sealedFields<T extends object>(
   store: KeyedStore<T>,

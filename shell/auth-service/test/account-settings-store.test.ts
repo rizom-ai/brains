@@ -117,7 +117,7 @@ describe("auth account settings store", () => {
         client.close();
       }
 
-      expect(store.read(identity)).rejects.toThrow("payload is invalid");
+      expect(store.read(identity)).rejects.toThrow("could not be decrypted");
     } finally {
       await database.stop();
     }

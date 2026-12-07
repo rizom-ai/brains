@@ -76,7 +76,7 @@ describe("sealed Matrix state", () => {
     ).toThrow();
   });
 
-  it("reads a value stored before encryption as it is", async () => {
+  it("refuses a stored value whose named field is not sealed", async () => {
     const raw = memoryStore<Held>();
     const store = sealedFields(
       raw,
@@ -92,7 +92,7 @@ describe("sealed Matrix state", () => {
     };
     raw.rows.set("@a:x", plain);
 
-    expect(await store.get("@a:x")).toEqual(plain);
+    expect(store.get("@a:x")).rejects.toThrow("not sealed");
   });
 
   it("leaves a value without the fields alone", async () => {

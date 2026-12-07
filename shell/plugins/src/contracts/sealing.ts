@@ -7,9 +7,8 @@ export interface Sealer {
   /** The value sealed; `context`, when given, must match to open it. */
   seal(plaintext: string, context?: string): string;
   /**
-   * The value opened. A value stored before encryption, without the sealed
-   * prefix, is returned as it is. Throws when the value was sealed for
-   * another purpose, deployment or context, or was changed.
+   * The value opened. Throws when it is not sealed, or was sealed for another
+   * purpose, deployment or context, or was changed.
    */
   open(stored: string, context?: string): string;
 }

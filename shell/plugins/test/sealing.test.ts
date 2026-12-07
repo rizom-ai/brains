@@ -53,8 +53,10 @@ describe("the shell's sealing", () => {
     expect(() => sealer.open(sealed, "account 1, revision 3")).toThrow();
   });
 
-  it("reads a value stored before encryption as it is", () => {
-    expect(sealerFor("account-settings").open("plain")).toBe("plain");
+  it("refuses a value that is not sealed", () => {
+    expect(() => sealerFor("account-settings").open("plain")).toThrow(
+      "not sealed",
+    );
   });
 
   it("opens what matrix-server sealed before the shell held the key", () => {
