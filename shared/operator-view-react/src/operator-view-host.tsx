@@ -247,6 +247,11 @@ interface OperatorRendererHost {
    */
   readonly onDetailChange?:
     ((detail: OperatorOpenDetail | null) => void) | undefined;
+  /**
+   * Told whether an item is open, so the page around it can step aside on a
+   * narrow screen; the renderer sets it for itself, whatever the host.
+   */
+  readonly onItemOpen?: ((open: boolean) => void) | undefined;
   readonly renderAllTabs: boolean;
   readonly components: OperatorViewComponents;
 }

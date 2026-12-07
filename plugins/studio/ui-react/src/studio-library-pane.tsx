@@ -127,6 +127,7 @@ export function StudioLibraryPane(
         </StudioStatus>
       )}
       <StudioPageHead
+        {...(picking ? { barTitle: `${refine.picked.length} picked` } : {})}
         model={
           picking
             ? {

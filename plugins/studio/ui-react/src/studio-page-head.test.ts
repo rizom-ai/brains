@@ -225,3 +225,26 @@ describe("Studio page-head normalization", () => {
     );
   });
 });
+
+describe("a page head with an item open", () => {
+  const model = {
+    title: "Inbox",
+    access: { kind: "permission" as const, label: "Trusted" as const },
+    status: { label: "3 open", tone: "neutral" as const },
+    totals: [{ label: "High priority", value: 1, tone: "warn" as const }],
+  };
+  it("steps aside on a phone, where the top bar names the item's page and leads back", () => {
+    const open = renderToStaticMarkup(
+      createElement(StudioPageHead, {
+        model,
+        back: { label: "Inbox", onBack: () => {} },
+        itemOpen: true,
+      }),
+    );
+    expect(open).toContain('data-studio-item-open="true"');
+    const closed = renderToStaticMarkup(
+      createElement(StudioPageHead, { model }),
+    );
+    expect(closed).toContain('data-studio-item-open="false"');
+  });
+});

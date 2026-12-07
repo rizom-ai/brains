@@ -65,6 +65,12 @@ export function StudioPageHead(props: {
   readonly navigation?: ReactNode;
   /** Where the page sits under; on a phone, the top bar's way back. */
   readonly back?: { readonly label: string; readonly onBack: () => void };
+  /** An item of the page is open: on a phone it has the screen, and the bar
+   * leads back to the page without offering the page's action. */
+  readonly itemOpen?: boolean | undefined;
+  /** What the phone's top bar calls the page, when not its title: "3 picked"
+   * while entries are picked. */
+  readonly barTitle?: string | undefined;
   readonly appearance?: "document";
   /** A sentence under the title saying what the page is for; kept on a phone. */
   readonly intro?: ReactNode;
@@ -78,9 +84,10 @@ export function StudioPageHead(props: {
     owner,
     barred
       ? {
-          title: props.model.title,
+          title: props.barTitle ?? props.model.title,
           ...(props.back ? { back: props.back } : {}),
-          ...(props.action ? { action: props.action } : {}),
+          // The page's action (New card) is not the open item's.
+          ...(props.action && !props.itemOpen ? { action: props.action } : {}),
         }
       : null,
   );
@@ -103,7 +110,6 @@ export function StudioPageHead(props: {
           Boolean(props.action) && s.hasAction,
           s.documentInset,
           layout.head,
-          !props.titleEditor && s.phoneHidden,
         )}
         data-studio-page-head="true"
         data-has-status="false"
@@ -142,11 +148,14 @@ export function StudioPageHead(props: {
         "studio-page-head",
         s.root,
         s.phoneBarred,
-        phoneEmpty && s.phoneHidden,
+        // With an item open the top bar names the page and leads back; the
+        // item has the screen.
+        (phoneEmpty || props.itemOpen === true) && s.phoneHidden,
       )}
       aria-description={props.model.description}
       data-studio-page-head="true"
       data-studio-head-barred=""
+      data-studio-item-open={props.itemOpen ? "true" : "false"}
       data-has-status={props.model.status ? "true" : "false"}
       data-has-totals={totals.length > 0 ? "true" : "false"}
     >

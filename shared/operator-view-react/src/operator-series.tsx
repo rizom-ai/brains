@@ -36,6 +36,8 @@ export function SeriesBlock(props: { block: SeriesBlock }): ReactElement {
   const width = points.length * COLUMN;
   const flat = peak === 0;
   const chartHeight = flat ? FLAT_HEIGHT : HEIGHT;
+  // Marked days are named in words under the chart, not only on hover.
+  const marked = points.filter((point) => point.marker);
 
   return (
     <figure {...stylex.props(s.figure)} data-series={props.block.id}>
@@ -104,6 +106,16 @@ export function SeriesBlock(props: { block: SeriesBlock }): ReactElement {
           );
         })}
       </svg>
+      {marked.length > 0 && (
+        <ul {...stylex.props(s.markers)} data-series-markers="">
+          {marked.map((point) => (
+            <li key={point.id} {...stylex.props(s.markerItem)}>
+              <span {...stylex.props(s.swatch)} aria-hidden="true" />
+              {point.label}: {point.marker}
+            </li>
+          ))}
+        </ul>
+      )}
       <div {...stylex.props(s.axis)} data-series-axis="">
         <span>{first?.label}</span>
         <span {...stylex.props(s.peak)}>

@@ -130,6 +130,8 @@ Decision:
 
 No mockup. One vocabulary, applied everywhere.
 
+Done: #1283 (labels in sentence case, one name per type from the site's labels, read-only values in words, schema descriptions as hints, Skill examples as sentences, Chat details, Properties summary, Sync, Inbox, Memory and date wording).
+
 - Internal ids and raw values on screen:
   - `studio-entry · posts:field-notes` (`studio-chat-context-panel.tsx`)
   - `image/recovered-cover` with an "image entity" hint (`entity-fields.tsx`)
@@ -151,6 +153,8 @@ No mockup. One vocabulary, applied everywhere.
 - Chat details says "No sources or attachments" under a linked context, while the thread holds an attachment.
 
 ## Phase 8: open items and lists on a phone (mockup)
+
+Done: this phase's PR (open items take the screen, Inbox and Board items complete, picked count in the bar, list chrome on a phone, Ask's send, Save in the bar, Chat's entry link, media counts, chart markers named).
 
 - An opened Inbox or Memory item keeps the list's stats, filters and pager above it; on Memory the item starts about 380px down.
 - The Inbox item loses the sender, time and priority its row showed. "Done" reads as a status.

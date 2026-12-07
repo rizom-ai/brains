@@ -142,6 +142,7 @@ beforeEach(() => {
     CustomEvent: browser.CustomEvent,
     // Radix needs these to mount a dialog.
     MutationObserver: browser.MutationObserver,
+    NodeFilter: browser.NodeFilter,
     ResizeObserver: browser.ResizeObserver,
     requestAnimationFrame: browser.requestAnimationFrame.bind(browser),
     cancelAnimationFrame: browser.cancelAnimationFrame.bind(browser),
@@ -927,4 +928,34 @@ it("lists Chat's other pages under Chat while you are in it", async () => {
     document.querySelector('.studio-leaf-rail[aria-label="Chat destinations"]')
       ?.textContent,
   ).toContain("Guest chat");
+});
+
+it("counts the brain's images and documents in the phone's Library sheet, as it counts its types", async () => {
+  await act(async () =>
+    root.render(
+      <TypeSwitcher
+        renderMode="mobile"
+        types={types}
+        active={null}
+        workspaces={workspaces}
+        workspaceBadges={{}}
+        activeWorkspace={null}
+        media={{
+          active: "images",
+          onSelect: () => {},
+          counts: { images: 7, documents: 2 },
+        }}
+        onSelect={(id) => selected.push(id)}
+        onSelectWorkspace={(id) => selected.push(id)}
+      />,
+    ),
+  );
+  const library = document.querySelector<HTMLAnchorElement>(
+    '[data-studio-tab="library"]',
+  );
+  await act(async () => library?.click());
+  const option = (key: string): Element | null =>
+    document.querySelector(`[data-studio-tab-option$="${key}"]`);
+  expect(option("images")?.textContent).toBe("Images7");
+  expect(option("documents")?.textContent).toBe("Documents2");
 });

@@ -68,16 +68,16 @@ const MOVES: Record<
   open: [
     { to: "doing", label: "Start" },
     { to: "blocked", label: "Block" },
-    { to: "done", label: "Done" },
+    { to: "done", label: "Mark done" },
   ],
   doing: [
     { to: "blocked", label: "Block" },
-    { to: "done", label: "Done" },
+    { to: "done", label: "Mark done" },
     { to: "open", label: "To do" },
   ],
   blocked: [
     { to: "doing", label: "Resume" },
-    { to: "done", label: "Done" },
+    { to: "done", label: "Mark done" },
   ],
   done: [{ to: "open", label: "Reopen" }],
   dropped: [],
@@ -115,13 +115,18 @@ const cardSchema = z.object({
 const openCardSchema = z.object({
   id: z.string(),
   title: z.string(),
-  text: z.string(),
+  /** The card's own words, when they say more than its title. */
+  text: z.string().optional(),
   status: actionItemStatusSchema,
   assignees: z.array(z.string()),
   requesters: z.array(z.string()),
   dueDate: z.string().optional(),
   channel: z.string(),
   notes: z.string().optional(),
+  /** The entity the card came from; a card added on the board has none. */
+  source: z
+    .object({ label: z.string(), entityType: z.string(), id: z.string() })
+    .optional(),
 });
 
 /** An Inbox item a follow-up asked to track, carried in the URL. */
@@ -343,7 +348,9 @@ function projectBlocks(projects: Projects): OperatorRegionBlock<BoardAction>[] {
 /** The open card's panels: its text, facts, notes, and a note form. */
 function openCardBlocks(card: OpenCard): OperatorRegionBlock<BoardAction>[] {
   return [
-    { type: "text", id: "card-text", text: card.text },
+    ...(card.text
+      ? [{ type: "text" as const, id: "card-text", text: card.text }]
+      : []),
     {
       type: "key-values",
       id: "card-facts",
@@ -368,6 +375,25 @@ function openCardBlocks(card: OpenCard): OperatorRegionBlock<BoardAction>[] {
             id: "card-notes",
             label: "Notes",
             text: card.notes,
+          },
+        ]
+      : []),
+    {
+      type: "actions",
+      id: "card-moves",
+      // In the open card a move is a button; dropping belongs to the board.
+      items: cardMoves(card.id, card.status).map((move) => {
+        if (!("dropTarget" in move)) return move;
+        const { dropTarget: _drop, ...button } = move;
+        return button;
+      }),
+    },
+    ...(cardLinks(card.id, card.source).length > 0
+      ? [
+          {
+            type: "links" as const,
+            id: "card-links",
+            items: cardLinks(card.id, card.source),
           },
         ]
       : []),
@@ -536,32 +562,84 @@ function unassignable(members: readonly BoardMember[]): {
   return members.length === 0 ? { assigneeId: "" } : {};
 }
 
+interface CardLink {
+  label: string;
+  target: { catalog: typeof boardSources; entityType: string; id: string };
+}
+
+type CardMove =
+  | {
+      action: typeof moveAction;
+      label: string;
+      input: { id: string; from: ActionItemStatus; to: ActionItemStatus };
+      result: typeof moveResult;
+      /** Dropping the card on that column makes the same move. */
+      dropTarget: ActionItemStatus;
+    }
+  | {
+      action: typeof dropAction;
+      label: string;
+      input: { id: string; from: ActionItemStatus };
+      result: typeof moveResult;
+    };
+
+/** Where a card leads: its editor, and the entity it came from. */
+function cardLinks(id: string, source: BoardCard["source"]): CardLink[] {
+  return [
+    ...(id.length <= LINKABLE_ID_LENGTH
+      ? [
+          {
+            label: "Open in editor",
+            target: {
+              catalog: boardSources,
+              entityType: ACTION_ITEM_ENTITY_TYPE,
+              id,
+            },
+          },
+        ]
+      : []),
+    ...(source && source.id.length <= LINKABLE_ID_LENGTH
+      ? [
+          {
+            label: source.label,
+            target: {
+              catalog: boardSources,
+              entityType: source.entityType,
+              id: source.id,
+            },
+          },
+        ]
+      : []),
+  ];
+}
+
+/** The moves a card in this column offers, then Drop. */
+function cardMoves(id: string, status: ActionItemStatus): CardMove[] {
+  return [
+    ...MOVES[status].map((move) => ({
+      action: moveAction,
+      label: move.label,
+      input: { id, from: status, to: move.to },
+      result: moveResult,
+      dropTarget: move.to,
+    })),
+    {
+      action: dropAction,
+      label: "Drop",
+      input: { id, from: status },
+      result: moveResult,
+    },
+  ];
+}
+
 function cardItem(card: BoardCard): {
   id: string;
   title: string;
   metadata: string[];
   link: { detail: { itemId: string } };
   actionsLabel: string;
-  links: {
-    label: string;
-    target: { catalog: typeof boardSources; entityType: string; id: string };
-  }[];
-  actions: (
-    | {
-        action: typeof moveAction;
-        label: string;
-        input: { id: string; from: ActionItemStatus; to: ActionItemStatus };
-        result: typeof moveResult;
-        /** Dropping the card on that column makes the same move. */
-        dropTarget: ActionItemStatus;
-      }
-    | {
-        action: typeof dropAction;
-        label: string;
-        input: { id: string; from: ActionItemStatus };
-        result: typeof moveResult;
-      }
-  )[];
+  links: CardLink[];
+  actions: CardMove[];
 } {
   return {
     id: card.id,
@@ -574,48 +652,9 @@ function cardItem(card: BoardCard): {
     ].filter((segment) => segment.length > 0),
     ...(card.overdue ? { badges: [{ label: "Overdue", tone: "warn" }] } : {}),
     link: { detail: { itemId: card.id } },
-    links: [
-      ...(card.id.length <= LINKABLE_ID_LENGTH
-        ? [
-            {
-              label: "Open in editor",
-              target: {
-                catalog: boardSources,
-                entityType: ACTION_ITEM_ENTITY_TYPE,
-                id: card.id,
-              },
-            },
-          ]
-        : []),
-      ...(card.source && card.source.id.length <= LINKABLE_ID_LENGTH
-        ? [
-            {
-              label: card.source.label,
-              target: {
-                catalog: boardSources,
-                entityType: card.source.entityType,
-                id: card.source.id,
-              },
-            },
-          ]
-        : []),
-    ],
+    links: cardLinks(card.id, card.source),
     actionsLabel: "Move",
-    actions: [
-      ...MOVES[card.status].map((move) => ({
-        action: moveAction,
-        label: move.label,
-        input: { id: card.id, from: card.status, to: move.to },
-        result: moveResult,
-        dropTarget: move.to,
-      })),
-      {
-        action: dropAction,
-        label: "Drop",
-        input: { id: card.id, from: card.status },
-        result: moveResult,
-      },
-    ],
+    actions: cardMoves(card.id, card.status),
   };
 }
 
@@ -670,7 +709,7 @@ function toOpenCard(entity: ActionItemEntity): OpenCard {
   return {
     id: entity.id,
     title: actionItemTitle(entity),
-    text: text.length > 0 ? text : actionItemTitle(entity),
+    ...(text.length > 0 && text !== actionItemTitle(entity) ? { text } : {}),
     status: entity.metadata.status,
     assignees: (entity.metadata.assignedTo ?? []).map(
       (assignee) => assignee.name,
@@ -681,6 +720,7 @@ function toOpenCard(entity: ActionItemEntity): OpenCard {
     ...(entity.metadata.dueDate ? { dueDate: entity.metadata.dueDate } : {}),
     channel: actionItemSource(entity).place,
     ...(notes ? { notes } : {}),
+    ...cardSource(entity),
   };
 }
 
@@ -976,4 +1016,18 @@ export function trackHref(
     trackSummary: (item.summary ?? "").slice(0, 500),
   });
   return `${boardUrl}?${query.toString()}`;
+}
+
+/** The entity a card came from, for its open view's links. */
+function cardSource(entity: ActionItemEntity): Pick<OpenCard, "source"> {
+  const link = actionItemSource(entity).link;
+  return link
+    ? {
+        source: {
+          label: link.label,
+          entityType: link.entityType,
+          id: link.entityId,
+        },
+      }
+    : {};
 }

@@ -133,8 +133,11 @@ export function StudioCollectionPager(props: {
   if (props.offset === 0 && !props.hasNext && !props.loading) return null;
   const range =
     props.count > 0
-      ? `${props.offset + 1}–${props.offset + props.count}${props.total === undefined ? "" : ` of ${props.total}`}`
+      ? `${props.offset + 1}–${props.offset + props.count}`
       : "No results on this page";
+  // The heading already counts the whole; on a phone the range stands alone.
+  const ofTotal =
+    props.count > 0 && props.total !== undefined ? ` of ${props.total}` : "";
   return (
     <nav
       className={editorClassName("listing-pagination", library.pagination)}
@@ -142,7 +145,18 @@ export function StudioCollectionPager(props: {
       aria-busy={props.loading}
     >
       <span className={editorClassName("", library.range)} aria-live="polite">
-        {props.loading ? "Loading…" : range}
+        {props.loading ? (
+          "Loading…"
+        ) : (
+          <>
+            {range}
+            {ofTotal && (
+              <span className={editorClassName("", styles.wideOnly)}>
+                {ofTotal}
+              </span>
+            )}
+          </>
+        )}
       </span>
       <span className={editorClassName("", library.pager)}>
         <Button
@@ -220,6 +234,29 @@ export function StudioCollectionControls(props: {
     Boolean(props.query.q) ||
     filterCount > 0 ||
     props.query.sort !== "updated-desc";
+  // Compact sits beside the search on a wide screen and in the filter
+  // panel on a phone, where beside the search it would take a row alone.
+  const compactToggle = (placement: "wide" | "phone"): ReactElement | null =>
+    props.density && props.onDensityChange ? (
+      <button
+        type="button"
+        aria-label="Compact rows"
+        aria-pressed={props.density === "compact"}
+        className={editorClassName(
+          "",
+          styles.summary,
+          props.density === "compact" && styles.open,
+          placement === "wide" ? styles.wideOnly : styles.phoneOnly,
+        )}
+        onClick={() =>
+          props.onDensityChange?.(
+            props.density === "compact" ? "comfortable" : "compact",
+          )
+        }
+      >
+        Compact
+      </button>
+    ) : null;
   return (
     <>
       <StudioCollectionBar
@@ -228,28 +265,7 @@ export function StudioCollectionControls(props: {
         search={search}
         onSearch={setSearch}
         filterLabel="Filter and sort"
-        trailing={
-          props.density &&
-          props.onDensityChange && (
-            <button
-              type="button"
-              aria-label="Compact rows"
-              aria-pressed={props.density === "compact"}
-              className={editorClassName(
-                "",
-                styles.summary,
-                props.density === "compact" && styles.open,
-              )}
-              onClick={() =>
-                props.onDensityChange?.(
-                  props.density === "compact" ? "comfortable" : "compact",
-                )
-              }
-            >
-              Compact
-            </button>
-          )
-        }
+        trailing={compactToggle("wide")}
         filterCount={filterCount}
         filtered={filtered}
         matchingCount={props.total}
@@ -264,6 +280,7 @@ export function StudioCollectionControls(props: {
           );
         }}
       >
+        {compactToggle("phone")}
         <label>
           Visibility
           <NativeSelect

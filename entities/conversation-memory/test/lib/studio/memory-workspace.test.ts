@@ -308,7 +308,7 @@ describe("the Memory page", () => {
       expect((await page()).filters).toMatchObject([
         {
           key: "kind",
-          allLabel: "Decisions and insights",
+          allLabel: "All kinds",
           options: [
             { value: "decision", label: "Decisions", count: 3 },
             { value: "insight", label: "Insights", count: 1 },

@@ -85,8 +85,9 @@ export const headStyles: Record<
     gap: 12,
     minWidth: 0,
     // As tall as an action, so a head keeps its height whether a tab offers
-    // one or not, and tabs under it do not move.
-    minHeight: 44,
+    // one or not, and tabs under it do not move. On a phone the action is in
+    // the top bar, so the row is only as tall as what it still holds.
+    minHeight: { default: 44, "@media (max-width: 640px)": 0 },
   },
   copy: {
     display: "flex",

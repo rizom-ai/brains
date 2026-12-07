@@ -142,7 +142,7 @@ export async function createWorkViewFixtures(
           summary: "Grace Hopper asked to reuse your notes.",
           receivedAt: "2026-07-11T09:15:00.000Z",
           urgency: "high" as const,
-          actions: [{ id: "done", label: "Done" }],
+          actions: [{ id: "done", label: "Mark done" }],
         },
         {
           id: "next-gathering",
@@ -150,7 +150,7 @@ export async function createWorkViewFixtures(
           summary: "Alex Morgan asked about the September dates.",
           receivedAt: "2026-07-11T09:02:00.000Z",
           urgency: "normal" as const,
-          actions: [{ id: "done", label: "Done" }],
+          actions: [{ id: "done", label: "Mark done" }],
         },
         {
           id: "quiet-infrastructure",
@@ -158,7 +158,7 @@ export async function createWorkViewFixtures(
           summary: "Sam Rivera shared comments on the draft.",
           receivedAt: "2026-07-11T08:40:00.000Z",
           urgency: "normal" as const,
-          actions: [{ id: "done", label: "Done" }],
+          actions: [{ id: "done", label: "Mark done" }],
         },
       ].filter((item) => !closed.has(item.id));
     },

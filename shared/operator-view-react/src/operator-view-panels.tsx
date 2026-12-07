@@ -175,7 +175,13 @@ function DetailBlock(
     onQueryChange(next);
   };
   // A host with its own bar carries the way back while a detail is open.
-  const { onDetailChange } = useContext(OperatorRendererHostContext);
+  const { onDetailChange, onItemOpen } = useContext(
+    OperatorRendererHostContext,
+  );
+  useEffect(() => {
+    onItemOpen?.(requested !== undefined);
+  }, [onItemOpen, requested]);
+  useEffect(() => (): void => onItemOpen?.(false), [onItemOpen]);
   const closeRef = useRef(closeItem);
   closeRef.current = closeItem;
   const openTitle = open?.title ?? "";

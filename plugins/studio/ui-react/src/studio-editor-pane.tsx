@@ -258,17 +258,23 @@ export function StudioEditorPane(
         "aria-describedby": STUDIO_SAVE_REASON_ID,
       })}
     >
-      {saveState.kind === "saving"
-        ? creating
-          ? "Creating…"
-          : publishing
-            ? "Publishing…"
-            : "Saving…"
-        : creating
-          ? "Create"
-          : publishing
-            ? "Publish changes"
-            : "Save changes"}
+      {saveState.kind === "saving" ? (
+        creating ? (
+          "Creating…"
+        ) : publishing ? (
+          "Publishing…"
+        ) : (
+          "Saving…"
+        )
+      ) : (
+        <>
+          {creating ? "Create" : publishing ? "Publish" : "Save"}
+          {/* A phone's top bar has room for the page's name too. */}
+          {!creating && (
+            <span {...stylex.props(headStyles.phoneHidden)}> changes</span>
+          )}
+        </>
+      )}
     </Button>
   );
   const api = useStudioApi();

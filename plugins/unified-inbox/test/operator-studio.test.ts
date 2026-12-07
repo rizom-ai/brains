@@ -318,6 +318,35 @@ describe("unified inbox Studio registration", () => {
     ).rejects.toThrow("invalid query state");
   });
 
+  it("opens an item with who it is from, when it came and its priority, as its row showed", async () => {
+    const fixture = await setup();
+    const workspace = await fixture.workspace.dataProvider(admin, {
+      selected: "mail-items:mail-1",
+    });
+    expect(workspace).toMatchObject({
+      view: {
+        blocks: expect.arrayContaining([
+          expect.objectContaining({
+            type: "detail",
+            open: expect.objectContaining({
+              blocks: expect.arrayContaining([
+                {
+                  type: "key-values",
+                  id: "inbox-detail-facts",
+                  items: [
+                    { label: "From", value: "Email Triage" },
+                    { label: "Received", value: item.receivedAt },
+                    { label: "Priority", value: "High" },
+                  ],
+                },
+              ]),
+            }),
+          }),
+        ]),
+      },
+    });
+  });
+
   it("uses typed contact links without depending on an Admin URL", async () => {
     const fixture = await setup({ adminHref: false });
     // Follow-ups live in the reading pane, so a selection is what surfaces the

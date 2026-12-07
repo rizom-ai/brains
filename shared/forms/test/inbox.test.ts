@@ -102,7 +102,7 @@ describe("a form target's Inbox source", () => {
     expect(source.displayName).toBe("Note requests");
   });
 
-  it("lists only new records its target calls a to-do, each with its Done action", async () => {
+  it("lists only new records its target calls a to-do, each with its Mark done action", async () => {
     const { source, add } = await fixture();
     await add("note-new", { name: "Ada" });
     await add("note-handled", { name: "Grace", status: "handled" });
@@ -124,7 +124,7 @@ describe("a form target's Inbox source", () => {
         receivedAt,
         urgency: "normal",
         entityRef: { entityType: "note-request", entityId: "note-new" },
-        actions: [{ id: "mark-handled", label: "Done" }],
+        actions: [{ id: "mark-handled", label: "Mark done" }],
       },
     ]);
   });

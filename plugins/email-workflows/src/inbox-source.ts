@@ -146,7 +146,7 @@ function toInboxItem(
 
 function inboxActions(): InboxAction[] {
   return [
-    { id: "mark-handled", label: "Done" },
+    { id: "mark-handled", label: "Mark done" },
     { id: "archive", label: "Dismiss", confirm: true },
   ];
 }

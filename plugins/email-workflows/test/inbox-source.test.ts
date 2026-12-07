@@ -207,7 +207,7 @@ describe("mail triage inbox source", () => {
           entityId: expect.stringMatching(/^mail-[a-f0-9]{64}$/),
         },
         actions: [
-          { id: "mark-handled", label: "Done" },
+          { id: "mark-handled", label: "Mark done" },
           { id: "archive", label: "Dismiss", confirm: true },
         ],
       },
@@ -232,7 +232,7 @@ describe("mail triage inbox source", () => {
           entityId: expect.stringMatching(/^mail-[a-f0-9]{64}$/),
         },
         actions: [
-          { id: "mark-handled", label: "Done" },
+          { id: "mark-handled", label: "Mark done" },
           { id: "archive", label: "Dismiss", confirm: true },
         ],
       },

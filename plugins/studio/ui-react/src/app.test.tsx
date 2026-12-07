@@ -1608,7 +1608,7 @@ describe("saving drafts and published entries", () => {
 
   it("names a published entry's save for what it does", () => {
     const html = render("published", true);
-    expect(html).toContain(">Publish changes<");
+    expect(html.replace(/<[^>]+>/g, "")).toContain("Publish changes");
     expect(html).not.toContain("studio-editor-head-save-status");
   });
 });
@@ -1874,10 +1874,10 @@ describe("capability-aware Studio controls", () => {
     expect(first.indexOf('aria-label="Posts pagination"')).toBeLessThan(
       first.indexOf('data-studio-record=""'),
     );
-    expect(first).toContain("1–1 of 2");
+    expect(first.replace(/<[^>]+>/g, "")).toContain("1–1 of 2");
     expect(first).toContain(">Previous</button>");
     expect(first).toContain(">Next</button>");
-    expect(second).toContain("2–2 of 2");
+    expect(second.replace(/<[^>]+>/g, "")).toContain("2–2 of 2");
     expect(second).toContain(">02</span>");
   });
 
@@ -1893,7 +1893,7 @@ describe("capability-aware Studio controls", () => {
       total: 26,
       offset: 25,
     });
-    expect(last).toContain("26–26 of 26");
+    expect(last.replace(/<[^>]+>/g, "")).toContain("26–26 of 26");
     expect(last).toContain(">26</span>");
   });
 });

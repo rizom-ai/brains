@@ -106,9 +106,11 @@ export const chatLayout: Record<
     fontSize: 12,
   },
   details: { display: "grid", gap: 16, minWidth: 0 },
+  // Send sits at the end, under the hand that types; attaching, when
+  // offered, at the start.
   composerBar: {
     display: "flex",
-    justifyContent: "space-between",
+    justifyContent: "flex-end",
     alignItems: "center",
     gap: 8,
   },
@@ -645,6 +647,7 @@ export const chatLayout: Record<
     outline: "none",
   },
   attachButton: {
+    marginInlineEnd: "auto",
     display: "inline-flex",
     alignItems: "center",
     minHeight: {

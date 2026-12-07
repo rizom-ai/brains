@@ -238,9 +238,9 @@ describe("the Board workspace", () => {
 
     const labels = (status: string): (string | undefined)[] =>
       (column(matrix, status)[0]?.actions ?? []).map((action) => action.label);
-    expect(labels("open")).toEqual(["Start", "Block", "Done", "Drop"]);
+    expect(labels("open")).toEqual(["Start", "Block", "Mark done", "Drop"]);
     expect(column(matrix, "open")[0]?.actionsLabel).toBe("Move");
-    expect(labels("blocked")).toEqual(["Resume", "Done", "Drop"]);
+    expect(labels("blocked")).toEqual(["Resume", "Mark done", "Drop"]);
   });
 
   it("moves a card when it is dropped on another column; dropping it off the board stays in the menu", async () => {
@@ -257,7 +257,7 @@ describe("the Board workspace", () => {
     ).toEqual([
       ["Start", "doing"],
       ["Block", "blocked"],
-      ["Done", "done"],
+      ["Mark done", "done"],
       ["Drop", undefined],
     ]);
   });
@@ -333,7 +333,7 @@ describe("the Board workspace", () => {
     expect(links).toContain('"entityType":"action-item"');
   });
 
-  it("shows an open card's text, facts, notes and a note form", async () => {
+  it("shows an open card's facts, notes, moves, links and a note form, without repeating its title", async () => {
     const registration = await registered(
       await brain([
         {
@@ -352,7 +352,14 @@ describe("the Board workspace", () => {
     expect(detail.open?.forId).toBe("c");
     expect(detail.open?.title).toBe("Book the venue");
     const open = JSON.stringify(detail.open?.blocks);
-    expect(open).toContain('"id":"card-text","text":"Book the venue"');
+    expect(open).not.toContain('"id":"card-text"');
+    expect(open).toContain('"id":"card-moves"');
+    expect(open).toContain('"label":"Resume"');
+    expect(open).toContain('"label":"Mark done"');
+    expect(open).toContain('"label":"Drop"');
+    expect(open).toContain('"id":"card-links"');
+    expect(open).toContain('"label":"Open in editor"');
+    expect(open).toContain('"entityType":"summary"');
     expect(open).not.toContain("# Action item");
     expect(open).toContain('"label":"Assigned to"');
     expect(open).toContain('{"label":"Due","value":"20 Oct"}');

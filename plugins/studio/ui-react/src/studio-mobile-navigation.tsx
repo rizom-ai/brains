@@ -108,6 +108,9 @@ export function MobileNavigation(props: MobileNavigationProps): ReactElement {
               value: `${MOBILE_MEDIA_PREFIX}${page.key}`,
               href: page.path(basePath),
               label: page.label,
+              ...(props.media?.counts?.[page.key] !== undefined
+                ? { tally: props.media.counts[page.key] }
+                : {}),
             }))
           : []),
         ...libraryWorkspaces.map(mobileWorkspaceOption),

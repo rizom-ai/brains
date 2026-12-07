@@ -101,3 +101,12 @@ test("a period with nothing to plot collapses to its timeline and says so", () =
   expect(axis).toContain("no pageviews");
   expect(axis).not.toContain("peak");
 });
+
+test("names each marked day under the chart, not only in a tooltip", () => {
+  const legend = render().querySelector("[data-series-markers]");
+  expect(legend?.textContent).toBe(
+    "9 Oct: Published: Infrastructure, Not Platforms",
+  );
+  const unmarked = render(DAYS.map(({ marker: _marker, ...day }) => day));
+  expect(unmarked.querySelector("[data-series-markers]")).toBeNull();
+});

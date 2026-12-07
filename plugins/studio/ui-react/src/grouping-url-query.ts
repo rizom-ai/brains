@@ -28,6 +28,8 @@ export const STUDIO_MEDIA_PAGES: ReadonlyArray<{
 export interface MediaNavigation {
   active: StudioMediaPage | null;
   onSelect: (page: StudioMediaPage) => void;
+  /** How many each page holds, as the Library sheet counts its pages. */
+  counts?: Partial<Record<StudioMediaPage, number | undefined>> | undefined;
 }
 import {
   studioGroupingQuerySchema,

@@ -187,7 +187,9 @@ async function captureSurface(
   // transition, so the capture would catch whichever frame of it was drawn.
   if (surface === "studio-board-focus")
     await focusSelector(page, "[data-matrix-cell] li [data-row-link]");
-  if (surface === "studio-inbox-open") await focusSelector(page, "main select");
+  // Narrower, an open item has the page and its filters step aside.
+  if (surface === "studio-inbox-open" && viewport.width >= 1200)
+    await focusSelector(page, "main select");
   const image = await screenshot(page);
   if (surface === "studio-editor") await captureEditorProperties(visualCase);
   if (surface === "studio-system" || surface === "studio-system-anchor-profile")

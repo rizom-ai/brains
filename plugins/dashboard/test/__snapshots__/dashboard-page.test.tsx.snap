@@ -913,6 +913,7 @@ html {
 .x1ywaxbf:not(#\\#):not(#\\#):not(#\\#){aspect-ratio:1280 / 800}
 .xpivpjv:not(#\\#):not(#\\#):not(#\\#){backdrop-filter:blur(4px)}
 .xbjheo3:not(#\\#):not(#\\#):not(#\\#){background-color:color-mix(in srgb,currentColor 13%,transparent)}
+.x1h54fub:not(#\\#):not(#\\#):not(#\\#){background-color:color-mix(in srgb,var(--console-accent) 34%,transparent)}
 .xxvg2ug:not(#\\#):not(#\\#):not(#\\#){background-color:color-mix(in srgb,var(--console-bg-deep) 64%,transparent)}
 .x779uuu:not(#\\#):not(#\\#):not(#\\#){background-color:color-mix(in srgb,var(--console-bg-deep) 68%,transparent)}
 .xe04znv:not(#\\#):not(#\\#):not(#\\#){background-color:color-mix(in srgb,var(--console-card-soft) 32%,transparent)}
@@ -1001,7 +1002,7 @@ html {
 .xtcx8v3:not(#\\#):not(#\\#):not(#\\#){display:list-item}
 .x1s85apg:not(#\\#):not(#\\#):not(#\\#){display:none}
 .xf5m44m:not(#\\#):not(#\\#):not(#\\#){display:table-row}
-.x1jn7h4n:not(#\\#):not(#\\#):not(#\\#){fill:color-mix(in srgb,var(--console-accent) 22%,transparent)}
+.x1m8dtbk:not(#\\#):not(#\\#):not(#\\#){fill:color-mix(in srgb,var(--console-accent) 34%,transparent)}
 .x63ly0w:not(#\\#):not(#\\#):not(#\\#){fill:color-mix(in srgb,var(--console-accent) 5%,transparent)}
 .x1rw6qo9:not(#\\#):not(#\\#):not(#\\#){fill:color-mix(in srgb,var(--console-accent) 72%,transparent)}
 .x6p09lz:not(#\\#):not(#\\#):not(#\\#){fill:color-mix(in srgb,var(--console-secondary) 2.5%,transparent)}
@@ -1551,6 +1552,7 @@ html {
 .xrb244j:not(#\\#):not(#\\#):not(#\\#):not(#\\#){bottom:6px}
 .x5yr21d:not(#\\#):not(#\\#):not(#\\#):not(#\\#){height:100%}
 .x1dr9wh:not(#\\#):not(#\\#):not(#\\#):not(#\\#){height:108px}
+.x170jfvy:not(#\\#):not(#\\#):not(#\\#):not(#\\#){height:10px}
 .x1kpxq89:not(#\\#):not(#\\#):not(#\\#):not(#\\#){height:12px}
 .xhjk10j:not(#\\#):not(#\\#):not(#\\#):not(#\\#){height:140px}
 .x1v9usgg:not(#\\#):not(#\\#):not(#\\#):not(#\\#){height:14px}
@@ -1688,6 +1690,7 @@ html {
 .xuivejd:not(#\\#):not(#\\#):not(#\\#):not(#\\#){top:14px}
 .xwa60dl:not(#\\#):not(#\\#):not(#\\#):not(#\\#){top:50%}
 .xh8yej3:not(#\\#):not(#\\#):not(#\\#):not(#\\#){width:100%}
+.x1fsd2vl:not(#\\#):not(#\\#):not(#\\#):not(#\\#){width:10px}
 .x8fmnwm:not(#\\#):not(#\\#):not(#\\#):not(#\\#){width:1280px}
 .xsmyaan:not(#\\#):not(#\\#):not(#\\#):not(#\\#){width:12px}
 .x6jxa94:not(#\\#):not(#\\#):not(#\\#):not(#\\#){width:14px}

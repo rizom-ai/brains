@@ -34,7 +34,7 @@ test("more pages, or a page past the first, keep the pager", () => {
         total={30}
         hasNext
       />,
-    ),
+    ).replace(/<[^>]+>/g, ""),
   ).toContain("1–25 of 30");
   expect(
     renderToStaticMarkup(
