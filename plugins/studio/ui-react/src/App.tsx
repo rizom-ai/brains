@@ -1,4 +1,7 @@
 /** @jsxImportSource react */
+import { PUBLISH_OPEN_ENTRY_EVENT } from "./publication-actions";
+import { noteRecentEntry } from "./recent-entries";
+import { displayTitleFrom } from "@brains/utils/string-utils";
 import { OPEN_STUDIO_ASK_EVENT } from "./palette-events";
 import { applyClimateChoice } from "./studio-climate";
 import { setStudioCanAsk } from "./studio-ask-availability";
@@ -294,6 +297,23 @@ export function App(): ReactElement {
   useEffect(() => {
     setAskSelection(null);
   }, [openEntryKey]);
+  // What is opened is remembered in this browser, for the palette's Recent.
+  const notedEntry = useRef<string | null>(null);
+  useEffect(() => {
+    if (editor.mode.kind !== "edit") return;
+    const { entity } = editor.mode;
+    const key = `${entity.entityType}:${entity.id}`;
+    if (notedEntry.current === key) return;
+    notedEntry.current = key;
+    noteRecentEntry({
+      key,
+      title: displayTitleFrom(entity.frontmatter) ?? entity.id,
+      sub:
+        types?.find((type) => type.entityType === entity.entityType)
+          ?.singularLabel ?? entity.entityType,
+      href: studioEntityPath(studioBasePath, entity.entityType, entity.id),
+    });
+  }, [editor.mode, types, studioBasePath]);
   const askChatPath = chatWorkspace?.chatApiPath;
   useEffect(() => {
     if (!askChatPath || openEntryKey === null) return;
@@ -511,6 +531,9 @@ export function App(): ReactElement {
       });
       router.history.push(command.href);
     } else if (command.kind === "ask-entry") setAskOpen(true);
+    else if (command.kind === "publish-entry")
+      // The open entry publishes through its own confirmation.
+      window.dispatchEvent(new CustomEvent(PUBLISH_OPEN_ENTRY_EVENT));
     else if (command.kind === "ask-brain") {
       // The question waits in a new conversation's composer, as Home's does.
       chatDraftStore.update(studioChatDraftKey(askChatPath, null), {
@@ -542,8 +565,13 @@ export function App(): ReactElement {
       }))}
       hasChat={askChatPath !== undefined}
       openEntry={
-        mode.kind === "edit" && openType?.capabilities.canAssist
-          ? { typeLabel: openType.singularLabel.toLowerCase() }
+        mode.kind === "edit" && openType
+          ? {
+              typeLabel: openType.singularLabel.toLowerCase(),
+              canAsk: openType.capabilities.canAssist,
+              ...(openEntryKey ? { key: openEntryKey } : {}),
+              canPublish: openType.capabilities.canPublish,
+            }
           : null
       }
       onCommand={runPaletteCommand}

@@ -193,6 +193,8 @@ Left from the Studio overhaul, which arranged Studio in five sections and made p
 
 ## Phase 11: the palette does more
 
+Done: #PR11 (Recent first before typing; actions that ask for something open their page with the form; Invite someone; Publish this for the open entry).
+
 - Actions that need input or a confirmation join ⌘K: Publish this and Invite someone still live only on their pages.
 - Actions about the open entry come from what its type can do (publish, refine), beyond Ask.
 - Before anything is typed, a Recent group comes first; the palette now shows Actions, Pages and Entries.

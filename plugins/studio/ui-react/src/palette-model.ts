@@ -3,6 +3,8 @@ import type { StudioPalette } from "../../src/palette-contract";
 /** What choosing a palette item does. */
 export type PaletteCommand =
   | { kind: "ask-entry" }
+  /** Publish the entry being edited, through its own confirmation. */
+  | { kind: "publish-entry" }
   | { kind: "ask-brain"; question: string }
   /** A new entry, from the starter it names, if any. */
   | { kind: "create"; entityType: string; starter?: string }
@@ -46,6 +48,18 @@ export interface PaletteType {
 /** Actions shown before anything is typed, so pages stay in view. */
 const IDLE_ACTIONS = 4;
 
+/** Recent entries shown before anything is typed. */
+const RECENT_SHOWN = 4;
+
+/** An entry opened lately, as the palette lists it. */
+export interface PaletteRecent {
+  /** `type:id`, to leave out the entry already open. */
+  key: string;
+  title: string;
+  sub?: string | undefined;
+  href: string;
+}
+
 function matches(title: string, query: string): boolean {
   return title.toLowerCase().includes(query.toLowerCase());
 }
@@ -60,21 +74,56 @@ export function paletteSections(input: {
   types: readonly PaletteType[];
   hasChat: boolean;
   /** The entry being edited, when Ask can be about it. */
-  openEntry: { typeLabel: string } | null;
+  openEntry: {
+    typeLabel: string;
+    key?: string | undefined;
+    /** Its type can be published from here. */
+    canPublish?: boolean | undefined;
+    /** Ask can be about it; unsaid is yes. */
+    canAsk?: boolean | undefined;
+  } | null;
   remote: StudioPalette | null;
+  /** The entries this browser opened last, most recent first. */
+  recent?: readonly PaletteRecent[] | undefined;
 }): PaletteSection[] {
   const query = input.query.trim();
-  const forOpen: PaletteItem[] =
-    input.openEntry && input.hasChat
-      ? [
-          {
-            id: "ask-entry",
-            title: `Ask about this ${input.openEntry.typeLabel}`,
-            kbd: "⌘J",
-            command: { kind: "ask-entry" as const },
-          },
-        ].filter((item) => !query || matches(item.title, query))
-      : [];
+  // Before anything is typed, where the person was last comes first.
+  const recent: PaletteItem[] = query
+    ? []
+    : (input.recent ?? [])
+        .filter((entry) => entry.key !== input.openEntry?.key)
+        .slice(0, RECENT_SHOWN)
+        .map((entry) => ({
+          id: `recent:${entry.key}`,
+          title: entry.title,
+          ...(entry.sub !== undefined && { sub: entry.sub }),
+          command: { kind: "open" as const, href: entry.href },
+        }));
+  // What can be done with the open entry, from what its type can do.
+  const open = input.openEntry;
+  const forOpen: PaletteItem[] = open
+    ? [
+        ...(input.hasChat && open.canAsk !== false
+          ? [
+              {
+                id: "ask-entry",
+                title: `Ask about this ${open.typeLabel}`,
+                kbd: "⌘J",
+                command: { kind: "ask-entry" as const },
+              },
+            ]
+          : []),
+        ...(open.canPublish
+          ? [
+              {
+                id: "publish-entry",
+                title: `Publish this ${open.typeLabel}`,
+                command: { kind: "publish-entry" as const },
+              },
+            ]
+          : []),
+      ].filter((item) => !query || matches(item.title, query))
+    : [];
   const creatable = input.types.filter(
     (type) =>
       type.canCreate && !type.isSingleton && type.classification !== "system",
@@ -138,6 +187,7 @@ export function paletteSections(input: {
     .flatMap((section) => section.items);
   const allActions = [...actions, ...pageActions];
   return [
+    { id: "recent", label: "Recent", items: recent },
     ...(forOpen.length > 0 && input.openEntry
       ? [
           {

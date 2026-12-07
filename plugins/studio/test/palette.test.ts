@@ -234,6 +234,33 @@ describe("workspace actions in the palette", () => {
     ]);
   });
 
+  test("open their page with their form when they ask for something", () => {
+    expect(
+      paletteGroups({
+        query: "",
+        destinations: [],
+        entries: [],
+        actions: [
+          {
+            workspaceId: "admin:administration",
+            workspaceLabel: "Administration",
+            name: "create-invitation",
+            label: "Invite someone",
+            opens: true,
+          },
+        ],
+        routePath: "/studio",
+      }).groups[0]?.items,
+    ).toEqual([
+      {
+        id: "admin:administration:create-invitation",
+        title: "Invite someone",
+        sub: "Administration",
+        href: "/studio/workspaces/admin%3Aadministration#action-create-invitation",
+      },
+    ]);
+  });
+
   test("match by their label or their page", () => {
     const titles = (query: string): string[] =>
       paletteGroups({

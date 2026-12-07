@@ -123,19 +123,25 @@ type StudioPaletteActionSchema = z.ZodObject<
     permission: z.ZodOptional<
       z.ZodEnum<{ public: "public"; trusted: "trusted"; admin: "admin" }>
     >;
+    opens: z.ZodOptional<z.ZodLiteral<true>>;
+    query: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
   },
   z.core.$strict
 >;
 
 /**
- * An action a workspace offers in Studio's ⌘K palette: run by name with no
- * input, from any page, by whoever its permission and the workspace admit.
+ * An action a workspace offers in Studio's ⌘K palette, by whoever its
+ * permission and the workspace admit: run by name from any page when it needs
+ * nothing, or, when it `opens`, its page opened with its form showing.
  */
 export const studioPaletteActionSchema: StudioPaletteActionSchema =
   z.strictObject({
     name: z.string().trim().min(1).max(100),
     label: z.string().trim().min(1).max(100),
     permission: z.enum(["public", "trusted", "admin"]).optional(),
+    opens: z.literal(true).optional(),
+    /** The page state it opens on, as an alias gives one: a tab. */
+    query: z.record(z.string(), z.string().max(200)).optional(),
   });
 
 export type StudioPaletteAction = z.output<typeof studioPaletteActionSchema>;

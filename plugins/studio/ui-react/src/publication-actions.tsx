@@ -1,4 +1,4 @@
-import { useCallback, useState, type ReactElement } from "react";
+import { useCallback, useEffect, useState, type ReactElement } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { publicationStyles as s } from "./studio-publication.styles";
 import { typographyStyles } from "./studio-typography.styles";
@@ -50,6 +50,9 @@ export function PublishConfirmationDialog(props: {
   );
 }
 
+/** Asks the open entry's publication controls to publish it, as ⌘K does. */
+export const PUBLISH_OPEN_ENTRY_EVENT = "studio:publish-open-entry";
+
 export function PublicationActions(props: {
   entityType: string;
   entityId: string;
@@ -100,6 +103,17 @@ export function PublicationActions(props: {
     },
     [props],
   );
+
+  // ⌘K asks the open entry to publish: the same button, the same check.
+  useEffect(() => {
+    const publish = (): void => {
+      if (disabled || unready || props.status === "published") return;
+      void execute({ type: "publish", ...target }, "publish");
+    };
+    window.addEventListener(PUBLISH_OPEN_ENTRY_EVENT, publish);
+    return (): void =>
+      window.removeEventListener(PUBLISH_OPEN_ENTRY_EVENT, publish);
+  });
 
   const lifecycleAction: PublishingAction =
     props.status === "queued"
