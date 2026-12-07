@@ -1,0 +1,31 @@
+import { describe, expect, it } from "bun:test";
+import { join } from "node:path";
+
+/** The state rows the patched adapter leaves, from a process of its own. */
+async function rowsAfterSaving(mode: "encrypted" | "plain"): Promise<string> {
+  const run = Bun.spawn(
+    [
+      "bun",
+      join(import.meta.dir, "fixtures", "matrix-adapter-session.ts"),
+      mode,
+    ],
+    { stdout: "pipe", stderr: "pipe" },
+  );
+  const output = await new Response(run.stdout).text();
+  expect(await run.exited).toBe(0);
+  return output;
+}
+
+describe("the patched Matrix adapter's saved session", () => {
+  it("is not kept when the bot chats on a fresh encrypted device each start, and one kept before is removed", async () => {
+    const rows = await rowsAfterSaving("encrypted");
+
+    expect(rows).not.toContain("syt_");
+  });
+
+  it("is kept without encryption, where the bot reuses it across starts", async () => {
+    const rows = await rowsAfterSaving("plain");
+
+    expect(rows).toContain("syt_new_session");
+  });
+});
