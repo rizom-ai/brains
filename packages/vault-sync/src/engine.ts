@@ -226,6 +226,11 @@ interface Context {
   imageFiles: Map<string, string>;
   /** The vault's files in `image/`. */
   vaultImages: Set<string>;
+  /**
+   * Files the vault listed and that were gone when they were read: the
+   * vault changed while it was read, so this sync judges none of them.
+   */
+  vanished: Set<string>;
   remote?: Remote;
 }
 
@@ -905,6 +910,7 @@ export class SyncEngine {
       types: new Set(state.typeFolders),
       imageFiles: imageFilesOf(Object.keys(state.paths)),
       vaultImages: new Set(),
+      vanished: new Set(),
     };
     try {
       // An older brain would hold saves back and refuse renames: nothing is
@@ -1089,7 +1095,11 @@ export class SyncEngine {
       }
       if (placement.flavor === "image") context.vaultImages.add(path);
       const stat = await this.vault.stat(path);
-      if (!stat) continue;
+      // Moved or deleted since it was listed: the next sync sees what became of it.
+      if (!stat) {
+        context.vanished.add(path);
+        continue;
+      }
       const known = context.state.paths[path];
       // A file whose size and time are as recorded is the file recorded.
       if (known?.size === stat.size && known.mtime === stat.mtime) {
@@ -1102,7 +1112,17 @@ export class SyncEngine {
         });
         continue;
       }
-      const bytes = await this.vault.read(path);
+      const bytes = await this.vault
+        .read(path)
+        .catch(async (error: unknown) => {
+          // Gone since it was looked at: left for the next sync, as above.
+          if (await this.vault.stat(path)) throw error;
+          return undefined;
+        });
+      if (!bytes) {
+        context.vanished.add(path);
+        continue;
+      }
       local.set(path, {
         ...this.localFile(placement.flavor, stat, bytes),
         hash: await sha256Hex(bytes),
@@ -1189,6 +1209,8 @@ export class SyncEngine {
     for (const path of paths) {
       // A move waiting for the brain: neither half is compared until it is made.
       if (paired.waiting.has(path)) continue;
+      // Gone while the vault was read: what became of it is not known yet.
+      if (context.vanished.has(path)) continue;
       const known = state.paths[path];
       const etag = remote.files.get(path);
       const file = local.get(path);
@@ -1309,6 +1331,7 @@ export class SyncEngine {
           ([path, known]) =>
             inScope(path) &&
             !local.has(path) &&
+            !context.vanished.has(path) &&
             remote.files.get(path) === known.etag,
         )
         .map(([path, known]) => [path, known.hash] as const),

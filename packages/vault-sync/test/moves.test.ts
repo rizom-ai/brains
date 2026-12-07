@@ -195,3 +195,64 @@ describe("a file moved in the vault without the editor telling", () => {
     expect(report.moved).toEqual([]);
   });
 });
+
+/**
+ * A move made while a sync reads the vault: the folder was listed before
+ * the move and read after it, so the sync sees the old file gone and never
+ * saw the new one. The next sync, which the move itself starts, sees both.
+ */
+describe("a file moved while the vault is being read", () => {
+  it("is left for the next sync, not held as a deletion, and then moved", async () => {
+    synced = await fresh();
+    await synced.brain.write("note", "tea", "# Tea\n");
+    await connect(synced);
+    const { vault } = synced;
+    const listFiles = vault.listFiles.bind(vault);
+    vault.listFiles = async (): Promise<string[]> => {
+      const listed = await listFiles();
+      vault.listFiles = listFiles;
+      await vault.rename("tea.md", "green-tea.md");
+      return listed;
+    };
+
+    const during = await synced.engine.sync();
+    const after = await synced.engine.sync();
+
+    expect(during.decision).toBeUndefined();
+    expect(after.moved).toEqual([{ from: "tea.md", to: "green-tea.md" }]);
+    expect(after.decision).toBeUndefined();
+    expect(await stored(synced, "green-tea")).toContain("# Tea");
+  });
+});
+
+describe("a file moved between being looked at and being read", () => {
+  it("is left for the next sync too, the sync going on without it", async () => {
+    synced = await fresh();
+    await synced.brain.write("note", "tea", "# Tea\n");
+    await connect(synced);
+    // Changed since the sync recorded it, so the sync reads it.
+    await synced.vault.write(
+      "tea.md",
+      new TextEncoder().encode("# Tea\n\nGreen.\n"),
+    );
+    await synced.engine.sync();
+    const { vault } = synced;
+    const stat = vault.stat.bind(vault);
+    vault.stat = async (path): ReturnType<typeof stat> => {
+      const found = await stat(path);
+      if (path === "tea.md" && found) {
+        vault.stat = stat;
+        await vault.rename("tea.md", "green-tea.md");
+      }
+      return found;
+    };
+    await vault.write("tea.md", new TextEncoder().encode("# Tea\n\nGreen!\n"));
+
+    const during = await synced.engine.sync();
+    vault.stat = stat;
+
+    expect(during.status).toBe("synced");
+    expect(during.issues).toEqual([]);
+    expect(during.decision).toBeUndefined();
+  });
+});
