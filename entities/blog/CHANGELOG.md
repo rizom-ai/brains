@@ -1,5 +1,20 @@
 # @brains/blog
 
+## 0.2.0-alpha.915
+
+### Patch Changes
+
+- [#1302](https://github.com/rizom-ai/brains/pull/1302) [`454aee9`](https://github.com/rizom-ai/brains/commit/454aee97746485f80e31525f1f61c5bce1316be3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Small words in a site's accent color (labels, links, dates, the current page in a list, words that light up on hover) can use a deeper shade of the accent when the accent itself is too light to read at that size. Large headings, buttons, borders and other colored shapes keep the accent itself. Themes that don't name a deeper shade look exactly as before.
+- Updated dependencies [[`454aee9`](https://github.com/rizom-ai/brains/commit/454aee97746485f80e31525f1f61c5bce1316be3)]:
+  - @rizom/brain-ui@0.2.0-alpha.915
+  - @brains/media-page-composer@0.2.0-alpha.915
+  - @brains/sdk@0.2.0-alpha.915
+  - @brains/atproto-contracts@0.2.0-alpha.915
+  - @brains/contracts@0.2.0-alpha.915
+  - @brains/image@0.2.0-alpha.915
+  - @brains/site-composition@0.2.0-alpha.915
+  - @brains/utils@0.2.0-alpha.915
+
 ## 0.2.0-alpha.914
 
 ### Patch Changes

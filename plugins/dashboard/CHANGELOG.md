@@ -1,5 +1,16 @@
 # @brains/dashboard
 
+## 0.2.0-alpha.915
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/console-theme@0.2.0-alpha.915
+  - @brains/sdk@0.2.0-alpha.915
+  - @brains/contracts@0.2.0-alpha.915
+  - @brains/operator-view-react@0.2.0-alpha.915
+  - @brains/utils@0.2.0-alpha.915
+
 ## 0.2.0-alpha.914
 
 ### Patch Changes

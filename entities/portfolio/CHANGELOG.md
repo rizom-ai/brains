@@ -1,5 +1,18 @@
 # @brains/portfolio
 
+## 0.2.0-alpha.915
+
+### Patch Changes
+
+- Updated dependencies [[`454aee9`](https://github.com/rizom-ai/brains/commit/454aee97746485f80e31525f1f61c5bce1316be3)]:
+  - @rizom/brain-ui@0.2.0-alpha.915
+  - @brains/media-page-composer@0.2.0-alpha.915
+  - @brains/sdk@0.2.0-alpha.915
+  - @brains/atproto-contracts@0.2.0-alpha.915
+  - @brains/content-formatters@0.2.0-alpha.915
+  - @brains/contracts@0.2.0-alpha.915
+  - @brains/utils@0.2.0-alpha.915
+
 ## 0.2.0-alpha.914
 
 ### Patch Changes
