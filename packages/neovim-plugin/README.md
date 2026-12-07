@@ -33,6 +33,10 @@ Opening a file in a folder starts that folder's `brain vault`, run from that fol
 - In the statusline: `require("rizom-brain").status()`, for the folder of the file in the window: "Brain: starting", "Brain: syncing", "Brain: in step", "Brain: away", "Brain: a sync failed, retrying", "Brain: stopped", or "Brain: stopped, see :messages" when it ended with something to say. With one folder it shows in every window; with several it names the folder, as in "Brain team: in step", and is empty outside them.
 - Files with unsaved changes are left alone until saved: a change from the brain to such a file waits.
 
+## New entries
+
+`:Brain create`, or `:Brain create post` with a type named, makes a new entry from your brain's template for that type: you give its title, and the template's fields, the title and today's date are filled in, as Obsidian's templates are. A note is made at the top of the folder and any other entry in its type's folder, under a name made from the title (the next free one when it is taken), and it opens, ready to write; it goes up at once. Without a type, it asks which of the types your brain keeps more than one of. It needs a `brain` command recent enough to ask.
+
 ## Links
 
 Your brain links its entries as `[[type/id|words]]`, such as `[[post/brewing|On brewing]]`; a short `[[id]]` is one it could not place, such as a link to another brain. In a note of one of the folders:
@@ -45,7 +49,7 @@ Your brain links its entries as `[[type/id|words]]`, such as `[[post/brewing|On 
 
 ## Ask your brain
 
-`:Brain ask <question>`, or `:Brain ask` to be asked for one, asks the brain of the folder you are in. The question is about the note it is asked from, as Obsidian's Ask panel is by default. The answer opens in a pane to the right, as Markdown, with its sources: Enter on a source the folder holds opens it, and `a` in the pane asks the next question in the same conversation. A change the brain waits to make, such as saving a link, is listed with a number; `:Brain approve` or `:Brain decline` answers the first that waits, `:Brain approve 2` the one numbered 2. `:Brain new` starts a new conversation. While your brain is answering, a new question, a decision or a new conversation waits for it, so an answer always lands in its own conversation. It needs a brain recent enough to be asked, with chat turned on, and a `brain` command recent enough to ask: an older one says so in the pane.
+`:Brain ask <question>`, or `:Brain ask` to be asked for one, asks the brain of the folder you are in. On a visual selection, `:'<,'>Brain ask <question>` asks about the lines selected: they go quoted under the question. The question is about the note it is asked from, as Obsidian's Ask panel is by default. The answer opens in a pane to the right, as Markdown, with its sources: Enter on a source the folder holds opens it, and `a` in the pane asks the next question in the same conversation. A change the brain waits to make, such as saving a link, is listed with a number; `:Brain approve` or `:Brain decline` answers the first that waits, `:Brain approve 2` the one numbered 2. `:Brain new` starts a new conversation. While your brain is answering, a new question, a decision or a new conversation waits for it, so an answer always lands in its own conversation. It needs a brain recent enough to be asked, with chat turned on, and a `brain` command recent enough to ask: an older one says so in the pane.
 
 ## Capture
 
@@ -55,14 +59,23 @@ Your brain links its entries as `[[type/id|words]]`, such as `[[post/brewing|On 
 
 `:Brain publish` in a post, a deck or a project (an entry in its type's folder) asks your brain to publish it now, after one yes. It is for an admin of the brain, as publishing in chat is. What the file holds is what is published: a buffer with unsaved changes is to be saved first, and what changed goes up before the brain is asked. Your brain decides whether the entry is ready, and its reason is told when it says no; a published entry says where it is. It needs a brain recent enough to be asked, and a `brain` command recent enough to ask.
 
+## Related as you write
+
+`:Brain related` opens a pane beside the note you are in with the entries your brain holds nearest to it, linked or not, as Obsidian's side panel does. It follows you from note to note and asks again when you save; Enter on an entry the folder holds opens it beside the pane. `:Brain related` again closes it. It needs a brain that indexes by meaning.
+
+## Search
+
+`:Brain search <query>`, or `:Brain search` to be asked for one, searches your brain: by meaning where it keeps an index of meaning, by words where it does not. What the folder holds goes to the quickfix list with where it matched; what it does not hold is counted. `:Telescope rizom_brain search` picks from the same, with a preview. It needs a brain recent enough to be searched, and a `brain` command recent enough to ask.
+
 ## With Telescope
 
-With telescope.nvim, `require("telescope").load_extension("rizom_brain")` adds four pickers:
+With telescope.nvim, `require("telescope").load_extension("rizom_brain")` adds these pickers:
 
 - `:Telescope rizom_brain brains` lists every brain with its address and where its run is. Enter picks a note in its folder; `<C-g>` starts it, `<C-x>` stops it, `<C-y>` syncs it, `<C-o>` connects it, and `<C-e>` picks one of its conflicts.
 - `:Telescope rizom_brain notes` picks a note by name across every folder, each shown with its folder's name.
 - `:Telescope rizom_brain grep` searches what the notes of every folder say.
 - `:Telescope rizom_brain related` lists the entries your brain holds nearest to the open note, linked or not, with a preview; Enter opens one the folder holds. It needs a brain that indexes by meaning, and a `brain` command recent enough to ask: an older one says so.
+- `:Telescope rizom_brain search` asks what to search for and picks from what your brain finds, by meaning where it can, with a preview; Enter opens one the folder holds.
 
 The pickers are built on `require("rizom-brain").vaults()`, `.act(folder, action)` and `.related(callback)`, which other pickers can use too. With telescope-ui-select, the plugin's own questions (which conflict, which folder, the first sync) open in Telescope as well.
 

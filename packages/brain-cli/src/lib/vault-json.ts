@@ -28,6 +28,13 @@ const vaultCommandSchema = z.discriminatedUnion("type", [
     path: z.string(),
     limit: z.number().int().positive().optional(),
   }),
+  /** Search the brain; answered by `id` with the entries found. */
+  z.object({
+    type: z.literal("search"),
+    id: z.number(),
+    query: z.string().min(1),
+    limit: z.number().int().positive().optional(),
+  }),
   /** Ask the brain a question, in a conversation and about a file when named; replied by `id`. */
   z.object({
     type: z.literal("question"),
@@ -46,6 +53,16 @@ const vaultCommandSchema = z.discriminatedUnion("type", [
   }),
   /** Publish the entry a file is; answered by `id`. */
   z.object({ type: z.literal("publish"), id: z.number(), path: z.string() }),
+  /** Tell the types an entry can be made of; answered by `id`. */
+  z.object({ type: z.literal("shapes"), id: z.number() }),
+  /** Fill a type's template for a new entry; answered by `id`. */
+  z.object({
+    type: z.literal("template"),
+    id: z.number(),
+    entityType: z.string().min(1),
+    title: z.string(),
+    date: z.string().optional(),
+  }),
   z.object({ type: z.literal("stop") }),
 ]);
 
@@ -91,6 +108,8 @@ export function jsonVaultIo(
     else if (command.type === "conflicts") commands.conflicts(command.id);
     else if (command.type === "related") {
       commands.related(command.path, command.id, command.limit);
+    } else if (command.type === "search") {
+      commands.search(command.query, command.id, command.limit);
     } else if (command.type === "question") {
       const { id, question, conversation, path } = command;
       commands.question(
@@ -106,6 +125,14 @@ export function jsonVaultIo(
       commands.approval(input, id);
     } else if (command.type === "publish") {
       commands.publish(command.path, command.id);
+    } else if (command.type === "shapes") {
+      commands.shapes(command.id);
+    } else if (command.type === "template") {
+      const { id, entityType, title, date } = command;
+      commands.template(
+        { entityType, title, ...(date !== undefined && { date }) },
+        id,
+      );
     } else if (command.type === "settle") {
       commands.settle(command.copy, command.keep, command.seen);
     } else commands.sync();
@@ -162,9 +189,12 @@ export function jsonVaultIo(
         }),
       settled: (settled): void => send({ type: "settled", ...settled }),
       related: (answer, id): void => send({ type: "related", id, ...answer }),
+      found: (answer, id): void => send({ type: "found", id, ...answer }),
       reply: (answer, id): void => send({ type: "reply", id, ...answer }),
       published: (answer, id): void =>
         send({ type: "published", id, ...answer }),
+      shapes: (answer, id): void => send({ type: "shapes", id, ...answer }),
+      template: (answer, id): void => send({ type: "template", id, ...answer }),
     },
     listen: (listening): (() => void) => {
       commands = listening;

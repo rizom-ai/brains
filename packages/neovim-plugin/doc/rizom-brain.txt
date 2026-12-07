@@ -12,6 +12,9 @@ CONTENTS                                                 *rizom-brain-contents*
   7. Capture ......................................... |rizom-brain-capture|
   8. Publish ......................................... |rizom-brain-publish|
   9. Links ........................................... |rizom-brain-links|
+  10. New entries .................................... |rizom-brain-create|
+  11. Related ........................................ |rizom-brain-related|
+  12. Search ......................................... |rizom-brain-search|
 
 ==============================================================================
 1. SETUP                                                    *rizom-brain-setup*
@@ -100,6 +103,9 @@ The pickers are built on `require("rizom-brain").vaults()`,
                         for. The answer opens in a pane beside, as Markdown,
                         with its sources and the changes the brain waits to
                         make, numbered.
+:'<,'>Brain ask {question}
+                        Ask about the lines selected: they go quoted under
+                        the question.
 :Brain approve [n]      Say yes to change n, or the first that waits.
 :Brain decline [n]      Say no to change n, or the first that waits.
 :Brain new              Start a new conversation.
@@ -144,5 +150,31 @@ gf                      On a link, open the entry's file; off one, Neovim's gf.
                         The same, picked with a preview.
 
 `links = false` in the setup leaves links alone.
+
+==============================================================================
+10. NEW ENTRIES                                            *rizom-brain-create*
+
+:Brain create [type]    Make a new entry from the brain's template for its
+                        type. Without a type, pick one. The title asked for
+                        names the file: a note at the top of the folder, any
+                        other entry in its type's folder, the next free name
+                        when taken. It opens, and goes up at once.
+
+==============================================================================
+11. RELATED                                               *rizom-brain-related*
+
+:Brain related          Open, or close, a pane beside the note you are in with
+                        the entries the brain holds nearest to it. It follows
+                        you from note to note and asks again when you save;
+                        <CR> on an entry the folder holds opens it.
+
+==============================================================================
+12. SEARCH                                                 *rizom-brain-search*
+
+:Brain search {query}   Search the brain, by meaning where it keeps an index of
+                        it, else by words. What the folder holds goes to the
+                        quickfix list; the rest is counted.
+:Telescope rizom_brain search
+                        The same, picked with a preview.
 
  vim:tw=78:ts=8:ft=help:norl:

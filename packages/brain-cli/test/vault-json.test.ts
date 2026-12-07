@@ -183,9 +183,12 @@ describe("brain vault --json, as an editor runs it", () => {
       conflicts: () => undefined,
       settle: () => undefined,
       related: () => undefined,
+      search: () => undefined,
       question: () => undefined,
       approval: () => undefined,
       publish: () => undefined,
+      shapes: () => undefined,
+      template: () => undefined,
     });
 
     other.send({ type: "dance" });
@@ -740,6 +743,116 @@ describe("brain vault --json and publishing", () => {
       status: "unsent",
     });
     expect(publishing.asked).toEqual([]);
+    other.close();
+    await running;
+  });
+});
+
+describe("brain vault --json and new entries", () => {
+  const shapes = {
+    shapes: [
+      {
+        entityType: "post",
+        singleton: false,
+        bodyTemplate: "",
+        fields: [
+          { name: "title", type: "string", required: true },
+          {
+            name: "status",
+            type: "enum",
+            required: true,
+            enumValues: ["draft", "published"],
+          },
+        ],
+      },
+      { entityType: "profile", singleton: true, bodyTemplate: "", fields: [] },
+    ],
+  };
+  const answeringShapes: Parameters<typeof jsonRun>[1] = async (request) =>
+    request.url.includes("/.brain/vault-shapes.json")
+      ? {
+          status: 200,
+          headers: {},
+          body: new TextEncoder().encode(JSON.stringify(shapes)),
+        }
+      : brain.fetch(request);
+
+  it("lists the types an entry can be made of, and fills one's template", async () => {
+    const other = editor();
+    const { running } = jsonRun(other, answeringShapes);
+    await until(() => states(other.events).includes("in-step"));
+
+    other.send({ type: "shapes", id: 1 });
+    other.send({
+      type: "template",
+      id: 2,
+      entityType: "post",
+      title: "On brewing",
+      date: "2026-12-06",
+    });
+    other.send({
+      type: "template",
+      id: 4,
+      entityType: "post",
+      title: "Café crème",
+      date: "2026-12-06",
+    });
+    other.send({ type: "template", id: 3, entityType: "profile", title: "x" });
+    await until(
+      () =>
+        ofType(other.events, "shapes").length === 1 &&
+        ofType(other.events, "template").length === 3,
+    );
+
+    expect(ofType(other.events, "shapes")[0]).toEqual({
+      type: "shapes",
+      id: 1,
+      status: "ok",
+      types: ["post"],
+    });
+    expect(ofType(other.events, "template")).toContainEqual({
+      type: "template",
+      id: 2,
+      status: "ok",
+      content:
+        '---\ntitle: "On brewing"\nstatus: draft\n---\n\n<!-- Write your content here -->\n',
+      entryId: "on-brewing",
+    });
+    expect(ofType(other.events, "template")).toContainEqual({
+      type: "template",
+      id: 3,
+      status: "singleton",
+    });
+    // The id the brain makes of a title, accents and all.
+    expect(
+      ofType(other.events, "template").find((event) => event["id"] === 4)?.[
+        "entryId"
+      ],
+    ).toBe("cafe-creme");
+    other.close();
+    await running;
+  });
+});
+
+describe("brain vault --json and searching the brain", () => {
+  it("searches the brain by id, and answers each entry found as a file", async () => {
+    await brain.write("note", "tea", "# Tea\n\nSteep green tea.\n");
+    const other = editor();
+    const { running } = jsonRun(other);
+    await until(() => states(other.events).includes("in-step"));
+
+    other.send({ type: "search", id: 9, query: "green tea", limit: 5 });
+    await until(() => ofType(other.events, "found").length === 1);
+
+    const found = ofType(other.events, "found")[0];
+    expect(found).toMatchObject({ type: "found", id: 9, status: "ok" });
+    expect(
+      z
+        .array(z.object({ path: z.string(), inVault: z.boolean() }))
+        .parse(found?.["entries"]),
+    ).toContainEqual(
+      expect.objectContaining({ path: "tea.md", inVault: true }),
+    );
     other.close();
     await running;
   });

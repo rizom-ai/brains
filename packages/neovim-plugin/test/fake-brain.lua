@@ -113,6 +113,24 @@ for line in io.stdin:lines() do
       out:close()
     end
     send({ type = "conflicts", conflicts = conflicts, id = command.type == "conflicts" and command.id or nil })
+  elseif (command.type == "shapes" or command.type == "template") and vim.fs.basename(folder) == "old" then
+    send({ type = "refused", line = line })
+  elseif command.type == "shapes" then
+    send({ type = "shapes", id = command.id, status = "ok", types = { "note", "post" } })
+  elseif command.type == "template" then
+    if command.entityType == "note" or command.entityType == "post" then
+      send({
+        type = "template",
+        id = command.id,
+        status = "ok",
+        content = "---\ntitle: " .. vim.json.encode(command.title) .. "\n---\n\n<!-- Write your content here -->\n",
+        -- The brain's id for the title; here, punctuation and spaces made dashes.
+        entryId = (command.title:lower():gsub("[%p%s]+", "-"):gsub("^-+", ""):gsub("-+$", "")),
+        date = command.date,
+      })
+    else
+      send({ type = "template", id = command.id, status = "unknown-type" })
+    end
   elseif command.type == "publish" and vim.fs.basename(folder) == "old" then
     send({ type = "refused", line = line })
   elseif command.type == "publish" then
@@ -169,6 +187,19 @@ for line in io.stdin:lines() do
         sources = {},
         confirmations = {},
       },
+    })
+  elseif command.type == "search" and vim.fs.basename(folder) == "old" then
+    send({ type = "refused", line = line })
+  elseif command.type == "search" then
+    -- Tea is found in tea.md, which the folder holds, and a post it does not.
+    send({
+      type = "found",
+      id = command.id,
+      status = "ok",
+      entries = command.query:find("tea") and {
+        { path = "tea.md", title = "Tea", entityType = "note", score = 0.9, excerpt = "Steep it", inVault = true },
+        { path = "post/brewing.md", title = "On brewing", entityType = "post", score = 0.5, excerpt = "Brew", inVault = false },
+      } or {},
     })
   elseif command.type == "related" and vim.fs.basename(folder) == "old" then
     -- A brain vault from before it could be asked refuses the line.

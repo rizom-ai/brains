@@ -78,7 +78,8 @@ type FormEditorStyle =
   | "fileButton"
   | "fileInput"
   | "changes"
-  | "changeWhere";
+  | "changeWhere"
+  | "changeKeep";
 
 export const formEditorStyles: Record<FormEditorStyle, stylex.StyleXStyles> =
   stylex.create({
@@ -573,7 +574,8 @@ export const formEditorStyles: Record<FormEditorStyle, stylex.StyleXStyles> =
       flexDirection: "column",
       gap: 6,
       margin: 0,
-      paddingLeft: 18,
+      paddingLeft: 0,
+      listStyle: "none",
       fontSize: 14,
       fontVariantNumeric: "tabular-nums",
     },
@@ -582,4 +584,5 @@ export const formEditorStyles: Record<FormEditorStyle, stylex.StyleXStyles> =
       fontSize: 12,
       color: "var(--console-text-dim)",
     },
+    changeKeep: { display: "flex", alignItems: "center", gap: 6 },
   });

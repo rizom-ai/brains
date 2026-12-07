@@ -20,6 +20,7 @@ export type DavReader = Pick<
   ServiceEntityReads,
   | "getEntityTypes"
   | "nearestToEntity"
+  | "search"
   | "getEntityTypeConfig"
   | "fileExtension"
   | "getEntityCounts"
@@ -37,6 +38,18 @@ export interface RelatedEntry {
   entityType: string;
   /** Cosine distance from the entry asked about; nearer is smaller. */
   distance: number;
+}
+
+/** An entry a search found, as the file it is on the drive. */
+export interface FoundEntry {
+  /** Its path below the drive's root. */
+  path: string;
+  title: string;
+  entityType: string;
+  /** How well it matches; higher is better. */
+  score: number;
+  /** Where in its text it matched. */
+  excerpt: string;
 }
 
 /** The brain's own record of edits that lost: never related reading. */
@@ -270,6 +283,49 @@ export class DavTree {
           title: typeof title === "string" && title !== "" ? title : entity.id,
           entityType: entity.entityType,
           distance: near.distance,
+        };
+      }),
+    );
+    return entries.filter((entry) => entry !== undefined);
+  }
+
+  /**
+   * The entries a search finds, best first: by meaning where the brain keeps
+   * an index of it, else by their words. Entries with text only, as this
+   * caller may see them, each as its file on the drive.
+   */
+  async search(query: string, limit: number): Promise<FoundEntry[]> {
+    const found = await this.reader.search({
+      query,
+      options: {
+        limit,
+        // The types left out, not those kept, so the brain still leaves out
+        // the types that opted out of broad search, such as language versions.
+        excludeTypes: this.reader
+          .getEntityTypes()
+          .filter((type) => storesBytes(type) || type === CONFLICT_TYPE),
+        visibilityScope: this.scope,
+      },
+    });
+    // Read again at this caller's scope: only what they may see, and only
+    // what has a file, is named.
+    const entries = await Promise.all(
+      found.map(async (hit): Promise<FoundEntry | undefined> => {
+        const entity = await this.reader.getEntityRaw({
+          entityType: hit.entity.entityType,
+          id: hit.entity.id,
+          visibilityScope: this.scope,
+          source: true,
+        });
+        const file = entity ? await this.fileOf(entity) : undefined;
+        if (!entity || !file) return undefined;
+        const title = entity.metadata["title"];
+        return {
+          path: file.segments.join("/"),
+          title: typeof title === "string" && title !== "" ? title : entity.id,
+          entityType: entity.entityType,
+          score: hit.score,
+          excerpt: hit.excerpt,
         };
       }),
     );

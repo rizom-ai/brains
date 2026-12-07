@@ -1,5 +1,57 @@
 # @brains/entity-service
 
+## 0.2.0-alpha.895
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.895
+  - @brains/content-formatters@0.2.0-alpha.895
+  - @brains/contracts@0.2.0-alpha.895
+  - @brains/db@0.2.0-alpha.895
+  - @brains/utils@0.2.0-alpha.895
+  - @brains/job-queue@0.2.0-alpha.895
+  - @brains/messaging-service@0.2.0-alpha.895
+
+## 0.2.0-alpha.894
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.894
+  - @brains/content-formatters@0.2.0-alpha.894
+  - @brains/contracts@0.2.0-alpha.894
+  - @brains/db@0.2.0-alpha.894
+  - @brains/utils@0.2.0-alpha.894
+  - @brains/job-queue@0.2.0-alpha.894
+  - @brains/messaging-service@0.2.0-alpha.894
+
+## 0.2.0-alpha.893
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.893
+  - @brains/content-formatters@0.2.0-alpha.893
+  - @brains/contracts@0.2.0-alpha.893
+  - @brains/db@0.2.0-alpha.893
+  - @brains/utils@0.2.0-alpha.893
+  - @brains/job-queue@0.2.0-alpha.893
+  - @brains/messaging-service@0.2.0-alpha.893
+
+## 0.2.0-alpha.892
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.892
+  - @brains/content-formatters@0.2.0-alpha.892
+  - @brains/contracts@0.2.0-alpha.892
+  - @brains/db@0.2.0-alpha.892
+  - @brains/utils@0.2.0-alpha.892
+  - @brains/job-queue@0.2.0-alpha.892
+  - @brains/messaging-service@0.2.0-alpha.892
+
 ## 0.2.0-alpha.891
 
 ### Patch Changes

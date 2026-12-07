@@ -8,6 +8,7 @@ import {
   type AskTurn,
   type PutOptions,
   type RelatedEntry,
+  type FoundEntry,
 } from "./drive-client";
 import { getErrorMessage } from "@brains/utils/error";
 import { bytesOf, sameBytes, sha256Hex, textOf } from "./hash";
@@ -70,6 +71,19 @@ export interface RelatedNote extends RelatedEntry {
   /** Whether the vault holds its file, so it can be opened. */
   inVault: boolean;
 }
+
+/** An entry a search found, as a file of the vault. */
+export interface FoundNote extends FoundEntry {
+  /** Whether the vault holds its file, so it can be opened. */
+  inVault: boolean;
+}
+
+/** What a search of the brain found, or why it could not be asked. */
+export type SearchAnswer =
+  | { status: "ok"; entries: FoundNote[] }
+  /** The brain is from before it could be searched. */
+  | { status: "old-brain" }
+  | { status: "offline" | "unavailable" | "signed-out" };
 
 /** What the brain says is related to a file, or why it could not be asked. */
 export type RelatedAnswer =
@@ -386,6 +400,37 @@ export class SyncEngine {
       { ...file, hash },
       known ? { ifMatch: known.etag } : { ifAbsent: true },
     );
+  }
+
+  /**
+   * Search the brain: by meaning where it keeps an index, else by words.
+   * This reads and waits on nothing else: it is not queued behind a sync.
+   */
+  async search(query: string, limit: number): Promise<SearchAnswer> {
+    try {
+      const found = await this.drive.search(query, limit);
+      if (found === "unsupported") return { status: "old-brain" };
+      if (!found) return { status: "unavailable" };
+      return {
+        status: "ok",
+        entries: await Promise.all(
+          found.map(async (entry) => ({
+            ...entry,
+            inVault: await this.vault.exists(entry.path),
+          })),
+        ),
+      };
+    } catch (error) {
+      if (error instanceof DriveOfflineError) return { status: "offline" };
+      if (error instanceof DriveAuthError) return { status: "signed-out" };
+      if (
+        error instanceof DriveUnavailableError ||
+        error instanceof DriveMissingError
+      ) {
+        return { status: "unavailable" };
+      }
+      throw error;
+    }
   }
 
   /**

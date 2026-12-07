@@ -2,7 +2,7 @@
 
 ## Status
 
-Approved 2026-12-06 with CSV first; phases 1 (points) and 2 (lines, texts, values) built.
+Approved 2026-12-06 with CSV first; phases 1 (points) and 2 (lines, texts, values) built; phase 3 built for CSV, text and Markdown files from a button in the form editor.
 
 ## Goal
 
@@ -31,7 +31,8 @@ Either way, the owner sees each change beside what the form holds now, and nothi
 - **The round trip uses CSV.** Every spreadsheet app opens and saves CSV, and Studio needs no new library to read it. `.xlsx` is left for later.
 - **A sheet carries its keys.** The first column holds each row's key (`q1/a`, `seeking`) and the first row each column's key, next to the names a person reads. Renaming a type in the form or in the sheet doesn't break the match. A sheet whose keys don't match the form is refused with the rows and columns that don't fit; nothing is half-read.
 - **A sheet is one table in one language.** Lines and result texts are handed out in the language the editor is showing, and come back into it.
-- **The brain proposes and never applies.** Reading the owner's own file is a job: the brain gets the file and the form's tables with their keys and names, and returns a change set. Anything it cannot place is listed as not placed, not guessed.
+- **The brain proposes and never applies.** Reading the owner's own file is a request from the editor, as Studio's assist is: the brain gets the file and one table with its keys, names and current values, and says which value goes in which cell. The editor turns those placements into a change set, so anything outside the table, of the wrong kind or given twice is listed as not placed, not guessed.
+- **A button first, chat later.** The owner brings a file from "Read your own file" on each table in the form editor, which already knows the form and table and has the review. Studio's chat can reuse the same reading later.
 
 ## Flows
 
@@ -49,7 +50,7 @@ Either way, the owner sees each change beside what the form holds now, and nothi
 
 **Sam sends her Results Map in her own layout**
 
-1. Results → Bring in a file: she picks the spreadsheet as CSV, or a document.
+1. Results → Read your own file: she picks the spreadsheet saved as CSV, or a text file.
 2. The brain reads it and proposes a change set: each type's text per part and language.
 3. The review shows each text beside the current one. Anything it could not place is listed under "Not placed", with the words it found.
 4. She corrects or drops changes, then applies.
@@ -58,11 +59,10 @@ Either way, the owner sees each change beside what the form holds now, and nothi
 
 1. **Change sets, the review and the points round trip.** Proof: Sam's points come in from a sheet she filled in, and Try it shows the effect.
 2. **The other tables round trip:** lines and result texts per language, and a table's values (the loop's distances once per pair).
-3. **The brain reads the owner's own file** into a change set: CSV, text and markdown first, then PDF through documents.
+3. **The brain reads the owner's own file** into a change set: CSV, text and Markdown first (built), then PDF through documents.
 
 Each phase is one PR, checked on a throwaway brain with The Fourth's content and live on The Fourth.
 
 ## Open questions
 
 - CSV only, or `.xlsx` too, which needs a library?
-- In phase 3, does the owner bring a file from a button in the form editor, from Studio's chat with the form open, or both?

@@ -1,5 +1,41 @@
 # @rizom/brain
 
+## 0.2.0-alpha.895
+
+### Patch Changes
+
+- [#1278](https://github.com/rizom-ai/brains/pull/1278) [`61cc76a`](https://github.com/rizom-ai/brains/commit/61cc76a4887fd020a2e50f4c93ae2a09f7715293) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Sync clients can search the brain. The drive answers `GET .brain/search?q=…&limit=…` with the entries found, by meaning where the brain keeps an index of it and by their words where it does not, each as its file, title, type, score and excerpt, as the person may see them. `brain vault --json` passes it on: `{"type":"search","id":1,"query":"…"}` is answered by `{"type":"found","id":1,"status":"ok","entries":[…]}`. Rizom Brain for Neovim uses it for `:Brain search` and `:Telescope rizom_brain search`.
+
+- [#1279](https://github.com/rizom-ai/brains/pull/1279) [`33cb794`](https://github.com/rizom-ai/brains/commit/33cb79424b56bfb4d384d91bdbde255b5b061ff7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A deploy no longer leaves a brain's Matrix bot chatting without encryption. During a deploy the previous process still runs for a moment, and its routine removal of old bot devices also removed the new start's devices. That cut off the new start's encryption setup with a 401. A new start now records its chat device in shared state before it creates any device. An older process that sees a newer device recorded stops tending the bot's devices and removes nothing.
+
+## 0.2.0-alpha.894
+
+### Patch Changes
+
+- [#1274](https://github.com/rizom-ai/brains/pull/1274) [`5f9aeef`](https://github.com/rizom-ai/brains/commit/5f9aeefade4641efb103844faaab0db75cb55070) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A form's tables can be filled in from a file in the owner's own layout. Each table in Studio's form editor now offers "Read your own file": the brain reads a spreadsheet saved as CSV, or a text or Markdown file, and proposes the changes it finds for that table, in the language the editor is showing.
+
+  The review lists each change beside the current value, with a box to leave it out, and lists under "Not placed" anything the brain found but could not match to a row and column. Nothing changes until "Apply". Every review of a sheet brought back now has the same boxes.
+
+- [#1272](https://github.com/rizom-ai/brains/pull/1272) [`98669e7`](https://github.com/rizom-ai/brains/commit/98669e7e814c7dc59bfce9190537ba988f8e4355) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When a brain's Matrix bot chats with encryption, the adapter no longer stores its session. The bot gets a fresh device on every start and never reuses a session, so the stored copy only left a live access token in the brain's state. A session stored earlier is removed. A bot chatting without encryption still stores its session, which it reuses across starts.
+
+- [#1275](https://github.com/rizom-ai/brains/pull/1275) [`1fd0246`](https://github.com/rizom-ai/brains/commit/1fd0246b9ef7af2b5fbb6d27d693687c9fe807c1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Words on colored buttons and small colored labels meet WCAG AA contrast (4.5:1):
+
+  - In the Rizom theme's dark mode, words on the bright amber (the public dashboard's Ask button, Studio's buttons, forms) are dark instead of white. In light mode the amber is a shade deeper, so white words on it and amber text on paper both read clearly.
+  - The docs pages' main button sets its words in the theme's ink for the accent instead of always white, which was hard to read on a bright accent.
+  - A site footer's column labels use the full accent color instead of a faded one.
+
+## 0.2.0-alpha.893
+
+### Patch Changes
+
+- [#1270](https://github.com/rizom-ai/brains/pull/1270) [`f09d260`](https://github.com/rizom-ai/brains/commit/f09d260a1bfcf2bcc6863760bb82d1c196c80c90) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain vault --json` makes new entries' text for an editor: `{"type":"shapes","id":1}` answers the types an entry can be made of, and `{"type":"template","id":2,"entityType":"post","title":"…"}` answers that type's template with the title and today's date filled in, as Obsidian's templates are. Rizom Brain for Neovim uses them for `:Brain create`.
+
+## 0.2.0-alpha.892
+
+### Patch Changes
+
+- [#1268](https://github.com/rizom-ai/brains/pull/1268) [`b3672ac`](https://github.com/rizom-ai/brains/commit/b3672aca42f28facd998fd94601dcc1d3ccddff3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In the Rizom theme's dark mode, small muted text (dates, labels, counts) is a shade brighter, so it meets WCAG AA contrast (4.5:1) on every dark background, including the public dashboard. Light mode is unchanged.
+
 ## 0.2.0-alpha.891
 
 ### Patch Changes

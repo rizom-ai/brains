@@ -31,7 +31,7 @@ export const docsClasses: DocsClasses = {
   label: labelText,
   display: displayText,
   button: `${buttonBase} border-[var(--docs-text)] text-[var(--docs-text)] hover:border-[var(--docs-accent)] hover:text-[var(--docs-accent)]`,
-  primaryButton: `${buttonBase} border-[var(--docs-accent)] bg-[var(--docs-accent)] text-white hover:bg-transparent hover:text-[var(--docs-accent)]`,
+  primaryButton: `${buttonBase} border-[var(--docs-accent)] bg-[var(--docs-accent)] text-[var(--docs-on-accent)] hover:bg-transparent hover:text-[var(--docs-accent)]`,
 };
 
 /** The brand's name, as its wordmark (ink.suffix) when it has one. */
@@ -134,6 +134,7 @@ const docsDesignCss = `
   --docs-text-light: var(--color-text-light, rgb(255 255 255 / 0.4));
   --docs-heading: var(--color-heading, #ffffff);
   --docs-accent: var(--color-accent, #c45a08);
+  --docs-on-accent: var(--color-on-accent, #ffffff);
   --docs-accent-bright: var(--color-accent-bright, #e87722);
   --docs-border: var(--color-border, rgb(255 255 255 / 0.1));
   --docs-border-light: var(--color-border-light, rgb(255 255 255 / 0.06));

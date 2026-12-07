@@ -1,5 +1,27 @@
 # @rizom/brain-ui
 
+## 0.2.0-alpha.895
+
+No changes in this release.
+
+## 0.2.0-alpha.894
+
+### Patch Changes
+
+- [#1275](https://github.com/rizom-ai/brains/pull/1275) [`1fd0246`](https://github.com/rizom-ai/brains/commit/1fd0246b9ef7af2b5fbb6d27d693687c9fe807c1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Words on colored buttons and small colored labels meet WCAG AA contrast (4.5:1):
+
+  - In the Rizom theme's dark mode, words on the bright amber (the public dashboard's Ask button, Studio's buttons, forms) are dark instead of white. In light mode the amber is a shade deeper, so white words on it and amber text on paper both read clearly.
+  - The docs pages' main button sets its words in the theme's ink for the accent instead of always white, which was hard to read on a bright accent.
+  - A site footer's column labels use the full accent color instead of a faded one.
+
+## 0.2.0-alpha.893
+
+No changes in this release.
+
+## 0.2.0-alpha.892
+
+No changes in this release.
+
 ## 0.2.0-alpha.891
 
 No changes in this release.

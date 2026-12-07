@@ -1,12 +1,12 @@
 {
   "name": "@brains/storyfold-format",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.891",
+  "version": "0.2.0-alpha.895",
   "description": "The storyfold format in a brain: the storyfold library, with the frontmatter schema, the page template and the script it serves",
   "dependencies": {
     "@brains/utils": "workspace:*",
     "react": "^19.2.7",
-    "storyfold": "^0.1.0"
+    "storyfold": "^0.1.1"
   },
   "devDependencies": {
     "@brains/eslint-config": "workspace:*",

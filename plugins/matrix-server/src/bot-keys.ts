@@ -85,7 +85,12 @@ export class BotKeys {
   > {
     const held = await this.deps.store.get();
     if (held?.keys === "elsewhere") return undefined;
+    // During a deploy the previous process still runs. Claiming this start
+    // in the shared state, before any device exists, tells it to stop
+    // removing devices, so it never removes the ones made here.
+    const chatDeviceId = this.deps.newDeviceId(CHAT_DEVICE_PREFIX);
     if (held) {
+      await this.deps.store.set({ ...held, chatDeviceId });
       await this.deps.logout(held.keysAccessToken).catch(() => undefined);
     }
 
@@ -111,7 +116,6 @@ export class BotKeys {
       device.stop();
       throw new Error("Restored the bot's keys without a held recovery key");
     }
-    const chatDeviceId = this.deps.newDeviceId(CHAT_DEVICE_PREFIX);
     await this.deps.store.set({
       keys: "held",
       recoveryKey,
@@ -132,7 +136,18 @@ export class BotKeys {
   async maintain(): Promise<void> {
     const device = this.keysDevice;
     if (!device) return;
+    // Listed before the state is read: a newer start claims the state before
+    // it makes a device, so a device made by it is never in this list.
     const ids = await this.deps.listDeviceIds();
+    const stored = await this.deps.store.get();
+    if (stored?.keys !== "held" || stored.chatDeviceId !== this.chatDeviceId) {
+      device.stop();
+      this.keysDevice = undefined;
+      this.deps.logger.info(
+        "A newer start holds the Matrix bot's devices; this one stops tending them",
+      );
+      return;
+    }
     for (const id of ids) {
       const stale =
         (id.startsWith(CHAT_DEVICE_PREFIX) && id !== this.chatDeviceId) ||

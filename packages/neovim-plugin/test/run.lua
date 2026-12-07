@@ -1479,6 +1479,313 @@ test("picks what links to the note here in Telescope", function()
   brain.setup({})
 end)
 
+-- A new entry of a type, from the brain's template.
+local creating
+
+--- Answer pickers and prompts with these, in order.
+local function answers(list)
+  local select, input = vim.ui.select, vim.ui.input
+  local index = 0
+  local function next_answer()
+    index = index + 1
+    return list[index]
+  end
+  vim.ui.select = function(items, _, on_choice)
+    local wanted = next_answer()
+    for _, item in ipairs(items) do
+      if item == wanted then
+        on_choice(item)
+        return
+      end
+    end
+    on_choice(nil)
+  end
+  vim.ui.input = function(_, on_confirm)
+    on_confirm(next_answer())
+  end
+  return function()
+    vim.ui.select, vim.ui.input = select, input
+  end
+end
+
+test("makes a new entry of a type from the brain's template, and opens it", function()
+  creating = made_folder("creating")
+  restart(creating)
+  vim.cmd("edit " .. creating .. "/a.md")
+  wait_for("in step", function()
+    return brain.state() == "in-step"
+  end)
+  local done = answers({ "post", "On Brewing: Tea & Time" })
+  vim.cmd("Brain create")
+  local file = creating .. "/post/on-brewing-tea-time.md"
+  wait_for("the entry opened", function()
+    return vim.api.nvim_buf_get_name(0) == file
+  end)
+  done()
+  local text = table.concat(vim.fn.readfile(file), "\n")
+  assert(text:find('title: "On Brewing: Tea & Time"', 1, true), text)
+  wait_for("sent up", function()
+    return has(received(creating), { type = "saved", path = "post/on-brewing-tea-time.md" })
+  end)
+end)
+
+test("makes a note at the top, with a type named, under the next free name", function()
+  -- The first sync brought tea.md: the next free names follow it.
+  local done = answers({ "Tea" })
+  vim.cmd("Brain create note")
+  wait_for("the note opened", function()
+    return vim.api.nvim_buf_get_name(0) == creating .. "/tea-2.md"
+  end)
+  done()
+  done = answers({ "Tea" })
+  vim.cmd("Brain create note")
+  wait_for("the second opened", function()
+    return vim.api.nvim_buf_get_name(0) == creating .. "/tea-3.md"
+  end)
+  done()
+end)
+
+test("says why no entry can be made", function()
+  notices = {}
+  local done = answers({ "Hello" })
+  vim.cmd("Brain create deck")
+  wait_for("told the brain has no such type", function()
+    return told("Your brain has no type deck")
+  end)
+  done()
+  -- Named by the brain's id for the title, in any script.
+  done = answers({ "日本語のメモ" })
+  vim.cmd("Brain create note")
+  wait_for("the note opened", function()
+    return vim.api.nvim_buf_get_name(0) == creating .. "/日本語のメモ.md"
+  end)
+  done()
+  -- Asked with the day as Neovim sees it.
+  local asked_date
+  for _, line in ipairs(received(creating)) do
+    if line.type == "template" then
+      asked_date = line.date
+    end
+  end
+  assert(asked_date == os.date("%Y-%m-%d"), tostring(asked_date))
+  local old = made_folder("old")
+  restart(old)
+  vim.cmd("edit " .. old .. "/a.md")
+  wait_for("in step", function()
+    return brain.state() == "in-step"
+  end)
+  done = answers({ "Hello" })
+  notices = {}
+  vim.cmd("Brain create note")
+  wait_for("told to update", function()
+    return told("bun add -g @rizom/brain")
+  end)
+  done()
+  brain.setup({})
+end)
+
+test("searches the brain, into the quickfix list and a Telescope picker", function()
+  local seeking = made_folder("seeking")
+  restart(seeking)
+  vim.cmd("edit " .. seeking .. "/a.md")
+  wait_for("in step", function()
+    return brain.state() == "in-step"
+  end)
+  vim.fn.setqflist({}, " ")
+  vim.cmd("Brain search green tea")
+  wait_for("the quickfix list", function()
+    return vim.fn.getqflist({ title = 0 }).title == "Brain search: green tea"
+  end)
+  local list = vim.fn.getqflist()
+  -- Only what the folder holds can be opened; what it does not is said.
+  assert(#list == 1 and vim.api.nvim_buf_get_name(list[1].bufnr) == seeking .. "/tea.md", vim.inspect(list))
+  assert(list[1].text:find("Steep it", 1, true), list[1].text)
+  wait_for("told of the rest", function()
+    return told("1 more found is not in this folder")
+  end)
+  vim.cmd("cclose")
+
+  local pickers = stand_in_telescope()
+  local input = vim.ui.input
+  vim.ui.input = function(_, on_confirm)
+    on_confirm("tea")
+  end
+  shown_picker = nil
+  pickers.search()
+  vim.ui.input = input
+  wait_for("the picker", function()
+    return shown_picker ~= nil
+  end)
+  local rows = vim.tbl_map(function(item)
+    return shown_picker.finder.entry_maker(item)
+  end, shown_picker.finder.results)
+  assert(#rows == 2 and rows[1].path == seeking .. "/tea.md" and rows[2].path == nil, vim.inspect(rows))
+  assert(rows[1].display:find("Tea", 1, true), rows[1].display)
+  brain.setup({})
+end)
+
+-- What the brain relates to the note you are in, in a pane that follows it.
+local function pane_text()
+  for _, window in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+    local buffer = vim.api.nvim_win_get_buf(window)
+    if vim.api.nvim_buf_get_name(buffer):find("brain://related", 1, true) then
+      return table.concat(vim.api.nvim_buf_get_lines(buffer, 0, -1, false), "\n"), window
+    end
+  end
+  return nil
+end
+
+test("shows what the brain relates to the note here, and follows the note", function()
+  local relating = made_folder("relating")
+  restart(relating)
+  vim.cmd("edit " .. relating .. "/tea.md")
+  wait_for("in step", function()
+    return brain.state() == "in-step"
+  end)
+  local coffee = assert(io.open(relating .. "/coffee.md", "w"))
+  coffee:write("# Coffee\n")
+  coffee:close()
+  vim.cmd("Brain related")
+  wait_for("the pane with Coffee", function()
+    local text = pane_text()
+    return text and text:find("Coffee", 1, true) and text:find("On brewing", 1, true)
+  end)
+  -- It follows the note: one the brain does not hold says why.
+  vim.cmd("edit " .. relating .. "/new.md")
+  wait_for("the pane following", function()
+    local text = pane_text()
+    return text and text:find("does not hold this note yet", 1, true)
+  end)
+  -- Enter on an entry the folder holds opens it beside the pane.
+  vim.cmd("edit " .. relating .. "/tea.md")
+  wait_for("back on tea", function()
+    local text = pane_text()
+    return text and text:find("Coffee", 1, true)
+  end)
+  local _, window = pane_text()
+  vim.api.nvim_set_current_win(window)
+  for number, line in ipairs(vim.api.nvim_buf_get_lines(0, 0, -1, false)) do
+    if line:find("Coffee", 1, true) then
+      vim.api.nvim_win_set_cursor(0, { number, 0 })
+    end
+  end
+  vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("<CR>", true, false, true), "x", false)
+  wait_for("coffee opened", function()
+    return vim.api.nvim_buf_get_name(0) == relating .. "/coffee.md"
+  end)
+  -- Asked again, it closes.
+  vim.cmd("Brain related")
+  assert(pane_text() == nil, "the pane stayed")
+  brain.setup({})
+end)
+
+local function related_asks(folder_path)
+  return #vim.tbl_filter(function(line)
+    return line.type == "related"
+  end, received(folder_path))
+end
+
+test("the related pane: a scratch pane again after :bdelete, per tab, asked once per note, notes only, opening entries beside", function()
+  local f = made_folder("panes")
+  restart(f)
+  for name, text in pairs({ ["coffee.md"] = "# Coffee\n", ["pic.png"] = "PNG" }) do
+    local h = assert(io.open(f .. "/" .. name, "w"))
+    h:write(text)
+    h:close()
+  end
+  vim.cmd("edit " .. f .. "/tea.md")
+  wait_for("in step", function()
+    return brain.state() == "in-step"
+  end)
+  vim.cmd("Brain related")
+  wait_for("the pane", function()
+    return (pane_text() or ""):find("Coffee", 1, true) ~= nil
+  end)
+  local asks = related_asks(f)
+
+  -- Into the pane and back: the same note, not asked again.
+  local _, window = pane_text()
+  vim.api.nvim_set_current_win(window)
+  vim.cmd("wincmd p")
+  vim.wait(400)
+  assert(related_asks(f) == asks, "asked again for the same note")
+
+  -- A file that is no note is not asked about.
+  vim.cmd("edit " .. f .. "/pic.png")
+  vim.wait(400)
+  assert(related_asks(f) == asks, "asked about a picture")
+  vim.cmd("edit " .. f .. "/tea.md")
+
+  -- Enter opens beside, never in the quickfix list.
+  vim.fn.setqflist({ { filename = f .. "/tea.md", lnum = 1, text = "x" } })
+  vim.cmd("copen")
+  _, window = pane_text()
+  vim.api.nvim_set_current_win(window)
+  for number, line in ipairs(vim.api.nvim_buf_get_lines(0, 0, -1, false)) do
+    if line:find("Coffee", 1, true) then
+      vim.api.nvim_win_set_cursor(0, { number, 0 })
+    end
+  end
+  vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("<CR>", true, false, true), "x", false)
+  wait_for("coffee opened", function()
+    return vim.api.nvim_buf_get_name(0) == f .. "/coffee.md"
+  end)
+  assert(vim.bo.buftype == "", "opened in " .. vim.bo.buftype)
+  vim.cmd("cclose")
+
+  -- In another tab, it opens there.
+  vim.cmd("tabnew")
+  vim.cmd("edit " .. f .. "/tea.md")
+  vim.cmd("Brain related")
+  local here = pane_text()
+  assert(here ~= nil, "no pane in this tab")
+  vim.cmd("Brain related")
+
+  -- After :bdelete, a scratch pane with its keys again.
+  vim.cmd("Brain related")
+  _, window = pane_text()
+  local buffer = vim.api.nvim_win_get_buf(window)
+  vim.cmd("bdelete " .. buffer)
+  vim.cmd("Brain related")
+  _, window = pane_text()
+  buffer = vim.api.nvim_win_get_buf(window)
+  assert(vim.bo[buffer].buftype == "nofile", "buftype " .. vim.bo[buffer].buftype)
+  local keys = vim.tbl_map(function(map)
+    return map.lhs
+  end, vim.api.nvim_buf_get_keymap(buffer, "n"))
+  assert(vim.tbl_contains(keys, "<CR>"), vim.inspect(keys))
+  vim.cmd("Brain related")
+  vim.cmd("tabonly")
+  brain.setup({})
+end)
+
+test("asks about the lines selected, quoted under the question", function()
+  local passage = made_folder("passage")
+  restart(passage)
+  vim.cmd("edit " .. passage .. "/tea.md")
+  wait_for("in step", function()
+    return brain.state() == "in-step"
+  end)
+  vim.api.nvim_buf_set_lines(0, 0, -1, false, { "# Tea", "Steep it for", "three minutes.", "The end." })
+  vim.cmd("2,3Brain ask Is that long enough?")
+  local asked_now
+  wait_for("the question sent", function()
+    for _, line in ipairs(received(passage)) do
+      if line.type == "question" then
+        asked_now = line
+      end
+    end
+    return asked_now ~= nil
+  end)
+  assert(asked_now.question == "Is that long enough?\n\nAbout this passage:\n> Steep it for\n> three minutes.", vim.inspect(asked_now.question))
+  assert(asked_now.path == "tea.md", vim.inspect(asked_now))
+  wait_for("the passage in the chat", function()
+    return chat_text():find("> three minutes.", 1, true) ~= nil
+  end)
+  vim.cmd("set nomodified")
+  brain.setup({})
+end)
+
 vim.fn.delete(folder, "rf")
 if failures > 0 then
   print(failures .. " failed")
