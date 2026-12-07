@@ -1,6 +1,6 @@
 {
   "name": "@rizom/site-storyfold",
-  "version": "0.2.0-alpha.0",
+  "version": "0.2.0-alpha.1",
   "description": "Site for storyfold.tech: the home page plays a storyfold, and every storyfold opens full screen",
   "type": "module",
   "exports": {
