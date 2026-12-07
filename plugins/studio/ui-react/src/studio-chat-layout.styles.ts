@@ -288,9 +288,12 @@ export const chatLayout: Record<
     boxShadow:
       "0 0 0 3px color-mix(in srgb, var(--console-accent) 22%, transparent)",
   },
+  // It gives way before the title does, and opens the entry it names.
   about: {
-    flexShrink: 1,
+    flexShrink: 3,
     minWidth: 0,
+    maxWidth: "45%",
+    textDecoration: { default: "none", ":hover": "underline" },
     overflow: "hidden",
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",

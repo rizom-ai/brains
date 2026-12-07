@@ -55,21 +55,27 @@ export type AnchorProfileBodySchema = z.ZodObject<{
  * (Not stored as separate entity fields - parsed from content)
  */
 export const anchorProfileBodySchema: AnchorProfileBodySchema = z.object({
-  name: z.string().describe("Name of the anchor"),
+  name: z
+    .string()
+    .describe("Who the brain speaks for: a person or an organization"),
   organization: z
     .string()
     .optional()
-    .describe("Organization the anchor belongs to"),
-  description: z.string().optional().describe("Short description or biography"),
-  avatar: z.string().optional().describe("URL or asset path to avatar/logo"),
+    .describe("The organization they belong to, if any"),
+  description: z
+    .string()
+    .optional()
+    .describe("A short description or biography"),
+  avatar: z
+    .string()
+    .optional()
+    .describe("The web address of an image or logo that stands for them"),
   photo: z
     .string()
     .optional()
-    .describe(
-      "A photo of the people behind the anchor, as ![alt](entity://image/<id>)",
-    ),
-  website: z.string().optional().describe("Primary website URL"),
-  email: z.string().optional().describe("Contact email"),
+    .describe("A photo of the people behind the brain, from its images"),
+  website: z.string().optional().describe("Their main website"),
+  email: z.string().optional().describe("Where people can write to them"),
   socialLinks: z
     .array(socialLinkSchema)
     .optional()

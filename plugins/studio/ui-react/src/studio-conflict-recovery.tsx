@@ -131,6 +131,31 @@ export function StudioConflictRecovery(props: {
         <Button type="button" variant="ghost" onClick={() => void copy()}>
           Copy my version
         </Button>
+        {/* The two ways out, on the card: each loads the latest version and
+            asks before it replaces anything. */}
+        {conflictId !== undefined && (
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={loading || resolving}
+            onClick={() => {
+              void load();
+              setConfirmMine(true);
+            }}
+          >
+            Keep mine
+          </Button>
+        )}
+        <Button
+          type="button"
+          disabled={loading || resolving}
+          onClick={() => {
+            void load();
+            setConfirm(true);
+          }}
+        >
+          Use latest version
+        </Button>
       </div>
       {copied && (
         <StudioStatus>

@@ -217,7 +217,8 @@ export const fieldStyles: Record<FieldStyle, stylex.StyleXStyles> =
       overflow: "hidden",
       clipPath: "inset(50%)",
     },
-    tags: { display: "flex", flexWrap: "wrap", gap: 6 },
+    // Chips keep their own height; the row never stretches them to its tallest.
+    tags: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 },
     tag: {
       display: "inline-flex",
       alignItems: "center",
@@ -275,6 +276,9 @@ export const fieldStyles: Record<FieldStyle, stylex.StyleXStyles> =
     tagInput: {
       width: "auto",
       minWidth: { default: "8ch", ":focus": "12ch" },
+      // A chip's height, not a form field's, so adding sits in line with the tags.
+      height: { default: 20, "@media (max-width: 640px)": 32 },
+      minHeight: 0,
       paddingBlock: 0,
       paddingInline: 0,
       borderWidth: 0,

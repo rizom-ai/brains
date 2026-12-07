@@ -1,10 +1,16 @@
 /** @jsxImportSource react */
-import { useEffect, useRef, type ReactElement, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import * as stylex from "@stylexjs/stylex";
 import { saveStyles as s } from "./studio-save.styles";
 import { StudioStatus } from "./studio-status";
 import type { GitSyncState } from "./api";
-import { ConfirmDialog } from "@brains/app-ui-react";
+import { Button, ConfirmDialog } from "@brains/app-ui-react";
 import type { SaveState } from "./editor-workflow";
 
 export function SaveStateNotice(props: {
@@ -13,6 +19,9 @@ export function SaveStateNotice(props: {
 }): ReactElement | null {
   const { state } = props;
   const summary = useRef<HTMLDivElement>(null);
+  // A conflict card can fold to its title, so it never stays over the fields
+  // being compared.
+  const [folded, setFolded] = useState(false);
   useEffect(() => {
     if (
       state.kind === "error" &&
@@ -44,9 +53,26 @@ export function SaveStateNotice(props: {
         role="alert"
         data-studio-conflict=""
       >
-        <h4 {...stylex.props(s.conflictTitle)}>This entry changed elsewhere</h4>
-        <p {...stylex.props(s.conflictCopy)}>{state.message}</p>
-        {props.conflictActions}
+        <div {...stylex.props(s.conflictHead)}>
+          <h4 {...stylex.props(s.conflictTitle)}>
+            This entry changed elsewhere
+          </h4>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-expanded={!folded}
+            onClick={() => setFolded(!folded)}
+          >
+            {folded ? "Show" : "Hide"}
+          </Button>
+        </div>
+        {!folded && (
+          <>
+            <p {...stylex.props(s.conflictCopy)}>{state.message}</p>
+            {props.conflictActions}
+          </>
+        )}
       </section>
     );
   }

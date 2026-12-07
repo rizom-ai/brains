@@ -200,7 +200,11 @@ export function deriveNavigationModel(
         label: "Home",
         available: overviewWorkspace !== undefined || homeWorkspaces.length > 0,
       },
-      sectionBadge([overviewWorkspace, ...homeWorkspaces], badges),
+      // Home's own count already takes in what its pages ask for, the
+      // Inbox's among them; without it, the pages are counted.
+      overviewWorkspace
+        ? sectionBadge([overviewWorkspace], badges)
+        : sectionBadge(homeWorkspaces, badges),
     ),
     withBadge(
       {

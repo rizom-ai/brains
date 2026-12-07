@@ -522,6 +522,7 @@ const actionFormFieldSchema = z
   .object({
     label: labelSchema,
     control: operatorFieldControlSchema,
+    hint: textSchema.optional(),
     secret: z.boolean().optional(),
     options: z.array(actionFormOptionSchema).min(1).max(100).optional(),
     labelBy: z

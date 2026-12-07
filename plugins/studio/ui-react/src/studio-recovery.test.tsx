@@ -17,7 +17,7 @@ const restoreBootstrap = installGlobals({
 });
 const { StudioConflictRecovery, rescueVersion } =
   await import("./studio-conflict-recovery");
-const { editorSaveLabel } = await import("./editor-status");
+const { editorSaveLabel, SaveStateNotice } = await import("./editor-status");
 await bootstrapWindow.happyDOM.close();
 // The window is closed now; leaving it installed would hand the next test
 // file in this process a document that no longer works.
@@ -51,10 +51,11 @@ afterEach(async () => {
   windowInstance.close();
   restoreGlobals();
 });
+// The last match: an open dialog's button over the card's of the same name.
 async function click(text: string): Promise<void> {
-  const button = [...document.querySelectorAll("button")].find(
-    (candidate) => candidate.textContent === text,
-  );
+  const button = [...document.querySelectorAll("button")]
+    .filter((candidate) => candidate.textContent === text)
+    .at(-1);
   if (!button) throw new Error(`Missing button: ${text}`);
   await act(async () => button.click());
   await act(async () => {
@@ -272,4 +273,37 @@ it("resolves the conflict that holds a refused save, from the comparison", async
     action: "keep-current",
   });
   expect(replacements[1]?.body).toBe("Remote changes");
+
+  // The card offers both ways out itself, each confirmed first.
+  stored.current = { ...original, body: "Remote changes" };
+  await render();
+  await click("Keep mine");
+  expect(resolved).toHaveLength(2);
+  await click("Save over latest");
+  expect(resolved[2]).toEqual({
+    conflictId: "note:note-1:20261118T102030Z",
+    action: "apply",
+  });
 }, 30_000);
+
+it("folds a conflict card to its title, and opens it again", async () => {
+  await act(async () =>
+    root.render(
+      createElement(SaveStateNotice, {
+        state: {
+          kind: "conflict",
+          message: "Changed elsewhere since you opened it.",
+        },
+        conflictActions: createElement("button", {}, "Use latest version"),
+      }),
+    ),
+  );
+  const card = (): string =>
+    document.querySelector("[data-studio-conflict]")?.textContent ?? "";
+  expect(card()).toContain("Changed elsewhere since you opened it.");
+  await click("Hide");
+  expect(card()).toContain("This entry changed elsewhere");
+  expect(card()).not.toContain("Use latest version");
+  await click("Show");
+  expect(card()).toContain("Use latest version");
+});

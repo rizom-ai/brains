@@ -145,7 +145,7 @@ function ImageField(props: {
       <span {...stylex.props(f.label)}>{descriptor.label}</span>
       {current ? (
         <>
-          <StudioImageDetails imageId={current} />
+          <StudioImageDetails imageId={current} tucked />
           <p {...stylex.props(f.imageRef)}>
             <Button
               type="button"

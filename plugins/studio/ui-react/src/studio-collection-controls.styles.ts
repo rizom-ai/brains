@@ -60,7 +60,9 @@ export const collectionControlStyles: Record<
     position: "static",
     display: {
       default: null,
-      ":is([open])": { default: null, "@media (max-width: 640px)": "contents" },
+      // Open, its panel sits in the row and pushes the results down, so it
+      // never covers what the search found.
+      ":is([open])": "contents",
     },
   },
   summary: {
@@ -86,14 +88,15 @@ export const collectionControlStyles: Record<
     outlineColor: "var(--console-accent)",
     outlineOffset: 2,
   },
-  // On, as a pressed toggle beside it (Compact) is on.
+  // On, as a pressed toggle beside it (Compact) is on: a filled control, so
+  // it never reads as the focus ring, which is an outline.
   open: {
-    borderColor: "var(--console-accent)",
+    backgroundColor:
+      "color-mix(in srgb, var(--console-accent) 14%, transparent)",
     color: "var(--console-text)",
   },
-  // A panel rather than a stacked block, so opening filters never pushes the
-  // collection down the page. Phones keep it in flow, where there is no room
-  // to float it.
+  // Opened in place on a line of its own, at every width: floating, it
+  // covered the very results it had filtered to.
   panel: {
     display: "grid",
     gap: 12,
@@ -101,17 +104,10 @@ export const collectionControlStyles: Record<
       default: "repeat(auto-fit, minmax(150px, 1fr))",
       "@media (max-width: 640px)": "minmax(0, 1fr)",
     },
-    position: { default: "absolute", "@media (max-width: 640px)": "static" },
-    zIndex: 6,
-    insetBlockStart: {
-      default: "calc(100% + 8px)",
-      "@media (max-width: 640px)": "auto",
-    },
-    insetInlineStart: 0,
-    width: { default: 420, "@media (max-width: 640px)": "100%" },
-    flexBasis: { default: null, "@media (max-width: 640px)": "100%" },
-    maxWidth: "100%",
-    marginBlockStart: { default: 0, "@media (max-width: 640px)": 10 },
+    position: "static",
+    flexBasis: "100%",
+    maxWidth: { default: 560, "@media (max-width: 640px)": "100%" },
+    marginBlockStart: { default: 4, "@media (max-width: 640px)": 10 },
     padding: { default: 14, "@media (max-width: 640px)": 0 },
     borderWidth: { default: 1, "@media (max-width: 640px)": 0 },
     borderStyle: "solid",

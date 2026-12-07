@@ -115,10 +115,12 @@ export function invitationDeliveryFields(
     deliveryLabel: {
       label: "Delivery label (optional)",
       control: "text",
+      hint: "A name to show instead of the address, such as 'Work email'.",
     },
     deliveryMode: {
       label: "Delivery mode",
       control: "select",
+      hint: "Automatic sends the invitation for you; manual gives you the link to pass on, then you confirm it was delivered.",
       options: modes.map((mode) => ({
         value: mode,
         label: mode === "automatic" ? "Automatic" : "Manual",

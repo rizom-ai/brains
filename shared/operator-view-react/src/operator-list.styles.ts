@@ -22,7 +22,15 @@ export const listStyles: Record<
   | "controls",
   stylex.StyleXStyles
 > = stylex.create({
-  list: { listStyle: "none", margin: 0, padding: 0, minWidth: 0 },
+  // A row is read across: on a wide screen its actions stay within reach of
+  // its title rather than at the far edge.
+  list: {
+    listStyle: "none",
+    margin: 0,
+    padding: 0,
+    minWidth: 0,
+    maxWidth: 1040,
+  },
   compactList: {
     borderTopWidth: 1,
     borderTopStyle: "solid",

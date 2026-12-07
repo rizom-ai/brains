@@ -19,7 +19,9 @@ type SystemFieldStyle =
   | "link";
 export const systemFieldStyles: Record<SystemFieldStyle, stylex.StyleXStyles> =
   stylex.create({
-    root: { minWidth: 0 },
+    // A form a person reads across: wide enough for two columns of fields,
+    // never the whole of a 1440 screen.
+    root: { minWidth: 0, maxWidth: 960 },
     collectionIntro: {
       margin: "20px 0 24px",
       color: "var(--console-text-dim)",
