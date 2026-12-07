@@ -22,9 +22,9 @@ export const PROXIMITY_MAP_CATEGORIES: readonly ProximityMapCategory[] = [
   { id: "team", label: "team" },
   { id: "organization", label: "organization" },
   { id: "pending", label: "pending review" },
-  { id: "archived", label: "archived trace" },
-  { id: "sighting", label: "second-order sighting" },
-  { id: "constellation", label: "constellation" },
+  { id: "archived", label: "archived" },
+  { id: "sighting", label: "seen through a peer" },
+  { id: "constellation", label: "group" },
 ];
 
 /** Archived agents leave a trace; pending ones a dashed outline; the rest light by kind. */

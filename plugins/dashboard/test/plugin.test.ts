@@ -723,8 +723,8 @@ describe("DashboardPlugin", () => {
       expect(html).not.toContain("/private/content");
       expect(html).not.toContain("Content sync");
       expect(html).not.toContain("Job queue");
-      expect(html).toContain("Semantic index");
-      expect(html).toContain("public projection");
+      expect(html).toContain("Knowledge map");
+      expect(html).toContain("public topics");
     });
 
     it("offers Ask while Web Chat's public Ask door is open, with the Dashboard's own Ask off", async () => {
@@ -800,7 +800,7 @@ describe("DashboardPlugin", () => {
         )?.text()) ?? "";
 
       const degraded = await page();
-      expect(degraded).toContain("degraded · public scope only");
+      expect(degraded).toContain("degraded · public only");
       expect(degraded).toContain("The brain reports degraded operation");
       expect(degraded).toContain('dateTime="2026-12-06T08:00:00.000Z"');
       expect(degraded).not.toContain("private-probe");
@@ -808,7 +808,7 @@ describe("DashboardPlugin", () => {
 
       read.mockRejectedValue(new Error("database locked"));
       const unread = await page();
-      expect(unread).toContain("status unknown · public scope only");
+      expect(unread).toContain("status unknown · public only");
       expect(unread).not.toContain("database locked");
       read.mockRestore();
     });

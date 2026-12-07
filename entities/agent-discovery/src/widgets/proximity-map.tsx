@@ -271,15 +271,19 @@ function SiteLabel({
 function EmptyProximityMap({ data }: { data: ProximityMapData }): JSX.Element {
   return (
     <div className="proximity-empty" data-proximity-map-empty>
-      <WidgetEmptyState>No indexed agents yet.</WidgetEmptyState>
+      <WidgetEmptyState>
+        No connected agents yet. To connect one, add another brain's address in
+        Studio, under Network.
+      </WidgetEmptyState>
       {data.center.kind === "centroid" && (
         <WidgetEmptyState>
-          Identity not indexed yet — waiting for embeddings.
+          This brain's own place on the map is still being worked out.
         </WidgetEmptyState>
       )}
       {data.pendingCount > 0 && (
         <WidgetEmptyState>
-          {data.pendingCount} pending indexing
+          {data.pendingCount} more{" "}
+          {data.pendingCount === 1 ? "agent is" : "agents are"} being added.
         </WidgetEmptyState>
       )}
     </div>
@@ -865,7 +869,11 @@ export function ProximityMap({
         <>
           <div className="proximity-hud proximity-hud-count" aria-hidden="true">
             <div className="proximity-count-number">{activeNodes.length}</div>
-            <div className="proximity-count-label">agents in reach</div>
+            <div className="proximity-count-label">
+              {activeNodes.length === 1
+                ? "connected agent"
+                : "connected agents"}
+            </div>
           </div>
 
           <div className="proximity-hud proximity-hud-foot">

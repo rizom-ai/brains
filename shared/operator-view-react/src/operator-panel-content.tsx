@@ -76,6 +76,11 @@ export function OperatorPanelListItem(
             <span {...stylex.props(s.marker)} aria-hidden="true" />
           )}
           {label}
+          {href !== undefined && (
+            <span {...stylex.props(s.go)} aria-hidden="true">
+              →
+            </span>
+          )}
         </strong>
         {description !== undefined && (
           <em {...stylex.props(s.description)}>{description}</em>

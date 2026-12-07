@@ -125,8 +125,9 @@ async function verifyWaitingSystem({
       !panel ||
       panel.hidden ||
       !panel.querySelector('[data-status-summary="warn"]') ||
-      !panel.querySelector('[data-readiness-tone="neutral"]') ||
-      panel.querySelectorAll('tbody tr[data-tone="warn"]').length !== 3
+      // Degraded readiness warns; empty maps are a state, not a fault.
+      panel.querySelectorAll('tbody tr[data-tone="warn"]').length !== 1 ||
+      panel.querySelectorAll('tbody tr[data-tone="neutral"]').length !== 2
     )
       throw new Error(
         "Production System rendering lost degraded/waiting states",
@@ -268,7 +269,7 @@ async function verifyDenseAtlas({
     if (!index || !remainder || !note || controls?.length !== 8)
       throw new Error("Dense atlas lost its bounded index and remainder");
     if (
-      !remainder.textContent.includes("12 smaller territories") ||
+      !remainder.textContent.includes("12 more topics") ||
       index.scrollWidth > index.clientWidth + 1
     )
       throw new Error("Dense atlas lost source detail or bounds");
@@ -303,8 +304,12 @@ async function verifyDenseAtlas({
     const labels = Array.from(
       document.querySelectorAll<SVGTextElement>("[data-knowledge-label]"),
     );
-    if (labels.length !== 7)
-      throw Error("Dense atlas lost its seven source labels");
+    if (labels.length === 0 || labels.length > 7)
+      throw Error("Dense atlas lost its source labels");
+    // A shortened label never reads the same as another: the index names it.
+    const texts = labels.map((label) => label.textContent);
+    if (new Set(texts).size !== texts.length)
+      throw Error("Dense atlas labels read the same");
     // Labels the 11px floor cannot fit are hidden, never shrunk; the
     // territory index beside the map still names every territory.
     const drawn = labels.filter((label) => label.checkVisibility());

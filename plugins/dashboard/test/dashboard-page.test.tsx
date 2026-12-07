@@ -290,7 +290,7 @@ describe("renderDashboardPageHtml", () => {
 
     expect(html).toContain("What is this");
     expect(html).toContain("A shared memory keeper");
-    expect(html).toContain("belongs to them");
+    expect(html).toContain("public memory that collects");
     expect(html).toContain("public scope");
     expect(html).toContain("Ways to connect");
     expect(html).toContain('href="https://brain.test/chat"');
@@ -414,8 +414,8 @@ describe("renderDashboardPageHtml", () => {
     expect(html).toContain('data-card-map="knowledge"');
     expect(html).toContain('class="knowledge-map-field map-field ');
     expect(html).toContain('class="knowledge-atlas-summary ');
-    expect(html).toContain("mapped sources");
-    expect(html).toContain("Territories");
+    expect(html).toContain("public entries on the map");
+    expect(html).toContain(">Topics<");
     expect(html).toContain("Trust networks");
     expect(html).toContain('data-knowledge-zone="topic:trust"');
     expect(html).toContain('data-knowledge-zone-ref="topic:trust"');

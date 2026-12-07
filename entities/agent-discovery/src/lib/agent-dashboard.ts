@@ -240,8 +240,8 @@ const agentProximityWidget = defineDashboardWidget({
           label: "Agent proximity map",
           description:
             data.center.kind === "identity"
-              ? "Agents arranged by semantic distance from this Brain identity."
-              : "Agents arranged around the semantic centroid while identity indexing is unavailable.",
+              ? "Agents placed by how close their work is to this brain's."
+              : "Agents placed around the middle of the network until this brain's own place is indexed.",
           centerLabel: proximityCenterLabel(data.center),
           centerKind: data.center.kind,
           points: [
@@ -293,7 +293,7 @@ const agentProximityWidget = defineDashboardWidget({
             { label: "Approved", tone: "good" },
             { label: "Pending review", tone: "warn" },
             { label: "Archived", tone: "neutral" },
-            { label: "Second-order sighting", tone: "warn" },
+            { label: "Seen through a peer", tone: "warn" },
           ],
         },
         ...pendingProximityBlocks(data.pendingCount),

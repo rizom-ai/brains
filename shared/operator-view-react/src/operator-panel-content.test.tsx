@@ -134,7 +134,17 @@ test("summary rows escape full authored copy and bound long badges without chang
         <OperatorPanelListItem label="No description" badge="Kind" />
       </OperatorPanelList>,
     );
-    expect(window.document.querySelector("strong")?.textContent).toBe(label);
+    const strong = window.document.querySelector("strong");
+    expect(strong?.firstChild?.textContent).toBe(label);
+    // A linked row ends its label with an arrow, so it reads as a link on touch.
+    expect(strong?.querySelector('[aria-hidden="true"]')?.textContent).toBe(
+      "→",
+    );
+    expect(
+      window.document
+        .querySelectorAll("strong")[1]
+        ?.querySelector('[aria-hidden="true"]'),
+    ).toBeNull();
     expect(window.document.querySelector("a")?.getAttribute("href")).toBe(
       "mailto:public@example.test",
     );

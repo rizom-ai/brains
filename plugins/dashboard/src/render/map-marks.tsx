@@ -144,7 +144,7 @@ export const PROXIMITY_CATEGORIES: readonly ProximityCategory[] = [
   },
   {
     id: "sighting",
-    label: "Second-order sighting",
+    label: "Seen through a peer",
     mark: { shape: "diamond", tone: "secondary", size: 5, dimmed: false },
     legend: "always",
   },
@@ -174,7 +174,7 @@ export const PROXIMITY_CATEGORIES: readonly ProximityCategory[] = [
   },
   {
     id: "constellation",
-    label: "Constellation",
+    label: "Group",
     mark: { shape: "constellation", legendRadius: 6 },
     legend: "always",
   },

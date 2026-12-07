@@ -62,17 +62,19 @@ function IdentityCard({ input }: { input: DashboardRenderInput }): JSX.Element {
       source={identitySource(input)}
     >
       <OperatorPanelParagraph lead={input.title}>
-        {" is a brain. "}
+        {
+          " is a brain: a public memory that collects what its owner chooses to share, links it, and answers questions from it. "
+        }
         {identityStatement}.
         {input.character.purpose ? ` ${input.character.purpose}` : ""}
       </OperatorPanelParagraph>
       <OperatorPanelParagraph>
-        It is grown from what {input.profile.name || "its owner"} has chosen to
-        share, and belongs to them. Ask it anything it holds; answers stay in
-        public scope. Private memory and operator activity stay behind Studio.
+        It belongs to {input.profile.name || "its owner"}. Ask it anything:
+        answers come only from what is public here. Private notes and the
+        owner's own work stay in Studio.
       </OperatorPanelParagraph>
       <OperatorPanelStatus tone={READINESS_TONES[alive]}>
-        {ALIVE_LABELS[alive]} · public scope only
+        {ALIVE_LABELS[alive]} · public only
       </OperatorPanelStatus>
     </OperatorPanel>
   );
@@ -184,9 +186,7 @@ function ContactCard({ input }: { input: DashboardRenderInput }): JSX.Element {
       {shownInteractions.length === 0 &&
       shownEndpoints.length === 0 &&
       publicProfileDoors.length === 0 ? (
-        <OperatorPanelEmpty>
-          No public interaction doors are advertised yet.
-        </OperatorPanelEmpty>
+        <OperatorPanelEmpty>No ways to connect yet.</OperatorPanelEmpty>
       ) : (
         <OperatorPanelList>
           {shownInteractions.map((interaction) => (
@@ -238,6 +238,28 @@ function holdingLabel(entityType: string, count: number): string {
   return count === 1 || label.endsWith("s") ? label : `${label}s`;
 }
 
+/** Four cells at most: past four types, the last adds up the rest. */
+function holdingItems(
+  counts: readonly { entityType: string; count: number }[],
+): { label: string; value: number }[] {
+  const named = counts.length > 4 ? counts.slice(0, 3) : counts;
+  const rest = counts.slice(named.length);
+  return [
+    ...named.map((entry) => ({
+      label: holdingLabel(entry.entityType, entry.count),
+      value: entry.count,
+    })),
+    ...(rest.length > 0
+      ? [
+          {
+            label: `${rest.length} more types`,
+            value: rest.reduce((sum, entry) => sum + entry.count, 0),
+          },
+        ]
+      : []),
+  ];
+}
+
 function HoldingsCard({ input }: { input: DashboardRenderInput }): JSX.Element {
   const counts = [...input.appInfo.entityCounts]
     .filter((entry) => entry.count > 0)
@@ -250,18 +272,15 @@ function HoldingsCard({ input }: { input: DashboardRenderInput }): JSX.Element {
     <OperatorPanel
       className="card public-holdings-card"
       heading="What I hold"
-      source="public scope"
+      source="public"
     >
       {counts.length === 0 ? (
-        <OperatorPanelEmpty>No public entities yet.</OperatorPanelEmpty>
+        <OperatorPanelEmpty>Nothing public yet.</OperatorPanelEmpty>
       ) : (
         <OperatorStats
           density="compact"
           presentation="ledger"
-          items={counts.slice(0, 4).map((entry) => ({
-            label: holdingLabel(entry.entityType, entry.count),
-            value: entry.count,
-          }))}
+          items={holdingItems(counts)}
         />
       )}
     </OperatorPanel>

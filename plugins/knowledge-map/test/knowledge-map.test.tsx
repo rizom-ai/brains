@@ -317,8 +317,8 @@ describe("KnowledgeMap", () => {
     );
     expect(html).toContain("Knowledge map");
     expect(html).toContain("7 entities and 2 topics");
-    expect(html).toContain("Topic zone");
-    expect(html).toContain("High signal");
+    expect(html).toContain("Topic");
+    expect(html).toContain("Reference");
     expect(html).toContain("Published");
     expect(html).not.toContain("skills");
     expect(html).not.toContain("references");

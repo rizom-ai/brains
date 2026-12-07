@@ -981,6 +981,7 @@ html {
 .x15rks2t:not(#\\#):not(#\\#):not(#\\#){color:currentColor}
 .x1heor9g:not(#\\#):not(#\\#):not(#\\#){color:inherit}
 .x1q7454x:not(#\\#):not(#\\#):not(#\\#){color:var(--console-accent-text)}
+.x1myn341:not(#\\#):not(#\\#):not(#\\#){color:var(--console-accent)}
 .x1mel2pz:not(#\\#):not(#\\#):not(#\\#){color:var(--console-err)}
 .x19k5i5u:not(#\\#):not(#\\#):not(#\\#){color:var(--console-ok)}
 .x1um1dla:not(#\\#):not(#\\#):not(#\\#){color:var(--console-on-accent)}
@@ -1115,6 +1116,7 @@ html {
 .xx9t13c:not(#\\#):not(#\\#):not(#\\#){grid-template-columns:auto minmax(0,1fr) auto}
 .x175yr4d:not(#\\#):not(#\\#):not(#\\#){grid-template-columns:auto minmax(0,auto)}
 .x1bu5on4:not(#\\#):not(#\\#):not(#\\#){grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)}
+.x1snv5fz:not(#\\#):not(#\\#):not(#\\#){grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) fit-content(35%)}
 .x1bf0hkk:not(#\\#):not(#\\#):not(#\\#){grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,1fr) fit-content(35%)}
 .x13ryq8l:not(#\\#):not(#\\#):not(#\\#){grid-template-columns:minmax(0,1.45fr) minmax(220px,1fr)}
 .x1m2f7u7:not(#\\#):not(#\\#):not(#\\#){grid-template-columns:minmax(0,1.5fr) minmax(250px,.6fr)}
@@ -1459,6 +1461,7 @@ html {
 @media (max-width: 720px){.x57k0db.x57k0db:not(#\\#):not(#\\#):not(#\\#){grid-template-columns:minmax(0,1fr)}}
 @media (max-width: 900px){.xirox3h.xirox3h:not(#\\#):not(#\\#):not(#\\#){grid-template-columns:minmax(0,1fr)}}
 @media (max-width: 640px){.xou8obv.xou8obv:not(#\\#):not(#\\#):not(#\\#){grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width: 720px){.x7rfhlg.x7rfhlg:not(#\\#):not(#\\#):not(#\\#){grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width: 720px){.x1otivht.x1otivht:not(#\\#):not(#\\#):not(#\\#){grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (min-width: 720.01px) and (max-width: 900px){.x11pl5mh.x11pl5mh:not(#\\#):not(#\\#):not(#\\#){grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width: 640px){.xmn758v.xmn758v:not(#\\#):not(#\\#):not(#\\#){justify-content:flex-start}}
@@ -1769,7 +1772,7 @@ html {
 @media (max-width: 640px){.xyv2k2f.xyv2k2f:not(#\\#):not(#\\#):not(#\\#):not(#\\#){max-width:50ch}}
 @media (max-width: 640px){.xeyi6kz.xeyi6kz:not(#\\#):not(#\\#):not(#\\#):not(#\\#){max-width:none}}
 @media (max-width: 720px){.x15a9oh8.x15a9oh8:not(#\\#):not(#\\#):not(#\\#):not(#\\#){max-width:none}}
-@media (max-width: 720px){.xxt49dy.xxt49dy:not(#\\#):not(#\\#):not(#\\#):not(#\\#){min-height:0}}
+@media (max-width: 900px){.xr3pqmi.xr3pqmi:not(#\\#):not(#\\#):not(#\\#):not(#\\#){min-height:0}}
 @media (max-width: 720px){.x1en03wu.x1en03wu:not(#\\#):not(#\\#):not(#\\#):not(#\\#){min-height:260px}}
 @media (max-width: 720px){.xql4057.xql4057:not(#\\#):not(#\\#):not(#\\#):not(#\\#){min-height:270px}}
 @media (max-width: 720px){.xa6uzjl.xa6uzjl:not(#\\#):not(#\\#):not(#\\#):not(#\\#){min-height:320px}}
@@ -2530,7 +2533,7 @@ html {
                                             },
                                             {
                                               "type": "text",
-                                              "value": " is a brain. A shared digital brain.",
+                                              "value": " is a brain: a public memory that collects what its owner chooses to share, links it, and answers questions from it. A shared digital brain.",
                                             },
                                           ],
                                           "name": "p",
@@ -2547,7 +2550,7 @@ html {
                                           "children": [
                                             {
                                               "type": "text",
-                                              "value": "It is grown from what Test Owner has chosen to share, and belongs to them. Ask it anything it holds; answers stay in public scope. Private memory and operator activity stay behind Studio.",
+                                              "value": "It belongs to Test Owner. Ask it anything: answers come only from what is public here. Private notes and the owner's own work stay in Studio.",
                                             },
                                           ],
                                           "name": "p",
@@ -2568,7 +2571,7 @@ html {
                                           "children": [
                                             {
                                               "type": "text",
-                                              "value": "alive · public scope only",
+                                              "value": "alive · public only",
                                             },
                                           ],
                                           "name": "span",
@@ -2628,7 +2631,7 @@ html {
                                           "children": [
                                             {
                                               "type": "text",
-                                              "value": "No public interaction doors are advertised yet.",
+                                              "value": "No ways to connect yet.",
                                             },
                                           ],
                                           "name": "p",
@@ -2683,7 +2686,7 @@ html {
                                               "children": [
                                                 {
                                                   "type": "text",
-                                                  "value": "public scope",
+                                                  "value": "public",
                                                 },
                                               ],
                                               "name": "span",
@@ -2705,7 +2708,7 @@ html {
                                           "children": [
                                             {
                                               "type": "text",
-                                              "value": "No public entities yet.",
+                                              "value": "Nothing public yet.",
                                             },
                                           ],
                                           "name": "p",
@@ -2909,7 +2912,7 @@ html {
                                           "children": [
                                             {
                                               "type": "text",
-                                              "value": "public topics · semantic atlas",
+                                              "value": "public topics · placed by meaning",
                                             },
                                           ],
                                           "name": "span",
@@ -2924,246 +2927,8 @@ html {
                                     {
                                       "attributes": [
                                         [
-                                          "aria-label",
-                                          "Knowledge map summary",
-                                        ],
-                                        [
                                           "class",
-                                          "knowledge-atlas-summary xrvj5dj x1bf0hkk x1otivht x6s0dn4 xeuugli x8nclml xyorhqc xb3r6kr xmkeg23 x1y0btm7 x8tuc8h x2s36sz xxvg2ug",
-                                        ],
-                                        [
-                                          "role",
-                                          "group",
-                                        ],
-                                      ],
-                                      "children": [
-                                        {
-                                          "attributes": [
-                                            [
-                                              "class",
-                                              "x78zum5 x3ieub6 xeuugli x1ghz6dp xf0b7zy xga62wz xs1s249 x32b0ac x3a9l4s xj0a0fe",
-                                            ],
-                                          ],
-                                          "children": [
-                                            {
-                                              "attributes": [
-                                                [
-                                                  "class",
-                                                  "x1k70j0n x1ar3pfp xa9opjo x1j6dyjg x1evy7pa x1u6zlfl x2hcs4w x1iud3lq xtvhhri",
-                                                ],
-                                              ],
-                                              "children": [
-                                                {
-                                                  "type": "text",
-                                                  "value": "public entities held",
-                                                },
-                                              ],
-                                              "name": "dt",
-                                              "namespace": "http://www.w3.org/1999/xhtml",
-                                              "type": "element",
-                                            },
-                                            {
-                                              "attributes": [
-                                                [
-                                                  "class",
-                                                  "x1ghz6dp",
-                                                ],
-                                              ],
-                                              "children": [
-                                                {
-                                                  "attributes": [
-                                                    [
-                                                      "class",
-                                                      "x1ghz6dp xqvuw85 xssy22x x5heo1l xn29b5y xo5mvrd x17xjjk xo5v014",
-                                                    ],
-                                                  ],
-                                                  "children": [
-                                                    {
-                                                      "type": "text",
-                                                      "value": "0",
-                                                    },
-                                                  ],
-                                                  "name": "strong",
-                                                  "namespace": "http://www.w3.org/1999/xhtml",
-                                                  "type": "element",
-                                                },
-                                              ],
-                                              "name": "dd",
-                                              "namespace": "http://www.w3.org/1999/xhtml",
-                                              "type": "element",
-                                            },
-                                          ],
-                                          "name": "dl",
-                                          "namespace": "http://www.w3.org/1999/xhtml",
-                                          "type": "element",
-                                        },
-                                        {
-                                          "attributes": [
-                                            [
-                                              "class",
-                                              "x78zum5 x3ieub6 xeuugli x1ghz6dp xf0b7zy xga62wz xs1s249 x32b0ac x3a9l4s xj0a0fe",
-                                            ],
-                                          ],
-                                          "children": [
-                                            {
-                                              "attributes": [
-                                                [
-                                                  "class",
-                                                  "x1k70j0n x1ar3pfp xa9opjo x1j6dyjg x1evy7pa x1u6zlfl x2hcs4w x1iud3lq xtvhhri",
-                                                ],
-                                              ],
-                                              "children": [
-                                                {
-                                                  "type": "text",
-                                                  "value": "mapped sources",
-                                                },
-                                              ],
-                                              "name": "dt",
-                                              "namespace": "http://www.w3.org/1999/xhtml",
-                                              "type": "element",
-                                            },
-                                            {
-                                              "attributes": [
-                                                [
-                                                  "class",
-                                                  "x1ghz6dp",
-                                                ],
-                                              ],
-                                              "children": [
-                                                {
-                                                  "attributes": [
-                                                    [
-                                                      "class",
-                                                      "x1ghz6dp xqvuw85 xssy22x x5heo1l xn29b5y xo5mvrd x17xjjk xo5v014",
-                                                    ],
-                                                  ],
-                                                  "children": [
-                                                    {
-                                                      "type": "text",
-                                                      "value": "0",
-                                                    },
-                                                  ],
-                                                  "name": "strong",
-                                                  "namespace": "http://www.w3.org/1999/xhtml",
-                                                  "type": "element",
-                                                },
-                                              ],
-                                              "name": "dd",
-                                              "namespace": "http://www.w3.org/1999/xhtml",
-                                              "type": "element",
-                                            },
-                                          ],
-                                          "name": "dl",
-                                          "namespace": "http://www.w3.org/1999/xhtml",
-                                          "type": "element",
-                                        },
-                                        {
-                                          "attributes": [
-                                            [
-                                              "class",
-                                              "x78zum5 x3ieub6 xeuugli x1ghz6dp xf0b7zy xga62wz xs1s249 x32b0ac x3a9l4s xj0a0fe",
-                                            ],
-                                          ],
-                                          "children": [
-                                            {
-                                              "attributes": [
-                                                [
-                                                  "class",
-                                                  "x1k70j0n x1ar3pfp xa9opjo x1j6dyjg x1evy7pa x1u6zlfl x2hcs4w x1iud3lq xtvhhri",
-                                                ],
-                                              ],
-                                              "children": [
-                                                {
-                                                  "type": "text",
-                                                  "value": "territories",
-                                                },
-                                              ],
-                                              "name": "dt",
-                                              "namespace": "http://www.w3.org/1999/xhtml",
-                                              "type": "element",
-                                            },
-                                            {
-                                              "attributes": [
-                                                [
-                                                  "class",
-                                                  "x1ghz6dp",
-                                                ],
-                                              ],
-                                              "children": [
-                                                {
-                                                  "attributes": [
-                                                    [
-                                                      "class",
-                                                      "x1ghz6dp xqvuw85 xssy22x x5heo1l xn29b5y xo5mvrd x17xjjk xo5v014",
-                                                    ],
-                                                  ],
-                                                  "children": [
-                                                    {
-                                                      "type": "text",
-                                                      "value": "0",
-                                                    },
-                                                  ],
-                                                  "name": "strong",
-                                                  "namespace": "http://www.w3.org/1999/xhtml",
-                                                  "type": "element",
-                                                },
-                                              ],
-                                              "name": "dd",
-                                              "namespace": "http://www.w3.org/1999/xhtml",
-                                              "type": "element",
-                                            },
-                                          ],
-                                          "name": "dl",
-                                          "namespace": "http://www.w3.org/1999/xhtml",
-                                          "type": "element",
-                                        },
-                                        {
-                                          "attributes": [
-                                            [
-                                              "class",
-                                              "x78zum5 x6s0dn4 xmmi0ta xzmzwx2 x1yemgb7 x1717udv xe3jge6 xeuugli x2lwn1j xsz8nvi xm5moh1 x1mny9qk x972fbf xnc2tav x13fuv20 xvg7k2t xa9opjo x1j6dyjg x7447wj xtvhhri xj0a0fe x1ra7g20",
-                                            ],
-                                            [
-                                              "data-tone",
-                                              "warn",
-                                            ],
-                                          ],
-                                          "children": [
-                                            {
-                                              "attributes": [
-                                                [
-                                                  "aria-hidden",
-                                                  "true",
-                                                ],
-                                                [
-                                                  "class",
-                                                  "x1v4s8kt xols6we x2lah0s x16rqkct xtwfq29 xh2qvui",
-                                                ],
-                                              ],
-                                              "children": [],
-                                              "name": "i",
-                                              "namespace": "http://www.w3.org/1999/xhtml",
-                                              "type": "element",
-                                            },
-                                            {
-                                              "type": "text",
-                                              "value": "Waiting",
-                                            },
-                                          ],
-                                          "name": "p",
-                                          "namespace": "http://www.w3.org/1999/xhtml",
-                                          "type": "element",
-                                        },
-                                      ],
-                                      "name": "div",
-                                      "namespace": "http://www.w3.org/1999/xhtml",
-                                      "type": "element",
-                                    },
-                                    {
-                                      "attributes": [
-                                        [
-                                          "class",
-                                          "knowledge-map-field map-field x1n2onr6 xeuugli xb3r6kr xc8icb0 xmkeg23 x1y0btm7 x8tuc8h xlt2929 x1yrie1r x1m85y3v xrvj5dj xar548p x57k0db x5mc7k8 xxt49dy x120k5d4",
+                                          "knowledge-map-field map-field x1n2onr6 xeuugli xb3r6kr xc8icb0 xmkeg23 x1y0btm7 x8tuc8h xlt2929 x1yrie1r x1m85y3v xrvj5dj xar548p xirox3h x5mc7k8 xr3pqmi x120k5d4",
                                         ],
                                         [
                                           "data-knowledge-atlas",
@@ -3181,543 +2946,10 @@ html {
                                           "children": [
                                             {
                                               "type": "text",
-                                              "value": "The public knowledge map will grow as topics are indexed.",
+                                              "value": "The map fills in as this brain's public topics are indexed.",
                                             },
                                           ],
                                           "name": "div",
-                                          "namespace": "http://www.w3.org/1999/xhtml",
-                                          "type": "element",
-                                        },
-                                      ],
-                                      "name": "div",
-                                      "namespace": "http://www.w3.org/1999/xhtml",
-                                      "type": "element",
-                                    },
-                                    {
-                                      "attributes": [
-                                        [
-                                          "aria-label",
-                                          "Knowledge map legend",
-                                        ],
-                                        [
-                                          "class",
-                                          "map-legend x78zum5 x1a02dak x6s0dn4 xyqssrz x1hsl0lv x14vqqas xeuugli x1ar3pfp xa9opjo x1j6dyjg x1g5djsm xtvhhri",
-                                        ],
-                                        [
-                                          "role",
-                                          "group",
-                                        ],
-                                      ],
-                                      "children": [
-                                        {
-                                          "attributes": [
-                                            [
-                                              "class",
-                                              "x3nfvp2 x6s0dn4 x1j9xkj6 xeuugli xj0a0fe",
-                                            ],
-                                            [
-                                              "data-map-category",
-                                              "published",
-                                            ],
-                                          ],
-                                          "children": [
-                                            {
-                                              "attributes": [
-                                                [
-                                                  "aria-hidden",
-                                                  "true",
-                                                ],
-                                                [
-                                                  "class",
-                                                  "x1lliihq x6jxa94 x1v9usgg x2lah0s x1rea2x4",
-                                                ],
-                                                [
-                                                  "focusable",
-                                                  "false",
-                                                ],
-                                                [
-                                                  "viewBox",
-                                                  "-7 -7 14 14",
-                                                ],
-                                              ],
-                                              "children": [
-                                                {
-                                                  "attributes": [
-                                                    [
-                                                      "class",
-                                                      "x-default-marker",
-                                                    ],
-                                                  ],
-                                                  "children": [
-                                                    {
-                                                      "attributes": [
-                                                        [
-                                                          "class",
-                                                          "x1v1fulq",
-                                                        ],
-                                                        [
-                                                          "cx",
-                                                          "0",
-                                                        ],
-                                                        [
-                                                          "cy",
-                                                          "0",
-                                                        ],
-                                                        [
-                                                          "data-map-mark",
-                                                          "published",
-                                                        ],
-                                                        [
-                                                          "r",
-                                                          "3.1",
-                                                        ],
-                                                      ],
-                                                      "children": [],
-                                                      "name": "circle",
-                                                      "namespace": "http://www.w3.org/2000/svg",
-                                                      "type": "element",
-                                                    },
-                                                  ],
-                                                  "name": "g",
-                                                  "namespace": "http://www.w3.org/2000/svg",
-                                                  "type": "element",
-                                                },
-                                              ],
-                                              "name": "svg",
-                                              "namespace": "http://www.w3.org/2000/svg",
-                                              "type": "element",
-                                            },
-                                            {
-                                              "type": "text",
-                                              "value": "Published",
-                                            },
-                                          ],
-                                          "name": "span",
-                                          "namespace": "http://www.w3.org/1999/xhtml",
-                                          "type": "element",
-                                        },
-                                        {
-                                          "attributes": [
-                                            [
-                                              "class",
-                                              "x3nfvp2 x6s0dn4 x1j9xkj6 xeuugli xj0a0fe",
-                                            ],
-                                            [
-                                              "data-map-category",
-                                              "skill",
-                                            ],
-                                          ],
-                                          "children": [
-                                            {
-                                              "attributes": [
-                                                [
-                                                  "aria-hidden",
-                                                  "true",
-                                                ],
-                                                [
-                                                  "class",
-                                                  "x1lliihq x6jxa94 x1v9usgg x2lah0s x1rea2x4",
-                                                ],
-                                                [
-                                                  "focusable",
-                                                  "false",
-                                                ],
-                                                [
-                                                  "viewBox",
-                                                  "-7 -7 14 14",
-                                                ],
-                                              ],
-                                              "children": [
-                                                {
-                                                  "attributes": [
-                                                    [
-                                                      "class",
-                                                      "x-default-marker",
-                                                    ],
-                                                  ],
-                                                  "children": [
-                                                    {
-                                                      "attributes": [
-                                                        [
-                                                          "class",
-                                                          "x1s7eawt",
-                                                        ],
-                                                        [
-                                                          "cx",
-                                                          "0",
-                                                        ],
-                                                        [
-                                                          "cy",
-                                                          "0",
-                                                        ],
-                                                        [
-                                                          "data-map-mark",
-                                                          "skill",
-                                                        ],
-                                                        [
-                                                          "r",
-                                                          "2.7",
-                                                        ],
-                                                      ],
-                                                      "children": [],
-                                                      "name": "circle",
-                                                      "namespace": "http://www.w3.org/2000/svg",
-                                                      "type": "element",
-                                                    },
-                                                  ],
-                                                  "name": "g",
-                                                  "namespace": "http://www.w3.org/2000/svg",
-                                                  "type": "element",
-                                                },
-                                              ],
-                                              "name": "svg",
-                                              "namespace": "http://www.w3.org/2000/svg",
-                                              "type": "element",
-                                            },
-                                            {
-                                              "type": "text",
-                                              "value": "Skill",
-                                            },
-                                          ],
-                                          "name": "span",
-                                          "namespace": "http://www.w3.org/1999/xhtml",
-                                          "type": "element",
-                                        },
-                                        {
-                                          "attributes": [
-                                            [
-                                              "class",
-                                              "x3nfvp2 x6s0dn4 x1j9xkj6 xeuugli xj0a0fe",
-                                            ],
-                                            [
-                                              "data-map-category",
-                                              "high-signal",
-                                            ],
-                                          ],
-                                          "children": [
-                                            {
-                                              "attributes": [
-                                                [
-                                                  "aria-hidden",
-                                                  "true",
-                                                ],
-                                                [
-                                                  "class",
-                                                  "x1lliihq x6jxa94 x1v9usgg x2lah0s x1rea2x4",
-                                                ],
-                                                [
-                                                  "focusable",
-                                                  "false",
-                                                ],
-                                                [
-                                                  "viewBox",
-                                                  "-7 -7 14 14",
-                                                ],
-                                              ],
-                                              "children": [
-                                                {
-                                                  "attributes": [
-                                                    [
-                                                      "class",
-                                                      "x-default-marker",
-                                                    ],
-                                                  ],
-                                                  "children": [
-                                                    {
-                                                      "attributes": [
-                                                        [
-                                                          "class",
-                                                          "xbh8q5q x1n4f4kz xnpr05h",
-                                                        ],
-                                                        [
-                                                          "cx",
-                                                          "0",
-                                                        ],
-                                                        [
-                                                          "cy",
-                                                          "0",
-                                                        ],
-                                                        [
-                                                          "data-map-mark",
-                                                          "high-signal",
-                                                        ],
-                                                        [
-                                                          "r",
-                                                          "2.2",
-                                                        ],
-                                                      ],
-                                                      "children": [],
-                                                      "name": "circle",
-                                                      "namespace": "http://www.w3.org/2000/svg",
-                                                      "type": "element",
-                                                    },
-                                                  ],
-                                                  "name": "g",
-                                                  "namespace": "http://www.w3.org/2000/svg",
-                                                  "type": "element",
-                                                },
-                                              ],
-                                              "name": "svg",
-                                              "namespace": "http://www.w3.org/2000/svg",
-                                              "type": "element",
-                                            },
-                                            {
-                                              "type": "text",
-                                              "value": "High signal",
-                                            },
-                                          ],
-                                          "name": "span",
-                                          "namespace": "http://www.w3.org/1999/xhtml",
-                                          "type": "element",
-                                        },
-                                        {
-                                          "attributes": [
-                                            [
-                                              "class",
-                                              "x3nfvp2 x6s0dn4 x1j9xkj6 xeuugli xj0a0fe",
-                                            ],
-                                            [
-                                              "data-map-category",
-                                              "background",
-                                            ],
-                                          ],
-                                          "children": [
-                                            {
-                                              "attributes": [
-                                                [
-                                                  "aria-hidden",
-                                                  "true",
-                                                ],
-                                                [
-                                                  "class",
-                                                  "x1lliihq x6jxa94 x1v9usgg x2lah0s x1rea2x4",
-                                                ],
-                                                [
-                                                  "focusable",
-                                                  "false",
-                                                ],
-                                                [
-                                                  "viewBox",
-                                                  "-7 -7 14 14",
-                                                ],
-                                              ],
-                                              "children": [
-                                                {
-                                                  "attributes": [
-                                                    [
-                                                      "class",
-                                                      "x-default-marker",
-                                                    ],
-                                                  ],
-                                                  "children": [
-                                                    {
-                                                      "attributes": [
-                                                        [
-                                                          "class",
-                                                          "xgpbuzi",
-                                                        ],
-                                                        [
-                                                          "cx",
-                                                          "0",
-                                                        ],
-                                                        [
-                                                          "cy",
-                                                          "0",
-                                                        ],
-                                                        [
-                                                          "data-map-mark",
-                                                          "background",
-                                                        ],
-                                                        [
-                                                          "r",
-                                                          "1.7",
-                                                        ],
-                                                      ],
-                                                      "children": [],
-                                                      "name": "circle",
-                                                      "namespace": "http://www.w3.org/2000/svg",
-                                                      "type": "element",
-                                                    },
-                                                  ],
-                                                  "name": "g",
-                                                  "namespace": "http://www.w3.org/2000/svg",
-                                                  "type": "element",
-                                                },
-                                              ],
-                                              "name": "svg",
-                                              "namespace": "http://www.w3.org/2000/svg",
-                                              "type": "element",
-                                            },
-                                            {
-                                              "type": "text",
-                                              "value": "Background",
-                                            },
-                                          ],
-                                          "name": "span",
-                                          "namespace": "http://www.w3.org/1999/xhtml",
-                                          "type": "element",
-                                        },
-                                        {
-                                          "attributes": [
-                                            [
-                                              "class",
-                                              "x3nfvp2 x6s0dn4 x1j9xkj6 xeuugli xj0a0fe",
-                                            ],
-                                            [
-                                              "data-map-category",
-                                              "zone",
-                                            ],
-                                          ],
-                                          "children": [
-                                            {
-                                              "attributes": [
-                                                [
-                                                  "aria-hidden",
-                                                  "true",
-                                                ],
-                                                [
-                                                  "class",
-                                                  "x1lliihq x6jxa94 x1v9usgg x2lah0s x1rea2x4",
-                                                ],
-                                                [
-                                                  "focusable",
-                                                  "false",
-                                                ],
-                                                [
-                                                  "viewBox",
-                                                  "-7 -7 14 14",
-                                                ],
-                                              ],
-                                              "children": [
-                                                {
-                                                  "attributes": [
-                                                    [
-                                                      "class",
-                                                      "x-default-marker",
-                                                    ],
-                                                  ],
-                                                  "children": [
-                                                    {
-                                                      "attributes": [
-                                                        [
-                                                          "class",
-                                                          "x6p09lz x126iy1i x1qq6ajq x1owpc8m xnq1ati xaiuoaf x1nwy2jz xbu8dtm x1umrh6z x17oo0nu xk7vdms x1aquc0h x10dgwld x1qvsx5j x10e4vud",
-                                                        ],
-                                                        [
-                                                          "d",
-                                                          "M -6 0 A 6 6 0 1 0 6 0 A 6 6 0 1 0 -6 0 Z",
-                                                        ],
-                                                        [
-                                                          "data-map-mark",
-                                                          "zone",
-                                                        ],
-                                                      ],
-                                                      "children": [],
-                                                      "name": "path",
-                                                      "namespace": "http://www.w3.org/2000/svg",
-                                                      "type": "element",
-                                                    },
-                                                    {
-                                                      "attributes": [
-                                                        [
-                                                          "class",
-                                                          "x1qq6ajq x1owpc8m xnq1ati xaiuoaf x1nwy2jz x17oo0nu xk7vdms x1aquc0h x10dgwld x1qvsx5j x10e4vud xjo5mhf x126iy1i xnh1ke0 x1umrh6z",
-                                                        ],
-                                                        [
-                                                          "d",
-                                                          "M -4.4399999999999995 0 A 4.4399999999999995 4.4399999999999995 0 1 0 4.4399999999999995 0 A 4.4399999999999995 4.4399999999999995 0 1 0 -4.4399999999999995 0 Z",
-                                                        ],
-                                                        [
-                                                          "data-map-mark",
-                                                          "zone",
-                                                        ],
-                                                      ],
-                                                      "children": [],
-                                                      "name": "path",
-                                                      "namespace": "http://www.w3.org/2000/svg",
-                                                      "type": "element",
-                                                    },
-                                                    {
-                                                      "attributes": [
-                                                        [
-                                                          "class",
-                                                          "x6p09lz x126iy1i x1qq6ajq x1owpc8m xnq1ati xaiuoaf x1nwy2jz x17oo0nu xk7vdms x1aquc0h x10dgwld x1qvsx5j x10e4vud x160jiv6 x1umrh6z",
-                                                        ],
-                                                        [
-                                                          "d",
-                                                          "M -2.7600000000000002 0 A 2.7600000000000002 2.7600000000000002 0 1 0 2.7600000000000002 0 A 2.7600000000000002 2.7600000000000002 0 1 0 -2.7600000000000002 0 Z",
-                                                        ],
-                                                        [
-                                                          "data-map-mark",
-                                                          "zone",
-                                                        ],
-                                                      ],
-                                                      "children": [],
-                                                      "name": "path",
-                                                      "namespace": "http://www.w3.org/2000/svg",
-                                                      "type": "element",
-                                                    },
-                                                    {
-                                                      "attributes": [
-                                                        [
-                                                          "class",
-                                                          "x1gohjtw xf9vgkq",
-                                                        ],
-                                                        [
-                                                          "cx",
-                                                          "0",
-                                                        ],
-                                                        [
-                                                          "cy",
-                                                          "0",
-                                                        ],
-                                                        [
-                                                          "data-map-mark",
-                                                          "zone",
-                                                        ],
-                                                        [
-                                                          "r",
-                                                          "1.2",
-                                                        ],
-                                                      ],
-                                                      "children": [],
-                                                      "name": "circle",
-                                                      "namespace": "http://www.w3.org/2000/svg",
-                                                      "type": "element",
-                                                    },
-                                                  ],
-                                                  "name": "g",
-                                                  "namespace": "http://www.w3.org/2000/svg",
-                                                  "type": "element",
-                                                },
-                                              ],
-                                              "name": "svg",
-                                              "namespace": "http://www.w3.org/2000/svg",
-                                              "type": "element",
-                                            },
-                                            {
-                                              "type": "text",
-                                              "value": "Topic zone",
-                                            },
-                                          ],
-                                          "name": "span",
-                                          "namespace": "http://www.w3.org/1999/xhtml",
-                                          "type": "element",
-                                        },
-                                        {
-                                          "attributes": [
-                                            [
-                                              "class",
-                                              "map-live x8x9d4c xzbafmd xdl72j9 x1gue55y xeuugli xgi1xjn xssy22x xfifm61 x1k4tb9n x12oo3zp x6mezaz xj0a0fe",
-                                            ],
-                                          ],
-                                          "children": [
-                                            {
-                                              "type": "text",
-                                              "value": "0 sources · 0 territories · public scope",
-                                            },
-                                          ],
-                                          "name": "span",
                                           "namespace": "http://www.w3.org/1999/xhtml",
                                           "type": "element",
                                         },
@@ -3824,7 +3056,7 @@ html {
                                           "children": [
                                             {
                                               "type": "text",
-                                              "value": "Agent proximity",
+                                              "value": "Connected agents",
                                             },
                                           ],
                                           "name": "span",
@@ -3841,7 +3073,7 @@ html {
                                           "children": [
                                             {
                                               "type": "text",
-                                              "value": "public directory · semantic distance",
+                                              "value": "public directory · closer means more alike",
                                             },
                                           ],
                                           "name": "span",
@@ -3871,475 +3103,10 @@ html {
                                           "children": [
                                             {
                                               "type": "text",
-                                              "value": "The public agent network will appear as approved peers are indexed.",
+                                              "value": "No connected agents yet. To connect one, add another brain's address in Studio, under Network.",
                                             },
                                           ],
                                           "name": "div",
-                                          "namespace": "http://www.w3.org/1999/xhtml",
-                                          "type": "element",
-                                        },
-                                      ],
-                                      "name": "div",
-                                      "namespace": "http://www.w3.org/1999/xhtml",
-                                      "type": "element",
-                                    },
-                                    {
-                                      "attributes": [
-                                        [
-                                          "aria-label",
-                                          "Agent proximity legend",
-                                        ],
-                                        [
-                                          "class",
-                                          "map-legend x78zum5 x1a02dak x6s0dn4 xyqssrz x1hsl0lv x14vqqas xeuugli x1ar3pfp xa9opjo x1j6dyjg x1g5djsm xtvhhri",
-                                        ],
-                                        [
-                                          "role",
-                                          "group",
-                                        ],
-                                      ],
-                                      "children": [
-                                        {
-                                          "attributes": [
-                                            [
-                                              "class",
-                                              "x3nfvp2 x6s0dn4 x1j9xkj6 xeuugli xj0a0fe",
-                                            ],
-                                            [
-                                              "data-map-category",
-                                              "approved",
-                                            ],
-                                          ],
-                                          "children": [
-                                            {
-                                              "attributes": [
-                                                [
-                                                  "aria-hidden",
-                                                  "true",
-                                                ],
-                                                [
-                                                  "class",
-                                                  "x1lliihq x6jxa94 x1v9usgg x2lah0s x1rea2x4",
-                                                ],
-                                                [
-                                                  "focusable",
-                                                  "false",
-                                                ],
-                                                [
-                                                  "viewBox",
-                                                  "-7 -7 14 14",
-                                                ],
-                                              ],
-                                              "children": [
-                                                {
-                                                  "attributes": [
-                                                    [
-                                                      "class",
-                                                      "x-default-marker",
-                                                    ],
-                                                  ],
-                                                  "children": [
-                                                    {
-                                                      "attributes": [
-                                                        [
-                                                          "class",
-                                                          "xnpr05h x1v1fulq x1mjy2a4",
-                                                        ],
-                                                        [
-                                                          "cx",
-                                                          "0",
-                                                        ],
-                                                        [
-                                                          "cy",
-                                                          "0",
-                                                        ],
-                                                        [
-                                                          "data-map-mark",
-                                                          "approved",
-                                                        ],
-                                                        [
-                                                          "r",
-                                                          "5.5",
-                                                        ],
-                                                      ],
-                                                      "children": [],
-                                                      "name": "circle",
-                                                      "namespace": "http://www.w3.org/2000/svg",
-                                                      "type": "element",
-                                                    },
-                                                  ],
-                                                  "name": "g",
-                                                  "namespace": "http://www.w3.org/2000/svg",
-                                                  "type": "element",
-                                                },
-                                              ],
-                                              "name": "svg",
-                                              "namespace": "http://www.w3.org/2000/svg",
-                                              "type": "element",
-                                            },
-                                            {
-                                              "type": "text",
-                                              "value": "Approved",
-                                            },
-                                          ],
-                                          "name": "span",
-                                          "namespace": "http://www.w3.org/1999/xhtml",
-                                          "type": "element",
-                                        },
-                                        {
-                                          "attributes": [
-                                            [
-                                              "class",
-                                              "x3nfvp2 x6s0dn4 x1j9xkj6 xeuugli xj0a0fe",
-                                            ],
-                                            [
-                                              "data-map-category",
-                                              "discovered",
-                                            ],
-                                          ],
-                                          "children": [
-                                            {
-                                              "attributes": [
-                                                [
-                                                  "aria-hidden",
-                                                  "true",
-                                                ],
-                                                [
-                                                  "class",
-                                                  "x1lliihq x6jxa94 x1v9usgg x2lah0s x1rea2x4",
-                                                ],
-                                                [
-                                                  "focusable",
-                                                  "false",
-                                                ],
-                                                [
-                                                  "viewBox",
-                                                  "-7 -7 14 14",
-                                                ],
-                                              ],
-                                              "children": [
-                                                {
-                                                  "attributes": [
-                                                    [
-                                                      "class",
-                                                      "x-default-marker",
-                                                    ],
-                                                  ],
-                                                  "children": [
-                                                    {
-                                                      "attributes": [
-                                                        [
-                                                          "class",
-                                                          "xnpr05h x1gohjtw x1qq6ajq",
-                                                        ],
-                                                        [
-                                                          "cx",
-                                                          "0",
-                                                        ],
-                                                        [
-                                                          "cy",
-                                                          "0",
-                                                        ],
-                                                        [
-                                                          "data-map-mark",
-                                                          "discovered",
-                                                        ],
-                                                        [
-                                                          "r",
-                                                          "4.5",
-                                                        ],
-                                                      ],
-                                                      "children": [],
-                                                      "name": "circle",
-                                                      "namespace": "http://www.w3.org/2000/svg",
-                                                      "type": "element",
-                                                    },
-                                                  ],
-                                                  "name": "g",
-                                                  "namespace": "http://www.w3.org/2000/svg",
-                                                  "type": "element",
-                                                },
-                                              ],
-                                              "name": "svg",
-                                              "namespace": "http://www.w3.org/2000/svg",
-                                              "type": "element",
-                                            },
-                                            {
-                                              "type": "text",
-                                              "value": "Pending review",
-                                            },
-                                          ],
-                                          "name": "span",
-                                          "namespace": "http://www.w3.org/1999/xhtml",
-                                          "type": "element",
-                                        },
-                                        {
-                                          "attributes": [
-                                            [
-                                              "class",
-                                              "x3nfvp2 x6s0dn4 x1j9xkj6 xeuugli xj0a0fe",
-                                            ],
-                                            [
-                                              "data-map-category",
-                                              "sighting",
-                                            ],
-                                          ],
-                                          "children": [
-                                            {
-                                              "attributes": [
-                                                [
-                                                  "aria-hidden",
-                                                  "true",
-                                                ],
-                                                [
-                                                  "class",
-                                                  "x1lliihq x6jxa94 x1v9usgg x2lah0s x1rea2x4",
-                                                ],
-                                                [
-                                                  "focusable",
-                                                  "false",
-                                                ],
-                                                [
-                                                  "viewBox",
-                                                  "-7 -7 14 14",
-                                                ],
-                                              ],
-                                              "children": [
-                                                {
-                                                  "attributes": [
-                                                    [
-                                                      "class",
-                                                      "x-default-marker",
-                                                    ],
-                                                  ],
-                                                  "children": [
-                                                    {
-                                                      "attributes": [
-                                                        [
-                                                          "class",
-                                                          "xnpr05h x1gohjtw x1qq6ajq",
-                                                        ],
-                                                        [
-                                                          "d",
-                                                          "M 0 -5 L 5 0 L 0 5 L -5 0 Z",
-                                                        ],
-                                                        [
-                                                          "data-map-mark",
-                                                          "sighting",
-                                                        ],
-                                                      ],
-                                                      "children": [],
-                                                      "name": "path",
-                                                      "namespace": "http://www.w3.org/2000/svg",
-                                                      "type": "element",
-                                                    },
-                                                  ],
-                                                  "name": "g",
-                                                  "namespace": "http://www.w3.org/2000/svg",
-                                                  "type": "element",
-                                                },
-                                              ],
-                                              "name": "svg",
-                                              "namespace": "http://www.w3.org/2000/svg",
-                                              "type": "element",
-                                            },
-                                            {
-                                              "type": "text",
-                                              "value": "Second-order sighting",
-                                            },
-                                          ],
-                                          "name": "span",
-                                          "namespace": "http://www.w3.org/1999/xhtml",
-                                          "type": "element",
-                                        },
-                                        {
-                                          "attributes": [
-                                            [
-                                              "class",
-                                              "x3nfvp2 x6s0dn4 x1j9xkj6 xeuugli xj0a0fe",
-                                            ],
-                                            [
-                                              "data-map-category",
-                                              "archived",
-                                            ],
-                                          ],
-                                          "children": [
-                                            {
-                                              "attributes": [
-                                                [
-                                                  "aria-hidden",
-                                                  "true",
-                                                ],
-                                                [
-                                                  "class",
-                                                  "x1lliihq x6jxa94 x1v9usgg x2lah0s x1rea2x4",
-                                                ],
-                                                [
-                                                  "focusable",
-                                                  "false",
-                                                ],
-                                                [
-                                                  "viewBox",
-                                                  "-7 -7 14 14",
-                                                ],
-                                              ],
-                                              "children": [
-                                                {
-                                                  "attributes": [
-                                                    [
-                                                      "class",
-                                                      "x-default-marker xvpkmg4",
-                                                    ],
-                                                  ],
-                                                  "children": [
-                                                    {
-                                                      "attributes": [
-                                                        [
-                                                          "class",
-                                                          "x1h8g7wf x1n4f4kz xnpr05h",
-                                                        ],
-                                                        [
-                                                          "cx",
-                                                          "0",
-                                                        ],
-                                                        [
-                                                          "cy",
-                                                          "0",
-                                                        ],
-                                                        [
-                                                          "data-map-mark",
-                                                          "archived",
-                                                        ],
-                                                        [
-                                                          "r",
-                                                          "4.5",
-                                                        ],
-                                                      ],
-                                                      "children": [],
-                                                      "name": "circle",
-                                                      "namespace": "http://www.w3.org/2000/svg",
-                                                      "type": "element",
-                                                    },
-                                                  ],
-                                                  "name": "g",
-                                                  "namespace": "http://www.w3.org/2000/svg",
-                                                  "type": "element",
-                                                },
-                                              ],
-                                              "name": "svg",
-                                              "namespace": "http://www.w3.org/2000/svg",
-                                              "type": "element",
-                                            },
-                                            {
-                                              "type": "text",
-                                              "value": "Archived",
-                                            },
-                                          ],
-                                          "name": "span",
-                                          "namespace": "http://www.w3.org/1999/xhtml",
-                                          "type": "element",
-                                        },
-                                        {
-                                          "attributes": [
-                                            [
-                                              "class",
-                                              "x3nfvp2 x6s0dn4 x1j9xkj6 xeuugli xj0a0fe",
-                                            ],
-                                            [
-                                              "data-map-category",
-                                              "constellation",
-                                            ],
-                                          ],
-                                          "children": [
-                                            {
-                                              "attributes": [
-                                                [
-                                                  "aria-hidden",
-                                                  "true",
-                                                ],
-                                                [
-                                                  "class",
-                                                  "x1lliihq x6jxa94 x1v9usgg x2lah0s x1rea2x4",
-                                                ],
-                                                [
-                                                  "focusable",
-                                                  "false",
-                                                ],
-                                                [
-                                                  "viewBox",
-                                                  "-7 -7 14 14",
-                                                ],
-                                              ],
-                                              "children": [
-                                                {
-                                                  "attributes": [
-                                                    [
-                                                      "class",
-                                                      "x-default-marker",
-                                                    ],
-                                                  ],
-                                                  "children": [
-                                                    {
-                                                      "attributes": [
-                                                        [
-                                                          "class",
-                                                          "x1sgapc2 x1qq6ajq x1b0q7pt xif8wax x17mlvpq",
-                                                        ],
-                                                        [
-                                                          "cx",
-                                                          "0",
-                                                        ],
-                                                        [
-                                                          "cy",
-                                                          "0",
-                                                        ],
-                                                        [
-                                                          "data-map-mark",
-                                                          "constellation",
-                                                        ],
-                                                        [
-                                                          "r",
-                                                          "6",
-                                                        ],
-                                                      ],
-                                                      "children": [],
-                                                      "name": "circle",
-                                                      "namespace": "http://www.w3.org/2000/svg",
-                                                      "type": "element",
-                                                    },
-                                                  ],
-                                                  "name": "g",
-                                                  "namespace": "http://www.w3.org/2000/svg",
-                                                  "type": "element",
-                                                },
-                                              ],
-                                              "name": "svg",
-                                              "namespace": "http://www.w3.org/2000/svg",
-                                              "type": "element",
-                                            },
-                                            {
-                                              "type": "text",
-                                              "value": "Constellation",
-                                            },
-                                          ],
-                                          "name": "span",
-                                          "namespace": "http://www.w3.org/1999/xhtml",
-                                          "type": "element",
-                                        },
-                                        {
-                                          "attributes": [
-                                            [
-                                              "class",
-                                              "map-live x8x9d4c xzbafmd xdl72j9 x1gue55y xeuugli xgi1xjn xssy22x xfifm61 x1k4tb9n x12oo3zp x6mezaz xj0a0fe",
-                                            ],
-                                          ],
-                                          "children": [
-                                            {
-                                              "type": "text",
-                                              "value": "0 agents · 0 constellations discovered · federation open",
-                                            },
-                                          ],
-                                          "name": "span",
                                           "namespace": "http://www.w3.org/1999/xhtml",
                                           "type": "element",
                                         },
@@ -4761,24 +3528,7 @@ html {
                                                       "children": [
                                                         {
                                                           "type": "text",
-                                                          "value": "Waiting",
-                                                        },
-                                                      ],
-                                                      "name": "dd",
-                                                      "namespace": "http://www.w3.org/1999/xhtml",
-                                                      "type": "element",
-                                                    },
-                                                    {
-                                                      "attributes": [
-                                                        [
-                                                          "class",
-                                                          "x1rg5ohu x1fylewd xa9opjo x1j6dyjg x9pfba7 xtvhhri x1ra7g20",
-                                                        ],
-                                                      ],
-                                                      "children": [
-                                                        {
-                                                          "type": "text",
-                                                          "value": "projection",
+                                                          "value": "Empty",
                                                         },
                                                       ],
                                                       "name": "dd",
@@ -4829,24 +3579,7 @@ html {
                                                       "children": [
                                                         {
                                                           "type": "text",
-                                                          "value": "Waiting",
-                                                        },
-                                                      ],
-                                                      "name": "dd",
-                                                      "namespace": "http://www.w3.org/1999/xhtml",
-                                                      "type": "element",
-                                                    },
-                                                    {
-                                                      "attributes": [
-                                                        [
-                                                          "class",
-                                                          "x1rg5ohu x1fylewd xa9opjo x1j6dyjg x9pfba7 xtvhhri x1ra7g20",
-                                                        ],
-                                                      ],
-                                                      "children": [
-                                                        {
-                                                          "type": "text",
-                                                          "value": "directory",
+                                                          "value": "No agents yet",
                                                         },
                                                       ],
                                                       "name": "dd",
@@ -4860,615 +3593,6 @@ html {
                                                 },
                                               ],
                                               "name": "dl",
-                                              "namespace": "http://www.w3.org/1999/xhtml",
-                                              "type": "element",
-                                            },
-                                          ],
-                                          "name": "article",
-                                          "namespace": "http://www.w3.org/1999/xhtml",
-                                          "type": "element",
-                                        },
-                                        {
-                                          "attributes": [
-                                            [
-                                              "class",
-                                              "card system-index-card x18s3upu xmkeg23 x1y0btm7 x8tuc8h x1q4ynmn x1olvxk8 xng7wty xqqny65 x1n2onr6 xeuugli x193iq5w xj0a0fe xdy16ns x12h1iku",
-                                            ],
-                                          ],
-                                          "children": [
-                                            {
-                                              "attributes": [
-                                                [
-                                                  "class",
-                                                  "x78zum5 x1pha0wt x14p79m1 xelgs58 x1qughib x883omv xod5an3 xzzd6q",
-                                                ],
-                                              ],
-                                              "children": [
-                                                {
-                                                  "attributes": [
-                                                    [
-                                                      "class",
-                                                      "x2lah0s xuxw1ft xa9opjo x1j6dyjg xk50ysn xa7ig63 xtvhhri x1ar3pfp",
-                                                    ],
-                                                  ],
-                                                  "children": [
-                                                    {
-                                                      "type": "text",
-                                                      "value": "Semantic index",
-                                                    },
-                                                  ],
-                                                  "name": "span",
-                                                  "namespace": "http://www.w3.org/1999/xhtml",
-                                                  "type": "element",
-                                                },
-                                                {
-                                                  "attributes": [
-                                                    [
-                                                      "class",
-                                                      "xeuugli xb3r6kr xlyipyv xuxw1ft xa9opjo x1j6dyjg x1vyo3qp x1v3krkk",
-                                                    ],
-                                                  ],
-                                                  "children": [
-                                                    {
-                                                      "type": "text",
-                                                      "value": "public projection",
-                                                    },
-                                                  ],
-                                                  "name": "span",
-                                                  "namespace": "http://www.w3.org/1999/xhtml",
-                                                  "type": "element",
-                                                },
-                                              ],
-                                              "name": "header",
-                                              "namespace": "http://www.w3.org/1999/xhtml",
-                                              "type": "element",
-                                            },
-                                            {
-                                              "attributes": [
-                                                [
-                                                  "class",
-                                                  "x78zum5 x6s0dn4 x6ssbkw xou54vl x1edz59j xeuugli",
-                                                ],
-                                                [
-                                                  "data-readiness-tone",
-                                                  "neutral",
-                                                ],
-                                              ],
-                                              "children": [
-                                                {
-                                                  "attributes": [
-                                                    [
-                                                      "aria-label",
-                                                      "Public semantic projection is waiting for data",
-                                                    ],
-                                                    [
-                                                      "class",
-                                                      "xrvj5dj x2lah0s x1ku5rj1 xgbm1jk xuwcrnf xuzvuw4 x14vkcg0 x16rqkct x3ee1ji",
-                                                    ],
-                                                    [
-                                                      "role",
-                                                      "img",
-                                                    ],
-                                                  ],
-                                                  "children": [
-                                                    {
-                                                      "attributes": [
-                                                        [
-                                                          "class",
-                                                          "xrvj5dj x1ku5rj1 xeepkih xbfdvwu x1x0gksc x1li4m8q x16rqkct x18s3upu xa9opjo x1j6dyjg x1vyo3qp xtvhhri xj0a0fe x2b8uid x1v3krkk",
-                                                        ],
-                                                      ],
-                                                      "children": [
-                                                        {
-                                                          "type": "text",
-                                                          "value": "—",
-                                                        },
-                                                      ],
-                                                      "name": "span",
-                                                      "namespace": "http://www.w3.org/1999/xhtml",
-                                                      "type": "element",
-                                                    },
-                                                  ],
-                                                  "name": "div",
-                                                  "namespace": "http://www.w3.org/1999/xhtml",
-                                                  "type": "element",
-                                                },
-                                                {
-                                                  "attributes": [
-                                                    [
-                                                      "class",
-                                                      "xeuugli xj0a0fe",
-                                                    ],
-                                                  ],
-                                                  "children": [
-                                                    {
-                                                      "attributes": [
-                                                        [
-                                                          "class",
-                                                          "xqvuw85 xif65rj xk50ysn",
-                                                        ],
-                                                      ],
-                                                      "children": [
-                                                        {
-                                                          "type": "text",
-                                                          "value": "Awaiting data",
-                                                        },
-                                                      ],
-                                                      "name": "strong",
-                                                      "namespace": "http://www.w3.org/1999/xhtml",
-                                                      "type": "element",
-                                                    },
-                                                    {
-                                                      "attributes": [
-                                                        [
-                                                          "class",
-                                                          "x1g76kxt x1ar3pfp xfifm61",
-                                                        ],
-                                                      ],
-                                                      "children": [
-                                                        {
-                                                          "type": "text",
-                                                          "value": "The projection will appear when public topics are indexed.",
-                                                        },
-                                                      ],
-                                                      "name": "p",
-                                                      "namespace": "http://www.w3.org/1999/xhtml",
-                                                      "type": "element",
-                                                    },
-                                                    {
-                                                      "attributes": [
-                                                        [
-                                                          "class",
-                                                          "x78zum5 x1a02dak x1nejdyq x1aawmmo",
-                                                        ],
-                                                      ],
-                                                      "children": [
-                                                        {
-                                                          "attributes": [
-                                                            [
-                                                              "class",
-                                                              "x1dumkz1 xmkeg23 x1y0btm7 xy1lt07 x1cum3z5 x1v3krkk xa9opjo x1j6dyjg xtvhhri xeuugli xj0a0fe",
-                                                            ],
-                                                          ],
-                                                          "children": [
-                                                            {
-                                                              "type": "text",
-                                                              "value": "0 entities",
-                                                            },
-                                                          ],
-                                                          "name": "span",
-                                                          "namespace": "http://www.w3.org/1999/xhtml",
-                                                          "type": "element",
-                                                        },
-                                                        {
-                                                          "attributes": [
-                                                            [
-                                                              "class",
-                                                              "x1dumkz1 xmkeg23 x1y0btm7 xy1lt07 x1cum3z5 x1v3krkk xa9opjo x1j6dyjg xtvhhri xeuugli xj0a0fe",
-                                                            ],
-                                                          ],
-                                                          "children": [
-                                                            {
-                                                              "type": "text",
-                                                              "value": "0 territories",
-                                                            },
-                                                          ],
-                                                          "name": "span",
-                                                          "namespace": "http://www.w3.org/1999/xhtml",
-                                                          "type": "element",
-                                                        },
-                                                        {
-                                                          "attributes": [
-                                                            [
-                                                              "class",
-                                                              "x1dumkz1 xmkeg23 x1y0btm7 xy1lt07 x1cum3z5 x1v3krkk xa9opjo x1j6dyjg xtvhhri xeuugli xj0a0fe",
-                                                            ],
-                                                          ],
-                                                          "children": [
-                                                            {
-                                                              "type": "text",
-                                                              "value": "0 points",
-                                                            },
-                                                          ],
-                                                          "name": "span",
-                                                          "namespace": "http://www.w3.org/1999/xhtml",
-                                                          "type": "element",
-                                                        },
-                                                      ],
-                                                      "name": "div",
-                                                      "namespace": "http://www.w3.org/1999/xhtml",
-                                                      "type": "element",
-                                                    },
-                                                  ],
-                                                  "name": "div",
-                                                  "namespace": "http://www.w3.org/1999/xhtml",
-                                                  "type": "element",
-                                                },
-                                              ],
-                                              "name": "div",
-                                              "namespace": "http://www.w3.org/1999/xhtml",
-                                              "type": "element",
-                                            },
-                                          ],
-                                          "name": "article",
-                                          "namespace": "http://www.w3.org/1999/xhtml",
-                                          "type": "element",
-                                        },
-                                        {
-                                          "attributes": [
-                                            [
-                                              "class",
-                                              "card system-content-card x18s3upu xmkeg23 x1y0btm7 x8tuc8h x1q4ynmn x1olvxk8 xng7wty xqqny65 x1n2onr6 xeuugli x193iq5w xj0a0fe xdy16ns x12h1iku",
-                                            ],
-                                          ],
-                                          "children": [
-                                            {
-                                              "attributes": [
-                                                [
-                                                  "class",
-                                                  "x78zum5 x1pha0wt x14p79m1 xelgs58 x1qughib x883omv xod5an3 xzzd6q",
-                                                ],
-                                              ],
-                                              "children": [
-                                                {
-                                                  "attributes": [
-                                                    [
-                                                      "class",
-                                                      "x2lah0s xuxw1ft xa9opjo x1j6dyjg xk50ysn xa7ig63 xtvhhri x1ar3pfp",
-                                                    ],
-                                                  ],
-                                                  "children": [
-                                                    {
-                                                      "type": "text",
-                                                      "value": "Public content",
-                                                    },
-                                                  ],
-                                                  "name": "span",
-                                                  "namespace": "http://www.w3.org/1999/xhtml",
-                                                  "type": "element",
-                                                },
-                                                {
-                                                  "attributes": [
-                                                    [
-                                                      "class",
-                                                      "xeuugli xb3r6kr xlyipyv xuxw1ft xa9opjo x1j6dyjg x1vyo3qp x1v3krkk",
-                                                    ],
-                                                  ],
-                                                  "children": [
-                                                    {
-                                                      "type": "text",
-                                                      "value": "dashboard render",
-                                                    },
-                                                  ],
-                                                  "name": "span",
-                                                  "namespace": "http://www.w3.org/1999/xhtml",
-                                                  "type": "element",
-                                                },
-                                              ],
-                                              "name": "header",
-                                              "namespace": "http://www.w3.org/1999/xhtml",
-                                              "type": "element",
-                                            },
-                                            {
-                                              "attributes": [
-                                                [
-                                                  "class",
-                                                  "x27jn57 x1wh94ac x1ghz6dp xeuugli x13fuv20 xltl5i9 x78zum5 xdt5ytf x1qjc9v5 x972fbf",
-                                                ],
-                                                [
-                                                  "data-facts",
-                                                  "",
-                                                ],
-                                                [
-                                                  "data-facts-presentation",
-                                                  "reference",
-                                                ],
-                                              ],
-                                              "children": [
-                                                {
-                                                  "attributes": [
-                                                    [
-                                                      "class",
-                                                      "x1a02dak x1qughib x1pha0wt x1q0q8m5 xpqg30t xrvj5dj x8tdwv4 x1v2ro7d x1vvogim xnjsko4 x1qhh985 x178xt8z x1g31smg x13fuv20 xvg7k2t",
-                                                    ],
-                                                    [
-                                                      "data-tone",
-                                                      "neutral",
-                                                    ],
-                                                  ],
-                                                  "children": [
-                                                    {
-                                                      "attributes": [
-                                                        [
-                                                          "class",
-                                                          "xkz0k9k xeuugli x1ar3pfp xj0a0fe xa9opjo x1j6dyjg x1evy7pa xwhmn0f xtvhhri",
-                                                        ],
-                                                      ],
-                                                      "children": [
-                                                        {
-                                                          "type": "text",
-                                                          "value": "Knowledge map",
-                                                        },
-                                                      ],
-                                                      "name": "dt",
-                                                      "namespace": "http://www.w3.org/1999/xhtml",
-                                                      "type": "element",
-                                                    },
-                                                    {
-                                                      "attributes": [
-                                                        [
-                                                          "class",
-                                                          "x12lumcd xeuugli x1ghz6dp xa9opjo xj0a0fe x1j6dyjg x1evy7pa xj8fevo x1hr2gdg xgi1xjn",
-                                                        ],
-                                                      ],
-                                                      "children": [
-                                                        {
-                                                          "attributes": [
-                                                            [
-                                                              "aria-hidden",
-                                                              "true",
-                                                            ],
-                                                            [
-                                                              "class",
-                                                              "x1rg5ohu x2lah0s x1v4s8kt xols6we x15ku74s x16rqkct xtwfq29 xiygsch x1ra7g20 x17y309f",
-                                                            ],
-                                                          ],
-                                                          "children": [],
-                                                          "name": "span",
-                                                          "namespace": "http://www.w3.org/1999/xhtml",
-                                                          "type": "element",
-                                                        },
-                                                        {
-                                                          "type": "text",
-                                                          "value": "Waiting",
-                                                        },
-                                                      ],
-                                                      "name": "dd",
-                                                      "namespace": "http://www.w3.org/1999/xhtml",
-                                                      "type": "element",
-                                                    },
-                                                  ],
-                                                  "name": "div",
-                                                  "namespace": "http://www.w3.org/1999/xhtml",
-                                                  "type": "element",
-                                                },
-                                                {
-                                                  "attributes": [
-                                                    [
-                                                      "class",
-                                                      "x1a02dak x1qughib x1pha0wt x1q0q8m5 xpqg30t xrvj5dj x8tdwv4 x1v2ro7d x1vvogim xnjsko4 x1qhh985 x178xt8z x1g31smg x13fuv20 xvg7k2t",
-                                                    ],
-                                                    [
-                                                      "data-tone",
-                                                      "neutral",
-                                                    ],
-                                                  ],
-                                                  "children": [
-                                                    {
-                                                      "attributes": [
-                                                        [
-                                                          "class",
-                                                          "xkz0k9k xeuugli x1ar3pfp xj0a0fe xa9opjo x1j6dyjg x1evy7pa xwhmn0f xtvhhri",
-                                                        ],
-                                                      ],
-                                                      "children": [
-                                                        {
-                                                          "type": "text",
-                                                          "value": "Network map",
-                                                        },
-                                                      ],
-                                                      "name": "dt",
-                                                      "namespace": "http://www.w3.org/1999/xhtml",
-                                                      "type": "element",
-                                                    },
-                                                    {
-                                                      "attributes": [
-                                                        [
-                                                          "class",
-                                                          "x12lumcd xeuugli x1ghz6dp xa9opjo xj0a0fe x1j6dyjg x1evy7pa xj8fevo x1hr2gdg xgi1xjn",
-                                                        ],
-                                                      ],
-                                                      "children": [
-                                                        {
-                                                          "attributes": [
-                                                            [
-                                                              "aria-hidden",
-                                                              "true",
-                                                            ],
-                                                            [
-                                                              "class",
-                                                              "x1rg5ohu x2lah0s x1v4s8kt xols6we x15ku74s x16rqkct xtwfq29 xiygsch x1ra7g20 x17y309f",
-                                                            ],
-                                                          ],
-                                                          "children": [],
-                                                          "name": "span",
-                                                          "namespace": "http://www.w3.org/1999/xhtml",
-                                                          "type": "element",
-                                                        },
-                                                        {
-                                                          "type": "text",
-                                                          "value": "Waiting",
-                                                        },
-                                                      ],
-                                                      "name": "dd",
-                                                      "namespace": "http://www.w3.org/1999/xhtml",
-                                                      "type": "element",
-                                                    },
-                                                  ],
-                                                  "name": "div",
-                                                  "namespace": "http://www.w3.org/1999/xhtml",
-                                                  "type": "element",
-                                                },
-                                                {
-                                                  "attributes": [
-                                                    [
-                                                      "class",
-                                                      "x1a02dak x1qughib x1pha0wt x1q0q8m5 xpqg30t xrvj5dj x8tdwv4 x1v2ro7d x1vvogim xnjsko4 x1qhh985 x178xt8z x1g31smg x13fuv20 xvg7k2t",
-                                                    ],
-                                                    [
-                                                      "data-tone",
-                                                      "neutral",
-                                                    ],
-                                                  ],
-                                                  "children": [
-                                                    {
-                                                      "attributes": [
-                                                        [
-                                                          "class",
-                                                          "xkz0k9k xeuugli x1ar3pfp xj0a0fe xa9opjo x1j6dyjg x1evy7pa xwhmn0f xtvhhri",
-                                                        ],
-                                                      ],
-                                                      "children": [
-                                                        {
-                                                          "type": "text",
-                                                          "value": "Public entities",
-                                                        },
-                                                      ],
-                                                      "name": "dt",
-                                                      "namespace": "http://www.w3.org/1999/xhtml",
-                                                      "type": "element",
-                                                    },
-                                                    {
-                                                      "attributes": [
-                                                        [
-                                                          "class",
-                                                          "x12lumcd xeuugli x1ghz6dp xa9opjo xj0a0fe x1j6dyjg x1evy7pa xj8fevo x1hr2gdg xgi1xjn",
-                                                        ],
-                                                      ],
-                                                      "children": [
-                                                        {
-                                                          "type": "text",
-                                                          "value": "0",
-                                                        },
-                                                      ],
-                                                      "name": "dd",
-                                                      "namespace": "http://www.w3.org/1999/xhtml",
-                                                      "type": "element",
-                                                    },
-                                                  ],
-                                                  "name": "div",
-                                                  "namespace": "http://www.w3.org/1999/xhtml",
-                                                  "type": "element",
-                                                },
-                                              ],
-                                              "name": "dl",
-                                              "namespace": "http://www.w3.org/1999/xhtml",
-                                              "type": "element",
-                                            },
-                                            {
-                                              "attributes": [
-                                                [
-                                                  "aria-label",
-                                                  "Public content pipeline",
-                                                ],
-                                                [
-                                                  "class",
-                                                  "x78zum5 x6s0dn4 x1j9xkj6 x1l1fhan x1bo8gzv xe8uvvx x178xt8z x13fuv20 xvg7k2t x1v3krkk xa9opjo x1j6dyjg xtvhhri",
-                                                ],
-                                              ],
-                                              "children": [
-                                                {
-                                                  "attributes": [
-                                                    [
-                                                      "class",
-                                                      "x78zum5 x6s0dn4 xeuugli x1j9xkj6 x1cpjm7i xl5i350 x1o45bfl xy80zi5 xrtr2zh xkz0k9k x15ozc13",
-                                                    ],
-                                                    [
-                                                      "data-complete",
-                                                      "false",
-                                                    ],
-                                                  ],
-                                                  "children": [
-                                                    {
-                                                      "attributes": [
-                                                        [
-                                                          "class",
-                                                          "x78zum5 x6s0dn4 x1nejdyq xeuugli xj0a0fe",
-                                                        ],
-                                                      ],
-                                                      "children": [
-                                                        {
-                                                          "attributes": [
-                                                            [
-                                                              "aria-hidden",
-                                                              "true",
-                                                            ],
-                                                            [
-                                                              "class",
-                                                              "x2lah0s x1ftt334 x1ycjhwn x16rqkct x3ee1ji",
-                                                            ],
-                                                          ],
-                                                          "children": [],
-                                                          "name": "i",
-                                                          "namespace": "http://www.w3.org/1999/xhtml",
-                                                          "type": "element",
-                                                        },
-                                                        {
-                                                          "type": "text",
-                                                          "value": "entities",
-                                                        },
-                                                      ],
-                                                      "name": "span",
-                                                      "namespace": "http://www.w3.org/1999/xhtml",
-                                                      "type": "element",
-                                                    },
-                                                  ],
-                                                  "name": "li",
-                                                  "namespace": "http://www.w3.org/1999/xhtml",
-                                                  "type": "element",
-                                                },
-                                                {
-                                                  "attributes": [
-                                                    [
-                                                      "class",
-                                                      "x78zum5 x6s0dn4 x98rzlu xeuugli x1j9xkj6 x1cpjm7i xl5i350 x1o45bfl xy80zi5 xrtr2zh",
-                                                    ],
-                                                    [
-                                                      "data-complete",
-                                                      "false",
-                                                    ],
-                                                  ],
-                                                  "children": [
-                                                    {
-                                                      "attributes": [
-                                                        [
-                                                          "class",
-                                                          "x78zum5 x6s0dn4 x1nejdyq xeuugli xj0a0fe",
-                                                        ],
-                                                      ],
-                                                      "children": [
-                                                        {
-                                                          "attributes": [
-                                                            [
-                                                              "aria-hidden",
-                                                              "true",
-                                                            ],
-                                                            [
-                                                              "class",
-                                                              "x2lah0s x1ftt334 x1ycjhwn x16rqkct x3ee1ji",
-                                                            ],
-                                                          ],
-                                                          "children": [],
-                                                          "name": "i",
-                                                          "namespace": "http://www.w3.org/1999/xhtml",
-                                                          "type": "element",
-                                                        },
-                                                        {
-                                                          "type": "text",
-                                                          "value": "indexed",
-                                                        },
-                                                      ],
-                                                      "name": "span",
-                                                      "namespace": "http://www.w3.org/1999/xhtml",
-                                                      "type": "element",
-                                                    },
-                                                  ],
-                                                  "name": "li",
-                                                  "namespace": "http://www.w3.org/1999/xhtml",
-                                                  "type": "element",
-                                                },
-                                              ],
-                                              "name": "ol",
                                               "namespace": "http://www.w3.org/1999/xhtml",
                                               "type": "element",
                                             },
@@ -5820,7 +3944,7 @@ html {
                                                               "children": [
                                                                 {
                                                                 "type": "text",
-                                                                "value": "dashboard · 0 public entities",
+                                                                "value": "dashboard · this page",
                                                                 },
                                                               ],
                                                               "name": "small",
@@ -5892,7 +4016,7 @@ html {
                                                         ],
                                                         [
                                                           "data-tone",
-                                                          "warn",
+                                                          "neutral",
                                                         ],
                                                       ],
                                                       "children": [
@@ -5935,7 +4059,7 @@ html {
                                                               "children": [
                                                                 {
                                                                 "type": "text",
-                                                                "value": "topics · 0 public territories",
+                                                                "value": "knowledge map",
                                                                 },
                                                               ],
                                                               "name": "small",
@@ -5971,13 +4095,13 @@ html {
                                                               "attributes": [
                                                                 [
                                                                 "class",
-                                                                "x1rg5ohu x1y0btm7 xx1zzhd x1xwekrv xa9opjo xtvhhri x193iq5w xj0a0fe x1ra7g20 xmfpazt xc342km x1j6dyjg x9pfba7 xbjheo3",
+                                                                "x1rg5ohu x1y0btm7 xx1zzhd x1xwekrv xa9opjo xtvhhri x193iq5w xj0a0fe x1v3krkk xmfpazt xc342km x1j6dyjg x9pfba7 xbjheo3",
                                                                 ],
                                                               ],
                                                               "children": [
                                                                 {
                                                                 "type": "text",
-                                                                "value": "waiting",
+                                                                "value": "empty",
                                                                 },
                                                               ],
                                                               "name": "span",
@@ -6002,7 +4126,7 @@ html {
                                                         ],
                                                         [
                                                           "data-tone",
-                                                          "warn",
+                                                          "neutral",
                                                         ],
                                                       ],
                                                       "children": [
@@ -6045,7 +4169,7 @@ html {
                                                               "children": [
                                                                 {
                                                                 "type": "text",
-                                                                "value": "agent-discovery · 0 public agents",
+                                                                "value": "network map",
                                                                 },
                                                               ],
                                                               "name": "small",
@@ -6081,13 +4205,13 @@ html {
                                                               "attributes": [
                                                                 [
                                                                 "class",
-                                                                "x1rg5ohu x1y0btm7 xx1zzhd x1xwekrv xa9opjo xtvhhri x193iq5w xj0a0fe x1ra7g20 xmfpazt xc342km x1j6dyjg x9pfba7 xbjheo3",
+                                                                "x1rg5ohu x1y0btm7 xx1zzhd x1xwekrv xa9opjo xtvhhri x193iq5w xj0a0fe x1v3krkk xmfpazt xc342km x1j6dyjg x9pfba7 xbjheo3",
                                                                 ],
                                                               ],
                                                               "children": [
                                                                 {
                                                                 "type": "text",
-                                                                "value": "waiting",
+                                                                "value": "no agents yet",
                                                                 },
                                                               ],
                                                               "name": "span",
@@ -6349,57 +4473,6 @@ html {
                                                         {
                                                           "type": "text",
                                                           "value": "0 public",
-                                                        },
-                                                      ],
-                                                      "name": "dd",
-                                                      "namespace": "http://www.w3.org/1999/xhtml",
-                                                      "type": "element",
-                                                    },
-                                                  ],
-                                                  "name": "div",
-                                                  "namespace": "http://www.w3.org/1999/xhtml",
-                                                  "type": "element",
-                                                },
-                                                {
-                                                  "attributes": [
-                                                    [
-                                                      "class",
-                                                      "x1a02dak x1qughib x1pha0wt x1q0q8m5 xpqg30t xrvj5dj x8tdwv4 x1v2ro7d x1vvogim xnjsko4 x1qhh985 x178xt8z x1g31smg x13fuv20 xvg7k2t",
-                                                    ],
-                                                    [
-                                                      "data-tone",
-                                                      "neutral",
-                                                    ],
-                                                  ],
-                                                  "children": [
-                                                    {
-                                                      "attributes": [
-                                                        [
-                                                          "class",
-                                                          "xkz0k9k xeuugli x1ar3pfp xj0a0fe xa9opjo x1j6dyjg x1evy7pa xwhmn0f xtvhhri",
-                                                        ],
-                                                      ],
-                                                      "children": [
-                                                        {
-                                                          "type": "text",
-                                                          "value": "Surfaces",
-                                                        },
-                                                      ],
-                                                      "name": "dt",
-                                                      "namespace": "http://www.w3.org/1999/xhtml",
-                                                      "type": "element",
-                                                    },
-                                                    {
-                                                      "attributes": [
-                                                        [
-                                                          "class",
-                                                          "x12lumcd xeuugli x1ghz6dp xa9opjo xj0a0fe x1j6dyjg x1evy7pa xj8fevo x1hr2gdg xgi1xjn",
-                                                        ],
-                                                      ],
-                                                      "children": [
-                                                        {
-                                                          "type": "text",
-                                                          "value": "1 online",
                                                         },
                                                       ],
                                                       "name": "dd",

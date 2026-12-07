@@ -141,10 +141,8 @@ export function DashboardDocument({
                   input={input}
                   now={now}
                   hasKnowledgeMap={knowledgeMap !== undefined}
-                  knowledgeMapPoints={knowledgeMap?.points.length ?? 0}
                   knowledgeMapZones={knowledgeMap?.zones.length ?? 0}
-                  hasNetworkMap={proximityMap !== undefined}
-                  networkCount={networkCount}
+                  hasNetworkMap={proximityMap !== undefined && networkCount > 0}
                 />
               </OperatorSections>
               <Colophon

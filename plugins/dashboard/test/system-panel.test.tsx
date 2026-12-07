@@ -43,11 +43,9 @@ function render(
     <SystemPanel
       input={data}
       now={new Date("2026-09-08T12:34:56.789Z")}
-      knowledgeMapPoints={0}
       knowledgeMapZones={0}
       hasKnowledgeMap={false}
       hasNetworkMap={false}
-      networkCount={0}
       {...overrides}
     />,
   );
@@ -62,16 +60,8 @@ test("System reference facts preserve exact time, zero counts, uptime, waiting m
     expect(doc.querySelector("#system")?.getAttribute("aria-labelledby")).toBe(
       "dashboard-tab-system",
     );
-    expect(doc.querySelectorAll("article")).toHaveLength(7);
+    expect(doc.querySelectorAll("article")).toHaveLength(5);
     expect(doc.querySelector('[data-status-summary="good"]')).not.toBeNull();
-    expect(doc.querySelector('[role="img"]')?.getAttribute("aria-label")).toBe(
-      "Public semantic projection is waiting for data",
-    );
-    expect(
-      [...doc.querySelectorAll("ol li")].map((item) =>
-        item.getAttribute("data-complete"),
-      ),
-    ).toEqual(["false", "false"]);
     expect(
       [...doc.querySelectorAll("tbody th strong")].map(
         (item) => item.textContent,
@@ -86,7 +76,7 @@ test("System reference facts preserve exact time, zero counts, uptime, waiting m
       [...doc.querySelectorAll("tbody tr")].map((item) =>
         item.getAttribute("data-tone"),
       ),
-    ).toEqual(["good", "good", "warn", "warn"]);
+    ).toEqual(["good", "good", "neutral", "neutral"]);
     expect(
       [...doc.querySelectorAll("tbody td:first-of-type")].map(
         (item) => item.textContent,
@@ -99,18 +89,19 @@ test("System reference facts preserve exact time, zero counts, uptime, waiting m
     ).toBe("2026-09-08T12:30:00.000Z");
     expect(
       doc.querySelectorAll('[data-facts-presentation="reference"]'),
-    ).toHaveLength(2);
+    ).toHaveLength(1);
     expect(doc.querySelectorAll("aside article")).toHaveLength(3);
+    // An empty map is a state, not a fault.
     expect(
-      [...doc.querySelectorAll(".system-content-card dd")].map(
+      [...doc.querySelectorAll(".system-health-card dd")].map(
         (item) => item.textContent,
       ),
-    ).toEqual(["Waiting", "Waiting", "0"]);
+    ).toEqual(["1", "online", "Empty", "No agents yet"]);
     expect(
       [...doc.querySelectorAll(".system-runtime-card dd")]
-        .slice(0, 4)
+        .slice(0, 3)
         .map((item) => item.textContent),
-    ).toEqual(["v1.2.3-exact", "1d 01h 01m", "0 public", "1 online"]);
+    ).toEqual(["v1.2.3-exact", "1d 01h 01m", "0 public"]);
     expect(
       doc.querySelector(".system-runtime-card time")?.getAttribute("datetime"),
     ).toBe("2026-09-08T12:34:56.789Z");
@@ -174,7 +165,6 @@ test("public availability keeps priority order, cross-source deduplication, sour
   try {
     window.document.body.innerHTML = render(data, {
       hasKnowledgeMap: true,
-      knowledgeMapPoints: 21,
       knowledgeMapZones: 4,
     });
     const doc = window.document;
@@ -190,11 +180,10 @@ test("public availability keeps priority order, cross-source deduplication, sour
     ]);
     // A door switched off, or not open yet, is no outage.
     expect(doc.body.textContent).toContain("All public systems operational");
-    expect(doc.querySelector(".system-content-card dd")?.textContent).toBe(
-      "Current",
+    expect(doc.querySelector(".system-health-card")?.textContent).toContain(
+      "Up to date",
     );
     expect(doc.querySelector('[data-status-summary="good"]')).not.toBeNull();
-    expect(doc.querySelector('[data-readiness-tone="good"]')).not.toBeNull();
     // Chat is off and Directory coming soon: listed, but not counted online.
     expect(doc.body.textContent).toContain("1 online");
     expect(doc.body.textContent).not.toContain("Duplicate");
@@ -229,11 +218,7 @@ test("availability remains capped at five while the online total counts an unsho
     expect(
       doc.querySelector(".system-surfaces-card")?.textContent,
     ).not.toContain("Surface 5");
-    expect(
-      [...doc.querySelectorAll(".system-runtime-card dd")].map(
-        (item) => item.textContent,
-      ),
-    ).toContain("7 online");
+    expect(doc.querySelector(".system-health-card dd")?.textContent).toBe("7");
   } finally {
     await window.happyDOM.abort();
   }
@@ -359,19 +344,16 @@ test("the health verdict and readiness check follow the readiness the brain repo
   }
 });
 
-test("the content pipeline claims only what the dashboard can see", async () => {
+test("the health band says plainly what the knowledge map holds", async () => {
   const window = new Window();
   try {
-    const data = input();
-    data.appInfo.entities = 3;
-    window.document.body.innerHTML = render(data, { hasKnowledgeMap: true });
-    const steps = [
-      ...window.document.querySelectorAll(".system-content-card ol li"),
-    ].map((item) => [item.textContent, item.getAttribute("data-complete")]);
-    expect(steps).toEqual([
-      ["entities", "true"],
-      ["indexed", "true"],
-    ]);
+    window.document.body.innerHTML = render(input(), {
+      hasKnowledgeMap: true,
+      knowledgeMapZones: 4,
+    });
+    const band = window.document.querySelector(".system-health-card");
+    expect(band?.textContent).toContain("Up to date");
+    expect(band?.textContent).toContain("4 topics");
   } finally {
     await window.happyDOM.abort();
   }

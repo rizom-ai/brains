@@ -25,9 +25,11 @@ test("standalone site sections include compiled empty-state styling", () => {
     }),
   );
   expect(html).toContain(operatorViewStylexCSS);
-  expect(html).toContain("No indexed agents yet.");
-  expect(html).toContain("Identity not indexed yet — waiting for embeddings.");
-  expect(html).toContain("17 pending indexing");
+  expect(html).toContain("No connected agents yet.");
+  expect(html).toContain(
+    "This brain&#x27;s own place on the map is still being worked out.",
+  );
+  expect(html).toContain("17 more agents are being added.");
 });
 
 const data: ProximityMapData = {

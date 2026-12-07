@@ -8,7 +8,6 @@ import {
   OperatorMapGraphic,
   OperatorMapEmpty,
   OperatorMapLegend,
-  OperatorMapLegendNote,
   OperatorMapList,
   type OperatorMapListEntry,
   OperatorMapGroup,
@@ -129,8 +128,8 @@ export function ProximityMapPanel({
       <OperatorSectionHeading>Network</OperatorSectionHeading>
       <OperatorPanel
         className="card map-card"
-        heading="Agent proximity"
-        source="public directory · semantic distance"
+        heading="Connected agents"
+        source="public directory · closer means more alike"
         inset="tight"
       >
         <RegisteredVisualization data={widgetSourceData(widget.data)} />
@@ -148,8 +147,6 @@ function DeclarativeProximityMapPanel({
   for (const point of block?.points ?? []) {
     positions.set(point.id, radialPosition(point.distance, point.bearing));
   }
-  const activeCount =
-    block?.points.filter((point) => point.status !== "archived").length ?? 0;
 
   return (
     <OperatorSection
@@ -164,14 +161,14 @@ function DeclarativeProximityMapPanel({
       <OperatorSectionHeading>Network</OperatorSectionHeading>
       <OperatorPanel
         className="card map-card"
-        heading="Agent proximity"
-        source="public directory · semantic distance"
+        heading="Connected agents"
+        source="public directory · closer means more alike"
         inset="tight"
       >
         <OperatorMapFrame className="proximity-map-field map-field" ambient>
           {block ? (
             <OperatorMapGraphic
-              panLabel="Agent proximity map"
+              panLabel="Connected agents map"
               viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
               role="img"
               aria-labelledby="proximity-map-title proximity-map-description"
@@ -372,26 +369,22 @@ function DeclarativeProximityMapPanel({
             </OperatorMapGraphic>
           ) : (
             <OperatorMapEmpty className="map-empty">
-              The public agent network will appear as approved peers are
-              indexed.
+              No connected agents yet. To connect one, add another brain's
+              address in Studio, under Network.
             </OperatorMapEmpty>
           )}
         </OperatorMapFrame>
-        <OperatorMapLegend
-          className="map-legend"
-          aria-label="Agent proximity legend"
-        >
-          <MapLegendItems
-            categories={PROXIMITY_CATEGORIES}
-            drawn={drawnProximityCategories(block)}
-          />
-          <OperatorMapLegendNote className="map-live">
-            {activeCount} {activeCount === 1 ? "agent" : "agents"} ·{" "}
-            {block?.clusters?.length ?? 0}{" "}
-            {block?.clusters?.length === 1 ? "constellation" : "constellations"}
-            {" discovered · federation open"}
-          </OperatorMapLegendNote>
-        </OperatorMapLegend>
+        {block && block.points.length > 0 && (
+          <OperatorMapLegend
+            className="map-legend"
+            aria-label="Connected agents legend"
+          >
+            <MapLegendItems
+              categories={PROXIMITY_CATEGORIES}
+              drawn={drawnProximityCategories(block)}
+            />
+          </OperatorMapLegend>
+        )}
         {block && block.points.length > 0 && (
           <OperatorMapList
             label="List of agents"

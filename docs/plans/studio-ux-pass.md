@@ -116,6 +116,8 @@ No mockup.
 
 ## Phase 6: the dashboard explains itself (mockup)
 
+Done: plain words, counts that add up, labels that stay near their topic, and linked rows marked (#1296).
+
 - On a tablet the knowledge map renders at about 0.48 scale, so territory labels are about 4px and the map is letterboxed. At 1440 they are about 9px.
 - Dense atlas labels run under the "→ Practice" coordinate. They are cut to identical prefixes, drift from their territory, and show "+ 12 smaller territories" when all tie.
 - Jargon goes unexplained: semantic atlas, projection, territories, strata, constellations, agents in reach, federation open, High signal. The central node is "Brain identity" in one renderer and "Rover identity" in the other. "What is this" never says what a brain is.
