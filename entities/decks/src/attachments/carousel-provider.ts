@@ -134,7 +134,9 @@ export async function siteThemeMode(
 ): Promise<"light" | "dark"> {
   try {
     const info = await fetchSiteInfo(entityService);
-    return info.themeMode ?? "dark";
+    // An image has no visitor to follow: a site that follows its visitors'
+    // own preference draws its carousel dark.
+    return info.themeMode === "light" ? "light" : "dark";
   } catch {
     // No site-info yet, or one that does not parse: the carousel's default.
     return "dark";

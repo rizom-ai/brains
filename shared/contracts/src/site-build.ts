@@ -50,7 +50,9 @@ type SiteBuildStagingSchema = z.ZodObject<{
     description: z.ZodOptional<z.ZodString>;
     url: z.ZodOptional<z.ZodString>;
     copyright: z.ZodOptional<z.ZodString>;
-    themeMode: z.ZodOptional<z.ZodEnum<{ light: "light"; dark: "dark" }>>;
+    themeMode: z.ZodOptional<
+      z.ZodEnum<{ light: "light"; dark: "dark"; system: "system" }>
+    >;
   }>;
   generateEntityUrl: z.ZodCustom<EntityUrlGenerator, EntityUrlGenerator>;
   renderMarkdown: z.ZodCustom<MarkdownRenderer, MarkdownRenderer>;
@@ -70,7 +72,7 @@ export const siteBuildStagingSchema: SiteBuildStagingSchema = z.object({
     description: z.string().optional(),
     url: z.string().optional(),
     copyright: z.string().optional(),
-    themeMode: z.enum(["light", "dark"]).optional(),
+    themeMode: z.enum(["light", "dark", "system"]).optional(),
   }),
   generateEntityUrl: z.custom<EntityUrlGenerator>(isFunction),
   /**

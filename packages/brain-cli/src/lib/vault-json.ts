@@ -40,6 +40,14 @@ const vaultCommandSchema = z.discriminatedUnion("type", [
     limit: z.number().int().positive().optional(),
     brains: z.string().min(1).optional(),
   }),
+  /** Tell the brains a note may link to; answered by `id`. */
+  z.object({ type: z.literal("brains"), id: z.number() }),
+  /** Follow a link to another brain's entry (`@brain/type/id`); answered by `id`. */
+  z.object({
+    type: z.literal("resolve"),
+    id: z.number(),
+    address: z.string().min(1),
+  }),
   /** Ask the brain a question, in a conversation and about a file when named; replied by `id`. */
   z.object({
     type: z.literal("question"),
@@ -115,6 +123,10 @@ export function jsonVaultIo(
       commands.related(command.path, command.id, command.limit);
     } else if (command.type === "search") {
       commands.search(command.query, command.id, command.limit, command.brains);
+    } else if (command.type === "brains") {
+      commands.brains(command.id);
+    } else if (command.type === "resolve") {
+      commands.resolve(command.address, command.id);
     } else if (command.type === "question") {
       const { id, question, conversation, path } = command;
       commands.question(
@@ -195,6 +207,8 @@ export function jsonVaultIo(
       settled: (settled): void => send({ type: "settled", ...settled }),
       related: (answer, id): void => send({ type: "related", id, ...answer }),
       found: (answer, id): void => send({ type: "found", id, ...answer }),
+      brains: (answer, id): void => send({ type: "brains", id, ...answer }),
+      resolved: (answer, id): void => send({ type: "resolved", id, ...answer }),
       reply: (answer, id): void => send({ type: "reply", id, ...answer }),
       published: (answer, id): void =>
         send({ type: "published", id, ...answer }),

@@ -192,3 +192,30 @@ describe("docs home in parts", () => {
     expect(templates["doc-home-sections"]?.dataSourceId).toBe("docs:entities");
   });
 });
+
+describe("the accent on the docs home", () => {
+  const html = render(
+    <DocListTemplate
+      baseUrl={null}
+      docs={docs}
+      pagination={null}
+      hero={hero}
+    />,
+  );
+
+  test("sets the large hero words and numerals in the accent itself", () => {
+    expect(html).toContain(
+      '<em class="text-[var(--docs-accent)]">things.</em>',
+    );
+    expect(html).toMatch(/text-3xl[^"]*text-\[var\(--docs-accent\)\]/);
+  });
+
+  test("sets the small doc titles' hover in the accent as text", () => {
+    expect(html).toMatch(
+      /text-\[22px\][^"]*group-hover:text-\[var\(--docs-accent-text\)\]/,
+    );
+    expect(html).not.toMatch(
+      /text-\[22px\][^"]*group-hover:text-\[var\(--docs-accent\)\]/,
+    );
+  });
+});

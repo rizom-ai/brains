@@ -301,7 +301,7 @@
     display: flex;
     align-items: center;
     margin: 0 0 12px;
-    color: var(--guide-light);
+    color: var(--guide-text);
     font: 500 13px/1 var(--docs-font-label);
   }
 }
@@ -405,7 +405,7 @@
 .guide-door b {
   display: block;
   margin-bottom: 2px;
-  color: var(--guide-light);
+  color: var(--guide-text);
   font: 500 15px/1.4 var(--docs-font-body);
 }
 
@@ -544,7 +544,7 @@
 }
 
 .guide-prose a {
-  color: var(--guide-light);
+  color: var(--guide-text);
   border-bottom: 1px solid
     color-mix(in srgb, var(--guide-light) 45%, transparent);
 }
@@ -598,7 +598,7 @@
 }
 
 .guide-chip__kicker {
-  color: var(--guide-light);
+  color: var(--guide-text);
   font-size: 11px;
   letter-spacing: 0.12em;
   text-transform: uppercase;

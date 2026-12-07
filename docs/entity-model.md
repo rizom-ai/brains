@@ -384,9 +384,11 @@ const siteInfoBodySchema = z.object({
     .optional()
     .describe("Whether to display logo instead of title text in header"),
   themeMode: z
-    .enum(["light", "dark"])
+    .enum(["light", "dark", "system"])
     .optional()
-    .describe("Default theme mode"),
+    .describe(
+      "Default theme mode: light, dark, or system to follow each visitor's own preference",
+    ),
   cta: z
     .object({
       heading: z.string().describe("Main CTA heading text"),

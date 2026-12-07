@@ -423,7 +423,7 @@ local handlers = {
     -- A request refused by a brain vault from before it could take it:
     -- answered with that, not told as a refusal.
     local ok, refused = pcall(vim.json.decode, event.line)
-    local requests = { related = true, question = true, approval = true, publish = true, shapes = true, template = true, search = true }
+    local requests = { related = true, question = true, approval = true, publish = true, shapes = true, template = true, search = true, brains = true, resolve = true }
     if ok and type(refused) == "table" and requests[refused.type] and vault.waiting[refused.id] then
       local answer = vault.waiting[refused.id]
       vault.waiting[refused.id] = nil
@@ -449,6 +449,8 @@ handlers.published = answered
 handlers.shapes = answered
 handlers.template = answered
 handlers.found = answered
+handlers.brains = answered
+handlers.resolved = answered
 
 --- Send a request answered by its id; `on_answer` gets the answer, or
 --- { status = "stopped" } when the run ends first.
@@ -1015,9 +1017,11 @@ local search_why = vim.tbl_extend("force", shapes_why, { ["old-brain"] = "Your b
 --- too: the answer also holds `others` ({ { brain, address, title, excerpt,
 --- url, score } }, each brain's in its order), and `not_answering` and `busy`,
 --- the brains that did not answer in time and those past their limits.
+--- `opts.brains` names the brains to search instead, by a comma list of
+--- domains.
 function M.search(query, callback, folder, opts)
   local across = opts and opts.across
-  local command = { type = "search", query = query, limit = SEARCH_LIMIT, brains = across and "all" or nil }
+  local command = { type = "search", query = query, limit = SEARCH_LIMIT, brains = opts and opts.brains or (across and "all" or nil) }
   running_request(folder, command, callback, function(event)
     if event.status ~= "ok" then
       callback(nil, search_why[event.status] or ("Your brain answered " .. tostring(event.status) .. "."))
@@ -1053,6 +1057,42 @@ function M.search(query, callback, folder, opts)
       not_answering = event.notAnswering or {},
       busy = event.busy or {},
     })
+  end)
+end
+
+-- Why the brains a note may link to could not be read: as for shapes, but an
+-- old brain is too old to link to others.
+local link_why = vim.tbl_extend("force", shapes_why, {
+  ["old-brain"] = "Your brain is from before it could link to other brains.",
+})
+
+--- The brains a note in a folder may link to, the ones its brain is
+--- connected with: callback({ { domain, name } }) or callback(nil, why).
+function M.brains(callback, folder)
+  running_request(folder, { type = "brains" }, callback, function(event)
+    if event.status == "ok" then
+      callback(event.brains or {})
+    else
+      callback(nil, link_why[event.status] or ("Your brain answered " .. tostring(event.status) .. "."))
+    end
+  end)
+end
+
+--- Where the entry another brain's address (@brain/type/id) names is:
+--- callback({ title, url, stale }) with `stale` when that brain did not
+--- answer and the page is the one it last gave; or callback(nil, why).
+function M.resolve(address, callback, folder)
+  local other = address:match("^@([^/]+)") or address
+  running_request(folder, { type = "resolve", address = address }, callback, function(event)
+    if event.status == "found" then
+      callback({ title = event.title, url = event.url, stale = event.stale == true })
+    elseif event.status == "not-found" then
+      callback(nil, "@" .. other .. " shows no such entry as " .. address .. ", or not to you.")
+    elseif event.status == "not-answering" then
+      callback(nil, "@" .. other .. " does not answer: " .. address .. " cannot be opened now.")
+    else
+      callback(nil, link_why[event.status] or ("Your brain answered " .. tostring(event.status) .. "."))
+    end
   end)
 end
 

@@ -94,7 +94,7 @@ export const SocialPostDetailTemplate = ({
                     href={`https://www.linkedin.com/feed/update/${post.frontmatter.platformPostId}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-brand hover:underline"
+                    className="text-accent-text hover:underline"
                   >
                     View on LinkedIn →
                   </a>

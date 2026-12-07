@@ -11,5 +11,5 @@ bundles: [add-on]
 docs: [docs/index]
 maturity: Shipped
 note: runs rizom.ai/docs
-checkedAt: 0.2.0-alpha.843
+checkedAt: 0.2.0-alpha.914
 ---

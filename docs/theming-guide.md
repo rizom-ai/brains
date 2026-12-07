@@ -66,7 +66,7 @@ Tokens live inside CSS cascade layers. `theme-base` declares the layer order
 `@layer theme-override`. `:root` holds the light-mode values and
 `[data-theme="dark"]` overrides them. **Pages open in dark mode**: the site
 HTML generator sets `data-theme="dark"` on `<html>` unless the site sets a
-`themeMode` or the visitor has stored a preference. The example below uses the
+`themeMode` (`light`, or `system` to follow the visitor's own light or dark preference) or the visitor has stored a preference with the theme switch. The example below uses the
 real `theme-default` palette (warm paper/ink/amber):
 
 ```css

@@ -2,7 +2,7 @@
 id: A33
 theme: Connecting brains to each other
 title: Query other brains
-canDo: Query another organisation's Brain once both sides have approved the connection, or put one question to every approved brain at once and get answers credited to each
+canDo: Query another organisation's Brain once both sides have approved the connection, put one question to every approved brain at once and get answers credited to each, or search the public entries of every connected brain from your editor
 feature: A2A protocol + `discovered → approved → callable` lifecycle; `network_ask`
 packages:
   - "@brains/a2a"

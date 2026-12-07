@@ -19,6 +19,8 @@ export {
   type RelatedEntry,
   type FoundEntry,
   type OtherBrainFound,
+  type EntryLinkAnswer,
+  type LinkableBrain,
 } from "./drive-client";
 export {
   ChangeFollower,
@@ -41,6 +43,8 @@ export {
   type RelatedAnswer,
   type RelatedNote,
   type SearchAnswer,
+  type BrainsAnswer,
+  type ResolveAnswer,
   type FoundNote,
   type SyncReport,
   type SyncStatus,

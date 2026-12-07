@@ -1,5 +1,29 @@
 # @brains/obsidian-plugin
 
+## 0.2.0-alpha.915
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/vault-sync@0.2.0-alpha.915
+  - @brains/utils@0.2.0-alpha.915
+
+## 0.2.0-alpha.914
+
+### Patch Changes
+
+- Updated dependencies [[`dc1782e`](https://github.com/rizom-ai/brains/commit/dc1782efe465a2fe0761d91a45ac17ce859b7139)]:
+  - @brains/vault-sync@0.2.0-alpha.914
+  - @brains/utils@0.2.0-alpha.914
+
+## 0.2.0-alpha.913
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/vault-sync@0.2.0-alpha.913
+  - @brains/utils@0.2.0-alpha.913
+
 ## 0.2.0-alpha.912
 
 ### Patch Changes

@@ -8,6 +8,7 @@ const APP_COLOR_TOKENS = [
   "--color-error",
   "--color-on-accent",
   "--color-secondary-text",
+  "--color-accent-text",
 ] as const;
 
 function themeBlock(theme: "light" | "dark"): string {
@@ -35,6 +36,22 @@ describe("app theme token contract", () => {
       expect(themeBlock(theme)).toContain(
         "--color-secondary-text: var(--color-secondary)",
       );
+  });
+
+  it("sets the accent as text in the accent itself unless a theme says otherwise", () => {
+    for (const theme of ["light", "dark"] as const)
+      expect(themeBlock(theme)).toContain(
+        "--color-accent-text: var(--color-accent)",
+      );
+  });
+
+  it("offers the accent as text to utilities, and prose links take it", () => {
+    expect(themeBaseCSS).toContain(
+      "--color-accent-text: var(--color-accent-text);",
+    );
+    expect(themeBaseCSS).toContain(
+      "--tw-prose-links: var(--color-accent-text);",
+    );
   });
 
   it("derives status signals from the shared semantic status palette", () => {

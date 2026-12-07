@@ -10,6 +10,8 @@ import {
   type RelatedEntry,
   type FoundEntry,
   type OtherBrainFound,
+  type EntryLinkAnswer,
+  type LinkableBrain,
 } from "./drive-client";
 import { getErrorMessage } from "@brains/utils/error";
 import { bytesOf, sameBytes, sha256Hex, textOf } from "./hash";
@@ -106,6 +108,28 @@ export type RelatedAnswer =
   /** The brain keeps no index of meaning, so it has nothing to tell by. */
   | { status: "no-index" }
   | { status: "offline" | "unavailable" | "signed-out" };
+
+/** Why the brain could not be asked. */
+interface DriveFailure {
+  status: "offline" | "unavailable" | "signed-out";
+}
+
+/** The brains a note may link to, or why they could not be read. */
+export type BrainsAnswer =
+  | { status: "ok"; brains: LinkableBrain[] }
+  /** The brain is from before it could tell. */
+  | { status: "old-brain" }
+  | DriveFailure;
+
+/**
+ * Where another brain's entry a link names is, or why it could not be
+ * found: that brain shows no such entry, or did not answer.
+ */
+export type ResolveAnswer =
+  | EntryLinkAnswer
+  /** The brain is from before it could tell. */
+  | { status: "old-brain" }
+  | DriveFailure;
 
 /** What came of asking the brain a question, or answering what it waits on. */
 export type AskAnswer =
@@ -226,6 +250,11 @@ interface Context {
   imageFiles: Map<string, string>;
   /** The vault's files in `image/`. */
   vaultImages: Set<string>;
+  /**
+   * Files the vault listed and that were gone when they were read: the
+   * vault changed while it was read, so this sync judges none of them.
+   */
+  vanished: Set<string>;
   remote?: Remote;
 }
 
@@ -424,7 +453,7 @@ export class SyncEngine {
     limit: number,
     options: { brains?: string | undefined } = {},
   ): Promise<SearchAnswer> {
-    try {
+    return this.reaching(async (): Promise<SearchAnswer> => {
       const found = await this.drive.search(query, limit, options);
       if (found === "unsupported") return { status: "old-brain" };
       if (!found) return { status: "unavailable" };
@@ -439,17 +468,7 @@ export class SyncEngine {
         ),
         ...across,
       };
-    } catch (error) {
-      if (error instanceof DriveOfflineError) return { status: "offline" };
-      if (error instanceof DriveAuthError) return { status: "signed-out" };
-      if (
-        error instanceof DriveUnavailableError ||
-        error instanceof DriveMissingError
-      ) {
-        return { status: "unavailable" };
-      }
-      throw error;
-    }
+    });
   }
 
   /**
@@ -463,7 +482,7 @@ export class SyncEngine {
   ): Promise<RelatedAnswer> {
     const state = await this.store.load();
     if (!state.paths[path]) return { status: "not-in-brain" };
-    try {
+    return this.reaching(async (): Promise<RelatedAnswer> => {
       const related = await this.drive.related(path, limit);
       if (related === "unsupported") return { status: "old-brain" };
       if (related === "unindexed") return { status: "no-index" };
@@ -477,6 +496,38 @@ export class SyncEngine {
           })),
         ),
       };
+    });
+  }
+
+  /**
+   * The brains the brain is connected with, which a note may link to. This
+   * reads and waits on nothing else: it is not queued behind a sync.
+   */
+  async brains(): Promise<BrainsAnswer> {
+    return this.reaching(async () => {
+      const brains = await this.drive.brains();
+      if (brains === "unsupported") return { status: "old-brain" };
+      return brains ? { status: "ok", brains } : { status: "unavailable" };
+    });
+  }
+
+  /**
+   * Where the entry another brain's address (`@brain/type/id`) names is:
+   * its title and page, as the brain last heard or asks now. Not queued
+   * behind a sync.
+   */
+  async resolve(address: string): Promise<ResolveAnswer> {
+    return this.reaching(async () => {
+      const answer = await this.drive.resolve(address);
+      if (answer === "unsupported") return { status: "old-brain" };
+      return answer ?? { status: "unavailable" };
+    });
+  }
+
+  /** A call to the drive, with its failures as statuses. */
+  private async reaching<T>(call: () => Promise<T>): Promise<T | DriveFailure> {
+    try {
+      return await call();
     } catch (error) {
       if (error instanceof DriveOfflineError) return { status: "offline" };
       if (error instanceof DriveAuthError) return { status: "signed-out" };
@@ -492,22 +543,12 @@ export class SyncEngine {
 
   /** An ask call's outcome, with the drive's failures as statuses. */
   private async asking(call: () => Promise<AskOutcome>): Promise<AskAnswer> {
-    try {
+    return this.reaching(async (): Promise<AskAnswer> => {
       const outcome = await call();
       return outcome.status === "unsupported"
         ? { status: "old-brain" }
         : outcome;
-    } catch (error) {
-      if (error instanceof DriveOfflineError) return { status: "offline" };
-      if (error instanceof DriveAuthError) return { status: "signed-out" };
-      if (
-        error instanceof DriveUnavailableError ||
-        error instanceof DriveMissingError
-      ) {
-        return { status: "unavailable" };
-      }
-      throw error;
-    }
+    });
   }
 
   /**
@@ -905,6 +946,7 @@ export class SyncEngine {
       types: new Set(state.typeFolders),
       imageFiles: imageFilesOf(Object.keys(state.paths)),
       vaultImages: new Set(),
+      vanished: new Set(),
     };
     try {
       // An older brain would hold saves back and refuse renames: nothing is
@@ -1089,7 +1131,11 @@ export class SyncEngine {
       }
       if (placement.flavor === "image") context.vaultImages.add(path);
       const stat = await this.vault.stat(path);
-      if (!stat) continue;
+      // Moved or deleted since it was listed: the next sync sees what became of it.
+      if (!stat) {
+        context.vanished.add(path);
+        continue;
+      }
       const known = context.state.paths[path];
       // A file whose size and time are as recorded is the file recorded.
       if (known?.size === stat.size && known.mtime === stat.mtime) {
@@ -1102,7 +1148,17 @@ export class SyncEngine {
         });
         continue;
       }
-      const bytes = await this.vault.read(path);
+      const bytes = await this.vault
+        .read(path)
+        .catch(async (error: unknown) => {
+          // Gone since it was looked at: left for the next sync, as above.
+          if (await this.vault.stat(path)) throw error;
+          return undefined;
+        });
+      if (!bytes) {
+        context.vanished.add(path);
+        continue;
+      }
       local.set(path, {
         ...this.localFile(placement.flavor, stat, bytes),
         hash: await sha256Hex(bytes),
@@ -1189,6 +1245,8 @@ export class SyncEngine {
     for (const path of paths) {
       // A move waiting for the brain: neither half is compared until it is made.
       if (paired.waiting.has(path)) continue;
+      // Gone while the vault was read: what became of it is not known yet.
+      if (context.vanished.has(path)) continue;
       const known = state.paths[path];
       const etag = remote.files.get(path);
       const file = local.get(path);
@@ -1309,6 +1367,7 @@ export class SyncEngine {
           ([path, known]) =>
             inScope(path) &&
             !local.has(path) &&
+            !context.vanished.has(path) &&
             remote.files.get(path) === known.etag,
         )
         .map(([path, known]) => [path, known.hash] as const),

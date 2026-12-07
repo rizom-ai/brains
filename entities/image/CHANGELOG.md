@@ -1,5 +1,35 @@
 # @brains/image-plugin
 
+## 0.2.0-alpha.915
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.915
+  - @brains/contracts@0.2.0-alpha.915
+  - @brains/image@0.2.0-alpha.915
+  - @brains/utils@0.2.0-alpha.915
+
+## 0.2.0-alpha.914
+
+### Patch Changes
+
+- Updated dependencies [[`1afee20`](https://github.com/rizom-ai/brains/commit/1afee20a470570468962b7dc922215e0d53ee551)]:
+  - @brains/contracts@0.2.0-alpha.914
+  - @brains/sdk@0.2.0-alpha.914
+  - @brains/image@0.2.0-alpha.914
+  - @brains/utils@0.2.0-alpha.914
+
+## 0.2.0-alpha.913
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.913
+  - @brains/image@0.2.0-alpha.913
+  - @brains/contracts@0.2.0-alpha.913
+  - @brains/utils@0.2.0-alpha.913
+
 ## 0.2.0-alpha.912
 
 ### Patch Changes

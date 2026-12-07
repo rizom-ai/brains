@@ -34,7 +34,7 @@ export const SourceReferenceCard = ({
     >
       <div className="flex justify-between items-start">
         <div>
-          <h3 className="font-medium text-theme hover:text-brand transition-colors">
+          <h3 className="font-medium text-theme hover:text-accent-text transition-colors">
             {title}
           </h3>
           <p className="text-sm text-theme-muted mt-1">{displayType}</p>

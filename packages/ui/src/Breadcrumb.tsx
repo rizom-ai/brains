@@ -32,7 +32,7 @@ export function Breadcrumb({ items }: BreadcrumbProps): JSX.Element {
               ) : (
                 <a
                   href={item.href}
-                  className="hover:text-brand transition-colors"
+                  className="hover:text-accent-text transition-colors"
                 >
                   {item.label}
                 </a>

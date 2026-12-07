@@ -84,7 +84,7 @@ const SeriesLabel = ({
   }
 
   return (
-    <span className="inline-block font-mono text-[0.65rem] uppercase tracking-[0.2em] text-accent">
+    <span className="inline-block font-mono text-[0.65rem] uppercase tracking-[0.2em] text-accent-text">
       <span className="mr-1 text-theme-light">
         {String(series.index).padStart(3, "0")}
       </span>
@@ -154,7 +154,7 @@ const ArchiveRow = ({ item }: ArchiveRowProps): JSX.Element => (
             <SeriesLabel series={item.series} />
           </div>
         )}
-        <h3 className="mb-2 font-heading text-[clamp(1.2rem,1.85vw,1.5rem)] font-medium leading-[1.2] tracking-[-0.016em] text-heading transition-colors duration-150 [font-variation-settings:'opsz'_48,'SOFT'_40] [text-wrap:balance] group-hover:text-accent">
+        <h3 className="mb-2 font-heading text-[clamp(1.2rem,1.85vw,1.5rem)] font-medium leading-[1.2] tracking-[-0.016em] text-heading transition-colors duration-150 [font-variation-settings:'opsz'_48,'SOFT'_40] [text-wrap:balance] group-hover:text-accent-text">
           {item.title}
         </h3>
         {item.description && (
@@ -217,7 +217,7 @@ const ArchivePagination = ({
         {hasPrevPage ? (
           <a
             href={getPageUrl(baseUrl, pagination.currentPage - 1)}
-            className="text-theme-muted no-underline transition-colors duration-150 hover:text-brand"
+            className="text-theme-muted no-underline transition-colors duration-150 hover:text-accent-text"
           >
             ← Newer
           </a>
@@ -229,7 +229,7 @@ const ArchivePagination = ({
         {hasNextPage ? (
           <a
             href={getPageUrl(baseUrl, pagination.currentPage + 1)}
-            className="text-theme-muted no-underline transition-colors duration-150 hover:text-brand"
+            className="text-theme-muted no-underline transition-colors duration-150 hover:text-accent-text"
           >
             Older →
           </a>
@@ -263,7 +263,7 @@ export const ContentArchive = ({
         {label}
       </h1>
 
-      <div className="mb-10 flex items-center gap-2.5 font-mono text-[0.7rem] font-medium uppercase tracking-[0.22em] text-accent">
+      <div className="mb-10 flex items-center gap-2.5 font-mono text-[0.7rem] font-medium uppercase tracking-[0.22em] text-accent-text">
         <span className="h-px w-[18px] bg-accent" aria-hidden="true" />
         <span>{label}</span>
       </div>

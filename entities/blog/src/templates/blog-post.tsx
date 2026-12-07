@@ -70,7 +70,7 @@ const PostBreadcrumb = ({ post }: { post: BlogPostView }): JSX.Element => {
               ) : (
                 <a
                   href={item.href}
-                  className="text-inherit no-underline transition-colors duration-150 hover:text-brand"
+                  className="text-inherit no-underline transition-colors duration-150 hover:text-accent-text"
                 >
                   {item.label}
                 </a>
@@ -137,7 +137,7 @@ const PostRail = ({
           {post.seriesUrl ? (
             <a
               href={post.seriesUrl}
-              className="border-b border-transparent text-inherit no-underline transition-colors duration-150 hover:border-brand hover:text-brand"
+              className="border-b border-transparent text-inherit no-underline transition-colors duration-150 hover:border-brand hover:text-accent-text"
             >
               {post.frontmatter.seriesName}
             </a>
@@ -188,7 +188,7 @@ const SeriesEndmatter = ({
             >
               {isCurrent ? (
                 <span className="contents" aria-current="page">
-                  <span className="pt-0.5 font-mono text-[0.6875rem] text-accent [font-variant-numeric:tabular-nums]">
+                  <span className="pt-0.5 font-mono text-[0.6875rem] text-accent-text [font-variant-numeric:tabular-nums]">
                     {index + 1}.
                   </span>
                   <span className="text-[15.5px] leading-[1.4] text-theme">
@@ -242,7 +242,7 @@ const AdjacentPosts = ({
           <span className="mb-2 block font-mono text-[0.65625rem] uppercase tracking-[0.18em] text-theme-light">
             ← Previous
           </span>
-          <span className="block font-heading text-[1.15rem] font-medium leading-[1.3] tracking-[-0.014em] text-heading transition-colors duration-150 [font-variation-settings:'opsz'_36,'SOFT'_40] group-hover:text-accent">
+          <span className="block font-heading text-[1.15rem] font-medium leading-[1.3] tracking-[-0.014em] text-heading transition-colors duration-150 [font-variation-settings:'opsz'_36,'SOFT'_40] group-hover:text-accent-text">
             {prevPost.frontmatter.title}
           </span>
         </a>
@@ -258,7 +258,7 @@ const AdjacentPosts = ({
           <span className="mb-2 block font-mono text-[0.65625rem] uppercase tracking-[0.18em] text-theme-light">
             Next →
           </span>
-          <span className="block font-heading text-[1.15rem] font-medium leading-[1.3] tracking-[-0.014em] text-heading transition-colors duration-150 [font-variation-settings:'opsz'_36,'SOFT'_40] group-hover:text-accent">
+          <span className="block font-heading text-[1.15rem] font-medium leading-[1.3] tracking-[-0.014em] text-heading transition-colors duration-150 [font-variation-settings:'opsz'_36,'SOFT'_40] group-hover:text-accent-text">
             {nextPost.frontmatter.title}
           </span>
         </a>

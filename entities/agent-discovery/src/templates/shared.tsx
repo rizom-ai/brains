@@ -110,7 +110,7 @@ export const RuledHeading = ({
       {title}
     </h2>
     {count !== undefined && (
-      <span className="font-mono text-xs text-brand">{count}</span>
+      <span className="font-mono text-xs text-accent-text">{count}</span>
     )}
     <span className="flex-1 border-t border-theme opacity-60" />
     {hint && (

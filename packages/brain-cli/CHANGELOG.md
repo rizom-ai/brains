@@ -1,5 +1,32 @@
 # @rizom/brain
 
+## 0.2.0-alpha.915
+
+### Patch Changes
+
+- [#1302](https://github.com/rizom-ai/brains/pull/1302) [`454aee9`](https://github.com/rizom-ai/brains/commit/454aee97746485f80e31525f1f61c5bce1316be3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Small words in a site's accent color (labels, links, dates, the current page in a list, words that light up on hover) can use a deeper shade of the accent when the accent itself is too light to read at that size. Large headings, buttons, borders and other colored shapes keep the accent itself. Themes that don't name a deeper shade look exactly as before.
+
+## 0.2.0-alpha.914
+
+### Patch Changes
+
+- [#1301](https://github.com/rizom-ai/brains/pull/1301) [`1afee20`](https://github.com/rizom-ai/brains/commit/1afee20a470570468962b7dc922215e0d53ee551) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A site's `themeMode` can be `system`: its pages follow each visitor's own light or dark preference (and its changes) until the visitor picks one with the theme switch. The markup still states a theme, dark until the script settles it before paint; a form's own page follows the visitor the same way, and a deck carousel, an image with no visitor to follow, is drawn dark.
+
+- [#1303](https://github.com/rizom-ai/brains/pull/1303) [`dc1782e`](https://github.com/rizom-ai/brains/commit/dc1782efe465a2fe0761d91a45ac17ce859b7139) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A file moved in a synced folder or vault while a sync is reading it is no longer mistaken for a deletion.
+
+  - Before, the sync could list the folder before the move and read it after, see the old file gone with no new one, and hold its deletion for your yes, or stop with an error. It now leaves a file that went away while it was being read to the next sync, which the move itself starts, and which moves the entry in your brain.
+
+## 0.2.0-alpha.913
+
+### Patch Changes
+
+- [#1300](https://github.com/rizom-ai/brains/pull/1300) [`222bd53`](https://github.com/rizom-ai/brains/commit/222bd532d3b5cf4eb706b40d2382dab4af06da9f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The board declares the lifecycle of action items:
+
+  - A lifecycle can name the one entity type it governs, for a workspace that links every type; the shell refuses its steps on any other type.
+  - A step whose action asks a fixed question carries it, and Studio asks it before taking the step.
+  - The board declares To do → Doing → Blocked → Done, with Dropped off the path, and its steps as their own actions (start, block, finish, reopen, drop) in place of `move`. A card's moves and drop targets come from the declaration, and an action item's own page in Studio offers the same steps.
+  - `@rizom/brain/services` exports `entityLifecycleSchema`, `lifecycleStepsFrom` and their types.
+
 ## 0.2.0-alpha.912
 
 ### Patch Changes

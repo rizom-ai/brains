@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import {
   entryLinkPages,
   linkedAddresses,
+  resolveForFollowing,
   resolveNewLinks,
   reresolveLinks,
   type EntryLink,
@@ -144,5 +145,102 @@ describe("resolving links to other brains", () => {
 
     expect(await entryLinkPages(brain.store)).toEqual({});
     expect(brain.rebuilds).toHaveLength(2);
+  });
+});
+
+describe("following a link to another brain's entry", () => {
+  it("answers from what was last heard of an entry with a page, asking nothing", async () => {
+    const brain = deps({
+      "@yeehaa.io/post/scale": found("https://yeehaa.io/essays/scale", "Scale"),
+    });
+    await resolveNewLinks(
+      brain,
+      "[[@yeehaa.io/post/scale]]",
+      "2026-12-07T00:00:00.000Z",
+    );
+
+    expect(
+      await resolveForFollowing(brain, "@Yeehaa.io/post/scale#Opening"),
+    ).toEqual({
+      status: "found",
+      title: "Scale",
+      url: "https://yeehaa.io/essays/scale",
+    });
+    expect(brain.asked).toEqual(["@yeehaa.io/post/scale"]);
+  });
+
+  it("asks the brain about an address never linked, keeping nothing", async () => {
+    const brain = deps({
+      "@yeehaa.io/post/tea": found("https://yeehaa.io/essays/tea", "Tea"),
+      "@yeehaa.io/post/draft": { status: "not-found" },
+    });
+
+    expect(await resolveForFollowing(brain, "@yeehaa.io/post/tea")).toEqual({
+      status: "found",
+      title: "Tea",
+      url: "https://yeehaa.io/essays/tea",
+    });
+    expect(await resolveForFollowing(brain, "@yeehaa.io/post/draft")).toEqual({
+      status: "not-found",
+    });
+    expect(await resolveForFollowing(brain, "@slow.example/post/x")).toEqual({
+      status: "not-answering",
+    });
+    expect(brain.store.held.size).toBe(0);
+  });
+
+  it("gives the last page of a brain that does not answer now, as stale", async () => {
+    const brain = deps({
+      "@yeehaa.io/post/scale": found("https://yeehaa.io/essays/scale", "Scale"),
+    });
+    await resolveNewLinks(
+      brain,
+      "[[@yeehaa.io/post/scale]]",
+      "2026-12-07T00:00:00.000Z",
+    );
+    const silent: EntryLinksDeps = {
+      ...brain,
+      resolve: async () => ({ status: "unreachable" }),
+    };
+    await reresolveLinks(silent, "2026-12-08T00:00:00.000Z");
+
+    expect(await resolveForFollowing(silent, "@yeehaa.io/post/scale")).toEqual({
+      status: "found",
+      title: "Scale",
+      url: "https://yeehaa.io/essays/scale",
+      stale: true,
+    });
+  });
+
+  it("asks again about an entry its brain showed no page for", async () => {
+    const brain = deps({ "@yeehaa.io/post/late": { status: "not-found" } });
+    await resolveNewLinks(
+      brain,
+      "[[@yeehaa.io/post/late]]",
+      "2026-12-07T00:00:00.000Z",
+    );
+    const published: EntryLinksDeps = {
+      ...brain,
+      resolve: async () => found("https://yeehaa.io/essays/late", "Late"),
+    };
+
+    expect(
+      await resolveForFollowing(published, "@yeehaa.io/post/late"),
+    ).toEqual({
+      status: "found",
+      title: "Late",
+      url: "https://yeehaa.io/essays/late",
+    });
+  });
+
+  it("finds no page for what is not another brain's address", async () => {
+    const brain = deps({});
+    expect(await resolveForFollowing(brain, "post/tea")).toEqual({
+      status: "not-found",
+    });
+    expect(await resolveForFollowing(brain, "@yeehaa.io")).toEqual({
+      status: "not-found",
+    });
+    expect(brain.asked).toEqual([]);
   });
 });

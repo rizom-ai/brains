@@ -70,7 +70,9 @@ type SiteMetadataSchema = z.ZodObject<{
   url: z.ZodOptional<z.ZodString>;
   copyright: z.ZodOptional<z.ZodString>;
   logo: z.ZodOptional<z.ZodBoolean>;
-  themeMode: z.ZodOptional<z.ZodEnum<{ light: "light"; dark: "dark" }>>;
+  themeMode: z.ZodOptional<
+    z.ZodEnum<{ light: "light"; dark: "dark"; system: "system" }>
+  >;
   analyticsScript: z.ZodOptional<z.ZodString>;
   cta: z.ZodOptional<typeof siteMetadataCTASchema>;
   sections: z.ZodOptional<
@@ -96,9 +98,11 @@ export const siteMetadataSchema: SiteMetadataSchema = z.object({
     .optional()
     .describe("Whether to display logo instead of title text in header"),
   themeMode: z
-    .enum(["light", "dark"])
+    .enum(["light", "dark", "system"])
     .optional()
-    .describe("Default theme mode"),
+    .describe(
+      "Default theme mode: light, dark, or system to follow each visitor's own preference",
+    ),
   analyticsScript: z.string().optional().describe("Analytics script HTML"),
   cta: siteMetadataCTASchema
     .optional()

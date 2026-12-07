@@ -64,6 +64,9 @@
   --color-brand-light: var(--color-brand-light);
   --color-accent: var(--color-accent);
   --color-accent-dark: var(--color-accent-dark);
+  /* The accent as small text: the accent itself unless a theme names a
+     deeper color of the same hue (see the [data-theme] defaults below). */
+  --color-accent-text: var(--color-accent-text);
 
   /* Selection colors */
   --color-selection: var(--color-selection);
@@ -154,7 +157,7 @@
   /* Prose/Typography colors - for @tailwindcss/typography plugin */
   --tw-prose-body: var(--color-text);
   --tw-prose-headings: var(--color-heading);
-  --tw-prose-links: var(--color-brand);
+  --tw-prose-links: var(--color-accent-text);
   --tw-prose-bold: var(--color-text);
   --tw-prose-code: var(--color-text);
   --tw-prose-quotes: var(--color-text-muted);
@@ -206,6 +209,9 @@
     /* The secondary set as small text: a theme whose secondary is a light
        rather than an ink names a deeper color of the same hue here. */
     --color-secondary-text: var(--color-secondary);
+    /* The accent as small text, likewise: a theme whose accent is too light
+       for small words on its ground names a deeper color of the same hue. */
+    --color-accent-text: var(--color-accent);
   }
 
   [data-theme="dark"] {
@@ -226,6 +232,7 @@
     --color-error: var(--color-status-danger-text);
     --color-on-accent: var(--color-text-inverse);
     --color-secondary-text: var(--color-secondary);
+    --color-accent-text: var(--color-accent);
   }
 }
 

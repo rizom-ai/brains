@@ -1685,6 +1685,151 @@ local function pane_text()
   return nil
 end
 
+-- Links to another brain's entry: [[@yeehaa.io/post/x|words]].
+local function searches(folder)
+  return vim.tbl_filter(function(line)
+    return line.type == "search"
+  end, received(folder))
+end
+
+local function words_of_items(items)
+  return vim.tbl_map(function(item)
+    return item.word
+  end, items)
+end
+
+test("completes a link to another brain's entry after [[@: its brains, then its entries", function()
+  local f = made_folder("linking-across")
+  restart(f)
+  vim.cmd("edit " .. f .. "/x.md")
+  wait_for("in step", function()
+    return brain.state() == "in-step"
+  end)
+  vim.api.nvim_buf_set_lines(0, 0, -1, false, { "See [[@" })
+  vim.api.nvim_win_set_cursor(0, { 1, #"See [[@" })
+  assert(links.omnifunc(1, "") == #"See [[", "not after [[")
+  local all = links.omnifunc(0, "@")
+  assert(vim.deep_equal(words_of_items(all), { "@rizom.ai/", "@yeehaa.io/" }), vim.inspect(all))
+  assert(all[2].abbr == "Yeehaa" and all[2].menu == "@yeehaa.io", vim.inspect(all[2]))
+  -- By domain or by name.
+  assert(vim.deep_equal(words_of_items(links.omnifunc(0, "@yee")), { "@yeehaa.io/" }))
+  assert(vim.deep_equal(words_of_items(links.omnifunc(0, "@riz")), { "@rizom.ai/" }))
+
+  -- Its entries, from at least two characters on.
+  assert(#links.omnifunc(0, "@yeehaa.io/t") == 0, "asked with one character")
+  assert(#searches(f) == 0, vim.inspect(searches(f)))
+  local entries = links.omnifunc(0, "@yeehaa.io/tea")
+  assert(entries[1] and entries[1].word == "@yeehaa.io/post/tea|Tea Ceremonies]]", vim.inspect(entries))
+  assert(entries[1].abbr == "Tea Ceremonies" and entries[1].menu == "@yeehaa.io/post/tea", vim.inspect(entries[1]))
+  -- Only that brain is searched, and only its entries are offered.
+  local asked = searches(f)
+  assert(#asked == 1 and asked[1].brains == "yeehaa.io" and asked[1].query == "tea", vim.inspect(asked))
+  for _, item in ipairs(entries) do
+    assert(item.word:sub(1, #"@yeehaa.io/") == "@yeehaa.io/", item.word)
+  end
+  vim.cmd("set nomodified")
+end)
+
+test("offers another brain's entries to nvim-cmp as you type, asking once you pause", function()
+  local f = made_folder("cmp-across")
+  restart(f)
+  vim.cmd("edit " .. f .. "/x.md")
+  wait_for("in step", function()
+    return brain.state() == "in-step"
+  end)
+  local source = require("rizom-brain.cmp").new()
+  assert(vim.tbl_contains(source:get_trigger_characters(), "@"), "no @ trigger")
+  local brains_got
+  source:complete({ context = { cursor_before_line = "See [[@" } }, function(result)
+    brains_got = result
+  end)
+  wait_for("the brains", function()
+    return brains_got ~= nil
+  end)
+  local labels = vim.tbl_map(function(item)
+    return item.label
+  end, brains_got.items)
+  assert(vim.deep_equal(labels, { "Rizom", "Yeehaa" }), vim.inspect(brains_got))
+  assert(brains_got.items[2].insertText == "@yeehaa.io/", vim.inspect(brains_got.items[2]))
+
+  local first, last
+  source:complete({ context = { cursor_before_line = "See [[@yeehaa.io/te" } }, function(result)
+    first = result
+  end)
+  source:complete({ context = { cursor_before_line = "See [[@yeehaa.io/tea", cursor_after_line = "]]" } }, function(result)
+    last = result
+  end)
+  wait_for("the entries", function()
+    return last ~= nil
+  end)
+  -- What was typed before the pause is not asked about.
+  assert(first and #first.items == 0, vim.inspect(first))
+  assert(last.items[1].insertText == "@yeehaa.io/post/tea|Tea Ceremonies" and last.isIncomplete == true, vim.inspect(last))
+  local asked = searches(f)
+  assert(#asked == 1 and asked[1].query == "tea", vim.inspect(asked))
+  vim.cmd("set nomodified")
+end)
+
+test("opens another brain's entry in the browser with gf, or says why not", function()
+  local f = made_folder("following-across")
+  write(
+    f .. "/links.md",
+    "See [[@yeehaa.io/post/tea|Tea]], [[@yeehaa.io/post/draft]] and [[@slow.example/post/x#Start]].\n"
+  )
+  restart(f)
+  vim.cmd("edit " .. f .. "/links.md")
+  wait_for("in step", function()
+    return brain.state() == "in-step"
+  end)
+  local open = vim.ui.open
+  local opened = {}
+  vim.ui.open = function(url)
+    table.insert(opened, url)
+  end
+  cursor_on("yeehaa.io/post/tea")
+  vim.cmd("normal gf")
+  wait_for("the page opened", function()
+    return #opened == 1
+  end)
+  assert(opened[1] == "https://yeehaa.io/essays/tea", vim.inspect(opened))
+  assert(vim.api.nvim_buf_get_name(0) == f .. "/links.md", "it left the note")
+  assert(sent(f, { type = "resolve", id = 1, address = "@yeehaa.io/post/tea" }), vim.inspect(received(f)))
+
+  cursor_on("post/draft")
+  vim.cmd("normal gf")
+  wait_for("told there is none", function()
+    return told("@yeehaa.io shows no such entry")
+  end)
+  cursor_on("slow.example")
+  vim.cmd("normal gf")
+  wait_for("told it does not answer", function()
+    return told("@slow.example does not answer")
+  end)
+  assert(#opened == 1, vim.inspect(opened))
+  vim.ui.open = open
+  brain.setup({})
+end)
+
+test("says the brain command is too old to link to other brains", function()
+  local f = made_folder("old")
+  write(f .. "/links.md", "See [[@yeehaa.io/post/tea|Tea]].\n")
+  restart(f)
+  vim.cmd("edit " .. f .. "/links.md")
+  wait_for("in step", function()
+    return brain.state() == "in-step"
+  end)
+  cursor_on("yeehaa.io")
+  vim.cmd("normal gf")
+  wait_for("told", function()
+    return told("bun add -g @rizom/brain")
+  end)
+  vim.api.nvim_buf_set_lines(0, -1, -1, false, { "And [[@" })
+  vim.api.nvim_win_set_cursor(0, { vim.api.nvim_buf_line_count(0), #"And [[@" })
+  assert(#links.omnifunc(0, "@") == 0)
+  vim.cmd("set nomodified")
+  brain.setup({})
+end)
+
 test("shows what the brain relates to the note here, and follows the note", function()
   local relating = made_folder("relating")
   restart(relating)

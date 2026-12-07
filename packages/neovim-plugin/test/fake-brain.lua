@@ -188,6 +188,25 @@ for line in io.stdin:lines() do
         confirmations = {},
       },
     })
+  elseif (command.type == "brains" or command.type == "resolve") and vim.fs.basename(folder) == "old" then
+    send({ type = "refused", line = line })
+  elseif command.type == "brains" then
+    -- The brains this one is connected with.
+    send({
+      type = "brains",
+      id = command.id,
+      status = "ok",
+      brains = { { domain = "rizom.ai", name = "Rizom" }, { domain = "yeehaa.io", name = "Yeehaa" } },
+    })
+  elseif command.type == "resolve" then
+    -- yeehaa.io shows its tea essay and no draft; slow.example does not answer.
+    if command.address == "@yeehaa.io/post/tea" then
+      send({ type = "resolved", id = command.id, status = "found", title = "Tea Ceremonies", url = "https://yeehaa.io/essays/tea" })
+    elseif command.address:find("^@slow%.example/") then
+      send({ type = "resolved", id = command.id, status = "not-answering" })
+    else
+      send({ type = "resolved", id = command.id, status = "not-found" })
+    end
   elseif command.type == "search" and vim.fs.basename(folder) == "old" then
     send({ type = "refused", line = line })
   elseif command.type == "search" then
@@ -203,7 +222,7 @@ for line in io.stdin:lines() do
         { path = "post/brewing.md", title = "On brewing", entityType = "post", score = 0.5, excerpt = "Brew", inVault = false },
       } or {},
     }
-    if command.brains == "all" then
+    if command.brains == "all" or command.brains == "yeehaa.io" then
       found.others = {
         {
           brain = "yeehaa.io",
@@ -213,8 +232,8 @@ for line in io.stdin:lines() do
           },
         },
       }
-      found.notAnswering = { "slow.example" }
-      found.busy = { "busy.example" }
+      found.notAnswering = command.brains == "all" and { "slow.example" } or {}
+      found.busy = command.brains == "all" and { "busy.example" } or {}
     end
     send(found)
   elseif command.type == "related" and vim.fs.basename(folder) == "old" then

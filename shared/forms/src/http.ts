@@ -86,7 +86,7 @@ export interface FormHttpOptions {
   /** Who submissions go to, as the site names its owner; read per request. */
   owner?: (() => string | undefined) | undefined;
   /** The site's own theme, used when the visitor's link names none; read per request. */
-  defaultTheme?: (() => "light" | "dark" | undefined) | undefined;
+  defaultTheme?: (() => "light" | "dark" | "system" | undefined) | undefined;
   /** What the engine says around the form, when it says it in its own words. */
   copy?: FormCopy | undefined;
   /** A draft from the link that opened the form. */
@@ -121,7 +121,7 @@ export class FormHttpHandlers {
   private readonly intake: FormIntake;
   private readonly themeCSS: string;
   private readonly owner: () => string | undefined;
-  private readonly defaultTheme: () => "light" | "dark" | undefined;
+  private readonly defaultTheme: () => "light" | "dark" | "system" | undefined;
   private readonly copy: FormCopy;
   private readonly prefill: (url: URL) => FormDraft;
   private readonly receipts: FormReceipts | undefined;

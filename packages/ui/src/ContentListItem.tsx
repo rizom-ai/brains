@@ -42,16 +42,16 @@ export const ContentListItem = ({
     <li className="block pb-10 border-b border-rule last:border-b-0 last:pb-0 transition-transform duration-200 hover:translate-x-1">
       <a href={url} className="group block">
         {series && (
-          <span className="block font-mono text-[0.65rem] font-medium uppercase tracking-[0.18em] text-accent mb-3">
+          <span className="block font-mono text-[0.65rem] font-medium uppercase tracking-[0.18em] text-accent-text mb-3">
             {String(series.index).padStart(3, "0")} · {series.name}
           </span>
         )}
         <h3
           className={cn(
-            "font-heading font-normal text-heading mb-2 leading-[1.15] tracking-[-0.01em] transition-colors group-hover:text-accent",
+            "font-heading font-normal text-heading mb-2 leading-[1.15] tracking-[-0.01em] transition-colors",
             featured
-              ? "text-[clamp(1.75rem,3.2vw,2.65rem)] leading-[1.05] tracking-[-0.018em] [font-variation-settings:'opsz'_96,'SOFT'_30]"
-              : "text-[clamp(1.4rem,2.4vw,2rem)] [font-variation-settings:'opsz'_72,'SOFT'_30]",
+              ? "group-hover:text-accent text-[clamp(1.75rem,3.2vw,2.65rem)] leading-[1.05] tracking-[-0.018em] [font-variation-settings:'opsz'_96,'SOFT'_30]"
+              : "group-hover:text-accent-text text-[clamp(1.4rem,2.4vw,2rem)] [font-variation-settings:'opsz'_72,'SOFT'_30]",
           )}
         >
           {title}

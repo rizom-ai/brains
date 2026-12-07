@@ -1563,9 +1563,9 @@
           "type": "boolean"
         },
         "themeMode": {
-          "description": "Default theme mode",
+          "description": "Default theme mode: light, dark, or system to follow each visitor's own preference",
           "type": "string",
-          "enum": ["light", "dark"]
+          "enum": ["light", "dark", "system"]
         },
         "ctaHeading": {
           "description": "Main CTA heading text",

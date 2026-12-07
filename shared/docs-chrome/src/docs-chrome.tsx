@@ -6,7 +6,7 @@ const wordmarkInk = "text-[var(--docs-text)] font-bold";
 const wordmarkDot = "text-[var(--docs-accent)] font-bold";
 const wordmarkSuffix = "text-[var(--docs-text-muted)]";
 const labelText =
-  "docs-font-label text-xs uppercase tracking-[0.18em] text-[var(--docs-accent)]";
+  "docs-font-label text-xs uppercase tracking-[0.18em] text-[var(--docs-accent-text)]";
 const displayText = "docs-font-display text-[var(--docs-heading)]";
 const buttonBase =
   "inline-flex items-center justify-center rounded-lg border px-[18px] py-2.5 text-sm font-semibold transition-colors duration-150";
@@ -30,8 +30,8 @@ export const docsClasses: DocsClasses = {
   wrap: "mx-auto max-w-6xl px-6 pt-20 md:px-12 md:pt-24",
   label: labelText,
   display: displayText,
-  button: `${buttonBase} border-[var(--docs-text)] text-[var(--docs-text)] hover:border-[var(--docs-accent)] hover:text-[var(--docs-accent)]`,
-  primaryButton: `${buttonBase} border-[var(--docs-accent)] bg-[var(--docs-accent)] text-[var(--docs-on-accent)] hover:bg-transparent hover:text-[var(--docs-accent)]`,
+  button: `${buttonBase} border-[var(--docs-text)] text-[var(--docs-text)] hover:border-[var(--docs-accent)] hover:text-[var(--docs-accent-text)]`,
+  primaryButton: `${buttonBase} border-[var(--docs-accent)] bg-[var(--docs-accent)] text-[var(--docs-on-accent)] hover:bg-transparent hover:text-[var(--docs-accent-text)]`,
 };
 
 /** The brand's name, as its wordmark (ink.suffix) when it has one. */
@@ -80,7 +80,7 @@ const DocsHeader = ({
       {chrome.cta && (
         <a
           href={chrome.cta.href}
-          className="inline-flex items-center justify-center rounded-lg border border-[var(--docs-text)] px-4 py-2 text-[13px] font-semibold text-[var(--docs-text)] transition-colors duration-150 hover:border-[var(--docs-accent)] hover:text-[var(--docs-accent)] md:px-6 md:py-2.5 md:text-[15px]"
+          className="inline-flex items-center justify-center rounded-lg border border-[var(--docs-text)] px-4 py-2 text-[13px] font-semibold text-[var(--docs-text)] transition-colors duration-150 hover:border-[var(--docs-accent)] hover:text-[var(--docs-accent-text)] md:px-6 md:py-2.5 md:text-[15px]"
         >
           {chrome.cta.label}
         </a>
@@ -134,6 +134,7 @@ const docsDesignCss = `
   --docs-text-light: var(--color-text-light, rgb(255 255 255 / 0.4));
   --docs-heading: var(--color-heading, #ffffff);
   --docs-accent: var(--color-accent, #c45a08);
+  --docs-accent-text: var(--color-accent-text, var(--docs-accent));
   --docs-on-accent: var(--color-on-accent, #ffffff);
   --docs-accent-bright: var(--color-accent-bright, #e87722);
   --docs-border: var(--color-border, rgb(255 255 255 / 0.1));
@@ -266,7 +267,7 @@ const docsDesignCss = `
 }
 
 .docs-article__body a {
-  color: var(--docs-accent);
+  color: var(--docs-accent-text);
   border-bottom: 1px solid color-mix(in srgb, var(--docs-accent) 45%, transparent);
   transition: border-color 0.15s, color 0.15s;
 }

@@ -2,10 +2,8 @@ import {
   a2aEntrySearchContract,
   entrySearchAcrossBrainsContract,
 } from "@brains/contracts";
-import {
-  permissionToVisibilityScope,
-  type ServiceRuntime,
-} from "@brains/sdk/internal/service-runtime";
+import type { ServiceRuntime } from "@brains/sdk/internal/service-runtime";
+import { connectedBrains } from "./connected-brains";
 import type { ContactApprovals } from "./contact-approvals";
 import { ENTRY_SEARCH_TIMEOUT_MS, searchAcrossBrains } from "./entry-search";
 
@@ -26,28 +24,14 @@ export function registerEntrySearch(
   runtime.answer(entrySearchAcrossBrainsContract, ({ request }) =>
     searchAcrossBrains(
       {
-        connected: async () => {
-          if (!runtime.entityReads.hasEntityType("agent")) return [];
-          const agents = await runtime.entityReads.listEntities({
-            entityType: "agent",
-            options: {
-              filter: {
-                visibilityScope: permissionToVisibilityScope(
-                  request.userPermissionLevel,
-                ),
-              },
-            },
-          });
-          const kept = agents.filter(
-            (agent) => agent.metadata["status"] !== "archived",
-          );
-          const approved = await Promise.all(
-            kept.map((agent) => approvals.isApproved(agent.id)),
-          );
-          return kept
-            .filter((_, index) => approved[index])
-            .map((agent) => agent.id);
-        },
+        connected: async () =>
+          (
+            await connectedBrains(
+              runtime,
+              approvals,
+              request.userPermissionLevel,
+            )
+          ).map((brain) => brain.domain),
         search: async (asked) => {
           const answer = await runtime.messaging.request(
             a2aEntrySearchContract,

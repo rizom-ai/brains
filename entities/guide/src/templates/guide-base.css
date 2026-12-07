@@ -4,6 +4,8 @@
 
 .guide-page {
   --guide-light: var(--docs-accent);
+  /* The accent as small words: labels, links, kickers. */
+  --guide-text: var(--docs-accent-text);
   --guide-glow: color-mix(in srgb, var(--docs-accent) 35%, transparent);
   --guide-surface: var(--docs-bg-card);
   --guide-surface-2: color-mix(
@@ -39,7 +41,7 @@
   font: 500 12px/1.4 var(--docs-font-label);
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--guide-light);
+  color: var(--guide-text);
 }
 
 .guide-display {

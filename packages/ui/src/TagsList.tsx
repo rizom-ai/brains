@@ -13,7 +13,7 @@ const tagVariants: VariantFunction<TagVariantProps> = cva("rounded-full", {
     variant: {
       default: "bg-theme-muted text-theme",
       muted: "bg-theme text-theme-muted",
-      accent: "bg-accent/10 text-accent",
+      accent: "bg-accent/10 text-accent-text",
     },
     size: {
       xs: "text-xs px-2 py-1",

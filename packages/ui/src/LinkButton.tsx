@@ -27,7 +27,7 @@ const linkButtonVariants: VariantFunction<LinkButtonVariantProps> = cva(
         secondary:
           "bg-theme-muted text-theme hover:bg-theme-muted-dark focus:outline-none focus:ring-4",
         outline:
-          "border-2 border-brand text-brand hover:bg-brand hover:text-theme-inverse focus:ring-brand/20 focus:outline-none focus:ring-4",
+          "border-2 border-brand text-accent-text hover:bg-brand hover:text-theme-inverse focus:ring-brand/20 focus:outline-none focus:ring-4",
         "outline-light":
           "border-2 border-theme-light text-theme-inverse hover:bg-theme-inverse hover:text-brand hover:border-theme-inverse focus:outline-none focus:ring-4",
         unstyled: "",

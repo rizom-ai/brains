@@ -97,6 +97,13 @@ Your brain links entries as `[[type/id|words]]`, such as `[[post/brewing|On brew
 - `gf` on a link opens the entry's file.
 - `:Brain backlinks` lists every line that links to the note you are in, in the quickfix list.
 
+## Link to another brain's entry
+
+A link to an entry of a brain yours is connected with names that brain first: `[[@yeehaa.io/post/scale|Scale Without a Center]]`.
+
+- Type `[[@` and completion offers the brains yours is connected with, by name. Pick one, then type a few words: completion offers that brain's entries, and picking one writes the link with its title.
+- `gf` on such a link opens the entry's page in the browser. If that brain does not answer, or shows no such entry to you, the plugin says so.
+
 ## Capture a thought
 
 `:Brain capture` asks for the thought, offers a title from its first line, and makes a note at the top of the folder. Select lines and run `:'<,'>Brain capture` to send them instead. It goes up at once.

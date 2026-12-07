@@ -1,7 +1,10 @@
 import {
   MAX_ENTRY_SEARCH_RESULTS,
+  type ConnectedBrains,
+  type EntryLinkResolution,
   type EntrySearchAcrossBrainsResponse,
 } from "@brains/contracts";
+import { parseEntryAddress } from "@brains/utils/entry-address";
 import type {
   PublishRequest,
   PublishRequestResponse,
@@ -102,6 +105,21 @@ export interface DavRoutesOptions {
   searchBrains?: (
     request: SearchBrainsRequest,
   ) => Promise<EntrySearchAcrossBrainsResponse | undefined>;
+  /**
+   * The brains a person may link to, as they may see them; none when not
+   * given, or when it answers undefined.
+   */
+  connectedBrains?: (request: {
+    userPermissionLevel: AuthAppPasswordGrant["principal"]["permissionLevel"];
+  }) => Promise<ConnectedBrains["brains"] | undefined>;
+  /**
+   * Where the entry another brain's address names is, for a person following
+   * a link to it; taken as not answering when not given, or when it answers
+   * undefined.
+   */
+  resolveEntryLink?: (
+    address: string,
+  ) => Promise<EntryLinkResolution | undefined>;
 }
 
 /** What a person's search across brains asks: the words, and which brains. */
@@ -162,6 +180,13 @@ const RELATED_PATH = [".brain", "related"];
  * too.
  */
 const SEARCH_PATH = [".brain", "search"];
+/** Where a sync client's person reads the brains they may link to. */
+const BRAINS_PATH = [".brain", "brains"];
+/**
+ * Where a sync client's person follows a link to another brain's entry:
+ * `?address=@brain/type/id`.
+ */
+const RESOLVE_PATH = [".brain", "resolve"];
 const DEFAULT_RELATED = 10;
 const MAX_RELATED = 25;
 
@@ -529,6 +554,49 @@ async function searchAnswer(
   });
 }
 
+function jsonAnswer(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json; charset=utf-8" },
+  });
+}
+
+/** The brains the person may link to: none on a brain that keeps none. */
+async function brainsAnswer(
+  server: DavServer,
+  dav: DavRequest,
+): Promise<Response> {
+  const brains =
+    (await server.options.connectedBrains?.({
+      userPermissionLevel: dav.grant.principal.permissionLevel,
+    })) ?? [];
+  return jsonAnswer({ brains });
+}
+
+/**
+ * Where the entry another brain's address names is: its title and page, a
+ * 404 when that brain shows no such entry, and `not-answering` when it did
+ * not answer and never gave a page.
+ */
+async function resolveAnswer(
+  server: DavServer,
+  dav: DavRequest,
+): Promise<Response> {
+  const asked = (
+    new URL(dav.request.url).searchParams.get("address") ?? ""
+  ).trim();
+  if (parseEntryAddress(asked)?.brain === undefined) {
+    return new Response(
+      "Name another brain's entry with ?address=@brain/type/id",
+      { status: 400 },
+    );
+  }
+  const answer = (await server.options.resolveEntryLink?.(asked)) ?? {
+    status: "not-answering",
+  };
+  return jsonAnswer(answer, answer.status === "not-found" ? 404 : 200);
+}
+
 /**
  * The brains a search names: every connected one for `all`, else the
  * domains of a comma list; none when it names none.
@@ -596,6 +664,12 @@ async function read(
   }
   if (dav.sync && dav.path?.segments.join("/") === SEARCH_PATH.join("/")) {
     return searchAnswer(server, dav);
+  }
+  if (dav.sync && dav.path?.segments.join("/") === BRAINS_PATH.join("/")) {
+    return brainsAnswer(server, dav);
+  }
+  if (dav.sync && dav.path?.segments.join("/") === RESOLVE_PATH.join("/")) {
+    return resolveAnswer(server, dav);
   }
   if (
     dav.sync &&

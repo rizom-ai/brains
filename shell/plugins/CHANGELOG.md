@@ -1,5 +1,80 @@
 # @brains/plugins
 
+## 0.2.0-alpha.915
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.915
+  - @brains/content-formatters@0.2.0-alpha.915
+  - @brains/contracts@0.2.0-alpha.915
+  - @brains/site-composition@0.2.0-alpha.915
+  - @brains/utils@0.2.0-alpha.915
+  - @brains/ai-service@0.2.0-alpha.915
+  - @brains/content-service@0.2.0-alpha.915
+  - @brains/conversation-service@0.2.0-alpha.915
+  - @brains/entity-service@0.2.0-alpha.915
+  - @brains/identity-service@0.2.0-alpha.915
+  - @brains/job-queue@0.2.0-alpha.915
+  - @brains/mcp-service@0.2.0-alpha.915
+  - @brains/messaging-service@0.2.0-alpha.915
+  - @brains/recurring-checks@0.2.0-alpha.915
+  - @brains/runtime-state@0.2.0-alpha.915
+  - @brains/templates@0.2.0-alpha.915
+
+## 0.2.0-alpha.914
+
+### Patch Changes
+
+- Updated dependencies [[`1afee20`](https://github.com/rizom-ai/brains/commit/1afee20a470570468962b7dc922215e0d53ee551)]:
+  - @brains/site-composition@0.2.0-alpha.914
+  - @brains/contracts@0.2.0-alpha.914
+  - @brains/atproto-contracts@0.2.0-alpha.914
+  - @brains/content-formatters@0.2.0-alpha.914
+  - @brains/ai-service@0.2.0-alpha.914
+  - @brains/content-service@0.2.0-alpha.914
+  - @brains/conversation-service@0.2.0-alpha.914
+  - @brains/entity-service@0.2.0-alpha.914
+  - @brains/identity-service@0.2.0-alpha.914
+  - @brains/job-queue@0.2.0-alpha.914
+  - @brains/mcp-service@0.2.0-alpha.914
+  - @brains/messaging-service@0.2.0-alpha.914
+  - @brains/templates@0.2.0-alpha.914
+  - @brains/recurring-checks@0.2.0-alpha.914
+  - @brains/utils@0.2.0-alpha.914
+  - @brains/runtime-state@0.2.0-alpha.914
+
+## 0.2.0-alpha.913
+
+### Minor Changes
+
+- [#1300](https://github.com/rizom-ai/brains/pull/1300) [`222bd53`](https://github.com/rizom-ai/brains/commit/222bd532d3b5cf4eb706b40d2382dab4af06da9f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The board declares the lifecycle of action items:
+
+  - A lifecycle can name the one entity type it governs, for a workspace that links every type; the shell refuses its steps on any other type.
+  - A step whose action asks a fixed question carries it, and Studio asks it before taking the step.
+  - The board declares To do → Doing → Blocked → Done, with Dropped off the path, and its steps as their own actions (start, block, finish, reopen, drop) in place of `move`. A card's moves and drop targets come from the declaration, and an action item's own page in Studio offers the same steps.
+  - `@rizom/brain/services` exports `entityLifecycleSchema`, `lifecycleStepsFrom` and their types.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.913
+  - @brains/content-formatters@0.2.0-alpha.913
+  - @brains/contracts@0.2.0-alpha.913
+  - @brains/site-composition@0.2.0-alpha.913
+  - @brains/utils@0.2.0-alpha.913
+  - @brains/ai-service@0.2.0-alpha.913
+  - @brains/content-service@0.2.0-alpha.913
+  - @brains/conversation-service@0.2.0-alpha.913
+  - @brains/entity-service@0.2.0-alpha.913
+  - @brains/identity-service@0.2.0-alpha.913
+  - @brains/job-queue@0.2.0-alpha.913
+  - @brains/mcp-service@0.2.0-alpha.913
+  - @brains/messaging-service@0.2.0-alpha.913
+  - @brains/recurring-checks@0.2.0-alpha.913
+  - @brains/runtime-state@0.2.0-alpha.913
+  - @brains/templates@0.2.0-alpha.913
+
 ## 0.2.0-alpha.912
 
 ### Patch Changes
