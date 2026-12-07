@@ -410,7 +410,7 @@ Key fields:
 - `description`: optional override; otherwise derived from the represented identity
 - `copyright`
 - `logo`: show the logo instead of the title text in the header
-- `themeMode`: `light` or `dark`
+- `themeMode`: `light`, `dark`, or `system` (follow each visitor's own light or dark preference)
 - `cta`: `{ heading, subtitle, buttonText, buttonLink }`
 - `sections`: per-section blurbs, keyed by section id
   The file states the CTA as flat `ctaHeading`, `ctaButtonText`, and `ctaButtonLink` header keys. The CTA subtitle and the section blurbs are body sections. A file with a nested `cta` header is still read. The site in another language is site-info's language version, `site-info/site-info.<lang>.yaml`: the header's title, description, copyright and CTA keys in that language. A `translations` block in an older file is read, and moved to versions once on start.

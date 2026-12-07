@@ -7,6 +7,10 @@ import { createElement, type ReactElement } from "react";
 import type { FormDefinition } from "./definition";
 import { localizeForm, type FormVersions } from "./localize";
 
+/** In system mode the page takes the visitor's own light or dark preference before paint. */
+const FOLLOW_VISITOR =
+  "<script>document.documentElement.setAttribute('data-theme',matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>";
+
 /**
  * The fallback page for a brain without the site's own page for a form: the
  * section on the active theme's tokens and fonts, with a way back to the site.
@@ -15,7 +19,7 @@ export function formPage(
   fragment: string,
   options: {
     themeCSS?: string | undefined;
-    theme?: "light" | "dark" | undefined;
+    theme?: "light" | "dark" | "system" | undefined;
     title: string;
     language?: string | undefined;
   },
@@ -24,7 +28,7 @@ export function formPage(
     /<\/style/gi,
     "<\\/style",
   );
-  return `<!doctype html><html lang="${escapeHtml(options.language ?? "en")}" data-theme="${options.theme ?? "dark"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(options.title)}</title><style>${theme}
+  return `<!doctype html><html lang="${escapeHtml(options.language ?? "en")}" data-theme="${options.theme === "light" ? "light" : "dark"}"><head>${options.theme === "system" ? FOLLOW_VISITOR : ""}<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(options.title)}</title><style>${theme}
 body{margin:0;background:var(--color-bg);color:var(--color-text);font-family:var(--font-sans)}
 .form-nav{padding:1.1rem clamp(1.25rem,6vw,3rem)}.form-nav a{font-size:.9rem;text-decoration:none;color:var(--color-text-muted)}.form-nav a:hover{color:var(--color-text)}
 </style></head><body><nav class="form-nav" aria-label="Site"><a href="/">← Back to the site</a></nav><main>${fragment}</main></body></html>`;

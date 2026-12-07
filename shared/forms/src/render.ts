@@ -8,7 +8,7 @@ import type { FormChoiceField, FormDefinition, FormField } from "./definition";
 export interface FormPresentation {
   /** Who submissions go to, as the site names its owner; never empty. */
   owner?: string | undefined;
-  theme?: "light" | "dark" | undefined;
+  theme?: "light" | "dark" | "system" | undefined;
 }
 /** What the visitor typed or chose, by field id. */
 export type FormDraft = Record<string, string | string[]>;

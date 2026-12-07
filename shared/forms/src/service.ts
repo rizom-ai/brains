@@ -213,7 +213,7 @@ export class FormService<E extends BaseEntity = BaseEntity> {
   private maintenanceStatus: IRuntimeStateStore<MaintenanceStatus> | undefined;
   private report: FormMaintenanceReport | undefined;
   private readyState = false;
-  private siteTheme: "light" | "dark" | undefined;
+  private siteTheme: "light" | "dark" | "system" | undefined;
 
   constructor(options: FormServiceOptions<E>) {
     this.options = options;
@@ -731,7 +731,8 @@ export class FormService<E extends BaseEntity = BaseEntity> {
             runtime.previewUrl,
           ),
           owner: (): string => runtime.identity.getProfile().name,
-          defaultTheme: (): "light" | "dark" | undefined => this.siteTheme,
+          defaultTheme: (): "light" | "dark" | "system" | undefined =>
+            this.siteTheme,
           copy: words,
           prefill: form.prefill,
           receipts,
