@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.905
+
+### Patch Changes
+
+- [#1290](https://github.com/rizom-ai/brains/pull/1290) [`7847d0b`](https://github.com/rizom-ai/brains/commit/7847d0be6b21cd4461f7413aff70241036f0c47c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Publish page has a Calendar under its board: what is scheduled and what went out, in time order, each marked Scheduled or Published and shown in the reader's own time.
+
 ## 0.2.0-alpha.904
 
 ### Patch Changes
