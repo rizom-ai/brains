@@ -46,6 +46,16 @@ const vaultCommandSchema = z.discriminatedUnion("type", [
   }),
   /** Publish the entry a file is; answered by `id`. */
   z.object({ type: z.literal("publish"), id: z.number(), path: z.string() }),
+  /** Tell the types an entry can be made of; answered by `id`. */
+  z.object({ type: z.literal("shapes"), id: z.number() }),
+  /** Fill a type's template for a new entry; answered by `id`. */
+  z.object({
+    type: z.literal("template"),
+    id: z.number(),
+    entityType: z.string().min(1),
+    title: z.string(),
+    date: z.string().optional(),
+  }),
   z.object({ type: z.literal("stop") }),
 ]);
 
@@ -106,6 +116,14 @@ export function jsonVaultIo(
       commands.approval(input, id);
     } else if (command.type === "publish") {
       commands.publish(command.path, command.id);
+    } else if (command.type === "shapes") {
+      commands.shapes(command.id);
+    } else if (command.type === "template") {
+      const { id, entityType, title, date } = command;
+      commands.template(
+        { entityType, title, ...(date !== undefined && { date }) },
+        id,
+      );
     } else if (command.type === "settle") {
       commands.settle(command.copy, command.keep, command.seen);
     } else commands.sync();
@@ -165,6 +183,8 @@ export function jsonVaultIo(
       reply: (answer, id): void => send({ type: "reply", id, ...answer }),
       published: (answer, id): void =>
         send({ type: "published", id, ...answer }),
+      shapes: (answer, id): void => send({ type: "shapes", id, ...answer }),
+      template: (answer, id): void => send({ type: "template", id, ...answer }),
     },
     listen: (listening): (() => void) => {
       commands = listening;

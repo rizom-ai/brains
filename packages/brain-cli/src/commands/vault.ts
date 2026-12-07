@@ -15,7 +15,12 @@ import {
   type HttpFetch,
   type Notice,
   type AskAnswer,
+  DriveAuthError,
+  DriveOfflineError,
+  filledTemplate,
+  type FilledTemplate,
   type PublishAnswer,
+  type VaultShape,
   type RelatedAnswer,
   type SyncReport,
 } from "@brains/vault-sync";
@@ -28,6 +33,7 @@ import {
   watchFolder,
 } from "@brains/vault-sync/folder";
 import { getErrorMessage } from "@brains/utils/error";
+import { generateIdFromText } from "@brains/utils/string-utils";
 import type { CommandResult } from "../lib/command-result";
 import { connectInBrowser } from "../lib/vault-connect";
 import {
@@ -87,7 +93,25 @@ export interface VaultEvents {
   reply(answer: AskAnswer, id: number): void;
   /** What came of publishing a file's entry, by the editor's id. */
   published(answer: PublishAnswer, id: number): void;
+  /** The types an entry can be made of, by the editor's id. */
+  shapes(answer: ShapesAnswer, id: number): void;
+  /** A new entry's text from its type's template, and the id the brain makes of its title, by the editor's id. */
+  template(answer: TemplateAnswer, id: number): void;
 }
+
+/** Why the brain's types could not be read. */
+export interface ShapesFailure {
+  status: "old-brain" | "offline" | "unavailable" | "signed-out";
+}
+
+/** The types a new entry can be made of: every one the brain keeps more than one of. */
+export type ShapesAnswer = { status: "ok"; types: string[] } | ShapesFailure;
+
+/** A type's template filled in, with the id the brain makes of the title, or why not. */
+export type TemplateAnswer =
+  | (Extract<FilledTemplate, { status: "ok" }> & { entryId: string })
+  | Exclude<FilledTemplate, { status: "ok" }>
+  | ShapesFailure;
 
 /** A conflict as an editor shows it. */
 export interface VaultConflict {
@@ -124,6 +148,13 @@ export interface VaultCommands {
   ): void;
   /** Publish the entry a file is, now; what changed goes up first. Answered by `id`. */
   publish(path: string, id: number): void;
+  /** Tell the types an entry can be made of; answered by `id`. */
+  shapes(id: number): void;
+  /** Fill a type's template with a title and a date (today unless given); answered by `id`. */
+  template(
+    input: { entityType: string; title: string; date?: string },
+    id: number,
+  ): void;
 }
 
 export interface VaultDeps {
@@ -304,6 +335,26 @@ async function login(
 
 /** A brain's address as the drive's, the one form two spellings share. */
 const keyOf = (address: string): string => driveUrl(address).href;
+
+/** A day as the person sees it, in their own time zone: YYYY-MM-DD. */
+function localDate(now: Date): string {
+  const two = (value: number): string => String(value).padStart(2, "0");
+  return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+}
+
+/** The brain's types as the drive describes them, or why they could not be read. */
+async function readShapes(
+  drive: DriveClient,
+): Promise<VaultShape[] | ShapesFailure> {
+  try {
+    const shapes = await drive.vaultShapes();
+    return shapes ?? { status: "old-brain" };
+  } catch (error) {
+    if (error instanceof DriveOfflineError) return { status: "offline" };
+    if (error instanceof DriveAuthError) return { status: "signed-out" };
+    return { status: "unavailable" };
+  }
+}
 
 /** A brain's address as the person reads it: no `/dav/`, no trailing slash. */
 const shownOf = (key: string): string => key.replace(/\/dav\/$/, "");
@@ -488,6 +539,41 @@ export async function runVault(
           if (relay.sync) relay.sync();
           else relay.syncEarly = true;
         });
+    },
+    // The brain's types, read as they are asked for: they change rarely.
+    shapes: (id): void => {
+      void readShapes(drive).then((shapes) =>
+        deps.io.events?.shapes(
+          Array.isArray(shapes)
+            ? {
+                status: "ok",
+                types: shapes
+                  .filter((shape) => !shape.singleton)
+                  .map((shape) => shape.entityType),
+              }
+            : shapes,
+          id,
+        ),
+      );
+    },
+    template: (input, id): void => {
+      void readShapes(drive).then((shapes) => {
+        if (!Array.isArray(shapes)) {
+          deps.io.events?.template(shapes, id);
+          return;
+        }
+        const filled = filledTemplate(shapes, input.entityType, {
+          title: input.title,
+          date: input.date ?? localDate(new Date()),
+        });
+        deps.io.events?.template(
+          filled.status === "ok"
+            ? // The id the brain itself makes of a title, in any script.
+              { ...filled, entryId: generateIdFromText(input.title) }
+            : filled,
+          id,
+        );
+      });
     },
   });
   try {

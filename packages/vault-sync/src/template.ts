@@ -1,4 +1,4 @@
-import type { FieldInfo } from "@brains/vault-sync";
+import type { FieldInfo, VaultShape } from "./shapes";
 
 /** States the brain sets while it writes an entry, and no person does. */
 const BRAIN_SET_STATES: ReadonlySet<string> = new Set(["generating", "failed"]);
@@ -111,4 +111,35 @@ export function generateTemplate(
   }
 
   return lines.join("\n");
+}
+
+/** What filling a type's template came to. */
+export type FilledTemplate =
+  | { status: "ok"; content: string }
+  /** The brain has no shape for that type. */
+  | { status: "unknown-type" }
+  /** The brain keeps one entry of that type; a new one is not made. */
+  | { status: "singleton" };
+
+/**
+ * A new entry's text from the brain's template for its type: the title
+ * (quoted as YAML reads it) and the date filled in where the template asks
+ * for them, as Obsidian's Templates fill them.
+ */
+export function filledTemplate(
+  shapes: VaultShape[],
+  entityType: string,
+  values: { title: string; date: string },
+): FilledTemplate {
+  const shape = shapes.find((candidate) => candidate.entityType === entityType);
+  if (!shape) return { status: "unknown-type" };
+  if (shape.singleton) return { status: "singleton" };
+  const content = generateTemplate(
+    shape.entityType,
+    shape.fields,
+    shape.bodyTemplate,
+  )
+    .replaceAll('"{{title}}"', () => JSON.stringify(values.title))
+    .replaceAll('"{{date}}"', () => JSON.stringify(values.date));
+  return { status: "ok", content };
 }

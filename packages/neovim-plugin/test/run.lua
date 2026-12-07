@@ -1479,6 +1479,111 @@ test("picks what links to the note here in Telescope", function()
   brain.setup({})
 end)
 
+-- A new entry of a type, from the brain's template.
+local creating
+
+--- Answer pickers and prompts with these, in order.
+local function answers(list)
+  local select, input = vim.ui.select, vim.ui.input
+  local index = 0
+  local function next_answer()
+    index = index + 1
+    return list[index]
+  end
+  vim.ui.select = function(items, _, on_choice)
+    local wanted = next_answer()
+    for _, item in ipairs(items) do
+      if item == wanted then
+        on_choice(item)
+        return
+      end
+    end
+    on_choice(nil)
+  end
+  vim.ui.input = function(_, on_confirm)
+    on_confirm(next_answer())
+  end
+  return function()
+    vim.ui.select, vim.ui.input = select, input
+  end
+end
+
+test("makes a new entry of a type from the brain's template, and opens it", function()
+  creating = made_folder("creating")
+  restart(creating)
+  vim.cmd("edit " .. creating .. "/a.md")
+  wait_for("in step", function()
+    return brain.state() == "in-step"
+  end)
+  local done = answers({ "post", "On Brewing: Tea & Time" })
+  vim.cmd("Brain create")
+  local file = creating .. "/post/on-brewing-tea-time.md"
+  wait_for("the entry opened", function()
+    return vim.api.nvim_buf_get_name(0) == file
+  end)
+  done()
+  local text = table.concat(vim.fn.readfile(file), "\n")
+  assert(text:find('title: "On Brewing: Tea & Time"', 1, true), text)
+  wait_for("sent up", function()
+    return has(received(creating), { type = "saved", path = "post/on-brewing-tea-time.md" })
+  end)
+end)
+
+test("makes a note at the top, with a type named, under the next free name", function()
+  -- The first sync brought tea.md: the next free names follow it.
+  local done = answers({ "Tea" })
+  vim.cmd("Brain create note")
+  wait_for("the note opened", function()
+    return vim.api.nvim_buf_get_name(0) == creating .. "/tea-2.md"
+  end)
+  done()
+  done = answers({ "Tea" })
+  vim.cmd("Brain create note")
+  wait_for("the second opened", function()
+    return vim.api.nvim_buf_get_name(0) == creating .. "/tea-3.md"
+  end)
+  done()
+end)
+
+test("says why no entry can be made", function()
+  notices = {}
+  local done = answers({ "Hello" })
+  vim.cmd("Brain create deck")
+  wait_for("told the brain has no such type", function()
+    return told("Your brain has no type deck")
+  end)
+  done()
+  -- Named by the brain's id for the title, in any script.
+  done = answers({ "日本語のメモ" })
+  vim.cmd("Brain create note")
+  wait_for("the note opened", function()
+    return vim.api.nvim_buf_get_name(0) == creating .. "/日本語のメモ.md"
+  end)
+  done()
+  -- Asked with the day as Neovim sees it.
+  local asked_date
+  for _, line in ipairs(received(creating)) do
+    if line.type == "template" then
+      asked_date = line.date
+    end
+  end
+  assert(asked_date == os.date("%Y-%m-%d"), tostring(asked_date))
+  local old = made_folder("old")
+  restart(old)
+  vim.cmd("edit " .. old .. "/a.md")
+  wait_for("in step", function()
+    return brain.state() == "in-step"
+  end)
+  done = answers({ "Hello" })
+  notices = {}
+  vim.cmd("Brain create note")
+  wait_for("told to update", function()
+    return told("bun add -g @rizom/brain")
+  end)
+  done()
+  brain.setup({})
+end)
+
 vim.fn.delete(folder, "rf")
 if failures > 0 then
   print(failures .. " failed")

@@ -12,6 +12,7 @@ CONTENTS                                                 *rizom-brain-contents*
   7. Capture ......................................... |rizom-brain-capture|
   8. Publish ......................................... |rizom-brain-publish|
   9. Links ........................................... |rizom-brain-links|
+  10. New entries .................................... |rizom-brain-create|
 
 ==============================================================================
 1. SETUP                                                    *rizom-brain-setup*
@@ -144,5 +145,14 @@ gf                      On a link, open the entry's file; off one, Neovim's gf.
                         The same, picked with a preview.
 
 `links = false` in the setup leaves links alone.
+
+==============================================================================
+10. NEW ENTRIES                                            *rizom-brain-create*
+
+:Brain create [type]    Make a new entry from the brain's template for its
+                        type. Without a type, pick one. The title asked for
+                        names the file: a note at the top of the folder, any
+                        other entry in its type's folder, the next free name
+                        when taken. It opens, and goes up at once.
 
  vim:tw=78:ts=8:ft=help:norl:

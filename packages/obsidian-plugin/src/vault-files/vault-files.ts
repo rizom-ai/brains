@@ -10,7 +10,7 @@ import type {
   VaultShape,
 } from "@brains/vault-sync";
 import { generateFileClass } from "./fileclass-generator";
-import { generateTemplate } from "./template-generator";
+import { generateTemplate } from "@brains/vault-sync";
 
 /** Where the plugin writes the brain's templates, fileClasses and bases. */
 export const OBSIDIAN_FILES_FOLDER = "_obsidian";

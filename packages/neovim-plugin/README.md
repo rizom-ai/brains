@@ -33,6 +33,10 @@ Opening a file in a folder starts that folder's `brain vault`, run from that fol
 - In the statusline: `require("rizom-brain").status()`, for the folder of the file in the window: "Brain: starting", "Brain: syncing", "Brain: in step", "Brain: away", "Brain: a sync failed, retrying", "Brain: stopped", or "Brain: stopped, see :messages" when it ended with something to say. With one folder it shows in every window; with several it names the folder, as in "Brain team: in step", and is empty outside them.
 - Files with unsaved changes are left alone until saved: a change from the brain to such a file waits.
 
+## New entries
+
+`:Brain create`, or `:Brain create post` with a type named, makes a new entry from your brain's template for that type: you give its title, and the template's fields, the title and today's date are filled in, as Obsidian's templates are. A note is made at the top of the folder and any other entry in its type's folder, under a name made from the title (the next free one when it is taken), and it opens, ready to write; it goes up at once. Without a type, it asks which of the types your brain keeps more than one of. It needs a `brain` command recent enough to ask.
+
 ## Links
 
 Your brain links its entries as `[[type/id|words]]`, such as `[[post/brewing|On brewing]]`; a short `[[id]]` is one it could not place, such as a link to another brain. In a note of one of the folders:
