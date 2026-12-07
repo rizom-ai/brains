@@ -704,7 +704,6 @@ html {
 .xb3wpjg:not(#\\#):not(#\\#){border-color:color-mix(in srgb,var(--console-ok) 38%,transparent)}
 .x1p4dqwe:not(#\\#):not(#\\#){border-color:color-mix(in srgb,var(--console-secondary) 38%,transparent)}
 .xuy1tgj:not(#\\#):not(#\\#){border-color:color-mix(in srgb,var(--console-warn) 35%,transparent)}
-.x1r7ld26:not(#\\#):not(#\\#){border-color:currentColor}
 .x9r1u3d:not(#\\#):not(#\\#){border-color:transparent}
 .xawfzfr:not(#\\#):not(#\\#){border-color:var(--console-accent)}
 .xmt0h0j:not(#\\#):not(#\\#){border-color:var(--console-rule-accent)}
@@ -1554,6 +1553,7 @@ html {
 .x1dr9wh:not(#\\#):not(#\\#):not(#\\#):not(#\\#){height:108px}
 .x1kpxq89:not(#\\#):not(#\\#):not(#\\#):not(#\\#){height:12px}
 .xhjk10j:not(#\\#):not(#\\#):not(#\\#):not(#\\#){height:140px}
+.x1v9usgg:not(#\\#):not(#\\#):not(#\\#):not(#\\#){height:14px}
 .xlup9mm:not(#\\#):not(#\\#):not(#\\#):not(#\\#){height:16px}
 .xmix8c7:not(#\\#):not(#\\#):not(#\\#):not(#\\#){height:18px}
 .xjm9jq1:not(#\\#):not(#\\#):not(#\\#):not(#\\#){height:1px}
@@ -3202,12 +3202,8 @@ html {
                                               "x3nfvp2 x6s0dn4 x1j9xkj6 xeuugli xj0a0fe",
                                             ],
                                             [
-                                              "data-map-marker",
-                                              "dashed-ring",
-                                            ],
-                                            [
-                                              "data-tone",
-                                              "secondary",
+                                              "data-map-category",
+                                              "published",
                                             ],
                                           ],
                                           "children": [
@@ -3219,53 +3215,62 @@ html {
                                                 ],
                                                 [
                                                   "class",
-                                                  "x1xc55vz xdk7pt x2lah0s x9f619 xmkeg23 x1r7ld26 x16rqkct xjbqb8w x724ina xbsl7fq",
-                                                ],
-                                              ],
-                                              "children": [],
-                                              "name": "i",
-                                              "namespace": "http://www.w3.org/1999/xhtml",
-                                              "type": "element",
-                                            },
-                                            {
-                                              "type": "text",
-                                              "value": "Topic zones",
-                                            },
-                                          ],
-                                          "name": "span",
-                                          "namespace": "http://www.w3.org/1999/xhtml",
-                                          "type": "element",
-                                        },
-                                        {
-                                          "attributes": [
-                                            [
-                                              "class",
-                                              "x3nfvp2 x6s0dn4 x1j9xkj6 xeuugli xj0a0fe",
-                                            ],
-                                            [
-                                              "data-map-marker",
-                                              "dot",
-                                            ],
-                                            [
-                                              "data-tone",
-                                              "warn",
-                                            ],
-                                          ],
-                                          "children": [
-                                            {
-                                              "attributes": [
-                                                [
-                                                  "aria-hidden",
-                                                  "true",
+                                                  "x1lliihq x6jxa94 x1v9usgg x2lah0s x1rea2x4",
                                                 ],
                                                 [
-                                                  "class",
-                                                  "x1xc55vz xdk7pt x2lah0s x9f619 xmkeg23 x1y0btm7 x16rqkct x1ra7g20 x9r1u3d xtwfq29",
+                                                  "focusable",
+                                                  "false",
+                                                ],
+                                                [
+                                                  "viewBox",
+                                                  "-7 -7 14 14",
                                                 ],
                                               ],
-                                              "children": [],
-                                              "name": "i",
-                                              "namespace": "http://www.w3.org/1999/xhtml",
+                                              "children": [
+                                                {
+                                                  "attributes": [
+                                                    [
+                                                      "class",
+                                                      "x-default-marker",
+                                                    ],
+                                                  ],
+                                                  "children": [
+                                                    {
+                                                      "attributes": [
+                                                        [
+                                                          "class",
+                                                          "x1v1fulq",
+                                                        ],
+                                                        [
+                                                          "cx",
+                                                          "0",
+                                                        ],
+                                                        [
+                                                          "cy",
+                                                          "0",
+                                                        ],
+                                                        [
+                                                          "data-map-mark",
+                                                          "published",
+                                                        ],
+                                                        [
+                                                          "r",
+                                                          "3.1",
+                                                        ],
+                                                      ],
+                                                      "children": [],
+                                                      "name": "circle",
+                                                      "namespace": "http://www.w3.org/2000/svg",
+                                                      "type": "element",
+                                                    },
+                                                  ],
+                                                  "name": "g",
+                                                  "namespace": "http://www.w3.org/2000/svg",
+                                                  "type": "element",
+                                                },
+                                              ],
+                                              "name": "svg",
+                                              "namespace": "http://www.w3.org/2000/svg",
                                               "type": "element",
                                             },
                                             {
@@ -3284,12 +3289,8 @@ html {
                                               "x3nfvp2 x6s0dn4 x1j9xkj6 xeuugli xj0a0fe",
                                             ],
                                             [
-                                              "data-map-marker",
-                                              "dot",
-                                            ],
-                                            [
-                                              "data-tone",
-                                              "good",
+                                              "data-map-category",
+                                              "skill",
                                             ],
                                           ],
                                           "children": [
@@ -3301,17 +3302,67 @@ html {
                                                 ],
                                                 [
                                                   "class",
-                                                  "x1xc55vz xdk7pt x2lah0s x9f619 xmkeg23 x1y0btm7 x16rqkct x19k5i5u x9r1u3d xtwfq29",
+                                                  "x1lliihq x6jxa94 x1v9usgg x2lah0s x1rea2x4",
+                                                ],
+                                                [
+                                                  "focusable",
+                                                  "false",
+                                                ],
+                                                [
+                                                  "viewBox",
+                                                  "-7 -7 14 14",
                                                 ],
                                               ],
-                                              "children": [],
-                                              "name": "i",
-                                              "namespace": "http://www.w3.org/1999/xhtml",
+                                              "children": [
+                                                {
+                                                  "attributes": [
+                                                    [
+                                                      "class",
+                                                      "x-default-marker",
+                                                    ],
+                                                  ],
+                                                  "children": [
+                                                    {
+                                                      "attributes": [
+                                                        [
+                                                          "class",
+                                                          "x1s7eawt",
+                                                        ],
+                                                        [
+                                                          "cx",
+                                                          "0",
+                                                        ],
+                                                        [
+                                                          "cy",
+                                                          "0",
+                                                        ],
+                                                        [
+                                                          "data-map-mark",
+                                                          "skill",
+                                                        ],
+                                                        [
+                                                          "r",
+                                                          "2.7",
+                                                        ],
+                                                      ],
+                                                      "children": [],
+                                                      "name": "circle",
+                                                      "namespace": "http://www.w3.org/2000/svg",
+                                                      "type": "element",
+                                                    },
+                                                  ],
+                                                  "name": "g",
+                                                  "namespace": "http://www.w3.org/2000/svg",
+                                                  "type": "element",
+                                                },
+                                              ],
+                                              "name": "svg",
+                                              "namespace": "http://www.w3.org/2000/svg",
                                               "type": "element",
                                             },
                                             {
                                               "type": "text",
-                                              "value": "Skills",
+                                              "value": "Skill",
                                             },
                                           ],
                                           "name": "span",
@@ -3325,12 +3376,8 @@ html {
                                               "x3nfvp2 x6s0dn4 x1j9xkj6 xeuugli xj0a0fe",
                                             ],
                                             [
-                                              "data-map-marker",
-                                              "ring",
-                                            ],
-                                            [
-                                              "data-tone",
-                                              "neutral",
+                                              "data-map-category",
+                                              "high-signal",
                                             ],
                                           ],
                                           "children": [
@@ -3342,17 +3389,301 @@ html {
                                                 ],
                                                 [
                                                   "class",
-                                                  "x1xc55vz xdk7pt x2lah0s x9f619 xmkeg23 x1y0btm7 x1r7ld26 x16rqkct xjbqb8w x1v3krkk",
+                                                  "x1lliihq x6jxa94 x1v9usgg x2lah0s x1rea2x4",
+                                                ],
+                                                [
+                                                  "focusable",
+                                                  "false",
+                                                ],
+                                                [
+                                                  "viewBox",
+                                                  "-7 -7 14 14",
                                                 ],
                                               ],
-                                              "children": [],
-                                              "name": "i",
-                                              "namespace": "http://www.w3.org/1999/xhtml",
+                                              "children": [
+                                                {
+                                                  "attributes": [
+                                                    [
+                                                      "class",
+                                                      "x-default-marker",
+                                                    ],
+                                                  ],
+                                                  "children": [
+                                                    {
+                                                      "attributes": [
+                                                        [
+                                                          "class",
+                                                          "xbh8q5q x1n4f4kz xnpr05h",
+                                                        ],
+                                                        [
+                                                          "cx",
+                                                          "0",
+                                                        ],
+                                                        [
+                                                          "cy",
+                                                          "0",
+                                                        ],
+                                                        [
+                                                          "data-map-mark",
+                                                          "high-signal",
+                                                        ],
+                                                        [
+                                                          "r",
+                                                          "2.2",
+                                                        ],
+                                                      ],
+                                                      "children": [],
+                                                      "name": "circle",
+                                                      "namespace": "http://www.w3.org/2000/svg",
+                                                      "type": "element",
+                                                    },
+                                                  ],
+                                                  "name": "g",
+                                                  "namespace": "http://www.w3.org/2000/svg",
+                                                  "type": "element",
+                                                },
+                                              ],
+                                              "name": "svg",
+                                              "namespace": "http://www.w3.org/2000/svg",
                                               "type": "element",
                                             },
                                             {
                                               "type": "text",
-                                              "value": "Sources",
+                                              "value": "High signal",
+                                            },
+                                          ],
+                                          "name": "span",
+                                          "namespace": "http://www.w3.org/1999/xhtml",
+                                          "type": "element",
+                                        },
+                                        {
+                                          "attributes": [
+                                            [
+                                              "class",
+                                              "x3nfvp2 x6s0dn4 x1j9xkj6 xeuugli xj0a0fe",
+                                            ],
+                                            [
+                                              "data-map-category",
+                                              "background",
+                                            ],
+                                          ],
+                                          "children": [
+                                            {
+                                              "attributes": [
+                                                [
+                                                  "aria-hidden",
+                                                  "true",
+                                                ],
+                                                [
+                                                  "class",
+                                                  "x1lliihq x6jxa94 x1v9usgg x2lah0s x1rea2x4",
+                                                ],
+                                                [
+                                                  "focusable",
+                                                  "false",
+                                                ],
+                                                [
+                                                  "viewBox",
+                                                  "-7 -7 14 14",
+                                                ],
+                                              ],
+                                              "children": [
+                                                {
+                                                  "attributes": [
+                                                    [
+                                                      "class",
+                                                      "x-default-marker",
+                                                    ],
+                                                  ],
+                                                  "children": [
+                                                    {
+                                                      "attributes": [
+                                                        [
+                                                          "class",
+                                                          "xgpbuzi",
+                                                        ],
+                                                        [
+                                                          "cx",
+                                                          "0",
+                                                        ],
+                                                        [
+                                                          "cy",
+                                                          "0",
+                                                        ],
+                                                        [
+                                                          "data-map-mark",
+                                                          "background",
+                                                        ],
+                                                        [
+                                                          "r",
+                                                          "1.7",
+                                                        ],
+                                                      ],
+                                                      "children": [],
+                                                      "name": "circle",
+                                                      "namespace": "http://www.w3.org/2000/svg",
+                                                      "type": "element",
+                                                    },
+                                                  ],
+                                                  "name": "g",
+                                                  "namespace": "http://www.w3.org/2000/svg",
+                                                  "type": "element",
+                                                },
+                                              ],
+                                              "name": "svg",
+                                              "namespace": "http://www.w3.org/2000/svg",
+                                              "type": "element",
+                                            },
+                                            {
+                                              "type": "text",
+                                              "value": "Background",
+                                            },
+                                          ],
+                                          "name": "span",
+                                          "namespace": "http://www.w3.org/1999/xhtml",
+                                          "type": "element",
+                                        },
+                                        {
+                                          "attributes": [
+                                            [
+                                              "class",
+                                              "x3nfvp2 x6s0dn4 x1j9xkj6 xeuugli xj0a0fe",
+                                            ],
+                                            [
+                                              "data-map-category",
+                                              "zone",
+                                            ],
+                                          ],
+                                          "children": [
+                                            {
+                                              "attributes": [
+                                                [
+                                                  "aria-hidden",
+                                                  "true",
+                                                ],
+                                                [
+                                                  "class",
+                                                  "x1lliihq x6jxa94 x1v9usgg x2lah0s x1rea2x4",
+                                                ],
+                                                [
+                                                  "focusable",
+                                                  "false",
+                                                ],
+                                                [
+                                                  "viewBox",
+                                                  "-7 -7 14 14",
+                                                ],
+                                              ],
+                                              "children": [
+                                                {
+                                                  "attributes": [
+                                                    [
+                                                      "class",
+                                                      "x-default-marker",
+                                                    ],
+                                                  ],
+                                                  "children": [
+                                                    {
+                                                      "attributes": [
+                                                        [
+                                                          "class",
+                                                          "x6p09lz x126iy1i x1qq6ajq x1owpc8m xnq1ati xaiuoaf x1nwy2jz xbu8dtm x1umrh6z x17oo0nu xk7vdms x1aquc0h x10dgwld x1qvsx5j x10e4vud",
+                                                        ],
+                                                        [
+                                                          "d",
+                                                          "M -6 0 A 6 6 0 1 0 6 0 A 6 6 0 1 0 -6 0 Z",
+                                                        ],
+                                                        [
+                                                          "data-map-mark",
+                                                          "zone",
+                                                        ],
+                                                      ],
+                                                      "children": [],
+                                                      "name": "path",
+                                                      "namespace": "http://www.w3.org/2000/svg",
+                                                      "type": "element",
+                                                    },
+                                                    {
+                                                      "attributes": [
+                                                        [
+                                                          "class",
+                                                          "x1qq6ajq x1owpc8m xnq1ati xaiuoaf x1nwy2jz x17oo0nu xk7vdms x1aquc0h x10dgwld x1qvsx5j x10e4vud xjo5mhf x126iy1i xnh1ke0 x1umrh6z",
+                                                        ],
+                                                        [
+                                                          "d",
+                                                          "M -4.4399999999999995 0 A 4.4399999999999995 4.4399999999999995 0 1 0 4.4399999999999995 0 A 4.4399999999999995 4.4399999999999995 0 1 0 -4.4399999999999995 0 Z",
+                                                        ],
+                                                        [
+                                                          "data-map-mark",
+                                                          "zone",
+                                                        ],
+                                                      ],
+                                                      "children": [],
+                                                      "name": "path",
+                                                      "namespace": "http://www.w3.org/2000/svg",
+                                                      "type": "element",
+                                                    },
+                                                    {
+                                                      "attributes": [
+                                                        [
+                                                          "class",
+                                                          "x6p09lz x126iy1i x1qq6ajq x1owpc8m xnq1ati xaiuoaf x1nwy2jz x17oo0nu xk7vdms x1aquc0h x10dgwld x1qvsx5j x10e4vud x160jiv6 x1umrh6z",
+                                                        ],
+                                                        [
+                                                          "d",
+                                                          "M -2.7600000000000002 0 A 2.7600000000000002 2.7600000000000002 0 1 0 2.7600000000000002 0 A 2.7600000000000002 2.7600000000000002 0 1 0 -2.7600000000000002 0 Z",
+                                                        ],
+                                                        [
+                                                          "data-map-mark",
+                                                          "zone",
+                                                        ],
+                                                      ],
+                                                      "children": [],
+                                                      "name": "path",
+                                                      "namespace": "http://www.w3.org/2000/svg",
+                                                      "type": "element",
+                                                    },
+                                                    {
+                                                      "attributes": [
+                                                        [
+                                                          "class",
+                                                          "x1gohjtw xf9vgkq",
+                                                        ],
+                                                        [
+                                                          "cx",
+                                                          "0",
+                                                        ],
+                                                        [
+                                                          "cy",
+                                                          "0",
+                                                        ],
+                                                        [
+                                                          "data-map-mark",
+                                                          "zone",
+                                                        ],
+                                                        [
+                                                          "r",
+                                                          "1.2",
+                                                        ],
+                                                      ],
+                                                      "children": [],
+                                                      "name": "circle",
+                                                      "namespace": "http://www.w3.org/2000/svg",
+                                                      "type": "element",
+                                                    },
+                                                  ],
+                                                  "name": "g",
+                                                  "namespace": "http://www.w3.org/2000/svg",
+                                                  "type": "element",
+                                                },
+                                              ],
+                                              "name": "svg",
+                                              "namespace": "http://www.w3.org/2000/svg",
+                                              "type": "element",
+                                            },
+                                            {
+                                              "type": "text",
+                                              "value": "Topic zone",
                                             },
                                           ],
                                           "name": "span",
@@ -3561,12 +3892,8 @@ html {
                                               "x3nfvp2 x6s0dn4 x1j9xkj6 xeuugli xj0a0fe",
                                             ],
                                             [
-                                              "data-map-marker",
-                                              "dot",
-                                            ],
-                                            [
-                                              "data-tone",
-                                              "warn",
+                                              "data-map-category",
+                                              "approved",
                                             ],
                                           ],
                                           "children": [
@@ -3578,12 +3905,62 @@ html {
                                                 ],
                                                 [
                                                   "class",
-                                                  "x1xc55vz xdk7pt x2lah0s x9f619 xmkeg23 x1y0btm7 x16rqkct x1ra7g20 x9r1u3d xtwfq29",
+                                                  "x1lliihq x6jxa94 x1v9usgg x2lah0s x1rea2x4",
+                                                ],
+                                                [
+                                                  "focusable",
+                                                  "false",
+                                                ],
+                                                [
+                                                  "viewBox",
+                                                  "-7 -7 14 14",
                                                 ],
                                               ],
-                                              "children": [],
-                                              "name": "i",
-                                              "namespace": "http://www.w3.org/1999/xhtml",
+                                              "children": [
+                                                {
+                                                  "attributes": [
+                                                    [
+                                                      "class",
+                                                      "x-default-marker",
+                                                    ],
+                                                  ],
+                                                  "children": [
+                                                    {
+                                                      "attributes": [
+                                                        [
+                                                          "class",
+                                                          "xnpr05h x1v1fulq x1mjy2a4",
+                                                        ],
+                                                        [
+                                                          "cx",
+                                                          "0",
+                                                        ],
+                                                        [
+                                                          "cy",
+                                                          "0",
+                                                        ],
+                                                        [
+                                                          "data-map-mark",
+                                                          "approved",
+                                                        ],
+                                                        [
+                                                          "r",
+                                                          "5.5",
+                                                        ],
+                                                      ],
+                                                      "children": [],
+                                                      "name": "circle",
+                                                      "namespace": "http://www.w3.org/2000/svg",
+                                                      "type": "element",
+                                                    },
+                                                  ],
+                                                  "name": "g",
+                                                  "namespace": "http://www.w3.org/2000/svg",
+                                                  "type": "element",
+                                                },
+                                              ],
+                                              "name": "svg",
+                                              "namespace": "http://www.w3.org/2000/svg",
                                               "type": "element",
                                             },
                                             {
@@ -3602,12 +3979,8 @@ html {
                                               "x3nfvp2 x6s0dn4 x1j9xkj6 xeuugli xj0a0fe",
                                             ],
                                             [
-                                              "data-map-marker",
-                                              "dot",
-                                            ],
-                                            [
-                                              "data-tone",
-                                              "warn",
+                                              "data-map-category",
+                                              "discovered",
                                             ],
                                           ],
                                           "children": [
@@ -3619,17 +3992,320 @@ html {
                                                 ],
                                                 [
                                                   "class",
-                                                  "x1xc55vz xdk7pt x2lah0s x9f619 xmkeg23 x1y0btm7 x16rqkct x1ra7g20 x9r1u3d xtwfq29",
+                                                  "x1lliihq x6jxa94 x1v9usgg x2lah0s x1rea2x4",
+                                                ],
+                                                [
+                                                  "focusable",
+                                                  "false",
+                                                ],
+                                                [
+                                                  "viewBox",
+                                                  "-7 -7 14 14",
                                                 ],
                                               ],
-                                              "children": [],
-                                              "name": "i",
-                                              "namespace": "http://www.w3.org/1999/xhtml",
+                                              "children": [
+                                                {
+                                                  "attributes": [
+                                                    [
+                                                      "class",
+                                                      "x-default-marker",
+                                                    ],
+                                                  ],
+                                                  "children": [
+                                                    {
+                                                      "attributes": [
+                                                        [
+                                                          "class",
+                                                          "xnpr05h x1gohjtw x1qq6ajq",
+                                                        ],
+                                                        [
+                                                          "cx",
+                                                          "0",
+                                                        ],
+                                                        [
+                                                          "cy",
+                                                          "0",
+                                                        ],
+                                                        [
+                                                          "data-map-mark",
+                                                          "discovered",
+                                                        ],
+                                                        [
+                                                          "r",
+                                                          "4.5",
+                                                        ],
+                                                      ],
+                                                      "children": [],
+                                                      "name": "circle",
+                                                      "namespace": "http://www.w3.org/2000/svg",
+                                                      "type": "element",
+                                                    },
+                                                  ],
+                                                  "name": "g",
+                                                  "namespace": "http://www.w3.org/2000/svg",
+                                                  "type": "element",
+                                                },
+                                              ],
+                                              "name": "svg",
+                                              "namespace": "http://www.w3.org/2000/svg",
                                               "type": "element",
                                             },
                                             {
                                               "type": "text",
-                                              "value": "Discovered",
+                                              "value": "Pending review",
+                                            },
+                                          ],
+                                          "name": "span",
+                                          "namespace": "http://www.w3.org/1999/xhtml",
+                                          "type": "element",
+                                        },
+                                        {
+                                          "attributes": [
+                                            [
+                                              "class",
+                                              "x3nfvp2 x6s0dn4 x1j9xkj6 xeuugli xj0a0fe",
+                                            ],
+                                            [
+                                              "data-map-category",
+                                              "sighting",
+                                            ],
+                                          ],
+                                          "children": [
+                                            {
+                                              "attributes": [
+                                                [
+                                                  "aria-hidden",
+                                                  "true",
+                                                ],
+                                                [
+                                                  "class",
+                                                  "x1lliihq x6jxa94 x1v9usgg x2lah0s x1rea2x4",
+                                                ],
+                                                [
+                                                  "focusable",
+                                                  "false",
+                                                ],
+                                                [
+                                                  "viewBox",
+                                                  "-7 -7 14 14",
+                                                ],
+                                              ],
+                                              "children": [
+                                                {
+                                                  "attributes": [
+                                                    [
+                                                      "class",
+                                                      "x-default-marker",
+                                                    ],
+                                                  ],
+                                                  "children": [
+                                                    {
+                                                      "attributes": [
+                                                        [
+                                                          "class",
+                                                          "xnpr05h x1gohjtw x1qq6ajq",
+                                                        ],
+                                                        [
+                                                          "d",
+                                                          "M 0 -5 L 5 0 L 0 5 L -5 0 Z",
+                                                        ],
+                                                        [
+                                                          "data-map-mark",
+                                                          "sighting",
+                                                        ],
+                                                      ],
+                                                      "children": [],
+                                                      "name": "path",
+                                                      "namespace": "http://www.w3.org/2000/svg",
+                                                      "type": "element",
+                                                    },
+                                                  ],
+                                                  "name": "g",
+                                                  "namespace": "http://www.w3.org/2000/svg",
+                                                  "type": "element",
+                                                },
+                                              ],
+                                              "name": "svg",
+                                              "namespace": "http://www.w3.org/2000/svg",
+                                              "type": "element",
+                                            },
+                                            {
+                                              "type": "text",
+                                              "value": "Second-order sighting",
+                                            },
+                                          ],
+                                          "name": "span",
+                                          "namespace": "http://www.w3.org/1999/xhtml",
+                                          "type": "element",
+                                        },
+                                        {
+                                          "attributes": [
+                                            [
+                                              "class",
+                                              "x3nfvp2 x6s0dn4 x1j9xkj6 xeuugli xj0a0fe",
+                                            ],
+                                            [
+                                              "data-map-category",
+                                              "archived",
+                                            ],
+                                          ],
+                                          "children": [
+                                            {
+                                              "attributes": [
+                                                [
+                                                  "aria-hidden",
+                                                  "true",
+                                                ],
+                                                [
+                                                  "class",
+                                                  "x1lliihq x6jxa94 x1v9usgg x2lah0s x1rea2x4",
+                                                ],
+                                                [
+                                                  "focusable",
+                                                  "false",
+                                                ],
+                                                [
+                                                  "viewBox",
+                                                  "-7 -7 14 14",
+                                                ],
+                                              ],
+                                              "children": [
+                                                {
+                                                  "attributes": [
+                                                    [
+                                                      "class",
+                                                      "x-default-marker xvpkmg4",
+                                                    ],
+                                                  ],
+                                                  "children": [
+                                                    {
+                                                      "attributes": [
+                                                        [
+                                                          "class",
+                                                          "x1h8g7wf x1n4f4kz xnpr05h",
+                                                        ],
+                                                        [
+                                                          "cx",
+                                                          "0",
+                                                        ],
+                                                        [
+                                                          "cy",
+                                                          "0",
+                                                        ],
+                                                        [
+                                                          "data-map-mark",
+                                                          "archived",
+                                                        ],
+                                                        [
+                                                          "r",
+                                                          "4.5",
+                                                        ],
+                                                      ],
+                                                      "children": [],
+                                                      "name": "circle",
+                                                      "namespace": "http://www.w3.org/2000/svg",
+                                                      "type": "element",
+                                                    },
+                                                  ],
+                                                  "name": "g",
+                                                  "namespace": "http://www.w3.org/2000/svg",
+                                                  "type": "element",
+                                                },
+                                              ],
+                                              "name": "svg",
+                                              "namespace": "http://www.w3.org/2000/svg",
+                                              "type": "element",
+                                            },
+                                            {
+                                              "type": "text",
+                                              "value": "Archived",
+                                            },
+                                          ],
+                                          "name": "span",
+                                          "namespace": "http://www.w3.org/1999/xhtml",
+                                          "type": "element",
+                                        },
+                                        {
+                                          "attributes": [
+                                            [
+                                              "class",
+                                              "x3nfvp2 x6s0dn4 x1j9xkj6 xeuugli xj0a0fe",
+                                            ],
+                                            [
+                                              "data-map-category",
+                                              "constellation",
+                                            ],
+                                          ],
+                                          "children": [
+                                            {
+                                              "attributes": [
+                                                [
+                                                  "aria-hidden",
+                                                  "true",
+                                                ],
+                                                [
+                                                  "class",
+                                                  "x1lliihq x6jxa94 x1v9usgg x2lah0s x1rea2x4",
+                                                ],
+                                                [
+                                                  "focusable",
+                                                  "false",
+                                                ],
+                                                [
+                                                  "viewBox",
+                                                  "-7 -7 14 14",
+                                                ],
+                                              ],
+                                              "children": [
+                                                {
+                                                  "attributes": [
+                                                    [
+                                                      "class",
+                                                      "x-default-marker",
+                                                    ],
+                                                  ],
+                                                  "children": [
+                                                    {
+                                                      "attributes": [
+                                                        [
+                                                          "class",
+                                                          "x1sgapc2 x1qq6ajq x1b0q7pt xif8wax x17mlvpq",
+                                                        ],
+                                                        [
+                                                          "cx",
+                                                          "0",
+                                                        ],
+                                                        [
+                                                          "cy",
+                                                          "0",
+                                                        ],
+                                                        [
+                                                          "data-map-mark",
+                                                          "constellation",
+                                                        ],
+                                                        [
+                                                          "r",
+                                                          "6",
+                                                        ],
+                                                      ],
+                                                      "children": [],
+                                                      "name": "circle",
+                                                      "namespace": "http://www.w3.org/2000/svg",
+                                                      "type": "element",
+                                                    },
+                                                  ],
+                                                  "name": "g",
+                                                  "namespace": "http://www.w3.org/2000/svg",
+                                                  "type": "element",
+                                                },
+                                              ],
+                                              "name": "svg",
+                                              "namespace": "http://www.w3.org/2000/svg",
+                                              "type": "element",
+                                            },
+                                            {
+                                              "type": "text",
+                                              "value": "Constellation",
                                             },
                                           ],
                                           "name": "span",

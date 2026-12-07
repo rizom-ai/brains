@@ -9,6 +9,12 @@ import {
   type KnowledgeMapZone,
 } from "./knowledge-map-data";
 import { seededRandom } from "@brains/utils/seeded-random";
+import {
+  KNOWLEDGE_MAP_CATEGORIES,
+  knowledgeMapCategoryOfKind,
+  type KnowledgeMapCategory,
+  type KnowledgeMapCategoryId,
+} from "@brains/contracts";
 
 export { knowledgeMapStyles };
 
@@ -353,20 +359,11 @@ function ZoneShape({
   const count = zone.memberIds.length;
   return (
     <g>
-      {count > 0 && <path d={path} fill={`url(#kmap-mist-${surface})`} />}
-      <path
-        className="kmap-weave"
-        pathLength={1}
-        d={path}
-        fill="none"
-        stroke="var(--kmap-zone)"
-        strokeOpacity={0.32}
-        strokeWidth={1}
-        strokeDasharray="3 5"
-        strokeLinecap="round"
-        style={cssVariables({
-          "--d": `${(0.2 + index * 0.08).toFixed(2)}s`,
-        })}
+      <TerritoryMark
+        path={path}
+        mist={count > 0}
+        surface={surface}
+        delay={`${(0.2 + index * 0.08).toFixed(2)}s`}
       />
       {label?.leader && (
         <path
@@ -415,109 +412,215 @@ function PointShape({
   surface: string;
 }): JSX.Element {
   const { x, y } = toPx(point.x, point.y);
-  const delay = (0.5 + index * 0.05).toFixed(2);
-  if (point.kind === "published") {
-    return (
-      <g className="kmap-point--published">
-        <circle
-          className="kmap-dot kmap-breathe"
-          cx={x}
-          cy={y}
-          r={15}
-          fill="var(--kmap-glow)"
-          opacity={0.12}
-          filter={`url(#kmap-blur-${surface})`}
-          style={cssVariables({ "--d": `${delay}s` })}
-        />
-        <circle
-          className="kmap-dot"
-          cx={x}
-          cy={y}
-          r={5}
-          fill="var(--kmap-glow)"
-          style={cssVariables({ "--d": `${delay}s` })}
-        />
-        <circle
-          className="kmap-dot"
-          cx={x}
-          cy={y}
-          r={2.1}
-          fill="var(--kmap-hot)"
-          opacity={0.9}
-          style={cssVariables({ "--d": `${delay}s` })}
-        />
-      </g>
-    );
-  }
-  if (point.kind === "skill" || point.kind === "pearl") {
-    return (
-      <circle
-        className="kmap-dot kmap-point--source"
-        cx={x}
-        cy={y}
-        r={2.9}
-        fill="none"
-        stroke="var(--kmap-ink-dim)"
-        strokeWidth={1.2}
-        style={cssVariables({ "--d": `${delay}s` })}
-      />
-    );
-  }
+  const category = knowledgeMapCategoryOfKind(point.kind);
+  const delay =
+    POINT_MARKS[category] === "speck"
+      ? `${(1.4 + index * 0.03).toFixed(2)}s`
+      : `${(0.5 + index * 0.05).toFixed(2)}s`;
   return (
-    <circle
-      className="kmap-dot kmap-point--source kmap-point--context"
-      cx={x}
-      cy={y}
-      r={1.5}
-      fill="var(--kmap-ink-faint)"
-      style={cssVariables({
-        "--d": `${(1.4 + index * 0.03).toFixed(2)}s`,
-      })}
+    <PointMark
+      category={category}
+      x={x}
+      y={y}
+      delay={delay}
+      surface={surface}
     />
   );
 }
 
-function KnowledgeMapLegend(): JSX.Element {
-  const items = [
-    { label: "topics", kind: "zone" },
-    { label: "sources", kind: "source" },
-    { label: "published", kind: "published" },
-  ] as const;
+/**
+ * How this map draws each shared category. The map and its legend both draw
+ * through {@link PointMark} and {@link TerritoryMark}, so the legend shows
+ * exactly the map's marks, at the map's own scale.
+ */
+const POINT_MARKS: Readonly<
+  Record<Exclude<KnowledgeMapCategoryId, "zone">, "glow" | "ring" | "speck">
+> = {
+  published: "glow",
+  skill: "ring",
+  "high-signal": "ring",
+  background: "speck",
+};
+
+function PointMark({
+  category,
+  x,
+  y,
+  delay,
+  surface,
+}: {
+  category: Exclude<KnowledgeMapCategoryId, "zone">;
+  x: number;
+  y: number;
+  delay: string;
+  surface: string;
+}): JSX.Element {
+  const style = cssVariables({ "--d": delay });
+  switch (POINT_MARKS[category]) {
+    case "glow":
+      return (
+        <g className="kmap-point--published">
+          <circle
+            className="kmap-dot kmap-breathe"
+            data-kmap-mark={category}
+            cx={x}
+            cy={y}
+            r={15}
+            fill="var(--kmap-glow)"
+            opacity={0.12}
+            filter={`url(#kmap-blur-${surface})`}
+            style={style}
+          />
+          <circle
+            className="kmap-dot"
+            data-kmap-mark={category}
+            cx={x}
+            cy={y}
+            r={5}
+            fill="var(--kmap-glow)"
+            style={style}
+          />
+          <circle
+            className="kmap-dot"
+            data-kmap-mark={category}
+            cx={x}
+            cy={y}
+            r={2.1}
+            fill="var(--kmap-hot)"
+            opacity={0.9}
+            style={style}
+          />
+        </g>
+      );
+    case "ring":
+      return (
+        <circle
+          className="kmap-dot kmap-point--source"
+          data-kmap-mark={category}
+          cx={x}
+          cy={y}
+          r={2.9}
+          fill="none"
+          stroke="var(--kmap-ink-dim)"
+          strokeWidth={1.2}
+          style={style}
+        />
+      );
+    case "speck":
+      return (
+        <circle
+          className="kmap-dot kmap-point--source kmap-point--context"
+          data-kmap-mark={category}
+          cx={x}
+          cy={y}
+          r={1.5}
+          fill="var(--kmap-ink-faint)"
+          style={style}
+        />
+      );
+  }
+}
+
+function TerritoryMark({
+  path,
+  mist,
+  surface,
+  delay,
+}: {
+  path: string;
+  mist: boolean;
+  surface: string;
+  delay: string;
+}): JSX.Element {
+  return (
+    <>
+      {mist && (
+        <path
+          data-kmap-mark="zone"
+          d={path}
+          fill={`url(#kmap-mist-${surface})`}
+        />
+      )}
+      <path
+        className="kmap-weave"
+        data-kmap-mark="zone"
+        pathLength={1}
+        d={path}
+        fill="none"
+        stroke="var(--kmap-zone)"
+        strokeOpacity={0.32}
+        strokeWidth={1}
+        strokeDasharray="3 5"
+        strokeLinecap="round"
+        style={cssVariables({ "--d": delay })}
+      />
+    </>
+  );
+}
+
+/** Rough advance of a 9px legend glyph, letter spacing included. */
+const LEGEND_CHAR_WIDTH = 6.2;
+/** How far each mark reaches from its center, so labels clear it. */
+const LEGEND_REACH: Readonly<Record<KnowledgeMapCategoryId, number>> = {
+  published: 9,
+  skill: 4,
+  "high-signal": 4,
+  background: 2,
+  zone: 8,
+};
+const LEGEND_GAP = 22;
+
+function legendPlacements(
+  categories: readonly KnowledgeMapCategory[],
+): { category: KnowledgeMapCategory; x: number }[] {
+  const widths = categories.map(
+    (category) =>
+      LEGEND_REACH[category.id] * 2 +
+      6 +
+      category.label.length * LEGEND_CHAR_WIDTH,
+  );
+  const total =
+    widths.reduce((sum, width) => sum + width, 0) +
+    LEGEND_GAP * (categories.length - 1);
+  let left = WIDTH - 24 - total;
+  return categories.map((category, index) => {
+    const x = left + LEGEND_REACH[category.id];
+    left += (widths[index] ?? 0) + LEGEND_GAP;
+    return { category, x };
+  });
+}
+
+function KnowledgeMapLegend({ surface }: { surface: string }): JSX.Element {
+  const y = HEIGHT - 23;
   return (
     <g className="kmap-legend" aria-hidden="true">
-      {items.map((item, index) => {
-        const x = 720 + index * 95;
-        const y = HEIGHT - 23;
-        return (
-          <g key={item.label} transform={`translate(${x} ${y})`}>
-            {item.kind === "zone" ? (
-              <circle
-                cx={0}
-                cy={0}
-                r={4}
-                fill="none"
-                stroke="var(--kmap-zone)"
-                strokeWidth={1.1}
-                strokeDasharray="2 2"
-              />
-            ) : item.kind === "published" ? (
-              <circle cx={0} cy={0} r={4} fill="var(--kmap-glow)" />
-            ) : (
-              <circle
-                cx={0}
-                cy={0}
-                r={3.3}
-                fill="none"
-                stroke="var(--kmap-ink-dim)"
-                strokeWidth={1.1}
-              />
-            )}
-            <text x={9} y={3.5} className="kmap-label kmap-label--legend">
-              {item.label}
-            </text>
-          </g>
-        );
-      })}
+      {legendPlacements(KNOWLEDGE_MAP_CATEGORIES).map(({ category, x }) => (
+        <g key={category.id} data-kmap-legend={category.id}>
+          {category.id === "zone" ? (
+            <TerritoryMark
+              path={blobPath(x, y, LEGEND_REACH.zone - 1, 7)}
+              mist
+              surface={surface}
+              delay="0s"
+            />
+          ) : (
+            <PointMark
+              category={category.id}
+              x={x}
+              y={y}
+              delay="0s"
+              surface={surface}
+            />
+          )}
+          <text
+            x={x + LEGEND_REACH[category.id] + 6}
+            y={y + 3.5}
+            className="kmap-label kmap-label--legend"
+          >
+            {category.label}
+          </text>
+        </g>
+      ))}
     </g>
   );
 }
@@ -596,7 +699,7 @@ export function KnowledgeMap({
           surface={surface}
         />
       ))}
-      <KnowledgeMapLegend />
+      <KnowledgeMapLegend surface={surface} />
     </svg>
   );
 }

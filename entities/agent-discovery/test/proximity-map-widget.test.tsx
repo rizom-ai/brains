@@ -8,6 +8,7 @@ import {
 } from "../src/widgets/proximity-map";
 import { proximityMapScript } from "../src/widgets/proximity-map-script";
 import type { ProximityMapData } from "../src/lib/proximity-map-schema";
+import { PROXIMITY_MAP_CATEGORIES } from "../src/widgets/proximity-map-marks";
 
 test("proximity map owns its site styles", () => {
   expect(proximityMapWidgetStyles).toContain(".proximity-field");
@@ -277,5 +278,131 @@ describe("ProximityMap placement pin", () => {
     expect(
       render(<ProximityMap data={data} surface="site" />),
     ).toMatchSnapshot();
+  });
+});
+
+interface MarkElement {
+  tag: string;
+  attributes: Map<string, string>;
+}
+
+/** Every element drawn for a category, in document order. */
+function proximityMarks(html: string, category: string): MarkElement[] {
+  return [
+    ...html.matchAll(
+      new RegExp(
+        `<(circle|path)([^>]*data-proximity-mark="${category}"[^>]*)>`,
+        "g",
+      ),
+    ),
+  ].map((match) => ({
+    tag: match[1] ?? "",
+    attributes: new Map(
+      [...(match[2] ?? "").matchAll(/([\w-]+)="([^"]*)"/g)].map((pair) => [
+        pair[1] ?? "",
+        pair[2] ?? "",
+      ]),
+    ),
+  }));
+}
+
+/**
+ * What a mark looks like: everything but where it sits, and, for a
+ * constellation, how far its members spread.
+ */
+function markLook(category: string): (mark: MarkElement) => [string, string][] {
+  const placement =
+    category === "constellation" ? ["cx", "cy", "d", "r"] : ["cx", "cy", "d"];
+  return (mark) =>
+    [...mark.attributes]
+      .filter(([name]) => !placement.includes(name))
+      .sort(([left], [right]) => left.localeCompare(right));
+}
+
+function splitProximityLegend(html: string): { map: string; legend: string } {
+  const at = html.indexOf('class="proximity-legend"');
+  return { map: html.slice(0, at), legend: html.slice(at) };
+}
+
+describe("ProximityMap legend", () => {
+  // A pending person leads, so the first pending marks drawn are a person's.
+  const pendingPerson: ProximityMapData["nodes"][number] = {
+    id: "delta",
+    slug: "delta",
+    name: "Delta",
+    kind: "person",
+    status: "discovered",
+    tags: [],
+    distance: 0.3,
+    bearing: 300,
+  };
+  const approvedTeam: ProximityMapData["nodes"][number] = {
+    id: "epsilon",
+    slug: "epsilon",
+    name: "Epsilon",
+    kind: "team",
+    status: "approved",
+    tags: [],
+    distance: 0.35,
+    bearing: 250,
+  };
+  const legendData: ProximityMapData = {
+    ...data,
+    nodes: [pendingPerson, ...data.nodes, approvedTeam],
+  };
+
+  test("lists every category the map draws, each with the map's own marks", () => {
+    const { map, legend } = splitProximityLegend(
+      render(<ProximityMap data={legendData} />),
+    );
+    expect(
+      [...legend.matchAll(/data-proximity-legend="([^"]+)"/g)].map(
+        (match) => match[1],
+      ),
+    ).toEqual(PROXIMITY_MAP_CATEGORIES.map((category) => category.id));
+    for (const category of PROXIMITY_MAP_CATEGORIES) {
+      expect(legend).toContain(`</svg>${category.label}</span>`);
+      const legendMarks = proximityMarks(legend, category.id);
+      expect(legendMarks.length).toBeGreaterThan(0);
+      const drawn = proximityMarks(map, category.id).slice(
+        0,
+        legendMarks.length,
+      );
+      expect(drawn.map((mark) => mark.tag)).toEqual(
+        legendMarks.map((mark) => mark.tag),
+      );
+      expect(drawn.map(markLook(category.id))).toEqual(
+        legendMarks.map(markLook(category.id)),
+      );
+    }
+  });
+
+  test("names pending agents, sightings and constellations, and draws marks instead of glyphs", () => {
+    const html = render(<ProximityMap data={legendData} />);
+    const { legend } = splitProximityLegend(html);
+    expect(PROXIMITY_MAP_CATEGORIES.map((category) => category.label)).toEqual([
+      "person",
+      "team",
+      "organization",
+      "pending review",
+      "archived trace",
+      "second-order sighting",
+      "constellation",
+    ]);
+    const [ring] = proximityMarks(legend, "pending");
+    expect(ring?.attributes.get("stroke")).toBe("var(--console-warn)");
+    expect(ring?.attributes.get("stroke-dasharray")).toBe("2.4 2");
+    expect(
+      proximityMarks(legend, "team").filter(
+        (mark) =>
+          mark.attributes.get("fill") === "var(--console-accent)" &&
+          mark.attributes.get("opacity") === undefined,
+      ),
+    ).toHaveLength(3);
+    const [trace] = proximityMarks(legend, "archived");
+    expect(trace?.attributes.get("fill")).toBe("var(--console-text-faint)");
+    expect(legend).not.toMatch(/[●∴◌·]/);
+    for (const svg of legend.matchAll(/<svg[^>]*>/g))
+      expect(svg[0]).toContain('aria-hidden="true"');
   });
 });

@@ -63,27 +63,26 @@ export function OperatorMapLegend(props: ComponentProps<"div">): ReactElement {
   return <div {...styledProps(props, s.legend)} role={props.role ?? "group"} />;
 }
 
-export function OperatorMapLegendItem(props: {
-  label: string;
-  marker: "ring" | "dashed-ring" | "dot";
-  tone: "neutral" | "secondary" | "good" | "warn";
-}): ReactElement {
+/**
+ * One legend entry. The host draws the marker as SVG marks in a 14-unit box
+ * centered on the origin, with the same mark components its map draws with,
+ * so the legend shows exactly what the map shows.
+ */
+export function OperatorMapLegendItem(
+  props: ComponentProps<"span"> & { label: string },
+): ReactElement {
+  const { label, children, ...attributes } = props;
   return (
-    <span
-      {...stylex.props(s.legendItem)}
-      data-map-marker={props.marker}
-      data-tone={props.tone}
-    >
-      <i
-        {...stylex.props(
-          s.marker,
-          s[props.tone],
-          props.marker === "dot" && s.dot,
-          props.marker === "dashed-ring" && s.dashed,
-        )}
+    <span {...styledProps(attributes, s.legendItem)}>
+      <svg
+        {...stylex.props(s.marker)}
+        viewBox="-7 -7 14 14"
         aria-hidden="true"
-      />
-      {props.label}
+        focusable="false"
+      >
+        {children}
+      </svg>
+      {label}
     </span>
   );
 }
