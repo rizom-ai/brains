@@ -1,5 +1,14 @@
 # @brains/action-board
 
+## 0.2.0-alpha.917
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.917
+  - @brains/action-items@0.2.0-alpha.917
+  - @brains/utils@0.2.0-alpha.917
+
 ## 0.2.0-alpha.916
 
 ### Patch Changes

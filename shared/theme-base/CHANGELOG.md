@@ -1,5 +1,11 @@
 # @brains/theme-base
 
+## 0.2.0-alpha.917
+
+### Patch Changes
+
+- [#1306](https://github.com/rizom-ai/brains/pull/1306) [`a5a4fc2`](https://github.com/rizom-ai/brains/commit/a5a4fc29440e2f6f7ed042d31fbb85981dc46ec8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The newsletter signup in a site's footer is easier to read: its small label is a little larger and in the site's muted text color instead of a faded accent. Filled buttons set their words in the color each theme picks to read on its accent, and a hovered button's color shifts away from its words instead of toward them, so the words stay readable at rest and under the pointer in light and dark mode. Themes that don't pick their own colors look the same at rest.
+
 ## 0.2.0-alpha.916
 
 No changes in this release.
