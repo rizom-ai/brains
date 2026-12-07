@@ -1,5 +1,11 @@
 # @rizom/theme-thefourth
 
+## 0.2.0-alpha.5
+
+### Patch Changes
+
+- [#1289](https://github.com/rizom-ai/brains/pull/1289) [`7a19f30`](https://github.com/rizom-ai/brains/commit/7a19f3084838b1361370435e536bb7aa756b15eb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Fourth's site keeps its mint for marks. A name set in the secondary color on a site map, such as a constellation or a topic territory, uses the deeper mint of the same hue that reads on paper.
+
 ## 0.2.0-alpha.4
 
 ### Patch Changes

@@ -10,5 +10,5 @@ bundles: [core]
 docs: [guides/researcher]
 maturity: Shipped
 note: still being polished
-checkedAt: 0.2.0-alpha.896
+checkedAt: 0.2.0-alpha.903
 ---

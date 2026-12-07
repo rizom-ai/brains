@@ -32,6 +32,10 @@ export interface StudioPaletteWorkspaceAction {
   workspaceLabel: string;
   name: string;
   label: string;
+  /** It needs input or a confirmation: ⌘K opens its page with its form. */
+  opens?: true;
+  /** The page state it opens on, such as a tab. */
+  query?: Record<string, string>;
 }
 
 /** What one workspace says needs the person, for Home's "Needs you". */
@@ -238,6 +242,8 @@ export class StudioWorkspaceRegistry {
           workspaceLabel: workspace?.label ?? "",
           name: action.name,
           label: action.label,
+          ...(action.opens ? { opens: true as const } : {}),
+          ...(action.query ? { query: action.query } : {}),
         })),
     );
   }

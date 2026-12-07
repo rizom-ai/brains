@@ -51,6 +51,7 @@ export const mapSvgStyles: Record<
   | "identityText"
   | "nodeText"
   | "retiredText"
+  | "labelHalo"
   | "labelBase",
   stylex.StyleXStyles
 > = stylex.create({
@@ -214,10 +215,16 @@ export const mapSvgStyles: Record<
     stroke: "var(--console-secondary)",
   },
   dimmed: { opacity: 0.25 },
-  labelBase: {
+  /* Every label is drawn over a halo of the map's ground, so it reads at its
+     own color wherever it falls: on a glow, a mist, a ring or a thread. */
+  labelHalo: {
     stroke: "var(--console-bg-deep)",
-    strokeWidth: 4,
+    strokeWidth: 3,
+    strokeLinejoin: "round",
     paintOrder: "stroke",
+  },
+  labelBase: {
+    strokeWidth: 4,
     fontFamily: "var(--console-mono)",
     textTransform: "uppercase",
   },
@@ -228,7 +235,7 @@ export const mapSvgStyles: Record<
     letterSpacing: ".08em",
   },
   count: {
-    fill: "var(--console-secondary)",
+    fill: "var(--console-secondary-text)",
     fontSize: { default: 9, "@media (max-width: 720px)": 10 },
     fontWeight: 600,
   },
@@ -244,7 +251,7 @@ export const mapSvgStyles: Record<
     letterSpacing: ".08em",
   },
   groupText: {
-    fill: "var(--console-secondary)",
+    fill: "var(--console-secondary-text)",
     fontSize: { default: 8, "@media (max-width: 720px)": 12 },
     fontWeight: 600,
     letterSpacing: ".16em",
@@ -258,9 +265,6 @@ export const mapSvgStyles: Record<
   },
   nodeText: {
     fill: "var(--console-text-muted)",
-    stroke: "var(--console-bg-deep)",
-    strokeWidth: 3,
-    paintOrder: "stroke",
     fontFamily: "var(--console-mono)",
     fontSize: { default: 9, "@media (max-width: 720px)": 16 },
     letterSpacing: ".06em",

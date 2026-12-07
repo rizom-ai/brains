@@ -961,6 +961,10 @@ function paletteActionsOf(actions: readonly AnyWorkspaceActionDefinition[]): {
       name: action.name,
       label: action.label,
       ...(action.permission ? { permission: action.permission } : {}),
+      // One that needs input or a confirmation opens its page with its form.
+      ...(!action.input.safeParse({}).success || action.confirmation
+        ? { opens: true as const }
+        : {}),
     }));
   return offered.length > 0 ? { paletteActions: offered } : {};
 }

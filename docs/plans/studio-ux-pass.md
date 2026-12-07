@@ -186,7 +186,7 @@ Done: #1287 (filter panels open in place, pressed controls filled rather than ri
 
 ## Phase 10: the Publish board schedules, and types declare their lifecycle (mockup)
 
-In progress: per-entry times and the Scheduled column (#1288); the calendar, in time order under the board (#PR10B). Still to do: types declaring their lifecycle.
+In progress: per-entry times and the Scheduled column (#1288). Still to do: the calendar view, and types declaring their lifecycle.
 
 Left from the Studio overhaul, which arranged Studio in five sections and made publishing an action.
 
@@ -194,6 +194,8 @@ Left from the Studio overhaul, which arranged Studio in five sections and made p
 - An entity type declares its states and the transitions its owning plugin runs, and the host draws the path of lights and the primary transition button from it. content-pipeline declares it for posts, social posts and newsletters, and action-board for action items. Until then the board uses content-pipeline's declared publication actions directly. Types without a lifecycle show no path. The declaration extends the host-rendered vocabulary and accepts no browser code.
 
 ## Phase 11: the palette does more
+
+Done: #1291 (Recent first before typing; actions that ask for something open their page with the form; Invite someone; Publish this for the open entry).
 
 - Actions that need input or a confirmation join ⌘K: Publish this and Invite someone still live only on their pages.
 - Actions about the open entry come from what its type can do (publish, refine), beyond Ask.

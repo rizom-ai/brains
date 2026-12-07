@@ -146,3 +146,59 @@ test("SVG primitives render production SSR without a DOM or runtime compiler", (
   expect(operatorViewStylexCSS).toContain("@keyframes");
   expect(operatorViewStylexCSS).not.toContain("@keyframes map-");
 });
+
+test("every map label reads in a text color over a halo of the map's ground", async () => {
+  const window = new Window({ width: 1440 });
+  try {
+    const doc = window.document;
+    doc.head.innerHTML = `<style>:root{--console-bg-deep:rgb(1,2,3);--console-secondary:rgb(200,220,90);--console-secondary-text:rgb(40,60,20);--console-text-dim:rgb(100,100,100);--console-text-muted:rgb(120,120,120);--console-text-faint:rgb(130,130,130)}${operatorViewStylexCSS}</style>`;
+    const presentations = [
+      "region",
+      "axis",
+      "distance",
+      "group",
+      "identity",
+      "node",
+    ] as const;
+    doc.body.innerHTML = renderToStaticMarkup(
+      <svg viewBox="0 0 820 480">
+        {presentations.map((presentation) => (
+          <OperatorMapText
+            key={presentation}
+            id={presentation}
+            presentation={presentation}
+          >
+            {presentation}
+            {presentation === "group" && (
+              <OperatorMapCount id="count">3</OperatorMapCount>
+            )}
+          </OperatorMapText>
+        ))}
+      </svg>,
+    );
+    for (const presentation of presentations) {
+      const label = doc.getElementById(presentation);
+      if (!label) throw Error(`Missing ${presentation}`);
+      const style = window.getComputedStyle(label);
+      expect(style.getPropertyValue("stroke")).toBe("rgb(1,2,3)");
+      expect(style.getPropertyValue("paint-order")).toBe("stroke");
+      expect(
+        Number.parseFloat(style.getPropertyValue("stroke-width")),
+      ).toBeGreaterThanOrEqual(3);
+      expect(["", "1"]).toContain(style.opacity);
+      expect(["", "1"]).toContain(style.getPropertyValue("fill-opacity"));
+    }
+    // A territory's or constellation's name is the secondary as text, not the mark's paint.
+    const group = doc.getElementById("group");
+    const count = doc.getElementById("count");
+    if (!group || !count) throw Error("Missing group label");
+    expect(window.getComputedStyle(group).getPropertyValue("fill")).toBe(
+      "rgb(40,60,20)",
+    );
+    expect(window.getComputedStyle(count).getPropertyValue("fill")).toBe(
+      "rgb(40,60,20)",
+    );
+  } finally {
+    await window.happyDOM.close();
+  }
+});

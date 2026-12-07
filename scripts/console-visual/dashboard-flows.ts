@@ -3,6 +3,7 @@ import {
   verifyDashboardChrome,
   verifyDashboardSummary,
   verifyDashboardTextFloor,
+  verifyMapLabels,
   verifyMapMotion,
 } from "./dashboard-checks";
 import {
@@ -79,6 +80,7 @@ export async function exerciseDashboard({
     await clickSelector(page, `[data-dashboard-tab-link="${tab}"]`);
     await evaluatePage(page, () => window.scrollTo(0, 0));
     await verifyDashboardTextFloor(page, context);
+    await verifyMapLabels(page, context);
   }
 }
 
@@ -207,6 +209,10 @@ async function verifyDeclarativeNetwork({
   });
   await verifyMapMotion(page);
   await verifyDashboardTextFloor(
+    page,
+    `declarative network ${viewport.width} ${climate}`,
+  );
+  await verifyMapLabels(
     page,
     `declarative network ${viewport.width} ${climate}`,
   );

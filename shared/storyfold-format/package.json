@@ -1,7 +1,7 @@
 {
   "name": "@brains/storyfold-format",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.901",
+  "version": "0.2.0-alpha.903",
   "description": "The storyfold format: outline parser, frontmatter, and the page and script that present it",
   "dependencies": {
     "@brains/utils": "workspace:*",

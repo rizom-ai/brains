@@ -62,4 +62,24 @@ describe("theme-thefourth export", () => {
       ).toBeGreaterThan(4.6);
     expect(themeCSS).toMatch(/--color-secondary:\s*var\(--palette-mint\)/);
   });
+
+  // A name drawn in the secondary on the site (a constellation, a topic
+  // territory) cannot be a stage light either: the site sets it in the same
+  // deeper mint, while marks keep the mint.
+  test("sets the secondary as text in a mint that reads on paper", () => {
+    const text = /--color-secondary-text:\s*(#[0-9a-f]{6})/i.exec(
+      themeCSS,
+    )?.[1];
+    if (!text) throw new Error("no secondary text color");
+    const luminance = (color: string): number => {
+      const [r = 0, g = 0, b = 0] = [1, 3, 5]
+        .map((at) => parseInt(color.slice(at, at + 2), 16) / 255)
+        .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    for (const surface of ["#ffffff", "#f4efe6"])
+      expect(
+        (luminance(surface) + 0.05) / (luminance(text) + 0.05),
+      ).toBeGreaterThan(4.6);
+  });
 });

@@ -131,8 +131,9 @@ export interface WorkspaceActionDefinition<
   readonly destructive?: true | undefined;
   readonly catalog?: true | undefined;
   /**
-   * Offered in Studio's ⌘K palette, which runs it from any page. Only an
-   * action that needs no input and asks for no confirmation can be.
+   * Offered in Studio's ⌘K palette: run from any page when it needs no
+   * input and asks for no confirmation; otherwise its page opens with its
+   * form showing. An action that launches the browser cannot be.
    */
   readonly palette?: true | undefined;
   readonly input: TInputSchema;
@@ -349,18 +350,12 @@ export function defineWorkspaceAction<
       `Workspace action "${definition.name}"`,
     );
   }
-  if (definition.palette) {
-    // The palette runs it as chosen: nothing to fill in, nothing to confirm.
-    if (!definition.input.safeParse({}).success) {
-      throw new Error(
-        `Workspace action "${definition.name}" is offered in the palette, so it needs no input`,
-      );
-    }
-    if (definition.confirmation || definition.launch) {
-      throw new Error(
-        `Workspace action "${definition.name}" is offered in the palette, so it asks for no confirmation and launches nothing`,
-      );
-    }
+  if (definition.palette && definition.launch) {
+    // The palette runs an action, or opens its page with its form: it never
+    // sends the browser away.
+    throw new Error(
+      `Workspace action "${definition.name}" is offered in the palette, so it launches nothing`,
+    );
   }
   const { launch, output, ...declared } = definition;
   if (launch) {

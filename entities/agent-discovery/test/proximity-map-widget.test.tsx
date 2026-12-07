@@ -428,3 +428,86 @@ describe("archived agent labels stay readable", () => {
     });
   }
 });
+
+describe("map labels read at full contrast", () => {
+  /**
+   * Declarations of every rule whose selector ends on `selector`, but for
+   * dense mode, which hides crowded labels until their agent is hovered.
+   */
+  const declarations = (css: string, selector: string): string =>
+    [...css.matchAll(/([^{}]*)\{([^}]*)\}/g)]
+      .filter(([, selectors = ""]) =>
+        selectors
+          .split(",")
+          .some(
+            (part) =>
+              part.trim().endsWith(selector) && !part.includes("--dense"),
+          ),
+      )
+      .map(([, , body = ""]) => body)
+      .join(";");
+  const LABELS = [
+    ".proximity-node-label",
+    ".proximity-center-label",
+    ".proximity-strata-label",
+    ".proximity-cluster-label",
+  ];
+
+  test("ring distances are drawn above the center and the threads that cross them", () => {
+    const html = render(<ProximityMap data={data} />);
+    const center = html.indexOf("data-proximity-center=");
+    const lastThread = html.lastIndexOf("proximity-ripple");
+    expect(center).toBeGreaterThan(0);
+    for (const match of html.matchAll(/class="proximity-strata-label"/g)) {
+      expect(match.index).toBeGreaterThan(center);
+      expect(match.index).toBeGreaterThan(lastThread);
+    }
+  });
+
+  test("no label text is drawn faded", () => {
+    const html = render(<ProximityMap data={data} />);
+    const labels = [...html.matchAll(/<text\b[^>]*>/g)].map(([tag]) => tag);
+    expect(labels.length).toBeGreaterThan(0);
+    for (const tag of labels) expect(tag).not.toMatch(/opacity/i);
+  });
+
+  for (const [name, css] of [
+    ["dashboard widget", proximityMapWidgetStyles],
+    ["site section", proximityMapSiteStyles],
+  ] as const) {
+    test(`${name}: every label is drawn over a halo of the map's ground`, () => {
+      for (const label of LABELS) {
+        const rules = declarations(css, label);
+        expect(rules).toContain("paint-order: stroke");
+        expect(rules).toMatch(/stroke: var\(--console-(bg-deep|card)\)/);
+        expect(rules).not.toMatch(/(^|[^-])opacity/);
+      }
+    });
+
+    test(`${name}: a sighting's name is quieter than an agent's, in a text color`, () => {
+      expect(declarations(css, ".proximity-node-label")).toContain(
+        "fill: var(--console-text-dim)",
+      );
+      expect(
+        declarations(css, ".proximity-sighting .proximity-node-label"),
+      ).toContain("fill: var(--console-text-muted)");
+      expect(declarations(css, ".proximity-cluster-label")).toContain(
+        "fill: var(--console-secondary-text)",
+      );
+    });
+  }
+
+  test("site section: text tokens are text colors, not faded ink", () => {
+    for (const token of [
+      "--console-text-muted",
+      "--console-text-faint",
+      "--console-secondary-text",
+    ]) {
+      const value = new RegExp(`${token}:([^;]*);`).exec(
+        proximityMapSiteStyles,
+      )?.[1];
+      expect(value).toBeDefined();
+      expect(value).not.toContain("transparent");
+    }
+  });
+});

@@ -20,6 +20,15 @@ const buildPreview = defineWorkspaceAction({
   input: z.object({}),
   output: z.object({}),
 });
+// One that asks for something is offered too: ⌘K opens its page with its form.
+const invite = defineWorkspaceAction({
+  name: "invite",
+  label: "Invite someone",
+  permission: "trusted",
+  palette: true,
+  input: z.object({ name: z.string() }),
+  output: z.object({}),
+});
 const buildProduction = defineWorkspaceAction({
   name: "build-production",
   label: "Build production",
@@ -33,7 +42,7 @@ const site = defineStudioWorkspace({
   label: "Site",
   permission: "trusted",
   data: z.object({}),
-  actions: [buildPreview, buildProduction],
+  actions: [buildPreview, buildProduction, invite],
   view: () => ({ blocks: [] }),
 });
 
@@ -59,6 +68,7 @@ async function registered(): Promise<StudioWorkspaceRegistration> {
             actions: [
               buildPreview.bind(context, () => ({})),
               buildProduction.bind(context, () => ({})),
+              invite.bind(context, () => ({})),
             ],
           }),
         ],
@@ -80,28 +90,24 @@ describe("palette actions", () => {
     const workspace = await registered();
     expect(workspace.paletteActions).toEqual([
       { name: "build-preview", label: "Build preview", permission: "trusted" },
+      {
+        name: "invite",
+        label: "Invite someone",
+        permission: "trusted",
+        opens: true,
+      },
     ]);
   });
 
-  it("refuses to offer an action that needs input or a confirmation", () => {
+  it("refuses to offer an action that sends the browser away", () => {
     expect(() =>
       defineWorkspaceAction({
-        name: "queue",
-        label: "Add to queue",
+        name: "connect",
+        label: "Connect",
         palette: true,
-        input: z.object({ id: z.string() }),
-        output: z.object({}),
-      }),
-    ).toThrow(/needs no input/);
-    expect(() =>
-      defineWorkspaceAction({
-        name: "publish",
-        label: "Publish now",
-        palette: true,
-        confirmation: { kind: "static", message: "Publish it?" },
+        launch: { origins: ["https://example.test"] },
         input: z.object({}),
-        output: z.object({}),
       }),
-    ).toThrow(/asks for no confirmation/);
+    ).toThrow(/launches nothing/);
   });
 });

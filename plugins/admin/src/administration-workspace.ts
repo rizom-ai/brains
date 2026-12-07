@@ -220,6 +220,16 @@ export async function registerAdministrationWorkspace(
     priority: 10,
     permission: "admin",
     section: "brain",
+    // ⌘K offers adding a person from anywhere, opening its form here.
+    paletteActions: [
+      {
+        name: "create-invitation",
+        label: "Invite someone",
+        permission: "admin",
+        opens: true,
+        query: { tab: "invitations" },
+      },
+    ],
     urlQuery: true,
     aliases: [
       { id: "admin:people", query: { tab: "people" } },

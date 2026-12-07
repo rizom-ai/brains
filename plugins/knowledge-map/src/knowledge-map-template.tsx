@@ -74,6 +74,10 @@ const SITE_STYLES = `
   --console-accent: var(--color-accent);
   --console-text: var(--color-text);
   --console-secondary: var(--color-secondary);
+  /* The map's labels: text colors over a halo of the page they sit on. */
+  --console-secondary-text: var(--color-secondary-text);
+  --console-text-dim: var(--color-text-muted);
+  --console-bg-deep: var(--color-bg);
   position: relative;
   padding: clamp(2.5rem, 5vw, 3.5rem) 1.5rem;
   color: var(--console-text);

@@ -52,13 +52,25 @@ export function paletteGroups(input: {
         action.label.toLowerCase().includes(needle) ||
         action.workspaceLabel.toLowerCase().includes(needle),
     )
-    .map((action) => ({
-      id: `${action.workspaceId}:${action.name}`,
-      title: action.label,
-      sub: action.workspaceLabel,
-      href: studioWorkspacePath(input.routePath ?? "", action.workspaceId),
-      run: { workspaceId: action.workspaceId, actionId: action.name },
-    }));
+    .map((action) => {
+      const state = action.query
+        ? `?${new URLSearchParams(action.query).toString()}`
+        : "";
+      const page = `${studioWorkspacePath(input.routePath ?? "", action.workspaceId)}${state}`;
+      return {
+        id: `${action.workspaceId}:${action.name}`,
+        title: action.label,
+        sub: action.workspaceLabel,
+        // One that asks for something opens its page with its form showing;
+        // one that asks for nothing runs from here.
+        ...(action.opens
+          ? { href: `${page}#action-${action.name}` }
+          : {
+              href: page,
+              run: { workspaceId: action.workspaceId, actionId: action.name },
+            }),
+      };
+    });
   const pages = input.destinations
     .filter((destination) =>
       query ? matches(destination, query) : destination.primary === true,

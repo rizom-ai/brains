@@ -12,8 +12,10 @@ const SITE_STYLES = `
   --console-card: var(--color-bg, #f6f0e5);
   --console-text: var(--color-text, #211d18);
   --console-text-dim: var(--color-text-muted, #5f584e);
-  --console-text-muted: color-mix(in srgb, var(--color-text, #211d18) 58%, transparent);
-  --console-text-faint: color-mix(in srgb, var(--color-text, #211d18) 28%, transparent);
+  /* Text, not a rule: readable, as the console's muted and faint text are. */
+  --console-text-muted: var(--color-text-light, #5f584e);
+  --console-text-faint: var(--color-text-light, #5f584e);
+  --console-secondary-text: var(--color-secondary-text, var(--console-secondary));
   --console-rule: color-mix(in srgb, var(--color-text, #211d18) 12%, transparent);
   --console-rule-strong: color-mix(in srgb, var(--color-text, #211d18) 24%, transparent);
   --console-warn: var(--color-status-warning-text, var(--color-accent, #b45309));
@@ -139,17 +141,24 @@ const SITE_STYLES = `
   overflow: visible;
 }
 .agent-proximity-site .proximity-hud { display: none; }
+/* Every label is drawn over a halo of the page, so it reads at its own color
+   wherever it falls: on a glow, a mist, a ring or a thread. */
 .agent-proximity-site .proximity-node-label,
 .agent-proximity-site .proximity-center-label,
 .agent-proximity-site .proximity-strata-label,
 .agent-proximity-site .proximity-cluster-label {
   font-family: var(--console-mono);
+  stroke: var(--console-card);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  paint-order: stroke;
 }
 .agent-proximity-site .proximity-node-label {
-  fill: var(--console-text-muted);
+  fill: var(--console-text-dim);
   font-size: 9px;
   letter-spacing: 0.07em;
 }
+.agent-proximity-site .proximity-sighting .proximity-node-label { fill: var(--console-text-muted); }
 .agent-proximity-site .proximity-agent[data-proximity-status="archived"] .proximity-node-label { font-style: italic; }
 .agent-proximity-site .proximity-agent[data-proximity-status="archived"] > path { opacity: 0.16; }
 .agent-proximity-site .proximity-center-label {
@@ -165,10 +174,8 @@ const SITE_STYLES = `
   letter-spacing: 0.08em;
 }
 .agent-proximity-site .proximity-cluster-label {
-  fill: var(--console-secondary);
-  stroke: var(--console-card);
+  fill: var(--console-secondary-text);
   stroke-width: 4px;
-  paint-order: stroke;
   font-size: 9px;
   font-weight: 650;
   letter-spacing: 0.18em;

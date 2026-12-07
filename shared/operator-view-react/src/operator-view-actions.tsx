@@ -103,6 +103,8 @@ export function OperatorActionButton(props: {
   subordinate?: boolean;
   primary?: boolean;
   components?: OperatorViewComponents | undefined;
+  /** Its form open from the start: the page was reached to fill it in. */
+  opened?: boolean | undefined;
 }): ReactElement {
   const host = useContext(OperatorRendererHostContext);
   const components = props.components ?? host.components;
@@ -275,6 +277,7 @@ export function OperatorActionButton(props: {
                 triggerVariant={props.primary ? "primary" : undefined}
                 title={props.action.label}
                 triggerLabel={props.action.label}
+                {...(props.opened ? { defaultOpen: true } : {})}
               >
                 {actionForm}
               </Disclosure>

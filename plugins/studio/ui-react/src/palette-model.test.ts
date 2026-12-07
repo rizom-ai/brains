@@ -235,3 +235,83 @@ describe("actions a page offers", () => {
     ]);
   });
 });
+
+describe("the palette's Recent", () => {
+  const recent = [
+    {
+      key: "post:field-notes",
+      title: "Field notes",
+      sub: "Post",
+      href: "/studio/entities/post/field-notes",
+    },
+    {
+      key: "note:ledger",
+      title: "Ledger",
+      sub: "Note",
+      href: "/studio/entities/note/ledger",
+    },
+  ];
+
+  it("comes first before anything is typed, leaving out the entry already open", () => {
+    const sections = paletteSections({
+      query: "",
+      types,
+      hasChat: true,
+      openEntry: { typeLabel: "post", key: "post:field-notes" },
+      remote,
+      recent,
+    });
+    expect(sections[0]?.label).toBe("Recent");
+    expect(sections[0]?.items).toEqual([
+      {
+        id: "recent:note:ledger",
+        title: "Ledger",
+        sub: "Note",
+        command: { kind: "open", href: "/studio/entities/note/ledger" },
+      },
+    ]);
+  });
+
+  it("steps aside once something is typed", () => {
+    const sections = paletteSections({
+      query: "led",
+      types,
+      hasChat: true,
+      openEntry: null,
+      remote,
+      recent,
+    });
+    expect(sections.map((section) => section.label)).not.toContain("Recent");
+  });
+});
+
+describe("the palette's actions for the open entry", () => {
+  it("offers publishing it when its type can be published, after asking about it", () => {
+    const sections = paletteSections({
+      query: "",
+      types,
+      hasChat: true,
+      openEntry: { typeLabel: "post", canPublish: true },
+      remote,
+    });
+    const forOpen = sections.find((section) => section.id === "for-open");
+    expect(forOpen?.items.map((item) => item.command)).toEqual([
+      { kind: "ask-entry" },
+      { kind: "publish-entry" },
+    ]);
+    expect(forOpen?.items[1]?.title).toBe("Publish this post");
+  });
+
+  it("offers it even where the brain has no Chat", () => {
+    const sections = paletteSections({
+      query: "",
+      types,
+      hasChat: false,
+      openEntry: { typeLabel: "post", canPublish: true },
+      remote,
+    });
+    expect(
+      sections.find((section) => section.id === "for-open")?.items.length,
+    ).toBe(1);
+  });
+});
