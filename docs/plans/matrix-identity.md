@@ -72,7 +72,7 @@ Tests first: an encrypted direct message gets a reply; after a restart an earlie
 
 ### 4. Link and unlink a Matrix account yourself
 
-On the Account page, a signed-in person adds a Matrix id from another homeserver. The bot sends that account a one-time link; opening it while signed in to the same brain records the id as verified, with the same evidence as a completed targeted setup. An unopened link expires. Linked accounts are listed and removable. This is the verification flow `studio-ux-pass.md` leaves open when it keeps linked identities read-only.
+On the Account page, a signed-in person adds a Matrix id from another homeserver. The bot sends that account a one-time link; opening it while signed in to the same brain records the id as verified, with the same evidence as a completed targeted setup. An unopened link expires. Linked accounts are listed and removable. Until this flow exists, Studio shows linked identities read-only.
 
 Tests first: a link opened by the same person verifies the id; opened by another person, expired, or reused, it does not; a removed id no longer resolves in chat.
 
