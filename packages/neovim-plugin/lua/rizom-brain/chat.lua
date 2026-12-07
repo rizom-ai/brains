@@ -201,8 +201,9 @@ local function put(chat, question, about)
 end
 
 --- Ask the brain a question, about the note it is asked from; without one,
---- it is asked for.
-function M.ask(question)
+--- it is asked for. A passage, such as the lines selected, goes quoted
+--- under the question: the brain reads it with it.
+function M.ask(question, passage)
   local chat = ready_chat()
   if not chat then
     return
@@ -210,10 +211,16 @@ function M.ask(question)
   if not question or vim.trim(question) == "" then
     vim.ui.input({ prompt = "Ask " .. chat.name .. ": " }, function(typed)
       if typed and vim.trim(typed) ~= "" then
-        M.ask(typed)
+        M.ask(typed, passage)
       end
     end)
     return
+  end
+  if passage and #passage > 0 then
+    local quoted = vim.tbl_map(function(line)
+      return "> " .. line
+    end, passage)
+    question = question .. "\n\nAbout this passage:\n" .. table.concat(quoted, "\n")
   end
   put(chat, question, chat.about)
 end

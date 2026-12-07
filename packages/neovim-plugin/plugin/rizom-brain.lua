@@ -22,8 +22,12 @@ local actions = {
   keep = function(brain, which)
     brain.keep(which)
   end,
-  ask = function(_, _, rest)
-    require("rizom-brain.chat").ask(rest)
+  ask = function(_, _, rest, command)
+    -- With a range, as from a visual selection: those lines, asked about.
+    local passage = command.range > 0
+        and vim.api.nvim_buf_get_lines(0, command.line1 - 1, command.line2, false)
+      or nil
+    require("rizom-brain.chat").ask(rest, passage)
   end,
   approve = function(_, number)
     require("rizom-brain.chat").approve(number)
