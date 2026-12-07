@@ -513,7 +513,7 @@ const memoryWorkspace = defineStudioWorkspace({
               key: "kind",
               label: "Kind",
               value: kindSchema.safeParse(data.query.kind).data,
-              allLabel: "Decisions and insights",
+              allLabel: "All kinds",
               options: [
                 {
                   value: "decision",

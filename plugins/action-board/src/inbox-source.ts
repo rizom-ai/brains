@@ -72,7 +72,7 @@ export class ActionItemInboxSource implements InboxSource {
         entityRef: { entityType: ACTION_ITEM_ENTITY_TYPE, entityId: entity.id },
         actions: [
           { id: "resume", label: "Resume" },
-          { id: "done", label: "Done" },
+          { id: "done", label: "Mark done" },
           { id: "drop", label: "Drop", confirm: true },
         ],
       };

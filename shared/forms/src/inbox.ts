@@ -93,7 +93,7 @@ export class FormInboxSource<
             urgency: "normal",
             entityRef: { entityType, entityId: entity.id },
             actions: [
-              { id: MARK_HANDLED, label: "Done" },
+              { id: MARK_HANDLED, label: "Mark done" },
               ...(offered?.get(entity.id) ?? []),
             ],
           },

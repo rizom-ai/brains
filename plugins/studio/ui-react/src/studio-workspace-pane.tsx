@@ -55,7 +55,10 @@ export function StudioWorkspacePane(
       <StudioPageHead
         model={declarativeHead}
         {...(detail
-          ? { back: { label: declarativeHead.title, onBack: detail.close } }
+          ? {
+              back: { label: declarativeHead.title, onBack: detail.close },
+              itemOpen: true,
+            }
           : {})}
         {...(declarativeWorkspaceData.view.headQuery && activeWorkspaceId
           ? {

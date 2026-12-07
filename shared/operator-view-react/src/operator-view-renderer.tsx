@@ -52,6 +52,9 @@ export function OperatorViewRenderer(
 ): ReactElement {
   const [actionReceipt, setActionReceipt] =
     useState<PresentedActionResult | null>(null);
+  // An open item is a screen of its own on a narrow screen: the blocks around
+  // it (filters, counts, a pager) step aside until it closes.
+  const [itemOpen, setItemOpen] = useState(false);
   const { title, blocks } = props.data.view;
   // Leading stats are the workspace's totals, so they belong beside the title
   // rather than in the body as one more card.
@@ -88,6 +91,7 @@ export function OperatorViewRenderer(
         onExternalLaunch: props.onExternalLaunch,
         onDetachedActionResult: setActionReceipt,
         onDetailChange: props.onDetailChange,
+        onItemOpen: setItemOpen,
         renderAllTabs: props.renderAllTabs === true,
         components,
       }}
@@ -154,9 +158,13 @@ export function OperatorViewRenderer(
                 workspace.section,
                 blockSpan(block.type) === "wide" && workspace.wide,
                 block.type === "query" && workspace.query,
+                itemOpen && !holdsItem(block) && workspace.besideOpenItem,
               )}
               key={block.id ?? `${block.type}:${index}`}
               data-block={block.type}
+              {...(itemOpen && !holdsItem(block)
+                ? { "data-beside-open-item": "" }
+                : {})}
               data-span={blockSpan(block.type)}
             >
               <ViewBlock
@@ -172,5 +180,18 @@ export function OperatorViewRenderer(
         </div>
       </main>
     </OperatorRendererHostContext.Provider>
+  );
+}
+
+/** Whether a block holds a list whose items open: itself, or a tab's. */
+function holdsItem(
+  block: RuntimeStudioWorkspaceData["view"]["blocks"][number],
+): boolean {
+  if (block.type === "detail") return true;
+  return (
+    block.type === "tabs" &&
+    block.tabs.some((tab) =>
+      tab.blocks.some((inner) => inner.type === "detail"),
+    )
   );
 }

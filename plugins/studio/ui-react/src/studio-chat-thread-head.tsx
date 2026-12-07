@@ -75,7 +75,8 @@ export function StudioChatThreadHead(props: {
           chatLayout.openEntry,
           compact && chatLayout.openEntryIcon,
         )}
-        aria-label={compact ? "Open entry" : undefined}
+        aria-label={compact ? `Open ${about ?? "entry"}` : undefined}
+        title={about !== undefined ? `Open ${about}` : undefined}
         onClick={(event) => {
           if (!isPlainLinkClick(event)) return;
           event.preventDefault();

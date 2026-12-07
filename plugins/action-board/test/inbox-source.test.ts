@@ -96,7 +96,7 @@ describe("the action-items Inbox source", () => {
     });
     expect(item.actions).toEqual([
       { id: "resume", label: "Resume" },
-      { id: "done", label: "Done" },
+      { id: "done", label: "Mark done" },
       { id: "drop", label: "Drop", confirm: true },
     ]);
   });

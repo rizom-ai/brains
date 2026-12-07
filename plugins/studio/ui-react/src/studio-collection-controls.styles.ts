@@ -8,7 +8,9 @@ export const collectionControlStyles: Record<
   | "panel"
   | "state"
   | "scope"
-  | "scopeChoice",
+  | "scopeChoice"
+  | "wideOnly"
+  | "phoneOnly",
   stylex.StyleXStyles
 > = stylex.create({
   scope: {
@@ -130,5 +132,11 @@ export const collectionControlStyles: Record<
     fontFamily: "var(--console-mono)",
     fontSize: 11,
     whiteSpace: "nowrap",
+  },
+  // Beside the search on a wide screen; on a phone it would take a row of
+  // its own, so it moves into the filter panel.
+  wideOnly: { display: { default: null, "@media (max-width: 640px)": "none" } },
+  phoneOnly: {
+    display: { default: "none", "@media (max-width: 640px)": "inline-flex" },
   },
 });

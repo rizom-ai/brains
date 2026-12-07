@@ -5,6 +5,40 @@
       "view": {
         "title": "Board",
         "description": "Action items from the team's conversations.",
+        "primaryAction": {
+          "actionId": "create",
+          "label": "New card",
+          "input": {
+            "assigneeId": ""
+          },
+          "form": {
+            "presentation": "disclosure",
+            "submitLabel": "Add to To do",
+            "fields": [
+              {
+                "name": "title",
+                "label": "Title",
+                "control": "text",
+                "required": true
+              },
+              {
+                "name": "text",
+                "label": "Details",
+                "control": "textarea",
+                "required": false
+              }
+            ]
+          },
+          "result": {
+            "title": "New card",
+            "fields": [
+              {
+                "name": "status",
+                "label": "Outcome"
+              }
+            ]
+          }
+        },
         "blocks": [
           {
             "type": "detail",
@@ -88,7 +122,7 @@
                         },
                         {
                           "actionId": "move",
-                          "label": "Done",
+                          "label": "Mark done",
                           "input": {
                             "id": "book-the-venue",
                             "from": "open",
@@ -107,7 +141,6 @@
                         },
                         {
                           "actionId": "drop",
-                          "destructive": true,
                           "label": "Drop",
                           "input": {
                             "id": "book-the-venue",
@@ -125,7 +158,8 @@
                           "confirmation": {
                             "kind": "static",
                             "message": "Drop this action item? It leaves the board; the Library keeps it."
-                          }
+                          },
+                          "destructive": true
                         }
                       ],
                       "actionsLabel": "Move"
@@ -197,7 +231,7 @@
                         },
                         {
                           "actionId": "move",
-                          "label": "Done",
+                          "label": "Mark done",
                           "input": {
                             "id": "conv-2:action-item:1:ef3456",
                             "from": "open",
@@ -216,7 +250,6 @@
                         },
                         {
                           "actionId": "drop",
-                          "destructive": true,
                           "label": "Drop",
                           "input": {
                             "id": "conv-2:action-item:1:ef3456",
@@ -234,7 +267,8 @@
                           "confirmation": {
                             "kind": "static",
                             "message": "Drop this action item? It leaves the board; the Library keeps it."
-                          }
+                          },
+                          "destructive": true
                         }
                       ],
                       "actionsLabel": "Move"
@@ -286,7 +320,7 @@
                         },
                         {
                           "actionId": "move",
-                          "label": "Done",
+                          "label": "Mark done",
                           "input": {
                             "id": "board:roof",
                             "from": "doing",
@@ -324,7 +358,6 @@
                         },
                         {
                           "actionId": "drop",
-                          "destructive": true,
                           "label": "Drop",
                           "input": {
                             "id": "board:roof",
@@ -342,7 +375,8 @@
                           "confirmation": {
                             "kind": "static",
                             "message": "Drop this action item? It leaves the board; the Library keeps it."
-                          }
+                          },
+                          "destructive": true
                         }
                       ],
                       "actionsLabel": "Move"
@@ -395,7 +429,7 @@
                         },
                         {
                           "actionId": "move",
-                          "label": "Done",
+                          "label": "Mark done",
                           "input": {
                             "id": "fix-the-gutter",
                             "from": "blocked",
@@ -414,7 +448,6 @@
                         },
                         {
                           "actionId": "drop",
-                          "destructive": true,
                           "label": "Drop",
                           "input": {
                             "id": "fix-the-gutter",
@@ -432,7 +465,8 @@
                           "confirmation": {
                             "kind": "static",
                             "message": "Drop this action item? It leaves the board; the Library keeps it."
-                          }
+                          },
+                          "destructive": true
                         }
                       ],
                       "actionsLabel": "Move"
@@ -448,41 +482,7 @@
               ]
             }
           }
-        ],
-        "primaryAction": {
-          "actionId": "create",
-          "label": "New card",
-          "input": {
-            "assigneeId": ""
-          },
-          "form": {
-            "presentation": "disclosure",
-            "submitLabel": "Add to To do",
-            "fields": [
-              {
-                "name": "title",
-                "label": "Title",
-                "control": "text",
-                "required": true
-              },
-              {
-                "name": "text",
-                "label": "Details",
-                "control": "textarea",
-                "required": false
-              }
-            ]
-          },
-          "result": {
-            "title": "New card",
-            "fields": [
-              {
-                "name": "status",
-                "label": "Outcome"
-              }
-            ]
-          }
-        }
+        ]
       }
     },
     "inboxBefore": [
@@ -503,7 +503,7 @@
           },
           {
             "id": "done",
-            "label": "Done"
+            "label": "Mark done"
           },
           {
             "id": "drop",
@@ -571,7 +571,7 @@
           },
           {
             "id": "done",
-            "label": "Done"
+            "label": "Mark done"
           },
           {
             "id": "drop",
@@ -597,7 +597,7 @@
           },
           {
             "id": "done",
-            "label": "Done"
+            "label": "Mark done"
           },
           {
             "id": "drop",
@@ -616,6 +616,40 @@
       "view": {
         "title": "Board",
         "description": "Action items from the team's conversations.",
+        "primaryAction": {
+          "actionId": "create",
+          "label": "New card",
+          "input": {
+            "assigneeId": ""
+          },
+          "form": {
+            "presentation": "disclosure",
+            "submitLabel": "Add to To do",
+            "fields": [
+              {
+                "name": "title",
+                "label": "Title",
+                "control": "text",
+                "required": true
+              },
+              {
+                "name": "text",
+                "label": "Details",
+                "control": "textarea",
+                "required": false
+              }
+            ]
+          },
+          "result": {
+            "title": "New card",
+            "fields": [
+              {
+                "name": "status",
+                "label": "Outcome"
+              }
+            ]
+          }
+        },
         "blocks": [
           {
             "type": "detail",
@@ -686,7 +720,7 @@
                         },
                         {
                           "actionId": "move",
-                          "label": "Done",
+                          "label": "Mark done",
                           "input": {
                             "id": "book-the-venue",
                             "from": "doing",
@@ -724,7 +758,6 @@
                         },
                         {
                           "actionId": "drop",
-                          "destructive": true,
                           "label": "Drop",
                           "input": {
                             "id": "book-the-venue",
@@ -742,7 +775,8 @@
                           "confirmation": {
                             "kind": "static",
                             "message": "Drop this action item? It leaves the board; the Library keeps it."
-                          }
+                          },
+                          "destructive": true
                         }
                       ],
                       "actionsLabel": "Move"
@@ -795,7 +829,7 @@
                         },
                         {
                           "actionId": "move",
-                          "label": "Done",
+                          "label": "Mark done",
                           "input": {
                             "id": "board:roof",
                             "from": "blocked",
@@ -814,7 +848,6 @@
                         },
                         {
                           "actionId": "drop",
-                          "destructive": true,
                           "label": "Drop",
                           "input": {
                             "id": "board:roof",
@@ -832,7 +865,8 @@
                           "confirmation": {
                             "kind": "static",
                             "message": "Drop this action item? It leaves the board; the Library keeps it."
-                          }
+                          },
+                          "destructive": true
                         }
                       ],
                       "actionsLabel": "Move"
@@ -884,7 +918,6 @@
                         },
                         {
                           "actionId": "drop",
-                          "destructive": true,
                           "label": "Drop",
                           "input": {
                             "id": "fix-the-gutter",
@@ -902,7 +935,8 @@
                           "confirmation": {
                             "kind": "static",
                             "message": "Drop this action item? It leaves the board; the Library keeps it."
-                          }
+                          },
+                          "destructive": true
                         }
                       ],
                       "actionsLabel": "Move"
@@ -912,664 +946,13 @@
               ]
             }
           }
-        ],
-        "primaryAction": {
-          "actionId": "create",
-          "label": "New card",
-          "input": {
-            "assigneeId": ""
-          },
-          "form": {
-            "presentation": "disclosure",
-            "submitLabel": "Add to To do",
-            "fields": [
-              {
-                "name": "title",
-                "label": "Title",
-                "control": "text",
-                "required": true
-              },
-              {
-                "name": "text",
-                "label": "Details",
-                "control": "textarea",
-                "required": false
-              }
-            ]
-          },
-          "result": {
-            "title": "New card",
-            "fields": [
-              {
-                "name": "status",
-                "label": "Outcome"
-              }
-            ]
-          }
-        }
+        ]
       }
     },
     "boardAdmin": {
       "view": {
         "title": "Board",
         "description": "Action items from the team's conversations.",
-        "blocks": [
-          {
-            "type": "detail",
-            "id": "board-detail",
-            "queryKey": "card",
-            "empty": "Select a card to read it.",
-            "master": {
-              "type": "matrix",
-              "id": "board",
-              "columns": 4,
-              "cells": [
-                {
-                  "id": "open",
-                  "label": "To do",
-                  "empty": "Nothing waiting to start.",
-                  "items": [
-                    {
-                      "id": "inbox-contact-requests-req-<new>",
-                      "title": "Reply about the field notes",
-                      "metadata": ["now", "Inbox"],
-                      "links": [
-                        {
-                          "label": "Open in editor",
-                          "target": {
-                            "kind": "entity",
-                            "entityType": "action-item",
-                            "id": "inbox-contact-requests-req-<new>"
-                          }
-                        },
-                        {
-                          "label": "Inbox source",
-                          "target": {
-                            "kind": "entity",
-                            "entityType": "contact-request",
-                            "id": "req-1"
-                          }
-                        }
-                      ],
-                      "link": {
-                        "kind": "detail",
-                        "itemId": "inbox-contact-requests-req-<new>"
-                      },
-                      "actions": [
-                        {
-                          "actionId": "move",
-                          "label": "Start",
-                          "input": {
-                            "id": "inbox-contact-requests-req-<new>",
-                            "from": "open",
-                            "to": "doing"
-                          },
-                          "result": {
-                            "title": "Move",
-                            "fields": [
-                              {
-                                "name": "status",
-                                "label": "Outcome"
-                              }
-                            ]
-                          },
-                          "dropTarget": "doing"
-                        },
-                        {
-                          "actionId": "move",
-                          "label": "Block",
-                          "input": {
-                            "id": "inbox-contact-requests-req-<new>",
-                            "from": "open",
-                            "to": "blocked"
-                          },
-                          "result": {
-                            "title": "Move",
-                            "fields": [
-                              {
-                                "name": "status",
-                                "label": "Outcome"
-                              }
-                            ]
-                          },
-                          "dropTarget": "blocked"
-                        },
-                        {
-                          "actionId": "move",
-                          "label": "Done",
-                          "input": {
-                            "id": "inbox-contact-requests-req-<new>",
-                            "from": "open",
-                            "to": "done"
-                          },
-                          "result": {
-                            "title": "Move",
-                            "fields": [
-                              {
-                                "name": "status",
-                                "label": "Outcome"
-                              }
-                            ]
-                          },
-                          "dropTarget": "done"
-                        },
-                        {
-                          "actionId": "drop",
-                          "destructive": true,
-                          "label": "Drop",
-                          "input": {
-                            "id": "inbox-contact-requests-req-<new>",
-                            "from": "open"
-                          },
-                          "result": {
-                            "title": "Move",
-                            "fields": [
-                              {
-                                "name": "status",
-                                "label": "Outcome"
-                              }
-                            ]
-                          },
-                          "confirmation": {
-                            "kind": "static",
-                            "message": "Drop this action item? It leaves the board; the Library keeps it."
-                          }
-                        }
-                      ],
-                      "actionsLabel": "Move"
-                    },
-                    {
-                      "id": "order-name-badges-<new>",
-                      "title": "Order name badges",
-                      "metadata": ["now", "Board"],
-                      "links": [
-                        {
-                          "label": "Open in editor",
-                          "target": {
-                            "kind": "entity",
-                            "entityType": "action-item",
-                            "id": "order-name-badges-<new>"
-                          }
-                        }
-                      ],
-                      "link": {
-                        "kind": "detail",
-                        "itemId": "order-name-badges-<new>"
-                      },
-                      "actions": [
-                        {
-                          "actionId": "move",
-                          "label": "Start",
-                          "input": {
-                            "id": "order-name-badges-<new>",
-                            "from": "open",
-                            "to": "doing"
-                          },
-                          "result": {
-                            "title": "Move",
-                            "fields": [
-                              {
-                                "name": "status",
-                                "label": "Outcome"
-                              }
-                            ]
-                          },
-                          "dropTarget": "doing"
-                        },
-                        {
-                          "actionId": "move",
-                          "label": "Block",
-                          "input": {
-                            "id": "order-name-badges-<new>",
-                            "from": "open",
-                            "to": "blocked"
-                          },
-                          "result": {
-                            "title": "Move",
-                            "fields": [
-                              {
-                                "name": "status",
-                                "label": "Outcome"
-                              }
-                            ]
-                          },
-                          "dropTarget": "blocked"
-                        },
-                        {
-                          "actionId": "move",
-                          "label": "Done",
-                          "input": {
-                            "id": "order-name-badges-<new>",
-                            "from": "open",
-                            "to": "done"
-                          },
-                          "result": {
-                            "title": "Move",
-                            "fields": [
-                              {
-                                "name": "status",
-                                "label": "Outcome"
-                              }
-                            ]
-                          },
-                          "dropTarget": "done"
-                        },
-                        {
-                          "actionId": "drop",
-                          "destructive": true,
-                          "label": "Drop",
-                          "input": {
-                            "id": "order-name-badges-<new>",
-                            "from": "open"
-                          },
-                          "result": {
-                            "title": "Move",
-                            "fields": [
-                              {
-                                "name": "status",
-                                "label": "Outcome"
-                              }
-                            ]
-                          },
-                          "confirmation": {
-                            "kind": "static",
-                            "message": "Drop this action item? It leaves the board; the Library keeps it."
-                          }
-                        }
-                      ],
-                      "actionsLabel": "Move"
-                    },
-                    {
-                      "id": "print-the-posters-<new>",
-                      "title": "Print the posters",
-                      "metadata": ["due 17 Apr", "now", "#executive-room"],
-                      "links": [
-                        {
-                          "label": "Open in editor",
-                          "target": {
-                            "kind": "entity",
-                            "entityType": "action-item",
-                            "id": "print-the-posters-<new>"
-                          }
-                        },
-                        {
-                          "label": "Conversation summary",
-                          "target": {
-                            "kind": "entity",
-                            "entityType": "summary",
-                            "id": "discord:1"
-                          }
-                        }
-                      ],
-                      "link": {
-                        "kind": "detail",
-                        "itemId": "print-the-posters-<new>"
-                      },
-                      "actions": [
-                        {
-                          "actionId": "move",
-                          "label": "Start",
-                          "input": {
-                            "id": "print-the-posters-<new>",
-                            "from": "open",
-                            "to": "doing"
-                          },
-                          "result": {
-                            "title": "Move",
-                            "fields": [
-                              {
-                                "name": "status",
-                                "label": "Outcome"
-                              }
-                            ]
-                          },
-                          "dropTarget": "doing"
-                        },
-                        {
-                          "actionId": "move",
-                          "label": "Block",
-                          "input": {
-                            "id": "print-the-posters-<new>",
-                            "from": "open",
-                            "to": "blocked"
-                          },
-                          "result": {
-                            "title": "Move",
-                            "fields": [
-                              {
-                                "name": "status",
-                                "label": "Outcome"
-                              }
-                            ]
-                          },
-                          "dropTarget": "blocked"
-                        },
-                        {
-                          "actionId": "move",
-                          "label": "Done",
-                          "input": {
-                            "id": "print-the-posters-<new>",
-                            "from": "open",
-                            "to": "done"
-                          },
-                          "result": {
-                            "title": "Move",
-                            "fields": [
-                              {
-                                "name": "status",
-                                "label": "Outcome"
-                              }
-                            ]
-                          },
-                          "dropTarget": "done"
-                        },
-                        {
-                          "actionId": "drop",
-                          "destructive": true,
-                          "label": "Drop",
-                          "input": {
-                            "id": "print-the-posters-<new>",
-                            "from": "open"
-                          },
-                          "result": {
-                            "title": "Move",
-                            "fields": [
-                              {
-                                "name": "status",
-                                "label": "Outcome"
-                              }
-                            ]
-                          },
-                          "confirmation": {
-                            "kind": "static",
-                            "message": "Drop this action item? It leaves the board; the Library keeps it."
-                          }
-                        }
-                      ],
-                      "actionsLabel": "Move"
-                    }
-                  ]
-                },
-                {
-                  "id": "doing",
-                  "label": "Doing",
-                  "empty": "Nobody is on anything yet.",
-                  "items": [
-                    {
-                      "id": "book-the-venue",
-                      "title": "Book the venue",
-                      "metadata": ["Alex Morgan", "99d", "#CLI Terminal"],
-                      "links": [
-                        {
-                          "label": "Open in editor",
-                          "target": {
-                            "kind": "entity",
-                            "entityType": "action-item",
-                            "id": "book-the-venue"
-                          }
-                        },
-                        {
-                          "label": "Conversation summary",
-                          "target": {
-                            "kind": "entity",
-                            "entityType": "summary",
-                            "id": "conv-1"
-                          }
-                        }
-                      ],
-                      "link": {
-                        "kind": "detail",
-                        "itemId": "book-the-venue"
-                      },
-                      "actions": [
-                        {
-                          "actionId": "move",
-                          "label": "Block",
-                          "input": {
-                            "id": "book-the-venue",
-                            "from": "doing",
-                            "to": "blocked"
-                          },
-                          "result": {
-                            "title": "Move",
-                            "fields": [
-                              {
-                                "name": "status",
-                                "label": "Outcome"
-                              }
-                            ]
-                          },
-                          "dropTarget": "blocked"
-                        },
-                        {
-                          "actionId": "move",
-                          "label": "Done",
-                          "input": {
-                            "id": "book-the-venue",
-                            "from": "doing",
-                            "to": "done"
-                          },
-                          "result": {
-                            "title": "Move",
-                            "fields": [
-                              {
-                                "name": "status",
-                                "label": "Outcome"
-                              }
-                            ]
-                          },
-                          "dropTarget": "done"
-                        },
-                        {
-                          "actionId": "move",
-                          "label": "To do",
-                          "input": {
-                            "id": "book-the-venue",
-                            "from": "doing",
-                            "to": "open"
-                          },
-                          "result": {
-                            "title": "Move",
-                            "fields": [
-                              {
-                                "name": "status",
-                                "label": "Outcome"
-                              }
-                            ]
-                          },
-                          "dropTarget": "open"
-                        },
-                        {
-                          "actionId": "drop",
-                          "destructive": true,
-                          "label": "Drop",
-                          "input": {
-                            "id": "book-the-venue",
-                            "from": "doing"
-                          },
-                          "result": {
-                            "title": "Move",
-                            "fields": [
-                              {
-                                "name": "status",
-                                "label": "Outcome"
-                              }
-                            ]
-                          },
-                          "confirmation": {
-                            "kind": "static",
-                            "message": "Drop this action item? It leaves the board; the Library keeps it."
-                          }
-                        }
-                      ],
-                      "actionsLabel": "Move"
-                    }
-                  ]
-                },
-                {
-                  "id": "blocked",
-                  "label": "Blocked",
-                  "tone": "warn",
-                  "empty": "Nothing is blocked.",
-                  "items": [
-                    {
-                      "id": "board:roof",
-                      "title": "Fix the roof",
-                      "metadata": ["40d", "Board"],
-                      "links": [
-                        {
-                          "label": "Open in editor",
-                          "target": {
-                            "kind": "entity",
-                            "entityType": "action-item",
-                            "id": "board:roof"
-                          }
-                        }
-                      ],
-                      "link": {
-                        "kind": "detail",
-                        "itemId": "board:roof"
-                      },
-                      "actions": [
-                        {
-                          "actionId": "move",
-                          "label": "Resume",
-                          "input": {
-                            "id": "board:roof",
-                            "from": "blocked",
-                            "to": "doing"
-                          },
-                          "result": {
-                            "title": "Move",
-                            "fields": [
-                              {
-                                "name": "status",
-                                "label": "Outcome"
-                              }
-                            ]
-                          },
-                          "dropTarget": "doing"
-                        },
-                        {
-                          "actionId": "move",
-                          "label": "Done",
-                          "input": {
-                            "id": "board:roof",
-                            "from": "blocked",
-                            "to": "done"
-                          },
-                          "result": {
-                            "title": "Move",
-                            "fields": [
-                              {
-                                "name": "status",
-                                "label": "Outcome"
-                              }
-                            ]
-                          },
-                          "dropTarget": "done"
-                        },
-                        {
-                          "actionId": "drop",
-                          "destructive": true,
-                          "label": "Drop",
-                          "input": {
-                            "id": "board:roof",
-                            "from": "blocked"
-                          },
-                          "result": {
-                            "title": "Move",
-                            "fields": [
-                              {
-                                "name": "status",
-                                "label": "Outcome"
-                              }
-                            ]
-                          },
-                          "confirmation": {
-                            "kind": "static",
-                            "message": "Drop this action item? It leaves the board; the Library keeps it."
-                          }
-                        }
-                      ],
-                      "actionsLabel": "Move"
-                    }
-                  ]
-                },
-                {
-                  "id": "done",
-                  "label": "Done",
-                  "empty": "Nothing finished in the last 14 days.",
-                  "items": [
-                    {
-                      "id": "fix-the-gutter",
-                      "title": "Fix the gutter",
-                      "metadata": ["39d", "Board"],
-                      "links": [
-                        {
-                          "label": "Open in editor",
-                          "target": {
-                            "kind": "entity",
-                            "entityType": "action-item",
-                            "id": "fix-the-gutter"
-                          }
-                        }
-                      ],
-                      "link": {
-                        "kind": "detail",
-                        "itemId": "fix-the-gutter"
-                      },
-                      "actions": [
-                        {
-                          "actionId": "move",
-                          "label": "Reopen",
-                          "input": {
-                            "id": "fix-the-gutter",
-                            "from": "done",
-                            "to": "open"
-                          },
-                          "result": {
-                            "title": "Move",
-                            "fields": [
-                              {
-                                "name": "status",
-                                "label": "Outcome"
-                              }
-                            ]
-                          },
-                          "dropTarget": "open"
-                        },
-                        {
-                          "actionId": "drop",
-                          "destructive": true,
-                          "label": "Drop",
-                          "input": {
-                            "id": "fix-the-gutter",
-                            "from": "done"
-                          },
-                          "result": {
-                            "title": "Move",
-                            "fields": [
-                              {
-                                "name": "status",
-                                "label": "Outcome"
-                              }
-                            ]
-                          },
-                          "confirmation": {
-                            "kind": "static",
-                            "message": "Drop this action item? It leaves the board; the Library keeps it."
-                          }
-                        }
-                      ],
-                      "actionsLabel": "Move"
-                    }
-                  ]
-                }
-              ]
-            }
-          }
-        ],
         "primaryAction": {
           "actionId": "create",
           "label": "New card",
@@ -1603,13 +986,7 @@
               }
             ]
           }
-        }
-      }
-    },
-    "boardOpen": {
-      "view": {
-        "title": "Board",
-        "description": "Action items from the team's conversations.",
+        },
         "blocks": [
           {
             "type": "detail",
@@ -1693,7 +1070,7 @@
                         },
                         {
                           "actionId": "move",
-                          "label": "Done",
+                          "label": "Mark done",
                           "input": {
                             "id": "inbox-contact-requests-req-<new>",
                             "from": "open",
@@ -1712,7 +1089,6 @@
                         },
                         {
                           "actionId": "drop",
-                          "destructive": true,
                           "label": "Drop",
                           "input": {
                             "id": "inbox-contact-requests-req-<new>",
@@ -1730,7 +1106,8 @@
                           "confirmation": {
                             "kind": "static",
                             "message": "Drop this action item? It leaves the board; the Library keeps it."
-                          }
+                          },
+                          "destructive": true
                         }
                       ],
                       "actionsLabel": "Move"
@@ -1794,7 +1171,7 @@
                         },
                         {
                           "actionId": "move",
-                          "label": "Done",
+                          "label": "Mark done",
                           "input": {
                             "id": "order-name-badges-<new>",
                             "from": "open",
@@ -1813,7 +1190,6 @@
                         },
                         {
                           "actionId": "drop",
-                          "destructive": true,
                           "label": "Drop",
                           "input": {
                             "id": "order-name-badges-<new>",
@@ -1831,7 +1207,8 @@
                           "confirmation": {
                             "kind": "static",
                             "message": "Drop this action item? It leaves the board; the Library keeps it."
-                          }
+                          },
+                          "destructive": true
                         }
                       ],
                       "actionsLabel": "Move"
@@ -1903,7 +1280,7 @@
                         },
                         {
                           "actionId": "move",
-                          "label": "Done",
+                          "label": "Mark done",
                           "input": {
                             "id": "print-the-posters-<new>",
                             "from": "open",
@@ -1922,7 +1299,6 @@
                         },
                         {
                           "actionId": "drop",
-                          "destructive": true,
                           "label": "Drop",
                           "input": {
                             "id": "print-the-posters-<new>",
@@ -1940,7 +1316,8 @@
                           "confirmation": {
                             "kind": "static",
                             "message": "Drop this action item? It leaves the board; the Library keeps it."
-                          }
+                          },
+                          "destructive": true
                         }
                       ],
                       "actionsLabel": "Move"
@@ -2000,7 +1377,7 @@
                         },
                         {
                           "actionId": "move",
-                          "label": "Done",
+                          "label": "Mark done",
                           "input": {
                             "id": "book-the-venue",
                             "from": "doing",
@@ -2038,7 +1415,6 @@
                         },
                         {
                           "actionId": "drop",
-                          "destructive": true,
                           "label": "Drop",
                           "input": {
                             "id": "book-the-venue",
@@ -2056,7 +1432,8 @@
                           "confirmation": {
                             "kind": "static",
                             "message": "Drop this action item? It leaves the board; the Library keeps it."
-                          }
+                          },
+                          "destructive": true
                         }
                       ],
                       "actionsLabel": "Move"
@@ -2109,7 +1486,7 @@
                         },
                         {
                           "actionId": "move",
-                          "label": "Done",
+                          "label": "Mark done",
                           "input": {
                             "id": "board:roof",
                             "from": "blocked",
@@ -2128,7 +1505,6 @@
                         },
                         {
                           "actionId": "drop",
-                          "destructive": true,
                           "label": "Drop",
                           "input": {
                             "id": "board:roof",
@@ -2146,7 +1522,8 @@
                           "confirmation": {
                             "kind": "static",
                             "message": "Drop this action item? It leaves the board; the Library keeps it."
-                          }
+                          },
+                          "destructive": true
                         }
                       ],
                       "actionsLabel": "Move"
@@ -2198,7 +1575,6 @@
                         },
                         {
                           "actionId": "drop",
-                          "destructive": true,
                           "label": "Drop",
                           "input": {
                             "id": "fix-the-gutter",
@@ -2216,7 +1592,665 @@
                           "confirmation": {
                             "kind": "static",
                             "message": "Drop this action item? It leaves the board; the Library keeps it."
+                          },
+                          "destructive": true
+                        }
+                      ],
+                      "actionsLabel": "Move"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "boardOpen": {
+      "view": {
+        "title": "Board",
+        "description": "Action items from the team's conversations.",
+        "primaryAction": {
+          "actionId": "create",
+          "label": "New card",
+          "input": {
+            "assigneeId": ""
+          },
+          "form": {
+            "presentation": "disclosure",
+            "submitLabel": "Add to To do",
+            "fields": [
+              {
+                "name": "title",
+                "label": "Title",
+                "control": "text",
+                "required": true
+              },
+              {
+                "name": "text",
+                "label": "Details",
+                "control": "textarea",
+                "required": false
+              }
+            ]
+          },
+          "result": {
+            "title": "New card",
+            "fields": [
+              {
+                "name": "status",
+                "label": "Outcome"
+              }
+            ]
+          }
+        },
+        "blocks": [
+          {
+            "type": "detail",
+            "id": "board-detail",
+            "queryKey": "card",
+            "empty": "Select a card to read it.",
+            "master": {
+              "type": "matrix",
+              "id": "board",
+              "columns": 4,
+              "cells": [
+                {
+                  "id": "open",
+                  "label": "To do",
+                  "empty": "Nothing waiting to start.",
+                  "items": [
+                    {
+                      "id": "inbox-contact-requests-req-<new>",
+                      "title": "Reply about the field notes",
+                      "metadata": ["now", "Inbox"],
+                      "links": [
+                        {
+                          "label": "Open in editor",
+                          "target": {
+                            "kind": "entity",
+                            "entityType": "action-item",
+                            "id": "inbox-contact-requests-req-<new>"
                           }
+                        },
+                        {
+                          "label": "Inbox source",
+                          "target": {
+                            "kind": "entity",
+                            "entityType": "contact-request",
+                            "id": "req-1"
+                          }
+                        }
+                      ],
+                      "link": {
+                        "kind": "detail",
+                        "itemId": "inbox-contact-requests-req-<new>"
+                      },
+                      "actions": [
+                        {
+                          "actionId": "move",
+                          "label": "Start",
+                          "input": {
+                            "id": "inbox-contact-requests-req-<new>",
+                            "from": "open",
+                            "to": "doing"
+                          },
+                          "result": {
+                            "title": "Move",
+                            "fields": [
+                              {
+                                "name": "status",
+                                "label": "Outcome"
+                              }
+                            ]
+                          },
+                          "dropTarget": "doing"
+                        },
+                        {
+                          "actionId": "move",
+                          "label": "Block",
+                          "input": {
+                            "id": "inbox-contact-requests-req-<new>",
+                            "from": "open",
+                            "to": "blocked"
+                          },
+                          "result": {
+                            "title": "Move",
+                            "fields": [
+                              {
+                                "name": "status",
+                                "label": "Outcome"
+                              }
+                            ]
+                          },
+                          "dropTarget": "blocked"
+                        },
+                        {
+                          "actionId": "move",
+                          "label": "Mark done",
+                          "input": {
+                            "id": "inbox-contact-requests-req-<new>",
+                            "from": "open",
+                            "to": "done"
+                          },
+                          "result": {
+                            "title": "Move",
+                            "fields": [
+                              {
+                                "name": "status",
+                                "label": "Outcome"
+                              }
+                            ]
+                          },
+                          "dropTarget": "done"
+                        },
+                        {
+                          "actionId": "drop",
+                          "label": "Drop",
+                          "input": {
+                            "id": "inbox-contact-requests-req-<new>",
+                            "from": "open"
+                          },
+                          "result": {
+                            "title": "Move",
+                            "fields": [
+                              {
+                                "name": "status",
+                                "label": "Outcome"
+                              }
+                            ]
+                          },
+                          "confirmation": {
+                            "kind": "static",
+                            "message": "Drop this action item? It leaves the board; the Library keeps it."
+                          },
+                          "destructive": true
+                        }
+                      ],
+                      "actionsLabel": "Move"
+                    },
+                    {
+                      "id": "order-name-badges-<new>",
+                      "title": "Order name badges",
+                      "metadata": ["now", "Board"],
+                      "links": [
+                        {
+                          "label": "Open in editor",
+                          "target": {
+                            "kind": "entity",
+                            "entityType": "action-item",
+                            "id": "order-name-badges-<new>"
+                          }
+                        }
+                      ],
+                      "link": {
+                        "kind": "detail",
+                        "itemId": "order-name-badges-<new>"
+                      },
+                      "actions": [
+                        {
+                          "actionId": "move",
+                          "label": "Start",
+                          "input": {
+                            "id": "order-name-badges-<new>",
+                            "from": "open",
+                            "to": "doing"
+                          },
+                          "result": {
+                            "title": "Move",
+                            "fields": [
+                              {
+                                "name": "status",
+                                "label": "Outcome"
+                              }
+                            ]
+                          },
+                          "dropTarget": "doing"
+                        },
+                        {
+                          "actionId": "move",
+                          "label": "Block",
+                          "input": {
+                            "id": "order-name-badges-<new>",
+                            "from": "open",
+                            "to": "blocked"
+                          },
+                          "result": {
+                            "title": "Move",
+                            "fields": [
+                              {
+                                "name": "status",
+                                "label": "Outcome"
+                              }
+                            ]
+                          },
+                          "dropTarget": "blocked"
+                        },
+                        {
+                          "actionId": "move",
+                          "label": "Mark done",
+                          "input": {
+                            "id": "order-name-badges-<new>",
+                            "from": "open",
+                            "to": "done"
+                          },
+                          "result": {
+                            "title": "Move",
+                            "fields": [
+                              {
+                                "name": "status",
+                                "label": "Outcome"
+                              }
+                            ]
+                          },
+                          "dropTarget": "done"
+                        },
+                        {
+                          "actionId": "drop",
+                          "label": "Drop",
+                          "input": {
+                            "id": "order-name-badges-<new>",
+                            "from": "open"
+                          },
+                          "result": {
+                            "title": "Move",
+                            "fields": [
+                              {
+                                "name": "status",
+                                "label": "Outcome"
+                              }
+                            ]
+                          },
+                          "confirmation": {
+                            "kind": "static",
+                            "message": "Drop this action item? It leaves the board; the Library keeps it."
+                          },
+                          "destructive": true
+                        }
+                      ],
+                      "actionsLabel": "Move"
+                    },
+                    {
+                      "id": "print-the-posters-<new>",
+                      "title": "Print the posters",
+                      "metadata": ["due 17 Apr", "now", "#executive-room"],
+                      "links": [
+                        {
+                          "label": "Open in editor",
+                          "target": {
+                            "kind": "entity",
+                            "entityType": "action-item",
+                            "id": "print-the-posters-<new>"
+                          }
+                        },
+                        {
+                          "label": "Conversation summary",
+                          "target": {
+                            "kind": "entity",
+                            "entityType": "summary",
+                            "id": "discord:1"
+                          }
+                        }
+                      ],
+                      "link": {
+                        "kind": "detail",
+                        "itemId": "print-the-posters-<new>"
+                      },
+                      "actions": [
+                        {
+                          "actionId": "move",
+                          "label": "Start",
+                          "input": {
+                            "id": "print-the-posters-<new>",
+                            "from": "open",
+                            "to": "doing"
+                          },
+                          "result": {
+                            "title": "Move",
+                            "fields": [
+                              {
+                                "name": "status",
+                                "label": "Outcome"
+                              }
+                            ]
+                          },
+                          "dropTarget": "doing"
+                        },
+                        {
+                          "actionId": "move",
+                          "label": "Block",
+                          "input": {
+                            "id": "print-the-posters-<new>",
+                            "from": "open",
+                            "to": "blocked"
+                          },
+                          "result": {
+                            "title": "Move",
+                            "fields": [
+                              {
+                                "name": "status",
+                                "label": "Outcome"
+                              }
+                            ]
+                          },
+                          "dropTarget": "blocked"
+                        },
+                        {
+                          "actionId": "move",
+                          "label": "Mark done",
+                          "input": {
+                            "id": "print-the-posters-<new>",
+                            "from": "open",
+                            "to": "done"
+                          },
+                          "result": {
+                            "title": "Move",
+                            "fields": [
+                              {
+                                "name": "status",
+                                "label": "Outcome"
+                              }
+                            ]
+                          },
+                          "dropTarget": "done"
+                        },
+                        {
+                          "actionId": "drop",
+                          "label": "Drop",
+                          "input": {
+                            "id": "print-the-posters-<new>",
+                            "from": "open"
+                          },
+                          "result": {
+                            "title": "Move",
+                            "fields": [
+                              {
+                                "name": "status",
+                                "label": "Outcome"
+                              }
+                            ]
+                          },
+                          "confirmation": {
+                            "kind": "static",
+                            "message": "Drop this action item? It leaves the board; the Library keeps it."
+                          },
+                          "destructive": true
+                        }
+                      ],
+                      "actionsLabel": "Move"
+                    }
+                  ]
+                },
+                {
+                  "id": "doing",
+                  "label": "Doing",
+                  "empty": "Nobody is on anything yet.",
+                  "items": [
+                    {
+                      "id": "book-the-venue",
+                      "title": "Book the venue",
+                      "metadata": ["Alex Morgan", "99d", "#CLI Terminal"],
+                      "links": [
+                        {
+                          "label": "Open in editor",
+                          "target": {
+                            "kind": "entity",
+                            "entityType": "action-item",
+                            "id": "book-the-venue"
+                          }
+                        },
+                        {
+                          "label": "Conversation summary",
+                          "target": {
+                            "kind": "entity",
+                            "entityType": "summary",
+                            "id": "conv-1"
+                          }
+                        }
+                      ],
+                      "link": {
+                        "kind": "detail",
+                        "itemId": "book-the-venue"
+                      },
+                      "actions": [
+                        {
+                          "actionId": "move",
+                          "label": "Block",
+                          "input": {
+                            "id": "book-the-venue",
+                            "from": "doing",
+                            "to": "blocked"
+                          },
+                          "result": {
+                            "title": "Move",
+                            "fields": [
+                              {
+                                "name": "status",
+                                "label": "Outcome"
+                              }
+                            ]
+                          },
+                          "dropTarget": "blocked"
+                        },
+                        {
+                          "actionId": "move",
+                          "label": "Mark done",
+                          "input": {
+                            "id": "book-the-venue",
+                            "from": "doing",
+                            "to": "done"
+                          },
+                          "result": {
+                            "title": "Move",
+                            "fields": [
+                              {
+                                "name": "status",
+                                "label": "Outcome"
+                              }
+                            ]
+                          },
+                          "dropTarget": "done"
+                        },
+                        {
+                          "actionId": "move",
+                          "label": "To do",
+                          "input": {
+                            "id": "book-the-venue",
+                            "from": "doing",
+                            "to": "open"
+                          },
+                          "result": {
+                            "title": "Move",
+                            "fields": [
+                              {
+                                "name": "status",
+                                "label": "Outcome"
+                              }
+                            ]
+                          },
+                          "dropTarget": "open"
+                        },
+                        {
+                          "actionId": "drop",
+                          "label": "Drop",
+                          "input": {
+                            "id": "book-the-venue",
+                            "from": "doing"
+                          },
+                          "result": {
+                            "title": "Move",
+                            "fields": [
+                              {
+                                "name": "status",
+                                "label": "Outcome"
+                              }
+                            ]
+                          },
+                          "confirmation": {
+                            "kind": "static",
+                            "message": "Drop this action item? It leaves the board; the Library keeps it."
+                          },
+                          "destructive": true
+                        }
+                      ],
+                      "actionsLabel": "Move"
+                    }
+                  ]
+                },
+                {
+                  "id": "blocked",
+                  "label": "Blocked",
+                  "tone": "warn",
+                  "empty": "Nothing is blocked.",
+                  "items": [
+                    {
+                      "id": "board:roof",
+                      "title": "Fix the roof",
+                      "metadata": ["40d", "Board"],
+                      "links": [
+                        {
+                          "label": "Open in editor",
+                          "target": {
+                            "kind": "entity",
+                            "entityType": "action-item",
+                            "id": "board:roof"
+                          }
+                        }
+                      ],
+                      "link": {
+                        "kind": "detail",
+                        "itemId": "board:roof"
+                      },
+                      "actions": [
+                        {
+                          "actionId": "move",
+                          "label": "Resume",
+                          "input": {
+                            "id": "board:roof",
+                            "from": "blocked",
+                            "to": "doing"
+                          },
+                          "result": {
+                            "title": "Move",
+                            "fields": [
+                              {
+                                "name": "status",
+                                "label": "Outcome"
+                              }
+                            ]
+                          },
+                          "dropTarget": "doing"
+                        },
+                        {
+                          "actionId": "move",
+                          "label": "Mark done",
+                          "input": {
+                            "id": "board:roof",
+                            "from": "blocked",
+                            "to": "done"
+                          },
+                          "result": {
+                            "title": "Move",
+                            "fields": [
+                              {
+                                "name": "status",
+                                "label": "Outcome"
+                              }
+                            ]
+                          },
+                          "dropTarget": "done"
+                        },
+                        {
+                          "actionId": "drop",
+                          "label": "Drop",
+                          "input": {
+                            "id": "board:roof",
+                            "from": "blocked"
+                          },
+                          "result": {
+                            "title": "Move",
+                            "fields": [
+                              {
+                                "name": "status",
+                                "label": "Outcome"
+                              }
+                            ]
+                          },
+                          "confirmation": {
+                            "kind": "static",
+                            "message": "Drop this action item? It leaves the board; the Library keeps it."
+                          },
+                          "destructive": true
+                        }
+                      ],
+                      "actionsLabel": "Move"
+                    }
+                  ]
+                },
+                {
+                  "id": "done",
+                  "label": "Done",
+                  "empty": "Nothing finished in the last 14 days.",
+                  "items": [
+                    {
+                      "id": "fix-the-gutter",
+                      "title": "Fix the gutter",
+                      "metadata": ["39d", "Board"],
+                      "links": [
+                        {
+                          "label": "Open in editor",
+                          "target": {
+                            "kind": "entity",
+                            "entityType": "action-item",
+                            "id": "fix-the-gutter"
+                          }
+                        }
+                      ],
+                      "link": {
+                        "kind": "detail",
+                        "itemId": "fix-the-gutter"
+                      },
+                      "actions": [
+                        {
+                          "actionId": "move",
+                          "label": "Reopen",
+                          "input": {
+                            "id": "fix-the-gutter",
+                            "from": "done",
+                            "to": "open"
+                          },
+                          "result": {
+                            "title": "Move",
+                            "fields": [
+                              {
+                                "name": "status",
+                                "label": "Outcome"
+                              }
+                            ]
+                          },
+                          "dropTarget": "open"
+                        },
+                        {
+                          "actionId": "drop",
+                          "label": "Drop",
+                          "input": {
+                            "id": "fix-the-gutter",
+                            "from": "done"
+                          },
+                          "result": {
+                            "title": "Move",
+                            "fields": [
+                              {
+                                "name": "status",
+                                "label": "Outcome"
+                              }
+                            ]
+                          },
+                          "confirmation": {
+                            "kind": "static",
+                            "message": "Drop this action item? It leaves the board; the Library keeps it."
+                          },
+                          "destructive": true
                         }
                       ],
                       "actionsLabel": "Move"
@@ -2259,6 +2293,102 @@
                   "text": "- 2026-04-10 · Ada Lovelace — Ordered from the printer."
                 },
                 {
+                  "type": "actions",
+                  "id": "card-moves",
+                  "items": [
+                    {
+                      "actionId": "move",
+                      "label": "Start",
+                      "input": {
+                        "id": "order-name-badges-<new>",
+                        "from": "open",
+                        "to": "doing"
+                      },
+                      "result": {
+                        "title": "Move",
+                        "fields": [
+                          {
+                            "name": "status",
+                            "label": "Outcome"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "actionId": "move",
+                      "label": "Block",
+                      "input": {
+                        "id": "order-name-badges-<new>",
+                        "from": "open",
+                        "to": "blocked"
+                      },
+                      "result": {
+                        "title": "Move",
+                        "fields": [
+                          {
+                            "name": "status",
+                            "label": "Outcome"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "actionId": "move",
+                      "label": "Mark done",
+                      "input": {
+                        "id": "order-name-badges-<new>",
+                        "from": "open",
+                        "to": "done"
+                      },
+                      "result": {
+                        "title": "Move",
+                        "fields": [
+                          {
+                            "name": "status",
+                            "label": "Outcome"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "actionId": "drop",
+                      "label": "Drop",
+                      "input": {
+                        "id": "order-name-badges-<new>",
+                        "from": "open"
+                      },
+                      "result": {
+                        "title": "Move",
+                        "fields": [
+                          {
+                            "name": "status",
+                            "label": "Outcome"
+                          }
+                        ]
+                      },
+                      "confirmation": {
+                        "kind": "static",
+                        "message": "Drop this action item? It leaves the board; the Library keeps it."
+                      },
+                      "destructive": true
+                    }
+                  ]
+                },
+                {
+                  "type": "links",
+                  "id": "card-links",
+                  "items": [
+                    {
+                      "label": "Open in editor",
+                      "target": {
+                        "kind": "entity",
+                        "entityType": "action-item",
+                        "id": "order-name-badges-<new>"
+                      }
+                    }
+                  ]
+                },
+                {
                   "type": "action",
                   "id": "card-note",
                   "actionId": "note",
@@ -2291,7 +2421,13 @@
               ]
             }
           }
-        ],
+        ]
+      }
+    },
+    "boardTrack": {
+      "view": {
+        "title": "Board",
+        "description": "Action items from the team's conversations.",
         "primaryAction": {
           "actionId": "create",
           "label": "New card",
@@ -2325,13 +2461,7 @@
               }
             ]
           }
-        }
-      }
-    },
-    "boardTrack": {
-      "view": {
-        "title": "Board",
-        "description": "Action items from the team's conversations.",
+        },
         "blocks": [
           {
             "type": "card",
@@ -2456,7 +2586,7 @@
                         },
                         {
                           "actionId": "move",
-                          "label": "Done",
+                          "label": "Mark done",
                           "input": {
                             "id": "book-the-venue",
                             "from": "doing",
@@ -2494,7 +2624,6 @@
                         },
                         {
                           "actionId": "drop",
-                          "destructive": true,
                           "label": "Drop",
                           "input": {
                             "id": "book-the-venue",
@@ -2512,7 +2641,8 @@
                           "confirmation": {
                             "kind": "static",
                             "message": "Drop this action item? It leaves the board; the Library keeps it."
-                          }
+                          },
+                          "destructive": true
                         }
                       ],
                       "actionsLabel": "Move"
@@ -2565,7 +2695,7 @@
                         },
                         {
                           "actionId": "move",
-                          "label": "Done",
+                          "label": "Mark done",
                           "input": {
                             "id": "board:roof",
                             "from": "blocked",
@@ -2584,7 +2714,6 @@
                         },
                         {
                           "actionId": "drop",
-                          "destructive": true,
                           "label": "Drop",
                           "input": {
                             "id": "board:roof",
@@ -2602,7 +2731,8 @@
                           "confirmation": {
                             "kind": "static",
                             "message": "Drop this action item? It leaves the board; the Library keeps it."
-                          }
+                          },
+                          "destructive": true
                         }
                       ],
                       "actionsLabel": "Move"
@@ -2654,7 +2784,6 @@
                         },
                         {
                           "actionId": "drop",
-                          "destructive": true,
                           "label": "Drop",
                           "input": {
                             "id": "fix-the-gutter",
@@ -2672,7 +2801,8 @@
                           "confirmation": {
                             "kind": "static",
                             "message": "Drop this action item? It leaves the board; the Library keeps it."
-                          }
+                          },
+                          "destructive": true
                         }
                       ],
                       "actionsLabel": "Move"
@@ -2682,41 +2812,7 @@
               ]
             }
           }
-        ],
-        "primaryAction": {
-          "actionId": "create",
-          "label": "New card",
-          "input": {
-            "assigneeId": ""
-          },
-          "form": {
-            "presentation": "disclosure",
-            "submitLabel": "Add to To do",
-            "fields": [
-              {
-                "name": "title",
-                "label": "Title",
-                "control": "text",
-                "required": true
-              },
-              {
-                "name": "text",
-                "label": "Details",
-                "control": "textarea",
-                "required": false
-              }
-            ]
-          },
-          "result": {
-            "title": "New card",
-            "fields": [
-              {
-                "name": "status",
-                "label": "Outcome"
-              }
-            ]
-          }
-        }
+        ]
       }
     }
   },

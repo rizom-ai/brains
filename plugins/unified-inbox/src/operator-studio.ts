@@ -386,7 +386,39 @@ export const inboxWorkspace: StudioWorkspaceDefinition<
     const selectedFollowUps = selectedEntry
       ? entryFollowUps(selectedEntry)
       : [];
-    const paneBlocks: InboxPanelBlock[] = [...(detailPanels ?? [])];
+    // The open item keeps what its row showed: who it is from, when it came
+    // and how pressing it is.
+    const paneBlocks: InboxPanelBlock[] = [
+      ...(selectedEntry && detailPanels
+        ? [
+            {
+              type: "key-values" as const,
+              id: "inbox-detail-facts",
+              items: [
+                { label: "From", value: selectedEntry.source.displayName },
+                {
+                  label: "Received",
+                  value: formatReceivedAt(selectedEntry.item.receivedAt),
+                },
+                {
+                  label: "Priority",
+                  value:
+                    selectedEntry.item.urgency === "high" ? "High" : "Normal",
+                },
+                ...(selectedEntry.item.threadOrdinal === undefined
+                  ? []
+                  : [
+                      {
+                        label: "Thread",
+                        value: `Message ${selectedEntry.item.threadOrdinal}`,
+                      },
+                    ]),
+              ],
+            },
+          ]
+        : []),
+      ...(detailPanels ?? []),
+    ];
     if (selectedFollowUps.length > 0) {
       paneBlocks.push(followUpsCard(selectedFollowUps));
     }

@@ -7,7 +7,8 @@ export const workspaceStyles: Record<
   | "section"
   | "sectionAfter"
   | "wide"
-  | "query",
+  | "query"
+  | "besideOpenItem",
   stylex.StyleXStyles
 > = stylex.create({
   frame: {
@@ -58,6 +59,14 @@ export const workspaceStyles: Record<
     },
   },
   section: { minWidth: 0 },
+  // Beside an open item, on a narrow screen: the item has the page.
+  besideOpenItem: {
+    display: {
+      default: null,
+      "@media (max-width: 900px)": "none",
+      "@container operator (max-width: 900px)": "none",
+    },
+  },
   sectionAfter: { marginTop: 26 },
   wide: { gridColumn: "1 / -1" },
   query: { marginTop: -6 },

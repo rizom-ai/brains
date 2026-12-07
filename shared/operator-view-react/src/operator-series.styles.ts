@@ -11,7 +11,10 @@ export const seriesStyles: Record<
   | "busiest"
   | "missing"
   | "axis"
-  | "peak",
+  | "peak"
+  | "markers"
+  | "markerItem"
+  | "swatch",
   stylex.StyleXStyles
 > = stylex.create({
   figure: {
@@ -38,8 +41,9 @@ export const seriesStyles: Record<
   hit: {
     fill: "transparent",
   },
+  // Strong enough to find in either climate; the key under the chart names it.
   marker: {
-    fill: "color-mix(in srgb, var(--console-accent) 22%, transparent)",
+    fill: "color-mix(in srgb, var(--console-accent) 34%, transparent)",
   },
   bar: {
     fill: {
@@ -67,5 +71,23 @@ export const seriesStyles: Record<
   },
   peak: {
     color: "var(--console-text-muted)",
+  },
+  markers: {
+    display: "grid",
+    gap: 4,
+    margin: "8px 0 0",
+    padding: 0,
+    listStyle: "none",
+    color: "var(--console-text-muted)",
+    fontSize: 12,
+  },
+  markerItem: { display: "flex", alignItems: "center", gap: 6 },
+  swatch: {
+    flex: "0 0 auto",
+    width: 10,
+    height: 10,
+    borderRadius: 2,
+    backgroundColor:
+      "color-mix(in srgb, var(--console-accent) 34%, transparent)",
   },
 });

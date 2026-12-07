@@ -194,7 +194,8 @@ export const chromeStyles: Record<ChromeStyle, stylex.StyleXStyles> =
     },
     pageTitle: {
       display: { default: "none", "@media (max-width: 640px)": "block" },
-      minWidth: 0,
+      // Actions beside it never squeeze the page's name away entirely.
+      minWidth: "6ch",
       margin: 0,
       overflow: "hidden",
       textOverflow: "ellipsis",

@@ -668,6 +668,11 @@ export function App(): ReactElement {
             router.history.push(studioGroupingPath(studioBasePath, key)),
         }}
         media={{
+          counts: {
+            images: types.find((type) => type.entityType === "image")?.count,
+            documents: types.find((type) => type.entityType === "document")
+              ?.count,
+          },
           active:
             routeTarget.kind === "images" || routeTarget.kind === "documents"
               ? routeTarget.kind

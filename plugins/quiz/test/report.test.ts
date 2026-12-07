@@ -416,7 +416,7 @@ describe("a result taken before its quiz asked for a report", () => {
     // A quiz that asks for no report offers none.
     const source = inbox(f);
     expect((await source.list()).map((item) => item.actions)).toEqual([
-      [{ id: "mark-handled", label: "Done" }],
+      [{ id: "mark-handled", label: "Mark done" }],
     ]);
     // The owner gives the quiz its report.
     const [form] = await f.h
@@ -429,7 +429,7 @@ describe("a result taken before its quiz asked for a report", () => {
     const [item] = await source.list();
     if (!item) throw new Error("Missing item");
     expect(item.actions).toEqual([
-      { id: "mark-handled", label: "Done" },
+      { id: "mark-handled", label: "Mark done" },
       { id: "send-report", label: "Send report" },
     ]);
     await source.act(item.id, "send-report", admin);
@@ -441,7 +441,7 @@ describe("a result taken before its quiz asked for a report", () => {
     ]);
     // Sent, it is offered no more.
     expect((await source.list()).map((entry) => entry.actions)).toEqual([
-      [{ id: "mark-handled", label: "Done" }],
+      [{ id: "mark-handled", label: "Mark done" }],
     ]);
     await f.plugin.shutdown();
   });

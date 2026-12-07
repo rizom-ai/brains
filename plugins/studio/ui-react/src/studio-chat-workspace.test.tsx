@@ -1606,6 +1606,7 @@ describe("native Studio Chat workspace", () => {
     expect(open?.getAttribute("href")).toBe(
       "/studio/entities/post/urban-sensing",
     );
+    expect(open?.getAttribute("title")).toBe("Open Urban Sensing Networks");
     click(open, "Open entry");
     expect(navigations).toContain("/studio/entities/post/urban-sensing");
   });

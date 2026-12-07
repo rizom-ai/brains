@@ -316,7 +316,7 @@ describe("a quiz result in the Inbox", () => {
       title: "Brand test result",
       summary: "Identity: Seeking",
       entityRef: { entityType: "quiz-result", entityId: item.id },
-      actions: [{ id: "mark-handled", label: "Done" }],
+      actions: [{ id: "mark-handled", label: "Mark done" }],
     });
     expect(
       await source.resolveDetail?.(

@@ -27,7 +27,11 @@ afterEach(async () => {
   restoreGlobals();
 });
 
-function page(withHead: boolean, onBack: () => void = (): void => {}): void {
+function page(
+  withHead: boolean,
+  onBack: () => void = (): void => {},
+  itemOpen = false,
+): void {
   root.render(
     createElement(
       Fragment,
@@ -41,6 +45,7 @@ function page(withHead: boolean, onBack: () => void = (): void => {}): void {
               totals: [],
             },
             back: { label: "Agents", onBack },
+            itemOpen,
             action: createElement("button", { type: "button" }, "Save changes"),
           })
         : null,
@@ -71,6 +76,15 @@ describe("the phone top bar", () => {
     ).toBe("Save changes");
   });
 
+  it("offers no page action while one of its items is open", async () => {
+    await act(async () => page(true, () => {}, true));
+
+    expect(
+      bar()?.querySelector('button[aria-label="Back to Agents"]'),
+    ).not.toBeNull();
+    expect(document.querySelector("[data-studio-phone-action]")).toBeNull();
+  });
+
   it("names the place when no page claims it, and lets go when the page closes", async () => {
     await act(async () => page(true));
     await act(async () => page(false));
@@ -78,5 +92,28 @@ describe("the phone top bar", () => {
     expect(bar()?.querySelector("h1")).toBeNull();
     expect(bar()?.textContent).toContain("Agents");
     expect(document.querySelector("[data-studio-phone-action]")).toBeNull();
+  });
+});
+
+describe("the phone top bar while entries are picked", () => {
+  it("says how many are picked rather than the page's name", async () => {
+    await act(async () =>
+      root.render(
+        createElement(
+          Fragment,
+          null,
+          createElement(StudioChrome, { contextLabel: "Library" }),
+          createElement(StudioPageHead, {
+            model: {
+              title: "Notes",
+              access: { kind: "session", label: "Signed in" },
+              totals: [],
+            },
+            barTitle: "3 picked",
+          }),
+        ),
+      ),
+    );
+    expect(bar()?.querySelector("h1")?.textContent).toBe("3 picked");
   });
 });
