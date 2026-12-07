@@ -1,5 +1,27 @@
 # @brains/job-queue
 
+## 0.2.0-alpha.912
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.912
+  - @brains/db@0.2.0-alpha.912
+  - @brains/operation-context@0.2.0-alpha.912
+  - @brains/utils@0.2.0-alpha.912
+  - @brains/mcp-service@0.2.0-alpha.912
+
+## 0.2.0-alpha.911
+
+### Patch Changes
+
+- Updated dependencies [[`7606608`](https://github.com/rizom-ai/brains/commit/76066082b68edb22bd50ec9c4d0441424247b8e2)]:
+  - @brains/contracts@0.2.0-alpha.911
+  - @brains/operation-context@0.2.0-alpha.911
+  - @brains/mcp-service@0.2.0-alpha.911
+  - @brains/db@0.2.0-alpha.911
+  - @brains/utils@0.2.0-alpha.911
+
 ## 0.2.0-alpha.910
 
 ### Patch Changes

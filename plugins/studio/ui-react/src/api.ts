@@ -88,7 +88,15 @@ export interface StudioWorkspaceData {
 export interface LifecycleStepRequest {
   entityType: string;
   entityId: string;
-  step: { action: string; label: string; confirms?: true | undefined };
+  step: {
+    action: string;
+    label: string;
+    confirms?: true | undefined;
+    /** The fixed question its action asks first. */
+    asks?: string | undefined;
+  };
+  /** The operator answered the step's question or prepared summary. */
+  confirmed?: true | undefined;
   /** The prepared confirmation the operator confirmed, for a step asking one. */
   confirmationToken?: string | undefined;
 }

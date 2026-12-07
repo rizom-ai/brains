@@ -158,15 +158,23 @@ export async function runActionBoardScenario(
   );
   answers["moveOnBoard"] = await act(
     {
-      actionId: "move",
-      input: { id: "board:roof", from: "doing", to: "blocked" },
+      actionId: "block",
+      input: {
+        entityType: "action-item",
+        entityId: "board:roof",
+        from: "doing",
+      },
     },
     niels,
   );
   answers["staleMove"] = await act(
     {
-      actionId: "move",
-      input: { id: "board:roof", from: "doing", to: "done" },
+      actionId: "finish",
+      input: {
+        entityType: "action-item",
+        entityId: "board:roof",
+        from: "doing",
+      },
     },
     niels,
   );
@@ -190,7 +198,11 @@ export async function runActionBoardScenario(
   answers["dropOnBoard"] = await act(
     {
       actionId: "drop",
-      input: { id: "conv-2:action-item:1:ef3456", from: "open" },
+      input: {
+        entityType: "action-item",
+        entityId: "conv-2:action-item:1:ef3456",
+        from: "open",
+      },
     },
     niels,
   );

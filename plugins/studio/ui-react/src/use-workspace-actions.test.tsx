@@ -241,6 +241,36 @@ describe("useWorkspaceActions", () => {
     expect(harness.opened).toEqual(["p1"]);
   });
 
+  it("asks a step's fixed question first, then takes it once confirmed", async () => {
+    const harness = await renderActions({ success: true });
+    const drop = { action: "drop", label: "Drop", asks: "Drop this card?" };
+
+    const asked = await harness.actions().performLifecycleStep({
+      entityType: "post",
+      entityId: "p1",
+      step: drop,
+    });
+    expect(asked).toEqual({
+      needsConfirmation: true,
+      summary: "Drop this card?",
+      token: "",
+    });
+    expect(harness.dispatched).toEqual([]);
+
+    const outcome = await harness.actions().performLifecycleStep({
+      entityType: "post",
+      entityId: "p1",
+      step: drop,
+      confirmed: true,
+    });
+    expect(harness.dispatched[0]?.action).toEqual({
+      actionId: "drop",
+      label: "Drop",
+      input: { entityType: "post", entityId: "p1" },
+    });
+    expect(outcome).toEqual({ success: true });
+  });
+
   it("takes a step that asks nothing at once", async () => {
     const harness = await renderActions({ success: true });
 

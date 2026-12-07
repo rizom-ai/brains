@@ -281,12 +281,15 @@ export function createDeclarativeStudioWorkspaceRegistration<
   const lifecycle = declaredLifecycle && {
     ...declaredLifecycle,
     steps: declaredLifecycle.steps.map((step) => {
-      const { confirms: _declared, ...rest } = step;
-      const action = definition.actions.find(
+      const { confirms: _declared, asks: _asked, ...rest } = step;
+      const confirmation = definition.actions.find(
         (candidate) => candidate.name === step.action,
-      );
-      return action?.confirmation?.kind === "prepared"
-        ? { ...rest, confirms: true as const }
+      )?.confirmation;
+      if (confirmation?.kind === "prepared") {
+        return { ...rest, confirms: true as const };
+      }
+      return confirmation?.kind === "static"
+        ? { ...rest, asks: confirmation.message }
         : rest;
     }),
   };
@@ -306,6 +309,20 @@ export function createDeclarativeStudioWorkspaceRegistration<
     if (!lifecycle || !step) return;
     const target = lifecycleTargetSchema.safeParse(request.input);
     if (!target.success) return;
+    if (
+      lifecycle.entityType !== undefined &&
+      target.data.entityType !== lifecycle.entityType
+    ) {
+      throw runtimeError(
+        identity,
+        `lifecycle step "${actionName}" was requested for a ${target.data.entityType}`,
+        undefined,
+        {
+          code: "invalid_input",
+          publicMessage: "This step is not for this kind of entry",
+        },
+      );
+    }
     const entry = await input.context.entityService.getEntity({
       entityType: target.data.entityType,
       id: target.data.entityId,

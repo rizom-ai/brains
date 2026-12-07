@@ -3,7 +3,11 @@ import { describe, expect, it } from "bun:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { EntryLifecycle } from "./lifecycle-actions";
-import { LifecycleActions, StepConfirmationDialog } from "./lifecycle-actions";
+import {
+  LifecycleActions,
+  StepConfirmationDialog,
+  stepRequest,
+} from "./lifecycle-actions";
 
 const lifecycle: EntryLifecycle = {
   field: "status",
@@ -54,6 +58,30 @@ const render = (
 const text = (html: string): string => html.replace(/<[^>]+>/g, " ");
 
 describe("an entry's lifecycle", () => {
+  it("sends a confirmed step back with what the operator confirmed", () => {
+    const drop = { action: "drop", label: "Drop", asks: "Drop this card?" };
+    expect(stepRequest("action-item", "c1", drop)).toEqual({
+      entityType: "action-item",
+      entityId: "c1",
+      step: drop,
+    });
+    // A fixed question has no token: the confirmation is the answer itself.
+    expect(stepRequest("action-item", "c1", drop, { token: "" })).toEqual({
+      entityType: "action-item",
+      entityId: "c1",
+      step: drop,
+      confirmed: true,
+    });
+    expect(
+      stepRequest(
+        "post",
+        "p1",
+        { action: "publish", label: "Publish now", confirms: true },
+        { token: "token-1" },
+      ),
+    ).toMatchObject({ confirmed: true, confirmationToken: "token-1" });
+  });
+
   it("draws its path, with the entry's state marked", () => {
     const html = render("queued");
     expect(html).toContain('aria-label="Draft, Queued, Published"');

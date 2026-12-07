@@ -9,7 +9,7 @@ function widget(field: { meta(): unknown }): unknown {
 }
 
 describe("an agent in Studio", () => {
-  it("shows where it came from as facts and hides its bookkeeping", () => {
+  it("shows where it came from as facts", () => {
     const shape = agentFrontmatterSchema.shape;
     expect(
       Object.fromEntries(
@@ -21,11 +21,6 @@ describe("an agent in Studio", () => {
       repoDid: "provenance",
       brainDid: "provenance",
       cardUri: "provenance",
-      cardCid: "provenance",
-      cardLastError: "hidden",
-      cardFailureCount: "hidden",
-      cardUnavailableAt: "hidden",
-      cardStaleAfter: "hidden",
       discoveredAt: "provenance",
       introducedBy: "provenance",
       hops: "provenance",

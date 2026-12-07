@@ -79,16 +79,16 @@ export function LifecycleActions(props: {
   const disabled = props.unsaved || unready || busy !== null;
 
   const take = useCallback(
-    async (step: EntryStep, confirmationToken?: string): Promise<void> => {
+    async (
+      step: EntryStep,
+      confirmation?: { token: string },
+    ): Promise<void> => {
       setBusy(step.action);
       setError(null);
       try {
-        const result = await props.onStep({
-          entityType: props.entityType,
-          entityId: props.entityId,
-          step,
-          ...(confirmationToken ? { confirmationToken } : {}),
-        });
+        const result = await props.onStep(
+          stepRequest(props.entityType, props.entityId, step, confirmation),
+        );
         if ("needsConfirmation" in result) {
           setConfirmation({
             step,
@@ -181,11 +181,38 @@ export function LifecycleActions(props: {
           summary={confirmation.summary}
           confirming={busy === confirmation.step.action}
           onCancel={() => setConfirmation(null)}
-          onConfirm={() => void take(confirmation.step, confirmation.token)}
+          onConfirm={() =>
+            void take(confirmation.step, { token: confirmation.token })
+          }
         />
       )}
     </section>
   );
+}
+
+/**
+ * The request for a step: once the operator confirmed, it says so, with the
+ * prepared token when there is one. A fixed question has none.
+ */
+export function stepRequest(
+  entityType: string,
+  entityId: string,
+  step: LifecycleStepRequest["step"],
+  confirmation?: { token: string },
+): LifecycleStepRequest {
+  return {
+    entityType,
+    entityId,
+    step,
+    ...(confirmation
+      ? {
+          confirmed: true as const,
+          ...(confirmation.token
+            ? { confirmationToken: confirmation.token }
+            : {}),
+        }
+      : {}),
+  };
 }
 
 /** "Add excerpt and author before publishing." */

@@ -1,5 +1,13 @@
 # @brains/http-signatures
 
+## 0.2.0-alpha.912
+
+No changes in this release.
+
+## 0.2.0-alpha.911
+
+No changes in this release.
+
 ## 0.2.0-alpha.910
 
 No changes in this release.

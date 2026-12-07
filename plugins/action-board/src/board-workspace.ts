@@ -2,6 +2,10 @@ import {
   defineEntityCatalog,
   defineStudioWorkspace,
   defineWorkspaceAction,
+  entityLifecycleSchema,
+  lifecycleStepsFrom,
+  type EntityLifecycle,
+  type EntityLifecycleInput,
   type OperatorCaller,
   type OperatorRegionBlock,
 } from "@brains/sdk/services";
@@ -60,36 +64,54 @@ const DONE_LIMIT = 20;
 /** Catalog links accept entity ids up to this length. */
 const LINKABLE_ID_LENGTH = 120;
 
-/** The moves each column offers, in the order the card shows them. */
-const MOVES: Record<
-  ActionItemStatus,
-  readonly { to: ActionItemStatus; label: string }[]
-> = {
-  open: [
-    { to: "doing", label: "Start" },
-    { to: "blocked", label: "Block" },
-    { to: "done", label: "Mark done" },
+/**
+ * Where an action item stands, and the steps between. The board's card moves
+ * follow it, the shell refuses a step the card's state does not allow, and
+ * Studio draws it on the item's own page.
+ */
+const ACTION_ITEM_LIFECYCLE_INPUT = {
+  entityType: ACTION_ITEM_ENTITY_TYPE,
+  initial: "open",
+  states: [
+    { id: "open", label: "To do" },
+    { id: "doing", label: "Doing" },
+    { id: "blocked", label: "Blocked", tone: "warn" },
+    { id: "done", label: "Done", tone: "good" },
+    { id: "dropped", label: "Dropped", aside: true },
   ],
-  doing: [
-    { to: "blocked", label: "Block" },
-    { to: "done", label: "Mark done" },
-    { to: "open", label: "To do" },
+  // In the order a card shows them.
+  steps: [
+    { action: "start", label: "Start", from: ["open"], to: "doing" },
+    { action: "start", label: "Resume", from: ["blocked"], to: "doing" },
+    { action: "block", label: "Block", from: ["open", "doing"], to: "blocked" },
+    {
+      action: "finish",
+      label: "Mark done",
+      from: ["open", "doing", "blocked"],
+      to: "done",
+      primary: true,
+    },
+    { action: "reopen", label: "To do", from: ["doing"], to: "open" },
+    { action: "reopen", label: "Reopen", from: ["done"], to: "open" },
+    {
+      action: "drop",
+      label: "Drop",
+      from: ["open", "doing", "blocked", "done"],
+      to: "dropped",
+    },
   ],
-  blocked: [
-    { to: "doing", label: "Resume" },
-    { to: "done", label: "Mark done" },
-  ],
-  done: [{ to: "open", label: "Reopen" }],
-  dropped: [],
-};
+} satisfies EntityLifecycleInput;
 
-const STATUS_LABELS: Record<ActionItemStatus, string> = {
-  open: "To do",
-  doing: "Doing",
-  blocked: "Blocked",
-  done: "Done",
-  dropped: "Dropped",
-};
+const ACTION_ITEM_LIFECYCLE: EntityLifecycle = entityLifecycleSchema.parse(
+  ACTION_ITEM_LIFECYCLE_INPUT,
+);
+
+function statusLabel(status: ActionItemStatus): string {
+  return (
+    ACTION_ITEM_LIFECYCLE.states.find((state) => state.id === status)?.label ??
+    status
+  );
+}
 
 const cardSchema = z.object({
   id: z.string(),
@@ -209,16 +231,48 @@ const moveResult = {
   fields: { status: { label: "Outcome" } },
 } as const;
 
-const moveAction = defineWorkspaceAction({
-  name: "move",
-  label: "Move",
-  input: z.object({
-    id: z.string(),
-    from: actionItemStatusSchema,
-    to: actionItemStatusSchema,
-  }),
+/**
+ * A step on a card: the entry it moves and, from the board, the column the
+ * card was seen in. Studio names only the entry.
+ */
+const stepInput = z.object({
+  entityType: z.string(),
+  entityId: z.string(),
+  from: actionItemStatusSchema.optional(),
+});
+
+const startAction = defineWorkspaceAction({
+  name: "start",
+  label: "Start",
+  input: stepInput,
   output: moveResultSchema,
 });
+const blockAction = defineWorkspaceAction({
+  name: "block",
+  label: "Block",
+  input: stepInput,
+  output: moveResultSchema,
+});
+const finishAction = defineWorkspaceAction({
+  name: "finish",
+  label: "Mark done",
+  input: stepInput,
+  output: moveResultSchema,
+});
+const reopenAction = defineWorkspaceAction({
+  name: "reopen",
+  label: "Reopen",
+  input: stepInput,
+  output: moveResultSchema,
+});
+
+const STEP_ACTIONS = [
+  startAction,
+  blockAction,
+  finishAction,
+  reopenAction,
+] as const;
+type StepAction = (typeof STEP_ACTIONS)[number];
 
 const noteAction = defineWorkspaceAction({
   name: "note",
@@ -281,12 +335,12 @@ const dropAction = defineWorkspaceAction({
     message:
       "Drop this action item? It leaves the board; the Library keeps it.",
   },
-  input: z.object({ id: z.string(), from: actionItemStatusSchema }),
+  input: stepInput,
   output: moveResultSchema,
 });
 
 type BoardAction =
-  | typeof moveAction
+  | StepAction
   | typeof dropAction
   | typeof noteAction
   | typeof trackAction
@@ -355,7 +409,7 @@ function openCardBlocks(card: OpenCard): OperatorRegionBlock<BoardAction>[] {
       type: "key-values",
       id: "card-facts",
       items: [
-        { label: "Status", value: STATUS_LABELS[card.status] },
+        { label: "Status", value: statusLabel(card.status) },
         ...(card.assignees.length > 0
           ? [{ label: "Assigned to", value: card.assignees.join(", ") }]
           : []),
@@ -423,7 +477,8 @@ const boardWorkspace = defineStudioWorkspace({
   entityCatalog: boardSources,
   query: boardQuerySchema,
   data: dataSchema,
-  actions: [moveAction, dropAction, noteAction, trackAction, createAction],
+  actions: [...STEP_ACTIONS, dropAction, noteAction, trackAction, createAction],
+  lifecycle: ACTION_ITEM_LIFECYCLE_INPUT,
   view: ({ data }) => ({
     title: "Board",
     description: "Action items from the team's conversations.",
@@ -567,21 +622,21 @@ interface CardLink {
   target: { catalog: typeof boardSources; entityType: string; id: string };
 }
 
+/** A move a card offers; dropping it on that column takes the same step. */
+interface CardMoveOf<TAction> {
+  action: TAction;
+  label: string;
+  input: { entityType: string; entityId: string; from: ActionItemStatus };
+  result: typeof moveResult;
+  dropTarget?: ActionItemStatus;
+}
+
 type CardMove =
-  | {
-      action: typeof moveAction;
-      label: string;
-      input: { id: string; from: ActionItemStatus; to: ActionItemStatus };
-      result: typeof moveResult;
-      /** Dropping the card on that column makes the same move. */
-      dropTarget: ActionItemStatus;
-    }
-  | {
-      action: typeof dropAction;
-      label: string;
-      input: { id: string; from: ActionItemStatus };
-      result: typeof moveResult;
-    };
+  | CardMoveOf<typeof startAction>
+  | CardMoveOf<typeof blockAction>
+  | CardMoveOf<typeof finishAction>
+  | CardMoveOf<typeof reopenAction>
+  | CardMoveOf<typeof dropAction>;
 
 /** Where a card leads: its editor, and the entity it came from. */
 function cardLinks(id: string, source: BoardCard["source"]): CardLink[] {
@@ -613,23 +668,36 @@ function cardLinks(id: string, source: BoardCard["source"]): CardLink[] {
   ];
 }
 
-/** The moves a card in this column offers, then Drop. */
+/** The steps open from the card's column, as the lifecycle declares them. */
 function cardMoves(id: string, status: ActionItemStatus): CardMove[] {
-  return [
-    ...MOVES[status].map((move) => ({
-      action: moveAction,
-      label: move.label,
-      input: { id, from: status, to: move.to },
-      result: moveResult,
-      dropTarget: move.to,
-    })),
-    {
-      action: dropAction,
-      label: "Drop",
-      input: { id, from: status },
-      result: moveResult,
+  const input = {
+    entityType: ACTION_ITEM_ENTITY_TYPE,
+    entityId: id,
+    from: status,
+  };
+  return lifecycleStepsFrom(ACTION_ITEM_LIFECYCLE, status).flatMap(
+    (step): CardMove[] => {
+      const label = step.label;
+      const to = actionItemStatusSchema.safeParse(step.to);
+      if (!to.success) return [];
+      const move = { label, input, result: moveResult, dropTarget: to.data };
+      switch (step.action) {
+        case startAction.name:
+          return [{ ...move, action: startAction }];
+        case blockAction.name:
+          return [{ ...move, action: blockAction }];
+        case finishAction.name:
+          return [{ ...move, action: finishAction }];
+        case reopenAction.name:
+          return [{ ...move, action: reopenAction }];
+        // Dropping takes a card off the board, not onto a column.
+        case dropAction.name:
+          return [{ action: dropAction, label, input, result: moveResult }];
+        default:
+          return [];
+      }
     },
-  ];
+  );
 }
 
 function cardItem(card: BoardCard): {
@@ -761,11 +829,40 @@ export async function registerBoardWorkspace(
     return member ? { name: member.name, id: `user:${member.id}` } : false;
   };
 
-  const move = async (
+  /** Takes a declared step; the shell has checked the card's state allows it. */
+  const step = async (
     caller: OperatorCaller | null,
-    request: { id: string; from: ActionItemStatus; to: ActionItemStatus },
+    actionName: string,
+    input: { entityId: string; from?: ActionItemStatus | undefined },
   ): Promise<{ status?: string }> => {
     if (!caller) throw new Error("Moving a card requires a signed-in member");
+    const to = actionItemStatusSchema.safeParse(
+      ACTION_ITEM_LIFECYCLE.steps.find(
+        (declared) => declared.action === actionName,
+      )?.to,
+    );
+    if (!to.success) throw new Error(`The board has no step "${actionName}"`);
+    // From Studio the card's column is whatever it is now.
+    const from =
+      input.from ??
+      (
+        await context.entityService.getEntity(
+          {
+            entityType: ACTION_ITEM_ENTITY_TYPE,
+            id: input.entityId,
+            visibilityScope: permissionToVisibilityScope(caller.permission),
+          },
+          actionItemSchema,
+        )
+      )?.metadata.status;
+    if (!from) return { status: "This card is no longer on the board." };
+    return move(caller, { id: input.entityId, from, to: to.data });
+  };
+
+  const move = async (
+    caller: OperatorCaller,
+    request: { id: string; from: ActionItemStatus; to: ActionItemStatus },
+  ): Promise<{ status?: string }> => {
     const result = await moveActionItem(
       {
         entityService: context.entityService,
@@ -782,7 +879,7 @@ export async function registerBoardWorkspace(
         return { status: "This card is no longer on the board." };
       case "conflict":
         return {
-          status: `This card is now ${STATUS_LABELS[result.current]}; your move was not applied.`,
+          status: `This card is now ${statusLabel(result.current)}; your move was not applied.`,
         };
     }
   };
@@ -906,11 +1003,20 @@ export async function registerBoardWorkspace(
             };
           },
           actions: [
-            moveAction.bind(bindingContext, ({ caller, input }) =>
-              move(caller, input),
+            startAction.bind(bindingContext, ({ caller, input }) =>
+              step(caller, startAction.name, input),
+            ),
+            blockAction.bind(bindingContext, ({ caller, input }) =>
+              step(caller, blockAction.name, input),
+            ),
+            finishAction.bind(bindingContext, ({ caller, input }) =>
+              step(caller, finishAction.name, input),
+            ),
+            reopenAction.bind(bindingContext, ({ caller, input }) =>
+              step(caller, reopenAction.name, input),
             ),
             dropAction.bind(bindingContext, ({ caller, input }) =>
-              move(caller, { ...input, to: "dropped" }),
+              step(caller, dropAction.name, input),
             ),
             trackAction.bind(bindingContext, async ({ caller, input }) => {
               if (!caller) {

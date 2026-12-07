@@ -21,7 +21,6 @@ const frontmatterSchema: z.ZodObject<{
   repoDid: typeof nullableString;
   brainDid: typeof nullableString;
   cardUri: typeof nullableString;
-  cardCid: typeof nullableString;
   introducedBy: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodString>>>;
   hops: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
   status: typeof agentStatusSchema;
@@ -35,7 +34,6 @@ const frontmatterSchema: z.ZodObject<{
   repoDid: nullableString,
   brainDid: nullableString,
   cardUri: nullableString,
-  cardCid: nullableString,
   introducedBy: z.array(z.string()).nullable().default(null),
   hops: z.number().nullable().default(null),
   status: agentStatusSchema,
@@ -50,7 +48,6 @@ const metadataSchema: z.ZodObject<{
   repoDid: typeof nullableString;
   brainDid: typeof nullableString;
   cardUri: typeof nullableString;
-  cardCid: typeof nullableString;
 }> = z.object({
   name: z.string(),
   url: z.url(),
@@ -60,7 +57,6 @@ const metadataSchema: z.ZodObject<{
   repoDid: nullableString,
   brainDid: nullableString,
   cardUri: nullableString,
-  cardCid: nullableString,
 });
 
 export const agentViewSchema: z.ZodObject<

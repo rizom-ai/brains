@@ -10,5 +10,5 @@ bundles: [core]
 docs: [docs/agent-discovery]
 maturity: Shipped
 note: few real peer brains exist yet
-checkedAt: 0.2.0-alpha.911
+checkedAt: 0.2.0-alpha.913
 ---
