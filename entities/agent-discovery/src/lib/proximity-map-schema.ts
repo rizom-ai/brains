@@ -175,5 +175,5 @@ export type ProximityMapData = z.output<typeof proximityMapDataSchema>;
  * the two renderers cannot drift apart.
  */
 export function proximityCenterLabel(center: ProximityMapCenter): string {
-  return center.kind === "identity" ? "Brain identity" : "Centroid";
+  return center.kind === "identity" ? "This brain" : "Middle of the network";
 }

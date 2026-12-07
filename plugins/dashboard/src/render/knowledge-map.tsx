@@ -13,7 +13,6 @@ import {
   OperatorMapIndex,
   OperatorMapIndexItem,
   OperatorMapLegend,
-  OperatorMapLegendNote,
   OperatorMapGroup,
   OperatorMapPath,
   OperatorMapText,
@@ -31,6 +30,13 @@ import { layoutMapLabels } from "./map-label-layout";
 
 const WIDTH = 820;
 const HEIGHT = 480;
+// The corner coordinates, which labels keep clear of.
+const MAP_CORNERS = [
+  { x: 0, y: 0, width: 170, height: 36 },
+  { x: WIDTH - 170, y: 0, width: 170, height: 36 },
+  { x: 0, y: HEIGHT - 36, width: 130, height: 36 },
+  { x: WIDTH - 130, y: HEIGHT - 36, width: 130, height: 36 },
+];
 const PAD_X = 76;
 const PAD_Y = 58;
 const INDEX_TERRITORIES = 8;
@@ -351,6 +357,7 @@ export function KnowledgeMapPanel({
       })),
     WIDTH,
     HEIGHT,
+    MAP_CORNERS,
   );
 
   return (
@@ -367,20 +374,25 @@ export function KnowledgeMapPanel({
       <OperatorPanel
         className="card map-card"
         heading="Knowledge map"
-        source="public topics · semantic atlas"
+        source="public topics · placed by meaning"
         inset="tight"
       >
-        <OperatorMapSummary
-          className="knowledge-atlas-summary"
-          aria-label="Knowledge map summary"
-          metrics={[
-            { label: "public entities held", value: entityTotal },
-            { label: "mapped sources", value: block?.points.length ?? 0 },
-            { label: "territories", value: block?.zones.length ?? 0 },
-          ]}
-          status={block !== undefined ? "Current" : "Waiting"}
-          tone={block !== undefined ? "good" : "warn"}
-        />
+        {block && (
+          <OperatorMapSummary
+            className="knowledge-atlas-summary"
+            aria-label="Knowledge map summary"
+            metrics={[
+              // How much of what it holds the map shows, so the counts add up.
+              {
+                label: `of ${entityTotal} public entries on the map`,
+                value: block.points.length,
+              },
+              { label: "topics", value: block.zones.length },
+            ]}
+            status="Current"
+            tone="good"
+          />
+        )}
         <OperatorMapFrame
           className="knowledge-map-field map-field"
           layout="split"
@@ -501,14 +513,14 @@ export function KnowledgeMapPanel({
               </OperatorMapCanvas>
               <OperatorMapIndex
                 className="knowledge-territory-index"
-                heading="Territories"
-                description="Largest public clusters, by source count."
+                heading="Topics"
+                description="The largest, by how many entries each holds."
                 remainder={
                   sortedZones.length > indexedZones.length
-                    ? `+ ${sortedZones.length - indexedZones.length} smaller territories`
+                    ? `+ ${sortedZones.length - indexedZones.length} more topics`
                     : undefined
                 }
-                note="Hover or focus a territory to trace its contour. The map stays quiet until you ask for detail."
+                note="Hover or focus a topic to outline it on the map."
               >
                 {indexedZones.map((zone, index) => (
                   <OperatorMapIndexItem
@@ -525,23 +537,21 @@ export function KnowledgeMapPanel({
             </>
           ) : (
             <OperatorMapEmpty className="map-empty">
-              The public knowledge map will grow as topics are indexed.
+              The map fills in as this brain's public topics are indexed.
             </OperatorMapEmpty>
           )}
         </OperatorMapFrame>
-        <OperatorMapLegend
-          className="map-legend"
-          aria-label="Knowledge map legend"
-        >
-          <MapLegendItems
-            categories={KNOWLEDGE_CATEGORIES}
-            drawn={drawnKnowledgeCategories(block)}
-          />
-          <OperatorMapLegendNote className="map-live">
-            {block?.points.length ?? 0} sources · {block?.zones.length ?? 0}{" "}
-            territories · public scope
-          </OperatorMapLegendNote>
-        </OperatorMapLegend>
+        {block && (
+          <OperatorMapLegend
+            className="map-legend"
+            aria-label="Knowledge map legend"
+          >
+            <MapLegendItems
+              categories={KNOWLEDGE_CATEGORIES}
+              drawn={drawnKnowledgeCategories(block)}
+            />
+          </OperatorMapLegend>
+        )}
       </OperatorPanel>
     </OperatorSection>
   );

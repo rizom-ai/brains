@@ -5,6 +5,13 @@ interface LabelSource {
   x: number;
   y: number;
 }
+/** An area labels keep clear of, such as a corner coordinate. */
+export interface MapLabelObstacle {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
 export interface MapLabelPlacement {
   x: number;
   y: number;
@@ -19,6 +26,8 @@ const ADVANCE = 6.8; // Conservative 10px mono glyph plus tracking, including ph
 const HEIGHT = 16;
 const GAP = 12;
 const EDGE = 12;
+// A label stays within this many steps of its topic, or is left to the index.
+const NEAR_STEPS = 6;
 
 function units(text: string): number {
   return Array.from(segmenter.segment(text.toUpperCase())).reduce(
@@ -42,11 +51,17 @@ function compactLabel(label: string, budget: number): string {
   return text.trimEnd() + "…";
 }
 
-/** Only label placement changes: map nodes, contours, counts, and identifiers remain host-owned. */
+/**
+ * Only label placement changes: map nodes, contours, counts, and identifiers
+ * remain host-owned. A label stays near its topic and clear of `reserved`
+ * areas; one that cannot, or that would read the same as another once
+ * shortened, is left out: the index beside the map names every topic.
+ */
 export function layoutMapLabels(
   items: readonly LabelSource[],
   width: number,
   height: number,
+  reserved: readonly MapLabelObstacle[] = [],
 ): ReadonlyMap<string, MapLabelPlacement> {
   const placed = new Map<string, MapLabelPlacement>();
   for (const item of items) {
@@ -65,16 +80,17 @@ export function layoutMapLabels(
       EDGE + boxWidth / 2,
       Math.min(width - EDGE - boxWidth / 2, item.x),
     );
+    if (
+      text !== item.label &&
+      [...placed.values()].some((other) => other.text === text)
+    )
+      continue;
     const candidates = [
       item.y,
       ...Array.from(
-        { length: 12 },
+        { length: NEAR_STEPS * 2 },
         (_, index) =>
           item.y + (index % 2 === 0 ? -1 : 1) * Math.ceil((index + 1) / 2) * 18,
-      ),
-      ...Array.from(
-        { length: Math.ceil(height / 18) },
-        (_, index) => 16 + index * 18,
       ),
     ];
     for (const candidate of candidates) {
@@ -84,6 +100,13 @@ export function layoutMapLabels(
           (other) =>
             Math.abs(x - other.x) < (boxWidth + other.width) / 2 + GAP &&
             Math.abs(y - other.y) < HEIGHT + 2,
+        ) ||
+        reserved.some(
+          (area) =>
+            x + boxWidth / 2 > area.x &&
+            x - boxWidth / 2 < area.x + area.width &&
+            y + HEIGHT / 2 > area.y &&
+            y - HEIGHT / 2 < area.y + area.height,
         )
       )
         continue;

@@ -113,7 +113,7 @@ test("overview preserves native public destinations, cross-source deduplication,
   }
 });
 
-test("overview retains sorted positive counts, singular labels, and the four-total limit", async () => {
+test("overview retains sorted positive counts, singular labels, and adds up the rest past four types", async () => {
   const data = input();
   data.appInfo = createMockAppInfo({
     entityCounts: [
@@ -136,10 +136,10 @@ test("overview retains sorted positive counts, singular labels, and the four-tot
     if (!ledger) throw new Error("Missing public holdings ledger");
     expect(
       [...ledger.querySelectorAll("dt")].map((item) => item.textContent),
-    ).toEqual(["Links", "Posts", "Topics", "Archive"]);
+    ).toEqual(["Links", "Posts", "Topics", "2 more types"]);
     expect(
       [...ledger.querySelectorAll("dd")].map((item) => item.textContent),
-    ).toEqual(["5", "5", "2", "1"]);
+    ).toEqual(["5", "5", "2", "2"]);
     expect(ledger.textContent).not.toContain("Zero");
     expect(window.document.querySelector(".public-skills-card li")).toBeNull();
     expect(
@@ -159,8 +159,8 @@ test("overview empty states and authored identity remain readable without script
     email: "public@example.test\r\nBcc:other@example.test",
   };
   const html = renderToStaticMarkup(<OverviewPanel input={data} />);
-  expect(html).toContain("No public interaction doors are advertised yet.");
-  expect(html).toContain("No public entities yet.");
+  expect(html).toContain("No ways to connect yet.");
+  expect(html).toContain("Nothing public yet.");
   expect(html).toContain("Owner &lt;script&gt;");
   expect(html).not.toContain("<script>");
   expect(html).not.toContain("href=");
@@ -188,24 +188,24 @@ test("the identity card's status follows the readiness the brain reports", async
     operationalStatus: "operational",
     checkedAt,
   };
-  expect(status(data)).toBe("good: alive · public scope only");
+  expect(status(data)).toBe("good: alive · public only");
 
   data.readiness = {
     status: "ready",
     operationalStatus: "degraded",
     checkedAt,
   };
-  expect(status(data)).toBe("warn: degraded · public scope only");
+  expect(status(data)).toBe("warn: degraded · public only");
 
   data.readiness = {
     status: "not_ready",
     operationalStatus: "degraded",
     checkedAt,
   };
-  expect(status(data)).toBe("error: not ready · public scope only");
+  expect(status(data)).toBe("error: not ready · public only");
 
   delete data.readiness;
-  expect(status(data)).toBe("neutral: status unknown · public scope only");
+  expect(status(data)).toBe("neutral: status unknown · public only");
   await window.happyDOM.abort();
 });
 

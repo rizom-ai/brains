@@ -199,7 +199,7 @@ function frameGeometry(state: DashboardChromeState): void {
 function panelInsets(): void {
   const phone = window.innerWidth <= 640;
   const cards = [...document.querySelectorAll<HTMLElement>(".card")];
-  if (cards.length < 13) throw new Error("Missing public Dashboard panels");
+  if (cards.length < 11) throw new Error("Missing public Dashboard panels");
   for (const card of cards) {
     const style = getComputedStyle(card);
     const edgeAligned = card.classList.contains("system-health-card");
@@ -311,8 +311,9 @@ function knowledgeMapFraming(state: DashboardChromeState): void {
     throw new Error("Missing shared map framing");
   const phoneMap = window.innerWidth <= 720;
   if (
+    // Below a laptop the index sits under the map, which keeps its size.
     getComputedStyle(atlas).gridTemplateColumns.split(" ").length !==
-      (phoneMap ? 1 : 2) ||
+      (window.innerWidth < 1024 ? 1 : 2) ||
     getComputedStyle(atlasGraphic).minHeight !==
       (phoneMap ? "320px" : "480px") ||
     Math.abs(
@@ -350,8 +351,9 @@ function knowledgeMapSummary(state: DashboardChromeState): void {
   const values = atlasSummary.querySelectorAll("dd strong");
   const labels = atlasSummary.querySelectorAll("dt");
   if (
-    values.length !== 3 ||
-    labels.length !== 3 ||
+    // How much of what it holds is on the map, then its topics.
+    values.length !== 2 ||
+    labels.length !== 2 ||
     !values[0] ||
     !labels[0] ||
     getComputedStyle(values[0]).fontSize !== (phoneMap ? "20px" : "23px") ||
@@ -688,24 +690,17 @@ function systemStatus(state: DashboardChromeState): void {
   if (!systemPanel) throw new Error("Missing System section");
   const summary = systemPanel.querySelector("[data-status-summary]");
   const band = systemPanel.querySelector('[data-stats-presentation="band"]');
-  const readiness = systemPanel.querySelector(
-    '[data-readiness-tone] [role="img"]',
-  );
   const checks = systemPanel.querySelector("table");
-  if (!summary || !band || !readiness || !checks)
+  if (!summary || !band || !checks)
     throw new Error("Missing compiled System content");
   const firstMetric = band.firstElementChild;
   if (!firstMetric) throw new Error("Missing snapshot metrics");
   if (
     getComputedStyle(band).gridTemplateColumns.split(" ").length !==
       (window.innerWidth <= 720 ? 1 : 3) ||
-    getComputedStyle(firstMetric).borderTopWidth !== "0px" ||
-    getComputedStyle(readiness).width !==
-      (window.innerWidth <= 420 ? "68px" : "78px")
+    getComputedStyle(firstMetric).borderTopWidth !== "0px"
   )
-    throw new Error(
-      "Snapshot band or readiness indicator lost its responsive geometry",
-    );
+    throw new Error("Snapshot band lost its responsive geometry");
   if (
     checks.querySelectorAll('thead th[scope="col"]').length !== 3 ||
     checks.querySelectorAll('tbody th[scope="row"]').length !== 4
@@ -760,7 +755,7 @@ function referenceFacts(state: DashboardChromeState): void {
   const facts = systemPanel.querySelectorAll(
     '[data-facts-presentation="reference"]',
   );
-  if (facts.length !== 2) throw new Error("Missing public reference facts");
+  if (facts.length !== 1) throw new Error("Missing public reference facts");
   for (const row of systemPanel.querySelectorAll(
     '[data-facts-presentation="reference"] > div',
   )) {
@@ -887,15 +882,18 @@ export async function verifyDashboardSummary(page: Bun.WebView): Promise<void> {
     const longBadge = link.querySelector("small");
     if (!longLabel || !longBadge)
       throw new Error("Missing summary copy or badge");
-    const labelText = longLabel.textContent,
+    // Only the label's own words change: its arrow stays in place.
+    const labelNode = longLabel.firstChild;
+    if (!labelNode) throw new Error("Missing summary label text");
+    const labelText = labelNode.textContent,
       badgeText = longBadge.textContent;
     try {
-      longLabel.textContent = "unbroken-summary-label".repeat(40);
+      labelNode.textContent = "unbroken-summary-label".repeat(40);
       longBadge.textContent = "unbroken-badge".repeat(40);
       if (link.scrollWidth > link.clientWidth + 1)
         throw new Error("Long authored summary copy overflowed its link");
     } finally {
-      longLabel.textContent = labelText;
+      labelNode.textContent = labelText;
       longBadge.textContent = badgeText;
     }
     link.scrollIntoView({ block: "center" });

@@ -18,9 +18,9 @@ export interface KnowledgeMapCategory {
 export const KNOWLEDGE_MAP_CATEGORIES: readonly KnowledgeMapCategory[] = [
   { id: "published", label: "Published" },
   { id: "skill", label: "Skill" },
-  { id: "high-signal", label: "High signal" },
-  { id: "background", label: "Background" },
-  { id: "zone", label: "Topic zone" },
+  { id: "high-signal", label: "Reference" },
+  { id: "background", label: "Other" },
+  { id: "zone", label: "Topic" },
 ];
 
 /** The plugin's render kinds, as the knowledge map files entities. */

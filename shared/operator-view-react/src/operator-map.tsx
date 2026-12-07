@@ -83,7 +83,9 @@ interface MapMetric {
 
 export function OperatorMapSummary(
   props: Omit<ComponentProps<"div">, "children"> & {
-    metrics: readonly [MapMetric, MapMetric, MapMetric];
+    metrics:
+      | readonly [MapMetric, MapMetric]
+      | readonly [MapMetric, MapMetric, MapMetric];
     status: string;
     tone: "neutral" | "good" | "warn";
   },
@@ -91,7 +93,11 @@ export function OperatorMapSummary(
   const { metrics, status, tone, ...attributes } = props;
   return (
     <div
-      {...styledProps(attributes, s.summary)}
+      {...styledProps(
+        attributes,
+        s.summary,
+        metrics.length === 2 && s.summaryPair,
+      )}
       role={attributes.role ?? "group"}
     >
       {metrics.map((metric, index) => (

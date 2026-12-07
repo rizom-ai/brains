@@ -12,6 +12,7 @@ export const mapStyles: Record<
   | "tallGraphic"
   | "empty"
   | "summary"
+  | "summaryPair"
   | "metric"
   | "value"
   | "valueCell"
@@ -40,9 +41,10 @@ export const mapStyles: Record<
     display: "grid",
     gridTemplateColumns: {
       default: "minmax(0,2.25fr) minmax(250px,.75fr)",
-      "@media (max-width: 720px)": "minmax(0,1fr)",
+      // Below a laptop the index goes under the map, so the map keeps its size.
+      "@media (max-width: 1023px)": "minmax(0,1fr)",
     },
-    minHeight: { default: 480, "@media (max-width: 720px)": 0 },
+    minHeight: { default: 480, "@media (max-width: 1023px)": 0 },
   },
   joined: { borderRadius: "4px 4px 8px 8px" },
   ambient: {
@@ -147,6 +149,13 @@ export const mapStyles: Record<
     borderRadius: "8px 8px 4px 4px",
     backgroundColor:
       "color-mix(in srgb, var(--console-bg-deep) 64%, transparent)",
+  },
+  // Two figures: the same strip with a column fewer.
+  summaryPair: {
+    gridTemplateColumns: {
+      default: "minmax(0,1.15fr) minmax(0,1fr) fit-content(35%)",
+      "@media (max-width: 720px)": "repeat(2,minmax(0,1fr))",
+    },
   },
   metric: {
     display: "flex",

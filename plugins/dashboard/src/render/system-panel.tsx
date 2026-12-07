@@ -8,12 +8,9 @@ import {
   OperatorPanel,
   OperatorColumns,
   OperatorFacts,
-  OperatorStatusDot,
   OperatorStatusList,
   OperatorStatusSummary,
   OperatorStatusPill,
-  OperatorReadiness,
-  OperatorSteps,
   OperatorChecks,
   OperatorStats,
   OperatorPanelParagraph,
@@ -154,19 +151,15 @@ function publicSurfaces(input: DashboardRenderInput): PublicSurface[] {
 export function SystemPanel({
   input,
   now,
-  knowledgeMapPoints,
   knowledgeMapZones,
   hasKnowledgeMap,
   hasNetworkMap,
-  networkCount,
 }: {
   input: DashboardRenderInput;
   now: Date;
-  knowledgeMapPoints: number;
   knowledgeMapZones: number;
   hasKnowledgeMap: boolean;
   hasNetworkMap: boolean;
-  networkCount: number;
 }): JSX.Element {
   const surfaces = publicSurfaces(input);
   // Coming-soon and switched-off surfaces are listed, but not counted online.
@@ -215,91 +208,20 @@ export function SystemPanel({
                     caption: "online",
                     captionTone: "good",
                   },
+                  // An empty map is a state, not a fault: it reads plainly.
                   {
                     label: "Knowledge map",
-                    value: hasKnowledgeMap ? "Current" : "Waiting",
-                    caption: "projection",
-                    captionTone: hasKnowledgeMap ? "good" : "warn",
+                    value: hasKnowledgeMap ? "Up to date" : "Empty",
+                    ...(hasKnowledgeMap
+                      ? {
+                          caption: `${knowledgeMapZones} ${knowledgeMapZones === 1 ? "topic" : "topics"}`,
+                        }
+                      : {}),
                   },
                   {
                     label: "Network map",
-                    value: hasNetworkMap ? "Current" : "Waiting",
-                    caption: "directory",
-                    captionTone: hasNetworkMap ? "good" : "warn",
+                    value: hasNetworkMap ? "Up to date" : "No agents yet",
                   },
-                ]}
-              />
-            </OperatorPanel>
-
-            <OperatorPanel
-              className="card system-index-card"
-              heading="Semantic index"
-              source="public projection"
-            >
-              <OperatorReadiness
-                tone={hasKnowledgeMap ? "good" : "neutral"}
-                indicator={hasKnowledgeMap ? "Live" : "—"}
-                indicatorLabel={
-                  hasKnowledgeMap
-                    ? "Public semantic projection is ready"
-                    : "Public semantic projection is waiting for data"
-                }
-                title={hasKnowledgeMap ? "Ready" : "Awaiting data"}
-                description={
-                  hasKnowledgeMap
-                    ? "The public knowledge projection is current."
-                    : "The projection will appear when public topics are indexed."
-                }
-                facts={[
-                  `${input.appInfo.entities} entities`,
-                  `${knowledgeMapZones} territories`,
-                  `${knowledgeMapPoints} points`,
-                ]}
-              />
-            </OperatorPanel>
-
-            <OperatorPanel
-              className="card system-content-card"
-              heading="Public content"
-              source="dashboard render"
-            >
-              <OperatorFacts
-                density="compact"
-                presentation="reference"
-                items={[
-                  {
-                    label: "Knowledge map",
-                    value: (
-                      <>
-                        <OperatorStatusDot
-                          tone={hasKnowledgeMap ? "good" : "warn"}
-                        />
-                        {hasKnowledgeMap ? "Current" : "Waiting"}
-                      </>
-                    ),
-                  },
-                  {
-                    label: "Network map",
-                    value: (
-                      <>
-                        <OperatorStatusDot
-                          tone={hasNetworkMap ? "good" : "warn"}
-                        />
-                        {hasNetworkMap ? "Current" : "Waiting"}
-                      </>
-                    ),
-                  },
-                  { label: "Public entities", value: input.appInfo.entities },
-                ]}
-              />
-              <OperatorSteps
-                label="Public content pipeline"
-                items={[
-                  {
-                    label: "entities",
-                    complete: input.appInfo.entities > 0,
-                  },
-                  { label: "indexed", complete: hasKnowledgeMap },
                 ]}
               />
             </OperatorPanel>
@@ -327,7 +249,7 @@ export function SystemPanel({
                   },
                   {
                     name: "public-card-render",
-                    description: `dashboard · ${input.appInfo.entities} public entities`,
+                    description: "dashboard · this page",
                     updated: "now",
                     status: "current",
                     tone: "good",
@@ -335,17 +257,17 @@ export function SystemPanel({
                   {
                     // The map carries no time of its own.
                     name: "knowledge-map-refresh",
-                    description: `topics · ${knowledgeMapZones} public territories`,
+                    description: "knowledge map",
                     updated: null,
-                    status: hasKnowledgeMap ? "current" : "waiting",
-                    tone: hasKnowledgeMap ? "good" : "warn",
+                    status: hasKnowledgeMap ? "current" : "empty",
+                    tone: hasKnowledgeMap ? "good" : "neutral",
                   },
                   {
                     name: "agent-proximity-scan",
-                    description: `agent-discovery · ${networkCount} public agents`,
+                    description: "network map",
                     updated: null,
-                    status: hasNetworkMap ? "current" : "waiting",
-                    tone: hasNetworkMap ? "good" : "warn",
+                    status: hasNetworkMap ? "current" : "no agents yet",
+                    tone: hasNetworkMap ? "good" : "neutral",
                   },
                 ]}
               />
@@ -372,10 +294,6 @@ export function SystemPanel({
                   {
                     label: "Entities",
                     value: `${input.appInfo.entities} public`,
-                  },
-                  {
-                    label: "Surfaces",
-                    value: `${onlineCount} online`,
                   },
                   {
                     label: "Rendered",

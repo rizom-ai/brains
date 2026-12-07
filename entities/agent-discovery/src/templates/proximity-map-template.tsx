@@ -370,7 +370,8 @@ export function AgentProximityMapTemplate(data: ProximityMapData): JSX.Element {
           )}
           {data.center.kind === "centroid" && (
             <p className="agent-proximity-site__note">
-              Identity not indexed yet — using network centroid
+              This brain's own place is still being worked out, so the map
+              centres on the middle of the network.
             </p>
           )}
         </div>
