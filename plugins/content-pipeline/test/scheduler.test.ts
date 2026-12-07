@@ -219,6 +219,38 @@ describe("ContentScheduler", () => {
     });
   });
 
+  describe("at a chosen time", () => {
+    it("publishes an entry whose time has come, even off its type's schedule, and holds one whose time has not", async () => {
+      scheduler = ContentScheduler.createFresh(
+        baseConfig({
+          entitySchedules: { "blog-post": "0 9 * * 1" },
+          publishExecutor: { publish: mockExecutorPublish },
+        }),
+      );
+      await queueManager.add("blog-post", "due");
+      await queueManager.add("blog-post", "later");
+      queueManager.setPublishAt("blog-post", "due", "2000-01-01T00:00:00.000Z");
+      queueManager.setPublishAt(
+        "blog-post",
+        "later",
+        "2999-01-01T00:00:00.000Z",
+      );
+      await scheduler.start();
+
+      // Not the type's Monday run: the minute-by-minute check alone.
+      await backend.tickIntervals();
+
+      expect(mockExecutorPublish).toHaveBeenCalledTimes(1);
+      expect(mockExecutorPublish).toHaveBeenCalledWith({
+        entityType: "blog-post",
+        id: "due",
+      });
+      expect(
+        (await queueManager.list("blog-post")).map((entry) => entry.entityId),
+      ).toEqual(["later"]);
+    });
+  });
+
   describe("error handling", () => {
     it("should call onFailed callback on error", async () => {
       scheduler = ContentScheduler.createFresh(

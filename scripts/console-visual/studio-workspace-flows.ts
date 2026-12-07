@@ -314,12 +314,15 @@ export async function exerciseStudioPublishing(
         "Published totals belong in the page head, not a separate body panel",
       );
   });
-  // One board from draft to out the door; a failure waits in its column
-  // with its reason and the verb that sends it back to the queue.
+  // One board from draft to out the door, with what waits for its time;
+  // a failure waits in its column with its reason and the verb that sends
+  // it back to the queue.
   await evaluatePage(page, () => {
     const cells = [...document.querySelectorAll("[data-matrix-cell]")];
-    if (cells.length !== 4)
-      throw new Error(`The board shows ${cells.length} columns, not 4`);
+    if (cells.length !== 5)
+      throw new Error(`The board shows ${cells.length} columns, not 5`);
+    if (!cells.some((cell) => cell.textContent.includes("Scheduled")))
+      throw new Error("The board lost its Scheduled column");
     const failed = cells.find((cell) => cell.textContent.includes("Failed"));
     const retry = [...(failed?.querySelectorAll("button") ?? [])].find(
       (button) => button.textContent.includes("Retry"),

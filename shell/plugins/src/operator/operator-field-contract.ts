@@ -8,7 +8,17 @@ export const operatorFieldControlSchema: z.ZodEnum<{
   checkbox: "checkbox";
   select: "select";
   textarea: "textarea";
-}> = z.enum(["text", "url", "number", "checkbox", "select", "textarea"]);
+  datetime: "datetime";
+}> = z.enum([
+  "text",
+  "url",
+  "number",
+  "checkbox",
+  "select",
+  "textarea",
+  // A moment, picked in the browser's own time and sent as an ISO instant.
+  "datetime",
+]);
 
 export type OperatorFieldControl = z.output<typeof operatorFieldControlSchema>;
 
@@ -17,7 +27,7 @@ export const accountSettingsControlSchema: z.ZodEnum<{
   url: "url";
   number: "number";
   checkbox: "checkbox";
-}> = operatorFieldControlSchema.exclude(["select", "textarea"]);
+}> = operatorFieldControlSchema.exclude(["select", "textarea", "datetime"]);
 
 export type AccountSettingsControl = z.output<
   typeof accountSettingsControlSchema

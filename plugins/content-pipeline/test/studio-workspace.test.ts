@@ -197,6 +197,7 @@ describe("content-pipeline Studio workspace registration", () => {
                 ],
               },
               { id: "queued" },
+              { id: "scheduled" },
               { id: "published" },
               { id: "failed" },
             ],
@@ -339,6 +340,7 @@ describe("content-pipeline Studio workspace registration", () => {
                     actions: [
                       { label: "Move up", disabled: true },
                       { label: "Move down", disabled: true },
+                      { actionId: "schedule", label: "Schedule…" },
                       {
                         actionId: "remove",
                         label: "Back to drafts",
@@ -348,6 +350,7 @@ describe("content-pipeline Studio workspace registration", () => {
                   },
                 ],
               },
+              { id: "scheduled", items: [] },
               { id: "published", items: [] },
               {
                 id: "failed",
@@ -818,5 +821,97 @@ describe("content-pipeline Studio workspace registration", () => {
       code: "not_found",
       message: "Entity not found: social-post:missing-post",
     });
+  });
+});
+
+describe("publishing at a chosen time", () => {
+  it("schedules a draft, shows it under Scheduled, and lets it publish in turn again", async () => {
+    const shell = createMockShell();
+    const context = createServicePluginContext(shell, "content-pipeline");
+    context.entities.register(
+      "social-post",
+      baseEntitySchema,
+      new FixtureAdapter(),
+    );
+    await context.entityService.createEntity({
+      entity: {
+        id: "first",
+        entityType: "social-post",
+        content: "first",
+        visibility: "public",
+        metadata: { status: "draft", title: "First post" },
+      },
+    });
+    const providers = ProviderRegistry.createFresh();
+    providers.register("social-post", {
+      name: "linkedin",
+      publish: async () => ({ id: "remote-post" }),
+    });
+    const queue = QueueManager.createFresh();
+    let registration: StudioWorkspaceRegistration | undefined;
+    context.messaging.subscribe<
+      StudioWorkspaceRegistration,
+      { workspaceUrl: string }
+    >("studio:register-workspace", async (message) => {
+      registration = message.payload;
+      return {
+        success: true,
+        data: { workspaceUrl: "/studio/workspaces/publishing" },
+      };
+    });
+    await registerStudioWorkspace(
+      (await pipelineRuntime(shell)).studio,
+      context,
+      {
+        providerRegistry: providers,
+        queueManager: queue,
+        publicationQueueService: new PublicationQueueService(context, queue),
+        retryTracker: RetryTracker.createFresh(),
+        publishExecutor: new PublishExecutor({
+          context,
+          providerRegistry: providers,
+        }),
+      },
+    );
+    const act = registration?.actionHandler;
+    const target = { entityType: "social-post", entityId: "first" };
+
+    // A time already gone is refused, in words the operator reads.
+    const refused = await Promise.resolve(
+      act?.(
+        {
+          actionId: "schedule",
+          input: { ...target, at: "2000-01-01T00:00:00.000Z" },
+        },
+        adminActor,
+      ),
+    ).then(
+      () => null,
+      (error: unknown) => toSdkError(error).toJSON(),
+    );
+    expect(refused).toEqual({
+      code: "invalid_input",
+      message: "Pick a time still to come",
+    });
+
+    await act?.(
+      {
+        actionId: "schedule",
+        input: { ...target, at: "2999-01-01T09:00:00.000Z" },
+      },
+      adminActor,
+    );
+    expect((await queue.list("social-post"))[0]?.publishAt).toBe(
+      "2999-01-01T09:00:00.000Z",
+    );
+    const board = JSON.stringify(await registration?.dataProvider(adminActor));
+    expect(board).toContain('"id":"scheduled","label":"Scheduled"');
+    expect(board).toContain("Publishes 2999-01-01T09:00:00.000Z");
+    expect(board).toContain('"control":"datetime"');
+
+    await act?.({ actionId: "unschedule", input: target }, adminActor);
+    expect((await queue.list("social-post"))[0]).not.toHaveProperty(
+      "publishAt",
+    );
   });
 });

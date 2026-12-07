@@ -339,8 +339,13 @@ export async function createDeliveryViewFixtures(
         visibility: "public",
       },
     });
-    if (record.status === "queued")
+    if (record.status === "queued") {
       await queue.add(record.entityType, record.id);
+      // A time a person chose lives with the entry's place in the queue.
+      const at = "scheduledFor" in record ? record.scheduledFor : undefined;
+      if (typeof at === "string")
+        queue.setPublishAt(record.entityType, record.id, at);
+    }
   }
   context.jobs.getActiveJobs = async (): Promise<
     Awaited<ReturnType<typeof context.jobs.getActiveJobs>>

@@ -27,9 +27,21 @@ export function actionFormInput(
       delete input[field.name];
       continue;
     }
-    input[field.name] = field.control === "number" ? Number(value) : value;
+    input[field.name] =
+      field.control === "number"
+        ? Number(value)
+        : field.control === "datetime"
+          ? instant(value)
+          : value;
   }
   return input;
+}
+
+/** A local date and time from the browser, as the instant it names; text
+ * that is no moment is sent as typed, for the action to refuse. */
+function instant(local: string): string {
+  const at = new Date(local);
+  return Number.isNaN(at.getTime()) ? local : at.toISOString();
 }
 
 export function clearSecretFormFields(
@@ -188,7 +200,9 @@ export function ActionFormFields(props: {
                     ? "url"
                     : field.control === "number"
                       ? "number"
-                      : "text"
+                      : field.control === "datetime"
+                        ? "datetime-local"
+                        : "text"
               }
               defaultValue={defaultValue}
               required={field.required}

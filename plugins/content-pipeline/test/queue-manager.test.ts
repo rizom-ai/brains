@@ -217,3 +217,36 @@ describe("QueueManager", () => {
     });
   });
 });
+
+describe("QueueManager with a publish time", () => {
+  it("passes over an entry scheduled for later, and hands back what is due", async () => {
+    const queue = QueueManager.createFresh();
+    await queue.add("post", "later");
+    await queue.add("post", "now");
+    queue.setPublishAt("post", "later", "2026-12-10T09:00:00.000Z");
+
+    const before = new Date("2026-12-09T09:00:00.000Z");
+    expect((await queue.getNext("post", before))?.entityId).toBe("now");
+    expect(await queue.due(before)).toEqual([]);
+
+    const after = new Date("2026-12-10T09:00:01.000Z");
+    expect((await queue.due(after)).map((entry) => entry.entityId)).toEqual([
+      "later",
+    ]);
+    expect(
+      (await queue.list("post")).find((entry) => entry.entityId === "later")
+        ?.publishAt,
+    ).toBe("2026-12-10T09:00:00.000Z");
+  });
+
+  it("forgets a publish time when it is cleared", async () => {
+    const queue = QueueManager.createFresh();
+    await queue.add("post", "one");
+    queue.setPublishAt("post", "one", "2026-12-10T09:00:00.000Z");
+    queue.setPublishAt("post", "one", undefined);
+    expect(
+      (await queue.getNext("post", new Date("2026-12-01T00:00:00.000Z")))
+        ?.entityId,
+    ).toBe("one");
+  });
+});
