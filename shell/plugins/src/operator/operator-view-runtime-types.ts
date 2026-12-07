@@ -449,6 +449,7 @@ export interface RuntimeWorkspaceLaunch {
 export interface RuntimeWorkspaceActionFormField {
   readonly name: string;
   readonly label: string;
+  readonly hint?: string | undefined;
   readonly control: OperatorFieldControl;
   readonly required: boolean;
   readonly secret?: boolean | undefined;

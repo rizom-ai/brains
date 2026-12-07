@@ -141,10 +141,13 @@ export function StudioImagesView(props: {
             aria-label="Image details"
             {...stylex.props(styles.details)}
           >
-            {/* On a phone the details are a sheet over the grid, put away
-                with Done; beside the grid they need no head of their own. */}
-            <header {...stylex.props(sheet.sheetHead)}>
-              <h2 {...stylex.props(sheet.sheetTitle)}>Image</h2>
+            {/* The open image's name heads its details; on a phone they are a
+                sheet over the grid, put away with Done. */}
+            <header {...stylex.props(sheet.sheetHead, styles.panelHead)}>
+              <h2 {...stylex.props(sheet.sheetTitle)}>
+                {library.data?.images.find((image) => image.id === picked)
+                  ?.title ?? "Image"}
+              </h2>
               <button
                 type="button"
                 {...stylex.props(sheet.sheetDone)}
@@ -156,6 +159,12 @@ export function StudioImagesView(props: {
             <StudioImageDetails
               imageId={picked}
               {...(props.onOpen && { onOpen: props.onOpen })}
+              onDeleted={() => {
+                setPicked(null);
+                void queryClient.invalidateQueries({
+                  queryKey: ["studio", "image-library"],
+                });
+              }}
             />
           </aside>
         )}

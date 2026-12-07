@@ -154,7 +154,7 @@ Done: #1283 (labels in sentence case, one name per type from the site's labels, 
 
 ## Phase 8: open items and lists on a phone (mockup)
 
-Done: this phase's PR (open items take the screen, Inbox and Board items complete, picked count in the bar, list chrome on a phone, Ask's send, Save in the bar, Chat's entry link, media counts, chart markers named).
+Done: #1286 (open items take the screen, Inbox and Board items complete, picked count in the bar, list chrome on a phone, Ask's send, Save in the bar, Chat's entry link, media counts, chart markers named).
 
 - An opened Inbox or Memory item keeps the list's stats, filters and pager above it; on Memory the item starts about 380px down.
 - The Inbox item loses the sender, time and priority its row showed. "Done" reads as a status.
@@ -169,6 +169,8 @@ Done: this phase's PR (open items take the screen, Inbox and Board items complet
 - Traffic's publish marker is explained only in an SVG `<title>`, and is near invisible in dark.
 
 ## Phase 9: tablet and desktop layout (mockup)
+
+Done: #PR9 (filter panels open in place, pressed controls filled rather than ringed, conflict card folds and offers Use latest version and Keep mine, form hints (Delivery label and mode), Add a person's selects match, tag chips in line, Images tiles, columns, title and delete, form width capped, list rows within reach, Home badge counted once, cover image fields tucked, Chat's About link, format bar wraps). Left for a decision: Add a person and counts on every Administration tab; one Properties pattern for every entry.
 
 - Library's filter panel covers the one result it filtered to; Chat's covers the open conversation's title.
 - The conflict card floats over Properties and can't be minimized. "Use latest version" and "Keep mine" sit one dialog deeper.

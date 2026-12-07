@@ -29,7 +29,13 @@ const data: RuntimeStudioWorkspaceData = {
               control: "text",
               required: true,
             },
-            { name: "url", label: "URL", control: "url", required: false },
+            {
+              name: "url",
+              label: "URL",
+              control: "url",
+              required: false,
+              hint: "Where it lives on the web.",
+            },
             {
               name: "details",
               label: "Details",
@@ -144,4 +150,29 @@ test("compiled native form fields preserve validation, defaults and secret suppr
     }
   }
   expect(operatorViewStylexCSS).not.toContain("[data-action-form]");
+});
+
+test("a field's hint is shown under it and describes its control", () => {
+  const window = new Window();
+  try {
+    const doc = window.document;
+    doc.body.innerHTML = renderToStaticMarkup(
+      <OperatorViewRenderer
+        data={data}
+        onAction={async () => ({})}
+        onOpenEntity={() => {}}
+      />,
+    );
+    const url = doc.querySelector('input[name="url"]');
+    const hintId = url?.getAttribute("aria-describedby") ?? "";
+    expect(hintId).not.toBe("");
+    expect(doc.getElementById(hintId)?.textContent).toBe(
+      "Where it lives on the web.",
+    );
+    expect(
+      doc.querySelector('input[name="name"]')?.getAttribute("aria-describedby"),
+    ).toBeNull();
+  } finally {
+    window.close();
+  }
 });

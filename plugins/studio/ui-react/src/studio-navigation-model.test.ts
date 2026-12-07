@@ -179,8 +179,10 @@ describe("deriveNavigationModel", () => {
         workspace("unified-inbox:inbox", "home"),
         workspace("content-pipeline:publishing", "publish"),
       ],
+      // Home counts what needs the person across its pages, the Inbox's two
+      // among its three; the section counts them once.
       workspaceBadges: {
-        "studio:overview": 1,
+        "studio:overview": 3,
         "unified-inbox:inbox": 2,
         "content-pipeline:publishing": 0,
       },
@@ -191,6 +193,15 @@ describe("deriveNavigationModel", () => {
 
     expect(badge("home")).toBe(3);
     expect(badge("publish")).toBeUndefined();
+    const withoutHome = deriveNavigationModel({
+      types: [],
+      workspaces: [workspace("unified-inbox:inbox", "home")],
+      workspaceBadges: { "unified-inbox:inbox": 2 },
+      active: null,
+    });
+    expect(
+      withoutHome.sections.find((section) => section.id === "home")?.badge,
+    ).toBe(2);
   });
 
   it("is in the section of the open workspace", () => {

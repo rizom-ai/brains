@@ -34,6 +34,8 @@ export const formatStyles: Record<FormatStyle, stylex.StyleXStyles> =
     bar: {
       display: { default: "flex", [PHONE]: "none" },
       alignItems: "center",
+      // Tools keep their width; a narrow editor wraps them onto a second row.
+      flexWrap: { default: "wrap", [PHONE]: "nowrap" },
       gap: 2,
       minWidth: 0,
       position: { default: "static", [PHONE]: "fixed" },
@@ -55,6 +57,7 @@ export const formatStyles: Record<FormatStyle, stylex.StyleXStyles> =
     },
     tool: {
       display: "inline-grid",
+      flexShrink: 0,
       placeItems: "center",
       gridAutoFlow: "column",
       gap: 4,

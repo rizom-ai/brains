@@ -524,7 +524,7 @@ export function createFixtureRoutes(
     return Response.json(
       {
         error:
-          "The entry changed after you opened it — directory sync imported a newer version of this manuscript.",
+          "The entry changed after you opened it — directory sync imported a newer version of this entry.",
       },
       { status: 409 },
     );

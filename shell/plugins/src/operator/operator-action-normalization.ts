@@ -286,6 +286,7 @@ function normalizeActionForm(
       ...(field.secret ? { secret: true } : {}),
       ...(field.options ? { options: field.options } : {}),
       ...(field.labelBy ? { labelBy: field.labelBy } : {}),
+      ...(field.hint ? { hint: field.hint } : {}),
     });
   }
   const rendered = new Set(fieldEntries.map(([name]) => name));

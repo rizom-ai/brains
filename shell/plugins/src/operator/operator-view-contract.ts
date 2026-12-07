@@ -629,6 +629,8 @@ export interface WorkspaceActionFormOption {
 }
 
 export interface WorkspaceActionFormFieldDefinition extends OperatorFieldDefinitionBase<WorkspaceActionFormControl> {
+  /** One line under the field on what it is for. */
+  readonly hint?: string | undefined;
   readonly options?: readonly WorkspaceActionFormOption[] | undefined;
   /** Replace this field's label from the selected value of another form field. */
   readonly labelBy?:

@@ -8,7 +8,8 @@ type ImageDetailsStyle =
   | "source"
   | "uses"
   | "useList"
-  | "useLink";
+  | "useLink"
+  | "tucked";
 
 export const imageDetailsStyles: Record<
   ImageDetailsStyle,
@@ -49,4 +50,5 @@ export const imageDetailsStyles: Record<
     fontSize: 13.5,
     textUnderlineOffset: 3,
   },
+  tucked: { display: "grid", gap: 10, minWidth: 0 },
 });

@@ -220,12 +220,14 @@ describe("Administration Invitations tab", () => {
         label: "Delivery label (optional)",
         control: "text",
         required: false,
+        hint: "A name to show instead of the address, such as 'Work email'.",
       },
       {
         name: "deliveryMode",
         label: "Delivery mode",
         control: "select",
         required: true,
+        hint: "Automatic sends the invitation for you; manual gives you the link to pass on, then you confirm it was delivered.",
         options: [
           { value: "automatic", label: "Automatic" },
           { value: "manual", label: "Manual" },

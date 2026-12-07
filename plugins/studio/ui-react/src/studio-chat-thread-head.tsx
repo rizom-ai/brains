@@ -83,7 +83,7 @@ export function StudioChatThreadHead(props: {
           props.onOpenEntry(entryHref);
         }}
       >
-        {compact ? <span aria-hidden="true">↗</span> : "Open entry ↗"}
+        {compact ? <span aria-hidden="true">→</span> : "Open entry →"}
       </a>
     ) : null;
   const detailsButton = (
@@ -135,18 +135,36 @@ export function StudioChatThreadHead(props: {
         >
           {title}
         </h1>
-        {about && (
+        {/* What the conversation is about, and the way to it: one link, so the
+            title keeps its room. */}
+        {about && entryHref !== undefined ? (
+          <a
+            href={entryHref}
+            className={chatClass(
+              "studio-chat-about studio-chat-open-entry",
+              chatLayout.about,
+            )}
+            data-studio-chat-about=""
+            title={`Open ${about}`}
+            onClick={(event) => {
+              if (!isPlainLinkClick(event)) return;
+              event.preventDefault();
+              props.onOpenEntry(entryHref);
+            }}
+          >
+            About: {about}
+          </a>
+        ) : about ? (
           <span
             className={chatClass("studio-chat-about", chatLayout.about)}
             data-studio-chat-about=""
           >
             About: {about}
           </span>
-        )}
+        ) : null}
         <div
           className={chatClass("studio-chat-head-actions", chatLayout.toolbar)}
         >
-          {openEntryLink(false)}
           <span ref={detailsTrigger}>{detailsButton}</span>
         </div>
       </header>

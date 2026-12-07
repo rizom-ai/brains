@@ -14,10 +14,13 @@ export const imagesViewStyles: Record<
   | "details"
   | "uploadRow"
   | "upload"
-  | "file",
+  | "file"
+  | "panelHead",
   stylex.StyleXStyles
 > = stylex.create({
   page: { minWidth: 0 },
+  // The open image's name heads its details at every width.
+  panelHead: { display: "flex", position: "static" },
   // The grid, and beside it the image being described.
   layout: {
     display: "grid",
@@ -33,7 +36,9 @@ export const imagesViewStyles: Record<
   },
   grid: {
     display: "grid",
-    gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))",
+    // Columns no wider than a thumbnail needs, and no empty ones: a few
+    // images leave no gap of unused columns before the details.
+    gridTemplateColumns: "repeat(auto-fit, minmax(150px, 220px))",
     gap: 18,
     margin: 0,
     padding: 0,
@@ -43,7 +48,9 @@ export const imagesViewStyles: Record<
     display: "grid",
     gap: 8,
     width: "100%",
-    padding: 0,
+    // Room inside for the ring that marks the open image, so it never
+    // crosses the title.
+    padding: 6,
     borderWidth: 0,
     backgroundColor: "transparent",
     color: "inherit",

@@ -1,7 +1,13 @@
 import * as stylex from "@stylexjs/stylex";
 
 export const formFieldStyles: Record<
-  "label" | "wideLabel" | "control" | "textarea" | "checkboxLabel" | "checkbox",
+  | "label"
+  | "wideLabel"
+  | "control"
+  | "textarea"
+  | "checkboxLabel"
+  | "checkbox"
+  | "hint",
   stylex.StyleXStyles
 > = stylex.create({
   label: {
@@ -17,6 +23,12 @@ export const formFieldStyles: Record<
   },
   // Longer text spans the form row instead of sharing it.
   wideLabel: { gridColumn: "1 / -1" },
+  hint: {
+    fontSize: 12,
+    fontWeight: 400,
+    lineHeight: 1.4,
+    color: "var(--console-text-muted)",
+  },
   control: {
     minHeight: { default: 38, "@media (max-width: 640px)": 44 },
     minWidth: 0,

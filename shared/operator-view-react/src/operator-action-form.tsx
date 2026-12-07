@@ -2,7 +2,7 @@
 import { formFieldStyles as fieldStyles } from "./operator-form-field.styles";
 import * as stylex from "@stylexjs/stylex";
 import type { RuntimeOperatorActionControl } from "@brains/sdk/internal/service-runtime";
-import { useContext, useState, type ReactElement } from "react";
+import { useContext, useId, useState, type ReactElement } from "react";
 import { OperatorRendererHostContext } from "./operator-view-host";
 import type { OperatorJsonValue } from "./operator-view-host";
 
@@ -50,6 +50,23 @@ export function ActionFormFields(props: {
     OperatorRendererHostContext,
   ).components;
   const controlStyles = { xstyle: engine === "css" && fieldStyles.control };
+  // A field's hint says what it is for, under it, and describes its control.
+  const formId = useId();
+  const hintId = (name: string): string => `${formId}-${name}-hint`;
+  const hinted = (field: {
+    name: string;
+    hint?: string | undefined;
+  }): { "aria-describedby"?: string } =>
+    field.hint ? { "aria-describedby": hintId(field.name) } : {};
+  const hint = (field: {
+    name: string;
+    hint?: string | undefined;
+  }): ReactElement | null =>
+    field.hint ? (
+      <small id={hintId(field.name)} {...stylex.props(fieldStyles.hint)}>
+        {field.hint}
+      </small>
+    ) : null;
   const initial = plainRecord(props.action.input) ?? {};
   const [selected, setSelected] = useState<Record<string, string>>(() =>
     Object.fromEntries(
@@ -101,6 +118,7 @@ export function ActionFormFields(props: {
               <span>{label}</span>
               <Select
                 {...controlStyles}
+                {...hinted(field)}
                 name={field.name}
                 defaultValue={
                   typeof value === "string"
@@ -124,6 +142,7 @@ export function ActionFormFields(props: {
                   </option>
                 ))}
               </Select>
+              {hint(field)}
             </label>
           );
         }
@@ -145,7 +164,9 @@ export function ActionFormFields(props: {
                 defaultValue={typeof value === "string" ? value : ""}
                 required={field.required}
                 rows={4}
+                {...hinted(field)}
               />
+              {hint(field)}
             </label>
           );
         }
@@ -172,7 +193,9 @@ export function ActionFormFields(props: {
               defaultValue={defaultValue}
               required={field.required}
               autoComplete={field.secret ? "new-password" : undefined}
+              {...hinted(field)}
             />
+            {hint(field)}
           </label>
         );
       })}

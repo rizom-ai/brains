@@ -19,6 +19,17 @@ beforeEach(() => {
   restore = installDomGlobals(windowInstance, {
     HTMLInputElement: windowInstance.HTMLInputElement,
     Event: windowInstance.Event,
+    // The delete confirmation is a Radix dialog.
+    NodeFilter: windowInstance.NodeFilter,
+    CustomEvent: windowInstance.CustomEvent,
+    KeyboardEvent: windowInstance.KeyboardEvent,
+    ResizeObserver: windowInstance.ResizeObserver,
+    requestAnimationFrame:
+      windowInstance.requestAnimationFrame.bind(windowInstance),
+    cancelAnimationFrame:
+      windowInstance.cancelAnimationFrame.bind(windowInstance),
+    MutationObserver: windowInstance.MutationObserver,
+    getComputedStyle: windowInstance.getComputedStyle.bind(windowInstance),
   });
   root = createRoot(document.body.appendChild(document.createElement("div")));
 });
@@ -190,5 +201,100 @@ it("uploads an image and opens it to describe", async () => {
   ).toBe("true");
   await settle(
     () => document.querySelector("[data-studio-image-details]") !== null,
+  );
+});
+
+it("names the open image and deletes it when no entry uses it", async () => {
+  const requests: string[] = [];
+  let usedIn: { entityType: string; id: string; title: string }[] = [];
+  const api = new StudioApi({
+    basePath: "/studio",
+    fetch: async (input, init): Promise<Response> => {
+      const url = new URL(String(input), "https://studio.test");
+      requests.push(`${init?.method ?? "GET"} ${url.pathname}${url.search}`);
+      if (url.pathname.endsWith("/image-library"))
+        return Response.json({
+          total: 1,
+          images: [
+            {
+              id: "ledger",
+              title: "Ledger page",
+              alt: "",
+              altSource: "fallback",
+              updated: "2026-07-03T00:00:00.000Z",
+            },
+          ],
+        });
+      if (url.pathname.endsWith("/image-details"))
+        return Response.json({
+          id: "ledger",
+          title: "Ledger page",
+          alt: "",
+          altSource: "fallback",
+          contentHash: "hash",
+          usedIn,
+        });
+      if (url.pathname.endsWith("/entities"))
+        return Response.json({ deleted: true });
+      return new Response(new Uint8Array([1]), {
+        headers: { "Content-Type": "image/png" },
+      });
+    },
+  });
+  const render = async (): Promise<void> =>
+    act(async () =>
+      root.render(
+        <QueryClientProvider client={createStudioQueryClient()}>
+          <StudioApiProvider api={api}>
+            <StudioImagesView />
+          </StudioApiProvider>
+        </QueryClientProvider>,
+      ),
+    );
+  const button = (text: string): HTMLButtonElement | undefined =>
+    [...document.querySelectorAll<HTMLButtonElement>("button")].find(
+      (candidate) => candidate.textContent === text,
+    );
+  const open = async (): Promise<void> => {
+    await settle(() => document.querySelector("[data-studio-image]") !== null);
+    await act(async () =>
+      document
+        .querySelector<HTMLButtonElement>('[data-studio-image="ledger"]')
+        ?.click(),
+    );
+    await settle(() => button("Delete image") !== undefined);
+  };
+
+  // An image an entry uses is kept; the panel says why.
+  usedIn = [{ entityType: "post", id: "field-notes", title: "Field notes" }];
+  await render();
+  await open();
+  expect(
+    document.querySelector("[data-studio-media-panel] h2")?.textContent,
+  ).toBe("Ledger page");
+  expect(button("Delete image")?.disabled).toBe(true);
+  expect(document.body.textContent).toContain(
+    "Remove it from these entries before deleting it.",
+  );
+
+  await act(async () => root.unmount());
+  root = createRoot(document.body.appendChild(document.createElement("div")));
+  usedIn = [];
+  await render();
+  await open();
+  expect(button("Delete image")?.disabled).toBe(false);
+  await act(async () => button("Delete image")?.click());
+  await settle(() => button("Delete") !== undefined);
+  await act(async () => button("Delete")?.click());
+  await settle(() =>
+    requests.some((request) =>
+      request.startsWith("DELETE /studio/api/entities"),
+    ),
+  );
+  expect(requests).toContain(
+    "DELETE /studio/api/entities?type=image&id=ledger",
+  );
+  await settle(
+    () => document.querySelector("[data-studio-media-panel]") === null,
   );
 });

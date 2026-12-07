@@ -257,69 +257,73 @@ export function OperatorActionButton(props: {
       {result && <ActionResult result={result} />}
     </form>
   ) : null;
+  // A button outside the renderer (a page head's) hands its controls on to
+  // the form it opens, which reads them from the host.
   return (
-    <>
-      <ActionControl
-        {...stylex.props(rendererLayout.control)}
-        data-control-engine={components.engine}
-      >
-        {props.action.form ? (
-          props.action.form.presentation === "disclosure" ? (
-            <Disclosure
-              key={`${actionKey}:${completions}`}
-              className="declarative-action-disclosure"
-              presentation="action"
-              triggerVariant={props.primary ? "primary" : undefined}
-              title={props.action.label}
-              triggerLabel={props.action.label}
-            >
-              {actionForm}
-            </Disclosure>
-          ) : (
-            actionForm
-          )
-        ) : (
-          <Button
-            type="button"
-            variant={actionVariant(
-              props.action,
-              props.subordinate === true,
-              props.primary === true,
-            )}
-            disabled={pending || props.action.disabled === true}
-            onClick={() => void start(props.action)}
-          >
-            {pending ? "Working…" : props.action.label}
-          </Button>
-        )}
-        {!props.action.form && message && (
-          <small
-            {...stylex.props(
-              rendererLayout.message,
-              failed && rendererLayout.error,
-            )}
-            aria-live="polite"
-          >
-            {message}
-          </small>
-        )}
-        {!props.action.form && result && <ActionResult result={result} />}
-      </ActionControl>
-      {awaiting && (
-        <ConfirmDialog
-          mark="!"
-          title="Run this workspace action?"
-          titleId={titleId}
-          cancelLabel="Cancel"
-          confirmLabel={pending ? "Working…" : "Confirm action"}
-          pending={pending}
-          onCancel={() => setAwaiting(null)}
-          onConfirm={() => void run(awaiting.invocation)}
+    <OperatorRendererHostContext.Provider value={{ ...host, components }}>
+      <>
+        <ActionControl
+          {...stylex.props(rendererLayout.control)}
+          data-control-engine={components.engine}
         >
-          <p>{awaiting.summary}</p>
-        </ConfirmDialog>
-      )}
-    </>
+          {props.action.form ? (
+            props.action.form.presentation === "disclosure" ? (
+              <Disclosure
+                key={`${actionKey}:${completions}`}
+                className="declarative-action-disclosure"
+                presentation="action"
+                triggerVariant={props.primary ? "primary" : undefined}
+                title={props.action.label}
+                triggerLabel={props.action.label}
+              >
+                {actionForm}
+              </Disclosure>
+            ) : (
+              actionForm
+            )
+          ) : (
+            <Button
+              type="button"
+              variant={actionVariant(
+                props.action,
+                props.subordinate === true,
+                props.primary === true,
+              )}
+              disabled={pending || props.action.disabled === true}
+              onClick={() => void start(props.action)}
+            >
+              {pending ? "Working…" : props.action.label}
+            </Button>
+          )}
+          {!props.action.form && message && (
+            <small
+              {...stylex.props(
+                rendererLayout.message,
+                failed && rendererLayout.error,
+              )}
+              aria-live="polite"
+            >
+              {message}
+            </small>
+          )}
+          {!props.action.form && result && <ActionResult result={result} />}
+        </ActionControl>
+        {awaiting && (
+          <ConfirmDialog
+            mark="!"
+            title="Run this workspace action?"
+            titleId={titleId}
+            cancelLabel="Cancel"
+            confirmLabel={pending ? "Working…" : "Confirm action"}
+            pending={pending}
+            onCancel={() => setAwaiting(null)}
+            onConfirm={() => void run(awaiting.invocation)}
+          >
+            <p>{awaiting.summary}</p>
+          </ConfirmDialog>
+        )}
+      </>
+    </OperatorRendererHostContext.Provider>
   );
 }
 
