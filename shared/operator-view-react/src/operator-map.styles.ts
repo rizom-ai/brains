@@ -41,10 +41,10 @@ export const mapStyles: Record<
     display: "grid",
     gridTemplateColumns: {
       default: "minmax(0,2.25fr) minmax(250px,.75fr)",
-      // Below a laptop the index goes under the map, so the map keeps its size.
-      "@media (max-width: 1023px)": "minmax(0,1fr)",
+      // On a tablet the index goes under the map, so the map keeps its size.
+      "@media (max-width: 900px)": "minmax(0,1fr)",
     },
-    minHeight: { default: 480, "@media (max-width: 1023px)": 0 },
+    minHeight: { default: 480, "@media (max-width: 900px)": 0 },
   },
   joined: { borderRadius: "4px 4px 8px 8px" },
   ambient: {

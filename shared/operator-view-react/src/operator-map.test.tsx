@@ -90,10 +90,10 @@ for (const width of [1440, 768, 390]) {
       expect(split.classList.contains("host-hook")).toBe(true);
       expect(split.getAttribute("data-host-map")).toBe("kept");
       expect(window.getComputedStyle(split).gridTemplateColumns).toBe(
-        width < 1024 ? "minmax(0,1fr)" : "minmax(0,2.25fr) minmax(250px,.75fr)",
+        width <= 900 ? "minmax(0,1fr)" : "minmax(0,2.25fr) minmax(250px,.75fr)",
       );
       expect(Number.parseFloat(window.getComputedStyle(split).minHeight)).toBe(
-        width < 1024 ? 0 : 480,
+        width <= 900 ? 0 : 480,
       );
       expect(window.getComputedStyle(single).minHeight).toBe(
         width <= 700 ? "260px" : "360px",

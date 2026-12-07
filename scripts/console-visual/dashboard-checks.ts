@@ -311,9 +311,9 @@ function knowledgeMapFraming(state: DashboardChromeState): void {
     throw new Error("Missing shared map framing");
   const phoneMap = window.innerWidth <= 720;
   if (
-    // Below a laptop the index sits under the map, which keeps its size.
+    // On a tablet the index sits under the map, which keeps its size.
     getComputedStyle(atlas).gridTemplateColumns.split(" ").length !==
-      (window.innerWidth < 1024 ? 1 : 2) ||
+      (window.innerWidth <= 900 ? 1 : 2) ||
     getComputedStyle(atlasGraphic).minHeight !==
       (phoneMap ? "320px" : "480px") ||
     Math.abs(

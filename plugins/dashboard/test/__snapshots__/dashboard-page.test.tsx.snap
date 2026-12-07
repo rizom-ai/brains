@@ -1456,7 +1456,6 @@ html {
 @media (max-width: 640px){.x5z33oq.x5z33oq:not(#\\#):not(#\\#):not(#\\#){grid-template-columns:1fr 1fr}}
 @media (min-width: 420.01px) and (max-width: 720px){.xxljim5.xxljim5:not(#\\#):not(#\\#):not(#\\#){grid-template-columns:auto minmax(0,1fr)}}
 @media (max-width: 720px){.x159c1az.x159c1az:not(#\\#):not(#\\#):not(#\\#){grid-template-columns:minmax(0,1fr) fit-content(40%)}}
-@media (max-width: 1023px){.x1sdzcu3.x1sdzcu3:not(#\\#):not(#\\#):not(#\\#){grid-template-columns:minmax(0,1fr)}}
 @media (max-width: 420px){.x1gc00kl.x1gc00kl:not(#\\#):not(#\\#):not(#\\#){grid-template-columns:minmax(0,1fr)}}
 @media (max-width: 640px){.x4jmfmw.x4jmfmw:not(#\\#):not(#\\#):not(#\\#){grid-template-columns:minmax(0,1fr)}}
 @media (max-width: 720px){.x57k0db.x57k0db:not(#\\#):not(#\\#):not(#\\#){grid-template-columns:minmax(0,1fr)}}
@@ -1773,7 +1772,7 @@ html {
 @media (max-width: 640px){.xyv2k2f.xyv2k2f:not(#\\#):not(#\\#):not(#\\#):not(#\\#){max-width:50ch}}
 @media (max-width: 640px){.xeyi6kz.xeyi6kz:not(#\\#):not(#\\#):not(#\\#):not(#\\#){max-width:none}}
 @media (max-width: 720px){.x15a9oh8.x15a9oh8:not(#\\#):not(#\\#):not(#\\#):not(#\\#){max-width:none}}
-@media (max-width: 1023px){.x1addth2.x1addth2:not(#\\#):not(#\\#):not(#\\#):not(#\\#){min-height:0}}
+@media (max-width: 900px){.xr3pqmi.xr3pqmi:not(#\\#):not(#\\#):not(#\\#):not(#\\#){min-height:0}}
 @media (max-width: 720px){.x1en03wu.x1en03wu:not(#\\#):not(#\\#):not(#\\#):not(#\\#){min-height:260px}}
 @media (max-width: 720px){.xql4057.xql4057:not(#\\#):not(#\\#):not(#\\#):not(#\\#){min-height:270px}}
 @media (max-width: 720px){.xa6uzjl.xa6uzjl:not(#\\#):not(#\\#):not(#\\#):not(#\\#){min-height:320px}}
@@ -2929,7 +2928,7 @@ html {
                                       "attributes": [
                                         [
                                           "class",
-                                          "knowledge-map-field map-field x1n2onr6 xeuugli xb3r6kr xc8icb0 xmkeg23 x1y0btm7 x8tuc8h xlt2929 x1yrie1r x1m85y3v xrvj5dj xar548p x1sdzcu3 x5mc7k8 x1addth2 x120k5d4",
+                                          "knowledge-map-field map-field x1n2onr6 xeuugli xb3r6kr xc8icb0 xmkeg23 x1y0btm7 x8tuc8h xlt2929 x1yrie1r x1m85y3v xrvj5dj xar548p xirox3h x5mc7k8 xr3pqmi x120k5d4",
                                         ],
                                         [
                                           "data-knowledge-atlas",
