@@ -1,0 +1,184 @@
+---
+title: Writing in Neovim
+slug: neovim
+order: 46
+section: Use a brain
+persona: Writing in Neovim
+for: You live in Neovim. You want to write notes and posts in plain files, with your own keys, and have your brain hold them without opening a browser.
+summary: Plain files, kept in step with your brain
+material:
+  - from: Notes
+    where: A folder of Markdown you already keep
+    becomes: note
+    how: Copy them to the top of the folder you give your brain
+  - from: Drafts of posts
+    where: Files you meant to publish
+    becomes: post
+    how: Run :Brain create post and paste the text in
+  - from: Passing thoughts
+    where: Lines in whatever you are editing
+    becomes: note
+    how: Select them and run :Brain capture
+  - from: Links you want to keep
+    where: An address on your clipboard
+    becomes: link
+    how: Run :Brain capture with the address alone, then approve it
+---
+
+## Install
+
+You need Neovim 0.10 or later, an account on your brain, and the `brain` command, which does the syncing. With [Bun](https://bun.sh) installed:
+
+```sh
+bun add -g @rizom/brain
+```
+
+Then add the plugin. With lazy.nvim:
+
+```lua
+{
+  "rizom-ai/rizom-brain.nvim",
+  version = "*",
+  opts = {
+    vaults = {
+      { folder = "~/brains/mine", address = "yourname.rizom.ai" },
+    },
+  },
+}
+```
+
+The folder is where your brain's files will live. Use a new, empty one: whatever is in it goes to your brain on the first sync. Each brain gets a folder of its own; add a line per brain, with a `name` to tell them apart, as in `{ folder = "~/brains/team", address = "team.rizom.ai", name = "team" }`.
+
+## Connect
+
+Open any file in the folder, for example `:e ~/brains/mine/start.md`, and run `:Brain connect`.
+
+Your brain opens in the browser on **Account → Drive**. Its Connect card shows a code and a port, and Neovim shows the same two. Connect only if both match. `brain vault` then gets an app password of its own and keeps it, readable by you only.
+
+You connect once per folder. You can see the app password, and revoke it, in **Account → Drive**.
+
+## The first sync
+
+Right after connecting, Neovim asks whether to make the first sync, with how many files it will download, send up and replace. Choose **Yes**. Nothing moves before that.
+
+Your folder now mirrors your brain: notes at the top as `name.md`, every other entry in a folder named after its type, such as `post/brewing.md`, images in `image/`. Files your brain has no place for, and hidden ones such as `.git`, stay in the folder only.
+
+## Show where it stands
+
+`:Brain status` tells you. For a statusline that always shows it, use `require("rizom-brain").status()`. With lualine:
+
+```lua
+require("lualine").setup({
+  sections = {
+    lualine_x = { function() return require("rizom-brain").status() end, "filetype" },
+  },
+})
+```
+
+It reads **Brain: in step** when everything is synced, **Brain: syncing** while it works, and **Brain: away** when your brain cannot be reached. What you write while it is away goes up when it answers. With several folders it names the folder, as in **Brain team: in step**.
+
+## Write
+
+Write and `:w` as usual. A saved file goes up at once.
+
+A change made in your brain, in Studio or in chat, arrives in the folder within a moment. If the file is open and has no unsaved changes, its buffer is read again. If it does have unsaved changes, the brain's change waits until you save, so nothing you typed is overwritten.
+
+Your brain refuses a file it cannot read, such as a post without a title, and says why. Fix it and save again.
+
+## Make new entries
+
+`:Brain create` asks which type, then a title, and opens the new file with your brain's template filled in: its fields, the title and today's date. `:Brain create post` skips the first question. A note lands at the top of the folder, any other entry in its type's folder. The file goes up at once, so it is in your brain before you write a word.
+
+## Link entries
+
+Your brain links entries as `[[type/id|words]]`, such as `[[post/brewing|On brewing]]`.
+
+- Type `[[` and completion offers the folder's entries by title. With nvim-cmp, add `{ name = "rizom_brain" }` to its sources; without it, press `<C-x><C-o>`.
+- `gf` on a link opens the entry's file.
+- `:Brain backlinks` lists every line that links to the note you are in, in the quickfix list.
+
+## Capture a thought
+
+`:Brain capture` asks for the thought, offers a title from its first line, and makes a note at the top of the folder. Select lines and run `:'<,'>Brain capture` to send them instead. It goes up at once.
+
+A web address on its own is not made a note. Your brain fetches it and offers to save it as a link, in the Ask pane, where you approve it.
+
+## Ask your brain
+
+`:Brain ask` asks for a question about the note you are in. The answer opens in a pane on the right, as Markdown, with its sources.
+
+- Enter on a source that is in the folder opens it.
+- `a` in the pane asks the next question in the same conversation. `:Brain new` starts a new one.
+- Select lines first and run `:'<,'>Brain ask` to ask about them: they go quoted under your question.
+
+Your brain can also make changes for you, such as saving a link or making an entry. Each waits in the pane with a number. `:Brain approve` or `:Brain decline` answers the first; `:Brain approve 2` the one numbered 2. Nothing changes until you answer.
+
+## See what is related
+
+`:Brain related` opens a pane beside your note with the entries your brain holds nearest to it in meaning, linked or not. It follows you from note to note and asks again when you save. Enter on an entry the folder holds opens it. `:Brain related` again closes it.
+
+It needs a brain that indexes by meaning. One that does not says so in the pane.
+
+## Search by meaning
+
+`:Brain search tea ceremonies` searches your brain, by meaning where it keeps an index of meaning and by words where it does not. What the folder holds goes to the quickfix list with the passage that matched; what it does not hold is counted. It needs a brain and a `brain` command at 0.2.0-alpha.895 or later.
+
+## Pick with Telescope
+
+With telescope.nvim, load the extension with `require("telescope").load_extension("rizom_brain")`:
+
+| Command                            | Picks                                                       |
+| ---------------------------------- | ----------------------------------------------------------- |
+| `:Telescope rizom_brain brains`    | a brain; Enter opens its notes, other keys start or stop it |
+| `:Telescope rizom_brain notes`     | a note in any folder, by name                               |
+| `:Telescope rizom_brain grep`      | a note in any folder, by what it says                       |
+| `:Telescope rizom_brain search`    | what your brain finds by meaning                            |
+| `:Telescope rizom_brain related`   | what your brain relates to the open note                    |
+| `:Telescope rizom_brain backlinks` | a line that links to the open note                          |
+
+In the brains picker, `<C-g>` starts a brain, `<C-x>` stops it, `<C-y>` syncs it, `<C-o>` connects it and `<C-e>` picks one of its conflicts.
+
+## Publish
+
+In a post, a deck or a project, save and run `:Brain publish`. Answer yes once. What you changed goes up first, then your brain publishes it and says where. If the entry is not ready, your brain says why and nothing is published.
+
+Publishing is for an admin of the brain, as it is in chat.
+
+## When both sides changed
+
+If a file changed in your brain and in the folder before they met, your brain's version goes into the file and the conflict is told. `:Brain conflicts` opens it in a tab of its own: your version on the left, the brain's on the right, as a diff. Merge into either side as you like, then `:Brain keep mine` or `:Brain keep brain`. The other version goes and the tab closes.
+
+## Rename and delete
+
+Renaming a note's file renames the note in your brain, which keeps the entry. Deleting a file deletes it in your brain. Files that went missing while Neovim was closed, or more than five at once, wait for your yes.
+
+## Keys
+
+The plugin sets no keys of its own. A set that fits under one leader:
+
+```lua
+local map = vim.keymap.set
+map("n", "<leader>rb", "<cmd>Telescope rizom_brain brains<CR>", { desc = "Brains" })
+map("n", "<leader>rn", "<cmd>Telescope rizom_brain notes<CR>", { desc = "Notes" })
+map("n", "<leader>rs", "<cmd>Telescope rizom_brain search<CR>", { desc = "Search by meaning" })
+map("n", "<leader>ra", "<cmd>Brain ask<CR>", { desc = "Ask your brain" })
+map("x", "<leader>ra", ":Brain ask<CR>", { desc = "Ask about the selection" })
+map("n", "<leader>rc", "<cmd>Brain capture<CR>", { desc = "Capture a thought" })
+map("x", "<leader>rc", ":Brain capture<CR>", { desc = "Capture the selection" })
+map("n", "<leader>rk", "<cmd>Brain related<CR>", { desc = "Related pane" })
+map("n", "<leader>re", "<cmd>Brain create<CR>", { desc = "New entry" })
+map("n", "<leader>rp", "<cmd>Brain publish<CR>", { desc = "Publish this entry" })
+```
+
+`:help rizom-brain.txt` has every command.
+
+## A week later
+
+Your brain is a folder you edit like any other. You never open a browser to write, and what you write in chat or Studio is in the folder when you next look.
+
+- **Asks across everything** you hold, from the note you are in, with sources that open in a split.
+- **Links entries** as you type, and shows what links back.
+- **Shows related notes** beside the one you are writing.
+- **Publishes a post** from the buffer you are in, after one yes.
+
+Exact steps: [The Drive and Obsidian](../drive-and-obsidian.md#in-neovim), [Content management](../content-management.md).
