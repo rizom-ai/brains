@@ -1,6 +1,9 @@
 /** @jsxImportSource react */
 import type { JSX } from "react";
-import { operatorViewStylexCSS } from "@rizom/brain-ui/internal";
+import {
+  mapLabelStyles,
+  operatorViewStylexCSS,
+} from "@rizom/brain-ui/internal";
 import type { ProximityMapData } from "../lib/proximity-map-schema";
 import { ProximityMap } from "../widgets/proximity-map";
 
@@ -142,14 +145,17 @@ const SITE_STYLES = `
 }
 .agent-proximity-site .proximity-hud { display: none; }
 /* Every label is drawn over a halo of the page, so it reads at its own color
-   wherever it falls: on a glow, a mist, a ring or a thread. */
+   wherever it falls: on a glow, a mist, a ring or a thread. The halo is set
+   in ems, as it grows with the label. Labels render at the site's small text
+   at every width (the map-label styles below); the sizes here are the
+   fallback where CSS cannot read the drawn scale. */
 .agent-proximity-site .proximity-node-label,
 .agent-proximity-site .proximity-center-label,
 .agent-proximity-site .proximity-strata-label,
 .agent-proximity-site .proximity-cluster-label {
   font-family: var(--console-mono);
   stroke: var(--console-card);
-  stroke-width: 3px;
+  stroke-width: 0.34em;
   stroke-linejoin: round;
   paint-order: stroke;
 }
@@ -175,7 +181,7 @@ const SITE_STYLES = `
 }
 .agent-proximity-site .proximity-cluster-label {
   fill: var(--console-secondary-text);
-  stroke-width: 4px;
+  stroke-width: 0.45em;
   font-size: 9px;
   font-weight: 650;
   letter-spacing: 0.18em;
@@ -295,7 +301,9 @@ const SITE_STYLES = `
 
 /** Shared site-map styling, including the native empty-state styles. */
 export const proximityMapSiteStyles: string =
-  SITE_STYLES + operatorViewStylexCSS;
+  SITE_STYLES +
+  mapLabelStyles(".agent-proximity-site .proximity-pan") +
+  operatorViewStylexCSS;
 
 // Plugin defaults for the hero copy. A site overrides any of these by
 // authoring the section's markdown — the content-overlay merge splices the

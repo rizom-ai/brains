@@ -1,5 +1,11 @@
 /** @jsxImportSource react */
-import { cssVariables, WidgetEmptyState } from "@rizom/brain-ui/internal";
+import {
+  cssVariables,
+  MAP_LABEL_TIERS,
+  mapLabelUnits,
+  mapLabelView,
+  WidgetEmptyState,
+} from "@rizom/brain-ui/internal";
 import type { JSX } from "react";
 import knowledgeMapStyles from "./knowledge-map.css" with { type: "text" };
 import {
@@ -31,9 +37,10 @@ const HEIGHT = 560;
 const PAD = 60;
 /** How many zone labels the sky can carry before empty zones go quiet. */
 const LABEL_BUDGET = 7;
-const LABEL_HEIGHT = 18;
-/** Rough mono glyph advance at the label sizes — enough for collision boxes. */
-const LABEL_CHAR_WIDTH = 7.5;
+/** A territory name's size, in the drawing's units, on the dashboard. */
+const DASHBOARD_LABEL_UNITS = 9;
+/** Rough mono glyph advance, tracking included, at the dashboard size. */
+const LABEL_CHAR_ADVANCE = 7.5;
 
 function toPx(x: number, y: number): { x: number; y: number } {
   return {
@@ -89,12 +96,14 @@ interface ZoneLayout {
   base: number;
   path: string;
   label: LabelPlacement | null;
+  /** On a site, the label laid out for each width tier. */
+  tierLabels: (LabelPlacement | null)[];
 }
 
-function layoutZones(data: KnowledgeMapData): {
-  layouts: ZoneLayout[];
-  placed: LabelBox[];
-} {
+function layoutZones(
+  data: KnowledgeMapData,
+  surface: "dashboard" | "site",
+): ZoneLayout[] {
   const pointById = new Map(data.points.map((point) => [point.id, point]));
   const layouts: ZoneLayout[] = data.zones.map((zone, index) => {
     const members = zone.memberIds
@@ -123,8 +132,52 @@ function layoutZones(data: KnowledgeMapData): {
       base,
       path: blobPath(cx, cy, base, 40 + index),
       label: null,
+      tierLabels: [],
     };
   });
+  if (surface === "dashboard") {
+    const labels = placeZoneLabels(layouts, pointById, {
+      units: DASHBOARD_LABEL_UNITS,
+      large: false,
+    });
+    layouts.forEach((layout, index) => {
+      layout.label = labels[index] ?? null;
+    });
+  } else {
+    // A site lays its names out for every width tier, each at the size
+    // its labels take in the drawing at the tier's narrowest width.
+    const tiers = MAP_LABEL_TIERS.map((tier) =>
+      placeZoneLabels(layouts, pointById, {
+        units: mapLabelUnits(WIDTH, tier),
+        large: true,
+      }),
+    );
+    layouts.forEach((layout, index) => {
+      layout.tierLabels = tiers.map((labels) => labels[index] ?? null);
+    });
+  }
+  return layouts;
+}
+
+interface LabelSizing {
+  /** The label's size in the drawing's units. */
+  units: number;
+  /**
+   * A site's names are large beside the drawing, wider than most
+   * territories: each is set on its territory, or just above or below it,
+   * and nearer it than any other, since a name set beside a territory runs
+   * over its neighbors and reads as theirs.
+   */
+  large: boolean;
+}
+
+/** Each zone's label, in the order of the layouts; null is silent. */
+function placeZoneLabels(
+  layouts: ZoneLayout[],
+  pointById: Map<string, KnowledgeMapPoint>,
+  sizing: LabelSizing,
+): (LabelPlacement | null)[] {
+  const labels: (LabelPlacement | null)[] = layouts.map(() => null);
 
   // Text discipline: only territories that hold knowledge get a name, up
   // to a budget, and a label whose box would collide with an already
@@ -145,13 +198,19 @@ function layoutZones(data: KnowledgeMapData): {
     if (layout.zone.memberIds.length === 0) continue;
     if (budget <= 0) break;
     const text = `${layout.zone.name} · ${layout.zone.memberIds.length}`;
-    const placement = chooseLabelPlacement(layout, text, placed);
+    const placement = chooseLabelPlacement(
+      layout,
+      text,
+      placed,
+      sizing,
+      sizing.large ? layouts : [],
+    );
     if (!placement) continue;
     placed.push(placement.box);
-    layout.label = placement.label;
+    labels[candidate.index] = placement.label;
     budget--;
   }
-  return { layouts, placed };
+  return labels;
 }
 
 function getZoneLabelPriority(
@@ -179,6 +238,7 @@ function labelBox(
   y: number,
   width: number,
   anchor: LabelPlacement["anchor"],
+  units: number,
 ): LabelBox {
   return {
     x:
@@ -187,17 +247,19 @@ function labelBox(
         : anchor === "end"
           ? x - width - 6
           : x - width / 2 - 6,
-    y: y - LABEL_HEIGHT / 2 - 2,
+    y: y - units - 2,
     w: width + 12,
-    h: LABEL_HEIGHT + 4,
+    h: units * 2 + 4,
   };
 }
 
+const FRAME_INSET = 26;
+
 function isInFrame(box: LabelBox): boolean {
   return (
-    box.x >= 26 &&
-    box.y >= 26 &&
-    box.x + box.w <= WIDTH - 26 &&
+    box.x >= FRAME_INSET &&
+    box.y >= FRAME_INSET &&
+    box.x + box.w <= WIDTH - FRAME_INSET &&
     box.y + box.h <= HEIGHT - 28
   );
 }
@@ -205,15 +267,22 @@ function isInFrame(box: LabelBox): boolean {
 function labelCandidates(
   layout: ZoneLayout,
   textWidth: number,
+  units: number,
+  large: boolean,
 ): LabelPlacement[] {
   const side = layout.cx < WIDTH / 2 ? -1 : 1;
   const half = textWidth / 2;
-  const internalOk = layout.base > Math.max(38, half * 0.62);
+  const internalOk = large || layout.base > Math.max(38, half * 0.62);
   const candidates: LabelPlacement[] = [];
 
   if (internalOk) {
     candidates.push(
-      { x: layout.cx, y: layout.cy + 3, anchor: "middle", leader: null },
+      {
+        x: layout.cx,
+        y: layout.cy + units / 3,
+        anchor: "middle",
+        leader: null,
+      },
       {
         x: layout.cx,
         y: layout.cy - layout.base * 0.34,
@@ -226,7 +295,7 @@ function labelCandidates(
   candidates.push(
     {
       x: layout.cx + side * (layout.base + 18),
-      y: layout.cy + 4,
+      y: layout.cy + (units * 4) / 9,
       anchor: side > 0 ? "start" : "end",
       leader: {
         x1: layout.cx + side * (layout.base * 0.74),
@@ -248,7 +317,7 @@ function labelCandidates(
     },
     {
       x: layout.cx,
-      y: layout.cy + layout.base + 18,
+      y: layout.cy + layout.base + 9 + units,
       anchor: "middle",
       leader: {
         x1: layout.cx,
@@ -259,7 +328,7 @@ function labelCandidates(
     },
     {
       x: layout.cx - side * (layout.base + 18),
-      y: layout.cy + 4,
+      y: layout.cy + (units * 4) / 9,
       anchor: side > 0 ? "end" : "start",
       leader: {
         x1: layout.cx - side * (layout.base * 0.74),
@@ -270,22 +339,67 @@ function labelCandidates(
     },
   );
 
-  return candidates;
+  // A large name is centered on its territory, never set beside it.
+  return large
+    ? candidates.filter((candidate) => candidate.anchor === "middle")
+    : candidates;
 }
 
 function chooseLabelPlacement(
   layout: ZoneLayout,
   text: string,
   placed: LabelBox[],
+  { units, large }: LabelSizing,
+  others: ZoneLayout[],
 ): { label: LabelPlacement; box: LabelBox } | null {
-  const width = text.length * LABEL_CHAR_WIDTH;
-  for (const candidate of labelCandidates(layout, width)) {
-    const box = labelBox(candidate.x, candidate.y, width, candidate.anchor);
+  const width =
+    (text.length * units * LABEL_CHAR_ADVANCE) / DASHBOARD_LABEL_UNITS;
+  for (const unframed of labelCandidates(layout, width, units, large)) {
+    const candidate = large ? withinFrame(unframed, width, units) : unframed;
+    const box = labelBox(
+      candidate.x,
+      candidate.y,
+      width,
+      candidate.anchor,
+      units,
+    );
     if (!isInFrame(box)) continue;
     if (placed.some((other) => intersects(box, other))) continue;
+    if (!nearestToOwnZone(box, layout, others)) continue;
     return { label: candidate, box };
   }
   return null;
+}
+
+/** A centered name moved along its line, just far enough to stay framed. */
+function withinFrame(
+  candidate: LabelPlacement,
+  width: number,
+  units: number,
+): LabelPlacement {
+  const box = labelBox(candidate.x, candidate.y, width, "middle", units);
+  const shift =
+    box.x < FRAME_INSET
+      ? FRAME_INSET - box.x
+      : box.x + box.w > WIDTH - FRAME_INSET
+        ? WIDTH - FRAME_INSET - (box.x + box.w)
+        : 0;
+  return { ...candidate, x: candidate.x + shift };
+}
+
+/** The name's line, where it passes its own territory, is nearest to it. */
+function nearestToOwnZone(
+  box: LabelBox,
+  own: ZoneLayout,
+  others: ZoneLayout[],
+): boolean {
+  const x = Math.min(Math.max(own.cx, box.x), box.x + box.w);
+  const y = box.y + box.h / 2;
+  const distance = Math.hypot(own.cx - x, own.cy - y);
+  return others.every(
+    (other) =>
+      other === own || Math.hypot(other.cx - x, other.cy - y) >= distance,
+  );
 }
 
 function intersects(a: LabelBox, b: LabelBox): boolean {
@@ -355,8 +469,9 @@ function ZoneShape({
   index: number;
   surface: string;
 }): JSX.Element {
-  const { zone, path, label } = layout;
+  const { zone, path, label, tierLabels } = layout;
   const count = zone.memberIds.length;
+  const text = count > 0 ? `${zone.name} · ${count}` : zone.name;
   return (
     <g>
       <TerritoryMark
@@ -365,7 +480,34 @@ function ZoneShape({
         surface={surface}
         delay={`${(0.2 + index * 0.08).toFixed(2)}s`}
       />
-      {label?.leader && (
+      {label && <ZoneLabel label={label} index={index} text={text} />}
+      {tierLabels.map((tierLabel, tier) =>
+        tierLabel ? (
+          <g key={tier} data-map-label-tier={tier}>
+            <ZoneLabel label={tierLabel} index={index} text={text} tiered />
+          </g>
+        ) : null,
+      )}
+    </g>
+  );
+}
+
+/** A territory's name, and the leader to it when it sits outside. */
+function ZoneLabel({
+  label,
+  index,
+  text,
+  tiered = false,
+}: {
+  label: LabelPlacement;
+  index: number;
+  text: string;
+  /** A site label, sized in CSS for the width it is drawn at. */
+  tiered?: boolean;
+}): JSX.Element {
+  return (
+    <>
+      {label.leader && (
         <path
           className="kmap-weave kmap-label-leader"
           pathLength={1}
@@ -380,25 +522,24 @@ function ZoneShape({
           })}
         />
       )}
-      {label && (
-        <text
-          className="kmap-label kmap-label--zone"
-          x={label.x}
-          y={label.y}
-          textAnchor={label.anchor}
-          fill="var(--kmap-zone-text)"
-          fontSize="9"
-          fontWeight="600"
-          letterSpacing="0.18em"
-          style={cssVariables({
-            "--d": `${(0.95 + index * 0.08).toFixed(2)}s`,
-            textTransform: "uppercase",
-          })}
-        >
-          {count > 0 ? `${zone.name} · ${count}` : zone.name}
-        </text>
-      )}
-    </g>
+      <text
+        data-map-label={tiered ? true : undefined}
+        className="kmap-label kmap-label--zone"
+        x={label.x}
+        y={label.y}
+        textAnchor={label.anchor}
+        fill="var(--kmap-zone-text)"
+        fontSize="9"
+        fontWeight="600"
+        letterSpacing="0.18em"
+        style={cssVariables({
+          "--d": `${(0.95 + index * 0.08).toFixed(2)}s`,
+          textTransform: "uppercase",
+        })}
+      >
+        {text}
+      </text>
+    </>
   );
 }
 
@@ -590,28 +731,65 @@ function legendPlacements(
   });
 }
 
+/** The mark a key entry shows for its category, drawn at x, y. */
+function KeyMark({
+  category,
+  x,
+  y,
+  surface,
+}: {
+  category: KnowledgeMapCategoryId;
+  x: number;
+  y: number;
+  surface: string;
+}): JSX.Element {
+  return category === "zone" ? (
+    <TerritoryMark
+      path={blobPath(x, y, LEGEND_REACH.zone - 1, 7)}
+      mist
+      surface={surface}
+      delay="0s"
+    />
+  ) : (
+    <PointMark category={category} x={x} y={y} delay="0s" surface={surface} />
+  );
+}
+
+/** Room around a key mark: the widest mark's reach and its glow. */
+const KEY_MARK_REACH = 12;
+
+/**
+ * The site's key to the map, beside it as text in the site's small size,
+ * wrapping on a narrow column. Each mark is drawn at one scale, so the marks
+ * keep the sizes they have relative to each other on the map.
+ */
+export function KnowledgeMapKey(): JSX.Element {
+  const reach = KEY_MARK_REACH;
+  return (
+    <ul className="kmap-key" aria-label="Map key">
+      {KNOWLEDGE_MAP_CATEGORIES.map((category) => (
+        <li key={category.id} data-kmap-legend={category.id}>
+          <svg
+            className="kmap kmap-key-mark"
+            viewBox={`${-reach} ${-reach} ${reach * 2} ${reach * 2}`}
+            aria-hidden="true"
+          >
+            <KeyMark category={category.id} x={0} y={0} surface="site" />
+          </svg>
+          {category.label}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function KnowledgeMapLegend({ surface }: { surface: string }): JSX.Element {
   const y = HEIGHT - 23;
   return (
     <g className="kmap-legend" aria-hidden="true">
       {legendPlacements(KNOWLEDGE_MAP_CATEGORIES).map(({ category, x }) => (
         <g key={category.id} data-kmap-legend={category.id}>
-          {category.id === "zone" ? (
-            <TerritoryMark
-              path={blobPath(x, y, LEGEND_REACH.zone - 1, 7)}
-              mist
-              surface={surface}
-              delay="0s"
-            />
-          ) : (
-            <PointMark
-              category={category.id}
-              x={x}
-              y={y}
-              delay="0s"
-              surface={surface}
-            />
-          )}
+          <KeyMark category={category.id} x={x} y={y} surface={surface} />
           <text
             x={x + LEGEND_REACH[category.id] + 6}
             y={y + 3.5}
@@ -632,12 +810,15 @@ export function KnowledgeMap({
   data: KnowledgeMapData;
   surface?: "dashboard" | "site";
 }): JSX.Element {
-  const { layouts: zones } = layoutZones(data);
+  const zones = layoutZones(data, surface);
   const zoneLinks = buildZoneLinks(zones);
   const titleId = `kmap-title-${surface}`;
   const descId = `kmap-desc-${surface}`;
   const labeledZones = zones
-    .filter((layout) => layout.label)
+    .filter(
+      (layout) =>
+        layout.label ?? layout.tierLabels[layout.tierLabels.length - 1],
+    )
     .map((layout) => layout.zone.name)
     .slice(0, 4);
   const desc = `Semantic knowledge map with ${data.counts.entities} entities and ${data.counts.topics} topics. Labeled territories include ${labeledZones.join(", ") || "none yet"}. Published work glows; other source material appears as quiet context marks.`;
@@ -647,6 +828,7 @@ export function KnowledgeMap({
     <svg
       className={`kmap kmap--${surface}`}
       viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+      style={surface === "site" ? mapLabelView(WIDTH) : undefined}
       role="img"
       aria-labelledby={`${titleId} ${descId}`}
     >
@@ -699,7 +881,8 @@ export function KnowledgeMap({
           surface={surface}
         />
       ))}
-      <KnowledgeMapLegend surface={surface} />
+      {/* A site sets the key beside the map, as text that wraps. */}
+      {surface === "dashboard" && <KnowledgeMapLegend surface={surface} />}
     </svg>
   );
 }

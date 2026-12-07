@@ -6,7 +6,12 @@ import {
 import type { JSX } from "react";
 import { StructuredContentFormatter } from "@brains/content-formatters";
 import { z } from "@brains/utils/zod";
-import { KnowledgeMap, knowledgeMapStyles } from "./knowledge-map";
+import { mapLabelStyles } from "@rizom/brain-ui/internal";
+import {
+  KnowledgeMap,
+  KnowledgeMapKey,
+  knowledgeMapStyles,
+} from "./knowledge-map";
 import { knowledgeMapDataSchema } from "./knowledge-map-data";
 import { KNOWLEDGE_MAP_DATASOURCE_ID } from "./constants";
 
@@ -190,6 +195,33 @@ const SITE_STYLES = `
   color: var(--rizom-btn-secondary-hover-color, var(--color-text, inherit));
   border-color: var(--rizom-btn-secondary-hover-border-color, currentColor);
 }
+/* Territory names render at the site's small text at every width (the
+   map-label styles), over a halo in ems, as it grows with the name. */
+.knowledge-map-site .kmap-label--zone { stroke-width: 0.45em; }
+html[data-theme="light"] .knowledge-map-site .kmap-label--zone { stroke-width: 0.56em; }
+.knowledge-map-site .kmap-key {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.35rem 1.1rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--console-text-dim);
+  font-family: var(--console-mono);
+  font-size: var(--map-label-size);
+  letter-spacing: 0.08em;
+}
+.knowledge-map-site .kmap-key li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.knowledge-map-site .kmap-key-mark {
+  width: 1.5em;
+  height: 1.5em;
+  overflow: visible;
+}
 .knowledge-map-site__foot {
   display: flex;
   flex-wrap: wrap;
@@ -241,7 +273,11 @@ export function KnowledgeMapTemplate(
   };
   return (
     <section className="knowledge-map-site" id="knowledge">
-      <style>{SITE_STYLES + knowledgeMapStyles}</style>
+      <style>
+        {SITE_STYLES +
+          mapLabelStyles(".knowledge-map-site__map") +
+          knowledgeMapStyles}
+      </style>
       <div className="knowledge-map-site__grid">
         <div>
           <p className="knowledge-map-site__cap">{cap}</p>
@@ -262,7 +298,10 @@ export function KnowledgeMapTemplate(
           </div>
         </div>
         <div>
-          <KnowledgeMap data={mapData} surface="site" />
+          <div className="knowledge-map-site__map">
+            <KnowledgeMap data={mapData} surface="site" />
+            <KnowledgeMapKey />
+          </div>
           <div className="knowledge-map-site__foot">
             <span>
               <b>{data.counts.entities}</b> entities ·{" "}
