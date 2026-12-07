@@ -168,6 +168,11 @@ describe("the agents capability's registered surface", () => {
         "a2aEndpoint",
         "did",
         "anchorDid",
+        "cardCid",
+        "cardLastError",
+        "cardFailureCount",
+        "cardUnavailableAt",
+        "cardStaleAfter",
       ],
     });
     expect(registry.getEntityTypeConfig("skill")).toMatchObject({

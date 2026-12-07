@@ -104,11 +104,6 @@ export function createTemplateAgent(input: TestAgentInput = {}): AgentView {
     repoDid: agent.metadata.repoDid ?? null,
     brainDid: agent.metadata.brainDid ?? null,
     cardUri: agent.metadata.cardUri ?? null,
-    cardCid: agent.metadata.cardCid ?? null,
-    cardLastError: agent.metadata.cardLastError ?? null,
-    cardFailureCount: agent.metadata.cardFailureCount ?? null,
-    cardUnavailableAt: agent.metadata.cardUnavailableAt ?? null,
-    cardStaleAfter: agent.metadata.cardStaleAfter ?? null,
   };
   const nullableFrontmatter = {
     ...agent.frontmatter,
@@ -116,11 +111,6 @@ export function createTemplateAgent(input: TestAgentInput = {}): AgentView {
     repoDid: agent.frontmatter.repoDid ?? null,
     brainDid: agent.frontmatter.brainDid ?? null,
     cardUri: agent.frontmatter.cardUri ?? null,
-    cardCid: agent.frontmatter.cardCid ?? null,
-    cardLastError: agent.frontmatter.cardLastError ?? null,
-    cardFailureCount: agent.frontmatter.cardFailureCount ?? null,
-    cardUnavailableAt: agent.frontmatter.cardUnavailableAt ?? null,
-    cardStaleAfter: agent.frontmatter.cardStaleAfter ?? null,
     introducedBy: agent.frontmatter.introducedBy ?? null,
     hops: agent.frontmatter.hops ?? null,
   };

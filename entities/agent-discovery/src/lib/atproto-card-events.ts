@@ -66,31 +66,14 @@ function cardRefreshStore(context: AgentContext): CardRefreshStore {
   });
 }
 
-/**
- * An agent's refresh record. An agent an earlier release tracked in its own
- * card fields starts from those, so failure counts and stale deadlines carry over.
- */
+/** An agent's refresh record; none yet means it was never checked. */
 async function readRefreshState(
   store: CardRefreshStore,
   agent: AgentEntity,
 ): Promise<CardRefreshState> {
-  const recorded = await store.get(agent.id);
-  if (recorded) return recorded;
-  const stored = agent.metadata;
-  const seeded: CardRefreshState = {
-    ...(stored.cardCid && { cid: stored.cardCid }),
-    ...(stored.cardLastError && { lastError: stored.cardLastError }),
-    ...(stored.cardFailureCount !== undefined && {
-      failureCount: stored.cardFailureCount,
-    }),
-    ...(stored.cardUnavailableAt && {
-      unavailableAt: stored.cardUnavailableAt,
-    }),
-    ...(stored.cardStaleAfter && { staleAfter: stored.cardStaleAfter }),
-  };
-  await store.set(agent.id, seeded);
-  return seeded;
+  return (await store.get(agent.id)) ?? {};
 }
+
 const pdsRecordResponseSchema = z.looseObject({
   uri: z.string().min(1),
   cid: z.string().min(1),
@@ -242,15 +225,8 @@ export async function upsertAgentFromCard(
         cid: input.cid,
       });
 
-    // Card refresh state lives in the refresh record, not on the agent.
-    const preservedMetadata = { ...(saved?.metadata ?? {}) };
-    delete preservedMetadata.cardCid;
-    delete preservedMetadata.cardLastError;
-    delete preservedMetadata.cardFailureCount;
-    delete preservedMetadata.cardUnavailableAt;
-    delete preservedMetadata.cardStaleAfter;
     const metadata = {
-      ...preservedMetadata,
+      ...saved?.metadata,
       name,
       url,
       status,

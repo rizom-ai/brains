@@ -44,11 +44,6 @@ export interface CreateAgentContentInput {
   repoDid?: string | undefined;
   brainDid?: string | undefined;
   cardUri?: string | undefined;
-  cardCid?: string | undefined;
-  cardLastError?: string | undefined;
-  cardFailureCount?: number | undefined;
-  cardUnavailableAt?: string | undefined;
-  cardStaleAfter?: string | undefined;
   status: AgentStatus | string;
   discoveredAt: string;
   introducedBy?: string[] | undefined;
@@ -86,19 +81,6 @@ export function agentMetadataOf(frontmatter: AgentFrontmatter): AgentMetadata {
     ...(frontmatter.repoDid && { repoDid: frontmatter.repoDid }),
     ...(frontmatter.brainDid && { brainDid: frontmatter.brainDid }),
     ...(frontmatter.cardUri && { cardUri: frontmatter.cardUri }),
-    ...(frontmatter.cardCid && { cardCid: frontmatter.cardCid }),
-    ...(frontmatter.cardLastError && {
-      cardLastError: frontmatter.cardLastError,
-    }),
-    ...(frontmatter.cardFailureCount !== undefined && {
-      cardFailureCount: frontmatter.cardFailureCount,
-    }),
-    ...(frontmatter.cardUnavailableAt && {
-      cardUnavailableAt: frontmatter.cardUnavailableAt,
-    }),
-    ...(frontmatter.cardStaleAfter && {
-      cardStaleAfter: frontmatter.cardStaleAfter,
-    }),
   };
 }
 
@@ -133,15 +115,6 @@ export function createAgentContent(input: CreateAgentContentInput): string {
     ...(input.repoDid && { repoDid: input.repoDid }),
     ...(input.brainDid && { brainDid: input.brainDid }),
     ...(input.cardUri && { cardUri: input.cardUri }),
-    ...(input.cardCid && { cardCid: input.cardCid }),
-    ...(input.cardLastError && { cardLastError: input.cardLastError }),
-    ...(input.cardFailureCount !== undefined && {
-      cardFailureCount: input.cardFailureCount,
-    }),
-    ...(input.cardUnavailableAt && {
-      cardUnavailableAt: input.cardUnavailableAt,
-    }),
-    ...(input.cardStaleAfter && { cardStaleAfter: input.cardStaleAfter }),
     status: agentStatusSchema.parse(input.status),
     discoveredAt: input.discoveredAt,
     ...(input.introducedBy?.length && { introducedBy: input.introducedBy }),
