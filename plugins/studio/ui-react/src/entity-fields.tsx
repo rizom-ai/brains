@@ -664,6 +664,7 @@ function FieldControl(props: {
             </option>
           ))}
         </NativeSelect>
+        {hint}
       </label>
     );
   }

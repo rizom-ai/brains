@@ -590,7 +590,7 @@
     "status": 200,
     "headers": {
       "cache-control": "private, no-store",
-      "content-length": "28466",
+      "content-length": "28464",
       "content-type": "text/html; charset=utf-8",
       "date": "<date>"
     }
@@ -600,7 +600,7 @@
     "status": 200,
     "headers": {
       "cache-control": "private, no-store",
-      "content-length": "28476",
+      "content-length": "28474",
       "content-type": "text/html; charset=utf-8",
       "date": "<date>"
     }

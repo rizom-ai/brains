@@ -316,8 +316,9 @@ async function verifyDenseAtlas({
     if (drawn.length === 0) throw Error("Dense atlas draws none of its labels");
     for (const label of labels) {
       if (
-        label.querySelector("title")?.textContent !==
-          label.getAttribute("aria-label") ||
+        // The full name lives in the label's title; SVG text takes no aria-label.
+        !label.querySelector("title")?.textContent ||
+        label.hasAttribute("aria-label") ||
         label.getAttribute("data-label-truncated") !== "true"
       )
         throw Error(

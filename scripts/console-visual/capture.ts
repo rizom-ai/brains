@@ -2,6 +2,7 @@ import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { getErrorMessage } from "@brains/utils/error";
 import { runAxeAudit } from "../accessibility/axe-audit";
+import { measureUndecidedContrast } from "../accessibility/measured-contrast";
 import { chromeProfile } from "../accessibility/browser";
 import {
   ARTIFACT_DIR,
@@ -142,12 +143,23 @@ export async function auditAccessibility(
 ): Promise<void> {
   if (!AUDIT_ACCESSIBILITY) return;
   const audit = await runAxeAudit(page);
+  // What axe cannot decide is measured as drawn.
+  const contrast = await measureUndecidedContrast(page, audit.incomplete, () =>
+    screenshot(page),
+  );
   await writeFile(
     path.join(ARTIFACT_DIR, `${name}-a11y.json`),
-    JSON.stringify(audit, null, 2),
+    JSON.stringify({ ...audit, measuredContrast: contrast }, null, 2),
   );
   if (audit.violations.length)
     failures.push(
       `${name}: accessibility ${audit.violations.map((violation) => `${violation.id} (${violation.nodes.length})`).join(", ")}`,
+    );
+  const low = contrast.measured.filter(
+    (entry) => entry.ratio + 0.005 < entry.required,
+  );
+  if (low.length)
+    failures.push(
+      `${name}: measured contrast ${low.map((entry) => `${entry.target} ${entry.ratio.toFixed(2)}:1 < ${entry.required}:1`).join(", ")}`,
     );
 }

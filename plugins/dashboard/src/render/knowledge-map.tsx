@@ -458,7 +458,6 @@ export function KnowledgeMapPanel({
                             className="knowledge-zone-label"
                             data-knowledge-label={zone.id}
                             data-label-truncated={label.text !== label.fullText}
-                            aria-label={label.fullText}
                             x={label.x}
                             y={label.y}
                             textAnchor="middle"

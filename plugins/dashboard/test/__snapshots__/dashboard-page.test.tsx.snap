@@ -985,6 +985,7 @@ html {
 .x1mel2pz:not(#\\#):not(#\\#):not(#\\#){color:var(--console-err)}
 .x19k5i5u:not(#\\#):not(#\\#):not(#\\#){color:var(--console-ok)}
 .x1um1dla:not(#\\#):not(#\\#):not(#\\#){color:var(--console-on-accent)}
+.xfgqhjp:not(#\\#):not(#\\#):not(#\\#){color:var(--console-secondary-text)}
 .x724ina:not(#\\#):not(#\\#):not(#\\#){color:var(--console-secondary)}
 .xgi1xjn:not(#\\#):not(#\\#):not(#\\#){color:var(--console-text-dim)}
 .x1v3krkk:not(#\\#):not(#\\#):not(#\\#){color:var(--console-text-faint)}
@@ -2940,7 +2941,7 @@ html {
                                           "attributes": [
                                             [
                                               "class",
-                                              "map-empty xrvj5dj x1osaytk xeuugli x1dby22o x1en03wu x1ku5rj1 x10xs6qf x1ar3pfp xssy22x x19d36u7 x1k4tb9n x2b8uid xj0a0fe",
+                                              "map-empty xrvj5dj x1osaytk xeuugli x1dby22o x1en03wu x1ku5rj1 x10xs6qf xqvuw85 xssy22x x19d36u7 x1k4tb9n x2b8uid xj0a0fe",
                                             ],
                                           ],
                                           "children": [
@@ -3097,7 +3098,7 @@ html {
                                           "attributes": [
                                             [
                                               "class",
-                                              "map-empty xrvj5dj x1osaytk xeuugli x1dby22o x1en03wu x1ku5rj1 x10xs6qf x1ar3pfp xssy22x x19d36u7 x1k4tb9n x2b8uid xj0a0fe",
+                                              "map-empty xrvj5dj x1osaytk xeuugli x1dby22o x1en03wu x1ku5rj1 x10xs6qf xqvuw85 xssy22x x19d36u7 x1k4tb9n x2b8uid xj0a0fe",
                                             ],
                                           ],
                                           "children": [

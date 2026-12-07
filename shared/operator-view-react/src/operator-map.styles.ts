@@ -125,7 +125,8 @@ export const mapStyles: Record<
     minHeight: { default: 360, "@media (max-width: 720px)": 260 },
     placeItems: "center",
     padding: 28,
-    color: "var(--console-text-muted)",
+    // Full text: the map's centre glow darkens the field behind it.
+    color: "var(--console-text)",
     fontFamily: "var(--console-display)",
     fontSize: 17,
     fontStyle: "italic",
