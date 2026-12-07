@@ -1005,6 +1005,9 @@ end
 -- How many entries a search asks for.
 local SEARCH_LIMIT = 20
 
+-- Why a search could not be asked: as for shapes, but an old brain is too old to search.
+local search_why = vim.tbl_extend("force", shapes_why, { ["old-brain"] = "Your brain is from before it could be searched." })
+
 --- Search a folder's brain, by meaning where it keeps an index, else by
 --- words: callback({ entries = { { title, entityType, path, score, excerpt,
 --- file } } }) with `file` set when the folder holds the entry; or
@@ -1012,7 +1015,7 @@ local SEARCH_LIMIT = 20
 function M.search(query, callback, folder)
   running_request(folder, { type = "search", query = query, limit = SEARCH_LIMIT }, callback, function(event)
     if event.status ~= "ok" then
-      callback(nil, shapes_why[event.status] or ("Your brain answered " .. tostring(event.status) .. "."))
+      callback(nil, search_why[event.status] or ("Your brain answered " .. tostring(event.status) .. "."))
       return
     end
     local vault = vault_named(folder)

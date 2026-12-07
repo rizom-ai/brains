@@ -65,12 +65,13 @@ Your brain links its entries as `[[type/id|words]]`, such as `[[post/brewing|On 
 
 ## With Telescope
 
-With telescope.nvim, `require("telescope").load_extension("rizom_brain")` adds four pickers:
+With telescope.nvim, `require("telescope").load_extension("rizom_brain")` adds these pickers:
 
 - `:Telescope rizom_brain brains` lists every brain with its address and where its run is. Enter picks a note in its folder; `<C-g>` starts it, `<C-x>` stops it, `<C-y>` syncs it, `<C-o>` connects it, and `<C-e>` picks one of its conflicts.
 - `:Telescope rizom_brain notes` picks a note by name across every folder, each shown with its folder's name.
 - `:Telescope rizom_brain grep` searches what the notes of every folder say.
 - `:Telescope rizom_brain related` lists the entries your brain holds nearest to the open note, linked or not, with a preview; Enter opens one the folder holds. It needs a brain that indexes by meaning, and a `brain` command recent enough to ask: an older one says so.
+- `:Telescope rizom_brain search` asks what to search for and picks from what your brain finds, by meaning where it can, with a preview; Enter opens one the folder holds.
 
 The pickers are built on `require("rizom-brain").vaults()`, `.act(folder, action)` and `.related(callback)`, which other pickers can use too. With telescope-ui-select, the plugin's own questions (which conflict, which folder, the first sync) open in Telescope as well.
 

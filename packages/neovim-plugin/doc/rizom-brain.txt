@@ -13,7 +13,7 @@ CONTENTS                                                 *rizom-brain-contents*
   8. Publish ......................................... |rizom-brain-publish|
   9. Links ........................................... |rizom-brain-links|
   10. New entries .................................... |rizom-brain-create|
-  12. Search ......................................... |rizom-brain-search|
+  11. Search ......................................... |rizom-brain-search|
 
 ==============================================================================
 1. SETUP                                                    *rizom-brain-setup*
@@ -157,7 +157,7 @@ gf                      On a link, open the entry's file; off one, Neovim's gf.
                         when taken. It opens, and goes up at once.
 
 ==============================================================================
-12. SEARCH                                                 *rizom-brain-search*
+11. SEARCH                                                 *rizom-brain-search*
 
 :Brain search {query}   Search the brain, by meaning where it keeps an index of
                         it, else by words. What the folder holds goes to the

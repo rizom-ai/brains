@@ -299,9 +299,11 @@ export class DavTree {
       query,
       options: {
         limit,
-        types: this.reader
+        // The types left out, not those kept, so the brain still leaves out
+        // the types that opted out of broad search, such as language versions.
+        excludeTypes: this.reader
           .getEntityTypes()
-          .filter((type) => !storesBytes(type) && type !== CONFLICT_TYPE),
+          .filter((type) => storesBytes(type) || type === CONFLICT_TYPE),
         visibilityScope: this.scope,
       },
     });

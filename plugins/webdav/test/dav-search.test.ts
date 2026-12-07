@@ -98,12 +98,14 @@ describe("searching the brain from a sync client", () => {
     });
     await dav("GET", "/dav/.brain/search?q=tea", { as: laptop, headers: SYNC });
 
+    // The types left out, not those kept: types that opted out of broad
+    // search, such as language versions, stay out as the brain keeps them.
     expect(brain.searched.asked).toEqual([
       {
         query: "tea",
         options: {
           limit: 25,
-          types: ["note", "post"],
+          excludeTypes: ["conflict"],
           visibilityScope: "shared",
         },
       },
@@ -111,7 +113,7 @@ describe("searching the brain from a sync client", () => {
         query: "tea",
         options: {
           limit: 10,
-          types: ["note", "post"],
+          excludeTypes: ["conflict"],
           visibilityScope: "shared",
         },
       },
