@@ -170,7 +170,7 @@ Done: #1286 (open items take the screen, Inbox and Board items complete, picked 
 
 ## Phase 9: tablet and desktop layout (mockup)
 
-Done: #PR9 (filter panels open in place, pressed controls filled rather than ringed, conflict card folds and offers Use latest version and Keep mine, form hints (Delivery label and mode), Add a person's selects match, tag chips in line, Images tiles, columns, title and delete, form width capped, list rows within reach, Home badge counted once, cover image fields tucked, Chat's About link, format bar wraps). Left for a decision: Add a person and counts on every Administration tab; one Properties pattern for every entry.
+Done: #1287 (filter panels open in place, pressed controls filled rather than ringed, conflict card folds and offers Use latest version and Keep mine, form hints (Delivery label and mode), Add a person's selects match, tag chips in line, Images tiles, columns, title and delete, form width capped, list rows within reach, Home badge counted once, cover image fields tucked, Chat's About link, format bar wraps). Left for a decision: Add a person and counts on every Administration tab; one Properties pattern for every entry.
 
 - Library's filter panel covers the one result it filtered to; Chat's covers the open conversation's title.
 - The conflict card floats over Properties and can't be minimized. "Use latest version" and "Keep mine" sit one dialog deeper.
@@ -185,6 +185,8 @@ Done: #PR9 (filter panels open in place, pressed controls filled rather than rin
 - Entry Details nests the cover image's own Title, Alt text and "Save image details" among the entry's fields.
 
 ## Phase 10: the Publish board schedules, and types declare their lifecycle (mockup)
+
+In progress: per-entry times and the Scheduled column (#PR10A). Still to do: the calendar view, and types declaring their lifecycle.
 
 Left from the Studio overhaul, which arranged Studio in five sections and made publishing an action.
 

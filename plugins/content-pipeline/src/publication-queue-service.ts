@@ -59,6 +59,7 @@ const publicationQueueRecordSchema: z.ZodObject<{
   contentHashAtEnqueue: z.ZodString;
   authContext: typeof publishAuthContextSchema;
   revision: z.ZodNumber;
+  publishAt: z.ZodOptional<z.ZodString>;
 }> = z.object({
   entityType: z.string(),
   entityId: z.string(),
@@ -67,6 +68,8 @@ const publicationQueueRecordSchema: z.ZodObject<{
   contentHashAtEnqueue: z.string(),
   authContext: publishAuthContextSchema,
   revision: z.number().int().positive(),
+  /** The time a person chose to publish it at; none publishes in turn. */
+  publishAt: z.string().datetime().optional(),
 });
 
 export type PublicationQueueRecord = z.output<
@@ -139,6 +142,31 @@ export class PublicationQueueService {
         });
       }
       return result;
+    });
+  }
+
+  /**
+   * Publish an entry at a chosen time, queuing it first if it is not yet;
+   * no time takes the chosen one away, and it publishes in its turn.
+   */
+  async schedule(
+    entityType: string,
+    entityId: string,
+    publishAt: string | undefined,
+    authContext: PublishAuthContext = SYSTEM_PUBLISH_AUTH_CONTEXT,
+  ): Promise<void> {
+    const stored = await this.store.get(recordKey(entityType, entityId));
+    if (!stored) await this.enqueue(entityType, entityId, authContext);
+    await this.runExclusive(async () => {
+      this.queueManager.setPublishAt(entityType, entityId, publishAt);
+      const record = await this.store.get(recordKey(entityType, entityId));
+      if (!record) return;
+      const { publishAt: _old, ...rest } = record;
+      await this.store.set(recordKey(entityType, entityId), {
+        ...rest,
+        ...(publishAt ? { publishAt } : {}),
+        revision: record.revision + 1,
+      });
     });
   }
 
@@ -271,6 +299,7 @@ export class PublicationQueueService {
           position,
           queuedAt: record.queuedAt,
           authContext: { ...record.authContext },
+          ...(record.publishAt ? { publishAt: record.publishAt } : {}),
         };
       });
       this.queueManager.replace(entries);

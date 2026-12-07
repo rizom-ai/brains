@@ -71,6 +71,13 @@ export class PublishScheduleRunner {
     if (!this.deps.isRunning()) return;
 
     try {
+      // An entry whose chosen time has come goes first, whatever its type's
+      // schedule.
+      const [due] = await this.deps.config.queueManager.due();
+      if (due) {
+        await this.processEntry(due);
+        return;
+      }
       const queuedTypes =
         await this.deps.config.queueManager.getQueuedEntityTypes();
 

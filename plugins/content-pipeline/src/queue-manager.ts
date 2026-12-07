@@ -16,6 +16,8 @@ export interface QueueEntry {
   position: number;
   queuedAt: string;
   authContext: PublishAuthContext;
+  /** When to publish it, if a person chose a time; until then it waits. */
+  publishAt?: string;
 }
 
 export class QueueManager {
@@ -121,10 +123,47 @@ export class QueueManager {
   /**
    * Get the next entry in queue (without removing)
    */
-  public async getNext(entityType: string): Promise<QueueEntry | null> {
+  public async getNext(
+    entityType: string,
+    now: Date = new Date(),
+  ): Promise<QueueEntry | null> {
     const queue = this.queues.get(entityType);
-    if (!queue || queue.length === 0) return null;
-    return queue[0] ?? null;
+    if (!queue) return null;
+    // An entry with a time of its own waits for it; until then the type's
+    // turn passes it over.
+    return (
+      queue.find(
+        (entry) =>
+          entry.publishAt === undefined ||
+          Date.parse(entry.publishAt) <= now.getTime(),
+      ) ?? null
+    );
+  }
+
+  /** Entries whose chosen time has come, earliest first. */
+  public async due(now: Date = new Date()): Promise<QueueEntry[]> {
+    return [...this.queues.values()]
+      .flat()
+      .filter(
+        (entry) =>
+          entry.publishAt !== undefined &&
+          Date.parse(entry.publishAt) <= now.getTime(),
+      )
+      .sort((a, b) => (a.publishAt ?? "").localeCompare(b.publishAt ?? ""));
+  }
+
+  /** Give a queued entry a time to publish at, or take it away. */
+  public setPublishAt(
+    entityType: string,
+    entityId: string,
+    publishAt: string | undefined,
+  ): void {
+    const queue = this.queues.get(entityType) ?? [];
+    const at = queue.findIndex((entry) => entry.entityId === entityId);
+    const entry = queue[at];
+    if (!entry) return;
+    const { publishAt: _old, ...rest } = entry;
+    queue[at] = publishAt === undefined ? rest : { ...rest, publishAt };
   }
 
   /**

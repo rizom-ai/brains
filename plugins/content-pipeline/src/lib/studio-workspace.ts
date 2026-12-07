@@ -92,6 +92,23 @@ const reorderAction = defineWorkspaceAction({
   input: reorderInputSchema,
   output: successSchema,
 });
+const scheduleInputSchema: ReturnType<
+  typeof publishingTargetSchema.extend<{ at: z.ZodString }>
+> = publishingTargetSchema.extend({ at: z.string().datetime() });
+const scheduleAction = defineWorkspaceAction({
+  name: "schedule",
+  label: "Schedule",
+  permission: "trusted",
+  input: scheduleInputSchema,
+  output: successSchema,
+});
+const unscheduleAction = defineWorkspaceAction({
+  name: "unschedule",
+  label: "Publish in turn",
+  permission: "trusted",
+  input: publishingTargetSchema,
+  output: successSchema,
+});
 const publishAction = defineWorkspaceAction({
   name: "publish",
   label: "Publish now",
@@ -206,6 +223,41 @@ async function requirePublicationEntity(
     });
   }
   return entity;
+}
+
+/**
+ * Publish an entry at a chosen time, queuing a draft first; without a time
+ * it goes back to publishing in its turn.
+ */
+async function scheduleEntry(
+  context: PipelineContext,
+  deps: RegisterStudioWorkspaceDeps,
+  input: StudioPublishingTarget & { at?: string | undefined },
+  caller: OperatorCaller,
+): Promise<{ success: true }> {
+  const entity = await requirePublicationEntity(context, deps, input, caller);
+  const toolContext = toToolContext(caller);
+  context.permissions.assertEntityActionAllowed(
+    input.entityType,
+    "publish",
+    toolContext,
+  );
+  const status = entity.metadata["status"];
+  if (status !== "draft" && status !== "queued")
+    throw new SdkError("conflict", {
+      publicMessage: "Only drafts and queued entries can be scheduled",
+    });
+  if (input.at !== undefined && Date.parse(input.at) <= Date.now())
+    throw new SdkError("invalid_input", {
+      publicMessage: "Pick a time still to come",
+    });
+  await deps.publicationQueueService.schedule(
+    input.entityType,
+    input.entityId,
+    input.at,
+    { ...toolContext, authorization: "user" },
+  );
+  return { success: true };
 }
 
 async function mutateQueue(
@@ -353,12 +405,16 @@ const publishingWorkspace = defineStudioWorkspace({
     retryAction,
     reorderAction,
     publishAction,
+    scheduleAction,
+    unscheduleAction,
   ],
   view: ({ data }) => {
     const typeLabel = (entityType: string): string =>
       data.typeLabels[entityType] ?? entityTypeLabel(entityType);
     type PublishingAction =
       | typeof queueAction
+      | typeof scheduleAction
+      | typeof unscheduleAction
       | typeof removeAction
       | typeof retryAction
       | typeof reorderAction
@@ -371,6 +427,33 @@ const publishingWorkspace = defineStudioWorkspace({
       entityType: item.entityType,
       entityId: item.entityId,
     });
+    // Picking a time: a moment in the browser's own time, sent as an instant.
+    const scheduleItem = (
+      item: { entityType: string; entityId: string },
+      label: string,
+    ): {
+      action: typeof scheduleAction;
+      label: string;
+      input: { entityType: string; entityId: string };
+      form: {
+        submitLabel: string;
+        fields: { at: { label: string; control: "datetime" } };
+      };
+    } => ({
+      action: scheduleAction,
+      label,
+      input: target(item),
+      form: {
+        submitLabel: "Schedule",
+        fields: { at: { label: "Publish at", control: "datetime" as const } },
+      },
+    });
+    const inTurn = data.queue.filter((item) => !item.scheduledFor);
+    const scheduled = data.queue
+      .filter((item) => item.scheduledFor)
+      .sort((a, b) =>
+        (a.scheduledFor ?? "").localeCompare(b.scheduledFor ?? ""),
+      );
     // One board from draft to out the door: a card moves on by its button,
     // or by dragging it to the column its move leads to.
     const board: PublishingBlock = {
@@ -405,8 +488,8 @@ const publishingWorkspace = defineStudioWorkspace({
           id: "queued",
           label: "Queued",
           empty: "Nothing is queued.",
-          items: data.queue.map((item) => {
-            const destinationCount = data.queue.filter(
+          items: inTurn.map((item) => {
+            const destinationCount = inTurn.filter(
               (candidate) => candidate.entityType === item.entityType,
             ).length;
             return {
@@ -415,9 +498,7 @@ const publishingWorkspace = defineStudioWorkspace({
               metadata: [
                 typeLabel(item.entityType),
                 item.destination,
-                item.scheduledFor
-                  ? `Scheduled: ${item.scheduledFor}`
-                  : `Position ${item.position}`,
+                `Position ${item.position}`,
               ],
               link: targetLink(item.entityType, item.entityId),
               actionsLabel: "Queue options",
@@ -437,6 +518,7 @@ const publishingWorkspace = defineStudioWorkspace({
                   input: { ...target(item), position: item.position + 1 },
                   disabled: item.position >= destinationCount,
                 },
+                scheduleItem(item, "Schedule…"),
                 {
                   action: removeAction,
                   label: "Back to drafts",
@@ -446,6 +528,36 @@ const publishingWorkspace = defineStudioWorkspace({
               ],
             };
           }),
+        },
+        {
+          id: "scheduled",
+          label: "Scheduled",
+          empty: "Nothing is scheduled.",
+          items: scheduled.map((item) => ({
+            id: `scheduled-${item.entityType}-${item.entityId}`,
+            title: item.title,
+            // The instant last, so the reader sees it in their own time.
+            metadata: [
+              typeLabel(item.entityType),
+              item.destination,
+              `Publishes ${item.scheduledFor ?? ""}`,
+            ],
+            link: targetLink(item.entityType, item.entityId),
+            actionsLabel: "Schedule options",
+            actions: [
+              scheduleItem(item, "Change time"),
+              {
+                action: unscheduleAction,
+                label: "Publish in turn",
+                input: target(item),
+              },
+              {
+                action: removeAction,
+                label: "Back to drafts",
+                input: target(item),
+              },
+            ],
+          })),
         },
         {
           id: "published",
@@ -581,6 +693,14 @@ export async function registerStudioWorkspace(
           reorderAction.bind(bindingContext, ({ input, caller }) => {
             if (!caller) throw new Error("Publishing requires authentication");
             return mutateQueue(context, deps, "reorder", input, caller);
+          }),
+          scheduleAction.bind(bindingContext, ({ input, caller }) => {
+            if (!caller) throw new Error("Publishing requires authentication");
+            return scheduleEntry(context, deps, input, caller);
+          }),
+          unscheduleAction.bind(bindingContext, ({ input, caller }) => {
+            if (!caller) throw new Error("Publishing requires authentication");
+            return scheduleEntry(context, deps, input, caller);
           }),
           publishAction.bind(
             bindingContext,

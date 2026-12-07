@@ -77,7 +77,6 @@ describe("publication pipeline snapshot", () => {
       id: "queued-post",
       status: "queued",
       title: "Queued post",
-      scheduledFor: "2026-07-20T09:00:00.000Z",
     });
     await addEntity(context, {
       entityType: "social-post",
@@ -113,6 +112,11 @@ describe("publication pipeline snapshot", () => {
     });
     const queue = QueueManager.createFresh();
     await queue.add("social-post", "queued-post");
+    queue.setPublishAt(
+      "social-post",
+      "queued-post",
+      "2026-07-20T09:00:00.000Z",
+    );
     const retries = RetryTracker.createFresh();
     retries.recordFailure("failed-post", "Transient provider error");
     type ActiveJobs = Awaited<

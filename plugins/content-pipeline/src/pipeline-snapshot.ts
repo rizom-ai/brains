@@ -164,7 +164,6 @@ interface PublicationEntityItem {
   updated: string;
   publishedAt?: string;
   missing: string[];
-  scheduledFor?: string;
   error?: string;
 }
 
@@ -217,7 +216,6 @@ export async function getPublicationPipelineSnapshot(
       if (!parsedStatus.success) continue;
 
       summary[parsedStatus.data] += 1;
-      const scheduledFor = entity.metadata["scheduledFor"];
       const error = entity.metadata["error"];
       const publishedAt = entity.metadata["publishedAt"];
       entitiesByKey.set(entityKey(entityType, entity.id), {
@@ -228,7 +226,6 @@ export async function getPublicationPipelineSnapshot(
         updated: entity.updated,
         missing: missingPublishFields(requiredFields, entity),
         ...(typeof publishedAt === "string" ? { publishedAt } : {}),
-        ...(typeof scheduledFor === "string" ? { scheduledFor } : {}),
         ...(typeof error === "string" ? { error } : {}),
       });
     }
@@ -252,7 +249,8 @@ export async function getPublicationPipelineSnapshot(
         position: viewPosition,
         queuedAt: entry.queuedAt,
         destination,
-        ...(entity.scheduledFor ? { scheduledFor: entity.scheduledFor } : {}),
+        // The time a person chose, kept with its place in the queue.
+        ...(entry.publishAt ? { scheduledFor: entry.publishAt } : {}),
       });
     }
   }

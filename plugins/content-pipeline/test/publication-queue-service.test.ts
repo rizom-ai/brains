@@ -358,3 +358,44 @@ describe("publish requirements", () => {
     expect((await service.enqueue("post", "unready")).position).toBe(1);
   });
 });
+
+describe("PublicationQueueService with a publish time", () => {
+  it("queues a draft for a chosen time, keeps the time across a restart, and can take it away", async () => {
+    const { context, queueManager, service } = await createFixture();
+
+    await service.schedule("social-post", "first", "2026-12-10T09:00:00.000Z");
+
+    expect(await queueManager.list("social-post")).toEqual([
+      expect.objectContaining({
+        entityId: "first",
+        publishAt: "2026-12-10T09:00:00.000Z",
+      }),
+    ]);
+    const entity = await context.entityService.getEntity({
+      entityType: "social-post",
+      id: "first",
+    });
+    expect(entity?.metadata).toMatchObject({ status: "queued" });
+    expect(await service.listStored()).toEqual([
+      expect.objectContaining({ publishAt: "2026-12-10T09:00:00.000Z" }),
+    ]);
+
+    // A restart rebuilds the queue from what was kept.
+    const restarted = QueueManager.createFresh();
+    await new PublicationQueueService(context, restarted).reconcile([
+      "social-post",
+    ]);
+    expect(await restarted.list("social-post")).toEqual([
+      expect.objectContaining({
+        entityId: "first",
+        publishAt: "2026-12-10T09:00:00.000Z",
+      }),
+    ]);
+
+    await service.schedule("social-post", "first", undefined);
+    expect((await queueManager.list("social-post"))[0]).not.toHaveProperty(
+      "publishAt",
+    );
+    expect((await service.listStored())[0]).not.toHaveProperty("publishAt");
+  });
+});
