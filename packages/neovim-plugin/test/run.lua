@@ -1584,6 +1584,33 @@ test("says why no entry can be made", function()
   brain.setup({})
 end)
 
+test("asks about the lines selected, quoted under the question", function()
+  local passage = made_folder("passage")
+  restart(passage)
+  vim.cmd("edit " .. passage .. "/tea.md")
+  wait_for("in step", function()
+    return brain.state() == "in-step"
+  end)
+  vim.api.nvim_buf_set_lines(0, 0, -1, false, { "# Tea", "Steep it for", "three minutes.", "The end." })
+  vim.cmd("2,3Brain ask Is that long enough?")
+  local asked_now
+  wait_for("the question sent", function()
+    for _, line in ipairs(received(passage)) do
+      if line.type == "question" then
+        asked_now = line
+      end
+    end
+    return asked_now ~= nil
+  end)
+  assert(asked_now.question == "Is that long enough?\n\nAbout this passage:\n> Steep it for\n> three minutes.", vim.inspect(asked_now.question))
+  assert(asked_now.path == "tea.md", vim.inspect(asked_now))
+  wait_for("the passage in the chat", function()
+    return chat_text():find("> three minutes.", 1, true) ~= nil
+  end)
+  vim.cmd("set nomodified")
+  brain.setup({})
+end)
+
 vim.fn.delete(folder, "rf")
 if failures > 0 then
   print(failures .. " failed")
