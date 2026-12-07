@@ -1,7 +1,7 @@
 ---
-"@brains/storyfold": patch
-"@brains/storyfold-format": patch
-"@brains/storyfold-intake": patch
+"@brains/paperstage": patch
+"@brains/paperstage-format": patch
+"@brains/paperstage-intake": patch
 "@rizom/brain": patch
 ---
 

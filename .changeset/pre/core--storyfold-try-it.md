@@ -1,6 +1,6 @@
 ---
 "@brains/forms": patch
-"@brains/storyfold-intake": patch
+"@brains/paperstage-intake": patch
 "@rizom/brain": patch
 ---
 

@@ -1,5 +1,5 @@
 ---
-"@brains/storyfold-format": patch
+"@brains/paperstage-format": patch
 "@rizom/brain": patch
 ---
 
