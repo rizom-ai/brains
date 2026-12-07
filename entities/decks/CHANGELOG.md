@@ -1,5 +1,21 @@
 # @brains/decks
 
+## 0.2.0-alpha.914
+
+### Patch Changes
+
+- [#1301](https://github.com/rizom-ai/brains/pull/1301) [`1afee20`](https://github.com/rizom-ai/brains/commit/1afee20a470570468962b7dc922215e0d53ee551) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A site's `themeMode` can be `system`: its pages follow each visitor's own light or dark preference (and its changes) until the visitor picks one with the theme switch. The markup still states a theme, dark until the script settles it before paint; a form's own page follows the visitor the same way, and a deck carousel, an image with no visitor to follow, is drawn dark.
+- Updated dependencies [[`1afee20`](https://github.com/rizom-ai/brains/commit/1afee20a470570468962b7dc922215e0d53ee551)]:
+  - @brains/site-composition@0.2.0-alpha.914
+  - @brains/contracts@0.2.0-alpha.914
+  - @brains/media-page-composer@0.2.0-alpha.914
+  - @brains/sdk@0.2.0-alpha.914
+  - @rizom/brain-ui@0.2.0-alpha.914
+  - @brains/atproto-contracts@0.2.0-alpha.914
+  - @brains/content-formatters@0.2.0-alpha.914
+  - @brains/image@0.2.0-alpha.914
+  - @brains/utils@0.2.0-alpha.914
+
 ## 0.2.0-alpha.913
 
 ### Patch Changes

@@ -1,5 +1,15 @@
 # @rizom/brain
 
+## 0.2.0-alpha.914
+
+### Patch Changes
+
+- [#1301](https://github.com/rizom-ai/brains/pull/1301) [`1afee20`](https://github.com/rizom-ai/brains/commit/1afee20a470570468962b7dc922215e0d53ee551) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A site's `themeMode` can be `system`: its pages follow each visitor's own light or dark preference (and its changes) until the visitor picks one with the theme switch. The markup still states a theme, dark until the script settles it before paint; a form's own page follows the visitor the same way, and a deck carousel, an image with no visitor to follow, is drawn dark.
+
+- [#1303](https://github.com/rizom-ai/brains/pull/1303) [`dc1782e`](https://github.com/rizom-ai/brains/commit/dc1782efe465a2fe0761d91a45ac17ce859b7139) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A file moved in a synced folder or vault while a sync is reading it is no longer mistaken for a deletion.
+
+  - Before, the sync could list the folder before the move and read it after, see the old file gone with no new one, and hold its deletion for your yes, or stop with an error. It now leaves a file that went away while it was being read to the next sync, which the move itself starts, and which moves the entry in your brain.
+
 ## 0.2.0-alpha.913
 
 ### Patch Changes
