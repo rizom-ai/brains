@@ -1,5 +1,14 @@
 # @brains/operator-view-react
 
+## 0.2.0-alpha.919
+
+### Patch Changes
+
+- [#1304](https://github.com/rizom-ai/brains/pull/1304) [`054803d`](https://github.com/rizom-ai/brains/commit/054803de949b11759e2bda080d304f053d0b0843) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Opening Ask beside an entry no longer rebuilds the editor, so the writing keeps its cursor, scroll and undo history. Ask now puts the cursor in its message box when you open it, and gives focus back to the Ask button when you close it. A dropdown's hint in an entry's fields now shows below it, as other fields' hints do. On the dashboard, the empty network message, the topic list's numbers and counts, and the network map's key are easier to read, and screen readers read each map label once.
+- Updated dependencies [[`054803d`](https://github.com/rizom-ai/brains/commit/054803de949b11759e2bda080d304f053d0b0843)]:
+  - @brains/app-ui-react@0.2.0-alpha.919
+  - @brains/sdk@0.2.0-alpha.919
+
 ## 0.2.0-alpha.918
 
 ### Patch Changes
