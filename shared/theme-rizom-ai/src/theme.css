@@ -75,6 +75,8 @@
     --palette-brass-deep: #b8962e;
     --palette-ruby: #d0453a;
     --palette-ruby-soft: #e07a6a;
+    /* The Work room's ruby as small words; light mode names a deeper one. */
+    --palette-ruby-text: var(--palette-ruby-soft);
     --palette-moss: #9caf88;
     --palette-moss-deep: #7d9268;
 
@@ -277,6 +279,10 @@
     --palette-brass-text: #846616;
     --palette-ruby: #b83a2e;
     --palette-ruby-soft: #b8503f;
+    /* The Work room's ruby as small words: same hue, deep enough for 4.5:1
+       on every paper surface. Fills, buttons, borders and large type keep
+       the ruby. */
+    --palette-ruby-text: #ad4b3b;
     /* Dark enough for small type on every paper surface. */
     --palette-moss: #536f43;
     --palette-moss-deep: #4c6440;
@@ -347,7 +353,7 @@
     --color-accent-dark: var(--palette-ruby);
     --color-accent-bright: var(--palette-ruby-soft);
     --color-on-accent: var(--palette-cta-ink);
-    --color-accent-text: var(--color-accent);
+    --color-accent-text: var(--palette-ruby-text);
   }
 
   [data-room="foundation"] {
