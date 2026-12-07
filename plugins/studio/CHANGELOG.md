@@ -1,5 +1,25 @@
 # @brains/studio
 
+## 0.2.0-alpha.913
+
+### Patch Changes
+
+- [#1300](https://github.com/rizom-ai/brains/pull/1300) [`222bd53`](https://github.com/rizom-ai/brains/commit/222bd532d3b5cf4eb706b40d2382dab4af06da9f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The board declares the lifecycle of action items:
+
+  - A lifecycle can name the one entity type it governs, for a workspace that links every type; the shell refuses its steps on any other type.
+  - A step whose action asks a fixed question carries it, and Studio asks it before taking the step.
+  - The board declares To do → Doing → Blocked → Done, with Dropped off the path, and its steps as their own actions (start, block, finish, reopen, drop) in place of `move`. A card's moves and drop targets come from the declaration, and an action item's own page in Studio offers the same steps.
+  - `@rizom/brain/services` exports `entityLifecycleSchema`, `lifecycleStepsFrom` and their types.
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.913
+  - @brains/operator-view-react@0.2.0-alpha.913
+  - @brains/app-ui-react@0.2.0-alpha.913
+  - @brains/console-theme@0.2.0-alpha.913
+  - @brains/contracts@0.2.0-alpha.913
+  - @brains/document@0.2.0-alpha.913
+  - @brains/utils@0.2.0-alpha.913
+
 ## 0.2.0-alpha.912
 
 ### Patch Changes
