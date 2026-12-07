@@ -213,6 +213,7 @@ export function StudioChatWorkspace(
   const {
     visibleMessages,
     contextCards,
+    uploads: sentFiles,
     historyFailed,
     historyOpening,
     historyReading,
@@ -338,6 +339,7 @@ export function StudioChatWorkspace(
                   onArchive={() => void archiveCurrent()}
                   deletion={deletion}
                   contextCards={contextCards}
+                  uploads={sentFiles}
                   progress={stream?.progress ?? []}
                   entryHref={(entityType, entityId) =>
                     entryHref(props.studioBasePath, entityType, entityId)

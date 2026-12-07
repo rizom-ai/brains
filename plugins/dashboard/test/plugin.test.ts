@@ -188,7 +188,7 @@ describe("DashboardPlugin", () => {
 
       expect(response?.status).toBe(200);
       expect(requestedScopes).toEqual(["public"]);
-      expect(html).toContain("Public Notes");
+      expect(html).toContain("Public notes");
       expect(html).toContain("What I hold");
     });
 
@@ -456,7 +456,7 @@ describe("DashboardPlugin", () => {
         {
           id: "brain-character/brain-character",
           title: "Profound Specialist",
-          sub: "Brain Character",
+          sub: "Brain character",
           href: "/studio/entities/brain-character/brain-character",
           tag: "studio",
         },

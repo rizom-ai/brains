@@ -1250,7 +1250,7 @@ describe("studio editor api", () => {
     });
     // The mock registers every type as content; system types read "System".
     expect(admin).toContainEqual(
-      expect.objectContaining({ title: "Site Info", sub: "Library" }),
+      expect.objectContaining({ title: "Site info", sub: "Library" }),
     );
 
     const visitor = JSON.stringify(await ask("public"));

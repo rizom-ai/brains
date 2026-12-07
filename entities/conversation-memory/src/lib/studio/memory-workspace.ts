@@ -444,7 +444,7 @@ const KIND_LABEL: Record<Kind, string> = {
   insight: "Insight",
 };
 
-const day = new Intl.DateTimeFormat("en-US", {
+const day = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   month: "short",
   year: "numeric",
@@ -546,7 +546,7 @@ const memoryWorkspace = defineStudioWorkspace({
                       standingSchema.safeParse(data.query.standing).data ??
                       "holds",
                     options: [
-                      { value: "holds", label: "Still holds" },
+                      { value: "holds", label: "Holds" },
                       { value: "all", label: "Everything" },
                     ],
                   },
@@ -575,7 +575,7 @@ const memoryWorkspace = defineStudioWorkspace({
                   ...(entry.people ? [entry.people] : []),
                   entry.origin,
                   formatShortDate(entry.at),
-                  ...(entry.replaced ? [`Replaced “${entry.replaced}”`] : []),
+                  ...(entry.replaced ? [`Overturns “${entry.replaced}”`] : []),
                 ],
                 at: entry.at,
                 badges: [
@@ -647,12 +647,15 @@ const memoryWorkspace = defineStudioWorkspace({
                           {
                             type: "list" as const,
                             id: "memory-entry-replaces",
-                            empty: "It replaced nothing.",
+                            empty: "It overturned nothing.",
                             items: selected.replaces.map((replaced) => ({
                               id: replaced.id,
                               title: replaced.title,
                               badges: [
-                                { label: "Replaced", tone: "neutral" as const },
+                                {
+                                  label: "Overturned",
+                                  tone: "neutral" as const,
+                                },
                               ],
                               link: {
                                 entity: entityOf(replaced.kind),

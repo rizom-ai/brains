@@ -17,7 +17,7 @@ const profiles: Record<string, SystemEditorCopy> = {
   },
   "anchor-profile": {
     intro:
-      "Who this Brain represents. Profile details and the longer story belong to the same record.",
+      "Who this brain represents. Profile details and the longer story belong to the same record.",
     fieldsTitle: "Profile details",
     bodyTitle: "Story",
     bodyDescription:
@@ -25,7 +25,7 @@ const profiles: Record<string, SystemEditorCopy> = {
   },
   "brain-character": {
     intro:
-      "The Brain’s name, role, purpose, and values. Everything is in this form.",
+      "The brain’s name, role, purpose, and values. Everything is in this form.",
     fieldsTitle: "Character",
     bodyTitle: "Written content",
     bodyDescription: "Additional content supported by this record.",
@@ -45,13 +45,13 @@ const profiles: Record<string, SystemEditorCopy> = {
     bodyDescription: "Additional content supported by this record.",
   },
   prompt: {
-    intro: "Reusable instructions that guide the Brain in specific contexts.",
+    intro: "Reusable instructions that guide the brain in specific contexts.",
     fieldsTitle: "Properties",
     bodyTitle: "Instructions",
     bodyDescription: "Instructions, examples, and constraints for this prompt.",
   },
   skill: {
-    intro: "Capabilities advertised by the Brain and its collaborators.",
+    intro: "Capabilities advertised by the brain and its collaborators.",
     fieldsTitle: "Properties",
     bodyTitle: "Capability notes",
     bodyDescription: "Additional details recorded for this capability.",

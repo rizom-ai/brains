@@ -33,7 +33,7 @@ export function SaveStateNotice(props: {
       </StudioStatus>
     ) : (
       <StudioStatus tone="good" save>
-        Saved through the entity service.
+        Saved.
       </StudioStatus>
     );
   }
@@ -44,9 +44,7 @@ export function SaveStateNotice(props: {
         role="alert"
         data-studio-conflict=""
       >
-        <h4 {...stylex.props(s.conflictTitle)}>
-          The manuscript changed elsewhere
-        </h4>
+        <h4 {...stylex.props(s.conflictTitle)}>This entry changed elsewhere</h4>
         <p {...stylex.props(s.conflictCopy)}>{state.message}</p>
         {props.conflictActions}
       </section>

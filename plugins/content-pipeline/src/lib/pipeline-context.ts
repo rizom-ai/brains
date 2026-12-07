@@ -30,4 +30,7 @@ export interface PipelineContext {
   readonly attachments: ServiceAttachments;
   readonly jobs: Pick<ServiceClassJobs, "enqueue" | "getActiveJobs">;
   readonly runtimeState: ClassRuntimeState;
+  /** What the brain's site calls each type ("Field note" for posts). */
+  readonly entityDisplay?:
+    Readonly<Record<string, { label?: string | undefined }>> | undefined;
 }

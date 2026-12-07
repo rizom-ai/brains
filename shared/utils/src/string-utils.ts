@@ -188,9 +188,10 @@ export function capitalize(value: string): string {
 }
 
 /**
- * Convert a camelCase, snake_case, or kebab-case identifier to a
- * Title Case human-readable label. Collapses runs of whitespace.
- * Every word is title-cased (not just the first).
+ * Convert a camelCase, snake_case, or kebab-case identifier to a label in
+ * sentence case, as Studio's written labels are: "publishedAt" →
+ * "Published at". Acronyms and brand names keep their usual form ("OG
+ * image", "Social media LinkedIn"). Collapses runs of whitespace.
  */
 export function formatLabel(name: string): string {
   return name
@@ -198,11 +199,14 @@ export function formatLabel(name: string): string {
     .replace(/([A-Z])/g, " $1")
     .split(/\s+/)
     .filter(Boolean)
-    .map(
-      (word) =>
-        LABEL_WORDS[word.toLowerCase()] ??
-        word.charAt(0).toUpperCase() + word.slice(1),
-    )
+    .map((word, index) => {
+      const usual = LABEL_WORDS[word.toLowerCase()];
+      if (usual !== undefined) return usual;
+      const lower = word.toLowerCase();
+      return index === 0
+        ? lower.charAt(0).toUpperCase() + lower.slice(1)
+        : lower;
+    })
     .join(" ");
 }
 
@@ -257,7 +261,7 @@ export function pluralizeLabel(label: string): string {
 
 /**
  * Convert a kebab-case entity type to a human-friendly collection name:
- * "social-post" → "Social Posts", "faq" → "FAQs", "site-info" → "Site Info".
+ * "social-post" → "Social posts", "faq" → "FAQs", "site-info" → "Site info".
  */
 export function toDisplayName(entityType: string): string {
   return pluralizeLabel(formatLabel(entityType));
@@ -423,4 +427,18 @@ export function closestName(
     }))
     .filter(({ distance }) => distance <= maxDistance)
     .sort((a, b) => a.distance - b.distance)[0]?.candidate;
+}
+
+/**
+ * What people call an entry type: the label the brain's site gives it
+ * ("Field note" for posts), else its name in words; a note is a "Note".
+ * Every surface that names a type, Library or Publishing, names it so.
+ */
+export function entityTypeLabel(
+  entityType: string,
+  display?: { label?: string | undefined },
+): string {
+  return (
+    display?.label ?? (entityType === "note" ? "Note" : formatLabel(entityType))
+  );
 }

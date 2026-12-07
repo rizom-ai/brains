@@ -1,3 +1,4 @@
+import { entityTypeLabel } from "@brains/utils/string-utils";
 import type { ContentVisibility } from "@brains/sdk/internal/service-runtime";
 import { compareIds } from "@brains/utils/sort";
 import { z } from "@brains/utils/zod";
@@ -126,6 +127,7 @@ type PublicationPipelineSnapshotSchema = z.ZodObject<{
   failures: z.ZodArray<PublicationFailureItemSchema>;
   published: z.ZodArray<PublishedItemSchema>;
   publishableEntityTypes: z.ZodArray<z.ZodString>;
+  typeLabels: z.ZodRecord<z.ZodString, z.ZodString>;
 }>;
 
 export const publicationPipelineSnapshotSchema: PublicationPipelineSnapshotSchema =
@@ -144,6 +146,8 @@ export const publicationPipelineSnapshotSchema: PublicationPipelineSnapshotSchem
     failures: z.array(publicationFailureItemSchema),
     published: z.array(publishedItemSchema),
     publishableEntityTypes: z.array(z.string()),
+    /** What people call each publishable type, as Library names it. */
+    typeLabels: z.record(z.string(), z.string()),
   });
 
 export type PublicationPipelineSnapshot = z.output<
@@ -322,6 +326,12 @@ export async function getPublicationPipelineSnapshot(
     failures,
     published,
     publishableEntityTypes,
+    typeLabels: Object.fromEntries(
+      publishableEntityTypes.map((entityType) => [
+        entityType,
+        entityTypeLabel(entityType, context.entityDisplay?.[entityType]),
+      ]),
+    ),
   });
 }
 

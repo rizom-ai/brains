@@ -86,6 +86,7 @@ export function StudioSystemFields(props: {
                   vocabulary={props.vocabularies?.[field.name]}
                   literalStrings={props.literalFields?.includes(field.name)}
                   value={props.draft[field.name]}
+                  field={field}
                   fields={field.fields}
                 />
               </dd>

@@ -321,13 +321,13 @@ export const inboxWorkspace: StudioWorkspaceDefinition<
       },
       {
         key: "urgency",
-        label: "Urgency",
+        label: "Priority",
         value: query.urgency,
-        allLabel: "All urgency",
+        allLabel: "Any priority",
         options: [
           {
             value: "high",
-            label: "High priority",
+            label: "High",
             count: snapshot.summary.high,
           },
           { value: "normal", label: "Normal" },
@@ -440,7 +440,7 @@ export const inboxWorkspace: StudioWorkspaceDefinition<
                 : {
                     title: emptyTitle,
                     text: filtered
-                      ? "Change Source or Urgency to inspect other incoming work."
+                      ? "Change Source or Priority to inspect other incoming work."
                       : "Incoming messages from your sources appear here as they arrive.",
                   }),
             },

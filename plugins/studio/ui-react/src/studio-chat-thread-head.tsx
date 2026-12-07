@@ -33,6 +33,8 @@ export function StudioChatThreadHead(props: {
   onArchive: () => void;
   deletion: ChatDelete;
   contextCards: ChatCard[];
+  /** The files sent in the conversation. */
+  uploads: readonly { filename: string }[];
   progress: StudioChatStreamState["progress"];
   /** Whether a phone shows the thread rather than the conversations. */
   phoneShown: boolean;
@@ -259,7 +261,13 @@ export function StudioChatThreadHead(props: {
               <ConversationContext
                 cards={props.contextCards}
                 progress={props.progress}
-                session={currentSession}
+                linked={
+                  about !== undefined
+                    ? { title: about, href: entryHref }
+                    : undefined
+                }
+                uploads={props.uploads}
+                onOpenEntry={props.onOpenEntry}
               />
             </details>
             <details>

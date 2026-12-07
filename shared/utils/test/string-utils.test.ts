@@ -5,6 +5,7 @@ import {
   generateIdFromText,
   pluralize,
   formatLabel,
+  entityTypeLabel,
   displayTitleFrom,
   formatByteSize,
   capitalize,
@@ -212,9 +213,9 @@ describe("string-utils", () => {
     });
 
     it("should handle hyphenated entity types", () => {
-      expect(toDisplayName("social-post")).toBe("Social Posts");
-      expect(toDisplayName("site-info")).toBe("Site Info");
-      expect(toDisplayName("site-content")).toBe("Site Content");
+      expect(toDisplayName("social-post")).toBe("Social posts");
+      expect(toDisplayName("site-info")).toBe("Site info");
+      expect(toDisplayName("site-content")).toBe("Site content");
       expect(toDisplayName("faq")).toBe("FAQs");
     });
 
@@ -223,29 +224,30 @@ describe("string-utils", () => {
     });
 
     it("should only pluralize the last word", () => {
-      expect(toDisplayName("anchor-profile")).toBe("Anchor Profiles");
-      expect(toDisplayName("brain-character")).toBe("Brain Characters");
+      expect(toDisplayName("anchor-profile")).toBe("Anchor profiles");
+      expect(toDisplayName("brain-character")).toBe("Brain characters");
     });
   });
 
   describe("formatLabel", () => {
-    it("title-cases identifiers", () => {
-      expect(formatLabel("social-post")).toBe("Social Post");
-      expect(formatLabel("publishedAt")).toBe("Published At");
-      expect(formatLabel("series_name")).toBe("Series Name");
+    it("writes identifiers in sentence case, as written labels are", () => {
+      expect(formatLabel("social-post")).toBe("Social post");
+      expect(formatLabel("publishedAt")).toBe("Published at");
+      expect(formatLabel("series_name")).toBe("Series name");
+      expect(formatLabel("SiteInfo")).toBe("Site info");
     });
 
     it("keeps acronyms and brand names in their usual form", () => {
       expect(formatLabel("faq")).toBe("FAQ");
-      expect(formatLabel("ogImage")).toBe("OG Image");
+      expect(formatLabel("ogImage")).toBe("OG image");
       expect(formatLabel("canonicalUrl")).toBe("Canonical URL");
       expect(formatLabel("atprotoUri")).toBe("AT Protocol URI");
       expect(formatLabel("cta")).toBe("CTA");
       expect(formatLabel("conversation-memory-ai-response")).toBe(
-        "Conversation Memory AI Response",
+        "Conversation memory AI response",
       );
       expect(formatLabel("social-media-linkedin")).toBe(
-        "Social Media LinkedIn",
+        "Social media LinkedIn",
       );
     });
   });
@@ -383,5 +385,13 @@ describe("closestName", () => {
   it("finds nothing farther than the distance", () => {
     expect(closestName("cli", ["startup-check", "child"])).toBeUndefined();
     expect(closestName("abc", ["abcdef"], 2)).toBeUndefined();
+  });
+});
+
+describe("entityTypeLabel", () => {
+  it("takes the label the site gives a type, else names it in words", () => {
+    expect(entityTypeLabel("post", { label: "Field note" })).toBe("Field note");
+    expect(entityTypeLabel("social-post")).toBe("Social post");
+    expect(entityTypeLabel("note")).toBe("Note");
   });
 });

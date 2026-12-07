@@ -208,7 +208,7 @@ describe("how the team got to an entry", () => {
     );
 
     expect(view.blocks[1].master.items[0]?.metadata).toContain(
-      "Replaced “Drop the company field”",
+      "Overturns “Drop the company field”",
     );
   });
 });

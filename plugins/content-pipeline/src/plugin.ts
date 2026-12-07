@@ -60,6 +60,7 @@ function pipelineContextOf(runtime: ServiceRuntime): PipelineContext {
     attachments: runtime.attachments,
     jobs: runtime.jobs,
     runtimeState: runtime.classRuntimeState,
+    entityDisplay: runtime.entityDisplay,
   };
 }
 

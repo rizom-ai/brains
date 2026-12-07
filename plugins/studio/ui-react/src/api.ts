@@ -117,6 +117,8 @@ export interface FieldDescriptor {
   name: string;
   label: string;
   widget: string;
+  /** What the field is for, as its schema describes it. */
+  description?: string;
   required?: boolean;
   default?: unknown;
   options?: string[];

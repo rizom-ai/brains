@@ -1,5 +1,9 @@
 import { z } from "@brains/utils/zod";
-import { formatLabel, pluralizeLabel } from "@brains/utils/string-utils";
+import {
+  entityTypeLabel,
+  formatLabel,
+  pluralizeLabel,
+} from "@brains/utils/string-utils";
 import {
   getArrayElement,
   getKind,
@@ -50,6 +54,8 @@ export interface StudioFieldWidget {
   name: string;
   label: string;
   widget: string;
+  /** What the field is for, as its schema describes it. */
+  description?: string;
   required?: boolean;
   default?: unknown;
   options?: string[];
@@ -183,9 +189,7 @@ export function entityTypeLabels(
 ): { label: string; pluralLabel: string } {
   if (entityType === "grouping-definitions")
     return { label: display?.label ?? "Groupings", pluralLabel: "Groupings" };
-  const defaultLabel =
-    entityType === NOTE_ENTITY_TYPE ? "Note" : formatLabel(entityType);
-  const label = display?.label ?? defaultLabel;
+  const label = entityTypeLabel(entityType, display);
   return { label, pluralLabel: pluralizeLabel(label) };
 }
 
@@ -262,11 +266,13 @@ export function zodFieldToStudioWidget(
   // A type marks its translatable texts, and the key each list holding them
   // is matched by, for its language versions.
   const { translatable, translationKey } = translationMarks(fieldSchema);
+  const description = describedBy(fieldSchema, inner);
 
   const base: StudioFieldWidget = {
     name,
     label: formatLabel(name),
     widget: "string",
+    ...(description !== undefined && { description }),
     ...((!required || emptyText) && { required: false }),
     ...(emptyText && { empty: true as const }),
     ...(effectiveDefault !== undefined && { default: effectiveDefault }),
@@ -381,4 +387,14 @@ export function zodFieldToStudioWidget(
     default:
       return { ...base, widget: "string" };
   }
+}
+
+/** What a field is for, as its schema says with `.describe()`, on the field
+ * or on what it wraps. */
+function describedBy(...schemas: unknown[]): string | undefined {
+  return schemas
+    .map((schema) =>
+      schema instanceof z.ZodType ? schema.description?.trim() : undefined,
+    )
+    .find((text): text is string => text !== undefined && text !== "");
 }

@@ -262,8 +262,8 @@ describe("materializePrompts", () => {
 
     expect(report.retitled).toEqual(["social-media:linkedin"]);
     const after = stored(prompts, "social-media-linkedin");
-    expect(after.frontmatter["title"]).toBe("Social Media LinkedIn");
-    expect(after.entity.metadata["title"]).toBe("Social Media LinkedIn");
+    expect(after.frontmatter["title"]).toBe("Social media LinkedIn");
+    expect(after.entity.metadata["title"]).toBe("Social media LinkedIn");
     expect(after.body).toBe("My own post rules.");
   });
 
@@ -367,7 +367,7 @@ describe("materializePrompts", () => {
     const legacy = seed(
       prompts,
       "blog-generation",
-      { title: "Blog Generation", target: "blog:generation" },
+      { title: "Blog generation", target: "blog:generation" },
       "An older default.",
     );
 

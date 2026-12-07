@@ -104,7 +104,7 @@ describe("prompt materialization on the declared prompt type", () => {
     const copy = await stored("blog-generation");
     expect(copy.body).toBe("Write.");
     expect(copy.frontmatter).toEqual({
-      title: "Blog Generation",
+      title: "Blog generation",
       target: "blog:generation",
       defaultHash: expect.any(String),
     });
@@ -216,8 +216,8 @@ describe("prompt materialization on the declared prompt type", () => {
 
     expect(report.retitled).toEqual(["social-media:linkedin"]);
     const after = await stored("social-media-linkedin");
-    expect(after.frontmatter["title"]).toBe("Social Media LinkedIn");
-    expect(after.metadata["title"]).toBe("Social Media LinkedIn");
+    expect(after.frontmatter["title"]).toBe("Social media LinkedIn");
+    expect(after.metadata["title"]).toBe("Social media LinkedIn");
     expect(after.body).toBe("My own post rules.");
   });
 

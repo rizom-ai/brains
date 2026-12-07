@@ -37,15 +37,32 @@ describe("changes since the live site", () => {
     ).toEqual({
       total: 2,
       entries: [
-        { entityType: "post", id: "new", title: "Title new", change: "new" },
         {
           entityType: "post",
+          typeLabel: "Post",
+          id: "new",
+          title: "Title new",
+          change: "new",
+        },
+        {
+          entityType: "post",
+          typeLabel: "Post",
           id: "edited",
           title: "Title edited",
           change: "edited",
         },
       ],
     });
+  });
+
+  it("names each entry's type as the site does", () => {
+    expect(
+      siteChanges(
+        [entry("new", "2026-11-22T00:00:00.000Z", "2026-11-22T00:00:00.000Z")],
+        liveAt,
+        { post: { label: "Field note" } },
+      ).entries[0]?.typeLabel,
+    ).toBe("Field note");
   });
 
   it("shows at most five, and counts the rest", () => {

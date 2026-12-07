@@ -168,7 +168,7 @@ describe("a value that is one of several kinds", () => {
         },
         {
           value: "longText",
-          label: "Long Text",
+          label: "Long text",
           fields: [{ name: "label", label: "Label", widget: "string" }],
         },
         {
@@ -257,7 +257,7 @@ describe("zodFieldToStudioWidget", () => {
   it("should map z.string().datetime() to datetime widget", () => {
     const result = zodFieldToStudioWidget("publishedAt", z.string().datetime());
     expect(result.widget).toBe("datetime");
-    expect(result.label).toBe("Published At");
+    expect(result.label).toBe("Published at");
   });
 
   it("should map z.number() to number widget", () => {
@@ -370,19 +370,19 @@ describe("entityTypeLabels", () => {
 
   it("names a type without a label after the type itself", () => {
     expect(entityTypeLabels("social-post", socialPosts)).toEqual({
-      label: "Social Post",
-      pluralLabel: "Social Posts",
+      label: "Social post",
+      pluralLabel: "Social posts",
     });
   });
 
   it("does not pluralize mass nouns, invariant words or acronyms wrongly", () => {
     expect(entityTypeLabels("ask-content")).toEqual({
-      label: "Ask Content",
-      pluralLabel: "Ask Content",
+      label: "Ask content",
+      pluralLabel: "Ask content",
     });
     expect(entityTypeLabels("site-info")).toEqual({
-      label: "Site Info",
-      pluralLabel: "Site Info",
+      label: "Site info",
+      pluralLabel: "Site info",
     });
     expect(entityTypeLabels("series")).toEqual({
       label: "Series",
@@ -529,5 +529,32 @@ describe("a site section's text that may be empty", () => {
       label: "Headline",
       widget: "string",
     });
+  });
+});
+
+describe("a list of sentences", () => {
+  it("is a list of texts when its items ask to be written as text", () => {
+    expect(
+      zodFieldToStudioWidget(
+        "examples",
+        z.array(z.string().meta({ studioWidget: "text" })),
+      ),
+    ).toEqual({
+      name: "examples",
+      label: "Examples",
+      widget: "list",
+      field: { name: "examples", label: "Examples", widget: "text" },
+    });
+  });
+});
+
+describe("what a field is for", () => {
+  it("carries the schema's description, so the form can say it", () => {
+    expect(
+      zodFieldToStudioWidget(
+        "tagline",
+        z.string().describe("One line under the name on the card.").optional(),
+      ),
+    ).toMatchObject({ description: "One line under the name on the card." });
   });
 });

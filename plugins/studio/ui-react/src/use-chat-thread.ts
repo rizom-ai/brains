@@ -25,6 +25,8 @@ export interface ChatThread {
   visibleMessages: ChatHistoryMessage[];
   /** The cards the context panel shows beside the thread. */
   contextCards: ChatCard[];
+  /** The files sent in the conversation, oldest first. */
+  uploads: { filename: string }[];
   /** The stored history could not be read. */
   historyFailed: boolean;
   /** Waiting on the first read of the stored history. */
@@ -77,9 +79,20 @@ export function useChatThread(input: ChatThreadInput): ChatThread {
     [visibleMessages],
   );
 
+  const uploads = useMemo(
+    () =>
+      visibleMessages.flatMap((message) =>
+        (message.attachments ?? []).map((attachment) => ({
+          filename: attachment.filename,
+        })),
+      ),
+    [visibleMessages],
+  );
+
   return {
     visibleMessages,
     contextCards,
+    uploads,
     historyFailed: messagesQuery.error !== null,
     historyOpening: messagesQuery.isPending,
     historyReading: messagesQuery.isFetching,

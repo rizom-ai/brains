@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { propertiesSummary } from "./properties-summary";
 import * as stylex from "@stylexjs/stylex";
 import { Button } from "@brains/app-ui-react";
 import {
@@ -559,10 +560,7 @@ export function StudioEditorPane(
               onCloseSheet={() => setMobilePane("write")}
               summaryDescription={
                 systemDesign
-                  ? entitySchema.fields
-                      .slice(0, 3)
-                      .map((field) => field.label)
-                      .join(" · ")
+                  ? propertiesSummary(entitySchema.fields)
                   : undefined
               }
               reveal={

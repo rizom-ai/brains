@@ -125,7 +125,7 @@ describe("what is new on the Memory page", () => {
     expect(await counted()).toBe(2);
     expect(await opened()).toEqual({
       fresh: ["on-friday", "on-thursday-evening"],
-      status: "2 new since you were here on Nov 26",
+      status: "2 new since you were here on 26 Nov",
     });
   });
 

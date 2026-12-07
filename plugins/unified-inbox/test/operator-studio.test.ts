@@ -38,7 +38,7 @@ it("says an unfiltered empty inbox is clear, without blaming filters or a redund
     "Incoming messages from your sources appear here as they arrive.",
   );
   expect(result).not.toContain("these filters");
-  expect(result).not.toContain("Change Source or Urgency");
+  expect(result).not.toContain("Change Source or Priority");
   expect(result).not.toContain('"id":"inbox-pagination"');
 });
 it("points a filtered empty inbox at its filters", async () => {
@@ -48,7 +48,7 @@ it("points a filtered empty inbox at its filters", async () => {
   );
   expect(result).toContain("Nothing needs attention for these filters.");
   expect(result).toContain(
-    "Change Source or Urgency to inspect other incoming work.",
+    "Change Source or Priority to inspect other incoming work.",
   );
 });
 it("keeps selected source content when filtering leaves no matching rows", async () => {

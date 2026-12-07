@@ -238,6 +238,7 @@ async function setUpSiteBuilder(
     entityReads: runtime.entityReads,
     displayTitle: (entity): string | undefined =>
       runtime.entityShapes.displayTitle(entity),
+    entityDisplay: runtime.entityDisplay,
   });
 
   if (config.autoRebuild) {

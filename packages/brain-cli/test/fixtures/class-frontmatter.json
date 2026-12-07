@@ -2878,7 +2878,7 @@
         {
           "column": "date",
           "name": "publishedAt",
-          "label": "Published At",
+          "label": "Published at",
           "widget": "datetime",
           "required": false
         },
@@ -2895,13 +2895,13 @@
         },
         {
           "name": "coverImageId",
-          "label": "Cover Image ID",
+          "label": "Cover image ID",
           "widget": "image",
           "required": false
         },
         {
           "name": "ogImageId",
-          "label": "OG Image ID",
+          "label": "OG image ID",
           "widget": "image",
           "required": false
         },
@@ -2918,7 +2918,7 @@
         },
         {
           "name": "ogImage",
-          "label": "OG Image",
+          "label": "OG image",
           "widget": "string",
           "required": false
         },
@@ -2975,7 +2975,7 @@
         },
         {
           "name": "starterText",
-          "label": "Starter Text",
+          "label": "Starter text",
           "widget": "string",
           "required": false
         },
@@ -2987,13 +2987,13 @@
         },
         {
           "name": "starterPrompt",
-          "label": "Starter Prompt",
+          "label": "Starter prompt",
           "widget": "string",
           "required": false
         },
         {
           "name": "completionMode",
-          "label": "Completion Mode",
+          "label": "Completion mode",
           "widget": "select",
           "required": false,
           "default": "agent-confirmed",

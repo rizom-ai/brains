@@ -168,6 +168,14 @@ describe("publication pipeline snapshot", () => {
       needsOperator: 2,
     });
     expect(snapshot.publishableEntityTypes).toEqual(["social-post"]);
+    expect(snapshot.typeLabels).toEqual({ "social-post": "Social post" });
+    const named = await getPublicationPipelineSnapshot(
+      { ...context, entityDisplay: { "social-post": { label: "Update" } } },
+      providers,
+      queue,
+      retries,
+    );
+    expect(named.typeLabels).toEqual({ "social-post": "Update" });
     expect(snapshot.queue).toEqual([
       expect.objectContaining({
         entityId: "queued-post",
@@ -453,6 +461,7 @@ describe("publication pipeline snapshot", () => {
       failures: [],
       published: [],
       publishableEntityTypes: [],
+      typeLabels: {},
     });
   });
 });

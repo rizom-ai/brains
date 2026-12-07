@@ -1,3 +1,4 @@
+import { entityTypeLabel } from "@brains/utils/string-utils";
 import {
   defineStudioWorkspace,
   defineEntityCatalog,
@@ -354,6 +355,8 @@ const publishingWorkspace = defineStudioWorkspace({
     publishAction,
   ],
   view: ({ data }) => {
+    const typeLabel = (entityType: string): string =>
+      data.typeLabels[entityType] ?? entityTypeLabel(entityType);
     type PublishingAction =
       | typeof queueAction
       | typeof removeAction
@@ -622,11 +625,6 @@ async function toAbsoluteQueuePosition(
 }
 
 /** "social-post" reads as "Social post". */
-function typeLabel(entityType: string): string {
-  const words = entityType.replace(/[-_]+/g, " ").trim();
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}
-
 /** "excerpt and author" */
 function joinedWords(words: readonly string[]): string {
   return words.length <= 1

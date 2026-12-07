@@ -163,18 +163,21 @@ export async function createDeliveryViewFixtures(
           entries: [
             {
               entityType: "post",
+              typeLabel: "Post",
               id: "urban-sensing",
               title: "Urban Sensing Networks and the Data Commons",
               change: "new",
             },
             {
               entityType: "note",
+              typeLabel: "Note",
               id: "about",
               title: "About",
               change: "edited",
             },
             {
               entityType: "post",
+              typeLabel: "Post",
               id: "resilience",
               title: "Resilience Is Not Redundancy",
               change: "edited",

@@ -191,7 +191,11 @@ describe("directory-sync Studio workspace", () => {
       `"label":"Commit debounce","value":"${config.commitDebounce} ms"`,
     );
     expect(JSON.stringify(rendered)).toContain('"description":"Modified"');
-    expect(JSON.stringify(rendered)).toContain("Git status: M · working tree");
+    expect(JSON.stringify(rendered)).not.toContain("Git status");
+    expect(JSON.stringify(rendered)).toContain(
+      '"label":"State","value":"Needs attention"',
+    );
+    expect(JSON.stringify(rendered)).toContain('"label":"Types of entries"');
     expect(JSON.stringify(rendered)).toContain(
       '"label":"Branch","value":"main"',
     );
@@ -273,7 +277,7 @@ describe("directory-sync Studio workspace", () => {
                 {
                   id: "changed-files-section",
                   metadata: [
-                    `${Math.min(count, 20)} ${count > 20 ? "shown" : "in working tree"}`,
+                    `${Math.min(count, 20)} ${count > 20 ? "shown" : "changed"}`,
                   ],
                   blocks: [
                     {
@@ -283,11 +287,8 @@ describe("directory-sync Studio workspace", () => {
                         { length: Math.min(count, 20) },
                         (_, index) => ({
                           title: `note/${index}.md`,
-                          description:
-                            index === 0 ? "Untracked" : "Working-tree change",
-                          metadata: [
-                            `Git status: ${index === 0 ? "??" : "AM"} · working tree`,
-                          ],
+                          description: index === 0 ? "New file" : "Added",
+                          metadata: [],
                         }),
                       ),
                     },
@@ -295,7 +296,7 @@ describe("directory-sync Studio workspace", () => {
                       ? [
                           {
                             id: "changed-files-remainder",
-                            text: "Showing the first 20 changed files. Additional working-tree changes are not shown.",
+                            text: "Showing the first 20 changed files. The rest are not shown.",
                           },
                         ]
                       : []),

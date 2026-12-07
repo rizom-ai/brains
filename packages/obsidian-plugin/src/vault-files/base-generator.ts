@@ -8,9 +8,19 @@ const DISPLAY_NAME_OVERRIDES: Record<string, string> = {
   base: "Notes",
 };
 
-/** A type's name as people read it, e.g. "FAQs" or "Site Content". */
+/**
+ * A type's name as its base file and view carry it, e.g. "FAQs" or "Site
+ * Content". Every word keeps its capital, as these files were first named,
+ * so an existing vault never gains a second base for the same type.
+ */
 export function displayNameFor(entityType: string): string {
-  return DISPLAY_NAME_OVERRIDES[entityType] ?? toDisplayName(entityType);
+  return (
+    DISPLAY_NAME_OVERRIDES[entityType] ??
+    toDisplayName(entityType)
+      .split(" ")
+      .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+      .join(" ")
+  );
 }
 
 /** Entity types stored at vault root rather than in a subfolder */

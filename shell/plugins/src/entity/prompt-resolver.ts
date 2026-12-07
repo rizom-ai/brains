@@ -17,12 +17,17 @@ function targetToTitle(target: string): string {
   return formatLabel(target.replace(/[:.]/g, " "));
 }
 
-/** The title materialization wrote before it kept acronyms ("Ai", "Linkedin"). */
-function generatedTitleBefore(target: string): string {
-  return target
-    .split(/[:.-]/)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ");
+/**
+ * Whether a stored title is one materialization wrote in an earlier form: the
+ * same words as today's, only cased differently ("Social Media Linkedin",
+ * "Blog Generation"). A title edited by hand says something else.
+ */
+function isEarlierGeneratedTitle(stored: unknown, title: string): boolean {
+  return (
+    typeof stored === "string" &&
+    stored !== title &&
+    stored.toLowerCase() === title.toLowerCase()
+  );
 }
 
 const promptFrontmatterSchema = z.record(z.string(), z.unknown());
@@ -267,8 +272,6 @@ async function correctGeneratedTitle(
   target: string,
 ): Promise<boolean> {
   const title = targetToTitle(target);
-  const before = generatedTitleBefore(target);
-  if (before === title) return false;
   const entity = await entityService.getEntity({
     entityType: "prompt",
     id: targetToEntityId(target),
@@ -276,7 +279,7 @@ async function correctGeneratedTitle(
   });
   if (!entity) return false;
   const { body, frontmatter } = parsePrompt(entity.content);
-  if (frontmatter["title"] !== before) return false;
+  if (!isEarlierGeneratedTitle(frontmatter["title"], title)) return false;
   await entityService.updateEntity({
     entity: {
       ...entity,
