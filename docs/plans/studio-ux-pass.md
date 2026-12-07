@@ -103,6 +103,8 @@ Decided:
 
 ## Phase 5: the dashboard tells the truth and can be read
 
+Done: status signals agree and Ask follows the web chat (#1259); muted text and an 11px floor on the dashboard (#1266) and on sites (#1268); text on accents and darker greens (#1275); legends draw the map's own marks (#1282); archived agents marked, not faded (#1285); every map label at AA with a halo (#1289); site map labels at 11px at every width (#1292); maps work from the keyboard with a list of agents, and axe checks every dashboard surface (#1293). Left for a decision: rizom.ai's light brass as small text (3.05–3.36:1).
+
 No mockup.
 
 - Status signals disagree. Overview's "alive" is always green. Ask and the Chat row stay when Chat is off. A coming-soon surface counts as down in "3 / 4 online" while the verdict says all is well. "published" is always complete. Every check's "Updated" is the render time. `overview-panel.tsx`, `public-header.tsx`, `system-panel.tsx`, `plugin.ts`.
