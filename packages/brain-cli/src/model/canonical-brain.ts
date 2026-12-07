@@ -43,14 +43,14 @@ import conversationMemoryPackage from "@brains/conversation-memory";
 import faqPackage from "@brains/faq";
 import dashboardPackage from "@brains/dashboard";
 import decksPackage from "@brains/decks";
-import storyfoldPackage from "@brains/storyfold";
+import paperstagePackage from "@brains/paperstage";
 import {
-  STORYFOLD_CLAIM_DEPENDENCIES,
-  STORYFOLD_PASTE_DEPENDENCIES,
-  storyfoldAnswerPackage,
-  storyfoldClaimPackage,
-  storyfoldPastePackage,
-} from "@brains/storyfold-intake";
+  PAPERSTAGE_CLAIM_DEPENDENCIES,
+  PAPERSTAGE_PASTE_DEPENDENCIES,
+  paperstageAnswerPackage,
+  paperstageClaimPackage,
+  paperstagePastePackage,
+} from "@brains/paperstage-intake";
 import directorySyncPackage from "@brains/directory-sync";
 import docsPackage from "@brains/doc";
 import guidesPackage from "@brains/guide";
@@ -314,37 +314,37 @@ export const canonicalBrain: BrainDefinition = defineBrain({
     packageCapability("decks", "@brains/decks", decksPackage, {
       pluginId: "decks",
     }),
-    packageCapability("storyfold", "@brains/storyfold", storyfoldPackage, {
-      pluginId: "storyfold",
+    packageCapability("paperstage", "@brains/paperstage", paperstagePackage, {
+      pluginId: "paperstage",
     }),
     // Answering on stage: a signed-in presenter asks during a showing.
     packageCapability(
-      "storyfold-answer",
-      "@brains/storyfold-intake",
-      storyfoldAnswerPackage,
-      { pluginId: "storyfold-answer", dependencies: ["storyfold"] },
+      "paperstage-answer",
+      "@brains/paperstage-intake",
+      paperstageAnswerPackage,
+      { pluginId: "paperstage-answer", dependencies: ["paperstage"] },
     ),
-    // The try-it page and claiming, two form services after the storyfold
+    // The try-it page and claiming, two form services after the paperstage
     // type's package: added with it, never on their own.
     [
-      "storyfold-intake",
+      "paperstage-intake",
       (config): Plugin[] => [
         ...instantiatePluginPackageDefinition(
-          storyfoldPastePackage,
+          paperstagePastePackage,
           config,
-          { name: "@brains/storyfold-intake", version: packageJson.version },
+          { name: "@brains/paperstage-intake", version: packageJson.version },
           {
-            pluginId: "storyfold-paste",
-            dependencies: STORYFOLD_PASTE_DEPENDENCIES,
+            pluginId: "paperstage-paste",
+            dependencies: PAPERSTAGE_PASTE_DEPENDENCIES,
           },
         ),
         ...instantiatePluginPackageDefinition(
-          storyfoldClaimPackage,
+          paperstageClaimPackage,
           config,
-          { name: "@brains/storyfold-intake", version: packageJson.version },
+          { name: "@brains/paperstage-intake", version: packageJson.version },
           {
-            pluginId: "storyfold-claims",
-            dependencies: STORYFOLD_CLAIM_DEPENDENCIES,
+            pluginId: "paperstage-claims",
+            dependencies: PAPERSTAGE_CLAIM_DEPENDENCIES,
           },
         ),
       ],

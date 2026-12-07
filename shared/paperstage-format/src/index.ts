@@ -1,0 +1,45 @@
+/**
+ * The paperstage format's brain side. The format itself (the parser, the
+ * outline renderer, the stage script and stylesheet) is the `paperstage`
+ * library; this package adds what a brain needs on top: the frontmatter as a
+ * brain schema, the page as a template, and where the script is served.
+ */
+export {
+  ANCHORS,
+  IMAGE_ID,
+  PART_MOVES,
+  ROLES,
+  SCREEN_MOVES,
+  SIDES,
+  SIZES,
+  STAGE_NAME,
+  PAPERSTAGE_STAGES,
+  firstHeading,
+  parseAttributes,
+  parsePaperstage,
+  plainLabel,
+  sideOf,
+  slugify,
+  type ActorPart,
+  type Anchor,
+  type BlockPart,
+  type Face,
+  type Part,
+  type PartMove,
+  type PathEntry,
+  type Removal,
+  type Role,
+  type Screen,
+  type ScreenMove,
+  type Side,
+  type Size,
+  type PaperstageModel,
+} from "paperstage";
+export {
+  paperstageMetadataSchema,
+  paperstageStatusSchema,
+  type PaperstageMetadata,
+  type PaperstageStage,
+} from "./metadata";
+export { PaperstageDetail } from "./paperstage-detail";
+export { PAPERSTAGE_SCRIPT_SRC, paperstageScript } from "./paperstage-script";

@@ -21,9 +21,9 @@ const expectedCatalogIds = [
   "wishlist",
   "topics",
   "decks",
-  "storyfold",
-  "storyfold-answer",
-  "storyfold-intake",
+  "paperstage",
+  "paperstage-answer",
+  "paperstage-intake",
   "directory-sync",
   "atproto-registry",
   "agents",
@@ -149,10 +149,10 @@ describe("canonical brain core", () => {
     );
   });
 
-  test("offers storyfold only through explicit addition", () => {
+  test("offers paperstage only through explicit addition", () => {
     expect(
       canonicalBrain.bundles?.some((bundle) =>
-        bundle.members.some((member) => member === "storyfold"),
+        bundle.members.some((member) => member === "paperstage"),
       ),
     ).toBe(false);
     const ids = (add: string[]): string[] =>
@@ -161,17 +161,17 @@ describe("canonical brain core", () => {
           .plugins ?? []
       ).map((plugin) => plugin.id);
 
-    expect(ids([])).not.toContain("storyfold");
-    expect(ids(["storyfold"])).toContain("storyfold");
-    expect(ids(["storyfold"])).not.toContain("storyfold-paste");
-    expect(ids(["storyfold", "storyfold-answer"])).toContain(
-      "storyfold-answer",
+    expect(ids([])).not.toContain("paperstage");
+    expect(ids(["paperstage"])).toContain("paperstage");
+    expect(ids(["paperstage"])).not.toContain("paperstage-paste");
+    expect(ids(["paperstage", "paperstage-answer"])).toContain(
+      "paperstage-answer",
     );
-    expect(ids(["storyfold", "storyfold-intake"])).toEqual(
+    expect(ids(["paperstage", "paperstage-intake"])).toEqual(
       expect.arrayContaining([
-        "storyfold",
-        "storyfold-paste",
-        "storyfold-claims",
+        "paperstage",
+        "paperstage-paste",
+        "paperstage-claims",
       ]),
     );
   });

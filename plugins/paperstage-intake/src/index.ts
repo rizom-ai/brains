@@ -1,0 +1,62 @@
+import { formPackageDependencies } from "@brains/forms";
+import {
+  createPaperstageAnswerPackage,
+  createPaperstageClaimPackage,
+  createPaperstagePastePackage,
+} from "./plugin";
+
+export {
+  createPaperstageAnswerPackage,
+  createPaperstageClaimPackage,
+  createPaperstagePastePackage,
+  applyClaim,
+  removeExpired,
+  pastePageRoute,
+} from "./plugin";
+export type { IntakeReads, IntakeWrites, PageRuntime } from "./plugin";
+export { PASTE_FORM, pastedPaperstageTarget, pastedBody } from "./paste";
+export type { PastedPaperstage } from "./paste";
+export {
+  CLAIM_FORM,
+  paperstageClaimEntity,
+  paperstageClaimTarget,
+} from "./claim";
+export type { PaperstageClaim } from "./claim";
+export {
+  PASTE_LIFETIME_DAYS,
+  PASTE_MAX_LENGTH,
+  PASTE_PAGE_PATH,
+  idOf,
+  keyInLink,
+  keyOf,
+} from "./state";
+
+/** The try-it page, writing pasted paperstage. */
+export const paperstagePastePackage: ReturnType<
+  typeof createPaperstagePastePackage
+> = createPaperstagePastePackage();
+/** Claiming a pasted paperstage, with its claims in the owner's Inbox. */
+export const paperstageClaimPackage: ReturnType<
+  typeof createPaperstageClaimPackage
+> = createPaperstageClaimPackage();
+
+/** What the paste service registers after: the paperstage type's package among them. */
+export const PAPERSTAGE_PASTE_DEPENDENCIES: readonly string[] = Object.freeze(
+  formPackageDependencies("paperstage"),
+);
+/** What the claim service registers after. */
+export const PAPERSTAGE_CLAIM_DEPENDENCIES: readonly string[] = Object.freeze(
+  formPackageDependencies("paperstage-claim"),
+);
+
+/** Answering on stage, for signed-in presenters. */
+export const paperstageAnswerPackage: ReturnType<
+  typeof createPaperstageAnswerPackage
+> = createPaperstageAnswerPackage();
+export {
+  ANSWER_PATH,
+  ANSWERS_PER_HOUR,
+  ANSWERS_PER_SHOWING,
+  PaperstageAnswers,
+  type AnswerDeps,
+} from "./answer";

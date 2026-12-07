@@ -137,7 +137,7 @@ type FormFieldSchema = z.ZodDiscriminatedUnion<
 export const formFieldSchema: FormFieldSchema = z.discriminatedUnion("kind", [
   textField("text", 1000, 200),
   textField("email", 254, 254),
-  // Up to a document's length, such as a pasted storyfold; 4000 unless asked.
+  // Up to a document's length, such as a pasted paperstage; 4000 unless asked.
   textField("longText", 60000, 4000),
   choiceFieldSchema,
   choicesFieldSchema,

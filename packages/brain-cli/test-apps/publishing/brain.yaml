@@ -14,9 +14,9 @@ bundles:
 domain: alex.example.com
 
 add:
-  - storyfold
-  - storyfold-intake
-  - storyfold-answer
+  - paperstage
+  - paperstage-intake
+  - paperstage-answer
   - notifications
 
 

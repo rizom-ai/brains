@@ -9,7 +9,7 @@
         "@rizom/site-rizom-ai",
         "@rizom/site-rizom-work",
         "@rizom/site-seminar",
-        "@rizom/site-storyfold",
+        "@rizom/site-paperstage",
         "@rizom/site-thefourth",
         "@rizom/theme-rizom-ai"
       ],
@@ -70,7 +70,7 @@
         "@rizom/site-rizom-ai",
         "@rizom/site-rizom-work",
         "@rizom/site-seminar",
-        "@rizom/site-storyfold",
+        "@rizom/site-paperstage",
         "@rizom/site-thefourth",
         "@rizom/theme-rizom-ai"
       ],

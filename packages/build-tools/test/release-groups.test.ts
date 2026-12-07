@@ -115,10 +115,10 @@ test("deployable site and theme inventory declares brain compatibility", async (
   expect(deployablePackages.map(({ packageJson }) => packageJson.name)).toEqual(
     [
       "@rizom/site-books",
+      "@rizom/site-paperstage",
       "@rizom/site-rizom-ai",
       "@rizom/site-rizom-work",
       "@rizom/site-seminar",
-      "@rizom/site-storyfold",
       "@rizom/site-thefourth",
       "@rizom/theme-books",
       "@rizom/theme-default",
@@ -302,10 +302,10 @@ test("each lane's publish prepares the manifests of its own publishable packages
   expect(names("core")).toEqual(["@rizom/brain-ui"]);
   expect(names("site")).toEqual([
     "@rizom/site-books",
+    "@rizom/site-paperstage",
     "@rizom/site-rizom-ai",
     "@rizom/site-rizom-work",
     "@rizom/site-seminar",
-    "@rizom/site-storyfold",
     "@rizom/site-thefourth",
     "@rizom/theme-books",
     "@rizom/theme-default",

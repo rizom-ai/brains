@@ -2733,7 +2733,7 @@
       "type": "object",
       "properties": {}
     },
-    "storyfold": {
+    "paperstage": {
       "type": "object",
       "properties": {
         "title": {
@@ -2782,7 +2782,7 @@
       },
       "required": ["title", "slug"]
     },
-    "storyfold-claim": {
+    "paperstage-claim": {
       "type": "object",
       "properties": {
         "email": {
@@ -2798,7 +2798,7 @@
           "maxLength": 300,
           "studioWidget": "provenance"
         },
-        "storyfoldId": {
+        "paperstageId": {
           "studioWidget": "provenance",
           "type": "string"
         },
