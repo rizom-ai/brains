@@ -1,5 +1,21 @@
 # @brains/dashboard
 
+## 0.2.0-alpha.901
+
+### Patch Changes
+
+- [#1285](https://github.com/rizom-ai/brains/pull/1285) [`c0aade0`](https://github.com/rizom-ai/brains/commit/c0aade0dc08fee0879b3e0d159c6cb10dc94fceb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Archived agents are readable again, on a site's agents page and on the agent maps.
+
+  - Agents page: archived cards used to be faded, which left the name, domain and description too faint to read comfortably. Archived cards now keep full-strength text and are marked instead with an "Archived" chip in the card's top corner, a dashed border and the page background in place of the card fill, so they still stand apart from connected agents.
+  - Agent maps (the dashboard's Network tab and the agent proximity map site section): an archived agent's name used to fade along with its mark until it was barely visible. The faint trace that marks an archived agent stays, matching the map's key, but the name now keeps full contrast and is set in italic so it still reads as archived.
+
+- Updated dependencies [[`c0aade0`](https://github.com/rizom-ai/brains/commit/c0aade0dc08fee0879b3e0d159c6cb10dc94fceb)]:
+  - @brains/operator-view-react@0.2.0-alpha.901
+  - @brains/sdk@0.2.0-alpha.901
+  - @brains/console-theme@0.2.0-alpha.901
+  - @brains/contracts@0.2.0-alpha.901
+  - @brains/utils@0.2.0-alpha.901
+
 ## 0.2.0-alpha.900
 
 ### Patch Changes

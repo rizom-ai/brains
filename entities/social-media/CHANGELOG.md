@@ -1,5 +1,16 @@
 # @brains/social-media
 
+## 0.2.0-alpha.901
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @rizom/brain-ui@0.2.0-alpha.901
+  - @brains/sdk@0.2.0-alpha.901
+  - @brains/atproto-contracts@0.2.0-alpha.901
+  - @brains/contracts@0.2.0-alpha.901
+  - @brains/utils@0.2.0-alpha.901
+
 ## 0.2.0-alpha.900
 
 ### Patch Changes
