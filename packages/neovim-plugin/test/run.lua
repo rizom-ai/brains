@@ -1584,6 +1584,61 @@ test("says why no entry can be made", function()
   brain.setup({})
 end)
 
+-- What the brain relates to the note you are in, in a pane that follows it.
+local function pane_text()
+  for _, window in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+    local buffer = vim.api.nvim_win_get_buf(window)
+    if vim.api.nvim_buf_get_name(buffer):find("brain://related", 1, true) then
+      return table.concat(vim.api.nvim_buf_get_lines(buffer, 0, -1, false), "\n"), window
+    end
+  end
+  return nil
+end
+
+test("shows what the brain relates to the note here, and follows the note", function()
+  local relating = made_folder("relating")
+  restart(relating)
+  vim.cmd("edit " .. relating .. "/tea.md")
+  wait_for("in step", function()
+    return brain.state() == "in-step"
+  end)
+  local coffee = assert(io.open(relating .. "/coffee.md", "w"))
+  coffee:write("# Coffee\n")
+  coffee:close()
+  vim.cmd("Brain related")
+  wait_for("the pane with Coffee", function()
+    local text = pane_text()
+    return text and text:find("Coffee", 1, true) and text:find("On brewing", 1, true)
+  end)
+  -- It follows the note: one the brain does not hold says why.
+  vim.cmd("edit " .. relating .. "/new.md")
+  wait_for("the pane following", function()
+    local text = pane_text()
+    return text and text:find("does not hold this note yet", 1, true)
+  end)
+  -- Enter on an entry the folder holds opens it beside the pane.
+  vim.cmd("edit " .. relating .. "/tea.md")
+  wait_for("back on tea", function()
+    local text = pane_text()
+    return text and text:find("Coffee", 1, true)
+  end)
+  local _, window = pane_text()
+  vim.api.nvim_set_current_win(window)
+  for number, line in ipairs(vim.api.nvim_buf_get_lines(0, 0, -1, false)) do
+    if line:find("Coffee", 1, true) then
+      vim.api.nvim_win_set_cursor(0, { number, 0 })
+    end
+  end
+  vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("<CR>", true, false, true), "x", false)
+  wait_for("coffee opened", function()
+    return vim.api.nvim_buf_get_name(0) == relating .. "/coffee.md"
+  end)
+  -- Asked again, it closes.
+  vim.cmd("Brain related")
+  assert(pane_text() == nil, "the pane stayed")
+  brain.setup({})
+end)
+
 vim.fn.delete(folder, "rf")
 if failures > 0 then
   print(failures .. " failed")

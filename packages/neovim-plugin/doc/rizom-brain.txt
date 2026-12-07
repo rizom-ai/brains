@@ -13,6 +13,7 @@ CONTENTS                                                 *rizom-brain-contents*
   8. Publish ......................................... |rizom-brain-publish|
   9. Links ........................................... |rizom-brain-links|
   10. New entries .................................... |rizom-brain-create|
+  11. Related ........................................ |rizom-brain-related|
 
 ==============================================================================
 1. SETUP                                                    *rizom-brain-setup*
@@ -154,5 +155,13 @@ gf                      On a link, open the entry's file; off one, Neovim's gf.
                         names the file: a note at the top of the folder, any
                         other entry in its type's folder, the next free name
                         when taken. It opens, and goes up at once.
+
+==============================================================================
+11. RELATED                                               *rizom-brain-related*
+
+:Brain related          Open, or close, a pane beside the note you are in with
+                        the entries the brain holds nearest to it. It follows
+                        you from note to note and asks again when you save;
+                        <CR> on an entry the folder holds opens it.
 
  vim:tw=78:ts=8:ft=help:norl:

@@ -59,6 +59,10 @@ Your brain links its entries as `[[type/id|words]]`, such as `[[post/brewing|On 
 
 `:Brain publish` in a post, a deck or a project (an entry in its type's folder) asks your brain to publish it now, after one yes. It is for an admin of the brain, as publishing in chat is. What the file holds is what is published: a buffer with unsaved changes is to be saved first, and what changed goes up before the brain is asked. Your brain decides whether the entry is ready, and its reason is told when it says no; a published entry says where it is. It needs a brain recent enough to be asked, and a `brain` command recent enough to ask.
 
+## Related as you write
+
+`:Brain related` opens a pane beside the note you are in with the entries your brain holds nearest to it, linked or not, as Obsidian's side panel does. It follows you from note to note and asks again when you save; Enter on an entry the folder holds opens it beside the pane. `:Brain related` again closes it. It needs a brain that indexes by meaning.
+
 ## With Telescope
 
 With telescope.nvim, `require("telescope").load_extension("rizom_brain")` adds four pickers:
