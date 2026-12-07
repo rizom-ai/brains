@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { readRecentEntries } from "./recent-entries";
 import * as stylex from "@stylexjs/stylex";
 import { Dialog, DialogContent, DialogTitle } from "@brains/app-ui-react";
 import { VisuallyHidden } from "radix-ui";
@@ -33,7 +34,7 @@ const SEARCH_DELAY_MS = 150;
 export function StudioPalette(props: {
   types: readonly PaletteType[];
   hasChat: boolean;
-  openEntry: { typeLabel: string } | null;
+  openEntry: Parameters<typeof paletteSections>[0]["openEntry"];
   /** Does what was chosen; a page's action may fail, which the palette says. */
   onCommand: (command: PaletteCommand) => void | Promise<void>;
 }): ReactElement {
@@ -87,6 +88,8 @@ export function StudioPalette(props: {
     };
   }, [api, open, query]);
 
+  // Read each time it opens, so what was opened since is there.
+  const recent = useMemo(() => (open ? readRecentEntries() : []), [open]);
   const sections = useMemo(
     () =>
       paletteSections({
@@ -95,8 +98,9 @@ export function StudioPalette(props: {
         hasChat: props.hasChat,
         openEntry: props.openEntry,
         remote,
+        recent,
       }),
-    [query, props.types, props.hasChat, props.openEntry, remote],
+    [query, props.types, props.hasChat, props.openEntry, remote, recent],
   );
   const items = sections.flatMap((section) => section.items);
   const activeIndex = Math.min(active, items.length - 1);

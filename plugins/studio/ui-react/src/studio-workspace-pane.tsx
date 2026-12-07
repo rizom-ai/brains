@@ -6,7 +6,7 @@ import {
   OperatorQuerySwitch,
   type OperatorOpenDetail,
 } from "@brains/operator-view-react";
-import { useState, type ReactElement } from "react";
+import { useEffect, useState, type ReactElement } from "react";
 import { workspaceClassName } from "./studio-workspace.styles";
 import { StudioStatus } from "./studio-status";
 import { STUDIO_OPERATOR_COMPONENTS } from "./app-controls";
@@ -33,6 +33,20 @@ export function StudioWorkspacePane(
   // An open item (an inbox message, a board card) is a screen of its own on a
   // phone: the top bar leads back to the list it opened from.
   const [detail, setDetail] = useState<OperatorOpenDetail | null>(null);
+  // Reached from ⌘K to fill in an action: its form opens, once.
+  const [wanted] = useState(() =>
+    typeof window === "undefined"
+      ? ""
+      : window.location.hash.replace(/^#action-/, ""),
+  );
+  useEffect(() => {
+    if (!wanted || typeof window === "undefined") return;
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${window.location.pathname}${window.location.search}`,
+    );
+  }, [wanted]);
   return workspaceError && !declarativeWorkspaceData ? (
     <main className={workspaceClassName("")}>
       <StudioStatus tone="error">
@@ -79,6 +93,10 @@ export function StudioWorkspacePane(
                 <OperatorActionButton
                   action={declarativeHead.primaryAction}
                   primary
+                  opened={
+                    wanted !== "" &&
+                    declarativeHead.primaryAction.actionId === wanted
+                  }
                   onAction={performDeclarativeAction}
                   components={STUDIO_OPERATOR_COMPONENTS}
                 />

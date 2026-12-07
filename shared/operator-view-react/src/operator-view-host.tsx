@@ -68,6 +68,8 @@ export interface OperatorTabsProps {
 
 export interface OperatorDisclosureProps {
   triggerVariant?: "outline" | "link" | "primary" | undefined;
+  /** Open from the start, as when a page is reached to fill this in. */
+  defaultOpen?: boolean | undefined;
   /** CSS-host presentation; app hosts retain their dialog presentation. */
   presentation?: "action" | undefined;
   title: string;
@@ -137,6 +139,7 @@ function CssDisclosure(props: OperatorDisclosureProps): ReactElement {
       triggerLabel={props.triggerLabel}
       triggerVariant={props.triggerVariant}
       presentation={props.presentation}
+      {...(props.defaultOpen ? { open: true } : {})}
     >
       {props.children}
     </OperatorDisclosure>

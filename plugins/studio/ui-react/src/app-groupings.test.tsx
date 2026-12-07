@@ -286,6 +286,7 @@ test.each([
               {
                 entityType: "post",
                 label: "Posts",
+                singularLabel: "Post",
                 isSingleton: false,
                 count: 1,
                 hierarchy: studioTypeHierarchy("post"),
