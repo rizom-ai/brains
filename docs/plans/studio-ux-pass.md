@@ -186,7 +186,7 @@ Done: #1287 (filter panels open in place, pressed controls filled rather than ri
 
 ## Phase 10: the Publish board schedules, and types declare their lifecycle (mockup)
 
-In progress: per-entry times and the Scheduled column (#1288), the calendar (#1290), and lifecycles declared by workspaces and drawn on the entry (#PR10C). Still to do: action-board declaring the lifecycle of action items.
+In progress: per-entry times and the Scheduled column (#1288), the calendar (#1290), and lifecycles declared by workspaces and drawn on the entry (#1294). Still to do: action-board declaring the lifecycle of action items.
 
 Left from the Studio overhaul, which arranged Studio in five sections and made publishing an action.
 
