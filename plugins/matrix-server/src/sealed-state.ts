@@ -1,4 +1,4 @@
-import type { Sealer } from "@brains/plugins";
+import type { Sealer } from "@brains/sdk/internal/service-runtime";
 import type { ZodType } from "@brains/utils/zod";
 
 interface KeyedStore<T> {

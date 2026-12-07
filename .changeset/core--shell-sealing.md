@@ -4,6 +4,7 @@
 "@brains/app": patch
 "@brains/auth-service": patch
 "@brains/matrix-server": patch
+"@brains/sdk": patch
 "@rizom/brain": patch
 ---
 
