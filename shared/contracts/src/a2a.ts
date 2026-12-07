@@ -202,11 +202,56 @@ export const MAX_ENTRY_SEARCH_RESULTS = 10;
 /** The longest search one brain asks another, in characters. */
 export const MAX_ENTRY_SEARCH_QUERY = 500;
 
+/** The most numbers a search's vector holds: more than any model makes. */
+export const MAX_ENTRY_SEARCH_VECTOR_DIMENSIONS = 8_192;
+
+type EntrySearchVectorSchema = z.ZodObject<{
+  model: z.ZodString;
+  dimensions: z.ZodNumber;
+  promptRevision: z.ZodNumber;
+  values: z.ZodArray<z.ZodNumber>;
+}>;
+
+/**
+ * A search's meaning: the vector of exactly the words sent as its query,
+ * with the model that made it, the vector's size and the revision of the
+ * text the model was given. A brain that indexes with the same model, size
+ * and revision compares it directly and embeds nothing; any other brain
+ * searches the words. It is never the vector of a stored entry, which
+ * carries the whole entry's meaning.
+ */
+export const entrySearchVectorSchema: EntrySearchVectorSchema = z
+  .object({
+    /** Canonical `provider:model`. */
+    model: z.string().min(1),
+    dimensions: z.number().int().min(1).max(MAX_ENTRY_SEARCH_VECTOR_DIMENSIONS),
+    promptRevision: z.number().int().nonnegative(),
+    // Finite numbers only: Zod refuses NaN and the infinities.
+    values: z.array(z.number()).max(MAX_ENTRY_SEARCH_VECTOR_DIMENSIONS),
+  })
+  .refine((vector) => vector.values.length === vector.dimensions, {
+    message: "A vector holds as many numbers as its dimensions",
+  });
+
+export type EntrySearchVector = z.output<typeof entrySearchVectorSchema>;
+
+/**
+ * A search's vector, or nothing when it cannot be read, so the words are
+ * searched as from a brain that sent none.
+ */
+type OptionalEntrySearchVectorSchema = z.ZodCatch<
+  z.ZodOptional<EntrySearchVectorSchema>
+>;
+
+const optionalEntrySearchVectorSchema: OptionalEntrySearchVectorSchema =
+  entrySearchVectorSchema.optional().catch(undefined);
+
 type EntitySharingSearchSchema = z.ZodObject<{
   op: z.ZodLiteral<"search">;
   query: z.ZodString;
   limit: z.ZodOptional<z.ZodNumber>;
   publicOnly: z.ZodOptional<z.ZodBoolean>;
+  vector: OptionalEntrySearchVectorSchema;
 }>;
 
 type EntitySharingRequestSchema = z.ZodDiscriminatedUnion<
@@ -251,6 +296,12 @@ export const entitySharingRequestSchema: EntitySharingRequestSchema =
        * person it asks for is not.
        */
       publicOnly: z.boolean().optional(),
+      /**
+       * The query's meaning, for a brain on the same model to compare
+       * directly. A brain from before vectors drops it as an unknown key and
+       * searches the words, which always go too.
+       */
+      vector: optionalEntrySearchVectorSchema,
     }),
   ]);
 
@@ -573,6 +624,7 @@ type EntrySearchRequestSchema = z.ZodObject<{
   query: z.ZodString;
   limit: z.ZodOptional<z.ZodNumber>;
   publicOnly: z.ZodOptional<z.ZodBoolean>;
+  vector: z.ZodOptional<EntrySearchVectorSchema>;
 }>;
 
 type EntrySearchResponseSchema = z.ZodDiscriminatedUnion<
@@ -617,7 +669,8 @@ export type EntrySearchResponse = z.output<typeof entrySearchResponseSchema>;
 /**
  * Search any brain, by its domain, for its entries that match the words a
  * person typed: its public ones, and its shared ones too when it trusts this
- * brain. No model runs on either side.
+ * brain. No language model runs on either side; the words may go with
+ * their vector, which a brain on the same model compares directly.
  */
 export const a2aEntrySearchContract: BusContract<
   EntrySearchRequestSchema,
@@ -630,6 +683,8 @@ export const a2aEntrySearchContract: BusContract<
     query: z.string().trim().min(1).max(MAX_ENTRY_SEARCH_QUERY),
     limit: z.number().int().min(1).max(MAX_ENTRY_SEARCH_RESULTS).optional(),
     publicOnly: z.boolean().optional(),
+    /** The vector of exactly `query`, sent beside it. */
+    vector: entrySearchVectorSchema.optional(),
   }),
   response: entrySearchResponseSchema,
   delivery: "request",

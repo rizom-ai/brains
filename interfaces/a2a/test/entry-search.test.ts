@@ -127,6 +127,24 @@ describe("searching a brain's entries for any brain", () => {
     expect(asked[0]?.options?.["limit"]).toBe(10);
   });
 
+  it("hands the search a vector it was sent beside the words, for the entity service to compare or set aside", async () => {
+    const asked: Searched[] = [];
+    const vector = {
+      model: "openai:text-embedding-3-small",
+      dimensions: 2,
+      promptRevision: 0,
+      values: [0.6, 0.8],
+    };
+    await searchEntries(
+      reads([post], asked),
+      "public",
+      { op: "search", query: "tea", vector },
+      pages,
+    );
+    expect(asked[0]?.query).toBe("tea");
+    expect(asked[0]?.options?.["vector"]).toEqual(vector);
+  });
+
   it("never answers an entry the search should have left out", async () => {
     const answer = await searchEntries(
       reads([

@@ -8,7 +8,10 @@ import { EntityRegistry } from "../src/entityRegistry";
 import { EntitySerializer } from "../src/entity-serializer";
 import { createMockLogger, createSilentLogger } from "@brains/test-utils";
 import type { QueryEmbedder } from "../src/entity-search";
-import { MOCK_DIMENSIONS } from "./helpers/mock-services";
+import {
+  MOCK_DIMENSIONS,
+  mockEmbeddingService as mockService,
+} from "./helpers/mock-services";
 
 interface SearchChain {
   from: (...args: unknown[]) => SearchChain;
@@ -62,6 +65,7 @@ function createEntitySearch(options?: {
   // embedQuery is the whole surface search uses; dimensions and
   // embedDocuments were on the old fake and nothing called them.
   const embeddingService = {
+    identity: mockService.identity,
     embedQuery: mock(() =>
       Promise.resolve({
         embedding: new Float32Array(MOCK_DIMENSIONS).fill(0.1),

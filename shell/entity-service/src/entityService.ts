@@ -59,6 +59,7 @@ import type {
   ApplyEntityMutationOnceRequest,
   EntitySearchRequest,
   SearchWithDistancesRequest,
+  SearchQueryVector,
   NearestEntity,
   NearestToEntityRequest,
   ProjectSemanticSpaceRequest,
@@ -1370,6 +1371,13 @@ export class EntityService implements IEntityService {
   ): Promise<SearchResult[]> {
     await this.initialize();
     return this.entitySearch.searchEntities(entityType, query, options);
+  }
+
+  public async embedSearchQuery(
+    query: string,
+  ): Promise<SearchQueryVector | undefined> {
+    await this.initialize();
+    return this.entitySearch.embedSearchQuery(query);
   }
 
   public async searchWithDistances(

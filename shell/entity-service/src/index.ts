@@ -191,6 +191,7 @@ export type {
   FrontmatterSchema,
   ListOptions,
   SearchOptions,
+  SearchQueryVector,
   GetEntityRequest,
   EntityReadOptions,
   GetEntityRawRequest,

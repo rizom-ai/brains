@@ -2336,6 +2336,7 @@ function entityReadsOf(context: ServicePluginContext): ServiceEntityReads {
     getEntity: (request) => entityService.getEntity(request),
     getEntityRaw: (request) => entityService.getEntityRaw(request),
     search: (request) => entityService.search(request),
+    embedSearchQuery: (query) => entityService.embedSearchQuery(query),
     searchWithDistances: (request) =>
       entityService.searchWithDistances(request),
     nearestToEntity: (request) => entityService.nearestToEntity(request),

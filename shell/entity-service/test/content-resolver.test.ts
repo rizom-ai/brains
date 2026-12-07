@@ -145,6 +145,7 @@ Some text
         queryGroupingMembers: createMockEntityService().queryGroupingMembers,
         queryGroupingUsage: createMockEntityService().queryGroupingUsage,
         search: mock(() => Promise.resolve([])),
+        embedSearchQuery: mock(() => Promise.resolve(undefined)),
         searchWithDistances: mock(() => Promise.resolve([])),
         nearestToEntity: mock(() => Promise.resolve([])),
         projectSemanticSpace: mock(() =>

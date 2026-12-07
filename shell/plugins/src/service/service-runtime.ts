@@ -885,6 +885,12 @@ export interface ServiceEntityReads {
   /** A search of the brain at the scope the request names. */
   search(request: EntitySearchRequest): Promise<SearchResult<BaseEntity>[]>;
   /**
+   * A query's vector as this brain's search embeds it, with the model that
+   * made it, to send beside the query to another brain; none when the brain
+   * indexes no meaning.
+   */
+  embedSearchQuery: IEntityService["embedSearchQuery"];
+  /**
    * The records nearest a query by embedding distance, at the scope the
    * request names: ids and raw cosine distances, closest first.
    */
