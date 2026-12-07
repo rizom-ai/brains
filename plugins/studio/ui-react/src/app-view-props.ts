@@ -16,8 +16,8 @@ import type {
   EntityFolder,
   DestinationPreview,
   EntityTypeInfo,
-  PublishingAction,
-  PublishingActionResult,
+  LifecycleStepRequest,
+  LifecycleStepResult,
   SyncStatus,
   TypeSchema,
   PageTexts,
@@ -95,9 +95,9 @@ export interface StudioAppViewProps {
   changeEntityPage: (offset: number) => void;
   openWorkspaceEntity: (entityType: string, entityId: string) => void;
   openWorkspaceLaunch: (launch: RuntimeOperatorLaunchIntent) => void;
-  performPublishingAction: (
-    action: PublishingAction,
-  ) => Promise<PublishingActionResult>;
+  performLifecycleStep: (
+    request: LifecycleStepRequest,
+  ) => Promise<LifecycleStepResult>;
   performDeclarativeAction: (
     action: RuntimeOperatorActionControl,
   ) => Promise<unknown>;

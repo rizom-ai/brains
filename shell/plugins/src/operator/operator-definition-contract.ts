@@ -34,6 +34,11 @@ import type {
   AnyWorkspaceActionDefinition,
   BoundWorkspaceAction,
 } from "./workspace-action-definition-contract";
+import {
+  assertEntityLifecycle,
+  entityLifecycleSchema,
+  type EntityLifecycleInput,
+} from "./entity-lifecycle";
 
 export interface DashboardWidgetDefinition<
   TId extends string = string,
@@ -185,10 +190,12 @@ export interface StudioWorkspaceDefinition<
   readonly entities?: readonly AnyEntityDefinition[] | undefined;
   readonly entityCatalog?: OperatorEntityCatalogDefinition | undefined;
   /**
-   * Studio publishes the covered entity types through this workspace: the
-   * editor sends its publication actions here instead of guessing a host.
+   * The covered entity types' lifecycle: their states and the steps this
+   * workspace's actions take between them. Studio draws the path and the
+   * steps on an entry from it, and the shell refuses a step the entry's
+   * state does not allow. Each step's action takes `{ entityType, entityId }`.
    */
-  readonly publishesEntityTypes?: true | undefined;
+  readonly lifecycle?: EntityLifecycleInput | undefined;
   /**
    * The Studio section the workspace belongs to; Brain when none is named.
    * Studio fixes the sections, so a plugin places its page in one of them.
@@ -365,34 +372,40 @@ export function getStudioWorkspaceExecutor<
   return executor;
 }
 
-/** The actions Studio's editor sends to the workspace that publishes a type. */
-const STUDIO_PUBLICATION_ACTION_NAMES = [
-  "queue",
-  "remove",
-  "retry",
-  "reorder",
-  "publish",
-] as const;
-
-function assertPublicationWorkspace(
+/** A lifecycle that can run: its steps' actions take an entry as their target. */
+function assertLifecycleWorkspace(
   definition: Pick<
     StudioWorkspaceDefinition,
-    "id" | "entities" | "entityCatalog"
+    "id" | "entities" | "entityCatalog" | "actions"
   >,
+  lifecycle: EntityLifecycleInput,
   actionNames: ReadonlySet<string>,
 ): void {
   if (!definition.entities?.length && !definition.entityCatalog) {
     throw new Error(
-      `Studio workspace "${definition.id}" publishes entity types but declares neither entities nor an entity catalog`,
+      `Studio workspace "${definition.id}" declares a lifecycle but neither entities nor an entity catalog`,
     );
   }
-  const missing = STUDIO_PUBLICATION_ACTION_NAMES.find(
-    (name) => !actionNames.has(name),
-  );
-  if (missing) {
+  const parsed = entityLifecycleSchema.safeParse(lifecycle);
+  if (!parsed.success) {
     throw new Error(
-      `Studio workspace "${definition.id}" publishes entity types without declaring the "${missing}" action`,
+      `Studio workspace "${definition.id}" declares an invalid lifecycle: ${parsed.error.issues.map((issue) => `${issue.path.join(".")} ${issue.message}`).join("; ")}`,
     );
+  }
+  assertEntityLifecycle(definition.id, parsed.data, actionNames);
+  for (const step of parsed.data.steps) {
+    const action = definition.actions.find(
+      (candidate) => candidate.name === step.action,
+    );
+    if (
+      action &&
+      !action.input.safeParse({ entityType: "entry", entityId: "entry" })
+        .success
+    ) {
+      throw new Error(
+        `Studio workspace "${definition.id}" lifecycle step "${step.label}" runs action "${step.action}", which does not take an entry's entityType and entityId`,
+      );
+    }
   }
 }
 
@@ -435,8 +448,8 @@ export function defineStudioWorkspace<
       );
     }
   }
-  if (definition.publishesEntityTypes) {
-    assertPublicationWorkspace(definition, actionNames);
+  if (definition.lifecycle) {
+    assertLifecycleWorkspace(definition, definition.lifecycle, actionNames);
   }
   if (
     definition.section !== undefined &&

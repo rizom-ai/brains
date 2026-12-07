@@ -457,7 +457,22 @@ describe("optional Studio workspaces", () => {
       rendererName: "DeclarativeOperatorWorkspace",
       priority: 40,
       entityTypes: ["post"],
-      publishesEntityTypes: true,
+      lifecycle: {
+        field: "status",
+        initial: "draft",
+        states: [
+          { id: "draft", label: "Draft" },
+          { id: "published", label: "Published" },
+        ],
+        steps: [
+          {
+            action: "publish",
+            label: "Publish now",
+            from: ["draft"],
+            to: "published",
+          },
+        ],
+      },
       accessHandler: () => true,
       dataProvider: async () => ({ queue: [] }),
     });
@@ -481,10 +496,13 @@ describe("optional Studio workspaces", () => {
 
     expect(
       descriptors.find((descriptor) => descriptor["id"] === "publishing"),
-    ).toMatchObject({ entityTypes: ["post"], publishesEntityTypes: true });
+    ).toMatchObject({
+      entityTypes: ["post"],
+      lifecycle: { initial: "draft" },
+    });
     expect(
       descriptors.find((descriptor) => descriptor["id"] === "traffic"),
-    ).not.toHaveProperty("publishesEntityTypes");
+    ).not.toHaveProperty("lifecycle");
   });
 
   it("places each workspace in its section, Brain when it names none", async () => {
@@ -555,7 +573,7 @@ describe("optional Studio workspaces", () => {
         rendererName: "DeclarativeOperatorWorkspace",
         priority: 40,
         entityTypes: ["post"],
-        publishesEntityTypes: "yes",
+        lifecycle: "yes",
         accessHandler: () => true,
         dataProvider: async () => ({ queue: [] }),
       },

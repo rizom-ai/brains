@@ -30,7 +30,7 @@ import {
   isEditorSaveBlocked,
 } from "./editor-save-rule";
 import { editorDocumentKey } from "./editor-workflow";
-import { PublicationActions } from "./publication-actions";
+import { LifecycleActions, lifecycleStateIn } from "./lifecycle-actions";
 import type { StudioAppModel } from "./studio-app-model";
 import {
   StudioEditorContent,
@@ -83,7 +83,7 @@ export function StudioEditorPane(
     setBodyMode,
     setMobilePane,
     backToList,
-    performPublishingAction,
+    performLifecycleStep,
     save,
   } = props;
   const { mode, body, save: saveState } = editor;
@@ -99,7 +99,7 @@ export function StudioEditorPane(
     canPublish,
     canAssist,
     collectionLabel,
-    publicationWorkspace,
+    lifecycleWorkspace,
     publicationState,
     editorHead,
   } = props.model;
@@ -604,30 +604,32 @@ export function StudioEditorPane(
                 baselineCommit={props.baselineCommit}
                 editor={editor}
               />
-              {publicationWorkspace && mode.kind === "edit" && canPublish && (
-                <PublicationActions
-                  entityType={selectedEntityType}
-                  entityId={mode.entity.id}
-                  title={entityTitle(mode.entity)}
-                  missing={(
-                    props.model.activeType?.publishRequires ?? []
-                  ).filter((field) => {
-                    const value = mode.entity.frontmatter[field];
-                    return (
-                      value === undefined ||
-                      value === null ||
-                      (typeof value === "string" && value.trim() === "")
-                    );
-                  })}
-                  status={
-                    typeof mode.entity.frontmatter["status"] === "string"
-                      ? mode.entity.frontmatter["status"]
-                      : "draft"
-                  }
-                  unsaved={hasUnsavedChanges}
-                  onAction={performPublishingAction}
-                />
-              )}
+              {lifecycleWorkspace?.lifecycle &&
+                mode.kind === "edit" &&
+                canPublish && (
+                  <LifecycleActions
+                    entityType={selectedEntityType}
+                    lifecycle={lifecycleWorkspace.lifecycle}
+                    entityId={mode.entity.id}
+                    title={entityTitle(mode.entity)}
+                    missing={(
+                      props.model.activeType?.publishRequires ?? []
+                    ).filter((field) => {
+                      const value = mode.entity.frontmatter[field];
+                      return (
+                        value === undefined ||
+                        value === null ||
+                        (typeof value === "string" && value.trim() === "")
+                      );
+                    })}
+                    state={lifecycleStateIn(
+                      lifecycleWorkspace.lifecycle,
+                      mode.entity.frontmatter,
+                    )}
+                    unsaved={hasUnsavedChanges}
+                    onStep={performLifecycleStep}
+                  />
+                )}
             </StudioEditorProperties>
             {entitySchema.hasBody && (
               <section

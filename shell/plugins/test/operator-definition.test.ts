@@ -347,7 +347,7 @@ describe("public operator definitions", () => {
   });
 });
 
-describe("publication workspaces", () => {
+describe("workspaces with a lifecycle", () => {
   const publicationActions = (
     ["queue", "remove", "retry", "reorder", "publish"] as const
   ).map((name) =>
@@ -363,53 +363,97 @@ describe("publication workspaces", () => {
     id: "publishable",
     label: "Publishable",
   });
+  const lifecycle = {
+    initial: "draft",
+    states: [
+      { id: "draft", label: "Draft" },
+      { id: "queued", label: "Queued" },
+      { id: "published", label: "Published" },
+    ],
+    steps: [
+      { action: "queue", label: "Add to queue", from: ["draft"], to: "queued" },
+      {
+        action: "publish",
+        label: "Publish now",
+        from: ["draft", "queued"],
+        to: "published",
+      },
+    ],
+  };
 
-  it("declares that it publishes the entity types it covers", () => {
+  it("declares the states of the entity types it covers", () => {
     const publishing = defineStudioWorkspace({
       id: "publishing",
       label: "Publishing",
       permission: "trusted",
-      publishesEntityTypes: true,
+      lifecycle,
       entityCatalog: publishable,
       data: z.object({}),
       actions: publicationActions,
       view: () => ({ blocks: [] }),
     });
 
-    expect(publishing.publishesEntityTypes).toBe(true);
-    expect(workspace.publishesEntityTypes).toBeUndefined();
+    expect(publishing.lifecycle?.initial).toBe("draft");
+    expect(workspace.lifecycle).toBeUndefined();
   });
 
-  it("refuses a publication workspace that covers no entity types", () => {
+  it("refuses a lifecycle for a workspace that covers no entity types", () => {
     expect(() =>
       defineStudioWorkspace({
         id: "publishing",
         label: "Publishing",
         permission: "trusted",
-        publishesEntityTypes: true,
+        lifecycle,
         data: z.object({}),
         actions: publicationActions,
         view: () => ({ blocks: [] }),
       }),
     ).toThrow(
-      'Studio workspace "publishing" publishes entity types but declares neither entities nor an entity catalog',
+      'Studio workspace "publishing" declares a lifecycle but neither entities nor an entity catalog',
     );
   });
 
-  it("refuses a publication workspace missing a publication action", () => {
+  it("refuses a step whose action the workspace does not declare", () => {
     expect(() =>
       defineStudioWorkspace({
         id: "publishing",
         label: "Publishing",
         permission: "trusted",
-        publishesEntityTypes: true,
+        lifecycle,
         entityCatalog: publishable,
         data: z.object({}),
-        actions: publicationActions.filter((action) => action.name !== "retry"),
+        actions: publicationActions.filter((action) => action.name !== "queue"),
         view: () => ({ blocks: [] }),
       }),
     ).toThrow(
-      'Studio workspace "publishing" publishes entity types without declaring the "retry" action',
+      'Studio workspace "publishing" lifecycle step "Add to queue" names action "queue", which the workspace does not declare',
+    );
+  });
+
+  it("refuses a step whose action does not take an entry", () => {
+    const move = defineWorkspaceAction({
+      name: "queue",
+      label: "Move",
+      permission: "trusted",
+      input: z.object({ id: z.string() }),
+      output: z.object({ success: z.literal(true) }),
+    });
+    expect(() =>
+      defineStudioWorkspace({
+        id: "publishing",
+        label: "Publishing",
+        permission: "trusted",
+        lifecycle,
+        entityCatalog: publishable,
+        data: z.object({}),
+        actions: [
+          move,
+          ...publicationActions.filter((action) => action.name !== "queue"),
+        ],
+        view: () => ({ blocks: [] }),
+      }),
+    ).toThrow(
+      `lifecycle step "Add to queue" runs action "queue", which does not take an entry's entityType and entityId`,
     );
   });
 });

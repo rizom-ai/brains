@@ -8,7 +8,7 @@ import {
   deriveEditorHead,
   deriveListingHead,
   deriveStudioAppModel,
-  publicationWorkspaceFor,
+  lifecycleWorkspaceFor,
 } from "./studio-app-model";
 import { systemEditorCopy } from "./studio-system-presentation";
 
@@ -110,7 +110,7 @@ function viewProps(
     changeEntityPage: noop,
     openWorkspaceEntity: noop,
     openWorkspaceLaunch: noop,
-    performPublishingAction: async () => ({ success: true }),
+    performLifecycleStep: async () => ({ success: true }),
     performDeclarativeAction: async () => undefined,
     onWorkspaceQueryChange: noop,
     startCreate: noop,
@@ -788,7 +788,7 @@ describe("deriveEditorHead", () => {
   });
 });
 
-describe("publicationWorkspaceFor", () => {
+describe("lifecycleWorkspaceFor", () => {
   const traffic = workspaceInfo({
     id: "analytics:traffic",
     pluginId: "analytics",
@@ -800,13 +800,28 @@ describe("publicationWorkspaceFor", () => {
       id: "content-pipeline:publishing",
       pluginId: "content-pipeline",
       entityTypes: ["post"],
-      publishesEntityTypes: true,
+      lifecycle: {
+        field: "status",
+        initial: "draft",
+        states: [
+          { id: "draft", label: "Draft" },
+          { id: "published", label: "Published" },
+        ],
+        steps: [
+          {
+            action: "publish",
+            label: "Publish now",
+            from: ["draft"],
+            to: "published",
+          },
+        ],
+      },
     });
 
-    expect(publicationWorkspaceFor([traffic, publishing], "post")?.id).toBe(
+    expect(lifecycleWorkspaceFor([traffic, publishing], "post")?.id).toBe(
       "content-pipeline:publishing",
     );
-    expect(publicationWorkspaceFor([traffic, publishing], "note")).toBe(
+    expect(lifecycleWorkspaceFor([traffic, publishing], "note")).toBe(
       undefined,
     );
   });
@@ -821,13 +836,28 @@ describe("publicationWorkspaceFor", () => {
       id: "newsroom:publishing",
       pluginId: "newsroom",
       entityTypes: ["post"],
-      publishesEntityTypes: true,
+      lifecycle: {
+        field: "status",
+        initial: "draft",
+        states: [
+          { id: "draft", label: "Draft" },
+          { id: "published", label: "Published" },
+        ],
+        steps: [
+          {
+            action: "publish",
+            label: "Publish now",
+            from: ["draft"],
+            to: "published",
+          },
+        ],
+      },
     });
 
-    expect(publicationWorkspaceFor([undeclared, traffic], "post")).toBe(
+    expect(lifecycleWorkspaceFor([undeclared, traffic], "post")).toBe(
       undefined,
     );
-    expect(publicationWorkspaceFor([elsewhere], "post")?.id).toBe(
+    expect(lifecycleWorkspaceFor([elsewhere], "post")?.id).toBe(
       "newsroom:publishing",
     );
   });

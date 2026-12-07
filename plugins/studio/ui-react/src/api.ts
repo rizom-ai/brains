@@ -82,36 +82,19 @@ export interface StudioWorkspaceData {
   data: RuntimeStudioWorkspaceData;
 }
 
-export interface PublishConfirmationArgs {
-  confirmed: true;
-  confirmationToken: string;
-  contentHash: string;
-  expiresAt: string;
-}
-
-interface PublishingTargetAction {
+/** A lifecycle step an entry takes, as its type's workspace declares it. */
+export interface LifecycleStepRequest {
   entityType: string;
   entityId: string;
+  step: { action: string; label: string; confirms?: true | undefined };
+  /** The prepared confirmation the operator confirmed, for a step asking one. */
+  confirmationToken?: string | undefined;
 }
 
-export type PublishingAction =
-  | ({ type: "queue" | "remove" | "retry" } & PublishingTargetAction)
-  | ({ type: "reorder"; position: number } & PublishingTargetAction)
-  | ({
-      type: "publish";
-      confirmation?: PublishConfirmationArgs;
-    } & PublishingTargetAction);
-
-export type PublishingActionResult =
-  | { success: true; [key: string]: unknown }
+export type LifecycleStepResult =
+  | { success: true }
   | { success: false; error: string; code?: string }
-  | {
-      needsConfirmation: true;
-      summary: string;
-      preview?: string;
-      args: PublishConfirmationArgs;
-    }
-  | { position: number };
+  | { needsConfirmation: true; summary: string; token: string };
 
 export interface FieldDescriptor {
   name: string;

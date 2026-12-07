@@ -1,5 +1,5 @@
 /** @jsxImportSource react */
-import { PUBLISH_OPEN_ENTRY_EVENT } from "./publication-actions";
+import { TAKE_PRIMARY_STEP_EVENT } from "./lifecycle-actions";
 import { noteRecentEntry } from "./recent-entries";
 import { displayTitleFrom } from "@brains/utils/string-utils";
 import { OPEN_STUDIO_ASK_EVENT } from "./palette-events";
@@ -485,7 +485,7 @@ export function App(): ReactElement {
       setFieldAssistState,
     });
 
-  const { performPublishingAction, performDeclarativeAction } =
+  const { performLifecycleStep, performDeclarativeAction } =
     useWorkspaceActions({
       queryClient,
       workspaces,
@@ -533,7 +533,7 @@ export function App(): ReactElement {
     } else if (command.kind === "ask-entry") setAskOpen(true);
     else if (command.kind === "publish-entry")
       // The open entry publishes through its own confirmation.
-      window.dispatchEvent(new CustomEvent(PUBLISH_OPEN_ENTRY_EVENT));
+      window.dispatchEvent(new CustomEvent(TAKE_PRIMARY_STEP_EVENT));
     else if (command.kind === "ask-brain") {
       // The question waits in a new conversation's composer, as Home's does.
       chatDraftStore.update(studioChatDraftKey(askChatPath, null), {
@@ -842,7 +842,7 @@ export function App(): ReactElement {
         changeEntityPage={changeEntityPage}
         openWorkspaceEntity={openWorkspaceEntity}
         openWorkspaceLaunch={openWorkspaceLaunch}
-        performPublishingAction={performPublishingAction}
+        performLifecycleStep={performLifecycleStep}
         performDeclarativeAction={performDeclarativeAction}
         onWorkspaceQueryChange={changeWorkspaceQuery}
         startCreate={startCreate}

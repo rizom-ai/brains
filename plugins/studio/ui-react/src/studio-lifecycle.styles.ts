@@ -1,13 +1,16 @@
 import * as stylex from "@stylexjs/stylex";
-export const publicationStyles: Record<
+export const lifecycleStyles: Record<
   | "root"
-  | "head"
-  | "state"
+  | "path"
+  | "stop"
+  | "passed"
+  | "current"
+  | "light"
+  | "lit"
   | "copy"
   | "actions"
   | "button"
-  | "publish"
-  | "complete"
+  | "primary"
   | "confirmation",
   stylex.StyleXStyles
 > = stylex.create({
@@ -23,14 +26,30 @@ export const publicationStyles: Record<
     borderRadius: 7,
     backgroundColor: "var(--console-card)",
   },
-  head: {
+  // The path of lights: each state a light, the entry's own lit.
+  path: {
     display: "flex",
+    flexWrap: "wrap",
     alignItems: "center",
-    justifyContent: "space-between",
-    gap: 10,
-    color: "var(--console-text-muted)",
+    gap: "6px 14px",
+    margin: 0,
+    padding: 0,
+    listStyle: "none",
+    color: "var(--console-text-dim)",
   },
-  state: { color: "var(--console-text-dim)", fontWeight: "inherit" },
+  stop: { display: "inline-flex", alignItems: "center", gap: 6 },
+  passed: { color: "var(--console-text-muted)" },
+  current: { color: "var(--console-text)", fontWeight: 600 },
+  light: {
+    width: 7,
+    height: 7,
+    borderRadius: "50%",
+    borderWidth: 1,
+    borderStyle: "solid",
+    borderColor: "currentColor",
+    backgroundColor: "transparent",
+  },
+  lit: { backgroundColor: "currentColor" },
   copy: {
     margin: "10px 0 0",
     color: "var(--console-text-muted)",
@@ -44,12 +63,11 @@ export const publicationStyles: Record<
     padding: "6px 9px",
     fontSize: 10,
   },
-  publish: {
+  primary: {
     borderColor: "var(--console-accent)",
     backgroundColor: "var(--console-accent)",
     color: "var(--console-on-accent)",
   },
-  complete: { color: "var(--console-ok)", fontFamily: "var(--console-mono)" },
   confirmation: {
     padding: "9px 11px",
     borderLeftWidth: 2,

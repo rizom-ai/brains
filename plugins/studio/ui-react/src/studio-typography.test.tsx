@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import * as stylex from "@stylexjs/stylex";
 import { OperatorCard } from "@brains/operator-view-react";
 import { AccountDetailSection } from "./account/account-primitives";
-import { PublicationActions } from "./publication-actions";
+import { LifecycleActions } from "./lifecycle-actions";
 import { StudioMarkdown } from "./studio-markdown";
 import { typographyStyles as typography } from "./studio-typography.styles";
 import { workspaceClassName } from "./studio-workspace.styles";
@@ -52,13 +52,29 @@ for (const width of [1440, 768, 390]) {
               <p>Retained compact content.</p>
             </OperatorCard>
           </div>
-          <PublicationActions
+          <LifecycleActions
             entityType="note"
             entityId="example"
             title="Example"
-            status="draft"
+            lifecycle={{
+              field: "status",
+              initial: "draft",
+              states: [
+                { id: "draft", label: "Draft" },
+                { id: "published", label: "Published" },
+              ],
+              steps: [
+                {
+                  action: "publish",
+                  label: "Publish now",
+                  from: ["draft"],
+                  to: "published",
+                },
+              ],
+            }}
+            state="draft"
             unsaved={false}
-            onAction={() => Promise.reject(new Error("Read-only fixture"))}
+            onStep={() => Promise.reject(new Error("Read-only fixture"))}
           />
           <StudioMarkdown>
             {"| Entity group | State |\n| --- | --- |\n| Notes | Draft |"}
@@ -99,7 +115,7 @@ for (const width of [1440, 768, 390]) {
         .filter((rule) => rule instanceof window.CSSStyleRule)
         .filter((rule) => rule.style.letterSpacing);
       const eyebrows = doc.querySelectorAll(
-        '[data-compact] header, [aria-label="Publication actions"] header, th',
+        '[data-compact] header, [aria-label="Where this entry stands"] ol, th',
       );
       expect(eyebrows.length).toBe(4);
       const host = doc.querySelector(".type-fixture");
@@ -125,10 +141,6 @@ for (const width of [1440, 768, 390]) {
         }
         expect(font.textTransform).toBe("uppercase");
       }
-      const state = doc.querySelector('[aria-label="Publication actions"] b');
-      if (!state) throw new Error("Missing publication state");
-      // Happy DOM retains explicit inherit; the browser audit checks its resolved weight.
-      expect(window.getComputedStyle(state).fontWeight).toBe("inherit");
       expect(doc.body.querySelector("style")).toBeNull();
     } finally {
       await window.happyDOM.abort();

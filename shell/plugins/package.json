@@ -19,7 +19,8 @@
     "@brains/runtime-state": "workspace:*",
     "@brains/site-composition": "workspace:*",
     "@brains/templates": "workspace:*",
-    "@brains/utils": "workspace:*"
+    "@brains/utils": "workspace:*",
+    "xstate": "^5.32.1"
   },
   "devDependencies": {
     "@brains/eslint-config": "workspace:*",
