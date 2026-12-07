@@ -52,6 +52,7 @@ export interface SiteBuildJobHandlerConfig {
   getSlots?: (() => Promise<LayoutSlots>) | undefined;
   /** Asked on every build: the site package's scripts plus plugins' answers. */
   getHeadScripts?: (() => Promise<string[]>) | undefined;
+  getEntryLinks?: (() => Promise<Record<string, string>>) | undefined;
   getPages?: (() => Promise<RouteDefinition[]>) | undefined;
   /** Inline static assets supplied by the SitePackage (e.g. canvas scripts) */
   staticAssets?: Record<string, string> | undefined;
@@ -169,6 +170,7 @@ export class SiteBuild {
           themeCSS: this.cfg.themeCSS,
           slots: await this.cfg.getSlots?.(),
           headScripts: await this.cfg.getHeadScripts?.(),
+          entryLinks: await this.cfg.getEntryLinks?.(),
           pages: await this.cfg.getPages?.(),
           ...(this.cfg.staticAssets && {
             staticAssets: this.cfg.staticAssets,

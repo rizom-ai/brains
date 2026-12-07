@@ -24,6 +24,31 @@ describe("links to entries", () => {
     });
   });
 
+  it("reads a link to another brain's entry by its address", () => {
+    expect(parseWikiTarget("@yeehaa.io/post/scale#Opening")).toEqual({
+      brain: "yeehaa.io",
+      type: "post",
+      id: "scale",
+      heading: "Opening",
+    });
+    expect(parseWikiTarget("@yeehaa.io/series/essays:part-1")).toEqual({
+      brain: "yeehaa.io",
+      type: "series",
+      id: "essays:part-1",
+    });
+  });
+
+  it("writes a link to another brain's entry with its brain", () => {
+    expect(
+      wikiLinkMarkdown({
+        brain: "yeehaa.io",
+        type: "post",
+        id: "scale",
+        words: "Scale",
+      }),
+    ).toBe("[[@yeehaa.io/post/scale|Scale]]");
+  });
+
   it("writes the one full form, keeping a heading", () => {
     expect(
       wikiLinkMarkdown({ type: "post", id: "notes", words: "the notes" }),
@@ -94,6 +119,13 @@ describe("converting links to the one form", () => {
       },
       { from: "[[post/notes]]", to: "[[post/notes|Notes from the rhizome]]" },
     ]);
+    expect(result.unresolved).toEqual([]);
+  });
+
+  it("leaves a link to another brain's entry as written, even where this brain has the same id", () => {
+    const result = convertWikiLinks("See [[@yeehaa.io/post/notes]].", find);
+    expect(result.content).toBe("See [[@yeehaa.io/post/notes]].");
+    expect(result.changes).toEqual([]);
     expect(result.unresolved).toEqual([]);
   });
 

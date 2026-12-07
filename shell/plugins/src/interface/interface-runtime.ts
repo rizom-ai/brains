@@ -1,4 +1,5 @@
 import type { Logger } from "@brains/utils/logger";
+import { entityPageUrl, type EntityDisplayMap } from "@brains/site-composition";
 import type { JobProgressEvent } from "@brains/job-queue";
 import type { AgentNamespace, AgentResponse } from "../contracts/agent";
 import type { BusCollection, BusContract, BusResult } from "@brains/contracts";
@@ -210,6 +211,15 @@ export interface InterfaceRuntime {
   readonly spaces: readonly string[];
   /** The brain's site URL, when it has a domain. */
   readonly siteUrl: string | undefined;
+  /**
+   * An entry's page on this brain's site, when the site gives its type a
+   * page and the brain has a site.
+   */
+  pageUrlOf(entry: {
+    entityType: string;
+    id: string;
+    metadata: Record<string, unknown>;
+  }): string | undefined;
   /** The site's local URL, and whether links prefer it, as the class read them. */
   readonly localSiteUrl: string | undefined;
   readonly preferLocalUrls: boolean;
@@ -294,6 +304,7 @@ export interface InterfaceRuntimeBinding {
   readonly uploads: IRuntimeUploadsNamespace;
   readonly spaces: readonly string[];
   readonly siteUrl: string | undefined;
+  readonly entityDisplay?: EntityDisplayMap | undefined;
   readonly localSiteUrl: string | undefined;
   readonly preferLocalUrls: boolean;
   readonly previewUrl: string | undefined;
@@ -391,6 +402,8 @@ function bindInterfaceRuntime(
     gather: (contract, request) => binding.messaging.gather(contract, request),
     spaces: Object.freeze([...binding.spaces]),
     siteUrl: binding.siteUrl,
+    pageUrlOf: (entry) =>
+      entityPageUrl(binding.entityDisplay, binding.siteUrl, entry),
     localSiteUrl: binding.localSiteUrl,
     preferLocalUrls: binding.preferLocalUrls,
     previewUrl: binding.previewUrl,

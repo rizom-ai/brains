@@ -1,8 +1,10 @@
 import {
+  a2aEntryResolveContract,
   a2aSharedEntityContract,
   a2aSharedEntityListContract,
 } from "@brains/contracts";
 import {
+  fetchResolvedEntry,
   fetchSharedEntity,
   fetchSharedEntityListing,
 } from "./shared-entity-client";
@@ -171,6 +173,13 @@ export function registerA2ACallMessageHandlers(
   runtime.answer(
     a2aSharedEntityListContract,
     ({ request }) => fetchSharedEntityListing(request, deps),
+    PEER_ASKS,
+  );
+  // Where any brain's public entry is, for a link to it: no model, and no
+  // need to be connected.
+  runtime.answer(
+    a2aEntryResolveContract,
+    ({ request }) => fetchResolvedEntry(request, deps),
     PEER_ASKS,
   );
 

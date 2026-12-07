@@ -332,6 +332,7 @@ class InterfaceDeclaration<
       uploads: context.uploads,
       spaces: context.spaces,
       siteUrl: context.siteUrl,
+      entityDisplay: context.entityDisplay,
       localSiteUrl: context.localSiteUrl,
       preferLocalUrls: context.preferLocalUrls,
       previewUrl: context.previewUrl,

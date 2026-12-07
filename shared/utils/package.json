@@ -1,7 +1,7 @@
 {
   "name": "@brains/utils",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.906",
+  "version": "0.2.0-alpha.907",
   "dependencies": {
     "@effect/platform-bun": "4.0.1",
     "effect": "4.0.1",
@@ -70,6 +70,7 @@
     "./confirmation-response": "./src/confirmation-response.ts",
     "./expect-defined": "./src/expect-defined.ts",
     "./is-record": "./src/is-record.ts",
+    "./entry-address": "./src/entry-address.ts",
     "./wiki-link": "./src/wiki-link.ts",
     "./write-on-current": "./src/write-on-current.ts",
     "./yield-to-event-loop": "./src/yield-to-event-loop.ts",

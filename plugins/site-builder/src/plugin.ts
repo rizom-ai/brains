@@ -9,6 +9,7 @@ import { access } from "node:fs/promises";
 import { join } from "node:path";
 import {
   siteBuildRequestContract,
+  siteEntryLinksContract,
   siteHeadScriptsContract,
 } from "@brains/contracts";
 import {
@@ -62,6 +63,8 @@ export interface SiteBuilderState {
   readonly workspace: SiteWorkspaceProvider;
   /** Every page's head scripts: the site package's own, then each plugin's. */
   getHeadScripts(): Promise<string[]>;
+  /** Pages of other brains' entries this brain links to, by address. */
+  getEntryLinks(): Promise<Record<string, string>>;
   /** The pages plugins add to one build, such as forms defined in content. */
   getPages(): Promise<RouteDefinition[]>;
   /** The layout slots plugins fill for one build. */
@@ -374,6 +377,15 @@ async function setUpSiteBuilder(
         collection.status === "answered" ? collection.answers : [];
       return [...config.headScripts, ...contributed];
     },
+    getEntryLinks: async (): Promise<Record<string, string>> => {
+      const collection = await runtime.messaging.gather(
+        siteEntryLinksContract,
+        {},
+      );
+      return collection.status === "answered"
+        ? Object.assign({}, ...collection.answers)
+        : {};
+    },
     getPages: async (): Promise<RouteDefinition[]> => {
       const collection = await runtime.messaging.gather(
         siteBuilderPagesContract,
@@ -495,6 +507,7 @@ export function createSiteBuilderPackage(
                 themeCSS: config.themeCSS,
                 getSlots: () => state.getSlots(),
                 getHeadScripts: () => state.getHeadScripts(),
+                getEntryLinks: () => state.getEntryLinks(),
                 getPages: () => state.getPages(),
                 ...(config.staticAssets && {
                   staticAssets: config.staticAssets,

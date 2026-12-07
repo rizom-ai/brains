@@ -1,5 +1,7 @@
 import {
   ENTITY_SHARING_EXTENSION_URI,
+  resolvedEntrySchema,
+  type EntryResolveResponse,
   sharedEntityListingSchema,
   sharedEntitySchema,
   sharedEntityStatement,
@@ -73,14 +75,25 @@ async function exchange(
       `Agent ${agentId} is not approved yet. Approve it first.`,
     );
   }
-  const { requestSigner } = deps;
-  if (!requestSigner) {
+  if (!deps.requestSigner) {
     return refused(
       "unsigned",
       "This brain cannot sign A2A requests, and a peer shares only with callers it can verify.",
     );
   }
+  return send(agentId, request, deps);
+}
 
+/**
+ * Send one entity-sharing request to a brain by its domain, signed when this
+ * brain can sign. The brain's 404 is "not found", whatever its reason.
+ */
+async function send(
+  agentId: string,
+  request: EntitySharingRequest,
+  deps: A2AClientDeps,
+): Promise<Exchange> {
+  const { requestSigner } = deps;
   const fetchFn = deps.fetch ?? fetch;
   const timeoutMs = deps.requestTimeoutMs ?? DEFAULT_TIMEOUT_MS;
   const verified = await fetchVerifiedAgentCard(agentId, {
@@ -116,7 +129,7 @@ async function exchange(
       },
     },
   });
-  await requestSigner({
+  await requestSigner?.({
     method: "POST",
     url: verified.card.url,
     headers,
@@ -231,4 +244,32 @@ export async function fetchSharedEntity(
     return unverified;
   }
   return { status: "found", entity };
+}
+
+/**
+ * Ask any brain, by its domain, where one of its public entries is: its
+ * title and page. The brain need not be saved or approved, since a public
+ * entry is on its site for anyone; the request is signed when this brain
+ * can sign.
+ */
+export async function fetchResolvedEntry(
+  wanted: { brain: string; entityType: string; id: string },
+  deps: A2AClientDeps,
+): Promise<EntryResolveResponse> {
+  const answered = await send(
+    wanted.brain.trim().toLowerCase(),
+    { op: "resolve", entityType: wanted.entityType, id: wanted.id },
+    deps,
+  );
+  if (answered.status !== "answered") return answered;
+  const entry = answered.data
+    .map((data) => resolvedEntrySchema.safeParse(data))
+    .find((parsed) => parsed.success)?.data;
+  if (entry?.entityType !== wanted.entityType || entry.id !== wanted.id) {
+    return refused(
+      "unreadable_answer",
+      `${answered.agentId} did not answer with the entry asked for.`,
+    );
+  }
+  return { status: "found", entry };
 }

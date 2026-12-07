@@ -30,6 +30,16 @@ describe("links to entries in rendered Markdown", () => {
     });
   });
 
+  it("shows a link to another brain's entry as its words", () => {
+    const tree = paragraph("See [[@yeehaa.io/post/scale|Scale]] now.");
+    linkWikiText(tree, "/studio");
+    expect(tree.children).toEqual([
+      { type: "text", value: "See " },
+      { type: "text", value: "Scale" },
+      { type: "text", value: " now." },
+    ]);
+  });
+
   it("leaves code, image embeds and existing links alone", () => {
     const tree = {
       type: "root",

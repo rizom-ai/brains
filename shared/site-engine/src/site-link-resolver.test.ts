@@ -37,3 +37,29 @@ describe("links to entries on the site", () => {
     expect(resolve("post/draft")).toBeUndefined();
   });
 });
+
+describe("links to other brains' entries on the site", () => {
+  const links = {
+    ...siteLinks(routes),
+    "@yeehaa.io/post/scale": "https://yeehaa.io/essays/scale",
+    "@yeehaa.io/post/release": "https://yeehaa.io/essays/release",
+  };
+
+  it("resolves an address to the page its brain gave, heading and case aside", () => {
+    const resolve = createSiteLinkResolver(links);
+    expect(resolve("@yeehaa.io/post/scale")).toBe(
+      "https://yeehaa.io/essays/scale",
+    );
+    expect(resolve("@Yeehaa.IO/post/scale#Opening")).toBe(
+      "https://yeehaa.io/essays/scale",
+    );
+    expect(resolve("@yeehaa.io/post/unknown")).toBeUndefined();
+    expect(resolve("@yeehaa.io/post/notes")).toBeUndefined();
+  });
+
+  it("never lets a short id name another brain's entry", () => {
+    const resolve = createSiteLinkResolver(links);
+    expect(resolve("release")).toBe("/docs/release");
+    expect(resolve("scale")).toBeUndefined();
+  });
+});

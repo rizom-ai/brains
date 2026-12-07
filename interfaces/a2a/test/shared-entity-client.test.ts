@@ -10,6 +10,7 @@ import { computeContentHash } from "@brains/utils/hash";
 import type { A2AClientDeps, FetchFn } from "../src/client";
 import {
   fetchSharedEntity,
+  fetchResolvedEntry,
   fetchSharedEntityListing,
 } from "../src/shared-entity-client";
 
@@ -331,6 +332,63 @@ describe("asking a peer for one shared entity", () => {
     expect(await fetchSharedEntity(wanted, deps(network))).toMatchObject({
       status: "refused",
       code: "peer_failed",
+    });
+  });
+});
+
+describe("asking any brain where its entry is", () => {
+  const entry = {
+    entityType: "post",
+    id: "scale",
+    title: "Scale Without a Center",
+    url: "https://peer.example/essays/scale",
+  };
+  const asked = { brain: "Peer.Example", entityType: "post", id: "scale" };
+
+  it("returns the title and page of a brain never saved or approved, signed when it can", async () => {
+    const network = peer({ answer: answering(entry) });
+
+    const result = await fetchResolvedEntry(
+      asked,
+      deps(network, { status: undefined, approved: false }),
+    );
+
+    expect(result).toEqual({ status: "found", entry });
+    const sent = network.requests.at(-1);
+    expect(sent?.headers.get("signature")).toBe("signed");
+    expect(await sent?.json()).toMatchObject({
+      params: {
+        message: {
+          parts: [{ data: { op: "resolve", entityType: "post", id: "scale" } }],
+        },
+      },
+    });
+  });
+
+  it("asks unsigned when this brain cannot sign", async () => {
+    const network = peer({ answer: answering(entry) });
+
+    const result = await fetchResolvedEntry(
+      asked,
+      deps(network, { signed: false }),
+    );
+
+    expect(result).toEqual({ status: "found", entry });
+    expect(network.requests.at(-1)?.headers.get("signature")).toBeNull();
+  });
+
+  it("says not found on the brain's 404, and refuses an answer about another entry", async () => {
+    const missing = peer({
+      answer: () => Response.json({ error: "Not found" }, { status: 404 }),
+    });
+    expect(await fetchResolvedEntry(asked, deps(missing))).toEqual({
+      status: "not-found",
+    });
+
+    const other = peer({ answer: answering({ ...entry, id: "other" }) });
+    expect(await fetchResolvedEntry(asked, deps(other))).toMatchObject({
+      status: "refused",
+      code: "unreadable_answer",
     });
   });
 });

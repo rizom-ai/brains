@@ -23,6 +23,7 @@ export type SiteBuilderTestPlugin = Plugin & {
   getStaticSiteOutput(): StaticSiteOutput | undefined;
   getSiteBuilder(): SiteBuilder | undefined;
   getHeadScripts(): Promise<string[]>;
+  getEntryLinks(): Promise<Record<string, string>>;
   getPages(): Promise<RouteDefinition[]>;
   getSlots(): Promise<UISlotRegistry>;
   instructions(): Promise<string | undefined>;
@@ -56,6 +57,8 @@ export function createSiteBuilderPlugin(
     getStaticSiteOutput: (): StaticSiteOutput | undefined => output?.(),
     getSiteBuilder: (): SiteBuilder | undefined => state?.builder,
     getHeadScripts: (): Promise<string[]> => registered().getHeadScripts(),
+    getEntryLinks: (): Promise<Record<string, string>> =>
+      registered().getEntryLinks(),
     getPages: (): Promise<RouteDefinition[]> => registered().getPages(),
     getSlots: (): Promise<UISlotRegistry> => registered().getSlots(),
     instructions: (): Promise<string | undefined> =>
