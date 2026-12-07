@@ -1315,24 +1315,24 @@ describe("initPilotRepo", () => {
 
     await without(
       envSchemaPath,
-      "\n# The brain's own encryption key, for account settings and the Matrix keys it holds\n# brains-ops secrets:ensure-keys keeps it in users/<handle>.secrets.yaml.age.\n# @sensitive\nACCOUNT_SETTINGS_ENCRYPTION_KEY=\n",
+      "\n# The brain's own encryption key, for account settings and the Matrix keys it holds\n# brains-ops secrets:ensure-keys keeps it in users/<handle>.secrets.yaml.age.\n# @sensitive\nBRAIN_ENCRYPTION_KEY=\n",
     );
-    await without(deployConfigPath, "    - ACCOUNT_SETTINGS_ENCRYPTION_KEY\n");
+    await without(deployConfigPath, "    - BRAIN_ENCRYPTION_KEY\n");
     await without(
       decryptScriptPath,
-      '// The brain\'s own encryption key, which secrets:ensure-keys generates.\nwriteSecretGitHubEnv(\n  "ACCOUNT_SETTINGS_ENCRYPTION_KEY",\n  secrets["accountSettingsEncryptionKey"],\n);\n',
+      '// The brain\'s own encryption key, which secrets:ensure-keys generates.\nwriteSecretGitHubEnv(\n  "BRAIN_ENCRYPTION_KEY",\n  // Its earlier name, until secrets:ensure-keys rewrites the file.\n  secrets["brainEncryptionKey"] ?? secrets["accountSettingsEncryptionKey"],\n);\n',
     );
 
     await initPilotRepo(repo);
 
     expect(await readFile(envSchemaPath, "utf8")).toContain(
-      "ACCOUNT_SETTINGS_ENCRYPTION_KEY=",
+      "BRAIN_ENCRYPTION_KEY=",
     );
     expect(await readFile(deployConfigPath, "utf8")).toContain(
-      "- ACCOUNT_SETTINGS_ENCRYPTION_KEY",
+      "- BRAIN_ENCRYPTION_KEY",
     );
     expect(await readFile(decryptScriptPath, "utf8")).toContain(
-      'secrets["accountSettingsEncryptionKey"]',
+      'secrets["brainEncryptionKey"]',
     );
     const reconcile = await readFile(reconcilePath, "utf8");
     expect(reconcile).toContain("brains-ops secrets:ensure-keys");
