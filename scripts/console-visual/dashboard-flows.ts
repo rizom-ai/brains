@@ -1,8 +1,13 @@
-import { type VisualCase, saveArtifactScreenshot } from "./capture";
+import {
+  type VisualCase,
+  auditAccessibility,
+  saveArtifactScreenshot,
+} from "./capture";
 import {
   verifyDashboardChrome,
   verifyDashboardSummary,
   verifyDashboardTextFloor,
+  verifyMapAccessibility,
   verifyMapLabels,
   verifyMapMotion,
 } from "./dashboard-checks";
@@ -35,6 +40,10 @@ export async function exerciseDashboard({
       window.scrollTo(0, 0);
     });
     await verifyDashboardTextFloor(page, `${context} system`);
+    await auditAccessibility(
+      page,
+      `dashboard-system-${viewport.width}x${viewport.height}-${climate}`,
+    );
     await saveArtifactScreenshot(
       page,
       `dashboard-system-${viewport.width}x${viewport.height}-${climate}.png`,
@@ -81,6 +90,7 @@ export async function exerciseDashboard({
     await evaluatePage(page, () => window.scrollTo(0, 0));
     await verifyDashboardTextFloor(page, context);
     await verifyMapLabels(page, context);
+    await verifyMapAccessibility(page, context, tab);
   }
 }
 
@@ -132,6 +142,10 @@ async function verifyWaitingSystem({
     page,
     `waiting system ${viewport.width} ${climate}`,
   );
+  await auditAccessibility(
+    page,
+    `dashboard-system-waiting-${viewport.width}x${viewport.height}-${climate}`,
+  );
   await saveArtifactScreenshot(
     page,
     `dashboard-system-waiting-${viewport.width}x${viewport.height}-${climate}.png`,
@@ -170,6 +184,10 @@ async function verifyEmptyMaps({
     await verifyDashboardTextFloor(
       page,
       `empty ${tab} ${viewport.width} ${climate}`,
+    );
+    await auditAccessibility(
+      page,
+      `dashboard-${tab}-empty-${viewport.width}x${viewport.height}-${climate}`,
     );
     await saveArtifactScreenshot(
       page,
@@ -215,6 +233,15 @@ async function verifyDeclarativeNetwork({
   await verifyMapLabels(
     page,
     `declarative network ${viewport.width} ${climate}`,
+  );
+  await verifyMapAccessibility(
+    page,
+    `declarative network ${viewport.width} ${climate}`,
+    "network",
+  );
+  await auditAccessibility(
+    page,
+    `dashboard-network-declarative-${viewport.width}x${viewport.height}-${climate}`,
   );
   await saveArtifactScreenshot(
     page,
@@ -318,8 +345,37 @@ async function verifyDenseAtlas({
     page,
     `dense atlas ${viewport.width} ${climate}`,
   );
+  await auditAccessibility(
+    page,
+    `dashboard-knowledge-dense-${viewport.width}x${viewport.height}-${climate}`,
+  );
   await saveArtifactScreenshot(
     page,
     `dashboard-knowledge-index-dense-${viewport.width}x${viewport.height}-${climate}.png`,
   );
+}
+
+/**
+ * Opens the network map's list of agents once the capture is recorded, and
+ * keeps it as audited review evidence: the map's words, open.
+ */
+export async function verifyAgentList({
+  page,
+  viewport,
+  climate,
+}: VisualCase): Promise<void> {
+  await clickSelector(page, "#network details[data-map-list] > summary");
+  await evaluatePage(page, () => {
+    const list = document.querySelector<HTMLDetailsElement>(
+      "#network details[data-map-list]",
+    );
+    if (!list?.open) throw new Error("The list of agents did not open");
+    if (list.scrollWidth > list.clientWidth + 1)
+      throw new Error("The open list of agents overflows its card");
+    list.scrollIntoView({ block: "start" });
+  });
+  const name = `dashboard-network-list-${viewport.width}x${viewport.height}-${climate}`;
+  await verifyDashboardTextFloor(page, name);
+  await auditAccessibility(page, name);
+  await saveArtifactScreenshot(page, `${name}.png`);
 }

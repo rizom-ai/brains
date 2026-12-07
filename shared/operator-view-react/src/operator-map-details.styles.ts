@@ -16,7 +16,9 @@ export const mapDetailsStyles: Record<
   | "legend"
   | "legendItem"
   | "marker"
-  | "legendNote",
+  | "legendNote"
+  | "mapList"
+  | "mapListTrigger",
   stylex.StyleXStyles
 > = stylex.create({
   index: {
@@ -199,4 +201,7 @@ export const mapDetailsStyles: Record<
     textTransform: "none",
     overflowWrap: "anywhere",
   },
+  mapList: { minWidth: 0, marginTop: 12 },
+  // The words of a map keep to the 11px floor of text that carries meaning.
+  mapListTrigger: { fontSize: 11 },
 });

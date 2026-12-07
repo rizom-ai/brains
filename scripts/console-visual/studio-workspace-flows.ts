@@ -1,6 +1,6 @@
 import {
   type VisualCase,
-  auditStudioAccessibility,
+  auditAccessibility,
   recordVisualCapture,
   saveArtifactScreenshot,
   screenshot,
@@ -91,7 +91,7 @@ export async function exerciseStudioLibrary({
   await verifyCollectionFiltersFit(page);
   await settleVisualCapture(page);
   const filtersName = `studio-library-filters-${viewport.width}x${viewport.height}-${climate}`;
-  await auditStudioAccessibility(page, filtersName);
+  await auditAccessibility(page, filtersName);
   await recordVisualCapture(`${filtersName}.png`, await screenshot(page));
   await evaluatePage(page, () => {
     const select = document.querySelector<HTMLSelectElement>(
@@ -126,7 +126,7 @@ export async function exerciseStudioLibrary({
   });
   await settleVisualCapture(page);
   const compactName = `studio-library-compact-${viewport.width}x${viewport.height}-${climate}`;
-  await auditStudioAccessibility(page, compactName);
+  await auditAccessibility(page, compactName);
   await recordVisualCapture(`${compactName}.png`, await screenshot(page));
   await clickText(page, ".studio-collection-controls button", "Compact");
 }
@@ -553,7 +553,7 @@ async function exercisePasskeyRename(
     `studio-account-passkey-rename-${viewport.width}x${viewport.height}-${climate}.png`,
     await screenshot(page),
   );
-  await auditStudioAccessibility(
+  await auditAccessibility(
     page,
     `studio-account-passkey-rename-${viewport.width}x${viewport.height}-${climate}`,
   );

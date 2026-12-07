@@ -1,7 +1,7 @@
 import type { StudioStudyState } from "../fixtures/studio-study-state";
 import {
   type VisualCase,
-  auditStudioAccessibility,
+  auditAccessibility,
   recordVisualCapture,
   screenshot,
   settleVisualCapture,
@@ -29,7 +29,7 @@ export async function runStudyStateCase(
   await settleVisualCapture(page);
   await verifyStudyStateSource(page, surface, studyState);
   await checkLayout(page, surface, viewport.width, viewport.height);
-  await auditStudioAccessibility(
+  await auditAccessibility(
     page,
     `${surface}-${studyState}-${viewport.width}x${viewport.height}-${climate}`,
   );

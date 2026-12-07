@@ -136,7 +136,7 @@ export async function saveArtifactScreenshot(
   await writeFile(path.join(ARTIFACT_DIR, name), await screenshot(page));
 }
 
-export async function auditStudioAccessibility(
+export async function auditAccessibility(
   page: Bun.WebView,
   name: string,
 ): Promise<void> {

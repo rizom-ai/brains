@@ -45,13 +45,24 @@ export function OperatorMapCoordinates(props: {
 }
 
 export function OperatorMapGraphic(
-  props: ComponentProps<"svg"> & { presentation?: "tall" },
+  props: ComponentProps<"svg"> & {
+    presentation?: "tall";
+    /** Names the pan, which the keyboard reaches and scrolls on a phone. */
+    panLabel: string;
+  },
 ): ReactElement {
-  const { presentation, ...attributes } = props;
+  const { presentation, panLabel, ...attributes } = props;
   // On a phone a map is drawn large enough to read its labels and pans
-  // sideways, opening on its centre, rather than being cropped.
+  // sideways, opening on its centre, rather than being cropped. The pan takes
+  // focus, so arrow keys scroll it; the drawing stays one labeled image.
   return (
-    <div {...stylex.props(s.pan)} data-map-pan="">
+    <div
+      {...stylex.props(s.pan)}
+      data-map-pan=""
+      tabIndex={0}
+      role="group"
+      aria-label={panLabel}
+    >
       <svg
         {...styledProps(
           attributes,

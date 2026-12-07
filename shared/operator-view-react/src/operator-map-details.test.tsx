@@ -8,6 +8,7 @@ import {
   OperatorMapLegend,
   OperatorMapLegendItem,
   OperatorMapLegendNote,
+  OperatorMapList,
   operatorViewStylexCSS,
 } from "@brains/operator-view-react";
 
@@ -170,4 +171,46 @@ test("map detail components render production SSR without a DOM or runtime compi
   expect(html).toContain("Exact source label");
   expect(html).toContain("Exact note");
   expect(html).not.toContain("<style");
+});
+
+test("a map's text list is a closed disclosure naming every entry with its facts", async () => {
+  const window = new Window({ width: 390 });
+  try {
+    const doc = window.document;
+    doc.head.innerHTML = `<style>${operatorViewStylexCSS}</style>`;
+    doc.body.innerHTML = renderToStaticMarkup(
+      <OperatorMapList
+        id="list"
+        label="List of agents"
+        entries={[
+          {
+            id: "a",
+            name: "Field <script> notes",
+            facts: ["approved", "team", "distance 0.12"],
+          },
+          { id: "b", name: "Margins", facts: ["sighting", "via Field notes"] },
+        ]}
+      />,
+    );
+    const list = doc.getElementById("list");
+    if (!list) throw Error("Missing map list");
+    expect(list.tagName).toBe("DETAILS");
+    expect(list.hasAttribute("open")).toBe(false);
+    expect(list.hasAttribute("data-map-list")).toBe(true);
+    expect(list.querySelector(":scope > summary")?.textContent).toBe(
+      "List of agents (2)",
+    );
+    const items = [...list.querySelectorAll("[data-map-list-item]")];
+    expect(
+      items.map(
+        (item) => item.querySelector("[data-summary-heading]")?.textContent,
+      ),
+    ).toEqual(["Field <script> notes", "Margins"]);
+    expect(items[0]?.textContent).toContain("approved");
+    expect(items[0]?.textContent).toContain("distance 0.12");
+    expect(items[1]?.textContent).toContain("via Field notes");
+    expect(doc.querySelector("script")).toBeNull();
+  } finally {
+    await window.happyDOM.abort();
+  }
 });

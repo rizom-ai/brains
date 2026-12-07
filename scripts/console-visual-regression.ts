@@ -11,7 +11,7 @@ import { supportsStudioStudyState } from "./fixtures/studio-study-state";
 import { systemFixtures } from "./fixtures/studio-system";
 import {
   type VisualCase,
-  auditStudioAccessibility,
+  auditAccessibility,
   failures,
   openCapturePage,
   recordVisualCapture,
@@ -20,6 +20,7 @@ import {
 } from "./console-visual/capture";
 import {
   exerciseDashboard,
+  verifyAgentList,
   verifyDashboardFixtureStates,
 } from "./console-visual/dashboard-flows";
 import type { FixtureServerState } from "./console-visual/fixture-routes";
@@ -175,11 +176,10 @@ async function captureSurface(
   await waitForVisualStability(page);
   await checkLayout(page, surface, viewport.width, viewport.height);
   if (surface.startsWith("studio-")) await verifyStudioKeyboardAccess(page);
-  if (surface.startsWith("studio-"))
-    await auditStudioAccessibility(
-      page,
-      `${surface}-${viewport.width}x${viewport.height}-${climate}`,
-    );
+  await auditAccessibility(
+    page,
+    `${surface}-${viewport.width}x${viewport.height}-${climate}`,
+  );
   await settleVisualCapture(page);
   await verifyDisabledPrimaries(page);
   // Focus last, once motion is frozen: the keyboard and accessibility checks
@@ -201,6 +201,7 @@ async function captureSurface(
   )
     await verifySystemSavePayload(page, state);
   if (surface === "dashboard") await verifyDashboardFixtureStates(visualCase);
+  if (surface === "dashboard-network") await verifyAgentList(visualCase);
   const name = `${surface}-${viewport.width}x${viewport.height}-${climate}.png`;
   await recordVisualCapture(name, image);
   if (surface === "studio-account") {

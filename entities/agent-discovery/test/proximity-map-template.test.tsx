@@ -124,6 +124,12 @@ describe("AgentProximityMapTemplate", () => {
     expect(html).toContain("the map is live");
     expect(html).toContain("pending semantic indexing");
     expect(html).toContain('href="/agents"');
+    // The map in words, under the map and its caption, for everyone.
+    expect(html).toContain("List of agents (4)");
+    expect(html.indexOf("data-map-list")).toBeGreaterThan(
+      html.indexOf("the map is live"),
+    );
+    expect(html).not.toContain("tabindex");
     expect(html).not.toContain("proximity-hud-title");
     // The big-number ledger and the kind legend are gone.
     expect(html).not.toContain("archived traces");

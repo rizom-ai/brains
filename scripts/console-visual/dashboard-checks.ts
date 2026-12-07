@@ -1089,3 +1089,84 @@ export async function verifyMapLabels(
       `Map labels lose contrast (${context}): ${problems.join("; ")}`,
     );
 }
+
+/**
+ * A map is read three ways: as one labeled image, by panning it from the
+ * keyboard where it is wider than its frame, and as the text list of what it
+ * draws. Nothing inside a `role="img"` takes focus, since assistive
+ * technology does not expose an image's children.
+ */
+export async function verifyMapAccessibility(
+  page: Bun.WebView,
+  context: string,
+  tab: "knowledge" | "network",
+): Promise<void> {
+  const problems = await evaluatePageWith(
+    page,
+    async (section) => {
+      const panel = document.getElementById(section);
+      if (!panel) return [`missing #${section}`];
+      const found: string[] = [];
+      for (const image of panel.querySelectorAll('[role="img"]'))
+        if (
+          image.querySelector(
+            '[tabindex]:not([tabindex="-1"]), a[href], button, input, select, textarea',
+          )
+        )
+          found.push("a focusable element sits inside role=img");
+      for (const pan of panel.querySelectorAll<HTMLElement>(
+        "[data-map-pan], .proximity-pan",
+      )) {
+        if (pan.scrollWidth <= pan.clientWidth + 1) continue;
+        if (pan.tabIndex !== 0) {
+          found.push("a panning map cannot be reached from the keyboard");
+          continue;
+        }
+        if (!pan.getAttribute("aria-label") || !pan.getAttribute("role"))
+          found.push("a panning map has no name");
+        const scrollY = window.scrollY;
+        pan.focus();
+        const style = getComputedStyle(pan);
+        if (
+          !pan.matches(":focus-visible") ||
+          style.outlineStyle === "none" ||
+          Number.parseFloat(style.outlineWidth) < 2
+        )
+          found.push("a focused panning map shows no focus ring");
+        const before = pan.scrollLeft;
+        pan.scrollBy({ left: 40, behavior: "instant" });
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        if (pan.scrollLeft === before) found.push("a focused map does not pan");
+        pan.scrollLeft = before;
+        pan.blur();
+        window.scrollTo(0, scrollY);
+      }
+      if (section === "network") {
+        const drawn = panel.querySelectorAll(
+          "[data-proximity-node], [data-proximity-sighting], .proximity-node",
+        ).length;
+        const list = panel.querySelector<HTMLDetailsElement>(
+          "details[data-map-list]",
+        );
+        const summary = list?.querySelector(":scope > summary");
+        const items = list?.querySelectorAll("[data-map-list-item]") ?? [];
+        if (!list || !summary) found.push("no text list of agents");
+        else {
+          if (!summary.checkVisibility())
+            found.push("the agent list is not visible");
+          if (items.length !== drawn)
+            found.push(`the agent list names ${items.length} of ${drawn}`);
+          for (const item of items)
+            if (!/approved|pending|archived|sighting/i.test(item.textContent))
+              found.push(`"${item.textContent.trim()}" has no status`);
+        }
+      }
+      return found;
+    },
+    tab,
+  );
+  if (problems.length)
+    throw new Error(
+      `Map is not readable without the drawing (${context}): ${problems.join("; ")}`,
+    );
+}

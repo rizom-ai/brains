@@ -2,6 +2,7 @@
 import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup as render } from "react-dom/server";
 import {
+  ProximityAgentList,
   ProximityMap,
   AgentProximityWidget,
   proximityMapWidgetStyles,
@@ -226,12 +227,59 @@ describe("ProximityMap", () => {
     expect(siteHtml).not.toContain('id="proximity-blur-dashboard"');
   });
 
-  test("does not claim button semantics it cannot honor", () => {
-    const html = render(<ProximityMap data={data} />);
+  test("the drawing is one labeled image with nothing focusable inside", () => {
+    for (const surface of ["dashboard", "site"] as const) {
+      const html = render(<ProximityMap data={data} surface={surface} />);
+      const drawing = html.slice(
+        html.indexOf("<svg"),
+        html.lastIndexOf("</svg>"),
+      );
+      expect(drawing).toContain('role="img"');
+      expect(drawing).not.toContain("tabindex");
+      expect(html).not.toContain('role="button"');
+    }
+  });
 
-    expect(html).not.toContain('role="button"');
-    // React serializes the SVG focus attribute using its HTML spelling.
-    expect(html).toContain('tabindex="0"');
+  test("the dashboard pan is reached and scrolled from the keyboard", () => {
+    const pan = (surface: "dashboard" | "site"): string =>
+      /<div class="proximity-pan"[^>]*>/.exec(
+        render(<ProximityMap data={data} surface={surface} />),
+      )?.[0] ?? "";
+    expect(pan("dashboard")).toContain('tabindex="0"');
+    expect(pan("dashboard")).toContain('role="group"');
+    expect(pan("dashboard")).toContain('aria-label="Agent proximity map"');
+    // The site column never pans, so it adds no tab stop.
+    expect(pan("site")).not.toContain("tabindex");
+    expect(proximityMapWidgetStyles).toContain(".proximity-pan:focus-visible");
+  });
+
+  test("lists every agent and sighting in words, nearest first", () => {
+    const html = render(<ProximityAgentList data={data} />);
+    expect(html).toContain("data-map-list");
+    expect(html).toContain("List of agents (5)");
+    const names = [
+      ...html.matchAll(/data-summary-heading="true"[^>]*>([^<]*)</g),
+    ].map((match) => match[1]);
+    expect(names).toEqual(["Alpha", "Gamma", "Vale", "Old Agent", "Beta"]);
+    expect(html).toContain("approved");
+    expect(html).toContain("pending review");
+    expect(html).toContain("archived");
+    expect(html).toContain("sighting");
+    expect(html).toContain("via Alpha, Gamma");
+    expect(html).toContain("distance 0.25");
+    expect(html).toContain("research · 2");
+    expect(
+      render(
+        <ProximityAgentList data={{ ...data, nodes: [], sightings: [] }} />,
+      ),
+    ).toBe("");
+  });
+
+  test("the dashboard widget shows its list under the map", () => {
+    const html = render(<AgentProximityWidget data={data} />);
+    expect(html.indexOf("data-map-list")).toBeGreaterThan(
+      html.indexOf("</svg>"),
+    );
   });
 
   test("switches to dense label mode past the label budget", () => {

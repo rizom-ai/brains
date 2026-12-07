@@ -195,7 +195,11 @@ export {
   WidgetTags,
 } from "./WidgetPrimitives";
 // Standalone hosts must include the immutable stylesheet for compiled widgets.
-export { operatorViewStylexCSS } from "@brains/operator-view-react";
+export {
+  OperatorMapList,
+  operatorViewStylexCSS,
+  type OperatorMapListEntry,
+} from "@brains/operator-view-react";
 export type {
   KeyValueItem,
   WidgetDataAttributes,

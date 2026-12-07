@@ -393,6 +393,7 @@ export function KnowledgeMapPanel({
                 <OperatorMapCoordinates start="Context ←" end="→ Practice" />
                 <OperatorMapGraphic
                   presentation="tall"
+                  panLabel="Knowledge map"
                   viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
                   role="img"
                   aria-labelledby="knowledge-map-title knowledge-map-description"

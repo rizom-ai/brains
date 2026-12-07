@@ -4,6 +4,8 @@ import {
   MAP_LABEL_TIERS,
   mapLabelUnits,
   mapLabelView,
+  OperatorMapList,
+  type OperatorMapListEntry,
   WidgetEmptyState,
 } from "@rizom/brain-ui/internal";
 import proximityMapWidgetStyles from "./proximity-map-widget.css" with { type: "text" };
@@ -396,8 +398,16 @@ export function ProximityMap({
       className={`proximity-field proximity-field--${surface}${dense ? " proximity-field--dense" : ""}`}
       data-proximity-map
     >
-      {/* On a narrow card the drawing pans, at a size its labels can be read. */}
-      <div className="proximity-pan">
+      {/* On a narrow card the drawing pans, at a size its labels can be read,
+          and the keyboard scrolls it. The drawing is one labeled image: its
+          marks answer the pointer, and the list of agents carries the same
+          facts for the keyboard and assistive technology. */}
+      <div
+        className="proximity-pan"
+        {...(surface === "dashboard"
+          ? { tabIndex: 0, role: "group", "aria-label": "Agent proximity map" }
+          : {})}
+      >
         <svg
           viewBox={surface === "site" ? SITE_VIEWBOX : `0 0 ${WIDTH} ${HEIGHT}`}
           width="100%"
@@ -459,7 +469,6 @@ export function ProximityMap({
                 data-proximity-cluster-id={`cluster-${clusterIndex}`}
                 data-proximity-cluster-label={cluster.label}
                 data-proximity-cluster-members={cluster.memberIds.length}
-                tabIndex={0}
               >
                 <ConstellationMist
                   x={geometry.center.x}
@@ -704,7 +713,6 @@ export function ProximityMap({
                 data-proximity-status={node.status}
                 data-proximity-distance={node.distance.toFixed(2)}
                 data-proximity-tags={node.tags.join(", ")}
-                tabIndex={0}
               >
                 <title>{`${node.name} · distance ${node.distance.toFixed(2)}${node.status === "discovered" ? " · pending review" : node.status === "archived" ? " · archived" : ""}`}</title>
                 {clusterId && (
@@ -774,7 +782,6 @@ export function ProximityMap({
                 data-proximity-via-ids={sighting.viaIds.join(" ")}
                 data-proximity-distance={sighting.distance.toFixed(2)}
                 data-proximity-tags={sighting.tags.join(", ")}
-                tabIndex={0}
               >
                 <title>{`${sighting.name} · second order · via ${viaNames} · distance ${sighting.distance.toFixed(2)}`}</title>
                 {viaPoints.map(({ viaId, from }) => {
@@ -881,10 +888,79 @@ export function ProximityMap({
   );
 }
 
+function proximityStatusLabel(status: ProximityMapNode["status"]): string {
+  return status === "discovered" ? "pending review" : status;
+}
+
+/**
+ * The map in words: every agent and sighting it draws, nearest first, with
+ * the status, kind, distance and constellation its mark and place encode.
+ */
+export function ProximityAgentList({
+  data,
+}: {
+  data: ProximityMapData;
+}): JSX.Element | null {
+  const clusterLabels = new Map<string, string>();
+  for (const cluster of data.clusters)
+    for (const id of cluster.memberIds) clusterLabels.set(id, cluster.label);
+  const names = new Map(data.nodes.map((node) => [node.id, node.name]));
+  const entries: Array<OperatorMapListEntry & { distance: number }> = [
+    ...data.nodes.map((node) => {
+      const cluster = clusterLabels.get(node.id);
+      return {
+        id: node.id,
+        name: node.name,
+        distance: node.distance,
+        facts: [
+          proximityStatusLabel(node.status),
+          node.kind,
+          `distance ${node.distance.toFixed(2)}`,
+          ...(cluster ? [cluster] : []),
+        ],
+      };
+    }),
+    // A sighting is listed only where the map draws it: through an
+    // introducer that is on the map.
+    ...data.sightings.flatMap((sighting) => {
+      const via = sighting.viaIds.flatMap((id) => {
+        const name = names.get(id);
+        return name ? [name] : [];
+      });
+      if (via.length === 0) return [];
+      return [
+        {
+          id: `sighting:${sighting.id}`,
+          name: sighting.name,
+          distance: sighting.distance,
+          facts: [
+            "sighting",
+            `via ${via.join(", ")}`,
+            `distance ${sighting.distance.toFixed(2)}`,
+          ],
+        },
+      ];
+    }),
+  ];
+  if (entries.length === 0) return null;
+  return (
+    <OperatorMapList
+      className="proximity-list"
+      label="List of agents"
+      entries={entries.sort((left, right) => left.distance - right.distance)}
+    />
+  );
+}
+
 /** The dashboard face of the map — parses widget data, falls back quietly. */
 export function AgentProximityWidget({ data }: { data: unknown }): JSX.Element {
   const parsed = proximityMapDataSchema.safeParse(data);
   if (!parsed.success)
     return <WidgetEmptyState>Nothing to show yet.</WidgetEmptyState>;
-  return <ProximityMap data={parsed.data} />;
+  return (
+    <>
+      <ProximityMap data={parsed.data} />
+      <ProximityAgentList data={parsed.data} />
+    </>
+  );
 }

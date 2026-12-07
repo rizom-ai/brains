@@ -63,6 +63,11 @@
   overscroll-behavior-inline: contain;
   scrollbar-width: none;
 }
+/* Drawn inside the field, whose clip would cut a ring drawn outside. */
+.proximity-pan:focus-visible {
+  outline: 2px solid var(--console-accent);
+  outline-offset: -2px;
+}
 .proximity-pan > svg {
   display: block;
   width: 100%;
@@ -267,16 +272,15 @@
   text-transform: lowercase;
 }
 /* Past the label budget the field switches to dense mode: labels and their
-   leader lines surface only for the hovered or focused agent. */
+   leader lines surface only for the hovered agent (the list of agents names
+   every one). */
 .proximity-field--dense .proximity-node-label,
 .proximity-field--dense .proximity-label-leader {
   opacity: 0;
   transition: opacity 160ms ease;
 }
 .proximity-field--dense .proximity-agent:hover .proximity-node-label,
-.proximity-field--dense .proximity-agent:focus .proximity-node-label,
-.proximity-field--dense .proximity-agent:hover .proximity-label-leader,
-.proximity-field--dense .proximity-agent:focus .proximity-label-leader {
+.proximity-field--dense .proximity-agent:hover .proximity-label-leader {
   opacity: 1;
 }
 .proximity-empty {

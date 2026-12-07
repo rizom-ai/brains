@@ -98,6 +98,11 @@ export const mapStyles: Record<
       "@media (max-width: 720px)": "x mandatory",
     },
     scrollbarWidth: "none",
+    // Inside the frame, whose rounded clip would cut a ring drawn outside.
+    outlineStyle: { default: "none", ":focus-visible": "solid" },
+    outlineWidth: 2,
+    outlineColor: "var(--console-accent)",
+    outlineOffset: -2,
   },
   // Both maps share one phone scale, so their labels read alike (about 8px).
   graphic: {

@@ -725,3 +725,50 @@ test("proximity map: ring names are drawn above the constellations and threads t
   expect(names.length).toBeGreaterThan(0);
   for (const name of names) expect(name.index).toBeGreaterThan(center);
 });
+
+test("declarative proximity lists its agents in words, nearest first, and its pan takes focus", async () => {
+  const block: RadialMapBlock = {
+    ...radial([
+      { ...peer("b", "team", "discovered", 40), distance: 0.6 },
+      { ...peer("a", "person", "approved", 0), distance: 0.2 },
+      { ...peer("old", "person", "archived", 90), distance: 0.4 },
+      {
+        ...peer("vale", "sighting", "reported", 120),
+        distance: 0.5,
+        relatedIds: ["a"],
+      },
+    ]),
+    strata: [
+      { id: "near", label: "Near", maxDistance: 0.33 },
+      { id: "far", label: "Far", maxDistance: 1 },
+    ],
+  };
+  const window = new Window();
+  try {
+    const doc = window.document;
+    doc.body.innerHTML = renderToStaticMarkup(
+      <ProximityMapPanel block={block} />,
+    );
+    const pan = doc.querySelector("[data-map-pan]");
+    expect(pan?.getAttribute("tabindex")).toBe("0");
+    expect(pan?.getAttribute("aria-label")).toBe("Agent proximity map");
+    expect(
+      doc.querySelector('[role="img"] [tabindex], [role="img"] a'),
+    ).toBeNull();
+    const list = doc.querySelector("details[data-map-list]");
+    expect(list?.querySelector("summary")?.textContent).toBe(
+      "List of agents (4)",
+    );
+    const items = [...doc.querySelectorAll("[data-map-list-item]")].map(
+      (item) => item.textContent,
+    );
+    expect(items).toEqual([
+      "aapproved·person·near·distance 0.20·A",
+      "oldarchived·person·far·distance 0.40",
+      "valesighting·far·distance 0.50·via a",
+      "bpending review·team·far·distance 0.60·A",
+    ]);
+  } finally {
+    await window.happyDOM.abort();
+  }
+});
