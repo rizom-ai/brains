@@ -110,7 +110,7 @@ const AgentCard = ({ agent }: { agent: AgentView }): JSX.Element => {
           </>
         ) : (
           <>
-            <span className="text-brand font-medium">
+            <span className="text-accent-text font-medium">
               {extractDomain(frontmatter.url)}
             </span>
             {frontmatter.organization && (
@@ -163,7 +163,7 @@ const StatTab = ({
     </span>
     <span
       className={`font-mono text-[11px] uppercase tracking-[0.12em] ${
-        active ? "text-brand" : "text-theme-muted"
+        active ? "text-accent-text" : "text-theme-muted"
       }`}
     >
       {label}
@@ -243,7 +243,7 @@ export const AgentListTemplate = ({
           <div className="relative">
             <DotPattern />
             <div className="relative pt-8 pb-2">
-              <div className="font-mono text-[11.5px] font-medium uppercase tracking-[0.18em] text-brand mb-3.5">
+              <div className="font-mono text-[11.5px] font-medium uppercase tracking-[0.18em] text-accent-text mb-3.5">
                 Agent network
               </div>
               <h1 className="font-heading font-semibold text-5xl md:text-6xl leading-none tracking-tight text-heading mb-4">

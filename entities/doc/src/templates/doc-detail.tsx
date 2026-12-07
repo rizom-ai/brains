@@ -63,7 +63,7 @@ export const DocDetailTemplate = ({
             <p
               className={`${docsClasses.label} m-0 mb-6 flex items-baseline gap-3`}
             >
-              <span className="docs-font-display text-lg leading-none tracking-normal normal-case text-[var(--docs-accent)] italic">
+              <span className="docs-font-display text-lg leading-none tracking-normal normal-case text-[var(--docs-accent-text)] italic">
                 {romanNumeral(activeGroupIndex)}.
               </span>{" "}
               {doc.metadata.section}

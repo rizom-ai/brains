@@ -61,9 +61,9 @@ function getPageNumbers(
 }
 
 const btnClass =
-  "px-3 py-2 text-sm font-medium text-theme rounded-lg hover:text-brand hover:bg-theme-subtle transition-colors";
+  "px-3 py-2 text-sm font-medium text-theme rounded-lg hover:text-accent-text hover:bg-theme-subtle transition-colors";
 const btnActiveClass =
-  "px-3 py-2 text-sm font-semibold text-brand bg-theme-subtle rounded-lg";
+  "px-3 py-2 text-sm font-semibold text-accent-text bg-theme-subtle rounded-lg";
 const btnDisabledClass =
   "px-3 py-2 text-sm font-medium text-theme-muted cursor-not-allowed";
 

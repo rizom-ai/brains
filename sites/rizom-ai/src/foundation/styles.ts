@@ -30,7 +30,7 @@ export const foundationStyles = `
   font-variation-settings: "SOFT" 70, "opsz" 96;
   margin: 0;
 }
-.reading__sub { margin: 0.8rem 0 0; font-style: italic; font-size: 1.35rem; color: var(--color-accent); }
+.reading__sub { margin: 0.8rem 0 0; font-style: italic; font-size: 1.35rem; color: var(--color-accent-text); }
 .reading h2 {
   font-family: var(--font-display);
   font-weight: 400;
@@ -60,7 +60,7 @@ export const foundationStyles = `
 }
 .reading .reading__close { margin-top: 3.2rem; padding-top: 1.6rem; border-top: 1px solid var(--color-border); font-style: italic; }
 .reading__doors { display: flex; flex-wrap: wrap; gap: 0.6rem 1.8rem; margin-top: 2rem; font-style: italic; }
-.reading__doors a { color: var(--color-accent); text-decoration: none; }
+.reading__doors a { color: var(--color-accent-text); text-decoration: none; }
 .reading__doors a:hover, .reading__doors a:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
 
 /* Figures that carry a claim: the number in the display face, what it counts beside it. */

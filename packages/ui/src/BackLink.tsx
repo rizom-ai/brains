@@ -22,7 +22,7 @@ export const BackLink = ({
 }: BackLinkProps): JSX.Element => {
   return (
     <nav className={cn("mt-8 pt-6 border-t border-theme", className)}>
-      <a href={href} className="text-brand hover:text-brand-dark text-sm">
+      <a href={href} className="text-accent-text hover:text-brand-dark text-sm">
         ← {children}
       </a>
     </nav>

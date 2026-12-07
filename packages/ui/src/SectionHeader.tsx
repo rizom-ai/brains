@@ -38,7 +38,7 @@ export const SectionHeader = ({
   return (
     <header>
       {number !== undefined && (
-        <span className="block font-mono text-[0.7rem] font-medium uppercase tracking-[0.22em] text-accent mb-[0.85rem]">
+        <span className="block font-mono text-[0.7rem] font-medium uppercase tracking-[0.22em] text-accent-text mb-[0.85rem]">
           {number}
         </span>
       )}

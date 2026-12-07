@@ -52,7 +52,9 @@ export const LinkListLayout = ({
                       Captured {formatDate(link.capturedAt)}
                     </time>
                     <span>•</span>
-                    <span className="text-brand">{link.source.label}</span>
+                    <span className="text-accent-text">
+                      {link.source.label}
+                    </span>
                   </div>
                 </CardMetadata>
               </div>

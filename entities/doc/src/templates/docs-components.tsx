@@ -110,7 +110,7 @@ export const DocsSectionIndex = ({
             {romanNumeral(index)}.
           </span>
           <a
-            className="text-[var(--docs-text-muted)] hover:text-[var(--docs-accent)]"
+            className="text-[var(--docs-text-muted)] hover:text-[var(--docs-accent-text)]"
             href={`#${sectionId(index)}`}
           >
             {group.section}
@@ -150,7 +150,7 @@ export const DocsChapter = ({
             className="group block py-[18px] pl-12 md:pl-[68px]"
             href={hrefFor(doc)}
           >
-            <p className="m-0 text-[22px] leading-[1.2] tracking-[-0.005em] transition-colors duration-150 group-hover:text-[var(--docs-accent)]">
+            <p className="m-0 text-[22px] leading-[1.2] tracking-[-0.005em] transition-colors duration-150 group-hover:text-[var(--docs-accent-text)]">
               {doc.metadata.title}
             </p>
             {doc.metadata.description && (
@@ -171,14 +171,14 @@ export const DocsBreadcrumb = ({ title }: { title: string }): JSX.Element => (
     aria-label="Breadcrumb"
   >
     <a
-      className="text-[var(--docs-text-muted)] hover:text-[var(--docs-accent)]"
+      className="text-[var(--docs-text-muted)] hover:text-[var(--docs-accent-text)]"
       href="/"
     >
       Home
     </a>
     <span>/</span>
     <a
-      className="text-[var(--docs-text-muted)] hover:text-[var(--docs-accent)]"
+      className="text-[var(--docs-text-muted)] hover:text-[var(--docs-accent-text)]"
       href="/docs"
     >
       Docs
@@ -219,7 +219,7 @@ export const DocsDetailSidebar = ({
                 className={`mb-2 flex items-baseline gap-2.5 docs-font-label text-[11px] uppercase leading-[1.4] tracking-[0.06em] transition-colors duration-150 hover:text-[var(--docs-text)] ${isActiveGroup ? "text-[var(--docs-text)]" : "text-[var(--docs-text-muted)]"}`}
                 href={`/docs#${sectionId(index)}`}
               >
-                <span className="docs-font-display text-sm text-[var(--docs-accent)] italic">
+                <span className="docs-font-display text-sm text-[var(--docs-accent-text)] italic">
                   {romanNumeral(index)}.
                 </span>{" "}
                 {group.section}
@@ -231,7 +231,7 @@ export const DocsDetailSidebar = ({
                     return (
                       <li key={item.id}>
                         <a
-                          className={`docs-rail__doc relative block py-1.5 docs-font-body text-sm leading-[1.4] tracking-normal transition-[color,padding-left] duration-150 hover:text-[var(--docs-text)] ${active ? "pl-3.5 font-medium text-[var(--docs-accent)]" : "text-[var(--docs-text-muted)]"}`}
+                          className={`docs-rail__doc relative block py-1.5 docs-font-body text-sm leading-[1.4] tracking-normal transition-[color,padding-left] duration-150 hover:text-[var(--docs-text)] ${active ? "pl-3.5 font-medium text-[var(--docs-accent-text)]" : "text-[var(--docs-text-muted)]"}`}
                           href={hrefFor(item)}
                           aria-current={active ? "page" : undefined}
                         >
@@ -274,7 +274,7 @@ export const DocsPager = ({
           <span className="block docs-font-label text-[10.5px] uppercase tracking-[0.22em] text-[var(--docs-text-light)]">
             Previous
           </span>
-          <span className="mt-2 block docs-font-display text-[22px] leading-[1.2] text-[var(--docs-heading)] transition-colors duration-150 group-hover:text-[var(--docs-accent)]">
+          <span className="mt-2 block docs-font-display text-[22px] leading-[1.2] text-[var(--docs-heading)] transition-colors duration-150 group-hover:text-[var(--docs-accent-text)]">
             ← {prevDoc.metadata.title}
           </span>
         </a>
@@ -289,7 +289,7 @@ export const DocsPager = ({
           <span className="block docs-font-label text-[10.5px] uppercase tracking-[0.22em] text-[var(--docs-text-light)]">
             Next
           </span>
-          <span className="mt-2 block docs-font-display text-[22px] leading-[1.2] text-[var(--docs-heading)] transition-colors duration-150 group-hover:text-[var(--docs-accent)]">
+          <span className="mt-2 block docs-font-display text-[22px] leading-[1.2] text-[var(--docs-heading)] transition-colors duration-150 group-hover:text-[var(--docs-accent-text)]">
             {nextDoc.metadata.title} →
           </span>
         </a>

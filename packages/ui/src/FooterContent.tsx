@@ -30,7 +30,7 @@ function SectionLabel({
   const className =
     variant === "cta"
       ? "font-mono text-[11px] font-medium uppercase tracking-[0.2em] text-white/70 mb-5"
-      : "font-mono text-[11px] font-medium uppercase tracking-[0.2em] text-accent mb-5";
+      : "font-mono text-[11px] font-medium uppercase tracking-[0.2em] text-accent-text mb-5";
   return <div className={className}>{children}</div>;
 }
 
@@ -52,7 +52,7 @@ export function FooterContent({
   const linkClassName =
     variant === "cta"
       ? "text-white/70 hover:text-accent text-sm"
-      : "text-theme-muted hover:text-brand text-sm";
+      : "text-theme-muted hover:text-accent-text text-sm";
 
   const socialIconClassName =
     variant === "cta"

@@ -43,7 +43,7 @@ export interface NavLinksProps extends NavLinksVariantProps {
 export function NavLinks({
   items,
   className,
-  linkClassName = "hover:text-accent transition-colors",
+  linkClassName = "hover:text-accent-text transition-colors",
   orientation,
   children,
 }: NavLinksProps): JSX.Element | null {

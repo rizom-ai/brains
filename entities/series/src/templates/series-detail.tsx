@@ -114,7 +114,7 @@ export const SeriesDetailTemplate = ({
                 <Card key={member.id} variant="horizontal">
                   <div className="flex-grow">
                     <CardMetadata className="mb-2">
-                      <div className="text-sm text-brand">
+                      <div className="text-sm text-accent-text">
                         Part {seriesIndex} of {posts.length}
                       </div>
                     </CardMetadata>

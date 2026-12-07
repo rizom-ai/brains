@@ -28,7 +28,7 @@ const LinkNavigation = ({
             <span className="text-xs text-theme-muted uppercase tracking-wide">
               Previous
             </span>
-            <span className="block mt-1 font-medium text-heading group-hover:text-brand transition-colors truncate">
+            <span className="block mt-1 font-medium text-heading group-hover:text-accent-text transition-colors truncate">
               {prevLink.title}
             </span>
           </Card>
@@ -44,7 +44,7 @@ const LinkNavigation = ({
             <span className="text-xs text-theme-muted uppercase tracking-wide">
               Next
             </span>
-            <span className="block mt-1 font-medium text-heading group-hover:text-brand transition-colors truncate">
+            <span className="block mt-1 font-medium text-heading group-hover:text-accent-text transition-colors truncate">
               {nextLink.title}
             </span>
           </Card>
@@ -88,7 +88,7 @@ export const LinkDetailLayout = ({
             created={link.capturedAt}
             metadata={
               <span className="ml-2">
-                • <span className="text-brand">{link.domain}</span>
+                • <span className="text-accent-text">{link.domain}</span>
                 {isFromConversation && <span> • from {link.source.label}</span>}
               </span>
             }
@@ -130,7 +130,7 @@ export const LinkDetailLayout = ({
               href={link.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-sm text-brand hover:text-brand-dark break-all"
+              className="text-sm text-accent-text hover:text-brand-dark break-all"
             >
               {link.url}
             </a>

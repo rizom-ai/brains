@@ -43,7 +43,7 @@ export const Footer = ({
           {tagline.prefix ?? ""}
           <a
             href={tagline.link.href}
-            className="text-accent hover:opacity-75 transition-opacity"
+            className="text-accent-text hover:opacity-75 transition-opacity"
           >
             {tagline.link.label}
           </a>
