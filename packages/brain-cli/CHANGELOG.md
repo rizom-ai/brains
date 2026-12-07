@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.899
+
+### Patch Changes
+
+- [#1284](https://github.com/rizom-ai/brains/pull/1284) [`0da8a02`](https://github.com/rizom-ai/brains/commit/0da8a025dfea5eff4a6b8f18d232b099550c1352) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Two syncs of one folder started at once in the same process no longer both win its lock: they now take it one after another. Before, the second could read this process's id in the lock the first had just made, take it for one left behind, and take it over.
+
 ## 0.2.0-alpha.898
 
 ### Patch Changes
