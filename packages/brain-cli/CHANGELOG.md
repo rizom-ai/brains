@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.903
+
+### Patch Changes
+
+- [#1288](https://github.com/rizom-ai/brains/pull/1288) [`f5966b0`](https://github.com/rizom-ai/brains/commit/f5966b00a044f94e4593bf3469f8135733d9e344) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An entry can be published at a chosen time. On the Publish board, Schedule… on a draft or a queued entry asks for a date and time, in the browser's own time; the entry then waits under Scheduled and goes out when its time comes, whatever its type's usual schedule. A scheduled entry can change its time, go back to publishing in its turn, or back to drafts. The time is kept across restarts. Action forms gain a date-and-time control.
+
 ## 0.2.0-alpha.902
 
 ### Patch Changes

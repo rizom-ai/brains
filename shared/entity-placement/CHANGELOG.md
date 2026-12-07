@@ -1,5 +1,13 @@
 # @brains/entity-placement
 
+## 0.2.0-alpha.903
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.903
+  - @brains/entity-service@0.2.0-alpha.903
+
 ## 0.2.0-alpha.902
 
 ### Patch Changes

@@ -1,5 +1,16 @@
 # @brains/job-queue
 
+## 0.2.0-alpha.903
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.903
+  - @brains/db@0.2.0-alpha.903
+  - @brains/operation-context@0.2.0-alpha.903
+  - @brains/utils@0.2.0-alpha.903
+  - @brains/mcp-service@0.2.0-alpha.903
+
 ## 0.2.0-alpha.902
 
 ### Patch Changes
