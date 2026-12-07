@@ -127,6 +127,8 @@ Your brain can also make changes for you, such as saving a link or making an ent
 
 It needs a brain that indexes by meaning. One that does not says so in the pane.
 
+To see what the brains yours is connected with hold near the note too, set `related = { other_brains = true }` in setup. It is off by default. When on, the pane lists their entries under "Other brains", each marked with its brain, and Enter opens one as `gf` opens a link to it. Your brain asks them only after you have stayed on a note for two seconds, and once until you save the note. Only the note's title and opening are sent, never the whole note. A brain that is busy or does not answer is named, and not asked again for now.
+
 ## Search by meaning
 
 `:Brain search tea ceremonies` searches your brain, by meaning where it keeps an index of meaning and by words where it does not. What the folder holds goes to the quickfix list with the passage that matched; what it does not hold is counted. It needs a brain and a `brain` command at 0.2.0-alpha.895 or later.

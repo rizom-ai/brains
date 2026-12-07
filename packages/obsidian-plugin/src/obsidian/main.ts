@@ -24,6 +24,7 @@ import {
   type AskAnswer,
   type BrainsAnswer,
   type FileNote,
+  type RelatedAnswer,
   type SearchAnswer,
   type HttpFetch,
   type SyncReport,
@@ -35,6 +36,7 @@ import { ASK_VIEW, AskView } from "./ask-view";
 import { capturedNote, linkOf } from "./capture";
 import { explorerMarks } from "./explorer-marks";
 import { FileListMarks } from "./file-list-marks";
+import { OtherBrainsAsking } from "./related-model";
 import { RELATED_VIEW, RelatedView } from "./related-view";
 import { EntryLinkSuggest, suggestFirst } from "./entry-link-suggest";
 import { otherBrainAddress, resolveNotice } from "./entry-link-model";
@@ -145,6 +147,19 @@ export default class RizomBrainPlugin extends Plugin {
     },
     fullSync: (): void => void this.syncNow(),
   });
+  /**
+   * Related across brains: asked only with the option on, after 2 s on a
+   * note, and kept until it is saved.
+   */
+  private readonly otherBrains = new OtherBrainsAsking({
+    enabled: (): boolean => this.config.relatedOtherBrains,
+    ask: async (path): Promise<RelatedAnswer | undefined> =>
+      this.getEngine()?.related(path, undefined, { brains: "all" }),
+    wait: (ms): Promise<void> =>
+      new Promise((resolve) => {
+        window.setTimeout(resolve, ms);
+      }),
+  });
   private lastFullSync = 0;
   private settingTab: RizomBrainSettingTab | undefined;
   /** Writes of the plugin's data file, one after another. */
@@ -190,7 +205,11 @@ export default class RizomBrainPlugin extends Plugin {
     this.registerView(
       RELATED_VIEW,
       (leaf) =>
-        new RelatedView(leaf, async (path) => this.getEngine()?.related(path)),
+        new RelatedView(
+          leaf,
+          async (path) => this.getEngine()?.related(path),
+          this.otherBrains,
+        ),
     );
     this.registerView(
       ASK_VIEW,
@@ -992,6 +1011,20 @@ class RizomBrainSettingTab extends PluginSettingTab {
             .updateSettings({ showMarks: value })
             .then(() => plugin.settingsMarksChanged());
         }),
+      );
+
+    new Setting(containerEl)
+      .setName("Related across connected brains")
+      .setDesc(
+        "The related panel also asks the brains yours is connected with what they hold near the open note: after two seconds on the note, and once until you save it. Only the note's title and opening are sent, never the whole note.",
+      )
+      .addToggle((toggle) =>
+        toggle
+          .setValue(plugin.config.relatedOtherBrains)
+          .onChange(
+            (value) =>
+              void plugin.updateSettings({ relatedOtherBrains: value }),
+          ),
       );
 
     new Setting(containerEl)

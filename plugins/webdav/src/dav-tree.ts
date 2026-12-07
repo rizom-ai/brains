@@ -1,3 +1,5 @@
+import { MAX_ENTRY_SEARCH_QUERY } from "@brains/contracts";
+import { markdownBody } from "@brains/utils/markdown-frontmatter";
 import { yamlFileOf } from "@brains/sdk/internal/entity-runtime";
 import {
   buildEntityPath,
@@ -54,6 +56,12 @@ export interface FoundEntry {
 
 /** The brain's own record of edits that lost: never related reading. */
 const CONFLICT_TYPE = "conflict";
+
+/** An entry's title, or its id when it has none. */
+function titleOf(entity: BaseEntity): string {
+  const title = entity.metadata["title"];
+  return typeof title === "string" && title !== "" ? title : entity.id;
+}
 
 export interface DavFolder {
   kind: "folder";
@@ -277,16 +285,35 @@ export class DavTree {
         });
         const file = entity ? await this.fileOf(entity) : undefined;
         if (!entity || !file) return undefined;
-        const title = entity.metadata["title"];
         return {
           path: file.segments.join("/"),
-          title: typeof title === "string" && title !== "" ? title : entity.id,
+          title: titleOf(entity),
           entityType: entity.entityType,
           distance: near.distance,
         };
       }),
     );
     return entries.filter((entry) => entry !== undefined);
+  }
+
+  /**
+   * What other brains are asked for what they hold near the entry at a
+   * path: its title and the opening of its text, frontmatter left out, no
+   * longer than a search may carry. Nothing when the path names no entry
+   * the caller may see.
+   */
+  async relatedQuery(segments: string[]): Promise<string | undefined> {
+    const origin = await this.entityAt(segments);
+    if (!origin) return undefined;
+    const title = titleOf(origin.entity);
+    const body = markdownBody(origin.entity.content, { trim: true });
+    const whole = body === "" ? title : `${title}\n\n${body}`;
+    const cut = whole.slice(0, MAX_ENTRY_SEARCH_QUERY);
+    // Never half a character: a cut through a surrogate pair drops its first half.
+    const query = (
+      /[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut
+    ).trim();
+    return query === "" ? undefined : query;
   }
 
   /**
@@ -319,10 +346,9 @@ export class DavTree {
         });
         const file = entity ? await this.fileOf(entity) : undefined;
         if (!entity || !file) return undefined;
-        const title = entity.metadata["title"];
         return {
           path: file.segments.join("/"),
-          title: typeof title === "string" && title !== "" ? title : entity.id,
+          title: titleOf(entity),
           entityType: entity.entityType,
           score: hit.score,
           excerpt: hit.excerpt,

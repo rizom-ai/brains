@@ -98,15 +98,26 @@ export type SearchAnswer =
   | { status: "old-brain" }
   | { status: "offline" | "unavailable" | "signed-out" };
 
+/**
+ * What other brains hold near a file, when they were asked: each one's
+ * entries by address, and those that did not answer in time and those
+ * past their limits. Absent from a brain from before it could ask them.
+ */
+interface RelatedAcross {
+  others?: OtherBrainFound[] | undefined;
+  notAnswering?: string[] | undefined;
+  busy?: string[] | undefined;
+}
+
 /** What the brain says is related to a file, or why it could not be asked. */
 export type RelatedAnswer =
-  | { status: "ok"; entries: RelatedNote[] }
+  | ({ status: "ok"; entries: RelatedNote[] } & RelatedAcross)
   /** The file is the vault's only, or has not gone up yet. */
   | { status: "not-in-brain" }
   /** The brain is from before it could tell. */
   | { status: "old-brain" }
-  /** The brain keeps no index of meaning, so it has nothing to tell by. */
-  | { status: "no-index" }
+  /** The brain keeps no index of meaning, so it has nothing of its own to tell by. */
+  | ({ status: "no-index" } & RelatedAcross)
   | { status: "offline" | "unavailable" | "signed-out" };
 
 /** Why the brain could not be asked. */
@@ -473,20 +484,25 @@ export class SyncEngine {
 
   /**
    * The entries the brain holds nearest to a file, for showing beside it.
-   * Only a file the brain holds is asked about. This reads and waits on
-   * nothing else: it is not queued behind a sync.
+   * With `brains` (`all`, or a comma list of domains), what the brains it is
+   * connected with hold near it too: the brain asks them with the note's
+   * title and opening, never the note. Only a file the brain holds is asked
+   * about. This reads and waits on nothing else: it is not queued behind a
+   * sync.
    */
   async related(
     path: string,
     limit: number = RELATED_LIMIT,
+    options: { brains?: string | undefined } = {},
   ): Promise<RelatedAnswer> {
     const state = await this.store.load();
     if (!state.paths[path]) return { status: "not-in-brain" };
     return this.reaching(async (): Promise<RelatedAnswer> => {
-      const related = await this.drive.related(path, limit);
-      if (related === "unsupported") return { status: "old-brain" };
-      if (related === "unindexed") return { status: "no-index" };
-      if (!related) return { status: "unavailable" };
+      const found = await this.drive.related(path, limit, options);
+      if (found === "unsupported") return { status: "old-brain" };
+      if (!found) return { status: "unavailable" };
+      const { related, indexed, ...across } = found;
+      if (!indexed) return { status: "no-index", ...across };
       return {
         status: "ok",
         entries: await Promise.all(
@@ -495,6 +511,7 @@ export class SyncEngine {
             inVault: await this.vault.exists(entry.path),
           })),
         ),
+        ...across,
       };
     });
   }

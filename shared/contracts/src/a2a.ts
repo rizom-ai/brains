@@ -240,7 +240,10 @@ export const entitySharingRequestSchema: EntitySharingRequestSchema =
     }),
     z.object({
       op: z.literal("search"),
-      /** The words the person typed, and nothing of their notes. */
+      /**
+       * The words the person typed, or, for Related across brains, the
+       * title and opening of the note they are in; never the whole note.
+       */
       query: z.string().trim().min(1).max(MAX_ENTRY_SEARCH_QUERY),
       limit: z.number().int().min(1).max(MAX_ENTRY_SEARCH_RESULTS).optional(),
       /**
@@ -667,8 +670,9 @@ type EntrySearchAcrossBrainsResponseSchema = z.ZodObject<{
  * words a person typed: every approved, non-archived one (`all`), or those
  * of them named by domain. Each answer is that brain's, its entries named by
  * their address; a brain slow to answer is named as not answering, and one
- * past its limits as busy. Only the words leave the brain; a person below
- * trusted here hears only what each brain shows anyone.
+ * past its limits as busy. Only the words leave the brain, or a note's title
+ * and opening for Related across brains; a person below trusted here hears
+ * only what each brain shows anyone.
  */
 export const entrySearchAcrossBrainsContract: BusContract<
   EntrySearchAcrossBrainsRequestSchema,

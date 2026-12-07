@@ -1,4 +1,6 @@
 import { describe, expect, it } from "bun:test";
+import { MAX_ENTRY_SEARCH_QUERY } from "@brains/contracts";
+import type { DavRoutesOptions } from "../src/dav-routes";
 import { doc, drive, type As } from "./drive";
 import { fakeBrain, type FakeBrain } from "./fake-brain";
 import { entity } from "./fake-reader";
@@ -234,5 +236,186 @@ describe("the entries nearest to a file", () => {
 
     expect(response.status).toBe(404);
     expect(brain.nearest.asked).toEqual([]);
+  });
+});
+
+type SearchBrains = NonNullable<DavRoutesOptions["searchBrains"]>;
+
+/** Other brains, answering as told, keeping what they were asked. */
+function otherBrains(): {
+  searchBrains: SearchBrains;
+  asked: Array<Parameters<SearchBrains>[0]>;
+} {
+  const asked: Array<Parameters<SearchBrains>[0]> = [];
+  return {
+    asked,
+    searchBrains: async (request): ReturnType<SearchBrains> => {
+      asked.push(request);
+      return {
+        others: [
+          {
+            brain: "yeehaa.io",
+            results: [
+              {
+                address: "@yeehaa.io/post/tea",
+                title: "Tea Ceremonies",
+                url: "https://yeehaa.io/essays/tea",
+                score: 0.8,
+              },
+            ],
+          },
+        ],
+        notAnswering: ["slow.example"],
+        busy: ["busy.example"],
+      };
+    },
+  };
+}
+
+/**
+ * With Related across brains on, the editor asks the drive for what the
+ * brains this one is connected with hold near a note. Only the note's title
+ * and opening leave the brain, as a search, never the note itself.
+ */
+describe("the entries other brains hold near a file", () => {
+  it("are answered beside this brain's, each brain's own, with those not answering and busy named", async () => {
+    const brain = library();
+    const network = otherBrains();
+    brain.options.searchBrains = network.searchBrains;
+    const dav = drive(brain);
+
+    const response = await dav(
+      "GET",
+      "/dav/.brain/related?path=kettles.md&brains=all",
+      { as: laptop, headers: SYNC },
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      indexed: true,
+      others: [
+        {
+          brain: "yeehaa.io",
+          results: [
+            {
+              address: "@yeehaa.io/post/tea",
+              title: "Tea Ceremonies",
+              url: "https://yeehaa.io/essays/tea",
+              score: 0.8,
+            },
+          ],
+        },
+      ],
+      notAnswering: ["slow.example"],
+      busy: ["busy.example"],
+    });
+    // The title and the text after the frontmatter, at the person's level.
+    expect(network.asked).toEqual([
+      {
+        query: "On kettles\n\nBody of Kettles",
+        limit: 10,
+        brains: "all",
+        userPermissionLevel: "trusted",
+      },
+    ]);
+  });
+
+  it("are asked with the title and the opening of the note only, never more than a search may carry", async () => {
+    const long = `${"word ".repeat(300)}THE END`;
+    const brain = fakeBrain(
+      [
+        entity("note", "long", {
+          content: `---\ntitle: Long\nsecret: keep me\n---\n\n${long}`,
+          metadata: { title: "Long" },
+        }),
+      ],
+      ["note"],
+    );
+    const network = otherBrains();
+    brain.options.searchBrains = network.searchBrains;
+    const dav = drive(brain);
+
+    await dav("GET", "/dav/.brain/related?path=long.md&brains=yeehaa.io", {
+      as: laptop,
+      headers: SYNC,
+    });
+
+    const query = network.asked[0]?.query ?? "";
+    expect(query.length).toBe(MAX_ENTRY_SEARCH_QUERY);
+    expect(query.startsWith("Long\n\nword word")).toBe(true);
+    expect(query).not.toContain("THE END");
+    expect(query).not.toContain("keep me");
+    expect(network.asked[0]?.brains).toEqual(["yeehaa.io"]);
+  });
+
+  it("are never asked for when the editor does not ask across brains", async () => {
+    const brain = library();
+    const network = otherBrains();
+    brain.options.searchBrains = network.searchBrains;
+    const dav = drive(brain);
+
+    const response = await dav("GET", "/dav/.brain/related?path=tea.md", {
+      as: laptop,
+      headers: SYNC,
+    });
+
+    expect(network.asked).toEqual([]);
+    expect(await response.json()).not.toHaveProperty("others");
+  });
+
+  it("are none, with no brain asked, for a path that is no entry the person may see", async () => {
+    const brain = library();
+    const network = otherBrains();
+    brain.options.searchBrains = network.searchBrains;
+    const dav = drive(brain);
+
+    const response = await dav(
+      "GET",
+      "/dav/.brain/related?path=post/board-only.md&brains=all",
+      { as: laptop, headers: SYNC },
+    );
+
+    expect(network.asked).toEqual([]);
+    expect(await response.json()).toMatchObject({
+      others: [],
+      notAnswering: [],
+      busy: [],
+    });
+  });
+
+  it("are still asked for on a brain that keeps no index of meaning", async () => {
+    const brain = library();
+    brain.nearest.unindexed = true;
+    const network = otherBrains();
+    brain.options.searchBrains = network.searchBrains;
+    const dav = drive(brain);
+
+    const response = await dav(
+      "GET",
+      "/dav/.brain/related?path=kettles.md&brains=all",
+      { as: laptop, headers: SYNC },
+    );
+
+    expect(await response.json()).toMatchObject({
+      related: [],
+      indexed: false,
+      busy: ["busy.example"],
+    });
+  });
+
+  it("are none on a brain that cannot reach others", async () => {
+    const dav = drive(library());
+
+    const response = await dav(
+      "GET",
+      "/dav/.brain/related?path=kettles.md&brains=all",
+      { as: laptop, headers: SYNC },
+    );
+
+    expect(await response.json()).toMatchObject({
+      others: [],
+      notAnswering: [],
+      busy: [],
+    });
   });
 });

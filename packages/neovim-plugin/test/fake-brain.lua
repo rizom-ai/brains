@@ -242,8 +242,11 @@ for line in io.stdin:lines() do
     send({ type = "refused", line = line })
   elseif command.type == "related" then
     -- What the brain relates to tea.md; any other file is the folder's only.
+    -- Across brains, yeehaa.io holds an essay near it, slow.example does not
+    -- answer and busy.example is busy; a brain vault in a folder named
+    -- before is from before it could ask other brains, and says nothing of them.
     if command.path == "tea.md" then
-      send({
+      local answer = {
         type = "related",
         id = command.id,
         status = "ok",
@@ -251,7 +254,18 @@ for line in io.stdin:lines() do
           { path = "coffee.md", title = "Coffee", entityType = "note", distance = 0.2, inVault = true },
           { path = "post/brewing.md", title = "On brewing", entityType = "post", distance = 0.4, inVault = false },
         },
-      })
+      }
+      if command.brains and vim.fs.basename(folder) ~= "before" then
+        answer.others = {
+          {
+            brain = "yeehaa.io",
+            results = { { address = "@yeehaa.io/post/tea", title = "Tea Ceremonies", url = "https://yeehaa.io/essays/tea", score = 0.8 } },
+          },
+        }
+        answer.notAnswering = { "slow.example" }
+        answer.busy = { "busy.example" }
+      end
+      send(answer)
     else
       send({ type = "related", id = command.id, status = "not-in-brain" })
     end

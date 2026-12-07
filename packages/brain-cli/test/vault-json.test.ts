@@ -543,6 +543,28 @@ describe("brain vault --json and what the brain relates to a file", () => {
     await running;
   });
 
+  it("asks the brains it is connected with what they hold near a file, when asked", async () => {
+    await brain.write("note", "tea", "# Tea\n");
+    const other = editor();
+    const { running } = jsonRun(other);
+    await until(() => states(other.events).includes("in-step"));
+
+    other.send({ type: "related", id: 9, path: "tea.md", brains: "all" });
+    await until(() => ofType(other.events, "related").length === 1);
+
+    // This brain is connected with none, so none is asked.
+    expect(ofType(other.events, "related")[0]).toEqual({
+      type: "related",
+      id: 9,
+      status: "no-index",
+      others: [],
+      notAnswering: [],
+      busy: [],
+    });
+    other.close();
+    await running;
+  });
+
   it("answers what the brain relates even before following starts", async () => {
     await brain.write("note", "tea", "# Tea\n");
     const first = editor();

@@ -21,12 +21,17 @@ const vaultCommandSchema = z.discriminatedUnion("type", [
     /** What the file held as the conflict was shown, as told. */
     seen: z.string().optional(),
   }),
-  /** Ask what the brain relates to a file; answered by `id`. */
+  /**
+   * Ask what the brain relates to a file; answered by `id`. With `brains`
+   * (`all`, or a comma list of domains), what the brains it is connected
+   * with hold near it too, asked with the note's title and opening.
+   */
   z.object({
     type: z.literal("related"),
     id: z.number(),
     path: z.string(),
     limit: z.number().int().positive().optional(),
+    brains: z.string().min(1).optional(),
   }),
   /**
    * Search the brain; answered by `id` with the entries found. With
@@ -120,7 +125,7 @@ export function jsonVaultIo(
     else if (command.type === "saved") commands.saved(command.path);
     else if (command.type === "conflicts") commands.conflicts(command.id);
     else if (command.type === "related") {
-      commands.related(command.path, command.id, command.limit);
+      commands.related(command.path, command.id, command.limit, command.brains);
     } else if (command.type === "search") {
       commands.search(command.query, command.id, command.limit, command.brains);
     } else if (command.type === "brains") {
