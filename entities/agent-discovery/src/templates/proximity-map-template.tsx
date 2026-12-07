@@ -5,11 +5,11 @@ import {
   operatorViewStylexCSS,
 } from "@rizom/brain-ui/internal";
 import type { ProximityMapData } from "../lib/proximity-map-schema";
-import { ProximityMap } from "../widgets/proximity-map";
+import { ProximityAgentList, ProximityMap } from "../widgets/proximity-map";
 
 const SITE_STYLES = `
 .agent-proximity-site {
-  --console-accent: var(--color-accent, var(--color-brand, #b45309));
+  --console-accent: var(--color-accent, var(--color-brand, #92400e));
   --console-secondary: var(--color-secondary, #7653a6);
   --console-bg-deep: var(--color-bg-subtle, #eee7d9);
   --console-card: var(--color-bg, #f6f0e5);
@@ -21,7 +21,12 @@ const SITE_STYLES = `
   --console-secondary-text: var(--color-secondary-text, var(--console-secondary));
   --console-rule: color-mix(in srgb, var(--color-text, #211d18) 12%, transparent);
   --console-rule-strong: color-mix(in srgb, var(--color-text, #211d18) 24%, transparent);
-  --console-warn: var(--color-status-warning-text, var(--color-accent, #b45309));
+  /* The list of agents uses the console's disclosure and list styles. */
+  --console-rule-accent: color-mix(in srgb, var(--console-accent) 48%, transparent);
+  --console-accent-text: color-mix(in srgb, var(--console-accent) 65%, var(--console-text));
+  --console-accent-soft: color-mix(in srgb, var(--console-accent) 12%, transparent);
+  --console-ui: var(--font-body, system-ui, sans-serif);
+  --console-warn: var(--color-status-warning-text, var(--color-accent, #92400e));
   --console-display: var(--font-display, var(--font-heading, Georgia, serif));
   --console-mono: var(--font-mono, ui-monospace, monospace);
   /* Full-bleed on the page background — no card fill, so left-edge page
@@ -44,7 +49,9 @@ const SITE_STYLES = `
 .agent-proximity-site__grid {
   display: grid;
   grid-template-columns: minmax(0, 10fr) minmax(0, 9fr);
-  gap: clamp(2rem, 4vw, 3.5rem);
+  /* The one row below the map is its list of agents, set close under it. */
+  column-gap: clamp(2rem, 4vw, 3.5rem);
+  row-gap: 0;
   align-items: center;
 }
 .agent-proximity-site__copy { position: relative; z-index: 2; }
@@ -132,16 +139,19 @@ const SITE_STYLES = `
   font-size: 0.65rem;
 }
 .agent-proximity-site__map { position: relative; min-width: 0; }
+.agent-proximity-site__grid > .proximity-list { grid-column: 2; }
 .agent-proximity-site .proximity-field {
   position: relative;
   min-height: 22rem;
   isolation: isolate;
 }
-.agent-proximity-site .proximity-field > svg {
+/* The drawing sits in the pan the dashboard scrolls; the site never pans.
+   It keeps to its crop around the disc: marks past the crop stay hidden,
+   never drawn over the copy beside the map. */
+.agent-proximity-site .proximity-pan > svg {
   display: block;
   width: 100%;
   min-height: 21rem;
-  overflow: visible;
 }
 .agent-proximity-site .proximity-hud { display: none; }
 /* Every label is drawn over a halo of the page, so it reads at its own color
@@ -244,9 +254,7 @@ const SITE_STYLES = `
   transition: opacity 160ms ease;
 }
 .agent-proximity-site .proximity-field--dense .proximity-agent:hover .proximity-node-label,
-.agent-proximity-site .proximity-field--dense .proximity-agent:focus .proximity-node-label,
-.agent-proximity-site .proximity-field--dense .proximity-agent:hover .proximity-label-leader,
-.agent-proximity-site .proximity-field--dense .proximity-agent:focus .proximity-label-leader {
+.agent-proximity-site .proximity-field--dense .proximity-agent:hover .proximity-label-leader {
   opacity: 1;
 }
 .agent-proximity-site .proximity-empty {
@@ -277,15 +285,17 @@ const SITE_STYLES = `
 }
 @media (max-width: 900px) {
   .agent-proximity-site__grid { grid-template-columns: 1fr; }
+  .agent-proximity-site__grid > .proximity-list { grid-column: auto; }
+  .agent-proximity-site__map { margin-top: clamp(2rem, 4vw, 3.5rem); }
   .agent-proximity-site__heading { max-width: 17ch; }
   .agent-proximity-site__lede { max-width: 60ch; }
   .agent-proximity-site .proximity-field { min-height: 22rem; }
-  .agent-proximity-site .proximity-field > svg { min-height: 21rem; }
+  .agent-proximity-site .proximity-pan > svg { min-height: 21rem; }
 }
 @media (max-width: 560px) {
   .agent-proximity-site { padding: 2rem 1rem; border-radius: 0.5rem; }
   .agent-proximity-site .proximity-field { min-height: 18rem; }
-  .agent-proximity-site .proximity-field > svg { min-height: 17rem; }
+  .agent-proximity-site .proximity-pan > svg { min-height: 17rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .agent-proximity-site .proximity-center-halo,
@@ -380,6 +390,9 @@ export function AgentProximityMapTemplate(data: ProximityMapData): JSX.Element {
             <span className="agent-proximity-site__live">the map is live</span>
           </div>
         </div>
+        {/* A row of its own under the map, so opening it never moves the
+            copy and the map, which center on each other. */}
+        <ProximityAgentList data={data} />
       </div>
     </section>
   );

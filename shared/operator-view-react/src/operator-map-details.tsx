@@ -3,6 +3,13 @@ import * as stylex from "@stylexjs/stylex";
 import type { ComponentProps, ReactElement, ReactNode } from "react";
 import { mapDetailsStyles as s } from "./operator-map-details.styles";
 import { styledProps } from "./styled-props";
+import { disclosureStyles } from "./operator-disclosure.styles";
+import {
+  OperatorSummaryItem,
+  OperatorSummaryList,
+  OperatorSummaryMetadata,
+  OperatorSummarySeparator,
+} from "./operator-summary-list";
 
 export function OperatorMapIndex(
   props: ComponentProps<"aside"> & {
@@ -91,4 +98,52 @@ export function OperatorMapLegendNote(
   props: ComponentProps<"span">,
 ): ReactElement {
   return <span {...styledProps(props, s.legendNote)} />;
+}
+
+export interface OperatorMapListEntry {
+  id: string;
+  name: string;
+  /** What the map shows of the entry: status, distance, group. */
+  facts: readonly string[];
+}
+
+/**
+ * The text equivalent of a map, under it for everyone: a closed disclosure
+ * that lists each drawn entry with the facts its mark and place encode.
+ */
+export function OperatorMapList(
+  props: Omit<ComponentProps<"details">, "children"> & {
+    label: string;
+    entries: readonly OperatorMapListEntry[];
+  },
+): ReactElement {
+  const { label, entries, ...attributes } = props;
+  return (
+    <details {...styledProps(attributes, s.mapList)} data-map-list="">
+      <summary {...stylex.props(disclosureStyles.trigger, s.mapListTrigger)}>
+        {`${label} (${entries.length})`}
+      </summary>
+      <OperatorSummaryList>
+        {entries.map((entry) => (
+          <OperatorSummaryItem
+            key={entry.id}
+            data-map-list-item=""
+            heading={entry.name}
+            metadata={
+              <OperatorSummaryMetadata>
+                {entry.facts.map((fact, index) => (
+                  <span key={`${index}:${fact}`}>
+                    {index > 0 && (
+                      <OperatorSummarySeparator>·</OperatorSummarySeparator>
+                    )}
+                    {fact}
+                  </span>
+                ))}
+              </OperatorSummaryMetadata>
+            }
+          />
+        ))}
+      </OperatorSummaryList>
+    </details>
+  );
 }

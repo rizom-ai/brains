@@ -43,6 +43,7 @@ for (const width of [1440, 768, 390]) {
               <OperatorMapGraphic
                 id="tall"
                 presentation="tall"
+                panLabel="Source map"
                 viewBox="0 0 820 480"
                 role="img"
                 aria-labelledby="title description"
@@ -57,6 +58,7 @@ for (const width of [1440, 768, 390]) {
           <OperatorMapFrame id="single" ambient>
             <OperatorMapGraphic
               id="standard"
+              panLabel="Radial map"
               viewBox="0 0 980 560"
               aria-label="Radial diagram"
             />
@@ -111,6 +113,15 @@ for (const width of [1440, 768, 390]) {
       expect(window.getComputedStyle(pan).overflowX).toBe(
         width <= 700 ? "auto" : "visible",
       );
+      // The pan carries its name; the host script makes it a named tab stop
+      // only while it scrolls, so it renders as no tab stop at all.
+      expect(pan.getAttribute("data-map-pan-label")).toBe("Radial map");
+      expect(pan.hasAttribute("tabindex")).toBe(false);
+      expect(pan.hasAttribute("role")).toBe(false);
+      expect(tall.parentElement?.getAttribute("data-map-pan-label")).toBe(
+        "Source map",
+      );
+      expect(tall.hasAttribute("panLabel")).toBe(false);
       expect(window.getComputedStyle(standard).minHeight).toBe(
         width <= 700 ? "260px" : "360px",
       );
@@ -172,7 +183,7 @@ test("production SSR requires neither DOM nor a runtime StyleX compiler for map 
     [
       process.execPath,
       "-e",
-      `import {createElement as h} from 'react';import {renderToStaticMarkup} from 'react-dom/server';import {OperatorMapFrame,OperatorMapGraphic,OperatorMapSummary,OperatorMapEmpty} from ${JSON.stringify(entry)};console.log(renderToStaticMarkup(h('main',{},h(OperatorMapSummary,{metrics:[{label:'Entities',value:0},{label:'Sources',value:21},{label:'Regions',value:4}],status:'Current',tone:'good'}),h(OperatorMapFrame,{layout:'split'},h(OperatorMapGraphic,{viewBox:'0 0 820 480','aria-label':'Public map'})),h(OperatorMapEmpty,{},'Waiting'))));`,
+      `import {createElement as h} from 'react';import {renderToStaticMarkup} from 'react-dom/server';import {OperatorMapFrame,OperatorMapGraphic,OperatorMapSummary,OperatorMapEmpty} from ${JSON.stringify(entry)};console.log(renderToStaticMarkup(h('main',{},h(OperatorMapSummary,{metrics:[{label:'Entities',value:0},{label:'Sources',value:21},{label:'Regions',value:4}],status:'Current',tone:'good'}),h(OperatorMapFrame,{layout:'split'},h(OperatorMapGraphic,{viewBox:'0 0 820 480','aria-label':'Public map',panLabel:'Public map'})),h(OperatorMapEmpty,{},'Waiting'))));`,
     ],
     {
       cwd: new URL("../../../", import.meta.url).pathname,

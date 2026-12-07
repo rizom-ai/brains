@@ -1,6 +1,6 @@
 import {
   type VisualCase,
-  auditStudioAccessibility,
+  auditAccessibility,
   recordVisualCapture,
   screenshot,
   settleVisualCapture,
@@ -127,7 +127,7 @@ async function browseConversations({
   );
   await settleVisualCapture(page);
   const filtersName = `studio-chat-filters-${viewport.width}x${viewport.height}-${climate}`;
-  await auditStudioAccessibility(page, filtersName);
+  await auditAccessibility(page, filtersName);
   await recordVisualCapture(`${filtersName}.png`, await screenshot(page));
   const choose = (value: string): Promise<void> =>
     evaluatePageWith(
@@ -250,7 +250,10 @@ export async function verifyChatAttachments({
       return Boolean(image?.complete && image.naturalWidth > 0);
     }),
   );
-  await auditStudioAccessibility(page, "studio-chat-image-preview");
+  await auditAccessibility(
+    page,
+    `studio-chat-image-preview-${viewport.width}x${viewport.height}-${climate}`,
+  );
   await pressKey(page, ESCAPE_KEY);
   await waitForPage("image preview focus restoration", () =>
     evaluatePage(
@@ -261,6 +264,6 @@ export async function verifyChatAttachments({
     ),
   );
   const attachmentName = `studio-chat-attachments-${viewport.width}x${viewport.height}-${climate}`;
-  await auditStudioAccessibility(page, attachmentName);
+  await auditAccessibility(page, attachmentName);
   await recordVisualCapture(`${attachmentName}.png`, await screenshot(page));
 }

@@ -7020,6 +7020,39 @@ html {
     });
   }
 
+  // A pan that scrolls is a named tab stop, so the keyboard reaches it and
+  // the arrow keys pan it; one that fits is no tab stop at all. Each pan is
+  // watched, since a tab shown or a window resized changes whether it fits.
+  function syncPan(pan) {
+    var label = pan.getAttribute("data-map-pan-label");
+    if (!label || pan.clientWidth === 0) return;
+    if (pan.scrollWidth > pan.clientWidth + 1) {
+      pan.setAttribute("tabindex", "0");
+      pan.setAttribute("role", "group");
+      pan.setAttribute("aria-label", label);
+    } else {
+      pan.removeAttribute("tabindex");
+      pan.removeAttribute("role");
+      pan.removeAttribute("aria-label");
+    }
+  }
+
+  function syncPans(root) {
+    root.querySelectorAll("[data-map-pan-label]").forEach(syncPan);
+  }
+
+  function watchPans(root) {
+    if (typeof ResizeObserver !== "function") return;
+    var observer = new ResizeObserver(function (entries) {
+      entries.forEach(function (entry) {
+        syncPan(entry.target);
+      });
+    });
+    root.querySelectorAll("[data-map-pan-label]").forEach(function (pan) {
+      observer.observe(pan);
+    });
+  }
+
   // Text that carries meaning never renders below 11px. An SVG map scales its
   // text with its viewBox, so each label is sized for the scale the map is
   // drawn at (a hidden tab cannot be measured, so it is sized when shown).
@@ -7163,6 +7196,7 @@ html {
       });
       floorMaps(document);
       centreMaps(document);
+      syncPans(document);
 
       if (useHash && updateHash && window.history && window.history.pushState) {
         window.history.pushState(null, "", "#" + value);
@@ -7456,8 +7490,11 @@ html {
   knowledgeAtlasRoots.forEach(setupKnowledgeAtlas);
   floorMaps(document);
   centreMaps(document);
+  syncPans(document);
+  watchPans(document);
   window.addEventListener("resize", function () {
     floorMaps(document);
+    syncPans(document);
   });
   if (document.fonts && document.fonts.ready)
     document.fonts.ready.then(function () {

@@ -1,5 +1,7 @@
 /** Public map composition without importing the discovery plugin and its transports. */
 export {
+  AgentProximityWidget,
+  ProximityAgentList,
   ProximityMap,
   proximityMapScript,
   proximityMapWidgetStyles,

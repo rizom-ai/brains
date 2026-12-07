@@ -9,6 +9,8 @@ import {
   OperatorMapEmpty,
   OperatorMapLegend,
   OperatorMapLegendNote,
+  OperatorMapList,
+  type OperatorMapListEntry,
   OperatorMapGroup,
   OperatorMapPath,
   OperatorMapCircle,
@@ -60,6 +62,46 @@ function drawnProximityCategories(
   );
   if ((block?.clusters ?? []).length > 0) drawn.add(PROXIMITY_CONSTELLATION.id);
   return drawn;
+}
+
+/** The map in words: each agent, nearest first, with its status and ring. */
+function proximityListEntries(block: RadialMapBlock): OperatorMapListEntry[] {
+  const strata = [...block.strata].sort(
+    (left, right) => left.maxDistance - right.maxDistance,
+  );
+  const clusterLabels = new Map<string, string>();
+  for (const cluster of block.clusters ?? [])
+    for (const id of cluster.memberIds) clusterLabels.set(id, cluster.label);
+  const names = new Map(block.points.map((point) => [point.id, point.label]));
+  return [...block.points]
+    .sort((left, right) => left.distance - right.distance)
+    .map((point) => {
+      const sighting = point.kind === "sighting";
+      const ring = strata.find(
+        (stratum) => point.distance <= stratum.maxDistance,
+      );
+      const via = (point.relatedIds ?? []).flatMap((id) => {
+        const name = names.get(id);
+        return name ? [name] : [];
+      });
+      const cluster = clusterLabels.get(point.id);
+      return {
+        id: point.id,
+        name: point.label,
+        facts: [
+          sighting ? "sighting" : proximityStatusLabel(point.status),
+          ...(sighting ? [] : [point.kind]),
+          ...(ring ? [ring.label.toLowerCase()] : []),
+          `distance ${point.distance.toFixed(2)}`,
+          ...(sighting && via.length > 0 ? [`via ${via.join(", ")}`] : []),
+          ...(cluster ? [cluster] : []),
+        ],
+      };
+    });
+}
+
+function proximityStatusLabel(status: string): string {
+  return status === "discovered" ? "pending review" : status;
 }
 
 export function ProximityMapPanel({
@@ -129,6 +171,7 @@ function DeclarativeProximityMapPanel({
         <OperatorMapFrame className="proximity-map-field map-field" ambient>
           {block ? (
             <OperatorMapGraphic
+              panLabel="Agent proximity map"
               viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
               role="img"
               aria-labelledby="proximity-map-title proximity-map-description"
@@ -349,6 +392,12 @@ function DeclarativeProximityMapPanel({
             {" discovered · federation open"}
           </OperatorMapLegendNote>
         </OperatorMapLegend>
+        {block && block.points.length > 0 && (
+          <OperatorMapList
+            label="List of agents"
+            entries={proximityListEntries(block)}
+          />
+        )}
       </OperatorPanel>
     </OperatorSection>
   );

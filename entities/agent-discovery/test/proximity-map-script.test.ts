@@ -8,7 +8,8 @@ describe("proximityMapScript", () => {
     expect(proximityMapScript).toContain("data-proximity-cluster-id");
     expect(proximityMapScript).toContain("focusCluster");
     expect(proximityMapScript).toContain('addEventListener("mouseenter"');
-    expect(proximityMapScript).toContain('addEventListener("focus"');
+    // The marks answer the pointer; the list of agents serves the keyboard.
+    expect(proximityMapScript).not.toContain('addEventListener("focus"');
     expect(proximityMapScript).toContain('status === "archived"');
     // the chart column is gone — the map is the only interaction surface
     expect(proximityMapScript).not.toContain("data-proximity-constellation");

@@ -140,10 +140,9 @@ export const proximityMapScript = `(function () {
     function bind(element, activate) {
       element.addEventListener("mouseenter", activate);
       element.addEventListener("mouseleave", reset);
-      element.addEventListener("focus", activate);
-      element.addEventListener("blur", reset);
-      // Touch fires neither mouseenter nor (reliably) focus on SVG
-      // elements — a tap activates directly.
+      // Touch fires no mouseenter on SVG elements — a tap activates
+      // directly. The marks take no focus: the map is one image, and the
+      // list of agents beside it serves the keyboard.
       element.addEventListener("click", function (event) {
         event.stopPropagation();
         activate();
@@ -151,7 +150,7 @@ export const proximityMapScript = `(function () {
     }
 
     // A tap on the map ground dismisses whatever a previous tap lit up
-    // (touch has no mouseleave, and blur never fires if focus never did).
+    // (touch has no mouseleave).
     map.addEventListener("click", function (event) {
       if (
         !event.target.closest(

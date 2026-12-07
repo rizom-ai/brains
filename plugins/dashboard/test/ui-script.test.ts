@@ -446,3 +446,45 @@ describe("dashboard filter behavior", () => {
     expect(element("#inner-beta").hasAttribute("hidden")).toBe(false);
   });
 });
+
+describe("dashboard map pans", () => {
+  function sized(
+    selector: string,
+    scrollWidth: number,
+    clientWidth: number,
+  ): void {
+    const pan = element(selector);
+    Object.defineProperty(pan, "scrollWidth", {
+      configurable: true,
+      value: scrollWidth,
+    });
+    Object.defineProperty(pan, "clientWidth", {
+      configurable: true,
+      value: clientWidth,
+    });
+  }
+
+  it("makes a pan a named tab stop only while it scrolls", () => {
+    window.document.body.innerHTML = `
+      <div id="wide" data-map-pan data-map-pan-label="Knowledge map"><svg></svg></div>
+      <div id="fits" class="proximity-pan" data-map-pan-label="Agent proximity map" tabindex="0" role="group" aria-label="stale"><svg></svg></div>`;
+    sized("#wide", 700, 350);
+    sized("#fits", 900, 900);
+
+    runScript();
+
+    const wide = element("#wide");
+    expect(wide.getAttribute("tabindex")).toBe("0");
+    expect(wide.getAttribute("role")).toBe("group");
+    expect(wide.getAttribute("aria-label")).toBe("Knowledge map");
+    const fits = element("#fits");
+    expect(fits.hasAttribute("tabindex")).toBe(false);
+    expect(fits.hasAttribute("role")).toBe(false);
+    expect(fits.hasAttribute("aria-label")).toBe(false);
+
+    // A wider window: the map fits, so it stops being a tab stop.
+    sized("#wide", 900, 900);
+    window.dispatchEvent(new window.Event("resize"));
+    expect(wide.hasAttribute("tabindex")).toBe(false);
+  });
+});

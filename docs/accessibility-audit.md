@@ -14,7 +14,7 @@ bun run a11y:audit -- <url>… [--passkey <file>] [--setup <url>] [--climate ins
 
 Studio pages need a signed-in owner. Against a local test app, pass the startup log's `/setup?token=…` link as `--setup` and a file path as `--passkey` on the first run; later runs sign in through `/login` with the saved passkey. The passkey file holds a private key, so keep it out of the repository and use it only with test apps.
 
-CI runs the console visual regression with `--a11y`, which audits the Studio fixture surfaces on every push, and the axe helper's own fixture test.
+CI runs the console visual regression with `--a11y`, which audits every Dashboard and Studio fixture surface, at each width and in both climates, on every push, and the axe helper's own fixture test.
 
 ## Surfaces
 

@@ -2,7 +2,7 @@ import { isRecord } from "@brains/utils/is-record";
 import { systemFixtures } from "../fixtures/studio-system";
 import {
   type VisualCase,
-  auditStudioAccessibility,
+  auditAccessibility,
   recordVisualCapture,
   saveArtifactScreenshot,
   screenshot,
@@ -685,7 +685,7 @@ export async function captureEditorProperties({
       );
   });
   const propertiesName = `studio-editor-properties-${viewport.width}x${viewport.height}-${climate}`;
-  await auditStudioAccessibility(page, propertiesName);
+  await auditAccessibility(page, propertiesName);
   await recordVisualCapture(`${propertiesName}.png`, await screenshot(page));
 }
 
@@ -703,7 +703,7 @@ export async function captureSystemBody({
   );
   await settleVisualCapture(page);
   const bodyName = `${surface}-body-${viewport.width}x${viewport.height}-${climate}`;
-  await auditStudioAccessibility(page, bodyName);
+  await auditAccessibility(page, bodyName);
   await recordVisualCapture(`${bodyName}.png`, await screenshot(page));
 }
 

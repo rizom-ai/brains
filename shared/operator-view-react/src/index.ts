@@ -60,6 +60,8 @@ export {
   OperatorMapLegend,
   OperatorMapLegendItem,
   OperatorMapLegendNote,
+  OperatorMapList,
+  type OperatorMapListEntry,
 } from "./operator-map-details";
 export {
   OperatorMapFrame,
