@@ -1,7 +1,7 @@
 {
   "name": "@brains/storyfold-intake",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.911",
+  "version": "0.2.0-alpha.912",
   "description": "Storyfold's try-it page: paste an outline, get a link, claim it to keep it",
   "dependencies": {
     "@brains/forms": "workspace:*",

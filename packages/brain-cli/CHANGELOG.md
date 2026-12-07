@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.912
+
+### Patch Changes
+
+- [#1213](https://github.com/rizom-ai/brains/pull/1213) [`1ba01a6`](https://github.com/rizom-ai/brains/commit/1ba01a6cc12a9f820df7ca2aa20cb0bfd27ff1ae) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An agent's file no longer carries its ATProto card refresh state: `cardCid`, `cardLastError`, `cardFailureCount`, `cardUnavailableAt` and `cardStaleAfter` are retired fields. An agent file that still has them imports as before and is written back without them on the next start. The card refresh keeps its state in the brain's runtime state, as it has since those fields stopped being written, and no longer starts an agent's record from the fields in its file.
+
 ## 0.2.0-alpha.911
 
 ### Patch Changes
