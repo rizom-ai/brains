@@ -162,8 +162,10 @@
   font-size: 9px;
   letter-spacing: 0.07em;
 }
+/* An archived agent's mark fades; its label keeps full contrast and is set
+   in italic so it still reads as archived. */
 .proximity-agent[data-proximity-status="archived"] .proximity-node-label {
-  opacity: 0.22;
+  font-style: italic;
 }
 .proximity-agent[data-proximity-status="archived"] > path {
   opacity: 0.16;
