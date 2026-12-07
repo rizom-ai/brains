@@ -1,5 +1,11 @@
 # @rizom/site
 
+## 0.2.0-alpha.254
+
+### Patch Changes
+
+- [#1301](https://github.com/rizom-ai/brains/pull/1301) [`1afee20`](https://github.com/rizom-ai/brains/commit/1afee20a470570468962b7dc922215e0d53ee551) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `SiteMetadata.themeMode` accepts `system`: the site follows each visitor's own light or dark preference.
+
 ## 0.2.0-alpha.253
 
 ### Patch Changes
