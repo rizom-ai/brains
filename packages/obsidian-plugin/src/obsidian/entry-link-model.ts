@@ -75,6 +75,11 @@ function wordsOf(title: string): string {
     .trim();
 }
 
+/** A link to another brain's entry, named by its title: `[[@yeehaa.io/post/x|Title]]`. */
+export function linkTo(address: string, title: string): string {
+  return `[[${address}|${wordsOf(title)}]]`;
+}
+
 /** One brain's entries a search found, each with the link that names it. */
 export function entrySuggestions(
   others: OtherBrainFound[],

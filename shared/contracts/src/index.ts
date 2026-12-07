@@ -107,6 +107,7 @@ export {
   AttachmentCardDataSchema,
   AttachmentCardSchema,
   SourceCitationSchema,
+  addressedPeerSource,
   SourcesCardSchema,
   PromptChatActionSchema,
   EventChatActionSchema,

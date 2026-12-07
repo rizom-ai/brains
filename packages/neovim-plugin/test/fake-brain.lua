@@ -172,6 +172,7 @@ for line in io.stdin:lines() do
         sources = {
           { title = "Tea", path = "tea.md", excerpt = "Steep it." },
           { title = "On brewing", path = "post/brewing.md" },
+          { title = "Tea Ceremonies", url = "https://yeehaa.io/essays/tea", address = "@yeehaa.io/post/tea" },
         },
         confirmations = { { id = "a1", summary = "Create a link to Tea?" } },
       },

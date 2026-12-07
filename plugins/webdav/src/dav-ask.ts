@@ -70,6 +70,8 @@ interface AnswerSource {
   /** Its file on the drive, when it is an entry the asker may see as one. */
   path?: string;
   url?: string;
+  /** Its entry's address when it is another brain's: `@yeehaa.io/post/x`. */
+  address?: string;
   excerpt?: string;
 }
 
@@ -109,8 +111,9 @@ async function entryAt(
 
 /**
  * What the agent said, as a notes app shows it: the text, each source as
- * the file it is where the asker may see one, and each change that waits
- * for a yes by its summary. A change's arguments stay in the brain.
+ * the file it is where the asker may see one, or by its address when it is
+ * another brain's entry, and each change that waits for a yes by its
+ * summary. A change's arguments stay in the brain.
  */
 async function answerOf(
   tree: DavTree,
@@ -125,13 +128,15 @@ async function answerOf(
       const path =
         source.entityType !== undefined &&
         source.entityId !== undefined &&
-        source.brain === undefined
+        source.brain === undefined &&
+        source.address === undefined
           ? await tree.pathOf(source.entityType, source.entityId)
           : undefined;
       return {
         title: source.title ?? source.source,
         ...(path !== undefined && { path }),
         ...(source.url !== undefined && { url: source.url }),
+        ...(source.address !== undefined && { address: source.address }),
         ...(source.excerpt !== undefined && { excerpt: source.excerpt }),
       };
     }),

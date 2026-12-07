@@ -67,6 +67,41 @@ describe("asking the brain", () => {
     });
   });
 
+  it("reads another brain's source by its address, and leaves out one that is none", async () => {
+    synced = await withTea();
+    answering(synced, () =>
+      answer(200, {
+        ...turn,
+        sources: [
+          {
+            title: "Tea Ceremonies",
+            url: "https://yeehaa.io/essays/tea",
+            address: "@yeehaa.io/post/tea",
+          },
+          { title: "Odd", address: "post/odd" },
+        ],
+      }),
+    );
+
+    const result = await synced.engine.ask({ question: "Who else?" });
+
+    expect(result).toEqual({
+      status: "ok",
+      turn: {
+        ...turn,
+        sources: [
+          {
+            title: "Tea Ceremonies",
+            url: "https://yeehaa.io/essays/tea",
+            address: "@yeehaa.io/post/tea",
+          },
+          // Not an address of another brain's entry: named, not opened.
+          { title: "Odd" },
+        ],
+      },
+    });
+  });
+
   it("names no file for one the brain does not hold", async () => {
     synced = await withTea();
     synced.vault.setText("Projects/idea.md", "# Idea\n");

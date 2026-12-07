@@ -285,6 +285,7 @@ describe("network_ask", () => {
                   title: "Soil first",
                   source: "post",
                   url: "https://jo.example/posts/soil-first",
+                  address: "@jo.example/post/soil-first",
                 },
               ],
             },
@@ -324,6 +325,8 @@ describe("network_ask", () => {
             title: "Soil first",
             source: "post",
             url: "https://jo.example/posts/soil-first",
+            // Its entry's address at the peer, as the peer's answer carried it.
+            address: "@jo.example/post/soil-first",
             brain: { name: "Jo", url: "https://jo.example" },
           },
         ],

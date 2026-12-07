@@ -115,6 +115,7 @@ A web address on its own is not made a note. Your brain fetches it and offers to
 `:Brain ask` asks for a question about the note you are in. The answer opens in a pane on the right, as Markdown, with its sources.
 
 - Enter on a source that is in the folder opens it.
+- A source from another brain shows its address, `@yeehaa.io/post/x`: Enter opens it as `gf` opens a link to it, and `i` inserts it as a link at the cursor in your note.
 - `a` in the pane asks the next question in the same conversation. `:Brain new` starts a new one.
 - Select lines first and run `:'<,'>Brain ask` to ask about them: they go quoted under your question.
 

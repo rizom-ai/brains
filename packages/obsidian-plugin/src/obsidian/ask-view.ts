@@ -1,18 +1,22 @@
 import {
   ItemView,
   MarkdownRenderer,
+  MarkdownView,
+  Notice,
   type TFile,
   type WorkspaceLeaf,
 } from "obsidian";
 import type { AskAnswer } from "@brains/vault-sync";
 import { getErrorMessage } from "@brains/utils/error";
-import { safeLink, safeMarkdown } from "./safe-markdown";
+import { safeMarkdown } from "./safe-markdown";
+import { linkTo } from "./entry-link-model";
 import {
   answered,
   asked,
   decided,
   failed,
   newConversation,
+  sourceOpening,
   undecided,
   type AskEntry,
   type AskModel,
@@ -266,23 +270,54 @@ export class AskView extends ItemView {
 
   private source(container: HTMLElement, source: AskSource): void {
     const row = container.createDiv({ cls: "rizom-brain-ask-source" });
-    const { path } = source;
-    const url = safeLink(source.url);
-    if (path !== undefined && this.app.vault.getAbstractFileByPath(path)) {
-      const link = row.createEl("a", { text: source.title });
-      link.addEventListener("click", (event) => {
-        void this.app.workspace.openLinkText(
-          path,
-          "",
-          event.ctrlKey || event.metaKey,
-        );
-      });
-    } else if (url !== undefined) {
-      row.createEl("a", { text: source.title, href: url });
-    } else {
-      // In the brain, but not a file this vault holds.
-      row.createSpan({ text: source.title });
+    const opening = sourceOpening(
+      source,
+      (path) => this.app.vault.getAbstractFileByPath(path) !== null,
+    );
+    switch (opening.kind) {
+      case "file":
+        this.opens(row, source.title, opening.path);
+        return;
+      case "other-brain":
+        // Opened as a link to it opens: its page, or why there is none.
+        this.opens(row, source.title, opening.address);
+        this.insertsLink(row, opening.address, source.title);
+        return;
+      case "page":
+        row.createEl("a", { text: source.title, href: opening.url });
+        return;
+      case "named":
+        // In the brain, but not a file this vault holds.
+        row.createSpan({ text: source.title });
     }
+  }
+
+  /** A source that opens as a link to `linktext` opens. */
+  private opens(row: HTMLElement, title: string, linktext: string): void {
+    const link = row.createEl("a", { text: title });
+    link.addEventListener("click", (event) => {
+      void this.app.workspace.openLinkText(
+        linktext,
+        "",
+        event.ctrlKey || event.metaKey,
+      );
+    });
+  }
+
+  /** Insert a link to another brain's entry where the cursor is in the note. */
+  private insertsLink(row: HTMLElement, address: string, title: string): void {
+    const insert = row.createEl("button", {
+      text: "Insert link",
+      cls: "rizom-brain-ask-insert",
+    });
+    insert.addEventListener("click", () => {
+      const note = this.app.workspace.getMostRecentLeaf()?.view;
+      if (!(note instanceof MarkdownView)) {
+        new Notice("Open a note to insert the link into.");
+        return;
+      }
+      note.editor.replaceSelection(linkTo(address, title));
+    });
   }
 
   private confirmation(

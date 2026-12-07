@@ -1,4 +1,5 @@
 import { z } from "@brains/utils/zod";
+import { parseEntryAddress } from "@brains/utils/entry-address";
 import { bytesOf, textOf } from "./hash";
 import { vaultShapesSchema, type VaultShape } from "./shapes";
 
@@ -222,6 +223,7 @@ type AskSourceSchema = z.ZodObject<{
   title: z.ZodString;
   path: z.ZodOptional<z.ZodString>;
   url: z.ZodOptional<z.ZodString>;
+  address: z.ZodCatch<z.ZodOptional<z.ZodString>>;
   excerpt: z.ZodOptional<z.ZodString>;
 }>;
 
@@ -230,6 +232,15 @@ const askSourceSchema: AskSourceSchema = z.object({
   /** Its file, as a path below the drive's root, when the brain names one. */
   path: z.string().min(1).optional(),
   url: z.string().min(1).optional(),
+  /**
+   * Its entry's address when it is another brain's: `@yeehaa.io/post/x`.
+   * One that is not such an address is left out, and the source kept.
+   */
+  address: z
+    .string()
+    .refine((written) => parseEntryAddress(written)?.brain !== undefined)
+    .optional()
+    .catch(undefined),
   excerpt: z.string().optional(),
 });
 

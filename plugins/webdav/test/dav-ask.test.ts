@@ -174,6 +174,56 @@ describe("asking the brain through the drive", () => {
     });
   });
 
+  it("names a source from another brain by its address, never as a file here", async () => {
+    const brain = library();
+    brain.agentSays = {
+      text: "Yeehaa wrote on brewing.",
+      usage,
+      cards: [
+        {
+          kind: "sources",
+          id: "sources-1",
+          sources: [
+            {
+              id: "post:brewing",
+              source: "post",
+              title: "Brewing, elsewhere",
+              entityType: "post",
+              entityId: "brewing",
+              url: "https://yeehaa.io/essays/brewing",
+              address: "@yeehaa.io/post/brewing",
+              brain: { name: "Yeehaa", url: "https://yeehaa.io" },
+            },
+            {
+              // From a peer's answer that named no brain: the address says whose.
+              id: "post:brewing-2",
+              source: "post",
+              title: "Brewing, no page",
+              entityType: "post",
+              entityId: "brewing",
+              address: "@yeehaa.io/post/brewing-2",
+            },
+          ],
+        },
+      ],
+    };
+    const dav = drive(brain);
+
+    const response = await dav("POST", "/dav/.brain/ask", {
+      as: laptop,
+      ...post({ question: "Who wrote on brewing?" }),
+    });
+
+    expect((await response.json()).sources).toEqual([
+      {
+        title: "Brewing, elsewhere",
+        url: "https://yeehaa.io/essays/brewing",
+        address: "@yeehaa.io/post/brewing",
+      },
+      { title: "Brewing, no page", address: "@yeehaa.io/post/brewing-2" },
+    ]);
+  });
+
   it("says a turn failed, and not what the brain's error was", async () => {
     const brain = library();
     brain.agentSays = {

@@ -111,7 +111,10 @@ The pickers are built on `require("rizom-brain").vaults()`,
 :Brain new              Start a new conversation.
 
 In the pane, <CR> on a source the folder holds opens it, and a asks the next
-question in the same conversation. While the brain answers, nothing new is
+question in the same conversation. A source from another brain shows its
+address, @yeehaa.io/post/x: <CR> on it opens it as gf opens a link to it, and
+i inserts it as a link, [[@yeehaa.io/post/x|Title]], at the cursor in the
+note beside the pane. While the brain answers, nothing new is
 taken: wait for its answer. It needs a brain with chat turned on, and
 a `brain` command recent enough to ask.
 

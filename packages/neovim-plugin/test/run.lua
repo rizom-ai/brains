@@ -849,6 +849,66 @@ test("declines by number, and says when nothing waits", function()
   end)
 end)
 
+--- The window showing a file, in this tab.
+local function window_of(path)
+  for _, window in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+    if vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(window)) == path then
+      return window
+    end
+  end
+  return nil
+end
+
+--- From the note to the chat, the cursor on the line that holds text.
+local function chat_on(text)
+  vim.api.nvim_set_current_win(assert(window_of(asking .. "/tea.md")))
+  local _, window = chat_text()
+  vim.api.nvim_set_current_win(window)
+  for number, line in ipairs(vim.api.nvim_buf_get_lines(0, 0, -1, false)) do
+    if line:find(text, 1, true) then
+      vim.api.nvim_win_set_cursor(0, { number, 0 })
+      return
+    end
+  end
+  error("no line with " .. text)
+end
+
+test("shows another brain's source by its address, and opens it as gf opens a link to it", function()
+  assert(chat_text():find("- Tea Ceremonies (@yeehaa.io/post/tea)", 1, true), chat_text())
+  local open = vim.ui.open
+  local opened = {}
+  vim.ui.open = function(url)
+    table.insert(opened, url)
+  end
+  chat_on("@yeehaa.io/post/tea")
+  vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("<CR>", true, false, true), "x", false)
+  wait_for("the page opened", function()
+    return #opened == 1
+  end)
+  vim.ui.open = open
+  assert(opened[1] == "https://yeehaa.io/essays/tea", vim.inspect(opened))
+  assert(#sent_of("resolve") == 1 and sent_of("resolve")[1].address == "@yeehaa.io/post/tea", vim.inspect(sent_of("resolve")))
+end)
+
+test("inserts another brain's source as a link in the note, with i", function()
+  local tea = vim.fn.bufnr(asking .. "/tea.md")
+  vim.api.nvim_buf_set_lines(tea, 0, -1, false, { "# Tea", "" })
+  vim.api.nvim_win_set_cursor(assert(window_of(asking .. "/tea.md")), { 2, 0 })
+  chat_on("@yeehaa.io/post/tea")
+  vim.api.nvim_feedkeys("i", "x", false)
+  assert(vim.api.nvim_buf_get_lines(tea, 1, 2, false)[1] == "[[@yeehaa.io/post/tea|Tea Ceremonies]]", vim.inspect(vim.api.nvim_buf_get_lines(tea, 0, -1, false)))
+  assert(vim.api.nvim_get_current_buf() == tea, "the note is where the cursor went")
+  -- A source of this brain's is not another brain's entry: nothing inserted.
+  notices = {}
+  chat_on("(tea.md)")
+  vim.api.nvim_feedkeys("i", "x", false)
+  assert(told("Only a source from another brain is inserted as a link"), vim.inspect(notices))
+  vim.api.nvim_buf_set_lines(tea, 0, -1, false, { "# Tea" })
+  vim.api.nvim_buf_call(tea, function()
+    vim.cmd("set nomodified")
+  end)
+end)
+
 test("starts a new conversation", function()
   vim.cmd("Brain new")
   assert(not chat_text():find("What about tea?", 1, true), chat_text())

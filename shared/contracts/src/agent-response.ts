@@ -1,5 +1,9 @@
 import { stripUndefinedDeep } from "@brains/utils/strip-undefined";
 import { z } from "@brains/utils/zod";
+import {
+  formatEntryAddress,
+  parseEntryAddress,
+} from "@brains/utils/entry-address";
 import { sourceBrainSchema } from "./ask-box";
 import {
   guestScreeningOutcomeSchema,
@@ -144,7 +148,13 @@ type SourceCitationSchema = z.ZodObject<{
   excerpt: z.ZodOptional<z.ZodString>;
   provenance: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
   brain: z.ZodOptional<typeof sourceBrainSchema>;
+  address: z.ZodOptional<z.ZodString>;
 }>;
+
+/** Whether text is the address of another brain's entry: `@yeehaa.io/post/x`. */
+function isOtherBrainAddress(written: string): boolean {
+  return parseEntryAddress(written)?.brain !== undefined;
+}
 
 export const SourceCitationSchema: SourceCitationSchema = z.object({
   id: z.string().min(1),
@@ -157,9 +167,44 @@ export const SourceCitationSchema: SourceCitationSchema = z.object({
   provenance: z.record(z.string(), z.unknown()).optional(),
   /** The brain whose published piece this is, when it is not this brain's own. */
   brain: sourceBrainSchema.optional(),
+  /**
+   * The address of the entry, `@yeehaa.io/post/x`, when it is another
+   * brain's: the editors open it as they open a link to that entry.
+   */
+  address: z
+    .string()
+    .refine(isOtherBrainAddress, "Not an address of another brain's entry")
+    .optional(),
 });
 
 export type SourceCitation = z.output<typeof SourceCitationSchema>;
+
+/**
+ * A source a peer cited, with the address of its entry: the peer's domain
+ * and the type and id the peer reported, or the address the peer gave. It
+ * is named by that address too, so it is never taken for an entry of this
+ * brain with the same type and id. A source the peer said is another
+ * brain's without an address, or one that names no entry, gets none, as
+ * does a type or id an address cannot hold.
+ */
+export function addressedPeerSource(
+  domain: string,
+  source: SourceCitation,
+): SourceCitation {
+  if (source.address !== undefined) return { ...source, id: source.address };
+  if (source.brain !== undefined) return source;
+  const { entityType: type, entityId: id } = source;
+  if (type === undefined || id === undefined) return source;
+  const brain = domain.toLowerCase();
+  const address = formatEntryAddress({ brain, type, id });
+  const read = parseEntryAddress(address);
+  const exact =
+    read?.brain === brain &&
+    read.type === type &&
+    read.id === id &&
+    read.heading === undefined;
+  return exact ? { ...source, id: address, address } : source;
+}
 
 type SourcesCardSchema = z.ZodObject<{
   kind: z.ZodLiteral<"sources">;

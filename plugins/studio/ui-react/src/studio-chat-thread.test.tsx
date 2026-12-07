@@ -145,3 +145,44 @@ describe("a source from another brain", () => {
     expect(html).toContain("Peer Brain</span>");
   });
 });
+
+describe("a source by another brain's address, without a page", () => {
+  test("opens through that address, named by its brain, never into this Studio", () => {
+    const html = renderToStaticMarkup(
+      <ChatTurn
+        disabled={false}
+        client={createChatClient()}
+        onAction={async () => {}}
+        onApproval={async () => {}}
+        message={{
+          id: "m3",
+          role: "assistant",
+          content: "The peer says so.",
+          timestamp: "2026-12-07T00:00:00.000Z",
+          cards: [
+            {
+              kind: "sources",
+              id: "sources:tool-results",
+              sources: [
+                {
+                  id: "post:commons",
+                  title: "Data Commons Basics",
+                  source: "post",
+                  entityType: "post",
+                  entityId: "commons",
+                  address: "@peer.test/post/commons",
+                },
+              ],
+            },
+          ],
+        }}
+      />,
+    );
+    expect(html).toContain(
+      'data-studio-chat-source-address="@peer.test/post/commons"',
+    );
+    expect(html).toContain(">Data Commons Basics</button>");
+    expect(html).not.toContain("/entities/post/commons");
+    expect(html).toContain("@peer.test</span>");
+  });
+});
