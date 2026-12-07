@@ -1,5 +1,36 @@
 # @brains/plugins
 
+## 0.2.0-alpha.907
+
+### Minor Changes
+
+- [#1294](https://github.com/rizom-ai/brains/pull/1294) [`ab81d6b`](https://github.com/rizom-ai/brains/commit/ab81d6bd3a4d7c85db86b630dbab5515925879cb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Entity types declare their lifecycle:
+
+  - A Studio workspace declares `lifecycle`: its entity types' states in path order and the steps its actions take between them. It replaces `publishesEntityTypes`.
+  - The shell runs the declaration as a state machine (xstate) and refuses a step the entry's current state does not allow, before the action runs.
+  - content-pipeline declares draft → queued → published, with failed off the path; its own per-action status checks are gone.
+  - Studio draws the path on the entry, with the steps open from where it stands, and asks first for a step whose action needs a confirmation.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.907
+  - @brains/content-formatters@0.2.0-alpha.907
+  - @brains/contracts@0.2.0-alpha.907
+  - @brains/site-composition@0.2.0-alpha.907
+  - @brains/utils@0.2.0-alpha.907
+  - @brains/ai-service@0.2.0-alpha.907
+  - @brains/content-service@0.2.0-alpha.907
+  - @brains/conversation-service@0.2.0-alpha.907
+  - @brains/entity-service@0.2.0-alpha.907
+  - @brains/identity-service@0.2.0-alpha.907
+  - @brains/job-queue@0.2.0-alpha.907
+  - @brains/mcp-service@0.2.0-alpha.907
+  - @brains/messaging-service@0.2.0-alpha.907
+  - @brains/recurring-checks@0.2.0-alpha.907
+  - @brains/runtime-state@0.2.0-alpha.907
+  - @brains/templates@0.2.0-alpha.907
+
 ## 0.2.0-alpha.906
 
 ### Patch Changes
