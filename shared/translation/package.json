@@ -1,7 +1,7 @@
 {
   "name": "@brains/translation",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.901",
+  "version": "0.2.0-alpha.902",
   "description": "Language versions of a Brain's entries: the translated text of each translatable field, in its entry's shape",
   "dependencies": {
     "@brains/sdk": "workspace:*",

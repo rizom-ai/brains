@@ -1,5 +1,45 @@
 # @brains/studio
 
+## 0.2.0-alpha.902
+
+### Patch Changes
+
+- [#1286](https://github.com/rizom-ai/brains/pull/1286) [`bafe2fb`](https://github.com/rizom-ai/brains/commit/bafe2fb9a71912058324cae5d5a52cdea858f9c4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Open items and lists read well on a phone:
+
+  - An open Inbox, Memory or Board item has the screen to itself: the list's counts, filters and pager step aside, and the top bar leads back without offering the page's own action.
+  - An open Inbox item shows who it is from, when it came and its priority; Inbox actions say "Mark done".
+  - An open Board card can be moved, dropped, opened in the editor and traced to its conversation, and no longer repeats its title as its text.
+  - Entries without an editable title keep their name on the page.
+  - While entries are picked for Refine, the top bar says how many.
+  - List pages lose the empty band under the top bar; Library's Compact moves into the filter panel and the pager stops repeating the total.
+  - Ask's send button sits at the end of the composer; Save and Publish are shorter in the top bar.
+  - Chat's link to an entry names it; Memory's kind filter reads "All kinds".
+  - The Library sheet counts images and documents.
+  - A chart with marked days names them under it, and the marks show in dark mode.
+
+- [#1287](https://github.com/rizom-ai/brains/pull/1287) [`b0159e6`](https://github.com/rizom-ai/brains/commit/b0159e6652af514f72a7e1b7951bf9298f27cebf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio lays out well on a tablet and a desktop:
+
+  - Filter panels in Library and Chat open in place instead of floating over the results; a pressed control such as Compact is filled, not ringed like focus.
+  - The conflict card folds to its title and offers Use latest version and Keep mine directly, each confirmed first.
+  - Add a person uses Studio's own selects, and its Delivery label and mode say what they are for; action forms can carry a hint per field.
+  - Tag chips sit in line, at one height.
+  - Images: the open image is ringed without crossing its title, the grid leaves no empty columns, the details are titled, and an image no entry uses can be deleted.
+  - Forms are capped at a readable width and list rows keep their actions near their titles.
+  - Home's badge counts each item once.
+  - An entry's cover image keeps its own title and alt text folded away.
+  - Chat's header links the entry it is about in one pill, so the title keeps its room.
+  - The format bar wraps instead of overlapping in a narrow editor.
+  - The anchor profile's fields are described in plain words.
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.902
+  - @brains/app-ui-react@0.2.0-alpha.902
+  - @brains/console-theme@0.2.0-alpha.902
+  - @brains/contracts@0.2.0-alpha.902
+  - @brains/document@0.2.0-alpha.902
+  - @brains/operator-view-react@0.2.0-alpha.902
+  - @brains/utils@0.2.0-alpha.902
+
 ## 0.2.0-alpha.901
 
 ### Patch Changes
