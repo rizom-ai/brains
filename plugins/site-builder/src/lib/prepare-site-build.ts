@@ -43,7 +43,10 @@ export interface PrepareSiteBuildOptions {
     SiteBuilderOptions,
     "environment" | "siteConfig" | "themeCSS" | "languages" | "layoutCopy"
   >;
-  buildOptions: Pick<SiteBuilderOptions, "headScripts" | "staticAssets">;
+  buildOptions: Pick<
+    SiteBuilderOptions,
+    "headScripts" | "staticAssets" | "entryLinks"
+  >;
   pipelineContext: BuildPipelineContext;
   imageBuildService: SiteImageLookup & { getMap(): SiteImageMap };
   siteMetadata: SiteMetadata;
@@ -152,7 +155,8 @@ export async function prepareSiteBuild(
       themeCSS: options.parsedOptions.themeCSS,
     }),
     images: options.imageBuildService.getMap(),
-    links: siteLinks(options.routes),
+    // Other brains' entries by their address, beside this brain's own pages.
+    links: { ...options.buildOptions.entryLinks, ...siteLinks(options.routes) },
     staticAssets,
     publicAssets,
     globalHeadScripts: options.buildOptions.headScripts ?? [],

@@ -299,7 +299,9 @@ export function StudioEditorPane(
     return {
       findEntries: entriesFor,
       open: (target: string): void => {
-        const { type, id } = parseWikiTarget(target);
+        const { brain, type, id } = parseWikiTarget(target);
+        // Another brain's entry is not one Studio can open.
+        if (brain !== undefined) return;
         if (type) {
           openEntity(id, type);
           return;

@@ -4,6 +4,7 @@ import {
   SHARED_COPY_ENTITY_TYPE,
   sharedEntityStatement,
   type EntitySharingRequest,
+  type ResolvedEntry,
   type SharedEntity,
   type SharedEntityListing,
 } from "@brains/contracts";
@@ -45,7 +46,10 @@ export function entitySharingRequestOf(
  * marked for nobody; a copy taken from another brain is its owner's.
  */
 function isShareable(
-  entityReads: InterfaceRuntime["entityReads"],
+  entityReads: Pick<
+    InterfaceRuntime["entityReads"],
+    "hasEntityType" | "getEntityTypeConfig"
+  >,
   entityType: string,
 ): boolean {
   return (
@@ -136,5 +140,53 @@ export async function listSharedEntities(
           title: typeof title === "string" ? title : entity.id,
         };
       }),
+  };
+}
+
+/** A field an entry holds as text, when it holds one. */
+function textField(
+  metadata: Record<string, unknown>,
+  key: string,
+): string | undefined {
+  const value = metadata[key];
+  return typeof value === "string" && value.trim() ? value.trim() : undefined;
+}
+
+/**
+ * Where one of this brain's entries is, for any caller: its title and its
+ * page, for an entry that is public, published and has a page on the site.
+ * Nothing otherwise, the one answer for every miss, as for a shared entity.
+ * Its text is never in the answer: the page is where it is read.
+ */
+export async function resolveEntry(
+  entityReads: Pick<
+    InterfaceRuntime["entityReads"],
+    "hasEntityType" | "getEntityTypeConfig" | "getEntity"
+  >,
+  request: Extract<EntitySharingRequest, { op: "resolve" }>,
+  pageUrlOf: InterfaceRuntime["pageUrlOf"],
+): Promise<ResolvedEntry | undefined> {
+  if (!isShareable(entityReads, request.entityType)) return undefined;
+  const entity = await entityReads.getEntity({
+    entityType: request.entityType,
+    id: request.id,
+    visibilityScope: "public",
+    publishedOnly: true,
+  });
+  if (entity?.visibility !== "public") return undefined;
+  const url = pageUrlOf(entity);
+  if (!url) return undefined;
+  const { metadata } = entity;
+  const summary =
+    textField(metadata, "summary") ?? textField(metadata, "excerpt");
+  const publishedAt = textField(metadata, "publishedAt");
+  return {
+    entityType: entity.entityType,
+    id: entity.id,
+    title:
+      textField(metadata, "title") ?? textField(metadata, "name") ?? entity.id,
+    url,
+    ...(summary && { summary }),
+    ...(publishedAt && { publishedAt }),
   };
 }

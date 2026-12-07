@@ -3,6 +3,7 @@ import {
   entitySharingRequestOf,
   listSharedEntities,
   readSharedEntity,
+  resolveEntry,
   type StatementSigner,
 } from "./entity-sharing";
 import {
@@ -343,12 +344,17 @@ function createApp(
               runtime.entityReads,
               caller.permissionLevel,
             )
-          : await readSharedEntity(
-              runtime.entityReads,
-              caller.permissionLevel,
-              asked,
-              createStatementSigner(runtime),
-            );
+          : asked?.op === "resolve"
+            ? // Where a public entry is: for any caller, signed or not.
+              await resolveEntry(runtime.entityReads, asked, (entry) =>
+                runtime.pageUrlOf(entry),
+              )
+            : await readSharedEntity(
+                runtime.entityReads,
+                caller.permissionLevel,
+                asked,
+                createStatementSigner(runtime),
+              );
       if (!shared) {
         return withCors(c.json({ error: "Not found" }, 404));
       }
