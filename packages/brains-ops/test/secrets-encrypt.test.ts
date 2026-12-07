@@ -677,7 +677,7 @@ agePublicKey: ${agePublicKey}
       "users/smoke.yaml": "handle: smoke\ndiscord:\n  enabled: false\n",
       "cohorts/smoke.yaml": "members:\n  - smoke\n",
       "users/smoke.secrets.yaml":
-        "accountSettingsEncryptionKey: the-brains-own-encryption-key-0123456789\n",
+        "brainEncryptionKey: the-brains-own-encryption-key-0123456789\n",
     });
     await encryptPilotSecrets(root, "smoke");
 
@@ -695,7 +695,7 @@ agePublicKey: ${agePublicKey}
         identity,
       ),
     );
-    expect(decrypted["accountSettingsEncryptionKey"]).toBe(
+    expect(decrypted["brainEncryptionKey"]).toBe(
       "the-brains-own-encryption-key-0123456789",
     );
     expect(decrypted["resendApiKey"]).toBe("re_newsletter");
@@ -720,7 +720,7 @@ agePublicKey: ${agePublicKey}
       "users/smoke.yaml": "handle: smoke\ndiscord:\n  enabled: false\n",
       "cohorts/smoke.yaml": "members:\n  - smoke\n",
       "users/smoke.secrets.yaml":
-        "accountSettingsEncryptionKey: the-brains-own-encryption-key-0123456789\n",
+        "brainEncryptionKey: the-brains-own-encryption-key-0123456789\n",
     });
     await encryptPilotSecrets(root, "smoke");
     const before = await readFile(

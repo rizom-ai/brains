@@ -37,8 +37,9 @@ writeSecretGitHubEnv("ATPROTO_APP_PASSWORD", secrets["atprotoAppPassword"]);
 writeSecretGitHubEnv("RESEND_API_KEY", secrets["resendApiKey"]);
 // The brain's own encryption key, which secrets:ensure-keys generates.
 writeSecretGitHubEnv(
-  "ACCOUNT_SETTINGS_ENCRYPTION_KEY",
-  secrets["accountSettingsEncryptionKey"],
+  "BRAIN_ENCRYPTION_KEY",
+  // Its earlier name, until secrets:ensure-keys rewrites the file.
+  secrets["brainEncryptionKey"] ?? secrets["accountSettingsEncryptionKey"],
 );
 // Per-user custom-domain TLS overrides the shared fleet certificate when a
 // complete certificate/key pair is present in the encrypted user secrets.
