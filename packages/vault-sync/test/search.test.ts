@@ -146,3 +146,97 @@ describe("searching across brains", () => {
     expect(answer).not.toHaveProperty("others");
   });
 });
+
+/** The drive's answer to a related ask, as JSON. */
+function relatedReply(body: unknown): HttpResponse {
+  return {
+    status: 200,
+    headers: { "content-type": "application/json" },
+    body: new TextEncoder().encode(JSON.stringify(body)),
+  };
+}
+
+const OTHERS = [
+  {
+    brain: "yeehaa.io",
+    results: [
+      {
+        address: "@yeehaa.io/post/tea",
+        title: "Tea Ceremonies",
+        url: "https://yeehaa.io/essays/tea",
+        score: 0.8,
+      },
+    ],
+  },
+];
+
+describe("what other brains hold near a note", () => {
+  it("asks the brain to ask the brains it is connected with, and hears each one's entries by address", async () => {
+    synced = await fresh();
+    await synced.brain.write("note", "tea", "# Tea\n\nSteep green tea.\n");
+    await connect(synced);
+    const reachable = synced.brain.fetch;
+    const asked: string[] = [];
+    synced.brain.fetch = async (request): Promise<HttpResponse> => {
+      if (!request.url.includes("/.brain/related")) return reachable(request);
+      asked.push(request.url);
+      return relatedReply({
+        related: [],
+        indexed: true,
+        others: OTHERS,
+        notAnswering: ["slow.example"],
+        busy: ["busy.example"],
+      });
+    };
+
+    const answer = await synced.engine.related("tea.md", 5, { brains: "all" });
+
+    expect(new URL(asked[0] ?? "").searchParams.get("brains")).toBe("all");
+    expect(answer).toEqual({
+      status: "ok",
+      entries: [],
+      others: OTHERS,
+      notAnswering: ["slow.example"],
+      busy: ["busy.example"],
+    });
+  });
+
+  it("hears the other brains on a brain that keeps no index of meaning", async () => {
+    synced = await fresh();
+    await synced.brain.write("note", "tea", "# Tea\n\nSteep green tea.\n");
+    await connect(synced);
+    const reachable = synced.brain.fetch;
+    synced.brain.fetch = async (request): Promise<HttpResponse> =>
+      request.url.includes("/.brain/related")
+        ? relatedReply({
+            related: [],
+            indexed: false,
+            others: OTHERS,
+            notAnswering: [],
+            busy: [],
+          })
+        : reachable(request);
+
+    expect(await synced.engine.related("tea.md", 5, { brains: "all" })).toEqual(
+      { status: "no-index", others: OTHERS, notAnswering: [], busy: [] },
+    );
+  });
+
+  it("asks only this brain when no other brain is named", async () => {
+    synced = await fresh();
+    await synced.brain.write("note", "tea", "# Tea\n\nSteep green tea.\n");
+    await connect(synced);
+    const reachable = synced.brain.fetch;
+    const asked: string[] = [];
+    synced.brain.fetch = async (request): Promise<HttpResponse> => {
+      if (request.url.includes("/.brain/related")) asked.push(request.url);
+      return reachable(request);
+    };
+
+    const answer = await synced.engine.related("tea.md", 5);
+
+    expect(asked).toHaveLength(1);
+    expect(new URL(asked[0] ?? "").searchParams.has("brains")).toBe(false);
+    expect(answer).not.toHaveProperty("others");
+  });
+});

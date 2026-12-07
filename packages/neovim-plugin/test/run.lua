@@ -2014,6 +2014,124 @@ test("the related pane: a scratch pane again after :bdelete, per tab, asked once
   brain.setup({})
 end)
 
+local function across_asks(folder_path)
+  return vim.tbl_filter(function(line)
+    return line.type == "related" and line.brains ~= nil
+  end, received(folder_path))
+end
+
+--- Set up with Related across brains on, in a folder of its own.
+local function across(name, on)
+  local f = made_folder(name)
+  brain.setup({})
+  vim.cmd("silent! %bwipeout!")
+  asked = {}
+  notices = {}
+  brain.setup({ vaults = { { folder = f } }, cmd = fake, related = { other_brains = on } })
+  local coffee = assert(io.open(f .. "/coffee.md", "w"))
+  coffee:write("# Coffee\n")
+  coffee:close()
+  vim.cmd("edit " .. f .. "/tea.md")
+  wait_for("in step", function()
+    return brain.state() == "in-step"
+  end)
+  return f
+end
+
+test("related across brains is off by default: no other brain is asked, and the pane has no such section", function()
+  local f = across("across-off", nil)
+  vim.cmd("Brain related")
+  wait_for("the pane", function()
+    return (pane_text() or ""):find("Coffee", 1, true) ~= nil
+  end)
+  vim.wait(2600)
+  assert(#across_asks(f) == 0, vim.inspect(across_asks(f)))
+  assert(not (pane_text() or ""):find("Other brains", 1, true), pane_text())
+  -- Saving asks this brain again, still no other.
+  vim.cmd("write")
+  vim.wait(2600)
+  assert(#across_asks(f) == 0, vim.inspect(across_asks(f)))
+  vim.cmd("Brain related")
+  brain.setup({})
+end)
+
+test("related across brains, when on: asked after 2 s on a note, kept until it is saved, busy shown and not asked again", function()
+  local f = across("across-on", true)
+  vim.cmd("Brain related")
+  wait_for("this brain's entries", function()
+    return (pane_text() or ""):find("Coffee", 1, true) ~= nil
+  end)
+  -- Not before the note has been open for 2 s.
+  vim.wait(1200)
+  assert(#across_asks(f) == 0, "asked at once")
+  assert((pane_text() or ""):find("Other brains", 1, true), pane_text())
+  wait_for("other brains' entries", function()
+    local text = pane_text() or ""
+    return text:find("Tea Ceremonies", 1, true) ~= nil
+  end)
+  local text = pane_text()
+  assert(text:find("Coffee", 1, true) < text:find("Other brains", 1, true), text)
+  assert(text:find("@yeehaa.io", 1, true), text)
+  assert(text:find("Busy: busy.example", 1, true), text)
+  assert(text:find("Not answering: slow.example", 1, true), text)
+  local first = across_asks(f)[1]
+  assert(#across_asks(f) == 1 and first.path == "tea.md" and first.brains == "all", vim.inspect(across_asks(f)))
+
+  -- A note left within 2 s is not asked about; one come back to is not asked again.
+  vim.cmd("edit " .. f .. "/coffee.md")
+  vim.wait(800)
+  vim.cmd("edit " .. f .. "/tea.md")
+  wait_for("tea's from what was kept", function()
+    return (pane_text() or ""):find("Tea Ceremonies", 1, true) ~= nil
+  end)
+  vim.wait(2600)
+  assert(#across_asks(f) == 1, vim.inspect(across_asks(f)))
+
+  -- Saved, it is asked again, after 2 s.
+  vim.cmd("write")
+  vim.wait(1000)
+  assert(#across_asks(f) == 1, "asked again at once on save")
+  wait_for("asked again after the save", function()
+    return #across_asks(f) == 2
+  end)
+
+  -- Enter on another brain's entry opens it by its address.
+  local open = vim.ui.open
+  local opened = {}
+  vim.ui.open = function(url)
+    table.insert(opened, url)
+  end
+  wait_for("other brains' entries again", function()
+    return (pane_text() or ""):find("Tea Ceremonies", 1, true) ~= nil
+  end)
+  local _, window = pane_text()
+  vim.api.nvim_set_current_win(window)
+  for number, line in ipairs(vim.api.nvim_buf_get_lines(0, 0, -1, false)) do
+    if line:find("Tea Ceremonies", 1, true) then
+      vim.api.nvim_win_set_cursor(0, { number, 0 })
+    end
+  end
+  vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("<CR>", true, false, true), "x", false)
+  wait_for("the page opened", function()
+    return opened[1] == "https://yeehaa.io/essays/tea"
+  end)
+  vim.ui.open = open
+  vim.cmd("wincmd p")
+  vim.cmd("Brain related")
+  brain.setup({})
+end)
+
+test("related across brains says when the brain is from before it could ask other brains", function()
+  local f = across("before", true)
+  vim.cmd("Brain related")
+  wait_for("said", function()
+    return (pane_text() or ""):find("from before it could ask other brains", 1, true) ~= nil
+  end)
+  assert(#across_asks(f) == 1)
+  vim.cmd("Brain related")
+  brain.setup({})
+end)
+
 test("asks about the lines selected, quoted under the question", function()
   local passage = made_folder("passage")
   restart(passage)

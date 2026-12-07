@@ -31,6 +31,8 @@ for each folder. A folder syncs with one brain.
       },
       cmd = { "brain" },  -- how `brain` is started
       autostart = true,   -- start a folder when a file in it is opened
+      -- the related pane; other_brains: ask connected brains too (off)
+      related = { other_brains = false },
     })
 <
 A folder inside another, or set twice, is refused. Run |:Brain| connect in a
@@ -181,6 +183,16 @@ gf                      On such a link, open the entry's page in the browser,
                         the entries the brain holds nearest to it. It follows
                         you from note to note and asks again when you save;
                         <CR> on an entry the folder holds opens it.
+
+                                              *rizom-brain-related-other-brains*
+With `related = { other_brains = true }` in setup, the pane also asks the
+brains yours is connected with what they hold near the note, and lists it
+under "Other brains", each entry marked with its brain. <CR> on one opens it
+by its address, as |gf| opens a link to it. It is off unless turned on. When
+on, it asks only after 2 s on a note, and once until the note is saved; what
+leaves your brain is the note's title and its opening, never the whole note.
+A brain that is busy or does not answer is named, and not asked again for
+now.
 
 ==============================================================================
 12. SEARCH                                                 *rizom-brain-search*

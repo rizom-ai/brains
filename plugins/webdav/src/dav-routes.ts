@@ -99,7 +99,8 @@ export interface DavRoutesOptions {
   changes?: ChangeFeed;
   /**
    * Search the brains this brain is connected with for the words a person
-   * typed; nothing is asked of other brains when not given, or when it
+   * typed, or a note's title and opening for what they hold near it;
+   * nothing is asked of other brains when not given, or when it
    * answers undefined.
    */
   searchBrains?: (
@@ -172,7 +173,11 @@ const publishBodySchema: z.ZodObject<{ path: z.ZodString }> = z.object({
 const ASK_PATH = ".brain/ask";
 const ASK_CONFIRM_PATH = ".brain/ask/confirm";
 
-/** Where a sync client asks which entries are nearest to one. */
+/**
+ * Where a sync client asks which entries are nearest to one: `?path=` and
+ * `&limit=`, and `&brains=all` or a comma list of domains to ask the brains
+ * this one is connected with too, with the note's title and opening.
+ */
 const RELATED_PATH = [".brain", "related"];
 /**
  * Where a sync client's person searches the brain: `?q=` and `&limit=`,
@@ -488,9 +493,14 @@ async function changesAnswer(
  * The entries nearest to the entry at the path a sync client names, as its
  * person may see them. A path that names no entry they may see has none:
  * answered all the same, so the client can tell a brain that has this call
- * from one that has not.
+ * from one that has not. With `brains` (`all`, or a comma list of domains),
+ * the brains this one is connected with are searched too, with the entry's
+ * title and opening only.
  */
-async function relatedAnswer(dav: DavRequest): Promise<Response> {
+async function relatedAnswer(
+  server: DavServer,
+  dav: DavRequest,
+): Promise<Response> {
   const query = new URL(dav.request.url).searchParams;
   const path = query.get("path") ?? "";
   if (path === "") {
@@ -501,17 +511,46 @@ async function relatedAnswer(dav: DavRequest): Promise<Response> {
     Number.isInteger(asked) && asked > 0
       ? Math.min(asked, MAX_RELATED)
       : DEFAULT_RELATED;
-  const related = (await dav.tree.related(path.split("/"), limit)) ?? [];
+  const segments = path.split("/");
+  const brains = brainsAsked(query.get("brains"));
+  const [related, across] = await Promise.all([
+    dav.tree.related(segments, limit),
+    brains === undefined
+      ? undefined
+      : relatedAcross(server, dav, segments, brains, limit),
+  ]);
   // A brain that keeps no index of meaning says so: none is not "nothing
   // is related".
   const body =
     related === "unindexed"
-      ? { related: [], indexed: false }
-      : { related, indexed: true };
-  return new Response(JSON.stringify(body), {
-    status: 200,
-    headers: { "Content-Type": "application/json; charset=utf-8" },
+      ? { related: [], indexed: false, ...across }
+      : { related: related ?? [], indexed: true, ...across };
+  return jsonAnswer(body);
+}
+
+/**
+ * What the brains named hold near an entry, searched with its title and
+ * opening; none asked when the path names no entry the person may see.
+ */
+async function relatedAcross(
+  server: DavServer,
+  dav: DavRequest,
+  segments: string[],
+  brains: "all" | string[],
+  limit: number,
+): Promise<EntrySearchAcrossBrainsResponse> {
+  const { searchBrains } = server.options;
+  const query = searchBrains
+    ? await dav.tree.relatedQuery(segments)
+    : undefined;
+  if (!searchBrains || query === undefined) return NO_OTHER_BRAINS;
+  const answer = await searchBrains({
+    query,
+    limit: Math.min(limit, MAX_ENTRY_SEARCH_RESULTS),
+    brains,
+    userPermissionLevel: dav.grant.principal.permissionLevel,
   });
+  return answer ?? NO_OTHER_BRAINS;
 }
 
 /**
@@ -660,7 +699,7 @@ async function read(
 ): Promise<Response> {
   const { shapes, changes } = server.options;
   if (dav.sync && dav.path?.segments.join("/") === RELATED_PATH.join("/")) {
-    return relatedAnswer(dav);
+    return relatedAnswer(server, dav);
   }
   if (dav.sync && dav.path?.segments.join("/") === SEARCH_PATH.join("/")) {
     return searchAnswer(server, dav);

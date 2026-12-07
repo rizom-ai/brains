@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted 2026-12-07. Nothing is built. The owner decided that one entry address is the foundation, that linking to connected brains' entries and searching, asking and (as an option) finding related entries across them are built on it in this plan, and settled the questions listed under Decisions.
+Accepted 2026-12-07. Built: phase 1, the walking skeleton (#1295); phase 3, linking in the editors (#1299); phase 4, search across brains (#1297); Ask's sources from other brains carrying their address and opening through the resolver (#1305); and Related across brains, the editors' option, off by default. Not built: the rest of phase 2 and phase 5. Related across brains sends the title and opening together cut to 500 characters, the most a `search` op takes. The owner decided that one entry address is the foundation, that linking to connected brains' entries and searching, asking and (as an option) finding related entries across them are built on it in this plan, and settled the questions listed under Decisions.
 
 ## Goal
 
@@ -107,7 +107,7 @@ search "tea ceremonies", across connected brains
 
 ### Related across brains, as an option
 
-Off by default; a setting in each editor ("Related across connected brains" in Obsidian, `related = { across_brains = true }` in Neovim).
+Off by default; a setting in each editor ("Related across connected brains" in Obsidian, `related = { other_brains = true }` in Neovim).
 
 ```text
 the note you are in, the pane open, the option on

@@ -194,11 +194,26 @@ export type EntryLinkAnswer = z.output<EntryLinkAnswerSchema>;
 const relatedAnswerSchema: z.ZodObject<{
   related: z.ZodArray<RelatedEntrySchema>;
   indexed: z.ZodDefault<z.ZodBoolean>;
+  others: z.ZodOptional<z.ZodArray<OtherBrainFoundSchema>>;
+  notAnswering: z.ZodOptional<z.ZodArray<z.ZodString>>;
+  busy: z.ZodOptional<z.ZodArray<z.ZodString>>;
 }> = z.object({
   related: z.array(relatedEntrySchema),
   /** False from a brain that keeps no index of meaning: it has nothing to measure by. */
   indexed: z.boolean().default(true),
+  /** Each other brain that answered, when they were asked. */
+  others: z.array(otherBrainFoundSchema).optional(),
+  /** The brains that did not answer in time. */
+  notAnswering: z.array(z.string()).optional(),
+  /** The brains past their limits, by their own say. */
+  busy: z.array(z.string()).optional(),
 });
+
+/**
+ * What the brain holds nearest to a file, and what the brains it is
+ * connected with hold near it when they were asked.
+ */
+export type DriveRelatedAnswer = z.output<typeof relatedAnswerSchema>;
 
 const publishedSchema: z.ZodObject<{
   published: z.ZodLiteral<true>;
@@ -536,25 +551,27 @@ export class DriveClient {
 
   /**
    * The entries the brain holds nearest to the entry at a path, closest
-   * first. `"unsupported"` from a brain from before it could tell,
-   * `"unindexed"` from one that keeps no index of meaning; nothing when what
-   * came back is no answer (a proxy's page, say).
+   * first; with `brains` (`all`, or a comma list of domains), what the
+   * brains it is connected with hold near it too, asked with the note's
+   * title and opening. `"unsupported"` from a brain from before it could
+   * tell; nothing when what came back is no answer (a proxy's page, say).
    */
   async related(
     path: string,
     limit: number,
-  ): Promise<RelatedEntry[] | "unsupported" | "unindexed" | undefined> {
+    options: { brains?: string | undefined } = {},
+  ): Promise<DriveRelatedAnswer | "unsupported" | undefined> {
     const response = await this.send("GET", ".brain/related", {}, undefined, {
       path,
       limit: String(limit),
+      ...(options.brains ? { brains: options.brains } : {}),
     });
     if (response.status === 404 || response.status === 405) {
       return "unsupported";
     }
     if (response.status !== 200) return undefined;
     const parsed = relatedAnswerSchema.safeParse(jsonOf(textOf(response.body)));
-    if (!parsed.success) return undefined;
-    return parsed.data.indexed ? parsed.data.related : "unindexed";
+    return parsed.success ? parsed.data : undefined;
   }
 
   /**

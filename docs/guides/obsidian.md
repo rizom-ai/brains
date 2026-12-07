@@ -128,6 +128,8 @@ Run **Show what your brain relates to this note**. A side panel lists the entrie
 
 It needs a brain that indexes by meaning. One that does not says so in the panel.
 
+To see what the brains yours is connected with hold near the note too, turn on **Related across connected brains** in the plugin settings. It is off by default. When on, the panel lists their entries under **Other brains**, each marked with its brain, and a click opens one as a link to it opens. Your brain asks them only after you have stayed on a note for two seconds, and once until you save the note. Only the note's title and opening are sent, never the whole note. A brain that is busy or does not answer is named, and not asked again for now.
+
 ## Publish
 
 Open a post, a deck or a project and run **Publish this entry**. Confirm once. What you changed in the file goes up first, and then your brain publishes it. If the entry is not ready, your brain says why and nothing is published.

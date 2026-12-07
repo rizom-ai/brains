@@ -1,15 +1,43 @@
 -- What the brain relates to the note you are in, in a pane beside it that
 -- follows you from note to note and refreshes when you save, as Obsidian's
 -- side panel does. Enter on an entry the folder holds opens it.
+--
+-- With related = { other_brains = true } in setup, the pane also asks the
+-- brains yours is connected with what they hold near the note, under
+-- "Other brains": only after 2 s on the note, and once until it is saved. A
+-- brain that is busy or does not answer is named, not asked again. Enter on
+-- one of their entries opens it by its address.
 
 local brain = require("rizom-brain")
 
 local M = {}
 
-local pane = { buffer = nil, window = nil, files = {}, group = nil, asked = 0, note = nil, timer = nil }
+local pane = {
+  buffer = nil,
+  window = nil,
+  -- What is shown: this brain's part and the other brains' part, each a
+  -- list of lines with what Enter opens on each.
+  own = { lines = {}, files = {} },
+  across = { lines = {}, addresses = {} },
+  -- By line of the pane: a file, or another brain's address.
+  files = {},
+  addresses = {},
+  group = nil,
+  asked = 0,
+  note = nil,
+  -- The folder of the note shown.
+  folder = nil,
+  timer = nil,
+  -- The 2 s wait on a note before other brains are asked.
+  dwell = nil,
+  -- What other brains answered, by note, until the note is saved.
+  kept = {},
+}
 
 -- How long a run of note changes settles before the brain is asked.
 local SETTLE_MS = 150
+-- How long you stay on a note before other brains are asked about it.
+local DWELL_MS = 2000
 
 local function notify(text, level)
   vim.notify(text, level or vim.log.levels.INFO, { title = "Brain" })
@@ -31,15 +59,129 @@ local function note_of(buffer)
   return { folder = place.folder, path = place.path, key = place.folder .. "/" .. place.path }
 end
 
-local function render(lines, files)
+-- What other brains answered about a note is kept until it is saved, the
+-- pane open or not.
+vim.api.nvim_create_autocmd("BufWritePost", {
+  group = vim.api.nvim_create_augroup("RizomBrainRelatedKept", { clear = true }),
+  callback = function(args)
+    local note = note_of(args.buf)
+    if note then
+      pane.kept[note.key] = nil
+    end
+  end,
+})
+
+--- Show this brain's part and the other brains' part, one under the other.
+local function render()
   if not (pane.buffer and vim.api.nvim_buf_is_valid(pane.buffer)) then
     return
   end
-  pane.files = files or {}
+  local lines = vim.list_extend(vim.list_slice(pane.own.lines), pane.across.lines)
+  local offset = #pane.own.lines
+  pane.files = pane.own.files
+  pane.addresses = {}
+  for line, address in pairs(pane.across.addresses) do
+    pane.addresses[offset + line] = address
+  end
   vim.bo[pane.buffer].modifiable = true
   vim.api.nvim_buf_set_lines(pane.buffer, 0, -1, false, lines)
   vim.bo[pane.buffer].modifiable = false
   vim.bo[pane.buffer].modified = false
+end
+
+local function show_own(lines, files)
+  pane.own = { lines = lines, files = files or {} }
+  render()
+end
+
+--- The other brains' part, below this brain's, from lines that follow
+--- its heading: what Enter opens is counted from the heading.
+local function show_across(lines, addresses)
+  local heading = { "", "## Other brains", "" }
+  local shifted = {}
+  for line, address in pairs(addresses or {}) do
+    shifted[#heading + line] = address
+  end
+  pane.across = { lines = vim.list_extend(heading, lines), addresses = shifted }
+  render()
+end
+
+--- The other brains' part, as lines with the address on each entry's.
+local function across_lines(answer)
+  if answer.others == nil then
+    return { "Your brain, or your brain command, is from before it could ask other brains: update them." }, {}
+  end
+  local lines, addresses = {}, {}
+  for _, entry in ipairs(answer.others) do
+    table.insert(lines, "- " .. entry.title .. " (@" .. entry.brain .. ")")
+    addresses[#lines] = entry.address
+  end
+  if #lines == 0 then
+    table.insert(lines, "No other brain holds anything near this note.")
+  end
+  if #answer.busy > 0 then
+    table.insert(lines, "")
+    table.insert(lines, "Busy: " .. table.concat(answer.busy, ", "))
+  end
+  if #answer.not_answering > 0 then
+    table.insert(lines, "")
+    table.insert(lines, "Not answering: " .. table.concat(answer.not_answering, ", "))
+  end
+  return lines, addresses
+end
+
+local function stop_dwell()
+  if pane.dwell then
+    pane.dwell:stop()
+    pane.dwell:close()
+    pane.dwell = nil
+  end
+end
+
+--- Ask the brains yours is connected with what they hold near a note, once
+--- you have stayed on it 2 s; what they answered is kept until it is saved.
+--- Nothing is asked while the option is off.
+local function across_brains(buffer, note, this)
+  stop_dwell()
+  if not brain.related_asks_other_brains() then
+    pane.across = { lines = {}, addresses = {} }
+    return
+  end
+  local kept = pane.kept[note.key]
+  if kept then
+    show_across(kept.lines, kept.addresses)
+    return
+  end
+  show_across({ "_Asked once you have stayed on this note a moment._" })
+  pane.dwell = vim.uv.new_timer()
+  pane.dwell:start(
+    DWELL_MS,
+    0,
+    vim.schedule_wrap(function()
+      stop_dwell()
+      if this ~= pane.asked or not vim.api.nvim_buf_is_valid(buffer) then
+        return
+      end
+      show_across({ "_Asking…_" })
+      vim.api.nvim_buf_call(buffer, function()
+        brain.related(function(answer)
+          if not answer then
+            -- Nothing to add when your brain could not be asked: its part says why.
+            if this == pane.asked then
+              pane.across = { lines = {}, addresses = {} }
+              render()
+            end
+            return
+          end
+          local lines, addresses = across_lines(answer)
+          pane.kept[note.key] = { lines = lines, addresses = addresses }
+          if this == pane.asked then
+            show_across(lines, addresses)
+          end
+        end, { brains = "all" })
+      end)
+    end)
+  )
 end
 
 --- Ask what the brain relates to a buffer's note, and show it. A note
@@ -53,22 +195,24 @@ local function refresh(buffer, again)
     return
   end
   pane.note = note.key
+  pane.folder = note.folder
   -- Only the latest ask is shown: notes change faster than brains answer.
   pane.asked = pane.asked + 1
   local this = pane.asked
   local name = vim.fs.basename(note.path)
-  render({ "# Related to " .. name, "", "_Asking…_" })
+  show_own({ "# Related to " .. name, "", "_Asking…_" })
+  across_brains(buffer, note, this)
   vim.api.nvim_buf_call(buffer, function()
     brain.related(function(answer, why)
       if this ~= pane.asked then
         return
       end
       if not answer then
-        render({ "# Related to " .. name, "", "> " .. why })
+        show_own({ "# Related to " .. name, "", "> " .. why })
         return
       end
       if #answer.entries == 0 then
-        render({ "# Related to " .. name, "", "Your brain relates nothing to this note yet." })
+        show_own({ "# Related to " .. name, "", "Your brain relates nothing to this note yet." })
         return
       end
       local lines = { "# Related to " .. name, "" }
@@ -78,7 +222,7 @@ local function refresh(buffer, again)
         table.insert(lines, "- " .. entry.title .. " (" .. entry.entityType .. where .. ")")
         files[#lines] = entry.file
       end
-      render(lines, files)
+      show_own(lines, files)
     end)
   end)
 end
@@ -104,9 +248,16 @@ local function editing_window()
   return vim.api.nvim_get_current_win()
 end
 
---- Open the entry on the cursor's line, in the window beside the pane.
+--- Open the entry on the cursor's line, in the window beside the pane;
+--- another brain's by its address, as a link to it opens.
 local function open_entry()
-  local file = pane.files[vim.api.nvim_win_get_cursor(0)[1]]
+  local line = vim.api.nvim_win_get_cursor(0)[1]
+  local address = pane.addresses[line]
+  if address then
+    require("rizom-brain.links").open_other(address, pane.folder)
+    return
+  end
+  local file = pane.files[line]
   if not file then
     return
   end
@@ -148,6 +299,7 @@ local function close()
   pane.window = nil
   pane.note = nil
   stop_timer()
+  stop_dwell()
   if pane.group then
     pcall(vim.api.nvim_del_augroup_by_id, pane.group)
     pane.group = nil

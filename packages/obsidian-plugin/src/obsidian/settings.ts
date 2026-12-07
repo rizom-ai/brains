@@ -13,6 +13,7 @@ type SettingsSchema = z.ZodObject<{
   syncOnSave: z.ZodDefault<z.ZodBoolean>;
   intervalMinutes: z.ZodDefault<z.ZodNumber>;
   showMarks: z.ZodDefault<z.ZodBoolean>;
+  relatedOtherBrains: z.ZodDefault<z.ZodBoolean>;
 }>;
 
 export const settingsSchema: SettingsSchema = z.object({
@@ -27,6 +28,12 @@ export const settingsSchema: SettingsSchema = z.object({
   intervalMinutes: z.number().int().min(1).max(60).default(30),
   /** Mark the files in the file list that are not in step with the brain. */
   showMarks: z.boolean().default(true),
+  /**
+   * Related across connected brains: the related panel also asks the brains
+   * yours is connected with, with the open note's title and opening. Off
+   * unless turned on.
+   */
+  relatedOtherBrains: z.boolean().default(false),
 });
 
 export type RizomBrainSettings = z.output<SettingsSchema>;

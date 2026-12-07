@@ -17,6 +17,10 @@ local defaults = {
   autostart = true,
   -- Links in a note: completion after [[, gf on a link, backlinks.
   links = true,
+  -- The related pane. With other_brains on, it also asks the brains yours is
+  -- connected with what they hold near the note you are in: after 2 s on
+  -- the note, with its title and opening only, kept until you save it.
+  related = { other_brains = false },
 }
 
 local config = vim.deepcopy(defaults)
@@ -760,8 +764,12 @@ local related_why = {
 --- Ask the brain what it relates to the note here, nearest first. The
 --- callback gets { vault = { name, folder }, entries = { { title,
 --- entityType, path, distance, file } } }, `file` set when the folder holds
---- the entry; or nil and why not.
-function M.related(callback)
+--- the entry; or nil and why not. With `opts.brains` (`all`, or a comma list
+--- of domains), the brain also asks the brains it is connected with, with
+--- the note's title and opening, and the answer holds `others` ({ { brain,
+--- address, title, url } }), `not_answering` and `busy`; `others` is nil
+--- from a brain from before it could ask them.
+function M.related(callback, opts)
   local vault, path = vault_of(vim.api.nvim_buf_get_name(0))
   if not vault then
     callback(nil, "Open a note in one of the folders first.")
@@ -771,8 +779,9 @@ function M.related(callback)
     callback(nil, "Brain is not running here: :Brain start first.")
     return
   end
-  request(vault, { type = "related", path = path, limit = RELATED_LIMIT }, function(event)
-    if event.status ~= "ok" then
+  local brains = opts and opts.brains
+  request(vault, { type = "related", path = path, limit = RELATED_LIMIT, brains = brains }, function(event)
+    if event.status ~= "ok" and not (brains and event.status == "no-index") then
       callback(nil, related_why[event.status] or ("Your brain answered " .. tostring(event.status) .. "."))
       return
     end
@@ -785,8 +794,29 @@ function M.related(callback)
         file = entry.inVault and (vault.folder .. "/" .. entry.path) or nil,
       }
     end, event.entries or {})
-    callback({ vault = { name = vault.name, folder = vault.folder }, entries = entries })
+    local others = event.others
+      and vim
+        .iter(event.others)
+        :map(function(other)
+          return vim.tbl_map(function(entry)
+            return { brain = other.brain, address = entry.address, title = entry.title, url = entry.url }
+          end, other.results or {})
+        end)
+        :flatten()
+        :totable()
+    callback({
+      vault = { name = vault.name, folder = vault.folder },
+      entries = entries,
+      others = others,
+      not_answering = event.notAnswering or {},
+      busy = event.busy or {},
+    })
   end)
+end
+
+--- Whether the related pane asks the brains yours is connected with too.
+function M.related_asks_other_brains()
+  return type(config.related) == "table" and config.related.other_brains == true
 end
 
 -- Why the brain could not be asked, by what came back.

@@ -143,8 +143,12 @@ export interface VaultCommands {
   conflicts(id?: number): void;
   /** Keep one version of a conflict, by its copy, as it was shown (`seen`). */
   settle(copy: string, keep: "brain" | "mine", seen?: string): void;
-  /** Ask what the brain relates to a file; answered by `id`, without waiting on a sync. */
-  related(path: string, id: number, limit?: number): void;
+  /**
+   * Ask what the brain relates to a file, and with `brains` what the brains
+   * it is connected with hold near it; answered by `id`, without waiting on
+   * a sync.
+   */
+  related(path: string, id: number, limit?: number, brains?: string): void;
   /**
    * Search the brain, by meaning where it can, and with `brains` the brains
    * it is connected with too; answered by `id`, without waiting on a sync.
@@ -517,9 +521,9 @@ export async function runVault(
       else relay.settleEarly.push({ copy, keep, ...(seen ? { seen } : {}) });
     },
     // Asked of the brain at once: it reads nothing a sync writes.
-    related: (path, id, limit): void => {
+    related: (path, id, limit, brains): void => {
       void engine
-        .related(path, limit)
+        .related(path, limit, { brains })
         .catch((): RelatedAnswer => ({ status: "unavailable" }))
         .then((answer) => deps.io.events?.related(answer, id));
     },

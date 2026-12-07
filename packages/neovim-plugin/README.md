@@ -68,6 +68,8 @@ A link to an entry of a brain yours is connected with names that brain first: `[
 
 `:Brain related` opens a pane beside the note you are in with the entries your brain holds nearest to it, linked or not, as Obsidian's side panel does. It follows you from note to note and asks again when you save; Enter on an entry the folder holds opens it beside the pane. `:Brain related` again closes it. It needs a brain that indexes by meaning.
 
+With `related = { other_brains = true }` in setup, the pane also asks the brains yours is connected with what they hold near the note, and lists it under "Other brains", each entry marked with its brain; Enter opens one by its address, as `gf` opens a link to it. It is off unless you turn it on. When on, it asks only after you have stayed on a note for 2 s, and once until you save the note; what leaves your brain is the note's title and its opening, never the whole note. A brain that is busy or does not answer is named there, and not asked again for now.
+
 ## Search
 
 `:Brain search <query>`, or `:Brain search` to be asked for one, searches your brain: by meaning where it keeps an index of meaning, by words where it does not. What the folder holds goes to the quickfix list with where it matched; what it does not hold is counted. `:Telescope rizom_brain search` picks from the same, with a preview. It needs a brain recent enough to be searched, and a `brain` command recent enough to ask.
@@ -88,11 +90,12 @@ The pickers are built on `require("rizom-brain").vaults()`, `.act(folder, action
 
 ## Options
 
-| Option      | Default       | What it is                                            |
-| ----------- | ------------- | ----------------------------------------------------- |
-| `vaults`    | `{}`          | The folders, each `{ folder, address, name }`.        |
-| `cmd`       | `{ "brain" }` | How `brain` is started, for a local install or `bun`. |
-| `autostart` | `true`        | Start when a file in the folder is opened.            |
+| Option      | Default                    | What it is                                            |
+| ----------- | -------------------------- | ----------------------------------------------------- |
+| `vaults`    | `{}`                       | The folders, each `{ folder, address, name }`.        |
+| `cmd`       | `{ "brain" }`              | How `brain` is started, for a local install or `bun`. |
+| `autostart` | `true`                     | Start when a file in the folder is opened.            |
+| `related`   | `{ other_brains = false }` | The related pane; see below.                          |
 
 Each vault is `folder`, the folder kept in step; `address`, its brain, needed the first time the folder syncs; and `name`, shown in the statusline and in questions when there are several, the folder's own name unless set.
 
