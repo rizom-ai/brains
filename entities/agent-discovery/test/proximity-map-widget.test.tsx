@@ -9,6 +9,7 @@ import {
 import { proximityMapScript } from "../src/widgets/proximity-map-script";
 import type { ProximityMapData } from "../src/lib/proximity-map-schema";
 import { PROXIMITY_MAP_CATEGORIES } from "../src/widgets/proximity-map-marks";
+import { proximityMapSiteStyles } from "../src/proximity-map";
 
 test("proximity map owns its site styles", () => {
   expect(proximityMapWidgetStyles).toContain(".proximity-field");
@@ -405,4 +406,25 @@ describe("ProximityMap legend", () => {
     for (const svg of legend.matchAll(/<svg[^>]*>/g))
       expect(svg[0]).toContain('aria-hidden="true"');
   });
+});
+
+describe("archived agent labels stay readable", () => {
+  const archivedLabelRules = (css: string): string[] =>
+    [
+      ...css.matchAll(
+        /[^{}]*\[data-proximity-status="archived"\][^{}]*\.proximity-node-label[^{}]*\{([^}]*)\}/g,
+      ),
+    ].map((match) => match[1] ?? "");
+
+  for (const [name, css] of [
+    ["dashboard widget", proximityMapWidgetStyles],
+    ["site section", proximityMapSiteStyles],
+  ] as const) {
+    test(`${name}: an archived label is italic, never faded`, () => {
+      const rules = archivedLabelRules(css);
+      expect(rules.length).toBeGreaterThan(0);
+      for (const rule of rules) expect(rule).not.toContain("opacity");
+      expect(rules.join(" ")).toContain("font-style: italic");
+    });
+  }
 });

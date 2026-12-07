@@ -632,11 +632,7 @@ test("proximity paint keeps sighting precedence, archived state, and unknown sou
       expect(window.getComputedStyle(mark).getPropertyValue("fill")).toBe(
         item.paint,
       );
-      if (item.dimmed)
-        expect(Number.parseFloat(window.getComputedStyle(node).opacity)).toBe(
-          0.25,
-        );
-      else expect(["", "1"]).toContain(window.getComputedStyle(node).opacity);
+      expect(seenOpacity(window, mark)).toBe(item.dimmed ? 0.25 : 1);
     }
     expect(doc.querySelector("script")).toBeNull();
     expect(doc.querySelector(".map-live")?.textContent).toContain("4 agents");
@@ -670,4 +666,43 @@ test("registered network visualizations still own their rendering and source pay
   expect(html).toContain("data-registered-map");
   expect(html).toContain("&quot;exact&quot;:&quot;payload&quot;");
   expect(html).not.toContain("proximity-map-field");
+});
+
+test("proximity map: an archived agent's mark is dimmed but its label is not", async () => {
+  const window = new Window();
+  try {
+    const doc = window.document;
+    doc.head.innerHTML = `<style>${PAINT}${operatorViewStylexCSS}</style>`;
+    doc.body.innerHTML = renderToStaticMarkup(
+      <ProximityMapPanel
+        block={radial([
+          peer("a", "person", "approved", 0),
+          peer("d", "person", "archived", 180),
+        ])}
+      />,
+    );
+    const node = (status: string): HappyElement => {
+      const found = doc.querySelector(
+        `.proximity-node[data-proximity-status="${status}"]`,
+      );
+      if (!found) throw Error(`Missing ${status} node`);
+      return found;
+    };
+    const label = (status: string): HappyElement => {
+      const found = node(status).querySelector("text");
+      if (!found) throw Error(`Missing ${status} label`);
+      return found;
+    };
+    const mark = node("archived").querySelector('[data-map-mark="archived"]');
+    if (!mark) throw Error("Missing archived mark");
+
+    expect(seenOpacity(window, mark)).toBe(0.25);
+    expect(seenOpacity(window, label("archived"))).toBe(1);
+    expect(window.getComputedStyle(label("archived")).fontStyle).toBe("italic");
+    expect(window.getComputedStyle(label("approved")).fontStyle).not.toBe(
+      "italic",
+    );
+  } finally {
+    await window.happyDOM.close();
+  }
 });

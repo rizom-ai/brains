@@ -82,8 +82,8 @@ const AgentCard = ({ agent }: { agent: AgentView }): JSX.Element => {
   return (
     <a
       href={url}
-      className={`relative overflow-hidden flex flex-col p-5 sm:px-7 sm:py-6 rounded-md border border-theme bg-theme-subtle hover:border-brand hover:shadow-lg transition-all ${
-        isArchived ? "opacity-55" : ""
+      className={`relative overflow-hidden flex flex-col p-5 sm:px-7 sm:py-6 rounded-md border border-theme hover:border-brand hover:shadow-lg transition-all ${
+        isArchived ? "border-dashed bg-theme" : "bg-theme-subtle"
       }`}
       style={
         isSighted

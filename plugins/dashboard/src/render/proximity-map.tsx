@@ -274,9 +274,10 @@ function DeclarativeProximityMapPanel({
                   point.status,
                   point.kind,
                 );
+                // Only the mark fades, as in the legend; the label keeps
+                // full contrast and turns italic for an archived agent.
                 return (
                   <OperatorMapGroup
-                    dimmed={markDimmed(category.mark)}
                     className="proximity-node"
                     data-proximity-status={point.status}
                     key={point.id}
@@ -299,14 +300,17 @@ function DeclarativeProximityMapPanel({
                         />
                       </>
                     )}
-                    <MapMark
-                      category={category}
-                      x={location.x}
-                      y={location.y}
-                      className={{ mark: "proximity-node-mark" }}
-                    />
+                    <OperatorMapGroup dimmed={markDimmed(category.mark)}>
+                      <MapMark
+                        category={category}
+                        x={location.x}
+                        y={location.y}
+                        className={{ mark: "proximity-node-mark" }}
+                      />
+                    </OperatorMapGroup>
                     <OperatorMapText
                       presentation="node"
+                      retired={point.status === "archived"}
                       x={location.x + 10}
                       y={location.y - 8}
                     >

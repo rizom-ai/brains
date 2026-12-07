@@ -150,7 +150,7 @@ const SITE_STYLES = `
   font-size: 9px;
   letter-spacing: 0.07em;
 }
-.agent-proximity-site .proximity-agent[data-proximity-status="archived"] .proximity-node-label { opacity: 0.22; }
+.agent-proximity-site .proximity-agent[data-proximity-status="archived"] .proximity-node-label { font-style: italic; }
 .agent-proximity-site .proximity-agent[data-proximity-status="archived"] > path { opacity: 0.16; }
 .agent-proximity-site .proximity-center-label {
   fill: var(--console-text-dim);
