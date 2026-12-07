@@ -160,6 +160,13 @@
     --rizom-btn-text-transform: none;
   }
 
+  /* Studio's paper climate sets the mint as small labels and marks, where
+     the stage light reads at 1.4:1 on white. A deeper mint of the same hue
+     reads at 4.6:1; the site, which never carries a climate, keeps its mint. */
+  [data-climate="paper"] {
+    --color-secondary: #017b4e;
+  }
+
   /* Studio's instrument climate: the stage with the lights down. The site
      never carries a climate, so its one look stays paper; only the console
      dims to ink, with paper text and a lifted red that reads on it. */
