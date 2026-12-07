@@ -44,7 +44,8 @@
     --palette-border: #ddd2c4;
     --palette-white: #ffffff;
 
-    --palette-amber: #b8410c;
+    /* Dark enough for small text on every paper, and on its own 10% tint. */
+    --palette-amber: #ab3400;
     --palette-amber-dark: #923208;
     --palette-amber-light: #ff8b3d;
     --palette-purple: #4b2a63;

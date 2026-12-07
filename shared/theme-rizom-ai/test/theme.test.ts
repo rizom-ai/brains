@@ -106,4 +106,42 @@ describe("light mode's call to action", () => {
     expect(contrast(hex("cta-ink"), hex("brass-deep"))).toBeGreaterThan(4.5);
     expect(contrast(hex("cta-ink"), hex("brass"))).toBeLessThan(4.5);
   });
+
+  // A button on the plain brass (Studio's, the public dashboard's, a form's)
+  // takes the night ink; the rooms' ruby and moss keep the pale ink.
+  it("sets dark words on the plain brass and pale words in the rooms", () => {
+    const nightDeep = /--palette-night-deep: (#[0-9a-f]{6})/.exec(
+      themeCSSOnly,
+    )?.[1];
+    if (!nightDeep) throw new Error("no night-deep");
+    expect(light).toMatch(
+      /^\[data-theme="light"\] \{[^}]*--color-on-accent: var\(--palette-night-deep\);/,
+    );
+    expect(contrast(nightDeep, hex("brass"))).toBeGreaterThan(4.6);
+    for (const room of ["work", "foundation"]) {
+      const block = themeCSSOnly.slice(
+        themeCSSOnly.indexOf(`[data-room="${room}"] {`),
+      );
+      expect(block.slice(0, block.indexOf("}"))).toContain(
+        "--color-on-accent: var(--palette-cta-ink);",
+      );
+    }
+    expect(contrast(hex("cta-ink"), hex("ruby-soft"))).toBeGreaterThan(4.6);
+    expect(contrast(hex("cta-ink"), hex("moss"))).toBeGreaterThan(4.6);
+  });
+
+  it("keeps a hovered button on the brass its words read on", () => {
+    const block = light.slice(0, light.indexOf("}"));
+    expect(block).toContain(
+      "--rizom-btn-primary-hover-bg: var(--color-accent);",
+    );
+    expect(block).toContain(
+      "--rizom-btn-primary-strong-hover-bg: var(--color-accent);",
+    );
+  });
+
+  it("reads the moss as small text on every paper surface", () => {
+    for (const surface of ["#faf8f3", "#f1ede2", "#f4f0e5"])
+      expect(contrast(hex("moss"), surface)).toBeGreaterThan(4.6);
+  });
 });

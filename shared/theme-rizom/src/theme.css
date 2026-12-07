@@ -110,10 +110,11 @@
     --color-brand-dark: var(--color-accent-dark);
     --color-brand-light: var(--palette-amber-light);
 
-    /* Text color that sits ON an accent-colored surface (e.g. white text
-       on an amber CTA button). Stays white in both modes because the
-       accent button remains saturated amber regardless of theme. */
-    --color-on-accent: var(--palette-white);
+    /* Text color that sits ON an accent-colored surface (e.g. the words
+       on an amber CTA button). White reads at 3:1 on this bright amber; the
+       deep ground's ink reads at 6.6:1. Light mode keeps white words on its
+       darker amber. */
+    --color-on-accent: var(--palette-bg-deep);
 
     /* Status / utility colors */
     --color-success: #4ade80; /* terminal OK lines, success toasts */
@@ -352,8 +353,11 @@
     --color-text-inverse: var(--palette-white);
     --color-heading: var(--palette-text-light);
 
-    /* All variants collapse to amber-dark in light mode for contrast (brand guide A2) */
-    --color-accent: var(--palette-amber-dark);
+    /* All variants collapse to a dark amber in light mode for contrast
+       (brand guide A2): a shade under amber-dark, so white words on it and
+       the amber as small text both read at 4.5:1 on every paper surface. */
+    --color-accent: #ad4500;
+    --color-on-accent: var(--palette-white);
     --color-accent-dark: #8b3a05;
     --color-accent-bright: var(--palette-amber);
     --color-secondary: var(--palette-purple);

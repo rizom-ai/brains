@@ -18,7 +18,7 @@ export interface FooterContentProps {
 }
 
 /**
- * Section label — small mono caps, accent-tinted.
+ * Section label — small mono caps in the accent.
  */
 function SectionLabel({
   children,
@@ -30,7 +30,7 @@ function SectionLabel({
   const className =
     variant === "cta"
       ? "font-mono text-[11px] font-medium uppercase tracking-[0.2em] text-white/70 mb-5"
-      : "font-mono text-[11px] font-medium uppercase tracking-[0.2em] text-accent/80 mb-5";
+      : "font-mono text-[11px] font-medium uppercase tracking-[0.2em] text-accent mb-5";
   return <div className={className}>{children}</div>;
 }
 
