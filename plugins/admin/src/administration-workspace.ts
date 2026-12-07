@@ -247,7 +247,9 @@ export async function registerAdministrationWorkspace(
       let auditBlocks = inactiveBlocks("Audit");
 
       if (query.tab === "people") {
-        const [peopleData, peerData] = await Promise.all([
+        // Adding a person is offered where people are listed; the form is
+        // the Invitations tab's own, so that tab's source supplies it.
+        const [peopleData, peerData, invitationData] = await Promise.all([
           loadChild(
             people,
             actor,
@@ -263,7 +265,9 @@ export async function registerAdministrationWorkspace(
             },
             signal,
           ),
+          loadChild(invitations, actor, {}, signal),
         ]);
+        primaryAction = invitationData.view.primaryAction;
         const peerSections = selectPeerTabSections(peerData.view.blocks);
         const peopleSections = composePeopleTabSections(
           tabBlocks(peopleData.view.blocks, "People"),
