@@ -375,6 +375,36 @@ async function verifyStudioDialogKeyboard(page: Bun.WebView): Promise<void> {
       ),
     ].find((node) => node.getBoundingClientRect().height > 0);
     if (!dialog) return false;
+    // A modal shuts the page behind it out of the accessibility tree; only
+    // live regions, which announce changes, stay exposed.
+    const behind =
+      '[aria-hidden="true"], [inert], [aria-live], [role="status"], [role="alert"], [role="log"]';
+    const exposed =
+      dialog.getAttribute("aria-modal") === "true"
+        ? []
+        : [
+            ...document.body.querySelectorAll<HTMLElement>(
+              "a[href], button, input, select, textarea, [tabindex], h1, h2, h3, p, li, label, td",
+            ),
+          ].filter(
+            (node) =>
+              !dialog.contains(node) &&
+              node.closest(behind) === null &&
+              // A live region's ancestors stay, as the regions do; their other
+              // content is what gets hidden.
+              node.querySelector(
+                '[aria-live], [role="status"], [role="alert"], [role="log"]',
+              ) === null &&
+              node.checkVisibility() &&
+              node.getBoundingClientRect().height > 0,
+          );
+    if (exposed.length > 0)
+      throw new Error(
+        `Dialog "${(dialog.getAttribute("aria-label") ?? dialog.textContent).slice(0, 60)}" leaves the page behind it exposed: ${exposed
+          .slice(0, 3)
+          .map((node) => node.outerHTML.slice(0, 120))
+          .join(" | ")}`,
+      );
     const controls = [
       ...dialog.querySelectorAll<HTMLElement>(
         'button, input, select, textarea, summary, a[href], [tabindex], [contenteditable="true"]',

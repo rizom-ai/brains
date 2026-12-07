@@ -108,7 +108,8 @@ export const mapDetailsStyles: Record<
     textAlign: "left",
   },
   rank: {
-    color: "var(--console-text-faint)",
+    // Dim, not muted: it also sits on the pressed row's tint.
+    color: "var(--console-text-dim)",
     fontFamily: "var(--console-mono)",
     fontSize: 11,
   },
@@ -126,7 +127,8 @@ export const mapDetailsStyles: Record<
   },
   value: {
     minWidth: 25,
-    color: "var(--console-secondary)",
+    // Text-strength secondary: it sits on the pressed row's tint too.
+    color: "var(--console-secondary-text)",
     fontFamily: "var(--console-mono)",
     fontSize: 11,
     fontWeight: 500,

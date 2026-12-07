@@ -298,6 +298,13 @@ async function verifyLinkPicker(
       .querySelector<HTMLElement>('.cm-content[aria-label="Writing"]')
       ?.focus();
   });
+  // Focus leaves the writing wherever it last scrolled; the capture reads
+  // its end, where the picker opens.
+  await evaluatePage(page, () => {
+    const scroller = document.querySelector<HTMLElement>(".cm-scroller");
+    if (scroller) scroller.scrollTop = scroller.scrollHeight;
+  });
+  await waitForVisualStability(page);
   await clickSelector(
     page,
     '[role="toolbar"][aria-label="Formatting"] button[aria-label="Link"]',
@@ -765,10 +772,33 @@ export async function exerciseStudioAsk({
   viewport,
 }: VisualCase): Promise<void> {
   await waitForSelector(page, "[data-studio-editor]");
-  await clickSelector(
+  const toggle = `[data-studio-ask-toggle="${viewport.width <= 640 ? "bar" : "head"}"]`;
+  // A pointer click focuses the button; the scripted click does not.
+  await evaluatePageWith(
     page,
-    `[data-studio-ask-toggle="${viewport.width <= 640 ? "bar" : "head"}"]`,
+    (selector) => document.querySelector<HTMLElement>(selector)?.focus(),
+    toggle,
   );
+  await clickSelector(page, toggle);
+  await waitForSelector(page, "[data-studio-ask-panel]");
+  // Opened, Ask takes focus to its message; closed, it gives focus back.
+  await waitForPage("Ask focuses its message", () =>
+    evaluatePage(
+      page,
+      () =>
+        document.activeElement?.matches("[data-studio-ask-panel] textarea") ??
+        false,
+    ),
+  );
+  await clickSelector(page, '[aria-label="Close Ask"]');
+  await waitForPage("Ask gives focus back to its toggle", () =>
+    evaluatePageWith(
+      page,
+      (selector) => document.activeElement?.matches(selector) ?? false,
+      toggle,
+    ),
+  );
+  await clickSelector(page, toggle);
   await waitForSelector(page, "[data-studio-ask-panel]");
   await waitForSelector(page, '[data-studio-chat-proposal="summary"]');
   await waitForText(page, "Apply to summary");
