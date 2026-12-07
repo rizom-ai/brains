@@ -10,5 +10,5 @@ bundles: [web]
 docs: [docs/studio]
 maturity: Shipped
 note: actively evolving
-checkedAt: 0.2.0-alpha.906
+checkedAt: 0.2.0-alpha.909
 ---

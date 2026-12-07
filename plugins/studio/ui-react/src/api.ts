@@ -23,7 +23,9 @@ import type {
 } from "../../src/grouping-definitions-contract";
 import type { FetchLike } from "@brains/utils/fetch-like";
 import {
+  entryLinkResolveContract,
   formTrialResponseSchema,
+  type EntryLinkResolution,
   type FormTrialRequest,
   type FormTrialResponse,
 } from "@brains/contracts";
@@ -915,6 +917,15 @@ export class StudioApi {
     return studioPaletteSchema.parse(
       await this.requestJson<unknown>(
         this.path(`palette?q=${encodeURIComponent(query.trim())}`),
+      ),
+    );
+  }
+
+  /** Where the entry another brain's address names is: its title and page, or why there is none. */
+  async resolveEntryLink(address: string): Promise<EntryLinkResolution> {
+    return entryLinkResolveContract.response.parse(
+      await this.requestJson<unknown>(
+        this.path(`entry-link?address=${encodeURIComponent(address)}`),
       ),
     );
   }

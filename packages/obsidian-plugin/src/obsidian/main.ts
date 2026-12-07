@@ -22,7 +22,9 @@ import {
   SyncEngine,
   mergePartial,
   type AskAnswer,
+  type BrainsAnswer,
   type FileNote,
+  type SearchAnswer,
   type HttpFetch,
   type SyncReport,
   type SyncState,
@@ -34,6 +36,8 @@ import { capturedNote, linkOf } from "./capture";
 import { explorerMarks } from "./explorer-marks";
 import { FileListMarks } from "./file-list-marks";
 import { RELATED_VIEW, RelatedView } from "./related-view";
+import { EntryLinkSuggest, suggestFirst } from "./entry-link-suggest";
+import { otherBrainAddress, resolveNotice } from "./entry-link-model";
 import {
   CaptureModal,
   ConfirmModal,
@@ -221,6 +225,17 @@ export default class RizomBrainPlugin extends Plugin {
         }
       }),
     );
+    // Links to other brains' entries: offered after [[@, and opened as
+    // their pages.
+    const entryLinks = new EntryLinkSuggest(this.app, {
+      brains: async (): Promise<BrainsAnswer | undefined> =>
+        this.getEngine()?.brains(),
+      search: async (query, brain): Promise<SearchAnswer | undefined> =>
+        this.getEngine()?.search(query, 20, { brains: brain }),
+    });
+    this.registerEditorSuggest(entryLinks);
+    suggestFirst(this.app, entryLinks);
+    this.followOtherBrainLinks();
     this.addCommand({
       id: "capture",
       name: "Send a thought to your brain",
@@ -742,6 +757,40 @@ export default class RizomBrainPlugin extends Plugin {
     if (!leaf) return;
     if (!open) await leaf.setViewState({ type: RELATED_VIEW, active: true });
     await workspace.revealLeaf(leaf);
+  }
+
+  /**
+   * A click on a link to another brain's entry opens its page in the
+   * browser. Every link Obsidian opens, in reading view and as you edit,
+   * goes through `openLinkText`, which would make a file of an address it
+   * cannot place; such a link is taken before it gets there, and every other
+   * link goes on as ever.
+   */
+  private followOtherBrainLinks(): void {
+    const { workspace } = this.app;
+    const original = workspace.openLinkText;
+    const following: typeof original = async (linktext, ...rest) => {
+      const address = otherBrainAddress(linktext);
+      if (address === undefined) {
+        return original.call(workspace, linktext, ...rest);
+      }
+      await this.openOtherEntry(address);
+    };
+    workspace.openLinkText = following;
+    // Put back as it was, unless something else took it over since.
+    this.register(() => {
+      if (workspace.openLinkText === following) {
+        workspace.openLinkText = original;
+      }
+    });
+  }
+
+  /** Open another brain's entry: its page in the browser, or say why not. */
+  private async openOtherEntry(address: string): Promise<void> {
+    const answer = await this.getEngine()?.resolve(address);
+    const notice = resolveNotice(address, answer);
+    if (notice !== undefined) new Notice(notice);
+    if (answer?.status === "found") window.open(answer.url);
   }
 
   /** Count the conflicts that wait, for the status bar. */

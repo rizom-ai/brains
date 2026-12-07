@@ -1,4 +1,7 @@
-import { formatEntryAddress } from "@brains/utils/entry-address";
+import {
+  formatEntryAddress,
+  parseEntryAddress,
+} from "@brains/utils/entry-address";
 import { findWikiLinks, parseWikiTarget } from "@brains/utils/wiki-link";
 import { z } from "@brains/utils/zod";
 
@@ -158,4 +161,46 @@ export async function entryLinkPages(
       return page === undefined ? [] : [[key, page]];
     }),
   );
+}
+
+/** What a person following a link is told of the entry it names. */
+export type FollowedLink =
+  | { status: "found"; title: string; url: string; stale?: boolean }
+  | { status: "not-found" }
+  | { status: "not-answering" };
+
+/**
+ * Where the entry another brain's address names is, for a person following
+ * a link to it: the page last heard of when there is one, else the brain
+ * asked now. A brain that does not answer gives the page it last gave, as
+ * stale. Nothing is kept: only a saved link is.
+ */
+export async function resolveForFollowing(
+  deps: Pick<EntryLinksDeps, "store" | "resolve">,
+  written: string,
+): Promise<FollowedLink> {
+  const parsed = parseEntryAddress(written);
+  if (parsed?.brain === undefined) return { status: "not-found" };
+  const address = formatEntryAddress({
+    brain: parsed.brain,
+    type: parsed.type,
+    id: parsed.id,
+  });
+  const before = await deps.store.get(address);
+  if (before?.status === "found" && before.url !== undefined) {
+    return { status: "found", title: before.title ?? address, url: before.url };
+  }
+  const answer = await deps.resolve(address);
+  if (answer.status === "found") {
+    return { status: "found", title: answer.title, url: answer.url };
+  }
+  if (answer.status === "not-found") return { status: "not-found" };
+  return before?.url !== undefined
+    ? {
+        status: "found",
+        title: before.title ?? address,
+        url: before.url,
+        stale: true,
+      }
+    : { status: "not-answering" };
 }

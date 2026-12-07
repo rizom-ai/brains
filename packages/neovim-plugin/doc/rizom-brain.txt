@@ -149,6 +149,17 @@ gf                      On a link, open the entry's file; off one, Neovim's gf.
 :Telescope rizom_brain backlinks
                         The same, picked with a preview.
 
+A link to an entry of a brain yours is connected with names that brain first:
+[[@yeehaa.io/post/x|words]].
+
+[[@ {typing}            Completion offers the brains yours is connected with;
+                        after one and its /, that brain's entries for the
+                        words typed (two or more), searched once you pause.
+                        Picking one writes the link with its title.
+gf                      On such a link, open the entry's page in the browser,
+                        or say that its brain does not answer or shows no
+                        such entry.
+
 `links = false` in the setup leaves links alone.
 
 ==============================================================================

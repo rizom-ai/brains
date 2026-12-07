@@ -76,6 +76,8 @@ export interface FakeBrain {
     | "shapes"
     | "changes"
     | "searchBrains"
+    | "connectedBrains"
+    | "resolveEntryLink"
   >;
   /** Losing saves the drive handed over to be kept. */
   conflicts: RecordConflictRequest[];

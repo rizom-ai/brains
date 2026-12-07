@@ -184,6 +184,8 @@ describe("brain vault --json, as an editor runs it", () => {
       settle: () => undefined,
       related: () => undefined,
       search: () => undefined,
+      brains: () => undefined,
+      resolve: () => undefined,
       question: () => undefined,
       approval: () => undefined,
       publish: () => undefined,
@@ -874,6 +876,45 @@ describe("brain vault --json and searching the brain", () => {
       others: [],
       notAnswering: [],
       busy: [],
+    });
+    other.close();
+    await running;
+  });
+});
+
+describe("brain vault --json and linking to other brains' entries", () => {
+  it("tells the brains a note may link to, by id", async () => {
+    const other = editor();
+    const { running } = jsonRun(other);
+    await until(() => states(other.events).includes("in-step"));
+
+    other.send({ type: "brains", id: 11 });
+    await until(() => ofType(other.events, "brains").length === 1);
+
+    // This brain is connected with none.
+    expect(ofType(other.events, "brains")[0]).toEqual({
+      type: "brains",
+      id: 11,
+      status: "ok",
+      brains: [],
+    });
+    other.close();
+    await running;
+  });
+
+  it("follows a link to another brain's entry, by id", async () => {
+    const other = editor();
+    const { running } = jsonRun(other);
+    await until(() => states(other.events).includes("in-step"));
+
+    other.send({ type: "resolve", id: 12, address: "@yeehaa.io/post/tea" });
+    await until(() => ofType(other.events, "resolved").length === 1);
+
+    // No brain answers for this one.
+    expect(ofType(other.events, "resolved")[0]).toEqual({
+      type: "resolved",
+      id: 12,
+      status: "not-answering",
     });
     other.close();
     await running;
