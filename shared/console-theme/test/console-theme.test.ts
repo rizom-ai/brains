@@ -56,6 +56,12 @@ describe("CONSOLE_THEME_CSS", () => {
     }
   });
 
+  it("gives the secondary a text color, pulled toward the text as the accent's is", () => {
+    expect(CONSOLE_THEME_CSS).toMatch(
+      /--console-secondary-text:\s*color-mix\(\s*in srgb,\s*var\(--console-secondary\) \d+%,\s*var\(--console-text\)\s*\)/,
+    );
+  });
+
   it("sets the matching color-scheme per climate", () => {
     expect(climateBlock("instrument")).toContain("color-scheme: dark");
     expect(climateBlock("paper")).toContain("color-scheme: light");

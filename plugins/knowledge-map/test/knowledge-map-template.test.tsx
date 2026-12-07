@@ -151,3 +151,14 @@ describe("knowledge-map template registration", () => {
     ).toEqual({ counts: { entities: 0 } });
   });
 });
+
+describe("KnowledgeMapTemplate label colors", () => {
+  test("maps the label tokens to the site's text colors and page ground", () => {
+    const html = render(<KnowledgeMapTemplate {...data} />);
+    expect(html).toContain("--console-text-dim: var(--color-text-muted)");
+    expect(html).toContain(
+      "--console-secondary-text: var(--color-secondary-text)",
+    );
+    expect(html).toContain("--console-bg-deep: var(--color-bg)");
+  });
+});

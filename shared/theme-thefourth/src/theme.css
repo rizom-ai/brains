@@ -73,6 +73,9 @@
     --color-accent-bright: var(--palette-red);
     --color-secondary: var(--palette-mint);
     --color-secondary-dark: var(--palette-ink);
+    /* The mint is a stage light: a name set in it (a constellation, a
+       topic territory) takes the deeper mint Studio's paper climate uses. */
+    --color-secondary-text: #017b4e;
     --color-highlight: var(--palette-mustard);
     --color-on-accent: var(--palette-ink);
     --color-text: var(--palette-ink);

@@ -61,6 +61,11 @@
   --kmap-zone: var(--console-secondary);
   --kmap-ink-dim: color-mix(in srgb, var(--console-text) 50%, transparent);
   --kmap-ink-faint: color-mix(in srgb, var(--console-text) 22%, transparent);
+  /* Names are text, never faded ink: a territory's in the secondary as
+     text, the legend's in the dim text, each over a halo of the ground. */
+  --kmap-zone-text: var(--console-secondary-text);
+  --kmap-label: var(--console-text-dim);
+  --kmap-halo: var(--console-bg-deep);
   position: relative;
   z-index: 1;
   display: block;
@@ -113,22 +118,21 @@
   animation: kmap-fade 0.9s ease forwards;
   animation-delay: var(--d, 0s);
 }
-.kmap-label--zone {
+.kmap-label--zone,
+.kmap-label--legend {
   paint-order: stroke;
-  stroke: var(--console-bg-deep);
+  stroke: var(--kmap-halo);
   stroke-width: 4px;
   stroke-linejoin: round;
 }
-html[data-theme="light"] .kmap-label--zone {
+html[data-theme="light"] .kmap-label--zone,
+html[data-theme="light"] .kmap-label--legend {
   stroke-width: 5px;
 }
 .kmap-label--legend {
-  fill: var(--kmap-ink-dim);
+  fill: var(--kmap-label);
   font-size: 9px;
   letter-spacing: 0.08em;
-}
-.kmap-legend {
-  opacity: 0.82;
 }
 @keyframes kmap-fade {
   to {

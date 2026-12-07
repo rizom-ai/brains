@@ -156,11 +156,27 @@
   font-style: normal;
   font-weight: 500;
 }
+/* Every label is drawn over a halo of the soil, so it reads at its own
+   color wherever it falls: on a glow, a mist, a ring or a thread. */
+.proximity-node-label,
+.proximity-center-label,
+.proximity-strata-label,
+.proximity-cluster-label {
+  stroke: var(--console-bg-deep);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
 .proximity-node-label {
-  fill: var(--console-text-muted);
+  fill: var(--console-text-dim);
   font-family: var(--console-mono);
   font-size: 9px;
   letter-spacing: 0.07em;
+}
+/* A second-order sighting is hearsay: its name is set a step quieter than a
+   met agent's, still at full contrast, and its mark is the half-light. */
+.proximity-sighting .proximity-node-label {
+  fill: var(--console-text-muted);
 }
 /* An archived agent's mark fades; its label keeps full contrast and is set
    in italic so it still reads as archived. */
@@ -185,10 +201,8 @@
   letter-spacing: 0.08em;
 }
 .proximity-cluster-label {
-  fill: var(--console-secondary);
-  stroke: var(--console-bg-deep);
+  fill: var(--console-secondary-text);
   stroke-width: 4px;
-  paint-order: stroke;
   font-family: var(--console-mono);
   font-size: 9px;
   font-weight: 600;

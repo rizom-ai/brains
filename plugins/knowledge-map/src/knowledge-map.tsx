@@ -386,7 +386,7 @@ function ZoneShape({
           x={label.x}
           y={label.y}
           textAnchor={label.anchor}
-          fill="var(--kmap-zone)"
+          fill="var(--kmap-zone-text)"
           fontSize="9"
           fontWeight="600"
           letterSpacing="0.18em"

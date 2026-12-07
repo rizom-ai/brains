@@ -706,3 +706,22 @@ test("proximity map: an archived agent's mark is dimmed but its label is not", a
     await window.happyDOM.close();
   }
 });
+
+test("proximity map: ring names are drawn above the constellations and threads that cross them", () => {
+  const html = renderToStaticMarkup(
+    <ProximityMapPanel
+      block={{
+        ...radial([
+          peer("a", "person", "approved", 0),
+          peer("b", "person", "approved", 40),
+        ]),
+        strata: [{ id: "near", label: "Near", maxDistance: 0.5 }],
+      }}
+    />,
+  );
+  const center = html.indexOf('class="proximity-center"');
+  const names = [...html.matchAll(/class="proximity-stratum-label[ "]/g)];
+  expect(center).toBeGreaterThan(0);
+  expect(names.length).toBeGreaterThan(0);
+  for (const name of names) expect(name.index).toBeGreaterThan(center);
+});

@@ -332,6 +332,14 @@ exports[`renderDashboardPageHtml renders the anonymous card without restricted-a
     var(--console-accent) 65%,
     var(--console-text)
   );
+  /* The secondary as text (a constellation's or a territory's name): pulled
+     toward the text color as the accent is, so small type reads at 4.5:1
+     on the map's ground in every shipped theme. */
+  --console-secondary-text: color-mix(
+    in srgb,
+    var(--console-secondary) 80%,
+    var(--console-text)
+  );
   --console-accent-dim: color-mix(
     in srgb,
     var(--console-accent) 72%,
@@ -1013,6 +1021,7 @@ html {
 .x8eu9n:not(#\\#):not(#\\#):not(#\\#){fill:var(--console-accent)}
 .xp8jjoe:not(#\\#):not(#\\#):not(#\\#){fill:var(--console-err)}
 .x1s7eawt:not(#\\#):not(#\\#):not(#\\#){fill:var(--console-ok)}
+.x6bqq22:not(#\\#):not(#\\#):not(#\\#){fill:var(--console-secondary-text)}
 .x1gohjtw:not(#\\#):not(#\\#):not(#\\#){fill:var(--console-secondary)}
 .x1r5g2pm:not(#\\#):not(#\\#):not(#\\#){fill:var(--console-text-dim)}
 .xgpbuzi:not(#\\#):not(#\\#):not(#\\#){fill:var(--console-text-faint)}
@@ -1219,6 +1228,7 @@ html {
 .x1b0q7pt:not(#\\#):not(#\\#):not(#\\#){stroke-dasharray:4 7}
 .xaiuoaf:not(#\\#):not(#\\#):not(#\\#){stroke-dashoffset:1}
 .x1owpc8m:not(#\\#):not(#\\#):not(#\\#){stroke-linecap:round}
+.x1f6yumg:not(#\\#):not(#\\#):not(#\\#){stroke-linejoin:round}
 .x160jiv6:not(#\\#):not(#\\#):not(#\\#){stroke-opacity:.22}
 .xbu8dtm:not(#\\#):not(#\\#):not(#\\#){stroke-opacity:.23}
 .x1jxw0no:not(#\\#):not(#\\#):not(#\\#){stroke-opacity:.24}

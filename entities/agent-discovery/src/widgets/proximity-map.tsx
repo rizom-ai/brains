@@ -348,13 +348,6 @@ export function ProximityMap({
                 stroke="var(--console-rule)"
                 strokeWidth="1"
               />
-              <text
-                className="proximity-strata-label"
-                x={CENTER_X + 4}
-                y={CENTER_Y - radiusForDistance(distance, maxDistance) - 5}
-              >
-                {distance.toFixed(1)}
-              </text>
             </g>
           ))}
 
@@ -558,6 +551,21 @@ export function ProximityMap({
             </text>
           </g>
 
+          {/* The rings' distances sit above the threads, ripples and glows
+            that cross them, as every label on the map does. */}
+          <g className="proximity-strata-labels">
+            {strata.map((distance) => (
+              <text
+                key={distance}
+                className="proximity-strata-label"
+                x={CENTER_X + 4}
+                y={CENTER_Y - radiusForDistance(distance, maxDistance) - 5}
+              >
+                {distance.toFixed(1)}
+              </text>
+            ))}
+          </g>
+
           {layouts.map(({ node, point, labelX, labelY, labelAnchor }) => {
             const clusterId = clusterIdByNode.get(node.id);
             const shimmer =
@@ -618,7 +626,8 @@ export function ProximityMap({
             );
           })}
 
-          {/* second-order sightings — hearsay at half light. Threads grow from
+          {/* second-order sightings — hearsay: the mark at half light, the name a
+            step quieter (never faded; see the widget styles). Threads grow from
             the introducing peers' roots, never from the center: reachable
             through someone, not directly. */}
           {sightingLayouts.map(({ sighting, point, viaPoints }) => {
@@ -672,7 +681,6 @@ export function ProximityMap({
                 <SightingMark x={point.x} y={point.y} blurRef={blurRef} />
                 <text
                   className="proximity-node-label"
-                  fillOpacity="0.55"
                   x={point.x + (onRight ? 11 : -11)}
                   y={point.y + 3}
                   textAnchor={onRight ? "start" : "end"}

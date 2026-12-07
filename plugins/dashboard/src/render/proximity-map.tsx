@@ -37,6 +37,10 @@ interface PointPosition {
   y: number;
 }
 
+function stratumRadius(maxDistance: number): number {
+  return 56 + Math.max(0, Math.min(1, maxDistance)) * (MAX_RADIUS - 56);
+}
+
 function radialPosition(distance: number, bearing: number): PointPosition {
   const angle = bearing * (Math.PI / 180);
   const radius = 56 + Math.max(0, Math.min(1, distance)) * (MAX_RADIUS - 56);
@@ -171,10 +175,7 @@ function DeclarativeProximityMapPanel({
               {[...block.strata]
                 .sort((left, right) => right.maxDistance - left.maxDistance)
                 .map((stratum) => {
-                  const radius =
-                    56 +
-                    Math.max(0, Math.min(1, stratum.maxDistance)) *
-                      (MAX_RADIUS - 56);
+                  const radius = stratumRadius(stratum.maxDistance);
                   return (
                     <g className="proximity-stratum" key={stratum.id}>
                       <OperatorMapCircle
@@ -183,13 +184,6 @@ function DeclarativeProximityMapPanel({
                         cy={CENTER_Y}
                         r={radius}
                       />
-                      <OperatorMapText
-                        presentation="distance"
-                        x={CENTER_X + radius + 6}
-                        y={CENTER_Y + 3}
-                      >
-                        {stratum.label}
-                      </OperatorMapText>
                     </g>
                   );
                 })}
@@ -267,6 +261,19 @@ function DeclarativeProximityMapPanel({
                   {block.centerLabel}
                 </OperatorMapText>
               </g>
+              {/* The rings' names sit above the constellations and threads
+                  that cross them, as every label on the map does. */}
+              {block.strata.map((stratum) => (
+                <OperatorMapText
+                  presentation="distance"
+                  className="proximity-stratum-label"
+                  key={stratum.id}
+                  x={CENTER_X + stratumRadius(stratum.maxDistance) + 6}
+                  y={CENTER_Y + 3}
+                >
+                  {stratum.label}
+                </OperatorMapText>
+              ))}
               {block.points.map((point) => {
                 const location = positions.get(point.id);
                 if (!location) return null;
