@@ -1,5 +1,36 @@
 # @brains/plugins
 
+## 0.2.0-alpha.909
+
+### Patch Changes
+
+- [#1297](https://github.com/rizom-ai/brains/pull/1297) [`ad7eec6`](https://github.com/rizom-ai/brains/commit/ad7eec601ed0f88066c6fa6cc128b4ebf87b0753) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Search the brains yours is connected with, from your editor.
+
+  - In Neovim, `:Brain search! tea ceremonies` searches your brain and every brain it is connected with. Their entries follow yours in the quickfix list, each marked with its brain (`@yeehaa.io  Tea Ceremonies`); Enter on one opens its page in the browser, or says it has none. `:Telescope rizom_brain search across=true` picks from the same.
+  - A brain that does not answer within five seconds is named as not answering, and one past its limits as busy; your brain leaves a busy one alone until it takes searches again.
+  - Only the words you typed leave your brain, never your notes. No AI model runs on either side.
+  - Any brain may search yours: it finds your public, published entries, and your shared ones too when your brain trusts it, each as its title, the passage that matched and its page, never its text.
+  - Your brain sets what being searched costs it: at most 60 searches an hour from any one brain (`a2a.searchesPerCallerPerHour`), and each counts against the daily allowance of public questions (`a2a.publicAsks`). Past either, a search is answered as busy.
+  - `brain vault --json` takes `brains` on a `search` line (`all`, or a comma list of domains) and answers with what each brain found.
+
+- Updated dependencies [[`ad7eec6`](https://github.com/rizom-ai/brains/commit/ad7eec601ed0f88066c6fa6cc128b4ebf87b0753)]:
+  - @brains/contracts@0.2.0-alpha.909
+  - @brains/atproto-contracts@0.2.0-alpha.909
+  - @brains/content-formatters@0.2.0-alpha.909
+  - @brains/site-composition@0.2.0-alpha.909
+  - @brains/ai-service@0.2.0-alpha.909
+  - @brains/content-service@0.2.0-alpha.909
+  - @brains/conversation-service@0.2.0-alpha.909
+  - @brains/entity-service@0.2.0-alpha.909
+  - @brains/identity-service@0.2.0-alpha.909
+  - @brains/job-queue@0.2.0-alpha.909
+  - @brains/mcp-service@0.2.0-alpha.909
+  - @brains/messaging-service@0.2.0-alpha.909
+  - @brains/templates@0.2.0-alpha.909
+  - @brains/recurring-checks@0.2.0-alpha.909
+  - @brains/utils@0.2.0-alpha.909
+  - @brains/runtime-state@0.2.0-alpha.909
+
 ## 0.2.0-alpha.908
 
 ### Patch Changes
