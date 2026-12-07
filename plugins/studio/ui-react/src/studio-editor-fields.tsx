@@ -136,7 +136,7 @@ export function StudioEditorFields(
                         !canEdit ||
                         // Publishing moves the status; the field only shows it.
                         (descriptor.name === "status" &&
-                          props.model.publicationWorkspace !== undefined)
+                          props.model.lifecycleWorkspace !== undefined)
                       }
                       vocabulary={groupingVocabularies[descriptor.name]}
                       literalList={groupingFields.includes(descriptor.name)}

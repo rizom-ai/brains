@@ -1,4 +1,5 @@
 import type { UserPermissionLevel } from "@brains/templates";
+import type { EntityLifecycle } from "../operator/entity-lifecycle";
 import type {
   DECLARATIVE_STUDIO_WORKSPACE_RENDERER,
   StudioSection,
@@ -47,8 +48,8 @@ export interface StudioWorkspaceDescriptor {
   urlQuery?: true | undefined;
   aliases?: readonly StudioWorkspaceAlias[] | undefined;
   entityTypes: string[];
-  /** Studio sends publication actions for the covered entity types here. */
-  publishesEntityTypes?: true | undefined;
+  /** The covered entity types' states and the steps between them. */
+  lifecycle?: EntityLifecycle | undefined;
   /** The Studio section the workspace belongs to. */
   section: StudioSection;
   badge?: number | undefined;

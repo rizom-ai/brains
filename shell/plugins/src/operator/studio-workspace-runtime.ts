@@ -22,11 +22,17 @@ import type {
 import type { OwnedEntityWriter } from "../entity/owned-entity-writer";
 import {
   accessWithin,
+  callerVisibilityScope,
   createOperatorContext,
   noAccountSettings,
   noOwnedWrites,
   type OperatorRunAs,
 } from "./operator-context-runtime";
+import {
+  entityLifecycleSchema,
+  lifecycleStateOf,
+  lifecycleStepAllowed,
+} from "./entity-lifecycle";
 import type {
   OperatorBaseContext,
   OperatorBindingContext,
@@ -87,6 +93,11 @@ const preparedConfirmationSchema = z.object({
 });
 const jsonValueSchema: ReturnType<typeof z.json> = z.json();
 const launchOutputSchema = z.object({ url: z.string() });
+/** The entry a lifecycle step takes. */
+const lifecycleTargetSchema = z.object({
+  entityType: z.string(),
+  entityId: z.string(),
+});
 
 function requiresPreparedConfirmation(
   action: AnyWorkspaceActionDefinition,
@@ -262,6 +273,70 @@ export function createDeclarativeStudioWorkspaceRegistration<
     }
   }
   const preparedConfirmations = createPreparedConfirmationStore();
+  const declaredLifecycle = definition.lifecycle
+    ? entityLifecycleSchema.parse(definition.lifecycle)
+    : undefined;
+  // Which steps ask for a confirmation comes from their actions, not the
+  // declaration, so Studio prepares exactly the ones that need it.
+  const lifecycle = declaredLifecycle && {
+    ...declaredLifecycle,
+    steps: declaredLifecycle.steps.map((step) => {
+      const { confirms: _declared, ...rest } = step;
+      const action = definition.actions.find(
+        (candidate) => candidate.name === step.action,
+      );
+      return action?.confirmation?.kind === "prepared"
+        ? { ...rest, confirms: true as const }
+        : rest;
+    }),
+  };
+
+  /**
+   * A lifecycle step runs only from the states it leaves: the entry's
+   * current state, read as the caller, decides before the action runs.
+   */
+  async function assertStepAllowed(
+    request: ParsedActionRequest,
+    actor: StudioWorkspaceActor,
+  ): Promise<void> {
+    const actionName = request.binding.definition.name;
+    const step = lifecycle?.steps.find(
+      (candidate) => candidate.action === actionName,
+    );
+    if (!lifecycle || !step) return;
+    const target = lifecycleTargetSchema.safeParse(request.input);
+    if (!target.success) return;
+    const entry = await input.context.entityService.getEntity({
+      entityType: target.data.entityType,
+      id: target.data.entityId,
+      visibilityScope: callerVisibilityScope(operatorCaller(actor)),
+    });
+    if (!entry) {
+      throw runtimeError(
+        identity,
+        `action "${actionName}" found no entry`,
+        undefined,
+        {
+          code: "not_found",
+          publicMessage: "This entry no longer exists",
+        },
+      );
+    }
+    const state = lifecycleStateOf(lifecycle, entry.metadata);
+    if (lifecycleStepAllowed(lifecycle, state, actionName)) return;
+    const stateLabel =
+      lifecycle.states.find((candidate) => candidate.id === state)?.label ??
+      state;
+    throw runtimeError(
+      identity,
+      `lifecycle step "${actionName}" was requested from state "${state}"`,
+      undefined,
+      {
+        code: "conflict",
+        publicMessage: `${step.label} isn't possible while it's ${stateLabel.toLowerCase()}`,
+      },
+    );
+  }
 
   async function contextFor(
     actor: StudioWorkspaceActor,
@@ -616,7 +691,7 @@ export function createDeclarativeStudioWorkspaceRegistration<
     permission: definition.permission,
     ...(definition.query ? { urlQuery: true } : {}),
     ...(input.aliases ? { aliases: input.aliases } : {}),
-    ...(definition.publishesEntityTypes ? { publishesEntityTypes: true } : {}),
+    ...(lifecycle ? { lifecycle } : {}),
     ...(definition.section ? { section: definition.section } : {}),
     ...paletteActionsOf(definition.actions),
     entityTypes: listEntityTypes
@@ -757,6 +832,7 @@ export function createDeclarativeStudioWorkspaceRegistration<
       );
     }
     const request = parseActionRequest(rawRequest, actor);
+    await assertStepAllowed(request, actor);
     const runtimeContext = await contextFor(actor, combinedSignal, undefined);
     const needsPreparedConfirmation = requiresPreparedConfirmation(
       request.binding.definition,

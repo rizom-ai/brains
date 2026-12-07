@@ -118,7 +118,7 @@ export class StudioWorkspaceRegistry {
       ...(parsed.urlQuery ? { urlQuery: true } : {}),
       ...(parsed.aliases ? { aliases: parsed.aliases } : {}),
       entityTypes,
-      ...(parsed.publishesEntityTypes ? { publishesEntityTypes: true } : {}),
+      ...(parsed.lifecycle ? { lifecycle: parsed.lifecycle } : {}),
       ...(parsed.section ? { section: parsed.section } : {}),
       ...(parsed.paletteActions
         ? { paletteActions: parsed.paletteActions }
@@ -292,9 +292,7 @@ export class StudioWorkspaceRegistry {
               typeof workspace.entityTypes === "function"
                 ? await workspace.entityTypes(actor)
                 : workspace.entityTypes,
-            ...(workspace.publishesEntityTypes
-              ? { publishesEntityTypes: true }
-              : {}),
+            ...(workspace.lifecycle ? { lifecycle: workspace.lifecycle } : {}),
             // A workspace that names no section belongs to Brain.
             section: workspace.section ?? "brain",
             ...(badge !== undefined ? { badge } : {}),

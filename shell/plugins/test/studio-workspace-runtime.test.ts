@@ -1941,7 +1941,7 @@ describe("operator columns composition", () => {
   });
 });
 
-describe("publication workspace registration", () => {
+describe("lifecycle workspace registration", () => {
   const publicationActions = (
     ["queue", "remove", "retry", "reorder", "publish"] as const
   ).map((name) =>
@@ -1958,7 +1958,28 @@ describe("publication workspace registration", () => {
     label: "Publishing",
     permission: "trusted",
     section: "publish",
-    publishesEntityTypes: true,
+    lifecycle: {
+      initial: "draft",
+      states: [
+        { id: "draft", label: "Draft" },
+        { id: "queued", label: "Queued" },
+        { id: "published", label: "Published" },
+      ],
+      steps: [
+        {
+          action: "queue",
+          label: "Add to queue",
+          from: ["draft"],
+          to: "queued",
+        },
+        {
+          action: "publish",
+          label: "Publish now",
+          from: ["draft", "queued"],
+          to: "published",
+        },
+      ],
+    },
     entityCatalog: defineEntityCatalog({
       id: "publishable",
       label: "Publishable",
@@ -1968,7 +1989,7 @@ describe("publication workspace registration", () => {
     view: () => ({ blocks: [] }),
   });
 
-  it("tells the host which workspace publishes its entity types", async () => {
+  it("tells the host its entity types' lifecycle, and refuses a step their state does not allow", async () => {
     const definition = defineServicePlugin(
       {
         id: "publishing-operator",
@@ -2020,8 +2041,43 @@ describe("publication workspace registration", () => {
       if (!found) throw new Error(`${localId} was not registered`);
       return found;
     };
-    expect(byLocalId("publishing").publishesEntityTypes).toBe(true);
-    expect(byLocalId("library")).not.toHaveProperty("publishesEntityTypes");
+    expect(
+      byLocalId("publishing").lifecycle?.states.map((state) => state.id),
+    ).toEqual(["draft", "queued", "published"]);
+    expect(byLocalId("publishing").lifecycle?.field).toBe("status");
+    expect(byLocalId("library")).not.toHaveProperty("lifecycle");
+
+    await shell.getEntityService().createEntity({
+      entity: {
+        id: "queued-post",
+        entityType: "post",
+        content: "",
+        metadata: { status: "queued" },
+        visibility: "public",
+      },
+    });
+    const act = byLocalId("publishing").actionHandler;
+    const target = { entityType: "post", entityId: "queued-post" };
+    expect(
+      await act?.({ actionId: "queue", input: target }, actor("trusted")).catch(
+        (error: unknown) => error,
+      ),
+    ).toMatchObject({
+      code: "conflict",
+      publicMessage: "Add to queue isn't possible while it's queued",
+    });
+    expect(
+      await act?.({ actionId: "reorder", input: target }, actor("trusted")),
+    ).toEqual({ success: true });
+    expect(
+      await act?.(
+        { actionId: "queue", input: { entityType: "post", entityId: "gone" } },
+        actor("trusted"),
+      ).catch((error: unknown) => error),
+    ).toMatchObject({
+      code: "not_found",
+      publicMessage: "This entry no longer exists",
+    });
     // A workspace names the Studio section it belongs to.
     expect(byLocalId("publishing").section).toBe("publish");
     expect(byLocalId("library")).not.toHaveProperty("section");

@@ -47,14 +47,14 @@ export function workspaceRailBadges(
   );
 }
 
-/** The workspace the server declares as the publisher of a type, if any. */
-export function publicationWorkspaceFor(
+/** The workspace whose lifecycle covers a type, if any: it takes its steps. */
+export function lifecycleWorkspaceFor(
   workspaces: StudioWorkspaceInfo[],
   entityType: string,
 ): StudioWorkspaceInfo | undefined {
   return workspaces.find(
     (workspace) =>
-      workspace.publishesEntityTypes === true &&
+      workspace.lifecycle !== undefined &&
       workspace.entityTypes.includes(entityType),
   );
 }
@@ -274,7 +274,7 @@ export interface StudioAppModel
   editing: boolean;
   hierarchyKind: "page" | "folder";
   syncPending: boolean;
-  publicationWorkspace: StudioWorkspaceInfo | undefined;
+  lifecycleWorkspace: StudioWorkspaceInfo | undefined;
   pageEnd: number;
   workspaceBadges: Record<string, number>;
   declarativeHead: StudioPageHeadModel | null;
@@ -339,10 +339,7 @@ export function deriveStudioAppModel(
       systemDesign,
     }),
     syncPending,
-    publicationWorkspace: publicationWorkspaceFor(
-      workspaces,
-      selectedEntityType,
-    ),
+    lifecycleWorkspace: lifecycleWorkspaceFor(workspaces, selectedEntityType),
     pageEnd: Math.min(
       entityOffset + (entities?.length ?? entityLimit),
       entityTotal,

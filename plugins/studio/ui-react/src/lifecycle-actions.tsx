@@ -1,0 +1,207 @@
+import { useCallback, useEffect, useState, type ReactElement } from "react";
+import * as stylex from "@stylexjs/stylex";
+import { lifecycleStyles as s } from "./studio-lifecycle.styles";
+import { typographyStyles } from "./studio-typography.styles";
+import { StudioStatus } from "./studio-status";
+import type {
+  LifecycleStepRequest,
+  LifecycleStepResult,
+  StudioWorkspaceInfo,
+} from "./api";
+import { Button, ConfirmDialog, toneText } from "@brains/app-ui-react";
+import { errorMessage } from "./ui-utils";
+
+/** An entry type's states and steps, as the workspace that moves it declares. */
+export type EntryLifecycle = NonNullable<StudioWorkspaceInfo["lifecycle"]>;
+type EntryStep = EntryLifecycle["steps"][number];
+
+/** Asks the open entry to take its primary step, as ⌘K does. */
+export const TAKE_PRIMARY_STEP_EVENT = "studio:take-primary-step";
+
+export function StepConfirmationDialog(props: {
+  stepLabel: string;
+  title: string;
+  /** What the step will do, as its workspace prepared it. */
+  summary: string;
+  confirming: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}): ReactElement {
+  return (
+    <ConfirmDialog
+      mark="↑"
+      title={`${props.stepLabel}: ${props.title}?`}
+      titleId="step-confirm-title"
+      cancelLabel="Review again"
+      confirmLabel={props.confirming ? "Working…" : "Confirm"}
+      pending={props.confirming}
+      confirmVariant="primary"
+      onCancel={props.onCancel}
+      onConfirm={props.onConfirm}
+    >
+      <p {...stylex.props(s.confirmation)}>{props.summary}</p>
+    </ConfirmDialog>
+  );
+}
+
+/**
+ * Where the saved entry stands on its type's lifecycle, and the steps open
+ * from there. The path and the steps are the workspace's declaration; the
+ * shell refuses a step the entry's state does not allow.
+ */
+export function LifecycleActions(props: {
+  entityType: string;
+  entityId: string;
+  title: string;
+  lifecycle: EntryLifecycle;
+  state: string;
+  unsaved: boolean;
+  /** Fields its type needs to move on that the saved entry leaves empty. */
+  missing?: readonly string[] | undefined;
+  onStep: (request: LifecycleStepRequest) => Promise<LifecycleStepResult>;
+}): ReactElement {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [confirmation, setConfirmation] = useState<{
+    step: EntryStep;
+    summary: string;
+    token: string;
+  } | null>(null);
+  const { lifecycle, state } = props;
+  const path = lifecycle.states.filter(
+    (candidate) => !candidate.aside || candidate.id === state,
+  );
+  const at = path.findIndex((candidate) => candidate.id === state);
+  const steps = lifecycle.steps.filter((step) => step.from.includes(state));
+  // An entry at the start waits for what its type needs before it moves on.
+  const missing = state === lifecycle.initial ? (props.missing ?? []) : [];
+  const unready = missing.length > 0;
+  const disabled = props.unsaved || unready || busy !== null;
+
+  const take = useCallback(
+    async (step: EntryStep, confirmationToken?: string): Promise<void> => {
+      setBusy(step.action);
+      setError(null);
+      try {
+        const result = await props.onStep({
+          entityType: props.entityType,
+          entityId: props.entityId,
+          step,
+          ...(confirmationToken ? { confirmationToken } : {}),
+        });
+        if ("needsConfirmation" in result) {
+          setConfirmation({
+            step,
+            summary: result.summary,
+            token: result.token,
+          });
+          return;
+        }
+        setConfirmation(null);
+        if (!result.success) setError(result.error);
+      } catch (stepError: unknown) {
+        setError(errorMessage(stepError));
+      } finally {
+        setBusy(null);
+      }
+    },
+    [props],
+  );
+
+  // ⌘K asks the open entry to take its primary step: the same button.
+  const primary = steps.find((step) => step.primary);
+  useEffect(() => {
+    const takePrimary = (): void => {
+      if (!disabled && primary) void take(primary);
+    };
+    window.addEventListener(TAKE_PRIMARY_STEP_EVENT, takePrimary);
+    return (): void =>
+      window.removeEventListener(TAKE_PRIMARY_STEP_EVENT, takePrimary);
+  });
+
+  return (
+    <section {...stylex.props(s.root)} aria-label="Where this entry stands">
+      <ol
+        {...stylex.props(s.path, typographyStyles.eyebrow)}
+        aria-label={path.map((candidate) => candidate.label).join(", ")}
+      >
+        {path.map((candidate, index) => {
+          const current = candidate.id === state;
+          return (
+            <li
+              key={candidate.id}
+              {...stylex.props(
+                s.stop,
+                index < at && s.passed,
+                current && s.current,
+                current && toneText(candidate.tone),
+              )}
+              {...(current ? { "aria-current": "step" as const } : {})}
+            >
+              <span
+                {...stylex.props(s.light, index <= at && s.lit)}
+                aria-hidden="true"
+              />
+              {candidate.label}
+            </li>
+          );
+        })}
+      </ol>
+      {props.unsaved && (
+        <p {...stylex.props(s.copy, toneText("warn"))}>
+          Save changes before moving it on.
+        </p>
+      )}
+      {unready && (
+        <p {...stylex.props(s.copy, toneText("warn"))}>
+          {publishRequirementText(missing)}
+        </p>
+      )}
+      {steps.length > 0 && (
+        <div {...stylex.props(s.actions)}>
+          {steps.map((step) => (
+            <Button
+              key={step.action}
+              type="button"
+              variant={step.primary ? "primary" : "ghost"}
+              xstyle={[s.button, step.primary && s.primary]}
+              disabled={disabled}
+              onClick={() => void take(step)}
+            >
+              {busy === step.action ? "Working…" : step.label}
+            </Button>
+          ))}
+        </div>
+      )}
+      {error && <StudioStatus tone="error">{error}</StudioStatus>}
+      {confirmation && (
+        <StepConfirmationDialog
+          stepLabel={confirmation.step.label}
+          title={props.title}
+          summary={confirmation.summary}
+          confirming={busy === confirmation.step.action}
+          onCancel={() => setConfirmation(null)}
+          onConfirm={() => void take(confirmation.step, confirmation.token)}
+        />
+      )}
+    </section>
+  );
+}
+
+/** "Add excerpt and author before publishing." */
+export function publishRequirementText(missing: readonly string[]): string {
+  const names =
+    missing.length <= 1
+      ? missing.join("")
+      : `${missing.slice(0, -1).join(", ")} and ${missing.at(-1) ?? ""}`;
+  return `Add ${names} before publishing.`;
+}
+
+/** The state an entry's saved fields put it in; empty is the start. */
+export function lifecycleStateIn(
+  lifecycle: EntryLifecycle,
+  fields: Record<string, unknown>,
+): string {
+  const value = fields[lifecycle.field];
+  return typeof value === "string" && value !== "" ? value : lifecycle.initial;
+}

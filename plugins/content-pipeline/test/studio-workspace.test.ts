@@ -306,8 +306,20 @@ describe("content-pipeline Studio workspace registration", () => {
       priority: 40,
     });
     if (!registration) throw new Error("Workspace was not registered");
-    // Studio's editor sends publication actions for these types here.
-    expect(registration.publishesEntityTypes).toBe(true);
+    // Studio draws these types' way out from the lifecycle declared here.
+    expect(
+      registration.lifecycle?.steps.map((step) => [
+        step.action,
+        step.to,
+        step.confirms ?? false,
+      ]),
+    ).toEqual([
+      ["queue", "queued", false],
+      ["remove", "draft", false],
+      ["retry", "queued", false],
+      // Publishing asks first, as its action does.
+      ["publish", "published", true],
+    ]);
     // Entity types resolve against the caller so descriptors never disclose
     // types the actor cannot act on.
     expect(
@@ -508,7 +520,9 @@ describe("content-pipeline Studio workspace registration", () => {
     if (!(invalidTransitionError instanceof Error)) {
       throw new Error("Expected invalid transition to fail");
     }
-    expect(invalidTransitionError.message).toContain('action "queue" failed');
+    expect(invalidTransitionError.message).toContain(
+      'lifecycle step "queue" was requested from state "failed"',
+    );
 
     await act?.(
       {
@@ -785,11 +799,14 @@ describe("content-pipeline Studio workspace registration", () => {
         {
           actionId: "publish",
           input: publishInput,
+          // Once published, publishing again is not a step its lifecycle offers.
           confirmationToken: fresh.token,
         },
         actor,
       ),
-    ).rejects.toThrow("invalid or stale");
+    ).rejects.toThrow(
+      'lifecycle step "publish" was requested from state "published"',
+    );
     expect(publishCalls).toBe(1);
     expect(
       (
@@ -815,13 +832,13 @@ describe("content-pipeline Studio workspace registration", () => {
       );
     expect(await refusal(publishInput)).toEqual({
       code: "conflict",
-      message: "Entity is already published",
+      message: "Publish now isn't possible while it's published",
     });
     expect(
       await refusal({ entityType: "social-post", entityId: "missing-post" }),
     ).toEqual({
       code: "not_found",
-      message: "Entity not found: social-post:missing-post",
+      message: "This entry no longer exists",
     });
   });
 });

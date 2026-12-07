@@ -1,12 +1,26 @@
 import type { RuntimeOperatorActionControl } from "@brains/sdk/internal/service-runtime";
 import { useCallback } from "react";
-import { type PublishingAction, type PublishingActionResult } from "./api";
-import {
-  isPublishConfirmation,
-  isPublishingActionError,
-} from "./publication-actions";
+import { z } from "@brains/utils/zod";
+import type { LifecycleStepRequest, LifecycleStepResult } from "./api";
 import { invalidateAfterWorkspaceAction } from "./queries";
-import { publicationWorkspaceFor } from "./studio-app-model";
+import { lifecycleWorkspaceFor } from "./studio-app-model";
+
+const preparedConfirmationSchema = z.object({
+  kind: z.literal("prepared-confirmation"),
+  token: z.string(),
+  summary: z.string(),
+  expiresAt: z.string(),
+});
+
+/** What a step's action answers: anything but an explicit failure is done. */
+const stepOutcomeSchema = z.union([
+  z.object({
+    success: z.literal(false),
+    error: z.string().optional(),
+    code: z.string().optional(),
+  }),
+  z.looseObject({ success: z.literal(true).optional() }),
+]);
 
 import type { QueryClient, UseMutationResult } from "@tanstack/react-query";
 import type { StudioWorkspaceInfo } from "./api";
@@ -30,17 +44,18 @@ export interface WorkspaceActionsInput {
 }
 
 export interface WorkspaceActions {
-  performPublishingAction: (
-    action: PublishingAction,
-  ) => Promise<PublishingActionResult>;
+  /** Takes one of an entry's lifecycle steps through its type's workspace. */
+  performLifecycleStep: (
+    request: LifecycleStepRequest,
+  ) => Promise<LifecycleStepResult>;
   performDeclarativeAction: (
     action: RuntimeOperatorActionControl,
   ) => Promise<unknown>;
 }
 
 /**
- * Actions a workspace exposes: the publishing capability's two-step confirm
- * flow, and the generic declarative action a rendered workspace dispatches.
+ * Actions a workspace exposes: an entry's lifecycle steps, prepared first
+ * when they ask for a confirmation, and the generic declarative action a rendered workspace dispatches.
  * Both invalidate the workspace's data once the action has taken effect.
  */
 export function useWorkspaceActions(
@@ -56,94 +71,63 @@ export function useWorkspaceActions(
     openEntity,
   } = input;
 
-  const performPublishingAction = useCallback(
-    async (action: PublishingAction): Promise<PublishingActionResult> => {
-      const capability = publicationWorkspaceFor(workspaces, action.entityType);
-      if (!capability) throw new Error("Publishing is unavailable");
-
-      const input = {
-        entityType: action.entityType,
-        entityId: action.entityId,
-        ...(action.type === "reorder" ? { position: action.position } : {}),
+  const performLifecycleStep = useCallback(
+    async (request: LifecycleStepRequest): Promise<LifecycleStepResult> => {
+      const workspace = lifecycleWorkspaceFor(workspaces, request.entityType);
+      if (!workspace) throw new Error("No workspace moves this entry along");
+      const action = {
+        actionId: request.step.action,
+        label: request.step.label,
+        input: { entityType: request.entityType, entityId: request.entityId },
       };
-      if (action.type === "publish" && !action.confirmation) {
-        const prepared = await declarativeWorkspaceActionMutation.mutateAsync({
-          workspaceId: capability.id,
-          action: {
-            actionId: "publish",
-            label: "Publish now",
-            input,
-            invocation: { mode: "prepare" },
-          },
-        });
-        if (
-          typeof prepared !== "object" ||
-          prepared === null ||
-          !("kind" in prepared) ||
-          prepared.kind !== "prepared-confirmation" ||
-          !("token" in prepared) ||
-          typeof prepared.token !== "string" ||
-          !("summary" in prepared) ||
-          typeof prepared.summary !== "string" ||
-          !("expiresAt" in prepared) ||
-          typeof prepared.expiresAt !== "string"
-        ) {
-          throw new Error("Publishing confirmation is unavailable");
+      // A step that asks first is prepared; the operator confirms its summary.
+      if (request.step.confirms && !request.confirmationToken) {
+        const prepared = preparedConfirmationSchema.safeParse(
+          await declarativeWorkspaceActionMutation.mutateAsync({
+            workspaceId: workspace.id,
+            action: { ...action, invocation: { mode: "prepare" } },
+          }),
+        );
+        if (!prepared.success) {
+          throw new Error("The confirmation is unavailable");
         }
         return {
           needsConfirmation: true,
-          summary: prepared.summary,
-          args: {
-            confirmed: true,
-            confirmationToken: prepared.token,
-            contentHash: prepared.token,
-            expiresAt: prepared.expiresAt,
-          },
+          summary: prepared.data.summary,
+          token: prepared.data.token,
         };
       }
-      const rawResult = await declarativeWorkspaceActionMutation.mutateAsync({
-        workspaceId: capability.id,
-        action: {
-          actionId: action.type,
-          label: action.type,
-          input,
-          ...(action.type === "publish" && action.confirmation
+      const raw = stepOutcomeSchema.safeParse(
+        await declarativeWorkspaceActionMutation.mutateAsync({
+          workspaceId: workspace.id,
+          action: request.confirmationToken
             ? {
+                ...action,
                 invocation: {
                   mode: "execute",
-                  token: action.confirmation.confirmationToken,
+                  token: request.confirmationToken,
                 },
               }
-            : {}),
-        },
-      });
-      if (typeof rawResult !== "object" || rawResult === null) {
-        throw new Error("Publishing returned an invalid result");
+            : action,
+        }),
+      );
+      if (!raw.success) throw new Error("The step returned an invalid result");
+      if (raw.data.success === false) {
+        return {
+          success: false,
+          error: raw.data.error ?? "The step failed",
+          ...(raw.data.code ? { code: raw.data.code } : {}),
+        };
       }
-      const result: PublishingActionResult =
-        "success" in rawResult && rawResult.success === false
-          ? {
-              success: false,
-              error:
-                "error" in rawResult && typeof rawResult.error === "string"
-                  ? rawResult.error
-                  : "Publishing failed",
-              ...("code" in rawResult && typeof rawResult.code === "string"
-                ? { code: rawResult.code }
-                : {}),
-            }
-          : { success: true };
-      if (!isPublishingActionError(result) && !isPublishConfirmation(result)) {
-        await invalidateAfterWorkspaceAction(queryClient, capability.id);
-        if (
-          mode.kind === "edit" &&
-          entityType === action.entityType &&
-          mode.entity.id === action.entityId
-        ) {
-          openEntity(action.entityId);
-        }
+      await invalidateAfterWorkspaceAction(queryClient, workspace.id);
+      if (
+        mode.kind === "edit" &&
+        entityType === request.entityType &&
+        mode.entity.id === request.entityId
+      ) {
+        openEntity(request.entityId);
       }
-      return result;
+      return { success: true };
     },
     [
       entityType,
@@ -174,5 +158,5 @@ export function useWorkspaceActions(
     [activeWorkspaceId, declarativeWorkspaceActionMutation, queryClient],
   );
 
-  return { performPublishingAction, performDeclarativeAction };
+  return { performLifecycleStep, performDeclarativeAction };
 }

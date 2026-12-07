@@ -6,6 +6,10 @@ import {
 import type { ContentVisibility } from "@brains/entity-service";
 import type { UserPermissionLevel } from "@brains/templates";
 import { z } from "@brains/utils/zod";
+import {
+  entityLifecycleSchema,
+  type EntityLifecycleSchema,
+} from "../operator/entity-lifecycle";
 
 export const DECLARATIVE_STUDIO_WORKSPACE_RENDERER =
   "DeclarativeOperatorWorkspace";
@@ -168,7 +172,7 @@ type StudioWorkspaceRegistrationSchema = z.ZodObject<{
       ]
     >
   >;
-  publishesEntityTypes: z.ZodOptional<z.ZodLiteral<true>>;
+  lifecycle: z.ZodOptional<EntityLifecycleSchema>;
   section: z.ZodOptional<z.ZodEnum<{ [K in StudioSection]: K }>>;
   accessHandler: z.ZodCustom<
     StudioWorkspaceAccessHandler,
@@ -200,8 +204,8 @@ type StudioWorkspaceRegistrationSchema = z.ZodObject<{
  * default to Trusted so a permissive source handler cannot widen access;
  * `urlQuery` lets the Studio container hydrate stable renderer-owned filters
  * from the URL; `aliases` are retired ids the browser resolves to this
- * workspace; `publishesEntityTypes` sends publication actions for the covered
- * entity types here.
+ * workspace; `lifecycle` is the covered entity types' states and the steps
+ * this workspace's actions take between them.
  */
 export const studioWorkspaceRegistrationSchema: StudioWorkspaceRegistrationSchema =
   z.object({
@@ -224,7 +228,7 @@ export const studioWorkspaceRegistrationSchema: StudioWorkspaceRegistrationSchem
         ),
       ])
       .default([]),
-    publishesEntityTypes: z.literal(true).optional(),
+    lifecycle: entityLifecycleSchema.optional(),
     section: z.enum(STUDIO_SECTIONS).optional(),
     accessHandler: z.custom<StudioWorkspaceAccessHandler>(
       (value) => typeof value === "function",

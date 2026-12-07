@@ -392,6 +392,15 @@ export {
   type DataSourceBindings,
 } from "./public/entity-data-source";
 export {
+  entityLifecycleSchema,
+  lifecycleStateOf,
+  lifecycleStepsFrom,
+  type EntityLifecycle,
+  type EntityLifecycleInput,
+  type EntityLifecycleState,
+  type EntityLifecycleStep,
+} from "./operator/entity-lifecycle";
+export {
   defineAccountSettings,
   defineStudioWorkspace,
   defineDashboardWidget,

@@ -28,10 +28,6 @@ import {
   typeHasPublicationField,
   listItemNoun,
 } from "./entity-fields";
-import {
-  PublicationActions,
-  PublishConfirmationDialog,
-} from "./publication-actions";
 import { emptyDraft, entityPublicationState, entityTitle } from "./ui-utils";
 import {
   studioCollectionQuerySchema,
@@ -51,14 +47,14 @@ import type {
   EntityTypeInfo,
   FieldDescriptor,
   GitSyncState,
-  PublishingActionResult,
+  LifecycleStepResult,
   TypeSchema,
 } from "./api";
 import { studioTypeHierarchy } from "../../src/config";
 import { studioMobileSelection } from "./studio-navigation-parts";
 import { TypeSwitcher } from "./studio-type-navigation";
 
-async function successfulPublishingAction(): Promise<PublishingActionResult> {
+async function successfulLifecycleStep(): Promise<LifecycleStepResult> {
   return { success: true };
 }
 
@@ -811,7 +807,28 @@ function renderCapabilityView(
         priority: 40,
         permission: "trusted",
         entityTypes: ["post"],
-        publishesEntityTypes: true,
+        lifecycle: {
+          field: "status",
+          initial: "draft",
+          states: [
+            { id: "draft", label: "Draft" },
+            { id: "published", label: "Published" },
+          ],
+          steps: [
+            {
+              action: "queue",
+              label: "Add to queue",
+              from: ["draft"],
+              to: "draft",
+            },
+            {
+              action: "publish",
+              label: "Publish now",
+              from: ["draft"],
+              to: "published",
+            },
+          ],
+        },
       },
     ],
     workspaceError: null,
@@ -868,7 +885,7 @@ function renderCapabilityView(
     changeEntityPage: () => {},
     openWorkspaceEntity: () => {},
     openWorkspaceLaunch: () => {},
-    performPublishingAction: successfulPublishingAction,
+    performLifecycleStep: successfulLifecycleStep,
     performDeclarativeAction: async () => ({}),
     onWorkspaceQueryChange: () => {},
     startCreate: () => {},
@@ -1895,66 +1912,6 @@ describe("capability-aware Studio controls", () => {
     });
     expect(last.replace(/<[^>]+>/g, "")).toContain("26–26 of 26");
     expect(last).toContain(">26</span>");
-  });
-});
-
-describe("PublicationActions", () => {
-  const renderActions = (status: string, unsaved = false): string =>
-    renderToStaticMarkup(
-      createElement(PublicationActions, {
-        entityType: "post",
-        entityId: "field-notes",
-        title: "Field notes",
-        status,
-        unsaved,
-        onAction: successfulPublishingAction,
-      }),
-    );
-
-  it("maps persisted publication state to contextual actions", () => {
-    expect(renderActions("draft")).toContain("Add to queue");
-    expect(renderActions("queued")).toContain("Remove from queue");
-    expect(renderActions("failed")).toContain(">Retry<");
-    expect(renderActions("published")).toContain("Published");
-    expect(renderActions("published")).not.toContain("Publish now");
-  });
-
-  it("names what a draft still needs before it can be queued or published", () => {
-    const html = renderToStaticMarkup(
-      createElement(PublicationActions, {
-        entityType: "post",
-        entityId: "field-notes",
-        title: "Field notes",
-        status: "draft",
-        unsaved: false,
-        missing: ["excerpt", "author"],
-        onAction: successfulPublishingAction,
-      }),
-    );
-    expect(html).toContain("Add excerpt and author before publishing.");
-    expect(html.match(/<button[^>]*disabled/g)).toHaveLength(2);
-  });
-
-  it("keeps publication separate from unsaved editor state", () => {
-    const html = renderActions("draft", true);
-    expect(html).toContain("Save changes before changing publication state");
-    expect(html).toContain("disabled");
-  });
-
-  it("renders an explicit external-publication confirmation", () => {
-    const html = renderToStaticMarkup(
-      createElement(PublishConfirmationDialog, {
-        title: "Field notes",
-        preview: "This will publish post:field-notes publicly.",
-        confirming: false,
-        onCancel: () => {},
-        onConfirm: () => {},
-      }),
-    );
-    expect(html).toContain('role="alertdialog"');
-    expect(html).toContain("Publish Field notes now?");
-    expect(html).toContain("publicly");
-    expect(html).toContain("Confirm publication");
   });
 });
 

@@ -277,10 +277,8 @@ async function mutateQueue(
     permissionAction,
     toolContext,
   );
-  const status = entity.metadata["status"];
+  // The shell has already held queue, remove and retry to the lifecycle.
   if (action === "queue") {
-    if (status !== "draft")
-      throw new Error("Only draft entities can be queued");
     await deps.publicationQueueService.enqueue(
       input.entityType,
       input.entityId,
@@ -289,16 +287,10 @@ async function mutateQueue(
     return { success: true };
   }
   if (action === "remove") {
-    if (status !== "queued") {
-      throw new Error("Only queued entities can be removed from the queue");
-    }
     await deps.publicationQueueService.remove(input.entityType, input.entityId);
     return { success: true };
   }
   if (action === "retry") {
-    if (status !== "failed") {
-      throw new Error("Only failed publications can be retried");
-    }
     await deps.publicationQueueService.enqueue(
       input.entityType,
       input.entityId,
@@ -306,7 +298,7 @@ async function mutateQueue(
     );
     return { success: true };
   }
-  if (status !== "queued" || input.position === undefined) {
+  if (entity.metadata["status"] !== "queued" || input.position === undefined) {
     throw new Error("Only queued entities can be reordered");
   }
   await deps.publicationQueueService.reorder(
@@ -398,7 +390,34 @@ const publishingWorkspace = defineStudioWorkspace({
   permission: "trusted",
   section: "publish",
   entityCatalog: publishableEntities,
-  publishesEntityTypes: true,
+  // A post's way out: Studio draws it on the entry, and the shell refuses
+  // a step its status does not allow before the action runs.
+  lifecycle: {
+    initial: "draft",
+    states: [
+      { id: "draft", label: "Draft" },
+      { id: "queued", label: "Queued", tone: "warn" },
+      { id: "published", label: "Published", tone: "good" },
+      { id: "failed", label: "Failed", tone: "error", aside: true },
+    ],
+    steps: [
+      { action: "queue", label: "Add to queue", from: ["draft"], to: "queued" },
+      {
+        action: "remove",
+        label: "Remove from queue",
+        from: ["queued"],
+        to: "draft",
+      },
+      { action: "retry", label: "Retry", from: ["failed"], to: "queued" },
+      {
+        action: "publish",
+        label: "Publish now",
+        from: ["draft", "queued", "failed"],
+        to: "published",
+        primary: true,
+      },
+    ],
+  },
   data: publicationPipelineSnapshotSchema,
   actions: [
     queueAction,
