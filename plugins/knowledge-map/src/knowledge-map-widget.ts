@@ -5,6 +5,19 @@ import {
 import { computeContentHash } from "@brains/utils/hash";
 import { knowledgeMapDataSchema } from "./knowledge-map-data";
 import { KNOWLEDGE_MAP_WIDGET_ID } from "./constants";
+import {
+  KNOWLEDGE_MAP_CATEGORIES,
+  knowledgeMapCategoryOfKind,
+} from "@brains/contracts";
+
+/** Text-view tones for the shared categories; the drawn marks live with each renderer. */
+const LEGEND_TONES = {
+  published: "good",
+  skill: "neutral",
+  "high-signal": "warn",
+  background: "neutral",
+  zone: "neutral",
+} as const;
 
 export { KNOWLEDGE_MAP_WIDGET_ID };
 
@@ -53,7 +66,7 @@ export const knowledgeMapWidget: DashboardWidgetDefinition<
         points: data.points.map((point) => ({
           id: knowledgePointId(point.entityType, point.id),
           label: viewLabel(point.title),
-          category: point.kind === "pearl" ? "high-signal" : point.kind,
+          category: knowledgeMapCategoryOfKind(point.kind),
           x: point.x,
           y: point.y,
           ...(point.zoneId
@@ -93,13 +106,10 @@ export const knowledgeMapWidget: DashboardWidgetDefinition<
               }),
             ),
         ),
-        legend: [
-          { label: "Published", tone: "good" },
-          { label: "Skill", tone: "neutral" },
-          { label: "High signal", tone: "warn" },
-          { label: "Background", tone: "neutral" },
-          { label: "Topic zone", tone: "neutral" },
-        ],
+        legend: KNOWLEDGE_MAP_CATEGORIES.map((category) => ({
+          label: category.label,
+          tone: LEGEND_TONES[category.id],
+        })),
       },
     ],
   }),

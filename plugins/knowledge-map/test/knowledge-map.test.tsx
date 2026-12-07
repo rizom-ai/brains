@@ -3,6 +3,44 @@ import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup as render } from "react-dom/server";
 import { KnowledgeMap } from "../src/knowledge-map";
 import type { KnowledgeMapData } from "../src/knowledge-map-data";
+import { KNOWLEDGE_MAP_CATEGORIES } from "@brains/contracts";
+
+interface MarkElement {
+  tag: string;
+  attributes: Map<string, string>;
+}
+
+/** Every element drawn for a category, in document order. */
+function marks(html: string, category: string): MarkElement[] {
+  return [
+    ...html.matchAll(
+      new RegExp(
+        `<(circle|path)([^>]*data-kmap-mark="${category}"[^>]*)>`,
+        "g",
+      ),
+    ),
+  ].map((match) => ({
+    tag: match[1] ?? "",
+    attributes: new Map(
+      [...(match[2] ?? "").matchAll(/([\w-]+)="([^"]*)"/g)].map((pair) => [
+        pair[1] ?? "",
+        pair[2] ?? "",
+      ]),
+    ),
+  }));
+}
+
+/** What a mark looks like: everything but where it sits and when it blooms. */
+function look(mark: MarkElement): [string, string][] {
+  return [...mark.attributes]
+    .filter(([name]) => !["cx", "cy", "d", "style"].includes(name))
+    .sort(([left], [right]) => left.localeCompare(right));
+}
+
+function splitLegend(html: string): { map: string; legend: string } {
+  const at = html.indexOf('class="kmap-legend"');
+  return { map: html.slice(0, at), legend: html.slice(at) };
+}
 
 /* The shared knowledge-map renderer. Topics are soft-bounded blob zones
    (mist + dashed border + floating label), published points glow, source
@@ -226,10 +264,50 @@ describe("KnowledgeMap", () => {
   });
 
   test("only zones holding members carry the mist", () => {
-    const html = render(<KnowledgeMap data={data} />);
+    const { map: html } = splitLegend(render(<KnowledgeMap data={data} />));
     const mists = html.match(/url\(#kmap-mist-dashboard\)/g) ?? [];
     // one zone with members in the fixture — exactly one mist fill
     expect(mists).toHaveLength(1);
+  });
+
+  test("the legend lists every shared category and draws each with the map's own mark", () => {
+    const html = render(<KnowledgeMap data={data} />);
+    const { map, legend } = splitLegend(html);
+    for (const category of KNOWLEDGE_MAP_CATEGORIES) {
+      expect(legend).toContain(`data-kmap-legend="${category.id}"`);
+      expect(legend).toContain(`>${category.label}</text>`);
+      const legendMarks = marks(legend, category.id);
+      const drawn = marks(map, category.id);
+      expect(legendMarks.length).toBeGreaterThan(0);
+      // One drawn instance of the category: the first, with as many parts.
+      const instance = drawn.slice(0, legendMarks.length);
+      expect(instance.map((mark) => mark.tag)).toEqual(
+        legendMarks.map((mark) => mark.tag),
+      );
+      expect(instance.map(look)).toEqual(legendMarks.map(look));
+    }
+    expect(
+      [...legend.matchAll(/data-kmap-legend="([^"]+)"/g)].map((m) => m[1]),
+    ).toEqual(KNOWLEDGE_MAP_CATEGORIES.map((category) => category.id));
+  });
+
+  test("the legend shows what was missing or wrong: background specks, the published core, the drawn zone border", () => {
+    const { legend } = splitLegend(render(<KnowledgeMap data={data} />));
+    const [speck] = marks(legend, "background");
+    expect(speck?.attributes.get("r")).toBe("1.5");
+    expect(speck?.attributes.get("fill")).toBe("var(--kmap-ink-faint)");
+    const published = marks(legend, "published");
+    expect(published.map((mark) => mark.attributes.get("r"))).toEqual([
+      "15",
+      "5",
+      "2.1",
+    ]);
+    const border = marks(legend, "zone").find(
+      (mark) => mark.attributes.get("stroke") === "var(--kmap-zone)",
+    );
+    expect(border?.attributes.get("class")).toBe("kmap-weave");
+    expect(border?.attributes.get("stroke-opacity")).toBe("0.32");
+    expect(legend).not.toContain('stroke-dasharray="2 2"');
   });
 
   test("includes accessible summary and an explanatory legend", () => {
@@ -239,9 +317,9 @@ describe("KnowledgeMap", () => {
     );
     expect(html).toContain("Knowledge map");
     expect(html).toContain("7 entities and 2 topics");
-    expect(html).toContain("topics");
-    expect(html).toContain("sources");
-    expect(html).toContain("published");
+    expect(html).toContain("Topic zone");
+    expect(html).toContain("High signal");
+    expect(html).toContain("Published");
     expect(html).not.toContain("skills");
     expect(html).not.toContain("references");
     expect(html).not.toContain("operational");

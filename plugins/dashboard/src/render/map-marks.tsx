@@ -6,6 +6,11 @@ import {
   OperatorMapLegendItem,
   OperatorMapPath,
 } from "@brains/operator-view-react";
+import {
+  KNOWLEDGE_MAP_CATEGORIES,
+  knowledgeMapPointCategory,
+  type KnowledgeMapCategoryId,
+} from "@brains/contracts";
 
 /**
  * How each map category is drawn. The map draws its marks from these specs
@@ -57,54 +62,40 @@ export interface MapCategory<Id extends string = string> {
   legend: "always" | "when-drawn";
 }
 
-export type KnowledgeCategoryId =
-  "published" | "skill" | "high-signal" | "background" | "zone";
-export type KnowledgeCategory = MapCategory<KnowledgeCategoryId>;
+export type KnowledgeCategory = MapCategory<KnowledgeMapCategoryId>;
 
-export const KNOWLEDGE_CATEGORIES: readonly KnowledgeCategory[] = [
-  {
-    id: "published",
-    label: "Published",
-    mark: { shape: "point", tone: "warn", hollow: false, radius: 3.1 },
-    legend: "always",
+/** How the dashboard draws each of the knowledge map's shared categories. */
+const KNOWLEDGE_MARKS: Readonly<Record<KnowledgeMapCategoryId, MapMarkSpec>> = {
+  published: { shape: "point", tone: "warn", hollow: false, radius: 3.1 },
+  skill: { shape: "point", tone: "good", hollow: false, radius: 2.7 },
+  "high-signal": {
+    shape: "point",
+    tone: "neutral",
+    hollow: true,
+    radius: 2.2,
   },
-  {
-    id: "skill",
-    label: "Skill",
-    mark: { shape: "point", tone: "good", hollow: false, radius: 2.7 },
-    legend: "always",
+  background: { shape: "point", tone: "neutral", hollow: false, radius: 1.7 },
+  zone: {
+    shape: "territory",
+    layers: [
+      { scale: 1, emphasis: undefined },
+      { scale: 0.74, emphasis: "middle" },
+      { scale: 0.46, emphasis: "inner" },
+    ],
+    anchorRadius: 3,
+    legendRadius: 6,
+    legendAnchorRadius: 1.2,
   },
-  {
-    id: "high-signal",
-    label: "High signal",
-    mark: { shape: "point", tone: "neutral", hollow: true, radius: 2.2 },
-    legend: "always",
-  },
-  {
-    id: "background",
-    label: "Background",
-    mark: { shape: "point", tone: "neutral", hollow: false, radius: 1.7 },
-    legend: "always",
-  },
-  {
-    id: "zone",
-    label: "Topic zone",
-    mark: {
-      shape: "territory",
-      layers: [
-        { scale: 1, emphasis: undefined },
-        { scale: 0.74, emphasis: "middle" },
-        { scale: 0.46, emphasis: "inner" },
-      ],
-      anchorRadius: 3,
-      legendRadius: 6,
-      legendAnchorRadius: 1.2,
-    },
-    legend: "always",
-  },
-];
+};
 
-function knowledgeCategory(id: KnowledgeCategoryId): KnowledgeCategory {
+export const KNOWLEDGE_CATEGORIES: readonly KnowledgeCategory[] =
+  KNOWLEDGE_MAP_CATEGORIES.map((category) => ({
+    ...category,
+    mark: KNOWLEDGE_MARKS[category.id],
+    legend: "always",
+  }));
+
+function knowledgeCategory(id: KnowledgeMapCategoryId): KnowledgeCategory {
   const category = KNOWLEDGE_CATEGORIES.find((entry) => entry.id === id);
   if (!category) throw new Error(`Unknown knowledge category ${id}`);
   return category;
@@ -112,10 +103,7 @@ function knowledgeCategory(id: KnowledgeCategoryId): KnowledgeCategory {
 
 /** The category a knowledge point is drawn as; anything unnamed is background. */
 export function knowledgePointCategory(category: string): KnowledgeCategory {
-  if (category === "published" || category === "skill")
-    return knowledgeCategory(category);
-  if (category === "high-signal") return knowledgeCategory("high-signal");
-  return knowledgeCategory("background");
+  return knowledgeCategory(knowledgeMapPointCategory(category));
 }
 
 export const KNOWLEDGE_ZONE: KnowledgeCategory = knowledgeCategory("zone");

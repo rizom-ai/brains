@@ -553,6 +553,18 @@ export type {
   SurfacePermissionLevel,
 } from "./console";
 export { consoleJumpDestinationsContract } from "./console";
+export type {
+  KnowledgeMapCategory,
+  KnowledgeMapCategoryId,
+  KnowledgeMapKind,
+  KnowledgeMapPointCategoryId,
+} from "./knowledge-map";
+export {
+  KNOWLEDGE_MAP_CATEGORIES,
+  knowledgeMapCategory,
+  knowledgeMapCategoryOfKind,
+  knowledgeMapPointCategory,
+} from "./knowledge-map";
 export { MCP_INTERACTION_ID } from "./mcp";
 export { WEBDAV_INTERACTION_ID } from "./webdav";
 export {

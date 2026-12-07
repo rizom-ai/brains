@@ -15,6 +15,13 @@ import {
   proximityReach,
 } from "../lib/proximity-map";
 import { seededRandom } from "@brains/utils/seeded-random";
+import {
+  AgentMark,
+  ConstellationMist,
+  ConstellationThread,
+  ProximityLegend,
+  SightingMark,
+} from "./proximity-map-marks";
 export { proximityMapScript } from "./proximity-map-script";
 export { proximityMapWidgetStyles };
 
@@ -209,93 +216,6 @@ function weavePath(first: Point, second: Point, random: () => number): string {
   return `M ${first.x} ${first.y} Q ${middleX} ${middleY}, ${second.x} ${second.y}`;
 }
 
-function Bulb({
-  node,
-  point,
-  blurRef,
-}: {
-  node: ProximityMapNode;
-  point: Point;
-  blurRef: string;
-}): JSX.Element {
-  const archived = node.status === "archived";
-  const pending = node.status === "discovered";
-
-  if (archived) {
-    return (
-      <circle
-        className="proximity-archived-remnant"
-        cx={point.x}
-        cy={point.y}
-        r="1.4"
-        fill="var(--console-text-faint)"
-        opacity="0.18"
-      />
-    );
-  }
-
-  const bulb = (
-    x: number,
-    y: number,
-    radius: number,
-    key: string,
-  ): JSX.Element =>
-    pending ? (
-      <circle
-        key={key}
-        cx={x}
-        cy={y}
-        r={radius + 0.8}
-        fill="none"
-        stroke="var(--console-warn)"
-        strokeWidth="1.1"
-        strokeDasharray="2.4 2"
-      />
-    ) : (
-      <g key={key}>
-        <circle
-          className="proximity-bulb-glow"
-          cx={x}
-          cy={y}
-          r={radius * 3.2}
-          fill="var(--console-accent)"
-          opacity="0.13"
-          filter={blurRef}
-        />
-        <circle cx={x} cy={y} r={radius} fill="var(--console-accent)" />
-        <circle
-          cx={x}
-          cy={y}
-          r={radius * 0.42}
-          fill="var(--console-text)"
-          opacity="0.9"
-        />
-      </g>
-    );
-
-  if (node.kind === "person") {
-    return bulb(point.x, point.y, 3.4, "person");
-  }
-
-  const angles =
-    node.kind === "team" ? [90, 210, 330] : [18, 90, 162, 234, 306];
-  const orbit = node.kind === "team" ? 4.6 : 6.4;
-  const radius = node.kind === "team" ? 2.1 : 1.7;
-  return (
-    <g>
-      {angles.map((angle) => {
-        const radians = (angle * Math.PI) / 180;
-        return bulb(
-          point.x + Math.cos(radians) * orbit,
-          point.y - Math.sin(radians) * orbit,
-          radius,
-          String(angle),
-        );
-      })}
-    </g>
-  );
-}
-
 function EmptyProximityMap({ data }: { data: ProximityMapData }): JSX.Element {
   return (
     <div className="proximity-empty" data-proximity-map-empty>
@@ -458,32 +378,19 @@ export function ProximityMap({
                 data-proximity-cluster-members={cluster.memberIds.length}
                 tabIndex={0}
               >
-                <circle
-                  className="proximity-cluster-mist"
-                  cx={geometry.center.x}
-                  cy={geometry.center.y}
-                  r={geometry.radius}
-                  fill={`url(#${mistId})`}
+                <ConstellationMist
+                  x={geometry.center.x}
+                  y={geometry.center.y}
+                  radius={geometry.radius}
+                  mistRef={`url(#${mistId})`}
                 />
                 <g className="proximity-cluster-weave">
                   {paths.map((path, index) => (
-                    <g key={index}>
-                      <path
-                        d={path}
-                        fill="none"
-                        stroke="var(--console-secondary)"
-                        strokeOpacity="0.22"
-                        strokeWidth="2.6"
-                        filter={blurRef}
-                      />
-                      <path
-                        d={path}
-                        fill="none"
-                        stroke="var(--console-secondary)"
-                        strokeOpacity="0.5"
-                        strokeWidth="0.9"
-                      />
-                    </g>
+                    <ConstellationThread
+                      key={index}
+                      path={path}
+                      blurRef={blurRef}
+                    />
                   ))}
                 </g>
                 <text
@@ -684,7 +591,12 @@ export function ProximityMap({
                     filter={blurRef}
                   />
                 )}
-                <Bulb node={node} point={point} blurRef={blurRef} />
+                <AgentMark
+                  node={node}
+                  x={point.x}
+                  y={point.y}
+                  blurRef={blurRef}
+                />
                 {Math.abs(labelY - point.y) > 7 && (
                   <path
                     className="proximity-label-leader"
@@ -757,21 +669,7 @@ export function ProximityMap({
                     </g>
                   );
                 })}
-                <circle
-                  cx={point.x}
-                  cy={point.y}
-                  r="7.8"
-                  fill="var(--console-accent)"
-                  opacity="0.07"
-                  filter={blurRef}
-                />
-                <circle
-                  cx={point.x}
-                  cy={point.y}
-                  r="3"
-                  fill="var(--console-accent)"
-                  opacity="0.5"
-                />
+                <SightingMark x={point.x} y={point.y} blurRef={blurRef} />
                 <text
                   className="proximity-node-label"
                   fillOpacity="0.55"
@@ -817,12 +715,7 @@ export function ProximityMap({
           </div>
 
           <div className="proximity-hud proximity-hud-foot">
-            <div className="proximity-legend" aria-label="Agent kinds">
-              <span>● person</span>
-              <span>∴ team</span>
-              <span>◌ organization</span>
-              <span>· archived trace</span>
-            </div>
+            <ProximityLegend blurRef={blurRef} mistRef={`url(#${mistId})`} />
             {data.pendingCount > 0 && (
               <p className="proximity-pending-note">
                 <b>{data.pendingCount}</b> pending indexing
