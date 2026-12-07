@@ -6,7 +6,7 @@
   "dependencies": {
     "@brains/utils": "workspace:*",
     "react": "^19.2.7",
-    "storyfold": "^0.1.1"
+    "storyfold": "^0.1.2"
   },
   "devDependencies": {
     "@brains/eslint-config": "workspace:*",
