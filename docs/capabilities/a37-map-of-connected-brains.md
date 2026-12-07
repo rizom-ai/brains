@@ -10,5 +10,5 @@ bundles: [core]
 docs: [docs/agent-discovery]
 maturity: Shipped
 note: still being refined
-checkedAt: 0.2.0-alpha.910
+checkedAt: 0.2.0-alpha.911
 ---
