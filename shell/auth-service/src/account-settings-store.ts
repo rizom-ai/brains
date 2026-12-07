@@ -1,4 +1,5 @@
 import type {
+  Sealer,
   AccountSettingsBackend,
   AccountSettingsStorageIdentity,
   AccountSettingsStoredValues,
@@ -6,7 +7,6 @@ import type {
 } from "@brains/plugins";
 import { z } from "@brains/utils/zod";
 import { and, eq } from "drizzle-orm";
-import { bytesToBase64Url } from "./base64url";
 import type { AuthRuntimeDB } from "./runtime-db";
 import { authAccountPluginSettings } from "./runtime-schema";
 
@@ -18,46 +18,27 @@ const storedValuesSchema: z.ZodRecord<
   z.union([z.string(), z.number().finite(), z.boolean(), z.null()]),
 );
 
-function decoded(value: string): ArrayBuffer {
-  return Uint8Array.from(Buffer.from(value, "base64url")).buffer;
-}
-
-function additionalData(
+/** What a stored value is bound to: its account, definition and revision. */
+function contextOf(
   identity: AccountSettingsStorageIdentity,
   revision: number,
-): ArrayBuffer {
-  return Uint8Array.from(
-    new TextEncoder().encode(
-      JSON.stringify([
-        identity.packageName,
-        identity.definitionId,
-        identity.actorId,
-        revision,
-      ]),
-    ),
-  ).buffer;
+): string {
+  return JSON.stringify([
+    identity.packageName,
+    identity.definitionId,
+    identity.actorId,
+    revision,
+  ]);
 }
 
 /** Auth-DB persistence with authenticated encryption for every stored field. */
 export class AuthAccountSettingsStore implements AccountSettingsBackend {
   private readonly db: AuthRuntimeDB;
-  private readonly key: Promise<CryptoKey>;
+  private readonly sealer: Sealer;
 
-  constructor(db: AuthRuntimeDB, encryptionSecret: string) {
-    if (Buffer.byteLength(encryptionSecret, "utf8") < 32) {
-      throw new Error(
-        "Account settings encryption key must contain at least 32 characters",
-      );
-    }
+  constructor(db: AuthRuntimeDB, sealer: Sealer) {
     this.db = db;
-    this.key = crypto.subtle
-      .digest("SHA-256", new TextEncoder().encode(encryptionSecret))
-      .then((raw) =>
-        crypto.subtle.importKey("raw", raw, { name: "AES-GCM" }, false, [
-          "encrypt",
-          "decrypt",
-        ]),
-      );
+    this.sealer = sealer;
   }
 
   async read(
@@ -169,17 +150,10 @@ export class AuthAccountSettingsStore implements AccountSettingsBackend {
     revision: number,
     values: AccountSettingsStoredValues,
   ): Promise<string> {
-    const iv = Uint8Array.from(crypto.getRandomValues(new Uint8Array(12)));
-    const ciphertext = await crypto.subtle.encrypt(
-      {
-        name: "AES-GCM",
-        iv,
-        additionalData: additionalData(identity, revision),
-      },
-      await this.key,
-      Uint8Array.from(new TextEncoder().encode(JSON.stringify(values))),
+    return this.sealer.seal(
+      JSON.stringify(values),
+      contextOf(identity, revision),
     );
-    return `${bytesToBase64Url(iv)}.${bytesToBase64Url(new Uint8Array(ciphertext))}`;
   }
 
   private async decrypt(
@@ -187,22 +161,10 @@ export class AuthAccountSettingsStore implements AccountSettingsBackend {
     revision: number,
     payload: string,
   ): Promise<AccountSettingsStoredValues> {
-    const [encodedIv, encodedCiphertext, extra] = payload.split(".");
-    if (!encodedIv || !encodedCiphertext || extra !== undefined) {
-      throw new Error("Stored account settings payload is invalid");
-    }
+    // The sealer refuses a payload that is not sealed.
     try {
-      const plaintext = await crypto.subtle.decrypt(
-        {
-          name: "AES-GCM",
-          iv: decoded(encodedIv),
-          additionalData: additionalData(identity, revision),
-        },
-        await this.key,
-        decoded(encodedCiphertext),
-      );
       const parsedValues: unknown = JSON.parse(
-        new TextDecoder().decode(plaintext),
+        this.sealer.open(payload, contextOf(identity, revision)),
       );
       return Object.freeze(storedValuesSchema.parse(parsedValues));
     } catch {

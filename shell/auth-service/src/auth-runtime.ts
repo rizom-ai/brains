@@ -1,4 +1,5 @@
 import { isLoopbackIssuer } from "@brains/plugins";
+import type { Sealer } from "@brains/plugins";
 import type { A2APrivateJwk, UserPasskeyRegistration } from "@brains/contracts";
 import type {
   ChannelDeliveryProvider,
@@ -90,7 +91,7 @@ export interface AuthRuntimeOptions {
   invitationDeliveryRecoveryStaleMs?: number;
   oauthClientMaintenanceIntervalMs?: number;
   clientMetadataDocumentResolver?: ClientMetadataDocumentResolver;
-  accountSettingsEncryptionKey?: string;
+  accountSettingsSealer?: Sealer;
   onAccountDeleted?: (actorId: string) => void;
   logger?: Logger;
 }
@@ -131,7 +132,7 @@ export class AuthRuntime {
   private readonly invitationDeliveryRecoveryStaleMs: number;
   private readonly resolveProfileDisplayName:
     ((profileEntityId: string) => Promise<string | undefined>) | undefined;
-  private readonly accountSettingsEncryptionKey: string | undefined;
+  private readonly accountSettingsSealer: Sealer | undefined;
   private readonly onAccountDeleted: ((actorId: string) => void) | undefined;
   private readonly logger: Logger | undefined;
   private accountSettingsStore: AuthAccountSettingsStore | undefined;
@@ -177,7 +178,7 @@ export class AuthRuntime {
       options.invitationDeliveryRecoveryStaleMs ??
       DEFAULT_INVITATION_DELIVERY_RECOVERY_STALE_MS;
     this.resolveProfileDisplayName = options.resolveProfileDisplayName;
-    this.accountSettingsEncryptionKey = options.accountSettingsEncryptionKey;
+    this.accountSettingsSealer = options.accountSettingsSealer;
     this.onAccountDeleted = options.onAccountDeleted;
     this.logger = options.logger;
     this.runtimeDatabase = new AuthRuntimeDatabase({
@@ -567,10 +568,10 @@ export class AuthRuntime {
   }
 
   getAccountSettingsStore(): AuthAccountSettingsStore | undefined {
-    if (!this.accountSettingsEncryptionKey) return undefined;
+    if (!this.accountSettingsSealer) return undefined;
     this.accountSettingsStore ??= new AuthAccountSettingsStore(
       this.runtimeDatabase.db,
-      this.accountSettingsEncryptionKey,
+      this.accountSettingsSealer,
     );
     return this.accountSettingsStore;
   }

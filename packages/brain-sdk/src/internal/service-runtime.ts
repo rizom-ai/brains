@@ -73,7 +73,7 @@ export {
   type StageAssetOptions,
   type StagedAsset,
 } from "@brains/plugins";
-export type { AuthBackend, ContentVisibility } from "@brains/plugins";
+export type { AuthBackend, ContentVisibility, Sealer } from "@brains/plugins";
 export {
   SYSTEM_CHANNELS,
   entitiesRestatedChannel,

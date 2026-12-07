@@ -108,6 +108,7 @@ export const shellConfigSchema: z.ZodObject<{
   features: z.ZodDefault<z.ZodObject<Record<never, never>>>;
   plugins: z.ZodDefault<z.ZodArray<typeof pluginMetadataSchema>>;
   dataDir: z.ZodDefault<z.ZodString>;
+  encryptionKey: z.ZodOptional<z.ZodString>;
   gitBrokerSocket: z.ZodOptional<z.ZodString>;
   gitBrokerCheckout: z.ZodOptional<z.ZodString>;
   spaces: z.ZodDefault<z.ZodArray<z.ZodString>>;
@@ -218,6 +219,11 @@ export const shellConfigSchema: z.ZodObject<{
   features: z.object({}).default({}),
   plugins: z.array(pluginMetadataSchema).default([]),
   dataDir: z.string().default("./brain-data"),
+  /**
+   * The deployment's `BRAIN_ENCRYPTION_KEY`: the shell derives a key from
+   * it for each purpose that seals the secrets the brain stores.
+   */
+  encryptionKey: z.string().min(32).optional(),
   /**
    * Where the Git checkout owner listens, when this Brain has one.
    * Assigned by the supervisor and resolved by the app layer; absent from

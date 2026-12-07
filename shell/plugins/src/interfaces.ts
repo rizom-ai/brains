@@ -59,6 +59,7 @@ import type { IAnalyticsRegistry } from "./analytics-registry";
 import type { IAttachmentsNamespace } from "./service/attachment-registry";
 import type { IRecurringChecksNamespace } from "@brains/recurring-checks";
 import type { IRuntimeStateNamespace } from "@brains/runtime-state";
+import type { ISealingNamespace } from "./contracts/sealing";
 import type { IRuntimeUploadsNamespace } from "./service/upload-registry";
 import type { RuntimeReadiness } from "./contracts/runtime-health";
 import type { StaticSiteOutput } from "./internal/http-host";
@@ -222,6 +223,8 @@ export interface IShell {
   getAttachmentRegistry(): IAttachmentsNamespace;
   getRuntimeUploadRegistry(): IRuntimeUploadsNamespace;
   getRuntimeState(): IRuntimeStateNamespace;
+  /** Seals the secrets the brain stores, per purpose, with its key. */
+  getSealing(): ISealingNamespace;
   getRecurringChecks(pluginId: string): IRecurringChecksNamespace;
 
   // Identity and Profile

@@ -3,11 +3,19 @@ import { createClient } from "@libsql/client";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { Sealer } from "@brains/plugins";
+import { createSealing } from "@brains/plugins/internal/sealing";
 import { AuthAccountSettingsStore } from "../src/account-settings-store";
 import { AuthRuntimeDatabase } from "../src/runtime-db";
 import { AuthUserStore } from "../src/user-store";
 
 const tempDirs: string[] = [];
+
+function sealerWith(key: string): Sealer {
+  const sealer = createSealing(key).forPurpose("account-settings");
+  if (!sealer) throw new Error("expected a sealer");
+  return sealer;
+}
 
 async function setup(): Promise<{
   database: AuthRuntimeDatabase;
@@ -36,7 +44,7 @@ describe("auth account settings store", () => {
     try {
       const store = new AuthAccountSettingsStore(
         database.db,
-        "test-account-settings-encryption-key-0001",
+        sealerWith("test-account-settings-encryption-key-0001"),
       );
       const identity = {
         packageName: "@fixture/mailbox",
@@ -58,7 +66,7 @@ describe("auth account settings store", () => {
       });
       const wrongKeyStore = new AuthAccountSettingsStore(
         database.db,
-        "different-account-settings-key-0000001",
+        sealerWith("different-account-settings-key-0000001"),
       );
       expect(wrongKeyStore.read(identity)).rejects.toThrow(
         "could not be decrypted",
@@ -87,12 +95,40 @@ describe("auth account settings store", () => {
     }
   });
 
+  it("refuses a stored payload that is not sealed", async () => {
+    const { database, actorId, dir } = await setup();
+    try {
+      const store = new AuthAccountSettingsStore(
+        database.db,
+        sealerWith("test-account-settings-encryption-key-0001"),
+      );
+      const identity = {
+        packageName: "@fixture/mailbox",
+        definitionId: "mailbox",
+        actorId,
+      };
+      await store.write(identity, { password: "secret" });
+      const client = createClient({ url: `file:${join(dir, "auth.db")}` });
+      try {
+        await client.execute(
+          'UPDATE auth_account_plugin_settings SET payload = \'{"password":"planted"}\'',
+        );
+      } finally {
+        client.close();
+      }
+
+      expect(store.read(identity)).rejects.toThrow("could not be decrypted");
+    } finally {
+      await database.stop();
+    }
+  });
+
   it("cascades stored settings when the auth account is deleted", async () => {
     const { database, actorId } = await setup();
     try {
       const store = new AuthAccountSettingsStore(
         database.db,
-        "test-account-settings-encryption-key-0001",
+        sealerWith("test-account-settings-encryption-key-0001"),
       );
       const identity = {
         packageName: "@fixture/mailbox",

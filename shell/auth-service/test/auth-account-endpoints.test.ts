@@ -1,4 +1,7 @@
 import { afterEach, describe, expect, it } from "bun:test";
+import type { Sealer } from "@brains/plugins";
+import { createSealing } from "@brains/plugins/internal/sealing";
+
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,6 +13,12 @@ import { z } from "@brains/utils/zod";
 import { AuthCredentialStore, AuthRuntimeDatabase, AuthService } from "../src";
 import { installedRoutes } from "./installed-routes";
 import { registeredTestChannels } from "./fixtures/registered-channels";
+
+function sealerWith(key: string): Sealer {
+  const sealer = createSealing(key).forPurpose("account-settings");
+  if (!sealer) throw new Error("expected a sealer");
+  return sealer;
+}
 
 const ISSUER = "https://brain.example.com";
 const tempDirs: string[] = [];
@@ -172,7 +181,9 @@ describe("auth account API", () => {
     const service = new AuthService({
       storageDir,
       issuer: ISSUER,
-      accountSettingsEncryptionKey: "test-account-settings-encryption-key-0001",
+      accountSettingsSealer: sealerWith(
+        "test-account-settings-encryption-key-0001",
+      ),
       accountSettingsRegistry: registry,
     });
     await service.initialize();

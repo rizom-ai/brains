@@ -68,6 +68,7 @@ import type {
   ChannelDescriptor,
 } from "../channel-registry";
 import type { AuthBackend } from "../contracts/auth";
+import type { Sealer } from "../contracts/sealing";
 import type {
   AccountSettingsBackend,
   AccountSettingsRegistry,
@@ -434,6 +435,11 @@ export interface ServiceRuntime {
    * `context.auth.get()`: none while the brain runs without auth-service.
    */
   auth(): AuthBackend | undefined;
+  /**
+   * A sealer for secrets the package stores, for one purpose, keyed by the
+   * shell from the deployment's encryption key: none when it has no key.
+   */
+  sealer(purpose: string): Sealer | undefined;
   /**
    * What the brain's auth authority binds, for the one service that declared
    * `withAuthAuthority`; any other is refused. Bindings are released when
