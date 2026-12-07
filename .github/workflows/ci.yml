@@ -93,8 +93,12 @@ jobs:
             turbo-lint-${{ runner.os }}-
             turbo-${{ runner.os }}-
 
+      # Each eslint may grow to the 8 GB heap scripts/lint.mjs gives it; turbo's
+      # default of ten at once runs a 16 GB runner out of memory whenever the
+      # restored cache leaves several large packages to lint, and the runner is
+      # shut down mid-run.
       - name: Lint core packages
-        run: bun scripts/lint.mjs --filter='!@rizom/site*' --filter='!@rizom/theme*'
+        run: bun scripts/lint.mjs --concurrency=2 --filter='!@rizom/site*' --filter='!@rizom/theme*'
 
       - name: Check legacy code inventory
         run: bun run legacy:check
