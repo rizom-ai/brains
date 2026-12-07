@@ -1,5 +1,24 @@
 # @brains/studio
 
+## 0.2.0-alpha.904
+
+### Patch Changes
+
+- [#1291](https://github.com/rizom-ai/brains/pull/1291) [`e701740`](https://github.com/rizom-ai/brains/commit/e70174088cdd090f6155438b51d486f41ae9c629) Thanks [@yeehaa123](https://github.com/yeehaa123)! - ⌘K does more:
+
+  - Before anything is typed, a Recent group lists the entries last opened in this browser.
+  - An action that asks for something can be offered too: choosing it opens its page with its form showing. Invite someone opens Administration's Invitations with Add a person open.
+  - With an entry open whose type can be published, Publish this goes through the entry's own confirmation; Ask about it shows only where it can be asked about.
+
+- Updated dependencies [[`7a19f30`](https://github.com/rizom-ai/brains/commit/7a19f3084838b1361370435e536bb7aa756b15eb)]:
+  - @brains/console-theme@0.2.0-alpha.904
+  - @brains/operator-view-react@0.2.0-alpha.904
+  - @brains/sdk@0.2.0-alpha.904
+  - @brains/app-ui-react@0.2.0-alpha.904
+  - @brains/contracts@0.2.0-alpha.904
+  - @brains/document@0.2.0-alpha.904
+  - @brains/utils@0.2.0-alpha.904
+
 ## 0.2.0-alpha.903
 
 ### Patch Changes
