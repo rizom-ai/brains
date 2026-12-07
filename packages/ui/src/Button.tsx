@@ -13,7 +13,7 @@ const buttonVariants: VariantFunction<ButtonVariantProps> = cva(
   {
     variants: {
       variant: {
-        default: "bg-brand hover:bg-brand-dark text-theme-inverse",
+        default: "bg-brand hover:bg-brand-hover text-on-accent",
         secondary:
           "bg-theme-muted hover:bg-theme-subtle text-theme border border-theme",
         ghost: "hover:bg-theme-subtle text-theme",

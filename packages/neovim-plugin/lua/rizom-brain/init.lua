@@ -845,8 +845,9 @@ end
 
 --- Ask the brain of a folder a question: { question, conversation?, path? }.
 --- The callback gets the turn { conversation, text, sources = { { title,
---- path, url, excerpt, file } }, confirmations = { { id, summary, preview } } },
---- `file` set when the folder holds the source; or nil and why not. The
+--- path, url, address, excerpt, file } }, confirmations = { { id, summary,
+--- preview } } }, `file` set when the folder holds the source and `address`
+--- when it is another brain's entry; or nil and why not. The
 --- folder is the current buffer's unless named.
 function M.ask(input, callback, folder)
   ask_request({

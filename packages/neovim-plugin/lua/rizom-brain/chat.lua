@@ -1,14 +1,16 @@
 -- Asking the brain from Neovim: a chat pane per folder, as Markdown. A
 -- question is about the note it was asked from; the brain's answer comes with
 -- its sources, which open with Enter, and the changes it waits to make, which
--- :Brain approve and :Brain decline answer.
+-- :Brain approve and :Brain decline answer. A source from another brain opens
+-- by its address, as a link to it does, and i inserts it as a link in the note.
 
 local brain = require("rizom-brain")
+local links = require("rizom-brain.links")
 
 local M = {}
 
 -- The chat of each folder, by its folder: what was said, the conversation
--- it is in, the note it is about, its buffer, and what each line opens.
+-- it is in, the note it is about, its buffer, and the source on each line.
 local chats = {}
 
 local function notify(text, level)
@@ -17,7 +19,7 @@ end
 
 local function chat_for(folder, name)
   if not chats[folder] then
-    chats[folder] = { folder = folder, name = name, entries = {}, numbered = 0, files = {} }
+    chats[folder] = { folder = folder, name = name, entries = {}, numbered = 0, sources = {} }
   end
   return chats[folder]
 end
@@ -57,13 +59,13 @@ local function lines_of(text)
   return vim.split(text or "", "\n", { plain = true })
 end
 
---- The chat as Markdown, and the file each source line opens.
+--- The chat as Markdown, and the source on each line.
 local function render(chat)
   local lines = { "# Ask " .. chat.name, "" }
   if chat.about then
     vim.list_extend(lines, { "About " .. chat.about, "" })
   end
-  local files = {}
+  local sources = {}
   for _, entry in ipairs(chat.entries) do
     if entry.kind == "you" then
       vim.list_extend(lines, { "## You", "" })
@@ -83,11 +85,13 @@ local function render(chat)
             where = " (" .. source.path .. ")"
           elseif source.path then
             where = " (" .. source.path .. ", not in this folder)"
+          elseif source.address then
+            where = " (" .. source.address .. ")"
           elseif source.url then
             where = " (" .. source.url .. ")"
           end
           table.insert(lines, "- " .. source.title .. where)
-          files[#lines] = source.file
+          sources[#lines] = source
         end
         table.insert(lines, "")
       end
@@ -108,7 +112,7 @@ local function render(chat)
   if chat.waiting then
     table.insert(lines, "_Asking…_")
   end
-  chat.files = files
+  chat.sources = sources
   if chat.buffer and vim.api.nvim_buf_is_valid(chat.buffer) then
     vim.bo[chat.buffer].modifiable = true
     vim.api.nvim_buf_set_lines(chat.buffer, 0, -1, false, lines)
@@ -116,18 +120,43 @@ local function render(chat)
   end
 end
 
---- Open the source on the cursor's line, in the window before the chat's.
+--- The source on the cursor's line, or nil.
+local function source_here(chat)
+  return chat.sources[vim.api.nvim_win_get_cursor(0)[1]]
+end
+
+--- Open the source on the cursor's line: a file the folder holds in the
+--- window before the chat's, another brain's entry as a link to it opens.
 local function open_source(chat)
-  local file = chat.files[vim.api.nvim_win_get_cursor(0)[1]]
-  if not file then
+  local source = source_here(chat)
+  if source and source.file then
+    local here = vim.api.nvim_get_current_win()
+    vim.cmd("wincmd p")
+    if vim.api.nvim_get_current_win() == here then
+      vim.cmd("leftabove vsplit")
+    end
+    vim.cmd("edit " .. vim.fn.fnameescape(source.file))
+  elseif source and source.address then
+    links.open_other(source.address, chat.folder)
+  end
+end
+
+--- Insert the source on the cursor's line, another brain's entry, as a link
+--- at the cursor in the window before the chat's, and go there.
+local function insert_source(chat)
+  local source = source_here(chat)
+  if not (source and source.address) then
+    notify("Only a source from another brain is inserted as a link here.", vim.log.levels.WARN)
     return
   end
   local here = vim.api.nvim_get_current_win()
   vim.cmd("wincmd p")
-  if vim.api.nvim_get_current_win() == here then
-    vim.cmd("leftabove vsplit")
+  if vim.api.nvim_get_current_win() == here or not vim.bo.modifiable then
+    vim.api.nvim_set_current_win(here)
+    notify("Open a note beside the chat to insert the link into.", vim.log.levels.WARN)
+    return
   end
-  vim.cmd("edit " .. vim.fn.fnameescape(file))
+  vim.api.nvim_put({ links.link_to(source.address, source.title) }, "c", true, true)
 end
 
 --- The chat's buffer, made when there is none, shown in a pane of its own
@@ -147,6 +176,9 @@ local function show(chat)
     vim.keymap.set("n", "<CR>", function()
       open_source(chat)
     end, { buffer = chat.buffer, desc = "Open this source" })
+    vim.keymap.set("n", "i", function()
+      insert_source(chat)
+    end, { buffer = chat.buffer, desc = "Insert this source as a link in the note" })
     vim.keymap.set("n", "a", function()
       M.ask()
     end, { buffer = chat.buffer, desc = "Ask your brain" })

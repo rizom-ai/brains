@@ -118,7 +118,7 @@ Click the Ask button in the ribbon, or run **Ask your brain**. A panel opens on 
 
 Type a question and press Enter; Shift+Enter starts a new line. With a note open, **About** and the note's name is checked: the question is about that note. Uncheck it to ask about everything your brain holds.
 
-Your brain answers from what it holds and lists its sources. A source that is in the vault opens on a click. Ask the next question in the same panel to keep the conversation; **New conversation** starts over.
+Your brain answers from what it holds and lists its sources. A source that is in the vault opens on a click. A source from another brain opens as a link to it does, and **Insert link** puts that link at the cursor in your note. Ask the next question in the same panel to keep the conversation; **New conversation** starts over.
 
 Your brain can also make changes for you, such as saving a link or making an entry. Each change waits in the panel with **Approve** and **Decline**; nothing changes until you choose.
 

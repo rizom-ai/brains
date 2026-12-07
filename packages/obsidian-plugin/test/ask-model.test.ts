@@ -5,6 +5,7 @@ import {
   decided,
   failed,
   newConversation,
+  sourceOpening,
   undecided,
   type AskTurn,
 } from "../src/obsidian/ask-model";
@@ -142,5 +143,41 @@ describe("a conversation with the brain", () => {
     failed(before, "x");
 
     expect(JSON.stringify(before)).toBe(snapshot);
+  });
+});
+
+describe("a source in the panel", () => {
+  const holds = (path: string): boolean => path === "tea.md";
+
+  it("opens the file the vault holds", () => {
+    expect(sourceOpening({ title: "Tea", path: "tea.md" }, holds)).toEqual({
+      kind: "file",
+      path: "tea.md",
+    });
+  });
+
+  it("opens another brain's entry by its address, before its page", () => {
+    expect(
+      sourceOpening(
+        {
+          title: "Tea Ceremonies",
+          url: "https://yeehaa.io/essays/tea",
+          address: "@yeehaa.io/post/tea",
+        },
+        holds,
+      ),
+    ).toEqual({ kind: "other-brain", address: "@yeehaa.io/post/tea" });
+  });
+
+  it("opens a page by a safe link, and is only named otherwise", () => {
+    expect(
+      sourceOpening({ title: "Web", url: "https://example.com/tea" }, holds),
+    ).toEqual({ kind: "page", url: "https://example.com/tea" });
+    expect(
+      sourceOpening({ title: "Odd", url: "javascript:alert(1)" }, holds),
+    ).toEqual({ kind: "named" });
+    expect(sourceOpening({ title: "Gone", path: "gone.md" }, holds)).toEqual({
+      kind: "named",
+    });
   });
 });

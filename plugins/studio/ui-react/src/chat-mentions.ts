@@ -10,11 +10,14 @@ export interface CitedSource {
   entityId?: string | undefined;
   /** Set when another brain gave the source; it lives on that brain. */
   brain?: { name: string; url?: string | undefined } | undefined;
+  /** The address of another brain's entry, `@peer.test/post/x`. */
+  address?: string | undefined;
 }
 
 /** A source this brain holds as an entry, which Studio can open. */
 function ownEntry(source: CitedSource): { type: string; id: string } | null {
-  if (source.brain || !source.entityType || !source.entityId) return null;
+  if (source.brain || source.address) return null;
+  if (!source.entityType || !source.entityId) return null;
   return { type: source.entityType, id: source.entityId };
 }
 

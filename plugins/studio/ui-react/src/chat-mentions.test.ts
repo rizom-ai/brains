@@ -77,6 +77,25 @@ describe("sources from other brains", () => {
   });
 });
 
+// A source a peer's answer cited, by its address there, is that brain's too.
+describe("a source with another brain's address", () => {
+  const addressed = {
+    id: "post:commons",
+    title: "Data Commons Basics",
+    source: "post",
+    entityType: "post",
+    entityId: "commons",
+    address: "@peer.test/post/commons",
+  };
+
+  it("is never linked into this Studio", () => {
+    expect(sourceHref(addressed, "/studio")).toBeUndefined();
+    expect(
+      linkCitedTitles("See Data Commons Basics.", [addressed], "/studio"),
+    ).toBe("See Data Commons Basics.");
+  });
+});
+
 // A new conversation offers what this brain can do, not a blank page.
 describe("starters", () => {
   it("offers what the installed pages and types make possible", () => {

@@ -325,6 +325,12 @@ local function words_of(title)
   return vim.trim((title:gsub("|", " "):gsub("%]%]", " "):gsub("%[%[", " "):gsub("%s+", " ")))
 end
 
+--- A link to another brain's entry, named by its title:
+--- [[@yeehaa.io/post/x|Title]].
+function M.link_to(address, title)
+  return "[[" .. address .. "|" .. words_of(title) .. "]]"
+end
+
 --- The entries matching what was typed after [[, as completion items:
 --- { word, abbr, menu }. The closing ]] is added unless one follows already.
 --- Matches at the start of an id or a title come first.

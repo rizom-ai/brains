@@ -138,6 +138,8 @@ describe("light mode's call to action", () => {
     expect(block).toContain(
       "--rizom-btn-primary-strong-hover-bg: var(--color-accent);",
     );
+    // The shared button too: the deep brass would drop the night ink to 3.9.
+    expect(block).toContain("--color-brand-hover: var(--color-accent);");
   });
 
   it("reads the moss as small text on every paper surface", () => {
@@ -206,15 +208,47 @@ describe("light mode's brass as small text", () => {
     expect(lightBlock).toContain("--palette-brass: #a8821c;");
   });
 
-  it("lets each room's words keep the room's own accent", () => {
-    for (const room of ["work", "foundation"]) {
-      const block = themeCSSOnly.slice(
-        themeCSSOnly.indexOf(`[data-room="${room}"] {`),
-      );
-      expect(block.slice(0, block.indexOf("}"))).toContain(
-        "--color-accent-text: var(--color-accent);",
-      );
-    }
+  const room = (name: string): string => {
+    const block = themeCSSOnly.slice(
+      themeCSSOnly.indexOf(`[data-room="${name}"] {`),
+    );
+    return block.slice(0, block.indexOf("}"));
+  };
+
+  // The Work room's ruby read at 4.22:1 on the deep well: its small words
+  // take a deeper ruby of the same hue, as the brass's do.
+  it("reads the Work room's small words at 4.5:1 on every paper surface, where the ruby itself does not", () => {
+    for (const paper of papers)
+      expect(contrast(hex("ruby-text"), paper)).toBeGreaterThan(4.6);
+    expect(contrast(hex("ruby-soft"), "#f1ede2")).toBeLessThan(4.5);
+  });
+
+  it("keeps the Work room's small words ruby: the hue of its accent, only deeper", () => {
+    expect(
+      Math.abs(hue(hex("ruby-text")) - hue(hex("ruby-soft"))),
+    ).toBeLessThan(1);
+    expect(luminance(hex("ruby-text"))).toBeLessThan(
+      luminance(hex("ruby-soft")),
+    );
+  });
+
+  it("sets the Work room's small words in the deeper ruby, and its accent in the ruby", () => {
+    expect(room("work")).toContain(
+      "--color-accent-text: var(--palette-ruby-text);",
+    );
+    expect(room("work")).toContain("--color-accent: var(--palette-ruby-soft);");
+    // Dark mode's ruby already reads on the night ground.
+    expect(themeCSSOnly).toMatch(
+      /:root {[^}]*--palette-ruby-text: var\(--palette-ruby-soft\);/,
+    );
+  });
+
+  it("lets the Foundation room's words keep its moss, which reads on every paper surface", () => {
+    expect(room("foundation")).toContain(
+      "--color-accent-text: var(--color-accent);",
+    );
+    for (const paper of papers)
+      expect(contrast(hex("moss"), paper)).toBeGreaterThan(4.6);
   });
 
   it("sets prose links in it", () => {

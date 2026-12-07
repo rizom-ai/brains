@@ -282,7 +282,7 @@ describe("A2A network ask channel", () => {
     },
   ];
 
-  function citingFetch(): ReturnType<typeof mock> {
+  function citingFetch(cited: unknown[] = sources): ReturnType<typeof mock> {
     return mock(async (input: string | URL | Request): Promise<Response> => {
       const url = String(input);
       if (url.endsWith("/.well-known/agent-card.json")) {
@@ -299,7 +299,7 @@ describe("A2A network ask channel", () => {
             artifact: {
               artifactId: "a",
               name: "sources",
-              parts: [{ kind: "data", data: { sources } }],
+              parts: [{ kind: "data", data: { sources: cited } }],
             },
           },
         },
@@ -397,6 +397,46 @@ describe("A2A network ask channel", () => {
       const body = String(sent?.[1]?.body);
       expect(body).toContain("What do you know about gardens?");
       expect(body).toContain("Answer briefly, from your own public content");
+    } finally {
+      await harness.getMockShell().getDaemonRegistry().stopPlugin("a2a");
+    }
+  });
+
+  it("gives each of the peer's sources the address of its entry there", async () => {
+    const harness = await installed(
+      citingFetch([
+        {
+          id: "post:a-piece",
+          title: "A piece",
+          source: "post",
+          entityType: "post",
+          entityId: "a-piece",
+        },
+        {
+          id: "post:soil",
+          title: "Soil",
+          source: "post",
+          entityType: "post",
+          entityId: "soil",
+          brain: { name: "Jo" },
+        },
+      ]),
+    );
+    try {
+      const response = await ask(harness, "approved.example");
+      expect(response).toMatchObject({
+        success: true,
+        data: {
+          sources: [
+            {
+              id: "@approved.example/post/a-piece",
+              address: "@approved.example/post/a-piece",
+            },
+            { id: "post:soil", brain: { name: "Jo" } },
+          ],
+        },
+      });
+      expect(response).not.toHaveProperty("data.sources.1.address");
     } finally {
       await harness.getMockShell().getDaemonRegistry().stopPlugin("a2a");
     }
