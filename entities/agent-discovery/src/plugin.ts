@@ -22,6 +22,7 @@ import {
 import { BoundContactApprovals } from "./lib/contact-approvals";
 import { registerContactApprovalSync } from "./lib/contact-approval-sync";
 import { registerEntryLinks } from "./lib/entry-link-sync";
+import { registerEntrySearch } from "./lib/entry-search-sync";
 import { derivedSkill, skill } from "./skill-entity";
 import { agentContextOf, type AgentNetwork } from "./lib/agent-context";
 import { agentDataSource } from "./datasources/agent-datasource";
@@ -140,6 +141,7 @@ export function createAgentDiscoveryPackages(
         registerAtprotoBrainCardHandlers(runtime, context);
         registerContactApprovalSync(runtime, context, approvals);
         registerEntryLinks(runtime);
+        registerEntrySearch(runtime, approvals);
         runtime.recurringCheck({
           id: "agent-card-refresh",
           cadence: "daily",

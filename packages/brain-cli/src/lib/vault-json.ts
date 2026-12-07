@@ -28,12 +28,17 @@ const vaultCommandSchema = z.discriminatedUnion("type", [
     path: z.string(),
     limit: z.number().int().positive().optional(),
   }),
-  /** Search the brain; answered by `id` with the entries found. */
+  /**
+   * Search the brain; answered by `id` with the entries found. With
+   * `brains` (`all`, or a comma list of domains), the brains it is
+   * connected with too.
+   */
   z.object({
     type: z.literal("search"),
     id: z.number(),
     query: z.string().min(1),
     limit: z.number().int().positive().optional(),
+    brains: z.string().min(1).optional(),
   }),
   /** Ask the brain a question, in a conversation and about a file when named; replied by `id`. */
   z.object({
@@ -109,7 +114,7 @@ export function jsonVaultIo(
     else if (command.type === "related") {
       commands.related(command.path, command.id, command.limit);
     } else if (command.type === "search") {
-      commands.search(command.query, command.id, command.limit);
+      commands.search(command.query, command.id, command.limit, command.brains);
     } else if (command.type === "question") {
       const { id, question, conversation, path } = command;
       commands.question(

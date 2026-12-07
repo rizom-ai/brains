@@ -11,6 +11,7 @@ type A2AConfigSchema = z.ZodObject<
     networkAskTimeoutMs: z.ZodDefault<z.ZodNumber>;
     turnTimeoutMs: z.ZodDefault<z.ZodNumber>;
     publicAsks: z.ZodPrefault<typeof publicAsksConfigSchema>;
+    searchesPerCallerPerHour: z.ZodDefault<z.ZodNumber>;
     trustedTokens: z.ZodOptional<z.ZodNever>;
     outboundTokens: z.ZodOptional<z.ZodNever>;
   },
@@ -62,6 +63,12 @@ export const a2aConfigSchema: A2AConfigSchema = z
 
     /** How much this brain answers public A2A callers per day, and whether at all. */
     publicAsks: publicAsksConfigSchema.prefault({}),
+
+    /**
+     * Searches one caller may make of this brain's entries per hour; each
+     * also counts against the daily allowance of public questions.
+     */
+    searchesPerCallerPerHour: z.number().int().positive().default(60),
 
     /**
      * Removed with signed A2A trust: a configuration that still sets either

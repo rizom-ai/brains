@@ -191,8 +191,10 @@ for line in io.stdin:lines() do
   elseif command.type == "search" and vim.fs.basename(folder) == "old" then
     send({ type = "refused", line = line })
   elseif command.type == "search" then
-    -- Tea is found in tea.md, which the folder holds, and a post it does not.
-    send({
+    -- Tea is found in tea.md, which the folder holds, and a post it does not;
+    -- across brains, yeehaa.io finds an essay with a page and a note without
+    -- one, slow.example does not answer and busy.example is busy.
+    local found = {
       type = "found",
       id = command.id,
       status = "ok",
@@ -200,7 +202,21 @@ for line in io.stdin:lines() do
         { path = "tea.md", title = "Tea", entityType = "note", score = 0.9, excerpt = "Steep it", inVault = true },
         { path = "post/brewing.md", title = "On brewing", entityType = "post", score = 0.5, excerpt = "Brew", inVault = false },
       } or {},
-    })
+    }
+    if command.brains == "all" then
+      found.others = {
+        {
+          brain = "yeehaa.io",
+          results = {
+            { address = "@yeehaa.io/post/tea", title = "Tea Ceremonies", excerpt = "Whisk it", url = "https://yeehaa.io/essays/tea", score = 0.8 },
+            { address = "@yeehaa.io/note/kettle", title = "Kettle", score = 0.4 },
+          },
+        },
+      }
+      found.notAnswering = { "slow.example" }
+      found.busy = { "busy.example" }
+    end
+    send(found)
   elseif command.type == "related" and vim.fs.basename(folder) == "old" then
     -- A brain vault from before it could be asked refuses the line.
     send({ type = "refused", line = line })

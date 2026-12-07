@@ -75,6 +75,7 @@ export interface FakeBrain {
     | "confirmAsk"
     | "shapes"
     | "changes"
+    | "searchBrains"
   >;
   /** Losing saves the drive handed over to be kept. */
   conflicts: RecordConflictRequest[];

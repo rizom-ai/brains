@@ -1,3 +1,7 @@
+import {
+  MAX_ENTRY_SEARCH_RESULTS,
+  type EntrySearchAcrossBrainsResponse,
+} from "@brains/contracts";
 import type {
   PublishRequest,
   PublishRequestResponse,
@@ -90,7 +94,32 @@ export interface DavRoutesOptions {
   shapes?: VaultShapeSource;
   /** Which types changed, for sync clients that wait to be told. */
   changes?: ChangeFeed;
+  /**
+   * Search the brains this brain is connected with for the words a person
+   * typed; nothing is asked of other brains when not given, or when it
+   * answers undefined.
+   */
+  searchBrains?: (
+    request: SearchBrainsRequest,
+  ) => Promise<EntrySearchAcrossBrainsResponse | undefined>;
 }
+
+/** What a person's search across brains asks: the words, and which brains. */
+export interface SearchBrainsRequest {
+  query: string;
+  limit: number;
+  /** Every connected brain, or those of them named by domain. */
+  brains: "all" | string[];
+  /** The person's level here. */
+  userPermissionLevel: AuthAppPasswordGrant["principal"]["permissionLevel"];
+}
+
+/** What a search across brains says when no other brain could be asked. */
+const NO_OTHER_BRAINS: EntrySearchAcrossBrainsResponse = {
+  others: [],
+  notAnswering: [],
+  busy: [],
+};
 
 /** Where a sync client asks what changed since its cursor. */
 const CHANGES_PATH = [".brain", "changes"];
@@ -127,7 +156,11 @@ const ASK_CONFIRM_PATH = ".brain/ask/confirm";
 
 /** Where a sync client asks which entries are nearest to one. */
 const RELATED_PATH = [".brain", "related"];
-/** Where a sync client's person searches the brain: `?q=` and `&limit=`. */
+/**
+ * Where a sync client's person searches the brain: `?q=` and `&limit=`,
+ * and `&brains=all` or a comma list of domains to search connected brains
+ * too.
+ */
 const SEARCH_PATH = [".brain", "search"];
 const DEFAULT_RELATED = 10;
 const MAX_RELATED = 25;
@@ -460,7 +493,10 @@ async function relatedAnswer(dav: DavRequest): Promise<Response> {
  * The entries a search finds, as the person may see them, each as its file:
  * by meaning where the brain keeps an index of it, else by their words.
  */
-async function searchAnswer(dav: DavRequest): Promise<Response> {
+async function searchAnswer(
+  server: DavServer,
+  dav: DavRequest,
+): Promise<Response> {
   const query = new URL(dav.request.url).searchParams;
   const asked = (query.get("q") ?? "").trim();
   if (asked === "") {
@@ -471,11 +507,40 @@ async function searchAnswer(dav: DavRequest): Promise<Response> {
     Number.isInteger(wanted) && wanted > 0
       ? Math.min(wanted, MAX_RELATED)
       : DEFAULT_RELATED;
-  const results = await dav.tree.search(asked, limit);
-  return new Response(JSON.stringify({ results }), {
+  const brains = brainsAsked(query.get("brains"));
+  const { searchBrains } = server.options;
+  const [results, across] = await Promise.all([
+    dav.tree.search(asked, limit),
+    brains === undefined
+      ? undefined
+      : // Only the words typed leave the brain.
+        (
+          searchBrains?.({
+            query: asked,
+            limit: Math.min(limit, MAX_ENTRY_SEARCH_RESULTS),
+            brains,
+            userPermissionLevel: dav.grant.principal.permissionLevel,
+          }) ?? Promise.resolve(undefined)
+        ).then((answer) => answer ?? NO_OTHER_BRAINS),
+  ]);
+  return new Response(JSON.stringify({ results, ...across }), {
     status: 200,
     headers: { "Content-Type": "application/json; charset=utf-8" },
   });
+}
+
+/**
+ * The brains a search names: every connected one for `all`, else the
+ * domains of a comma list; none when it names none.
+ */
+function brainsAsked(named: string | null): "all" | string[] | undefined {
+  if (named === null) return undefined;
+  if (named.trim() === "all") return "all";
+  const domains = named
+    .split(",")
+    .map((domain) => domain.trim())
+    .filter((domain) => domain !== "");
+  return domains.length > 0 ? domains : undefined;
 }
 
 /** What a listing says of a node, as this request's app password sees it. */
@@ -530,7 +595,7 @@ async function read(
     return relatedAnswer(dav);
   }
   if (dav.sync && dav.path?.segments.join("/") === SEARCH_PATH.join("/")) {
-    return searchAnswer(dav);
+    return searchAnswer(server, dav);
   }
   if (
     dav.sync &&
