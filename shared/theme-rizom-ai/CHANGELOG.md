@@ -1,5 +1,15 @@
 # @brains/theme-rizom-ai
 
+## 0.2.0-alpha.241
+
+### Patch Changes
+
+- [#1306](https://github.com/rizom-ai/brains/pull/1306) [`a5a4fc2`](https://github.com/rizom-ai/brains/commit/a5a4fc29440e2f6f7ed042d31fbb85981dc46ec8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On rizom.ai in light mode, small words in the Work room's ruby are a slightly deeper ruby, so they are easy to read on every paper background. Ruby buttons, borders and large type keep their ruby. Dark mode and the Foundation room look the same.
+
+  On The Fourth, small words in the red (labels, links) are a deeper red of the same hue, so they are easy to read on the paper and on white. Red buttons, borders and large type keep the red, and a hovered red button turns a lighter red, where its dark words still read.
+
+- [#1302](https://github.com/rizom-ai/brains/pull/1302) [`454aee9`](https://github.com/rizom-ai/brains/commit/454aee97746485f80e31525f1f61c5bce1316be3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On rizom.ai in light mode, small brass words (section labels, links, dates, guide and docs labels, agent names) are a deeper brass, so they are easy to read on the paper backgrounds. Brass buttons, borders, lines and large headings keep their brass. Dark mode looks the same, except that the header row of a table in the docs is now readable.
+
 ## 0.2.0-alpha.240
 
 ### Patch Changes

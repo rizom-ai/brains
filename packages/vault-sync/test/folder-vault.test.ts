@@ -24,6 +24,12 @@ beforeEach(() => {
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 const bytes = (text: string): Uint8Array => new TextEncoder().encode(text);
+/** Whether the work failed, once it has settled. */
+const failed = (work: Promise<unknown>): Promise<boolean> =>
+  work.then(
+    () => false,
+    () => true,
+  );
 const text = (path: string): string => readFileSync(join(root, path), "utf8");
 
 /** Write a file as the person's editor would. */
@@ -275,5 +281,37 @@ describe("the sync state of a folder", () => {
     edit(`${FOLDER_STATE_DIR}/state.json`, "not json");
 
     expect(await folderStateStore(root).load()).toEqual(emptyState());
+  });
+});
+
+/**
+ * A folder deleted while it is followed: nothing written afterwards makes
+ * it again, or following would take it for still there and never stop.
+ */
+describe("a folder that was deleted", () => {
+  it("is not made again by a file written into it", async () => {
+    const vault = new FolderVault(root);
+    rmSync(root, { recursive: true, force: true });
+
+    expect(await failed(vault.write("tea.md", bytes("# Tea\n")))).toBe(true);
+    expect(await failed(vault.write("post/tea.md", bytes("# Tea\n")))).toBe(
+      true,
+    );
+    expect(existsSync(root)).toBe(false);
+  });
+
+  it("is not made again by its sync state being kept", async () => {
+    rmSync(root, { recursive: true, force: true });
+
+    expect(await failed(folderStateStore(root).save(emptyState()))).toBe(true);
+    expect(existsSync(root)).toBe(false);
+  });
+
+  it("is not made again by a file put in its trash", async () => {
+    const vault = new FolderVault(root);
+    rmSync(root, { recursive: true, force: true });
+
+    expect(await failed(vault.trash("tea.md"))).toBe(true);
+    expect(existsSync(root)).toBe(false);
   });
 });
