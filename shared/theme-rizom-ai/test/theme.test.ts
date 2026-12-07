@@ -138,6 +138,8 @@ describe("light mode's call to action", () => {
     expect(block).toContain(
       "--rizom-btn-primary-strong-hover-bg: var(--color-accent);",
     );
+    // The shared button too: the deep brass would drop the night ink to 3.9.
+    expect(block).toContain("--color-brand-hover: var(--color-accent);");
   });
 
   it("reads the moss as small text on every paper surface", () => {

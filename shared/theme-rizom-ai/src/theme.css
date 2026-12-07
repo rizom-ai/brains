@@ -293,6 +293,7 @@
     --color-on-accent: var(--palette-night-deep);
     --rizom-btn-primary-hover-bg: var(--color-accent);
     --rizom-btn-primary-strong-hover-bg: var(--color-accent);
+    --color-brand-hover: var(--color-accent);
     --color-accent-text: var(--palette-brass-text);
 
     --color-bg: var(--palette-cream);

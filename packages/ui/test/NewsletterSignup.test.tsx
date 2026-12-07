@@ -24,7 +24,7 @@ describe("NewsletterSignup", () => {
   it("sets the button's words in the ink each theme names for its accent", () => {
     const button = /<button[^>]*class="([^"]*)"/.exec(markup)?.[1];
 
-    expect(button).toContain("bg-brand text-[color:var(--color-on-accent)]");
+    expect(button).toContain("bg-brand text-on-accent");
     expect(button).not.toContain("text-theme-inverse");
   });
 });

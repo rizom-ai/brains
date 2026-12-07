@@ -62,11 +62,15 @@
   --color-brand: var(--color-brand);
   --color-brand-dark: var(--color-brand-dark);
   --color-brand-light: var(--color-brand-light);
+  /* A brand fill under the pointer (see the [data-theme] defaults below). */
+  --color-brand-hover: var(--color-brand-hover);
   --color-accent: var(--color-accent);
   --color-accent-dark: var(--color-accent-dark);
   /* The accent as small text: the accent itself unless a theme names a
      deeper color of the same hue (see the [data-theme] defaults below). */
   --color-accent-text: var(--color-accent-text);
+  /* The ink that reads on an accent or brand fill. */
+  --color-on-accent: var(--color-on-accent);
 
   /* Selection colors */
   --color-selection: var(--color-selection);
@@ -212,6 +216,10 @@
     /* The accent as small text, likewise: a theme whose accent is too light
        for small words on its ground names a deeper color of the same hue. */
     --color-accent-text: var(--color-accent);
+    /* A hovered brand fill moves away from the ink on it: darker under pale
+       words here, lighter under dark-mode's dark words. A theme whose ink
+       runs the other way names its own. */
+    --color-brand-hover: var(--color-brand-dark);
   }
 
   [data-theme="dark"] {
@@ -233,6 +241,7 @@
     --color-on-accent: var(--color-text-inverse);
     --color-secondary-text: var(--color-secondary);
     --color-accent-text: var(--color-accent);
+    --color-brand-hover: var(--color-brand-light);
   }
 }
 

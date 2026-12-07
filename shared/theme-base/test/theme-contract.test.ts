@@ -9,6 +9,7 @@ const APP_COLOR_TOKENS = [
   "--color-on-accent",
   "--color-secondary-text",
   "--color-accent-text",
+  "--color-brand-hover",
 ] as const;
 
 function themeBlock(theme: "light" | "dark"): string {
@@ -43,6 +44,26 @@ describe("app theme token contract", () => {
       expect(themeBlock(theme)).toContain(
         "--color-accent-text: var(--color-accent)",
       );
+  });
+
+  // A filled button darkens on hover where its words are pale (light mode)
+  // and lightens where they are dark (dark mode), so they keep reading.
+  it("moves a hovered brand fill away from its words", () => {
+    expect(themeBlock("light")).toContain(
+      "--color-brand-hover: var(--color-brand-dark)",
+    );
+    expect(themeBlock("dark")).toContain(
+      "--color-brand-hover: var(--color-brand-light)",
+    );
+  });
+
+  it("offers the ink on the accent and the hovered brand to utilities", () => {
+    expect(themeBaseCSS).toContain(
+      "--color-on-accent: var(--color-on-accent);",
+    );
+    expect(themeBaseCSS).toContain(
+      "--color-brand-hover: var(--color-brand-hover);",
+    );
   });
 
   it("offers the accent as text to utilities, and prose links take it", () => {

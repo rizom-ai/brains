@@ -165,7 +165,7 @@ export function NewsletterSignup({
             />
             <Button
               type="submit"
-              className="shrink-0 whitespace-nowrap font-mono text-xs font-bold uppercase tracking-[0.08em] border border-l-0 border-brand bg-brand text-[color:var(--color-on-accent)] hover:bg-transparent hover:text-accent-text px-4"
+              className="shrink-0 whitespace-nowrap font-mono text-xs font-bold uppercase tracking-[0.08em] border border-l-0 border-brand bg-brand text-on-accent hover:bg-transparent hover:text-accent-text px-4"
             >
               {buttonText}
             </Button>
