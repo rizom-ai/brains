@@ -1,0 +1,7 @@
+# @rizom/site-storyfold
+
+## 0.2.0-alpha.1
+
+### Patch Changes
+
+- [#1273](https://github.com/rizom-ai/brains/pull/1273) [`da75717`](https://github.com/rizom-ai/brains/commit/da75717c9e668b18a715e15e7f8a828b5f0c47b9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A site for storyfold.tech: the home page plays the brain's storyfold "How to use Storyfold" full screen, every storyfold opens at /storyfolds/<slug>, and the other pages carry the name, the storyfolds in the menu and a way to write one.

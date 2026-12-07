@@ -1,7 +1,8 @@
 /**
- * The storyfold format: the markdown outline, its parser, its frontmatter, and
- * the outline page and script that present it. Shared by the storyfold entity
- * package and the try-it intake.
+ * The storyfold format's brain side. The format itself (the parser, the
+ * outline renderer, the stage script and stylesheet) is the `storyfold`
+ * library; this package adds what a brain needs on top: the frontmatter as a
+ * brain schema, the page as a template, and where the script is served.
  */
 export {
   ANCHORS,
@@ -11,6 +12,8 @@ export {
   SCREEN_MOVES,
   SIDES,
   SIZES,
+  STAGE_NAME,
+  STORYFOLD_STAGES,
   firstHeading,
   parseAttributes,
   parseStoryfold,
@@ -21,20 +24,18 @@ export {
   type Anchor,
   type BlockPart,
   type Face,
-  type StoryfoldModel,
   type Part,
   type PartMove,
   type PathEntry,
+  type Removal,
   type Role,
   type Screen,
   type ScreenMove,
-  type Removal,
   type Side,
   type Size,
-} from "./parse";
+  type StoryfoldModel,
+} from "storyfold";
 export {
-  STORYFOLD_STAGES,
-  STAGE_NAME,
   storyfoldMetadataSchema,
   storyfoldStatusSchema,
   type StoryfoldMetadata,

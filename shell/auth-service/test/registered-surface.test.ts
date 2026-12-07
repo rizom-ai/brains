@@ -20,13 +20,13 @@ async function installed(): Promise<ReturnType<typeof createPluginHarness>> {
   const harness = createPluginHarness({
     logger: createSilentLogger(),
     domain: "brain.example.com",
+    // Account settings are kept only with a deployment encryption key.
+    encryptionKey: "close-out-test-account-settings-key-0001",
   });
   await harness.installPlugin(
     authServicePlugin({
       storageDir,
       issuer: "https://brain.example.com",
-      // Account settings are kept only with a deployment encryption key.
-      accountSettingsEncryptionKey: "close-out-test-account-settings-key-0001",
     }),
   );
   return harness;

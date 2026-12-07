@@ -1,5 +1,35 @@
 # @brains/ai-service
 
+## 0.2.0-alpha.897
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.897
+  - @brains/document@0.2.0-alpha.897
+  - @brains/utils@0.2.0-alpha.897
+  - @brains/conversation-service@0.2.0-alpha.897
+  - @brains/entity-service@0.2.0-alpha.897
+  - @brains/identity-service@0.2.0-alpha.897
+  - @brains/mcp-service@0.2.0-alpha.897
+  - @brains/messaging-service@0.2.0-alpha.897
+  - @brains/templates@0.2.0-alpha.897
+
+## 0.2.0-alpha.896
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.896
+  - @brains/document@0.2.0-alpha.896
+  - @brains/utils@0.2.0-alpha.896
+  - @brains/conversation-service@0.2.0-alpha.896
+  - @brains/entity-service@0.2.0-alpha.896
+  - @brains/identity-service@0.2.0-alpha.896
+  - @brains/mcp-service@0.2.0-alpha.896
+  - @brains/messaging-service@0.2.0-alpha.896
+  - @brains/templates@0.2.0-alpha.896
+
 ## 0.2.0-alpha.895
 
 ### Patch Changes

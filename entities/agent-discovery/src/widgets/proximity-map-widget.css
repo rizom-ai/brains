@@ -132,8 +132,16 @@
   letter-spacing: 0.09em;
   text-transform: uppercase;
 }
-.proximity-legend span::first-letter {
-  color: var(--console-accent);
+.proximity-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.proximity-legend svg {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  overflow: visible;
 }
 .proximity-pending-note {
   max-width: 28ch;

@@ -27,7 +27,7 @@ const encryptedUserSecretsSchema: z.ZodObject<{
   resendApiKey: z.ZodOptional<z.ZodString>;
   certificatePem: z.ZodOptional<z.ZodString>;
   privateKeyPem: z.ZodOptional<z.ZodString>;
-  accountSettingsEncryptionKey: z.ZodOptional<z.ZodString>;
+  brainEncryptionKey: z.ZodOptional<z.ZodString>;
 }> = z.strictObject({
   gitSyncToken: z.string().min(1).optional(),
   discordBotToken: z.string().min(1).optional(),
@@ -43,7 +43,7 @@ const encryptedUserSecretsSchema: z.ZodObject<{
    * it holds. `secrets:ensure-keys` generates it; nothing here ever replaces
    * it, since data the brain encrypted with it would be lost.
    */
-  accountSettingsEncryptionKey: z.string().min(32).optional(),
+  brainEncryptionKey: z.string().min(32).optional(),
 });
 
 export type EncryptedUserSecrets = z.output<typeof encryptedUserSecretsSchema>;
@@ -274,10 +274,10 @@ function buildEncryptedUserSecrets(
     ),
   );
 
-  const accountSettingsEncryptionKey = resolveUserOnlySecretValue(
+  const brainEncryptionKey = resolveUserOnlySecretValue(
     plaintextSecrets,
     existingSecrets,
-    "accountSettingsEncryptionKey",
+    "brainEncryptionKey",
   );
 
   return encryptedUserSecretsSchema.parse({
@@ -290,7 +290,7 @@ function buildEncryptedUserSecrets(
     ...(resendApiKey ? { resendApiKey } : {}),
     ...(certificatePem ? { certificatePem } : {}),
     ...(privateKeyPem ? { privateKeyPem } : {}),
-    ...(accountSettingsEncryptionKey ? { accountSettingsEncryptionKey } : {}),
+    ...(brainEncryptionKey ? { brainEncryptionKey } : {}),
   });
 }
 
@@ -512,6 +512,14 @@ export function readAgeIdentity(
   }
 }
 
+/**
+ * Secrets stored under an earlier name, read under the current one.
+ * `secrets:ensure-keys` rewrites each file under the current name.
+ */
+export const EARLIER_SECRET_NAMES: Readonly<Record<string, string>> = {
+  accountSettingsEncryptionKey: "brainEncryptionKey",
+};
+
 export function parseUserSecrets(
   contents: string,
 ): Partial<EncryptedUserSecrets> {
@@ -521,7 +529,7 @@ export function parseUserSecrets(
     for (const [key, value] of Object.entries(parsed)) {
       // Tolerate template keys left blank (`key: ` parses to null).
       if (typeof value === "string") {
-        mapping[key] = value;
+        mapping[EARLIER_SECRET_NAMES[key] ?? key] = value;
       }
     }
   }

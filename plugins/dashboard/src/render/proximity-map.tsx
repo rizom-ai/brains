@@ -8,7 +8,6 @@ import {
   OperatorMapGraphic,
   OperatorMapEmpty,
   OperatorMapLegend,
-  OperatorMapLegendItem,
   OperatorMapLegendNote,
   OperatorMapGroup,
   OperatorMapPath,
@@ -17,7 +16,15 @@ import {
 } from "@brains/operator-view-react";
 import { type RadialMapBlock, widgetSourceData } from "./public-card-data";
 import type { RenderableWidgetData } from "./types";
-import { mapLegendPresentation } from "./map-legend";
+import {
+  MapLegendItems,
+  MapMark,
+  PROXIMITY_CATEGORIES,
+  PROXIMITY_CONSTELLATION,
+  markBulb,
+  markDimmed,
+  proximityPointCategory,
+} from "./map-marks";
 
 const WIDTH = 980;
 const HEIGHT = 560;
@@ -39,21 +46,16 @@ function radialPosition(distance: number, bearing: number): PointPosition {
   };
 }
 
-function nodePresentation(
-  status: string,
-  kind: string,
-): {
-  tone: "neutral" | "warn" | "secondary";
-  dimmed: boolean;
-  shape: "bulb" | "diamond" | "circle";
-} {
-  if (kind === "sighting")
-    return { tone: "secondary", dimmed: false, shape: "diamond" };
-  if (status === "approved")
-    return { tone: "warn", dimmed: false, shape: "bulb" };
-  if (status === "discovered")
-    return { tone: "secondary", dimmed: false, shape: "circle" };
-  return { tone: "neutral", dimmed: status === "archived", shape: "circle" };
+function drawnProximityCategories(
+  block: RadialMapBlock | undefined,
+): Set<string> {
+  const drawn = new Set(
+    (block?.points ?? []).map(
+      (point) => proximityPointCategory(point.status, point.kind).id,
+    ),
+  );
+  if ((block?.clusters ?? []).length > 0) drawn.add(PROXIMITY_CONSTELLATION.id);
+  return drawn;
 }
 
 export function ProximityMapPanel({
@@ -210,11 +212,11 @@ function DeclarativeProximityMapPanel({
                   ) + 27;
                 return (
                   <g className="proximity-cluster" key={cluster.id}>
-                    <OperatorMapCircle
-                      presentation="region"
-                      cx={x}
-                      cy={y}
-                      r={radius}
+                    <MapMark
+                      category={PROXIMITY_CONSTELLATION}
+                      x={x}
+                      y={y}
+                      radius={radius}
                     />
                     <OperatorMapText
                       presentation="group"
@@ -268,16 +270,19 @@ function DeclarativeProximityMapPanel({
               {block.points.map((point) => {
                 const location = positions.get(point.id);
                 if (!location) return null;
-                const appearance = nodePresentation(point.status, point.kind);
+                const category = proximityPointCategory(
+                  point.status,
+                  point.kind,
+                );
                 return (
                   <OperatorMapGroup
-                    dimmed={appearance.dimmed}
+                    dimmed={markDimmed(category.mark)}
                     className="proximity-node"
                     data-proximity-status={point.status}
                     key={point.id}
                   >
                     <title>{`${point.label} · ${point.status}${point.tags?.length ? ` · ${point.tags.join(", ")}` : ""}`}</title>
-                    {appearance.shape === "bulb" ? (
+                    {markBulb(category.mark) && (
                       <>
                         <OperatorMapCircle
                           presentation="glow"
@@ -292,32 +297,14 @@ function DeclarativeProximityMapPanel({
                           className="proximity-node-stem"
                           d={`M ${location.x} ${location.y + 5} Q ${location.x - 7} ${location.y + 15}, ${location.x - 1} ${location.y + 23}`}
                         />
-                        <OperatorMapCircle
-                          presentation="node"
-                          tone={appearance.tone}
-                          className="proximity-node-mark"
-                          cx={location.x}
-                          cy={location.y}
-                          r="5.5"
-                        />
                       </>
-                    ) : appearance.shape === "diamond" ? (
-                      <OperatorMapPath
-                        presentation="node"
-                        tone={appearance.tone}
-                        className="proximity-node-mark"
-                        d={`M ${location.x} ${location.y - 5} L ${location.x + 5} ${location.y} L ${location.x} ${location.y + 5} L ${location.x - 5} ${location.y} Z`}
-                      />
-                    ) : (
-                      <OperatorMapCircle
-                        presentation="node"
-                        tone={appearance.tone}
-                        className="proximity-node-mark"
-                        cx={location.x}
-                        cy={location.y}
-                        r="4.5"
-                      />
                     )}
+                    <MapMark
+                      category={category}
+                      x={location.x}
+                      y={location.y}
+                      className={{ mark: "proximity-node-mark" }}
+                    />
                     <OperatorMapText
                       presentation="node"
                       x={location.x + 10}
@@ -340,18 +327,10 @@ function DeclarativeProximityMapPanel({
           className="map-legend"
           aria-label="Agent proximity legend"
         >
-          {(
-            block?.legend ?? [
-              { label: "Approved", tone: "good" },
-              { label: "Discovered", tone: "warn" },
-            ]
-          ).map((item) => (
-            <OperatorMapLegendItem
-              key={item.label}
-              label={item.label}
-              {...mapLegendPresentation(item)}
-            />
-          ))}
+          <MapLegendItems
+            categories={PROXIMITY_CATEGORIES}
+            drawn={drawnProximityCategories(block)}
+          />
           <OperatorMapLegendNote className="map-live">
             {activeCount} {activeCount === 1 ? "agent" : "agents"} ·{" "}
             {block?.clusters?.length ?? 0}{" "}

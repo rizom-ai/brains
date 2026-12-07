@@ -102,6 +102,7 @@ export {
   type IChannelRegistry,
 } from "./channel-registry";
 export { AuthRegistry } from "./auth-registry";
+export type { ISealingNamespace, Sealer } from "./contracts/sealing";
 export type { AuthBackend, IAuthNamespace } from "./contracts/auth";
 export {
   InboxFollowUpRegistry,

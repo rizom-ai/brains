@@ -43,17 +43,18 @@ for (const width of [1440, 768, 390]) {
             />
           </OperatorMapIndex>
           <OperatorMapLegend aria-label="Map legend">
+            <OperatorMapLegendItem label="Topics" data-map-category="zone">
+              <circle r="5" />
+            </OperatorMapLegendItem>
             <OperatorMapLegendItem
-              label="Topics"
-              marker="dashed-ring"
-              tone="secondary"
-            />
-            <OperatorMapLegendItem label="Published" marker="dot" tone="warn" />
-            <OperatorMapLegendItem
-              label="Sources"
-              marker="ring"
-              tone="neutral"
-            />
+              label="Published"
+              data-map-category="published"
+            >
+              <circle r="3" />
+            </OperatorMapLegendItem>
+            <OperatorMapLegendItem label="Sources" data-map-category="source">
+              <path d="M 0 -4 L 4 0 L 0 4 L -4 0 Z" />
+            </OperatorMapLegendItem>
             <OperatorMapLegendNote id="legend-note">
               21 sources · public scope
             </OperatorMapLegendNote>
@@ -103,14 +104,31 @@ for (const width of [1440, 768, 390]) {
       expect(
         index.querySelector("[data-map-index-remainder]")?.textContent,
       ).toBe("+ 12 smaller regions");
-      expect(
-        [...doc.querySelectorAll("[data-map-marker]")].map((el) =>
-          el.getAttribute("data-map-marker"),
-        ),
-      ).toEqual(["dashed-ring", "dot", "ring"]);
-      expect(
-        doc.querySelectorAll('[data-map-marker] > [aria-hidden="true"]'),
-      ).toHaveLength(3);
+      const items = [...doc.querySelectorAll("[data-map-category]")];
+      expect(items.map((el) => el.getAttribute("data-map-category"))).toEqual([
+        "zone",
+        "published",
+        "source",
+      ]);
+      expect(items.map((el) => el.textContent)).toEqual([
+        "Topics",
+        "Published",
+        "Sources",
+      ]);
+      for (const item of items) {
+        const svg = item.querySelector(':scope > svg[aria-hidden="true"]');
+        if (!svg) throw Error("Missing legend marker frame");
+        expect(svg.getAttribute("viewBox")).toBe("-7 -7 14 14");
+        expect(window.getComputedStyle(svg).width).toBe("14px");
+        expect(window.getComputedStyle(svg).height).toBe("14px");
+      }
+      // The host's marks are drawn as given, not replaced by a stock glyph.
+      expect(items[0]?.querySelector("svg circle")?.getAttribute("r")).toBe(
+        "5",
+      );
+      expect(items[2]?.querySelector("svg path")?.getAttribute("d")).toBe(
+        "M 0 -4 L 4 0 L 0 4 L -4 0 Z",
+      );
       expect(window.getComputedStyle(legendNote).flexBasis).toBe(
         width <= 700 ? "100%" : "auto",
       );
@@ -123,18 +141,14 @@ for (const width of [1440, 768, 390]) {
   });
 }
 
-test("legend styles never infer categories from labels", () => {
+test("legend items draw only the host's marks and never infer them from labels", () => {
   const html = renderToStaticMarkup(
-    <OperatorMapLegendItem
-      label="Approved skill topics <script>"
-      marker="ring"
-      tone="neutral"
-    />,
+    <OperatorMapLegendItem label="Approved skill topics <script>" />,
   );
-  expect(html).toContain('data-map-marker="ring"');
-  expect(html).toContain('data-tone="neutral"');
   expect(html).toContain("&lt;script&gt;");
-  expect(html).not.toContain("data-kind");
+  expect(html).toMatch(/<svg[^>]*><\/svg>/);
+  expect(html).not.toContain("data-tone");
+  expect(html).not.toContain("data-map-marker");
 });
 
 test("map detail components render production SSR without a DOM or runtime compiler", () => {
@@ -143,7 +157,7 @@ test("map detail components render production SSR without a DOM or runtime compi
     [
       process.execPath,
       "-e",
-      `import {createElement as h} from 'react';import {renderToStaticMarkup} from 'react-dom/server';import * as ui from ${JSON.stringify(entry)};console.log(renderToStaticMarkup(h('main',{},h(ui.OperatorMapIndex,{heading:'Regions',description:'Source data',remainder:'+ 12 regions',note:'Exact note'},h(ui.OperatorMapIndexItem,{rank:'01',label:'Exact source label',count:0,'aria-pressed':'true'})),h(ui.OperatorMapLegend,{'aria-label':'Legend'},h(ui.OperatorMapLegendItem,{label:'Sources',marker:'ring',tone:'neutral'}),h(ui.OperatorMapLegendNote,{},'Public scope')))));`,
+      `import {createElement as h} from 'react';import {renderToStaticMarkup} from 'react-dom/server';import * as ui from ${JSON.stringify(entry)};console.log(renderToStaticMarkup(h('main',{},h(ui.OperatorMapIndex,{heading:'Regions',description:'Source data',remainder:'+ 12 regions',note:'Exact note'},h(ui.OperatorMapIndexItem,{rank:'01',label:'Exact source label',count:0,'aria-pressed':'true'})),h(ui.OperatorMapLegend,{'aria-label':'Legend'},h(ui.OperatorMapLegendItem,{label:'Sources'},h('circle',{r:2})),h(ui.OperatorMapLegendNote,{},'Public scope')))));`,
     ],
     {
       cwd: new URL("../../../", import.meta.url).pathname,

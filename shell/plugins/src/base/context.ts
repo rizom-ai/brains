@@ -17,6 +17,7 @@ import type { IRuntimeStateNamespace } from "@brains/runtime-state";
 import type { IAttachmentsNamespace } from "../service/attachment-registry";
 import type { AccountSettingsRegistry } from "../operator/account-settings-registry";
 import type { IAuthNamespace } from "../contracts/auth";
+import type { ISealingNamespace } from "../contracts/sealing";
 import type { AtprotoProjectionRegistry } from "@brains/atproto-contracts";
 import type { IRuntimeUploadsNamespace } from "../service/upload-registry";
 import {
@@ -248,6 +249,9 @@ export interface BasePluginContext {
   /** Disposable, secret-free operational state namespace. */
   readonly runtimeState: IRuntimeStateNamespace;
 
+  /** Seals secrets the plugin stores, per purpose, with the brain's key. */
+  readonly sealing: ISealingNamespace;
+
   /** Shell-owned recurring checks registered by this plugin. */
   readonly recurringChecks: IRecurringChecksNamespace;
 
@@ -382,6 +386,7 @@ export function createBasePluginContext(
     auth: shell.getAuthRegistry(),
     atprotoProjections: shell.getAtprotoProjectionRegistry(),
     runtimeState,
+    sealing: shell.getSealing(),
     recurringChecks: shell.getRecurringChecks(pluginId),
 
     conversations: createConversationsNamespace(shell),

@@ -1,10 +1,19 @@
 import { afterEach, describe, expect, it, mock, spyOn } from "bun:test";
+import type { Sealer } from "@brains/plugins";
+import { createSealing } from "@brains/plugins/internal/sealing";
+
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deferred } from "@brains/utils/deferred";
 import { AuthRuntime, type AuthRuntimeOptions } from "../src/auth-runtime";
 import { AuthService } from "../src/auth-service";
+
+function sealerWith(key: string): Sealer {
+  const sealer = createSealing(key).forPurpose("account-settings");
+  if (!sealer) throw new Error("expected a sealer");
+  return sealer;
+}
 
 const tempDirs: string[] = [];
 const runtimes: AuthRuntime[] = [];
@@ -599,7 +608,9 @@ describe("AuthRuntime lifecycle", () => {
 
   it("recreates database-bound account settings after restart", async () => {
     const runtime = await createRuntime({
-      accountSettingsEncryptionKey: "test-account-settings-encryption-key-0001",
+      accountSettingsSealer: sealerWith(
+        "test-account-settings-encryption-key-0001",
+      ),
     });
     await runtime.initialize();
     const settings = runtime.getAccountSettingsStore();

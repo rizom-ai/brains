@@ -53,6 +53,8 @@ export interface HarnessOptions {
   gitBrokerCheckout?: string;
   /** Who an account-bound caller is now, for jobs that run as their requester. */
   resolvePrincipal?: PrincipalResolver;
+  /** The deployment's encryption key, which the shell seals secrets with. */
+  encryptionKey?: string;
 }
 
 /**
@@ -83,7 +85,11 @@ export class PluginTestHarness<TPlugin extends Plugin = Plugin> {
       gitBrokerSocket?: string;
       gitBrokerCheckout?: string;
       resolvePrincipal?: PrincipalResolver;
+      encryptionKey?: string;
     } = { logger };
+    if (options.encryptionKey !== undefined) {
+      mockShellOptions.encryptionKey = options.encryptionKey;
+    }
     if (options.dataDir !== undefined) {
       mockShellOptions.dataDir = options.dataDir;
     }

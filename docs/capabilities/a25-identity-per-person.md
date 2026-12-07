@@ -10,5 +10,5 @@ bundles: [web]
 docs: [docs/studio, guides/team]
 maturity: Shipped
 note: less mileage than the single-user path
-checkedAt: 0.2.0-alpha.884
+checkedAt: 0.2.0-alpha.895
 ---

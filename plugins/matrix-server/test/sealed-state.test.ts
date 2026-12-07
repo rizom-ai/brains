@@ -1,6 +1,14 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "@brains/utils/zod";
-import { createSealer, sealedFields } from "../src/sealed-state";
+import type { Sealer } from "@brains/plugins";
+import { createSealing } from "@brains/plugins/internal/sealing";
+import { sealedFields } from "../src/sealed-state";
+
+function createSealer(secret: string): Sealer {
+  const sealer = createSealing(secret).forPurpose("matrix-server held keys");
+  if (!sealer) throw new Error("expected a sealer");
+  return sealer;
+}
 
 const SECRET = "a deployment secret of at least thirty-two chars";
 
@@ -68,7 +76,7 @@ describe("sealed Matrix state", () => {
     ).toThrow();
   });
 
-  it("reads a value stored before encryption as it is", async () => {
+  it("refuses a stored value whose named field is not sealed", async () => {
     const raw = memoryStore<Held>();
     const store = sealedFields(
       raw,
@@ -84,7 +92,7 @@ describe("sealed Matrix state", () => {
     };
     raw.rows.set("@a:x", plain);
 
-    expect(await store.get("@a:x")).toEqual(plain);
+    expect(store.get("@a:x")).rejects.toThrow("not sealed");
   });
 
   it("leaves a value without the fields alone", async () => {

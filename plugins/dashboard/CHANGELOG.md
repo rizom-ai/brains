@@ -1,5 +1,27 @@
 # @brains/dashboard
 
+## 0.2.0-alpha.897
+
+### Patch Changes
+
+- Updated dependencies [[`9eea980`](https://github.com/rizom-ai/brains/commit/9eea9806e435e286f42e4680210c97a4e86cc5a3)]:
+  - @brains/sdk@0.2.0-alpha.897
+  - @brains/operator-view-react@0.2.0-alpha.897
+  - @brains/console-theme@0.2.0-alpha.897
+  - @brains/contracts@0.2.0-alpha.897
+  - @brains/utils@0.2.0-alpha.897
+
+## 0.2.0-alpha.896
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.896
+  - @brains/console-theme@0.2.0-alpha.896
+  - @brains/contracts@0.2.0-alpha.896
+  - @brains/operator-view-react@0.2.0-alpha.896
+  - @brains/utils@0.2.0-alpha.896
+
 ## 0.2.0-alpha.895
 
 ### Patch Changes

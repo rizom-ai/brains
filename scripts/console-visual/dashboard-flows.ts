@@ -154,7 +154,7 @@ async function verifyEmptyMaps({
           panel.hidden ||
           !frame ||
           !empty ||
-          panel.querySelector("svg") ||
+          frame.querySelector("svg") ||
           Math.abs(empty.getBoundingClientRect().width - frame.clientWidth) >
             1 ||
           getComputedStyle(empty).minHeight !==

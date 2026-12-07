@@ -13,16 +13,20 @@ import {
   OperatorMapIndex,
   OperatorMapIndexItem,
   OperatorMapLegend,
-  OperatorMapLegendItem,
   OperatorMapLegendNote,
   OperatorMapGroup,
   OperatorMapPath,
-  OperatorMapCircle,
   OperatorMapText,
   OperatorMapCount,
 } from "@brains/operator-view-react";
 import type { CartesianMapBlock } from "./public-card-data";
-import { mapLegendPresentation } from "./map-legend";
+import {
+  KNOWLEDGE_CATEGORIES,
+  KNOWLEDGE_ZONE,
+  MapLegendItems,
+  MapMark,
+  knowledgePointCategory,
+} from "./map-marks";
 import { layoutMapLabels } from "./map-label-layout";
 
 const WIDTH = 820;
@@ -107,17 +111,19 @@ function territoryPath(
   return `${path} Z`;
 }
 
-function pointPresentation(category: string): {
-  tone: "neutral" | "good" | "warn";
-  hollow: boolean;
-  radius: number;
-} {
-  if (category === "published")
-    return { tone: "warn", hollow: false, radius: 3.1 };
-  if (category === "skill") return { tone: "good", hollow: false, radius: 2.7 };
-  if (category === "high-signal")
-    return { tone: "neutral", hollow: true, radius: 2.2 };
-  return { tone: "neutral", hollow: false, radius: 1.7 };
+/** Each contour layer wobbles on its own seed, as the territory always has. */
+const CONTOUR_SEED_SUFFIXES: readonly string[] = ["", ":middle", ":inner"];
+
+function drawnKnowledgeCategories(
+  block: CartesianMapBlock | undefined,
+): Set<string> {
+  const drawn = new Set(
+    (block?.points ?? []).map(
+      (point) => knowledgePointCategory(point.category).id,
+    ),
+  );
+  if (block && block.zones.length > 0) drawn.add(KNOWLEDGE_ZONE.id);
+  return drawn;
 }
 
 function territoryRadius(memberCount: number): number {
@@ -416,37 +422,22 @@ export function KnowledgeMapPanel({
                         data-knowledge-zone={zone.id}
                         key={zone.id}
                       >
-                        <OperatorMapPath
-                          presentation="contour"
-                          className="knowledge-zone-contour"
-                          d={territoryPath(zone.id, center, radius)}
-                        />
-                        <OperatorMapPath
-                          presentation="contour"
-                          emphasis="middle"
-                          className="knowledge-zone-contour"
-                          d={territoryPath(
-                            `${zone.id}:middle`,
-                            center,
-                            radius * 0.74,
-                          )}
-                        />
-                        <OperatorMapPath
-                          presentation="contour"
-                          emphasis="inner"
-                          className="knowledge-zone-contour"
-                          d={territoryPath(
-                            `${zone.id}:inner`,
-                            center,
-                            radius * 0.46,
-                          )}
-                        />
-                        <OperatorMapCircle
-                          presentation="anchor"
-                          className="knowledge-zone-anchor"
-                          cx={center.x}
-                          cy={center.y}
-                          r="3"
+                        <MapMark
+                          category={KNOWLEDGE_ZONE}
+                          x={center.x}
+                          y={center.y}
+                          radius={radius}
+                          className={{
+                            mark: "knowledge-zone-contour",
+                            anchor: "knowledge-zone-anchor",
+                          }}
+                          contour={(scale, layer) =>
+                            territoryPath(
+                              `${zone.id}${CONTOUR_SEED_SUFFIXES[layer] ?? ""}`,
+                              center,
+                              radius * scale,
+                            )
+                          }
                         />
                         {label && (
                           <OperatorMapText
@@ -475,7 +466,7 @@ export function KnowledgeMapPanel({
                   {block.points.map((point) => {
                     const center = layout.pointPositions.get(point.id);
                     if (!center) return null;
-                    const appearance = pointPresentation(point.category);
+                    const category = knowledgePointCategory(point.category);
                     return (
                       <OperatorMapGroup
                         bloom
@@ -483,14 +474,11 @@ export function KnowledgeMapPanel({
                         key={point.id}
                       >
                         <title>{`${point.label} · ${point.category}`}</title>
-                        <OperatorMapCircle
-                          presentation="point"
-                          tone={appearance.tone}
-                          hollow={appearance.hollow}
-                          className="knowledge-point-mark"
-                          cx={center.x}
-                          cy={center.y}
-                          r={appearance.radius}
+                        <MapMark
+                          category={category}
+                          x={center.x}
+                          y={center.y}
+                          className={{ mark: "knowledge-point-mark" }}
                         />
                       </OperatorMapGroup>
                     );
@@ -544,20 +532,10 @@ export function KnowledgeMapPanel({
           className="map-legend"
           aria-label="Knowledge map legend"
         >
-          {(
-            block?.legend ?? [
-              { label: "Topic zones" },
-              { label: "Published" },
-              { label: "Skills" },
-              { label: "Sources" },
-            ]
-          ).map((item) => (
-            <OperatorMapLegendItem
-              key={item.label}
-              label={item.label}
-              {...mapLegendPresentation(item)}
-            />
-          ))}
+          <MapLegendItems
+            categories={KNOWLEDGE_CATEGORIES}
+            drawn={drawnKnowledgeCategories(block)}
+          />
           <OperatorMapLegendNote className="map-live">
             {block?.points.length ?? 0} sources · {block?.zones.length ?? 0}{" "}
             territories · public scope
