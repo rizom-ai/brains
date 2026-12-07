@@ -1,17 +1,7 @@
 import { z } from "@brains/utils/zod";
+import { STAGE_NAME } from "storyfold";
 
-/**
- * The stages the format itself ships: lamp-lit paper, a dark room, or the
- * site's own colours. A site's theme may define more (see `STAGE_NAME`).
- */
-export const STORYFOLD_STAGES = ["paper", "night", "site"] as const;
-
-/**
- * A stage's name: any lowercase name. A stage is a stylesheet rule,
- * `.storyfold[data-stage="name"]`, that the format or a site's theme defines;
- * one the site does not define plays on paper.
- */
-export const STAGE_NAME: RegExp = /^[a-z][a-z0-9-]*$/;
+/** A stage's name, as the storyfold library reads it: any lowercase name. */
 export type StoryfoldStage = string;
 
 export const storyfoldStatusSchema: z.ZodEnum<{

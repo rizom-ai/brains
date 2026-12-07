@@ -5,8 +5,8 @@
   "description": "The storyfold format: outline parser, frontmatter, and the page and script that present it",
   "dependencies": {
     "@brains/utils": "workspace:*",
-    "@rizom/brain-ui": "workspace:*",
-    "react": "^19.2.7"
+    "react": "^19.2.7",
+    "storyfold": "^0.1.1"
   },
   "devDependencies": {
     "@brains/eslint-config": "workspace:*",
