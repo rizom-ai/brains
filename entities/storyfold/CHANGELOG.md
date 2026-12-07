@@ -1,5 +1,16 @@
 # @brains/storyfold
 
+## 0.2.0-alpha.898
+
+### Patch Changes
+
+- [#1269](https://github.com/rizom-ai/brains/pull/1269) [`9a15db1`](https://github.com/rizom-ai/brains/commit/9a15db14ace37ba2169caf1306831d2684cd14e1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The storyfold format comes from the `storyfold` library on npm (Apache-2.0): its parser, outline renderer, stage script and stylesheet. `@brains/storyfold-format` keeps only the brain's side: the frontmatter schema, the page template and where the script is served. Markdown in a storyfold is now rendered with raw HTML escaped and unsafe links dropped, and the stage script plays on in a frame without an address.
+- Updated dependencies [[`9a15db1`](https://github.com/rizom-ai/brains/commit/9a15db14ace37ba2169caf1306831d2684cd14e1)]:
+  - @brains/storyfold-format@0.2.0-alpha.898
+  - @rizom/brain-ui@0.2.0-alpha.898
+  - @brains/sdk@0.2.0-alpha.898
+  - @brains/media-page-composer@0.2.0-alpha.898
+
 ## 0.2.0-alpha.897
 
 ### Patch Changes

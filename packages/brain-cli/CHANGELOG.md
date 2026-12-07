@@ -1,5 +1,18 @@
 # @rizom/brain
 
+## 0.2.0-alpha.898
+
+### Patch Changes
+
+- [#1282](https://github.com/rizom-ai/brains/pull/1282) [`cf08c46`](https://github.com/rizom-ai/brains/commit/cf08c46051d6499bb3331d0b2ae4716079f8e0d4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Map legends now show exactly the marks each map draws. Each legend marker is drawn from the same definition the map draws with, instead of being guessed from the entry's wording:
+
+  - Dashboard knowledge map: "High signal" is the hollow ring the map draws, not an amber dot, and "Background" is the small faint dot, not a ring. Published, Skill and Topic zone keep their marks, now at the map's relative sizes.
+  - Dashboard agent proximity map (when no network widget draws it): "Pending review" is the purple circle the map draws, not an amber dot. "Second-order sighting" is the purple diamond. "Archived" is faded as on the map. "Constellation" is new in the legend, and "Other agents" appears when an agent with another status is on the map.
+  - Network tab's agent map: the key draws the map's own marks instead of text symbols (lit bulbs for a person, a team and an organization, the faint trace of an archived agent), and now also lists pending review, second-order sightings and constellations.
+  - The knowledge map drawn by the knowledge-map plugin: its legend lists the same categories as the dashboard's (Published, Skill, High signal, Background, Topic zone), each drawn with the plugin's own mark. Background marks were missing, published lacked its bright core, and the topic border was drawn dashed where the map draws a faint line.
+
+- [#1269](https://github.com/rizom-ai/brains/pull/1269) [`9a15db1`](https://github.com/rizom-ai/brains/commit/9a15db14ace37ba2169caf1306831d2684cd14e1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The storyfold format comes from the `storyfold` library on npm (Apache-2.0): its parser, outline renderer, stage script and stylesheet. `@brains/storyfold-format` keeps only the brain's side: the frontmatter schema, the page template and where the script is served. Markdown in a storyfold is now rendered with raw HTML escaped and unsafe links dropped, and the stage script plays on in a frame without an address.
+
 ## 0.2.0-alpha.897
 
 ### Patch Changes
