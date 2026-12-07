@@ -75,9 +75,16 @@ export const DotStatus = ({
           ? ["sighted", "text-status-warning"]
           : ["awaiting approval", "text-status-warning"];
 
+  // Archived agents are marked by a chip rather than faded, so their
+  // cards keep full text contrast.
+  const isArchived = frontmatter.status === "archived";
+
   return (
     <span
-      className={`ml-auto inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.08em] whitespace-nowrap ${color}`}
+      className={`ml-auto inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.08em] whitespace-nowrap ${color}${
+        isArchived ? " px-2 py-0.5 rounded-full border border-theme" : ""
+      }`}
+      {...(isArchived && { "data-status-chip": "archived" })}
     >
       <span className="w-1.5 h-1.5 rounded-full bg-current" />
       {label}

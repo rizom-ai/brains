@@ -444,6 +444,16 @@ function agentProximityWidget(
                 bearing: 205,
                 tone: "good",
               },
+              {
+                id: "agent:reed",
+                label: "Reed",
+                kind: "person",
+                status: "archived",
+                tags: ["archive"],
+                distance: 0.74,
+                bearing: 300,
+                tone: "neutral",
+              },
             ],
             clusters: [
               {
@@ -494,6 +504,16 @@ function agentProximityWidget(
             distance: 0.56,
             bearing: 205,
           },
+          {
+            id: "agent:reed",
+            slug: "agent:reed",
+            name: "Reed",
+            kind: "person",
+            status: "archived",
+            tags: ["archive"],
+            distance: 0.74,
+            bearing: 300,
+          },
         ],
         clusters: [
           {
@@ -503,7 +523,7 @@ function agentProximityWidget(
           },
         ],
         sightings: [],
-        distanceRange: { min: 0.32, max: 0.56 },
+        distanceRange: { min: 0.32, max: 0.74 },
         pendingCount: 0,
       },
     },

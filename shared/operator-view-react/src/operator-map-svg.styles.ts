@@ -50,6 +50,7 @@ export const mapSvgStyles: Record<
   | "groupText"
   | "identityText"
   | "nodeText"
+  | "retiredText"
   | "labelBase",
   stylex.StyleXStyles
 > = stylex.create({
@@ -264,4 +265,5 @@ export const mapSvgStyles: Record<
     fontSize: { default: 9, "@media (max-width: 720px)": 16 },
     letterSpacing: ".06em",
   },
+  retiredText: { fontStyle: "italic" },
 });
