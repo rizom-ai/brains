@@ -81,7 +81,7 @@ describe("posting a channel's notices", () => {
 
     expect(notices.post).toHaveBeenCalledWith(
       expect.objectContaining({
-        lines: ["Send INC the proposal · Jo · due Oct 28"],
+        lines: ["Send INC the proposal · Jo · due 28 Oct"],
       }),
     );
   });

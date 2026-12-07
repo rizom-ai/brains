@@ -183,7 +183,7 @@ describe("which collections Studio offers Refine on", () => {
   it("offers it on a type another type's generation uses up", async () => {
     expect(await refinesInto("admin", "note")).toEqual({
       entityType: "refined-note",
-      label: "Refined Note",
+      label: "Refined note",
     });
   });
 

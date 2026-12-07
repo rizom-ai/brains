@@ -291,7 +291,7 @@ describe("the Board workspace", () => {
     );
     const [card] = column(await board(registration), "open");
     if (!card) throw new Error("The card is not on the board");
-    expect(card.metadata?.slice(0, 2)).toEqual(["Sam Rivera", "due Oct 20"]);
+    expect(card.metadata?.slice(0, 2)).toEqual(["Sam Rivera", "due 20 Oct"]);
     expect(card.badges).toBeUndefined();
   });
 
@@ -355,7 +355,7 @@ describe("the Board workspace", () => {
     expect(open).toContain('"id":"card-text","text":"Book the venue"');
     expect(open).not.toContain("# Action item");
     expect(open).toContain('"label":"Assigned to"');
-    expect(open).toContain('{"label":"Due","value":"Oct 20"}');
+    expect(open).toContain('{"label":"Due","value":"20 Oct"}');
     expect(open).not.toContain("History");
     expect(open).toContain("Sam Rivera");
     expect(open).toContain('"label":"Add a note"');

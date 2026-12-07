@@ -1,6 +1,6 @@
 /** @jsxImportSource react */
 import * as stylex from "@stylexjs/stylex";
-import { Button, Input, NativeSelect } from "@brains/app-ui-react";
+import { Button, Input, NativeSelect, Textarea } from "@brains/app-ui-react";
 import { isRecord } from "@brains/utils/is-record";
 import { useId, useState, type ReactElement } from "react";
 import type { FieldDescriptor } from "./api";
@@ -911,6 +911,71 @@ export function GridField(props: {
             />
           )}
         </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * A list whose items are sentences, such as a skill's examples: each is
+ * written in a box of its own, removed by its own button, and a new one
+ * starts empty at the end. Items that are single words are tags instead.
+ */
+export function TextListField(props: {
+  descriptor: FieldDescriptor;
+  value: unknown;
+  onChange: (raw: unknown) => void;
+  /** "an example", for the list's buttons. */
+  noun: string;
+}): ReactElement {
+  const translating = useTranslating();
+  const items = (Array.isArray(props.value) ? props.value : []).map((item) =>
+    typeof item === "string" ? item : "",
+  );
+  const one = props.noun.replace(/^an? /u, "");
+  return (
+    <div {...stylex.props(f.field)} data-studio-field="text-list">
+      <span {...stylex.props(f.label)}>{props.descriptor.label}</span>
+      {items.map((item, index) => (
+        <div key={index} {...stylex.props(f.itemHead)}>
+          <Textarea
+            aria-label={`${props.descriptor.label}, ${one} ${String(index + 1)}`}
+            rows={2}
+            value={item}
+            onChange={(event) =>
+              props.onChange(
+                items.map((existing, at) =>
+                  at === index ? event.currentTarget.value : existing,
+                ),
+              )
+            }
+          />
+          {!translating && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              aria-label={`Remove ${one} ${String(index + 1)}`}
+              onClick={() =>
+                props.onChange(items.filter((_, at) => at !== index))
+              }
+            >
+              ×
+            </Button>
+          )}
+        </div>
+      ))}
+      {!translating && (
+        <span>
+          <Button
+            type="button"
+            variant="outline"
+            size="xs"
+            onClick={() => props.onChange([...items, ""])}
+          >
+            Add {props.noun}
+          </Button>
+        </span>
       )}
     </div>
   );

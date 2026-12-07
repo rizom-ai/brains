@@ -51,7 +51,7 @@ describe("buildInsightsWidgetData", () => {
       id: "newer",
       name: "Newer",
       description: "We found this out.",
-      meta: ["#design", "May 9"],
+      meta: ["#design", "9 May"],
       status: "active",
     });
   });

@@ -1182,7 +1182,7 @@
                     {
                       "id": "print-the-posters-<new>",
                       "title": "Print the posters",
-                      "metadata": ["due Apr 17", "now", "#executive-room"],
+                      "metadata": ["due 17 Apr", "now", "#executive-room"],
                       "links": [
                         {
                           "label": "Open in editor",
@@ -1839,7 +1839,7 @@
                     {
                       "id": "print-the-posters-<new>",
                       "title": "Print the posters",
-                      "metadata": ["due Apr 17", "now", "#executive-room"],
+                      "metadata": ["due 17 Apr", "now", "#executive-room"],
                       "links": [
                         {
                           "label": "Open in editor",

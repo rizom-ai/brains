@@ -73,7 +73,7 @@ describe("buildDecisionsWidgetData", () => {
     expect(first?.name).toBe("Newer active");
     expect(first?.description).toBe("We chose option A.");
     expect(first?.status).toBe("active");
-    expect(first?.meta).toEqual(["#design", "May 9"]);
+    expect(first?.meta).toEqual(["#design", "9 May"]);
   });
 
   it("lists a decision recorded by hand by the day it was recorded", async () => {
@@ -98,7 +98,7 @@ describe("buildDecisionsWidgetData", () => {
 
     const data = await buildDecisionsWidgetData(context, "restricted");
     expect(data.items.map((item) => item.id)).toEqual(["by-hand", "picked-up"]);
-    expect(data.items[0]?.meta).toEqual(["May 12"]);
+    expect(data.items[0]?.meta).toEqual(["12 May"]);
   });
 
   it("keeps the listed order for decisions that end at the same moment", async () => {
@@ -131,7 +131,7 @@ describe("buildDecisionsWidgetData", () => {
     });
 
     const data = await buildDecisionsWidgetData(context, "restricted");
-    expect(data.items[0]?.meta).toContain("Apr 28 – May 1");
+    expect(data.items[0]?.meta).toContain("28 Apr – 1 May");
     expect(data.items[0]?.meta).not.toContain('class="sep"');
   });
 });

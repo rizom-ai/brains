@@ -2117,13 +2117,14 @@ describe("SaveStateNotice", () => {
     }
   });
 
-  it("confirms a save landed in the entity service", () => {
+  it("confirms a save in plain words", () => {
     const html = renderToStaticMarkup(
       createElement(SaveStateNotice, {
         state: { kind: "saved" },
       }),
     );
-    expect(html).toContain("entity service");
+    expect(html).toContain("Saved.");
+    expect(html).not.toContain("entity service");
   });
 
   it("says so when the save changed nothing", () => {
@@ -2146,7 +2147,7 @@ describe("SaveStateNotice", () => {
       }),
     );
     expect(html).toContain("changed since it was opened");
-    expect(html).toContain("The manuscript changed elsewhere");
+    expect(html).toContain("This entry changed elsewhere");
     expect(html).toContain(">Compare changes<");
     expect(html).not.toContain(">Reload latest<");
   });

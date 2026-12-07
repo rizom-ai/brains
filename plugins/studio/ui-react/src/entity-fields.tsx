@@ -28,6 +28,7 @@ import {
   GroupField,
   GridField,
   GroupListField,
+  TextListField,
   MapField,
   mapValueRenderer,
   newVariantItem,
@@ -286,10 +287,7 @@ function StringListField(props: {
 
   return (
     <div {...stylex.props(f.field)} data-studio-field="tags">
-      <span {...stylex.props(f.label)}>
-        {props.descriptor.label}
-        {literal && <em {...stylex.props(f.kind)}>values</em>}
-      </span>
+      <span {...stylex.props(f.label)}>{props.descriptor.label}</span>
       <div {...stylex.props(f.tags)}>
         {values.map((value) => (
           <span {...stylex.props(f.tag)} key={value}>
@@ -583,7 +581,12 @@ export function plainFieldWords(
       label: descriptor.label,
       hint: "One or two lines that show in lists and when shared.",
     };
-  return { label: descriptor.label };
+  return {
+    label: descriptor.label,
+    ...(descriptor.description !== undefined && {
+      hint: descriptor.description,
+    }),
+  };
 }
 
 function FieldControl(props: {
@@ -683,6 +686,16 @@ function FieldControl(props: {
       </>
     );
   }
+
+  if (descriptor.widget === "list" && descriptor.field?.widget === "text")
+    return (
+      <TextListField
+        descriptor={descriptor}
+        value={value}
+        onChange={onChange}
+        noun={listItemNoun(descriptor.label)}
+      />
+    );
 
   if (descriptor.widget === "list" && descriptor.field?.widget === "string") {
     if (props.vocabulary)

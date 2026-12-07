@@ -146,7 +146,7 @@ describe("resolvePrompt", () => {
           id: "blog-generation",
           entityType: "prompt",
           metadata: expect.objectContaining({
-            title: "Blog Generation",
+            title: "Blog generation",
             target: "blog:generation",
           }),
         }),
@@ -217,7 +217,7 @@ describe("resolvePrompt", () => {
       expect(mockCreateEntity).toHaveBeenCalledWith({
         entity: expect.objectContaining({
           metadata: expect.objectContaining({
-            title: "Conversation Memory AI Response",
+            title: "Conversation memory AI response",
           }),
         }),
       });
@@ -235,7 +235,7 @@ describe("resolvePrompt", () => {
       expect(mockCreateEntity).toHaveBeenCalledWith({
         entity: expect.objectContaining({
           metadata: expect.objectContaining({
-            title: "Social Media LinkedIn",
+            title: "Social media LinkedIn",
           }),
         }),
       });

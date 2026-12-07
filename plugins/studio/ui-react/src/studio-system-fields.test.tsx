@@ -71,7 +71,7 @@ test("retains populated and required read-only fields", () => {
   );
   expect(html).toContain("Access");
   expect(html).toContain("Visibility");
-  expect(html).toContain("shared");
+  expect(html).toContain("Shared");
   expect(html).toContain("Title");
   expect(html).toContain("Not set");
 });

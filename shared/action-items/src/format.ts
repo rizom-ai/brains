@@ -15,10 +15,11 @@ const SHORT_MONTHS = [
   "Dec",
 ];
 
+/** A day as "28 Nov", day first as Studio writes every date. */
 export function formatShortDate(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return `${SHORT_MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
+  return `${d.getUTCDate()} ${SHORT_MONTHS[d.getUTCMonth()]}`;
 }
 
 export function formatAge(iso: string, now: Date = new Date()): string {

@@ -43,7 +43,7 @@ export function StudioEditorSaveBar(
           <span
             role="status"
             aria-live="polite"
-            title="Saved means stored in this Brain. File export and Git synchronization are separate."
+            title="Saved means stored in this brain. File export and Git synchronization are separate."
           >
             {!canEdit && presentation !== "split"
               ? "Read-only"

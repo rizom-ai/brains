@@ -1,3 +1,4 @@
+import { entityTypeLabel } from "@brains/utils/string-utils";
 import type { RecentSiteBuild } from "./site-build-status";
 
 /** An entry the site may show, as the changes since the live site list it. */
@@ -11,6 +12,8 @@ export interface SiteEntryCandidate {
 
 export interface SiteChange {
   entityType: string;
+  /** What people call the type, as Library names it. */
+  typeLabel: string;
   id: string;
   title: string;
   change: "new" | "edited";
@@ -34,6 +37,8 @@ const NAMED_CHANGES = 5;
 export function siteChanges(
   candidates: readonly SiteEntryCandidate[],
   liveAt: string | undefined,
+  /** What the site calls each type ("Field note" for posts). */
+  entityDisplay?: Readonly<Record<string, { label?: string | undefined }>>,
 ): SiteChanges {
   if (liveAt === undefined) return { total: 0, entries: [] };
   const live = Date.parse(liveAt);
@@ -44,6 +49,10 @@ export function siteChanges(
     total: changed.length,
     entries: changed.slice(0, NAMED_CHANGES).map((entry) => ({
       entityType: entry.entityType,
+      typeLabel: entityTypeLabel(
+        entry.entityType,
+        entityDisplay?.[entry.entityType],
+      ),
       id: entry.id,
       title: entry.title,
       change: Date.parse(entry.created) > live ? "new" : "edited",

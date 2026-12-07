@@ -129,8 +129,23 @@ const workingTreeStatusLabels: ReadonlyMap<string, string> = new Map([
   ["R", "Renamed"],
   ["C", "Copied"],
   ["U", "Unmerged"],
-  ["??", "Untracked"],
+  ["??", "New file"],
 ]);
+
+/** A changed file's state in words: Git's two-letter code read by its first
+ * letter that says something, "AM" as Added. */
+function changeLabel(status: string): string {
+  const exact = workingTreeStatusLabels.get(status);
+  if (exact !== undefined) return exact;
+  const letter = status.replace(/\s/g, "").charAt(0);
+  return workingTreeStatusLabels.get(letter) ?? "Changed";
+}
+
+const HEALTH_WORDS: Record<string, string> = {
+  healthy: "In order",
+  active: "Syncing",
+  attention: "Needs attention",
+};
 
 function activeProgress(
   run: ActiveDirectorySyncRun,
@@ -178,10 +193,8 @@ const directorySyncWorkspace = defineStudioWorkspace({
             items: data.git.changedFiles.map((file, index) => ({
               id: `changed-${index + 1}`,
               title: file.path,
-              description:
-                workingTreeStatusLabels.get(file.status) ??
-                "Working-tree change",
-              metadata: [`Git status: ${file.status} · working tree`],
+              description: changeLabel(file.status),
+              metadata: [],
             })),
           },
         ]
@@ -190,7 +203,7 @@ const directorySyncWorkspace = defineStudioWorkspace({
       type: "key-values",
       id: "sync-repository-facts",
       items: [
-        { label: "Health", value: data.health },
+        { label: "State", value: HEALTH_WORDS[data.health] ?? data.health },
         ...(data.git
           ? [
               { label: "Branch", value: data.git.branch },
@@ -207,7 +220,7 @@ const directorySyncWorkspace = defineStudioWorkspace({
           : [{ label: "Remote", value: "files only" }]),
         { label: "Content files", value: data.directory.totalFiles },
         {
-          label: "Entity types",
+          label: "Types of entries",
           value: Object.keys(data.directory.byEntityType).length,
         },
         { label: "Issues", value: data.issues.length },
@@ -324,7 +337,7 @@ const directorySyncWorkspace = defineStudioWorkspace({
                 metadata: [
                   block.id === "recent-runs"
                     ? `${block.items.length} retained`
-                    : `${block.items.length} ${data.git?.changedFilesTruncated ? "shown" : "in working tree"}`,
+                    : `${block.items.length} ${data.git?.changedFilesTruncated ? "shown" : "changed"}`,
                 ],
                 blocks: [
                   block,
@@ -334,7 +347,7 @@ const directorySyncWorkspace = defineStudioWorkspace({
                         {
                           type: "notice" as const,
                           id: "changed-files-remainder",
-                          text: `Showing the first ${block.items.length} changed files. Additional working-tree changes are not shown.`,
+                          text: `Showing the first ${block.items.length} changed files. The rest are not shown.`,
                         },
                       ]
                     : []),

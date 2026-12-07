@@ -67,6 +67,7 @@ const siteChangesSchema: z.ZodObject<{
   entries: z.ZodArray<
     z.ZodObject<{
       entityType: z.ZodString;
+      typeLabel: z.ZodString;
       id: z.ZodString;
       title: z.ZodString;
       change: z.ZodEnum<{ new: "new"; edited: "edited" }>;
@@ -77,6 +78,7 @@ const siteChangesSchema: z.ZodObject<{
   entries: z.array(
     z.object({
       entityType: z.string().min(1),
+      typeLabel: z.string(),
       id: z.string().min(1),
       title: z.string(),
       change: z.enum(["new", "edited"]),
@@ -337,8 +339,8 @@ const siteWorkspace = defineStudioWorkspace({
                       title: entry.title,
                       metadata: [
                         entry.change === "new"
-                          ? `new ${entry.entityType}`
-                          : "edited",
+                          ? `New · ${entry.typeLabel}`
+                          : `Edited · ${entry.typeLabel}`,
                       ],
                       tone:
                         entry.change === "new"
@@ -468,6 +470,9 @@ export interface SiteWorkspaceProviderOptions {
   >;
   /** An entry's title as Studio shows it. */
   displayTitle: (entity: BaseEntity) => string | undefined;
+  /** What the site calls each type ("Field note" for posts). */
+  entityDisplay?:
+    Readonly<Record<string, { label?: string | undefined }>> | undefined;
 }
 
 /** How many of each type's latest entries are read for changes. */
@@ -568,6 +573,7 @@ export class SiteWorkspaceProvider {
         productionPublication.state === "published"
           ? productionPublication.publishedAt
           : undefined,
+        this.options.entityDisplay,
       ),
     });
   }
