@@ -1,5 +1,15 @@
 # @brains/playbooks
 
+## 0.2.0-alpha.899
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.899
+  - @brains/content-formatters@0.2.0-alpha.899
+  - @brains/contracts@0.2.0-alpha.899
+  - @brains/utils@0.2.0-alpha.899
+
 ## 0.2.0-alpha.898
 
 ### Patch Changes
