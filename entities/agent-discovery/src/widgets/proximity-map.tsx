@@ -1,6 +1,11 @@
 /** @jsxImportSource react */
 import type { CSSProperties, JSX } from "react";
-import { WidgetEmptyState } from "@rizom/brain-ui/internal";
+import {
+  MAP_LABEL_TIERS,
+  mapLabelUnits,
+  mapLabelView,
+  WidgetEmptyState,
+} from "@rizom/brain-ui/internal";
 import proximityMapWidgetStyles from "./proximity-map-widget.css" with { type: "text" };
 import {
   proximityCenterLabel,
@@ -15,6 +20,11 @@ import {
   proximityReach,
 } from "../lib/proximity-map";
 import { seededRandom } from "@brains/utils/seeded-random";
+import {
+  layoutProximityLabels,
+  spreadLabels,
+  type LabelPlacement,
+} from "./proximity-map-labels";
 import {
   AgentMark,
   ConstellationMist,
@@ -33,7 +43,14 @@ const CENTER_X = 520;
 const CENTER_Y = 260;
 const MAX_RADIUS = 220;
 // The site surface crops to the disc, following the center.
-const SITE_VIEWBOX = `${CENTER_X - 340} 0 680 ${HEIGHT}`;
+const SITE_VIEW_WIDTH = 680;
+const SITE_BOUNDS = {
+  left: CENTER_X - SITE_VIEW_WIDTH / 2,
+  right: CENTER_X + SITE_VIEW_WIDTH / 2,
+  top: 0,
+  bottom: HEIGHT,
+};
+const SITE_VIEWBOX = `${SITE_BOUNDS.left} 0 ${SITE_VIEW_WIDTH} ${HEIGHT}`;
 
 interface Point {
   x: number;
@@ -110,48 +127,11 @@ function curveForNode(
   };
 }
 
-function spreadLabels(
-  entries: Array<{ id: string; preferredY: number }>,
-): Map<string, number> {
-  const sorted = entries.slice().sort((left, right) => {
-    const difference = left.preferredY - right.preferredY;
-    return difference !== 0 ? difference : left.id.localeCompare(right.id);
-  });
-  const minimumY = 56;
-  const maximumY = HEIGHT - 58;
-  const gap = 15;
-  const positions: number[] = [];
-
-  for (const entry of sorted) {
-    positions.push(
-      Math.max(
-        entry.preferredY,
-        (positions[positions.length - 1] ?? -Infinity) + gap,
-      ),
-    );
-  }
-  const overflow = Math.max(
-    0,
-    (positions[positions.length - 1] ?? 0) - maximumY,
-  );
-  for (let index = 0; index < positions.length; index += 1) {
-    positions[index] = (positions[index] ?? 0) - overflow;
-  }
-  for (let index = positions.length - 2; index >= 0; index -= 1) {
-    positions[index] = Math.min(
-      positions[index] ?? 0,
-      (positions[index + 1] ?? maximumY) - gap,
-    );
-  }
-  const underflow = Math.max(0, minimumY - (positions[0] ?? minimumY));
-
-  return new Map(
-    sorted.map((entry, index) => [
-      entry.id,
-      (positions[index] ?? 0) + underflow,
-    ]),
-  );
-}
+const DASHBOARD_LABEL_SPREAD = {
+  gap: 15,
+  minimumY: 56,
+  maximumY: HEIGHT - 58,
+};
 
 function buildNodeLayouts(
   nodes: ProximityMapNode[],
@@ -166,11 +146,13 @@ function buildNodeLayouts(
     positioned
       .filter(({ point }) => point.x < CENTER_X)
       .map(({ node, point }) => ({ id: node.id, preferredY: point.y + 3 })),
+    DASHBOARD_LABEL_SPREAD,
   );
   const rightLabels = spreadLabels(
     positioned
       .filter(({ point }) => point.x >= CENTER_X)
       .map(({ node, point }) => ({ id: node.id, preferredY: point.y + 3 })),
+    DASHBOARD_LABEL_SPREAD,
   );
 
   return positioned.map(({ node, point }) => {
@@ -214,6 +196,74 @@ function weavePath(first: Point, second: Point, random: () => number): string {
   const middleX = (first.x + second.x) / 2 + (random() - 0.5) * 34;
   const middleY = (first.y + second.y) / 2 + (random() - 0.5) * 34;
   return `M ${first.x} ${first.y} Q ${middleX} ${middleY}, ${second.x} ${second.y}`;
+}
+
+type SiteLabelTiers = ReadonlyArray<ReadonlyMap<string, LabelPlacement>>;
+
+/** The site map's labels laid out for every width tier. */
+function siteLabelTiers(
+  labels: Omit<
+    Parameters<typeof layoutProximityLabels>[0],
+    "center" | "bounds"
+  > & { center: string },
+): SiteLabelTiers {
+  const input = {
+    ...labels,
+    center: {
+      key: "center",
+      text: labels.center,
+      point: { x: CENTER_X, y: CENTER_Y },
+    },
+    bounds: SITE_BOUNDS,
+  };
+  return MAP_LABEL_TIERS.map((tier) =>
+    layoutProximityLabels(input, mapLabelUnits(SITE_VIEW_WIDTH, tier)),
+  );
+}
+
+/** One site label, once per width tier it fits; CSS shows the column's tier. */
+function SiteLabel({
+  tiers,
+  labelKey,
+  className,
+  text,
+}: {
+  tiers: SiteLabelTiers;
+  labelKey: string;
+  className: string;
+  text: string;
+}): JSX.Element {
+  return (
+    <>
+      {tiers.map((placements, tier) => {
+        const placement = placements.get(labelKey);
+        if (!placement) return null;
+        const { leader } = placement;
+        return (
+          <g key={tier} data-map-label-tier={tier}>
+            {leader && (
+              <path
+                className="proximity-label-leader"
+                d={`M ${leader.from.x} ${leader.from.y} L ${leader.to.x} ${leader.to.y}`}
+                fill="none"
+                stroke="var(--console-rule-strong)"
+                strokeWidth="0.7"
+              />
+            )}
+            <text
+              data-map-label
+              className={className}
+              x={placement.x}
+              y={placement.y}
+              textAnchor={placement.anchor}
+            >
+              {text}
+            </text>
+          </g>
+        );
+      })}
+    </>
+  );
 }
 
 function EmptyProximityMap({ data }: { data: ProximityMapData }): JSX.Element {
@@ -301,6 +351,45 @@ export function ProximityMap({
     .filter(({ node }) => node.status === "approved")
     .slice(0, MAX_PULSES);
   const dense = activeNodes.length > LABEL_BUDGET;
+  const siteLabels =
+    surface === "site"
+      ? siteLabelTiers({
+          center: proximityCenterLabel(data.center),
+          clusters: data.clusters.flatMap((cluster, index) => {
+            const geometry = clusterGeometry(cluster, positions);
+            return geometry
+              ? [
+                  {
+                    key: `cluster:${index}`,
+                    text: cluster.label,
+                    center: geometry.center,
+                    radius: geometry.radius,
+                    above: geometry.center.y < CENTER_Y,
+                  },
+                ]
+              : [];
+          }),
+          nodes: layouts.map(({ node, point }) => ({
+            key: `node:${node.id}`,
+            text: node.name.toLowerCase(),
+            point,
+          })),
+          sightings: sightingLayouts.map(({ sighting, point }) => ({
+            key: `sighting:${sighting.id}`,
+            text: sighting.name.toLowerCase(),
+            point,
+          })),
+          strata: strata.map((distance) => ({
+            key: `strata:${distance}`,
+            text: distance.toFixed(1),
+            point: {
+              x: CENTER_X + 4,
+              y: CENTER_Y - radiusForDistance(distance, maxDistance) - 5,
+            },
+          })),
+          dense,
+        })
+      : null;
 
   return (
     <div
@@ -312,6 +401,7 @@ export function ProximityMap({
         <svg
           viewBox={surface === "site" ? SITE_VIEWBOX : `0 0 ${WIDTH} ${HEIGHT}`}
           width="100%"
+          style={siteLabels ? mapLabelView(SITE_VIEW_WIDTH) : undefined}
           role="img"
           aria-label="Semantic proximity of saved agents to this brain"
         >
@@ -386,22 +476,31 @@ export function ProximityMap({
                     />
                   ))}
                 </g>
-                <text
-                  className="proximity-cluster-label"
-                  x={geometry.center.x}
-                  y={Math.max(
-                    24,
-                    Math.min(
-                      HEIGHT - 24,
-                      labelAbove
-                        ? geometry.center.y - geometry.radius - 10
-                        : geometry.center.y + geometry.radius + 20,
-                    ),
-                  )}
-                  textAnchor="middle"
-                >
-                  {cluster.label}
-                </text>
+                {siteLabels ? (
+                  <SiteLabel
+                    tiers={siteLabels}
+                    labelKey={`cluster:${clusterIndex}`}
+                    className="proximity-cluster-label"
+                    text={cluster.label}
+                  />
+                ) : (
+                  <text
+                    className="proximity-cluster-label"
+                    x={geometry.center.x}
+                    y={Math.max(
+                      24,
+                      Math.min(
+                        HEIGHT - 24,
+                        labelAbove
+                          ? geometry.center.y - geometry.radius - 10
+                          : geometry.center.y + geometry.radius + 20,
+                      ),
+                    )}
+                    textAnchor="middle"
+                  >
+                    {cluster.label}
+                  </text>
+                )}
               </g>
             );
           })}
@@ -542,28 +641,47 @@ export function ProximityMap({
               r="2"
               fill="var(--console-text)"
             />
-            <text
-              className="proximity-center-label"
-              x={CENTER_X}
-              y={CENTER_Y + 30}
-            >
-              {proximityCenterLabel(data.center)}
-            </text>
+            {siteLabels ? (
+              <SiteLabel
+                tiers={siteLabels}
+                labelKey="center"
+                className="proximity-center-label"
+                text={proximityCenterLabel(data.center)}
+              />
+            ) : (
+              <text
+                className="proximity-center-label"
+                x={CENTER_X}
+                y={CENTER_Y + 30}
+              >
+                {proximityCenterLabel(data.center)}
+              </text>
+            )}
           </g>
 
           {/* The rings' distances sit above the threads, ripples and glows
             that cross them, as every label on the map does. */}
           <g className="proximity-strata-labels">
-            {strata.map((distance) => (
-              <text
-                key={distance}
-                className="proximity-strata-label"
-                x={CENTER_X + 4}
-                y={CENTER_Y - radiusForDistance(distance, maxDistance) - 5}
-              >
-                {distance.toFixed(1)}
-              </text>
-            ))}
+            {strata.map((distance) =>
+              siteLabels ? (
+                <SiteLabel
+                  key={distance}
+                  tiers={siteLabels}
+                  labelKey={`strata:${distance}`}
+                  className="proximity-strata-label"
+                  text={distance.toFixed(1)}
+                />
+              ) : (
+                <text
+                  key={distance}
+                  className="proximity-strata-label"
+                  x={CENTER_X + 4}
+                  y={CENTER_Y - radiusForDistance(distance, maxDistance) - 5}
+                >
+                  {distance.toFixed(1)}
+                </text>
+              ),
+            )}
           </g>
 
           {layouts.map(({ node, point, labelX, labelY, labelAnchor }) => {
@@ -605,23 +723,34 @@ export function ProximityMap({
                   y={point.y}
                   blurRef={blurRef}
                 />
-                {Math.abs(labelY - point.y) > 7 && (
-                  <path
-                    className="proximity-label-leader"
-                    d={`M ${point.x + (labelAnchor === "start" ? 6 : -6)} ${point.y} L ${labelX + (labelAnchor === "start" ? -3 : 3)} ${labelY - 3}`}
-                    fill="none"
-                    stroke="var(--console-rule-strong)"
-                    strokeWidth="0.7"
+                {siteLabels ? (
+                  <SiteLabel
+                    tiers={siteLabels}
+                    labelKey={`node:${node.id}`}
+                    className="proximity-node-label"
+                    text={node.name.toLowerCase()}
                   />
+                ) : (
+                  <>
+                    {Math.abs(labelY - point.y) > 7 && (
+                      <path
+                        className="proximity-label-leader"
+                        d={`M ${point.x + (labelAnchor === "start" ? 6 : -6)} ${point.y} L ${labelX + (labelAnchor === "start" ? -3 : 3)} ${labelY - 3}`}
+                        fill="none"
+                        stroke="var(--console-rule-strong)"
+                        strokeWidth="0.7"
+                      />
+                    )}
+                    <text
+                      className="proximity-node-label"
+                      x={labelX}
+                      y={labelY}
+                      textAnchor={labelAnchor}
+                    >
+                      {node.name.toLowerCase()}
+                    </text>
+                  </>
                 )}
-                <text
-                  className="proximity-node-label"
-                  x={labelX}
-                  y={labelY}
-                  textAnchor={labelAnchor}
-                >
-                  {node.name.toLowerCase()}
-                </text>
               </g>
             );
           })}
@@ -679,14 +808,23 @@ export function ProximityMap({
                   );
                 })}
                 <SightingMark x={point.x} y={point.y} blurRef={blurRef} />
-                <text
-                  className="proximity-node-label"
-                  x={point.x + (onRight ? 11 : -11)}
-                  y={point.y + 3}
-                  textAnchor={onRight ? "start" : "end"}
-                >
-                  {sighting.name.toLowerCase()}
-                </text>
+                {siteLabels ? (
+                  <SiteLabel
+                    tiers={siteLabels}
+                    labelKey={`sighting:${sighting.id}`}
+                    className="proximity-node-label"
+                    text={sighting.name.toLowerCase()}
+                  />
+                ) : (
+                  <text
+                    className="proximity-node-label"
+                    x={point.x + (onRight ? 11 : -11)}
+                    y={point.y + 3}
+                    textAnchor={onRight ? "start" : "end"}
+                  >
+                    {sighting.name.toLowerCase()}
+                  </text>
+                )}
               </g>
             );
           })}
