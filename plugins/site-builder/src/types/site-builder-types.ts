@@ -54,6 +54,8 @@ export interface SiteBuilderOptions extends SiteBuilderOptionsSchemaInput {
   slots?: LayoutSlots | undefined;
   // Head scripts registered by other plugins (e.g., analytics beacon)
   headScripts?: string[] | undefined;
+  /** Pages of other brains' entries this brain links to, by address. */
+  entryLinks?: Record<string, string> | undefined;
   /** Pages plugins add to this build, asked for when it runs. */
   pages?: RouteDefinition[] | undefined;
   /**

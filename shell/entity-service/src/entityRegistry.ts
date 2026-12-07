@@ -1,3 +1,4 @@
+import { isEntityTypeName } from "@brains/utils/entry-address";
 import { nestedHeaderKeys } from "./flat-header";
 import { hasTranslatableFields } from "@brains/utils/translatable";
 import {
@@ -88,6 +89,14 @@ export class EntityRegistry implements IEntityRegistry {
     config?: EntityTypeConfig,
   ): void {
     this.logger.debug(`Registering entity type: ${type}`);
+
+    // A type is named in addresses beside a brain's domain: it never holds
+    // a dot, an `@` or a slash, so the two are never confused.
+    if (!isEntityTypeName(type)) {
+      throw new Error(
+        `Entity type registration failed for ${type}: a type name is lowercase letters, digits and dashes, starting with a letter`,
+      );
+    }
 
     // Check for duplicate registration
     if (this.entitySchemas.has(type)) {

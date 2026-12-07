@@ -68,3 +68,25 @@ export class EntityUrlGenerator {
     return `/${pluralName}/${slug}`;
   }
 }
+
+/**
+ * An entry's page on its brain's site: the site's route for its type, by its
+ * slug (else its id), at the site's address. Nothing when the site gives the
+ * type no page or the brain has no site.
+ */
+export function entityPageUrl(
+  entityDisplay: EntityDisplayMap | undefined,
+  siteUrl: string | undefined,
+  entry: { entityType: string; id: string; metadata: Record<string, unknown> },
+): string | undefined {
+  const routes = new EntityUrlGenerator(entityDisplay);
+  if (!siteUrl || !routes.hasRoute(entry.entityType)) return undefined;
+  const slug = entry.metadata["slug"];
+  return new URL(
+    routes.generateUrl(
+      entry.entityType,
+      typeof slug === "string" && slug ? slug : entry.id,
+    ),
+    siteUrl,
+  ).href;
+}

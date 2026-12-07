@@ -48,7 +48,7 @@ The `@` marks the brain: unambiguous against types, ids and headings, and read a
 ### What holds an address
 
 - **Links** in any entry.
-- **References** become the local record of another brain's entry: its address, and what was last resolved for it (title, page URL, whether it is still there). `sourceBrain`, `sourceEntityType` and `sourceEntityId` fold into one `address` field; `sourceUri` stays as provenance for those captured from atproto.
+- **References** stay what they are, a curator's choice to feature another brain's entry, and hold its address: `sourceBrain`, `sourceEntityType` and `sourceEntityId` fold into one `address` field; `sourceUri` stays as provenance for those captured from atproto. A link does not make one: a site's references list shows drafts in preview, so a reference per link would feature every link.
 - **Shared copies** hold the address of their source in place of the three fields. The copy's own id stays a local id.
 - **Ask sources** from another brain carry the address beside the URL.
 
@@ -64,13 +64,13 @@ address
   │    ├─ public published entry → title + page URL        (anyone)
   │    ├─ shared entry, asker's brain trusted → signed text (as get today)
   │    └─ neither → "not shared with you"
-  ├─ the brain does not answer → the reference's last resolve, marked stale
+  ├─ the brain does not answer → the last resolve, marked stale
   └─ never resolved, brain unknown → the link's words, and the address
 ```
 
 - **A new `resolve` op** on the entity-sharing extension answers an address with `{ title, url }` for a public, published entry to any caller, and with the signed document for a `shared` entry to a trusted caller, under the existing rules. No model runs.
-- **The site** renders a link to another brain as a link to the page URL from the reference, built from the last resolve. A link whose entry is not public renders as its words, never as a dead link.
-- **Resolving is recorded**: the first time a link to another brain is saved, a reference for its address is made (draft) and resolved in a job; it is re-resolved daily, as shared copies are refreshed now. A link that stops resolving is flagged in the Inbox, not removed.
+- **The site** renders a link to another brain as a link to the page URL from the last resolve, gathered when it builds (`site:entry-links`). A link whose entry is not public renders as its words, never as a dead link.
+- **Resolving is recorded**: when an entry that links to another brain is saved, agent-discovery, which holds this brain's relation to other brains, resolves each new address and keeps the answer in its runtime state (`agent-discovery.entry-links`); it re-resolves them daily, as shared copies are refreshed, and a brain that does not answer keeps its last page. A link that stops resolving is flagged in the Inbox, not removed.
 
 ### Linking from the editors
 
@@ -139,8 +139,8 @@ The brain asked sets the cost, not the one asking:
 
 Each phase is one PR, ends usable, and needs a brain release before deployed brains have it.
 
-1. **Walking skeleton.** The address schema, parser and formatter in a shared package; type names enforced; `[[@brain/type/id]]` in the link grammar; the `resolve` op for public entries; a reference made and resolved when such a link is saved; the site rendering it as a link to the other brain's page. Proven between two test apps.
-2. **One address everywhere.** References and shared copies hold `address`; a one-time move of existing entries; `shared`-entry resolve for trusted callers; daily re-resolve and the Inbox flag; shared copies on the drive under `@brain/type/id`, read-only in both editors; `agent/` off the drive.
+1. **Walking skeleton.** The address schema, parser and formatter in a shared package; type names enforced; `[[@brain/type/id]]` in the link grammar; the `resolve` op for public entries; agent-discovery resolving such a link when it is saved, and daily; the site rendering it as a link to the other brain's page. Proven between two test apps.
+2. **One address everywhere.** References and shared copies hold `address`; a one-time move of existing entries; `shared`-entry resolve for trusted callers; the Inbox flag for a link that stops resolving; shared copies on the drive under `@brain/type/id`, read-only in both editors; `agent/` off the drive.
 3. **Linking in the editors.** `.brain/brains` and `.brain/resolve`; completion after `[[@` and opening such a link in Obsidian and Neovim; Studio's editor the same.
 4. **Search across brains.** The `search` op with its limits (per-brain hourly limit, `busy`, the daily budget), the drive's `brains=` and the editors' choice; results marked with their brain.
    . **Related across brains.** The editors' option, the 2 s wait and the per-note cache.
@@ -158,7 +158,7 @@ Settled with the owner on 2026-12-07:
 
 ## Verification
 
-- Two test apps connected to each other: a link from one to the other's public post renders on the site as a link to its page; the reference holds the address and title.
+- Two test apps connected to each other: a link from one to the other's public post renders on the site as a link to its page; agent-discovery holds its address, title and page.
 - A shared entry resolves for a trusted brain and not for a public one; a stopped brain leaves the last title in place and flags it.
 - Obsidian and Neovim: completion after `[[@`, opening the link, search across brains with a stopped peer named as not answering.
 - No note text leaves the brain in search, nor in Related with the option off; with it on, only the title and first 500 characters, or a vector; checked in the request bodies of the `search` op.

@@ -1,5 +1,8 @@
+import { formatEntryAddress, parseEntryAddress } from "./entry-address";
+
 /**
- * Links to entries have one form: `[[type/id|words]]`. A brain's files are
+ * Links to entries have one form: `[[type/id|words]]`, or, to another
+ * brain's entry, `[[@brain/type/id|words]]`. A brain's files are
  * `<type>/<id>.md`, so Obsidian follows them as they are; a short `[[id]]`,
  * as Obsidian users type it, is read as well.
  */
@@ -7,14 +10,26 @@
 /** A link to an entry, not an `![[…]]` embed: `[[target]]` or `[[target|words]]`. */
 export const WIKI_LINK_SOURCE: string = String.raw`(?<!!)\[\[([^\]\n|[]+)(?:\|([^\]\n[]+))?\]\]`;
 
-/** What a link names: an entry's type and id (or, typed short, its id), and a heading in it. */
+/** What a link names: another brain by its domain, an entry's type and id (or, typed short, its id), and a heading in it. */
 export interface WikiTarget {
+  brain?: string;
   type?: string;
   id: string;
   heading?: string;
 }
 
 export function parseWikiTarget(target: string): WikiTarget {
+  if (target.trim().startsWith("@")) {
+    const address = parseEntryAddress(target.replace(/\.md(?=#|\s*$)/i, ""));
+    if (!address) return { id: "" };
+    const { brain, type, id, heading } = address;
+    return {
+      ...(brain !== undefined && { brain }),
+      type,
+      id,
+      ...(heading !== undefined && { heading }),
+    };
+  }
   const [pathPart = "", ...rest] = target.split("#");
   const heading = rest.join("#").trim();
   const path = pathPart.trim().replace(/\.md$/i, "");
@@ -29,6 +44,7 @@ export function parseWikiTarget(target: string): WikiTarget {
 
 /** The one form a link to an entry is written in. */
 export function wikiLinkMarkdown(entry: {
+  brain?: string | undefined;
   type: string;
   id: string;
   heading?: string | undefined;
@@ -38,8 +54,13 @@ export function wikiLinkMarkdown(entry: {
     .replace(/\||\]\]|\[\[/g, " ")
     .replace(/\s+/g, " ")
     .trim();
-  const heading = entry.heading ? `#${entry.heading}` : "";
-  return `[[${entry.type}/${entry.id}${heading}|${words}]]`;
+  const target = formatEntryAddress({
+    ...(entry.brain && { brain: entry.brain }),
+    type: entry.type,
+    id: entry.id,
+    ...(entry.heading && { heading: entry.heading }),
+  });
+  return `[[${target}|${words}]]`;
 }
 
 /** A link found in a body: where it is, what it names, and its words if it has any. */
@@ -102,7 +123,9 @@ export function convertWikiLinks(
   const unresolved: WikiLinkConversion["unresolved"] = [];
   const links = findWikiLinks(markdown);
   const replaced = links.map((link) => {
-    const { type, id, heading } = parseWikiTarget(link.target);
+    const { brain, type, id, heading } = parseWikiTarget(link.target);
+    // Another brain's entry: its address is already the one full form.
+    if (brain !== undefined) return link.raw;
     const named = entriesWithId(id).filter(
       (entry) => type === undefined || entry.type === type,
     );

@@ -50,6 +50,11 @@ export {
   sharedEntityListingSchema,
   sharedEntityListAskResponseSchema,
   a2aSharedEntityListContract,
+  a2aEntryResolveContract,
+  entryResolveResponseSchema,
+  resolvedEntrySchema,
+  type EntryResolveResponse,
+  type ResolvedEntry,
   type SharedEntityListing,
   type SharedEntityListAskResponse,
   sharedEntityStatement,
@@ -375,6 +380,10 @@ export {
   type StyleGuideVoice,
 } from "./style-guide";
 export { siteHeadScriptsContract } from "./site-head-scripts";
+export {
+  siteEntryLinksContract,
+  siteEntryLinksResponseSchema,
+} from "./site-entry-links";
 export {
   entityStarterSchema,
   entityStartersContract,

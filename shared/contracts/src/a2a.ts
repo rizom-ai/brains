@@ -191,12 +191,23 @@ type EntitySharingGetSchema = z.ZodObject<{
   id: z.ZodString;
 }>;
 
+type EntitySharingResolveSchema = z.ZodObject<{
+  op: z.ZodLiteral<"resolve">;
+  entityType: z.ZodString;
+  id: z.ZodString;
+}>;
+
 type EntitySharingRequestSchema = z.ZodDiscriminatedUnion<
-  [EntitySharingGetSchema, z.ZodObject<{ op: z.ZodLiteral<"list"> }>]
+  [
+    EntitySharingGetSchema,
+    z.ZodObject<{ op: z.ZodLiteral<"list"> }>,
+    EntitySharingResolveSchema,
+  ]
 >;
 
 /**
- * What a peer is asked over the entity-sharing extension: one shared
+ * What a brain is asked over the entity-sharing extension: where one of
+ * its entries is (`resolve`, of anyone), or, of a peer it trusts, one shared
  * entity by its type and id, or the list of what it shares with the asker.
  */
 export const entitySharingRequestSchema: EntitySharingRequestSchema =
@@ -207,6 +218,11 @@ export const entitySharingRequestSchema: EntitySharingRequestSchema =
       id: z.string().min(1),
     }),
     z.object({ op: z.literal("list") }),
+    z.object({
+      op: z.literal("resolve"),
+      entityType: z.string().min(1),
+      id: z.string().min(1),
+    }),
   ]);
 
 type SharedEntityListingSchema = z.ZodObject<{
@@ -404,6 +420,86 @@ export const a2aSharedEntityListContract: BusContract<
   channel: "a2a:shared-entity:list",
   request: z.object({ agent: z.string().min(1) }),
   response: sharedEntityListAskResponseSchema,
+  delivery: "request",
+});
+
+type ResolvedEntrySchema = z.ZodObject<{
+  entityType: z.ZodString;
+  id: z.ZodString;
+  title: z.ZodString;
+  url: z.ZodURL;
+  summary: z.ZodOptional<z.ZodString>;
+  publishedAt: z.ZodOptional<z.ZodString>;
+}>;
+
+/**
+ * Where one of a brain's public, published entries is: its title and its
+ * page, and what a link to it may show beside them. Never its text.
+ */
+export const resolvedEntrySchema: ResolvedEntrySchema = z.object({
+  entityType: z.string().min(1),
+  id: z.string().min(1),
+  title: z.string(),
+  url: z.url(),
+  summary: z.string().optional(),
+  publishedAt: z.string().optional(),
+});
+
+export type ResolvedEntry = z.output<typeof resolvedEntrySchema>;
+
+type EntryResolveRequestSchema = z.ZodObject<{
+  brain: z.ZodString;
+  entityType: z.ZodString;
+  id: z.ZodString;
+}>;
+
+type EntryResolveResponseSchema = z.ZodDiscriminatedUnion<
+  [
+    z.ZodObject<{ status: z.ZodLiteral<"found">; entry: ResolvedEntrySchema }>,
+    z.ZodObject<{ status: z.ZodLiteral<"not-found"> }>,
+    z.ZodObject<{
+      status: z.ZodLiteral<"refused">;
+      code: z.ZodString;
+      error: z.ZodString;
+    }>,
+  ]
+>;
+
+/**
+ * What asking a brain where its entry is comes to: the entry's title and
+ * page, the brain's one answer for an entry it does not show publicly, or
+ * why the brain could not be asked or read.
+ */
+export const entryResolveResponseSchema: EntryResolveResponseSchema =
+  z.discriminatedUnion("status", [
+    z.object({ status: z.literal("found"), entry: resolvedEntrySchema }),
+    z.object({ status: z.literal("not-found") }),
+    z.object({
+      status: z.literal("refused"),
+      code: z.string(),
+      error: z.string(),
+    }),
+  ]);
+
+export type EntryResolveResponse = z.output<typeof entryResolveResponseSchema>;
+
+/**
+ * Ask any brain, by its domain, where one of its public entries is. The
+ * brain need not be saved or approved: a public entry is on its site for
+ * anyone already.
+ */
+export const a2aEntryResolveContract: BusContract<
+  EntryResolveRequestSchema,
+  EntryResolveResponseSchema,
+  "request"
+> = defineBusContract({
+  channel: "a2a:entry:resolve",
+  request: z.object({
+    brain: z.string().min(1),
+    entityType: z.string().min(1),
+    id: z.string().min(1),
+  }),
+  response: entryResolveResponseSchema,
   delivery: "request",
 });
 

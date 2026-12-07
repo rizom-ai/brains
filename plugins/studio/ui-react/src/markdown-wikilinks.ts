@@ -27,10 +27,17 @@ function splitText(text: string, basePath: string): MdNode[] {
   let last = 0;
   for (const match of text.matchAll(WIKI_LINK)) {
     const target = match[1] ?? "";
-    const { type, id } = parseWikiTarget(target);
+    const { brain, type, id } = parseWikiTarget(target);
     if (!id) continue;
     if (match.index > last)
       parts.push({ type: "text", value: text.slice(last, match.index) });
+    const words = (match[2] ?? target).trim();
+    // Another brain's entry has no page in Studio: it shows as its words.
+    if (brain !== undefined) {
+      parts.push({ type: "text", value: words });
+      last = match.index + match[0].length;
+      continue;
+    }
     parts.push({
       type: "link",
       url: type

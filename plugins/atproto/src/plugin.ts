@@ -34,7 +34,7 @@ import {
 import { PublishingTaskQueue } from "./publishing-tasks";
 import { isCurrentRecord } from "./record-reconcile";
 import type { AtprotoBus, AtprotoContext } from "./atproto-context";
-import { EntityUrlGenerator } from "@brains/site-composition";
+import { entityPageUrl } from "@brains/site-composition";
 import {
   type DiscoverBrainCardResult,
   type DiscoverBrainCardsOptions,
@@ -605,18 +605,7 @@ export class AtprotoService {
     context: AtprotoContext,
     entity: BaseEntity,
   ): string | undefined {
-    const routes = new EntityUrlGenerator(context.entityDisplay);
-    if (!context.siteUrl || !routes.hasRoute(entity.entityType)) {
-      return undefined;
-    }
-    const slug = entity.metadata["slug"];
-    return new URL(
-      routes.generateUrl(
-        entity.entityType,
-        typeof slug === "string" && slug ? slug : entity.id,
-      ),
-      context.siteUrl,
-    ).href;
+    return entityPageUrl(context.entityDisplay, context.siteUrl, entity);
   }
 
   private async publishProjectedEntity<TRecord extends Record<string, unknown>>(

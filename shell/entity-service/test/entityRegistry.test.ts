@@ -232,6 +232,14 @@ describe("EntityRegistry", (): void => {
     }).toThrow();
   });
 
+  test("a type name a link could take for a brain is refused", (): void => {
+    for (const name of ["yeehaa.io", "@note", "Note", "2note", "post/draft"]) {
+      expect(() => {
+        registry.registerEntityType(name, noteSchema, adapter);
+      }).toThrow("lowercase");
+    }
+  });
+
   test("duplicate entity type registration should throw", (): void => {
     expect(() => {
       registry.registerEntityType("note", noteSchema, adapter);
