@@ -1639,6 +1639,86 @@ test("shows what the brain relates to the note here, and follows the note", func
   brain.setup({})
 end)
 
+local function related_asks(folder_path)
+  return #vim.tbl_filter(function(line)
+    return line.type == "related"
+  end, received(folder_path))
+end
+
+test("the related pane: a scratch pane again after :bdelete, per tab, asked once per note, notes only, opening entries beside", function()
+  local f = made_folder("panes")
+  restart(f)
+  for name, text in pairs({ ["coffee.md"] = "# Coffee\n", ["pic.png"] = "PNG" }) do
+    local h = assert(io.open(f .. "/" .. name, "w"))
+    h:write(text)
+    h:close()
+  end
+  vim.cmd("edit " .. f .. "/tea.md")
+  wait_for("in step", function()
+    return brain.state() == "in-step"
+  end)
+  vim.cmd("Brain related")
+  wait_for("the pane", function()
+    return (pane_text() or ""):find("Coffee", 1, true) ~= nil
+  end)
+  local asks = related_asks(f)
+
+  -- Into the pane and back: the same note, not asked again.
+  local _, window = pane_text()
+  vim.api.nvim_set_current_win(window)
+  vim.cmd("wincmd p")
+  vim.wait(400)
+  assert(related_asks(f) == asks, "asked again for the same note")
+
+  -- A file that is no note is not asked about.
+  vim.cmd("edit " .. f .. "/pic.png")
+  vim.wait(400)
+  assert(related_asks(f) == asks, "asked about a picture")
+  vim.cmd("edit " .. f .. "/tea.md")
+
+  -- Enter opens beside, never in the quickfix list.
+  vim.fn.setqflist({ { filename = f .. "/tea.md", lnum = 1, text = "x" } })
+  vim.cmd("copen")
+  _, window = pane_text()
+  vim.api.nvim_set_current_win(window)
+  for number, line in ipairs(vim.api.nvim_buf_get_lines(0, 0, -1, false)) do
+    if line:find("Coffee", 1, true) then
+      vim.api.nvim_win_set_cursor(0, { number, 0 })
+    end
+  end
+  vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("<CR>", true, false, true), "x", false)
+  wait_for("coffee opened", function()
+    return vim.api.nvim_buf_get_name(0) == f .. "/coffee.md"
+  end)
+  assert(vim.bo.buftype == "", "opened in " .. vim.bo.buftype)
+  vim.cmd("cclose")
+
+  -- In another tab, it opens there.
+  vim.cmd("tabnew")
+  vim.cmd("edit " .. f .. "/tea.md")
+  vim.cmd("Brain related")
+  local here = pane_text()
+  assert(here ~= nil, "no pane in this tab")
+  vim.cmd("Brain related")
+
+  -- After :bdelete, a scratch pane with its keys again.
+  vim.cmd("Brain related")
+  _, window = pane_text()
+  local buffer = vim.api.nvim_win_get_buf(window)
+  vim.cmd("bdelete " .. buffer)
+  vim.cmd("Brain related")
+  _, window = pane_text()
+  buffer = vim.api.nvim_win_get_buf(window)
+  assert(vim.bo[buffer].buftype == "nofile", "buftype " .. vim.bo[buffer].buftype)
+  local keys = vim.tbl_map(function(map)
+    return map.lhs
+  end, vim.api.nvim_buf_get_keymap(buffer, "n"))
+  assert(vim.tbl_contains(keys, "<CR>"), vim.inspect(keys))
+  vim.cmd("Brain related")
+  vim.cmd("tabonly")
+  brain.setup({})
+end)
+
 vim.fn.delete(folder, "rf")
 if failures > 0 then
   print(failures .. " failed")
