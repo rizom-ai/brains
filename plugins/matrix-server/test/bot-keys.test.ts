@@ -17,14 +17,18 @@ function harness(options: {
   state?: BotKeysState | null;
   outcome?: PersonKeysOutcome;
   devices?: string[];
+  /** The state and devices of another process on the same homeserver. */
+  sharedWith?: Harness;
+  /** Distinguishes this process's device ids from another's. */
+  idBase?: number;
 }): Harness {
-  const state = { value: options.state ?? null };
-  const devices = new Set(options.devices ?? []);
+  const state = options.sharedWith?.state ?? { value: options.state ?? null };
+  const devices = options.sharedWith?.devices ?? new Set(options.devices ?? []);
   const loggedOut: string[] = [];
   const deleted: string[] = [];
   const crossSigned: string[] = [];
   const setUps: (string | undefined)[] = [];
-  let counter = 0;
+  let counter = options.idBase ?? 0;
   const keys = new BotKeys({
     store: {
       get: async (): Promise<BotKeysState | null> => state.value,
@@ -84,12 +88,12 @@ describe("BotKeys", () => {
 
     const chat = await h.keys.start();
 
-    expect(chat).toEqual({ deviceId: "brain-chat-2", recoveryKey: "BOT KEY" });
+    expect(chat).toEqual({ deviceId: "brain-chat-1", recoveryKey: "BOT KEY" });
     expect(h.state.value).toEqual({
       keys: "held",
       recoveryKey: "BOT KEY",
-      keysAccessToken: "token-brain-keys-1",
-      chatDeviceId: "brain-chat-2",
+      keysAccessToken: "token-brain-keys-2",
+      chatDeviceId: "brain-chat-1",
     });
   });
 
@@ -109,7 +113,7 @@ describe("BotKeys", () => {
 
     expect(h.loggedOut).toEqual(["token-brain-keys-old"]);
     expect(h.setUps).toEqual(["BOT KEY"]);
-    expect(chat).toEqual({ deviceId: "brain-chat-2", recoveryKey: "BOT KEY" });
+    expect(chat).toEqual({ deviceId: "brain-chat-1", recoveryKey: "BOT KEY" });
   });
 
   it("removes the bot's chat and keys devices from earlier starts, and cross-signs the chat device once it exists", async () => {
@@ -130,11 +134,11 @@ describe("BotKeys", () => {
     h.devices.add(chat?.deviceId ?? "");
     await h.keys.maintain();
     await h.keys.maintain();
-    expect(h.crossSigned).toEqual(["brain-chat-2"]);
+    expect(h.crossSigned).toEqual(["brain-chat-1"]);
     expect([...h.devices].sort()).toEqual([
       "XYZ",
-      "brain-chat-2",
-      "brain-keys-1",
+      "brain-chat-1",
+      "brain-keys-2",
       "brain-peer-rooms",
     ]);
   });
@@ -144,10 +148,49 @@ describe("BotKeys", () => {
 
     expect(await h.keys.start()).toBeUndefined();
     expect(h.state.value).toEqual({ keys: "elsewhere" });
-    expect(h.loggedOut).toEqual(["token-brain-keys-1"]);
+    expect(h.loggedOut).toEqual(["token-brain-keys-2"]);
 
     const again = harness({ state: { keys: "elsewhere" } });
     expect(await again.keys.start()).toBeUndefined();
     expect(again.setUps).toEqual([]);
+  });
+
+  it("an older process leaves a newer start's devices alone while both run during a deploy", async () => {
+    const older = harness({});
+    await older.keys.start();
+    await older.keys.maintain();
+    const newer = harness({ sharedWith: older, idBase: 100 });
+    const started = await newer.keys.start();
+    const newerDevices = [...newer.devices].filter((id) => /-1\d\d$/.test(id));
+
+    // The older process tends its devices once more before it stops.
+    await older.keys.maintain();
+
+    expect(newerDevices.length).toBe(1);
+    expect(older.deleted).toEqual([]);
+    expect([...newer.devices]).toEqual(expect.arrayContaining(newerDevices));
+    expect(newer.state.value).toMatchObject({
+      chatDeviceId: started?.deviceId,
+    });
+  });
+
+  it("claims the handover before it creates a device, so an older process that lists devices after it stops", async () => {
+    const older = harness({});
+    await older.keys.start();
+    let claimedBeforeLogin = false;
+    const newer = harness({ sharedWith: older, idBase: 100 });
+    const originalAdd = newer.devices.add.bind(newer.devices);
+    newer.devices.add = (id: string): Set<string> => {
+      if (id.endsWith("-101") || id.endsWith("-102")) {
+        claimedBeforeLogin =
+          newer.state.value?.keys === "held" &&
+          newer.state.value.chatDeviceId !== "brain-chat-2";
+      }
+      return originalAdd(id);
+    };
+
+    await newer.keys.start();
+
+    expect(claimedBeforeLogin).toBe(true);
   });
 });
