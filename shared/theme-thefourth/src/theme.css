@@ -59,6 +59,12 @@
     --palette-rule: #b5b5b5;
     --palette-red: #ef5959;
     --palette-red-dark: #c93a3a;
+    /* The red as small words: same hue, deep enough for 4.5:1 on paper and
+       card. Fills, buttons, borders and large type keep the red. */
+    --palette-red-text: #b84545;
+    /* A lifted red: the instrument climate's accent, and a hovered red fill,
+       which lightens under the ink. */
+    --palette-red-light: #f47a7a;
     --palette-mint: #61f2ad;
     --palette-mustard: #d6c91d;
     --palette-straw: #ebdd8f;
@@ -67,10 +73,12 @@
     --color-brand: var(--palette-red);
     --color-brand-dark: var(--palette-red-dark);
     --color-brand-light: var(--palette-red);
+    --color-brand-hover: var(--palette-red-light);
     --color-accent: var(--palette-red);
     --color-accent-dark: var(--palette-red-dark);
     --color-accent-soft: rgb(from var(--color-accent) r g b / 0.12);
     --color-accent-bright: var(--palette-red);
+    --color-accent-text: var(--palette-red-text);
     --color-secondary: var(--palette-mint);
     --color-secondary-dark: var(--palette-ink);
     /* The mint is a stage light: a name set in it (a constellation, a
@@ -176,8 +184,6 @@
   [data-climate="instrument"] {
     color-scheme: dark;
 
-    --palette-red-light: #f47a7a;
-
     --color-status-neutral-bg: #374151;
     --color-status-neutral-text: #e5e7eb;
     --color-status-info-bg: #1e3a5f;
@@ -193,6 +199,8 @@
     --color-accent: var(--palette-red-light);
     --color-accent-dark: var(--palette-red);
     --color-accent-bright: var(--palette-red-light);
+    /* The lifted red already reads on ink as small words. */
+    --color-accent-text: var(--color-accent);
     --color-secondary-dark: var(--palette-paper);
     --color-text: var(--palette-paper);
     --color-text-muted: #cdc7bc;

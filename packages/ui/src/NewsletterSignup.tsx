@@ -152,7 +152,7 @@ export function NewsletterSignup({
         )}
       >
         <form action={action} method="POST" className="newsletter-signup-form">
-          <span className="text-[10px] font-mono font-bold uppercase tracking-[0.16em] text-accent-text opacity-60 block mb-5">
+          <span className="text-label-sm font-mono font-bold uppercase tracking-[0.16em] text-theme-muted block mb-5">
             {displayTitle}
           </span>
           <div className="flex w-full min-w-0">
@@ -165,7 +165,7 @@ export function NewsletterSignup({
             />
             <Button
               type="submit"
-              className="shrink-0 whitespace-nowrap font-mono text-xs font-bold uppercase tracking-[0.08em] border border-l-0 border-brand bg-brand text-theme-inverse hover:bg-transparent hover:text-accent-text px-4"
+              className="shrink-0 whitespace-nowrap font-mono text-xs font-bold uppercase tracking-[0.08em] border border-l-0 border-brand bg-brand text-on-accent hover:bg-transparent hover:text-accent-text px-4"
             >
               {buttonText}
             </Button>
