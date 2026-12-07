@@ -83,12 +83,12 @@
                       },
                       "actions": [
                         {
-                          "actionId": "move",
+                          "actionId": "start",
                           "label": "Start",
                           "input": {
-                            "id": "book-the-venue",
-                            "from": "open",
-                            "to": "doing"
+                            "entityType": "action-item",
+                            "entityId": "book-the-venue",
+                            "from": "open"
                           },
                           "result": {
                             "title": "Move",
@@ -102,12 +102,12 @@
                           "dropTarget": "doing"
                         },
                         {
-                          "actionId": "move",
+                          "actionId": "block",
                           "label": "Block",
                           "input": {
-                            "id": "book-the-venue",
-                            "from": "open",
-                            "to": "blocked"
+                            "entityType": "action-item",
+                            "entityId": "book-the-venue",
+                            "from": "open"
                           },
                           "result": {
                             "title": "Move",
@@ -121,12 +121,12 @@
                           "dropTarget": "blocked"
                         },
                         {
-                          "actionId": "move",
+                          "actionId": "finish",
                           "label": "Mark done",
                           "input": {
-                            "id": "book-the-venue",
-                            "from": "open",
-                            "to": "done"
+                            "entityType": "action-item",
+                            "entityId": "book-the-venue",
+                            "from": "open"
                           },
                           "result": {
                             "title": "Move",
@@ -143,7 +143,8 @@
                           "actionId": "drop",
                           "label": "Drop",
                           "input": {
-                            "id": "book-the-venue",
+                            "entityType": "action-item",
+                            "entityId": "book-the-venue",
                             "from": "open"
                           },
                           "result": {
@@ -192,12 +193,12 @@
                       },
                       "actions": [
                         {
-                          "actionId": "move",
+                          "actionId": "start",
                           "label": "Start",
                           "input": {
-                            "id": "conv-2:action-item:1:ef3456",
-                            "from": "open",
-                            "to": "doing"
+                            "entityType": "action-item",
+                            "entityId": "conv-2:action-item:1:ef3456",
+                            "from": "open"
                           },
                           "result": {
                             "title": "Move",
@@ -211,12 +212,12 @@
                           "dropTarget": "doing"
                         },
                         {
-                          "actionId": "move",
+                          "actionId": "block",
                           "label": "Block",
                           "input": {
-                            "id": "conv-2:action-item:1:ef3456",
-                            "from": "open",
-                            "to": "blocked"
+                            "entityType": "action-item",
+                            "entityId": "conv-2:action-item:1:ef3456",
+                            "from": "open"
                           },
                           "result": {
                             "title": "Move",
@@ -230,12 +231,12 @@
                           "dropTarget": "blocked"
                         },
                         {
-                          "actionId": "move",
+                          "actionId": "finish",
                           "label": "Mark done",
                           "input": {
-                            "id": "conv-2:action-item:1:ef3456",
-                            "from": "open",
-                            "to": "done"
+                            "entityType": "action-item",
+                            "entityId": "conv-2:action-item:1:ef3456",
+                            "from": "open"
                           },
                           "result": {
                             "title": "Move",
@@ -252,7 +253,8 @@
                           "actionId": "drop",
                           "label": "Drop",
                           "input": {
-                            "id": "conv-2:action-item:1:ef3456",
+                            "entityType": "action-item",
+                            "entityId": "conv-2:action-item:1:ef3456",
                             "from": "open"
                           },
                           "result": {
@@ -300,12 +302,12 @@
                       },
                       "actions": [
                         {
-                          "actionId": "move",
+                          "actionId": "block",
                           "label": "Block",
                           "input": {
-                            "id": "board:roof",
-                            "from": "doing",
-                            "to": "blocked"
+                            "entityType": "action-item",
+                            "entityId": "board:roof",
+                            "from": "doing"
                           },
                           "result": {
                             "title": "Move",
@@ -319,12 +321,12 @@
                           "dropTarget": "blocked"
                         },
                         {
-                          "actionId": "move",
+                          "actionId": "finish",
                           "label": "Mark done",
                           "input": {
-                            "id": "board:roof",
-                            "from": "doing",
-                            "to": "done"
+                            "entityType": "action-item",
+                            "entityId": "board:roof",
+                            "from": "doing"
                           },
                           "result": {
                             "title": "Move",
@@ -338,12 +340,12 @@
                           "dropTarget": "done"
                         },
                         {
-                          "actionId": "move",
+                          "actionId": "reopen",
                           "label": "To do",
                           "input": {
-                            "id": "board:roof",
-                            "from": "doing",
-                            "to": "open"
+                            "entityType": "action-item",
+                            "entityId": "board:roof",
+                            "from": "doing"
                           },
                           "result": {
                             "title": "Move",
@@ -360,7 +362,8 @@
                           "actionId": "drop",
                           "label": "Drop",
                           "input": {
-                            "id": "board:roof",
+                            "entityType": "action-item",
+                            "entityId": "board:roof",
                             "from": "doing"
                           },
                           "result": {
@@ -409,12 +412,12 @@
                       },
                       "actions": [
                         {
-                          "actionId": "move",
+                          "actionId": "start",
                           "label": "Resume",
                           "input": {
-                            "id": "fix-the-gutter",
-                            "from": "blocked",
-                            "to": "doing"
+                            "entityType": "action-item",
+                            "entityId": "fix-the-gutter",
+                            "from": "blocked"
                           },
                           "result": {
                             "title": "Move",
@@ -428,12 +431,12 @@
                           "dropTarget": "doing"
                         },
                         {
-                          "actionId": "move",
+                          "actionId": "finish",
                           "label": "Mark done",
                           "input": {
-                            "id": "fix-the-gutter",
-                            "from": "blocked",
-                            "to": "done"
+                            "entityType": "action-item",
+                            "entityId": "fix-the-gutter",
+                            "from": "blocked"
                           },
                           "result": {
                             "title": "Move",
@@ -450,7 +453,8 @@
                           "actionId": "drop",
                           "label": "Drop",
                           "input": {
-                            "id": "fix-the-gutter",
+                            "entityType": "action-item",
+                            "entityId": "fix-the-gutter",
                             "from": "blocked"
                           },
                           "result": {
@@ -700,12 +704,12 @@
                       },
                       "actions": [
                         {
-                          "actionId": "move",
+                          "actionId": "block",
                           "label": "Block",
                           "input": {
-                            "id": "book-the-venue",
-                            "from": "doing",
-                            "to": "blocked"
+                            "entityType": "action-item",
+                            "entityId": "book-the-venue",
+                            "from": "doing"
                           },
                           "result": {
                             "title": "Move",
@@ -719,12 +723,12 @@
                           "dropTarget": "blocked"
                         },
                         {
-                          "actionId": "move",
+                          "actionId": "finish",
                           "label": "Mark done",
                           "input": {
-                            "id": "book-the-venue",
-                            "from": "doing",
-                            "to": "done"
+                            "entityType": "action-item",
+                            "entityId": "book-the-venue",
+                            "from": "doing"
                           },
                           "result": {
                             "title": "Move",
@@ -738,12 +742,12 @@
                           "dropTarget": "done"
                         },
                         {
-                          "actionId": "move",
+                          "actionId": "reopen",
                           "label": "To do",
                           "input": {
-                            "id": "book-the-venue",
-                            "from": "doing",
-                            "to": "open"
+                            "entityType": "action-item",
+                            "entityId": "book-the-venue",
+                            "from": "doing"
                           },
                           "result": {
                             "title": "Move",
@@ -760,7 +764,8 @@
                           "actionId": "drop",
                           "label": "Drop",
                           "input": {
-                            "id": "book-the-venue",
+                            "entityType": "action-item",
+                            "entityId": "book-the-venue",
                             "from": "doing"
                           },
                           "result": {
@@ -809,12 +814,12 @@
                       },
                       "actions": [
                         {
-                          "actionId": "move",
+                          "actionId": "start",
                           "label": "Resume",
                           "input": {
-                            "id": "board:roof",
-                            "from": "blocked",
-                            "to": "doing"
+                            "entityType": "action-item",
+                            "entityId": "board:roof",
+                            "from": "blocked"
                           },
                           "result": {
                             "title": "Move",
@@ -828,12 +833,12 @@
                           "dropTarget": "doing"
                         },
                         {
-                          "actionId": "move",
+                          "actionId": "finish",
                           "label": "Mark done",
                           "input": {
-                            "id": "board:roof",
-                            "from": "blocked",
-                            "to": "done"
+                            "entityType": "action-item",
+                            "entityId": "board:roof",
+                            "from": "blocked"
                           },
                           "result": {
                             "title": "Move",
@@ -850,7 +855,8 @@
                           "actionId": "drop",
                           "label": "Drop",
                           "input": {
-                            "id": "board:roof",
+                            "entityType": "action-item",
+                            "entityId": "board:roof",
                             "from": "blocked"
                           },
                           "result": {
@@ -898,12 +904,12 @@
                       },
                       "actions": [
                         {
-                          "actionId": "move",
+                          "actionId": "reopen",
                           "label": "Reopen",
                           "input": {
-                            "id": "fix-the-gutter",
-                            "from": "done",
-                            "to": "open"
+                            "entityType": "action-item",
+                            "entityId": "fix-the-gutter",
+                            "from": "done"
                           },
                           "result": {
                             "title": "Move",
@@ -920,7 +926,8 @@
                           "actionId": "drop",
                           "label": "Drop",
                           "input": {
-                            "id": "fix-the-gutter",
+                            "entityType": "action-item",
+                            "entityId": "fix-the-gutter",
                             "from": "done"
                           },
                           "result": {
@@ -1031,12 +1038,12 @@
                       },
                       "actions": [
                         {
-                          "actionId": "move",
+                          "actionId": "start",
                           "label": "Start",
                           "input": {
-                            "id": "inbox-contact-requests-req-<new>",
-                            "from": "open",
-                            "to": "doing"
+                            "entityType": "action-item",
+                            "entityId": "inbox-contact-requests-req-<new>",
+                            "from": "open"
                           },
                           "result": {
                             "title": "Move",
@@ -1050,12 +1057,12 @@
                           "dropTarget": "doing"
                         },
                         {
-                          "actionId": "move",
+                          "actionId": "block",
                           "label": "Block",
                           "input": {
-                            "id": "inbox-contact-requests-req-<new>",
-                            "from": "open",
-                            "to": "blocked"
+                            "entityType": "action-item",
+                            "entityId": "inbox-contact-requests-req-<new>",
+                            "from": "open"
                           },
                           "result": {
                             "title": "Move",
@@ -1069,12 +1076,12 @@
                           "dropTarget": "blocked"
                         },
                         {
-                          "actionId": "move",
+                          "actionId": "finish",
                           "label": "Mark done",
                           "input": {
-                            "id": "inbox-contact-requests-req-<new>",
-                            "from": "open",
-                            "to": "done"
+                            "entityType": "action-item",
+                            "entityId": "inbox-contact-requests-req-<new>",
+                            "from": "open"
                           },
                           "result": {
                             "title": "Move",
@@ -1091,7 +1098,8 @@
                           "actionId": "drop",
                           "label": "Drop",
                           "input": {
-                            "id": "inbox-contact-requests-req-<new>",
+                            "entityType": "action-item",
+                            "entityId": "inbox-contact-requests-req-<new>",
                             "from": "open"
                           },
                           "result": {
@@ -1132,12 +1140,12 @@
                       },
                       "actions": [
                         {
-                          "actionId": "move",
+                          "actionId": "start",
                           "label": "Start",
                           "input": {
-                            "id": "order-name-badges-<new>",
-                            "from": "open",
-                            "to": "doing"
+                            "entityType": "action-item",
+                            "entityId": "order-name-badges-<new>",
+                            "from": "open"
                           },
                           "result": {
                             "title": "Move",
@@ -1151,12 +1159,12 @@
                           "dropTarget": "doing"
                         },
                         {
-                          "actionId": "move",
+                          "actionId": "block",
                           "label": "Block",
                           "input": {
-                            "id": "order-name-badges-<new>",
-                            "from": "open",
-                            "to": "blocked"
+                            "entityType": "action-item",
+                            "entityId": "order-name-badges-<new>",
+                            "from": "open"
                           },
                           "result": {
                             "title": "Move",
@@ -1170,12 +1178,12 @@
                           "dropTarget": "blocked"
                         },
                         {
-                          "actionId": "move",
+                          "actionId": "finish",
                           "label": "Mark done",
                           "input": {
-                            "id": "order-name-badges-<new>",
-                            "from": "open",
-                            "to": "done"
+                            "entityType": "action-item",
+                            "entityId": "order-name-badges-<new>",
+                            "from": "open"
                           },
                           "result": {
                             "title": "Move",
@@ -1192,7 +1200,8 @@
                           "actionId": "drop",
                           "label": "Drop",
                           "input": {
-                            "id": "order-name-badges-<new>",
+                            "entityType": "action-item",
+                            "entityId": "order-name-badges-<new>",
                             "from": "open"
                           },
                           "result": {
@@ -1241,12 +1250,12 @@
                       },
                       "actions": [
                         {
-                          "actionId": "move",
+                          "actionId": "start",
                           "label": "Start",
                           "input": {
-                            "id": "print-the-posters-<new>",
-                            "from": "open",
-                            "to": "doing"
+                            "entityType": "action-item",
+                            "entityId": "print-the-posters-<new>",
+                            "from": "open"
                           },
                           "result": {
                             "title": "Move",
@@ -1260,12 +1269,12 @@
                           "dropTarget": "doing"
                         },
                         {
-                          "actionId": "move",
+                          "actionId": "block",
                           "label": "Block",
                           "input": {
-                            "id": "print-the-posters-<new>",
-                            "from": "open",
-                            "to": "blocked"
+                            "entityType": "action-item",
+                            "entityId": "print-the-posters-<new>",
+                            "from": "open"
                           },
                           "result": {
                             "title": "Move",
@@ -1279,12 +1288,12 @@
                           "dropTarget": "blocked"
                         },
                         {
-                          "actionId": "move",
+                          "actionId": "finish",
                           "label": "Mark done",
                           "input": {
-                            "id": "print-the-posters-<new>",
-                            "from": "open",
-                            "to": "done"
+                            "entityType": "action-item",
+                            "entityId": "print-the-posters-<new>",
+                            "from": "open"
                           },
                           "result": {
                             "title": "Move",
@@ -1301,7 +1310,8 @@
                           "actionId": "drop",
                           "label": "Drop",
                           "input": {
-                            "id": "print-the-posters-<new>",
+                            "entityType": "action-item",
+                            "entityId": "print-the-posters-<new>",
                             "from": "open"
                           },
                           "result": {
@@ -1357,12 +1367,12 @@
                       },
                       "actions": [
                         {
-                          "actionId": "move",
+                          "actionId": "block",
                           "label": "Block",
                           "input": {
-                            "id": "book-the-venue",
-                            "from": "doing",
-                            "to": "blocked"
+                            "entityType": "action-item",
+                            "entityId": "book-the-venue",
+                            "from": "doing"
                           },
                           "result": {
                             "title": "Move",
@@ -1376,12 +1386,12 @@
                           "dropTarget": "blocked"
                         },
                         {
-                          "actionId": "move",
+                          "actionId": "finish",
                           "label": "Mark done",
                           "input": {
-                            "id": "book-the-venue",
-                            "from": "doing",
-                            "to": "done"
+                            "entityType": "action-item",
+                            "entityId": "book-the-venue",
+                            "from": "doing"
                           },
                           "result": {
                             "title": "Move",
@@ -1395,12 +1405,12 @@
                           "dropTarget": "done"
                         },
                         {
-                          "actionId": "move",
+                          "actionId": "reopen",
                           "label": "To do",
                           "input": {
-                            "id": "book-the-venue",
-                            "from": "doing",
-                            "to": "open"
+                            "entityType": "action-item",
+                            "entityId": "book-the-venue",
+                            "from": "doing"
                           },
                           "result": {
                             "title": "Move",
@@ -1417,7 +1427,8 @@
                           "actionId": "drop",
                           "label": "Drop",
                           "input": {
-                            "id": "book-the-venue",
+                            "entityType": "action-item",
+                            "entityId": "book-the-venue",
                             "from": "doing"
                           },
                           "result": {
@@ -1466,12 +1477,12 @@
                       },
                       "actions": [
                         {
-                          "actionId": "move",
+                          "actionId": "start",
                           "label": "Resume",
                           "input": {
-                            "id": "board:roof",
-                            "from": "blocked",
-                            "to": "doing"
+                            "entityType": "action-item",
+                            "entityId": "board:roof",
+                            "from": "blocked"
                           },
                           "result": {
                             "title": "Move",
@@ -1485,12 +1496,12 @@
                           "dropTarget": "doing"
                         },
                         {
-                          "actionId": "move",
+                          "actionId": "finish",
                           "label": "Mark done",
                           "input": {
-                            "id": "board:roof",
-                            "from": "blocked",
-                            "to": "done"
+                            "entityType": "action-item",
+                            "entityId": "board:roof",
+                            "from": "blocked"
                           },
                           "result": {
                             "title": "Move",
@@ -1507,7 +1518,8 @@
                           "actionId": "drop",
                           "label": "Drop",
                           "input": {
-                            "id": "board:roof",
+                            "entityType": "action-item",
+                            "entityId": "board:roof",
                             "from": "blocked"
                           },
                           "result": {
@@ -1555,12 +1567,12 @@
                       },
                       "actions": [
                         {
-                          "actionId": "move",
+                          "actionId": "reopen",
                           "label": "Reopen",
                           "input": {
-                            "id": "fix-the-gutter",
-                            "from": "done",
-                            "to": "open"
+                            "entityType": "action-item",
+                            "entityId": "fix-the-gutter",
+                            "from": "done"
                           },
                           "result": {
                             "title": "Move",
@@ -1577,7 +1589,8 @@
                           "actionId": "drop",
                           "label": "Drop",
                           "input": {
-                            "id": "fix-the-gutter",
+                            "entityType": "action-item",
+                            "entityId": "fix-the-gutter",
                             "from": "done"
                           },
                           "result": {
@@ -1688,12 +1701,12 @@
                       },
                       "actions": [
                         {
-                          "actionId": "move",
+                          "actionId": "start",
                           "label": "Start",
                           "input": {
-                            "id": "inbox-contact-requests-req-<new>",
-                            "from": "open",
-                            "to": "doing"
+                            "entityType": "action-item",
+                            "entityId": "inbox-contact-requests-req-<new>",
+                            "from": "open"
                           },
                           "result": {
                             "title": "Move",
@@ -1707,12 +1720,12 @@
                           "dropTarget": "doing"
                         },
                         {
-                          "actionId": "move",
+                          "actionId": "block",
                           "label": "Block",
                           "input": {
-                            "id": "inbox-contact-requests-req-<new>",
-                            "from": "open",
-                            "to": "blocked"
+                            "entityType": "action-item",
+                            "entityId": "inbox-contact-requests-req-<new>",
+                            "from": "open"
                           },
                           "result": {
                             "title": "Move",
@@ -1726,12 +1739,12 @@
                           "dropTarget": "blocked"
                         },
                         {
-                          "actionId": "move",
+                          "actionId": "finish",
                           "label": "Mark done",
                           "input": {
-                            "id": "inbox-contact-requests-req-<new>",
-                            "from": "open",
-                            "to": "done"
+                            "entityType": "action-item",
+                            "entityId": "inbox-contact-requests-req-<new>",
+                            "from": "open"
                           },
                           "result": {
                             "title": "Move",
@@ -1748,7 +1761,8 @@
                           "actionId": "drop",
                           "label": "Drop",
                           "input": {
-                            "id": "inbox-contact-requests-req-<new>",
+                            "entityType": "action-item",
+                            "entityId": "inbox-contact-requests-req-<new>",
                             "from": "open"
                           },
                           "result": {
@@ -1789,12 +1803,12 @@
                       },
                       "actions": [
                         {
-                          "actionId": "move",
+                          "actionId": "start",
                           "label": "Start",
                           "input": {
-                            "id": "order-name-badges-<new>",
-                            "from": "open",
-                            "to": "doing"
+                            "entityType": "action-item",
+                            "entityId": "order-name-badges-<new>",
+                            "from": "open"
                           },
                           "result": {
                             "title": "Move",
@@ -1808,12 +1822,12 @@
                           "dropTarget": "doing"
                         },
                         {
-                          "actionId": "move",
+                          "actionId": "block",
                           "label": "Block",
                           "input": {
-                            "id": "order-name-badges-<new>",
-                            "from": "open",
-                            "to": "blocked"
+                            "entityType": "action-item",
+                            "entityId": "order-name-badges-<new>",
+                            "from": "open"
                           },
                           "result": {
                             "title": "Move",
@@ -1827,12 +1841,12 @@
                           "dropTarget": "blocked"
                         },
                         {
-                          "actionId": "move",
+                          "actionId": "finish",
                           "label": "Mark done",
                           "input": {
-                            "id": "order-name-badges-<new>",
-                            "from": "open",
-                            "to": "done"
+                            "entityType": "action-item",
+                            "entityId": "order-name-badges-<new>",
+                            "from": "open"
                           },
                           "result": {
                             "title": "Move",
@@ -1849,7 +1863,8 @@
                           "actionId": "drop",
                           "label": "Drop",
                           "input": {
-                            "id": "order-name-badges-<new>",
+                            "entityType": "action-item",
+                            "entityId": "order-name-badges-<new>",
                             "from": "open"
                           },
                           "result": {
@@ -1898,12 +1913,12 @@
                       },
                       "actions": [
                         {
-                          "actionId": "move",
+                          "actionId": "start",
                           "label": "Start",
                           "input": {
-                            "id": "print-the-posters-<new>",
-                            "from": "open",
-                            "to": "doing"
+                            "entityType": "action-item",
+                            "entityId": "print-the-posters-<new>",
+                            "from": "open"
                           },
                           "result": {
                             "title": "Move",
@@ -1917,12 +1932,12 @@
                           "dropTarget": "doing"
                         },
                         {
-                          "actionId": "move",
+                          "actionId": "block",
                           "label": "Block",
                           "input": {
-                            "id": "print-the-posters-<new>",
-                            "from": "open",
-                            "to": "blocked"
+                            "entityType": "action-item",
+                            "entityId": "print-the-posters-<new>",
+                            "from": "open"
                           },
                           "result": {
                             "title": "Move",
@@ -1936,12 +1951,12 @@
                           "dropTarget": "blocked"
                         },
                         {
-                          "actionId": "move",
+                          "actionId": "finish",
                           "label": "Mark done",
                           "input": {
-                            "id": "print-the-posters-<new>",
-                            "from": "open",
-                            "to": "done"
+                            "entityType": "action-item",
+                            "entityId": "print-the-posters-<new>",
+                            "from": "open"
                           },
                           "result": {
                             "title": "Move",
@@ -1958,7 +1973,8 @@
                           "actionId": "drop",
                           "label": "Drop",
                           "input": {
-                            "id": "print-the-posters-<new>",
+                            "entityType": "action-item",
+                            "entityId": "print-the-posters-<new>",
                             "from": "open"
                           },
                           "result": {
@@ -2014,12 +2030,12 @@
                       },
                       "actions": [
                         {
-                          "actionId": "move",
+                          "actionId": "block",
                           "label": "Block",
                           "input": {
-                            "id": "book-the-venue",
-                            "from": "doing",
-                            "to": "blocked"
+                            "entityType": "action-item",
+                            "entityId": "book-the-venue",
+                            "from": "doing"
                           },
                           "result": {
                             "title": "Move",
@@ -2033,12 +2049,12 @@
                           "dropTarget": "blocked"
                         },
                         {
-                          "actionId": "move",
+                          "actionId": "finish",
                           "label": "Mark done",
                           "input": {
-                            "id": "book-the-venue",
-                            "from": "doing",
-                            "to": "done"
+                            "entityType": "action-item",
+                            "entityId": "book-the-venue",
+                            "from": "doing"
                           },
                           "result": {
                             "title": "Move",
@@ -2052,12 +2068,12 @@
                           "dropTarget": "done"
                         },
                         {
-                          "actionId": "move",
+                          "actionId": "reopen",
                           "label": "To do",
                           "input": {
-                            "id": "book-the-venue",
-                            "from": "doing",
-                            "to": "open"
+                            "entityType": "action-item",
+                            "entityId": "book-the-venue",
+                            "from": "doing"
                           },
                           "result": {
                             "title": "Move",
@@ -2074,7 +2090,8 @@
                           "actionId": "drop",
                           "label": "Drop",
                           "input": {
-                            "id": "book-the-venue",
+                            "entityType": "action-item",
+                            "entityId": "book-the-venue",
                             "from": "doing"
                           },
                           "result": {
@@ -2123,12 +2140,12 @@
                       },
                       "actions": [
                         {
-                          "actionId": "move",
+                          "actionId": "start",
                           "label": "Resume",
                           "input": {
-                            "id": "board:roof",
-                            "from": "blocked",
-                            "to": "doing"
+                            "entityType": "action-item",
+                            "entityId": "board:roof",
+                            "from": "blocked"
                           },
                           "result": {
                             "title": "Move",
@@ -2142,12 +2159,12 @@
                           "dropTarget": "doing"
                         },
                         {
-                          "actionId": "move",
+                          "actionId": "finish",
                           "label": "Mark done",
                           "input": {
-                            "id": "board:roof",
-                            "from": "blocked",
-                            "to": "done"
+                            "entityType": "action-item",
+                            "entityId": "board:roof",
+                            "from": "blocked"
                           },
                           "result": {
                             "title": "Move",
@@ -2164,7 +2181,8 @@
                           "actionId": "drop",
                           "label": "Drop",
                           "input": {
-                            "id": "board:roof",
+                            "entityType": "action-item",
+                            "entityId": "board:roof",
                             "from": "blocked"
                           },
                           "result": {
@@ -2212,12 +2230,12 @@
                       },
                       "actions": [
                         {
-                          "actionId": "move",
+                          "actionId": "reopen",
                           "label": "Reopen",
                           "input": {
-                            "id": "fix-the-gutter",
-                            "from": "done",
-                            "to": "open"
+                            "entityType": "action-item",
+                            "entityId": "fix-the-gutter",
+                            "from": "done"
                           },
                           "result": {
                             "title": "Move",
@@ -2234,7 +2252,8 @@
                           "actionId": "drop",
                           "label": "Drop",
                           "input": {
-                            "id": "fix-the-gutter",
+                            "entityType": "action-item",
+                            "entityId": "fix-the-gutter",
                             "from": "done"
                           },
                           "result": {
@@ -2297,12 +2316,12 @@
                   "id": "card-moves",
                   "items": [
                     {
-                      "actionId": "move",
+                      "actionId": "start",
                       "label": "Start",
                       "input": {
-                        "id": "order-name-badges-<new>",
-                        "from": "open",
-                        "to": "doing"
+                        "entityType": "action-item",
+                        "entityId": "order-name-badges-<new>",
+                        "from": "open"
                       },
                       "result": {
                         "title": "Move",
@@ -2315,12 +2334,12 @@
                       }
                     },
                     {
-                      "actionId": "move",
+                      "actionId": "block",
                       "label": "Block",
                       "input": {
-                        "id": "order-name-badges-<new>",
-                        "from": "open",
-                        "to": "blocked"
+                        "entityType": "action-item",
+                        "entityId": "order-name-badges-<new>",
+                        "from": "open"
                       },
                       "result": {
                         "title": "Move",
@@ -2333,12 +2352,12 @@
                       }
                     },
                     {
-                      "actionId": "move",
+                      "actionId": "finish",
                       "label": "Mark done",
                       "input": {
-                        "id": "order-name-badges-<new>",
-                        "from": "open",
-                        "to": "done"
+                        "entityType": "action-item",
+                        "entityId": "order-name-badges-<new>",
+                        "from": "open"
                       },
                       "result": {
                         "title": "Move",
@@ -2354,7 +2373,8 @@
                       "actionId": "drop",
                       "label": "Drop",
                       "input": {
-                        "id": "order-name-badges-<new>",
+                        "entityType": "action-item",
+                        "entityId": "order-name-badges-<new>",
                         "from": "open"
                       },
                       "result": {
@@ -2566,12 +2586,12 @@
                       },
                       "actions": [
                         {
-                          "actionId": "move",
+                          "actionId": "block",
                           "label": "Block",
                           "input": {
-                            "id": "book-the-venue",
-                            "from": "doing",
-                            "to": "blocked"
+                            "entityType": "action-item",
+                            "entityId": "book-the-venue",
+                            "from": "doing"
                           },
                           "result": {
                             "title": "Move",
@@ -2585,12 +2605,12 @@
                           "dropTarget": "blocked"
                         },
                         {
-                          "actionId": "move",
+                          "actionId": "finish",
                           "label": "Mark done",
                           "input": {
-                            "id": "book-the-venue",
-                            "from": "doing",
-                            "to": "done"
+                            "entityType": "action-item",
+                            "entityId": "book-the-venue",
+                            "from": "doing"
                           },
                           "result": {
                             "title": "Move",
@@ -2604,12 +2624,12 @@
                           "dropTarget": "done"
                         },
                         {
-                          "actionId": "move",
+                          "actionId": "reopen",
                           "label": "To do",
                           "input": {
-                            "id": "book-the-venue",
-                            "from": "doing",
-                            "to": "open"
+                            "entityType": "action-item",
+                            "entityId": "book-the-venue",
+                            "from": "doing"
                           },
                           "result": {
                             "title": "Move",
@@ -2626,7 +2646,8 @@
                           "actionId": "drop",
                           "label": "Drop",
                           "input": {
-                            "id": "book-the-venue",
+                            "entityType": "action-item",
+                            "entityId": "book-the-venue",
                             "from": "doing"
                           },
                           "result": {
@@ -2675,12 +2696,12 @@
                       },
                       "actions": [
                         {
-                          "actionId": "move",
+                          "actionId": "start",
                           "label": "Resume",
                           "input": {
-                            "id": "board:roof",
-                            "from": "blocked",
-                            "to": "doing"
+                            "entityType": "action-item",
+                            "entityId": "board:roof",
+                            "from": "blocked"
                           },
                           "result": {
                             "title": "Move",
@@ -2694,12 +2715,12 @@
                           "dropTarget": "doing"
                         },
                         {
-                          "actionId": "move",
+                          "actionId": "finish",
                           "label": "Mark done",
                           "input": {
-                            "id": "board:roof",
-                            "from": "blocked",
-                            "to": "done"
+                            "entityType": "action-item",
+                            "entityId": "board:roof",
+                            "from": "blocked"
                           },
                           "result": {
                             "title": "Move",
@@ -2716,7 +2737,8 @@
                           "actionId": "drop",
                           "label": "Drop",
                           "input": {
-                            "id": "board:roof",
+                            "entityType": "action-item",
+                            "entityId": "board:roof",
                             "from": "blocked"
                           },
                           "result": {
@@ -2764,12 +2786,12 @@
                       },
                       "actions": [
                         {
-                          "actionId": "move",
+                          "actionId": "reopen",
                           "label": "Reopen",
                           "input": {
-                            "id": "fix-the-gutter",
-                            "from": "done",
-                            "to": "open"
+                            "entityType": "action-item",
+                            "entityId": "fix-the-gutter",
+                            "from": "done"
                           },
                           "result": {
                             "title": "Move",
@@ -2786,7 +2808,8 @@
                           "actionId": "drop",
                           "label": "Drop",
                           "input": {
-                            "id": "fix-the-gutter",
+                            "entityType": "action-item",
+                            "entityId": "fix-the-gutter",
                             "from": "done"
                           },
                           "result": {

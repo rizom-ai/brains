@@ -44,6 +44,7 @@ type EntityLifecycleStepSchema = z.ZodObject<
     to: z.ZodString;
     primary: z.ZodOptional<z.ZodLiteral<true>>;
     confirms: z.ZodOptional<z.ZodLiteral<true>>;
+    asks: z.ZodOptional<z.ZodString>;
   },
   z.core.$strip
 >;
@@ -62,11 +63,17 @@ export const entityLifecycleStepSchema: EntityLifecycleStepSchema = z.object({
    * out.
    */
   confirms: z.literal(true).optional(),
+  /**
+   * The fixed question its action asks before it runs. The host sets it from
+   * the action's static confirmation; a declaration leaves it out.
+   */
+  asks: z.string().trim().min(1).max(400).optional(),
 });
 
 export type EntityLifecycleSchema = z.ZodObject<
   {
     field: z.ZodDefault<z.ZodString>;
+    entityType: z.ZodOptional<z.ZodString>;
     initial: z.ZodString;
     states: z.ZodArray<EntityLifecycleStateSchema>;
     steps: z.ZodArray<EntityLifecycleStepSchema>;
@@ -77,6 +84,12 @@ export type EntityLifecycleSchema = z.ZodObject<
 export const entityLifecycleSchema: EntityLifecycleSchema = z.object({
   /** The metadata field holding the entry's state. */
   field: z.string().trim().min(1).default("status"),
+  /**
+   * The one entity type the lifecycle governs. Left out, it governs every
+   * type the workspace's entities name; a workspace that links any type
+   * names it.
+   */
+  entityType: z.string().trim().min(1).optional(),
   /** The state of an entry whose field is empty. */
   initial: stateIdSchema,
   /** In path order; asides sit off the path. */

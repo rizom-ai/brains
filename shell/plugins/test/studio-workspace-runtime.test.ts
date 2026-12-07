@@ -2083,4 +2083,121 @@ describe("lifecycle workspace registration", () => {
     expect(byLocalId("library")).not.toHaveProperty("section");
     await plugin.shutdown?.();
   });
+
+  it("binds a lifecycle to the one entity type it names, and carries a fixed confirmation to Studio", async () => {
+    const boardActions = [
+      defineWorkspaceAction({
+        name: "start",
+        label: "Start",
+        permission: "trusted",
+        input: z.object({ entityType: z.string(), entityId: z.string() }),
+        output: z.object({ success: z.literal(true) }),
+      }),
+      defineWorkspaceAction({
+        name: "drop",
+        label: "Drop",
+        permission: "trusted",
+        destructive: true,
+        confirmation: { kind: "static", message: "Drop this card?" },
+        input: z.object({ entityType: z.string(), entityId: z.string() }),
+        output: z.object({ success: z.literal(true) }),
+      }),
+    ];
+    const board = defineStudioWorkspace({
+      id: "board",
+      label: "Board",
+      permission: "trusted",
+      lifecycle: {
+        entityType: "action-item",
+        initial: "open",
+        states: [
+          { id: "open", label: "To do" },
+          { id: "doing", label: "Doing" },
+          { id: "dropped", label: "Dropped", aside: true },
+        ],
+        steps: [
+          { action: "start", label: "Start", from: ["open"], to: "doing" },
+          {
+            action: "drop",
+            label: "Drop",
+            from: ["open", "doing"],
+            to: "dropped",
+          },
+        ],
+      },
+      entityCatalog: defineEntityCatalog({ id: "cards", label: "Cards" }),
+      data: z.object({}),
+      actions: boardActions,
+      view: () => ({ blocks: [] }),
+    });
+    const definition = defineServicePlugin(
+      { id: "board-operator", config: z.object({}) },
+      {
+        studioWorkspaces: (context) => [
+          board.bind(context, {
+            actions: boardActions.map((action) =>
+              action.bind(context, () => ({ success: true as const })),
+            ),
+            load: () => ({}),
+            // The board links every type; its lifecycle governs one.
+            listEntityTypes: () => ["action-item", "post"],
+          }),
+        ],
+      },
+    );
+    const shell = createMockShell({
+      logger: createSilentLogger("board-studio-runtime"),
+    });
+    const registrations: StudioWorkspaceRegistration[] = [];
+    shell
+      .getMessageBus()
+      .subscribe<StudioWorkspaceRegistration>(
+        studioWorkspaceRegisterContract.name,
+        (message) => {
+          registrations.push(message.payload);
+          return {
+            success: true,
+            data: { workspaceUrl: "/studio/workspaces/x" },
+          };
+        },
+      );
+    const plugin = instantiate(definition);
+    await plugin.register(shell);
+    await plugin.finalizeRegistration?.();
+    const registration = registrations.find((candidate) =>
+      candidate.id.endsWith(":board"),
+    );
+    expect(registration?.lifecycle?.entityType).toBe("action-item");
+    expect(
+      registration?.lifecycle?.steps.map((step) => [step.action, step.asks]),
+    ).toEqual([
+      ["start", undefined],
+      ["drop", "Drop this card?"],
+    ]);
+
+    await shell.getEntityService().createEntity({
+      entity: {
+        id: "a-post",
+        entityType: "post",
+        content: "",
+        metadata: { status: "open" },
+        visibility: "public",
+      },
+    });
+    expect(
+      await registration
+        ?.actionHandler?.(
+          {
+            actionId: "start",
+            input: { entityType: "post", entityId: "a-post" },
+          },
+          actor("trusted"),
+        )
+        .catch((error: unknown) => error),
+    ).toMatchObject({
+      code: "invalid_input",
+      publicMessage: "This step is not for this kind of entry",
+    });
+    await plugin.shutdown?.();
+  });
 });

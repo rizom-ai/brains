@@ -566,7 +566,10 @@ describe("the Board workspace", () => {
     if (!registration.actionHandler) throw new Error("Board has no actions");
 
     const outcome = await registration.actionHandler(
-      { actionId: "move", input: { id: "a", from: "open", to: "blocked" } },
+      {
+        actionId: "block",
+        input: { entityType: "action-item", entityId: "a", from: "open" },
+      },
       niels,
     );
 
@@ -588,7 +591,10 @@ describe("the Board workspace", () => {
     if (!registration.actionHandler) throw new Error("Board has no actions");
 
     await registration.actionHandler(
-      { actionId: "drop", input: { id: "a", from: "open" } },
+      {
+        actionId: "drop",
+        input: { entityType: "action-item", entityId: "a", from: "open" },
+      },
       niels,
     );
 
@@ -599,18 +605,82 @@ describe("the Board workspace", () => {
 
   it("reports a move from a column the card has already left", async () => {
     const registration = await registered(
-      await brain([{ id: "a", text: "Write the invitation", status: "done" }]),
+      await brain([{ id: "a", text: "Write the invitation", status: "doing" }]),
     );
     if (!registration.actionHandler) throw new Error("Board has no actions");
 
     // Reported in the action result, not as an error the host would redact.
     expect(
       await registration.actionHandler(
-        { actionId: "move", input: { id: "a", from: "doing", to: "blocked" } },
+        {
+          actionId: "finish",
+          input: { entityType: "action-item", entityId: "a", from: "open" },
+        },
         niels,
       ),
     ).toEqual({
-      status: "This card is now Done; your move was not applied.",
+      status: "This card is now Doing; your move was not applied.",
     });
+  });
+
+  it("refuses a step the card's state does not allow", async () => {
+    const registration = await registered(
+      await brain([{ id: "a", text: "Write the invitation", status: "done" }]),
+    );
+    if (!registration.actionHandler) throw new Error("Board has no actions");
+
+    expect(
+      await registration
+        .actionHandler(
+          {
+            actionId: "block",
+            input: { entityType: "action-item", entityId: "a", from: "done" },
+          },
+          niels,
+        )
+        .catch((error: unknown) => error),
+    ).toMatchObject({
+      code: "conflict",
+      publicMessage: "Block isn't possible while it's done",
+    });
+  });
+
+  it("moves an action item from Studio, which names only the entry", async () => {
+    const context = await brain([
+      { id: "a", text: "Draft the checklist", status: "open" },
+    ]);
+    const registration = await registered(context);
+    if (!registration.actionHandler) throw new Error("Board has no actions");
+
+    expect(
+      await registration.actionHandler(
+        {
+          actionId: "start",
+          input: { entityType: "action-item", entityId: "a" },
+        },
+        niels,
+      ),
+    ).toEqual({});
+    const stored = await context.entityService.getEntity(
+      { entityType: "action-item", id: "a", visibilityScope: "restricted" },
+      actionItemSchema,
+    );
+    expect(stored?.metadata.status).toBe("doing");
+  });
+
+  it("declares the action item's lifecycle, which the card moves follow", async () => {
+    const registration = await registered(await brain([]));
+    expect(registration.lifecycle?.entityType).toBe("action-item");
+    expect(registration.lifecycle?.states.map((state) => state.label)).toEqual([
+      "To do",
+      "Doing",
+      "Blocked",
+      "Done",
+      "Dropped",
+    ]);
+    expect(
+      registration.lifecycle?.steps.find((step) => step.action === "drop")
+        ?.asks,
+    ).toBe("Drop this action item? It leaves the board; the Library keeps it.");
   });
 });

@@ -80,6 +80,14 @@ export function useWorkspaceActions(
         label: request.step.label,
         input: { entityType: request.entityType, entityId: request.entityId },
       };
+      // A fixed question needs no server: the operator answers it here.
+      if (request.step.asks && !request.confirmed) {
+        return {
+          needsConfirmation: true,
+          summary: request.step.asks,
+          token: "",
+        };
+      }
       // A step that asks first is prepared; the operator confirms its summary.
       if (request.step.confirms && !request.confirmationToken) {
         const prepared = preparedConfirmationSchema.safeParse(

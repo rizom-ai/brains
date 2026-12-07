@@ -11,8 +11,12 @@ export {
   defineSharedState,
   defineTool,
   defineWorkspaceAction,
+  entityLifecycleSchema,
+  lifecycleStepsFrom,
 } from "@brains/plugins";
 export type {
+  EntityLifecycle,
+  EntityLifecycleInput,
   AccountSettingsDefinition,
   AccountSettingsFieldDefinition,
   AccountSettingsSecret,

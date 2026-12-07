@@ -795,6 +795,32 @@ describe("lifecycleWorkspaceFor", () => {
     entityTypes: ["post"],
   });
 
+  it("binds a lifecycle that names its type to that type alone", () => {
+    const board = workspaceInfo({
+      id: "action-board:board",
+      pluginId: "action-board",
+      // The board links every type; its lifecycle moves action items.
+      entityTypes: ["action-item", "post"],
+      lifecycle: {
+        entityType: "action-item",
+        field: "status",
+        initial: "open",
+        states: [
+          { id: "open", label: "To do" },
+          { id: "doing", label: "Doing" },
+        ],
+        steps: [
+          { action: "start", label: "Start", from: ["open"], to: "doing" },
+        ],
+      },
+    });
+
+    expect(lifecycleWorkspaceFor([traffic, board], "action-item")?.id).toBe(
+      "action-board:board",
+    );
+    expect(lifecycleWorkspaceFor([traffic, board], "post")).toBe(undefined);
+  });
+
   it("finds the workspace the server says publishes the type", () => {
     const publishing = workspaceInfo({
       id: "content-pipeline:publishing",
