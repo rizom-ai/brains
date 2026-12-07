@@ -1,4 +1,5 @@
 import { isLoopbackIssuer, normalizeIssuer } from "@brains/plugins";
+import type { Sealer } from "@brains/plugins";
 import type {
   A2APeerTrustRecord,
   AppendAuthAuditEventInput,
@@ -139,8 +140,8 @@ export interface AuthServiceOptions {
   oauthClientMaintenanceIntervalMs?: number;
   /** Package-private resolver override for deterministic CIMD tests. */
   clientMetadataDocumentResolver?: ClientMetadataDocumentResolver;
-  /** Deployment secret used to encrypt per-account plugin settings at rest. */
-  accountSettingsEncryptionKey?: string;
+  /** The shell's sealer for per-account plugin settings at rest. */
+  accountSettingsSealer?: Sealer;
   /** Notify the app-scoped registry after an account is permanently removed. */
   onAccountDeleted?: (actorId: string) => void;
   accountSettingsRegistry?: AccountSettingsRegistry;
@@ -246,8 +247,8 @@ export class AuthService implements AuthBackend {
               options.clientMetadataDocumentResolver,
           }
         : {}),
-      ...(options.accountSettingsEncryptionKey
-        ? { accountSettingsEncryptionKey: options.accountSettingsEncryptionKey }
+      ...(options.accountSettingsSealer
+        ? { accountSettingsSealer: options.accountSettingsSealer }
         : {}),
       ...(options.onAccountDeleted
         ? { onAccountDeleted: options.onAccountDeleted }

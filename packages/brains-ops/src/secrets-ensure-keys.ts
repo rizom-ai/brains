@@ -9,6 +9,7 @@ import { toYaml } from "@brains/utils/yaml";
 import { fileExists } from "./fs-paths";
 import { loadPilotRegistry } from "./load-registry";
 import {
+  EARLIER_SECRET_NAMES,
   assertPlaintextRoundTrip,
   parseUserSecrets,
   readAgeIdentity,
@@ -43,13 +44,19 @@ export async function ensureBrainEncryptionKeys(
   const updated: string[] = [];
   for (const { handle } of registry.users) {
     const path = join(rootDir, "users", `${handle}.secrets.yaml.age`);
-    const secrets: Partial<EncryptedUserSecrets> = (await fileExists(path))
-      ? parseUserSecrets(await decrypt(path, identity))
-      : {};
-    if (secrets.accountSettingsEncryptionKey) continue;
+    const stored = (await fileExists(path))
+      ? await decrypt(path, identity)
+      : "";
+    const secrets: Partial<EncryptedUserSecrets> = parseUserSecrets(stored);
+    // A key stored under an earlier name keeps its value under the current one.
+    const earlierName = Object.keys(EARLIER_SECRET_NAMES).some((name) =>
+      new RegExp(`^${name}:`, "m").test(stored),
+    );
+    if (secrets.brainEncryptionKey && !earlierName) continue;
     const next: EncryptedUserSecrets = {
       ...secrets,
-      accountSettingsEncryptionKey: randomBytes(32).toString("base64url"),
+      brainEncryptionKey:
+        secrets.brainEncryptionKey ?? randomBytes(32).toString("base64url"),
     };
     const plaintext = `${toYaml(next).trimEnd()}\n`;
     assertPlaintextRoundTrip(plaintext, next);

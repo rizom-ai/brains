@@ -74,6 +74,7 @@ type AppConfigSchema = z.ZodObject<{
   agentInstructions: z.ZodOptional<z.ZodArray<z.ZodString>>;
   deployment: z.ZodPrefault<typeof deploymentConfigSchema>;
   http: z.ZodPrefault<typeof httpSettingsSchema>;
+  encryptionKey: z.ZodOptional<z.ZodString>;
 }>;
 
 // App config focuses on app-level concerns, plugins come from Shell
@@ -99,6 +100,8 @@ export const appConfigSchema: AppConfigSchema = z.object({
   deployment: deploymentConfigSchema.prefault({}),
   // The runtime's HTTP host; it listens on deployment.ports.production
   http: httpSettingsSchema.prefault({}),
+  // The deployment's BRAIN_ENCRYPTION_KEY; maps to encryptionKey in Shell
+  encryptionKey: z.string().min(32).optional(),
 });
 
 type AppConfigSchemaOutput = Omit<

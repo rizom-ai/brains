@@ -88,7 +88,6 @@ export const authServiceConfigSchema: z.ZodObject<{
   replica: z.ZodOptional<typeof authRuntimeReplicaSchema>;
   setupTokenTtlSeconds: z.ZodDefault<z.ZodNumber>;
   setupEmail: z.ZodOptional<typeof setupEmailSchema>;
-  accountSettingsEncryptionKey: z.ZodOptional<z.ZodString>;
 }> = z.object({
   /** Public issuer origin. Defaults to the brain site URL, then localhost dev. */
   issuer: z.string().optional(),
@@ -111,7 +110,6 @@ export const authServiceConfigSchema: z.ZodObject<{
   /** Optional first-passkey setup email recipient. */
   setupEmail: setupEmailSchema.optional(),
   /** Deployment secret for encrypted per-account plugin settings. */
-  accountSettingsEncryptionKey: z.string().min(32).optional(),
 });
 
 export type AuthServiceConfig = z.output<typeof authServiceConfigSchema>;
@@ -266,6 +264,9 @@ const authServiceDefinition = defineServicePlugin({
     const { config } = context;
     const runtime = serviceRuntime(context);
     const { authAuthority } = runtime;
+    // Per-account settings are sealed by the shell; without its key the
+    // brain keeps none.
+    const accountSettingsSealer = runtime.sealer("account-settings");
     const issuer =
       config.issuer ??
       (runtime.preferLocalUrls
@@ -294,11 +295,7 @@ const authServiceDefinition = defineServicePlugin({
             hasActiveSession: true,
           })
           .find((surface) => surface.id === "studio")?.href ?? "/",
-      ...(config.accountSettingsEncryptionKey
-        ? {
-            accountSettingsEncryptionKey: config.accountSettingsEncryptionKey,
-          }
-        : {}),
+      ...(accountSettingsSealer ? { accountSettingsSealer } : {}),
       onAccountDeleted: (actorId): void => {
         authAuthority.accountSettings.accountDeleted(actorId);
       },

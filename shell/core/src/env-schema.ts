@@ -12,7 +12,17 @@
 import { aiServiceEnvSchema } from "@brains/ai-service/env-schema";
 import type { EnvVarDecl } from "@brains/utils/env-schema";
 
+/** The deployment's key, from which the shell derives a key per purpose. */
+const encryptionEnvSchema: EnvVarDecl[] = [
+  {
+    name: "BRAIN_ENCRYPTION_KEY",
+    sensitive: true,
+    description:
+      "Encrypts the secrets the brain stores, such as account settings and the Matrix keys it holds",
+  },
+];
+
 /** Env vars for the shell services that are part of every brain. */
 export function shellEnvVars(): EnvVarDecl[] {
-  return [...aiServiceEnvSchema];
+  return [...aiServiceEnvSchema, ...encryptionEnvSchema];
 }

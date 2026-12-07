@@ -108,6 +108,9 @@ function applySimpleConfigOverrides(
   if (config.profileKind) {
     shellConfig.profileKind = config.profileKind;
   }
+  if (config.encryptionKey) {
+    shellConfig.encryptionKey = config.encryptionKey;
+  }
 
   // Set feature flags (none currently)
   shellConfig.features = {};

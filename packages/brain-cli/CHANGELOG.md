@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.896
+
+### Patch Changes
+
+- [#1280](https://github.com/rizom-ai/brains/pull/1280) [`26fff80`](https://github.com/rizom-ai/brains/commit/26fff802dbf25518ea7b5f1d9cd38731bf301bc0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Each fleet brain's encryption key is now named `brainEncryptionKey` in its encrypted secrets, and reaches the brain as `BRAIN_ENCRYPTION_KEY`. The key encrypts every secret the brain stores, not only account settings. `secrets:ensure-keys` moves a key stored as `accountSettingsEncryptionKey` to the new name, keeping its value. Until a brain's file is moved, deploys read the key under its earlier name.
+
 ## 0.2.0-alpha.895
 
 ### Patch Changes

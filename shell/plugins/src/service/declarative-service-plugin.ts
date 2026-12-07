@@ -1387,6 +1387,7 @@ class DeclarativeServicePlugin<
     | "publicSkills"
     | "profileKinds"
     | "auth"
+    | "sealer"
     | "authAuthority"
     | "assignableMembers"
     | "accountSettings"
@@ -1398,6 +1399,7 @@ class DeclarativeServicePlugin<
       publicSkills: publicSkillsOf(context.publicSkills),
       profileKinds: context.profileKinds,
       auth: () => context.auth.get(),
+      sealer: (purpose) => context.sealing.forPurpose(purpose),
       authAuthority: this.declarations.authAuthority
         ? this.authAuthorityOf()
         : undefined,

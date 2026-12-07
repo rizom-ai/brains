@@ -136,7 +136,7 @@ The `linkedin-import` add-on fills the Anchor profile from the Anchor's LinkedIn
 2. For each of name, headline, industry, location, website and the profile story, the page shows the profile's value, LinkedIn's value and what an import would do: **Fill** (the profile has no value, or still holds a placeholder), **Keep yours** (you wrote something different) or **Same**.
 3. **Import from LinkedIn** asks for confirmation with the fields it would fill, and writes only if neither side changed since the preview.
 
-**Disconnect LinkedIn** forgets the token. Only members in the European Economic Area can consent to the LinkedIn API this uses (Member Data Portability). Account settings need `ACCOUNT_SETTINGS_ENCRYPTION_KEY`.
+**Disconnect LinkedIn** forgets the token. Only members in the European Economic Area can consent to the LinkedIn API this uses (Member Data Portability). Account settings need `BRAIN_ENCRYPTION_KEY`.
 
 Configure either your own LinkedIn app or the managed broker, not both:
 

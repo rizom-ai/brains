@@ -115,7 +115,7 @@ function isStalePilotDeploySecrets(current: string): boolean {
     current.includes("DISCORD_APPLICATION_ID") &&
     current.includes("ATPROTO_APP_PASSWORD") &&
     current.includes("RESEND_API_KEY") &&
-    current.includes("ACCOUNT_SETTINGS_ENCRYPTION_KEY")
+    current.includes("BRAIN_ENCRYPTION_KEY")
   ) {
     return false;
   }
@@ -141,6 +141,7 @@ const envSchemaOptionalBlocks = [
   /\n# Stored with the per-user Discord credentials and injected at deploy time\.\n# @sensitive\nDISCORD_PUBLIC_KEY=\n\n# @sensitive\nDISCORD_APPLICATION_ID=\n/,
   /\n# AT Protocol publishing\/discovery \(optional, per-user\)\n# Comes from the decrypted users\/<handle>\.secrets\.yaml\.age file when configured\.\n# @sensitive\nATPROTO_APP_PASSWORD=\n/,
   /\n# Resend newsletter delivery \(optional, per-user\)\n# Comes from the decrypted users\/<handle>\.secrets\.yaml\.age file when configured\.\n# @sensitive\nRESEND_API_KEY=\n/,
+  /\n# The brain's own encryption key, for account settings and the Matrix keys it holds\n# brains-ops secrets:ensure-keys keeps it in users\/<handle>\.secrets\.yaml\.age\.\n# @sensitive\nBRAIN_ENCRYPTION_KEY=\n/,
   /\n# The brain's own encryption key, for account settings and the Matrix keys it holds\n# brains-ops secrets:ensure-keys keeps it in users\/<handle>\.secrets\.yaml\.age\.\n# @sensitive\nACCOUNT_SETTINGS_ENCRYPTION_KEY=\n/,
 ];
 
@@ -186,6 +187,8 @@ const decryptUserSecretsOptionalSnippets = [
   'writeSecretGitHubEnv("DISCORD_PUBLIC_KEY", secrets["discordPublicKey"]);\nwriteSecretGitHubEnv("DISCORD_APPLICATION_ID", secrets["discordApplicationId"]);\n',
   'writeSecretGitHubEnv("ATPROTO_APP_PASSWORD", secrets["atprotoAppPassword"]);\n',
   '// Per-user Resend key for the newsletter (optional; from the user\'s encrypted\n// secrets file). It grants its whole Resend account, so it is never shared.\nwriteSecretGitHubEnv("RESEND_API_KEY", secrets["resendApiKey"]);\n',
+  '// The brain\'s own encryption key, which secrets:ensure-keys generates.\nwriteSecretGitHubEnv(\n  "BRAIN_ENCRYPTION_KEY",\n  // Its earlier name, until secrets:ensure-keys rewrites the file.\n  secrets["brainEncryptionKey"] ?? secrets["accountSettingsEncryptionKey"],\n);\n',
+  // The vintage that passed it under its earlier name.
   '// The brain\'s own encryption key, which secrets:ensure-keys generates.\nwriteSecretGitHubEnv(\n  "ACCOUNT_SETTINGS_ENCRYPTION_KEY",\n  secrets["accountSettingsEncryptionKey"],\n);\n',
 ];
 

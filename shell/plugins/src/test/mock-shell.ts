@@ -1,4 +1,5 @@
 import { AtprotoProjectionRegistry } from "@brains/atproto-contracts";
+import { createSealing } from "../internal/sealing";
 import {
   AccountSettingsRegistry,
   AttachmentRegistry,
@@ -140,6 +141,8 @@ export interface MockShellOptions {
   resolvePrincipal?: PrincipalResolver;
   /** The bus plugins built on this shell ride; default: a delivering double. */
   messageBus?: IMessageBus;
+  /** The deployment's encryption key; default: none, so nothing is sealed. */
+  encryptionKey?: string;
 }
 
 function createDefaultMockAgentService(): IAgentService {
@@ -277,6 +280,7 @@ export function createMockShell(options: MockShellOptions = {}): MockShell {
     dataDir: options.dataDir ?? "/tmp/mock-shell-test-data",
   });
   const runtimeState = createMemoryRuntimeStateNamespace();
+  const sealing = createSealing(options.encryptionKey);
   const profileKindRegistry = new ProfileKindRegistry(options.profileKind);
   const channelRegistry = new ChannelRegistry();
   const inboxRegistry = new InboxRegistry();
@@ -402,6 +406,7 @@ export function createMockShell(options: MockShellOptions = {}): MockShell {
     getRuntimeUploadRegistry: () =>
       createRuntimeUploadsNamespace(runtimeUploadRegistry),
     getRuntimeState: () => runtimeState,
+    getSealing: () => sealing,
     getRecurringChecks: (pluginId: string) => ({
       register: (check: RecurringCheckDefinition): (() => void) => {
         const checkId = `${pluginId}:${check.id}`;

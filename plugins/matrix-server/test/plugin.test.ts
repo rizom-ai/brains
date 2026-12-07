@@ -33,13 +33,11 @@ async function freshConfig(): Promise<{
   homeserverUrl: string;
   serverName: string;
   dataDir: string;
-  keysEncryptionKey?: string;
 }> {
   return {
     homeserverUrl: "http://homeserver.internal:8008",
     serverName: "brain.example.com",
     dataDir: await mkdtemp(join(tmpdir(), "brains-matrix-server-")),
-    keysEncryptionKey: KEYS_SECRET,
   };
 }
 
@@ -62,7 +60,7 @@ async function installed(
   dataDir: string;
 }> {
   const CONFIG = await freshConfig();
-  const shell = createMockShell();
+  const shell = createMockShell({ encryptionKey: KEYS_SECRET });
   const provisioned: ProvisionOAuthClientInput[] = [];
   shell.getAuthRegistry().bindBackend(
     createMockAuthBackend({
@@ -263,7 +261,7 @@ describe("rooms for trusted peers, as the plugin hears them", () => {
   it("opens the peer's room when its trust is granted, and closes it on a revoke", async () => {
     const CONFIG = await freshConfig();
     const requests: string[] = [];
-    const shell = createMockShell();
+    const shell = createMockShell({ encryptionKey: KEYS_SECRET });
     shell
       .getAuthRegistry()
       .bindBackend(
@@ -319,7 +317,7 @@ describe("rooms for trusted peers, as the plugin hears them", () => {
 describe("the bot's credentials", () => {
   it("are answered in the main process and in the job worker alike", async () => {
     const CONFIG = await freshConfig();
-    const main = createMockShell();
+    const main = createMockShell({ encryptionKey: KEYS_SECRET });
     const mainPlugins = instantiatePluginPackageDefinition(
       createMatrixServerPackage({
         fetch: async (): Promise<Response> =>
@@ -354,7 +352,7 @@ describe("the bot's credentials", () => {
       await new Promise((resolve) => setTimeout(resolve, 10));
     }
     const fromMain = await askForChat();
-    const worker = createMockShell();
+    const worker = createMockShell({ encryptionKey: KEYS_SECRET });
     await registerAll(
       worker,
       instantiatePluginPackageDefinition(
@@ -396,8 +394,8 @@ describe("the bot's credentials", () => {
   });
 
   it("hold no keys without the deployment's encryption secret", async () => {
-    const { keysEncryptionKey: _, ...CONFIG } = await freshConfig();
-    const main = createMockShell();
+    const CONFIG = await freshConfig();
+    const main = createMockShell(); // no encryption key
     let keysSetUp = 0;
     const plugins = instantiatePluginPackageDefinition(
       createMatrixServerPackage({
@@ -443,7 +441,7 @@ describe("the bot's credentials", () => {
 
   it("answers delivery at once, but refuses the chat until the bot's encryption is decided", async () => {
     const CONFIG = await freshConfig();
-    const main = createMockShell();
+    const main = createMockShell({ encryptionKey: KEYS_SECRET });
     let release: () => void = () => undefined;
     const keysReady = new Promise<void>((resolve) => {
       release = resolve;

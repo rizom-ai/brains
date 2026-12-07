@@ -63,11 +63,9 @@ function applyPluginDefaults(
     site: SitePackage | undefined;
     theme: string | undefined;
     anchor: NonNullable<BrainDefinition["anchor"]>;
-    accountSettingsEncryptionKey: string | undefined;
   },
 ): void {
-  const { httpEnabled, site, theme, anchor, accountSettingsEncryptionKey } =
-    options;
+  const { httpEnabled, site, theme, anchor } = options;
 
   const mcpExplicit = pluginOverrides["mcp"] ?? {};
   pluginOverrides["mcp"] = deepMerge(
@@ -99,7 +97,6 @@ function applyPluginDefaults(
   pluginOverrides["auth-service"] = {
     ...authServiceExplicit,
     anchor,
-    ...(accountSettingsEncryptionKey ? { accountSettingsEncryptionKey } : {}),
   };
 
   if (theme !== undefined) {
@@ -245,8 +242,16 @@ function buildDeployment(
 function buildRuntimeOverrides(
   env: BrainEnvironment,
   overrides?: Omit<InstanceOverrides, "brain">,
-): Partial<Pick<AppConfigInput, "database" | "logFile" | "logLevel">> {
+): Partial<
+  Pick<AppConfigInput, "database" | "logFile" | "logLevel" | "encryptionKey">
+> {
   return {
+    // The deployment's encryption key: the shell seals secrets with keys
+    // derived from it, and no plugin receives it.
+    ...(env["BRAIN_ENCRYPTION_KEY"]
+      ? { encryptionKey: env["BRAIN_ENCRYPTION_KEY"] }
+      : {}),
+
     // Log level: yaml overrides > env > undefined
     ...(overrides?.logLevel
       ? { logLevel: overrides.logLevel }
@@ -409,7 +414,6 @@ function resolveRuntimeDefinition(
     site,
     theme,
     anchor: effectiveAnchor,
-    accountSettingsEncryptionKey: env["ACCOUNT_SETTINGS_ENCRYPTION_KEY"],
   });
 
   // Instantiate capabilities — each plugin gets only its own

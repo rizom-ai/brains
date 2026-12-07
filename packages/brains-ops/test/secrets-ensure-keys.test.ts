@@ -81,7 +81,7 @@ describe("ensureBrainEncryptionKeys", () => {
     );
     expect(alice).toContain("resendApiKey: re_alice");
     const keyOf = (yaml: string): string | undefined =>
-      /accountSettingsEncryptionKey: (\S+)/.exec(yaml)?.[1];
+      /brainEncryptionKey: (\S+)/.exec(yaml)?.[1];
     expect(keyOf(alice)?.length).toBeGreaterThanOrEqual(32);
     expect(keyOf(bob)?.length).toBeGreaterThanOrEqual(32);
     expect(keyOf(alice)).not.toBe(keyOf(bob));
@@ -95,7 +95,7 @@ describe("ensureBrainEncryptionKeys", () => {
       await encryptTo(
         join(root, `users/${handle}.secrets.yaml.age`),
         agePublicKey,
-        `accountSettingsEncryptionKey: ${handle}-key-0123456789-0123456789-0123\n`,
+        `brainEncryptionKey: ${handle}-key-0123456789-0123456789-0123\n`,
       );
     }
     const before = await readFile(
@@ -123,5 +123,35 @@ describe("ensureBrainEncryptionKeys", () => {
     );
 
     expect(String(error)).toContain("age identity");
+  });
+
+  it("moves a key stored under its earlier name to brainEncryptionKey, keeping its value", async () => {
+    const identity = await generateIdentity();
+    const agePublicKey = await identityToRecipient(identity);
+    const root = await pilotRepo(agePublicKey);
+    const earlier = "the-key-alice-had-before-0123456789-0123456789";
+    await encryptTo(
+      join(root, "users/alice.secrets.yaml.age"),
+      agePublicKey,
+      `accountSettingsEncryptionKey: ${earlier}\nresendApiKey: re_alice\n`,
+    );
+    await encryptTo(
+      join(root, "users/bob.secrets.yaml.age"),
+      agePublicKey,
+      "brainEncryptionKey: bob-key-0123456789-0123456789-0123456789\n",
+    );
+
+    const updated = await ensureBrainEncryptionKeys(root, {
+      env: { AGE_SECRET_KEY: identity },
+    });
+
+    expect(updated).toEqual(["alice"]);
+    const alice = await decrypt(
+      join(root, "users/alice.secrets.yaml.age"),
+      identity,
+    );
+    expect(alice).toContain(`brainEncryptionKey: ${earlier}`);
+    expect(alice).not.toContain("accountSettingsEncryptionKey");
+    expect(alice).toContain("resendApiKey: re_alice");
   });
 });

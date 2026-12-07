@@ -561,7 +561,7 @@ A message interface hands the runtime an inbound message with `messages.receiveA
 
 `defineMessageInterfacePackage({ id, config, interfaces })` declares one package that runs several message interfaces, chosen from one config: `interfaces({ config })` returns the `defineMessageInterface` definitions the parsed config enables, so an interface without credentials is not declared. Each is its own plugin under the package, with its own channel type, and every one is declared over the package's own `config` schema, which is parsed once; one declared over another schema, one that is not a message interface, an id declared twice and a package nested in another are refused. The package is the owner of every interface in it, so they keep their runtime state under one owner, and one that keeps something apart from the others names its own namespace or key.
 
-The runtime owns HTTP hosting, caller permission and Anchor resolution, daemon supervision, worker exclusion, channel/provider registration, recipient validation, conversations, normalized progress, and shutdown. Account-settings declarations require auth-service plus the deployment-owned `ACCOUNT_SETTINGS_ENCRYPTION_KEY`; secret values are encrypted at rest and never echoed by Account APIs.
+The runtime owns HTTP hosting, caller permission and Anchor resolution, daemon supervision, worker exclusion, channel/provider registration, recipient validation, conversations, normalized progress, and shutdown. Account-settings declarations require auth-service plus the deployment-owned `BRAIN_ENCRYPTION_KEY`; secret values are encrypted at rest and never echoed by Account APIs.
 
 ## `@rizom/brain/testing`
 

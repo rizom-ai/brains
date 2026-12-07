@@ -474,7 +474,7 @@ Notes:
 
 ## Each brain's encryption key
 
-Every brain has its own `accountSettingsEncryptionKey` in `users/<handle>.secrets.yaml.age`. It encrypts the brain's account settings and the Matrix keys it holds, and reaches the brain as `ACCOUNT_SETTINGS_ENCRYPTION_KEY`. The Reconcile workflow runs `brains-ops secrets:ensure-keys`, which generates the key for any brain without one and commits the file.
+Every brain has its own `brainEncryptionKey` in `users/<handle>.secrets.yaml.age`. It encrypts every secret the brain stores, such as its account settings and the Matrix keys it holds, and reaches the brain as `BRAIN_ENCRYPTION_KEY`. Keys stored under the earlier name `accountSettingsEncryptionKey` move to the new one, with the same value, on the next Reconcile. The Reconcile workflow runs `brains-ops secrets:ensure-keys`, which generates the key for any brain without one and commits the file.
 
 - Never replace or remove the key: what the brain encrypted with it would be lost.
 - `secrets:encrypt` keeps the key from the existing encrypted file, and refuses to rewrite a file it cannot read without the age identity.
