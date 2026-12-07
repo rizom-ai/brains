@@ -1,5 +1,26 @@
 # @brains/agent-discovery
 
+## 0.2.0-alpha.906
+
+### Patch Changes
+
+- [#1292](https://github.com/rizom-ai/brains/pull/1292) [`4450e7b`](https://github.com/rizom-ai/brains/commit/4450e7b86067b3354583675ad7ed7902fea31d43) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Names on the agent map and the knowledge map site sections are readable at every screen width.
+
+  - The names on both maps used to shrink with the map: on a phone they were 3 to 5 pixels tall, and on a wide screen 5 to 8. They now render at the site's small text size, never below 11 pixels, on a phone, a tablet and a desktop. This needs no script.
+  - On a narrow screen, a name that does not fit is left off the map, not shrunk or set over another name. The map's tooltips and the agents page still carry every agent's name.
+  - A topic's name on the knowledge map sits on its own territory, not beside a neighbor's.
+  - The knowledge map's key moves under the map as text, in the same size, and wraps on a narrow screen.
+
+- Updated dependencies [[`4450e7b`](https://github.com/rizom-ai/brains/commit/4450e7b86067b3354583675ad7ed7902fea31d43)]:
+  - @rizom/brain-ui@0.2.0-alpha.906
+  - @brains/dashboard@0.2.0-alpha.906
+  - @brains/sdk@0.2.0-alpha.906
+  - @brains/atproto-contracts@0.2.0-alpha.906
+  - @brains/content-formatters@0.2.0-alpha.906
+  - @brains/contracts@0.2.0-alpha.906
+  - @brains/http-signatures@0.2.0-alpha.906
+  - @brains/utils@0.2.0-alpha.906
+
 ## 0.2.0-alpha.905
 
 ### Patch Changes

@@ -1,5 +1,12 @@
 # @brains/storyfold-format
 
+## 0.2.0-alpha.906
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.906
+
 ## 0.2.0-alpha.905
 
 ### Patch Changes
