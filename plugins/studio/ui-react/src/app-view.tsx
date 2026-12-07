@@ -266,15 +266,19 @@ export function StudioAppView(props: StudioAppViewProps): ReactElement {
             <StudioWorkspacePane {...props} model={model} />
           ) : !editing ? (
             <StudioLibraryPane {...props} model={model} />
-          ) : askPanel ? (
-            <div {...stylex.props(askStyles.row)}>
-              <div {...stylex.props(askStyles.grow)}>
+          ) : (
+            // One shape with Ask open or closed: opening it must not
+            // rebuild the editor, its caret, scroll and undo history.
+            <div
+              {...stylex.props(askStyles.row, !askPanel && askStyles.closed)}
+            >
+              <div
+                {...stylex.props(askStyles.grow, !askPanel && askStyles.closed)}
+              >
                 <StudioEditorPane {...props} model={model} />
               </div>
               {askPanel}
             </div>
-          ) : (
-            <StudioEditorPane {...props} model={model} />
           ))}
       </div>
       {deleteOpen && mode.kind === "edit" && canDelete && (

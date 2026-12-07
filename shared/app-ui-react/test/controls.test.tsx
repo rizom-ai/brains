@@ -213,6 +213,30 @@ describe("app control vocabulary", () => {
     expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 
+  it("shuts the page behind a confirmation out of the accessibility tree", async () => {
+    const page = document.body.firstElementChild;
+    await act(async () => {
+      root.render(
+        <ConfirmDialog
+          mark="!"
+          title="Confirm"
+          titleId="isolation-title"
+          cancelLabel="Keep"
+          confirmLabel="Apply"
+          onCancel={() => {}}
+          onConfirm={() => {}}
+        >
+          <p>Exact policy</p>
+        </ConfirmDialog>,
+      );
+    });
+    const dialog = document.querySelector('[role="alertdialog"]');
+    expect(
+      dialog?.getAttribute("aria-modal") === "true" ||
+        page?.getAttribute("aria-hidden") === "true",
+    ).toBe(true);
+  });
+
   it("keeps outside dismissal caller-owned and blocks it while pending", async () => {
     let canceled = 0;
     const render = async (pending: boolean): Promise<void> => {

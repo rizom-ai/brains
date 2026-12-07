@@ -15,6 +15,7 @@ export const askStyles: Record<
   | "about"
   | "clear"
   | "close"
+  | "closed"
   | "who"
   | "whoSelect"
   | "thread"
@@ -33,6 +34,8 @@ export const askStyles: Record<
   },
   row: { display: "flex", minWidth: 0, minHeight: 0, height: "100%" },
   grow: { display: "grid", flexGrow: 1, minWidth: 0, minHeight: 0 },
+  // With Ask closed the row draws no box: the editor lays out on its own.
+  closed: { display: "contents" },
   panel: {
     boxSizing: "border-box",
     display: "flex",

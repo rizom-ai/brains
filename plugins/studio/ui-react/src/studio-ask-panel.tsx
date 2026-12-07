@@ -36,6 +36,7 @@ import {
 import type { Proposal, ProposalField } from "./chat-proposals";
 import { askStyles as s } from "./studio-ask-panel.styles";
 import { Composer } from "./studio-chat-composer";
+import { usePanelFocus } from "./use-panel-focus";
 import type { StudioChatDraftStore } from "./studio-chat-drafts";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
 import { ChatTurn, type ChatTurnProposals } from "./studio-chat-thread";
@@ -99,6 +100,12 @@ export interface StudioAskPanelProps {
  * straight into the stored entry.
  */
 export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
+  const panelRef = useRef<HTMLElement>(null);
+  usePanelFocus(
+    panelRef,
+    "textarea.studio-chat-message",
+    "[data-studio-ask-toggle], [data-studio-editor] *",
+  );
   const queryClient = useQueryClient();
   const appFetch = useAppFetch();
   const api = useStudioApi();
@@ -400,7 +407,12 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
     ? "About the selection"
     : `About this ${props.typeLabel}`;
   return (
-    <aside {...stylex.props(s.panel)} aria-label="Ask" data-studio-ask-panel="">
+    <aside
+      ref={panelRef}
+      {...stylex.props(s.panel)}
+      aria-label="Ask"
+      data-studio-ask-panel=""
+    >
       <header {...stylex.props(s.head)}>
         <h2 {...stylex.props(s.title)}>Ask</h2>
         <span {...stylex.props(s.about)} data-studio-ask-about="">

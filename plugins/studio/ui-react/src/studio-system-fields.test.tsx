@@ -97,3 +97,21 @@ test("retains absent optional fields in the editable form", () => {
   expect(html).toContain("Summary");
   expect(html).toContain("<textarea");
 });
+
+test("a select's hint is on the page it points to", () => {
+  const html = renderToStaticMarkup(
+    <StudioSystemFields
+      fields={[{ ...visibility, description: "Who can read this entry." }]}
+      draft={{ visibility: "shared" }}
+      title="Access"
+      readOnly={false}
+      onChange={() => {}}
+    />,
+  );
+  const described = /aria-describedby="([^"]+)"/.exec(html)?.[1];
+  expect(described).toBeDefined();
+  for (const id of (described ?? "").split(" ")) {
+    expect(html).toContain(`id="${id}"`);
+  }
+  expect(html).toContain("Who can read this entry.");
+});

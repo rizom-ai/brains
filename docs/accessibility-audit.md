@@ -1,6 +1,6 @@
 # Accessibility audit
 
-This report records what the axe audit checked on the surfaces people use on a live brain, what it found and what was fixed. It is not a conformance claim: axe checks part of WCAG automatically, and the manual pass (screen-reader announcements, focus order, dialog isolation, the contrast cases axe cannot decide) is tracked in [studio-ux-pass.md](./plans/studio-ux-pass.md).
+This report records what the axe audit checked on the surfaces people use on a live brain, what it found and what was fixed. It is not a conformance claim: axe checks part of WCAG automatically. The checks axe cannot make are under [Manual pass](#manual-pass-7-december-2026).
 
 ## Standard
 
@@ -89,6 +89,30 @@ rizom.ai and team.rizom.ai on brain 0.2.0-alpha.745 (rizom.ai site 0.2.0-alpha.2
 | Studio chat, note, overview | rizom-ai test app at the release, both climates | none     | none    |
 
 The only remaining axe results are `color-contrast` incompletes for text over images and gradients, left to the manual pass.
+
+## Manual pass, 7 December 2026
+
+These are the checks axe cannot make. Most are now part of `visual:console --a11y`, so CI repeats them on every push. The fixes shipped in #1304.
+
+**Contrast axe leaves undecided.** Text over gradients, maps and images has no single background color, so axe marks it incomplete. `scripts/accessibility/measured-contrast.ts` measures it from the screenshot. It reads each element's color, hides its text, then takes the worst ratio against the pixels behind it. SVG labels are read against their own halo. Text that a card, sheet or scrim covers, even in part, is skipped: it is not what anyone reads at that moment. Across every surface, width and climate, 924 cases were measured and all now pass. Four needed fixes:
+
+- The empty network message was muted text over the map's darker center: it now uses the full text color.
+- The topic index's rank numbers (3.72:1) and counts (4.22:1 on the pressed row) now use stronger text colors.
+- The network map's key sits over each mark's glow and now uses the stronger dim text.
+
+**Dialog background isolation.** Every dialog the harness opens must shut the page behind it out of the accessibility tree. Only live regions stay exposed, so announcements still arrive. Radix's modal dialogs do this. No dialog failed.
+
+**Focus order and restoration.**
+
+- Dialogs keep Tab and Shift+Tab inside them, and give focus back to what opened them.
+- The editor's comparison, details and image preview give focus back to their triggers.
+- Collection filters close on Escape and return focus to their trigger.
+- Ask now puts the cursor in its message box when it opens (once the box is enabled), and gives focus back to the Ask button when it closes. Moving to another entry with Ask open leaves focus where it is.
+- Opening Ask used to rebuild the editor, which dropped focus, the caret, the scroll position and the undo history. The editor now stays in place.
+
+**Announcements.** The editor's save status ("Saving…", "Saved", "Not saved") is a polite live region. Ask's conversation is a live log, and errors are alerts. Each knowledge-map label is now read once, by its `<title>`; it had also carried an `aria-label` with the same words. A dropdown's hint in an entry's fields is now on the page, so its `aria-describedby` reads it.
+
+**Obscured content.** The harness checks that focused content is never hidden behind Studio's chrome, at every width.
 
 ## Alt text
 
