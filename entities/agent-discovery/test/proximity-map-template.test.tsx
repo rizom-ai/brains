@@ -221,3 +221,30 @@ describe("AgentProximityMapTemplate", () => {
     expect(template.staticAssets?.[src]).toContain("[data-proximity-map]");
   });
 });
+
+/** WCAG relative luminance of a #rrggbb color. */
+function luminance(hex: string): number {
+  const channels = [1, 3, 5].map((start) => {
+    const value = Number.parseInt(hex.slice(start, start + 2), 16) / 255;
+    return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  });
+  const [red = 0, green = 0, blue = 0] = channels;
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+}
+
+test("with no theme loaded, the call to action's fallback colors read at AA", () => {
+  const accent =
+    /--console-accent: var\(--color-accent, var\(--color-brand, (#[0-9a-f]{6})\)\)/.exec(
+      proximityMapSiteStyles,
+    )?.[1];
+  const card = /--console-card: var\(--color-bg, (#[0-9a-f]{6})\)/.exec(
+    proximityMapSiteStyles,
+  )?.[1];
+  if (!accent || !card) throw new Error("Missing fallback colors");
+  const [light, dark] = [luminance(card), luminance(accent)].sort(
+    (a, b) => b - a,
+  );
+  expect(((light ?? 0) + 0.05) / ((dark ?? 0) + 0.05)).toBeGreaterThanOrEqual(
+    4.5,
+  );
+});

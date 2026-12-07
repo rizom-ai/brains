@@ -113,12 +113,14 @@ for (const width of [1440, 768, 390]) {
       expect(window.getComputedStyle(pan).overflowX).toBe(
         width <= 700 ? "auto" : "visible",
       );
-      // A pan that scrolls is reached and scrolled from the keyboard, under
-      // its own name; the drawing inside stays one labeled image.
-      expect(pan.getAttribute("tabindex")).toBe("0");
-      expect(pan.getAttribute("role")).toBe("group");
-      expect(pan.getAttribute("aria-label")).toBe("Radial map");
-      expect(tall.parentElement?.getAttribute("aria-label")).toBe("Source map");
+      // The pan carries its name; the host script makes it a named tab stop
+      // only while it scrolls, so it renders as no tab stop at all.
+      expect(pan.getAttribute("data-map-pan-label")).toBe("Radial map");
+      expect(pan.hasAttribute("tabindex")).toBe(false);
+      expect(pan.hasAttribute("role")).toBe(false);
+      expect(tall.parentElement?.getAttribute("data-map-pan-label")).toBe(
+        "Source map",
+      );
       expect(tall.hasAttribute("panLabel")).toBe(false);
       expect(window.getComputedStyle(standard).minHeight).toBe(
         width <= 700 ? "260px" : "360px",

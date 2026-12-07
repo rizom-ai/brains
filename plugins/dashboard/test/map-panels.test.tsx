@@ -750,8 +750,8 @@ test("declarative proximity lists its agents in words, nearest first, and its pa
       <ProximityMapPanel block={block} />,
     );
     const pan = doc.querySelector("[data-map-pan]");
-    expect(pan?.getAttribute("tabindex")).toBe("0");
-    expect(pan?.getAttribute("aria-label")).toBe("Agent proximity map");
+    expect(pan?.getAttribute("data-map-pan-label")).toBe("Agent proximity map");
+    expect(pan?.hasAttribute("tabindex")).toBe(false);
     expect(
       doc.querySelector('[role="img"] [tabindex], [role="img"] a'),
     ).toBeNull();

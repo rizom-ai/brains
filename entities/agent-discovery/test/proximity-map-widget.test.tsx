@@ -245,11 +245,13 @@ describe("ProximityMap", () => {
       /<div class="proximity-pan"[^>]*>/.exec(
         render(<ProximityMap data={data} surface={surface} />),
       )?.[0] ?? "";
-    expect(pan("dashboard")).toContain('tabindex="0"');
-    expect(pan("dashboard")).toContain('role="group"');
-    expect(pan("dashboard")).toContain('aria-label="Agent proximity map"');
-    // The site column never pans, so it adds no tab stop.
-    expect(pan("site")).not.toContain("tabindex");
+    // The dashboard script makes it a named tab stop only while it scrolls.
+    expect(pan("dashboard")).toContain(
+      'data-map-pan-label="Agent proximity map"',
+    );
+    expect(pan("dashboard")).not.toContain("tabindex");
+    // The site column never pans, so it carries no pan name.
+    expect(pan("site")).not.toContain("data-map-pan-label");
     expect(proximityMapWidgetStyles).toContain(".proximity-pan:focus-visible");
   });
 

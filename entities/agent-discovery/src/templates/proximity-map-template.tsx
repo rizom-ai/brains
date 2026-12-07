@@ -9,7 +9,7 @@ import { ProximityAgentList, ProximityMap } from "../widgets/proximity-map";
 
 const SITE_STYLES = `
 .agent-proximity-site {
-  --console-accent: var(--color-accent, var(--color-brand, #b45309));
+  --console-accent: var(--color-accent, var(--color-brand, #92400e));
   --console-secondary: var(--color-secondary, #7653a6);
   --console-bg-deep: var(--color-bg-subtle, #eee7d9);
   --console-card: var(--color-bg, #f6f0e5);
@@ -26,7 +26,7 @@ const SITE_STYLES = `
   --console-accent-text: color-mix(in srgb, var(--console-accent) 65%, var(--console-text));
   --console-accent-soft: color-mix(in srgb, var(--console-accent) 12%, transparent);
   --console-ui: var(--font-body, system-ui, sans-serif);
-  --console-warn: var(--color-status-warning-text, var(--color-accent, #b45309));
+  --console-warn: var(--color-status-warning-text, var(--color-accent, #92400e));
   --console-display: var(--font-display, var(--font-heading, Georgia, serif));
   --console-mono: var(--font-mono, ui-monospace, monospace);
   /* Full-bleed on the page background — no card fill, so left-edge page

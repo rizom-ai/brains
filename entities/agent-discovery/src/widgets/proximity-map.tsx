@@ -398,15 +398,16 @@ export function ProximityMap({
       className={`proximity-field proximity-field--${surface}${dense ? " proximity-field--dense" : ""}`}
       data-proximity-map
     >
-      {/* On a narrow card the drawing pans, at a size its labels can be read,
-          and the keyboard scrolls it. The drawing is one labeled image: its
-          marks answer the pointer, and the list of agents carries the same
-          facts for the keyboard and assistive technology. */}
+      {/* On a narrow card the drawing pans, at a size its labels can be read;
+          the dashboard script makes the pan a named tab stop while it
+          scrolls. The drawing is one labeled image: its marks answer the
+          pointer, and the list of agents carries the same facts for the
+          keyboard and assistive technology. */}
       <div
         className="proximity-pan"
-        {...(surface === "dashboard"
-          ? { tabIndex: 0, role: "group", "aria-label": "Agent proximity map" }
-          : {})}
+        data-map-pan-label={
+          surface === "dashboard" ? "Agent proximity map" : undefined
+        }
       >
         <svg
           viewBox={surface === "site" ? SITE_VIEWBOX : `0 0 ${WIDTH} ${HEIGHT}`}

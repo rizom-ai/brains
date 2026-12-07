@@ -1117,7 +1117,12 @@ export async function verifyMapAccessibility(
       for (const pan of panel.querySelectorAll<HTMLElement>(
         "[data-map-pan], .proximity-pan",
       )) {
-        if (pan.scrollWidth <= pan.clientWidth + 1) continue;
+        // A pan with nothing to scroll is no tab stop and no named group.
+        if (pan.scrollWidth <= pan.clientWidth + 1) {
+          if (pan.hasAttribute("tabindex") || pan.hasAttribute("role"))
+            found.push("a map that does not pan is still a tab stop");
+          continue;
+        }
         if (pan.tabIndex !== 0) {
           found.push("a panning map cannot be reached from the keyboard");
           continue;
