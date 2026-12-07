@@ -12,5 +12,5 @@ packages:
 bundles: [publishing]
 docs: [docs/content-management]
 maturity: Production
-checkedAt: 0.2.0-alpha.843
+checkedAt: 0.2.0-alpha.911
 ---

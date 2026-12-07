@@ -330,7 +330,7 @@ export interface SiteMetadata {
   url?: string | undefined;
   copyright?: string | undefined;
   logo?: boolean | undefined;
-  themeMode?: "light" | "dark" | undefined;
+  themeMode?: "light" | "dark" | "system" | undefined;
   analyticsScript?: string | undefined;
   cta?: SiteMetadataCTA | undefined;
   sections?: Record<string, SiteMetadataSection> | undefined;

@@ -64,6 +64,17 @@ describe("fetchSiteInfo", () => {
     expect(body.cta?.buttonText).toBe("Say hello");
   });
 
+  it("takes a theme mode that follows the visitor", async () => {
+    const body = await fetchSiteInfo({
+      listEntities: () =>
+        Promise.resolve([
+          { content: "", metadata: { title: "My Site", themeMode: "system" } },
+        ]),
+    });
+
+    expect(body.themeMode).toBe("system");
+  });
+
   it("throws when no site-info entity exists", () => {
     void expect(
       fetchSiteInfo({ listEntities: () => Promise.resolve([]) }),
