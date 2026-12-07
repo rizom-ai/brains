@@ -1,6 +1,8 @@
 import {
   ENTITY_SHARING_EXTENSION_URI,
+  entrySearchAnswerSchema,
   resolvedEntrySchema,
+  type EntrySearchResponse,
   type EntryResolveResponse,
   sharedEntityListingSchema,
   sharedEntitySchema,
@@ -21,6 +23,12 @@ import type { A2AClientDeps } from "./client";
 
 const DEFAULT_TIMEOUT_MS = 30_000;
 
+/** What a brain past its limits answers: how long until it takes more. */
+const busySchema = z.looseObject({
+  error: z.literal("busy"),
+  retryAfterSeconds: z.number().int().nonnegative(),
+});
+
 const answerSchema = z.looseObject({
   result: z.looseObject({
     parts: z.array(z.looseObject({ kind: z.string(), data: z.unknown() })),
@@ -31,7 +39,9 @@ function refused(code: string, error: string): Refused {
   return { status: "refused", code, error };
 }
 
-type Refused = Extract<SharedEntityAskResponse, { status: "refused" }>;
+type Refused = Extract<SharedEntityAskResponse, { status: "refused" }> & {
+  retryAfterSeconds?: number;
+};
 
 /** A peer's answer to one entity-sharing request: its data parts, read by the caller. */
 type Exchange =
@@ -151,6 +161,13 @@ async function send(
     );
   }
   if (response.status === 404) return { status: "not-found" };
+  if (response.status === 429) {
+    const busy = busySchema.safeParse(await response.json().catch(() => null));
+    return {
+      ...refused("busy", `${agentId} is busy; search it again later.`),
+      ...(busy.success && { retryAfterSeconds: busy.data.retryAfterSeconds }),
+    };
+  }
   if (!response.ok) {
     return refused(
       "peer_failed",
@@ -272,4 +289,43 @@ export async function fetchResolvedEntry(
     );
   }
   return { status: "found", entry };
+}
+
+/**
+ * Search any brain, by its domain, for its entries that match the words a
+ * person typed, and nothing else of theirs. The brain need not be saved or
+ * approved, since what it shows anyone is on its site already; the request
+ * is signed when this brain can sign, so a brain that trusts it shows its
+ * shared entries too, unless only public ones are asked for. A brain past
+ * its limits is refused as `busy`.
+ */
+export async function fetchEntrySearch(
+  wanted: {
+    brain: string;
+    query: string;
+    limit?: number | undefined;
+    publicOnly?: boolean | undefined;
+  },
+  deps: A2AClientDeps,
+): Promise<EntrySearchResponse> {
+  const answered = await send(
+    wanted.brain.trim().toLowerCase(),
+    {
+      op: "search",
+      query: wanted.query,
+      ...(wanted.limit !== undefined && { limit: wanted.limit }),
+      ...(wanted.publicOnly && { publicOnly: true }),
+    },
+    deps,
+  );
+  if (answered.status !== "answered") return answered;
+  const answer = answered.data
+    .map((data) => entrySearchAnswerSchema.safeParse(data))
+    .find((parsed) => parsed.success)?.data;
+  return answer
+    ? { status: "found", results: answer.results }
+    : refused(
+        "unreadable_answer",
+        `${answered.agentId} did not answer with what it found.`,
+      );
 }

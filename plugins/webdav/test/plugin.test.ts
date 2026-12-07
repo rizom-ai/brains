@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import {
   WEBDAV_INTERACTION_ID,
+  entrySearchAcrossBrainsContract,
   recordConflictContract,
 } from "@brains/contracts";
 import {
@@ -420,5 +421,73 @@ describe("the WebDAV plugin and a sync client waiting for changes", () => {
     });
     expect(await waiting).toEqual({ cursor: now, types: [] });
     expect(Date.now() - started).toBeLessThan(1_000);
+  });
+});
+
+describe("the WebDAV plugin and other brains", () => {
+  it("searches the connected brains through whatever keeps them, and names who it asks for", async () => {
+    const shell = createMockShell();
+    for (const type of ["note", "conflict"]) {
+      shell
+        .getEntityRegistry()
+        .registerEntityType(type, baseEntitySchema, new PlainAdapter(type));
+    }
+    const asked: unknown[] = [];
+    shell
+      .getMessageBus()
+      .subscribe(entrySearchAcrossBrainsContract.name, async (message) => {
+        asked.push(message.payload);
+        return {
+          success: true,
+          data: { others: [], notAnswering: ["slow.example"], busy: [] },
+        };
+      });
+    shell.getAuthRegistry().bindBackend(
+      createMockAuthBackend({
+        resolveAppPassword: async () => ({
+          principal: {
+            userId: "usr_1",
+            personId: "prsn_1",
+            displayName: "Mira",
+            role: "trusted",
+            status: "active",
+            permissionLevel: "trusted",
+            isAnchor: false,
+          },
+          access: "read",
+          appPasswordId: "pw_1",
+        }),
+      }),
+    );
+    const installedPlugins = plugins();
+    await registerAll(shell, installedPlugins);
+    const get = installedPlugins
+      .flatMap((plugin) => plugin.getWebRoutes?.() ?? [])
+      .find((candidate) => candidate.method === "GET");
+    if (!get) throw new Error("No GET route");
+
+    const response = await get.handler(
+      new Request("http://localhost/dav/.brain/search?q=tea&brains=all", {
+        headers: {
+          authorization: "Basic ZGF2LWlkOnNlY3JldA==",
+          "x-brain-sync": "1",
+        },
+      }),
+    );
+
+    expect(await response.json()).toEqual({
+      results: [],
+      others: [],
+      notAnswering: ["slow.example"],
+      busy: [],
+    });
+    expect(asked).toEqual([
+      {
+        query: "tea",
+        limit: 10,
+        brains: "all",
+        userPermissionLevel: "trusted",
+      },
+    ]);
   });
 });

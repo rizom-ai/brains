@@ -50,3 +50,99 @@ describe("searching the brain", () => {
     });
   });
 });
+
+describe("searching across brains", () => {
+  it("asks the brain to search the brains it is connected with too, and hears each one's entries by address", async () => {
+    synced = await fresh();
+    await synced.brain.write("note", "tea", "# Tea\n\nSteep green tea.\n");
+    await connect(synced);
+    const reachable = synced.brain.fetch;
+    const asked: string[] = [];
+    synced.brain.fetch = async (request): Promise<HttpResponse> => {
+      if (!request.url.includes("/.brain/search")) return reachable(request);
+      asked.push(request.url);
+      return {
+        status: 200,
+        headers: { "content-type": "application/json" },
+        body: new TextEncoder().encode(
+          JSON.stringify({
+            results: [
+              {
+                path: "tea.md",
+                title: "Tea",
+                entityType: "note",
+                score: 0.9,
+                excerpt: "Steep",
+              },
+            ],
+            others: [
+              {
+                brain: "yeehaa.io",
+                results: [
+                  {
+                    address: "@yeehaa.io/post/tea",
+                    title: "Tea Ceremonies",
+                    url: "https://yeehaa.io/essays/tea",
+                    score: 0.8,
+                  },
+                ],
+              },
+            ],
+            notAnswering: ["slow.example"],
+            busy: ["busy.example"],
+          }),
+        ),
+      };
+    };
+
+    const answer = await synced.engine.search("green tea", 5, {
+      brains: "all",
+    });
+
+    expect(new URL(asked[0] ?? "").searchParams.get("brains")).toBe("all");
+    expect(answer).toEqual({
+      status: "ok",
+      entries: [
+        {
+          path: "tea.md",
+          title: "Tea",
+          entityType: "note",
+          score: 0.9,
+          excerpt: "Steep",
+          inVault: true,
+        },
+      ],
+      others: [
+        {
+          brain: "yeehaa.io",
+          results: [
+            {
+              address: "@yeehaa.io/post/tea",
+              title: "Tea Ceremonies",
+              url: "https://yeehaa.io/essays/tea",
+              score: 0.8,
+            },
+          ],
+        },
+      ],
+      notAnswering: ["slow.example"],
+      busy: ["busy.example"],
+    });
+  });
+
+  it("asks only this brain when no other brain is named", async () => {
+    synced = await fresh();
+    await connect(synced);
+    const reachable = synced.brain.fetch;
+    const asked: string[] = [];
+    synced.brain.fetch = async (request): Promise<HttpResponse> => {
+      if (request.url.includes("/.brain/search")) asked.push(request.url);
+      return reachable(request);
+    };
+
+    const answer = await synced.engine.search("tea", 5);
+
+    expect(new URL(asked[0] ?? "").searchParams.has("brains")).toBe(false);
+    expect(answer).not.toHaveProperty("others");
+  });
+});

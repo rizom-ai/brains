@@ -1624,6 +1624,56 @@ test("searches the brain, into the quickfix list and a Telescope picker", functi
   brain.setup({})
 end)
 
+test("searches across brains with a bang, marking each other brain's entries and opening their pages", function()
+  local seeking = made_folder("seeking-across")
+  restart(seeking)
+  vim.cmd("edit " .. seeking .. "/a.md")
+  wait_for("in step", function()
+    return brain.state() == "in-step"
+  end)
+  local open = vim.ui.open
+  local opened = {}
+  vim.ui.open = function(url)
+    table.insert(opened, url)
+  end
+  vim.fn.setqflist({}, " ")
+  vim.cmd("Brain search! green tea")
+  wait_for("the quickfix list", function()
+    return vim.fn.getqflist({ title = 0 }).title == "Brain search across brains: green tea"
+  end)
+  assert(sent(seeking, { type = "search", id = 1, query = "green tea", limit = 20, brains = "all" }), vim.inspect(received(seeking)))
+  local list = vim.fn.getqflist()
+  -- This brain's first, then the other brain's, each marked with its brain.
+  assert(#list == 3 and vim.api.nvim_buf_get_name(list[1].bufnr) == seeking .. "/tea.md", vim.inspect(list))
+  assert(list[2].text:find("@yeehaa.io  Tea Ceremonies", 1, true), list[2].text)
+  assert(list[3].text:find("@yeehaa.io  Kettle", 1, true), list[3].text)
+  wait_for("told who did not answer", function()
+    return told("Not answering: slow.example.") and told("Busy, ask again later: busy.example.")
+  end)
+  -- Enter on another brain's entry opens its page, or says it has none.
+  vim.api.nvim_win_set_cursor(0, { 2, 0 })
+  vim.cmd('execute "normal \\<CR>"')
+  assert(vim.deep_equal(opened, { "https://yeehaa.io/essays/tea" }), vim.inspect(opened))
+  vim.api.nvim_win_set_cursor(0, { 3, 0 })
+  vim.cmd('execute "normal \\<CR>"')
+  assert(told("Kettle on @yeehaa.io has no page to open."))
+  vim.cmd("cclose")
+
+  local pickers = stand_in_telescope()
+  shown_picker = nil
+  pickers.search({ query = "tea", across = "true" })
+  wait_for("the picker", function()
+    return shown_picker ~= nil
+  end)
+  local rows = vim.tbl_map(function(item)
+    return shown_picker.finder.entry_maker(item)
+  end, shown_picker.finder.results)
+  assert(#rows == 4 and rows[3].display == "@yeehaa.io  Tea Ceremonies", vim.inspect(rows))
+  assert(rows[4].display == "@yeehaa.io  Kettle  (no page)", rows[4].display)
+  vim.ui.open = open
+  brain.setup({})
+end)
+
 -- What the brain relates to the note you are in, in a pane that follows it.
 local function pane_text()
   for _, window in ipairs(vim.api.nvim_tabpage_list_wins(0)) do

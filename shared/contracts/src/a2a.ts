@@ -197,18 +197,33 @@ type EntitySharingResolveSchema = z.ZodObject<{
   id: z.ZodString;
 }>;
 
+/** The most entries one brain answers a search of it with. */
+export const MAX_ENTRY_SEARCH_RESULTS = 10;
+/** The longest search one brain asks another, in characters. */
+export const MAX_ENTRY_SEARCH_QUERY = 500;
+
+type EntitySharingSearchSchema = z.ZodObject<{
+  op: z.ZodLiteral<"search">;
+  query: z.ZodString;
+  limit: z.ZodOptional<z.ZodNumber>;
+  publicOnly: z.ZodOptional<z.ZodBoolean>;
+}>;
+
 type EntitySharingRequestSchema = z.ZodDiscriminatedUnion<
   [
     EntitySharingGetSchema,
     z.ZodObject<{ op: z.ZodLiteral<"list"> }>,
     EntitySharingResolveSchema,
+    EntitySharingSearchSchema,
   ]
 >;
 
 /**
  * What a brain is asked over the entity-sharing extension: where one of
- * its entries is (`resolve`, of anyone), or, of a peer it trusts, one shared
- * entity by its type and id, or the list of what it shares with the asker.
+ * its entries is (`resolve`, of anyone), which of its entries match the
+ * words a person typed (`search`, of anyone, for what the asker may see),
+ * or, of a peer it trusts, one shared entity by its type and id, or the list
+ * of what it shares with the asker.
  */
 export const entitySharingRequestSchema: EntitySharingRequestSchema =
   z.discriminatedUnion("op", [
@@ -222,6 +237,17 @@ export const entitySharingRequestSchema: EntitySharingRequestSchema =
       op: z.literal("resolve"),
       entityType: z.string().min(1),
       id: z.string().min(1),
+    }),
+    z.object({
+      op: z.literal("search"),
+      /** The words the person typed, and nothing of their notes. */
+      query: z.string().trim().min(1).max(MAX_ENTRY_SEARCH_QUERY),
+      limit: z.number().int().min(1).max(MAX_ENTRY_SEARCH_RESULTS).optional(),
+      /**
+       * Only what anyone may see, though the asking brain is trusted: the
+       * person it asks for is not.
+       */
+      publicOnly: z.boolean().optional(),
     }),
   ]);
 
@@ -502,6 +528,187 @@ export const a2aEntryResolveContract: BusContract<
   response: entryResolveResponseSchema,
   delivery: "request",
 });
+
+type EntrySearchResultSchema = z.ZodObject<{
+  entityType: z.ZodString;
+  id: z.ZodString;
+  title: z.ZodString;
+  excerpt: z.ZodOptional<z.ZodString>;
+  url: z.ZodOptional<z.ZodURL>;
+  score: z.ZodNumber;
+}>;
+
+/**
+ * One of a brain's entries a search found: its title, where it matched and
+ * its page when it has one. Never its text.
+ */
+export const entrySearchResultSchema: EntrySearchResultSchema = z.object({
+  entityType: z.string().min(1),
+  id: z.string().min(1),
+  title: z.string(),
+  excerpt: z.string().optional(),
+  url: z.url().optional(),
+  /** How well it matches; higher is better. */
+  score: z.number(),
+});
+
+export type EntrySearchResult = z.output<typeof entrySearchResultSchema>;
+
+type EntrySearchAnswerSchema = z.ZodObject<{
+  results: z.ZodArray<EntrySearchResultSchema>;
+}>;
+
+/** What a brain answers a search of its entries with, best first. */
+export const entrySearchAnswerSchema: EntrySearchAnswerSchema = z.object({
+  results: z.array(entrySearchResultSchema).max(MAX_ENTRY_SEARCH_RESULTS),
+});
+
+export type EntrySearchAnswer = z.output<typeof entrySearchAnswerSchema>;
+
+type EntrySearchRequestSchema = z.ZodObject<{
+  brain: z.ZodString;
+  query: z.ZodString;
+  limit: z.ZodOptional<z.ZodNumber>;
+  publicOnly: z.ZodOptional<z.ZodBoolean>;
+}>;
+
+type EntrySearchResponseSchema = z.ZodDiscriminatedUnion<
+  [
+    z.ZodObject<{
+      status: z.ZodLiteral<"found">;
+      results: EntrySearchAnswerSchema["shape"]["results"];
+    }>,
+    z.ZodObject<{ status: z.ZodLiteral<"not-found"> }>,
+    z.ZodObject<{
+      status: z.ZodLiteral<"refused">;
+      code: z.ZodString;
+      error: z.ZodString;
+      retryAfterSeconds: z.ZodOptional<z.ZodNumber>;
+    }>,
+  ]
+>;
+
+/**
+ * What searching a brain comes to: what it found, its one answer for a
+ * brain that does not search (one from before it could), or why it could
+ * not be asked or read. A brain past its limits is refused as `busy`, with
+ * how long until it takes searches again.
+ */
+export const entrySearchResponseSchema: EntrySearchResponseSchema =
+  z.discriminatedUnion("status", [
+    z.object({
+      status: z.literal("found"),
+      results: entrySearchAnswerSchema.shape.results,
+    }),
+    z.object({ status: z.literal("not-found") }),
+    z.object({
+      status: z.literal("refused"),
+      code: z.string(),
+      error: z.string(),
+      retryAfterSeconds: z.number().int().nonnegative().optional(),
+    }),
+  ]);
+
+export type EntrySearchResponse = z.output<typeof entrySearchResponseSchema>;
+
+/**
+ * Search any brain, by its domain, for its entries that match the words a
+ * person typed: its public ones, and its shared ones too when it trusts this
+ * brain. No model runs on either side.
+ */
+export const a2aEntrySearchContract: BusContract<
+  EntrySearchRequestSchema,
+  EntrySearchResponseSchema,
+  "request"
+> = defineBusContract({
+  channel: "a2a:entry:search",
+  request: z.object({
+    brain: z.string().min(1),
+    query: z.string().trim().min(1).max(MAX_ENTRY_SEARCH_QUERY),
+    limit: z.number().int().min(1).max(MAX_ENTRY_SEARCH_RESULTS).optional(),
+    publicOnly: z.boolean().optional(),
+  }),
+  response: entrySearchResponseSchema,
+  delivery: "request",
+});
+
+type BrainFoundEntrySchema = z.ZodObject<{
+  address: z.ZodString;
+  title: z.ZodString;
+  excerpt: z.ZodOptional<z.ZodString>;
+  url: z.ZodOptional<z.ZodURL>;
+  score: z.ZodNumber;
+}>;
+
+type EntrySearchAcrossBrainsRequestSchema = z.ZodObject<{
+  query: z.ZodString;
+  limit: z.ZodOptional<z.ZodNumber>;
+  brains: z.ZodUnion<[z.ZodLiteral<"all">, z.ZodArray<z.ZodString>]>;
+  userPermissionLevel: z.ZodEnum<{
+    admin: "admin";
+    trusted: "trusted";
+    public: "public";
+  }>;
+}>;
+
+type EntrySearchAcrossBrainsResponseSchema = z.ZodObject<{
+  others: z.ZodArray<
+    z.ZodObject<{
+      brain: z.ZodString;
+      results: z.ZodArray<BrainFoundEntrySchema>;
+    }>
+  >;
+  notAnswering: z.ZodArray<z.ZodString>;
+  busy: z.ZodArray<z.ZodString>;
+}>;
+
+/**
+ * Search the brains this brain is connected with, in parallel, for the
+ * words a person typed: every approved, non-archived one (`all`), or those
+ * of them named by domain. Each answer is that brain's, its entries named by
+ * their address; a brain slow to answer is named as not answering, and one
+ * past its limits as busy. Only the words leave the brain; a person below
+ * trusted here hears only what each brain shows anyone.
+ */
+export const entrySearchAcrossBrainsContract: BusContract<
+  EntrySearchAcrossBrainsRequestSchema,
+  EntrySearchAcrossBrainsResponseSchema,
+  "request"
+> = defineBusContract({
+  channel: "agent-discovery:entry:search",
+  request: z.object({
+    query: z.string().trim().min(1).max(MAX_ENTRY_SEARCH_QUERY),
+    limit: z.number().int().min(1).max(MAX_ENTRY_SEARCH_RESULTS).optional(),
+    brains: z.union([z.literal("all"), z.array(z.string().min(1))]),
+    /** The level of the person searching, here. */
+    userPermissionLevel: z.enum(["admin", "trusted", "public"]),
+  }),
+  response: z.object({
+    others: z.array(
+      z.object({
+        /** The brain's domain. */
+        brain: z.string().min(1),
+        results: z.array(
+          z.object({
+            /** The entry's address: `@brain/type/id`. */
+            address: z.string().min(1),
+            title: z.string(),
+            excerpt: z.string().optional(),
+            url: z.url().optional(),
+            score: z.number(),
+          }),
+        ),
+      }),
+    ),
+    notAnswering: z.array(z.string()),
+    busy: z.array(z.string()),
+  }),
+  delivery: "request",
+});
+
+export type EntrySearchAcrossBrainsResponse = z.output<
+  typeof entrySearchAcrossBrainsContract.response
+>;
 
 export const a2aPeerTrustChangedPayloadSchema: z.ZodObject<{
   domain: z.ZodString;

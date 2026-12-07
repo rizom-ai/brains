@@ -1011,9 +1011,14 @@ local search_why = vim.tbl_extend("force", shapes_why, { ["old-brain"] = "Your b
 --- Search a folder's brain, by meaning where it keeps an index, else by
 --- words: callback({ entries = { { title, entityType, path, score, excerpt,
 --- file } } }) with `file` set when the folder holds the entry; or
---- callback(nil, why).
-function M.search(query, callback, folder)
-  running_request(folder, { type = "search", query = query, limit = SEARCH_LIMIT }, callback, function(event)
+--- callback(nil, why). With `opts.across`, the brains it is connected with
+--- too: the answer also holds `others` ({ { brain, address, title, excerpt,
+--- url, score } }, each brain's in its order), and `not_answering` and `busy`,
+--- the brains that did not answer in time and those past their limits.
+function M.search(query, callback, folder, opts)
+  local across = opts and opts.across
+  local command = { type = "search", query = query, limit = SEARCH_LIMIT, brains = across and "all" or nil }
+  running_request(folder, command, callback, function(event)
     if event.status ~= "ok" then
       callback(nil, search_why[event.status] or ("Your brain answered " .. tostring(event.status) .. "."))
       return
@@ -1030,6 +1035,23 @@ function M.search(query, callback, folder)
           file = entry.inVault and vault and (vault.folder .. "/" .. entry.path) or nil,
         }
       end, event.entries or {}),
+      others = vim.iter(event.others or {})
+        :map(function(other)
+          return vim.tbl_map(function(entry)
+            return {
+              brain = other.brain,
+              address = entry.address,
+              title = entry.title,
+              excerpt = entry.excerpt,
+              url = entry.url,
+              score = entry.score,
+            }
+          end, other.results or {})
+        end)
+        :flatten()
+        :totable(),
+      not_answering = event.notAnswering or {},
+      busy = event.busy or {},
     })
   end)
 end

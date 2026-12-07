@@ -67,6 +67,8 @@ Your brain links its entries as `[[type/id|words]]`, such as `[[post/brewing|On 
 
 `:Brain search <query>`, or `:Brain search` to be asked for one, searches your brain: by meaning where it keeps an index of meaning, by words where it does not. What the folder holds goes to the quickfix list with where it matched; what it does not hold is counted. `:Telescope rizom_brain search` picks from the same, with a preview. It needs a brain recent enough to be searched, and a `brain` command recent enough to ask.
 
+`:Brain search! <query>` searches the brains yours is connected with too. Their entries follow yours in the quickfix list, each marked with its brain (`@yeehaa.io  Title`); Enter on one opens its page in the browser, or says it has none. A brain that did not answer within five seconds, or is busy, is named in a notice. Only the words you typed leave your brain. `:Telescope rizom_brain search across=true` picks from the same.
+
 ## With Telescope
 
 With telescope.nvim, `require("telescope").load_extension("rizom_brain")` adds these pickers:
@@ -75,7 +77,7 @@ With telescope.nvim, `require("telescope").load_extension("rizom_brain")` adds t
 - `:Telescope rizom_brain notes` picks a note by name across every folder, each shown with its folder's name.
 - `:Telescope rizom_brain grep` searches what the notes of every folder say.
 - `:Telescope rizom_brain related` lists the entries your brain holds nearest to the open note, linked or not, with a preview; Enter opens one the folder holds. It needs a brain that indexes by meaning, and a `brain` command recent enough to ask: an older one says so.
-- `:Telescope rizom_brain search` asks what to search for and picks from what your brain finds, by meaning where it can, with a preview; Enter opens one the folder holds.
+- `:Telescope rizom_brain search` asks what to search for and picks from what your brain finds, by meaning where it can, with a preview; Enter opens one the folder holds. With `across=true`, what the brains yours is connected with find follows, and Enter opens such an entry's page.
 
 The pickers are built on `require("rizom-brain").vaults()`, `.act(folder, action)` and `.related(callback)`, which other pickers can use too. With telescope-ui-select, the plugin's own questions (which conflict, which folder, the first sync) open in Telescope as well.
 

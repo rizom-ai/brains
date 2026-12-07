@@ -10,6 +10,7 @@ import { computeContentHash } from "@brains/utils/hash";
 import type { A2AClientDeps, FetchFn } from "../src/client";
 import {
   fetchSharedEntity,
+  fetchEntrySearch,
   fetchResolvedEntry,
   fetchSharedEntityListing,
 } from "../src/shared-entity-client";
@@ -387,6 +388,79 @@ describe("asking any brain where its entry is", () => {
 
     const other = peer({ answer: answering({ ...entry, id: "other" }) });
     expect(await fetchResolvedEntry(asked, deps(other))).toMatchObject({
+      status: "refused",
+      code: "unreadable_answer",
+    });
+  });
+});
+
+describe("searching any brain's entries", () => {
+  const found = {
+    entityType: "post",
+    id: "tea",
+    title: "Tea Ceremonies",
+    excerpt: "Steep it",
+    url: "https://peer.example/essays/tea",
+    score: 0.9,
+  };
+  const asked = { brain: "Peer.Example", query: "tea ceremonies", limit: 5 };
+
+  it("sends only the words typed to a brain never saved or approved, signed when it can", async () => {
+    const network = peer({ answer: answering({ results: [found] }) });
+
+    const result = await fetchEntrySearch(
+      { ...asked, publicOnly: true },
+      deps(network, { status: undefined, approved: false }),
+    );
+
+    expect(result).toEqual({ status: "found", results: [found] });
+    const sent = network.requests.at(-1);
+    expect(sent?.headers.get("signature")).toBe("signed");
+    expect(await sent?.json()).toMatchObject({
+      params: {
+        message: {
+          parts: [
+            {
+              data: {
+                op: "search",
+                query: "tea ceremonies",
+                limit: 5,
+                publicOnly: true,
+              },
+            },
+          ],
+        },
+      },
+    });
+  });
+
+  it("hears a brain past its limits as busy, with when to ask again", async () => {
+    const network = peer({
+      answer: () =>
+        Response.json(
+          { error: "busy", retryAfterSeconds: 600 },
+          { status: 429 },
+        ),
+    });
+
+    expect(await fetchEntrySearch(asked, deps(network))).toEqual({
+      status: "refused",
+      code: "busy",
+      error: "peer.example is busy; search it again later.",
+      retryAfterSeconds: 600,
+    });
+  });
+
+  it("says not found from a brain from before it could be searched, and refuses an unreadable answer", async () => {
+    const old = peer({
+      answer: () => Response.json({ error: "Not found" }, { status: 404 }),
+    });
+    expect(await fetchEntrySearch(asked, deps(old))).toEqual({
+      status: "not-found",
+    });
+
+    const garbled = peer({ answer: answering({ found: "everything" }) });
+    expect(await fetchEntrySearch(asked, deps(garbled))).toMatchObject({
       status: "refused",
       code: "unreadable_answer",
     });

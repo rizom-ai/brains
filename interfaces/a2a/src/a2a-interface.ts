@@ -4,6 +4,7 @@ import {
   listSharedEntities,
   readSharedEntity,
   resolveEntry,
+  searchEntries,
   type StatementSigner,
 } from "./entity-sharing";
 import {
@@ -57,6 +58,10 @@ import {
   RuntimePublicAskAllowance,
   type PublicAskAllowance,
 } from "./public-asks";
+import {
+  RuntimeSearchAllowance,
+  type SearchAllowance,
+} from "./search-allowance";
 import packageJson from "../package.json";
 import { withHeaders } from "@brains/utils/http-response";
 
@@ -83,6 +88,8 @@ export interface A2AInterfaceDeps {
    * auth runtime: a test's own answer.
    */
   isContactApproved?: ((domain: string) => Promise<boolean>) | undefined;
+  /** Milliseconds since the epoch; the clock searches are counted by. */
+  now?: (() => number) | undefined;
 }
 
 /** What a running A2A interface keeps between calls. */
@@ -99,6 +106,8 @@ interface A2AState {
   readonly clientDeps: A2AClientDeps;
   /** The public callers' daily allowance, kept in this brain's runtime state. */
   readonly publicAsks: PublicAskAllowance;
+  /** How often each caller may search this brain's entries. */
+  readonly searches: SearchAllowance;
 }
 
 type A2ASlotContext = FirstPartySlotContext<A2AConfig, A2AState>;
@@ -338,23 +347,43 @@ function createApp(
         parsed.data.method === "message/send"
           ? entitySharingRequestOf(parsed.data.params)
           : undefined;
+      if (asked?.op === "search") {
+        // Searched by any caller within its limits, which this brain sets.
+        const admission = await state.searches.admit(caller.callerDomain);
+        if (!admission.ok) {
+          return withCors(
+            c.json(
+              { error: "busy", retryAfterSeconds: admission.retryAfterSeconds },
+              429,
+              { "Retry-After": String(admission.retryAfterSeconds) },
+            ),
+          );
+        }
+      }
       const shared =
-        asked?.op === "list"
-          ? await listSharedEntities(
+        asked?.op === "search"
+          ? await searchEntries(
               runtime.entityReads,
               caller.permissionLevel,
+              asked,
+              (entry) => runtime.pageUrlOf(entry),
             )
-          : asked?.op === "resolve"
-            ? // Where a public entry is: for any caller, signed or not.
-              await resolveEntry(runtime.entityReads, asked, (entry) =>
-                runtime.pageUrlOf(entry),
-              )
-            : await readSharedEntity(
+          : asked?.op === "list"
+            ? await listSharedEntities(
                 runtime.entityReads,
                 caller.permissionLevel,
-                asked,
-                createStatementSigner(runtime),
-              );
+              )
+            : asked?.op === "resolve"
+              ? // Where a public entry is: for any caller, signed or not.
+                await resolveEntry(runtime.entityReads, asked, (entry) =>
+                  runtime.pageUrlOf(entry),
+                )
+              : await readSharedEntity(
+                  runtime.entityReads,
+                  caller.permissionLevel,
+                  asked,
+                  createStatementSigner(runtime),
+                );
       if (!shared) {
         return withCors(c.json({ error: "Not found" }, 404));
       }
@@ -458,6 +487,11 @@ export function createA2AInterface(
       const runtime = interfaceRuntime(context);
       const { servesHttp } = runtime;
       const clientDeps = createClientDeps(runtime, config, deps);
+      const publicAsks = new RuntimePublicAskAllowance(
+        config.publicAsks,
+        runtime.classRuntimeState,
+        deps.now ? { now: deps.now } : {},
+      );
       const state: A2AState = {
         cardReady: false,
         servesHttp,
@@ -467,9 +501,12 @@ export function createA2AInterface(
         // same fetch the outbound client uses, so one injected fake covers both.
         jwksResolver: new JwksResolver(deps.fetch ? { fetch: deps.fetch } : {}),
         clientDeps,
-        publicAsks: new RuntimePublicAskAllowance(
-          config.publicAsks,
+        publicAsks,
+        searches: new RuntimeSearchAllowance(
+          config.searchesPerCallerPerHour,
           runtime.classRuntimeState,
+          publicAsks,
+          deps.now ? { now: deps.now } : {},
         ),
       };
 

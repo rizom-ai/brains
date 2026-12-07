@@ -856,6 +856,28 @@ describe("brain vault --json and searching the brain", () => {
     other.close();
     await running;
   });
+
+  it("searches the brains it is connected with too, when asked", async () => {
+    await brain.write("note", "tea", "# Tea\n\nSteep green tea.\n");
+    const other = editor();
+    const { running } = jsonRun(other);
+    await until(() => states(other.events).includes("in-step"));
+
+    other.send({ type: "search", id: 10, query: "green tea", brains: "all" });
+    await until(() => ofType(other.events, "found").length === 1);
+
+    // This brain is connected with none, so none is asked.
+    expect(ofType(other.events, "found")[0]).toMatchObject({
+      type: "found",
+      id: 10,
+      status: "ok",
+      others: [],
+      notAnswering: [],
+      busy: [],
+    });
+    other.close();
+    await running;
+  });
 });
 
 describe("lines of a stream", () => {

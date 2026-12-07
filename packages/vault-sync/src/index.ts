@@ -18,6 +18,7 @@ export {
   type HttpResponse,
   type RelatedEntry,
   type FoundEntry,
+  type OtherBrainFound,
 } from "./drive-client";
 export {
   ChangeFollower,

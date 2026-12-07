@@ -1,9 +1,11 @@
 import {
   a2aEntryResolveContract,
+  a2aEntrySearchContract,
   a2aSharedEntityContract,
   a2aSharedEntityListContract,
 } from "@brains/contracts";
 import {
+  fetchEntrySearch,
   fetchResolvedEntry,
   fetchSharedEntity,
   fetchSharedEntityListing,
@@ -180,6 +182,13 @@ export function registerA2ACallMessageHandlers(
   runtime.answer(
     a2aEntryResolveContract,
     ({ request }) => fetchResolvedEntry(request, deps),
+    PEER_ASKS,
+  );
+  // Which of any brain's entries match the words a person typed: no
+  // model, and only the words leave this brain.
+  runtime.answer(
+    a2aEntrySearchContract,
+    ({ request }) => fetchEntrySearch(request, deps),
     PEER_ASKS,
   );
 

@@ -527,6 +527,8 @@ A2A also exposes the approved public directory at `/.well-known/agent-directory.
 
 Being asked is bounded. Public A2A callers answer under a daily allowance kept in runtime state: `a2a.publicAsks` sets `perCallerPerDay` (60) and `tokensPerCallerPerDay` (300000) per caller domain, `perDay` (600) and `tokensPerDay` (3000000) for all public callers together, and `enabled` as the switch that stops answering public questions at all. Unsigned callers share one anonymous allowance; trusted callers are not counted. A caller over its allowance gets a failed task whose message says why, which an asking brain treats as no answer.
 
+Any brain may also search this brain's entries over the entity-sharing extension, with no model: it gets public, published entries, and shared ones too when this brain trusts it, each as its title, excerpt and page, never its text. Searches are bounded by the brain searched: `a2a.searchesPerCallerPerHour` (60) per caller domain, unsigned callers counted together, and every search also counts against the `a2a.publicAsks` daily allowance, trusted callers included. Past either, the answer is HTTP 429 `{ "error": "busy", "retryAfterSeconds": … }`, and an asking brain leaves that brain alone until then.
+
 Manual smoke test:
 
 ```bash

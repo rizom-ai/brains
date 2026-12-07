@@ -8,6 +8,7 @@ import {
   a2aAgentsContract,
   a2aAskContract,
   a2aCallContract,
+  a2aEntrySearchContract,
   a2aTurnContract,
 } from "@brains/contracts";
 
@@ -92,6 +93,23 @@ describe("A2A call message handlers", () => {
       data: {
         agents: [{ id: "approved.example", label: "Approved Agent" }],
       },
+    });
+  });
+
+  it("searches any brain by its domain, without a model", async () => {
+    const response = await harness
+      .getMockShell()
+      .getMessageBus()
+      .send({
+        type: a2aEntrySearchContract.name,
+        payload: { brain: "unsaved.example", query: "tea" },
+        sender: "agent-discovery",
+      });
+
+    // This brain's card offers no shared entries, so it is not searched.
+    expect(response).toMatchObject({
+      success: true,
+      data: { status: "refused", code: "not_offered" },
     });
   });
 

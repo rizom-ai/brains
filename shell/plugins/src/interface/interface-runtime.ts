@@ -186,6 +186,7 @@ export interface InterfaceRuntime {
     | "getEntityTypeConfig"
     | "listEntities"
     | "getEntity"
+    | "search"
     | "openAsset"
   >;
   /**
@@ -348,6 +349,7 @@ export interface InterfaceRuntimeBinding {
     | "getEntityTypeConfig"
     | "listEntities"
     | "getEntity"
+    | "search"
     | "openAsset"
   >;
   /** The interface's id, to name it in a refusal. */
@@ -478,6 +480,7 @@ function bindInterfaceRuntime(
         binding.entityReads.getEntityTypeConfig(type),
       listEntities: binding.entityReads.listEntities.bind(binding.entityReads),
       getEntity: binding.entityReads.getEntity.bind(binding.entityReads),
+      search: binding.entityReads.search.bind(binding.entityReads),
       // A reference is not access: open only the reference of a record
       // read at the caller's scope.
       openAsset: binding.entityReads.openAsset.bind(binding.entityReads),

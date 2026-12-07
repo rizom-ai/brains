@@ -4,6 +4,8 @@ import {
   SHARED_COPY_ENTITY_TYPE,
   sharedEntityStatement,
   type EntitySharingRequest,
+  type EntrySearchAnswer,
+  MAX_ENTRY_SEARCH_RESULTS,
   type ResolvedEntry,
   type SharedEntity,
   type SharedEntityListing,
@@ -188,5 +190,82 @@ export async function resolveEntry(
     url,
     ...(summary && { summary }),
     ...(publishedAt && { publishedAt }),
+  };
+}
+
+/** Whether a type keeps a file's bytes, which a search never answers with. */
+function storesBytes(
+  entityReads: Pick<InterfaceRuntime["entityReads"], "getEntityTypeConfig">,
+  entityType: string,
+): boolean {
+  return (
+    entityReads.getEntityTypeConfig(entityType).binaryStorage !== undefined
+  );
+}
+
+/**
+ * The entries of this brain a search by any caller finds, best first, with
+ * no model run: public, published ones, and shared ones too for a caller it
+ * trusts, unless that caller asks for public ones only. Each is named with
+ * its title, where it matched and its page when it has one; never its text.
+ * The brain's own records, copies of other brains' entries and files are
+ * never searched.
+ */
+export async function searchEntries(
+  entityReads: Pick<
+    InterfaceRuntime["entityReads"],
+    "hasEntityType" | "getEntityTypes" | "getEntityTypeConfig" | "search"
+  >,
+  callerPermissionLevel: UserPermissionLevel,
+  request: Extract<EntitySharingRequest, { op: "search" }>,
+  pageUrlOf: InterfaceRuntime["pageUrlOf"],
+): Promise<EntrySearchAnswer> {
+  const scope =
+    callerPermissionLevel === "trusted" && !request.publicOnly
+      ? "shared"
+      : "public";
+  const searchable = (entityType: string): boolean =>
+    isShareable(entityReads, entityType) &&
+    !storesBytes(entityReads, entityType);
+  const found = await entityReads.search({
+    query: request.query,
+    options: {
+      limit: request.limit ?? MAX_ENTRY_SEARCH_RESULTS,
+      // The types left out, not those kept, so the types that opted out of
+      // broad search stay out.
+      excludeTypes: entityReads
+        .getEntityTypes()
+        .filter((entityType) => !searchable(entityType)),
+      visibilityScope: scope,
+      publishedOnly: true,
+    },
+  });
+  const visible =
+    scope === "shared" ? new Set(["public", "shared"]) : new Set(["public"]);
+  return {
+    results: found
+      .filter(
+        ({ entity }) =>
+          searchable(entity.entityType) && visible.has(entity.visibility),
+      )
+      .slice(0, MAX_ENTRY_SEARCH_RESULTS)
+      .map(({ entity, score, excerpt }) => {
+        const { metadata } = entity;
+        // Only a public entry is on the site; a shared one has no page there.
+        const url =
+          entity.visibility === "public" ? pageUrlOf(entity) : undefined;
+        const said = excerpt.trim();
+        return {
+          entityType: entity.entityType,
+          id: entity.id,
+          title:
+            textField(metadata, "title") ??
+            textField(metadata, "name") ??
+            entity.id,
+          ...(said && { excerpt: said }),
+          ...(url && { url }),
+          score,
+        };
+      }),
   };
 }
