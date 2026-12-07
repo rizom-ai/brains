@@ -1,5 +1,25 @@
 # @brains/site-engine
 
+## 0.2.0-alpha.908
+
+### Patch Changes
+
+- [#1295](https://github.com/rizom-ai/brains/pull/1295) [`c267c1e`](https://github.com/rizom-ai/brains/commit/c267c1e8df267d8c8f2dc3e1df0913a8ebe2ad5d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A note can link to another brain's entry, and the site links to that entry's page.
+
+  - Write the link as `[[@yeehaa.io/post/scale-without-a-center|words]]`: the brain's domain after `@`, then the entry's type and id, as a link to your own brain's entry is written.
+  - When an entry with such a link is saved, your brain asks that brain where the entry is, and asks again every day. The site links the words to the entry's page there once that brain answers. An entry that brain does not show publicly stays as its words, never a dead link.
+  - Any brain may ask yours where one of your public, published entries is. It gets the title and the page, never the text, and no AI model runs to answer.
+  - Studio shows such a link as its words for now.
+  - A type name is lowercase letters, digits and dashes, starting with a letter, so it is never mistaken for a brain's domain. A plugin registering any other name is refused.
+
+- Updated dependencies [[`c267c1e`](https://github.com/rizom-ai/brains/commit/c267c1e8df267d8c8f2dc3e1df0913a8ebe2ad5d)]:
+  - @brains/utils@0.2.0-alpha.908
+  - @brains/contracts@0.2.0-alpha.908
+  - @brains/site-composition@0.2.0-alpha.908
+  - @brains/entity-service@0.2.0-alpha.908
+  - @rizom/brain-ui@0.2.0-alpha.908
+  - @brains/image@0.2.0-alpha.908
+
 ## 0.2.0-alpha.907
 
 ### Patch Changes
