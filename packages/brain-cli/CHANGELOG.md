@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.910
+
+### Patch Changes
+
+- [#1298](https://github.com/rizom-ai/brains/pull/1298) [`83c4148`](https://github.com/rizom-ai/brains/commit/83c41489b4859810d1103478738289bfbbace59c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Storyfold 0.1.2: the `riso` stage (a risograph print, with fluorescent inks on black at night), the `theatre` stage (a paper theatre, light and dark) and the `dusk` stage, and a stage's typefaces load on its page.
+
 ## 0.2.0-alpha.909
 
 ### Patch Changes
