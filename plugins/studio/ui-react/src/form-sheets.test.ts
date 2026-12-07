@@ -4,6 +4,7 @@ import { lineOf, partsOf, readingsOf } from "./form-model";
 import { questionsOf } from "./form-questions";
 import {
   applyChanges,
+  placedChanges,
   linesSheetOf,
   pointsSheetOf,
   sheetChanges,
@@ -390,5 +391,78 @@ describe("applying changes", () => {
         text: "親切。",
       },
     ]);
+  });
+});
+
+describe("an owner's own file, as the brain placed it", () => {
+  test("gives a change per placed cell that differs, and leaves the same value out", () => {
+    const { changes, notPlaced } = placedChanges(textsSheetOf(draft), [
+      { row: "brand/seeking", column: "text", value: "Discovery." },
+      { row: "brand/care", column: "text", value: " Rest first. \r\n" },
+    ]);
+    expect(notPlaced).toEqual([]);
+    expect(changes).toEqual([
+      {
+        table: "texts",
+        row: "brand/care",
+        column: "text",
+        from: "",
+        to: "Rest first.",
+      },
+    ]);
+  });
+
+  test("lists a value that is no number, a cell the table lacks and a cell placed twice as not placed", () => {
+    const { changes, notPlaced } = placedChanges(pointsSheetOf(draft), [
+      { row: "q1/a", column: "brand/seeking", value: "three" },
+      { row: "q1/z", column: "brand/seeking", value: "1" },
+      { row: "q1/b", column: "brand/care", value: "1" },
+      { row: "q1/b", column: "brand/care", value: "2" },
+    ]);
+    expect(changes).toEqual([
+      { table: "points", row: "q1/b", column: "brand/care", from: 0, to: 1 },
+    ]);
+    expect(notPlaced).toEqual([
+      {
+        text: "three",
+        why: "Q1. One feeling · Curiosity, Brand type: The Cartographer: this is not a number.",
+      },
+      { text: "1", why: 'There is no row "q1/z" or column "brand/seeking".' },
+      {
+        text: "2",
+        why: "Q1. One feeling · Comfort, Brand type: The Innkeeper: the file gives this cell twice.",
+      },
+    ]);
+  });
+
+  test("puts a distance given one way both ways, and refuses one that differs", () => {
+    const sheet = valuesSheetOf(draft, "loop");
+    expect(
+      placedChanges(sheet, [{ row: "seeking", column: "care", value: "3" }])
+        .changes,
+    ).toEqual([
+      {
+        table: "values",
+        tableId: "loop",
+        row: "seeking",
+        column: "care",
+        from: 2,
+        to: 3,
+      },
+      {
+        table: "values",
+        tableId: "loop",
+        row: "care",
+        column: "seeking",
+        from: 2,
+        to: 3,
+      },
+    ]);
+    const differs = placedChanges(sheet, [
+      { row: "seeking", column: "care", value: "3" },
+      { row: "care", column: "seeking", value: "4" },
+    ]);
+    expect(differs.changes).toEqual([]);
+    expect(differs.notPlaced.map((entry) => entry.text)).toEqual(["3", "4"]);
   });
 });

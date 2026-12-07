@@ -28,6 +28,11 @@ import {
   type FormTrialResponse,
 } from "@brains/contracts";
 import {
+  formFileResponseSchema,
+  type FormFileRequest,
+  type FormFileResponse,
+} from "../../src/form-file-contract";
+import {
   studioCollectionQuerySchema,
   type StudioCollectionQuery,
 } from "../../src/collection-query";
@@ -798,6 +803,22 @@ export class StudioApi {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(input),
     });
+  }
+
+  /** An owner's own file placed into a form's table by the brain; the
+   * placements are proposals, nothing is saved. */
+  async readFormFile(
+    input: FormFileRequest,
+    signal?: AbortSignal,
+  ): Promise<FormFileResponse> {
+    return formFileResponseSchema.parse(
+      await this.requestJson<unknown>(this.path("form-file"), {
+        ...(signal && { signal }),
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input),
+      }),
+    );
   }
 
   /** A draft form's answers scored as the site would; nothing is saved. */

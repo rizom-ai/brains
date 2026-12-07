@@ -500,6 +500,136 @@ export function describeChange(
   };
 }
 
+/** A cell of the sheet in words: its row's names, then its column's. */
+function cellWords(sheet: Sheet, row: string, column: string): string {
+  const words = describeChange(sheet, sheet.change(row, column, "", ""));
+  return [words.where, words.what].filter((part) => part !== "").join(", ");
+}
+
+/** A value an owner's own file gives for a cell, as the brain placed it. */
+export interface Placement {
+  row: string;
+  column: string;
+  value: string;
+}
+
+/** Words of a file that make no change, and why. */
+export interface NotPlaced {
+  text: string;
+  why: string;
+}
+
+/**
+ * The changes the values the brain placed from an owner's own file make:
+ * one per cell that differs from the form. A value for a cell the sheet
+ * lacks, of the wrong kind, or given twice is listed as not placed rather
+ * than refusing the file; a distance given one way is put both ways, and
+ * one that differs both ways is not placed.
+ */
+export function placedChanges(
+  sheet: Sheet,
+  placed: readonly Placement[],
+): { changes: FormChange[]; notPlaced: NotPlaced[] } {
+  const rows = new Set(sheet.rows.map((row) => row.key));
+  const columns = new Set(sheet.columns.map((column) => column.key));
+  const cellKey = (placement: Placement): string =>
+    `${placement.row}\u0000${placement.column}`;
+  const sorted = placed.reduce<{ kept: Placement[]; notPlaced: NotPlaced[] }>(
+    (result, placement) => {
+      const refuse = (why: string): typeof result => ({
+        ...result,
+        notPlaced: [...result.notPlaced, { text: placement.value, why }],
+      });
+      if (!rows.has(placement.row) || !columns.has(placement.column))
+        return refuse(
+          `There is no row "${placement.row}" or column "${placement.column}".`,
+        );
+      const words = cellWords(sheet, placement.row, placement.column);
+      if (!isValid(sheet, placement.value))
+        return refuse(`${words}: this is not a number.`);
+      if (result.kept.some((kept) => cellKey(kept) === cellKey(placement)))
+        return refuse(`${words}: the file gives this cell twice.`);
+      return { ...result, kept: [...result.kept, placement] };
+    },
+    { kept: [], notPlaced: [] },
+  );
+  const { kept, notPlaced } = sheet.distances
+    ? bothWays(sheet, sorted.kept, sorted.notPlaced)
+    : sorted;
+  const changes = kept.flatMap((placement) => {
+    const from =
+      sheet.rows.find((row) => row.key === placement.row)?.cells[
+        placement.column
+      ] ?? "";
+    return compared(sheet, from) === compared(sheet, placement.value)
+      ? []
+      : [
+          sheet.change(
+            placement.row,
+            placement.column,
+            from,
+            sheet.cell === "text"
+              ? compared(sheet, placement.value)
+              : placement.value,
+          ),
+        ];
+  });
+  return { changes, notPlaced };
+}
+
+/** Distances placed both ways: one given one way is mirrored, a pair that
+ * differs both ways and a type not 0 from itself are not placed. */
+function bothWays(
+  sheet: Sheet,
+  kept: readonly Placement[],
+  notPlaced: readonly NotPlaced[],
+): { kept: Placement[]; notPlaced: NotPlaced[] } {
+  const at = (row: string, column: string): Placement | undefined =>
+    kept.find((entry) => entry.row === row && entry.column === column);
+  return kept.reduce<{ kept: Placement[]; notPlaced: NotPlaced[] }>(
+    (result, placement) => {
+      const value = compared(sheet, placement.value);
+      const words = cellWords(sheet, placement.row, placement.column);
+      if (placement.row === placement.column)
+        return value === "" || value === "0"
+          ? { ...result, kept: [...result.kept, placement] }
+          : {
+              ...result,
+              notPlaced: [
+                ...result.notPlaced,
+                {
+                  text: placement.value,
+                  why: `${words}: a type is 0 from itself.`,
+                },
+              ],
+            };
+      const back = at(placement.column, placement.row);
+      if (back === undefined)
+        return {
+          ...result,
+          kept: [
+            ...result.kept,
+            placement,
+            { ...placement, row: placement.column, column: placement.row },
+          ],
+        };
+      if (compared(sheet, back.value) === value)
+        return { ...result, kept: [...result.kept, placement] };
+      return {
+        ...result,
+        notPlaced: [
+          ...result.notPlaced,
+          {
+            text: placement.value,
+            why: `${words}: the file gives ${back.value} the other way; a distance is the same both ways.`,
+          },
+        ],
+      };
+    },
+    { kept: [], notPlaced: [...notPlaced] },
+  );
+}
+
 /** What applying changes writes: the form's steps or scoring where they
  * changed, and the texts of the language version being written. */
 export interface AppliedChanges {
