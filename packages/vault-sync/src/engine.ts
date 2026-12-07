@@ -10,6 +10,8 @@ import {
   type RelatedEntry,
   type FoundEntry,
   type OtherBrainFound,
+  type EntryLinkAnswer,
+  type LinkableBrain,
 } from "./drive-client";
 import { getErrorMessage } from "@brains/utils/error";
 import { bytesOf, sameBytes, sha256Hex, textOf } from "./hash";
@@ -106,6 +108,28 @@ export type RelatedAnswer =
   /** The brain keeps no index of meaning, so it has nothing to tell by. */
   | { status: "no-index" }
   | { status: "offline" | "unavailable" | "signed-out" };
+
+/** Why the brain could not be asked. */
+interface DriveFailure {
+  status: "offline" | "unavailable" | "signed-out";
+}
+
+/** The brains a note may link to, or why they could not be read. */
+export type BrainsAnswer =
+  | { status: "ok"; brains: LinkableBrain[] }
+  /** The brain is from before it could tell. */
+  | { status: "old-brain" }
+  | DriveFailure;
+
+/**
+ * Where another brain's entry a link names is, or why it could not be
+ * found: that brain shows no such entry, or did not answer.
+ */
+export type ResolveAnswer =
+  | EntryLinkAnswer
+  /** The brain is from before it could tell. */
+  | { status: "old-brain" }
+  | DriveFailure;
 
 /** What came of asking the brain a question, or answering what it waits on. */
 export type AskAnswer =
@@ -429,7 +453,7 @@ export class SyncEngine {
     limit: number,
     options: { brains?: string | undefined } = {},
   ): Promise<SearchAnswer> {
-    try {
+    return this.reaching(async (): Promise<SearchAnswer> => {
       const found = await this.drive.search(query, limit, options);
       if (found === "unsupported") return { status: "old-brain" };
       if (!found) return { status: "unavailable" };
@@ -444,17 +468,7 @@ export class SyncEngine {
         ),
         ...across,
       };
-    } catch (error) {
-      if (error instanceof DriveOfflineError) return { status: "offline" };
-      if (error instanceof DriveAuthError) return { status: "signed-out" };
-      if (
-        error instanceof DriveUnavailableError ||
-        error instanceof DriveMissingError
-      ) {
-        return { status: "unavailable" };
-      }
-      throw error;
-    }
+    });
   }
 
   /**
@@ -468,7 +482,7 @@ export class SyncEngine {
   ): Promise<RelatedAnswer> {
     const state = await this.store.load();
     if (!state.paths[path]) return { status: "not-in-brain" };
-    try {
+    return this.reaching(async (): Promise<RelatedAnswer> => {
       const related = await this.drive.related(path, limit);
       if (related === "unsupported") return { status: "old-brain" };
       if (related === "unindexed") return { status: "no-index" };
@@ -482,6 +496,38 @@ export class SyncEngine {
           })),
         ),
       };
+    });
+  }
+
+  /**
+   * The brains the brain is connected with, which a note may link to. This
+   * reads and waits on nothing else: it is not queued behind a sync.
+   */
+  async brains(): Promise<BrainsAnswer> {
+    return this.reaching(async () => {
+      const brains = await this.drive.brains();
+      if (brains === "unsupported") return { status: "old-brain" };
+      return brains ? { status: "ok", brains } : { status: "unavailable" };
+    });
+  }
+
+  /**
+   * Where the entry another brain's address (`@brain/type/id`) names is:
+   * its title and page, as the brain last heard or asks now. Not queued
+   * behind a sync.
+   */
+  async resolve(address: string): Promise<ResolveAnswer> {
+    return this.reaching(async () => {
+      const answer = await this.drive.resolve(address);
+      if (answer === "unsupported") return { status: "old-brain" };
+      return answer ?? { status: "unavailable" };
+    });
+  }
+
+  /** A call to the drive, with its failures as statuses. */
+  private async reaching<T>(call: () => Promise<T>): Promise<T | DriveFailure> {
+    try {
+      return await call();
     } catch (error) {
       if (error instanceof DriveOfflineError) return { status: "offline" };
       if (error instanceof DriveAuthError) return { status: "signed-out" };
@@ -497,22 +543,12 @@ export class SyncEngine {
 
   /** An ask call's outcome, with the drive's failures as statuses. */
   private async asking(call: () => Promise<AskOutcome>): Promise<AskAnswer> {
-    try {
+    return this.reaching(async (): Promise<AskAnswer> => {
       const outcome = await call();
       return outcome.status === "unsupported"
         ? { status: "old-brain" }
         : outcome;
-    } catch (error) {
-      if (error instanceof DriveOfflineError) return { status: "offline" };
-      if (error instanceof DriveAuthError) return { status: "signed-out" };
-      if (
-        error instanceof DriveUnavailableError ||
-        error instanceof DriveMissingError
-      ) {
-        return { status: "unavailable" };
-      }
-      throw error;
-    }
+    });
   }
 
   /**

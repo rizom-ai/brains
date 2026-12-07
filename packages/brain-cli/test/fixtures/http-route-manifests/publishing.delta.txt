@@ -74,6 +74,7 @@
 + studio|handler|GET|/studio/api/document-library|exact|true
 + studio|handler|GET|/studio/api/document|exact|true
 + studio|handler|GET|/studio/api/entities|exact|true
++ studio|handler|GET|/studio/api/entry-link|exact|true
 + studio|handler|GET|/studio/api/groups/catalog|exact|true
 + studio|handler|GET|/studio/api/groups/members|exact|true
 + studio|handler|GET|/studio/api/groups/usage|exact|true

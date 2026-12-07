@@ -2,7 +2,7 @@
 id: A42
 theme: Capture and retain what people know
 title: Work from Obsidian or Neovim, offline
-canDo: Keep a local vault or folder in step with the brain, and from the editor ask the brain, see related notes, publish an entry and settle conflicts
+canDo: Keep a local vault or folder in step with the brain, and from the editor ask the brain, see related notes, search and link to the entries of connected brains, publish an entry and settle conflicts
 feature: Rizom Brain plugin for Obsidian, Rizom Brain for Neovim, `brain vault`
 packages:
   - "@brains/obsidian-plugin"

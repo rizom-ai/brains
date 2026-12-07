@@ -23,6 +23,8 @@ import {
   type VaultShape,
   type RelatedAnswer,
   type SearchAnswer,
+  type BrainsAnswer,
+  type ResolveAnswer,
   type SyncReport,
 } from "@brains/vault-sync";
 import {
@@ -92,6 +94,10 @@ export interface VaultEvents {
   related(answer: RelatedAnswer, id: number): void;
   /** What a search of the brain found, by the editor's id. */
   found(answer: SearchAnswer, id: number): void;
+  /** The brains a note may link to, by the editor's id. */
+  brains(answer: BrainsAnswer, id: number): void;
+  /** Where another brain's entry a link names is, by the editor's id. */
+  resolved(answer: ResolveAnswer, id: number): void;
   /** The brain's reply to a question or an approval, by the editor's id. */
   reply(answer: AskAnswer, id: number): void;
   /** What came of publishing a file's entry, by the editor's id. */
@@ -144,6 +150,13 @@ export interface VaultCommands {
    * it is connected with too; answered by `id`, without waiting on a sync.
    */
   search(query: string, id: number, limit?: number, brains?: string): void;
+  /** Tell the brains a note may link to; answered by `id`, without waiting on a sync. */
+  brains(id: number): void;
+  /**
+   * Follow a link to another brain's entry (`@brain/type/id`) to its
+   * title and page; answered by `id`, without waiting on a sync.
+   */
+  resolve(address: string, id: number): void;
   /** Ask the brain a question; replied by `id`, without waiting on a sync. */
   question(
     input: { question: string; conversation?: string; path?: string },
@@ -515,6 +528,18 @@ export async function runVault(
         .search(query, limit ?? 10, { brains })
         .catch((): SearchAnswer => ({ status: "unavailable" }))
         .then((answer) => deps.io.events?.found(answer, id));
+    },
+    brains: (id): void => {
+      void engine
+        .brains()
+        .catch((): BrainsAnswer => ({ status: "unavailable" }))
+        .then((answer) => deps.io.events?.brains(answer, id));
+    },
+    resolve: (address, id): void => {
+      void engine
+        .resolve(address)
+        .catch((): ResolveAnswer => ({ status: "unavailable" }))
+        .then((answer) => deps.io.events?.resolved(answer, id));
     },
     // Asked and answered at once too: a question is not a sync's to wait on.
     question: (input, id): void => {

@@ -2,6 +2,8 @@ import {
   CONFLICT_ENTITY_TYPE,
   agentAskConfirmContract,
   agentAskContract,
+  connectedBrainsContract,
+  entryLinkResolveContract,
   entrySearchAcrossBrainsContract,
   publishRequestContract,
   recordConflictContract,
@@ -177,6 +179,22 @@ const service = defineServicePlugin({
           const answer = await runtime.messaging.request(
             entrySearchAcrossBrainsContract,
             request,
+          );
+          return answer.status === "answered" ? answer.data : undefined;
+        },
+        // Unanswered there too: then there is no brain to link to, and a
+        // link to one is taken as not answering.
+        connectedBrains: async (request) => {
+          const answer = await runtime.messaging.request(
+            connectedBrainsContract,
+            request,
+          );
+          return answer.status === "answered" ? answer.data.brains : undefined;
+        },
+        resolveEntryLink: async (address) => {
+          const answer = await runtime.messaging.request(
+            entryLinkResolveContract,
+            { address },
           );
           return answer.status === "answered" ? answer.data : undefined;
         },

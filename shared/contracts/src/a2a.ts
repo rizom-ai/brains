@@ -710,6 +710,86 @@ export type EntrySearchAcrossBrainsResponse = z.output<
   typeof entrySearchAcrossBrainsContract.response
 >;
 
+type PermissionLevelSchema = z.ZodEnum<{
+  admin: "admin";
+  trusted: "trusted";
+  public: "public";
+}>;
+
+type ConnectedBrainsResponseSchema = z.ZodObject<{
+  brains: z.ZodArray<z.ZodObject<{ domain: z.ZodString; name: z.ZodString }>>;
+}>;
+
+/**
+ * The brains a person may link to: the approved, non-archived ones this
+ * brain is connected with, as that person may see them, each by its domain
+ * and the name this brain shows it under.
+ */
+export const connectedBrainsContract: BusContract<
+  z.ZodObject<{ userPermissionLevel: PermissionLevelSchema }>,
+  ConnectedBrainsResponseSchema,
+  "request"
+> = defineBusContract({
+  channel: "agent-discovery:brains",
+  request: z.object({
+    /** The level of the person asking, here. */
+    userPermissionLevel: z.enum(["admin", "trusted", "public"]),
+  }),
+  response: z.object({
+    brains: z.array(z.object({ domain: z.string().min(1), name: z.string() })),
+  }),
+  delivery: "request",
+});
+
+export type ConnectedBrains = z.output<typeof connectedBrainsContract.response>;
+
+type EntryLinkResolveResponseSchema = z.ZodDiscriminatedUnion<
+  [
+    z.ZodObject<{
+      status: z.ZodLiteral<"found">;
+      title: z.ZodString;
+      url: z.ZodString;
+      stale: z.ZodOptional<z.ZodBoolean>;
+    }>,
+    z.ZodObject<{ status: z.ZodLiteral<"not-found"> }>,
+    z.ZodObject<{ status: z.ZodLiteral<"not-answering"> }>,
+  ]
+>;
+
+/**
+ * Where the entry a link names on another brain is, for a person following
+ * it: its title and page, from what this brain last heard when it has that,
+ * else asked of the brain now. `stale` when the brain did not answer and the
+ * page is the one it last gave; `not-found` when it shows no such entry, and
+ * `not-answering` when it did not answer and never gave one.
+ */
+export const entryLinkResolveContract: BusContract<
+  z.ZodObject<{ address: z.ZodString }>,
+  EntryLinkResolveResponseSchema,
+  "request"
+> = defineBusContract({
+  channel: "agent-discovery:entry:resolve",
+  request: z.object({
+    /** The entry's address: `@brain/type/id`. */
+    address: z.string().min(1).max(1024),
+  }),
+  response: z.discriminatedUnion("status", [
+    z.object({
+      status: z.literal("found"),
+      title: z.string(),
+      url: z.string(),
+      stale: z.boolean().optional(),
+    }),
+    z.object({ status: z.literal("not-found") }),
+    z.object({ status: z.literal("not-answering") }),
+  ]),
+  delivery: "request",
+});
+
+export type EntryLinkResolution = z.output<
+  typeof entryLinkResolveContract.response
+>;
+
 export const a2aPeerTrustChangedPayloadSchema: z.ZodObject<{
   domain: z.ZodString;
   level: z.ZodEnum<{ trusted: "trusted"; public: "public" }>;

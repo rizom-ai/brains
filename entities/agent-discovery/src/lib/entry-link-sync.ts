@@ -1,5 +1,6 @@
 import {
   a2aEntryResolveContract,
+  entryLinkResolveContract,
   siteBuildRequestContract,
   siteEntryLinksContract,
 } from "@brains/contracts";
@@ -14,6 +15,7 @@ import {
   entryLinkPages,
   entryLinkSchema,
   reresolveLinks,
+  resolveForFollowing,
   resolveNewLinks,
   type EntryLinksDeps,
   type EntryResolution,
@@ -95,6 +97,12 @@ export function registerEntryLinks(
   runtime.answer(siteEntryLinksContract, () => entryLinkPages(deps.store), {
     everyProcess: true,
   });
+
+  // A person following a link, in an editor or Studio: the page last heard
+  // of, else the brain asked now.
+  runtime.answer(entryLinkResolveContract, ({ request }) =>
+    resolveForFollowing(deps, request.address),
+  );
 
   runtime.recurringCheck({
     id: "entry-link-refresh",

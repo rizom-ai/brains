@@ -1,10 +1,11 @@
 -- Links between a brain's entries, read as the brain reads them
 -- (shared/utils/src/wiki-link.ts): [[type/id#heading|words]], or [[id]] for
--- one the brain could not place, such as a link to another brain. In the
--- folder an entry is placed as the brain places it
--- (shared/entity-placement): a note at the top, any other entry in its
--- type's folder, a nested path an id of segments joined by colons, a
--- contained type in its container's folder. Nothing here asks the brain.
+-- one the brain could not place. In the folder an entry is placed as the
+-- brain places it (shared/entity-placement): a note at the top, any other
+-- entry in its type's folder, a nested path an id of segments joined by
+-- colons, a contained type in its container's folder. Only a link to
+-- another brain's entry, [[@yeehaa.io/post/x|words]], asks the brain: for
+-- the brains and their entries as it is typed, and for its page when followed.
 
 local brain = require("rizom-brain")
 
@@ -350,6 +351,117 @@ function M.candidates(folder, typed, closed)
   return vim.list_extend(first, rest)
 end
 
+-- Links to another brain's entry, [[@yeehaa.io/post/x|words]]: the brains
+-- and their entries are asked of the brain, and such a link opens the
+-- entry's page.
+
+-- How many characters of a title are typed before another brain is searched.
+local MIN_QUERY = 2
+-- How long the brains a folder may link to are taken as read, at most.
+local BRAINS_FRESH_NS = 60 * 1e9
+-- How long omnifunc waits for the brain, at most: a brain asked is given 5 s.
+local OMNI_WAIT_MS = 6000
+
+--- What is typed after [[ when it names another brain: { brain } while the
+--- brain is typed, { brain, query } after its slash; nil for any other link.
+function M.other_typing(typed)
+  local rest = typed:match("^@(.*)$")
+  if not rest then
+    return nil
+  end
+  local slash = rest:find("/", 1, true)
+  if not slash then
+    return { brain = rest:lower() }
+  end
+  return { brain = rest:sub(1, slash - 1):lower(), query = vim.trim(rest:sub(slash + 1)) }
+end
+
+--- The brains whose domain or name holds what was typed, as completion
+--- items: { word = "@domain/", abbr = name, menu = "@domain" }.
+function M.brain_candidates(brains, typed)
+  local query = typed:lower()
+  local items = {}
+  for _, other in ipairs(brains) do
+    if query == "" or other.domain:lower():find(query, 1, true) or other.name:lower():find(query, 1, true) then
+      table.insert(items, { word = "@" .. other.domain .. "/", abbr = other.name, menu = "@" .. other.domain })
+    end
+  end
+  return items
+end
+
+--- One brain's entries a search found, as completion items: { word =
+--- "@domain/type/id|Title]]", abbr = title, menu = address }.
+function M.entry_candidates(found, domain, closed)
+  local items = {}
+  for _, entry in ipairs(found) do
+    if entry.brain == domain and entry.address then
+      table.insert(items, {
+        word = entry.address .. "|" .. words_of(entry.title) .. (closed and "" or "]]"),
+        abbr = entry.title,
+        menu = entry.address,
+      })
+    end
+  end
+  return items
+end
+
+-- The brains each folder may link to, and when they were read.
+local brains_read = {}
+
+--- Complete a link to another brain's entry from what was typed after [[:
+--- callback(items), or callback({}, why) when the brain could not be asked.
+--- The brains while the brain is typed; that brain's entries, searched for
+--- what follows its slash, from two characters on.
+function M.complete_other(folder, typed, closed, callback)
+  local other = M.other_typing(typed)
+  if not other then
+    callback({})
+    return
+  end
+  if not other.query then
+    local kept = brains_read[folder]
+    if kept and vim.uv.hrtime() - kept.at < BRAINS_FRESH_NS then
+      callback(M.brain_candidates(kept.brains, other.brain))
+      return
+    end
+    brain.brains(function(brains, why)
+      if not brains then
+        callback({}, why)
+        return
+      end
+      brains_read[folder] = { at = vim.uv.hrtime(), brains = brains }
+      callback(M.brain_candidates(brains, other.brain))
+    end, folder)
+    return
+  end
+  if #other.query < MIN_QUERY then
+    callback({})
+    return
+  end
+  brain.search(other.query, function(answer, why)
+    if not answer then
+      callback({}, why)
+      return
+    end
+    callback(M.entry_candidates(answer.others or {}, other.brain, closed))
+  end, folder, { brains = other.brain })
+end
+
+--- Open another brain's entry, by its address: its page in the browser, or
+--- say why it cannot be opened.
+function M.open_other(address, folder)
+  brain.resolve(address, function(found, why)
+    if not found then
+      notify(why, vim.log.levels.WARN)
+      return
+    end
+    if found.stale then
+      notify(found.title .. ": its brain does not answer now; this is the page it last gave.")
+    end
+    vim.ui.open(found.url)
+  end, folder)
+end
+
 --- Where the link being typed starts, after its [[, in the text before the cursor.
 function M.link_start(before)
   local start
@@ -368,7 +480,8 @@ function M.link_start(before)
   return start + 2
 end
 
---- Completion of links for 'omnifunc': after [[, the folder's entries.
+--- Completion of links for 'omnifunc': after [[, the folder's entries;
+--- after [[@, the brains it may link to, and then that brain's entries.
 function M.omnifunc(findstart, base)
   local line = vim.api.nvim_get_current_line()
   local column = vim.api.nvim_win_get_cursor(0)[2]
@@ -382,7 +495,22 @@ function M.omnifunc(findstart, base)
   if not place then
     return {}
   end
-  return M.candidates(place.folder, base, line:sub(column + 1, column + 2) == "]]")
+  local closed = line:sub(column + 1, column + 2) == "]]"
+  -- Another brain's: asked of the brain, waited for.
+  if base:sub(1, 1) == "@" then
+    local got, why
+    M.complete_other(place.folder, base, closed, function(items, reason)
+      got, why = items, reason
+    end)
+    vim.wait(OMNI_WAIT_MS, function()
+      return got ~= nil
+    end, 20)
+    if why then
+      notify(why, vim.log.levels.WARN)
+    end
+    return got or {}
+  end
+  return M.candidates(place.folder, base, closed)
 end
 
 --- Follow the link under the cursor to its entry's file. Off a link, gf is
@@ -391,6 +519,11 @@ local function follow(own)
   local link = link_at_cursor()
   local place = brain.place(0)
   if link and place then
+    -- Another brain's entry: its page, as that brain gives it.
+    if link.target:sub(1, 1) == "@" then
+      M.open_other(vim.trim(link.target:match("^([^#]*)")), place.folder)
+      return
+    end
     local file, why = M.target(place.folder, link.target)
     if file then
       vim.cmd("edit " .. vim.fn.fnameescape(file))

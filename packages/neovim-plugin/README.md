@@ -39,11 +39,16 @@ Opening a file in a folder starts that folder's `brain vault`, run from that fol
 
 ## Links
 
-Your brain links its entries as `[[type/id|words]]`, such as `[[post/brewing|On brewing]]`; a short `[[id]]` is one it could not place, such as a link to another brain. In a note of one of the folders:
+Your brain links its entries as `[[type/id|words]]`, such as `[[post/brewing|On brewing]]`; a short `[[id]]` is one it could not place. In a note of one of the folders:
 
 - After `[[`, completion offers the folder's entries by title and inserts the link whole. With nvim-cmp, add `{ name = "rizom_brain" }` to its sources; without it, `<C-x><C-o>` completes the same.
 - `gf` on a link opens the entry's file: a note is `id.md` at the top of the folder, any other entry `type/id.md`. A link to an entry the folder does not hold says so; off a link, `gf` is Neovim's own.
 - `:Brain backlinks` lists what links to the note you are in, in the quickfix list; `:Telescope rizom_brain backlinks` picks from it with a preview.
+
+A link to an entry of a brain yours is connected with names that brain first: `[[@yeehaa.io/post/x|words]]`.
+
+- After `[[@`, completion offers the brains yours is connected with; after one and its `/`, that brain's entries for the words you type (two or more), searched once you pause. Picking one writes the link with its title.
+- `gf` on such a link opens the entry's page in the browser, or says that its brain does not answer or shows no such entry.
 
 `links = false` in the setup leaves links alone.
 

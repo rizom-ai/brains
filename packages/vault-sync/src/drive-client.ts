@@ -137,6 +137,59 @@ const searchAnswerSchema: z.ZodObject<{
 /** What a search of the brain found, and of the brains it is connected with when they were asked. */
 export type DriveSearchAnswer = z.output<typeof searchAnswerSchema>;
 
+type LinkableBrainSchema = z.ZodObject<{
+  domain: z.ZodString;
+  name: z.ZodString;
+}>;
+
+const linkableBrainSchema: LinkableBrainSchema = z.object({
+  /** The brain's domain, as a link names it: `[[@yeehaa.io/…]]`. */
+  domain: z.string().min(1),
+  /** The name the brain is shown under. */
+  name: z.string(),
+});
+
+/** A brain this one is connected with, which a note may link to. */
+export type LinkableBrain = z.output<LinkableBrainSchema>;
+
+const brainsAnswerSchema: z.ZodObject<{
+  brains: z.ZodArray<LinkableBrainSchema>;
+}> = z.object({ brains: z.array(linkableBrainSchema) });
+
+type EntryLinkAnswerSchema = z.ZodDiscriminatedUnion<
+  [
+    z.ZodObject<{
+      status: z.ZodLiteral<"found">;
+      title: z.ZodString;
+      url: z.ZodString;
+      stale: z.ZodOptional<z.ZodBoolean>;
+    }>,
+    z.ZodObject<{ status: z.ZodLiteral<"not-found"> }>,
+    z.ZodObject<{ status: z.ZodLiteral<"not-answering"> }>,
+  ]
+>;
+
+const entryLinkAnswerSchema: EntryLinkAnswerSchema = z.discriminatedUnion(
+  "status",
+  [
+    z.object({
+      status: z.literal("found"),
+      title: z.string(),
+      url: z.string(),
+      /** The page the brain last gave: it did not answer now. */
+      stale: z.boolean().optional(),
+    }),
+    z.object({ status: z.literal("not-found") }),
+    z.object({ status: z.literal("not-answering") }),
+  ],
+);
+
+/**
+ * Where another brain's entry is: its title and page, that the brain shows
+ * no such entry, or that it did not answer.
+ */
+export type EntryLinkAnswer = z.output<EntryLinkAnswerSchema>;
+
 const relatedAnswerSchema: z.ZodObject<{
   related: z.ZodArray<RelatedEntrySchema>;
   indexed: z.ZodDefault<z.ZodBoolean>;
@@ -514,6 +567,45 @@ export class DriveClient {
     }
     if (response.status !== 200) return undefined;
     const parsed = searchAnswerSchema.safeParse(jsonOf(textOf(response.body)));
+    return parsed.success ? parsed.data : undefined;
+  }
+
+  /**
+   * The brains the brain is connected with, which a note may link to.
+   * `"unsupported"` from a brain from before it could tell; nothing when
+   * what came back is no answer.
+   */
+  async brains(): Promise<LinkableBrain[] | "unsupported" | undefined> {
+    const response = await this.send("GET", ".brain/brains");
+    if (response.status === 404 || response.status === 405) {
+      return "unsupported";
+    }
+    if (response.status !== 200) return undefined;
+    const parsed = brainsAnswerSchema.safeParse(jsonOf(textOf(response.body)));
+    return parsed.success ? parsed.data.brains : undefined;
+  }
+
+  /**
+   * Where the entry another brain's address (`@brain/type/id`) names is.
+   * The brain answers a 404 with a body for an entry shown nowhere, so a
+   * bare 404 is a brain from before it could tell: `"unsupported"`.
+   */
+  async resolve(
+    address: string,
+  ): Promise<EntryLinkAnswer | "unsupported" | undefined> {
+    const response = await this.send("GET", ".brain/resolve", {}, undefined, {
+      address,
+    });
+    const parsed = entryLinkAnswerSchema.safeParse(
+      jsonOf(textOf(response.body)),
+    );
+    if (response.status === 404 && parsed.data?.status === "not-found") {
+      return parsed.data;
+    }
+    if (response.status === 404 || response.status === 405) {
+      return "unsupported";
+    }
+    if (response.status !== 200) return undefined;
     return parsed.success ? parsed.data : undefined;
   }
 

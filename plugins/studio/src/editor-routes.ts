@@ -22,10 +22,12 @@ import {
   MCP_INTERACTION_ID,
   WEBDAV_INTERACTION_ID,
   directorySyncStatusContract,
+  entryLinkResolveContract,
   entityStartersContract,
   type EntityStarter,
 } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
+import { parseEntryAddress } from "@brains/utils/entry-address";
 import {
   entityTypeLabels,
   isRawEntityType,
@@ -431,6 +433,18 @@ export function createEditorRoutes(
         return jsonResponse(
           paletteGroups({ query, destinations, entries, actions, routePath }),
         );
+      },
+    },
+    {
+      // A link to another brain's entry, followed from the editor: its page,
+      // as agent-discovery last heard of it or asks for now.
+      path: apiPath("entry-link"),
+      method: "GET",
+      public: true,
+      handler: async (request): Promise<Response> => {
+        const access = await requireTrustedAccess(request);
+        if (access instanceof Response) return access;
+        return handleEntryLink(getContext(), request);
       },
     },
     {
@@ -899,6 +913,32 @@ async function handleSyncStatus(context: StudioContext): Promise<Response> {
     },
     git: result.data.git,
   });
+}
+
+/**
+ * Where the entry another brain's address names is: its title and page, or
+ * that the brain shows no such entry or did not answer. A brain without
+ * agent-discovery keeps no other brains, so none answers.
+ */
+async function handleEntryLink(
+  context: StudioContext,
+  request: Request,
+): Promise<Response> {
+  const address = (
+    new URL(request.url).searchParams.get("address") ?? ""
+  ).trim();
+  if (parseEntryAddress(address)?.brain === undefined) {
+    return jsonResponse(
+      { error: "Name another brain's entry: @brain/type/id" },
+      400,
+    );
+  }
+  const result = await context.messaging.request(entryLinkResolveContract, {
+    address,
+  });
+  return jsonResponse(
+    result.status === "answered" ? result.data : { status: "not-answering" },
+  );
 }
 
 async function handleListTypes(

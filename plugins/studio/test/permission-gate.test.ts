@@ -93,6 +93,13 @@ function apiRouteRequests(): RouteRequest[] {
       request: (cookie) => request("/studio/api/palette?q=", { cookie }),
     },
     {
+      routePath: "/studio/api/entry-link",
+      request: (cookie) =>
+        request("/studio/api/entry-link?address=@yeehaa.io/post/tea", {
+          cookie,
+        }),
+    },
+    {
       routePath: "/studio/api/workspace",
       request: (cookie) => request("/studio/api/workspace", { cookie }),
     },
