@@ -78,6 +78,7 @@ function formControlSupportsSchema(
     case "text":
     case "textarea":
     case "url":
+    case "datetime":
       return kind === "string";
   }
 }
