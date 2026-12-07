@@ -1,5 +1,17 @@
 # @brains/series
 
+## 0.2.0-alpha.895
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.895
+  - @rizom/brain-ui@0.2.0-alpha.895
+  - @brains/atproto-contracts@0.2.0-alpha.895
+  - @brains/content-formatters@0.2.0-alpha.895
+  - @brains/contracts@0.2.0-alpha.895
+  - @brains/utils@0.2.0-alpha.895
+
 ## 0.2.0-alpha.894
 
 ### Patch Changes

@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.895
+
+### Patch Changes
+
+- [#1278](https://github.com/rizom-ai/brains/pull/1278) [`61cc76a`](https://github.com/rizom-ai/brains/commit/61cc76a4887fd020a2e50f4c93ae2a09f7715293) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Sync clients can search the brain. The drive answers `GET .brain/search?q=…&limit=…` with the entries found, by meaning where the brain keeps an index of it and by their words where it does not, each as its file, title, type, score and excerpt, as the person may see them. `brain vault --json` passes it on: `{"type":"search","id":1,"query":"…"}` is answered by `{"type":"found","id":1,"status":"ok","entries":[…]}`. Rizom Brain for Neovim uses it for `:Brain search` and `:Telescope rizom_brain search`.
+
+- [#1279](https://github.com/rizom-ai/brains/pull/1279) [`33cb794`](https://github.com/rizom-ai/brains/commit/33cb79424b56bfb4d384d91bdbde255b5b061ff7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A deploy no longer leaves a brain's Matrix bot chatting without encryption. During a deploy the previous process still runs for a moment, and its routine removal of old bot devices also removed the new start's devices. That cut off the new start's encryption setup with a 401. A new start now records its chat device in shared state before it creates any device. An older process that sees a newer device recorded stops tending the bot's devices and removes nothing.
+
 ## 0.2.0-alpha.894
 
 ### Patch Changes

@@ -1,5 +1,15 @@
 # @brains/matrix-server
 
+## 0.2.0-alpha.895
+
+### Patch Changes
+
+- [#1279](https://github.com/rizom-ai/brains/pull/1279) [`33cb794`](https://github.com/rizom-ai/brains/commit/33cb79424b56bfb4d384d91bdbde255b5b061ff7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A deploy no longer leaves a brain's Matrix bot chatting without encryption. During a deploy the previous process still runs for a moment, and its routine removal of old bot devices also removed the new start's devices. That cut off the new start's encryption setup with a 401. A new start now records its chat device in shared state before it creates any device. An older process that sees a newer device recorded stops tending the bot's devices and removes nothing.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.895
+  - @brains/contracts@0.2.0-alpha.895
+  - @brains/utils@0.2.0-alpha.895
+
 ## 0.2.0-alpha.894
 
 ### Patch Changes
