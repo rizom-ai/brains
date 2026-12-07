@@ -329,7 +329,12 @@
         "defineRoute",
         "protocol"
       ],
-      "advanced-with-consumer": [],
+      "advanced-with-consumer": [
+        "EntityLifecycle",
+        "EntityLifecycleInput",
+        "entityLifecycleSchema",
+        "lifecycleStepsFrom"
+      ],
       "internal/removable": [
         "BaseEntityDataSource",
         "BaseQuery",

@@ -52,10 +52,11 @@ export function lifecycleWorkspaceFor(
   workspaces: StudioWorkspaceInfo[],
   entityType: string,
 ): StudioWorkspaceInfo | undefined {
-  return workspaces.find(
-    (workspace) =>
-      workspace.lifecycle !== undefined &&
-      workspace.entityTypes.includes(entityType),
+  return workspaces.find((workspace) =>
+    workspace.lifecycle?.entityType !== undefined
+      ? workspace.lifecycle.entityType === entityType
+      : workspace.lifecycle !== undefined &&
+        workspace.entityTypes.includes(entityType),
   );
 }
 
