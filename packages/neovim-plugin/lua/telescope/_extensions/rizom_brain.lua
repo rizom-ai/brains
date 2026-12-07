@@ -4,6 +4,8 @@
 --   :Telescope rizom_brain notes    the notes of every folder, by name
 --   :Telescope rizom_brain grep     the notes of every folder, by what they say
 --   :Telescope rizom_brain related  what your brain relates to the note here
+--   :Telescope rizom_brain search   what your brain finds; across=true for
+--                                   the brains it is connected with too
 
 local telescope = require("telescope")
 local pickers = require("telescope.pickers")
@@ -231,20 +233,34 @@ local function backlinks(opts)
 end
 
 --- Search the brain, by meaning where it keeps an index; pick from what it
---- finds. Enter opens an entry the folder holds.
+--- finds. Enter opens an entry the folder holds. With `across`, the brains it
+--- is connected with too: their entries follow, marked with their brain, and
+--- Enter opens one's page in the browser.
 local function search(opts)
   opts = opts or {}
-  require("rizom-brain.search").search(opts.query, function(entries, vault, typed)
+  -- From the command line the option arrives as text.
+  local across = opts.across == true or opts.across == "true"
+  local searching = require("rizom-brain.search")
+  searching.search(opts.query, function(answer, vault, typed)
+    local entries = vim.list_extend(vim.list_extend({}, answer.entries), answer.others or {})
     if #entries == 0 then
-      vim.notify("Your brain found nothing for " .. typed .. ".", vim.log.levels.INFO, { title = "Brain" })
+      local who = across and "Your brains" or "Your brain"
+      vim.notify(who .. " found nothing for " .. typed .. ".", vim.log.levels.INFO, { title = "Brain" })
       return
     end
     pickers
       .new(opts, {
-        prompt_title = "Found in " .. vault.name .. ": " .. typed,
+        prompt_title = (across and "Found across brains from " or "Found in ") .. vault.name .. ": " .. typed,
         finder = finders.new_table({
           results = entries,
           entry_maker = function(entry)
+            if entry.brain then
+              return {
+                value = entry,
+                display = searching.other_label(entry) .. (entry.url and "" or "  (no page)"),
+                ordinal = entry.brain .. " " .. entry.title .. " " .. (entry.excerpt or ""),
+              }
+            end
             local where = entry.file and "" or "  (not in this folder)"
             return {
               value = entry,
@@ -262,6 +278,17 @@ local function search(opts)
               conf.buffer_previewer_maker(entry.value.file, self.state.bufnr, { bufname = self.state.bufname })
               return
             end
+            if entry.value.brain then
+              vim.api.nvim_buf_set_lines(self.state.bufnr, 0, -1, false, {
+                entry.value.title,
+                "",
+                "From @" .. entry.value.brain .. ": " .. entry.value.address,
+                entry.value.url or "It has no page to open.",
+                "",
+                entry.value.excerpt or "",
+              })
+              return
+            end
             vim.api.nvim_buf_set_lines(self.state.bufnr, 0, -1, false, {
               entry.value.title,
               "",
@@ -275,7 +302,9 @@ local function search(opts)
           actions.select_default:replace(function()
             local picked = action_state.get_selected_entry()
             actions.close(prompt_bufnr)
-            if picked and picked.value.file then
+            if picked and picked.value.brain then
+              searching.open_other(picked.value)
+            elseif picked and picked.value.file then
               vim.cmd("edit " .. vim.fn.fnameescape(picked.value.file))
             elseif picked then
               vim.notify(picked.value.title .. " is in your brain, not in this folder.", vim.log.levels.INFO, { title = "Brain" })
@@ -285,7 +314,7 @@ local function search(opts)
         end,
       })
       :find()
-  end)
+  end, { across = across })
 end
 
 return telescope.register_extension({

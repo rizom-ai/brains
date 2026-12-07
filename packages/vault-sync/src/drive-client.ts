@@ -86,9 +86,56 @@ const foundEntrySchema: FoundEntrySchema = z.object({
 /** An entry a search of the brain found. */
 export type FoundEntry = z.output<FoundEntrySchema>;
 
+type OtherBrainFoundSchema = z.ZodObject<{
+  brain: z.ZodString;
+  results: z.ZodArray<
+    z.ZodObject<{
+      address: z.ZodString;
+      title: z.ZodString;
+      excerpt: z.ZodOptional<z.ZodString>;
+      url: z.ZodOptional<z.ZodString>;
+      score: z.ZodNumber;
+    }>
+  >;
+}>;
+
+const otherBrainFoundSchema: OtherBrainFoundSchema = z.object({
+  /** The brain's domain. */
+  brain: z.string().min(1),
+  results: z.array(
+    z.object({
+      /** The entry's address: `@brain/type/id`. */
+      address: z.string().min(1),
+      title: z.string(),
+      /** Where in its text it matched. */
+      excerpt: z.string().optional(),
+      /** Its page, when it has one. */
+      url: z.string().optional(),
+      score: z.number(),
+    }),
+  ),
+});
+
+/** What another brain found, each entry by its address. */
+export type OtherBrainFound = z.output<OtherBrainFoundSchema>;
+
 const searchAnswerSchema: z.ZodObject<{
   results: z.ZodArray<FoundEntrySchema>;
-}> = z.object({ results: z.array(foundEntrySchema) });
+  others: z.ZodOptional<z.ZodArray<OtherBrainFoundSchema>>;
+  notAnswering: z.ZodOptional<z.ZodArray<z.ZodString>>;
+  busy: z.ZodOptional<z.ZodArray<z.ZodString>>;
+}> = z.object({
+  results: z.array(foundEntrySchema),
+  /** Each other brain that answered a search across brains. */
+  others: z.array(otherBrainFoundSchema).optional(),
+  /** The brains that did not answer in time. */
+  notAnswering: z.array(z.string()).optional(),
+  /** The brains past their limits, by their own say. */
+  busy: z.array(z.string()).optional(),
+});
+
+/** What a search of the brain found, and of the brains it is connected with when they were asked. */
+export type DriveSearchAnswer = z.output<typeof searchAnswerSchema>;
 
 const relatedAnswerSchema: z.ZodObject<{
   related: z.ZodArray<RelatedEntrySchema>;
@@ -447,23 +494,27 @@ export class DriveClient {
   }
 
   /**
-   * Search the brain: by meaning where it keeps an index, else by words.
-   * `"unsupported"` from a brain from before it could be searched.
+   * Search the brain: by meaning where it keeps an index, else by words;
+   * with `brains` (`all`, or a comma list of domains), the brains it is
+   * connected with too. `"unsupported"` from a brain from before it could
+   * be searched.
    */
   async search(
     query: string,
     limit: number,
-  ): Promise<FoundEntry[] | "unsupported" | undefined> {
+    options: { brains?: string | undefined } = {},
+  ): Promise<DriveSearchAnswer | "unsupported" | undefined> {
     const response = await this.send("GET", ".brain/search", {}, undefined, {
       q: query,
       limit: String(limit),
+      ...(options.brains ? { brains: options.brains } : {}),
     });
     if (response.status === 404 || response.status === 405) {
       return "unsupported";
     }
     if (response.status !== 200) return undefined;
     const parsed = searchAnswerSchema.safeParse(jsonOf(textOf(response.body)));
-    return parsed.success ? parsed.data.results : undefined;
+    return parsed.success ? parsed.data : undefined;
   }
 
   /** One of the brain's ask calls: a JSON body sent, a turn read back. */

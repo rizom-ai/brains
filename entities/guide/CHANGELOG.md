@@ -1,5 +1,29 @@
 # @brains/guide
 
+## 0.2.0-alpha.909
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.909
+  - @rizom/brain-ui@0.2.0-alpha.909
+  - @brains/atproto-contracts@0.2.0-alpha.909
+  - @brains/content-formatters@0.2.0-alpha.909
+  - @brains/docs-chrome@0.2.0-alpha.909
+  - @brains/utils@0.2.0-alpha.909
+
+## 0.2.0-alpha.908
+
+### Patch Changes
+
+- Updated dependencies [[`c267c1e`](https://github.com/rizom-ai/brains/commit/c267c1e8df267d8c8f2dc3e1df0913a8ebe2ad5d)]:
+  - @brains/utils@0.2.0-alpha.908
+  - @brains/sdk@0.2.0-alpha.908
+  - @rizom/brain-ui@0.2.0-alpha.908
+  - @brains/atproto-contracts@0.2.0-alpha.908
+  - @brains/content-formatters@0.2.0-alpha.908
+  - @brains/docs-chrome@0.2.0-alpha.908
+
 ## 0.2.0-alpha.907
 
 ### Patch Changes

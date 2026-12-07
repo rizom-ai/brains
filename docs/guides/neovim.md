@@ -123,6 +123,8 @@ It needs a brain that indexes by meaning. One that does not says so in the pane.
 
 `:Brain search tea ceremonies` searches your brain, by meaning where it keeps an index of meaning and by words where it does not. What the folder holds goes to the quickfix list with the passage that matched; what it does not hold is counted. It needs a brain and a `brain` command at 0.2.0-alpha.895 or later.
 
+`:Brain search! tea ceremonies` searches the brains yours is connected with too: their entries follow yours, each marked with its brain, and Enter on one opens its page in the browser.
+
 ## Pick with Telescope
 
 With telescope.nvim, load the extension with `require("telescope").load_extension("rizom_brain")`:

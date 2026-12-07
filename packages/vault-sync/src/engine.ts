@@ -9,6 +9,7 @@ import {
   type PutOptions,
   type RelatedEntry,
   type FoundEntry,
+  type OtherBrainFound,
 } from "./drive-client";
 import { getErrorMessage } from "@brains/utils/error";
 import { bytesOf, sameBytes, sha256Hex, textOf } from "./hash";
@@ -78,9 +79,19 @@ export interface FoundNote extends FoundEntry {
   inVault: boolean;
 }
 
-/** What a search of the brain found, or why it could not be asked. */
+/**
+ * What a search of the brain found, or why it could not be asked. A search
+ * across brains also holds what each other brain found, and names those
+ * that did not answer in time and those past their limits.
+ */
 export type SearchAnswer =
-  | { status: "ok"; entries: FoundNote[] }
+  | {
+      status: "ok";
+      entries: FoundNote[];
+      others?: OtherBrainFound[] | undefined;
+      notAnswering?: string[] | undefined;
+      busy?: string[] | undefined;
+    }
   /** The brain is from before it could be searched. */
   | { status: "old-brain" }
   | { status: "offline" | "unavailable" | "signed-out" };
@@ -404,21 +415,29 @@ export class SyncEngine {
 
   /**
    * Search the brain: by meaning where it keeps an index, else by words.
-   * This reads and waits on nothing else: it is not queued behind a sync.
+   * With `brains` (`all`, or a comma list of domains), the brains it is
+   * connected with too. This reads and waits on nothing else: it is not
+   * queued behind a sync.
    */
-  async search(query: string, limit: number): Promise<SearchAnswer> {
+  async search(
+    query: string,
+    limit: number,
+    options: { brains?: string | undefined } = {},
+  ): Promise<SearchAnswer> {
     try {
-      const found = await this.drive.search(query, limit);
+      const found = await this.drive.search(query, limit, options);
       if (found === "unsupported") return { status: "old-brain" };
       if (!found) return { status: "unavailable" };
+      const { results, ...across } = found;
       return {
         status: "ok",
         entries: await Promise.all(
-          found.map(async (entry) => ({
+          results.map(async (entry) => ({
             ...entry,
             inVault: await this.vault.exists(entry.path),
           })),
         ),
+        ...across,
       };
     } catch (error) {
       if (error instanceof DriveOfflineError) return { status: "offline" };

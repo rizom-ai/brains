@@ -139,8 +139,11 @@ export interface VaultCommands {
   settle(copy: string, keep: "brain" | "mine", seen?: string): void;
   /** Ask what the brain relates to a file; answered by `id`, without waiting on a sync. */
   related(path: string, id: number, limit?: number): void;
-  /** Search the brain, by meaning where it can; answered by `id`, without waiting on a sync. */
-  search(query: string, id: number, limit?: number): void;
+  /**
+   * Search the brain, by meaning where it can, and with `brains` the brains
+   * it is connected with too; answered by `id`, without waiting on a sync.
+   */
+  search(query: string, id: number, limit?: number, brains?: string): void;
   /** Ask the brain a question; replied by `id`, without waiting on a sync. */
   question(
     input: { question: string; conversation?: string; path?: string },
@@ -507,9 +510,9 @@ export async function runVault(
         .catch((): RelatedAnswer => ({ status: "unavailable" }))
         .then((answer) => deps.io.events?.related(answer, id));
     },
-    search: (query, id, limit): void => {
+    search: (query, id, limit, brains): void => {
       void engine
-        .search(query, limit ?? 10)
+        .search(query, limit ?? 10, { brains })
         .catch((): SearchAnswer => ({ status: "unavailable" }))
         .then((answer) => deps.io.events?.found(answer, id));
     },

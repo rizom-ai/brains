@@ -25,6 +25,7 @@ import { z } from "@brains/utils/zod";
 import { createPluginHarness } from "@brains/plugins/test";
 import { createSilentLogger, waitUntil } from "@brains/test-utils";
 import { createA2APlugin, routeOf } from "./a2a-plugin";
+import type { A2AConfigInput } from "../src/config";
 
 /**
  * A brain serving its shared entities to an approved peer over the
@@ -78,7 +79,10 @@ describe("the entity-sharing extension", () => {
   });
 
   /** A serving brain, and a peer whose signed requests it trusts or not. */
-  async function serving(trust: "trusted" | "none"): Promise<{
+  async function serving(
+    trust: "trusted" | "none",
+    options: { config?: A2AConfigInput; now?: () => number } = {},
+  ): Promise<{
     plugin: Plugin;
     peer: AuthService;
   }> {
@@ -131,10 +135,10 @@ describe("the entity-sharing extension", () => {
         grantedLevel: "trusted",
       });
     }
-    const plugin = createA2APlugin(
-      {},
-      { fetch: async (): Promise<Response> => Response.json(peerJwks) },
-    );
+    const plugin = createA2APlugin(options.config ?? {}, {
+      fetch: async (): Promise<Response> => Response.json(peerJwks),
+      ...(options.now && { now: options.now }),
+    });
     await harness.installPlugin(plugin);
     return { plugin, peer };
   }
@@ -473,6 +477,70 @@ describe("the entity-sharing extension", () => {
 
     expect(response.status).toBe(404);
     expect(agentTurns).toBe(0);
+  });
+
+  const searchRequest = {
+    jsonrpc: "2.0",
+    id: 1,
+    method: "message/send",
+    params: {
+      message: {
+        kind: "message",
+        messageId: "msg-1",
+        role: "user",
+        parts: [{ kind: "data", data: { op: "search", query: "tea" } }],
+      },
+    },
+  };
+
+  it("answers a search from any caller with what it found, with no model in the path", async () => {
+    const brain = await serving("none");
+
+    const response = await ask(brain, searchRequest, { signed: false });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      result: { parts: [{ kind: "data", data: { results: [] } }] },
+    });
+    expect(agentTurns).toBe(0);
+  });
+
+  it("answers busy past a caller's searches for the hour, counting unsigned callers together", async () => {
+    const brain = await serving("trusted", {
+      config: { searchesPerCallerPerHour: 2 },
+      now: () => Date.parse("2026-12-07T10:50:00.000Z"),
+    });
+
+    const statuses = await [1, 2, 3].reduce(
+      async (previous: Promise<number[]>) => [
+        ...(await previous),
+        (await ask(brain, searchRequest, { signed: false })).status,
+      ],
+      Promise.resolve([]),
+    );
+    expect(statuses).toEqual([200, 200, 429]);
+
+    const busy = await ask(brain, searchRequest, { signed: false });
+    expect(busy.status).toBe(429);
+    expect(busy.headers.get("Retry-After")).toBe("600");
+    expect(await busy.json()).toEqual({
+      error: "busy",
+      retryAfterSeconds: 600,
+    });
+    // A signed caller has its own count.
+    expect((await ask(brain, searchRequest)).status).toBe(200);
+    expect(agentTurns).toBe(0);
+  });
+
+  it("answers busy once the day's allowance of public questions is used", async () => {
+    const brain = await serving("none", {
+      config: { publicAsks: { enabled: false } },
+    });
+
+    const response = await ask(brain, searchRequest, { signed: false });
+
+    expect(response.status).toBe(429);
+    expect(await response.json()).toMatchObject({ error: "busy" });
   });
 
   it("declares the extension on the Agent Card", async () => {

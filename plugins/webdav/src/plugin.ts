@@ -2,6 +2,7 @@ import {
   CONFLICT_ENTITY_TYPE,
   agentAskConfirmContract,
   agentAskContract,
+  entrySearchAcrossBrainsContract,
   publishRequestContract,
   recordConflictContract,
   resolveConflictContract,
@@ -169,6 +170,15 @@ const service = defineServicePlugin({
           return answer.status === "failed"
             ? { message: answer.error.message }
             : undefined;
+        },
+        // Unanswered when nothing here keeps the brains this one is
+        // connected with; then no other brain is asked.
+        searchBrains: async (request) => {
+          const answer = await runtime.messaging.request(
+            entrySearchAcrossBrainsContract,
+            request,
+          );
+          return answer.status === "answered" ? answer.data : undefined;
         },
         // Unanswered when no publishing pipeline runs here.
         publish: async (request) => {
