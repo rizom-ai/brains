@@ -16,7 +16,8 @@ export const panelContentStyles: Record<
   | "badge"
   | "secondaryBadge"
   | "goodBadge"
-  | "marker",
+  | "marker"
+  | "go",
   stylex.StyleXStyles
 > = stylex.create({
   muted: {
@@ -81,6 +82,12 @@ export const panelContentStyles: Record<
     borderTopWidth: { default: 1, ":first-child": 0 },
     borderTopStyle: "solid",
     borderTopColor: "var(--console-rule)",
+  },
+  // A linked row says so on every device: an arrow after its label.
+  go: {
+    marginLeft: 6,
+    color: "var(--console-accent)",
+    fontWeight: 400,
   },
   link: {
     display: "flex",

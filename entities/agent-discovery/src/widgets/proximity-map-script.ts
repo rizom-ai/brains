@@ -103,11 +103,11 @@ export const proximityMapScript = `(function () {
     function activateCluster(cluster, clusterId) {
       focusCluster(clusterId);
       dimSightings();
-      var label = cluster.getAttribute("data-proximity-cluster-label") || "Constellation";
+      var label = cluster.getAttribute("data-proximity-cluster-label") || "Group";
       var members = cluster.getAttribute("data-proximity-cluster-members") || "0";
       showTooltip(cluster, {
         name: label,
-        meta: "constellation · " + members + " agents",
+        meta: "group · " + members + " agents",
       });
     }
 

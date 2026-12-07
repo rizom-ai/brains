@@ -131,13 +131,7 @@ test("every knowledge category the map draws has a legend entry drawn with the s
       [...doc.querySelectorAll(".map-legend [data-map-category]")].map(
         (item) => item.textContent,
       ),
-    ).toEqual([
-      "Published",
-      "Skill",
-      "High signal",
-      "Background",
-      "Topic zone",
-    ]);
+    ).toEqual(["Published", "Skill", "Reference", "Other", "Topic"]);
     expectLegendDrawsLikeMap(window, KNOWLEDGE_CATEGORIES);
   } finally {
     await window.happyDOM.close();
@@ -150,7 +144,7 @@ test("knowledge legend: high signal is the hollow ring and background the small 
     const doc = window.document;
     doc.head.innerHTML = `<style>${PAINT}${operatorViewStylexCSS}</style>`;
     doc.body.innerHTML = renderToStaticMarkup(
-      <KnowledgeMapPanel block={undefined} entityTotal={0} />,
+      <KnowledgeMapPanel block={cartesian()} entityTotal={2} />,
     );
     const mark = (id: string): HappyElement => {
       const found = doc.querySelector(
@@ -222,7 +216,7 @@ function radial(points: RadialMapBlock["points"]): RadialMapBlock {
     legend: [
       { label: "Approved", tone: "good" },
       { label: "Discovered", tone: "warn" },
-      { label: "Second-order sighting", tone: "warn" },
+      { label: "Seen through a peer", tone: "warn" },
     ],
   };
 }
@@ -259,10 +253,10 @@ test("every proximity category the map draws has a legend entry drawn with the s
     ).toEqual([
       "Approved",
       "Pending review",
-      "Second-order sighting",
+      "Seen through a peer",
       "Archived",
       "Other agents",
-      "Constellation",
+      "Group",
     ]);
     expectLegendDrawsLikeMap(window, PROXIMITY_CATEGORIES);
   } finally {
@@ -406,7 +400,10 @@ test("map summaries keep full source totals, every territory is drawn, and the i
       [...doc.querySelectorAll(".knowledge-atlas-summary dd")].map(
         (el) => el.textContent,
       ),
-    ).toEqual(["236", "2", "20"]);
+    ).toEqual(["2", "20"]);
+    expect(doc.querySelector(".knowledge-atlas-summary dt")?.textContent).toBe(
+      "of 236 public entries on the map",
+    );
     expect(
       doc.querySelector('.knowledge-atlas-summary p[data-tone="good"]')
         ?.textContent,
@@ -422,7 +419,7 @@ test("map summaries keep full source totals, every territory is drawn, and the i
     ).toBe("zone-20");
     expect(
       doc.querySelector("[data-map-index-remainder]")?.textContent,
-    ).toContain("12 smaller territories");
+    ).toContain("12 more topics");
     expect(doc.querySelector("svg")?.getAttribute("viewBox")).toBe(
       "0 0 820 480",
     );
@@ -454,19 +451,13 @@ test("absent maps remain truthful empty states while a supplied empty projection
     );
     expect(doc.querySelectorAll(".map-empty")).toHaveLength(2);
     expect(doc.querySelectorAll('svg[role="img"]')).toHaveLength(0);
-    expect(
-      [...doc.querySelectorAll(".knowledge-atlas-summary dd")].map(
-        (el) => el.textContent,
-      ),
-    ).toEqual(["0", "0", "0"]);
-    expect(
-      doc.querySelector('.knowledge-atlas-summary p[data-tone="warn"]')
-        ?.textContent,
-    ).toBe("Waiting");
-    expect(doc.body.textContent).toContain("will grow as topics are indexed");
+    // An empty map shows its message alone: no zeros, no legend.
+    expect(doc.querySelector(".knowledge-atlas-summary")).toBeNull();
+    expect(doc.querySelector('[aria-label="Knowledge map legend"]')).toBeNull();
     expect(doc.body.textContent).toContain(
-      "will appear as approved peers are indexed",
+      "fills in as this brain's public topics are indexed",
     );
+    expect(doc.body.textContent).toContain("To connect one, add another brain");
     const block: CartesianMapBlock = { ...cartesian(), points: [], zones: [] };
     doc.body.innerHTML = renderToStaticMarkup(
       <KnowledgeMapPanel block={block} entityTotal={0} />,
@@ -530,9 +521,8 @@ test("declarative proximity preserves geometry, statuses, descriptions, and acti
     );
     expect(active?.getAttribute("cx")).toBe("546");
     expect(active?.getAttribute("cy")).toBe("280");
-    expect(doc.querySelector(".map-live")?.textContent).toContain(
-      "1 agent · 0 constellations",
-    );
+    // The Network tab carries the count; the legend does not repeat it.
+    expect(doc.querySelector(".map-live")).toBeNull();
   } finally {
     await window.happyDOM.abort();
   }
@@ -635,7 +625,7 @@ test("proximity paint keeps sighting precedence, archived state, and unknown sou
       expect(seenOpacity(window, mark)).toBe(item.dimmed ? 0.25 : 1);
     }
     expect(doc.querySelector("script")).toBeNull();
-    expect(doc.querySelector(".map-live")?.textContent).toContain("4 agents");
+    expect(doc.querySelector(".map-live")).toBeNull();
   } finally {
     await window.happyDOM.close();
   }
@@ -750,7 +740,9 @@ test("declarative proximity lists its agents in words, nearest first, and its pa
       <ProximityMapPanel block={block} />,
     );
     const pan = doc.querySelector("[data-map-pan]");
-    expect(pan?.getAttribute("data-map-pan-label")).toBe("Agent proximity map");
+    expect(pan?.getAttribute("data-map-pan-label")).toBe(
+      "Connected agents map",
+    );
     expect(pan?.hasAttribute("tabindex")).toBe(false);
     expect(
       doc.querySelector('[role="img"] [tabindex], [role="img"] a'),

@@ -112,12 +112,14 @@ describe("ProximityMap", () => {
             }}
           />,
         );
-        expect(html).toContain("No indexed agents yet.");
-        expect(
-          html.includes("Identity not indexed yet — waiting for embeddings."),
-        ).toBe(kind === "centroid");
-        expect(html.includes("17 pending indexing")).toBe(pendingCount === 17);
-        expect(html).not.toContain("0 pending indexing");
+        expect(html).toContain("No connected agents yet.");
+        expect(html.includes("still being worked out")).toBe(
+          kind === "centroid",
+        );
+        expect(html.includes("17 more agents are being added.")).toBe(
+          pendingCount === 17,
+        );
+        expect(html).not.toContain("0 more agents");
         expect(html).not.toContain('class="muted"');
       }
   });
@@ -127,7 +129,7 @@ describe("ProximityMap", () => {
     expect(html).toContain("data-proximity-map");
     expect(html).toContain('data-proximity-ring="0.2"');
     expect(html).toContain('data-proximity-center="identity"');
-    expect(html).toContain("Brain identity");
+    expect(html).toContain("This brain");
     expect(html).not.toContain(">you<");
     expect(html).toContain('data-proximity-node="alpha"');
     expect(html).toContain('data-proximity-node="beta"');
@@ -135,7 +137,7 @@ describe("ProximityMap", () => {
     expect(html).toContain('data-proximity-status="archived"');
     expect(html).toContain("proximity-archived-remnant");
     expect(html).toContain('stroke-opacity="0.045"');
-    expect(html).toContain("archived trace");
+    expect(html).toContain("archived");
     expect(html).toContain('data-proximity-node-cluster="cluster-0"');
     expect(html).toContain('data-proximity-cluster="research · 2"');
     expect(html).toContain('data-proximity-cluster-id="cluster-0"');
@@ -436,9 +438,9 @@ describe("ProximityMap legend", () => {
       "team",
       "organization",
       "pending review",
-      "archived trace",
-      "second-order sighting",
-      "constellation",
+      "archived",
+      "seen through a peer",
+      "group",
     ]);
     const [ring] = proximityMarks(legend, "pending");
     expect(ring?.attributes.get("stroke")).toBe("var(--console-warn)");

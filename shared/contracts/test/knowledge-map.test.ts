@@ -11,7 +11,7 @@ test("every render kind files under a named category with its legend label", () 
     (["published", "skill", "pearl", "ground"] as const).map(
       (kind) => knowledgeMapCategory(knowledgeMapCategoryOfKind(kind)).label,
     ),
-  ).toEqual(["Published", "Skill", "High signal", "Background"]);
+  ).toEqual(["Published", "Skill", "Reference", "Other"]);
   expect(KNOWLEDGE_MAP_CATEGORIES.map((category) => category.id)).toEqual([
     "published",
     "skill",

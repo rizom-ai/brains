@@ -46,7 +46,7 @@ const names = [
 const crowded: ProximityLabelInput = {
   center: {
     key: "center",
-    text: "Brain identity",
+    text: "This brain",
     point: { x: 520, y: 260 },
   },
   clusters: [

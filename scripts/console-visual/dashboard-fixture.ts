@@ -403,7 +403,7 @@ function agentProximityWidget(
     widget: {
       id: "agent-proximity",
       pluginId: "agent-discovery",
-      title: "Agent Proximity",
+      title: "Connected agents",
       group: "network",
       section: "primary",
       priority: 35,
@@ -418,10 +418,10 @@ function agentProximityWidget(
             type: "spatial",
             layout: "radial",
             id: "agent-proximity",
-            label: "Agent proximity map",
+            label: "Connected agents map",
             description:
               "Approved agents arranged by semantic distance from this brain.",
-            centerLabel: "Rover identity",
+            centerLabel: "This brain",
             centerKind: "identity",
             points: [
               {
