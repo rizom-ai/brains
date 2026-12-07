@@ -56,7 +56,7 @@
   line-height: 1.4;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--color-accent);
+  color: var(--color-accent-text);
 }
 .chapter h1,
 .chapter h2 {
@@ -113,7 +113,7 @@
   gap: 0.6rem 1.6rem;
 }
 .chapter .doors-in a {
-  color: var(--color-accent);
+  color: var(--color-accent-text);
   text-decoration: none;
   font-family: var(--font-display);
   font-style: italic;
@@ -158,7 +158,7 @@
 }
 .parts dt a:hover,
 .parts dt a:focus-visible {
-  color: var(--color-accent);
+  color: var(--color-accent-text);
   text-decoration-color: currentColor;
 }
 .status {
@@ -166,7 +166,7 @@
   margin-top: 0.3rem;
   font-family: var(--font-body);
   font-size: 0.8rem;
-  color: var(--color-accent);
+  color: var(--color-accent-text);
 }
 .pull {
   margin: 0;
@@ -200,7 +200,7 @@
 }
 .entries small {
   font-size: 0.8rem;
-  color: var(--color-accent);
+  color: var(--color-accent-text);
 }
 .entries b {
   font-family: var(--font-display);
@@ -214,7 +214,7 @@
   transition: color 0.2s;
 }
 .entries a:hover b {
-  color: var(--color-accent);
+  color: var(--color-accent-text);
 }
 .entries span {
   font-size: 0.98rem;
@@ -225,7 +225,7 @@
   margin: 1.8rem 0 0;
 }
 .onward a {
-  color: var(--color-accent);
+  color: var(--color-accent-text);
   text-decoration: none;
   font-family: var(--font-display);
   font-style: italic;
@@ -246,7 +246,7 @@
   padding-bottom: 0.15rem;
 }
 .follow a:hover {
-  color: var(--color-accent);
+  color: var(--color-accent-text);
 }
 
 .aside {
@@ -261,7 +261,7 @@
     "opsz" 24;
 }
 .aside a {
-  color: var(--color-accent);
+  color: var(--color-accent-text);
   text-decoration: none;
 }
 .steps {
@@ -288,7 +288,7 @@
   display: grid;
   place-items: center;
   font: 500 0.85rem var(--font-body);
-  color: var(--color-accent);
+  color: var(--color-accent-text);
   box-shadow: inset 0 0 0 1.5px var(--color-accent);
 }
 .steps b {
@@ -332,7 +332,7 @@
   font-family: var(--font-body);
   font-style: normal;
   font-size: 0.8rem;
-  color: var(--color-accent);
+  color: var(--color-accent-text);
 }
 .voices small {
   margin-bottom: 0.3rem;
@@ -374,7 +374,7 @@
   overflow-x: auto;
 }
 .code b {
-  color: var(--color-accent);
+  color: var(--color-accent-text);
   font-weight: 400;
 }
 .code i {
@@ -811,6 +811,12 @@ footer.site-footer {
 }
 .chapter em {
   font-style: italic;
+  color: var(--color-accent-text);
+}
+/* A heading's accent words are large type: they keep the brass itself. */
+.chapter h1 em,
+.chapter h2 em,
+.chapter .pull em {
   color: var(--color-accent);
 }
 /* The network fills the room right of the opening's words, centred in it. */
@@ -1637,7 +1643,7 @@ footer.site-footer {
 }
 .ask__topics button:hover,
 .ask__topics button:focus-visible {
-  color: var(--color-accent);
+  color: var(--color-accent-text);
 }
 
 /* Two ways in: the doors. */
@@ -1673,7 +1679,7 @@ footer.site-footer {
 .door__room {
   font-family: var(--font-body);
   font-size: 0.8rem;
-  color: var(--door, var(--color-accent));
+  color: var(--door, var(--color-accent-text));
 }
 .door__title {
   font-family: var(--font-display);
@@ -1692,7 +1698,7 @@ footer.site-footer {
   margin-top: 0.4rem;
   font-weight: 500;
   font-size: 0.95rem;
-  color: var(--door, var(--color-accent));
+  color: var(--door, var(--color-accent-text));
 }
 
 @media (max-width: 60rem) {
@@ -1786,14 +1792,14 @@ footer.site-footer {
   content: "+";
   font-family: var(--font-label);
   font-style: normal;
-  color: var(--color-accent);
+  color: var(--color-accent-text);
 }
 .asked details[open] summary::after {
   content: "–";
 }
 .asked summary:hover,
 .asked summary:focus-visible {
-  color: var(--color-accent);
+  color: var(--color-accent-text);
   outline: none;
 }
 .asked .asked__answer {
@@ -1811,7 +1817,7 @@ footer.site-footer {
   font-size: 0.72rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--color-accent);
+  color: var(--color-accent-text);
 }
 .asked .asked__sources {
   margin: 0.6rem 0 0;
@@ -1859,7 +1865,7 @@ footer.site-footer {
   border-bottom: 1px solid rgb(from var(--color-accent) r g b / 0.45);
 }
 .asked .asked__piece a:hover {
-  color: var(--color-accent);
+  color: var(--color-accent-text);
 }
 /* The Ask room's lead layer (the room script draws into it; the kit styles
    the leads): leads join words to the drawing across the page, so the

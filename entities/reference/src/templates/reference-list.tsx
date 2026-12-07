@@ -58,7 +58,7 @@ export const ReferenceList = ({
             <article>
               <p className="mb-2 flex flex-wrap items-center gap-x-2 text-xs uppercase tracking-wide text-theme-muted">
                 {reference.kicker && (
-                  <span className="text-brand">{reference.kicker}</span>
+                  <span className="text-accent-text">{reference.kicker}</span>
                 )}
                 <span>{reference.author}</span>
                 <time dateTime={reference.publishedAt}>
@@ -74,7 +74,7 @@ export const ReferenceList = ({
                 <a
                   href={reference.url}
                   rel="noopener"
-                  className="hover:text-brand"
+                  className="hover:text-accent-text"
                 >
                   {reference.title}
                 </a>

@@ -79,7 +79,7 @@ function Contact({ contact }: { contact: AboutContact }): JSX.Element {
           <p className="text-lg">
             <a
               href={`mailto:${contact.email}`}
-              className="text-brand hover:text-brand-dark transition-colors"
+              className="text-accent-text hover:text-brand-dark transition-colors"
             >
               {contact.email}
             </a>
@@ -91,7 +91,7 @@ function Contact({ contact }: { contact: AboutContact }): JSX.Element {
               href={contact.website}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-brand hover:text-brand-dark transition-colors"
+              className="text-accent-text hover:text-brand-dark transition-colors"
             >
               {contact.website}
             </a>

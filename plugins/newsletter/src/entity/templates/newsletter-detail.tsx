@@ -137,7 +137,7 @@ export const NewsletterDetailTemplate = ({
                     <li key={entity.id}>
                       <a
                         href={entity.url}
-                        className="text-sm text-brand hover:text-brand-dark transition-colors"
+                        className="text-sm text-accent-text hover:text-brand-dark transition-colors"
                       >
                         {entity.title}
                       </a>
@@ -159,7 +159,7 @@ export const NewsletterDetailTemplate = ({
                       <span className="text-xs text-theme-muted uppercase tracking-wide">
                         Newer
                       </span>
-                      <span className="block mt-1 font-medium text-heading group-hover:text-brand transition-colors truncate">
+                      <span className="block mt-1 font-medium text-heading group-hover:text-accent-text transition-colors truncate">
                         {prevNewsletter.subject}
                       </span>
                     </Card>
@@ -175,7 +175,7 @@ export const NewsletterDetailTemplate = ({
                       <span className="text-xs text-theme-muted uppercase tracking-wide">
                         Older
                       </span>
-                      <span className="block mt-1 font-medium text-heading group-hover:text-brand transition-colors truncate">
+                      <span className="block mt-1 font-medium text-heading group-hover:text-accent-text transition-colors truncate">
                         {nextNewsletter.subject}
                       </span>
                     </Card>

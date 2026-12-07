@@ -272,6 +272,9 @@
     --palette-brass: #a8821c;
     --palette-brass-soft: #8a6a12;
     --palette-brass-deep: #8a6a12;
+    /* The brass as small words: same hue, deep enough for 4.5:1 on every
+       paper surface. Fills, rules, buttons and large type keep the brass. */
+    --palette-brass-text: #846616;
     --palette-ruby: #b83a2e;
     --palette-ruby-soft: #b8503f;
     /* Dark enough for small type on every paper surface. */
@@ -284,6 +287,7 @@
     --color-on-accent: var(--palette-night-deep);
     --rizom-btn-primary-hover-bg: var(--color-accent);
     --rizom-btn-primary-strong-hover-bg: var(--color-accent);
+    --color-accent-text: var(--palette-brass-text);
 
     --color-bg: var(--palette-cream);
     --color-bg-subtle: #f1ede2;
@@ -343,6 +347,7 @@
     --color-accent-dark: var(--palette-ruby);
     --color-accent-bright: var(--palette-ruby-soft);
     --color-on-accent: var(--palette-cta-ink);
+    --color-accent-text: var(--color-accent);
   }
 
   [data-room="foundation"] {
@@ -350,6 +355,7 @@
     --color-accent-dark: var(--palette-moss-deep);
     --color-accent-bright: var(--palette-moss);
     --color-on-accent: var(--palette-cta-ink);
+    --color-accent-text: var(--color-accent);
   }
 }
 
@@ -723,7 +729,8 @@
   }
 
   .prose p,
-  .prose strong {
+  .prose strong,
+  .prose th {
     color: var(--color-text);
   }
   .prose em {
@@ -731,7 +738,7 @@
   }
 
   .prose a {
-    color: var(--color-accent);
+    color: var(--color-accent-text);
   }
   .prose a:hover {
     color: var(--color-accent-bright);

@@ -28,7 +28,7 @@ export const SubjectsList = ({
       <li key={subject} className="border-b border-rule">
         <a
           href={hrefFor(subject)}
-          className="flex items-baseline gap-[1.1rem] py-[0.95rem] text-theme transition-[color,padding-left] duration-200 hover:text-accent hover:pl-[0.4rem]"
+          className="flex items-baseline gap-[1.1rem] py-[0.95rem] text-theme transition-[color,padding-left] duration-200 hover:text-accent-text hover:pl-[0.4rem]"
         >
           <span className="font-mono text-[0.66rem] font-medium tracking-[0.18em] text-theme-light min-w-[1.6rem] transition-colors">
             {String(i + 1).padStart(2, "0")}

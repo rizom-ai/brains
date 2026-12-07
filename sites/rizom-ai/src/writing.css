@@ -16,7 +16,7 @@
 .archive__head .eyebrow {
   margin: 0 0 1.1rem;
   font-size: 0.8rem;
-  color: var(--color-accent);
+  color: var(--color-accent-text);
 }
 .archive__head h1 {
   margin: 0;
@@ -157,7 +157,7 @@
 }
 .piece small {
   font-size: 0.82rem;
-  color: var(--color-accent);
+  color: var(--color-accent-text);
 }
 .piece b {
   font-family: var(--font-display);

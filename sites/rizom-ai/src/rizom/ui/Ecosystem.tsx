@@ -23,7 +23,7 @@ export interface EcosystemContent {
 const HERE_LABEL = "You are here";
 
 const ROLE_COLOR: Record<RizomBrandSuffix, string> = {
-  work: "text-accent",
+  work: "text-accent-text",
   foundation: "text-secondary",
   ai: "text-accent-bright",
 };
@@ -45,7 +45,7 @@ const TAGLINE_CLS = "font-body text-[15px] leading-[1.6] text-theme-muted mt-2";
 const LINK_CLS =
   "font-label text-[10.5px] uppercase tracking-[0.22em] text-theme-muted self-start mt-[18px] pb-1 border-b border-white/10 transition-colors hover:text-theme";
 const HERE_CLS =
-  "font-label text-[10.5px] uppercase tracking-[0.22em] text-accent self-start mt-[18px] pb-1";
+  "font-label text-[10.5px] uppercase tracking-[0.22em] text-accent-text self-start mt-[18px] pb-1";
 
 const Card = ({ card }: { card: EcosystemCard }): JSX.Element => {
   const isHere = card.linkLabel === HERE_LABEL;
@@ -92,7 +92,7 @@ export const Ecosystem = ({
     className="pt-[112px] pb-[144px] border-t border-white/5"
   >
     <div className="mx-auto mb-[88px] max-w-[1180px] text-center">
-      <span className="font-label text-[11px] font-semibold uppercase tracking-[0.24em] text-accent">
+      <span className="font-label text-[11px] font-semibold uppercase tracking-[0.24em] text-accent-text">
         {eyebrow}
       </span>
       <h2 className="mt-5 font-display text-[clamp(34px,4.4vw,60px)] font-[380] leading-[1.04] tracking-[-0.02em] text-heading [font-variation-settings:'opsz'_96]">
