@@ -1,5 +1,18 @@
 # @brains/sdk
 
+## 0.2.0-alpha.897
+
+### Patch Changes
+
+- [#1281](https://github.com/rizom-ai/brains/pull/1281) [`9eea980`](https://github.com/rizom-ai/brains/commit/9eea9806e435e286f42e4680210c97a4e86cc5a3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The shell now encrypts the secrets a brain stores. It reads the deployment's key from `BRAIN_ENCRYPTION_KEY`, which replaces `ACCOUNT_SETTINGS_ENCRYPTION_KEY`; the old name is no longer read. For each purpose the shell derives a separate key, and it gives plugins a sealer for their purpose, never the key itself. Per-account plugin settings and the Matrix keys a brain holds now use these sealers. Matrix keys stored before this still open. A stored value that isn't sealed is refused. Account settings switch to the shared sealed format: none were stored in the fleet.
+- Updated dependencies [[`9eea980`](https://github.com/rizom-ai/brains/commit/9eea9806e435e286f42e4680210c97a4e86cc5a3)]:
+  - @brains/plugins@0.2.0-alpha.897
+  - @brains/contracts@0.2.0-alpha.897
+  - @brains/utils@0.2.0-alpha.897
+  - @brains/entity-service@0.2.0-alpha.897
+  - @brains/scheduler@0.2.0-alpha.897
+  - @brains/templates@0.2.0-alpha.897
+
 ## 0.2.0-alpha.896
 
 ### Patch Changes
