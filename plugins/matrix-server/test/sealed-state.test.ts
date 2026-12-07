@@ -1,6 +1,14 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "@brains/utils/zod";
-import { createSealer, sealedFields } from "../src/sealed-state";
+import type { Sealer } from "@brains/plugins";
+import { createSealing } from "@brains/plugins/internal/sealing";
+import { sealedFields } from "../src/sealed-state";
+
+function createSealer(secret: string): Sealer {
+  const sealer = createSealing(secret).forPurpose("matrix-server held keys");
+  if (!sealer) throw new Error("expected a sealer");
+  return sealer;
+}
 
 const SECRET = "a deployment secret of at least thirty-two chars";
 

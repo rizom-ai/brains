@@ -80,7 +80,8 @@ import type {
   ImageGenerationResult,
   JudgeInput,
 } from "@brains/ai-service";
-import type { Daemon } from "@brains/plugins";
+import type { Daemon, ISealingNamespace } from "@brains/plugins";
+import { createSealing } from "@brains/plugins/internal/sealing";
 import type { IJobsNamespace, IJobQueueService } from "@brains/job-queue";
 import type { IConversationService } from "@brains/conversation-service";
 import type {
@@ -138,6 +139,7 @@ type ShellLifecycleState =
 export class Shell implements IShell {
   private config: ShellConfig;
   private readonly services: ShellServices;
+  private sealing: ISealingNamespace | undefined;
   private readonly lifecycle: ShellLifecycle;
   private readonly bootloader: ShellBootloader;
   private initialized = false;
@@ -854,6 +856,11 @@ export class Shell implements IShell {
 
   public getDataDir(): string {
     return this.config.dataDir;
+  }
+
+  public getSealing(): ISealingNamespace {
+    this.sealing ??= createSealing(this.config.encryptionKey);
+    return this.sealing;
   }
 
   public getGitBrokerSocket(): string | undefined {

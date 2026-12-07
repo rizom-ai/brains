@@ -21,7 +21,7 @@ import {
   type BotKeysState,
   type KeysDevice,
 } from "./bot-keys";
-import { createSealer, sealedFields } from "./sealed-state";
+import { sealedFields } from "./sealed-state";
 import { BotSession } from "./bot-session";
 import {
   HOMESERVER_CLIENT_ID,
@@ -100,6 +100,12 @@ const botLoginSchema = z.object({
   device_id: z.string().min(1),
 });
 
+/**
+ * What the shell seals the Matrix keys the brain holds for. Unchanged since
+ * the brain sealed them itself, so keys stored then still open.
+ */
+const SEALING_PURPOSE = "matrix-server held keys";
+
 /** How often the brain looks for people whose Matrix keys it has not set up. */
 const PEOPLE_ROUND_MS = 60_000;
 
@@ -108,7 +114,6 @@ export const matrixServerConfigSchema: z.ZodObject<{
   serverName: z.ZodString;
   publicBaseUrl: z.ZodOptional<z.ZodURL>;
   dataDir: z.ZodString;
-  keysEncryptionKey: z.ZodOptional<z.ZodString>;
 }> = z.strictObject({
   homeserverUrl: z
     .url()
@@ -126,13 +131,6 @@ export const matrixServerConfigSchema: z.ZodObject<{
     .min(1)
     .describe(
       "The directory the brain shares with the homeserver, where the brain writes its configuration",
-    ),
-  keysEncryptionKey: z
-    .string()
-    .min(32)
-    .optional()
-    .describe(
-      "Encrypts the Matrix keys the brain holds; without it the brain holds none",
     ),
 });
 
@@ -249,11 +247,9 @@ export function createMatrixServerPackage(
       );
 
       // What the brain keeps for each person's Matrix account, with their
-      // recovery key and the device's token encrypted. Without the
-      // deployment's secret the brain holds no one's keys.
-      const sealer = config.keysEncryptionKey
-        ? createSealer(config.keysEncryptionKey)
-        : undefined;
+      // recovery key and the device's token sealed by the shell. Without the
+      // deployment's key the brain holds no one's keys.
+      const sealer = runtime.sealer(SEALING_PURPOSE);
       const peopleRows = runtime.classRuntimeState.scoped({
         namespace: "matrix-server.people",
         schema: personStateSchema,
@@ -461,7 +457,7 @@ export function createMatrixServerPackage(
         const fetchForBot = deps.fetch ?? fetch;
         if (!sealer) {
           runtime.logger.warn(
-            "ACCOUNT_SETTINGS_ENCRYPTION_KEY is not set, so the brain holds no Matrix keys: the bot chats without encryption and people set up their own keys",
+            "BRAIN_ENCRYPTION_KEY is not set, so the brain holds no Matrix keys: the bot chats without encryption and people set up their own keys",
           );
           chatEncryptionReady(undefined);
           return;

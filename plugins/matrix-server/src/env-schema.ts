@@ -25,13 +25,10 @@ export function matrixServerConfigFromEnv(
   const dataDir = env["MATRIX_DATA_DIR"];
   if (!homeserverUrl || !serverName || !dataDir) return {};
   const publicBaseUrl = env["MATRIX_PUBLIC_URL"];
-  // Declared by auth-service; the brain derives its own key from it.
-  const keysEncryptionKey = env["ACCOUNT_SETTINGS_ENCRYPTION_KEY"];
   return {
     homeserverUrl,
     serverName,
     dataDir,
     ...(publicBaseUrl ? { publicBaseUrl } : {}),
-    ...(keysEncryptionKey ? { keysEncryptionKey } : {}),
   };
 }

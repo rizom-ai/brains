@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { buildShellConfig } from "../src/shell-config";
 import {
   defineBrain,
   type BrainEnvironment,
@@ -137,7 +138,7 @@ describe("resolve", () => {
     expect(instances).toHaveLength(2);
   });
 
-  test("injects the account-settings deployment key into auth-service", () => {
+  test("gives the shell the deployment's encryption key, and no plugin the key itself", () => {
     const authFactory = createMockPluginFactory("auth-service");
     const def = defineBrain({
       name: "test",
@@ -145,12 +146,13 @@ describe("resolve", () => {
       capabilities: [["auth-service", authFactory, undefined]],
       interfaces: [],
     });
+    const key = "a deployment secret of at least thirty-two chars";
 
-    resolve(def, { ACCOUNT_SETTINGS_ENCRYPTION_KEY: "deployment-secret" });
+    const config = resolve(def, { BRAIN_ENCRYPTION_KEY: key });
 
-    expect(authFactory.lastConfig).toMatchObject({
-      accountSettingsEncryptionKey: "deployment-secret",
-    });
+    expect(config.encryptionKey).toBe(key);
+    expect(buildShellConfig(config).encryptionKey).toBe(key);
+    expect(JSON.stringify(authFactory.lastConfig)).not.toContain(key);
   });
 
   test("should pass env to interface env mappers", () => {
