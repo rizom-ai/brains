@@ -224,5 +224,7 @@ guides:
     source: docs/guides/obsidian.md
   - id: neovim
     source: docs/guides/neovim.md
+  - id: forms
+    source: docs/guides/forms.md
   - id: self-hosting
     source: docs/guides/self-hosting.md
