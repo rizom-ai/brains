@@ -86,6 +86,14 @@
     var(--console-accent) 65%,
     var(--console-text)
   );
+  /* The secondary as text (a constellation's or a territory's name): pulled
+     toward the text color as the accent is, so small type reads at 4.5:1
+     on the map's ground in every shipped theme. */
+  --console-secondary-text: color-mix(
+    in srgb,
+    var(--console-secondary) 80%,
+    var(--console-text)
+  );
   --console-accent-dim: color-mix(
     in srgb,
     var(--console-accent) 72%,

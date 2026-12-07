@@ -1,7 +1,7 @@
 /** @jsxImportSource react */
 import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup as render } from "react-dom/server";
-import { KnowledgeMap } from "../src/knowledge-map";
+import { KnowledgeMap, knowledgeMapStyles } from "../src/knowledge-map";
 import type { KnowledgeMapData } from "../src/knowledge-map-data";
 import { KNOWLEDGE_MAP_CATEGORIES } from "@brains/contracts";
 
@@ -333,5 +333,45 @@ describe("KnowledgeMap", () => {
     const site = render(<KnowledgeMap data={data} surface="site" />);
     expect(site).toContain("kmap--site");
     expect(site).toContain('aria-labelledby="kmap-title-site kmap-desc-site"');
+  });
+});
+
+describe("KnowledgeMap labels read at full contrast", () => {
+  /** Declarations of every rule naming `selector` as its last part. */
+  const declarations = (selector: string): string =>
+    [...knowledgeMapStyles.matchAll(/([^{}]*)\{([^}]*)\}/g)]
+      .filter(([, selectors = ""]) =>
+        selectors.split(",").some((part) => part.trim().endsWith(selector)),
+      )
+      .map(([, , body = ""]) => body)
+      .join(";");
+
+  test("territory names and legend names are text colors over a halo of the ground", () => {
+    const html = render(<KnowledgeMap data={data} />);
+    expect(html).toContain('fill="var(--kmap-zone-text)"');
+    expect(html).not.toContain('fill="var(--kmap-zone)"');
+    for (const label of [".kmap-label--zone", ".kmap-label--legend"]) {
+      expect(declarations(label)).toContain("paint-order: stroke");
+      expect(declarations(label)).toContain("stroke: var(--kmap-halo)");
+    }
+    expect(declarations(".kmap-label--legend")).toContain(
+      "fill: var(--kmap-label)",
+    );
+    expect(declarations(".kmap")).toContain(
+      "--kmap-zone-text: var(--console-secondary-text)",
+    );
+    expect(declarations(".kmap")).toContain(
+      "--kmap-label: var(--console-text-dim)",
+    );
+    expect(declarations(".kmap")).toContain(
+      "--kmap-halo: var(--console-bg-deep)",
+    );
+  });
+
+  test("the legend is not faded: its marks are the map's and its names read", () => {
+    expect(declarations(".kmap-legend")).not.toMatch(/(^|[^-])opacity/);
+    const html = render(<KnowledgeMap data={data} />);
+    for (const [tag] of html.matchAll(/<text\b[^>]*>/g))
+      expect(tag).not.toMatch(/opacity/i);
   });
 });

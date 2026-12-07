@@ -1033,3 +1033,59 @@ export async function verifyDashboardTextFloor(
       `Dashboard text below the ${DASHBOARD_TEXT_FLOOR_PX}px floor (${context}): ${small.join("; ")}`,
     );
 }
+
+/**
+ * Holds every visible map label to full contrast as drawn: once the maps'
+ * entrance motion has finished, no label is faded (its own opacity, its fill
+ * opacity, or any group's around it inside the map), and each is drawn over a
+ * halo (a stroke painted under its fill), so a glow, mist or thread passing
+ * beneath it never decides its contrast.
+ */
+export async function verifyMapLabels(
+  page: Bun.WebView,
+  context: string,
+): Promise<void> {
+  const problems = await evaluatePage(page, async () => {
+    await Promise.all(
+      document
+        .getAnimations()
+        .filter(
+          (animation) => animation.effect?.getTiming().iterations !== Infinity,
+        )
+        .map((animation) => animation.finished.catch(() => undefined)),
+    );
+    const labels = [...document.querySelectorAll("svg text")].filter(
+      (label) =>
+        label.checkVisibility({ visibilityProperty: true }) &&
+        label.getBoundingClientRect().width > 0 &&
+        // dense mode hides crowded names until their agent is hovered
+        !label.closest(".proximity-field--dense"),
+    );
+    if (labels.length === 0) return ["no map labels drawn"];
+    const found: string[] = [];
+    for (const label of labels) {
+      const name = label.textContent.trim().slice(0, 32);
+      const style = getComputedStyle(label);
+      let opacity = Number.parseFloat(style.fillOpacity);
+      for (
+        let element: Element | null = label;
+        element && element.tagName.toLowerCase() !== "svg";
+        element = element.parentElement
+      )
+        opacity *= Number.parseFloat(getComputedStyle(element).opacity);
+      if (opacity < 0.999)
+        found.push(`"${name}" drawn at opacity ${opacity.toFixed(2)}`);
+      if (
+        !style.paintOrder.startsWith("stroke") ||
+        style.stroke === "none" ||
+        Number.parseFloat(style.strokeWidth) < 2
+      )
+        found.push(`"${name}" has no halo under it`);
+    }
+    return found;
+  });
+  if (problems.length)
+    throw new Error(
+      `Map labels lose contrast (${context}): ${problems.join("; ")}`,
+    );
+}

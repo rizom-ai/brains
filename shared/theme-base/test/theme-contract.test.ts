@@ -7,6 +7,7 @@ const APP_COLOR_TOKENS = [
   "--color-warning",
   "--color-error",
   "--color-on-accent",
+  "--color-secondary-text",
 ] as const;
 
 function themeBlock(theme: "light" | "dark"): string {
@@ -28,6 +29,13 @@ describe("app theme token contract", () => {
       }
     },
   );
+
+  it("sets the secondary as text in the secondary itself unless a theme says otherwise", () => {
+    for (const theme of ["light", "dark"] as const)
+      expect(themeBlock(theme)).toContain(
+        "--color-secondary-text: var(--color-secondary)",
+      );
+  });
 
   it("derives status signals from the shared semantic status palette", () => {
     for (const theme of ["light", "dark"] as const) {

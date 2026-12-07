@@ -79,7 +79,10 @@ export function OperatorMapCircle(
   );
 }
 
-/** A retired node's label (an archived agent, say) is set in italic, at full contrast. */
+/**
+ * A map label: drawn over a halo of the map's ground, never faded. A retired
+ * node's label (an archived agent, say) is set in italic, at full contrast.
+ */
 export function OperatorMapText(
   props: ComponentProps<"text"> & {
     presentation:
@@ -92,6 +95,7 @@ export function OperatorMapText(
     <text
       {...styledProps(
         attributes,
+        s.labelHalo,
         (presentation === "region" ||
           presentation === "axis" ||
           presentation === "group") &&
@@ -109,5 +113,5 @@ export function OperatorMapText(
 }
 
 export function OperatorMapCount(props: ComponentProps<"tspan">): ReactElement {
-  return <tspan {...styledProps(props, s.labelBase, s.count)} />;
+  return <tspan {...styledProps(props, s.labelHalo, s.labelBase, s.count)} />;
 }

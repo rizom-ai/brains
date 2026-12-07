@@ -203,6 +203,9 @@
     --color-warning: var(--color-status-warning-text);
     --color-error: var(--color-status-danger-text);
     --color-on-accent: var(--color-text-inverse);
+    /* The secondary set as small text: a theme whose secondary is a light
+       rather than an ink names a deeper color of the same hue here. */
+    --color-secondary-text: var(--color-secondary);
   }
 
   [data-theme="dark"] {
@@ -222,6 +225,7 @@
     --color-warning: var(--color-status-warning-text);
     --color-error: var(--color-status-danger-text);
     --color-on-accent: var(--color-text-inverse);
+    --color-secondary-text: var(--color-secondary);
   }
 }
 
