@@ -1,5 +1,15 @@
 # @brains/chat
 
+## 0.2.0-alpha.894
+
+### Patch Changes
+
+- [#1272](https://github.com/rizom-ai/brains/pull/1272) [`98669e7`](https://github.com/rizom-ai/brains/commit/98669e7e814c7dc59bfce9190537ba988f8e4355) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When a brain's Matrix bot chats with encryption, the adapter no longer stores its session. The bot gets a fresh device on every start and never reuses a session, so the stored copy only left a live access token in the brain's state. A session stored earlier is removed. A bot chatting without encryption still stores its session, which it reuses across starts.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.894
+  - @brains/contracts@0.2.0-alpha.894
+  - @brains/utils@0.2.0-alpha.894
+
 ## 0.2.0-alpha.893
 
 ### Patch Changes

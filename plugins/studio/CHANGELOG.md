@@ -1,5 +1,22 @@
 # @brains/studio
 
+## 0.2.0-alpha.894
+
+### Patch Changes
+
+- [#1274](https://github.com/rizom-ai/brains/pull/1274) [`5f9aeef`](https://github.com/rizom-ai/brains/commit/5f9aeefade4641efb103844faaab0db75cb55070) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A form's tables can be filled in from a file in the owner's own layout. Each table in Studio's form editor now offers "Read your own file": the brain reads a spreadsheet saved as CSV, or a text or Markdown file, and proposes the changes it finds for that table, in the language the editor is showing.
+
+  The review lists each change beside the current value, with a box to leave it out, and lists under "Not placed" anything the brain found but could not match to a row and column. Nothing changes until "Apply". Every review of a sheet brought back now has the same boxes.
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.894
+  - @brains/app-ui-react@0.2.0-alpha.894
+  - @brains/console-theme@0.2.0-alpha.894
+  - @brains/contracts@0.2.0-alpha.894
+  - @brains/document@0.2.0-alpha.894
+  - @brains/operator-view-react@0.2.0-alpha.894
+  - @brains/utils@0.2.0-alpha.894
+
 ## 0.2.0-alpha.893
 
 ### Patch Changes
