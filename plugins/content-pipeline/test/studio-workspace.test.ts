@@ -202,6 +202,7 @@ describe("content-pipeline Studio workspace registration", () => {
               { id: "failed" },
             ],
           },
+          { id: "publishing-calendar-card" },
         ],
       },
     });
@@ -376,6 +377,7 @@ describe("content-pipeline Studio workspace registration", () => {
               },
             ],
           },
+          { id: "publishing-calendar-card" },
         ],
       },
     });
@@ -908,6 +910,39 @@ describe("publishing at a chosen time", () => {
     expect(board).toContain('"id":"scheduled","label":"Scheduled"');
     expect(board).toContain("Publishes 2999-01-01T09:00:00.000Z");
     expect(board).toContain('"control":"datetime"');
+
+    // The calendar reads what is scheduled and what went out, in time order.
+    const view = z
+      .object({
+        view: z.object({
+          blocks: z.array(
+            z
+              .object({
+                id: z.string().optional(),
+                blocks: z
+                  .array(
+                    z
+                      .object({
+                        items: z
+                          .array(z.object({ title: z.string() }))
+                          .optional(),
+                      })
+                      .passthrough(),
+                  )
+                  .optional(),
+              })
+              .passthrough(),
+          ),
+        }),
+      })
+      .parse(await registration?.dataProvider(adminActor));
+    const calendar = view.view.blocks.find(
+      (block) => block.id === "publishing-calendar-card",
+    )?.blocks?.[0];
+    expect(calendar?.items?.map((item) => item.title)).toEqual(["First post"]);
+    expect(
+      JSON.stringify(await registration?.dataProvider(adminActor)),
+    ).toContain('"label":"Scheduled","tone":"neutral"');
 
     await act?.({ actionId: "unschedule", input: target }, adminActor);
     expect((await queue.list("social-post"))[0]).not.toHaveProperty(
