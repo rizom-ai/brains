@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import {
   brainSuggestions,
   entrySuggestions,
+  linkTo,
   otherBrainAddress,
   otherBrainTyping,
   resolveNotice,
@@ -130,6 +131,14 @@ describe("a click on a link to another brain's entry", () => {
     ).toBeUndefined();
     expect(resolveNotice("@yeehaa.io/post/x", undefined)).toBe(
       "Connect to your brain first, in the Rizom Brain settings.",
+    );
+  });
+});
+
+describe("a link to another brain's entry, inserted from a source", () => {
+  it("names its address, and its title as its words", () => {
+    expect(linkTo("@yeehaa.io/post/tea", "Tea | [[Ceremonies]]")).toBe(
+      "[[@yeehaa.io/post/tea|Tea Ceremonies]]",
     );
   });
 });

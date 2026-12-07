@@ -9,6 +9,7 @@ export const chatLayout: Record<
   | "userTurn"
   | "source"
   | "sourceType"
+  | "sourceAddress"
   | "uploadStrip"
   | "uploadPreview"
   | "uploadName"
@@ -138,6 +139,16 @@ export const chatLayout: Record<
     fontFamily: "var(--console-mono)",
     fontSize: 12,
     color: "var(--console-text-muted)",
+  },
+  /** Another brain's entry without a page here: opened by its address. */
+  sourceAddress: {
+    padding: 0,
+    border: 0,
+    font: "inherit",
+    color: "inherit",
+    textDecoration: "underline",
+    backgroundColor: "transparent",
+    cursor: "pointer",
   },
   uploadStrip: {
     display: "flex",

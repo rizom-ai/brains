@@ -1,4 +1,5 @@
 import type { AskConfirmation, AskSource, AskTurn } from "@brains/vault-sync";
+import { safeLink } from "./safe-markdown";
 
 export type { AskConfirmation, AskSource, AskTurn };
 
@@ -109,4 +110,33 @@ export function decided(
  */
 export function undecided(model: AskModel, approval: string): AskModel {
   return { ...model, entries: shownAs(model, approval, "waiting") };
+}
+
+/** What a click on a source does. */
+export type SourceOpening =
+  /** Opens the file the vault holds. */
+  | { kind: "file"; path: string }
+  /** Opens another brain's entry, as a link to it opens. */
+  | { kind: "other-brain"; address: string }
+  /** Opens a page in the browser. */
+  | { kind: "page"; url: string }
+  /** Nothing to open: the source is only named. */
+  | { kind: "named" };
+
+/**
+ * How a source opens: the vault's file, then another brain's entry by its
+ * address, then its page; a source with none of these is only named.
+ */
+export function sourceOpening(
+  source: AskSource,
+  holds: (path: string) => boolean,
+): SourceOpening {
+  if (source.path !== undefined && holds(source.path)) {
+    return { kind: "file", path: source.path };
+  }
+  if (source.address !== undefined) {
+    return { kind: "other-brain", address: source.address };
+  }
+  const url = safeLink(source.url);
+  return url !== undefined ? { kind: "page", url } : { kind: "named" };
 }

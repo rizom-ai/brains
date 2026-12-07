@@ -214,6 +214,7 @@ export const chatSourceCitationSchema: Loose<{
   excerpt: z.ZodOptional<z.ZodString>;
   provenance: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
   brain: z.ZodOptional<typeof sourceBrainSchema>;
+  address: z.ZodOptional<z.ZodString>;
 }> = z.looseObject({
   id: chatIdSchema,
   title: z.string().max(4_096).optional(),
@@ -224,6 +225,8 @@ export const chatSourceCitationSchema: Loose<{
   excerpt: z.string().max(20_000).optional(),
   provenance: z.record(z.string(), z.unknown()).optional(),
   brain: sourceBrainSchema.optional(),
+  /** The address of another brain's entry, `@yeehaa.io/post/x`. */
+  address: z.string().trim().min(1).max(1_024).optional(),
 });
 
 const chatSourcesCardSchema: Loose<{

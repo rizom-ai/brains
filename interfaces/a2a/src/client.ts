@@ -10,7 +10,11 @@ import {
 } from "@brains/sdk/internal/interface-runtime";
 import { runWithInterruptibleTimeout } from "./client-lifecycle";
 import { getErrorMessage } from "@brains/utils/error";
-import { SourceCitationSchema, type SourceCitation } from "@brains/contracts";
+import {
+  SourceCitationSchema,
+  addressedPeerSource,
+  type SourceCitation,
+} from "@brains/contracts";
 import { SOURCES_ARTIFACT_NAME } from "./task-manager";
 
 interface A2ASuccess {
@@ -626,6 +630,29 @@ export interface ExecuteAgentCallOptions {
   signal?: AbortSignal;
 }
 
+const answerSourcesSchema = z.looseObject({
+  sources: z.array(SourceCitationSchema),
+});
+
+/**
+ * A peer's answer with each source it cited addressed at the peer, by the
+ * type and id the peer reported, so it opens as a link to that entry.
+ */
+function addressedAnswer(result: ToolResponse, agentId: string): ToolResponse {
+  if (!("success" in result) || !result.success) return result;
+  const answer = answerSourcesSchema.safeParse(result.data);
+  if (!answer.success) return result;
+  return {
+    ...result,
+    data: {
+      ...answer.data,
+      sources: answer.data.sources.map((source) =>
+        addressedPeerSource(agentId, source),
+      ),
+    },
+  };
+}
+
 /**
  * Execute the validated outbound path shared by the agent_call tool and
  * trusted in-process consumers such as the Studio selection ask flow.
@@ -725,13 +752,16 @@ export async function executeAgentCall(
       };
     }
 
-    const oneShotResult = await sendMessage(
-      verified.card.url,
-      input.message,
-      fetchFn,
-      deps.requestSigner,
-      networkOptions,
-      signal,
+    const oneShotResult = addressedAnswer(
+      await sendMessage(
+        verified.card.url,
+        input.message,
+        fetchFn,
+        deps.requestSigner,
+        networkOptions,
+        signal,
+      ),
+      agentId,
     );
     if ("success" in oneShotResult && oneShotResult.success === true) {
       const baseData =
@@ -787,13 +817,16 @@ export async function executeAgentCall(
     };
   }
 
-  return sendMessage(
-    verified.card.url,
-    input.message,
-    fetchFn,
-    deps.requestSigner,
-    networkOptions,
-    signal,
+  return addressedAnswer(
+    await sendMessage(
+      verified.card.url,
+      input.message,
+      fetchFn,
+      deps.requestSigner,
+      networkOptions,
+      signal,
+    ),
+    agentId,
   );
 }
 

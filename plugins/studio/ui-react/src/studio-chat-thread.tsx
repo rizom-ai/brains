@@ -18,6 +18,9 @@ import {
   type ProposalField,
 } from "./chat-proposals";
 import { linkCitedTitles, sourceHref, type CitedSource } from "./chat-mentions";
+import { parseEntryAddress } from "@brains/utils/entry-address";
+import { openOtherBrainEntry } from "./entry-link-open";
+import { useStudioApi } from "./studio-api-context";
 import type { ChatSuggestedAction } from "./studio-chat-contracts";
 
 export function ChatEmptyState(props: {
@@ -251,11 +254,25 @@ function MessageCard(props: {
           {card.sources.map((source) => {
             const href = sourceHref(source, getStudioRouterBasePath());
             const label = source.title ?? source.source;
+            const other = source.address
+              ? parseEntryAddress(source.address)?.brain
+              : undefined;
             return (
               <li key={source.id}>
-                {href ? <SourceLink href={href}>{label}</SourceLink> : label}{" "}
+                {href ? (
+                  <SourceLink href={href}>{label}</SourceLink>
+                ) : source.address ? (
+                  <SourceAddress address={source.address}>
+                    {label}
+                  </SourceAddress>
+                ) : (
+                  label
+                )}{" "}
                 <span className={chatClass("", chatLayout.sourceType)}>
-                  {source.brain?.name ?? source.entityType ?? source.source}
+                  {source.brain?.name ??
+                    (other ? `@${other}` : undefined) ??
+                    source.entityType ??
+                    source.source}
                 </span>
               </li>
             );
@@ -425,6 +442,33 @@ function citedSources(
 ): CitedSource[] {
   return (cards ?? []).flatMap((card) =>
     card.kind === "sources" ? card.sources : [],
+  );
+}
+
+/**
+ * A source that is another brain's entry with no page given: it opens as a
+ * link to that entry opens in the editor, at its page once the brain says
+ * where that is.
+ */
+function SourceAddress(props: {
+  address: string;
+  children: string;
+}): ReactElement {
+  const api = useStudioApi();
+  return (
+    <button
+      type="button"
+      className={chatClass("", chatLayout.sourceAddress)}
+      data-studio-chat-source-address={props.address}
+      onClick={() => {
+        void openOtherBrainEntry(props.address, {
+          openTab: () => window.open("about:blank", "_blank"),
+          resolve: (address) => api.resolveEntryLink(address),
+        });
+      }}
+    >
+      {props.children}
+    </button>
   );
 }
 
