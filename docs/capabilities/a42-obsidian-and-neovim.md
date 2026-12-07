@@ -13,5 +13,5 @@ bundles: [web]
 docs: [docs/drive-and-obsidian]
 maturity: Pilot
 note: installed by hand; not yet in Obsidian's community directory
-checkedAt: 0.2.0-alpha.918
+checkedAt: 0.2.0-alpha.919
 ---

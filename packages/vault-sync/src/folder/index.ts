@@ -13,7 +13,7 @@ import {
 } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { statSync, watch } from "node:fs";
-import { dirname, join, relative, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { stampOf } from "../paths";
 import {
   emptyState,
@@ -51,12 +51,47 @@ function missing(error: unknown): boolean {
 }
 
 /**
+ * Make a folder inside the root, a level at a time, but never the root
+ * itself: a root deleted while it is followed stays deleted, and what needed
+ * the folder fails instead. A folder outside the root, a linked file's, is
+ * made as asked.
+ */
+async function makeFolder(root: string, folder: string): Promise<void> {
+  const inside = relative(resolve(root), resolve(folder));
+  if (inside.startsWith("..") || isAbsolute(inside)) {
+    await mkdir(folder, { recursive: true });
+    return;
+  }
+  if (inside === "") return;
+  await inside.split(sep).reduce(
+    async (made, part) => {
+      const next = join(await made, part);
+      await mkdir(next).catch((error: unknown) => {
+        if (!(
+          error instanceof Error &&
+          "code" in error &&
+          error.code === "EEXIST"
+        ))
+          throw error;
+      });
+      return next;
+    },
+    Promise.resolve(resolve(root)),
+  );
+}
+
+/**
  * Write a file whole or not at all: into a hidden file beside it first,
  * then moved over it, so a reader never sees half of it. A file that was
- * there keeps its permissions; a hard link to it is not kept.
+ * there keeps its permissions; a hard link to it is not kept. Its folders
+ * are made inside the root, never the root itself.
  */
-async function writeWhole(path: string, bytes: Uint8Array): Promise<void> {
-  await mkdir(dirname(path), { recursive: true });
+async function writeWhole(
+  root: string,
+  path: string,
+  bytes: Uint8Array,
+): Promise<void> {
+  await makeFolder(root, dirname(path));
   const before = await stat(path).catch((error: unknown) => {
     if (missing(error)) return undefined;
     throw error;
@@ -185,7 +220,7 @@ export class FolderVault implements SyncVault {
   /** Create or replace a file; a linked file is written where the link leads. */
   async write(path: string, bytes: Uint8Array): Promise<void> {
     const target = await followed(this.at(path));
-    await writeWhole(target, bytes);
+    await writeWhole(this.root, target, bytes);
     // Its time set by this vault, so it is not taken for the person's save.
     const at = new Date(this.now());
     await utimes(target, at, at);
@@ -276,7 +311,7 @@ export class FolderVault implements SyncVault {
       stampOf(new Date(this.now())),
       ...path.split("/"),
     );
-    await mkdir(dirname(to), { recursive: true });
+    await makeFolder(this.root, dirname(to));
     try {
       await rename(from, to);
     } catch (error) {
@@ -288,7 +323,7 @@ export class FolderVault implements SyncVault {
 
   /** Move a file, making its folders. Links to it are the editor's to update. */
   async rename(from: string, to: string): Promise<void> {
-    await mkdir(dirname(this.at(to)), { recursive: true });
+    await makeFolder(this.root, dirname(this.at(to)));
     this.removing(from);
     await rename(this.at(from), this.at(to));
     const written = this.written.get(from);
@@ -346,6 +381,7 @@ export function folderStateStore(root: string): StateStore {
     },
     save: (state): Promise<void> =>
       writeWhole(
+        root,
         path,
         new TextEncoder().encode(JSON.stringify(state, null, 2)),
       ),

@@ -1,5 +1,11 @@
 # @rizom/site-rizom-ai
 
+## 0.2.0-alpha.317
+
+### Patch Changes
+
+- [#1302](https://github.com/rizom-ai/brains/pull/1302) [`454aee9`](https://github.com/rizom-ai/brains/commit/454aee97746485f80e31525f1f61c5bce1316be3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On rizom.ai in light mode, small brass words (section labels, links, dates, guide and docs labels, agent names) are a deeper brass, so they are easy to read on the paper backgrounds. Brass buttons, borders, lines and large headings keep their brass. Dark mode looks the same, except that the header row of a table in the docs is now readable.
+
 ## 0.2.0-alpha.316
 
 ### Patch Changes
