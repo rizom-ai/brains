@@ -44,6 +44,7 @@ import {
 } from "./chat-workspace";
 import type { StudioWorkspaceRegistry } from "./workspace-registry";
 import { jsonResponse } from "./editor-response";
+import { handleFormFile } from "./form-file";
 import { handleFormTrial } from "./form-trial";
 import {
   collectionMembersPage,
@@ -486,6 +487,18 @@ export function createEditorRoutes(
         const requestDenied = requireSameOriginJson(request);
         if (requestDenied) return requestDenied;
         return handleFormTrial(getContext(), request);
+      },
+    },
+    {
+      path: apiPath("form-file"),
+      method: "POST",
+      public: true,
+      handler: async (request): Promise<Response> => {
+        const access = await requireTrustedAccess(request);
+        if (access instanceof Response) return access;
+        const requestDenied = requireSameOriginJson(request);
+        if (requestDenied) return requestDenied;
+        return handleFormFile(getContext(), request);
       },
     },
     {
