@@ -230,8 +230,67 @@ local function backlinks(opts)
     :find()
 end
 
+--- Search the brain, by meaning where it keeps an index; pick from what it
+--- finds. Enter opens an entry the folder holds.
+local function search(opts)
+  opts = opts or {}
+  require("rizom-brain.search").search(opts.query, function(entries, vault, typed)
+    if #entries == 0 then
+      vim.notify("Your brain found nothing for " .. typed .. ".", vim.log.levels.INFO, { title = "Brain" })
+      return
+    end
+    pickers
+      .new(opts, {
+        prompt_title = "Found in " .. vault.name .. ": " .. typed,
+        finder = finders.new_table({
+          results = entries,
+          entry_maker = function(entry)
+            local where = entry.file and "" or "  (not in this folder)"
+            return {
+              value = entry,
+              display = entry.title .. "  · " .. entry.entityType .. where,
+              ordinal = entry.title .. " " .. (entry.excerpt or ""),
+              path = entry.file,
+            }
+          end,
+        }),
+        sorter = conf.generic_sorter(opts),
+        previewer = previewers.new_buffer_previewer({
+          title = "Found",
+          define_preview = function(self, entry)
+            if entry.value.file then
+              conf.buffer_previewer_maker(entry.value.file, self.state.bufnr, { bufname = self.state.bufname })
+              return
+            end
+            vim.api.nvim_buf_set_lines(self.state.bufnr, 0, -1, false, {
+              entry.value.title,
+              "",
+              "A " .. entry.value.entityType .. " in your brain, not in this folder.",
+              "",
+              entry.value.excerpt or "",
+            })
+          end,
+        }),
+        attach_mappings = function(prompt_bufnr)
+          actions.select_default:replace(function()
+            local picked = action_state.get_selected_entry()
+            actions.close(prompt_bufnr)
+            if picked and picked.value.file then
+              vim.cmd("edit " .. vim.fn.fnameescape(picked.value.file))
+            elseif picked then
+              vim.notify(picked.value.title .. " is in your brain, not in this folder.", vim.log.levels.INFO, { title = "Brain" })
+            end
+          end)
+          return true
+        end,
+      })
+      :find()
+  end)
+end
+
 return telescope.register_extension({
   exports = {
+    search = search,
     backlinks = backlinks,
     brains = brains,
     notes = notes,

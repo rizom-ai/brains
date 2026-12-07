@@ -188,6 +188,19 @@ for line in io.stdin:lines() do
         confirmations = {},
       },
     })
+  elseif command.type == "search" and vim.fs.basename(folder) == "old" then
+    send({ type = "refused", line = line })
+  elseif command.type == "search" then
+    -- Tea is found in tea.md, which the folder holds, and a post it does not.
+    send({
+      type = "found",
+      id = command.id,
+      status = "ok",
+      entries = command.query:find("tea") and {
+        { path = "tea.md", title = "Tea", entityType = "note", score = 0.9, excerpt = "Steep it", inVault = true },
+        { path = "post/brewing.md", title = "On brewing", entityType = "post", score = 0.5, excerpt = "Brew", inVault = false },
+      } or {},
+    })
   elseif command.type == "related" and vim.fs.basename(folder) == "old" then
     -- A brain vault from before it could be asked refuses the line.
     send({ type = "refused", line = line })

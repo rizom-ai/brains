@@ -22,6 +22,7 @@ import {
   type PublishAnswer,
   type VaultShape,
   type RelatedAnswer,
+  type SearchAnswer,
   type SyncReport,
 } from "@brains/vault-sync";
 import {
@@ -89,6 +90,8 @@ export interface VaultEvents {
   }): void;
   /** What the brain relates to a file, answering the editor's ask by its id. */
   related(answer: RelatedAnswer, id: number): void;
+  /** What a search of the brain found, by the editor's id. */
+  found(answer: SearchAnswer, id: number): void;
   /** The brain's reply to a question or an approval, by the editor's id. */
   reply(answer: AskAnswer, id: number): void;
   /** What came of publishing a file's entry, by the editor's id. */
@@ -136,6 +139,8 @@ export interface VaultCommands {
   settle(copy: string, keep: "brain" | "mine", seen?: string): void;
   /** Ask what the brain relates to a file; answered by `id`, without waiting on a sync. */
   related(path: string, id: number, limit?: number): void;
+  /** Search the brain, by meaning where it can; answered by `id`, without waiting on a sync. */
+  search(query: string, id: number, limit?: number): void;
   /** Ask the brain a question; replied by `id`, without waiting on a sync. */
   question(
     input: { question: string; conversation?: string; path?: string },
@@ -501,6 +506,12 @@ export async function runVault(
         .related(path, limit)
         .catch((): RelatedAnswer => ({ status: "unavailable" }))
         .then((answer) => deps.io.events?.related(answer, id));
+    },
+    search: (query, id, limit): void => {
+      void engine
+        .search(query, limit ?? 10)
+        .catch((): SearchAnswer => ({ status: "unavailable" }))
+        .then((answer) => deps.io.events?.found(answer, id));
     },
     // Asked and answered at once too: a question is not a sync's to wait on.
     question: (input, id): void => {

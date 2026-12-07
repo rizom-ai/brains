@@ -99,6 +99,16 @@ export interface FakeBrain {
   settleRefusal: string | undefined;
   /** Settle every conflict kept so far, as the Inbox does. */
   resolveConflicts(): void;
+  /** What a search finds, and what it was asked. */
+  searched: {
+    answer: Array<{
+      entityType: string;
+      entityId: string;
+      score: number;
+      excerpt: string;
+    }>;
+    asked: Array<{ query: string; options: unknown }>;
+  };
   /** What the store answers as nearest to any entity, and what it was asked. */
   nearest: {
     answer: Array<{ entityType: string; entityId: string; distance: number }>;
@@ -156,6 +166,7 @@ export function fakeBrain(
   assets: Record<string, Uint8Array> = {},
 ): FakeBrain {
   const nearest: FakeBrain["nearest"] = { answer: [], asked: [] };
+  const searched: FakeBrain["searched"] = { answer: [], asked: [] };
   const staged = new Map<string, Uint8Array>();
   const resolved = new Set<string>();
   /** Staged bytes are published with the entity that references them. */
@@ -174,6 +185,7 @@ export function fakeBrain(
     audit: [],
     beforeNextUpdate: undefined,
     nearest,
+    searched,
     asked: [],
     askConfirmed: [],
     agentSays: {
@@ -253,6 +265,7 @@ export function fakeBrain(
           entities,
           assets,
           nearest,
+          searched,
           ...(types ? { types } : {}),
         }),
         getEntityTypeConfig: (type) =>

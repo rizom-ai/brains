@@ -46,6 +46,7 @@ Then, in a file of each folder, run `:Brain connect`. Your brain opens in the br
 - `:Brain capture <text>`, or on a visual selection, sends a thought to your brain as a note at the top of the folder, titled by its first line. A web address alone is saved as a link, after your yes in the Ask pane.
 - `:Brain publish` in a post, deck or project asks your brain to publish it now, after one yes. Your brain decides whether it is ready and says why not.
 - `:Brain related` keeps a pane beside your note with what your brain relates to it, following you from note to note.
+- `:Brain search <query>` searches your brain by meaning, into the quickfix list; `:Telescope rizom_brain search` picks from it.
 - With telescope.nvim and `require("telescope").load_extension("rizom_brain")`: `:Telescope rizom_brain brains` picks a brain, to open its notes or start, stop, sync or connect it; `notes` and `grep` search the notes of every folder; `related` lists what your brain holds nearest to the open note, with a preview. `related` needs a brain that indexes by meaning and a `brain` command recent enough to ask.
 
 ## What it sends, stores and changes

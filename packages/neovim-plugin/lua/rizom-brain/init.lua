@@ -423,7 +423,7 @@ local handlers = {
     -- A request refused by a brain vault from before it could take it:
     -- answered with that, not told as a refusal.
     local ok, refused = pcall(vim.json.decode, event.line)
-    local requests = { related = true, question = true, approval = true, publish = true, shapes = true, template = true }
+    local requests = { related = true, question = true, approval = true, publish = true, shapes = true, template = true, search = true }
     if ok and type(refused) == "table" and requests[refused.type] and vault.waiting[refused.id] then
       local answer = vault.waiting[refused.id]
       vault.waiting[refused.id] = nil
@@ -448,6 +448,7 @@ handlers.reply = answered
 handlers.published = answered
 handlers.shapes = answered
 handlers.template = answered
+handlers.found = answered
 
 --- Send a request answered by its id; `on_answer` gets the answer, or
 --- { status = "stopped" } when the run ends first.
@@ -998,6 +999,38 @@ function M.shapes(callback, folder)
     else
       callback(nil, shapes_why[event.status] or ("Your brain answered " .. tostring(event.status) .. "."))
     end
+  end)
+end
+
+-- How many entries a search asks for.
+local SEARCH_LIMIT = 20
+
+-- Why a search could not be asked: as for shapes, but an old brain is too old to search.
+local search_why = vim.tbl_extend("force", shapes_why, { ["old-brain"] = "Your brain is from before it could be searched." })
+
+--- Search a folder's brain, by meaning where it keeps an index, else by
+--- words: callback({ entries = { { title, entityType, path, score, excerpt,
+--- file } } }) with `file` set when the folder holds the entry; or
+--- callback(nil, why).
+function M.search(query, callback, folder)
+  running_request(folder, { type = "search", query = query, limit = SEARCH_LIMIT }, callback, function(event)
+    if event.status ~= "ok" then
+      callback(nil, search_why[event.status] or ("Your brain answered " .. tostring(event.status) .. "."))
+      return
+    end
+    local vault = vault_named(folder)
+    callback({
+      entries = vim.tbl_map(function(entry)
+        return {
+          title = entry.title,
+          entityType = entry.entityType,
+          path = entry.path,
+          score = entry.score,
+          excerpt = entry.excerpt,
+          file = entry.inVault and vault and (vault.folder .. "/" .. entry.path) or nil,
+        }
+      end, event.entries or {}),
+    })
   end)
 end
 

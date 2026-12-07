@@ -42,6 +42,16 @@ export function fakeReader(options: {
   assets?: Record<string, Uint8Array>;
   /** Types whose store writes YAML files (docs/external-plugin-authoring.md, The stored format). */
   yamlTypes?: string[];
+  /** What a search finds, best first, by entity; and what it was asked. */
+  searched?: {
+    answer: Array<{
+      entityType: string;
+      entityId: string;
+      score: number;
+      excerpt: string;
+    }>;
+    asked: Array<{ query: string; options: unknown }>;
+  };
   /** What the store answers as nearest to any entity, closest first; and what it was asked. */
   nearest?: {
     answer: Array<{ entityType: string; entityId: string; distance: number }>;
@@ -61,6 +71,23 @@ export function fakeReader(options: {
     options.assets?.[ref];
 
   return {
+    search: async (request): ReturnType<DavReader["search"]> => {
+      options.searched?.asked.push({
+        query: request.query,
+        options: request.options,
+      });
+      // As a store answers: any entity it holds; the drive reads it again at its scope.
+      return (options.searched?.answer ?? []).flatMap((hit) => {
+        const found = options.entities.find(
+          (candidate) =>
+            candidate.entityType === hit.entityType &&
+            candidate.id === hit.entityId,
+        );
+        return found
+          ? [{ entity: found, score: hit.score, excerpt: hit.excerpt }]
+          : [];
+      });
+    },
     nearestToEntity: async (
       request,
     ): ReturnType<DavReader["nearestToEntity"]> => {
