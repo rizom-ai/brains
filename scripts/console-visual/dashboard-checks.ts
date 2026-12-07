@@ -453,23 +453,68 @@ function territoryGuidance(state: DashboardChromeState): void {
     throw new Error("Territory guidance overlaps its source records");
 }
 
+/**
+ * Each legend marker is the map's own mark for its category: same element,
+ * paint, stroke, dash and opacity as a mark the map draws in that category.
+ */
 function mapLegend(): void {
-  const markers = document.querySelectorAll("#knowledge [data-map-marker]");
-  if (markers.length === 0) throw new Error("Missing compiled map legend");
-  for (const marker of markers) {
-    const dot = marker.querySelector("i");
-    if (!dot) throw new Error("Missing legend marker");
-    if (
-      dot.getAttribute("aria-hidden") !== "true" ||
-      getComputedStyle(dot).width !== "8px"
-    )
-      throw new Error("Legend marker lost its compiled shape");
-    if (
-      marker.getAttribute("data-map-marker") === "dashed-ring" &&
-      getComputedStyle(dot).borderTopStyle !== "dashed"
-    )
-      throw new Error("Legend lost its explicit grouping marker");
+  const items = document.querySelectorAll(
+    "#knowledge .map-legend [data-map-category]",
+  );
+  if (items.length === 0) throw new Error("Missing compiled map legend");
+  const map = document.querySelector('#knowledge svg[role="img"]');
+  if (!map) throw new Error("Missing knowledge map");
+  let compared = 0;
+  for (const item of items) {
+    const category = item.getAttribute("data-map-category") ?? "";
+    const frame = item.querySelector(':scope > svg[aria-hidden="true"]');
+    if (!frame || getComputedStyle(frame).width !== "14px")
+      throw new Error(`Legend marker for ${category} lost its compiled frame`);
+    const legendMarks = frame.querySelectorAll(`[data-map-mark="${category}"]`);
+    if (legendMarks.length === 0)
+      throw new Error(`Legend entry ${category} draws no mark`);
+    // The last drawn instance: the leading territory is highlighted on purpose.
+    const drawnMarks =
+      [...map.querySelectorAll(`[data-map-mark="${category}"]`)]
+        .at(-1)
+        ?.parentElement?.querySelectorAll(
+          `:scope > [data-map-mark="${category}"]`,
+        ) ?? [];
+    if (drawnMarks.length === 0) continue;
+    if (drawnMarks.length !== legendMarks.length)
+      throw new Error(`Legend marker for ${category} differs from the map`);
+    for (const [index, legendMark] of [...legendMarks].entries()) {
+      const drawn = drawnMarks[index];
+      if (drawn?.tagName !== legendMark.tagName)
+        throw new Error(`Legend marker for ${category} has another shape`);
+      const legendStyle = getComputedStyle(legendMark),
+        drawnStyle = getComputedStyle(drawn);
+      for (const property of [
+        "fill",
+        "stroke",
+        "stroke-width",
+        "stroke-dasharray",
+        "stroke-opacity",
+        "opacity",
+      ])
+        if (
+          legendStyle.getPropertyValue(property) !==
+          drawnStyle.getPropertyValue(property)
+        )
+          throw new Error(
+            `Legend marker for ${category} differs from the map in ${property}`,
+          );
+      if (
+        legendMark.tagName.toLowerCase() === "circle" &&
+        drawn.closest(".knowledge-point") &&
+        legendMark.getAttribute("r") !== drawn.getAttribute("r")
+      )
+        throw new Error(`Legend marker for ${category} has another size`);
+    }
+    compared++;
   }
+  if (compared < 5)
+    throw new Error("Legend markers were not compared with the map's marks");
 }
 
 function leadingTerritoryRestored(state: DashboardChromeState): void {

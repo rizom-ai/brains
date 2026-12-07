@@ -16,12 +16,6 @@ export const mapDetailsStyles: Record<
   | "legend"
   | "legendItem"
   | "marker"
-  | "dot"
-  | "dashed"
-  | "neutral"
-  | "secondary"
-  | "good"
-  | "warn"
   | "legendNote",
   stylex.StyleXStyles
 > = stylex.create({
@@ -187,22 +181,12 @@ export const mapDetailsStyles: Record<
     overflowWrap: "anywhere",
   },
   marker: {
-    width: 8,
-    height: 8,
+    display: "block",
+    width: 14,
+    height: 14,
     flexShrink: 0,
-    boxSizing: "border-box",
-    borderWidth: 1,
-    borderStyle: "solid",
-    borderColor: "currentColor",
-    borderRadius: "50%",
-    backgroundColor: "transparent",
+    overflow: "visible",
   },
-  dot: { borderColor: "transparent", backgroundColor: "currentColor" },
-  dashed: { borderStyle: "dashed" },
-  neutral: { color: "var(--console-text-faint)" },
-  secondary: { color: "var(--console-secondary)" },
-  good: { color: "var(--console-ok)" },
-  warn: { color: "var(--console-warn)" },
   legendNote: {
     marginLeft: { default: "auto", "@media (max-width: 720px)": 0 },
     flexBasis: { default: "auto", "@media (max-width: 720px)": "100%" },

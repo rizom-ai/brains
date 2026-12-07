@@ -5,42 +5,308 @@ import { Window } from "happy-dom";
 import { operatorViewStylexCSS } from "@brains/operator-view-react";
 import { KnowledgeMapPanel } from "../src/render/knowledge-map";
 import { ProximityMapPanel } from "../src/render/proximity-map";
-import { mapLegendPresentation } from "../src/render/map-legend";
+import {
+  KNOWLEDGE_CATEGORIES,
+  PROXIMITY_CATEGORIES,
+} from "../src/render/map-marks";
 import type {
   CartesianMapBlock,
   RadialMapBlock,
 } from "../src/render/public-card-data";
 
-test("legend presentation remains host-owned with explicit markers and existing category precedence", () => {
-  expect(mapLegendPresentation({ label: "Topic zones", tone: "good" })).toEqual(
-    { marker: "dashed-ring", tone: "secondary" },
+type HappyElement = NonNullable<
+  ReturnType<Window["document"]["querySelector"]>
+>;
+
+const PAINT = `:root{--console-warn:rgb(200,140,40);--console-ok:rgb(40,140,80);--console-secondary:rgb(80,60,120);--console-text-faint:rgb(150,150,150);--console-text-dim:rgb(110,110,110);--console-text-muted:rgb(120,120,120)}`;
+
+/** Opacity the element is seen at: its own times every group around it. */
+function seenOpacity(window: Window, element: HappyElement): number {
+  let opacity = 1;
+  for (
+    let node: HappyElement | null = element;
+    node && node.tagName.toLowerCase() !== "svg";
+    node = node.parentElement
+  ) {
+    const value = window.getComputedStyle(node).opacity;
+    if (value !== "") opacity *= Number.parseFloat(value);
+  }
+  return opacity;
+}
+
+/** The compiled paint classes, without the map's own motion hooks. */
+function compiledClasses(element: HappyElement): string[] {
+  return [...element.classList]
+    .filter((name) => !/^(knowledge|proximity)-/.test(name))
+    .sort();
+}
+
+/** The legend's mark for a category must be the map's mark for it, drawn the same way. */
+function expectLegendDrawsLikeMap(
+  window: Window,
+  categories: readonly { id: string; label: string }[],
+): void {
+  const doc = window.document;
+  const map = doc.querySelector('svg[role="img"]');
+  if (!map) throw Error("Missing map");
+  const legend = doc.querySelector(".map-legend");
+  if (!legend) throw Error("Missing legend");
+  for (const category of categories) {
+    const item = legend.querySelector(`[data-map-category="${category.id}"]`);
+    if (!item) throw Error(`Missing legend entry for ${category.id}`);
+    expect(item.textContent).toBe(category.label);
+    const legendMarks = [
+      ...item.querySelectorAll(`[data-map-mark="${category.id}"]`),
+    ];
+    const drawnMarks = [
+      // The last drawn instance: the leading territory is highlighted on purpose.
+      ...([...map.querySelectorAll(`[data-map-mark="${category.id}"]`)]
+        .at(-1)
+        ?.parentElement?.querySelectorAll(
+          `:scope > [data-map-mark="${category.id}"]`,
+        ) ?? []),
+    ];
+    expect(legendMarks.length).toBeGreaterThan(0);
+    expect(legendMarks.length).toBe(drawnMarks.length);
+    for (const [index, legendMark] of legendMarks.entries()) {
+      const drawn = drawnMarks[index];
+      if (!drawn) throw Error(`Missing drawn mark for ${category.id}`);
+      expect(legendMark.tagName).toBe(drawn.tagName);
+      expect(compiledClasses(legendMark)).toEqual(compiledClasses(drawn));
+      const legendStyle = window.getComputedStyle(legendMark);
+      const drawnStyle = window.getComputedStyle(drawn);
+      for (const property of [
+        "fill",
+        "stroke",
+        "stroke-width",
+        "stroke-dasharray",
+        "stroke-opacity",
+      ])
+        expect(legendStyle.getPropertyValue(property)).toBe(
+          drawnStyle.getPropertyValue(property),
+        );
+      expect(seenOpacity(window, legendMark)).toBe(seenOpacity(window, drawn));
+    }
+  }
+}
+
+test("every knowledge category the map draws has a legend entry drawn with the same mark", async () => {
+  const window = new Window();
+  try {
+    const doc = window.document;
+    doc.head.innerHTML = `<style>${PAINT}${operatorViewStylexCSS}</style>`;
+    const block: CartesianMapBlock = {
+      ...cartesian(),
+      points: ["published", "skill", "high-signal", "source"].map(
+        (category, index) => ({
+          id: `source-${index}`,
+          label: `Source ${index}`,
+          category,
+          x: 0.3 + index * 0.1,
+          y: 0.4,
+          zoneId: "zone-2",
+        }),
+      ),
+      zones: [
+        {
+          id: "zone-1",
+          label: "Lead",
+          x: 0.2,
+          y: 0.2,
+          memberIds: ["source-0", "source-1"],
+        },
+        {
+          id: "zone-2",
+          label: "Second",
+          x: 0.8,
+          y: 0.8,
+          memberIds: ["source-2"],
+        },
+      ],
+    };
+    doc.body.innerHTML = renderToStaticMarkup(
+      <KnowledgeMapPanel block={block} entityTotal={4} />,
+    );
+    expect(
+      [...doc.querySelectorAll(".map-legend [data-map-category]")].map(
+        (item) => item.textContent,
+      ),
+    ).toEqual([
+      "Published",
+      "Skill",
+      "High signal",
+      "Background",
+      "Topic zone",
+    ]);
+    expectLegendDrawsLikeMap(window, KNOWLEDGE_CATEGORIES);
+  } finally {
+    await window.happyDOM.close();
+  }
+});
+
+test("knowledge legend: high signal is the hollow ring and background the small faint dot the map draws", async () => {
+  const window = new Window();
+  try {
+    const doc = window.document;
+    doc.head.innerHTML = `<style>${PAINT}${operatorViewStylexCSS}</style>`;
+    doc.body.innerHTML = renderToStaticMarkup(
+      <KnowledgeMapPanel block={undefined} entityTotal={0} />,
+    );
+    const mark = (id: string): HappyElement => {
+      const found = doc.querySelector(
+        `.map-legend [data-map-category="${id}"] [data-map-mark="${id}"]`,
+      );
+      if (!found) throw Error(`Missing legend mark for ${id}`);
+      return found;
+    };
+    const highSignal = window.getComputedStyle(mark("high-signal"));
+    expect(highSignal.getPropertyValue("fill")).toBe("none");
+    expect(highSignal.getPropertyValue("stroke")).toBe("rgb(110,110,110)");
+    const background = window.getComputedStyle(mark("background"));
+    expect(background.getPropertyValue("fill")).toBe("rgb(150,150,150)");
+    expect(background.getPropertyValue("stroke")).not.toBe("rgb(150,150,150)");
+    // Size class follows the map: published > skill > high signal > background.
+    expect(
+      ["published", "skill", "high-signal", "background"].map((id) =>
+        Number(mark(id).getAttribute("r")),
+      ),
+    ).toEqual([3.1, 2.7, 2.2, 1.7]);
+    expect(
+      window.getComputedStyle(mark("published")).getPropertyValue("fill"),
+    ).toBe("rgb(200,140,40)");
+    expect(
+      window.getComputedStyle(mark("skill")).getPropertyValue("fill"),
+    ).toBe("rgb(40,140,80)");
+  } finally {
+    await window.happyDOM.close();
+  }
+});
+
+test("legend labels and marks come from the drawn categories, never from producer label text", () => {
+  const block: CartesianMapBlock = {
+    ...cartesian(),
+    legend: [
+      { label: "Published topic skills", tone: "warn" },
+      { label: "High signal", tone: "warn" },
+    ],
+  };
+  const html = renderToStaticMarkup(
+    <KnowledgeMapPanel block={block} entityTotal={2} />,
   );
-  expect(mapLegendPresentation({ label: "Constellations" })).toEqual({
-    marker: "dashed-ring",
-    tone: "secondary",
-  });
-  expect(mapLegendPresentation({ label: "Published", tone: "good" })).toEqual({
-    marker: "dot",
-    tone: "warn",
-  });
-  expect(
-    mapLegendPresentation({ label: "Approved agents", tone: "good" }),
-  ).toEqual({ marker: "dot", tone: "warn" });
-  expect(
-    mapLegendPresentation({ label: "Published topic skills", tone: "warn" }),
-  ).toEqual({ marker: "dot", tone: "good" });
-  expect(mapLegendPresentation({ label: "Discovered", tone: "warn" })).toEqual({
-    marker: "dot",
-    tone: "warn",
-  });
-  expect(mapLegendPresentation({ label: "Available", tone: "good" })).toEqual({
-    marker: "dot",
-    tone: "good",
-  });
-  expect(mapLegendPresentation({ label: "Sources", tone: "unknown" })).toEqual({
-    marker: "ring",
-    tone: "neutral",
-  });
+  expect(html).not.toContain("Published topic skills");
+  const legend = html.slice(html.indexOf('aria-label="Knowledge map legend"'));
+  expect(legend).toContain('data-map-category="high-signal"');
+  expect(legend).not.toContain("data-map-marker");
+  expect(legend).not.toContain("data-tone");
+  expect(KNOWLEDGE_CATEGORIES.map((category) => category.id)).toEqual([
+    "published",
+    "skill",
+    "high-signal",
+    "background",
+    "zone",
+  ]);
+});
+
+function radial(points: RadialMapBlock["points"]): RadialMapBlock {
+  return {
+    type: "spatial",
+    layout: "radial",
+    id: "network",
+    label: "Network",
+    description: "Network description",
+    centerKind: "identity",
+    centerLabel: "Self",
+    strata: [],
+    points,
+    clusters: [{ id: "cluster-a", label: "A", memberIds: ["a", "b"] }],
+    legend: [
+      { label: "Approved", tone: "good" },
+      { label: "Discovered", tone: "warn" },
+      { label: "Second-order sighting", tone: "warn" },
+    ],
+  };
+}
+
+function peer(
+  id: string,
+  kind: string,
+  status: string,
+  bearing: number,
+): RadialMapBlock["points"][number] {
+  return { id, label: id, kind, status, distance: 0.5, bearing };
+}
+
+test("every proximity category the map draws has a legend entry drawn with the same mark", async () => {
+  const window = new Window();
+  try {
+    const doc = window.document;
+    doc.head.innerHTML = `<style>${PAINT}${operatorViewStylexCSS}</style>`;
+    doc.body.innerHTML = renderToStaticMarkup(
+      <ProximityMapPanel
+        block={radial([
+          peer("a", "person", "approved", 0),
+          peer("b", "person", "discovered", 60),
+          peer("c", "sighting", "reported", 120),
+          peer("d", "person", "archived", 180),
+          peer("e", "person", "future <state>", 240),
+        ])}
+      />,
+    );
+    expect(
+      [...doc.querySelectorAll(".map-legend [data-map-category]")].map(
+        (item) => item.textContent,
+      ),
+    ).toEqual([
+      "Approved",
+      "Pending review",
+      "Second-order sighting",
+      "Archived",
+      "Other agents",
+      "Constellation",
+    ]);
+    expectLegendDrawsLikeMap(window, PROXIMITY_CATEGORIES);
+  } finally {
+    await window.happyDOM.close();
+  }
+});
+
+test("proximity legend: pending review is the secondary circle, a sighting the secondary diamond, archived dimmed", async () => {
+  const window = new Window();
+  try {
+    const doc = window.document;
+    doc.head.innerHTML = `<style>${PAINT}${operatorViewStylexCSS}</style>`;
+    doc.body.innerHTML = renderToStaticMarkup(
+      <ProximityMapPanel
+        block={radial([peer("a", "person", "approved", 0)])}
+      />,
+    );
+    const mark = (id: string): HappyElement => {
+      const found = doc.querySelector(
+        `.map-legend [data-map-category="${id}"] [data-map-mark="${id}"]`,
+      );
+      if (!found) throw Error(`Missing legend mark for ${id}`);
+      return found;
+    };
+    const pending = mark("discovered");
+    expect(pending.tagName.toLowerCase()).toBe("circle");
+    expect(window.getComputedStyle(pending).getPropertyValue("fill")).toBe(
+      "rgb(80,60,120)",
+    );
+    const sighting = mark("sighting");
+    expect(sighting.tagName.toLowerCase()).toBe("path");
+    expect(window.getComputedStyle(sighting).getPropertyValue("fill")).toBe(
+      "rgb(80,60,120)",
+    );
+    expect(seenOpacity(window, mark("archived"))).toBe(0.25);
+    expect(
+      window.getComputedStyle(mark("approved")).getPropertyValue("fill"),
+    ).toBe("rgb(200,140,40)");
+    // A category no point falls into is only listed once something draws it.
+    expect(doc.querySelector('[data-map-category="other"]')).toBeNull();
+    expect(doc.body.textContent).not.toContain("Discovered");
+  } finally {
+    await window.happyDOM.close();
+  }
 });
 
 function cartesian(): CartesianMapBlock {
@@ -48,6 +314,7 @@ function cartesian(): CartesianMapBlock {
     type: "spatial",
     layout: "cartesian",
     id: "map",
+    legend: [],
     label: "Public map <script>",
     description: "Source description stays exact.",
     points: [
@@ -186,7 +453,7 @@ test("absent maps remain truthful empty states while a supplied empty projection
       </>,
     );
     expect(doc.querySelectorAll(".map-empty")).toHaveLength(2);
-    expect(doc.querySelectorAll("svg")).toHaveLength(0);
+    expect(doc.querySelectorAll('svg[role="img"]')).toHaveLength(0);
     expect(
       [...doc.querySelectorAll(".knowledge-atlas-summary dd")].map(
         (el) => el.textContent,
@@ -200,9 +467,7 @@ test("absent maps remain truthful empty states while a supplied empty projection
     expect(doc.body.textContent).toContain(
       "will appear as approved peers are indexed",
     );
-    const block = cartesian();
-    block.points = [];
-    block.zones = [];
+    const block: CartesianMapBlock = { ...cartesian(), points: [], zones: [] };
     doc.body.innerHTML = renderToStaticMarkup(
       <KnowledgeMapPanel block={block} entityTotal={0} />,
     );
@@ -210,7 +475,7 @@ test("absent maps remain truthful empty states while a supplied empty projection
       doc.querySelector('.knowledge-atlas-summary p[data-tone="good"]')
         ?.textContent,
     ).toBe("Current");
-    expect(doc.querySelector("svg")).not.toBeNull();
+    expect(doc.querySelector('svg[role="img"]')).not.toBeNull();
     expect(doc.querySelector(".map-empty")).toBeNull();
   } finally {
     await window.happyDOM.abort();
@@ -222,6 +487,7 @@ test("declarative proximity preserves geometry, statuses, descriptions, and acti
     type: "spatial",
     layout: "radial",
     id: "network",
+    legend: [],
     label: "Public network",
     description: "Exact network description",
     centerLabel: "Identity",
@@ -334,9 +600,11 @@ test("proximity paint keeps sighting precedence, archived state, and unknown sou
           layout: "radial",
           id: "network",
           label: "Network",
+          description: "Network description",
           centerKind: "identity",
           centerLabel: "Self",
           strata: [],
+          legend: [],
           points: cases.map((item, index) => ({
             id: `source:${index}`,
             label: `Exact peer ${index}`,
@@ -389,7 +657,7 @@ test("registered network visualizations still own their rendering and source pay
           group: "network",
           section: "primary",
           priority: 1,
-          rendererName: "RegisteredMap",
+          rendererName: "DeclarativeOperatorWidget",
           visibility: "public",
         },
         data: { source: { exact: "payload" } },
