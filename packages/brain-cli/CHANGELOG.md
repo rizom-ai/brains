@@ -1,5 +1,17 @@
 # @rizom/brain
 
+## 0.2.0-alpha.916
+
+### Patch Changes
+
+- [#1299](https://github.com/rizom-ai/brains/pull/1299) [`db7735f`](https://github.com/rizom-ai/brains/commit/db7735f58704c5b911775c6e31f5799203036fdf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Link to an entry of a brain yours is connected with, from your editor: `[[@yeehaa.io/post/scale|Scale Without a Center]]`.
+
+  - In Neovim, type `[[@` and completion offers the brains yours is connected with. Pick one and type a few words: completion offers that brain's entries, and picking one writes the link with its title. `gf` on such a link opens the entry's page in the browser, or says that its brain does not answer or shows no such entry.
+  - In Obsidian, the same after `[[@`. Clicking such a link opens the entry's page in the browser, where Obsidian would otherwise make a new file of it.
+  - In Studio's editor, a ⌘-click on such a link opens the entry's page in a new tab.
+  - The page comes from what your brain last heard of a link you saved, or from asking that brain now. Only the words you type are sent to it.
+  - The drive answers `.brain/brains` with the brains you may link to and `.brain/resolve?address=@brain/type/id` with an entry's title and page; `brain vault --json` passes both on as `brains` and `resolve` lines.
+
 ## 0.2.0-alpha.915
 
 ### Patch Changes
