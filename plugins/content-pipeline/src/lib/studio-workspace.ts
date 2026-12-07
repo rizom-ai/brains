@@ -20,6 +20,7 @@ import type { PublicationQueueService } from "../publication-queue-service";
 import type { PublishEntityExecutor } from "../publish-executor";
 import {
   getPublicationPipelineSnapshot,
+  type PublicationPipelineSnapshot,
   hasPublicationStatus,
   publicationPipelineSnapshotSchema,
 } from "../pipeline-snapshot";
@@ -636,7 +637,7 @@ const publishingWorkspace = defineStudioWorkspace({
       kicker: "Publication operations",
       title: "Publishing",
       status: { label: `${data.summary.published} published`, tone: "neutral" },
-      blocks: [...preparing, board],
+      blocks: [...preparing, board, calendarOf(data, typeLabel)],
     };
   },
 });
@@ -762,4 +763,79 @@ function shortDate(iso: string): string {
         month: "short",
         timeZone: "UTC",
       });
+}
+
+/**
+ * What went out and what is set to go, in time order: the scheduled ahead,
+ * the published behind, each with its moment in the reader's own time.
+ */
+function calendarOf(
+  data: Pick<PublicationPipelineSnapshot, "queue" | "published">,
+  typeLabel: (entityType: string) => string,
+): {
+  type: "card";
+  id: string;
+  label: string;
+  blocks: [CalendarList];
+} {
+  return {
+    type: "card",
+    id: "publishing-calendar-card",
+    label: "Calendar",
+    blocks: [calendarList(data, typeLabel)],
+  };
+}
+
+interface CalendarList {
+  type: "list";
+  id: string;
+  presentation: "activity";
+  empty: string;
+  items: {
+    id: string;
+    title: string;
+    metadata: string[];
+    badges: { label: string; tone: "neutral" | "good" }[];
+    link: PublishingTargetLink;
+  }[];
+}
+
+function calendarList(
+  data: Pick<PublicationPipelineSnapshot, "queue" | "published">,
+  typeLabel: (entityType: string) => string,
+): CalendarList {
+  const entries = [
+    ...data.queue.flatMap((item) =>
+      item.scheduledFor
+        ? [
+            {
+              at: item.scheduledFor,
+              item,
+              state: "Scheduled" as const,
+            },
+          ]
+        : [],
+    ),
+    ...data.published.flatMap((item) =>
+      item.publishedAt
+        ? [{ at: item.publishedAt, item, state: "Published" as const }]
+        : [],
+    ),
+  ].sort((a, b) => a.at.localeCompare(b.at));
+  return {
+    type: "list",
+    id: "publishing-calendar",
+    presentation: "activity",
+    empty: "Nothing is scheduled, and nothing has gone out yet.",
+    items: entries.map(({ at, item, state }) => ({
+      id: `calendar-${item.entityType}-${item.entityId}`,
+      title: item.title,
+      // The instant last, so the reader sees it in their own time.
+      metadata: [typeLabel(item.entityType), item.destination, at],
+      badges: [
+        { label: state, tone: state === "Published" ? "good" : "neutral" },
+      ],
+      link: targetLink(item.entityType, item.entityId),
+    })),
+  };
 }
