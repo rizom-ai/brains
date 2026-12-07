@@ -59,6 +59,10 @@ Your brain links its entries as `[[type/id|words]]`, such as `[[post/brewing|On 
 
 `:Brain publish` in a post, a deck or a project (an entry in its type's folder) asks your brain to publish it now, after one yes. It is for an admin of the brain, as publishing in chat is. What the file holds is what is published: a buffer with unsaved changes is to be saved first, and what changed goes up before the brain is asked. Your brain decides whether the entry is ready, and its reason is told when it says no; a published entry says where it is. It needs a brain recent enough to be asked, and a `brain` command recent enough to ask.
 
+## Search
+
+`:Brain search <query>`, or `:Brain search` to be asked for one, searches your brain: by meaning where it keeps an index of meaning, by words where it does not. What the folder holds goes to the quickfix list with where it matched; what it does not hold is counted. `:Telescope rizom_brain search` picks from the same, with a preview. It needs a brain recent enough to be searched, and a `brain` command recent enough to ask.
+
 ## With Telescope
 
 With telescope.nvim, `require("telescope").load_extension("rizom_brain")` adds four pickers:

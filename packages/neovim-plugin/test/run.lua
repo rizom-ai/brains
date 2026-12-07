@@ -1584,6 +1584,46 @@ test("says why no entry can be made", function()
   brain.setup({})
 end)
 
+test("searches the brain, into the quickfix list and a Telescope picker", function()
+  local seeking = made_folder("seeking")
+  restart(seeking)
+  vim.cmd("edit " .. seeking .. "/a.md")
+  wait_for("in step", function()
+    return brain.state() == "in-step"
+  end)
+  vim.fn.setqflist({}, " ")
+  vim.cmd("Brain search green tea")
+  wait_for("the quickfix list", function()
+    return vim.fn.getqflist({ title = 0 }).title == "Brain search: green tea"
+  end)
+  local list = vim.fn.getqflist()
+  -- Only what the folder holds can be opened; what it does not is said.
+  assert(#list == 1 and vim.api.nvim_buf_get_name(list[1].bufnr) == seeking .. "/tea.md", vim.inspect(list))
+  assert(list[1].text:find("Steep it", 1, true), list[1].text)
+  wait_for("told of the rest", function()
+    return told("1 more found is not in this folder")
+  end)
+  vim.cmd("cclose")
+
+  local pickers = stand_in_telescope()
+  local input = vim.ui.input
+  vim.ui.input = function(_, on_confirm)
+    on_confirm("tea")
+  end
+  shown_picker = nil
+  pickers.search()
+  vim.ui.input = input
+  wait_for("the picker", function()
+    return shown_picker ~= nil
+  end)
+  local rows = vim.tbl_map(function(item)
+    return shown_picker.finder.entry_maker(item)
+  end, shown_picker.finder.results)
+  assert(#rows == 2 and rows[1].path == seeking .. "/tea.md" and rows[2].path == nil, vim.inspect(rows))
+  assert(rows[1].display:find("Tea", 1, true), rows[1].display)
+  brain.setup({})
+end)
+
 vim.fn.delete(folder, "rf")
 if failures > 0 then
   print(failures .. " failed")

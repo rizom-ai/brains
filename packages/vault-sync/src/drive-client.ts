@@ -64,6 +64,32 @@ const relatedEntrySchema: RelatedEntrySchema = z.object({
 /** An entry the brain holds near another. */
 export type RelatedEntry = z.output<RelatedEntrySchema>;
 
+type FoundEntrySchema = z.ZodObject<{
+  path: z.ZodString;
+  title: z.ZodString;
+  entityType: z.ZodString;
+  score: z.ZodNumber;
+  excerpt: z.ZodString;
+}>;
+
+const foundEntrySchema: FoundEntrySchema = z.object({
+  /** The entry's file, as a path below the drive's root. */
+  path: z.string().min(1),
+  title: z.string(),
+  entityType: z.string().min(1),
+  /** How well it matches; higher is better. */
+  score: z.number(),
+  /** Where in its text it matched. */
+  excerpt: z.string(),
+});
+
+/** An entry a search of the brain found. */
+export type FoundEntry = z.output<FoundEntrySchema>;
+
+const searchAnswerSchema: z.ZodObject<{
+  results: z.ZodArray<FoundEntrySchema>;
+}> = z.object({ results: z.array(foundEntrySchema) });
+
 const relatedAnswerSchema: z.ZodObject<{
   related: z.ZodArray<RelatedEntrySchema>;
   indexed: z.ZodDefault<z.ZodBoolean>;
@@ -418,6 +444,26 @@ export class DriveClient {
     const parsed = relatedAnswerSchema.safeParse(jsonOf(textOf(response.body)));
     if (!parsed.success) return undefined;
     return parsed.data.indexed ? parsed.data.related : "unindexed";
+  }
+
+  /**
+   * Search the brain: by meaning where it keeps an index, else by words.
+   * `"unsupported"` from a brain from before it could be searched.
+   */
+  async search(
+    query: string,
+    limit: number,
+  ): Promise<FoundEntry[] | "unsupported" | undefined> {
+    const response = await this.send("GET", ".brain/search", {}, undefined, {
+      q: query,
+      limit: String(limit),
+    });
+    if (response.status === 404 || response.status === 405) {
+      return "unsupported";
+    }
+    if (response.status !== 200) return undefined;
+    const parsed = searchAnswerSchema.safeParse(jsonOf(textOf(response.body)));
+    return parsed.success ? parsed.data.results : undefined;
   }
 
   /** One of the brain's ask calls: a JSON body sent, a turn read back. */

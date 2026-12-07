@@ -127,6 +127,8 @@ const ASK_CONFIRM_PATH = ".brain/ask/confirm";
 
 /** Where a sync client asks which entries are nearest to one. */
 const RELATED_PATH = [".brain", "related"];
+/** Where a sync client's person searches the brain: `?q=` and `&limit=`. */
+const SEARCH_PATH = [".brain", "search"];
 const DEFAULT_RELATED = 10;
 const MAX_RELATED = 25;
 
@@ -454,6 +456,28 @@ async function relatedAnswer(dav: DavRequest): Promise<Response> {
   });
 }
 
+/**
+ * The entries a search finds, as the person may see them, each as its file:
+ * by meaning where the brain keeps an index of it, else by their words.
+ */
+async function searchAnswer(dav: DavRequest): Promise<Response> {
+  const query = new URL(dav.request.url).searchParams;
+  const asked = (query.get("q") ?? "").trim();
+  if (asked === "") {
+    return new Response("Name what to search for with ?q=", { status: 400 });
+  }
+  const wanted = Number(query.get("limit") ?? DEFAULT_RELATED);
+  const limit =
+    Number.isInteger(wanted) && wanted > 0
+      ? Math.min(wanted, MAX_RELATED)
+      : DEFAULT_RELATED;
+  const results = await dav.tree.search(asked, limit);
+  return new Response(JSON.stringify({ results }), {
+    status: 200,
+    headers: { "Content-Type": "application/json; charset=utf-8" },
+  });
+}
+
 /** What a listing says of a node, as this request's app password sees it. */
 async function propsFor(
   server: DavServer,
@@ -504,6 +528,9 @@ async function read(
   const { shapes, changes } = server.options;
   if (dav.sync && dav.path?.segments.join("/") === RELATED_PATH.join("/")) {
     return relatedAnswer(dav);
+  }
+  if (dav.sync && dav.path?.segments.join("/") === SEARCH_PATH.join("/")) {
+    return searchAnswer(dav);
   }
   if (
     dav.sync &&

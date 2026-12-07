@@ -183,6 +183,7 @@ describe("brain vault --json, as an editor runs it", () => {
       conflicts: () => undefined,
       settle: () => undefined,
       related: () => undefined,
+      search: () => undefined,
       question: () => undefined,
       approval: () => undefined,
       publish: () => undefined,
@@ -828,6 +829,30 @@ describe("brain vault --json and new entries", () => {
         "entryId"
       ],
     ).toBe("cafe-creme");
+    other.close();
+    await running;
+  });
+});
+
+describe("brain vault --json and searching the brain", () => {
+  it("searches the brain by id, and answers each entry found as a file", async () => {
+    await brain.write("note", "tea", "# Tea\n\nSteep green tea.\n");
+    const other = editor();
+    const { running } = jsonRun(other);
+    await until(() => states(other.events).includes("in-step"));
+
+    other.send({ type: "search", id: 9, query: "green tea", limit: 5 });
+    await until(() => ofType(other.events, "found").length === 1);
+
+    const found = ofType(other.events, "found")[0];
+    expect(found).toMatchObject({ type: "found", id: 9, status: "ok" });
+    expect(
+      z
+        .array(z.object({ path: z.string(), inVault: z.boolean() }))
+        .parse(found?.["entries"]),
+    ).toContainEqual(
+      expect.objectContaining({ path: "tea.md", inVault: true }),
+    );
     other.close();
     await running;
   });

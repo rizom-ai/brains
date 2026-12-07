@@ -37,6 +37,9 @@ local actions = {
   create = function(_, entity_type)
     require("rizom-brain.create").create(entity_type)
   end,
+  search = function(_, _, rest)
+    require("rizom-brain.search").quickfix(rest)
+  end,
   publish = function(brain)
     brain.publish()
   end,
@@ -64,7 +67,7 @@ local actions = {
 vim.api.nvim_create_user_command("Brain", function(command)
   local action = actions[command.fargs[1] or "status"]
   if not action then
-    vim.notify("Brain: start, stop, sync, status, connect, conflicts, keep, ask, approve, decline, new, capture, publish, backlinks or create", vim.log.levels.ERROR, { title = "Brain" })
+    vim.notify("Brain: start, stop, sync, status, connect, conflicts, keep, ask, approve, decline, new, capture, publish, backlinks, create or search", vim.log.levels.ERROR, { title = "Brain" })
     return
   end
   -- What follows the action, as typed: a question keeps its own spacing.
@@ -77,7 +80,7 @@ end, {
     if line:match("^%s*Brain%s+keep%s+") then
       return { "mine", "brain" }
     end
-    return { "start", "stop", "sync", "status", "connect", "conflicts", "keep", "ask", "approve", "decline", "new", "capture", "publish", "backlinks", "create" }
+    return { "start", "stop", "sync", "status", "connect", "conflicts", "keep", "ask", "approve", "decline", "new", "capture", "publish", "backlinks", "create", "search" }
   end,
-  desc = "Rizom Brain: start, stop, sync, status, connect, conflicts, keep mine|brain, ask, approve, decline, new, capture, publish, backlinks, create",
+  desc = "Rizom Brain: start, stop, sync, status, connect, conflicts, keep mine|brain, ask, approve, decline, new, capture, publish, backlinks, create, search",
 })

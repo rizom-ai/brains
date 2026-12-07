@@ -28,6 +28,13 @@ const vaultCommandSchema = z.discriminatedUnion("type", [
     path: z.string(),
     limit: z.number().int().positive().optional(),
   }),
+  /** Search the brain; answered by `id` with the entries found. */
+  z.object({
+    type: z.literal("search"),
+    id: z.number(),
+    query: z.string().min(1),
+    limit: z.number().int().positive().optional(),
+  }),
   /** Ask the brain a question, in a conversation and about a file when named; replied by `id`. */
   z.object({
     type: z.literal("question"),
@@ -101,6 +108,8 @@ export function jsonVaultIo(
     else if (command.type === "conflicts") commands.conflicts(command.id);
     else if (command.type === "related") {
       commands.related(command.path, command.id, command.limit);
+    } else if (command.type === "search") {
+      commands.search(command.query, command.id, command.limit);
     } else if (command.type === "question") {
       const { id, question, conversation, path } = command;
       commands.question(
@@ -180,6 +189,7 @@ export function jsonVaultIo(
         }),
       settled: (settled): void => send({ type: "settled", ...settled }),
       related: (answer, id): void => send({ type: "related", id, ...answer }),
+      found: (answer, id): void => send({ type: "found", id, ...answer }),
       reply: (answer, id): void => send({ type: "reply", id, ...answer }),
       published: (answer, id): void =>
         send({ type: "published", id, ...answer }),

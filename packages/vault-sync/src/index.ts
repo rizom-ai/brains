@@ -17,6 +17,7 @@ export {
   type AskTurn,
   type HttpResponse,
   type RelatedEntry,
+  type FoundEntry,
 } from "./drive-client";
 export {
   ChangeFollower,
@@ -38,6 +39,8 @@ export {
   type PublishAnswer,
   type RelatedAnswer,
   type RelatedNote,
+  type SearchAnswer,
+  type FoundNote,
   type SyncReport,
   type SyncStatus,
 } from "./engine";
