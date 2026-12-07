@@ -7,6 +7,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { link as linkFs } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -148,6 +149,27 @@ describe("one sync of a folder at a time", () => {
     const [first, second] = await Promise.all([
       lockFolder(root),
       lockFolder(root),
+    ]);
+
+    const won = [first, second].filter((one) => "release" in one);
+    expect(won).toHaveLength(1);
+    for (const one of won) if ("release" in one) await one.release();
+  });
+
+  it("is won by only one of two takers in one process, however slow the first", async () => {
+    // The first taker has made the lock but not yet heard so: the second,
+    // reading this process's id in it, must not take it for one left behind.
+    const slowFirst = { calls: 0 };
+    const link = async (existing: string, made: string): Promise<void> => {
+      slowFirst.calls += 1;
+      const first = slowFirst.calls === 1;
+      await linkFs(existing, made);
+      if (first) await new Promise((done) => setTimeout(done, 50));
+    };
+
+    const [first, second] = await Promise.all([
+      lockFolder(root, { link }),
+      lockFolder(root, { link }),
     ]);
 
     const won = [first, second].filter((one) => "release" in one);

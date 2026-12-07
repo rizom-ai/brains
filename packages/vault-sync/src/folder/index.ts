@@ -440,6 +440,11 @@ const NO_LINKS: ReadonlySet<string> = new Set([
 /** The folders this process holds. */
 const heldHere = new Set<string>();
 
+/** Takers of a folder in this process, one after another: of two at once, the
+ *  second could read this process's id in the lock the first has just made
+ *  and not yet heard of, and take it for one left behind. */
+const takingHere = new Map<string, Promise<unknown>>();
+
 const holderIn = async (path: string): Promise<number | undefined> => {
   const text = await readFile(path, "utf8").catch((error: unknown) => {
     if (missing(error)) return "";
@@ -459,6 +464,24 @@ export async function lockFolder(
   root: string,
   /** How a file is linked; the file system's, unless a test stands in. */
   options: { link?: (existing: string, made: string) => Promise<void> } = {},
+): Promise<{ release(): Promise<void> } | { heldBy: number }> {
+  const key = resolve(root);
+  const before = takingHere.get(key) ?? Promise.resolve();
+  const turn = before.then(
+    () => takeFolder(root, options),
+    () => takeFolder(root, options),
+  );
+  takingHere.set(key, turn);
+  try {
+    return await turn;
+  } finally {
+    if (takingHere.get(key) === turn) takingHere.delete(key);
+  }
+}
+
+async function takeFolder(
+  root: string,
+  options: { link?: (existing: string, made: string) => Promise<void> },
 ): Promise<{ release(): Promise<void> } | { heldBy: number }> {
   const linkFile = options.link ?? link;
   const key = resolve(root);
