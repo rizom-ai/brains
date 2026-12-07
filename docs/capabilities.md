@@ -2,7 +2,7 @@
 
 What a Brain lets you do today, how far along each part is, and what is planned. Every capability is backed by the packages that provide it, and the catalog is checked against the code on every change, so a status here is never older than the release you are reading. How capabilities combine for a customer situation is on [Solutions](./solutions.md).
 
-**Last checked:** against `@rizom/brain` 0.2.0-alpha.897.
+**Last checked:** against `@rizom/brain` 0.2.0-alpha.899.
 
 | Tag            | Meaning                                                                                                                                        | How to talk about it                                                    |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
