@@ -49,7 +49,7 @@ Your brain links its entries as `[[type/id|words]]`, such as `[[post/brewing|On 
 
 ## Ask your brain
 
-`:Brain ask <question>`, or `:Brain ask` to be asked for one, asks the brain of the folder you are in. The question is about the note it is asked from, as Obsidian's Ask panel is by default. The answer opens in a pane to the right, as Markdown, with its sources: Enter on a source the folder holds opens it, and `a` in the pane asks the next question in the same conversation. A change the brain waits to make, such as saving a link, is listed with a number; `:Brain approve` or `:Brain decline` answers the first that waits, `:Brain approve 2` the one numbered 2. `:Brain new` starts a new conversation. While your brain is answering, a new question, a decision or a new conversation waits for it, so an answer always lands in its own conversation. It needs a brain recent enough to be asked, with chat turned on, and a `brain` command recent enough to ask: an older one says so in the pane.
+`:Brain ask <question>`, or `:Brain ask` to be asked for one, asks the brain of the folder you are in. On a visual selection, `:'<,'>Brain ask <question>` asks about the lines selected: they go quoted under the question. The question is about the note it is asked from, as Obsidian's Ask panel is by default. The answer opens in a pane to the right, as Markdown, with its sources: Enter on a source the folder holds opens it, and `a` in the pane asks the next question in the same conversation. A change the brain waits to make, such as saving a link, is listed with a number; `:Brain approve` or `:Brain decline` answers the first that waits, `:Brain approve 2` the one numbered 2. `:Brain new` starts a new conversation. While your brain is answering, a new question, a decision or a new conversation waits for it, so an answer always lands in its own conversation. It needs a brain recent enough to be asked, with chat turned on, and a `brain` command recent enough to ask: an older one says so in the pane.
 
 ## Capture
 
@@ -58,6 +58,10 @@ Your brain links its entries as `[[type/id|words]]`, such as `[[post/brewing|On 
 ## Publish
 
 `:Brain publish` in a post, a deck or a project (an entry in its type's folder) asks your brain to publish it now, after one yes. It is for an admin of the brain, as publishing in chat is. What the file holds is what is published: a buffer with unsaved changes is to be saved first, and what changed goes up before the brain is asked. Your brain decides whether the entry is ready, and its reason is told when it says no; a published entry says where it is. It needs a brain recent enough to be asked, and a `brain` command recent enough to ask.
+
+## Related as you write
+
+`:Brain related` opens a pane beside the note you are in with the entries your brain holds nearest to it, linked or not, as Obsidian's side panel does. It follows you from note to note and asks again when you save; Enter on an entry the folder holds opens it beside the pane. `:Brain related` again closes it. It needs a brain that indexes by meaning.
 
 ## Search
 

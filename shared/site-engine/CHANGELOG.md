@@ -1,5 +1,29 @@
 # @brains/site-engine
 
+## 0.2.0-alpha.894
+
+### Patch Changes
+
+- Updated dependencies [[`1fd0246`](https://github.com/rizom-ai/brains/commit/1fd0246b9ef7af2b5fbb6d27d693687c9fe807c1)]:
+  - @rizom/brain-ui@0.2.0-alpha.894
+  - @brains/contracts@0.2.0-alpha.894
+  - @brains/image@0.2.0-alpha.894
+  - @brains/site-composition@0.2.0-alpha.894
+  - @brains/utils@0.2.0-alpha.894
+  - @brains/entity-service@0.2.0-alpha.894
+
+## 0.2.0-alpha.893
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @rizom/brain-ui@0.2.0-alpha.893
+  - @brains/contracts@0.2.0-alpha.893
+  - @brains/image@0.2.0-alpha.893
+  - @brains/site-composition@0.2.0-alpha.893
+  - @brains/utils@0.2.0-alpha.893
+  - @brains/entity-service@0.2.0-alpha.893
+
 ## 0.2.0-alpha.892
 
 ### Patch Changes

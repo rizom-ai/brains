@@ -22,8 +22,12 @@ local actions = {
   keep = function(brain, which)
     brain.keep(which)
   end,
-  ask = function(_, _, rest)
-    require("rizom-brain.chat").ask(rest)
+  ask = function(_, _, rest, command)
+    -- With a range, as from a visual selection: those lines, asked about.
+    local passage = command.range > 0
+        and vim.api.nvim_buf_get_lines(0, command.line1 - 1, command.line2, false)
+      or nil
+    require("rizom-brain.chat").ask(rest, passage)
   end,
   approve = function(_, number)
     require("rizom-brain.chat").approve(number)
@@ -36,6 +40,9 @@ local actions = {
   end,
   create = function(_, entity_type)
     require("rizom-brain.create").create(entity_type)
+  end,
+  related = function()
+    require("rizom-brain.related").toggle()
   end,
   search = function(_, _, rest)
     require("rizom-brain.search").quickfix(rest)
@@ -67,7 +74,7 @@ local actions = {
 vim.api.nvim_create_user_command("Brain", function(command)
   local action = actions[command.fargs[1] or "status"]
   if not action then
-    vim.notify("Brain: start, stop, sync, status, connect, conflicts, keep, ask, approve, decline, new, capture, publish, backlinks, create or search", vim.log.levels.ERROR, { title = "Brain" })
+    vim.notify("Brain: start, stop, sync, status, connect, conflicts, keep, ask, approve, decline, new, capture, publish, backlinks, create, related or search", vim.log.levels.ERROR, { title = "Brain" })
     return
   end
   -- What follows the action, as typed: a question keeps its own spacing.
@@ -80,7 +87,7 @@ end, {
     if line:match("^%s*Brain%s+keep%s+") then
       return { "mine", "brain" }
     end
-    return { "start", "stop", "sync", "status", "connect", "conflicts", "keep", "ask", "approve", "decline", "new", "capture", "publish", "backlinks", "create", "search" }
+    return { "start", "stop", "sync", "status", "connect", "conflicts", "keep", "ask", "approve", "decline", "new", "capture", "publish", "backlinks", "create", "related", "search" }
   end,
-  desc = "Rizom Brain: start, stop, sync, status, connect, conflicts, keep mine|brain, ask, approve, decline, new, capture, publish, backlinks, create, search",
+  desc = "Rizom Brain: start, stop, sync, status, connect, conflicts, keep mine|brain, ask, approve, decline, new, capture, publish, backlinks, create, related, search",
 })
