@@ -102,6 +102,9 @@ The pickers are built on `require("rizom-brain").vaults()`,
                         for. The answer opens in a pane beside, as Markdown,
                         with its sources and the changes the brain waits to
                         make, numbered.
+:'<,'>Brain ask {question}
+                        Ask about the lines selected: they go quoted under
+                        the question.
 :Brain approve [n]      Say yes to change n, or the first that waits.
 :Brain decline [n]      Say no to change n, or the first that waits.
 :Brain new              Start a new conversation.

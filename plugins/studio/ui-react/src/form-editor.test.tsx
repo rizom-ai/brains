@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { installDomGlobals, type RestoreGlobals } from "@brains/test-utils";
 import { Window } from "happy-dom";
+import { z } from "@brains/utils/zod";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type { FieldDescriptor, ValidationIssue } from "./api";
@@ -768,4 +769,91 @@ test("brings in a sheet of lines into the language being written", async () => {
       ],
     },
   });
+});
+
+test("reads an owner's own file into the result texts, shows what it could not place, and applies only the changes kept", async () => {
+  const sent: { url: string; body: unknown }[] = [];
+  const changes: { name: string; value: unknown }[] = [];
+  const api = new StudioApi({
+    basePath: "/studio",
+    fetch: async (url, init): Promise<Response> => {
+      sent.push({ url: String(url), body: JSON.parse(String(init?.body)) });
+      return new Response(
+        JSON.stringify({
+          placed: [
+            { row: "identity/seeking", column: "text", value: "Maps first." },
+            { row: "identity/care", column: "text", value: "Rest first." },
+          ],
+          notPlaced: [{ text: "Notes for Becca", why: "Not a result text." }],
+        }),
+        { headers: { "Content-Type": "application/json" } },
+      );
+    },
+  });
+  await act(async () =>
+    root.render(
+      <StudioApiProvider api={api}>
+        <FormEditor
+          fields={fields}
+          draft={draft}
+          readOnly={false}
+          issues={undefined}
+          onChange={(descriptor, value) =>
+            changes.push({ name: descriptor.name, value })
+          }
+        />
+      </StudioApiProvider>,
+    ),
+  );
+  await open("Results");
+  const input = document.querySelector<HTMLInputElement>(
+    '[data-form-sheet="result-texts"] input[data-form-own-file]',
+  );
+  if (!input) throw new Error("No own-file input");
+  const file = new File(["Type,Text\nSeeker,Maps first."], "Results Map.csv", {
+    type: "text/csv",
+  });
+  Object.defineProperty(input, "files", { value: [file], configurable: true });
+  await act(async () => {
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  });
+  expect(sent[0]?.url).toBe("/studio/api/form-file");
+  expect(sent[0]?.body).toMatchObject({
+    file: { name: "Results Map.csv", text: "Type,Text\nSeeker,Maps first." },
+    table: { noun: "result texts", cell: "text" },
+  });
+  const review = document.querySelector("[data-form-review]");
+  expect(review?.textContent).toContain(
+    "Read by the brain from Results Map.csv",
+  );
+  expect(review?.textContent).toContain("Brand type · Brand care");
+  expect(review?.textContent).toContain("Rest first.");
+  expect(review?.textContent).toContain("Not placed");
+  expect(review?.textContent).toContain("Notes for Becca");
+  expect(review?.textContent).toContain("Not a result text.");
+  const keep = review?.querySelectorAll<HTMLInputElement>(
+    'input[type="checkbox"]',
+  );
+  expect(keep?.length).toBe(2);
+  await act(async () => keep?.[0]?.click());
+  const apply = [...document.querySelectorAll("button")].find(
+    (button) => button.textContent === "Apply 1 change",
+  );
+  await act(async () => apply?.click());
+  expect(changes.at(-1)?.name).toBe("scoring");
+  const [seeking, care] =
+    z
+      .object({
+        dimensions: z.array(
+          z.object({
+            outcomes: z.array(
+              z.object({ id: z.string(), body: z.string().optional() }),
+            ),
+          }),
+        ),
+      })
+      .parse(changes.at(-1)?.value).dimensions[0]?.outcomes ?? [];
+  expect(care).toEqual({ id: "care", body: "Rest first." });
+  expect(seeking).toEqual({ id: "seeking" });
 });

@@ -1,5 +1,13 @@
 # @brains/content-formatters
 
+## 0.2.0-alpha.893
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.893
+  - @brains/utils@0.2.0-alpha.893
+
 ## 0.2.0-alpha.892
 
 ### Patch Changes

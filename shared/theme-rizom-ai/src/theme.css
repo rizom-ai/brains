@@ -274,9 +274,16 @@
     --palette-brass-deep: #8a6a12;
     --palette-ruby: #b83a2e;
     --palette-ruby-soft: #b8503f;
-    --palette-moss: #5e7a4e;
+    /* Dark enough for small type on every paper surface. */
+    --palette-moss: #536f43;
     --palette-moss-deep: #4c6440;
     --palette-cta-ink: #faf8f3;
+    /* The pale ink reads on the deep brass and the rooms' ruby and moss,
+       not on the plain brass: a button there takes the night ink, and a
+       hovered one keeps its brass. */
+    --color-on-accent: var(--palette-night-deep);
+    --rizom-btn-primary-hover-bg: var(--color-accent);
+    --rizom-btn-primary-strong-hover-bg: var(--color-accent);
 
     --color-bg: var(--palette-cream);
     --color-bg-subtle: #f1ede2;
@@ -335,12 +342,14 @@
     --color-accent: var(--palette-ruby-soft);
     --color-accent-dark: var(--palette-ruby);
     --color-accent-bright: var(--palette-ruby-soft);
+    --color-on-accent: var(--palette-cta-ink);
   }
 
   [data-room="foundation"] {
     --color-accent: var(--palette-moss);
     --color-accent-dark: var(--palette-moss-deep);
     --color-accent-bright: var(--palette-moss);
+    --color-on-accent: var(--palette-cta-ink);
   }
 }
 

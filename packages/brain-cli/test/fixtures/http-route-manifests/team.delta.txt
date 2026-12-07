@@ -85,6 +85,7 @@
 + studio|handler|POST|/studio/api/conflicts|exact|true
 + studio|handler|POST|/studio/api/destination|exact|true
 + studio|handler|POST|/studio/api/entities|exact|true
++ studio|handler|POST|/studio/api/form-file|exact|true
 + studio|handler|POST|/studio/api/form-trial|exact|true
 + studio|handler|POST|/studio/api/refine|exact|true
 + studio|handler|POST|/studio/api/upload|exact|true

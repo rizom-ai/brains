@@ -4,6 +4,9 @@ index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2
 diff --git a/node_modules/@beeper/chat-adapter-matrix/.bun-tag-559f37f04b9224a1 b/.bun-tag-559f37f04b9224a1
 new file mode 100644
 index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+diff --git a/node_modules/@beeper/chat-adapter-matrix/.bun-tag-a71f44fa23d3684e b/.bun-tag-a71f44fa23d3684e
+new file mode 100644
+index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 diff --git a/dist/index.d.ts b/dist/index.d.ts
 index 0ac94bc51269da01b9237cb342909673b8222b1b..cb1e76859230b5f2764d5f5f6fc461136e30ec58 100644
 --- a/dist/index.d.ts
@@ -33,7 +36,7 @@ index 0ac94bc51269da01b9237cb342909673b8222b1b..cb1e76859230b5f2764d5f5f6fc46113
  interface MatrixThreadID {
      roomID: string;
 diff --git a/dist/index.js b/dist/index.js
-index 3360d7352fec0df580a474088205519227cc8be0..c06eb6cd1962100545841d8970e33f6528641614 100644
+index 3360d7352fec0df580a474088205519227cc8be0..72994e3b6d63586cad7499203ac2f8493ed1e9db 100644
 --- a/dist/index.js
 +++ b/dist/index.js
 @@ -466,6 +466,7 @@ var MatrixAdapter = class {
@@ -60,27 +63,15 @@ index 3360d7352fec0df580a474088205519227cc8be0..c06eb6cd1962100545841d8970e33f65
      this.matrixSDKLogLevel = config.matrixSDKLogLevel;
      this.loggerProvided = Boolean(config.logger);
      this.logger = config.logger ?? new ConsoleLogger("info").child("matrix");
-@@ -505,6 +508,19 @@ var MatrixAdapter = class {
+@@ -505,6 +508,7 @@ var MatrixAdapter = class {
      }
      this.stateAdapter = chat.getState();
      this.configureMatrixSDKLogging();
-+    // Encryption settings that arrive after construction: a device and the
-+    // recovery key, read once here, before the login that uses the device.
-+    const encryption = this.encryptionHook?.();
-+    if (encryption?.deviceID && encryption.recoveryKey) {
-+      this.deviceID = encryption.deviceID;
-+      this.recoveryKey = encryption.recoveryKey;
-+      this.e2eeEnabled = true;
-+      this.e2eeConfig = {
-+        ...this.e2eeConfig,
-+        useIndexedDB: false,
-+        storagePassword: this.e2eeConfig?.storagePassword ?? encryption.recoveryKey
-+      };
-+    }
++    this.applyEncryption();
      let resolvedAuth = null;
      if (this.createClientFn) {
        await this.resolveDeviceID();
-@@ -591,6 +607,13 @@ var MatrixAdapter = class {
+@@ -591,6 +595,13 @@ var MatrixAdapter = class {
      const { roomID } = this.decodeThreadId(threadId);
      return this.encodeThreadId({ roomID });
    }
@@ -94,7 +85,7 @@ index 3360d7352fec0df580a474088205519227cc8be0..c06eb6cd1962100545841d8970e33f65
    renderFormatted(content) {
      return stringifyMarkdown(content);
    }
-@@ -1220,7 +1243,9 @@ var MatrixAdapter = class {
+@@ -1220,7 +1231,9 @@ var MatrixAdapter = class {
        return resolved2;
      }
      const restored = await this.loadPersistedSession();
@@ -105,7 +96,7 @@ index 3360d7352fec0df580a474088205519227cc8be0..c06eb6cd1962100545841d8970e33f65
        try {
          const whoami = await this.lookupWhoAmIFromAccessToken(restored.accessToken);
          const deviceID2 = await this.resolveDeviceID(
-@@ -1728,7 +1753,12 @@ var MatrixAdapter = class {
+@@ -1728,7 +1741,12 @@ var MatrixAdapter = class {
        return;
      }
      const inviter = event.getSender();
@@ -119,7 +110,7 @@ index 3360d7352fec0df580a474088205519227cc8be0..c06eb6cd1962100545841d8970e33f65
        this.logger.info("Declined Matrix invite due to invite auto-join policy", {
          roomId: roomID,
          inviter
-@@ -1737,6 +1767,14 @@ var MatrixAdapter = class {
+@@ -1737,6 +1755,14 @@ var MatrixAdapter = class {
      }
      try {
        await this.joinRoomWithRetry(roomID);
@@ -134,3 +125,41 @@ index 3360d7352fec0df580a474088205519227cc8be0..c06eb6cd1962100545841d8970e33f65
        this.logger.info("Accepted Matrix invite", {
          roomId: roomID,
          inviter
+@@ -2679,10 +2705,37 @@ ${suffix}` : suffix;
+     }
+     return null;
+   }
++  // Encryption settings that arrive after construction: a device and the
++  // recovery key, read once at initialize, before the login that uses the
++  // device. The device is fresh each start, so its session is never reused.
++  applyEncryption() {
++    const encryption = this.encryptionHook?.();
++    if (encryption?.deviceID && encryption.recoveryKey) {
++      this.deviceID = encryption.deviceID;
++      this.recoveryKey = encryption.recoveryKey;
++      this.e2eeEnabled = true;
++      this.freshDeviceEachStart = true;
++      this.e2eeConfig = {
++        ...this.e2eeConfig,
++        useIndexedDB: false,
++        storagePassword: this.e2eeConfig?.storagePassword ?? encryption.recoveryKey
++      };
++    }
++  }
+   async persistSession(auth, existingCreatedAt) {
+     if (!this.stateAdapter) {
+       return;
+     }
++    // A fresh device each start never reuses a session, so none is kept,
++    // and one kept before is removed rather than left with a live token.
++    if (this.freshDeviceEachStart) {
++      const temporaryKey = this.getSessionUsernameTemporaryKey();
++      await Promise.all([
++        this.stateAdapter.delete(this.getSessionStorageKey(auth.userID)),
++        ...(temporaryKey ? [this.stateAdapter.delete(temporaryKey)] : [])
++      ]);
++      return;
++    }
+     const now = (/* @__PURE__ */ new Date()).toISOString();
+     const session = {
+       accessToken: auth.accessToken,

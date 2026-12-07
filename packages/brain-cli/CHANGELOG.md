@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.893
+
+### Patch Changes
+
+- [#1270](https://github.com/rizom-ai/brains/pull/1270) [`f09d260`](https://github.com/rizom-ai/brains/commit/f09d260a1bfcf2bcc6863760bb82d1c196c80c90) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain vault --json` makes new entries' text for an editor: `{"type":"shapes","id":1}` answers the types an entry can be made of, and `{"type":"template","id":2,"entityType":"post","title":"…"}` answers that type's template with the title and today's date filled in, as Obsidian's templates are. Rizom Brain for Neovim uses them for `:Brain create`.
+
 ## 0.2.0-alpha.892
 
 ### Patch Changes

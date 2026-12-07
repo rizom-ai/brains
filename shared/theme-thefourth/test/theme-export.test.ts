@@ -40,4 +40,26 @@ describe("theme-thefourth export", () => {
     expect(instrument).toMatch(/--color-bg:\s*var\(--palette-ink\)/);
     expect(instrument).toMatch(/--color-text:\s*var\(--palette-paper\)/);
   });
+
+  // The mint is a stage light, not an ink: on white it reads at 1.4:1. In
+  // Studio's paper climate, where it marks small labels, a deeper mint of
+  // the same hue stands in; the site keeps its mint.
+  test("gives Studio's paper climate a mint that reads as small text", () => {
+    const start = themeCSS.indexOf('[data-climate="paper"]');
+    expect(start).toBeGreaterThan(themeCSS.indexOf('[data-theme="dark"]'));
+    const paper = themeCSS.slice(start, themeCSS.indexOf("}", start));
+    const mint = /--color-secondary:\s*(#[0-9a-f]{6})/i.exec(paper)?.[1];
+    if (!mint) throw new Error("no paper-climate secondary");
+    const luminance = (color: string): number => {
+      const [r = 0, g = 0, b = 0] = [1, 3, 5]
+        .map((at) => parseInt(color.slice(at, at + 2), 16) / 255)
+        .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    for (const surface of ["#ffffff", "#f4efe6"])
+      expect(
+        (luminance(surface) + 0.05) / (luminance(mint) + 0.05),
+      ).toBeGreaterThan(4.6);
+    expect(themeCSS).toMatch(/--color-secondary:\s*var\(--palette-mint\)/);
+  });
 });
