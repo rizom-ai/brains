@@ -1,14 +1,22 @@
-import type { EntryLinkResolution } from "@brains/contracts";
+import {
+  SHARED_COPY_ENTITY_TYPE,
+  type EntryLinkResolution,
+} from "@brains/contracts";
 import {
   formatEntryAddress,
   parseEntryAddress,
 } from "@brains/utils/entry-address";
+import { studioEntityPath } from "../../src/studio-paths";
+import { getStudioRouterBasePath } from "./studio-router";
 
 /** The parts of a newly opened browser tab this uses. */
 export interface EntryLinkTab {
   opener: unknown;
   location: { href: string };
-  document: { title: string; body: { textContent: string | null } | null };
+  document: {
+    title: string;
+    body: { textContent: string | null; style: { whiteSpace: string } } | null;
+  };
   close(): void;
 }
 
@@ -17,12 +25,16 @@ export interface EntryLinkOpenDeps {
   openTab(): EntryLinkTab | null;
   /** Where the entry an address names is, as the brain tells it. */
   resolve(address: string): Promise<EntryLinkResolution>;
+  /** Where Studio shows a copy held here, by its id. */
+  copyHref(copyId: string): string;
 }
 
 /**
- * Open the page of another brain's entry a link names, in a new tab. The tab
- * opens at once, as the click allows, and goes to the page once the brain
- * says where it is; when there is no page to go to, it says why.
+ * Open another brain's entry a link names, in a new tab. The tab opens at
+ * once, as the click allows, and goes, once the brain says where the entry
+ * is, to the copy held here, shown read-only in Studio; else to its page;
+ * else it shows the text the brain shares with this one, as written. When
+ * there is nothing to show, it says why.
  */
 export async function openOtherBrainEntry(
   written: string,
@@ -46,6 +58,19 @@ export async function openOtherBrainEntry(
     tab.location.href = answer.url;
     return;
   }
+  if (answer.status === "copy") {
+    tab.location.href = deps.copyHref(answer.copyId);
+    return;
+  }
+  if (answer.status === "shared") {
+    // Plain text in a blank tab: read, never edited.
+    tab.document.title = answer.title;
+    if (tab.document.body) {
+      tab.document.body.style.whiteSpace = "pre-wrap";
+      tab.document.body.textContent = answer.text;
+    }
+    return;
+  }
   const brain = `@${parsed.brain}`;
   const why =
     answer.status === "not-found"
@@ -53,4 +78,13 @@ export async function openOtherBrainEntry(
       : `${brain} does not answer, so ${address} cannot be opened now.`;
   tab.document.title = address;
   if (tab.document.body) tab.document.body.textContent = why;
+}
+
+/** Where Studio shows a copy held here: its entry, under Studio's own path. */
+export function studioCopyHref(copyId: string): string {
+  return studioEntityPath(
+    getStudioRouterBasePath(),
+    SHARED_COPY_ENTITY_TYPE,
+    copyId,
+  );
 }

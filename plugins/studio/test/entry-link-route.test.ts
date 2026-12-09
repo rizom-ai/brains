@@ -68,7 +68,14 @@ describe("the entry-link route", () => {
       title: "Tea Ceremonies",
       url: "https://yeehaa.io/essays/tea",
     });
-    expect(asked).toEqual([{ address: "@yeehaa.io/post/tea" }]);
+    // Studio opens a copy held here and shows a shared entry's text.
+    expect(asked).toEqual([
+      {
+        address: "@yeehaa.io/post/tea",
+        userPermissionLevel: "trusted",
+        readable: true,
+      },
+    ]);
   });
 
   test("says the brain did not answer where nothing here keeps other brains", async () => {

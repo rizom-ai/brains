@@ -33,8 +33,12 @@ export type EntryLink = z.output<typeof entryLinkSchema>;
 /** One answer from the brain asked. */
 export type EntryResolution =
   | { status: "found"; url: string; title: string }
-  /** An entry the brain shares with this one: its title, never kept with its text. */
-  | { status: "shared"; title: string }
+  /**
+   * An entry the brain shares with this one: its title, and its signed
+   * document as text, which is shown to the person following a link and
+   * never kept.
+   */
+  | { status: "shared"; title: string; text: string }
   | { status: "not-found" }
   | { status: "unreachable" };
 
@@ -231,18 +235,57 @@ export async function entryLinkPages(
 /** What a person following a link is told of the entry it names. */
 export type FollowedLink =
   | { status: "found"; title: string; url: string; stale?: boolean }
+  /** A copy this brain holds: its file on the drive, and its entry here. */
+  | { status: "copy"; title: string; path: string; copyId: string }
+  /** An entry its brain shares with this one, as its signed text. */
+  | { status: "shared"; title: string; text: string }
   | { status: "not-found" }
   | { status: "not-answering" };
 
+/** Who follows a link: their level here, and whether their editor can show an entry's text. */
+export interface FollowAsker {
+  level: "admin" | "trusted" | "public";
+  /**
+   * The editor opens a copy held here and shows a shared entry's text.
+   * An editor from before cannot, and is answered as it was then.
+   */
+  readable: boolean;
+}
+
+/** A copy this brain holds of another brain's entry, as the asker sees it. */
+export interface CopyHeld {
+  title: string;
+  /** The copy's id here. */
+  copyId: string;
+}
+
+/** What following a link reads: what was resolved, the brain asked, and copies held here. */
+export interface FollowDeps extends Pick<EntryLinksDeps, "store" | "resolve"> {
+  /**
+   * The copy this brain holds of the entry at an address, when its owner
+   * still shares it and the asker may see it; nothing otherwise.
+   */
+  copyOf(
+    address: string,
+    level: FollowAsker["level"],
+  ): Promise<CopyHeld | undefined>;
+}
+
+/** The answer of an editor from before: pages only. */
+const PAGES_ONLY: FollowAsker = { level: "public", readable: false };
+
 /**
  * Where the entry another brain's address names is, for a person following
- * a link to it: the page last heard of when there is one, else the brain
- * asked now. A brain that does not answer gives the page it last gave, as
- * stale. Nothing is kept: only a saved link is.
+ * a link to it. For an editor that can show it: a copy held here, when the
+ * person may see it, asking no brain; then the page last heard of; then the
+ * brain asked now, which gives a person at trusted or above the signed text
+ * of an entry it shares with this brain. A brain that does not answer gives
+ * the page it last gave, as stale. Nothing is kept: only a saved link is.
  */
 export async function resolveForFollowing(
-  deps: Pick<EntryLinksDeps, "store" | "resolve">,
+  deps: FollowDeps,
   written: string,
+  asker: FollowAsker = PAGES_ONLY,
 ): Promise<FollowedLink> {
   const parsed = parseEntryAddress(written);
   if (parsed?.brain === undefined) return { status: "not-found" };
@@ -251,15 +294,30 @@ export async function resolveForFollowing(
     type: parsed.type,
     id: parsed.id,
   });
+  const copy = asker.readable
+    ? await deps.copyOf(address, asker.level)
+    : undefined;
+  if (copy) {
+    // The drive lays a copy out at its address.
+    return { status: "copy", ...copy, path: `${address}.md` };
+  }
   const before = await deps.store.get(address);
   if (before?.status === "found" && before.url !== undefined) {
     return { status: "found", title: before.title ?? address, url: before.url };
   }
-  const answer = await deps.resolve(address);
+  // What a brain shares with this one is for those here who see what is shared.
+  const sharedToo = asker.readable && asker.level !== "public";
+  const answer = await deps.resolve(
+    address,
+    sharedToo ? { shared: true } : undefined,
+  );
   if (answer.status === "found") {
     return { status: "found", title: answer.title, url: answer.url };
   }
-  if (answer.status === "not-found") return { status: "not-found" };
+  if (answer.status === "shared" && sharedToo) {
+    return { status: "shared", title: answer.title, text: answer.text };
+  }
+  if (answer.status !== "unreachable") return { status: "not-found" };
   return before?.url !== undefined
     ? {
         status: "found",

@@ -52,6 +52,7 @@ import {
   DeletesModal,
   FilesModal,
   FirstSyncModal,
+  SharedEntryModal,
 } from "./modals";
 import { BUSY_MS, ObsidianVault } from "./obsidian-vault";
 import { obsidianFiles } from "../vault-files/vault-files";
@@ -786,10 +787,11 @@ export default class RizomBrainPlugin extends Plugin {
 
   /**
    * A click on a link to another brain's entry opens its copy in the vault
-   * when this brain took one, else its page in the browser. Every link Obsidian opens, in reading view and as you edit,
-   * goes through `openLinkText`, which would make a file of an address it
-   * cannot place; such a link is taken before it gets there, and every other
-   * link goes on as ever.
+   * when this brain took one, else its page in the browser, else the text
+   * its brain shares with this one, to read. Every link Obsidian opens, in
+   * reading view and as you edit, goes through `openLinkText`, which would
+   * make a file of an address it cannot place; such a link is taken before
+   * it gets there, and every other link goes on as ever.
    */
   private followOtherBrainLinks(): void {
     const { workspace } = this.app;
@@ -825,9 +827,24 @@ export default class RizomBrainPlugin extends Plugin {
     if (leaf && reading) void leaf.setViewState(reading);
   }
 
-  /** Open another brain's entry: its page in the browser, or say why not. */
+  /**
+   * Open another brain's entry: the copy the brain holds, in the vault;
+   * its page in the browser; or the text that brain shares with this one,
+   * to read. Else say why not.
+   */
   private async openOtherEntry(address: string): Promise<void> {
-    const answer = await this.getEngine()?.resolve(address);
+    const answer = await this.getEngine()?.resolve(address, { readable: true });
+    if (answer?.status === "copy") {
+      const copy = this.app.vault.getAbstractFileByPath(answer.path);
+      if (copy instanceof TFile) {
+        await this.app.workspace.getLeaf().openFile(copy);
+        return;
+      }
+    }
+    if (answer?.status === "shared") {
+      new SharedEntryModal(this.app, { address, ...answer }).open();
+      return;
+    }
     const notice = resolveNotice(address, answer);
     if (notice !== undefined) new Notice(notice);
     if (answer?.status === "found") window.open(answer.url);

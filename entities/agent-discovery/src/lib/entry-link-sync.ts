@@ -3,15 +3,20 @@ import {
   entryLinkResolveContract,
   siteBuildRequestContract,
   siteEntryLinksContract,
+  SHARED_COPY_ENTITY_TYPE,
   type SharedEntity,
 } from "@brains/contracts";
 import {
   entityCreatedChannel,
   entityUpdatedChannel,
   internalFullScope,
+  permissionToVisibilityScope,
   type ServiceRuntime,
 } from "@brains/sdk/internal/service-runtime";
-import { parseEntryAddress } from "@brains/utils/entry-address";
+import {
+  formatEntryAddress,
+  parseEntryAddress,
+} from "@brains/utils/entry-address";
 import { readMarkdownFrontmatter } from "@brains/utils/markdown-frontmatter";
 import {
   entryLinkPages,
@@ -20,9 +25,13 @@ import {
   resolveForFollowing,
   resolveNewLinks,
   type EntryLinksDeps,
+  type CopyHeld,
   type EntryResolution,
+  type FollowAsker,
   type LostLink,
 } from "./entry-links";
+import { sharedCopyId } from "./shared-copies";
+import { sharedCopyMetadataSchema } from "../schemas/shared-copy";
 
 const everyEntry = internalFullScope(
   "a link to another brain's entry is resolved wherever it is written",
@@ -37,8 +46,8 @@ function titleOf(entity: SharedEntity): string {
 
 /**
  * Ask the brain an address names where its entry is, through A2A; with
- * `shared`, for an entry it shares with this brain too, of which only the
- * title is kept.
+ * `shared`, for an entry it shares with this brain too: its title, and its
+ * signed document as text.
  */
 async function resolveThroughA2A(
   runtime: Pick<ServiceRuntime, "messaging">,
@@ -63,11 +72,48 @@ async function resolveThroughA2A(
     };
   }
   if (answer.status === "shared") {
-    return { status: "shared", title: titleOf(answer.entity) };
+    return {
+      status: "shared",
+      title: titleOf(answer.entity),
+      text: answer.entity.markdown,
+    };
   }
   return answer.status === "not-found"
     ? { status: "not-found" }
     : { status: "unreachable" };
+}
+
+/**
+ * The copy this brain holds of the entry at an address, read as the person
+ * asking may see it: none on a brain without copies, and none whose owner
+ * withdrew it.
+ */
+async function copyHeld(
+  runtime: Pick<ServiceRuntime, "entityReads">,
+  address: string,
+  level: FollowAsker["level"],
+): Promise<CopyHeld | undefined> {
+  const source = parseEntryAddress(address);
+  if (
+    source?.brain === undefined ||
+    !runtime.entityReads.hasEntityType(SHARED_COPY_ENTITY_TYPE)
+  ) {
+    return undefined;
+  }
+  const copy = await runtime.entityReads.getEntity({
+    entityType: SHARED_COPY_ENTITY_TYPE,
+    id: sharedCopyId(source.brain, source.type, source.id),
+    visibilityScope: permissionToVisibilityScope(level),
+  });
+  const metadata = sharedCopyMetadataSchema.safeParse(copy?.metadata).data;
+  const held = parseEntryAddress(metadata?.address ?? "");
+  // Ids are slugs, so the copy found must be of this very address.
+  return copy &&
+    metadata?.sourceState === "active" &&
+    held !== undefined &&
+    formatEntryAddress(held) === address
+    ? { title: metadata.title, copyId: copy.id }
+    : undefined;
 }
 
 /** The Inbox's word on a link that stopped resolving. */
@@ -136,10 +182,20 @@ export function registerEntryLinks(
     everyProcess: true,
   });
 
-  // A person following a link, in an editor or Studio: the page last heard
-  // of, else the brain asked now.
+  // A person following a link, in an editor or Studio: a copy held here, the
+  // page last heard of, else the brain asked now.
   runtime.answer(entryLinkResolveContract, ({ request }) =>
-    resolveForFollowing(deps, request.address),
+    resolveForFollowing(
+      {
+        ...deps,
+        copyOf: (address, level) => copyHeld(runtime, address, level),
+      },
+      request.address,
+      {
+        level: request.userPermissionLevel,
+        readable: request.readable === true,
+      },
+    ),
   );
 
   runtime.recurringCheck({

@@ -165,6 +165,17 @@ type EntryLinkAnswerSchema = z.ZodDiscriminatedUnion<
       url: z.ZodString;
       stale: z.ZodOptional<z.ZodBoolean>;
     }>,
+    z.ZodObject<{
+      status: z.ZodLiteral<"copy">;
+      title: z.ZodString;
+      path: z.ZodString;
+      copyId: z.ZodString;
+    }>,
+    z.ZodObject<{
+      status: z.ZodLiteral<"shared">;
+      title: z.ZodString;
+      text: z.ZodString;
+    }>,
     z.ZodObject<{ status: z.ZodLiteral<"not-found"> }>,
     z.ZodObject<{ status: z.ZodLiteral<"not-answering"> }>,
   ]
@@ -180,13 +191,28 @@ const entryLinkAnswerSchema: EntryLinkAnswerSchema = z.discriminatedUnion(
       /** The page the brain last gave: it did not answer now. */
       stale: z.boolean().optional(),
     }),
+    z.object({
+      status: z.literal("copy"),
+      title: z.string(),
+      /** The copy's file in the vault: `@brain/type/id.md`. */
+      path: z.string(),
+      /** The copy's id on the brain. */
+      copyId: z.string(),
+    }),
+    z.object({
+      status: z.literal("shared"),
+      title: z.string(),
+      /** The owner's signed document, to read, never to edit. */
+      text: z.string(),
+    }),
     z.object({ status: z.literal("not-found") }),
     z.object({ status: z.literal("not-answering") }),
   ],
 );
 
 /**
- * Where another brain's entry is: its title and page, that the brain shows
+ * Where another brain's entry is: its title and page, a copy the brain
+ * holds, the text of an entry shared with the brain, that the brain shows
  * no such entry, or that it did not answer.
  */
 export type EntryLinkAnswer = z.output<EntryLinkAnswerSchema>;
@@ -616,13 +642,17 @@ export class DriveClient {
   /**
    * Where the entry another brain's address (`@brain/type/id`) names is.
    * The brain answers a 404 with a body for an entry shown nowhere, so a
-   * bare 404 is a brain from before it could tell: `"unsupported"`.
+   * bare 404 is a brain from before it could tell: `"unsupported"`. With
+   * `readable`, the editor asking can show an entry's text, and is answered
+   * with a copy held there or a shared entry's text too.
    */
   async resolve(
     address: string,
+    options: { readable?: boolean } = {},
   ): Promise<EntryLinkAnswer | "unsupported" | undefined> {
     const response = await this.send("GET", ".brain/resolve", {}, undefined, {
       address,
+      ...(options.readable && { readable: "1" }),
     });
     const parsed = entryLinkAnswerSchema.safeParse(
       jsonOf(textOf(response.body)),
