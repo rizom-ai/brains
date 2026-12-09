@@ -54,6 +54,7 @@ export {
   CONFLICTS_FOLDER,
   IMAGE_FOLDER,
   conflictCopyPath,
+  isReadOnlyPath,
   placementOf,
   type FileFlavor,
 } from "./paths";

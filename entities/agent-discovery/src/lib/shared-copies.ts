@@ -8,6 +8,10 @@ import {
   type ServiceEntityReads,
 } from "@brains/sdk/internal/service-runtime";
 import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
+import {
+  formatEntryAddress,
+  parseEntryAddress,
+} from "@brains/utils/entry-address";
 import { getErrorMessage } from "@brains/utils/error";
 import { slugify } from "@brains/utils/string-utils";
 import {
@@ -162,7 +166,8 @@ export async function activeCopies(
   return held.flatMap((entity) => {
     const metadata = sharedCopyMetadataSchema.safeParse(entity.metadata).data;
     return metadata?.sourceState === "active" &&
-      (agent === undefined || metadata.sourceBrain === agent)
+      (agent === undefined ||
+        parseEntryAddress(metadata.address)?.brain === agent)
       ? [{ entity, metadata }]
       : [];
   });
@@ -190,9 +195,11 @@ export async function storeSharedCopy(
     : undefined;
   const metadata: SharedCopyMetadata = {
     title: readable.title,
-    sourceBrain: agent,
-    sourceEntityType: entity.entityType,
-    sourceEntityId: entity.id,
+    address: formatEntryAddress({
+      brain: agent,
+      type: entity.entityType,
+      id: entity.id,
+    }),
     sourceState: "active",
     sourceContentHash: entity.contentHash,
     receivedAt: kept?.receivedAt ?? now,
@@ -265,11 +272,12 @@ export async function refreshSharedCopies(
 ): Promise<void> {
   for (const copy of await activeCopies(context)) {
     if (signal?.aborted) return;
-    const { sourceBrain, sourceEntityType, sourceEntityId } = copy.metadata;
+    const source = parseEntryAddress(copy.metadata.address);
+    if (source?.brain === undefined) continue;
     const answer = await askPeer(context, {
-      agent: sourceBrain,
-      entityType: sourceEntityType,
-      id: sourceEntityId,
+      agent: source.brain,
+      entityType: source.type,
+      id: source.id,
     });
     if (answer.kind === "not-shared") {
       await eraseToStub(context, copy);
@@ -279,7 +287,7 @@ export async function refreshSharedCopies(
     ) {
       // A text that no longer fits this brain's schema is not taken; the
       // copy it has stays as it was.
-      await storeSharedCopy(context, sourceBrain, answer.entity);
+      await storeSharedCopy(context, source.brain, answer.entity);
     }
   }
 }

@@ -1,4 +1,8 @@
-import { MAX_ENTRY_SEARCH_QUERY } from "@brains/contracts";
+import {
+  MAX_ENTRY_SEARCH_QUERY,
+  SHARED_COPY_ENTITY_TYPE,
+} from "@brains/contracts";
+import { parseEntryAddress } from "@brains/utils/entry-address";
 import { markdownBody } from "@brains/utils/markdown-frontmatter";
 import { yamlFileOf } from "@brains/sdk/internal/entity-runtime";
 import {
@@ -56,6 +60,19 @@ export interface FoundEntry {
 
 /** The brain's own record of edits that lost: never related reading. */
 const CONFLICT_TYPE = "conflict";
+
+/**
+ * Types whose folders are not on the drive: connected brains' records, which
+ * nobody edits here, and copies of other brains' entries, which are laid out
+ * by their addresses instead, under `@brain/type/id`.
+ */
+const OFF_DRIVE: ReadonlySet<string> = new Set([
+  "agent",
+  SHARED_COPY_ENTITY_TYPE,
+]);
+
+/** What a folder of another brain's entries starts with, as an address does. */
+export const OTHER_BRAIN_MARK = "@";
 
 /** An entry's title, or its id when it has none. */
 function titleOf(entity: BaseEntity): string {
@@ -155,7 +172,9 @@ export class DavTree {
     const { folders, files } =
       segments.length === 0
         ? await this.rootChildren()
-        : await this.typeFolderChildren(segments);
+        : isOtherBrainPath(segments)
+          ? await this.otherBrainChildren(segments)
+          : await this.typeFolderChildren(segments);
     return [
       ...[...new Set(folders)].sort(byName).map((name): DavFolder => ({
         kind: "folder",
@@ -190,7 +209,13 @@ export class DavTree {
     const notes = this.reader.getEntityTypes().includes(NOTE_TYPE)
       ? (await this.hierarchy(NOTE_TYPE, [])).entities
       : [];
-    return { folders, files: await this.filesIn([], notes) };
+    const brains = (await this.copies()).flatMap(({ file }) =>
+      file.segments.slice(0, 1),
+    );
+    return {
+      folders: [...folders, ...brains],
+      files: await this.filesIn([], notes),
+    };
   }
 
   private async typeFolderChildren(segments: string[]): Promise<{
@@ -214,6 +239,55 @@ export class DavTree {
         levels.flatMap((level) => level.entities),
       ),
     };
+  }
+
+  /**
+   * What a folder of another brain's entries holds: the folders and files
+   * of the copies whose paths are below it.
+   */
+  private async otherBrainChildren(segments: string[]): Promise<{
+    folders: string[];
+    files: DavFile[];
+  }> {
+    const below = (await this.copies())
+      .map(({ file }) => file)
+      .filter(
+        (file) =>
+          file.segments.length > segments.length &&
+          segments.every((segment, index) => file.segments[index] === segment),
+      );
+    return {
+      folders: below
+        .filter((file) => file.segments.length > segments.length + 1)
+        .flatMap((file) =>
+          file.segments.slice(segments.length, segments.length + 1),
+        ),
+      files: below.filter(
+        (file) => file.segments.length === segments.length + 1,
+      ),
+    };
+  }
+
+  /**
+   * The copies of other brains' entries the caller may see, each as its
+   * file: those whose owner still shares them. None on a brain without them.
+   */
+  private async copies(): Promise<
+    Array<{ entity: BaseEntity; file: DavFile }>
+  > {
+    if (!this.reader.getEntityTypes().includes(SHARED_COPY_ENTITY_TYPE)) {
+      return [];
+    }
+    const { entities } = await this.hierarchy(SHARED_COPY_ENTITY_TYPE, []);
+    const files = await Promise.all(
+      entities.map(async (entity) => ({
+        entity,
+        file: await this.fileOf(entity),
+      })),
+    );
+    return files.flatMap(({ entity, file }) =>
+      file ? [{ entity, file }] : [],
+    );
   }
 
   /** Every direct child at a prefix, read page by page. */
@@ -401,6 +475,12 @@ export class DavTree {
     if (segments.length === 0 || !segments.every(isSafeSegment)) {
       return undefined;
     }
+    if (isOtherBrainPath(segments)) {
+      const path = segments.join("/");
+      return (await this.copies()).find(
+        ({ file }) => file.segments.join("/") === path,
+      );
+    }
     const { entityType, id } = parseEntityPath(
       segments.join("/"),
       this.containment,
@@ -440,7 +520,11 @@ export class DavTree {
     }
     const path = segments.join("/");
     const { entityType, id } = parseEntityPath(path, this.containment);
-    if (!this.reader.getEntityTypes().includes(entityType)) return undefined;
+    if (
+      !this.reader.getEntityTypes().includes(entityType) ||
+      OFF_DRIVE.has(entityType)
+    )
+      return undefined;
     const placement = resolveEntityPlacement(
       entityType,
       id,
@@ -454,6 +538,9 @@ export class DavTree {
 
   /** The file an entity is, or nothing when it has no place or no bytes yet. */
   private async fileOf(entity: BaseEntity): Promise<DavFile | undefined> {
+    if (entity.entityType === SHARED_COPY_ENTITY_TYPE)
+      return this.copyFileOf(entity);
+    if (OFF_DRIVE.has(entity.entityType)) return undefined;
     const extension = getEntityFileExtension(
       entity,
       this.reader.fileExtension(entity.entityType),
@@ -511,23 +598,70 @@ export class DavTree {
     return { ...base, size: bytes.byteLength, open: async () => bytes };
   }
 
+  /**
+   * The file a copy of another brain's entry is: at its address,
+   * `@brain/type/id.md`, whatever folder this brain keeps its own of that
+   * type in, holding the owner's document. Nothing for a copy whose owner
+   * stopped sharing it.
+   */
+  private copyFileOf(entity: BaseEntity): DavFile | undefined {
+    const address = parseEntryAddress(String(entity.metadata["address"] ?? ""));
+    if (
+      address?.brain === undefined ||
+      entity.metadata["sourceState"] !== "active"
+    ) {
+      return undefined;
+    }
+    // The path is the address, so a link to the entry is a path in a vault.
+    const segments = [
+      `${OTHER_BRAIN_MARK}${address.brain}`,
+      address.type,
+      `${address.id}.md`,
+    ];
+    if (!segments.every(isSafeSegment)) return undefined;
+    // The owner's document as they wrote it; how it came here stays in the brain.
+    const header = entity.metadata["sourceHeader"];
+    const body = markdownBody(entity.content);
+    const text =
+      typeof header === "string" ? `---\n${header}\n---\n${body}` : body;
+    return {
+      kind: "file",
+      segments,
+      contentType: CONTENT_TYPES[".md"] ?? "text/plain; charset=utf-8",
+      etag: `"${entity.contentHash}"`,
+      modified: new Date(entity.updated),
+      size: Buffer.byteLength(text),
+      open: async () => text,
+    };
+  }
+
   /** Notes live at the root and a contained type in its container's folder. */
   isFolderType(type: string): boolean {
     return (
       type !== NOTE_TYPE &&
+      !OFF_DRIVE.has(type) &&
       !this.containment.has(type) &&
       this.reader.getEntityTypes().includes(type)
     );
   }
 
-  /** The type whose folder holds a type's files: its container's, or its own. */
+  /**
+   * The type whose folder holds a type's files: its container's, or its own.
+   * Copies of other brains' entries are under the folders marked `@`.
+   */
   folderTypeOf(type: string): string {
+    if (type === SHARED_COPY_ENTITY_TYPE) return OTHER_BRAIN_MARK;
     return this.containment.get(type) ?? type;
   }
 
   private containedIn(container: string): string | undefined {
     return [...this.containment].find(([, owner]) => owner === container)?.[0];
   }
+}
+
+/** Whether a path is below a folder of another brain's entries. */
+export function isOtherBrainPath(segments: readonly string[]): boolean {
+  return segments[0]?.startsWith(OTHER_BRAIN_MARK) === true;
 }
 
 function byName(left: string, right: string): number {

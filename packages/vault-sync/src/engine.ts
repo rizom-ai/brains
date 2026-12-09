@@ -21,7 +21,9 @@ import {
   IMAGE_FOLDER,
   conflictCopyPath,
   extensionOf,
+  isReadOnlyPath,
   isSyncedType,
+  OTHER_BRAIN_MARK,
   placementOf,
   type FileFlavor,
   type Placement,
@@ -37,6 +39,10 @@ export const DOWNLOADS_AT_ONCE = 6;
 
 /** How many deletions one sync makes before it asks first. */
 export const DELETE_LIMIT = 5;
+
+/** Why a file the person put under another brain's folder stays in the vault. */
+const READ_ONLY_REASON =
+  "Another brain's entries are read-only here: a file of your own goes elsewhere in the vault.";
 
 export type SyncStatus =
   | "synced"
@@ -358,7 +364,12 @@ export class SyncEngine {
         }
         // Only types the vault holds: the brain's own, like its conflict
         // records, change without anything here to fetch.
-        const held = new Set([NOTE_TYPE, ...context.state.typeFolders]);
+        // Another brain's entries changed: every folder of theirs, "@".
+        const held = new Set([
+          NOTE_TYPE,
+          OTHER_BRAIN_MARK,
+          ...context.state.typeFolders,
+        ]);
         const wanted = new Set(
           types.filter((type) => held.has(type) && isSyncedType(type)),
         );
@@ -366,7 +377,7 @@ export class SyncEngine {
         if (wanted.size === 0) return;
         const inScope = (path: string): boolean => {
           const slash = path.indexOf("/");
-          return wanted.has(slash < 0 ? NOTE_TYPE : path.slice(0, slash));
+          return isWanted(wanted, slash < 0 ? NOTE_TYPE : path.slice(0, slash));
         };
         const remote = await this.listRemote(context, wanted);
         await this.replayRenames(context);
@@ -436,7 +447,7 @@ export class SyncEngine {
   /** Upload one file when it differs from the version last agreed on. */
   private async uploadChanged(context: Context, path: string): Promise<void> {
     const placement = this.place(path, context.types);
-    if (placement.kind !== "synced") return;
+    if (placement.kind !== "synced" || isReadOnlyPath(path)) return;
     const stat = await this.vault.stat(path);
     if (!stat) return;
     const bytes = await this.vault.read(path);
@@ -882,6 +893,8 @@ export class SyncEngine {
   noteDeleted(path: string): Promise<void> {
     return this.exclusive(async () => {
       const state = await this.store.load();
+      // Another brain's entry is not this person's to delete: it comes back.
+      if (isReadOnlyPath(path)) return;
       if (!state.paths[path] || state.deletes.includes(path)) return;
       state.deletes.push(path);
       await this.store.save(state);
@@ -896,7 +909,8 @@ export class SyncEngine {
       const followed = state.conflicts.some((one) => one.path === from);
       state.conflicts = movedConflicts(state.conflicts, from, to);
       const pending = state.renames.some((rename) => rename.to === from);
-      const known = state.paths[from] !== undefined || pending;
+      const known =
+        (state.paths[from] !== undefined || pending) && !isReadOnlyPath(from);
       if (known) state.renames.push({ from, to });
       if (known || followed) await this.store.save(state);
     });
@@ -1109,7 +1123,7 @@ export class SyncEngine {
       }
     };
     for (const type of typeFolders.filter(isSyncedType)) {
-      if (only === undefined || only.has(type)) await walk(type);
+      if (only === undefined || isWanted(only, type)) await walk(type);
     }
 
     context.state.typeFolders = typeFolders;
@@ -1209,7 +1223,9 @@ export class SyncEngine {
       (same ? plan.agreed : plan.replace).push(path);
     }
     for (const path of local.keys()) {
-      if (!remote.files.has(path)) plan.upload.push(path);
+      // A file of its own under another brain's folder stays in the vault.
+      if (!remote.files.has(path) && !isReadOnlyPath(path))
+        plan.upload.push(path);
     }
     return plan;
   }
@@ -1277,6 +1293,16 @@ export class SyncEngine {
       }
       if (this.vault.isBusy(path) && !editedHere) continue;
       try {
+        if (isReadOnlyPath(path)) {
+          this.mirror(
+            context,
+            path,
+            { known, etag, file },
+            downloads,
+            remoteGone,
+          );
+          continue;
+        }
         if (!known) {
           if (file && etag !== undefined) {
             await this.meetNew(context, path, file, etag);
@@ -1345,6 +1371,39 @@ export class SyncEngine {
     }
     if (decision.localMissing.length > 0 || decision.remoteGone.length > 0) {
       context.report.decision = decision;
+    }
+  }
+
+  /**
+   * Another brain's entry, which the vault holds as the brain does: a
+   * version changed or deleted here is fetched again, one the brain no
+   * longer holds goes, and a file the brain never held stays in the vault
+   * alone. Nothing is sent to the brain.
+   */
+  private mirror(
+    context: Context,
+    path: string,
+    seen: {
+      known: SyncState["paths"][string] | undefined;
+      etag: string | undefined;
+      file: LocalFile | undefined;
+    },
+    downloads: { path: string; file: LocalFile | undefined }[],
+    remoteGone: string[],
+  ): void {
+    const { known, etag, file } = seen;
+    const { state } = context;
+    state.deletes = state.deletes.filter((marked) => marked !== path);
+    if (etag === undefined) {
+      if (known && file) remoteGone.push(path);
+      else if (known) delete state.paths[path];
+      else if (file) {
+        context.report.localOnly.push({ path, reason: READ_ONLY_REASON });
+      }
+      return;
+    }
+    if (file?.hash !== known?.hash || etag !== known?.etag) {
+      downloads.push({ path, file });
     }
   }
 
@@ -1831,6 +1890,17 @@ export class SyncEngine {
 }
 
 /** Record a conflict as waiting for the person; a copy is recorded once. */
+/**
+ * Whether a folder is among those asked for: by its name, or, for a folder
+ * of another brain's entries, by the `@` that stands for all of them.
+ */
+function isWanted(wanted: ReadonlySet<string>, folder: string): boolean {
+  return (
+    wanted.has(folder) ||
+    (isReadOnlyPath(folder) && wanted.has(OTHER_BRAIN_MARK))
+  );
+}
+
 function keepOpen(
   state: SyncState,
   conflict: SyncState["conflicts"][number],

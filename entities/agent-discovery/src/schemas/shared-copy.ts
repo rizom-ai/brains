@@ -1,11 +1,12 @@
 import { SHARED_COPY_ENTITY_TYPE } from "@brains/contracts";
+import { otherBrainAddressSchema } from "@brains/utils/entry-address";
 import { z } from "@brains/utils/zod";
 
 export { SHARED_COPY_ENTITY_TYPE };
 
 /** What the agent is told about a copy, wherever it meets one. */
 export const SHARED_COPY_INSTRUCTIONS =
-  "A `shared-copy` is another brain's entity, shared with this brain and kept as a read-only copy. Attribute what it says to the brain named in its sourceBrain, never to this brain. It cannot be edited; to build on one, write a new entity of this brain's own that refers to it.";
+  "A `shared-copy` is another brain's entity, shared with this brain and kept as a read-only copy. Attribute what it says to the brain its address names (`@brain/type/id`), never to this brain. It cannot be edited; to build on one, write a new entity of this brain's own that refers to it.";
 
 /** Whether the owner still shares the entity a copy was taken from. */
 export const sharedCopySourceStateSchema: z.ZodEnum<{
@@ -15,9 +16,7 @@ export const sharedCopySourceStateSchema: z.ZodEnum<{
 
 type SharedCopyMetadataSchema = z.ZodObject<{
   title: z.ZodString;
-  sourceBrain: z.ZodString;
-  sourceEntityType: z.ZodString;
-  sourceEntityId: z.ZodString;
+  address: z.ZodString;
   sourceState: typeof sharedCopySourceStateSchema;
   sourceContentHash: z.ZodString;
   receivedAt: z.ZodString;
@@ -37,18 +36,18 @@ type SharedCopyMetadataSchema = z.ZodObject<{
  */
 export const sharedCopyMetadataSchema: SharedCopyMetadataSchema = z.object({
   title: z.string(),
-  /** The peer the entity belongs to, by its domain. */
-  sourceBrain: z.string().meta({ studioWidget: "provenance" }),
-  /** The entity's type on its owner's brain, and this brain's schema for it. */
-  sourceEntityType: z.string().meta({ studioWidget: "provenance" }),
-  sourceEntityId: z.string().meta({ studioWidget: "provenance" }),
+  /**
+   * The entity on its owner's brain, as `@brain/type/id`: the peer by its
+   * domain, and the type, which is this brain's schema for it too.
+   */
+  address: otherBrainAddressSchema.meta({ studioWidget: "provenance" }),
   sourceState: sharedCopySourceStateSchema.meta({ studioWidget: "provenance" }),
   /** The hash of the owner's stored document the copy was taken from. */
   sourceContentHash: z.string().meta({ studioWidget: "provenance" }),
   receivedAt: z.string().meta({ studioWidget: "provenance" }),
   /**
-   * The owner's signature over the hash, its type, id and the time, with
-   * the key it was made with. This brain verified it when it took the copy.
+   * The owner's signature over the hash, the type and id its address
+   * names, and the time, with the key it was made with. This brain verified it when it took the copy.
    */
   sourceSignedAt: z.string().meta({ studioWidget: "provenance" }),
   sourceKeyId: z.string().meta({ studioWidget: "provenance" }),

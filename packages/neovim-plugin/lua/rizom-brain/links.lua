@@ -525,8 +525,15 @@ local function follow(own)
   local link = link_at_cursor()
   local place = brain.place(0)
   if link and place then
-    -- Another brain's entry: its page, as that brain gives it.
+    -- Another brain's entry: its copy here, when this brain took one, else
+    -- its page, as that brain gives it.
     if link.target:sub(1, 1) == "@" then
+      local address = vim.trim(link.target:match("^([^#]*)"))
+      local copy = place.folder .. "/" .. address .. ".md"
+      if vim.fn.filereadable(copy) == 1 then
+        vim.cmd("edit " .. vim.fn.fnameescape(copy))
+        return
+      end
       M.open_other(vim.trim(link.target:match("^([^#]*)")), place.folder)
       return
     end

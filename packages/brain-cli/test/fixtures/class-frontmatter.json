@@ -2693,17 +2693,10 @@
           "type": "string",
           "studioWidget": "provenance"
         },
-        "sourceEntityType": {
+        "address": {
           "type": "string",
+          "pattern": "^@[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::\\d+)?\\/[a-z][a-z0-9-]*\\/[^#\\s]+$",
           "studioWidget": "provenance"
-        },
-        "sourceEntityId": {
-          "type": "string",
-          "studioWidget": "provenance"
-        },
-        "sourceBrain": {
-          "studioWidget": "provenance",
-          "type": "string"
         }
       },
       "required": [
@@ -2715,8 +2708,7 @@
         "publishedAt",
         "sourceState",
         "sourceUri",
-        "sourceEntityType",
-        "sourceEntityId"
+        "address"
       ]
     },
     "shared-copy": {
@@ -2725,16 +2717,9 @@
         "title": {
           "type": "string"
         },
-        "sourceBrain": {
+        "address": {
           "type": "string",
-          "studioWidget": "provenance"
-        },
-        "sourceEntityType": {
-          "type": "string",
-          "studioWidget": "provenance"
-        },
-        "sourceEntityId": {
-          "type": "string",
+          "pattern": "^@[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::\\d+)?\\/[a-z][a-z0-9-]*\\/[^#\\s]+$",
           "studioWidget": "provenance"
         },
         "sourceState": {
@@ -2773,9 +2758,7 @@
       },
       "required": [
         "title",
-        "sourceBrain",
-        "sourceEntityType",
-        "sourceEntityId",
+        "address",
         "sourceState",
         "sourceContentHash",
         "receivedAt",

@@ -6,6 +6,7 @@ import {
 } from "@brains/contracts";
 import type { Plugin } from "@brains/plugins";
 import { createPluginHarness } from "@brains/plugins/test";
+import { z } from "@brains/utils/zod";
 import { contactApprovalStore } from "../src/lib/contact-approvals";
 import { agentDiscoveryPlugins, installAll } from "./agent-discovery-plugins";
 import { createTestAgent } from "./fixtures/agent";
@@ -112,5 +113,74 @@ describe("following a link to another brain's entry, as the brain answers it", (
     expect(asked).toEqual([
       { brain: "yeehaa.io", entityType: "post", id: "tea" },
     ]);
+  });
+});
+
+describe("links to other brains' entries, rechecked daily", () => {
+  it("are asked about with shared entries, and one that stops resolving is flagged in the Inbox, not removed", async () => {
+    const harness = await connectedBrain();
+    let shared = true;
+    const asked: unknown[] = [];
+    harness.subscribe<unknown, unknown>(
+      a2aEntryResolveContract.name,
+      async (message) => {
+        asked.push(message.payload);
+        return {
+          success: true,
+          data: shared
+            ? {
+                status: "shared",
+                entity: {
+                  entityType: "note",
+                  id: "pricing",
+                  markdown: "---\ntitle: Pricing\n---\nWhat we charge.",
+                  contentHash: "hash",
+                  attestation: {
+                    signedAt: "2026-12-07T00:00:00.000Z",
+                    keyId: "https://yeehaa.io/.well-known/jwks.json#k1",
+                    signature: "c2lnbmVk",
+                  },
+                },
+              }
+            : { status: "not-found" },
+        };
+      },
+    );
+    const check = harness
+      .getMockShell()
+      .getRecurringCheck("agent-discovery:entry-link-refresh");
+    if (!check) throw new Error("No entry-link refresh");
+    const store = harness.getMockShell().getRuntimeState().scoped({
+      namespace: "agent-discovery.entry-links",
+      schema: z.unknown(),
+    });
+    await store.set("@yeehaa.io/note/pricing", {
+      status: "found",
+      title: "Pricing",
+      url: "https://yeehaa.io/pricing",
+      resolvedAt: "2026-12-06T00:00:00.000Z",
+    });
+
+    const first = await check.run({ signal: new AbortController().signal });
+    shared = false;
+    const second = await check.run({ signal: new AbortController().signal });
+
+    expect(first).toEqual({ alerts: [] });
+    expect(asked[0]).toEqual({
+      brain: "yeehaa.io",
+      entityType: "note",
+      id: "pricing",
+      shared: true,
+    });
+    expect(second.alerts).toEqual([
+      {
+        dedupeKey: expect.stringContaining("@yeehaa.io/note/pricing"),
+        title: "A link to another brain's entry stopped resolving",
+        body: expect.stringContaining("Pricing (@yeehaa.io/note/pricing)"),
+      },
+    ]);
+    expect(await store.get("@yeehaa.io/note/pricing")).toMatchObject({
+      status: "not-found",
+    });
   });
 });

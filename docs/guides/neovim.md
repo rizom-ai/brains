@@ -102,7 +102,7 @@ Your brain links entries as `[[type/id|words]]`, such as `[[post/brewing|On brew
 A link to an entry of a brain yours is connected with names that brain first: `[[@yeehaa.io/post/scale|Scale Without a Center]]`.
 
 - Type `[[@` and completion offers the brains yours is connected with, by name. Pick one, then type a few words: completion offers that brain's entries, and picking one writes the link with its title.
-- `gf` on such a link opens the entry's page in the browser. If that brain does not answer, or shows no such entry to you, the plugin says so.
+- `gf` on such a link opens the copy your brain keeps of the entry, read-only, at `@brain/type/id.md`; with no copy, the entry's page in the browser. If that brain does not answer, or shows no such entry to you, the plugin says so.
 
 ## Capture a thought
 

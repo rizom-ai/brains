@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted 2026-12-07. Built: phase 1, the walking skeleton (#1295); phase 3, linking in the editors (#1299); phase 4, search across brains (#1297); Ask's sources from other brains carrying their address and opening through the resolver (#1305); Related across brains, the editors' option, off by default; and phase 5, meaning, not text. Not built: the rest of phase 2. Related across brains sends the title and opening together cut to 500 characters, the most a `search` op takes. The owner decided that one entry address is the foundation, that linking to connected brains' entries and searching, asking and (as an option) finding related entries across them are built on it in this plan, and settled the questions listed under Decisions.
+Accepted 2026-12-07. Built: phase 1, the walking skeleton (#1295); phase 3, linking in the editors (#1299); phase 4, search across brains (#1297); Ask's sources from other brains carrying their address and opening through the resolver (#1305); Related across brains, the editors' option, off by default; and phase 5, meaning, not text. Phase 2, one address everywhere, is built (PR pending): references and shared copies hold `address`, moved on start; trusted brains resolve shared entries; a link that stops resolving is flagged in the Inbox; shared copies sit on the drive and in the editors at `@brain/type/id`, read-only; `agent/` is off the drive. The brain's resolver does not answer from a local shared copy; the editors open the copy's file instead. Related across brains sends the title and opening together cut to 500 characters, the most a `search` op takes. The owner decided that one entry address is the foundation, that linking to connected brains' entries and searching, asking and (as an option) finding related entries across them are built on it in this plan, and settled the questions listed under Decisions.
 
 ## Goal
 
@@ -41,7 +41,7 @@ Written forms, each with one parser and one formatter:
 | -------------------------- | ----------------------------------------------------------- |
 | A link in Markdown         | `[[@yeehaa.io/post/scale-without-a-center#heading\|words]]` |
 | A link to this brain       | `[[post/scale-without-a-center\|words]]`, as today          |
-| A field holding an address | `yeehaa.io/post/scale-without-a-center`                     |
+| A field holding an address | `@yeehaa.io/post/scale-without-a-center`                    |
 
 The `@` marks the brain: unambiguous against types, ids and headings, and read as a handle the way atproto shows `@yeehaa.io`.
 

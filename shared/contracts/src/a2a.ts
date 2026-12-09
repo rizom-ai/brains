@@ -195,6 +195,7 @@ type EntitySharingResolveSchema = z.ZodObject<{
   op: z.ZodLiteral<"resolve">;
   entityType: z.ZodString;
   id: z.ZodString;
+  shared: z.ZodOptional<z.ZodBoolean>;
 }>;
 
 /** The most entries one brain answers a search of it with. */
@@ -265,7 +266,8 @@ type EntitySharingRequestSchema = z.ZodDiscriminatedUnion<
 
 /**
  * What a brain is asked over the entity-sharing extension: where one of
- * its entries is (`resolve`, of anyone), which of its entries match the
+ * its entries is (`resolve`, of anyone, with a shared entry's signed text
+ * for a peer it trusts), which of its entries match the
  * words a person typed (`search`, of anyone, for what the asker may see),
  * or, of a peer it trusts, one shared entity by its type and id, or the list
  * of what it shares with the asker.
@@ -282,6 +284,12 @@ export const entitySharingRequestSchema: EntitySharingRequestSchema =
       op: z.literal("resolve"),
       entityType: z.string().min(1),
       id: z.string().min(1),
+      /**
+       * A shared entry's signed document too, as `get` serves it, when the
+       * asker is trusted. A brain from before drops the key and answers
+       * public entries only, as an asker from before is answered.
+       */
+      shared: z.boolean().optional(),
     }),
     z.object({
       op: z.literal("search"),
@@ -531,11 +539,13 @@ type EntryResolveRequestSchema = z.ZodObject<{
   brain: z.ZodString;
   entityType: z.ZodString;
   id: z.ZodString;
+  shared: z.ZodOptional<z.ZodBoolean>;
 }>;
 
 type EntryResolveResponseSchema = z.ZodDiscriminatedUnion<
   [
     z.ZodObject<{ status: z.ZodLiteral<"found">; entry: ResolvedEntrySchema }>,
+    z.ZodObject<{ status: z.ZodLiteral<"shared">; entity: SharedEntitySchema }>,
     z.ZodObject<{ status: z.ZodLiteral<"not-found"> }>,
     z.ZodObject<{
       status: z.ZodLiteral<"refused">;
@@ -547,12 +557,14 @@ type EntryResolveResponseSchema = z.ZodDiscriminatedUnion<
 
 /**
  * What asking a brain where its entry is comes to: the entry's title and
- * page, the brain's one answer for an entry it does not show publicly, or
- * why the brain could not be asked or read.
+ * page, a shared entry's signed document when it was asked for and the
+ * brain trusts this one, the brain's one answer for an entry it does not
+ * show, or why the brain could not be asked or read.
  */
 export const entryResolveResponseSchema: EntryResolveResponseSchema =
   z.discriminatedUnion("status", [
     z.object({ status: z.literal("found"), entry: resolvedEntrySchema }),
+    z.object({ status: z.literal("shared"), entity: sharedEntitySchema }),
     z.object({ status: z.literal("not-found") }),
     z.object({
       status: z.literal("refused"),
@@ -566,7 +578,8 @@ export type EntryResolveResponse = z.output<typeof entryResolveResponseSchema>;
 /**
  * Ask any brain, by its domain, where one of its public entries is. The
  * brain need not be saved or approved: a public entry is on its site for
- * anyone already.
+ * anyone already. With `shared`, a brain that trusts this one answers for
+ * a shared entry with its signed document.
  */
 export const a2aEntryResolveContract: BusContract<
   EntryResolveRequestSchema,
@@ -578,6 +591,7 @@ export const a2aEntryResolveContract: BusContract<
     brain: z.string().min(1),
     entityType: z.string().min(1),
     id: z.string().min(1),
+    shared: z.boolean().optional(),
   }),
   response: entryResolveResponseSchema,
   delivery: "request",

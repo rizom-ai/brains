@@ -14,6 +14,8 @@ import documentPackage from "@brains/document-plugin";
 import imagePackage from "@brains/image-plugin";
 import notePackage from "@brains/note";
 import {
+  defineEntity,
+  defineEntityPackage,
   instantiatePluginPackageDefinition,
   type Plugin,
   type PluginPackageDefinition,
@@ -27,7 +29,33 @@ import {
 } from "@brains/plugins/test";
 import { createSilentLogger } from "@brains/test-utils";
 import webdavPackage from "@brains/webdav";
+import { z } from "@brains/utils/zod";
 import type { HttpFetch } from "..";
+
+/**
+ * The shared-copy type as agent-discovery declares it: copies of other
+ * brains' entries, which nobody edits by hand.
+ */
+const sharedCopies = defineEntityPackage({
+  id: "shared-copies",
+  entities: [
+    defineEntity({
+      type: "shared-copy",
+      purpose: "A read-only copy of another brain's entry.",
+      metadata: z.looseObject({ title: z.string(), address: z.string() }),
+      config: {
+        contentRepo: false,
+        actionPolicy: {
+          create: "never",
+          update: "never",
+          delete: "never",
+          extract: "never",
+          publish: "never",
+        },
+      },
+    }),
+  ],
+});
 
 /** The app passwords the test brain knows. */
 export const PASSWORD = "write-password";
@@ -46,6 +74,16 @@ export interface TestBrain {
   /** Write an entry as Studio or chat would: a change made in the brain. */
   write(type: string, id: string, content: string): Promise<void>;
   remove(type: string, id: string): Promise<void>;
+  /**
+   * Take a copy of another brain's entry, as agent-discovery takes one:
+   * shared with this brain, read-only, at its address. `withdrawn` when its
+   * owner stopped sharing it.
+   */
+  takeCopy(
+    address: string,
+    content: string,
+    state?: "active" | "withdrawn",
+  ): Promise<void>;
   conflicts(): Promise<BaseEntity[]>;
   close(): Promise<void>;
 }
@@ -139,6 +177,7 @@ export async function openBrain(): Promise<TestBrain> {
       isDeclaredEntityType,
     ),
     ...plugins(conflictPackage, "@brains/conflict", "conflicts"),
+    ...plugins(sharedCopies, "@brains/agent-discovery", "shared-copies"),
     ...plugins(webdavPackage, "@brains/webdav", "webdav"),
   ];
   await registerAll(shell, installed);
@@ -201,6 +240,39 @@ export async function openBrain(): Promise<TestBrain> {
     },
     remove: async (type, id) => {
       await service.deleteEntity({ entityType: type, id });
+    },
+    takeCopy: async (address, content, state = "active") => {
+      const id = address.slice(1).replace(/[./:]+/g, "-");
+      // As agent-discovery keeps one: the owner's header apart, its body as the content.
+      const [, header, body = content] =
+        /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(content) ?? [];
+      const metadata = {
+        title: id,
+        address,
+        ...(header !== undefined && { sourceHeader: header }),
+        sourceState: state,
+        sourceContentHash: "hash",
+        receivedAt: "2026-12-01T00:00:00.000Z",
+        sourceSignedAt: "2026-12-01T00:00:00.000Z",
+        sourceKeyId: "k1",
+        sourceSignature: "c2lnbmVk",
+      };
+      const current = await brain.get("shared-copy", id);
+      if (current) {
+        await service.updateEntity({
+          entity: { ...current, content: body, metadata },
+        });
+      } else {
+        await service.createEntity({
+          entity: {
+            id,
+            entityType: "shared-copy",
+            content: body,
+            metadata,
+            visibility: "shared",
+          },
+        });
+      }
     },
     conflicts: () =>
       service.listEntities({

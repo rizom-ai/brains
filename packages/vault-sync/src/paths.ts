@@ -28,6 +28,19 @@ const DOCUMENT_PLACE = "The brain keeps PDFs and EPUBs in the document folder.";
  */
 const UNSYNCED_TYPES: ReadonlySet<string> = new Set(["conflict"]);
 
+/** What a folder of another brain's entries starts with: the `@` of their addresses. */
+export const OTHER_BRAIN_MARK = "@";
+
+/**
+ * Whether a vault path is another brain's entry, at its address
+ * (`@brain/type/id.md`). The vault holds it as the brain does and never
+ * sends it back: an edit, a delete or a new file there is undone or kept
+ * in the vault alone.
+ */
+export function isReadOnlyPath(path: string): boolean {
+  return path.startsWith(OTHER_BRAIN_MARK);
+}
+
 /** Whether the drive's folder of an entity type is one the vault mirrors. */
 export function isSyncedType(type: string): boolean {
   return !type.startsWith(".") && !UNSYNCED_TYPES.has(type);
@@ -88,6 +101,16 @@ export function placementOf(
         ? DOCUMENT_PLACE
         : "The brain keeps notes (.md files) at the top of the vault; other files there stay in the vault.",
     };
+  }
+  // Another brain's entries: held as the brain holds them, even once the
+  // brain holds none of that brain's, so the last of them goes too.
+  if (isReadOnlyPath(first)) {
+    return extension === ".md"
+      ? { kind: "synced", flavor: "text" }
+      : {
+          kind: "local",
+          reason: "Another brain's entries are notes (.md files).",
+        };
   }
   if (!typeFolders.has(first) || !isSyncedType(first)) {
     return {

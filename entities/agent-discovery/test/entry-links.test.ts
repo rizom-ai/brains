@@ -244,3 +244,89 @@ describe("following a link to another brain's entry", () => {
     expect(brain.asked).toEqual([]);
   });
 });
+
+describe("a link to an entry shared with this brain", () => {
+  it("is asked about with shared entries, and keeps its title, never its text and never a page", async () => {
+    const brain = deps({
+      "@peer.example/note/pricing": { status: "shared", title: "Pricing" },
+    });
+    const sharedAsked: boolean[] = [];
+    const asking: EntryLinksDeps = {
+      ...brain,
+      resolve: async (address, options) => {
+        sharedAsked.push(options?.shared === true);
+        return brain.resolve(address, options);
+      },
+    };
+
+    await resolveNewLinks(
+      asking,
+      "[[@peer.example/note/pricing]]",
+      "2026-12-07T00:00:00.000Z",
+    );
+
+    expect(sharedAsked).toEqual([true]);
+    expect(brain.store.held.get("@peer.example/note/pricing")).toEqual({
+      status: "shared",
+      title: "Pricing",
+      resolvedAt: "2026-12-07T00:00:00.000Z",
+    });
+    expect(await entryLinkPages(brain.store)).toEqual({});
+  });
+});
+
+describe("a link that stops resolving", () => {
+  const body =
+    "[[@yeehaa.io/post/scale]], [[@peer.example/note/pricing]] and [[@gone.example/post/x]].";
+
+  async function linked(): Promise<ReturnType<typeof deps>> {
+    const brain = deps({
+      "@yeehaa.io/post/scale": found("https://yeehaa.io/essays/scale", "Scale"),
+      "@peer.example/note/pricing": { status: "shared", title: "Pricing" },
+      "@gone.example/post/x": { status: "not-found" },
+    });
+    await resolveNewLinks(brain, body, "2026-12-07T00:00:00.000Z");
+    return brain;
+  }
+
+  it("is named once when its brain stops showing it or stops answering, its last title kept", async () => {
+    const brain = await linked();
+    const stopped: EntryLinksDeps = {
+      ...brain,
+      resolve: async (address) =>
+        address === "@yeehaa.io/post/scale"
+          ? { status: "not-found" }
+          : { status: "unreachable" },
+    };
+
+    const lost = await reresolveLinks(stopped, "2026-12-08T00:00:00.000Z");
+    const again = await reresolveLinks(stopped, "2026-12-09T00:00:00.000Z");
+
+    expect(lost).toEqual([
+      {
+        address: "@yeehaa.io/post/scale",
+        title: "Scale",
+        status: "not-found",
+        since: "2026-12-08T00:00:00.000Z",
+      },
+      {
+        address: "@peer.example/note/pricing",
+        title: "Pricing",
+        status: "unreachable",
+        since: "2026-12-08T00:00:00.000Z",
+      },
+    ]);
+    // Flagged, not removed: the link keeps what it last knew.
+    expect(brain.store.held.get("@peer.example/note/pricing")).toMatchObject({
+      status: "unreachable",
+      title: "Pricing",
+    });
+    expect(again).toEqual([]);
+  });
+
+  it("names none while every link still resolves", async () => {
+    const brain = await linked();
+
+    expect(await reresolveLinks(brain, "2026-12-08T00:00:00.000Z")).toEqual([]);
+  });
+});
