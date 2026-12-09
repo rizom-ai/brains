@@ -104,4 +104,53 @@ describe("converting a brain's links to the one form", () => {
       data: { entries: 0, links: 0, changedMeanwhile: [], unplaced: 0 },
     });
   });
+
+  it("writes Markdown links to this brain's entries in the one form, by address or by page", async () => {
+    services = createMockSystemServices({
+      pageUrlOf: (each) =>
+        each.entityType === "post"
+          ? `https://brain.test/posts/${each.id}`
+          : undefined,
+    });
+    services.addEntities([
+      entry("post", "notes", "Notes from the rhizome", "The notes."),
+      entry(
+        "note",
+        "links",
+        "Links",
+        "[the notes](post:notes), [again](https://brain.test/posts/notes/), [rules](/posts/notes#Rules), [elsewhere](https://example.test/posts/notes), [about](/about), [gone](post:gone)",
+      ),
+    ]);
+    const convert = createSystemTools(services).find(
+      (candidate) => candidate.name === "system_convert-links",
+    );
+    if (!convert) throw new Error("system_convert-links not found");
+    const response = toolResponseSchema.parse(
+      await convert.handler({}, as("admin")),
+    );
+    if (!("needsConfirmation" in response))
+      throw new Error(`Expected a report, got ${JSON.stringify(response)}`);
+    expect(response.summary).toBe(
+      "Convert 3 links in 1 entry to [[type/id|words]]? 1 link cannot be placed and stays as it is.",
+    );
+    expect(response.preview).toContain(
+      "note/links: [gone](post:gone) names no entry",
+    );
+
+    await convert.handler(
+      z.record(z.string(), z.unknown()).parse(response.args),
+      as("admin"),
+    );
+    expect(
+      (
+        await services.entityService.getEntity({
+          entityType: "note",
+          id: "links",
+          visibilityScope: "restricted",
+        })
+      )?.content,
+    ).toBe(
+      "[[post/notes|the notes]], [[post/notes|again]], [[post/notes#Rules|rules]], [elsewhere](https://example.test/posts/notes), [about](/about), [gone](post:gone)",
+    );
+  });
 });

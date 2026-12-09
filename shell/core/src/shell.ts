@@ -1,3 +1,4 @@
+import { entityPageUrl } from "@brains/site-composition";
 import type { AtprotoProjectionRegistry } from "@brains/atproto-contracts";
 // Plugin framework types
 import type {
@@ -220,6 +221,15 @@ export class Shell implements IShell {
               analytics: this.analyticsRegistry,
               query: (prompt, context) => this.query(prompt, context),
               getAppInfo: () => this.getAppInfo(),
+              pageUrlOf: (entry) =>
+                entityPageUrl(
+                  this.config.entityDisplay,
+                  // The deployment's domain, with or without a scheme.
+                  this.config.siteBaseUrl
+                    ? `https://${this.config.siteBaseUrl.replace(/^https?:\/\//, "").replace(/\/+$/, "")}`
+                    : undefined,
+                  entry,
+                ),
             }),
           createProjectionInputContext: (): ProjectionInputContext =>
             this.createProjectionInputContext(),
