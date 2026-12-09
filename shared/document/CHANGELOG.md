@@ -1,5 +1,13 @@
 # @brains/document
 
+## 0.2.0-alpha.926
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.926
+  - @brains/entity-service@0.2.0-alpha.926
+
 ## 0.2.0-alpha.925
 
 ### Patch Changes
