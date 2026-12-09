@@ -1,5 +1,17 @@
 # @brains/newsletter
 
+## 0.2.0-alpha.928
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.928
+  - @rizom/brain-ui@0.2.0-alpha.928
+  - @brains/atproto-contracts@0.2.0-alpha.928
+  - @brains/contracts@0.2.0-alpha.928
+  - @brains/site-composition@0.2.0-alpha.928
+  - @brains/utils@0.2.0-alpha.928
+
 ## 0.2.0-alpha.927
 
 ### Patch Changes

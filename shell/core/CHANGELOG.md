@@ -1,5 +1,24 @@
 # @brains/core
 
+## 0.2.0-alpha.928
+
+### Patch Changes
+
+- [#1320](https://github.com/rizom-ai/brains/pull/1320) [`2651f57`](https://github.com/rizom-ai/brains/commit/2651f577847fadc40e99cfa6042ae562c9f76e40) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Paperstage editor has a Backdrop picker beside the Stage picker: ridges, none, or one of the drawn pieces, written into the outline's frontmatter and shown behind its opening screen.
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.928
+  - @brains/contracts@0.2.0-alpha.928
+  - @brains/image@0.2.0-alpha.928
+  - @brains/operation-context@0.2.0-alpha.928
+  - @brains/site-composition@0.2.0-alpha.928
+  - @brains/utils@0.2.0-alpha.928
+  - @brains/http-host@0.2.0-alpha.928
+  - @brains/plugins@0.2.0-alpha.928
+  - @brains/recurring-checks@0.2.0-alpha.928
+  - @brains/runtime-state@0.2.0-alpha.928
+  - @brains/scheduler@0.2.0-alpha.928
+  - @brains/templates@0.2.0-alpha.928
+
 ## 0.2.0-alpha.927
 
 ### Patch Changes

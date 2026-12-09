@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.928
+
+### Patch Changes
+
+- [#1320](https://github.com/rizom-ai/brains/pull/1320) [`2651f57`](https://github.com/rizom-ai/brains/commit/2651f577847fadc40e99cfa6042ae562c9f76e40) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Paperstage editor has a Backdrop picker beside the Stage picker: ridges, none, or one of the drawn pieces, written into the outline's frontmatter and shown behind its opening screen.
+
+- [#1321](https://github.com/rizom-ai/brains/pull/1321) [`f73cb9e`](https://github.com/rizom-ai/brains/commit/f73cb9efd9a5eb676e8fe6833b2415ec83545aea) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Paperstage editor works on a phone: the controls wrap, the stage gets most of the screen, and the outline follows below it.
+
 ## 0.2.0-alpha.927
 
 ### Patch Changes
