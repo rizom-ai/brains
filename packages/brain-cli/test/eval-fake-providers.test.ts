@@ -53,6 +53,9 @@ const notFetchedByAnEvalBrain: Readonly<Record<string, string>> = {
   "example.com": "the placeholder site URL a build without one names",
   "yeehaa.io": "an example in a doc comment",
   "ranger.rizom.ai": "an example in a doc comment",
+  "hn.algolia.com":
+    "Hacker News search, read only by the opt-in hacker-news source, which no eval brain adds",
+  "news.ycombinator.com": "a Hacker News thread's address, never fetched",
   "brains.invalid": "a placeholder origin for internal requests",
   "studio.invalid": "a placeholder origin for internal requests",
   "studio-entity-image.invalid": "a placeholder origin for internal requests",

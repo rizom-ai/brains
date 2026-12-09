@@ -264,6 +264,20 @@ export {
   type InboundEmailSender,
 } from "./inbound-email";
 export {
+  discussionCommentSchema,
+  discussionDetailContract,
+  discussionDetailRequestSchema,
+  discussionDetailResponseSchema,
+  discussionObservationSchema,
+  discussionObservedAckSchema,
+  discussionObservedContract,
+  discussionSourceIdSchema,
+  type DiscussionComment,
+  type DiscussionDetailRequest,
+  type DiscussionDetailResponse,
+  type DiscussionObservation,
+} from "./discussion";
+export {
   emailSourceReadContract,
   emailSourceReadRequestSchema,
   emailSourceReadResponseSchema,
