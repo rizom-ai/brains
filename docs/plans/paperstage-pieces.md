@@ -6,7 +6,7 @@ Approved by the owner on 2026-12-09: pictures become content the brain serves, a
 
 ## Goal
 
-Today every piece a visitor can use is a fixed list in code (`CUTOUT_SETS` in the `paperstage` library). The editor, the paste page and the backdrop check each copy that list, and every published page inlines every piece of every set as SVG, used or not. Adding a set takes a library release, a brain release and a deploy, and page weight grows with each set. The generated sets the six samples use (agents, organizations, lesson, pitch, tour, brain) cannot be offered to visitors at all, because pastes strip any image outside the fixed list.
+Today every piece a visitor can use is a fixed list in code (`CUTOUT_SETS` in the `paperstage` library). The editor, the paste page and the backdrop check each copy that list, and a published page inlines each of its own pieces as base64: the samples weigh 4 to 6 MB, almost all of it PNG. Adding a set takes a library release, a brain release and a deploy. The generated sets the six samples use (agents, organizations, lesson, pitch, tour, brain) cannot be offered to visitors at all, because pastes strip any image outside the fixed list.
 
 After this plan:
 
@@ -56,7 +56,7 @@ stages: [night, theatre]
 ### Pastes and published pages reference pieces
 
 - The paste filter allows pieces of published sets and drawn pieces, not only the fixed list. The backdrop check allows the same.
-- A paperstage page carries `images` as URLs for pieces it uses that the brain serves, and inlines only the built-in drawn pieces it actually uses. It no longer inlines every piece of every set.
+- A paperstage page carries `images` as URLs (`/images/<id>.<format>`) for the pieces it uses that a published set names. Other pieces of its own stay data URLs. The drawn SVG pieces stay inline: about 3 KB a page.
 - A paperstage's own image entities that are in no set keep today's path (`readCutouts`, data URLs), so the owner's existing pages do not change.
 
 ### Drawing a piece
@@ -83,7 +83,7 @@ Limits: 6 draws per network per hour, 100 per brain per day, medium quality. A d
 Each phase is one PR, shipped and deployed before the next starts.
 
 1. **Sets as content.** `paperstage-set` entity, `sets.json`, the drawer and the Backdrop picker reading the list, the paste filter allowing set pieces. Seed six published sets in the paperstage.tech content repo from the samples' pieces. Done when a visitor on paperstage.tech picks a piece from the Agents and people set, makes a paperstage, and it plays from its link.
-2. **Pages reference pieces.** The page carries URLs for served pieces and inlines only the drawn pieces it uses. Done when a published sample's HTML no longer holds every set's SVG, and every sample plays as before at desktop and phone size.
+2. **Pages reference pieces.** The page carries URLs for pieces in published sets. Done when a published sample's HTML is under 100 KB, and every sample plays as before at desktop and phone size.
 3. **Draw a piece.** The draw route, ledger, job, keying and editor flow above. Done when a visitor on paperstage.tech draws a piece in each of the four public stages, uses it, and the paperstage plays from its link; and when the caps refuse the seventh draw in an hour.
 
 ## Non-goals

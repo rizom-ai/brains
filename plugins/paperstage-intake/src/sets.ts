@@ -1,5 +1,6 @@
 import {
   paperstageSetMetadataSchema,
+  servedPieceUrl,
   setPieces,
 } from "@brains/paperstage-format";
 import type { ServiceRuntime } from "@brains/sdk/internal/service-runtime";
@@ -28,12 +29,6 @@ export interface ServedSet {
   pieces: ServedPiece[];
 }
 
-/** Where the site build writes an image a published entity names. */
-function servedUrl(id: string, metadata: Record<string, unknown>): string {
-  const format = metadata["format"];
-  return `/images/${id}.${typeof format === "string" && /^[a-z0-9]+$/.test(format) ? format : "png"}`;
-}
-
 /**
  * The published, public sets of pieces, in title order, each with the pieces
  * whose image the brain has publicly: the site build serves exactly those,
@@ -58,7 +53,7 @@ export async function servedSets(runtime: SetReads): Promise<ServedSet[]> {
               visibilityScope: "public",
             });
             return image
-              ? { ...piece, url: servedUrl(piece.id, image.metadata) }
+              ? { ...piece, url: servedPieceUrl(piece.id, image.metadata) }
               : undefined;
           },
         ),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { paperstageSetMetadataSchema, setPieces } from "../src";
+import { paperstageSetMetadataSchema, servedPieceUrl, setPieces } from "../src";
 
 describe("a set of pieces", () => {
   it("lists the images its body names, in order, with their alt text", () => {
@@ -63,5 +63,15 @@ describe("a set of pieces", () => {
         stages: ["Not A Stage"],
       }).success,
     ).toBe(false);
+  });
+});
+
+describe("a served piece's address", () => {
+  it("is the file the site build writes for it, by its format", () => {
+    expect(servedPieceUrl("moon", { format: "webp" })).toBe(
+      "/images/moon.webp",
+    );
+    expect(servedPieceUrl("moon", {})).toBe("/images/moon.png");
+    expect(servedPieceUrl("moon", { format: "../x" })).toBe("/images/moon.png");
   });
 });
