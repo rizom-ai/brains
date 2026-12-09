@@ -319,7 +319,13 @@ export function fakeBrain(
         },
         permissions: {
           assertEntityActionAllowed: (entityType, action, context) => {
-            if (entityType === "locked" || entityType === "conflict") {
+            // As their types' action policies refuse: a shared copy is the
+            // brain's to take, refresh and drop, never a person's to edit.
+            if (
+              entityType === "locked" ||
+              entityType === "conflict" ||
+              entityType === "shared-copy"
+            ) {
               throw new Error(`To ${action} \`locked\` is not allowed.`);
             }
             if (entityType === "sealed" && action === "update") {

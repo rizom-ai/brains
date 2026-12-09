@@ -392,6 +392,40 @@ describe("asking any brain where its entry is", () => {
       code: "unreadable_answer",
     });
   });
+
+  it("asks for a shared entry's text when told to, and takes only what the brain asked signed", async () => {
+    const network = peer({ answer: answering(served()) });
+    const wanted = { brain: "Peer.Example", entityType: "note", id: "pricing" };
+
+    const result = await fetchResolvedEntry(
+      { ...wanted, shared: true },
+      deps(network),
+    );
+
+    expect(result).toEqual({ status: "shared", entity: served() });
+    const sent = network.requests.find(({ method }) => method === "POST");
+    expect(await sent?.json()).toMatchObject({
+      params: {
+        message: {
+          parts: [
+            {
+              data: {
+                op: "resolve",
+                entityType: "note",
+                id: "pricing",
+                shared: true,
+              },
+            },
+          ],
+        },
+      },
+    });
+
+    const forged = peer({ answer: answering(served({ key: strangerKey })) });
+    expect(
+      await fetchResolvedEntry({ ...wanted, shared: true }, deps(forged)),
+    ).toMatchObject({ status: "refused", code: "unverified" });
+  });
 });
 
 describe("searching any brain's entries", () => {

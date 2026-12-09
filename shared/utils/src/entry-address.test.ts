@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import {
   entryAddressSchema,
+  otherBrainAddressSchema,
   formatEntryAddress,
   isEntityTypeName,
   parseEntryAddress,
@@ -79,5 +80,28 @@ describe("an entry's address", () => {
     expect(isEntityTypeName("yeehaa.io")).toBe(false);
     expect(isEntityTypeName("@post")).toBe(false);
     expect(isEntityTypeName("2post")).toBe(false);
+  });
+});
+
+describe("a field holding another brain's entry address", () => {
+  it("holds an entry of another brain, as written", () => {
+    expect(
+      otherBrainAddressSchema.safeParse("@yeehaa.io/post/scale").success,
+    ).toBe(true);
+    expect(
+      otherBrainAddressSchema.safeParse("@localhost:8080/book/a:b").success,
+    ).toBe(true);
+  });
+
+  it("refuses this brain's entry, a heading, and anything not an address", () => {
+    for (const written of [
+      "post/scale",
+      "@yeehaa.io/post/scale#part",
+      "@yeehaa.io/post",
+      "@Yeehaa.io/post/scale",
+      "yeehaa.io/post/scale",
+    ]) {
+      expect(otherBrainAddressSchema.safeParse(written).success).toBe(false);
+    }
   });
 });

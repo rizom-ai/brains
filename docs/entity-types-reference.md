@@ -827,13 +827,12 @@ Creating an agent from a URL through `system_create` uses the standard confirmat
 
 ### `shared-copy`
 
-A shared copy is a read-only copy of an entity another brain shares with this one, taken with `agent_shared_entities` (`take`) and removed with its `drop`. The brain keeps it current while the owner shares it. A copy is its own type, apart from this brain's own entities: it stays in the database, is never written to `brain-data/`, and never feeds derivation. Attribute what it says to its `sourceBrain`.
+A shared copy is a read-only copy of an entity another brain shares with this one, taken with `agent_shared_entities` (`take`) and removed with its `drop`. The brain keeps it current while the owner shares it. A copy is its own type, apart from this brain's own entities: it stays in the database, is never written to `brain-data/`, and never feeds derivation. Attribute what it says to the brain its `address` names. On the drive and in a synced vault it is the read-only file `@brain/type/id.md`, holding the owner's document; a link to the entry opens it there.
 
 Key metadata:
 
 - `title`
-- `sourceBrain`: the peer's domain
-- `sourceEntityType`, `sourceEntityId`
+- `address`: the entry's address, `@brain/type/id`, the brain being the peer's domain
 - `sourceState`: `active` or `withdrawn`
 - `sourceContentHash`, `receivedAt`
 - `sourceSignedAt`, `sourceKeyId`, `sourceSignature`: the owner's signature, verified when the copy was taken
@@ -868,6 +867,7 @@ Key frontmatter:
 - `author` (the anchor name on the author's brain card), `authorSite`
 - `url`, `publishedAt`
 - `sourceState`: `active` or `withdrawn`
-- `sourceUri` (the record's `at://` URI), `sourceEntityType`, `sourceEntityId`, `sourceBrain`
+- `sourceUri` (the record's `at://` URI, kept as provenance)
+- `address`: the entry's address, `@brain/type/id`. The brain is the domain a `did:web` DID names, or else the host of `url`
 
 A site shows the selection with the `references:list` template on the `references:entities` data source.

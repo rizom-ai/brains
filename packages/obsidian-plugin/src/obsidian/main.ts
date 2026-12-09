@@ -39,7 +39,12 @@ import { FileListMarks } from "./file-list-marks";
 import { OtherBrainsAsking } from "./related-model";
 import { RELATED_VIEW, RelatedView } from "./related-view";
 import { EntryLinkSuggest, suggestFirst } from "./entry-link-suggest";
-import { otherBrainAddress, resolveNotice } from "./entry-link-model";
+import {
+  otherBrainAddress,
+  otherBrainFile,
+  readingState,
+  resolveNotice,
+} from "./entry-link-model";
 import {
   CaptureModal,
   ConfirmModal,
@@ -239,6 +244,7 @@ export default class RizomBrainPlugin extends Plugin {
     // The panel follows the note that is open.
     this.registerEvent(
       this.app.workspace.on("file-open", (file) => {
+        if (file) this.showAsItReads(file.path);
         for (const leaf of this.app.workspace.getLeavesOfType(RELATED_VIEW)) {
           if (leaf.view instanceof RelatedView) void leaf.view.show(file);
         }
@@ -779,8 +785,8 @@ export default class RizomBrainPlugin extends Plugin {
   }
 
   /**
-   * A click on a link to another brain's entry opens its page in the
-   * browser. Every link Obsidian opens, in reading view and as you edit,
+   * A click on a link to another brain's entry opens its copy in the vault
+   * when this brain took one, else its page in the browser. Every link Obsidian opens, in reading view and as you edit,
    * goes through `openLinkText`, which would make a file of an address it
    * cannot place; such a link is taken before it gets there, and every other
    * link goes on as ever.
@@ -790,7 +796,12 @@ export default class RizomBrainPlugin extends Plugin {
     const original = workspace.openLinkText;
     const following: typeof original = async (linktext, ...rest) => {
       const address = otherBrainAddress(linktext);
-      if (address === undefined) {
+      // A copy taken into this brain is a file in the vault: it opens here.
+      if (
+        address === undefined ||
+        this.app.vault.getAbstractFileByPath(otherBrainFile(address)) instanceof
+          TFile
+      ) {
         return original.call(workspace, linktext, ...rest);
       }
       await this.openOtherEntry(address);
@@ -802,6 +813,16 @@ export default class RizomBrainPlugin extends Plugin {
         workspace.openLinkText = original;
       }
     });
+  }
+
+  /**
+   * Another brain's entry opens as it reads: the vault holds it as its
+   * owner wrote it, and an edit would be undone at the next sync.
+   */
+  private showAsItReads(path: string): void {
+    const leaf = this.app.workspace.getMostRecentLeaf();
+    const reading = leaf ? readingState(path, leaf.getViewState()) : undefined;
+    if (leaf && reading) void leaf.setViewState(reading);
   }
 
   /** Open another brain's entry: its page in the browser, or say why not. */

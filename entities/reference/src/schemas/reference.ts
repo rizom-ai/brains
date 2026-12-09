@@ -1,3 +1,4 @@
+import { otherBrainAddressSchema } from "@brains/utils/entry-address";
 import { z } from "@brains/utils/zod";
 
 /** Draft until a curator selects it; publishing is the editorial choice. */
@@ -27,15 +28,13 @@ type ReferenceMetadataSchema = z.ZodObject<{
   series: z.ZodOptional<z.ZodString>;
   sourceState: typeof referenceSourceStateSchema;
   sourceUri: z.ZodString;
-  sourceEntityType: z.ZodString;
-  sourceEntityId: z.ZodString;
-  sourceBrain: z.ZodOptional<z.ZodString>;
+  address: z.ZodString;
 }>;
 
 /**
  * A reference's frontmatter, which is all it stores: what a reader is shown,
- * the curator's choice, and where the entity lives on its author's brain.
- * The body of what it points to is never among them.
+ * the curator's choice, the address of the entity on its author's brain,
+ * and the record it was captured from. The body of what it points to is never among them.
  */
 export const referenceMetadataSchema: ReferenceMetadataSchema = z.object({
   status: referenceStatusSchema,
@@ -48,9 +47,8 @@ export const referenceMetadataSchema: ReferenceMetadataSchema = z.object({
   series: z.string().optional(),
   sourceState: referenceSourceStateSchema.meta({ studioWidget: "provenance" }),
   sourceUri: z.string().meta({ studioWidget: "provenance" }),
-  sourceEntityType: z.string().meta({ studioWidget: "provenance" }),
-  sourceEntityId: z.string().meta({ studioWidget: "provenance" }),
-  sourceBrain: z.string().optional().meta({ studioWidget: "provenance" }),
+  /** The entry on its author's brain, as `@brain/type/id`. */
+  address: otherBrainAddressSchema.meta({ studioWidget: "provenance" }),
 });
 
 export type ReferenceMetadata = z.output<typeof referenceMetadataSchema>;

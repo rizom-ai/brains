@@ -2,7 +2,10 @@ import { describe, expect, it } from "bun:test";
 import {
   a2aSharedEntityContract,
   a2aSharedEntityListContract,
+  sharedEntityStatement,
 } from "@brains/contracts";
+import { parseEntryAddress } from "@brains/utils/entry-address";
+import { sharedCopyMetadataSchema } from "../src/schemas/shared-copy";
 import {
   defineEntity,
   defineEntityPackage,
@@ -183,9 +186,7 @@ describe("taking a copy of what a peer shares", () => {
         content: "What we charge.",
         metadata: {
           title: "Pricing",
-          sourceBrain: "peer.example",
-          sourceEntityType: "note",
-          sourceEntityId: "pricing",
+          address: "@peer.example/note/pricing",
           sourceState: "active",
           sourceContentHash: "hash-1",
           receivedAt: expect.any(String),
@@ -438,9 +439,7 @@ describe("keeping a copy current", () => {
         content: "",
         metadata: {
           title: "Pricing",
-          sourceBrain: "peer.example",
-          sourceEntityType: "note",
-          sourceEntityId: "pricing",
+          address: "@peer.example/note/pricing",
           sourceState: "withdrawn",
           // Still provable: the hash the owner signed, and its signature.
           sourceContentHash: "hash-1",
@@ -575,6 +574,70 @@ describe("the shared-copy type", () => {
       delete: "never",
       extract: "never",
       publish: "never",
+    });
+    await harness.reset();
+  });
+});
+
+describe("a shared copy and its source's address", () => {
+  it("still proves the owner's signature: the statement rebuilt from its address is the one signed", async () => {
+    const { harness } = await brain(() => served(pricing));
+    await take(harness);
+
+    const [copy] = await copies(harness);
+    const metadata = sharedCopyMetadataSchema.parse(copy?.metadata);
+    const source = parseEntryAddress(metadata.address);
+
+    expect(
+      sharedEntityStatement({
+        entityType: source?.type ?? "",
+        id: source?.id ?? "",
+        contentHash: metadata.sourceContentHash,
+        attestation: { signedAt: metadata.sourceSignedAt },
+      }),
+    ).toBe(
+      sharedEntityStatement({
+        entityType: "note",
+        id: "pricing",
+        contentHash: "hash-1",
+        attestation,
+      }),
+    );
+    await harness.reset();
+  });
+
+  it("reads a copy stored before one address with its source as the address", async () => {
+    const harness = createPluginHarness<Plugin>({});
+    await installAll(harness, sharedCopyPlugins());
+    const adapter = harness.getEntityRegistry().getAdapter("shared-copy");
+
+    const read = adapter.fromMarkdown(
+      [
+        "---",
+        "title: Pricing",
+        "sourceBrain: Peer.example",
+        "sourceEntityType: note",
+        "sourceEntityId: pricing",
+        "sourceState: active",
+        "sourceContentHash: hash-1",
+        "receivedAt: '2026-11-26T08:00:00.000Z'",
+        `sourceSignedAt: '${attestation.signedAt}'`,
+        `sourceKeyId: '${attestation.keyId}'`,
+        `sourceSignature: ${attestation.signature}`,
+        "---",
+        "What we charge.",
+      ].join("\n"),
+    );
+
+    expect(read.metadata).toEqual({
+      title: "Pricing",
+      address: "@peer.example/note/pricing",
+      sourceState: "active",
+      sourceContentHash: "hash-1",
+      receivedAt: "2026-11-26T08:00:00.000Z",
+      sourceSignedAt: attestation.signedAt,
+      sourceKeyId: attestation.keyId,
+      sourceSignature: attestation.signature,
     });
     await harness.reset();
   });

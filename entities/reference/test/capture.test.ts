@@ -83,9 +83,7 @@ describe("featuring an entity another brain publishes", () => {
           series: "Common Sense",
           sourceState: "active",
           sourceUri: `at://${AUTHOR_REPO}/${POSTS}/scale-without-a-centre`,
-          sourceEntityType: "post",
-          sourceEntityId: "scale-without-a-centre",
-          sourceBrain: "did:web:author.example",
+          address: "@author.example/post/scale-without-a-centre",
         },
       },
     ]);

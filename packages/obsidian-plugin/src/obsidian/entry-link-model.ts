@@ -1,4 +1,8 @@
-import type { OtherBrainFound, ResolveAnswer } from "@brains/vault-sync";
+import {
+  isReadOnlyPath,
+  type OtherBrainFound,
+  type ResolveAnswer,
+} from "@brains/vault-sync";
 import {
   formatEntryAddress,
   parseEntryAddress,
@@ -141,4 +145,32 @@ export function resolveNotice(
     case "signed-out":
       return "Your brain did not accept the app password. Connect again in the Rizom Brain settings.";
   }
+}
+
+/**
+ * The vault file another brain's entry is when this brain took a copy of
+ * it: its address as a path, so a link to it opens it here.
+ */
+export function otherBrainFile(address: string): string {
+  return `${address}.md`;
+}
+
+/** A leaf's view state, as far as opening a file reads it. */
+export interface LeafViewState {
+  type: string;
+  state?: Record<string, unknown>;
+}
+
+/**
+ * How a leaf shows another brain's entry: as it reads, never to edit, since
+ * the vault holds it as its owner wrote it. Nothing to change for a file of
+ * this brain's own, or a view that reads already.
+ */
+export function readingState(
+  path: string,
+  view: LeafViewState,
+): LeafViewState | undefined {
+  if (!isReadOnlyPath(path) || view.type !== "markdown") return undefined;
+  if (view.state?.["mode"] === "preview") return undefined;
+  return { ...view, state: { ...view.state, mode: "preview" } };
 }

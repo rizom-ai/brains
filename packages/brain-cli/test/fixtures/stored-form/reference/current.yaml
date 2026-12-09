@@ -8,6 +8,4 @@ publishedAt: '2026-05-02T09:00:00.000Z'
 series: Common Sense
 sourceState: active
 sourceUri: 'at://did:plc:author/ai.rizom.brain.post/scale-without-a-centre'
-sourceEntityType: post
-sourceEntityId: scale-without-a-centre
-sourceBrain: 'did:web:author.example'
+address: '@author.example/post/scale-without-a-centre'

@@ -76,9 +76,12 @@ export type StatementSigner = (
  * are pointed to, never copied.
  */
 export async function readSharedEntity(
-  entityReads: InterfaceRuntime["entityReads"],
+  entityReads: Pick<
+    InterfaceRuntime["entityReads"],
+    "hasEntityType" | "getEntityTypeConfig" | "getEntity"
+  >,
   callerPermissionLevel: UserPermissionLevel,
-  request: Extract<EntitySharingRequest, { op: "get" }> | undefined,
+  request: { entityType: string; id: string } | undefined,
   sign: StatementSigner | undefined,
   now: () => Date = (): Date => new Date(),
 ): Promise<SharedEntity | undefined> {
@@ -157,8 +160,10 @@ function textField(
 /**
  * Where one of this brain's entries is, for any caller: its title and its
  * page, for an entry that is public, published and has a page on the site.
- * Nothing otherwise, the one answer for every miss, as for a shared entity.
- * Its text is never in the answer: the page is where it is read.
+ * Its text is never in that answer: the page is where it is read. A caller
+ * this brain trusts that asks for shared entries is answered for a shared
+ * one as `get` answers it, with the signed document. Nothing otherwise, the
+ * one answer for every miss.
  */
 export async function resolveEntry(
   entityReads: Pick<
@@ -166,6 +171,29 @@ export async function resolveEntry(
     "hasEntityType" | "getEntityTypeConfig" | "getEntity"
   >,
   request: Extract<EntitySharingRequest, { op: "resolve" }>,
+  pageUrlOf: InterfaceRuntime["pageUrlOf"],
+  caller?: {
+    callerPermissionLevel: UserPermissionLevel;
+    sign: StatementSigner | undefined;
+  },
+): Promise<ResolvedEntry | SharedEntity | undefined> {
+  const published = await publishedEntry(entityReads, request, pageUrlOf);
+  if (published || !request.shared || !caller) return published;
+  return readSharedEntity(
+    entityReads,
+    caller.callerPermissionLevel,
+    request,
+    caller.sign,
+  );
+}
+
+/** A public, published entry's title and page, or nothing. */
+async function publishedEntry(
+  entityReads: Pick<
+    InterfaceRuntime["entityReads"],
+    "hasEntityType" | "getEntityTypeConfig" | "getEntity"
+  >,
+  request: { entityType: string; id: string },
   pageUrlOf: InterfaceRuntime["pageUrlOf"],
 ): Promise<ResolvedEntry | undefined> {
   if (!isShareable(entityReads, request.entityType)) return undefined;

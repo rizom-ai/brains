@@ -7,6 +7,7 @@ import { referenceCaptureJob } from "./jobs/capture";
 import { referenceFromAddress } from "./lib/create-from-address";
 import type { PublicRepoReader } from "@brains/atproto-client";
 import { referenceMetadataSchema } from "./schemas/reference";
+import { referenceMarkdown } from "./lib/reference-markdown";
 
 export type ReferenceDefinition = EntityDefinition<
   "reference",
@@ -27,6 +28,7 @@ export function referenceEntity(repos: PublicRepoReader): ReferenceDefinition {
         purpose:
           "A pointer to an entity published on another brain: its title, summary, author and address, never its content.",
         metadata: referenceMetadataSchema,
+        markdown: referenceMarkdown,
         // A curator's note here would be public beside the author's words.
         hasBody: false,
         // Fields and nothing under them: stored as a YAML file.
