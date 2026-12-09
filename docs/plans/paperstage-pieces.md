@@ -48,7 +48,7 @@ stages: [night, theatre]
 ### One served list, pieces by URL
 
 - `GET /paperstage/sets.json`: the published sets, each with its title, stages and pieces (`id`, `alt`, `url`). The editor's drawer and the Backdrop picker read it.
-- Each piece's URL is the file the site build already writes for it, `/images/<id>.<format>`: the set names it in markdown, so the build prepares it. No route serves image bytes, and no image the brain does not name publicly is reachable. (A service plugin cannot read asset bytes, which settled it.)
+- Each piece's URL is the file the site build already writes for it, `/images/<id>.<format>`: the set names it in markdown, so the build prepares it. The site serves them as static files, cached, with no route of the plugin's in the way.
 - A piece in its title carries its placing as bare words, `place=bottom size=full keep`; the set reader quotes them into the actor comment and drops anything else. A piece with no title is placed `size="m" enter="rise"`.
 - The set is its own entity package, `paperstage-set`, installed by the `paperstage` capability: a package that keeps the legacy plugin id `paperstage` may declare only one type.
 - The library's drawn sets (`CUTOUT_SETS`) stay as the built-in sets, listed after the brain's own. They are recolored per stage in the browser, which an image file cannot do.
@@ -68,13 +68,13 @@ Flow, from the editor's drawer:
    - **Over the visitor's cap, or the brain's daily cap:** 429 with "Drawing is resting, try again later"; nothing is queued.
    - **No image model configured:** 503 with "Drawing is not available here"; the Draw field is hidden when the page loads, from `sets.json` saying so.
 3. The plugin queues `paperstage:draw-piece` with the prompt and stage, and answers `202 { id }`, with id `drawn-<random>`.
-4. The editor inserts the actor line right away, with the piece id, and shows a paper placeholder where the piece will stand. It polls `GET /paperstage/draw/<id>`.
+4. The editor inserts the actor line right away, with the piece id, and shows a paper placeholder where the piece will stand. It polls `GET /paperstage/draw/<id>`; the piece is at `/paperstage/drawn/<id>.png` once drawn.
 5. The job wraps the prompt in the stage's style template (one per stage, from the sample sets' prompts), asks for the piece on flat chroma green, cuts the green away, trims it, and saves it as an image entity `drawn-<random>`, public.
    - **The model refuses the prompt (moderation):** the job fails with "That can't be drawn"; the editor removes the placeholder line and says so.
    - **The model or the keying fails:** the job fails; the editor offers Redraw.
 6. On success, the poll returns the piece URL and the preview shows it. Redraw replaces the bytes under the same id and costs one draw.
 
-Serving a drawn piece is phase 3's first decision. The site build serves only images some entity names, and only on a rebuild, and the intake plugin cannot read asset bytes. The job, which runs in the paperstage entity package and can read them, is where the bytes are at hand.
+A drawn piece is served by the intake plugin at `/paperstage/drawn/<id>.png`: the site build serves an image only after a rebuild, which a draw must not wait for. The route reads the image record at public scope (`getEntityRaw`) and its bytes by that record's reference (`readAsset`), and answers 404 for any id that is not a drawn piece. The drawing itself is a job of the paperstage entity package, which has the image model (`runtime.images`); the service runtime has none.
 
 Limits: 6 draws per network per hour, 100 per brain per day, medium quality. A drawn piece appears only in the visitor's own paste (`noindex`), and in the gallery only after the owner approves that paperstage.
 
