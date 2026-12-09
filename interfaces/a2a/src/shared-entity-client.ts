@@ -9,6 +9,7 @@ import {
   sharedEntitySchema,
   sharedEntityStatement,
   type EntitySharingRequest,
+  type SharedEntity,
   type SharedEntityAskResponse,
   type SharedEntityListAskResponse,
 } from "@brains/contracts";
@@ -235,15 +236,29 @@ export async function fetchSharedEntity(
       `${agentId} did not answer with the entity asked for.`,
     );
   }
-  // The copy must be the peer's own, byte for byte: the hash is of the
-  // document served, and the signature over it is by the peer asked.
-  const unverified = refused(
+  return (await signedBy(agentId, entity, fetchFn, timeoutMs))
+    ? { status: "found", entity }
+    : unverified(agentId);
+}
+
+function unverified(agentId: string): Refused {
+  return refused(
     "unverified",
     `${agentId} did not sign what it served, so it was not taken.`,
   );
-  if (entity.contentHash !== computeContentHash(entity.markdown)) {
-    return unverified;
-  }
+}
+
+/**
+ * Whether an entity served is the brain's own, byte for byte: the hash is
+ * of the document served, and the signature over it is by the brain asked.
+ */
+async function signedBy(
+  agentId: string,
+  entity: SharedEntity,
+  fetchFn: NonNullable<A2AClientDeps["fetch"]>,
+  timeoutMs: number,
+): Promise<boolean> {
+  if (entity.contentHash !== computeContentHash(entity.markdown)) return false;
   try {
     const signer = await verifyStatement(
       sharedEntityStatement(entity),
@@ -254,42 +269,64 @@ export async function fetchSharedEntity(
           fetchFn(url, { signal: AbortSignal.timeout(timeoutMs) }),
       }),
     );
-    if (signer.domain !== agentId) return unverified;
+    return signer.domain === agentId;
   } catch {
     // Whatever kept the signature from verifying (no key published, a key
     // that cannot be fetched, a signature that does not match), the answer
     // is the same: the entity is not taken.
-    return unverified;
+    return false;
   }
-  return { status: "found", entity };
 }
 
 /**
  * Ask any brain, by its domain, where one of its public entries is: its
  * title and page. The brain need not be saved or approved, since a public
  * entry is on its site for anyone; the request is signed when this brain
- * can sign.
+ * can sign. With `shared`, a brain that trusts this one answers for a
+ * shared entry with its signed document, taken only when the brain asked
+ * signed it.
  */
 export async function fetchResolvedEntry(
-  wanted: { brain: string; entityType: string; id: string },
+  wanted: {
+    brain: string;
+    entityType: string;
+    id: string;
+    shared?: boolean | undefined;
+  },
   deps: A2AClientDeps,
 ): Promise<EntryResolveResponse> {
   const answered = await send(
     wanted.brain.trim().toLowerCase(),
-    { op: "resolve", entityType: wanted.entityType, id: wanted.id },
+    {
+      op: "resolve",
+      entityType: wanted.entityType,
+      id: wanted.id,
+      ...(wanted.shared && { shared: true }),
+    },
     deps,
   );
   if (answered.status !== "answered") return answered;
-  const entry = answered.data
-    .map((data) => resolvedEntrySchema.safeParse(data))
+  const { agentId, data, fetchFn, timeoutMs } = answered;
+  const asked = (found: { entityType: string; id: string }): boolean =>
+    found.entityType === wanted.entityType && found.id === wanted.id;
+  const entry = data
+    .map((each) => resolvedEntrySchema.safeParse(each))
     .find((parsed) => parsed.success)?.data;
-  if (entry?.entityType !== wanted.entityType || entry.id !== wanted.id) {
+  if (entry && asked(entry)) return { status: "found", entry };
+  const entity = wanted.shared
+    ? data
+        .map((each) => sharedEntitySchema.safeParse(each))
+        .find((parsed) => parsed.success)?.data
+    : undefined;
+  if (!entity || !asked(entity)) {
     return refused(
       "unreadable_answer",
-      `${answered.agentId} did not answer with the entry asked for.`,
+      `${agentId} did not answer with the entry asked for.`,
     );
   }
-  return { status: "found", entry };
+  return (await signedBy(agentId, entity, fetchFn, timeoutMs))
+    ? { status: "shared", entity }
+    : unverified(agentId);
 }
 
 /**

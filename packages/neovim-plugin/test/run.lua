@@ -1870,6 +1870,31 @@ test("opens another brain's entry in the browser with gf, or says why not", func
   brain.setup({})
 end)
 
+test("opens another brain's entry taken into this brain at its address, read-only", function()
+  local f = made_folder("taken-copy")
+  vim.fn.mkdir(f .. "/@yeehaa.io/post", "p")
+  write(f .. "/@yeehaa.io/post/tea.md", "---\ntitle: Tea\n---\nSteep it.\n")
+  write(f .. "/links.md", "See [[@yeehaa.io/post/tea|Tea]].\n")
+  restart(f)
+  vim.cmd("edit " .. f .. "/links.md")
+  wait_for("in step", function()
+    return brain.state() == "in-step"
+  end)
+  local open = vim.ui.open
+  local opened = {}
+  vim.ui.open = function(url)
+    table.insert(opened, url)
+  end
+  cursor_on("yeehaa.io/post/tea")
+  vim.cmd("normal gf")
+  assert(vim.api.nvim_buf_get_name(0) == f .. "/@yeehaa.io/post/tea.md", vim.api.nvim_buf_get_name(0))
+  assert(#opened == 0, vim.inspect(opened))
+  assert(vim.bo.readonly and not vim.bo.modifiable, "the copy can be edited")
+  vim.ui.open = open
+  vim.cmd("bwipeout!")
+  brain.setup({})
+end)
+
 test("says the brain command is too old to link to other brains", function()
   local f = made_folder("old")
   write(f .. "/links.md", "See [[@yeehaa.io/post/tea|Tea]].\n")

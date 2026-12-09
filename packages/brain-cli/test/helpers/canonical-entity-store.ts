@@ -19,6 +19,8 @@ import { canonicalBrain } from "../../src/model/canonical-brain";
 export interface StoredDocument {
   content: string;
   updated: number;
+  /** The metadata column, as stored. */
+  metadata: unknown;
 }
 
 export interface CanonicalEntityStore {
@@ -26,8 +28,16 @@ export interface CanonicalEntityStore {
   /** Every text type the store registers, sorted. */
   textTypes: readonly string[];
   stored(entityType: string, id: string): Promise<StoredDocument | null>;
-  /** Put a row back as an earlier release stored it, last written long ago. */
-  storeAsBefore(entityType: string, id: string, content: string): Promise<void>;
+  /**
+   * Put a row back as an earlier release stored it, last written long ago:
+   * its document, and its metadata column when given.
+   */
+  storeAsBefore(
+    entityType: string,
+    id: string,
+    content: string,
+    metadata?: Record<string, unknown>,
+  ): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -137,15 +147,19 @@ export async function canonicalEntityStore(): Promise<CanonicalEntityStore> {
     textTypes,
     async stored(entityType, id): Promise<StoredDocument | null> {
       const result = await db.execute({
-        sql: "SELECT content, updated FROM entities WHERE entityType = ? AND id = ?",
+        sql: "SELECT content, updated, metadata FROM entities WHERE entityType = ? AND id = ?",
         args: [entityType, id],
       });
       const row = result.rows[0];
       return row
-        ? { content: String(row["content"]), updated: Number(row["updated"]) }
+        ? {
+            content: String(row["content"]),
+            updated: Number(row["updated"]),
+            metadata: JSON.parse(String(row["metadata"])),
+          }
         : null;
     },
-    async storeAsBefore(entityType, id, content): Promise<void> {
+    async storeAsBefore(entityType, id, content, metadata): Promise<void> {
       await db.execute({
         sql: "UPDATE entities SET content = ?, contentHash = ?, updated = ? WHERE entityType = ? AND id = ?",
         args: [
@@ -155,6 +169,11 @@ export async function canonicalEntityStore(): Promise<CanonicalEntityStore> {
           entityType,
           id,
         ],
+      });
+      if (metadata === undefined) return;
+      await db.execute({
+        sql: "UPDATE entities SET metadata = ? WHERE entityType = ? AND id = ?",
+        args: [JSON.stringify(metadata), entityType, id],
       });
     },
     async close(): Promise<void> {

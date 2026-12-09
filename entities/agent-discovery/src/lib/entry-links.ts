@@ -7,12 +7,14 @@ import { z } from "@brains/utils/zod";
 
 /**
  * What a brain last said about one of its entries a link here names: its
- * page and title, that it shows no such entry, or nothing, when it did not
- * answer. A brain that did not answer keeps the page it last gave.
+ * page and title, its title alone for an entry it shares with this brain,
+ * that it shows no such entry, or nothing, when it did not answer. A brain
+ * that did not answer keeps the page and title it last gave.
  */
 export const entryLinkSchema: z.ZodObject<{
   status: z.ZodEnum<{
     found: "found";
+    shared: "shared";
     "not-found": "not-found";
     unreachable: "unreachable";
   }>;
@@ -20,7 +22,7 @@ export const entryLinkSchema: z.ZodObject<{
   title: z.ZodOptional<z.ZodString>;
   resolvedAt: z.ZodString;
 }> = z.object({
-  status: z.enum(["found", "not-found", "unreachable"]),
+  status: z.enum(["found", "shared", "not-found", "unreachable"]),
   url: z.string().optional(),
   title: z.string().optional(),
   resolvedAt: z.string(),
@@ -31,6 +33,8 @@ export type EntryLink = z.output<typeof entryLinkSchema>;
 /** One answer from the brain asked. */
 export type EntryResolution =
   | { status: "found"; url: string; title: string }
+  /** An entry the brain shares with this one: its title, never kept with its text. */
+  | { status: "shared"; title: string }
   | { status: "not-found" }
   | { status: "unreachable" };
 
@@ -41,8 +45,14 @@ export interface EntryLinksDeps {
     set(key: string, value: EntryLink): Promise<void>;
     list(): Promise<Array<{ key: string; value: EntryLink }>>;
   };
-  /** Ask the brain an address names where its entry is. */
-  resolve(address: string): Promise<EntryResolution>;
+  /**
+   * Ask the brain an address names where its entry is; with `shared`, for
+   * an entry it shares with this brain too.
+   */
+  resolve(
+    address: string,
+    options?: { shared?: boolean },
+  ): Promise<EntryResolution>;
   requestRebuild(reason: string): Promise<void>;
 }
 
@@ -65,32 +75,77 @@ function pageOf(link: EntryLink | null): string | undefined {
   return link?.status === "not-found" ? undefined : link?.url;
 }
 
-/** Ask for one address and keep the answer; whether its page changed. */
+/**
+ * A link that resolved and no longer does: its brain shows no such entry,
+ * or stopped answering. Named so the person can see to it; the link itself
+ * stays as written, and keeps the title it last knew.
+ */
+export interface LostLink {
+  address: string;
+  title?: string;
+  status: "not-found" | "unreachable";
+  /** When it was first found not to resolve. */
+  since: string;
+}
+
+/** Whether a link resolved: to a page, or to an entry shared with this brain. */
+function resolves(link: EntryLink | null): boolean {
+  return link?.status === "found" || link?.status === "shared";
+}
+
+/** What one answer keeps of an address, given what was kept before. */
+function linkAfter(
+  answer: EntryResolution,
+  before: EntryLink | null,
+  now: string,
+): EntryLink {
+  if (answer.status === "found") {
+    return {
+      status: "found",
+      url: answer.url,
+      title: answer.title,
+      resolvedAt: now,
+    };
+  }
+  if (answer.status === "shared") {
+    return { status: "shared", title: answer.title, resolvedAt: now };
+  }
+  // A brain that does not answer keeps what it last gave.
+  const kept = answer.status === "unreachable" ? before : null;
+  return {
+    status: answer.status,
+    ...(kept?.url !== undefined && { url: kept.url }),
+    ...(kept?.title !== undefined && { title: kept.title }),
+    resolvedAt: now,
+  };
+}
+
+/** Ask for one address and keep the answer: whether its page changed, and the link when it was lost. */
 async function resolveOne(
   deps: EntryLinksDeps,
   address: string,
   before: EntryLink | null,
   now: string,
-): Promise<boolean> {
-  const answer = await deps.resolve(address);
-  const after: EntryLink =
-    answer.status === "found"
-      ? {
-          status: "found",
-          url: answer.url,
-          title: answer.title,
-          resolvedAt: now,
-        }
-      : {
-          status: answer.status,
-          ...(answer.status === "unreachable" &&
-            before?.url !== undefined && { url: before.url }),
-          ...(answer.status === "unreachable" &&
-            before?.title !== undefined && { title: before.title }),
-          resolvedAt: now,
-        };
+): Promise<{ pageChanged: boolean; lost?: LostLink }> {
+  const after = linkAfter(
+    await deps.resolve(address, { shared: true }),
+    before,
+    now,
+  );
   await deps.store.set(address, after);
-  return pageOf(before) !== pageOf(after);
+  const title = after.title ?? before?.title;
+  return {
+    pageChanged: pageOf(before) !== pageOf(after),
+    ...(resolves(before) &&
+      (after.status === "not-found" || after.status === "unreachable") && {
+        lost: {
+          address,
+          ...(title !== undefined && { title }),
+          status: after.status,
+          since: now,
+        },
+      }),
+  };
 }
 
 async function resolveAll(
@@ -98,13 +153,22 @@ async function resolveAll(
   addresses: Array<{ address: string; before: EntryLink | null }>,
   now: string,
   reason: string,
-): Promise<void> {
-  const changed = await addresses.reduce<Promise<number>>(
-    async (count, { address, before }) =>
-      (await count) + ((await resolveOne(deps, address, before, now)) ? 1 : 0),
-    Promise.resolve(0),
+): Promise<LostLink[]> {
+  const outcome = await addresses.reduce<
+    Promise<{ changed: number; lost: LostLink[] }>
+  >(
+    async (total, { address, before }) => {
+      const sum = await total;
+      const one = await resolveOne(deps, address, before, now);
+      return {
+        changed: sum.changed + (one.pageChanged ? 1 : 0),
+        lost: one.lost ? [...sum.lost, one.lost] : sum.lost,
+      };
+    },
+    Promise.resolve({ changed: 0, lost: [] }),
   );
-  if (changed > 0) await deps.requestRebuild(reason);
+  if (outcome.changed > 0) await deps.requestRebuild(reason);
+  return outcome.lost;
 }
 
 /**
@@ -135,14 +199,15 @@ export async function resolveNewLinks(
 
 /**
  * Ask again about every address once linked, so a page that moved or went
- * is followed. The site is rebuilt when a page changed.
+ * is followed. The site is rebuilt when a page changed. Returns the links
+ * that resolved before and do not now, each once, when it stops.
  */
 export async function reresolveLinks(
   deps: EntryLinksDeps,
   now: string,
-): Promise<void> {
+): Promise<LostLink[]> {
   const stored = await deps.store.list();
-  await resolveAll(
+  return resolveAll(
     deps,
     stored.map(({ key, value }) => ({ address: key, before: value })),
     now,

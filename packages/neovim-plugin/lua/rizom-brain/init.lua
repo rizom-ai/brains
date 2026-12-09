@@ -1384,6 +1384,18 @@ function M.setup(options)
       cmp_registered = true
     end
   end
+  -- Another brain's entries, at their addresses: read as their owners wrote
+  -- them, never edited here, since the next sync puts them back.
+  vim.api.nvim_create_autocmd({ "BufReadPost", "BufEnter" }, {
+    group = group,
+    callback = function(args)
+      local vault, path = vault_of(args.file)
+      if vault and path and path:sub(1, 1) == "@" then
+        vim.bo[args.buf].readonly = true
+        vim.bo[args.buf].modifiable = false
+      end
+    end,
+  })
   vim.api.nvim_create_autocmd("VimLeavePre", {
     group = group,
     callback = stop_all,

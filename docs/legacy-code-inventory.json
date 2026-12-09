@@ -2,6 +2,30 @@
   "version": 1,
   "entries": [
     {
+      "id": "reference-source-fields",
+      "paths": ["entities/reference/src/lib/reference-markdown.ts"],
+      "symbol": "reference codec read of sourceBrain, sourceEntityType and sourceEntityId",
+      "owner": "@brains/reference",
+      "class": "durable-data-compatibility",
+      "behavior": "Reads a reference stored before one address, whose source is in sourceBrain, sourceEntityType and sourceEntityId, as its address (@brain/type/id): a did:web DID names the brain's domain, any other DID or none takes the host of the reference's url. Only the codec reads the three fields; the passes on start write the address in their place, document and metadata, so a brain moves every stored reference once.",
+      "currentConsumers": "References stored in deployed brains and their content repos before one address.",
+      "removalPrerequisite": "Observe zero stored references carrying sourceEntityType, sourceEntityId or sourceBrain across supported upgrade sources.",
+      "rollbackDependency": "A brain rolled back to a release before one address cannot read a reference that holds an address; rolling back needs the content repo's commit from before the move.",
+      "targetRelease": "0.3.0-or-later"
+    },
+    {
+      "id": "shared-copy-source-fields",
+      "paths": ["entities/agent-discovery/src/lib/shared-copy-markdown.ts"],
+      "symbol": "shared-copy codec read of sourceBrain, sourceEntityType and sourceEntityId",
+      "owner": "@brains/agent-discovery",
+      "class": "durable-data-compatibility",
+      "behavior": "Reads a shared copy stored before one address, whose source is in sourceBrain (the peer's domain), sourceEntityType and sourceEntityId, as its address (@brain/type/id). Only the codec reads the three fields; the passes on start write the address in their place, document and metadata, so a brain moves every stored copy once.",
+      "currentConsumers": "Shared copies stored in deployed brains' databases before one address.",
+      "removalPrerequisite": "Observe zero stored shared copies carrying sourceBrain, sourceEntityType or sourceEntityId across supported upgrade sources.",
+      "rollbackDependency": "A brain rolled back to a release before one address cannot read a copy that holds an address; its copies are taken again from their owners after a rollback.",
+      "targetRelease": "0.3.0-or-later"
+    },
+    {
       "id": "memory-colon-ids",
       "paths": ["entities/conversation-memory/src/lib/flat-memory-ids.ts"],
       "symbol": "Startup move of action items and decisions to flat ids",

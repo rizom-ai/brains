@@ -54,9 +54,12 @@ davfs2 and other WebDAV clients work too.
 /dav/book/<book>/<section>.md  a contained type, inside its container's folder
 /dav/image/<id>.<ext>          image files
 /dav/document/<id>.<ext>       documents: PDF and EPUB files
+/dav/@<brain>/<type>/<id>.md   another brain's entry this brain keeps a copy of, read-only
 ```
 
 A folder exists while something you may see is inside it.
+
+A copy of an entry another brain shares with yours sits at its address, under `@` and that brain's domain, as its owner wrote it. Nothing there can be saved, deleted or added to; a copy whose owner stopped sharing it goes. Connected brains' own records are not on the drive.
 
 ## How edits become entries
 
@@ -103,6 +106,7 @@ The first sync shows what it will download, upload and replace, and starts only 
 | `<type>/…/name.md` in a folder the brain lists | the entry of that type at that path |
 | an image in `image/`                           | the image                           |
 | a PDF or an EPUB in `document/`                | the document                        |
+| `@<brain>/<type>/<id>.md`                      | another brain's entry, read-only    |
 | anything else                                  | nothing; it stays in the vault only |
 
 Files that stay in the vault only are listed, with the reason, from the status bar. Notes in folders of your own, canvases, and PDFs or EPUBs outside `document/` are not synced.
@@ -112,6 +116,7 @@ Files that stay in the vault only are listed, with the reason, from the status b
 - When a note changed in both places, the brain's version goes into the vault; yours is copied to `Conflicts/` in the vault and kept in the brain's Inbox.
 - A file deleted in Obsidian is deleted in the brain. Files that went missing some other way, and more than five deletions at once, are deleted only after you confirm.
 - An image a note embeds from `image/` becomes the brain's image reference (`entity://image/<id>`), and back.
+- Another brain's entries, under `@<brain>/`, open as they read and are never sent to the brain: an edit or a delete there is undone at the next sync, and a file you add there stays in the vault only.
 
 ### Templates, fileClasses and bases
 
@@ -155,9 +160,11 @@ With `--json`, `brain vault` speaks JSON lines with any editor that runs it: wha
 
 ## Link to another brain's entry
 
-A link to an entry of a brain yours is connected with names that brain first: `[[@yeehaa.io/post/scale|Scale Without a Center]]`. In Obsidian and Neovim, typing `[[@` offers the connected brains, then the entries of the one picked; following such a link opens the entry's page in the browser, or says the brain does not answer or shows no such entry. In Studio's editor, a ⌘-click on one opens its page in a new tab.
+A link to an entry of a brain yours is connected with names that brain first: `[[@yeehaa.io/post/scale|Scale Without a Center]]`. In Obsidian and Neovim, typing `[[@` offers the connected brains, then the entries of the one picked; following such a link opens the entry's copy in the vault, read-only, when your brain keeps one, else its page in the browser, or says the brain does not answer or shows no such entry. In Studio's editor, a ⌘-click on one opens its page in a new tab.
 
 The drive answers both for a sync client: `.brain/brains` lists the brains its person may link to, the approved ones the brain keeps and has not archived, by domain and name; `.brain/resolve?address=@yeehaa.io/post/x` answers the entry's title and page, from what the brain last heard of a saved link or by asking that brain now. It answers 404 when that brain shows no such entry, and `not-answering` when it does not answer and never gave a page.
+
+A link to another brain's entry that stops resolving, because the entry is gone or the brain no longer answers, is flagged in the Inbox; the link stays as you wrote it. Your brain resolves an entry that brain shares with yours, not only its public ones, when that brain trusts yours.
 
 ## Related docs
 

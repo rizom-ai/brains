@@ -110,7 +110,7 @@ A web address on its own is not made a note: your brain saves it as a link once 
 A link to an entry of a brain yours is connected with names that brain first: `[[@yeehaa.io/post/scale|Scale Without a Center]]`.
 
 - Type `[[@` and the plugin offers the brains yours is connected with. Pick one, then type a few words: it offers that brain's entries, and picking one writes the link with its title.
-- Clicking such a link opens the entry's page in the browser; Obsidian does not make a file of it. If that brain does not answer, or shows no such entry to you, a notice says so.
+- Clicking such a link opens the copy your brain keeps of the entry, read-only, at `@brain/type/id.md`; with no copy, the entry's page in the browser, and Obsidian does not make a file of it. If that brain does not answer, or shows no such entry to you, a notice says so.
 
 ## Ask your brain
 

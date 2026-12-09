@@ -47,8 +47,7 @@ describe("the kinds of entity a reference can point to", () => {
       publishedAt: "2026-06-03T00:00:00.000Z",
       sourceState: "active",
       sourceUri: "at://did:plc:author/ai.rizom.brain.deck/the-talk",
-      sourceEntityType: "deck",
-      sourceEntityId: "the-talk",
+      address: "@author.example/deck/the-talk",
     });
   });
 
@@ -70,7 +69,7 @@ describe("the kinds of entity a reference can point to", () => {
       title: "The commons",
       summary: "A shared library.",
       publishedAt: "2026-02-01T00:00:00.000Z",
-      sourceEntityType: "project",
+      address: "@author.example/project/commons",
     });
   });
 
@@ -88,7 +87,7 @@ describe("the kinds of entity a reference can point to", () => {
       await captured(repo, "https://author.example/series/common-sense"),
     ).toMatchObject({
       title: "Common Sense",
-      sourceEntityType: "series",
+      address: "@author.example/series/common-sense",
       sourceUri: "at://did:plc:author/ai.rizom.brain.series/common-sense",
     });
   });
@@ -103,10 +102,7 @@ describe("the kinds of entity a reference can point to", () => {
 
     expect(
       await captured(repo, "https://author.example/decks/older-deck"),
-    ).toMatchObject({
-      sourceEntityType: "deck",
-      sourceEntityId: "older-deck",
-    });
+    ).toMatchObject({ address: "@author.example/deck/older-deck" });
   });
 
   for (const [collection, kind] of [
@@ -131,7 +127,7 @@ describe("the kinds of entity a reference can point to", () => {
         await captured(repo, `https://author.example/${kind}/a-piece`),
       ).toMatchObject({
         title: "A piece",
-        sourceEntityType: kind,
+        address: `@author.example/${kind}/a-piece`,
         sourceUri: `at://did:plc:author/${collection}/a-piece`,
       });
     });

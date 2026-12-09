@@ -76,8 +76,7 @@ describe("the references' registered surface", () => {
         publishedAt: "2026-05-02T09:00:00.000Z",
         sourceState: "active",
         sourceUri: "at://did:plc:author/ai.rizom.brain.post/essay",
-        sourceEntityType: "post",
-        sourceEntityId: "essay",
+        address: "@author.example/post/essay",
       },
     });
 
@@ -92,8 +91,7 @@ describe("the references' registered surface", () => {
         "publishedAt: '2026-05-02T09:00:00.000Z'",
         "sourceState: active",
         "sourceUri: 'at://did:plc:author/ai.rizom.brain.post/essay'",
-        "sourceEntityType: post",
-        "sourceEntityId: essay",
+        "address: '@author.example/post/essay'",
         "---",
         "",
         "",
@@ -103,5 +101,62 @@ describe("the references' registered surface", () => {
       status: "published",
       sourceState: "active",
     });
+  });
+});
+
+/** A reference as releases before one address stored it. */
+function storedBefore(fields: Record<string, string>): string {
+  return [
+    "---",
+    "status: published",
+    "title: An essay",
+    "author: Ada Author",
+    "authorSite: author.example",
+    "url: 'https://author.example/essays/essay'",
+    "publishedAt: '2026-05-02T09:00:00.000Z'",
+    "sourceState: active",
+    "sourceUri: 'at://did:plc:author/ai.rizom.brain.post/essay'",
+    ...Object.entries(fields).map(([key, value]) => `${key}: '${value}'`),
+    "---",
+    "",
+    "",
+  ].join("\n");
+}
+
+describe("a reference stored before one address", () => {
+  it("reads its source as the address of the brain its did:web names", async () => {
+    const harness = await installed();
+    const adapter = harness.getEntityRegistry().getAdapter("reference");
+
+    const read = adapter.fromMarkdown(
+      storedBefore({
+        sourceEntityType: "post",
+        sourceEntityId: "essay",
+        sourceBrain: "did:web:Brain.Example%3A8080",
+      }),
+    );
+
+    expect(read.metadata).toMatchObject({
+      address: "@brain.example:8080/post/essay",
+    });
+    expect(read.metadata).not.toHaveProperty("sourceBrain");
+  });
+
+  it("reads a brain named by another DID, or by none, from the page it links to", async () => {
+    const harness = await installed();
+    const adapter = harness.getEntityRegistry().getAdapter("reference");
+
+    for (const sourceBrain of ["did:plc:author", undefined]) {
+      const read = adapter.fromMarkdown(
+        storedBefore({
+          sourceEntityType: "post",
+          sourceEntityId: "essay",
+          ...(sourceBrain !== undefined && { sourceBrain }),
+        }),
+      );
+      expect(read.metadata).toMatchObject({
+        address: "@author.example/post/essay",
+      });
+    }
   });
 });

@@ -36,6 +36,7 @@ import { describeDocumentBytes } from "@brains/document/files";
 import { getErrorMessage } from "@brains/utils/error";
 import { posix } from "path";
 import {
+  isOtherBrainPath,
   storesBytes,
   type DavFile,
   type DavReader,
@@ -117,6 +118,9 @@ const DOCUMENT_TYPE = "document";
 /** Notes sit at the drive's root, each file named by its id. */
 const NOTE_TYPE = "note";
 const INTERFACE_TYPE = "webdav";
+/** Why nothing under a folder of another brain's entries is written. */
+const OTHER_BRAINS_READ_ONLY =
+  "Another brain's entry is read-only here: its owner keeps it";
 
 /**
  * Save a file a client sent as the entity its path names, as Studio saves an
@@ -129,6 +133,7 @@ export async function saveEntityFile(
   deps: WriteDeps,
   sent: SaveRequest,
 ): Promise<WriteOutcome> {
+  if (isOtherBrainPath(sent.segments)) return forbidden(OTHER_BRAINS_READ_ONLY);
   const extension = posix
     .extname(sent.segments[sent.segments.length - 1] ?? "")
     .toLowerCase();
@@ -677,6 +682,9 @@ export async function deleteEntityFile(
   deps: WriteDeps,
   request: Omit<SaveRequest, "bytes">,
 ): Promise<WriteOutcome> {
+  if (isOtherBrainPath(request.segments)) {
+    return forbidden(OTHER_BRAINS_READ_ONLY);
+  }
   const located = await deps.tree.entityAt(request.segments);
   if (!located) return { status: 404, message: "Not found" };
   const { entity, file } = located;
