@@ -74,6 +74,7 @@ type SiteMetadataSchema = z.ZodObject<{
     z.ZodEnum<{ light: "light"; dark: "dark"; system: "system" }>
   >;
   analyticsScript: z.ZodOptional<z.ZodString>;
+  ogImageId: z.ZodOptional<z.ZodString>;
   cta: z.ZodOptional<typeof siteMetadataCTASchema>;
   sections: z.ZodOptional<
     z.ZodRecord<z.ZodString, typeof siteMetadataSectionSchema>
@@ -104,6 +105,12 @@ export const siteMetadataSchema: SiteMetadataSchema = z.object({
       "Default theme mode: light, dark, or system to follow each visitor's own preference",
     ),
   analyticsScript: z.string().optional().describe("Analytics script HTML"),
+  ogImageId: z
+    .string()
+    .optional()
+    .describe(
+      "Image a shared link to the site previews with, for a page that has no image of its own",
+    ),
   cta: siteMetadataCTASchema
     .optional()
     .describe("Call-to-action configuration"),
