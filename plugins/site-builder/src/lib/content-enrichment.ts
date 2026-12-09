@@ -206,7 +206,12 @@ async function resolveImageForHead(
 ): Promise<string | undefined> {
   if (!imageId) return undefined;
   const preResolved = options.imageBuildService?.get(imageId);
-  if (preResolved) return toAbsoluteUrl(preResolved.src, options.siteUrl);
+  // The stored file, not the WebP variant: social crawlers take JPEG or PNG.
+  if (preResolved)
+    return toAbsoluteUrl(
+      preResolved.original ?? preResolved.src,
+      options.siteUrl,
+    );
 
   const image = await resolveCoverImage(
     imageId,

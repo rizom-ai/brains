@@ -590,7 +590,8 @@ ogImageId: og-image
         get: (id: string) =>
           id === "og-image"
             ? {
-                src: "/images/og-image.png",
+                src: "/images/og-image-960w.webp",
+                original: "/images/og-image.png",
                 width: 1200,
                 height: 630,
               }

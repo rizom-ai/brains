@@ -130,6 +130,7 @@ export class ImageBuildService {
       this.imageMap[imageId] = {
         ...(alt && { alt }),
         src: variants.src,
+        original: originalUrl,
         srcset: variants.srcset,
         sizes: variants.sizes,
         width: variants.width,

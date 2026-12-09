@@ -557,11 +557,12 @@ function translatedSite(
  */
 function siteOgImage(preparedBuild: {
   site: { ogImageId?: string | undefined };
-  images: Record<string, { src: string }>;
+  images: Record<string, { src: string; original?: string | undefined }>;
   siteUrl?: string | undefined;
 }): string | undefined {
   const id = preparedBuild.site.ogImageId;
-  const src = id ? preparedBuild.images[id]?.src : undefined;
+  const image = id ? preparedBuild.images[id] : undefined;
+  const src = image?.original ?? image?.src;
   if (!src) return undefined;
   if (/^https?:\/\//i.test(src) || !preparedBuild.siteUrl) return src;
   return `${preparedBuild.siteUrl.replace(/\/+$/, "")}/${src.replace(/^\//, "")}`;
