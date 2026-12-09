@@ -69,6 +69,7 @@ Plans:
 - [books.md](./plans/books.md) — a `book` plugin whose id paths carry book structure, an importer, and three read-only book brains (Friedrich, Karl, Sigmund) holding the authors' works from openly licensed sources; all three are live, and reseeding Friedrich with the Philologica and Homer remains.
 - [seminar-proposals.md](./plans/seminar-proposals.md) — while public Ask is open, a visitor proposes the question just asked as a seminar with one button; it lands in the owner's Inbox, and only the owner holds it.
 - [linkedin-import.md](./plans/linkedin-import.md) — an opt-in plugin that imports the owner's LinkedIn profile, skills and history into `anchor-profile` from Studio, through LinkedIn's DMA portability API (EEA) or an uploaded data export, merging without overwriting what the owner wrote; the profile basics are built, skills, history and the export upload remain.
+- [linkedin-publishing-connection.md](./plans/linkedin-publishing-connection.md) — the Anchor connects LinkedIn for publishing from Studio instead of a 60-day token in Bitwarden; the brain uses the stored token without a restart, warns before it expires, and renews in one click.
 - [paperstage.md](./plans/paperstage.md) — presentations in layers: a `paperstage` entity in markdown whose screens keep their place, turn over and hold detail behind them, shown in presenting or reading mode; anyone can paste markdown on a brain's site and get a link to a paperstage, and a brain owner's paperstages are written from their own notes.
 
 ### 2. The collective posture
