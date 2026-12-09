@@ -7,10 +7,12 @@ import type { Tool } from "@brains/mcp-service";
 import {
   convertMarkdownLinks,
   convertWikiLinks,
+  findMarkdownLinks,
   type LinkableEntry,
   type MarkdownLinkTarget,
   type WikiLinkConversion,
 } from "@brains/utils/wiki-link";
+import { getErrorMessage } from "@brains/utils/error";
 import { z } from "@brains/utils/zod";
 import type { SystemServices } from "./types";
 import { createConfirmationGate, createSystemTool } from "./tool-helpers";
@@ -81,6 +83,81 @@ function markdownLinkResolver(
 }
 
 /**
+ * Whether an entry still reads as its type with this body: what a write
+ * checks, asked before writing.
+ */
+function readsBack(
+  services: SystemServices,
+  entity: BaseEntity,
+  content: string,
+): boolean {
+  try {
+    services.entityRegistry.validateEntity(entity.entityType, {
+      ...services.entityService.deserializeEntity(content, entity.entityType),
+      ...entity.metadata,
+      ...entity,
+      content,
+    });
+    return true;
+  } catch {
+    // The rewritten body no longer parses as its type; the caller leaves it.
+    return false;
+  }
+}
+
+/**
+ * An entry's links in the one form. A Markdown link can be part of what
+ * the entry's own format stores, such as a FAQ's list of sources, which
+ * reads its items back as `[title](reference)`: such a link is kept as
+ * written. A link is converted only when the entry still reads back with it
+ * converted, each address on its own.
+ */
+function convertEntry(
+  services: SystemServices,
+  entity: BaseEntity,
+  byId: ReadonlyMap<string, LinkableEntry[]>,
+  resolve: (href: string) => MarkdownLinkTarget,
+): WikiLinkConversion {
+  const wiki = convertWikiLinks(entity.content, (id) => byId.get(id) ?? []);
+  const only =
+    (hrefs: ReadonlySet<string>): ((href: string) => MarkdownLinkTarget) =>
+    (href) =>
+      hrefs.has(href) ? resolve(href) : undefined;
+  const all = new Set(findMarkdownLinks(wiki.content).map((link) => link.href));
+  const whole = convertMarkdownLinks(wiki.content, resolve);
+  const accepted = readsBack(services, entity, whole.content)
+    ? all
+    : [...all].reduce<ReadonlySet<string>>((kept, href) => {
+        const trial = new Set([...kept, href]);
+        return readsBack(
+          services,
+          entity,
+          convertMarkdownLinks(wiki.content, only(trial)).content,
+        )
+          ? trial
+          : kept;
+      }, new Set());
+  const markdown = convertMarkdownLinks(wiki.content, only(accepted));
+  if (!readsBack(services, entity, markdown.content)) {
+    return {
+      content: entity.content,
+      changes: [],
+      unresolved: [
+        {
+          link: "its links",
+          reason: `would no longer read as a ${entity.entityType} converted, so they stay as written`,
+        },
+      ],
+    };
+  }
+  return {
+    content: markdown.content,
+    changes: [...wiki.changes, ...markdown.changes],
+    unresolved: [...wiki.unresolved, ...markdown.unresolved],
+  };
+}
+
+/**
  * Every entry with a link to another entry, and what converting its links
  * would do. Entries are named by their own title, else their id.
  */
@@ -113,18 +190,10 @@ async function planConversion(
       (entity) =>
         entity.content.includes("[[") || entity.content.includes("]("),
     )
-    .map((entity) => {
-      const wiki = convertWikiLinks(entity.content, (id) => byId.get(id) ?? []);
-      const markdown = convertMarkdownLinks(wiki.content, resolve);
-      return {
-        entity,
-        conversion: {
-          content: markdown.content,
-          changes: [...wiki.changes, ...markdown.changes],
-          unresolved: [...wiki.unresolved, ...markdown.unresolved],
-        },
-      };
-    })
+    .map((entity) => ({
+      entity,
+      conversion: convertEntry(services, entity, byId, resolve),
+    }))
     .filter(
       ({ conversion }) =>
         conversion.changes.length > 0 || conversion.unresolved.length > 0,
@@ -162,7 +231,7 @@ export function createConvertLinksTool(services: SystemServices): Tool {
 
   return createSystemTool(
     "convert-links",
-    "Convert this brain's links to entries to the one form, [[type/id|words]]: a short [[id]] gains its type, a link without words gains the entry's title, and a Markdown link to one of this brain's entries (by type:id, or its page on the brain's site) becomes a link to the entry, keeping its words. Links to other brains and other sites are left as written. The first call returns a report of every change and of every link that cannot be placed (no such entry, or an id several types share) and writes nothing; only a confirmed call rewrites. Admin only.",
+    "Convert this brain's links to entries to the one form, [[type/id|words]]: a short [[id]] gains its type, a link without words gains the entry's title, and a Markdown link to one of this brain's entries (by type:id, or its page on the brain's site) becomes a link to the entry, keeping its words. Links to other brains and other sites are left as written, and so is a link that is part of what an entry stores, such as a FAQ's list of sources. The first call returns a report of every change and of every link that cannot be placed (no such entry, or an id several types share) and writes nothing; only a confirmed call rewrites. Admin only.",
     convertLinksInputSchema,
     async (input, context) => {
       if ((context.userPermissionLevel ?? "public") !== "admin") {
@@ -193,29 +262,51 @@ export function createConvertLinksTool(services: SystemServices): Tool {
           input,
         );
         if (gateError) return gateError;
+        // Each entry is its own write: one refused write leaves the others
+        // written, and the answer names it rather than hiding them.
         const written = await Promise.all(
           changing.map(async ({ entity, conversion }) => {
-            const result = await services.entityService.updateEntity({
-              entity: { ...entity, content: conversion.content },
-              options: { expectedContentHash: entity.contentHash },
-            });
-            return {
-              entry: `${entity.entityType}/${entity.id}`,
-              links: conversion.changes.length,
-              result,
-            };
+            const entry = `${entity.entityType}/${entity.id}`;
+            const links = conversion.changes.length;
+            try {
+              const result = await services.entityService.updateEntity({
+                entity: { ...entity, content: conversion.content },
+                options: { expectedContentHash: entity.contentHash },
+              });
+              return {
+                entry,
+                links,
+                outcome: result.skipped ? "changed" : "written",
+              } as const;
+            } catch (error) {
+              return {
+                entry,
+                links,
+                outcome: "refused",
+                reason: getErrorMessage(error),
+              } as const;
+            }
           }),
         );
-        const done = written.filter(({ result }) => !result.skipped);
+        const done = written.filter(({ outcome }) => outcome === "written");
         const changedMeanwhile = written
-          .filter(({ result }) => result.skipped)
+          .filter(({ outcome }) => outcome === "changed")
           .map(({ entry }) => entry);
+        const refused = written.flatMap((each) =>
+          each.outcome === "refused"
+            ? [{ entry: each.entry, reason: each.reason }]
+            : [],
+        );
         return {
           success: true,
+          ...(refused.length > 0 && {
+            message: `${plural(refused.length, "entry", "entries")} refused the rewrite and kept ${refused.length === 1 ? "its" : "their"} links: ${refused.map(({ entry }) => entry).join(", ")}.`,
+          }),
           data: {
             entries: done.length,
             links: done.reduce((total, each) => total + each.links, 0),
             changedMeanwhile,
+            refused,
             unplaced,
           },
         };
@@ -224,7 +315,13 @@ export function createConvertLinksTool(services: SystemServices): Tool {
       if (changing.length === 0) {
         return {
           success: true,
-          data: { entries: 0, links: 0, changedMeanwhile: [], unplaced },
+          data: {
+            entries: 0,
+            links: 0,
+            changedMeanwhile: [],
+            refused: [],
+            unplaced,
+          },
         };
       }
       const left =

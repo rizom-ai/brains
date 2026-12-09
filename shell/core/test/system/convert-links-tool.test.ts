@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "bun:test";
-import type { BaseEntity } from "@brains/entity-service";
+import { baseEntitySchema, type BaseEntity } from "@brains/entity-service";
 import type { Tool, ToolContext } from "@brains/mcp-service";
 import { toolResponseSchema } from "@brains/mcp-service";
 import { z } from "@brains/utils/zod";
@@ -30,6 +30,28 @@ const entry = (
   updated: "2026-11-01T00:00:00.000Z",
 });
 
+/**
+ * Entries read back as their type, as a real registry reads them. A FAQ's
+ * sources are stored as `- [title](reference)` items: one in another form
+ * does not read back, as the FAQ's own reader refuses it.
+ */
+const readable = (
+  services: ReturnType<typeof createMockSystemServices>,
+): ReturnType<typeof createMockSystemServices> => {
+  services.entityRegistry.validateEntity = (_type, entity): BaseEntity =>
+    baseEntitySchema.parse(entity);
+  const deserialize = services.entityService.deserializeEntity;
+  services.entityService.deserializeEntity = (
+    markdown,
+    entityType,
+  ): Partial<BaseEntity> => {
+    if (entityType === "faq" && /^- \[\[/m.test(markdown))
+      throw new Error("sources[0].id: Too small");
+    return deserialize(markdown, entityType);
+  };
+  return services;
+};
+
 describe("converting a brain's links to the one form", () => {
   let services: ReturnType<typeof createMockSystemServices>;
   let tool: Tool;
@@ -43,7 +65,7 @@ describe("converting a brain's links to the one form", () => {
     )?.content;
 
   beforeEach(() => {
-    services = createMockSystemServices();
+    services = readable(createMockSystemServices());
     services.addEntities([
       entry("post", "notes", "Notes from the rhizome", "The notes."),
       entry("note", "plan", "A plan", "See [[notes]] and [[gone]]."),
@@ -86,7 +108,13 @@ describe("converting a brain's links to the one form", () => {
     );
     expect(toolResponseSchema.parse(confirmed)).toEqual({
       success: true,
-      data: { entries: 1, links: 1, changedMeanwhile: [], unplaced: 1 },
+      data: {
+        entries: 1,
+        links: 1,
+        changedMeanwhile: [],
+        refused: [],
+        unplaced: 1,
+      },
     });
     expect(await content("plan")).toBe(
       "See [[post/notes|Notes from the rhizome]] and [[gone]].",
@@ -101,17 +129,25 @@ describe("converting a brain's links to the one form", () => {
       toolResponseSchema.parse(await tool.handler({}, as("admin"))),
     ).toEqual({
       success: true,
-      data: { entries: 0, links: 0, changedMeanwhile: [], unplaced: 0 },
+      data: {
+        entries: 0,
+        links: 0,
+        changedMeanwhile: [],
+        refused: [],
+        unplaced: 0,
+      },
     });
   });
 
   it("writes Markdown links to this brain's entries in the one form, by address or by page", async () => {
-    services = createMockSystemServices({
-      pageUrlOf: (each) =>
-        each.entityType === "post"
-          ? `https://brain.test/posts/${each.id}`
-          : undefined,
-    });
+    services = readable(
+      createMockSystemServices({
+        pageUrlOf: (each) =>
+          each.entityType === "post"
+            ? `https://brain.test/posts/${each.id}`
+            : undefined,
+      }),
+    );
     services.addEntities([
       entry("post", "notes", "Notes from the rhizome", "The notes."),
       entry(
@@ -151,6 +187,77 @@ describe("converting a brain's links to the one form", () => {
       )?.content,
     ).toBe(
       "[[post/notes|the notes]], [[post/notes|again]], [[post/notes#Rules|rules]], [elsewhere](https://example.test/posts/notes), [about](/about), [gone](post:gone)",
+    );
+  });
+
+  it("keeps the links an entry's own format stores, such as a FAQ's sources", async () => {
+    services.addEntities([
+      entry(
+        "faq",
+        "why",
+        "Why?",
+        "Because of [the plan](note:plan).\n\n## Sources\n\n- [Notes from the rhizome](post:notes)",
+      ),
+    ]);
+    const response = toolResponseSchema.parse(
+      await tool.handler({}, as("admin")),
+    );
+    if (!("needsConfirmation" in response))
+      throw new Error(`Expected a report, got ${JSON.stringify(response)}`);
+    expect(response.preview).toContain(
+      "faq/why: [the plan](note:plan) → [[note/plan|the plan]]",
+    );
+    expect(response.preview).not.toContain("faq/why: [Notes from the rhizome]");
+
+    await tool.handler(
+      z.record(z.string(), z.unknown()).parse(response.args),
+      as("admin"),
+    );
+    expect(
+      (
+        await services.entityService.getEntity({
+          entityType: "faq",
+          id: "why",
+          visibilityScope: "restricted",
+        })
+      )?.content,
+    ).toBe(
+      "Because of [[note/plan|the plan]].\n\n## Sources\n\n- [Notes from the rhizome](post:notes)",
+    );
+  });
+
+  it("names an entry that refuses its rewrite, and writes the others", async () => {
+    const update = services.entityService.updateEntity.bind(
+      services.entityService,
+    );
+    services.entityService.updateEntity = async (
+      request,
+    ): ReturnType<typeof update> => {
+      if (request.entity.id === "plan") throw new Error("refused");
+      return update(request);
+    };
+    services.addEntities([entry("note", "other", "Other", "See [[notes]].")]);
+    const response = toolResponseSchema.parse(
+      await tool.handler({}, as("admin")),
+    );
+    if (!("needsConfirmation" in response))
+      throw new Error(`Expected a report, got ${JSON.stringify(response)}`);
+    const written = toolResponseSchema.parse(
+      await tool.handler(
+        z.record(z.string(), z.unknown()).parse(response.args),
+        as("admin"),
+      ),
+    );
+    expect(written).toMatchObject({
+      success: true,
+      message: "1 entry refused the rewrite and kept its links: note/plan.",
+      data: {
+        entries: 1,
+        refused: [{ entry: "note/plan", reason: "refused" }],
+      },
+    });
+    expect(await content("other")).toBe(
+      "See [[post/notes|Notes from the rhizome]].",
     );
   });
 });
