@@ -43,7 +43,6 @@ export const EDITOR_SCRIPT: string = `(() => {
   const pick = form.querySelector("[data-stage-pick]");
   const FONTS = ${JSON.stringify(STAGE_FONTS)};
   const FRONT = /^---\\n([\\s\\S]*?)\\n---(?:\\n|$)/;
-  const STAGE_LINE = /^stage:.*$/m;
   const named = () => {
     const front = FRONT.exec(text.value);
     const line = front && /^stage:\\s*["']?([a-z][a-z0-9-]*)/m.exec(front[1]);
@@ -57,20 +56,31 @@ export const EDITOR_SCRIPT: string = `(() => {
     link.href = href;
     document.head.append(link);
   };
-  const choose = (stage) => {
+  // Writes one frontmatter field, adding the frontmatter if there is none.
+  const setField = (key, value) => {
     const front = FRONT.exec(text.value);
-    if (!front) text.value = "---\\nstage: " + stage + "\\n---\\n\\n" + text.value;
+    const line = new RegExp("^" + key + ":.*$", "m");
+    if (!front) text.value = "---\\n" + key + ": " + value + "\\n---\\n\\n" + text.value;
     else {
-      const head = STAGE_LINE.test(front[1])
-        ? front[1].replace(STAGE_LINE, "stage: " + stage)
-        : front[1] + "\\nstage: " + stage;
+      const head = line.test(front[1])
+        ? front[1].replace(line, key + ": " + value)
+        : front[1] + "\\n" + key + ": " + value;
       text.value = "---\\n" + head + "\\n---\\n" + text.value.slice(front[0].length);
     }
+  };
+  const choose = (stage) => setField("stage", stage);
+  const backdropPick = form.querySelector("[data-backdrop-pick]");
+  const namedBackdrop = () => {
+    const front = FRONT.exec(text.value);
+    const line = front && /^backdrop:\\s*["']?([a-z][a-z0-9-]*)/m.exec(front[1]);
+    return line ? line[1] : "ridges";
   };
   let timer = 0;
   const play = () => {
     const look = named();
     if (pick && [...pick.options].some((o) => o.value === look)) pick.value = look;
+    const behind = namedBackdrop();
+    if (backdropPick && [...backdropPick.options].some((o) => o.value === behind)) backdropPick.value = behind;
     dress(look);
     drawer?.querySelectorAll("img[data-src]").forEach((img) => {
       const next = url(look, img.dataset.src);
@@ -192,6 +202,11 @@ export const EDITOR_SCRIPT: string = `(() => {
     choose(pick.value);
     play();
   });
+  backdropPick?.addEventListener("change", () => {
+    setField("backdrop", backdropPick.value);
+    edited = true;
+    play();
+  });
   text.addEventListener("input", () => {
     edited = true;
     clearTimeout(timer);
@@ -215,6 +230,7 @@ html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
 .ps-editor__home { font-family: var(--font-heading, Georgia, serif); font-size: 1.35rem;
   font-weight: 800; color: inherit; text-decoration: none; letter-spacing: -0.01em; }
 .ps-editor__hint { margin: 0; flex: 1; font-size: 0.85rem; color: var(--color-text-muted, #443c54); }
+@media (max-width: 1500px) { .ps-editor__hint { display: none; } .ps-editor__home { margin-right: auto; } }
 .ps-editor__hint code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 0.8rem;
   padding: 0.05rem 0.3rem; background: var(--color-bg-muted, #ebe2cb); }
 .ps-editor__toggle { cursor: pointer; padding: 0.45rem 0.8rem; border: 2px solid currentColor;
@@ -261,10 +277,22 @@ html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
 .ps-editor__frame.is-live .ps-editor__fallback { display: none; }
 .ps-editor__frame.is-broken .ps-editor__stage { opacity: 0.35; }
 .ps-editor__trap { position: absolute; left: -10000px; }
+/* A phone scrolls one column: the controls wrap above a tall stage, and the
+   outline follows below it. Controls use 1rem so iOS does not zoom on focus. */
 @media (max-width: 760px) {
-  .ps-editor__frame { grid-template: "bar" auto "notice" auto "pictures" auto "watch" 45% "write" 1fr / 1fr; }
+  html:has(.ps-editor), body:has(.ps-editor) { overflow: auto; }
+  .ps-editor { position: static; min-height: 100vh; }
+  .ps-editor__frame { height: auto; grid-template: "bar" auto "notice" auto "pictures" auto "watch" auto "write" auto / minmax(0, 1fr); }
+  .ps-editor__bar { flex-wrap: wrap; gap: 0.5rem 0.6rem; padding: 0.6rem 0.9rem; }
+  .ps-editor__home { order: -2; flex: 1; font-size: 1.2rem; }
+  .ps-editor__make { order: -1; padding: 0.6rem 0.9rem; }
   .ps-editor__hint { display: none; }
-  .ps-editor__write { border-right: 0; border-top: 2px solid var(--color-text, #18132a); }
+  .ps-editor__start, .ps-editor__look select, .ps-editor__toggle { font-size: 1rem; padding: 0.35rem 0.5rem; }
+  .ps-editor__start { flex: 1 1 100%; }
+  .ps-editor__watch { height: 72svh; }
+  .ps-editor__write { min-height: 70svh; border-right: 0; border-top: 2px solid var(--color-text, #18132a); }
+  .ps-editor__write textarea { font-size: 1rem; line-height: 1.5; padding: 0.6rem 0.9rem 2rem; }
+  .ps-editor__label { padding: 0.5rem 0.9rem 0; }
 }
 `;
 
@@ -327,6 +355,17 @@ function stagePicker(): string {
   return `<label class="ps-editor__look">Stage <select data-stage-pick>${options}</select></label>`;
 }
 
+/** What stands behind the opening screen: the ridges, nothing, or a drawn piece. */
+function backdropPicker(): string {
+  const pieces = CUTOUT_SETS.flatMap((set) => set.pieces)
+    .map(
+      (piece) =>
+        `<option value="${escapeHtml(piece.id)}">${escapeHtml(piece.name[0]?.toUpperCase() + piece.name.slice(1))}</option>`,
+    )
+    .join("");
+  return `<label class="ps-editor__look">Backdrop <select data-backdrop-pick><option value="ridges">Ridges</option><option value="none">None</option>${pieces}</select></label>`;
+}
+
 /**
  * The try page as an editor: the outline on the left, the stage playing it
  * on the right, and the one button that makes it a paperstage. It posts the
@@ -347,7 +386,7 @@ export function renderEditor(
   ).join("");
   return `<div class="ps-editor" data-form="${escapeHtml(form.id)}"><style>${EDITOR_CSS}</style>
 <form class="ps-editor__frame" method="post" action="${escapeHtml(form.path)}" accept-charset="UTF-8">
-<header class="ps-editor__bar"><a class="ps-editor__home" href="/">Paperstage</a><p class="ps-editor__hint">Write on the left; it plays on the right. <code>##</code> starts a screen, <code>###</code> puts detail behind it.</p>${startFrom()}${picturesToggle()}${effectsToggle()}${stagePicker()}<button class="ps-editor__make" type="submit">${escapeHtml(form.submitLabel)}</button></header>
+<header class="ps-editor__bar"><a class="ps-editor__home" href="/">Paperstage</a><p class="ps-editor__hint">Write on the left; it plays on the right. <code>##</code> starts a screen, <code>###</code> puts detail behind it.</p>${startFrom()}${picturesToggle()}${effectsToggle()}${stagePicker()}${backdropPicker()}<button class="ps-editor__make" type="submit">${escapeHtml(form.submitLabel)}</button></header>
 ${notice}${pictures()}${effectsDrawer()}<input type="hidden" name="token" value="${escapeHtml(options.token)}">
 <label class="ps-editor__write"><span class="ps-editor__label">Your outline, in markdown</span><textarea name="markdown" required maxlength="${PASTE_MAX_LENGTH}" spellcheck="true">${escapeHtml(text)}</textarea></label>
 <section class="ps-editor__watch" aria-label="How it plays"><div class="ps-editor__stage" data-paperstage-preview></div><p class="ps-editor__fallback">The stage plays here as you write.</p></section>

@@ -2,7 +2,7 @@
 
 What a Brain lets you do today, how far along each part is, and what is planned. Every capability is backed by the packages that provide it, and the catalog is checked against the code on every change, so a status here is never older than the release you are reading. How capabilities combine for a customer situation is on [Solutions](./solutions.md).
 
-**Last checked:** against `@rizom/brain` 0.2.0-alpha.929.
+**Last checked:** against `@rizom/brain` 0.2.0-alpha.930.
 
 | Tag            | Meaning                                                                                                                                        | How to talk about it                                                    |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
@@ -66,6 +66,7 @@ What a Brain lets you do today, how far along each part is, and what is planned.
 | A49 | Documentation and guides on the site   | Publish reference docs and designed walkthrough guides at `/docs` and `/guides`                                                                                                                                                     | `docs` and `guides` add-ons                                                             | Shipped (runs rizom.ai/docs)                                           | [Documentation](./README.md)                                                         |
 | A50 | A site in more than one language       | Build every page once per language from its own copy                                                                                                                                                                                | Bilingual sites in the site engine                                                      | Pilot                                                                  | —                                                                                    |
 | A51 | Published works as a reading brain     | Hold an author's published works as read-only books and sections on a reading site, with answers that cite sections and EPUB export                                                                                                 | `book` add-on, books site                                                               | Pilot (importing books needs developer help)                           | [Entity Types Reference](./entity-types-reference.md)                                |
+| A57 | See where your work is discussed       | Get Hacker News threads that link to your sites in the Inbox, with points, comment counts and what is new, and read the newest comments without leaving the brain (replying stays on Hacker News)                                   | `@brains/discussions` + `@brains/hacker-news` source                                    | Pilot (opt-in; not yet run on a live brain)                            | [Feature Overview](./feature-overview.md)                                            |
 
 ## Multiple people on one brain
 
