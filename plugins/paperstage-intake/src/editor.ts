@@ -2,6 +2,7 @@ import type { FormDefinition, FormRenderOptions } from "@brains/forms";
 import {
   CUTOUT_SETS,
   PAPERSTAGE_STAGES,
+  SCREEN_MOVES,
   STAGE_FONTS,
 } from "@brains/paperstage-format";
 import { escapeHtml } from "@brains/utils/string-utils";
@@ -84,23 +85,77 @@ export const EDITOR_SCRIPT: string = `(() => {
       console.warn("Paperstage: the preview could not be shown.", error);
     }
   };
-  toggle?.addEventListener("click", () => {
-    const open = drawer.hidden;
-    drawer.hidden = !open;
-    toggle.setAttribute("aria-expanded", String(open));
-  });
-  drawer?.addEventListener("click", (event) => {
-    const button = event.target.closest("[data-actor]");
-    if (!button) return;
-    const at = text.value.indexOf("\\n", text.selectionEnd);
-    const end = at === -1 ? text.value.length : at;
-    const line = "\\n\\n" + button.dataset.actor + "\\n";
+  const effects = form.querySelector("[data-effects]");
+  const effectsToggle = form.querySelector("[data-effects-toggle]");
+  const drawers = [
+    [toggle, drawer],
+    [effectsToggle, effects],
+  ].filter(([button, panel]) => button && panel);
+  for (const [button, panel] of drawers) {
+    button.addEventListener("click", () => {
+      const open = panel.hidden;
+      for (const [other, otherPanel] of drawers) {
+        otherPanel.hidden = true;
+        other.setAttribute("aria-expanded", "false");
+      }
+      panel.hidden = !open;
+      button.setAttribute("aria-expanded", String(open));
+    });
+  }
+  // Writes the outline, keeping the writer's place, and plays it.
+  const rewrite = (value, caret) => {
     const top = text.scrollTop;
-    text.value = text.value.slice(0, end) + line + text.value.slice(end);
-    text.selectionStart = text.selectionEnd = end + line.length - 1;
+    text.value = value;
+    text.selectionStart = text.selectionEnd = caret;
     text.focus({ preventScroll: true });
     text.scrollTop = top;
+    edited = true;
     play();
+  };
+  // Puts a block on its own lines after the line the caret is on.
+  const insert = (block) => {
+    const at = text.value.indexOf("\\n", text.selectionEnd);
+    const end = at === -1 ? text.value.length : at;
+    const rest = text.value.slice(end);
+    const line = "\\n\\n" + block + (rest.startsWith("\\n") ? "" : "\\n");
+    rewrite(text.value.slice(0, end) + line + rest, end + 2 + block.length);
+  };
+  // Sets one attribute of the screen the caret is in, on its .screen comment.
+  const SCREEN_HEADING = /^##(?!#)[^\\n]*$/gm;
+  const setScreen = (key, value) => {
+    const caret = text.selectionStart;
+    const heading = [...text.value.slice(0, caret).matchAll(SCREEN_HEADING)].pop();
+    if (!heading) return false;
+    const after = heading.index + heading[0].length;
+    const found = /^\\n\\n<!--\\s*\\.screen:([^>]*?)\\s*-->/.exec(text.value.slice(after));
+    const pair = key + '="' + value + '"';
+    const attr = new RegExp("\\\\b" + key + '="[^"]*"');
+    const attrs = found
+      ? attr.test(found[1]) ? found[1].replace(attr, pair) : found[1] + " " + pair
+      : " " + pair;
+    const comment = "\\n\\n<!-- .screen:" + attrs.replace(/^\\s*/, " ") + " -->";
+    const length = found ? found[0].length : 0;
+    const value2 = text.value.slice(0, after) + comment + text.value.slice(after + length);
+    rewrite(value2, caret + comment.length - length);
+    return true;
+  };
+  drawer?.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-actor]");
+    if (button) insert(button.dataset.actor);
+  });
+  effects?.addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-effect]");
+    if (!button) return;
+    const effect = button.dataset.effect;
+    if (effect === "counter") {
+      if (setScreen("role", "counter")) insert("<!-- .back -->\\n\\nWhat the other side of this screen says.");
+    } else if (effect === "context") setScreen("role", "context");
+    else if (effect === "detail") insert("### More on this\\n\\nWhat a curious reader opens.");
+    else if (effect === "keep") insert('<!-- .place: left keep -->');
+  });
+  effects?.querySelector('select[data-effect="move"]')?.addEventListener("change", (event) => {
+    if (event.target.value) setScreen("move", event.target.value);
+    event.target.value = "";
   });
   const start = form.querySelector("[data-start-from]");
   let edited = false;
@@ -178,6 +233,9 @@ html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
 .ps-editor__start { font: 600 0.9rem/1.2 var(--font-sans, system-ui, sans-serif); padding: 0.45rem 0.6rem;
   border: 2px solid currentColor; background: transparent; color: var(--color-text, #18132a); cursor: pointer; }
 .ps-editor__start[hidden] { display: none; }
+.ps-editor__effect { flex: none; cursor: pointer; padding: 0.5rem 0.8rem; border: 2px solid transparent;
+  background: var(--color-bg-muted, #ebe2cb); color: inherit; font: 600 0.85rem/1.2 var(--font-sans, system-ui, sans-serif); }
+.ps-editor__effect:hover, .ps-editor__effect:focus-visible { border-color: var(--color-accent, #b8410c); }
 .ps-editor__look { display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem;
   color: var(--color-text-muted, #443c54); }
 .ps-editor__look select { font: 600 0.9rem/1.2 var(--font-sans, system-ui, sans-serif); padding: 0.45rem 0.6rem;
@@ -213,6 +271,31 @@ html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
 /** Where an outline can start: the published paperstages, filled in by the script. */
 function startFrom(): string {
   return `<select class="ps-editor__start" data-start-from aria-label="Start from a published paperstage" hidden><option value="">Start from…</option></select>`;
+}
+
+/** The button that opens the drawer of effects. */
+function effectsToggle(): string {
+  return `<button class="ps-editor__toggle" type="button" data-effects-toggle aria-expanded="false" aria-controls="ps-editor-effects">Effects</button>`;
+}
+
+/** What each effect does, for the screen the caret is in. */
+const EFFECTS = [
+  ["counter", "Turn over", "This screen turns: its back says the other side"],
+  ["context", "Context", "This screen sets the scene"],
+  ["detail", "Detail", "Detail behind this screen, opened on request"],
+  ["keep", "Keep in view", "The next words stay on the stage"],
+] as const;
+
+/** The drawer of effects: each acts on the screen being written. */
+function effectsDrawer(): string {
+  const buttons = EFFECTS.map(
+    ([id, label, title]) =>
+      `<button class="ps-editor__effect" type="button" data-effect="${id}" title="${escapeHtml(title)}">${escapeHtml(label)}</button>`,
+  ).join("");
+  const moves = SCREEN_MOVES.filter((move) => move !== "open")
+    .map((move) => `<option value="${move}">${move.replace("-", " ")}</option>`)
+    .join("");
+  return `<div class="ps-editor__pictures ps-editor__effects" id="ps-editor-effects" data-effects hidden><span class="ps-editor__set">This screen</span>${buttons}<select class="ps-editor__start" data-effect="move" aria-label="How this screen arrives"><option value="">Arrives by…</option>${moves}</select></div>`;
 }
 
 /** The button that opens the drawer of drawn cut-outs. */
@@ -264,8 +347,8 @@ export function renderEditor(
   ).join("");
   return `<div class="ps-editor" data-form="${escapeHtml(form.id)}"><style>${EDITOR_CSS}</style>
 <form class="ps-editor__frame" method="post" action="${escapeHtml(form.path)}" accept-charset="UTF-8">
-<header class="ps-editor__bar"><a class="ps-editor__home" href="/">Paperstage</a><p class="ps-editor__hint">Write on the left; it plays on the right. <code>##</code> starts a screen, <code>###</code> puts detail behind it.</p>${startFrom()}${picturesToggle()}${stagePicker()}<button class="ps-editor__make" type="submit">${escapeHtml(form.submitLabel)}</button></header>
-${notice}${pictures()}<input type="hidden" name="token" value="${escapeHtml(options.token)}">
+<header class="ps-editor__bar"><a class="ps-editor__home" href="/">Paperstage</a><p class="ps-editor__hint">Write on the left; it plays on the right. <code>##</code> starts a screen, <code>###</code> puts detail behind it.</p>${startFrom()}${picturesToggle()}${effectsToggle()}${stagePicker()}<button class="ps-editor__make" type="submit">${escapeHtml(form.submitLabel)}</button></header>
+${notice}${pictures()}${effectsDrawer()}<input type="hidden" name="token" value="${escapeHtml(options.token)}">
 <label class="ps-editor__write"><span class="ps-editor__label">Your outline, in markdown</span><textarea name="markdown" required maxlength="${PASTE_MAX_LENGTH}" spellcheck="true">${escapeHtml(text)}</textarea></label>
 <section class="ps-editor__watch" aria-label="How it plays"><div class="ps-editor__stage" data-paperstage-preview></div><p class="ps-editor__fallback">The stage plays here as you write.</p></section>
 <div class="ps-editor__trap" aria-hidden="true"><label>Leave this empty<input name="website" tabindex="-1" autocomplete="off" value=""></label></div>

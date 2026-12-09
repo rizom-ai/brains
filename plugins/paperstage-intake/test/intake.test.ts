@@ -250,6 +250,20 @@ describe("pasting a paperstage", () => {
     expect(EDITOR_SCRIPT).toContain("fonts.googleapis.com");
   });
 
+  it("has a drawer of effects for the screen being written", async () => {
+    const { harness, now } = await brain();
+    const { http } = handlers(harness, now, "paste");
+    const html = await (
+      await http.handle(new Request(`${origin}/paperstage/new`), {
+        remoteAddress: peer,
+      })
+    ).text();
+    expect(html).toContain("data-effects");
+    for (const effect of ["counter", "context", "detail", "keep", "move"])
+      expect(html).toContain(`data-effect="${effect}"`);
+    expect(EDITOR_SCRIPT).toContain("data-effect");
+  });
+
   it("has a drawer of drawn cut-outs to put on a screen", async () => {
     const { harness, now } = await brain();
     const { http } = handlers(harness, now, "paste");
