@@ -1,4 +1,9 @@
-import { defineFormPackage, type formPluginConfigSchema } from "@brains/forms";
+import {
+  defineFormPackage,
+  type FormInboxActions,
+  type formPluginConfigSchema,
+} from "@brains/forms";
+import { slugify } from "@brains/utils/string-utils";
 import { defineServicePlugin } from "@brains/sdk/services";
 import {
   permissionToVisibilityScope,
@@ -6,6 +11,7 @@ import {
   withWebRoutes,
 } from "@brains/sdk/internal/service-runtime";
 import type { ContentVisibility } from "@brains/sdk/internal/service-runtime";
+import { paperstageMetadataSchema } from "@brains/paperstage-format";
 import { z } from "@brains/utils/zod";
 import {
   ANSWER_PATH,
@@ -23,6 +29,7 @@ import {
 } from "@brains/sdk/internal/service-runtime";
 import {
   CLAIM_FORM,
+  claimAsksGallery,
   claimedPaperstageId,
   paperstageClaimEntity,
   paperstageClaimSchema,
@@ -31,7 +38,10 @@ import {
 } from "./claim";
 import {
   PAGE_HEADERS,
+  CARD_RESPONSE,
   EDITOR_RESPONSE,
+  NOTE_RESPONSE,
+  cutoutResponse,
   LIVE_RESPONSE,
   SCRIPT_RESPONSE,
   THEME_RESPONSE,
@@ -112,6 +122,15 @@ export function pastePageRoute(runtime: PageRuntime): WebRouteDefinition {
       if (segment === "theme.js") return THEME_RESPONSE();
       if (segment === "live.js") return LIVE_RESPONSE();
       if (segment === "editor.js") return EDITOR_RESPONSE();
+      if (segment === "note.js") return NOTE_RESPONSE();
+      if (segment === "card.jpg") return CARD_RESPONSE();
+      if (segment === "examples.json") return examplesResponse(runtime);
+      if (segment.startsWith("source/"))
+        return sourceResponse(runtime, segment);
+      if (segment.startsWith("cutouts/"))
+        return (
+          cutoutResponse(segment) ?? new Response("Not found", { status: 404 })
+        );
       const id = idOf(segment);
       const paperstage = id ? await readPasted(runtime, id) : null;
       if (!paperstage || !id) {
@@ -216,6 +235,85 @@ async function applyClaims(
   }
 }
 
+/** The Inbox action that shows a claimed paperstage in the gallery. */
+const SHOW_IN_GALLERY = { id: "show-in-gallery", label: "Show in the gallery" };
+
+/** A slug no published paperstage has yet: the title's, numbered when taken. */
+async function freeSlug(runtime: IntakeReads, title: string): Promise<string> {
+  const published = await runtime.entityReads.listEntities({
+    entityType: "paperstage",
+    options: { limit: 1000, filter: { visibilityScope: "public" } },
+  });
+  const taken = new Set(
+    published.map((entity) => String(entity.metadata["slug"] ?? "")),
+  );
+  const base = slugify(title) || "paperstage";
+  const numbered = (n: number): string => (n === 1 ? base : `${base}-${n}`);
+  const first = Array.from({ length: taken.size + 1 }, (_, i) => i + 1).find(
+    (n) => !taken.has(numbered(n)),
+  );
+  return numbered(first ?? taken.size + 1);
+}
+
+/** The claim's paperstage, while it still waits to be shown. */
+async function waitingToShow(
+  runtime: IntakeReads,
+  claim: PaperstageClaim,
+): Promise<PastedPaperstage | null> {
+  if (!claimAsksGallery(claim)) return null;
+  const id = claimedPaperstageId(claim);
+  const paperstage = id ? await readPasted(runtime, id) : null;
+  return paperstage && paperstage.metadata.status !== "published"
+    ? paperstage
+    : null;
+}
+
+/**
+ * The owner's approval of a gallery ask: the claimed paperstage is published,
+ * public under a slug of its own and kept for good, and the to-do is done.
+ */
+export function galleryActions(
+  runtime: IntakeWrites,
+): FormInboxActions<PaperstageClaim> {
+  return {
+    offered: async (
+      claims,
+    ): Promise<ReadonlyMap<string, (typeof SHOW_IN_GALLERY)[]>> => {
+      const waiting = await Promise.all(
+        claims.map(async (claim) =>
+          (await waitingToShow(runtime, claim)) ? [claim.id] : [],
+        ),
+      );
+      return new Map(waiting.flat().map((id) => [id, [SHOW_IN_GALLERY]]));
+    },
+    take: async (claim, actionId): Promise<boolean> => {
+      if (actionId !== SHOW_IN_GALLERY.id) return false;
+      const paperstage = await waitingToShow(runtime, claim);
+      if (!paperstage) return false;
+      const { expiresAt: _kept, ...metadata } = paperstage.metadata;
+      const shown = await runtime.entityWrites.updateEntity({
+        entity: {
+          ...paperstage,
+          visibility: "public",
+          metadata: {
+            ...metadata,
+            slug: await freeSlug(runtime, metadata.title),
+            status: "published",
+            publishedAt: new Date().toISOString(),
+          },
+        },
+        options: { expectedContentHash: paperstage.contentHash },
+      });
+      if (shown.skipped) return false;
+      await runtime.entityWrites.updateEntity({
+        entity: { ...claim, ...paperstageClaimTarget.inbox.withHandled(claim) },
+        options: { expectedContentHash: claim.contentHash },
+      });
+      return true;
+    },
+  };
+}
+
 /**
  * The try-it page: a visitor pastes an outline and gets a pasted paperstage at
  * its own link. The paperstage type is the paperstage package's; this one writes it
@@ -255,6 +353,7 @@ export function createPaperstageClaimPackage(): ServicePackageDefinition<
         await applyClaim(runtime, id);
       },
       maintain: (signal) => applyClaims(runtime, signal),
+      inbox: galleryActions(runtime),
     }),
   });
 }
@@ -358,3 +457,75 @@ const answerConfigSchema: z.ZodObject<
   Record<string, never>,
   z.core.$strict
 > = z.strictObject({});
+
+/** A paperstage anyone may start from: published, public, and not a paste. */
+interface Example {
+  slug: string;
+  title: string;
+  /** The outline as a file: its title and stage, then its body. */
+  outline: string;
+}
+
+async function examples(runtime: IntakeReads): Promise<Example[]> {
+  const entities = await runtime.entityReads.listEntities({
+    entityType: "paperstage",
+    options: { limit: 200, filter: { visibilityScope: "public" } },
+  });
+  return entities.flatMap((entity) => {
+    if (keyOf(entity.id)) return [];
+    const metadata = paperstageMetadataSchema.safeParse(entity.metadata);
+    if (!metadata.success || metadata.data.status !== "published") return [];
+    return [
+      {
+        slug: metadata.data.slug,
+        title: metadata.data.title,
+        outline: [
+          "---",
+          `title: ${JSON.stringify(metadata.data.title)}`,
+          ...(metadata.data.stage ? [`stage: ${metadata.data.stage}`] : []),
+          "---",
+          "",
+          entity.content.trim(),
+          "",
+        ].join("\n"),
+      },
+    ];
+  });
+}
+
+const PUBLIC_HEADERS = {
+  "Cache-Control": "public, max-age=300",
+  "X-Content-Type-Options": "nosniff",
+};
+
+/** `examples.json`: the paperstages the editor offers to start from. */
+async function examplesResponse(runtime: IntakeReads): Promise<Response> {
+  const list = (await examples(runtime)).map(({ slug, title }) => ({
+    slug,
+    title,
+  }));
+  return new Response(JSON.stringify(list), {
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      ...PUBLIC_HEADERS,
+    },
+  });
+}
+
+/** `source/<slug>.md`: a published paperstage's outline, to start from. */
+async function sourceResponse(
+  runtime: IntakeReads,
+  segment: string,
+): Promise<Response> {
+  const slug = /^source\/([a-z0-9-]+)\.md$/.exec(segment)?.[1];
+  const found = slug
+    ? (await examples(runtime)).find((example) => example.slug === slug)
+    : undefined;
+  if (!found) return new Response("Not found", { status: 404 });
+  return new Response(found.outline, {
+    headers: {
+      "Content-Type": "text/markdown; charset=utf-8",
+      ...PUBLIC_HEADERS,
+    },
+  });
+}

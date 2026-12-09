@@ -2806,6 +2806,10 @@
           "studioWidget": "provenance",
           "type": "string"
         },
+        "gallery": {
+          "studioWidget": "provenance",
+          "type": "boolean"
+        },
         "receivedAt": {
           "type": "string",
           "format": "date-time",
