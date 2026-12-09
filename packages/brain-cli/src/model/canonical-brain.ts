@@ -59,6 +59,7 @@ import documentPackage, {
   documentDescriptionPackage,
 } from "@brains/document-plugin";
 import emailInterface from "@brains/email";
+import discussionsPackage from "@brains/discussions";
 import emailWorkflowsPackage from "@brains/email-workflows";
 import imagePackage, { imageAltTextPackage } from "@brains/image-plugin";
 import linkPackage from "@brains/link";
@@ -87,6 +88,7 @@ import siteBuilderPackage from "@brains/site-builder-plugin";
 import siteContentPackage from "@brains/site-content";
 import siteInfoPackage from "@brains/site-info";
 import socialMediaPackage from "@brains/social-media";
+import hackerNewsPackage from "@brains/hacker-news";
 import stockPhotoPackage from "@brains/stock-photo";
 import styleGuidePackage from "@brains/style-guide";
 import askContentPackage from "@brains/ask-content";
@@ -603,6 +605,16 @@ export const canonicalBrain: BrainDefinition = defineBrain({
       // Under the id its class had; its mail-item type installs as itself.
       { pluginId: "email-workflows" },
     ),
+    packageCapability(
+      "discussions",
+      "@brains/discussions",
+      discussionsPackage,
+      // Its discussion type installs as itself.
+      { pluginId: "discussions" },
+    ),
+    packageCapability("hacker-news", "@brains/hacker-news", hackerNewsPackage, {
+      pluginId: "hacker-news",
+    }),
     packageCapability(
       "unified-inbox",
       "@brains/unified-inbox",

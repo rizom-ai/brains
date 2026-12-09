@@ -47,6 +47,7 @@ const PENDING = new Set([
   "contact-request",
   "decision",
   "deck",
+  "discussion",
   "doc",
   "faq",
   "form",
