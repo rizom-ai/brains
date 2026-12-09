@@ -1,5 +1,16 @@
 # @brains/storyfold-intake
 
+## 0.2.0-alpha.925
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.925
+  - @rizom/brain-ui@0.2.0-alpha.925
+  - @brains/forms@0.2.0-alpha.925
+  - @brains/paperstage-format@0.2.0-alpha.925
+  - @brains/utils@0.2.0-alpha.925
+
 ## 0.2.0-alpha.924
 
 ### Patch Changes

@@ -1,5 +1,19 @@
 # @rizom/brain
 
+## 0.2.0-alpha.925
+
+### Patch Changes
+
+- [#1316](https://github.com/rizom-ai/brains/pull/1316) [`fab4df0`](https://github.com/rizom-ai/brains/commit/fab4df056ec6b280f37fb7a483d481fd0f793d18) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Paperstage editor has an Effects drawer that writes the format's comments for the screen being written: Turn over (a counter screen and its back), Context, Detail (a `###` behind the screen), Keep in view, and how the screen arrives (slide, lift, turn, fold, stay).
+
+- [#1316](https://github.com/rizom-ai/brains/pull/1316) [`b59f6c8`](https://github.com/rizom-ai/brains/commit/b59f6c8dbea991e0f97a1c82eb4c549fa309e2a4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A paperstage made in the editor can name a drawn piece as its backdrop (`backdrop: landscape-mountains`), shown behind its opening screen in its stage's inks; before, only `ridges` and `none` were kept.
+
+- [#1316](https://github.com/rizom-ai/brains/pull/1316) [`05d7b17`](https://github.com/rizom-ai/brains/commit/05d7b17e0751e4ef3894ce40f8f151c24f711f48) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A Paperstage outline can show drawn cut-outs without an image of its own: the try page's editor has a Pictures drawer with the `paperstage` library's landscape set (0.4.0), and a click puts a piece on the screen being written. A pasted paperstage shows these pieces, in the inks of its stage, and still no other pictures. The pieces are served at `/paperstage/cutouts/<palette>/<id>.svg`.
+
+  A made paperstage's link previews when shared: its page carries Open Graph and Twitter tags with its title and the Paperstage card (`/paperstage/card.jpg`), and its note has a Copy button for the link.
+
+- [#1316](https://github.com/rizom-ai/brains/pull/1316) [`b7c63c3`](https://github.com/rizom-ai/brains/commit/b7c63c3ee1d005e7c81ca5de2c1336dc83fb4cbc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Paperstage editor can start from a published paperstage: a "Start from…" menu lists the brain's published paperstages (`/paperstage/examples.json`) and loads one's outline, with its title and stage (`/paperstage/source/<slug>.md`); it asks before replacing an outline already written. A published paperstage's page shows the drawn cut-outs too, inline in its stage's inks.
+
 ## 0.2.0-alpha.924
 
 ### Patch Changes
