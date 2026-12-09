@@ -10,6 +10,7 @@ export {
   createPaperstageClaimPackage,
   createPaperstagePastePackage,
   applyClaim,
+  galleryActions,
   removeExpired,
   pastePageRoute,
 } from "./plugin";

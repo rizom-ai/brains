@@ -42,6 +42,7 @@ type ClaimHeaderSchema = z.ZodObject<
     email: z.ZodString;
     link: z.ZodString;
     paperstageId: z.ZodOptional<z.ZodString>;
+    gallery: z.ZodOptional<z.ZodBoolean>;
     receivedAt: z.ZodISODateTime;
     status: typeof statusSchema;
     notification: typeof notificationSchema;
@@ -60,6 +61,8 @@ export const claimHeaderSchema: ClaimHeaderSchema = z.strictObject({
   link: z.string().trim().min(1).max(300).meta({ studioWidget: "provenance" }),
   /** The paperstage the link names, when it names one. */
   paperstageId: z.string().optional().meta({ studioWidget: "provenance" }),
+  /** Whether the visitor asked to show it in the site's gallery. */
+  gallery: z.boolean().optional().meta({ studioWidget: "provenance" }),
   receivedAt: z.iso.datetime().meta({ studioWidget: "provenance" }),
   status: statusSchema,
   notification: notificationSchema.meta({ studioWidget: "provenance" }),
@@ -166,6 +169,17 @@ export function claimedPaperstageId(
   return header(claim.content).paperstageId;
 }
 
+/** Whether a claim asks to show its paperstage in the gallery. */
+export function claimAsksGallery(claim: PaperstageClaim): boolean {
+  return header(claim.content).gallery === true;
+}
+
+/** The gallery box, ticked. */
+function askedGallery(answers: FormSubmission["answers"]): boolean {
+  const value = answers["gallery"];
+  return Array.isArray(value) ? value.includes("show") : value === "show";
+}
+
 /** Claims, as the claim form produces them. */
 export const paperstageClaimTarget: FormInboxTarget<PaperstageClaim> = {
   entityType: "paperstage-claim",
@@ -174,13 +188,15 @@ export const paperstageClaimTarget: FormInboxTarget<PaperstageClaim> = {
   refuse(form: FormDefinition): string | undefined {
     const fields = formFields(form);
     const kinds = new Map(fields.map((f) => [f.id, f.kind]));
+    const asks = fields.filter((f) => f.id !== "gallery");
     if (
-      fields.length !== 2 ||
+      asks.length !== 2 ||
       kinds.get("link") !== "text" ||
-      kinds.get("email") !== "email"
+      kinds.get("email") !== "email" ||
+      (kinds.has("gallery") && kinds.get("gallery") !== "choices")
     )
-      return `Form "${form.id}": a paperstage claim holds "link" (text) and "email"`;
-    if (!fields.every((f) => f.required))
+      return `Form "${form.id}": a paperstage claim holds "link" (text) and "email", and may ask "gallery" (choices)`;
+    if (!asks.every((f) => f.required))
       return `Form "${form.id}": a paperstage claim needs both, required`;
     if (!form.notify.enabled)
       return `Form "${form.id}": a paperstage claim always alerts its owner`;
@@ -197,6 +213,7 @@ export const paperstageClaimTarget: FormInboxTarget<PaperstageClaim> = {
       email: answerText(answers, "email"),
       link,
       ...(paperstageId !== undefined && { paperstageId }),
+      ...(askedGallery(answers) && { gallery: true }),
       receivedAt: new Date(receivedAt).toISOString(),
       status: "new",
       notification: "pending",
@@ -251,14 +268,16 @@ export const paperstageClaimTarget: FormInboxTarget<PaperstageClaim> = {
       return {
         title: "Paperstage claim",
         summary: claim.paperstageId
-          ? "A visitor wants to keep a paperstage they made."
+          ? claim.gallery
+            ? "A visitor wants to keep a paperstage they made, and asks to show it in the gallery."
+            : "A visitor wants to keep a paperstage they made."
           : "A visitor claimed a link that names no paperstage.",
         receivedAt: claim.receivedAt,
       };
     },
     detail(entity: PaperstageClaim): string {
       const claim = header(entity.content);
-      return `Email: ${claim.email}\nLink: ${claim.link}\nPaperstage: ${claim.paperstageId ?? "none"}\nNotification: ${claim.notification}`;
+      return `Email: ${claim.email}\nLink: ${claim.link}\nPaperstage: ${claim.paperstageId ?? "none"}\nNotification: ${claim.notification}${claim.gallery ? "\nGallery: asked" : ""}`;
     },
     withHandled(entity: PaperstageClaim): FormRecord {
       return claimRecord({ ...header(entity.content), status: "handled" });
@@ -290,11 +309,11 @@ export const CLAIM_FORM: BuiltInForm = {
     title: "Keep your paperstage",
     pageTitle: "Keep your paperstage",
     intro:
-      "Leave your email and your paperstage no longer expires. {owner} gets your email with its link and may write to you about a brain of your own, where paperstages are written from your own notes.",
+      "Leave your email and your paperstage no longer expires. Tick the box to ask {owner} to show it in the gallery of paperstages; it appears there once {owner} approves. {owner} gets your email with its link and may write to you about a brain of your own, where paperstages are written from your own notes.",
     submitLabel: "Keep it",
     thanks: {
       title: "Your paperstage is kept",
-      body: "It no longer expires. Its link stays the same.",
+      body: "It no longer expires. Its link stays the same. If you asked to show it in the gallery, it appears there once approved.",
     },
     steps: [
       {
@@ -312,6 +331,17 @@ export const CLAIM_FORM: BuiltInForm = {
             label: "Email",
             required: true,
             autocomplete: "email",
+          },
+          {
+            kind: "choices",
+            id: "gallery",
+            label: "The gallery",
+            options: [
+              {
+                value: "show",
+                label: "Ask to show it in this site’s gallery of paperstages",
+              },
+            ],
           },
         ],
       },

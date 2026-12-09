@@ -140,7 +140,7 @@ function note(
   });
   const link = `${origin}${PASTE_PAGE_PATH}/${key}`;
   const keep = `<a href="${PASTE_PAGE_PATH}/claim?link=${key}">Keep it</a>`;
-  const body = `<p>Its link:</p><p class="ps-paste-link"><input readonly value="${escape(link)}" aria-label="The paperstage's link"><button type="button" data-copy-link>Copy</button></p><p>Kept until ${escape(until)}. ${keep} to keep it longer.</p>`;
+  const body = `<p>Its link:</p><p class="ps-paste-link"><input readonly value="${escape(link)}" aria-label="The paperstage's link"><button type="button" data-copy-link>Copy</button></p><p>Kept until ${escape(until)}. ${keep} to keep it longer, or to ask to show it in the gallery.</p>`;
   return isNew
     ? `<aside class="ps-paste-note"><p><strong>Your paperstage is ready.</strong> Present it, or send the link.</p>${body}</aside>`
     : `<aside class="ps-paste-note"><details><summary>Kept until ${escape(until)}</summary>${body}</details></aside>`;

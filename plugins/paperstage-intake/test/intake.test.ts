@@ -16,6 +16,7 @@ import {
   CLAIM_FORM,
   PASTE_FORM,
   applyClaim,
+  galleryActions,
   createPaperstageClaimPackage,
   paperstageClaimTarget,
   pastePageRoute,
@@ -29,6 +30,7 @@ import {
   PASTE_SLOTS,
 } from "../src/state";
 import { EDITOR_SCRIPT } from "../src/editor";
+import type { PaperstageClaim } from "../src/claim";
 
 const origin = "https://brain.test";
 const peer = "192.0.2.1";
@@ -622,5 +624,139 @@ stage: riso
     expect(EDITOR_SCRIPT).toContain("/paperstage/examples.json");
     expect(EDITOR_SCRIPT).toContain("/paperstage/source/");
     expect(EDITOR_SCRIPT).toContain("data-start-from");
+  });
+});
+
+describe("asking to show a paperstage in the gallery", () => {
+  async function claimed(
+    gallery: boolean,
+    markdown: string = OUTLINE,
+  ): Promise<{
+    harness: Harness;
+    key: string;
+    claimId: string;
+  }> {
+    const { harness, now } = await brain();
+    const paste = handlers(harness, now, "paste");
+    const response = await submit(paste.http, "/paperstage/new", { markdown });
+    const key = /\/paperstage\/([a-f0-9]{64})/.exec(
+      response.headers.get("location") ?? "",
+    )?.[1];
+    if (!key) throw new Error("No paste");
+    const claim = handlers(harness, now, "claim");
+    await submit(claim.http, "/paperstage/claim", {
+      link: `${origin}/paperstage/${key}`,
+      email: "visitor@example.com",
+      ...(gallery && { gallery: "show" }),
+    });
+    const claims = await harness.getEntityService().listEntities({
+      entityType: "paperstage-claim",
+      options: { filter: { visibilityScope: "restricted" } },
+    });
+    const claimId = claims[0]?.id;
+    if (!claimId) throw new Error("No claim");
+    return { harness, key, claimId };
+  }
+
+  async function claimOf(
+    harness: Harness,
+    id: string,
+  ): Promise<PaperstageClaim> {
+    const entity = await harness.getEntityService().getEntity({
+      entityType: "paperstage-claim",
+      id,
+      visibilityScope: "restricted",
+    });
+    const parsed = paperstageClaimTarget.schema.safeParse(entity);
+    if (!parsed.success) throw new Error("No claim");
+    return parsed.data;
+  }
+
+  function actions(harness: Harness): ReturnType<typeof galleryActions> {
+    const entities = harness.getEntityService();
+    return galleryActions({ entityReads: entities, entityWrites: entities });
+  }
+
+  it("offers the claim form's visitor a box to ask for the gallery", async () => {
+    const { harness, now } = await brain();
+    const { http } = handlers(harness, now, "claim");
+    const html = await (
+      await http.handle(new Request(`${origin}/paperstage/claim`), {
+        remoteAddress: peer,
+      })
+    ).text();
+    expect(html).toContain('name="gallery"');
+    expect(html).toContain('value="show"');
+  });
+
+  it("puts the ask in the Inbox, and the owner's approval publishes the paperstage", async () => {
+    const { harness, key, claimId } = await claimed(true);
+    const claim = await claimOf(harness, claimId);
+    expect(paperstageClaimTarget.inbox.item(claim)?.summary).toContain(
+      "gallery",
+    );
+    expect(paperstageClaimTarget.inbox.detail(claim)).toContain(
+      "Gallery: asked",
+    );
+
+    const offered = await actions(harness).offered([claim]);
+    expect(offered.get(claimId)).toEqual([
+      { id: "show-in-gallery", label: "Show in the gallery" },
+    ]);
+
+    expect(await actions(harness).take(claim, "show-in-gallery")).toBe(true);
+    const shown = await harness.getEntityService().getEntity({
+      entityType: "paperstage",
+      id: `paperstage-paste-${key}`,
+      visibilityScope: "public",
+    });
+    expect(shown?.visibility).toBe("public");
+    expect(shown?.metadata["status"]).toBe("published");
+    expect(shown?.metadata["slug"]).toBe("pasted-with-a-title");
+    expect(typeof shown?.metadata["publishedAt"]).toBe("string");
+
+    // Done once shown: the to-do is handled and offers nothing more.
+    const after = await claimOf(harness, claimId);
+    expect(paperstageClaimTarget.handled(after)).toBe(true);
+    expect(
+      (await actions(harness).offered([after])).get(claimId),
+    ).toBeUndefined();
+  });
+
+  it("offers nothing on a claim that did not ask", async () => {
+    const { harness, claimId } = await claimed(false);
+    const claim = await claimOf(harness, claimId);
+    expect(paperstageClaimTarget.inbox.detail(claim)).not.toContain("Gallery");
+    expect(
+      (await actions(harness).offered([claim])).get(claimId),
+    ).toBeUndefined();
+    expect(await actions(harness).take(claim, "show-in-gallery")).toBe(false);
+  });
+
+  it("gives a shown paperstage a slug of its own", async () => {
+    const { harness, claimId } = await claimed(true);
+    await harness.getEntityService().createEntity({
+      entity: {
+        id: "taken",
+        entityType: "paperstage",
+        content: "# Pasted with a title\n",
+        visibility: "public",
+        metadata: {
+          title: "Pasted with a title",
+          slug: "pasted-with-a-title",
+          status: "published",
+        },
+      },
+    });
+    const claim = await claimOf(harness, claimId);
+    expect(await actions(harness).take(claim, "show-in-gallery")).toBe(true);
+    const shown = await harness.getEntityService().listEntities({
+      entityType: "paperstage",
+      options: { filter: { visibilityScope: "public" } },
+    });
+    expect(shown.map((entity) => entity.metadata["slug"]).sort()).toEqual([
+      "pasted-with-a-title",
+      "pasted-with-a-title-2",
+    ]);
   });
 });
