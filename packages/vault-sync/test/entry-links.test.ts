@@ -83,6 +83,8 @@ describe("following a link to another brain's entry", () => {
       url: "https://yeehaa.io/essays/tea",
     });
     expect(asked[0]?.searchParams.get("address")).toBe("@yeehaa.io/post/tea");
+    // An editor that cannot show an entry's text is answered with pages only.
+    expect(asked[0]?.searchParams.has("readable")).toBe(false);
   });
 
   it("says when the brain shows no such entry, when it did not answer, and when the brain is too old to ask", async () => {
@@ -117,5 +119,48 @@ describe("following a link to another brain's entry", () => {
     expect(await synced.engine.resolve("@yeehaa.io/post/tea")).toEqual({
       status: "not-answering",
     });
+  });
+});
+
+describe("following a link from an editor that can show an entry's text", () => {
+  it("says so, and is answered with a copy held here or a shared entry's text", async () => {
+    synced = await fresh();
+    await connect(synced);
+    const asked = answering(synced, "resolve", (url) =>
+      url.searchParams.get("address") === "@peer.example/note/pricing"
+        ? json({
+            status: "shared",
+            title: "Pricing",
+            text: "---\ntitle: Pricing\n---\nWhat we charge.",
+          })
+        : json({
+            status: "copy",
+            title: "Tea Ceremonies",
+            path: "@yeehaa.io/post/tea.md",
+            copyId: "yeehaa-io--post--tea",
+          }),
+    );
+
+    expect(
+      await synced.engine.resolve("@peer.example/note/pricing", {
+        readable: true,
+      }),
+    ).toEqual({
+      status: "shared",
+      title: "Pricing",
+      text: "---\ntitle: Pricing\n---\nWhat we charge.",
+    });
+    expect(
+      await synced.engine.resolve("@yeehaa.io/post/tea", { readable: true }),
+    ).toEqual({
+      status: "copy",
+      title: "Tea Ceremonies",
+      path: "@yeehaa.io/post/tea.md",
+      copyId: "yeehaa-io--post--tea",
+    });
+    expect(asked.map((url) => url.searchParams.get("readable"))).toEqual([
+      "1",
+      "1",
+    ]);
   });
 });

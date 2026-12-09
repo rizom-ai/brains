@@ -47,11 +47,16 @@ const vaultCommandSchema = z.discriminatedUnion("type", [
   }),
   /** Tell the brains a note may link to; answered by `id`. */
   z.object({ type: z.literal("brains"), id: z.number() }),
-  /** Follow a link to another brain's entry (`@brain/type/id`); answered by `id`. */
+  /**
+   * Follow a link to another brain's entry (`@brain/type/id`); answered by
+   * `id`. `readable` from an editor that can show an entry's text: it is
+   * answered with a copy the brain holds or a shared entry's text too.
+   */
   z.object({
     type: z.literal("resolve"),
     id: z.number(),
     address: z.string().min(1),
+    readable: z.boolean().optional(),
   }),
   /** Ask the brain a question, in a conversation and about a file when named; replied by `id`. */
   z.object({
@@ -131,7 +136,7 @@ export function jsonVaultIo(
     } else if (command.type === "brains") {
       commands.brains(command.id);
     } else if (command.type === "resolve") {
-      commands.resolve(command.address, command.id);
+      commands.resolve(command.address, command.id, command.readable === true);
     } else if (command.type === "question") {
       const { id, question, conversation, path } = command;
       commands.question(

@@ -3,6 +3,7 @@ import {
   type EntityDataSourceDefinition,
   type EntityOf,
 } from "@brains/sdk/entities";
+import { parseEntryAddress } from "@brains/utils/entry-address";
 import type { ReferenceDefinition } from "../reference";
 import type {
   ReferenceListData,
@@ -28,16 +29,17 @@ function referenceItem(
   entity: EntityOf<ReferenceDefinition>,
 ): ReferenceListItem {
   const { metadata } = entity;
+  const kind = parseEntryAddress(metadata.address)?.type ?? "";
   return {
     id: entity.id,
-    kind: metadata.sourceEntityType,
+    kind,
     title: metadata.title,
     summary: metadata.summary ?? null,
     author: metadata.author,
     authorSite: metadata.authorSite,
     url: metadata.url,
     publishedAt: metadata.publishedAt,
-    kicker: metadata.series ?? KIND_LABELS[metadata.sourceEntityType] ?? null,
+    kicker: metadata.series ?? KIND_LABELS[kind] ?? null,
     status: metadata.status,
   };
 }

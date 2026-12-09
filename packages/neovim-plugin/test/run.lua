@@ -1853,7 +1853,7 @@ test("opens another brain's entry in the browser with gf, or says why not", func
   end)
   assert(opened[1] == "https://yeehaa.io/essays/tea", vim.inspect(opened))
   assert(vim.api.nvim_buf_get_name(0) == f .. "/links.md", "it left the note")
-  assert(sent(f, { type = "resolve", id = 1, address = "@yeehaa.io/post/tea" }), vim.inspect(received(f)))
+  assert(sent(f, { type = "resolve", id = 1, address = "@yeehaa.io/post/tea", readable = true }), vim.inspect(received(f)))
 
   cursor_on("post/draft")
   vim.cmd("normal gf")
@@ -1867,6 +1867,61 @@ test("opens another brain's entry in the browser with gf, or says why not", func
   end)
   assert(#opened == 1, vim.inspect(opened))
   vim.ui.open = open
+  brain.setup({})
+end)
+
+test("opens another brain's entry taken into this brain at its address, read-only", function()
+  local f = made_folder("taken-copy")
+  vim.fn.mkdir(f .. "/@yeehaa.io/post", "p")
+  write(f .. "/@yeehaa.io/post/tea.md", "---\ntitle: Tea\n---\nSteep it.\n")
+  write(f .. "/links.md", "See [[@yeehaa.io/post/tea|Tea]].\n")
+  restart(f)
+  vim.cmd("edit " .. f .. "/links.md")
+  wait_for("in step", function()
+    return brain.state() == "in-step"
+  end)
+  local open = vim.ui.open
+  local opened = {}
+  vim.ui.open = function(url)
+    table.insert(opened, url)
+  end
+  cursor_on("yeehaa.io/post/tea")
+  vim.cmd("normal gf")
+  assert(vim.api.nvim_buf_get_name(0) == f .. "/@yeehaa.io/post/tea.md", vim.api.nvim_buf_get_name(0))
+  assert(#opened == 0, vim.inspect(opened))
+  assert(vim.bo.readonly and not vim.bo.modifiable, "the copy can be edited")
+  vim.ui.open = open
+  vim.cmd("bwipeout!")
+  brain.setup({})
+end)
+
+test("shows the text of an entry a trusted brain shares, read-only, in a buffer named by its address", function()
+  local f = made_folder("following-shared")
+  write(f .. "/links.md", "See [[@yeehaa.io/note/pricing|Pricing]] and [[@yeehaa.io/note/kettle]].\n")
+  restart(f)
+  vim.cmd("edit " .. f .. "/links.md")
+  wait_for("in step", function()
+    return brain.state() == "in-step"
+  end)
+  cursor_on("note/pricing")
+  vim.cmd("normal gf")
+  wait_for("the text shown", function()
+    return vim.api.nvim_buf_get_name(0) == "brain://@yeehaa.io/note/pricing"
+  end)
+  local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+  assert(vim.deep_equal(lines, { "---", "title: Pricing", "---", "What we charge." }), vim.inspect(lines))
+  assert(vim.bo.readonly and not vim.bo.modifiable, "the text can be edited")
+  assert(vim.bo.filetype == "markdown", vim.bo.filetype)
+  vim.cmd("buffer " .. vim.fn.fnameescape(f .. "/links.md"))
+
+  -- A copy the brain holds that this folder has not synced yet.
+  notices = {}
+  cursor_on("note/kettle")
+  vim.cmd("normal gf")
+  wait_for("told where the copy is", function()
+    return told("Kettle is kept in your brain at @yeehaa.io/note/kettle.md")
+  end)
+  assert(vim.api.nvim_buf_get_name(0) == f .. "/links.md", "it left the note")
   brain.setup({})
 end)
 

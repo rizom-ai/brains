@@ -374,9 +374,16 @@ function createApp(
                 caller.permissionLevel,
               )
             : asked?.op === "resolve"
-              ? // Where a public entry is: for any caller, signed or not.
-                await resolveEntry(runtime.entityReads, asked, (entry) =>
-                  runtime.pageUrlOf(entry),
+              ? // Where a public entry is: for any caller, signed or not; a
+                // shared one's signed text for a trusted caller that asks.
+                await resolveEntry(
+                  runtime.entityReads,
+                  asked,
+                  (entry) => runtime.pageUrlOf(entry),
+                  {
+                    callerPermissionLevel: caller.permissionLevel,
+                    sign: createStatementSigner(runtime),
+                  },
                 )
               : await readSharedEntity(
                   runtime.entityReads,

@@ -4,6 +4,7 @@ import {
   SHARED_COPY_INSTRUCTIONS,
   sharedCopyMetadataSchema,
 } from "./schemas/shared-copy";
+import { sharedCopyMarkdown } from "./lib/shared-copy-markdown";
 
 /** Nobody writes a copy by hand: the brain takes, refreshes and drops it. */
 const READ_ONLY = {
@@ -28,6 +29,7 @@ export const sharedCopy: EntityDefinition<
   purpose:
     "A read-only copy of an entity another brain shares with this one, kept current while its owner shares it.",
   metadata: sharedCopyMetadataSchema,
+  markdown: sharedCopyMarkdown,
   config: {
     contentRepo: false,
     actionPolicy: READ_ONLY,

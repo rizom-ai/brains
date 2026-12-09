@@ -1,5 +1,14 @@
 # @brains/chat-repl
 
+## 0.2.0-alpha.930
+
+### Patch Changes
+
+- Updated dependencies [[`fe692e7`](https://github.com/rizom-ai/brains/commit/fe692e7ad571a1ebf608480c7cb02cd95c0c7944)]:
+  - @brains/utils@0.2.0-alpha.930
+  - @brains/contracts@0.2.0-alpha.930
+  - @brains/sdk@0.2.0-alpha.930
+
 ## 0.2.0-alpha.929
 
 ### Patch Changes

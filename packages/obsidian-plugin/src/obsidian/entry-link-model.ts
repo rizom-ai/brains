@@ -1,4 +1,8 @@
-import type { OtherBrainFound, ResolveAnswer } from "@brains/vault-sync";
+import {
+  isReadOnlyPath,
+  type OtherBrainFound,
+  type ResolveAnswer,
+} from "@brains/vault-sync";
 import {
   formatEntryAddress,
   parseEntryAddress,
@@ -112,7 +116,7 @@ export function otherBrainAddress(linktext: string): string | undefined {
 
 /**
  * What a person is told when a link to another brain's entry does not open
- * its page; nothing when it does. Undefined answers come from a vault not
+ * its page, its copy or its text; nothing when it does. Undefined answers come from a vault not
  * connected to a brain.
  */
 export function resolveNotice(
@@ -128,6 +132,12 @@ export function resolveNotice(
       return answer.stale
         ? `${brain} does not answer now: this is the page it last gave.`
         : undefined;
+    case "copy":
+      // Opened when the vault holds it; said where it is until it does.
+      return `${answer.title} is kept in your brain at ${answer.path}: it opens here after the next sync.`;
+    case "shared":
+      // Its text is shown.
+      return undefined;
     case "not-found":
       return `${brain} shows no entry ${address}, or not to you.`;
     case "not-answering":
@@ -141,4 +151,32 @@ export function resolveNotice(
     case "signed-out":
       return "Your brain did not accept the app password. Connect again in the Rizom Brain settings.";
   }
+}
+
+/**
+ * The vault file another brain's entry is when this brain took a copy of
+ * it: its address as a path, so a link to it opens it here.
+ */
+export function otherBrainFile(address: string): string {
+  return `${address}.md`;
+}
+
+/** A leaf's view state, as far as opening a file reads it. */
+export interface LeafViewState {
+  type: string;
+  state?: Record<string, unknown>;
+}
+
+/**
+ * How a leaf shows another brain's entry: as it reads, never to edit, since
+ * the vault holds it as its owner wrote it. Nothing to change for a file of
+ * this brain's own, or a view that reads already.
+ */
+export function readingState(
+  path: string,
+  view: LeafViewState,
+): LeafViewState | undefined {
+  if (!isReadOnlyPath(path) || view.type !== "markdown") return undefined;
+  if (view.state?.["mode"] === "preview") return undefined;
+  return { ...view, state: { ...view.state, mode: "preview" } };
 }

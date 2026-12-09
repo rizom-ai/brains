@@ -35,6 +35,16 @@ export const entryAddressSchema: EntryAddressSchema = z.object({
 export type EntryAddress = z.output<typeof entryAddressSchema>;
 
 /**
+ * A field holding another brain's entry, as written: `@brain/type/id`,
+ * with no heading. A reference and a shared copy hold their source so.
+ */
+export const otherBrainAddressSchema: z.ZodString = z
+  .string()
+  .regex(
+    /^@[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::\d+)?\/[a-z][a-z0-9-]*\/[^#\s]+$/,
+  );
+
+/**
  * Reads an address as it is written: `@yeehaa.io/post/x#heading` for an
  * entry of another brain, `post/x#heading` for one of this brain. Nothing
  * when it is not one.

@@ -4,7 +4,9 @@ import {
   entrySuggestions,
   linkTo,
   otherBrainAddress,
+  otherBrainFile,
   otherBrainTyping,
+  readingState,
   resolveNotice,
 } from "../src/obsidian/entry-link-model";
 
@@ -140,5 +142,60 @@ describe("a link to another brain's entry, inserted from a source", () => {
     expect(linkTo("@yeehaa.io/post/tea", "Tea | [[Ceremonies]]")).toBe(
       "[[@yeehaa.io/post/tea|Tea Ceremonies]]",
     );
+  });
+});
+
+describe("another brain's entry taken into this brain", () => {
+  it("is the file at its address, which a click on its link opens", () => {
+    expect(otherBrainFile("@yeehaa.io/post/scale")).toBe(
+      "@yeehaa.io/post/scale.md",
+    );
+  });
+
+  it("opens as it reads, never to edit", () => {
+    expect(
+      readingState("@yeehaa.io/post/scale.md", {
+        type: "markdown",
+        state: { file: "@yeehaa.io/post/scale.md", mode: "source" },
+      }),
+    ).toEqual({
+      type: "markdown",
+      state: { file: "@yeehaa.io/post/scale.md", mode: "preview" },
+    });
+    // Reading already, or this brain's own: left as it is.
+    expect(
+      readingState("@yeehaa.io/post/scale.md", {
+        type: "markdown",
+        state: { mode: "preview" },
+      }),
+    ).toBeUndefined();
+    expect(
+      readingState("tea.md", { type: "markdown", state: { mode: "source" } }),
+    ).toBeUndefined();
+  });
+});
+
+describe("a link to another brain's entry this brain can show", () => {
+  it("says where a copy the brain holds is while the vault has not synced it yet", () => {
+    expect(
+      resolveNotice("@yeehaa.io/post/tea", {
+        status: "copy",
+        title: "Tea",
+        path: "@yeehaa.io/post/tea.md",
+        copyId: "yeehaa-io--post--tea",
+      }),
+    ).toBe(
+      "Tea is kept in your brain at @yeehaa.io/post/tea.md: it opens here after the next sync.",
+    );
+  });
+
+  it("says nothing over the text of an entry shared with this brain, which is shown", () => {
+    expect(
+      resolveNotice("@yeehaa.io/note/pricing", {
+        status: "shared",
+        title: "Pricing",
+        text: "What we charge.",
+      }),
+    ).toBeUndefined();
   });
 });

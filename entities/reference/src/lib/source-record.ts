@@ -3,8 +3,10 @@ import {
   type ListedRecord,
   type PublicRepo,
 } from "@brains/atproto-client";
+import { formatEntryAddress } from "@brains/utils/entry-address";
 import { z } from "@brains/utils/zod";
 import type { ReferenceMetadata } from "../schemas/reference";
+import { brainOfSource } from "./source-brain";
 
 /** The collection each kind of entity a reference may point to is read from. */
 export const REFERENCE_COLLECTIONS: Readonly<Record<string, string>> = {
@@ -67,9 +69,7 @@ export type SourceFields = Pick<
   | "publishedAt"
   | "series"
   | "sourceUri"
-  | "sourceEntityType"
-  | "sourceEntityId"
-  | "sourceBrain"
+  | "address"
 >;
 
 /** An address as two records are compared by it: no fragment, no trailing slash. */
@@ -153,8 +153,10 @@ export function sourceFieldsOf(
     publishedAt: source.publishedAt ?? source.createdAt,
     ...(source.series !== undefined && { series: source.series }),
     sourceUri: record.uri,
-    sourceEntityType,
-    sourceEntityId,
-    ...(source.brainDid !== undefined && { sourceBrain: source.brainDid }),
+    address: formatEntryAddress({
+      brain: brainOfSource(source.brainDid, url),
+      type: sourceEntityType,
+      id: sourceEntityId,
+    }),
   };
 }
