@@ -1,4 +1,5 @@
 import type { FormDefinition, FormRenderOptions } from "@brains/forms";
+import { PAPERSTAGE_STAGES, STAGE_FONTS } from "@brains/paperstage-format";
 import { escapeHtml } from "@brains/utils/string-utils";
 import { PASTE_MAX_LENGTH, PASTE_PAGE_PATH } from "./state";
 
@@ -9,20 +10,53 @@ export const EDITOR_SCRIPTS = [
   "editor.js",
 ] as const;
 
+/** The stages a visitor picks from: the format's own, not the site's colours. */
+const PICKABLE_STAGES = PAPERSTAGE_STAGES.filter((stage) => stage !== "site");
+
 /**
  * The editor's script: plays the outline beside it as it is written. Pasted
  * paperstages show text only, as their own page does, so the preview leaves
  * out the cut-outs too.
  */
-export const EDITOR_SCRIPT = `(() => {
+export const EDITOR_SCRIPT: string = `(() => {
   const form = document.querySelector(".ps-editor__frame");
   const live = window.PaperstageLive;
   if (!form || !live) return;
   const text = form.querySelector('textarea[name="markdown"]');
   const stage = form.querySelector("[data-paperstage-preview]");
   const ACTOR = /<!--\\s*\\.actor\\b[\\s\\S]*?-->/g;
+  const pick = form.querySelector("[data-stage-pick]");
+  const FONTS = ${JSON.stringify(STAGE_FONTS)};
+  const FRONT = /^---\\n([\\s\\S]*?)\\n---(?:\\n|$)/;
+  const STAGE_LINE = /^stage:.*$/m;
+  const named = () => {
+    const front = FRONT.exec(text.value);
+    const line = front && /^stage:\\s*["']?([a-z][a-z0-9-]*)/m.exec(front[1]);
+    return line ? line[1] : "paper";
+  };
+  const dress = (stage) => {
+    const href = FONTS[stage];
+    if (!href || document.querySelector('link[href="' + href + '"]')) return;
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = href;
+    document.head.append(link);
+  };
+  const choose = (stage) => {
+    const front = FRONT.exec(text.value);
+    if (!front) text.value = "---\\nstage: " + stage + "\\n---\\n\\n" + text.value;
+    else {
+      const head = STAGE_LINE.test(front[1])
+        ? front[1].replace(STAGE_LINE, "stage: " + stage)
+        : front[1] + "\\nstage: " + stage;
+      text.value = "---\\n" + head + "\\n---\\n" + text.value.slice(front[0].length);
+    }
+  };
   let timer = 0;
   const play = () => {
+    const look = named();
+    if (pick && [...pick.options].some((o) => o.value === look)) pick.value = look;
+    dress(look);
     try {
       live.render(stage, text.value.replace(ACTOR, ""));
       form.classList.remove("is-broken");
@@ -31,6 +65,10 @@ export const EDITOR_SCRIPT = `(() => {
       console.warn("Paperstage: the preview could not be shown.", error);
     }
   };
+  pick?.addEventListener("change", () => {
+    choose(pick.value);
+    play();
+  });
   text.addEventListener("input", () => {
     clearTimeout(timer);
     timer = setTimeout(play, 250);
@@ -55,6 +93,10 @@ html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
 .ps-editor__hint { margin: 0; flex: 1; font-size: 0.85rem; color: var(--color-text-muted, #443c54); }
 .ps-editor__hint code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 0.8rem;
   padding: 0.05rem 0.3rem; background: var(--color-bg-muted, #ebe2cb); }
+.ps-editor__look { display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem;
+  color: var(--color-text-muted, #443c54); }
+.ps-editor__look select { font: 600 0.9rem/1.2 var(--font-sans, system-ui, sans-serif); padding: 0.45rem 0.6rem;
+  border: 2px solid currentColor; background: transparent; color: var(--color-text, #18132a); cursor: pointer; }
 .ps-editor__make { cursor: pointer; border: 0; padding: 0.7rem 1.2rem;
   font: 700 0.95rem/1 var(--font-sans, system-ui, sans-serif);
   background: var(--color-accent, #b8410c); color: var(--color-on-accent, #fff); }
@@ -83,6 +125,15 @@ html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
 }
 `;
 
+/** The stage picker: not a form field, it writes `stage:` into the outline. */
+function stagePicker(): string {
+  const options = PICKABLE_STAGES.map(
+    (stage) =>
+      `<option value="${stage}">${stage[0]?.toUpperCase()}${stage.slice(1)}</option>`,
+  ).join("");
+  return `<label class="ps-editor__look">Stage <select data-stage-pick>${options}</select></label>`;
+}
+
 /**
  * The try page as an editor: the outline on the left, the stage playing it
  * on the right, and the one button that makes it a paperstage. It posts the
@@ -103,7 +154,7 @@ export function renderEditor(
   ).join("");
   return `<div class="ps-editor" data-form="${escapeHtml(form.id)}"><style>${EDITOR_CSS}</style>
 <form class="ps-editor__frame" method="post" action="${escapeHtml(form.path)}" accept-charset="UTF-8">
-<header class="ps-editor__bar"><a class="ps-editor__home" href="/">Paperstage</a><p class="ps-editor__hint">Write on the left; it plays on the right. <code>##</code> starts a screen, <code>###</code> puts detail behind it.</p><button class="ps-editor__make" type="submit">${escapeHtml(form.submitLabel)}</button></header>
+<header class="ps-editor__bar"><a class="ps-editor__home" href="/">Paperstage</a><p class="ps-editor__hint">Write on the left; it plays on the right. <code>##</code> starts a screen, <code>###</code> puts detail behind it.</p>${stagePicker()}<button class="ps-editor__make" type="submit">${escapeHtml(form.submitLabel)}</button></header>
 ${notice}<input type="hidden" name="token" value="${escapeHtml(options.token)}">
 <label class="ps-editor__write"><span class="ps-editor__label">Your outline, in markdown</span><textarea name="markdown" required maxlength="${PASTE_MAX_LENGTH}" spellcheck="true">${escapeHtml(text)}</textarea></label>
 <section class="ps-editor__watch" aria-label="How it plays"><div class="ps-editor__stage" data-paperstage-preview></div><p class="ps-editor__fallback">The stage plays here as you write.</p></section>

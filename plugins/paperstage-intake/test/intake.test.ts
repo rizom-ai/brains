@@ -28,6 +28,7 @@ import {
   PASTE_ADMISSION,
   PASTE_SLOTS,
 } from "../src/state";
+import { EDITOR_SCRIPT } from "../src/editor";
 
 const origin = "https://brain.test";
 const peer = "192.0.2.1";
@@ -227,6 +228,25 @@ describe("pasting a paperstage", () => {
       expect(html).toContain(
         `<script src="/paperstage/${script}" defer></script>`,
       );
+  });
+
+  it("offers the stages to play on, and writes the choice into the outline", async () => {
+    const { harness, now } = await brain();
+    const { http } = handlers(harness, now, "paste");
+    const html = await (
+      await http.handle(new Request(`${origin}/paperstage/new`), {
+        remoteAddress: peer,
+      })
+    ).text();
+    const picker = /<select[^>]*data-stage-pick[^>]*>([\s\S]*?)<\/select>/.exec(
+      html,
+    );
+    expect(picker?.[0]).not.toContain("name=");
+    for (const stage of ["paper", "night", "dusk", "theatre", "riso"])
+      expect(picker?.[1]).toContain(`<option value="${stage}">`);
+    expect(picker?.[1]).not.toContain('value="site"');
+    expect(EDITOR_SCRIPT).toContain("data-stage-pick");
+    expect(EDITOR_SCRIPT).toContain("fonts.googleapis.com");
   });
 
   it("escapes the outline it holds", async () => {

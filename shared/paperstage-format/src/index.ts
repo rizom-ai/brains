@@ -14,6 +14,7 @@ export {
   SIZES,
   STAGE_NAME,
   PAPERSTAGE_STAGES,
+  STAGE_FONTS,
   firstHeading,
   parseAttributes,
   parsePaperstage,
