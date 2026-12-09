@@ -2,7 +2,15 @@ import {
   paperstageSetMetadataSchema,
   setPieces,
 } from "@brains/paperstage-format";
-import type { IntakeReads } from "./plugin";
+import type { ServiceRuntime } from "@brains/sdk/internal/service-runtime";
+
+/** What reading the published sets takes. */
+export interface SetReads {
+  entityReads: Pick<
+    ServiceRuntime["entityReads"],
+    "getEntity" | "listEntities"
+  >;
+}
 
 /** A piece a visitor can use: the file the site serves for it, and how it goes on a screen. */
 export interface ServedPiece {
@@ -31,7 +39,7 @@ function servedUrl(id: string, metadata: Record<string, unknown>): string {
  * whose image the brain has publicly: the site build serves exactly those,
  * because the set names them. A set with no such piece is left out.
  */
-export async function servedSets(runtime: IntakeReads): Promise<ServedSet[]> {
+export async function servedSets(runtime: SetReads): Promise<ServedSet[]> {
   const sets = await runtime.entityReads.listEntities({
     entityType: "paperstage-set",
     options: { limit: 200, filter: { visibilityScope: "public" } },
