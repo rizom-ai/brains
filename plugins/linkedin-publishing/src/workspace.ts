@@ -1,0 +1,189 @@
+import {
+  defineStudioWorkspace,
+  defineWorkspaceAction,
+  type OperatorCaller,
+} from "@brains/sdk/services";
+import type { ServiceStudio } from "@brains/sdk/internal/service-runtime";
+import { SdkError } from "@brains/contracts";
+import { isExpired, type LinkedInConnections } from "@brains/linkedin-oauth";
+import { z } from "@brains/utils/zod";
+
+const CONNECTION_NOTICES = {
+  connected: { tone: "good", text: "LinkedIn is connected for publishing." },
+  declined: {
+    tone: "neutral",
+    text: "LinkedIn connection was declined. Connect again when you are ready.",
+  },
+  failed: {
+    tone: "warn",
+    text: "LinkedIn could not be connected. Start the connection again.",
+  },
+} as const;
+
+const disconnect = defineWorkspaceAction({
+  name: "disconnect",
+  label: "Disconnect LinkedIn",
+  permission: "admin",
+  confirmation: {
+    kind: "static",
+    message:
+      "Forget the LinkedIn token? Posts to LinkedIn fail until you connect again.",
+  },
+  input: z.object({}),
+  output: z.object({ disconnected: z.boolean() }),
+});
+
+const querySchema = z.object({
+  connection: z.enum(["connected", "declined", "failed"]).optional(),
+});
+
+const connectionSchema = querySchema.shape.connection;
+
+const workspaceDataSchema = z.discriminatedUnion("status", [
+  z.object({
+    status: z.literal("disconnected"),
+    expired: z.boolean(),
+    startUrl: z.string(),
+    connection: connectionSchema,
+  }),
+  z.object({
+    status: z.literal("connected"),
+    expiresAt: z.string().optional(),
+    connection: connectionSchema,
+  }),
+]);
+type WorkspaceData = z.output<typeof workspaceDataSchema>;
+
+function connectionNotice(data: WorkspaceData): {
+  type: "notice";
+  tone: "good" | "neutral" | "warn";
+  text: string;
+}[] {
+  const notice = data.connection ? CONNECTION_NOTICES[data.connection] : null;
+  return notice ? [{ type: "notice", ...notice }] : [];
+}
+
+const publishingWorkspace = defineStudioWorkspace({
+  id: "linkedin",
+  label: "LinkedIn",
+  description: "Connect LinkedIn so the brain publishes your posts there.",
+  priority: 70,
+  permission: "admin",
+  section: "publish",
+  query: querySchema,
+  data: workspaceDataSchema,
+  actions: [disconnect],
+  view: ({ data }) => {
+    if (data.status === "disconnected") {
+      return {
+        kicker: "Publishing",
+        title: "LinkedIn",
+        description:
+          "Connect your LinkedIn account so posts the brain publishes appear on your profile.",
+        status: { label: "Not connected", tone: "neutral" },
+        blocks: [
+          ...connectionNotice(data),
+          ...(data.expired
+            ? [
+                {
+                  type: "notice" as const,
+                  tone: "warn" as const,
+                  text: "Your LinkedIn connection expired. Connect again to keep publishing.",
+                },
+              ]
+            : []),
+          {
+            type: "links",
+            items: [
+              {
+                label: "Connect LinkedIn",
+                target: { external: data.startUrl },
+              },
+            ],
+          },
+        ],
+      };
+    }
+    return {
+      kicker: "Publishing",
+      title: "LinkedIn",
+      description: "Posts the brain publishes to LinkedIn appear as you.",
+      status: { label: "Connected", tone: "good" },
+      blocks: [
+        ...connectionNotice(data),
+        ...(data.expiresAt
+          ? [
+              {
+                type: "text" as const,
+                text: `The connection lasts until ${data.expiresAt}.`,
+              },
+            ]
+          : []),
+        { type: "action", action: disconnect, input: {} },
+      ],
+    };
+  },
+});
+
+function anchorId(caller: OperatorCaller | null): string {
+  if (caller?.permission !== "admin" || !caller.isAnchor) {
+    throw new SdkError("permission_denied", {
+      publicMessage: "The LinkedIn publishing connection belongs to the Anchor",
+    });
+  }
+  return caller.actor.id;
+}
+
+export interface PublishingWorkspaceDeps {
+  connections: LinkedInConnections;
+  /** Forgets the Anchor's token and which account connected. */
+  forget(userId: string): Promise<void>;
+  /** Absolute URL of the OAuth start route, for Studio's external link. */
+  startUrl: string;
+  now(): number;
+}
+
+/**
+ * Registers the Anchor's LinkedIn publishing workspace when Studio is
+ * available and returns its URL, where the OAuth callback sends them back.
+ */
+export async function registerPublishingWorkspace(
+  studio: ServiceStudio,
+  deps: PublishingWorkspaceDeps,
+): Promise<string | undefined> {
+  if (!studio.isAvailable()) return undefined;
+  const registration = studio.source({
+    definition: publishingWorkspace,
+    bind: (binding) =>
+      publishingWorkspace.bind(binding, {
+        load: async ({ caller, query }): Promise<WorkspaceData> => {
+          const { connection: outcome } = query.get(querySchema);
+          const connection = await deps.connections.get(anchorId(caller));
+          if (!connection || isExpired(connection, deps.now())) {
+            return {
+              status: "disconnected",
+              expired: connection !== null,
+              startUrl: deps.startUrl,
+              connection: outcome,
+            };
+          }
+          return {
+            status: "connected",
+            expiresAt: connection.expiresAt,
+            connection: outcome,
+          };
+        },
+        actions: [
+          disconnect.bind(binding, async ({ caller }) => {
+            await deps.forget(anchorId(caller));
+            return { disconnected: true };
+          }),
+        ],
+      }),
+  });
+  return studio.register({
+    ...registration,
+    accessHandler: async (actor) =>
+      actor.isAnchor && (await registration.accessHandler(actor)),
+  });
+}

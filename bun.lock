@@ -1461,6 +1461,27 @@
         "typescript": "^7.0.2",
       },
     },
+    "plugins/linkedin-publishing": {
+      "name": "@brains/linkedin-publishing",
+      "version": "0.2.0-alpha.928",
+      "dependencies": {
+        "@brains/contracts": "workspace:*",
+        "@brains/linkedin-oauth": "workspace:*",
+        "@brains/sdk": "workspace:*",
+        "@brains/utils": "workspace:*",
+      },
+      "devDependencies": {
+        "@brains/eslint-config": "workspace:*",
+        "@brains/messaging-service": "workspace:*",
+        "@brains/plugins": "workspace:*",
+        "@brains/test-utils": "workspace:*",
+        "@brains/typescript-config": "workspace:*",
+        "@types/bun": "^1.4.0",
+        "bun-types": "^1.4.0",
+        "eslint": "^10.5.0",
+        "typescript": "^7.0.2",
+      },
+    },
     "plugins/matrix-server": {
       "name": "@brains/matrix-server",
       "version": "0.2.0-alpha.963",
@@ -3364,6 +3385,8 @@
     "@brains/linkedin-import": ["@brains/linkedin-import@workspace:plugins/linkedin-import"],
 
     "@brains/linkedin-oauth": ["@brains/linkedin-oauth@workspace:shared/linkedin-oauth"],
+
+    "@brains/linkedin-publishing": ["@brains/linkedin-publishing@workspace:plugins/linkedin-publishing"],
 
     "@brains/matrix-server": ["@brains/matrix-server@workspace:plugins/matrix-server"],
 
