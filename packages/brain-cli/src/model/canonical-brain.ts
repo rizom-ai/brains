@@ -76,6 +76,7 @@ import notificationsPackage from "@brains/notifications";
 import publicSpendPackage from "@brains/public-spend";
 import { linkedInImportPackage } from "@brains/linkedin-import";
 import { createLinkedInBrokerProvider } from "@brains/linkedin-import/broker-provider";
+import { linkedInPublishingPackage } from "@brains/linkedin-publishing";
 import { createOAuthBrokerPackage } from "@brains/oauth-broker";
 import webdavPackage from "@brains/webdav";
 import matrixServerPackage, {
@@ -673,6 +674,12 @@ export const canonicalBrain: BrainDefinition = defineBrain({
       linkedInImportPackage,
       // Under the id its class had: the sender profile admits by default.
       { pluginId: "linkedin-import" },
+    ),
+    packageCapability(
+      "linkedin-publishing",
+      "@brains/linkedin-publishing",
+      linkedInPublishingPackage,
+      { pluginId: "linkedin-publishing" },
     ),
     packageCapability(
       "oauth-broker",
