@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.927
+
+### Patch Changes
+
+- [#1317](https://github.com/rizom-ai/brains/pull/1317) [`191aeeb`](https://github.com/rizom-ai/brains/commit/191aeeb5a90fe3fefb57c74e91a206d639e6b278) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A site can name the image its links preview with: `ogImageId` in its site info names an image entity, and every page that has no preview image of its own (`og:image`, `twitter:image`) uses it, as an absolute URL.
+
 ## 0.2.0-alpha.926
 
 ### Patch Changes
