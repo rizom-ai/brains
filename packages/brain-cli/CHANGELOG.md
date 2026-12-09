@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.932
+
+### Patch Changes
+
+- [#1323](https://github.com/rizom-ai/brains/pull/1323) [`3fcbbb7`](https://github.com/rizom-ai/brains/commit/3fcbbb72edcc2a183f84f25a3d2755e81b02505c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage sets: a brain's own sets of cut-out pieces are content (`paperstage-set`, published to offer them). The editor's drawer shows one set at a time, the brain's sets first and those suiting the stage before the rest, and their pieces can be backdrops. Pasted paperstages show those pieces and still no other pictures.
+
 ## 0.2.0-alpha.931
 
 ### Patch Changes
