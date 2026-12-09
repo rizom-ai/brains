@@ -478,6 +478,7 @@ export function createMockEntityService(
     getEntity: getEntityFake,
     listEntities: listEntitiesFake,
     search: async () => [],
+    embedSearchQuery: async () => undefined,
     searchWithDistances: async () => [],
     nearestToEntity: async () => [],
     getEntityTypes: () => Array.from(store.types),

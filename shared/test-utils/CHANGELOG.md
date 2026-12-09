@@ -1,5 +1,19 @@
 # @brains/test-utils
 
+## 0.2.0-alpha.921
+
+### Patch Changes
+
+- Updated dependencies [[`8e790b1`](https://github.com/rizom-ai/brains/commit/8e790b13f6921d899f6e989fc705932e6959329d)]:
+  - @brains/utils@0.2.0-alpha.921
+
+## 0.2.0-alpha.920
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.920
+
 ## 0.2.0-alpha.919
 
 ### Patch Changes

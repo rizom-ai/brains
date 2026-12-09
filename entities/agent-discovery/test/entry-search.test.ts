@@ -3,6 +3,7 @@ import {
   a2aEntrySearchContract,
   entrySearchAcrossBrainsContract,
   type EntrySearchResponse,
+  type EntrySearchVector,
 } from "@brains/contracts";
 import type { Plugin } from "@brains/plugins";
 import { createPluginHarness } from "@brains/plugins/test";
@@ -16,14 +17,28 @@ import {
 
 type Asked = Parameters<EntrySearchAcrossDeps["search"]>[0];
 
+const meaning: EntrySearchVector = {
+  model: "openai:text-embedding-3-small",
+  dimensions: 2,
+  promptRevision: 0,
+  values: [0.6, 0.8],
+};
+
 /** The connected brains, each answering as told, keeping what it was asked. */
 function network(
   answers: Record<string, EntrySearchResponse | "silent" | "unavailable">,
   clock: { now: number } = { now: 0 },
-): EntrySearchAcrossDeps & { asked: Asked[] } {
+  embed: EntrySearchAcrossDeps["embed"] = async () => undefined,
+): EntrySearchAcrossDeps & { asked: Asked[]; embedded: string[] } {
   const asked: Asked[] = [];
+  const embedded: string[] = [];
   return {
     asked,
+    embedded,
+    embed: async (query): ReturnType<EntrySearchAcrossDeps["embed"]> => {
+      embedded.push(query);
+      return embed(query);
+    },
     connected: async () => Object.keys(answers),
     search: async (request): ReturnType<EntrySearchAcrossDeps["search"]> => {
       asked.push(request);
@@ -174,6 +189,82 @@ describe("searching the brains this brain is connected with", () => {
   });
 });
 
+describe("searching the connected brains by meaning", () => {
+  const request: Parameters<typeof searchAcrossBrains>[1] = {
+    query: "tea ceremonies",
+    brains: "all",
+    userPermissionLevel: "trusted",
+  };
+
+  it("embeds exactly the words sent, once for all the brains asked, and sends the vector beside them", async () => {
+    const deps = network(
+      {
+        "yeehaa.io": { status: "found", results: [] },
+        "rizom.ai": { status: "found", results: [] },
+      },
+      { now: 0 },
+      async () => meaning,
+    );
+
+    await searchAcrossBrains(deps, request);
+
+    expect(deps.embedded).toEqual(["tea ceremonies"]);
+    expect(deps.asked).toEqual([
+      { brain: "yeehaa.io", query: "tea ceremonies", vector: meaning },
+      { brain: "rizom.ai", query: "tea ceremonies", vector: meaning },
+    ]);
+  });
+
+  it("embeds nothing when no brain will be asked", async () => {
+    const clock = { now: 0 };
+    const none = network({}, clock, async () => meaning);
+    await searchAcrossBrains(none, request);
+    expect(none.embedded).toEqual([]);
+
+    const busy = network(
+      {
+        "busy.example": {
+          status: "refused",
+          code: "busy",
+          error: "busy",
+          retryAfterSeconds: 600,
+        },
+      },
+      clock,
+      async () => meaning,
+    );
+    await searchAcrossBrains(busy, request);
+    await searchAcrossBrains(busy, request);
+    expect(busy.embedded).toEqual(["tea ceremonies"]);
+  });
+
+  it("sends the words alone when embedding fails, is slow, or the brain indexes no meaning", async () => {
+    type Embed = EntrySearchAcrossDeps["embed"];
+    const failing: Embed = async () => {
+      throw new Error("provider down");
+    };
+    const slow: Embed = () => new Promise(() => {});
+    const meaningless: Embed = async () => undefined;
+    const outcomes: Embed[] = [failing, slow, meaningless];
+    const asked = await Promise.all(
+      outcomes.map(async (embed) => {
+        const deps = network(
+          { "yeehaa.io": { status: "found", results: [tea] } },
+          { now: 0 },
+          embed,
+        );
+        const answer = await searchAcrossBrains(deps, request);
+        expect(answer.others).toHaveLength(1);
+        return deps.asked;
+      }),
+    );
+
+    expect(asked).toEqual(
+      outcomes.map(() => [{ brain: "yeehaa.io", query: "tea ceremonies" }]),
+    );
+  });
+});
+
 describe("searching across brains, as the brain answers it", () => {
   it("asks each approved brain it keeps and has not archived, through A2A", async () => {
     const harness = createPluginHarness<Plugin>({});
@@ -199,6 +290,11 @@ describe("searching across brains, as the brain answers it", () => {
     }
     await approvals.set("yeehaa.io", { approvedAt: "2026-12-07" });
     await approvals.set("old.example", { approvedAt: "2026-12-07" });
+    const embedded: string[] = [];
+    service.embedSearchQuery = async (query): Promise<EntrySearchVector> => {
+      embedded.push(query);
+      return meaning;
+    };
     const asked: unknown[] = [];
     harness.subscribe<{ brain: string }, unknown>(
       a2aEntrySearchContract.name,
@@ -234,6 +330,10 @@ describe("searching across brains, as the brain answers it", () => {
         busy: [],
       },
     });
-    expect(asked).toEqual([{ brain: "yeehaa.io", query: "tea" }]);
+    // The vector of exactly the words sent, made by this brain's search.
+    expect(embedded).toEqual(["tea"]);
+    expect(asked).toEqual([
+      { brain: "yeehaa.io", query: "tea", vector: meaning },
+    ]);
   });
 });

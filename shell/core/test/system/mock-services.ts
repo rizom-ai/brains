@@ -672,6 +672,7 @@ export function createMockSystemServices(
     searchBudget: DEFAULT_SEARCH_BUDGET,
     analytics: createAnalyticsRegistry(entityRegistry),
     permissionService: new PermissionService({}),
+    pageUrlOf: () => undefined,
     ...overrides,
     conversationService: {
       ...conversationService,

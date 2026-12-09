@@ -1,6 +1,8 @@
 import { describe, expect, it } from "bun:test";
 import {
+  convertMarkdownLinks,
   convertWikiLinks,
+  findMarkdownLinks,
   findWikiLinks,
   parseWikiTarget,
   wikiLinkMarkdown,
@@ -142,6 +144,70 @@ describe("converting links to the one form", () => {
       },
       { link: "[[gone]]", reason: "names no entry" },
       { link: "[[post/gone|words]]", reason: "names no entry" },
+    ]);
+  });
+});
+
+describe("Markdown links to this brain's entries", () => {
+  const notes = { type: "post", id: "notes", title: "Notes from the rhizome" };
+  const trust = [
+    { type: "series", id: "trust", title: "Trust & Identity" },
+    { type: "topic", id: "trust", title: "Trust" },
+  ];
+  const resolve = (
+    href: string,
+  ): { entries: (typeof notes)[]; heading?: string } | undefined => {
+    if (href === "post:notes" || href === "/posts/notes")
+      return { entries: [notes] };
+    if (href === "https://brain.test/posts/notes#Rules")
+      return { entries: [notes], heading: "Rules" };
+    if (href === "/trust") return { entries: trust };
+    if (href === "post:gone") return { entries: [] };
+    return undefined;
+  };
+
+  it("finds links with their words and address, not images and none in code", () => {
+    expect(
+      findMarkdownLinks(
+        'See [the notes](/posts/notes "Notes"), ![a cover](/cover.png), `[x](post:notes)` and [mail](<mailto:a@b.test>).',
+      ).map(({ words, href }) => ({ words, href })),
+    ).toEqual([
+      { words: "the notes", href: "/posts/notes" },
+      { words: "mail", href: "mailto:a@b.test" },
+    ]);
+  });
+
+  it("writes a link that names one entry in the one form, keeping its words and heading", () => {
+    const result = convertMarkdownLinks(
+      "See [the notes](post:notes), [these](/posts/notes) and [the rules](https://brain.test/posts/notes#Rules).",
+      resolve,
+    );
+    expect(result.content).toBe(
+      "See [[post/notes|the notes]], [[post/notes|these]] and [[post/notes#Rules|the rules]].",
+    );
+    expect(result.changes).toEqual([
+      { from: "[the notes](post:notes)", to: "[[post/notes|the notes]]" },
+      { from: "[these](/posts/notes)", to: "[[post/notes|these]]" },
+      {
+        from: "[the rules](https://brain.test/posts/notes#Rules)",
+        to: "[[post/notes#Rules|the rules]]",
+      },
+    ]);
+    expect(result.unresolved).toEqual([]);
+  });
+
+  it("leaves other links as written, and reports an entry address it cannot place", () => {
+    const body =
+      "[elsewhere](https://example.test/a) [about](/about) [both](/trust) [gone](post:gone)";
+    const result = convertMarkdownLinks(body, resolve);
+    expect(result.content).toBe(body);
+    expect(result.changes).toEqual([]);
+    expect(result.unresolved).toEqual([
+      {
+        link: "[both](/trust)",
+        reason: "names entries of several types: series, topic",
+      },
+      { link: "[gone](post:gone)", reason: "names no entry" },
     ]);
   });
 });

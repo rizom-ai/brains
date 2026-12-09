@@ -1,4 +1,8 @@
-import type { IEntityService, IEntityRegistry } from "@brains/entity-service";
+import type {
+  BaseEntity,
+  IEntityService,
+  IEntityRegistry,
+} from "@brains/entity-service";
 import type { JobsNamespace } from "@brains/job-queue";
 import type { IConversationService } from "@brains/conversation-service";
 import type { BrainCharacter, AnchorProfile } from "@brains/identity-service";
@@ -45,4 +49,7 @@ export interface SystemServices {
 
   /** Permission checks for entity mutations */
   permissionService: PermissionService;
+
+  /** An entry's page on the brain's site, if its site gives the type one. */
+  pageUrlOf: (entry: BaseEntity) => string | undefined;
 }

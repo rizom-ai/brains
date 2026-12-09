@@ -230,6 +230,7 @@ export function createMockEntityService(
     getEntityCounts: mock(() => Promise.resolve([])),
     countEmbeddings: mock(() => Promise.resolve(0)),
     storeEmbedding: mock(() => Promise.resolve()),
+    embedSearchQuery: mock(() => Promise.resolve(undefined)),
     searchWithDistances: mock(() => Promise.resolve([])),
     nearestToEntity: mock(() => Promise.resolve([])),
     projectSemanticSpace: mock(() =>

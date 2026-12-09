@@ -205,11 +205,13 @@ function storesBytes(
 
 /**
  * The entries of this brain a search by any caller finds, best first, with
- * no model run: public, published ones, and shared ones too for a caller it
+ * no language model run: public, published ones, and shared ones too for a caller it
  * trusts, unless that caller asks for public ones only. Each is named with
  * its title, where it matched and its page when it has one; never its text.
  * The brain's own records, copies of other brains' entries and files are
- * never searched.
+ * never searched. A vector sent beside the words is handed on: the entity
+ * service compares it directly when it is of this brain's model, so no
+ * embedding call is made, and embeds the words otherwise.
  */
 export async function searchEntries(
   entityReads: Pick<
@@ -238,6 +240,7 @@ export async function searchEntries(
         .filter((entityType) => !searchable(entityType)),
       visibilityScope: scope,
       publishedOnly: true,
+      ...(request.vector && { vector: request.vector }),
     },
   });
   const visible =

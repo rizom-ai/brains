@@ -1,5 +1,25 @@
 # @rizom/brain
 
+## 0.2.0-alpha.921
+
+### Patch Changes
+
+- [#1312](https://github.com/rizom-ai/brains/pull/1312) [`8e790b1`](https://github.com/rizom-ai/brains/commit/8e790b13f6921d899f6e989fc705932e6959329d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The link conversion (`system_convert-links`) now also converts Markdown links that point at one of the brain's own entries, whether written as `[words](type:id)`, as a page path like `/docs/some-page`, or as a full address on the brain's own site. Each becomes `[[type/id|words]]`, keeping its words and any heading. Links to other brains and other sites stay as written. As before, the first call only reports what it would change, and nothing is written until it is confirmed.
+
+- [#1309](https://github.com/rizom-ai/brains/pull/1309) [`b37a06c`](https://github.com/rizom-ai/brains/commit/b37a06c5f4564d78e836d79186fa8201f0a50aac) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Searching connected brains costs the brains you ask less: when both brains use the same embedding model, the brain asked compares meaning directly instead of embedding your words again.
+
+  - Your brain embeds your words once per search across brains, and only when at least one brain will be asked. It sends that vector beside the words to every brain it asks.
+  - The vector is of exactly the words sent, at most 500 characters: what you typed, or for Related across brains the note's title and opening. It is never the stored meaning of a whole note.
+  - A brain on the same model, size and prompt revision compares the vector and makes no embedding call of its own. Any other brain, including one from before this release, searches your words as it did.
+  - The brain asked still sets its own limits: 60 searches an hour from one brain, the daily budget, and `busy` past either.
+  - If embedding fails or is slow, your brain sends the words alone, and the search goes on.
+
+## 0.2.0-alpha.920
+
+### Patch Changes
+
+- [#1310](https://github.com/rizom-ai/brains/pull/1310) [`6301cce`](https://github.com/rizom-ai/brains/commit/6301cce8018ed9b6620a96d9af5e39858713526d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's Administration page now offers "Add a person" on the People tab as well as on Invitations, so you can add someone from the list of everyone who has access.
+
 ## 0.2.0-alpha.919
 
 ### Patch Changes

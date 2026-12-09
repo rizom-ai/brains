@@ -57,6 +57,7 @@ function createCapturedService(): CapturedService {
     queryGroupingCatalog: createMockEntityService().queryGroupingCatalog,
     queryGroupingMembers: createMockEntityService().queryGroupingMembers,
     queryGroupingUsage: createMockEntityService().queryGroupingUsage,
+    embedSearchQuery: async () => undefined,
     searchWithDistances: async () => [],
     nearestToEntity: async () => [],
     projectSemanticSpace: async () => ({

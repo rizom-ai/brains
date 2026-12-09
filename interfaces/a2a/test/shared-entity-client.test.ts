@@ -434,6 +434,33 @@ describe("searching any brain's entries", () => {
     });
   });
 
+  it("sends a vector beside the words when it has one, and none otherwise", async () => {
+    const vector = {
+      model: "openai:text-embedding-3-small",
+      dimensions: 2,
+      promptRevision: 0,
+      values: [0.6, 0.8],
+    };
+    const network = peer({ answer: answering({ results: [found] }) });
+
+    await fetchEntrySearch({ ...asked, vector }, deps(network));
+    await fetchEntrySearch(asked, deps(network));
+
+    const [withVector, without] = await Promise.all(
+      network.requests
+        .filter((request) => request.method === "POST")
+        .map((request) => request.json()),
+    );
+    expect(withVector).toMatchObject({
+      params: {
+        message: {
+          parts: [{ data: { op: "search", query: "tea ceremonies", vector } }],
+        },
+      },
+    });
+    expect(JSON.stringify(without)).not.toContain("vector");
+  });
+
   it("hears a brain past its limits as busy, with when to ask again", async () => {
     const network = peer({
       answer: () =>

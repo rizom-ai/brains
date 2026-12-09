@@ -1,5 +1,41 @@
 # @brains/agent-discovery
 
+## 0.2.0-alpha.921
+
+### Patch Changes
+
+- [#1309](https://github.com/rizom-ai/brains/pull/1309) [`b37a06c`](https://github.com/rizom-ai/brains/commit/b37a06c5f4564d78e836d79186fa8201f0a50aac) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Searching connected brains costs the brains you ask less: when both brains use the same embedding model, the brain asked compares meaning directly instead of embedding your words again.
+
+  - Your brain embeds your words once per search across brains, and only when at least one brain will be asked. It sends that vector beside the words to every brain it asks.
+  - The vector is of exactly the words sent, at most 500 characters: what you typed, or for Related across brains the note's title and opening. It is never the stored meaning of a whole note.
+  - A brain on the same model, size and prompt revision compares the vector and makes no embedding call of its own. Any other brain, including one from before this release, searches your words as it did.
+  - The brain asked still sets its own limits: 60 searches an hour from one brain, the daily budget, and `busy` past either.
+  - If embedding fails or is slow, your brain sends the words alone, and the search goes on.
+
+- Updated dependencies [[`8e790b1`](https://github.com/rizom-ai/brains/commit/8e790b13f6921d899f6e989fc705932e6959329d), [`b37a06c`](https://github.com/rizom-ai/brains/commit/b37a06c5f4564d78e836d79186fa8201f0a50aac)]:
+  - @brains/utils@0.2.0-alpha.921
+  - @brains/contracts@0.2.0-alpha.921
+  - @brains/sdk@0.2.0-alpha.921
+  - @rizom/brain-ui@0.2.0-alpha.921
+  - @brains/dashboard@0.2.0-alpha.921
+  - @brains/atproto-contracts@0.2.0-alpha.921
+  - @brains/content-formatters@0.2.0-alpha.921
+  - @brains/http-signatures@0.2.0-alpha.921
+
+## 0.2.0-alpha.920
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.920
+  - @rizom/brain-ui@0.2.0-alpha.920
+  - @brains/dashboard@0.2.0-alpha.920
+  - @brains/atproto-contracts@0.2.0-alpha.920
+  - @brains/content-formatters@0.2.0-alpha.920
+  - @brains/contracts@0.2.0-alpha.920
+  - @brains/http-signatures@0.2.0-alpha.920
+  - @brains/utils@0.2.0-alpha.920
+
 ## 0.2.0-alpha.919
 
 ### Patch Changes

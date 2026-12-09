@@ -6,6 +6,7 @@ import {
   type IJobsNamespace,
 } from "@brains/job-queue";
 import type { DefaultQueryResponse } from "@brains/contracts";
+import type { BaseEntity } from "@brains/entity-service";
 import type { IAnalyticsRegistry, QueryContext } from "@brains/plugins";
 import {
   createAttachmentsNamespace,
@@ -24,12 +25,14 @@ export interface ShellSystemCapabilityOptions {
     context?: QueryContext,
   ) => Promise<DefaultQueryResponse>;
   getAppInfo: () => Promise<RuntimeAppInfo>;
+  /** An entry's page on the brain's site, when it has one. */
+  pageUrlOf: (entry: BaseEntity) => string | undefined;
 }
 
 export function registerShellSystemCapabilities(
   options: ShellSystemCapabilityOptions,
 ): void {
-  const { services, jobs, analytics, query, getAppInfo } = options;
+  const { services, jobs, analytics, query, getAppInfo, pageUrlOf } = options;
   const jobQueueService = services.jobQueueService;
   const systemLogger = services.logger.child("system");
 
@@ -55,6 +58,7 @@ export function registerShellSystemCapabilities(
       searchBudget: searchBudgetFor(services.aiService.getConfig().model),
       analytics,
       permissionService: services.permissionService,
+      pageUrlOf,
     },
     services.mcpService,
     services.messageBus,

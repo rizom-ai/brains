@@ -3,6 +3,7 @@ import {
   entrySearchAnswerSchema,
   resolvedEntrySchema,
   type EntrySearchResponse,
+  type EntrySearchVector,
   type EntryResolveResponse,
   sharedEntityListingSchema,
   sharedEntitySchema,
@@ -305,6 +306,7 @@ export async function fetchEntrySearch(
     query: string;
     limit?: number | undefined;
     publicOnly?: boolean | undefined;
+    vector?: EntrySearchVector | undefined;
   },
   deps: A2AClientDeps,
 ): Promise<EntrySearchResponse> {
@@ -315,6 +317,7 @@ export async function fetchEntrySearch(
       query: wanted.query,
       ...(wanted.limit !== undefined && { limit: wanted.limit }),
       ...(wanted.publicOnly && { publicOnly: true }),
+      ...(wanted.vector && { vector: wanted.vector }),
     },
     deps,
   );

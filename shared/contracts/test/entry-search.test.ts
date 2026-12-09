@@ -111,3 +111,45 @@ describe("searching another brain's entries", () => {
     ).toBe("@yeehaa.io/post/tea");
   });
 });
+
+describe("searching another brain by meaning", () => {
+  const vector = {
+    model: "openai:text-embedding-3-small",
+    dimensions: 3,
+    promptRevision: 0,
+    values: [0.1, -0.2, 0.3],
+  };
+
+  it("carries the query's vector with the model that made it, beside the words", () => {
+    expect(
+      entitySharingRequestSchema.parse({ op: "search", query: "tea", vector }),
+    ).toEqual({ op: "search", query: "tea", vector });
+    expect(
+      a2aEntrySearchContract.schema.parse({
+        brain: "yeehaa.io",
+        query: "tea",
+        vector,
+      }),
+    ).toEqual({ brain: "yeehaa.io", query: "tea", vector });
+  });
+
+  it("drops a vector it cannot read and keeps the words", () => {
+    const unreadable = [
+      { ...vector, values: [0.1, 0.2] },
+      { ...vector, values: [0.1, Number.POSITIVE_INFINITY, 0.3] },
+      { ...vector, values: [0.1, Number.NaN, 0.3] },
+      { ...vector, model: "" },
+      { ...vector, dimensions: 0, values: [] },
+      "AAAA",
+    ];
+    expect(
+      unreadable.map((bad) =>
+        entitySharingRequestSchema.parse({
+          op: "search",
+          query: "tea",
+          vector: bad,
+        }),
+      ),
+    ).toEqual(unreadable.map(() => ({ op: "search", query: "tea" })));
+  });
+});
