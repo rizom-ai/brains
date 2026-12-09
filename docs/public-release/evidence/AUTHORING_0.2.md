@@ -4,34 +4,39 @@ Last updated: 2026-12-09
 
 ## Status
 
-**Nominated candidate: `@rizom/brain@0.2.0-alpha.923` with `@rizom/site@0.2.0-alpha.254`, from source `4b501e4c12fc5cd80e07437f3f4f7b81db4bd036`.** Gates 1–4 pass. Stable publication waits for explicit authorization.
+**Nominated candidate: `@rizom/brain@0.2.0-alpha.931` with `@rizom/site@0.2.0-alpha.255`, from source `7e0b2e4b8fe9e7442e36f850780b45792b8ef1af`.** Gates 1–3 pass. Gate 4 (deployment) is pending: it needs the fleet and `yeehaa.io` on alpha 931. Stable publication waits for explicit authorization.
 
-The previous candidate, `0.2.0-alpha.881` (source `ca6bb29be4`, 2026-12-06), passed gates 1–4. It was superseded on 2026-12-09, when the fleet moved to alpha 923 to carry the finished Studio UX pass, Add a person on People (#1310) and the link conversion fixes (#1312, #1313). Its record is in this file's history, as is that of `0.2.0-alpha.744` before it.
+The previous candidate, `0.2.0-alpha.923` (source `4b501e4c12`, 2026-12-09), passed gates 1–4. It was superseded the same day, when the user decided that the entry-addresses work goes into stable `0.2.0`. Alpha 923 already carried most of it (#1295, #1297, #1299, #1305, #1308, #1309, and the fixes #1303 and #1307); alpha 931 adds #1322, "references and shared copies hold one address", which changes the stored form, and #1327, links to shared entries that open from a copy here or from a trusted brain. Its record is in this file's history, as are those of `0.2.0-alpha.881` and `0.2.0-alpha.744` before it.
 
 ## Candidate
 
 | Item                 | Value                                                                                                                                       |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Brain                | `@rizom/brain@0.2.0-alpha.923`, `sha512-PBt0LMH1MC/6/YFZ+VMQZJpHHYOOHla2Wy8ej6GdFj29yQlt1kZCVcCYOIFbQNp4z9SYa/5o0N1h9JhvlHM/HA==`           |
-| Ops                  | `@rizom/ops@0.2.0-alpha.923`, `sha512-hvhan7spFBSZSu7O71jNDZKAVTMlwz7W5Y+WxODrgKGk04yzw+BwmxL//0hXsjB387IIzFcMw9htQwuujjIJDg==`             |
-| Brain UI             | `@rizom/brain-ui@0.2.0-alpha.923`, `sha512-Cf347ysQVfYNTW8Qrnaw4FEouIQ9IcbvVX3GkyXrSymb1+Pjtt9djRf2qu4XMIr/wWMIM27I3sZ07WoGn1vrLQ==`        |
-| Site SDK             | `@rizom/site@0.2.0-alpha.254` (`latest`), `sha512-xEyqimN561mTHWyzCT6+qt1wEe4g2XblSU1N3twLpKWSZW6Lzcc3raFgUCf90n7IFzaupiOh7fYCZeiBa2Xn1Q==` |
-| Brain source SHA     | `4b501e4c12fc5cd80e07437f3f4f7b81db4bd036`, the registry `gitHead` of all three core packages                                               |
-| Brain version commit | `4b501e4c12` (`chore(release): version packages`), over merge #1313 (`4843a4c009`)                                                          |
-| Site SDK source      | `gitHead` `4c576efd396036d06802c8d8d07b17b582300112`; `packages/site` is unchanged from it to the Brain source SHA                          |
+| Brain                | `@rizom/brain@0.2.0-alpha.931`, `sha512-xeSvX6e7Pe3hhMCMFPsOXrH4RPK0deAbRlF9RMXwAqJ33fi9dN0dCcvN2CkwAJNpLthEKb5GrINgMcS/vBdALQ==`           |
+| Ops                  | `@rizom/ops@0.2.0-alpha.931`, `sha512-tyJi7TVygw6wg2yxmaH63tQ7yB2WgZDQ8rJSteu+NyNWWkzKqAe76ddfBwyFERcQ4UBmZUCR5pwQX/XuLjdTrA==`             |
+| Brain UI             | `@rizom/brain-ui@0.2.0-alpha.931`, `sha512-3/4PYNxcLGPF7RwQmKn35bZ9bSdUkclEVQZvpXc2ROEjfR3YXQIj2KM0m7QIHbuxzCAXXmOIXQWgLDkqyLvq5w==`        |
+| Site SDK             | `@rizom/site@0.2.0-alpha.255` (`latest`), `sha512-kGBKQm83zdUoXqJ8JeWq+UIBg5LbyXQ2zEQFvACTZDm0SohPy7pX7UDhkAWuKSO5zeUyJWhFIrYtU4Gpg7ErOw==` |
+| Brain source SHA     | `7e0b2e4b8fe9e7442e36f850780b45792b8ef1af`, the registry `gitHead` of all three core packages                                               |
+| Brain version commit | `7e0b2e4b8f` (`chore(release): version packages`), over merge #1327 (`9fbc385332`) and the entry-addresses plan's removal (`9bf8176de3`)    |
+| Site SDK source      | `gitHead` `e8d39f81dee4507cdaab04f68efff14b8dfef4cf`; `packages/site` is unchanged from it to the Brain source SHA                          |
 | Bun                  | `1.4.0`                                                                                                                                     |
-| Core Release         | [48239970400](https://github.com/rizom-ai/brains/actions/runs/48239970400)                                                                  |
+| Core Release         | [48373691851](https://github.com/rizom-ai/brains/actions/runs/48373691851)                                                                  |
+| Site Release         | [48324202506](https://github.com/rizom-ai/brains/actions/runs/48324202506)                                                                  |
 
 Versions and integrity were read from the npm registry by exact version; no floating tag was used.
 
+A Site Release on `2625fc5bb3` ([48367820955](https://github.com/rizom-ai/brains/actions/runs/48367820955)) was cancelled, because the site and core releases share one concurrency group. The one site changeset left unconsumed at the Brain source SHA, `site--paperstage-editor-header.md`, bumps only `@rizom/site-paperstage`; `packages/site` did not change, so the Site SDK needs no release and none was dispatched.
+
 ## Gate 1: intended stable source
 
-- The stored format is frozen (#1014–#1030) and the authoring contract carries `readText`, `fromUpload.maxBytes`, the attachment read rules, the publish-needs-update rule (#1063) and the export-ledger entries of #1189. Nothing since alpha 881 changed the authoring surface.
-- No open pull request changes the authoring surface. #1315 (a discussion entry type), #1215 (no Git token without a content repository) and #847 (WhatsApp) touch `packages/brain-cli`, but only entry types, environment settings and an interface; none is in the candidate.
+- **The stored form changed after alpha 923, and the user approved it.** On 2026-12-09 the user decided that the entry-addresses work goes into stable `0.2.0`. With #1322 a reference and a shared copy hold their source as one `address` (`@brain/type/id`) in place of `sourceBrain`, `sourceEntityType` and `sourceEntityId`. The goldens `reference/current.yaml` and `shared-copy/current.md` hold the new form, the old forms are kept as `reference/previous.md` and `shared-copy/previous.md`, and the stored-form ledger records all four. A brain moves its stored references and copies once, on start; the codecs that still read the old fields are listed in `docs/legacy-code-inventory.json` (`reference-source-fields`, `shared-copy-source-fields`), for removal in `0.3.0` or later.
+- **Other changes since alpha 923 are additive.** The discussion entry type (#1315) adds a new golden, `discussion/current.yaml`. `@rizom/site@0.2.0-alpha.255` adds the optional `SiteMetadata.ogImageId` (#1317), the image a site's links preview with. The public export ledger (`packages/brain-cli/test/fixtures/public-authoring/export-ledger.json`) and the eight authoring fixtures are unchanged since alpha 923.
+- The authoring contract still carries `readText`, `fromUpload.maxBytes`, the attachment read rules, the publish-needs-update rule (#1063) and the export-ledger entries of #1189.
+- No open pull request changes the public authoring surface. #1324 (LinkedIn publishing) touches `packages/brain-cli` (environment schema, canonical brain) and adds `PublishProviderRuntime` to `@brains/plugins`, but not to the export ledger. #1215 (no Git token without a content repository) and #847 (WhatsApp) touch only environment settings and an interface. None is in the candidate.
 
 ## Gate 2: exact registry pair
 
-`public-authoring-registry-packed.test.ts` with `RIZOM_PUBLIC_API_REGISTRY_EVIDENCE=1`, Brain `0.2.0-alpha.923` and Site `0.2.0-alpha.254` passed: 1 test, 30 assertions, all eight fixture families against the installed registry packages with their original peer floors.
+`public-authoring-registry-packed.test.ts` with `RIZOM_PUBLIC_API_REGISTRY_EVIDENCE=1`, Brain `0.2.0-alpha.931` and Site `0.2.0-alpha.255` passed: 1 test, 30 assertions, all eight fixture families against the installed registry packages with their original peer floors.
 
 ## Gate 3: evidence protocol
 
@@ -40,79 +45,66 @@ All runs were made at the Brain source SHA in a clean detached worktree, which s
 | Check                                               | Result                                           |
 | --------------------------------------------------- | ------------------------------------------------ |
 | `format:check`                                      | Pass                                             |
-| `typecheck` (turbo, forced)                         | 144 of 144 tasks, 0 cached                       |
+| `typecheck` (turbo, forced)                         | 146 of 146 tasks, 0 cached                       |
 | `typecheck:scripts`                                 | Pass                                             |
-| `lint` (`scripts/lint.mjs --force`)                 | 132 of 132 tasks, 0 cached                       |
+| `lint` (`scripts/lint.mjs --force`)                 | 134 of 134 tasks, 0 cached                       |
 | `arch:check`, `changeset:check`                     | Pass                                             |
 | `docs:check`                                        | Pass                                             |
 | `legacy:check`, `tests:assertions`, `catches:check` | Pass                                             |
-| `test` (turbo, forced)                              | 143 of 143 tasks, 0 cached                       |
+| `test` (turbo, forced)                              | 145 of 145 tasks, 0 cached                       |
 | `test:scripts`                                      | 368 pass, 22 skip, 0 fail                        |
-| `@rizom/brain` `bun run test`                       | 1309 pass, 79 evidence-gated skips, 0 fail       |
-| Focused tier: `surface:check`                       | 59 + 6 pass                                      |
+| `@rizom/brain` `bun run test`                       | 1325 pass, 82 skip, 0 fail                       |
+| Focused tier: `surface:check` (forced)              | 59 + 6 pass                                      |
 | Complete tier: `test:packed:compat`                 | 10 pass, 0 fail, from one immutable packed Brain |
 
-The 79 skips are the tests of the files that run only under their own evidence flag, as for alpha 881.
+Of the 82 skips, 67 are in `stored-form-every-type.test.ts`, which skips for each type the check of the form it does not store (Markdown or YAML); the other 15 run only under their own evidence flag.
 
 ### Credentialed live harness
 
-`public-authoring-live-packed.test.ts` with `RIZOM_PUBLIC_API_LIVE_EVIDENCE=1` against the exact registry pair passed: 2 tests in 19 seconds on the canonical model, `gpt-6-luna`. The provider key appeared in no output.
+`public-authoring-live-packed.test.ts` with `RIZOM_PUBLIC_API_LIVE_EVIDENCE=1` against the exact registry pair passed: 2 tests in 21 seconds on the canonical model, `gpt-6-luna`. The provider key appeared in no output.
 
 ### Evals
 
-Model `gpt-6-luna`, judge `gpt-5.4-mini`, one sample per case, provider calls with the AI SDK's bound of two retries.
+Model `gpt-6-luna`, judge `gpt-5.4-mini`, one sample per case, provider calls with the AI SDK's bound of two retries. The provider key appeared in no output.
 
 | Suite    | Result        | Duration | Agent tokens, average per case | Agent cost, upper bound |
 | -------- | ------------- | -------- | ------------------------------ | ----------------------- |
-| personal | 31 of 31 pass | 228 s    | 27,816 (about 0.86 M in all)   | about $0.09             |
-| team     | 49 of 49 pass | 377 s    | 26,276 (about 1.29 M in all)   | about $0.13             |
+| personal | 31 of 31 pass | 244 s    | 27,965 (about 0.87 M in all)   | about $0.09             |
+| team     | 49 of 49 pass | 389 s    | 27,070 (about 1.33 M in all)   | about $0.13             |
 
 The upper bound prices every token as uncached input at the published `gpt-6-luna` rate of $0.10 per million. Judge tokens are not recorded.
 
 ### Defects fixed for this candidate
 
-None were found by the gates. The link conversion's refused write on the team and board brains (an item in a FAQ's list of sources rewritten out of its stored form; nothing was written) was found in use and fixed by #1313 before this candidate.
+None were found by the gates.
 
 ## Gate 4: deployment
 
-All rover-pilot brains but one and `yeehaa.io` run alpha 923; every deploy succeeded on its first attempt.
-
-| Rollout                        | Build                                                                               | Deploy                                                                          |
-| ------------------------------ | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| rover-pilot #457, every cohort | [48241605224](https://github.com/rizom-ai/rover-pilot/actions/runs/48241605224)     | [48241644159](https://github.com/rizom-ai/rover-pilot/actions/runs/48241644159) |
-| yeehaa-io #128                 | image [48243611790](https://github.com/rizom-ai/yeehaa-io/actions/runs/48243611790) | [48243800819](https://github.com/rizom-ai/yeehaa-io/actions/runs/48243800819)   |
-
-- **Health:** every deployed brain returned `/health/ready` ready: smoke, natalie, becca, mindinn, taeke, sam, jo, 42, rizom-ai, rizom-board, rizom-team, rizom-work, suspicion, karl, sigmund, friedrich, thefourth and `yeehaa.io`.
-- **Assets:** predeploy backups verified every referenced asset: `yeehaa.io` 193 of 193, sigmund 207 of 207, karl 117 of 117, friedrich 26 of 26, smoke 15 of 15, thefourth 13 of 13, jo 1 of 1, the others none referenced; no asset failed.
-- **Convergence:** `reconcile-all --dry-run` on rover-pilot `main` (`6c6b24b`) found no first-pass change and no second-pass drift.
-- **`yeehaa.io`:** `system_status` reports 923, operational, on migrated asset storage. App-managed preview and production rebuilds were requested through its connector and left no active job; afterwards the site, the preview, all 155 sitemap pages and all 78 images they use returned 200.
-- **Smoke canary:** `system_status` reported 923, operational. App-managed preview and production rebuilds were requested through its connector; the queue drained, and the site, the preview and all 12 sitemap pages returned 200.
-- **Sites:** rizom.ai, rizom.work and The Fourth moved with the candidate to their latest site and theme releases; their served styles carry the new small-text colors.
-- **Paperstage** stays on alpha 922, pinned apart by the session that runs it.
-
-No timed soak was approved for this candidate.
+Not yet run for alpha 931. It needs the fleet and `yeehaa.io` on alpha 931, with health, app-managed rebuilds, asset checks and zero second-pass drift, as recorded for alpha 923.
 
 ## Remaining gates
 
+- [ ] Gate 4: deploy alpha 931 to the fleet and `yeehaa.io` and record the deployment evidence.
 - [ ] Explicit authorization for prerelease exit, stable Site publication, exact stable-site registry verification, stable Brain publication, dist-tag changes, and fleet rollout.
 - [ ] After stable publication, freeze and rename all eight fixtures as the immutable `0.2.0` compatibility baseline.
 
 ## Final evidence table
 
-| Evidence                            | Result / link                                                  |
-| ----------------------------------- | -------------------------------------------------------------- |
-| Candidate Brain / Site versions     | `0.2.0-alpha.923` / `0.2.0-alpha.254`                          |
-| Source and version SHAs             | `4b501e4c12`; Site `4c576efd39`                                |
-| Core Release                        | 48239970400                                                    |
-| Full repository protocol            | Pass                                                           |
-| Packed canary and complete matrix   | 59 + 6 pass; 10 pass                                           |
-| Exact eight-package registry matrix | Pass, 30 assertions                                            |
-| Credentialed live authoring harness | Pass, `gpt-6-luna`, 19 s                                       |
-| Personal eval                       | 31 of 31, `gpt-6-luna` / `gpt-5.4-mini`                        |
-| Team eval                           | 49 of 49, `gpt-6-luna` / `gpt-5.4-mini`                        |
-| Canary convergence and soak         | Zero second-pass drift; no soak approved; smoke rebuild passed |
-| `yeehaa.io` validation              | Pass on 923                                                    |
-| Release authorization               | Pending                                                        |
-| Stable Site publication             | Pending                                                        |
-| Stable Brain publication            | Pending                                                        |
-| Frozen `0.2.0` baseline             | Pending                                                        |
+| Evidence                            | Result / link                                        |
+| ----------------------------------- | ---------------------------------------------------- |
+| Candidate Brain / Site versions     | `0.2.0-alpha.931` / `0.2.0-alpha.255`                |
+| Source and version SHAs             | `7e0b2e4b8f`; Site `e8d39f81de`                      |
+| Core Release                        | 48373691851                                          |
+| Stored-form change since alpha 923  | One address for references and shared copies (#1322) |
+| Full repository protocol            | Pass                                                 |
+| Packed canary and complete matrix   | 59 + 6 pass; 10 pass                                 |
+| Exact eight-package registry matrix | Pass, 30 assertions                                  |
+| Credentialed live harness           | Pass, `gpt-6-luna`, 21 s                             |
+| Personal eval                       | 31 of 31, `gpt-6-luna` / `gpt-5.4-mini`              |
+| Team eval                           | 49 of 49, `gpt-6-luna` / `gpt-5.4-mini`              |
+| Canary convergence and soak         | Pending (gate 4)                                     |
+| `yeehaa.io` validation              | Pending (gate 4)                                     |
+| Release authorization               | Pending                                              |
+| Stable Site publication             | Pending                                              |
+| Stable Brain publication            | Pending                                              |
+| Frozen `0.2.0` baseline             | Pending                                              |
