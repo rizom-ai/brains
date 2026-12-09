@@ -147,7 +147,12 @@ describe("Administration People tab", () => {
         },
       ],
     });
-    expect(initial).not.toHaveProperty("view.primaryAction");
+    // The People tab offers adding a person, with the Invitations form.
+    expect(initial).toMatchObject({
+      view: {
+        primaryAction: { actionId: "create-invitation", label: "Add a person" },
+      },
+    });
     expect(JSON.stringify(initial)).toContain("Tess Trusted");
     expect(findById(initial, "brain-anchor")).toMatchObject({
       presentation: "disclosure",
