@@ -191,10 +191,10 @@ const service = defineServicePlugin({
           );
           return answer.status === "answered" ? answer.data.brains : undefined;
         },
-        resolveEntryLink: async (address) => {
+        resolveEntryLink: async (request) => {
           const answer = await runtime.messaging.request(
             entryLinkResolveContract,
-            { address },
+            request,
           );
           return answer.status === "answered" ? answer.data : undefined;
         },

@@ -101,3 +101,66 @@ describe("resolving an entry for any brain", () => {
     ).toBeUndefined();
   });
 });
+
+describe("resolving a shared entry for a brain this one trusts", () => {
+  const shared: Stored = {
+    entityType: "note",
+    id: "pricing",
+    visibility: "shared",
+    metadata: { title: "Pricing" },
+  };
+  const sign = async (
+    statement: string,
+  ): Promise<{ keyId: string; signature: string }> => ({
+    keyId: "https://yeehaa.io/.well-known/jwks.json#k1",
+    signature: `signed:${statement.length}`,
+  });
+  const asked = { op: "resolve", entityType: "note", id: "pricing" } as const;
+
+  it("answers a trusted caller that asks for shared entries with the signed document, as get does", async () => {
+    const answer = await resolveEntry(
+      reads([shared]),
+      { ...asked, shared: true },
+      pages,
+      { callerPermissionLevel: "trusted", sign },
+    );
+
+    expect(answer).toMatchObject({
+      entityType: "note",
+      id: "pricing",
+      markdown: expect.any(String),
+      contentHash: expect.any(String),
+      attestation: {
+        keyId: "https://yeehaa.io/.well-known/jwks.json#k1",
+        signature: expect.stringMatching(/^signed:/),
+      },
+    });
+  });
+
+  it("answers nothing to a caller it does not trust, or one that does not ask for shared entries", async () => {
+    expect(
+      await resolveEntry(reads([shared]), { ...asked, shared: true }, pages, {
+        callerPermissionLevel: "public",
+        sign,
+      }),
+    ).toBeUndefined();
+    // A brain from before asks without `shared`, and gets what it always got.
+    expect(
+      await resolveEntry(reads([shared]), asked, pages, {
+        callerPermissionLevel: "trusted",
+        sign,
+      }),
+    ).toBeUndefined();
+  });
+
+  it("still answers a public entry with its title and page", async () => {
+    expect(
+      await resolveEntry(
+        reads([post]),
+        { op: "resolve", entityType: "post", id: "scale", shared: true },
+        pages,
+        { callerPermissionLevel: "trusted", sign },
+      ),
+    ).toMatchObject({ title: "Scale Without a Center" });
+  });
+});

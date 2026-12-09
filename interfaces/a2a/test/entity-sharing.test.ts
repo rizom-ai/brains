@@ -276,7 +276,7 @@ describe("the entity-sharing extension", () => {
         id: "peer-example--note--pricing",
         entityType: "shared-copy",
         content: "What a third brain charges.",
-        metadata: { title: "Pricing", sourceBrain: "third.example" },
+        metadata: { title: "Pricing", address: "@third.example/note/pricing" },
         visibility: "shared",
       },
     ]);
@@ -356,7 +356,7 @@ describe("the entity-sharing extension", () => {
         id: "peer-example--note--pricing",
         entityType: "shared-copy",
         content: "What a third brain charges.",
-        metadata: { title: "Pricing", sourceBrain: "third.example" },
+        metadata: { title: "Pricing", address: "@third.example/note/pricing" },
         visibility: "shared",
       },
     ]);
@@ -368,6 +368,78 @@ describe("the entity-sharing extension", () => {
 
     expect(response.status).toBe(404);
     expect(await response.json()).toEqual({ error: "Not found" });
+  });
+
+  function resolveRequest(
+    entityType: string,
+    id: string,
+    shared: boolean,
+  ): unknown {
+    return {
+      jsonrpc: "2.0",
+      id: 1,
+      method: "message/send",
+      params: {
+        message: {
+          kind: "message",
+          messageId: "msg-1",
+          role: "user",
+          parts: [
+            {
+              kind: "data",
+              data: {
+                op: "resolve",
+                entityType,
+                id,
+                ...(shared && { shared }),
+              },
+            },
+          ],
+        },
+      },
+    };
+  }
+
+  it("resolves a shared entry for a trusted peer that asks, as get serves it, signed", async () => {
+    const brain = await serving("trusted");
+
+    const response = await ask(
+      brain,
+      resolveRequest("note", "shared-note", true),
+    );
+    const answer: unknown = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(
+      sharedEntitySchema.parse(
+        Reflect.get(
+          Reflect.get(Reflect.get(Object(answer), "result"), "parts")[0],
+          "data",
+        ),
+      ),
+    ).toMatchObject({
+      entityType: "note",
+      id: "shared-note",
+      markdown: "---\ntitle: shared-note\n---\nThe text of shared-note.",
+    });
+    expect(agentTurns).toBe(0);
+  });
+
+  it("resolves no shared entry for a peer it does not trust, nor for one that does not ask", async () => {
+    const trusted = await serving("trusted");
+    expect(
+      (await ask(trusted, resolveRequest("note", "shared-note", false))).status,
+    ).toBe(404);
+    await harness.reset();
+    harness = createPluginHarness({ logger: createSilentLogger("a2a-share") });
+    const brain = await serving("none");
+
+    const response = await ask(
+      brain,
+      resolveRequest("note", "shared-note", true),
+    );
+
+    expect(response.status).toBe(404);
   });
 
   it("answers every miss with the same 404", async () => {

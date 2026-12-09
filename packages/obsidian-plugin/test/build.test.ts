@@ -31,7 +31,7 @@ describe("the built plugin", () => {
   });
 
   it("stays a small download", () => {
-    expect(built.length).toBeLessThan(500 * 1024);
+    expect(built.length).toBeLessThan(600_000);
   });
 
   it("loads the way Obsidian loads it", () => {

@@ -48,7 +48,7 @@ Your brain links its entries as `[[type/id|words]]`, such as `[[post/brewing|On 
 A link to an entry of a brain yours is connected with names that brain first: `[[@yeehaa.io/post/x|words]]`.
 
 - After `[[@`, completion offers the brains yours is connected with; after one and its `/`, that brain's entries for the words you type (two or more), searched once you pause. Picking one writes the link with its title.
-- `gf` on such a link opens the entry's page in the browser, or says that its brain does not answer or shows no such entry.
+- `gf` on such a link opens the entry's copy, read-only, when your brain keeps one at `@brain/type/id.md`; else its page in the browser; else, for an entry that brain shares with yours, its text, read-only, in a buffer named `brain://@brain/type/id`. Or it says that its brain does not answer or shows no such entry.
 
 `links = false` in the setup leaves links alone.
 

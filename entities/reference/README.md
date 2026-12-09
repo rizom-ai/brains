@@ -13,7 +13,7 @@
 
 ## Fields
 
-`sourceUri` (the key), `sourceEntityType`, `sourceEntityId`, `sourceBrain` (optional), `url`, `title`, `summary` (the record's own summary or description, never a generated one), `author`, `authorSite`, `publishedAt`, `series` (optional), `status` (`draft` | `published`) and `sourceState` (`active` | `withdrawn`).
+`sourceUri` (the key, kept as provenance), `address` (the entry's `@brain/type/id`: the domain a `did:web` DID names, or else the host of `url`), `url`, `title`, `summary` (the record's own summary or description, never a generated one), `author`, `authorSite`, `publishedAt`, `series` (optional), `status` (`draft` | `published`) and `sourceState` (`active` | `withdrawn`).
 
 ## Capture and recheck
 

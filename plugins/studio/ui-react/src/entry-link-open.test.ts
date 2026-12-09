@@ -8,7 +8,10 @@ function blankTab(): EntryLinkTab & { closed: boolean } {
     closed: false,
     opener: {},
     location: { href: "about:blank" },
-    document: { title: "", body: { textContent: "" } },
+    document: {
+      title: "",
+      body: { textContent: "", style: { whiteSpace: "" } },
+    },
     close(): void {
       this.closed = true;
     },
@@ -22,6 +25,7 @@ async function opened(
   const asked: string[] = [];
   await openOtherBrainEntry("@yeehaa.io/post/tea#Steeping", {
     openTab: () => tab,
+    copyHref: (copyId) => `/studio/shared-copy/${copyId}`,
     resolve: async (address) => {
       asked.push(address);
       return answer;
@@ -59,5 +63,33 @@ describe("opening another brain's entry from the editor", () => {
     expect(silent.tab.document.body?.textContent).toBe(
       "@yeehaa.io does not answer, so @yeehaa.io/post/tea cannot be opened now.",
     );
+  });
+});
+
+describe("opening another brain's entry this brain can show", () => {
+  it("opens the copy held here in Studio, read-only", async () => {
+    const { tab } = await opened({
+      status: "copy",
+      title: "Tea Ceremonies",
+      path: "@yeehaa.io/post/tea.md",
+      copyId: "yeehaa-io--post--tea",
+    });
+
+    expect(tab.location.href).toBe("/studio/shared-copy/yeehaa-io--post--tea");
+  });
+
+  it("shows the text of an entry shared with this brain, as it is written", async () => {
+    const { tab } = await opened({
+      status: "shared",
+      title: "Tea Ceremonies",
+      text: "---\ntitle: Tea Ceremonies\n---\nSteep it slowly.",
+    });
+
+    expect(tab.document.title).toBe("Tea Ceremonies");
+    expect(tab.document.body?.textContent).toBe(
+      "---\ntitle: Tea Ceremonies\n---\nSteep it slowly.",
+    );
+    expect(tab.document.body?.style.whiteSpace).toBe("pre-wrap");
+    expect(tab.location.href).toBe("about:blank");
   });
 });

@@ -444,7 +444,7 @@ export function createEditorRoutes(
       handler: async (request): Promise<Response> => {
         const access = await requireTrustedAccess(request);
         if (access instanceof Response) return access;
-        return handleEntryLink(getContext(), request);
+        return handleEntryLink(getContext(), request, access.permissionLevel);
       },
     },
     {
@@ -916,13 +916,15 @@ async function handleSyncStatus(context: StudioContext): Promise<Response> {
 }
 
 /**
- * Where the entry another brain's address names is: its title and page, or
- * that the brain shows no such entry or did not answer. A brain without
+ * Where the entry another brain's address names is: a copy held here, as
+ * the person may see it; its title and page; a shared entry's text; or that
+ * the brain shows no such entry or did not answer. A brain without
  * agent-discovery keeps no other brains, so none answers.
  */
 async function handleEntryLink(
   context: StudioContext,
   request: Request,
+  userPermissionLevel: UserPermissionLevel,
 ): Promise<Response> {
   const address = (
     new URL(request.url).searchParams.get("address") ?? ""
@@ -933,8 +935,11 @@ async function handleEntryLink(
       400,
     );
   }
+  // Studio opens a copy held here, and shows a shared entry's text.
   const result = await context.messaging.request(entryLinkResolveContract, {
     address,
+    userPermissionLevel,
+    readable: true,
   });
   return jsonResponse(
     result.status === "answered" ? result.data : { status: "not-answering" },

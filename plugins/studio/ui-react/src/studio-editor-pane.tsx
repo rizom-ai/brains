@@ -23,7 +23,7 @@ import { useStudioApi } from "./studio-api-context";
 import { imageWordsFromFile, type BodyImageSource } from "./body-images";
 import type { LinkableEntry } from "./body-link-picker";
 import { parseWikiTarget } from "@brains/utils/wiki-link";
-import { openOtherBrainEntry } from "./entry-link-open";
+import { openOtherBrainEntry, studioCopyHref } from "./entry-link-open";
 import { uploadImage } from "./mutations";
 import {
   STUDIO_SAVE_REASON_ID,
@@ -301,11 +301,12 @@ export function StudioEditorPane(
       findEntries: entriesFor,
       open: (target: string): void => {
         const { brain, type, id } = parseWikiTarget(target);
-        // Another brain's entry: its page, in a new tab.
+        // Another brain's entry: its copy here, its page or its text, in a new tab.
         if (brain !== undefined) {
           void openOtherBrainEntry(target, {
             openTab: () => window.open("about:blank", "_blank"),
             resolve: (address) => api.resolveEntryLink(address),
+            copyHref: studioCopyHref,
           });
           return;
         }

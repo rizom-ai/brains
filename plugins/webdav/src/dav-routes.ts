@@ -115,12 +115,15 @@ export interface DavRoutesOptions {
   }) => Promise<ConnectedBrains["brains"] | undefined>;
   /**
    * Where the entry another brain's address names is, for a person following
-   * a link to it; taken as not answering when not given, or when it answers
+   * a link to it, at their level, and whether their editor can show an
+   * entry's text; taken as not answering when not given, or when it answers
    * undefined.
    */
-  resolveEntryLink?: (
-    address: string,
-  ) => Promise<EntryLinkResolution | undefined>;
+  resolveEntryLink?: (request: {
+    address: string;
+    userPermissionLevel: AuthAppPasswordGrant["principal"]["permissionLevel"];
+    readable: boolean;
+  }) => Promise<EntryLinkResolution | undefined>;
 }
 
 /** What a person's search across brains asks: the words, and which brains. */
@@ -615,7 +618,9 @@ async function brainsAnswer(
 /**
  * Where the entry another brain's address names is: its title and page, a
  * 404 when that brain shows no such entry, and `not-answering` when it did
- * not answer and never gave a page.
+ * not answer and never gave a page. An editor that sends `readable=1` can
+ * show an entry's text, and is answered with a copy held here or a shared
+ * entry's text too; one from before is answered with pages only.
  */
 async function resolveAnswer(
   server: DavServer,
@@ -630,9 +635,11 @@ async function resolveAnswer(
       { status: 400 },
     );
   }
-  const answer = (await server.options.resolveEntryLink?.(asked)) ?? {
-    status: "not-answering",
-  };
+  const answer = (await server.options.resolveEntryLink?.({
+    address: asked,
+    userPermissionLevel: dav.grant.principal.permissionLevel,
+    readable: new URL(dav.request.url).searchParams.get("readable") === "1",
+  })) ?? { status: "not-answering" };
   return jsonAnswer(answer, answer.status === "not-found" ? 404 : 200);
 }
 

@@ -1111,12 +1111,20 @@ end
 
 --- Where the entry another brain's address (@brain/type/id) names is:
 --- callback({ title, url, stale }) with `stale` when that brain did not
---- answer and the page is the one it last gave; or callback(nil, why).
+--- answer and the page is the one it last gave; callback({ title, path })
+--- for a copy the brain holds, its file in the folder; callback({ title,
+--- text }) for an entry that brain shares with this one, its text to read;
+--- or callback(nil, why).
 function M.resolve(address, callback, folder)
   local other = address:match("^@([^/]+)") or address
-  running_request(folder, { type = "resolve", address = address }, callback, function(event)
+  -- This editor shows a copy held there and a shared entry's text.
+  running_request(folder, { type = "resolve", address = address, readable = true }, callback, function(event)
     if event.status == "found" then
       callback({ title = event.title, url = event.url, stale = event.stale == true })
+    elseif event.status == "copy" then
+      callback({ title = event.title, path = event.path })
+    elseif event.status == "shared" then
+      callback({ title = event.title, text = event.text })
     elseif event.status == "not-found" then
       callback(nil, "@" .. other .. " shows no such entry as " .. address .. ", or not to you.")
     elseif event.status == "not-answering" then
@@ -1384,6 +1392,18 @@ function M.setup(options)
       cmp_registered = true
     end
   end
+  -- Another brain's entries, at their addresses: read as their owners wrote
+  -- them, never edited here, since the next sync puts them back.
+  vim.api.nvim_create_autocmd({ "BufReadPost", "BufEnter" }, {
+    group = group,
+    callback = function(args)
+      local vault, path = vault_of(args.file)
+      if vault and path and path:sub(1, 1) == "@" then
+        vim.bo[args.buf].readonly = true
+        vim.bo[args.buf].modifiable = false
+      end
+    end,
+  })
   vim.api.nvim_create_autocmd("VimLeavePre", {
     group = group,
     callback = stop_all,
