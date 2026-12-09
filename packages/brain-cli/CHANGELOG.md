@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.934
+
+### Patch Changes
+
+- [#1330](https://github.com/rizom-ai/brains/pull/1330) [`9ffc3e9`](https://github.com/rizom-ai/brains/commit/9ffc3e9cb917a2e23fce3c66db948f01d59d22c8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A visitor can describe a piece in the paperstage editor and have the brain draw it in their stage's style: it comes back as a cut-out, goes on the screen being written, and plays from the paperstage's link. Each network may draw six pieces an hour, and the brain a hundred a day.
+
 ## 0.2.0-alpha.933
 
 ### Patch Changes
