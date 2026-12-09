@@ -1,11 +1,41 @@
 import type { JSX } from "react";
-import { STAGE_FONTS, renderPaperstage } from "paperstage";
+import {
+  CUTOUT_SETS,
+  STAGE_FONTS,
+  cutoutArt,
+  renderPaperstage,
+} from "paperstage";
 
 /** The stage a paperstage states, if it states one. */
 function stageOf(props: unknown): string | undefined {
   if (typeof props !== "object" || props === null || !("stage" in props))
     return undefined;
   return typeof props.stage === "string" ? props.stage : undefined;
+}
+
+/**
+ * The drawn cut-outs as inline images in `stage`'s inks, so a paperstage
+ * that puts a piece on a screen shows it wherever the page is served.
+ */
+function pieceImages(stage: string | undefined): Record<string, string> {
+  return Object.fromEntries(
+    CUTOUT_SETS.flatMap((set) => set.pieces).map((piece) => [
+      piece.id,
+      `data:image/svg+xml;charset=utf-8,${encodeURIComponent(cutoutArt(piece.id, stage) ?? "")}`,
+    ]),
+  );
+}
+
+/** The images a paperstage names, the brain's own over the drawn pieces. */
+function withPieces(props: unknown, stage: string | undefined): unknown {
+  if (typeof props !== "object" || props === null) return props;
+  const own =
+    "images" in props &&
+    typeof props.images === "object" &&
+    props.images !== null
+      ? props.images
+      : {};
+  return { ...props, images: { ...pieceImages(stage), ...own } };
 }
 
 /**
@@ -22,7 +52,9 @@ export function PaperstageDetail(props: unknown): JSX.Element {
       {fonts && <link rel="stylesheet" href={fonts} />}
       <div
         style={{ display: "contents" }}
-        dangerouslySetInnerHTML={{ __html: renderPaperstage(props) }}
+        dangerouslySetInnerHTML={{
+          __html: renderPaperstage(withPieces(props, stage)),
+        }}
       />
     </>
   );

@@ -6,6 +6,7 @@ import {
   withWebRoutes,
 } from "@brains/sdk/internal/service-runtime";
 import type { ContentVisibility } from "@brains/sdk/internal/service-runtime";
+import { paperstageMetadataSchema } from "@brains/paperstage-format";
 import { z } from "@brains/utils/zod";
 import {
   ANSWER_PATH,
@@ -31,7 +32,10 @@ import {
 } from "./claim";
 import {
   PAGE_HEADERS,
+  CARD_RESPONSE,
   EDITOR_RESPONSE,
+  NOTE_RESPONSE,
+  cutoutResponse,
   LIVE_RESPONSE,
   SCRIPT_RESPONSE,
   THEME_RESPONSE,
@@ -112,6 +116,15 @@ export function pastePageRoute(runtime: PageRuntime): WebRouteDefinition {
       if (segment === "theme.js") return THEME_RESPONSE();
       if (segment === "live.js") return LIVE_RESPONSE();
       if (segment === "editor.js") return EDITOR_RESPONSE();
+      if (segment === "note.js") return NOTE_RESPONSE();
+      if (segment === "card.jpg") return CARD_RESPONSE();
+      if (segment === "examples.json") return examplesResponse(runtime);
+      if (segment.startsWith("source/"))
+        return sourceResponse(runtime, segment);
+      if (segment.startsWith("cutouts/"))
+        return (
+          cutoutResponse(segment) ?? new Response("Not found", { status: 404 })
+        );
       const id = idOf(segment);
       const paperstage = id ? await readPasted(runtime, id) : null;
       if (!paperstage || !id) {
@@ -358,3 +371,75 @@ const answerConfigSchema: z.ZodObject<
   Record<string, never>,
   z.core.$strict
 > = z.strictObject({});
+
+/** A paperstage anyone may start from: published, public, and not a paste. */
+interface Example {
+  slug: string;
+  title: string;
+  /** The outline as a file: its title and stage, then its body. */
+  outline: string;
+}
+
+async function examples(runtime: IntakeReads): Promise<Example[]> {
+  const entities = await runtime.entityReads.listEntities({
+    entityType: "paperstage",
+    options: { limit: 200, filter: { visibilityScope: "public" } },
+  });
+  return entities.flatMap((entity) => {
+    if (keyOf(entity.id)) return [];
+    const metadata = paperstageMetadataSchema.safeParse(entity.metadata);
+    if (!metadata.success || metadata.data.status !== "published") return [];
+    return [
+      {
+        slug: metadata.data.slug,
+        title: metadata.data.title,
+        outline: [
+          "---",
+          `title: ${JSON.stringify(metadata.data.title)}`,
+          ...(metadata.data.stage ? [`stage: ${metadata.data.stage}`] : []),
+          "---",
+          "",
+          entity.content.trim(),
+          "",
+        ].join("\n"),
+      },
+    ];
+  });
+}
+
+const PUBLIC_HEADERS = {
+  "Cache-Control": "public, max-age=300",
+  "X-Content-Type-Options": "nosniff",
+};
+
+/** `examples.json`: the paperstages the editor offers to start from. */
+async function examplesResponse(runtime: IntakeReads): Promise<Response> {
+  const list = (await examples(runtime)).map(({ slug, title }) => ({
+    slug,
+    title,
+  }));
+  return new Response(JSON.stringify(list), {
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      ...PUBLIC_HEADERS,
+    },
+  });
+}
+
+/** `source/<slug>.md`: a published paperstage's outline, to start from. */
+async function sourceResponse(
+  runtime: IntakeReads,
+  segment: string,
+): Promise<Response> {
+  const slug = /^source\/([a-z0-9-]+)\.md$/.exec(segment)?.[1];
+  const found = slug
+    ? (await examples(runtime)).find((example) => example.slug === slug)
+    : undefined;
+  if (!found) return new Response("Not found", { status: 404 });
+  return new Response(found.outline, {
+    headers: {
+      "Content-Type": "text/markdown; charset=utf-8",
+      ...PUBLIC_HEADERS,
+    },
+  });
+}

@@ -5,7 +5,7 @@
   "description": "The paperstage format: outline parser, frontmatter, and the page and script that present it",
   "dependencies": {
     "@brains/utils": "workspace:*",
-    "paperstage": "^0.3.3",
+    "paperstage": "^0.4.0",
     "react": "^19.2.7"
   },
   "devDependencies": {

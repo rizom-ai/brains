@@ -60,6 +60,7 @@ What you know.
 ## Files
 
 <!-- .actor: src="https://tracker.example/pixel.png" -->
+<!-- .actor: src="landscape-pines" alt="A stand of pines" place="bottom-left" -->
 
 Plain text. <script>alert("x")</script>
 
@@ -249,6 +250,41 @@ describe("pasting a paperstage", () => {
     expect(EDITOR_SCRIPT).toContain("fonts.googleapis.com");
   });
 
+  it("has a drawer of effects for the screen being written", async () => {
+    const { harness, now } = await brain();
+    const { http } = handlers(harness, now, "paste");
+    const html = await (
+      await http.handle(new Request(`${origin}/paperstage/new`), {
+        remoteAddress: peer,
+      })
+    ).text();
+    expect(html).toContain("data-effects");
+    for (const effect of ["counter", "context", "detail", "keep", "move"])
+      expect(html).toContain(`data-effect="${effect}"`);
+    expect(EDITOR_SCRIPT).toContain("data-effect");
+  });
+
+  it("has a drawer of drawn cut-outs to put on a screen", async () => {
+    const { harness, now } = await brain();
+    const { http } = handlers(harness, now, "paste");
+    const html = await (
+      await http.handle(new Request(`${origin}/paperstage/new`), {
+        remoteAddress: peer,
+      })
+    ).text();
+    expect(html).toContain("data-pictures");
+    for (const piece of [
+      "mountains",
+      "hills",
+      "pines",
+      "moon",
+      "cloud",
+      "star",
+    ])
+      expect(html).toContain(`data-piece="landscape-${piece}"`);
+    expect(EDITOR_SCRIPT).toContain("/paperstage/cutouts/");
+  });
+
   it("escapes the outline it holds", async () => {
     const { harness, now } = await brain();
     const { http } = handlers(harness, now, "paste");
@@ -341,12 +377,46 @@ describe("a pasted paperstage's page", () => {
     expect(html).toContain('<script src="/paperstage/paperstage.js" defer>');
     // Its stage is kept; an image backdrop is not, since nothing was uploaded.
     expect(html).toContain('data-stage="night"');
+    // A shared link previews with its title and the Paperstage card.
+    expect(html).toContain(
+      '<meta property="og:title" content="Pasted with a title">',
+    );
+    expect(html).toContain(
+      `<meta property="og:image" content="${origin}/paperstage/card.jpg">`,
+    );
+    expect(html).toContain(
+      '<meta name="twitter:card" content="summary_large_image">',
+    );
+    expect(html).toContain("data-copy-link");
     expect(html).toContain('class="ps-ridge ps-ridge-1"');
   });
 
-  it("shows text only: no cut-outs, no raw HTML", async () => {
+  it("keeps a drawn piece as its backdrop, in its stage's inks", async () => {
+    const { harness, now } = await brain();
+    const { http } = handlers(harness, now, "paste");
+    const response = await submit(http, "/paperstage/new", {
+      markdown: OUTLINE.replace(
+        "backdrop: my-own-image",
+        "backdrop: landscape-mountains",
+      ),
+    });
+    const key = /\/paperstage\/([a-f0-9]{64})/.exec(
+      response.headers.get("location") ?? "",
+    )?.[1];
+    if (!key) throw new Error("No key");
+    const html = await (await open(harness, `/paperstage/${key}`)).text();
+    expect(html).toContain(
+      'src="/paperstage/cutouts/night/landscape-mountains.svg"',
+    );
+    expect(html).not.toContain('class="ps-ridge ps-ridge-1"');
+  });
+
+  it("shows the drawn cut-outs in its stage's inks, no other pictures, no raw HTML", async () => {
     const { harness, key } = await pasted();
     const html = await (await open(harness, `/paperstage/${key}`)).text();
+    expect(html).toContain(
+      'src="/paperstage/cutouts/night/landscape-pines.svg"',
+    );
     expect(html).not.toContain("tracker.example");
     expect(html).not.toContain('<script>alert("x")</script>');
   });
@@ -363,6 +433,24 @@ describe("a pasted paperstage's page", () => {
     const editor = await open(harness, "/paperstage/editor.js");
     expect(editor.headers.get("content-type")).toContain("javascript");
     expect(await editor.text()).toContain("window.PaperstageLive");
+    const card = await open(harness, "/paperstage/card.jpg");
+    expect(card.headers.get("content-type")).toBe("image/jpeg");
+    expect(new Uint8Array(await card.arrayBuffer()).slice(0, 3)).toEqual(
+      new Uint8Array([0xff, 0xd8, 0xff]),
+    );
+    const pines = await open(
+      harness,
+      "/paperstage/cutouts/riso/landscape-pines.svg",
+    );
+    expect(pines.headers.get("content-type")).toContain("image/svg+xml");
+    expect(await pines.text()).toContain("#FF48B0");
+    expect(
+      (await open(harness, "/paperstage/cutouts/riso/nothing.svg")).status,
+    ).toBe(404);
+    expect(
+      (await open(harness, "/paperstage/cutouts/plaid/landscape-pines.svg"))
+        .status,
+    ).toBe(404);
   });
 
   it("says a link names nothing, and that an expired paperstage expired", async () => {
@@ -460,5 +548,79 @@ describe("expiry and claiming", () => {
     // Once kept, the page shows no expiry.
     const html = await (await open(harness, `/paperstage/${key}`)).text();
     expect(html).not.toContain("Kept until");
+  });
+});
+
+describe("starting from a published paperstage", () => {
+  const EXAMPLE = `---
+title: A pitch in five screens
+slug: a-pitch
+status: published
+stage: riso
+---
+
+# A pitch in five screens
+
+## The problem
+`;
+
+  async function withExamples(): Promise<Harness> {
+    const { harness } = await brain();
+    const entities = harness.getEntityService();
+    await entities.createEntity({
+      entity: {
+        id: "a-pitch",
+        entityType: "paperstage",
+        visibility: "public",
+        content: EXAMPLE,
+        metadata: {
+          title: "A pitch in five screens",
+          slug: "a-pitch",
+          status: "published",
+          stage: "riso",
+        },
+      },
+    });
+    await entities.createEntity({
+      entity: {
+        id: "a-draft",
+        entityType: "paperstage",
+        visibility: "public",
+        content:
+          "---\ntitle: Not yet\nslug: a-draft\nstatus: draft\n---\n\n# Not yet\n",
+        metadata: { title: "Not yet", slug: "a-draft", status: "draft" },
+      },
+    });
+    return harness;
+  }
+
+  it("lists the published paperstages, and no drafts or pastes", async () => {
+    const harness = await withExamples();
+    const response = await open(harness, "/paperstage/examples.json");
+    expect(response.headers.get("content-type")).toContain("application/json");
+    expect(await response.json()).toEqual([
+      { slug: "a-pitch", title: "A pitch in five screens" },
+    ]);
+  });
+
+  it("serves a published paperstage's outline to start from, and nothing else", async () => {
+    const harness = await withExamples();
+    const response = await open(harness, "/paperstage/source/a-pitch.md");
+    expect(response.headers.get("content-type")).toContain("text/markdown");
+    const text = await response.text();
+    expect(text).toContain("stage: riso");
+    expect(text).toContain("## The problem");
+    expect((await open(harness, "/paperstage/source/a-draft.md")).status).toBe(
+      404,
+    );
+    expect((await open(harness, "/paperstage/source/nothing.md")).status).toBe(
+      404,
+    );
+  });
+
+  it("offers them in the editor", () => {
+    expect(EDITOR_SCRIPT).toContain("/paperstage/examples.json");
+    expect(EDITOR_SCRIPT).toContain("/paperstage/source/");
+    expect(EDITOR_SCRIPT).toContain("data-start-from");
   });
 });

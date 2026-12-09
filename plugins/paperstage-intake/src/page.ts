@@ -1,10 +1,16 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import {
+  CUTOUT_SETS,
   PaperstageDetail,
+  cutoutImages,
+  cutoutArt,
+  cutoutPalette,
   paperstageLiveScript,
   paperstageScript,
   parsePaperstage,
 } from "@brains/paperstage-format";
+import { PAPERSTAGE_CARD } from "./card";
+import { cutoutUrl } from "./cutouts";
 import { EDITOR_SCRIPT } from "./editor";
 import type { PaperstageModel } from "@brains/paperstage-format";
 import type { PastedPaperstage } from "./paste";
@@ -12,6 +18,42 @@ import { PASTE_PAGE_PATH } from "./state";
 
 const SCRIPT_PATH = `${PASTE_PAGE_PATH}/paperstage.js`;
 const THEME_PATH = `${PASTE_PAGE_PATH}/theme.js`;
+const NOTE_PATH = `${PASTE_PAGE_PATH}/note.js`;
+
+/** The note's script: copies the paperstage's link. */
+const NOTE_SCRIPT = `document.addEventListener("click", (event) => {
+  const button = event.target.closest && event.target.closest("[data-copy-link]");
+  if (!button) return;
+  const field = button.parentElement.querySelector("input");
+  const done = () => { button.textContent = "Copied"; setTimeout(() => { button.textContent = "Copy"; }, 1600); };
+  if (navigator.clipboard) navigator.clipboard.writeText(field.value).then(done, () => { field.select(); });
+  else { field.select(); document.execCommand("copy"); done(); }
+});
+`;
+
+/** What a shared link previews with. */
+interface Preview {
+  title: string;
+  url: string;
+  image: string;
+}
+
+function previewTags(preview: Preview | undefined): string {
+  if (!preview) return "";
+  const description =
+    "A paperstage: a presentation in layers, written as markdown.";
+  return [
+    `<meta property="og:title" content="${escape(preview.title)}">`,
+    `<meta property="og:description" content="${description}">`,
+    `<meta property="og:type" content="website">`,
+    `<meta property="og:url" content="${escape(preview.url)}">`,
+    `<meta property="og:image" content="${escape(preview.image)}">`,
+    `<meta property="og:site_name" content="Paperstage">`,
+    `<meta name="twitter:card" content="summary_large_image">`,
+    `<meta name="twitter:title" content="${escape(preview.title)}">`,
+    `<meta name="twitter:image" content="${escape(preview.image)}">`,
+  ].join("\n");
+}
 
 /** The visitor's light or dark choice on this site, as its own pages keep
  * it, else their system's; set before the page paints. */
@@ -31,15 +73,25 @@ const escape = (text: string): string =>
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
 
-/** A pasted paperstage shows text only: cut-outs need images the visitor cannot upload yet. */
-function withoutActors(model: PaperstageModel): PaperstageModel {
+/** The drawn pieces' image ids: the only pictures a paste can show. */
+const PIECES = new Set(
+  CUTOUT_SETS.flatMap((set) => set.pieces.map((piece) => piece.id)),
+);
+
+/**
+ * A pasted paperstage shows the drawn cut-outs and no other pictures: a visitor
+ * cannot upload images yet, and a picture from elsewhere would track readers.
+ */
+function withPiecesOnly(model: PaperstageModel): PaperstageModel {
   const strip = <S extends PaperstageModel["screens"][number]>(
     screen: S,
   ): S => ({
     ...screen,
     faces: screen.faces.map((face) => ({
       ...face,
-      parts: face.parts.filter((part) => part.kind !== "actor"),
+      parts: face.parts.filter(
+        (part) => part.kind !== "actor" || PIECES.has(part.src),
+      ),
     })),
   });
   return {
@@ -63,7 +115,10 @@ const NOTE_CSS = `
 }
 .ps-paste-note p { margin: 0 0 0.4rem; }
 .ps-paste-note p:last-child { margin: 0; }
-.ps-paste-note input { width: 100%; font: inherit; padding: 0.2rem 0.3rem; }
+.ps-paste-note .ps-paste-link { display: flex; gap: 0.4rem; margin-top: 0.3rem; }
+.ps-paste-note input { flex: 1; min-width: 0; font: inherit; padding: 0.2rem 0.3rem; }
+.ps-paste-note button { flex: none; cursor: pointer; font: 600 0.85rem/1 var(--font-sans, system-ui, sans-serif);
+  padding: 0.3rem 0.7rem; border: 0; background: var(--color-brand, #c45a08); color: #fff; }
 .ps-paste-note a { color: var(--color-brand, #c45a08); font-weight: 600; }
 .ps-paste-note summary { cursor: pointer; }
 @media print { .ps-paste-note { display: none; } }
@@ -85,13 +140,18 @@ function note(
   });
   const link = `${origin}${PASTE_PAGE_PATH}/${key}`;
   const keep = `<a href="${PASTE_PAGE_PATH}/claim?link=${key}">Keep it</a>`;
-  const body = `<p>Its link: <input readonly value="${escape(link)}" aria-label="The paperstage's link"></p><p>Kept until ${escape(until)}. ${keep} to keep it longer.</p>`;
+  const body = `<p>Its link:</p><p class="ps-paste-link"><input readonly value="${escape(link)}" aria-label="The paperstage's link"><button type="button" data-copy-link>Copy</button></p><p>Kept until ${escape(until)}. ${keep} to keep it longer.</p>`;
   return isNew
     ? `<aside class="ps-paste-note"><p><strong>Your paperstage is ready.</strong> Present it, or send the link.</p>${body}</aside>`
     : `<aside class="ps-paste-note"><details><summary>Kept until ${escape(until)}</summary>${body}</details></aside>`;
 }
 
-function document(title: string, themeCSS: string, body: string): string {
+function document(
+  title: string,
+  themeCSS: string,
+  body: string,
+  preview?: Preview,
+): string {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -99,11 +159,13 @@ function document(title: string, themeCSS: string, body: string): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>${escape(title)} · Paperstage</title>
+${previewTags(preview)}
 <script src="${THEME_PATH}"></script>
 <link rel="stylesheet" href="/styles/main.css">
 <style>${themeCSS}</style>
 <style>html, body { margin: 0; } ${NOTE_CSS}</style>
 <script src="${SCRIPT_PATH}" defer></script>
+<script src="${NOTE_PATH}" defer></script>
 </head>
 <body>
 ${body}
@@ -120,13 +182,14 @@ export function pastedPage(options: {
   isNew: boolean;
 }): string {
   const { paperstage, key, origin, themeCSS, isNew } = options;
-  const model = withoutActors(parsePaperstage(paperstage.content));
+  const model = withPiecesOnly(parsePaperstage(paperstage.content));
+  const stage = paperstage.metadata.stage ?? "paper";
   const markup = renderToStaticMarkup(
     PaperstageDetail({
       title: paperstage.metadata.title,
       model,
-      images: {},
-      stage: paperstage.metadata.stage ?? "paper",
+      images: cutoutImages((id) => cutoutUrl(stage, id)),
+      stage,
       backdrop: paperstage.metadata.backdrop ?? "ridges",
     }),
   );
@@ -134,6 +197,11 @@ export function pastedPage(options: {
     paperstage.metadata.title,
     themeCSS,
     `${note(paperstage, key, origin, isNew)}${markup}`,
+    {
+      title: paperstage.metadata.title,
+      url: `${origin}${PASTE_PAGE_PATH}/${key}`,
+      image: `${origin}${PASTE_PAGE_PATH}/card.jpg`,
+    },
   );
 }
 
@@ -180,5 +248,38 @@ export const SCRIPT_RESPONSE = (): Response => script(paperstageScript);
 export const THEME_RESPONSE = (): Response => script(THEME_SCRIPT);
 /** The live renderer, which plays an outline in the editor as it is written. */
 export const LIVE_RESPONSE = (): Response => script(paperstageLiveScript);
+/** The note's script, which copies the link. */
+export const NOTE_RESPONSE = (): Response => script(NOTE_SCRIPT);
+/** The social card a shared link previews with. */
+export const CARD_RESPONSE = (): Response =>
+  new Response(PAPERSTAGE_CARD, {
+    headers: {
+      "Content-Type": "image/jpeg",
+      "Cache-Control": "public, max-age=86400",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
 /** The editor's own script. */
 export const EDITOR_RESPONSE = (): Response => script(EDITOR_SCRIPT);
+
+/**
+ * `cutouts/<palette>/<id>.svg`: a drawn piece in a palette's inks, or null
+ * for a path that names no piece.
+ */
+export function cutoutResponse(segment: string): Response | null {
+  const found = /^cutouts\/([a-z]+)\/([a-z0-9-]+)\.svg$/.exec(segment);
+  if (!found) return null;
+  const [, palette, id] = found;
+  if (!palette || !id || cutoutPalette(palette) !== palette) return null;
+  const art = cutoutArt(id, palette);
+  if (art === undefined) return null;
+  return new Response(art, {
+    headers: {
+      "Content-Type": "image/svg+xml; charset=utf-8",
+      "Cache-Control": "public, max-age=86400",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy":
+        "default-src 'none'; style-src 'unsafe-inline'",
+    },
+  });
+}
