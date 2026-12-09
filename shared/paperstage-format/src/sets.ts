@@ -71,3 +71,16 @@ export function setPieces(content: string): SetPiece[] {
     ];
   });
 }
+
+/**
+ * Where the site serves a piece a published set names: the site build writes
+ * each image an entity names as `/images/<id>.<format>`, its format from the
+ * image's metadata.
+ */
+export function servedPieceUrl(
+  id: string,
+  metadata: Readonly<Record<string, unknown>>,
+): string {
+  const format = metadata["format"];
+  return `/images/${id}.${typeof format === "string" && /^[a-z0-9]+$/.test(format) ? format : "png"}`;
+}

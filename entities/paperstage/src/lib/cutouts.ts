@@ -4,7 +4,14 @@ import {
   type EntityDefinition,
   type EntityReader,
 } from "@brains/sdk/entities";
-import { IMAGE_ID, type PaperstageModel } from "@brains/paperstage-format";
+import {
+  IMAGE_ID,
+  paperstageSetMetadataSchema,
+  servedPieceUrl,
+  setPieces,
+  type PaperstageModel,
+} from "@brains/paperstage-format";
+import { paperstageSet } from "../paperstage-set";
 
 /**
  * The image type as a paperstage reads it: by id, for its bytes. The type is the
@@ -53,17 +60,38 @@ export function cutoutIds(model: PaperstageModel, backdrop?: string): string[] {
   return [...ids];
 }
 
+/** The pieces published sets name: the site build serves each as a file. */
+async function servedPieceIds(entities: EntityReader): Promise<Set<string>> {
+  const sets = await entities.list(paperstageSet).catch(() => []);
+  return new Set(
+    sets.flatMap((set) => {
+      const metadata = paperstageSetMetadataSchema.safeParse(set.metadata);
+      return metadata.success && metadata.data.status === "published"
+        ? setPieces(set.content).map((piece) => piece.id)
+        : [];
+    }),
+  );
+}
+
 /**
- * Each cut-out the reader can see, as a data URL keyed by its id. A cut-out
- * that is not visible, or holds no bytes yet, is left out and not shown.
+ * Each cut-out the reader can see, keyed by its id: a piece a published set
+ * names by the file the site serves for it, any other as a data URL. A
+ * cut-out that is not visible, or holds no bytes yet, is left out and not
+ * shown.
  */
 export async function readCutouts(
   model: PaperstageModel,
   entities: EntityReader,
   backdrop?: string,
 ): Promise<Record<string, string>> {
+  const served = await servedPieceIds(entities);
   const images: Record<string, string> = {};
   for (const id of cutoutIds(model, backdrop)) {
+    if (served.has(id)) {
+      const image = await entities.get(imageShape, id);
+      if (image) images[id] = servedPieceUrl(id, image.metadata);
+      continue;
+    }
     const image = await entities.readBytes(imageShape, id);
     if (image)
       images[id] = `data:${image.mediaType};base64,${base64(image.bytes)}`;

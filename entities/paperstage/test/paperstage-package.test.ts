@@ -12,7 +12,7 @@ import {
 } from "@brains/plugins/test";
 import { createSilentLogger } from "@brains/test-utils";
 import { z } from "@brains/utils/zod";
-import paperstagePackage from "../src";
+import paperstagePackage, { paperstageSetPackage } from "../src";
 import { paperstageMarkdown } from "../src/lib/paperstage-markdown";
 
 function paperstagePlugin(): DeclaredEntityTypePlugin {
@@ -182,6 +182,67 @@ describe("the paperstage page's cut-outs", () => {
     );
     expect(page.images).toEqual({
       "foot-cutout": `data:image/svg+xml;base64,${svg.toString("base64")}`,
+    });
+  });
+});
+
+describe("the paperstage page's pieces from a set", () => {
+  it("names a piece of a published set by the file the site serves, and inlines the rest", async () => {
+    const harness = await installed();
+    const [setPlugin] = instantiatePluginPackageDefinition(
+      paperstageSetPackage,
+      {},
+      { name: "@brains/paperstage", version: "0.0.0-test" },
+      { pluginId: "paperstage-set" },
+    );
+    if (!setPlugin) throw new Error("No set plugin");
+    await harness.installPlugin(setPlugin);
+    const shell = harness.getMockShell();
+    const entityService = shell.getEntityService();
+    const png = Buffer.from("png-bytes");
+    const now = new Date().toISOString();
+    const image = async (id: string): Promise<BaseEntity> => ({
+      id,
+      entityType: "image",
+      content: (await entityService.stageAsset(png)).ref,
+      visibility: "public",
+      metadata: { title: id, format: "png", mediaType: "image/png" },
+      created: now,
+      updated: now,
+      contentHash: `${id}-hash`,
+    });
+    const set = (id: string, status: string, piece: string): BaseEntity =>
+      createTestEntity("paperstage-set", {
+        id,
+        content: `![A piece](entity://image/${piece})\n`,
+        metadata: { title: id, status, stages: [] },
+      });
+    shell.addEntities([
+      storedPaperstage(
+        "with-sets",
+        {
+          title: "With sets",
+          slug: "with-sets",
+          status: "published",
+          backdrop: "in-published",
+        },
+        '## One\n\n<!-- .actor: src="in-draft" -->\n<!-- .actor: src="in-published" -->\n',
+      ),
+      await image("in-published"),
+      await image("in-draft"),
+      set("shown", "published", "in-published"),
+      set("unready", "draft", "in-draft"),
+    ]);
+    const source = harness.getDataSources().get("paperstage:entities");
+    if (!source?.fetch) throw new Error("No paperstage data source");
+    const page = await source.fetch(
+      { entityType: "paperstage", query: { id: "with-sets" } },
+      z.object({ images: z.record(z.string(), z.string()) }),
+      { entityService },
+    );
+    expect(page.images).toEqual({
+      "in-published": "/images/in-published.png",
+      "in-draft": `data:image/png;base64,${png.toString("base64")}`,
     });
   });
 });
