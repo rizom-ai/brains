@@ -146,6 +146,51 @@ describe("drawing a piece on request", () => {
     expect((await drawing.start(ask(ASK), "203.0.113.9")).status).toBe(202);
   });
 
+  it("knows the visitor behind the brain's own proxy: its https origin and their address", async () => {
+    const { drawing, queued } = setup();
+    const proxied = (client: string): Request =>
+      new Request("http://paperstage.test/paperstage/draw", {
+        method: "POST",
+        headers: {
+          origin: ORIGIN,
+          "content-type": "application/json",
+          "x-forwarded-proto": "https",
+          "cf-connecting-ip": client,
+        },
+        body: JSON.stringify(ASK),
+      });
+    const statuses = await Array.from(
+      { length: DRAW_LIMITS.networkPerHour },
+      () => (): Promise<Response> =>
+        drawing.start(proxied("203.0.113.9"), "10.0.1.5"),
+    ).reduce<Promise<number[]>>(
+      async (done, next) => [...(await done), (await next()).status],
+      Promise.resolve([]),
+    );
+    expect(statuses.every((status) => status === 202)).toBe(true);
+    expect(
+      (await drawing.start(proxied("203.0.113.9"), "10.0.1.5")).status,
+    ).toBe(429);
+    expect(
+      (await drawing.start(proxied("198.51.100.4"), "10.0.1.5")).status,
+    ).toBe(202);
+    expect(queued).toHaveLength(DRAW_LIMITS.networkPerHour + 1);
+  });
+
+  it("takes no forwarded address or protocol from a public peer", async () => {
+    const { drawing } = setup();
+    const spoofed = new Request("http://paperstage.test/paperstage/draw", {
+      method: "POST",
+      headers: {
+        origin: ORIGIN,
+        "content-type": "application/json",
+        "x-forwarded-proto": "https",
+      },
+      body: JSON.stringify(ASK),
+    });
+    expect((await drawing.start(spoofed, "203.0.113.9")).status).toBe(403);
+  });
+
   it("says drawing is unavailable on a brain that cannot queue it", async () => {
     const { drawing, failEnqueue } = setup();
     failEnqueue();

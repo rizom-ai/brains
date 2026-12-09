@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { assetRefSchema, type AssetRef } from "@brains/assets";
-import { peerNetwork } from "@brains/forms";
+import { isPrivatePeer, peerNetwork } from "@brains/forms";
 import {
   DRAWN_PIECE_ID,
   DRAWN_PIECE_PATH,
@@ -134,14 +134,14 @@ export class PieceDrawing {
 
   /** `POST /paperstage/draw` `{prompt, stage}`: queue a draw, if the limits allow. */
   async start(request: Request, peer: string | undefined): Promise<Response> {
-    const url = new URL(request.url);
+    const url = visitorUrl(request, peer);
     if (url.pathname !== DRAW_PATH) return answer(404, { error: "not-found" });
     if (
       request.headers.get("origin") !== url.origin ||
       request.headers.get("sec-fetch-site") === "cross-site"
     )
       return answer(403, { error: "denied" });
-    const network = peerNetwork(peer);
+    const network = peerNetwork(visitorAddress(request, peer));
     if (!network) return answer(403, { error: "denied" });
     const body: unknown = await request.json().catch(() => null);
     const id = `drawn-${randomBytes(10).toString("hex")}`;
@@ -230,4 +230,32 @@ export class PieceDrawing {
       : await this.ledger.setIfNotExists("ledger", next);
     return written ? "allowed" : this.admit(network, attempts - 1);
   }
+}
+
+/**
+ * The URL the visitor used. The brain's own proxy, a private peer, forwards
+ * https as plain http and says so; nothing is taken from a public peer.
+ */
+function visitorUrl(request: Request, peer: string | undefined): URL {
+  const url = new URL(request.url);
+  if (
+    url.protocol === "http:" &&
+    isPrivatePeer(peer) &&
+    request.headers.get("x-forwarded-proto")?.trim().toLowerCase() === "https"
+  )
+    url.protocol = "https:";
+  return url;
+}
+
+/**
+ * Whose draw it is: behind the brain's own proxy, the address Cloudflare
+ * saw the visitor connect from; else the socket's. A forged header only
+ * moves a draw to another network's hour: the brain's day still holds.
+ */
+function visitorAddress(
+  request: Request,
+  peer: string | undefined,
+): string | undefined {
+  const forwarded = request.headers.get("cf-connecting-ip")?.trim();
+  return isPrivatePeer(peer) && forwarded ? forwarded : peer;
 }
