@@ -201,7 +201,13 @@ for line in io.stdin:lines() do
     })
   elseif command.type == "resolve" then
     -- yeehaa.io shows its tea essay and no draft; slow.example does not answer.
-    if command.address == "@yeehaa.io/post/tea" then
+    -- To an editor that can show text, yeehaa.io shares its pricing note, and
+    -- the brain holds a copy of its kettle note.
+    if command.readable and command.address == "@yeehaa.io/note/pricing" then
+      send({ type = "resolved", id = command.id, status = "shared", title = "Pricing", text = "---\ntitle: Pricing\n---\nWhat we charge.\n" })
+    elseif command.readable and command.address == "@yeehaa.io/note/kettle" then
+      send({ type = "resolved", id = command.id, status = "copy", title = "Kettle", path = "@yeehaa.io/note/kettle.md", copyId = "yeehaa-io--note--kettle" })
+    elseif command.address == "@yeehaa.io/post/tea" then
       send({ type = "resolved", id = command.id, status = "found", title = "Tea Ceremonies", url = "https://yeehaa.io/essays/tea" })
     elseif command.address:find("^@slow%.example/") then
       send({ type = "resolved", id = command.id, status = "not-answering" })

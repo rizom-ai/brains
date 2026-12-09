@@ -941,6 +941,42 @@ describe("brain vault --json and linking to other brains' entries", () => {
     other.close();
     await running;
   });
+
+  it("passes on that the editor can show an entry's text, and the text it is answered with", async () => {
+    const other = editor();
+    const asked: URL[] = [];
+    const { running } = jsonRun(other, async (request) => {
+      if (!request.url.includes("/.brain/resolve")) return brain.fetch(request);
+      asked.push(new URL(request.url));
+      return {
+        status: 200,
+        headers: { "content-type": "application/json" },
+        body: new TextEncoder().encode(
+          JSON.stringify({ status: "shared", title: "Tea", text: "Steep it." }),
+        ),
+      };
+    });
+    await until(() => states(other.events).includes("in-step"));
+
+    other.send({
+      type: "resolve",
+      id: 13,
+      address: "@yeehaa.io/post/tea",
+      readable: true,
+    });
+    await until(() => ofType(other.events, "resolved").length === 1);
+
+    expect(ofType(other.events, "resolved")[0]).toEqual({
+      type: "resolved",
+      id: 13,
+      status: "shared",
+      title: "Tea",
+      text: "Steep it.",
+    });
+    expect(asked[0]?.searchParams.get("readable")).toBe("1");
+    other.close();
+    await running;
+  });
 });
 
 describe("lines of a stream", () => {

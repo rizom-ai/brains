@@ -1,4 +1,10 @@
-import { Modal, Setting, type App } from "obsidian";
+import {
+  Component,
+  MarkdownRenderer,
+  Modal,
+  Setting,
+  type App,
+} from "obsidian";
 import type {
   DeleteDecision,
   FileNote,
@@ -8,6 +14,7 @@ import type {
 import { titleOf } from "./capture";
 import { compareVersions, type ComparedLine } from "./compare";
 import { ownFilesWarning } from "./first-sync";
+import { safeMarkdown } from "./safe-markdown";
 
 function list(container: HTMLElement, title: string, items: string[]): void {
   if (items.length === 0) return;
@@ -421,6 +428,46 @@ export class ConfirmModal extends Modal {
   }
 
   override onClose(): void {
+    this.contentEl.empty();
+  }
+}
+
+/**
+ * The text of an entry another brain shares with this one, to read: shown
+ * as it reads, never kept in the vault and never edited. Made safe first,
+ * since someone else wrote it.
+ */
+export class SharedEntryModal extends Modal {
+  private readonly entry: { address: string; title: string; text: string };
+  private readonly rendering = new Component();
+
+  constructor(
+    app: App,
+    entry: { address: string; title: string; text: string },
+  ) {
+    super(app);
+    this.entry = entry;
+  }
+
+  override onOpen(): void {
+    const { address, title, text } = this.entry;
+    this.setTitle(title);
+    this.contentEl.createEl("p", {
+      text: `Shared with your brain by ${address.split("/")[0] ?? address}; read-only.`,
+      cls: "rizom-brain-reason",
+    });
+    this.rendering.load();
+    void MarkdownRenderer.render(
+      this.app,
+      safeMarkdown(text),
+      this.contentEl.createDiv(),
+      "",
+      this.rendering,
+    );
+  }
+
+  override onClose(): void {
+    this.rendering.unload();
     this.contentEl.empty();
   }
 }

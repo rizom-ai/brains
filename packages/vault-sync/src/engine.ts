@@ -541,12 +541,16 @@ export class SyncEngine {
 
   /**
    * Where the entry another brain's address (`@brain/type/id`) names is:
-   * its title and page, as the brain last heard or asks now. Not queued
-   * behind a sync.
+   * its title and page, as the brain last heard or asks now; with
+   * `readable`, for an editor that can show it, a copy the brain holds or
+   * the text of an entry shared with it. Not queued behind a sync.
    */
-  async resolve(address: string): Promise<ResolveAnswer> {
+  async resolve(
+    address: string,
+    options: { readable?: boolean } = {},
+  ): Promise<ResolveAnswer> {
     return this.reaching(async () => {
-      const answer = await this.drive.resolve(address);
+      const answer = await this.drive.resolve(address, options);
       if (answer === "unsupported") return { status: "old-brain" };
       return answer ?? { status: "unavailable" };
     });
