@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.926
+
+### Patch Changes
+
+- [#1319](https://github.com/rizom-ai/brains/pull/1319) [`0d876ea`](https://github.com/rizom-ai/brains/commit/0d876eab6c344e292a9a55321aae39b644ad616c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A visitor who keeps a paperstage they made can also ask to show it in the site's gallery. The ask arrives with the claim in the owner's Inbox, which offers "Show in the gallery": approving publishes the paperstage under a slug of its own, and it appears on the paperstages page.
+
+- [#1318](https://github.com/rizom-ai/brains/pull/1318) [`160f535`](https://github.com/rizom-ai/brains/commit/160f5353a719bab8b05f7c3264844b57b3e3b688) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The paperstages page is a gallery: each card shows the paperstage's own opening screen, live and scaled down, with its title, line, occasion and date, and opens it on a click.
+
 ## 0.2.0-alpha.925
 
 ### Patch Changes

@@ -332,6 +332,8 @@ export interface SiteMetadata {
   logo?: boolean | undefined;
   themeMode?: "light" | "dark" | "system" | undefined;
   analyticsScript?: string | undefined;
+  /** Image a shared link previews with, for a page that has no image of its own. */
+  ogImageId?: string | undefined;
   cta?: SiteMetadataCTA | undefined;
   sections?: Record<string, SiteMetadataSection> | undefined;
   /** The site's chrome in its other languages, keyed by language tag. */

@@ -597,6 +597,92 @@ describe("ReactBuilder", () => {
     );
   });
 
+  it("previews a page with no image of its own with the site's image", async () => {
+    const builder = createReactBuilder({
+      logger,
+      outputDir,
+      workingDir,
+      cssProcessor: new MockCSSProcessor(),
+    });
+
+    const viewRegistry = {
+      getViewTemplate: (_name: string): SiteViewTemplate => ({
+        name: "test",
+        schema: z.object({ content: z.string() }),
+        pluginId: "test-plugin",
+        renderers: {
+          web: (props: Record<string, unknown>): ReactElement => {
+            const { content } = contentPropsSchema.parse(props);
+            return h("div", {}, content);
+          },
+        },
+      }),
+      registerRoute: (): void => {},
+      getRoute: (): undefined => undefined,
+      listRoutes: (): RouteDefinition[] => [],
+      registerViewTemplate: (): void => {},
+      listViewTemplates: (): SiteViewTemplate[] => [],
+      validateViewTemplate: (): boolean => true,
+      getRenderer: (): undefined => undefined,
+      hasRenderer: (): boolean => false,
+      listFormats: (): string[] => [],
+    };
+
+    const buildContext: BuildContext = {
+      routes: [
+        {
+          id: "test",
+          path: "/",
+          title: "",
+          description: "",
+          layout: "default",
+          sections: [
+            {
+              id: "content",
+              template: "test",
+              content: { content: "Hello World" },
+            },
+          ],
+        },
+      ],
+      getViewTemplate: (name: string) => viewRegistry.getViewTemplate(name),
+      siteConfig: {
+        title: "Test Site",
+        description: "Test Site Description",
+      },
+      siteUrl: "https://test.site",
+      images: {
+        "site-card": {
+          src: "/images/site-card.webp",
+          width: 1200,
+          height: 630,
+        },
+      },
+      getContent: async (_route, section) => section.content ?? null,
+      layouts: { default: TestLayout },
+      getSiteLayoutInfo: async () => ({
+        title: "Test Site",
+        description: "Test Site Description",
+        navigation: {
+          primary: [],
+          secondary: [],
+        },
+        copyright: "© 2025 Test Site. All rights reserved.",
+        ogImageId: "site-card",
+      }),
+    };
+
+    await builder.build(buildContext, () => {});
+
+    const html = await fs.readFile(join(outputDir, "index.html"), "utf-8");
+    expect(html).toContain(
+      '<meta property="og:image" content="https://test.site/images/site-card.webp">',
+    );
+    expect(html).toContain(
+      '<meta name="twitter:image" content="https://test.site/images/site-card.webp">',
+    );
+  });
+
   it("should create nested directories for routes", async () => {
     const builder = createReactBuilder({
       logger,

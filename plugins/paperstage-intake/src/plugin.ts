@@ -1,4 +1,9 @@
-import { defineFormPackage, type formPluginConfigSchema } from "@brains/forms";
+import {
+  defineFormPackage,
+  type FormInboxActions,
+  type formPluginConfigSchema,
+} from "@brains/forms";
+import { slugify } from "@brains/utils/string-utils";
 import { defineServicePlugin } from "@brains/sdk/services";
 import {
   permissionToVisibilityScope,
@@ -24,6 +29,7 @@ import {
 } from "@brains/sdk/internal/service-runtime";
 import {
   CLAIM_FORM,
+  claimAsksGallery,
   claimedPaperstageId,
   paperstageClaimEntity,
   paperstageClaimSchema,
@@ -229,6 +235,85 @@ async function applyClaims(
   }
 }
 
+/** The Inbox action that shows a claimed paperstage in the gallery. */
+const SHOW_IN_GALLERY = { id: "show-in-gallery", label: "Show in the gallery" };
+
+/** A slug no published paperstage has yet: the title's, numbered when taken. */
+async function freeSlug(runtime: IntakeReads, title: string): Promise<string> {
+  const published = await runtime.entityReads.listEntities({
+    entityType: "paperstage",
+    options: { limit: 1000, filter: { visibilityScope: "public" } },
+  });
+  const taken = new Set(
+    published.map((entity) => String(entity.metadata["slug"] ?? "")),
+  );
+  const base = slugify(title) || "paperstage";
+  const numbered = (n: number): string => (n === 1 ? base : `${base}-${n}`);
+  const first = Array.from({ length: taken.size + 1 }, (_, i) => i + 1).find(
+    (n) => !taken.has(numbered(n)),
+  );
+  return numbered(first ?? taken.size + 1);
+}
+
+/** The claim's paperstage, while it still waits to be shown. */
+async function waitingToShow(
+  runtime: IntakeReads,
+  claim: PaperstageClaim,
+): Promise<PastedPaperstage | null> {
+  if (!claimAsksGallery(claim)) return null;
+  const id = claimedPaperstageId(claim);
+  const paperstage = id ? await readPasted(runtime, id) : null;
+  return paperstage && paperstage.metadata.status !== "published"
+    ? paperstage
+    : null;
+}
+
+/**
+ * The owner's approval of a gallery ask: the claimed paperstage is published,
+ * public under a slug of its own and kept for good, and the to-do is done.
+ */
+export function galleryActions(
+  runtime: IntakeWrites,
+): FormInboxActions<PaperstageClaim> {
+  return {
+    offered: async (
+      claims,
+    ): Promise<ReadonlyMap<string, (typeof SHOW_IN_GALLERY)[]>> => {
+      const waiting = await Promise.all(
+        claims.map(async (claim) =>
+          (await waitingToShow(runtime, claim)) ? [claim.id] : [],
+        ),
+      );
+      return new Map(waiting.flat().map((id) => [id, [SHOW_IN_GALLERY]]));
+    },
+    take: async (claim, actionId): Promise<boolean> => {
+      if (actionId !== SHOW_IN_GALLERY.id) return false;
+      const paperstage = await waitingToShow(runtime, claim);
+      if (!paperstage) return false;
+      const { expiresAt: _kept, ...metadata } = paperstage.metadata;
+      const shown = await runtime.entityWrites.updateEntity({
+        entity: {
+          ...paperstage,
+          visibility: "public",
+          metadata: {
+            ...metadata,
+            slug: await freeSlug(runtime, metadata.title),
+            status: "published",
+            publishedAt: new Date().toISOString(),
+          },
+        },
+        options: { expectedContentHash: paperstage.contentHash },
+      });
+      if (shown.skipped) return false;
+      await runtime.entityWrites.updateEntity({
+        entity: { ...claim, ...paperstageClaimTarget.inbox.withHandled(claim) },
+        options: { expectedContentHash: claim.contentHash },
+      });
+      return true;
+    },
+  };
+}
+
 /**
  * The try-it page: a visitor pastes an outline and gets a pasted paperstage at
  * its own link. The paperstage type is the paperstage package's; this one writes it
@@ -268,6 +353,7 @@ export function createPaperstageClaimPackage(): ServicePackageDefinition<
         await applyClaim(runtime, id);
       },
       maintain: (signal) => applyClaims(runtime, signal),
+      inbox: galleryActions(runtime),
     }),
   });
 }

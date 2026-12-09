@@ -260,6 +260,14 @@ export class ReactBuilder implements StaticSiteBuilder {
       headCollector.setHeadProps(headProps);
     }
 
+    // A page with no image of its own previews with the site's.
+    const head = headCollector.getHeadProps();
+    const siteImage = siteOgImage(preparedBuild);
+    if (head && !head.ogImage && siteImage) {
+      headCollector.reset();
+      headCollector.setHeadProps({ ...head, ogImage: siteImage });
+    }
+
     const allHeadScripts = [
       ...preparedBuild.globalHeadScripts,
       ...route.headScripts,
@@ -540,4 +548,21 @@ function translatedSite(
     }),
     ...(translation.cta !== undefined && { cta: translation.cta }),
   };
+}
+
+/**
+ * The site's own preview image (`ogImageId` in its site info), as the absolute
+ * URL social crawlers need; none when the site names none or the build did
+ * not prepare it.
+ */
+function siteOgImage(preparedBuild: {
+  site: { ogImageId?: string | undefined };
+  images: Record<string, { src: string }>;
+  siteUrl?: string | undefined;
+}): string | undefined {
+  const id = preparedBuild.site.ogImageId;
+  const src = id ? preparedBuild.images[id]?.src : undefined;
+  if (!src) return undefined;
+  if (/^https?:\/\//i.test(src) || !preparedBuild.siteUrl) return src;
+  return `${preparedBuild.siteUrl.replace(/\/+$/, "")}/${src.replace(/^\//, "")}`;
 }
