@@ -76,6 +76,8 @@ const layoutCSS = `
 .paperstage-nav .paperstage-try { color: var(--color-accent); }
 .paperstage-main { flex: 1; width: 100%; max-width: 72rem; margin: 0 auto; padding: 0 clamp(1rem, 4vw, 3rem); box-sizing: border-box; }
 .paperstage-foot { font-family: var(--font-mono); font-size: var(--text-label-sm); color: var(--color-text-light); padding: 1.5rem clamp(1rem, 4vw, 3rem) 2rem; margin-top: 3rem; border-top: 1px solid var(--color-rule-strong); }
+/* The editor brings its own bar; on a phone, where it flows in the page, the site's would sit above it. */
+body:has(.ps-editor) .paperstage-bar { display: none; }
 `;
 
 export const paperstageSite: SiteDefinition = {
