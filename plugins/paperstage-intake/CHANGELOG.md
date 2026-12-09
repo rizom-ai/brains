@@ -1,5 +1,20 @@
 # @brains/storyfold-intake
 
+## 0.2.0-alpha.922
+
+### Minor Changes
+
+- [#1311](https://github.com/rizom-ai/brains/pull/1311) [`5938265`](https://github.com/rizom-ai/brains/commit/5938265e403262dd6f39f253e8ef0e9576727b72) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Storyfold is renamed Paperstage: the library is `paperstage` on npm (0.2.0, stylesheet `paperstage.css`, script `paperstage.js`, CSS prefix `ps-`), the entity type `paperstage`, the capabilities `paperstage`, `paperstage-intake` and `paperstage-answer`, the routes `/paperstages` and `/paperstage/…`, and a claim's `paperstageId`. A brain's `storyfold` content moves to a `paperstage` directory, its images and prompt with it.
+
+### Patch Changes
+
+- Updated dependencies [[`5938265`](https://github.com/rizom-ai/brains/commit/5938265e403262dd6f39f253e8ef0e9576727b72)]:
+  - @brains/paperstage-format@0.2.0-alpha.922
+  - @brains/sdk@0.2.0-alpha.922
+  - @rizom/brain-ui@0.2.0-alpha.922
+  - @brains/forms@0.2.0-alpha.922
+  - @brains/utils@0.2.0-alpha.922
+
 ## 0.2.0-alpha.921
 
 ### Patch Changes
