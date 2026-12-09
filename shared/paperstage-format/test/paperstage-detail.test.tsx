@@ -66,3 +66,31 @@ describe("the paperstage frontmatter", () => {
     ).toBe(false);
   });
 });
+
+describe("the drawn cut-outs on a brain's paperstage page", () => {
+  const WITH_PIECE = `# Title\n\n## Pines\n\n<!-- .actor: src="landscape-pines" alt="A stand of pines" place="bottom-left" -->\n\nText.\n`;
+
+  it("shows a piece in its stage's inks, inline", () => {
+    const html = renderToStaticMarkup(
+      PaperstageDetail({
+        title: "Title",
+        model: parsePaperstage(WITH_PIECE),
+        stage: "riso",
+        images: {},
+      }),
+    );
+    expect(html).toContain('src="data:image/svg+xml');
+    expect(html).toContain("FF48B0");
+  });
+
+  it("keeps an image the brain resolved under the same id", () => {
+    const html = renderToStaticMarkup(
+      PaperstageDetail({
+        title: "Title",
+        model: parsePaperstage(WITH_PIECE),
+        images: { "landscape-pines": "/images/my-pines.webp" },
+      }),
+    );
+    expect(html).toContain('src="/images/my-pines.webp"');
+  });
+});

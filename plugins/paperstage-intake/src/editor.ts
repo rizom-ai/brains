@@ -102,11 +102,43 @@ export const EDITOR_SCRIPT: string = `(() => {
     text.scrollTop = top;
     play();
   });
+  const start = form.querySelector("[data-start-from]");
+  let edited = false;
+  if (start) {
+    fetch("${PASTE_PAGE_PATH}/examples.json")
+      .then((response) => (response.ok ? response.json() : []))
+      .then((list) => {
+        for (const example of list) start.append(new Option(example.title, example.slug));
+        start.hidden = list.length === 0;
+      })
+      .catch(() => {});
+    start.addEventListener("change", () => {
+      const slug = start.value;
+      if (!slug) return;
+      if (edited && !window.confirm("Replace your outline with this one?")) {
+        start.value = "";
+        return;
+      }
+      fetch("${PASTE_PAGE_PATH}/source/" + slug + ".md")
+        .then((response) => (response.ok ? response.text() : Promise.reject(response.status)))
+        .then((outline) => {
+          text.value = outline;
+          edited = false;
+          text.scrollTop = 0;
+          play();
+        })
+        .catch(() => {})
+        .finally(() => {
+          start.value = "";
+        });
+    });
+  }
   pick?.addEventListener("change", () => {
     choose(pick.value);
     play();
   });
   text.addEventListener("input", () => {
+    edited = true;
     clearTimeout(timer);
     timer = setTimeout(play, 250);
   });
@@ -143,6 +175,9 @@ html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
   color: inherit; font: 500 0.8rem/1.2 var(--font-sans, system-ui, sans-serif); }
 .ps-editor__piece:hover, .ps-editor__piece:focus-visible { border-color: var(--color-accent, #b8410c); }
 .ps-editor__piece img { width: 100%; height: 3.2rem; object-fit: contain; }
+.ps-editor__start { font: 600 0.9rem/1.2 var(--font-sans, system-ui, sans-serif); padding: 0.45rem 0.6rem;
+  border: 2px solid currentColor; background: transparent; color: var(--color-text, #18132a); cursor: pointer; }
+.ps-editor__start[hidden] { display: none; }
 .ps-editor__look { display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem;
   color: var(--color-text-muted, #443c54); }
 .ps-editor__look select { font: 600 0.9rem/1.2 var(--font-sans, system-ui, sans-serif); padding: 0.45rem 0.6rem;
@@ -174,6 +209,11 @@ html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
   .ps-editor__write { border-right: 0; border-top: 2px solid var(--color-text, #18132a); }
 }
 `;
+
+/** Where an outline can start: the published paperstages, filled in by the script. */
+function startFrom(): string {
+  return `<select class="ps-editor__start" data-start-from aria-label="Start from a published paperstage" hidden><option value="">Start from…</option></select>`;
+}
 
 /** The button that opens the drawer of drawn cut-outs. */
 function picturesToggle(): string {
@@ -224,7 +264,7 @@ export function renderEditor(
   ).join("");
   return `<div class="ps-editor" data-form="${escapeHtml(form.id)}"><style>${EDITOR_CSS}</style>
 <form class="ps-editor__frame" method="post" action="${escapeHtml(form.path)}" accept-charset="UTF-8">
-<header class="ps-editor__bar"><a class="ps-editor__home" href="/">Paperstage</a><p class="ps-editor__hint">Write on the left; it plays on the right. <code>##</code> starts a screen, <code>###</code> puts detail behind it.</p>${picturesToggle()}${stagePicker()}<button class="ps-editor__make" type="submit">${escapeHtml(form.submitLabel)}</button></header>
+<header class="ps-editor__bar"><a class="ps-editor__home" href="/">Paperstage</a><p class="ps-editor__hint">Write on the left; it plays on the right. <code>##</code> starts a screen, <code>###</code> puts detail behind it.</p>${startFrom()}${picturesToggle()}${stagePicker()}<button class="ps-editor__make" type="submit">${escapeHtml(form.submitLabel)}</button></header>
 ${notice}${pictures()}<input type="hidden" name="token" value="${escapeHtml(options.token)}">
 <label class="ps-editor__write"><span class="ps-editor__label">Your outline, in markdown</span><textarea name="markdown" required maxlength="${PASTE_MAX_LENGTH}" spellcheck="true">${escapeHtml(text)}</textarea></label>
 <section class="ps-editor__watch" aria-label="How it plays"><div class="ps-editor__stage" data-paperstage-preview></div><p class="ps-editor__fallback">The stage plays here as you write.</p></section>

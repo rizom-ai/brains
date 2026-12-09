@@ -516,3 +516,77 @@ describe("expiry and claiming", () => {
     expect(html).not.toContain("Kept until");
   });
 });
+
+describe("starting from a published paperstage", () => {
+  const EXAMPLE = `---
+title: A pitch in five screens
+slug: a-pitch
+status: published
+stage: riso
+---
+
+# A pitch in five screens
+
+## The problem
+`;
+
+  async function withExamples(): Promise<Harness> {
+    const { harness } = await brain();
+    const entities = harness.getEntityService();
+    await entities.createEntity({
+      entity: {
+        id: "a-pitch",
+        entityType: "paperstage",
+        visibility: "public",
+        content: EXAMPLE,
+        metadata: {
+          title: "A pitch in five screens",
+          slug: "a-pitch",
+          status: "published",
+          stage: "riso",
+        },
+      },
+    });
+    await entities.createEntity({
+      entity: {
+        id: "a-draft",
+        entityType: "paperstage",
+        visibility: "public",
+        content:
+          "---\ntitle: Not yet\nslug: a-draft\nstatus: draft\n---\n\n# Not yet\n",
+        metadata: { title: "Not yet", slug: "a-draft", status: "draft" },
+      },
+    });
+    return harness;
+  }
+
+  it("lists the published paperstages, and no drafts or pastes", async () => {
+    const harness = await withExamples();
+    const response = await open(harness, "/paperstage/examples.json");
+    expect(response.headers.get("content-type")).toContain("application/json");
+    expect(await response.json()).toEqual([
+      { slug: "a-pitch", title: "A pitch in five screens" },
+    ]);
+  });
+
+  it("serves a published paperstage's outline to start from, and nothing else", async () => {
+    const harness = await withExamples();
+    const response = await open(harness, "/paperstage/source/a-pitch.md");
+    expect(response.headers.get("content-type")).toContain("text/markdown");
+    const text = await response.text();
+    expect(text).toContain("stage: riso");
+    expect(text).toContain("## The problem");
+    expect((await open(harness, "/paperstage/source/a-draft.md")).status).toBe(
+      404,
+    );
+    expect((await open(harness, "/paperstage/source/nothing.md")).status).toBe(
+      404,
+    );
+  });
+
+  it("offers them in the editor", () => {
+    expect(EDITOR_SCRIPT).toContain("/paperstage/examples.json");
+    expect(EDITOR_SCRIPT).toContain("/paperstage/source/");
+    expect(EDITOR_SCRIPT).toContain("data-start-from");
+  });
+});
