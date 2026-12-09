@@ -363,6 +363,17 @@ describe("a pasted paperstage's page", () => {
     expect(html).toContain('<script src="/paperstage/paperstage.js" defer>');
     // Its stage is kept; an image backdrop is not, since nothing was uploaded.
     expect(html).toContain('data-stage="night"');
+    // A shared link previews with its title and the Paperstage card.
+    expect(html).toContain(
+      '<meta property="og:title" content="Pasted with a title">',
+    );
+    expect(html).toContain(
+      `<meta property="og:image" content="${origin}/paperstage/card.jpg">`,
+    );
+    expect(html).toContain(
+      '<meta name="twitter:card" content="summary_large_image">',
+    );
+    expect(html).toContain("data-copy-link");
     expect(html).toContain('class="ps-ridge ps-ridge-1"');
   });
 
@@ -388,6 +399,11 @@ describe("a pasted paperstage's page", () => {
     const editor = await open(harness, "/paperstage/editor.js");
     expect(editor.headers.get("content-type")).toContain("javascript");
     expect(await editor.text()).toContain("window.PaperstageLive");
+    const card = await open(harness, "/paperstage/card.jpg");
+    expect(card.headers.get("content-type")).toBe("image/jpeg");
+    expect(new Uint8Array(await card.arrayBuffer()).slice(0, 3)).toEqual(
+      new Uint8Array([0xff, 0xd8, 0xff]),
+    );
     const pines = await open(
       harness,
       "/paperstage/cutouts/riso/landscape-pines.svg",

@@ -31,7 +31,9 @@ import {
 } from "./claim";
 import {
   PAGE_HEADERS,
+  CARD_RESPONSE,
   EDITOR_RESPONSE,
+  NOTE_RESPONSE,
   cutoutResponse,
   LIVE_RESPONSE,
   SCRIPT_RESPONSE,
@@ -113,6 +115,8 @@ export function pastePageRoute(runtime: PageRuntime): WebRouteDefinition {
       if (segment === "theme.js") return THEME_RESPONSE();
       if (segment === "live.js") return LIVE_RESPONSE();
       if (segment === "editor.js") return EDITOR_RESPONSE();
+      if (segment === "note.js") return NOTE_RESPONSE();
+      if (segment === "card.jpg") return CARD_RESPONSE();
       if (segment.startsWith("cutouts/"))
         return (
           cutoutResponse(segment) ?? new Response("Not found", { status: 404 })
