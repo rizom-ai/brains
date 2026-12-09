@@ -1567,6 +1567,10 @@
           "type": "string",
           "enum": ["light", "dark", "system"]
         },
+        "ogImageId": {
+          "description": "Image a shared link to the site previews with, for a page that has no image of its own",
+          "type": "string"
+        },
         "ctaHeading": {
           "description": "Main CTA heading text",
           "type": "string",
