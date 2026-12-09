@@ -1,5 +1,24 @@
 # @brains/core
 
+## 0.2.0-alpha.923
+
+### Patch Changes
+
+- [#1313](https://github.com/rizom-ai/brains/pull/1313) [`302ba22`](https://github.com/rizom-ai/brains/commit/302ba229eb74a4abcebf6d2d38cbdc60fce4c0dc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The link conversion (`system_convert-links`) no longer rewrites a link that is part of what an entry stores, such as an item in a FAQ's list of sources. A link is converted only when the entry still reads back with it converted. A confirmed conversion now names any entry that refused its rewrite, and still writes the others.
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.923
+  - @brains/contracts@0.2.0-alpha.923
+  - @brains/image@0.2.0-alpha.923
+  - @brains/operation-context@0.2.0-alpha.923
+  - @brains/site-composition@0.2.0-alpha.923
+  - @brains/utils@0.2.0-alpha.923
+  - @brains/http-host@0.2.0-alpha.923
+  - @brains/plugins@0.2.0-alpha.923
+  - @brains/recurring-checks@0.2.0-alpha.923
+  - @brains/runtime-state@0.2.0-alpha.923
+  - @brains/scheduler@0.2.0-alpha.923
+  - @brains/templates@0.2.0-alpha.923
+
 ## 0.2.0-alpha.922
 
 ### Patch Changes

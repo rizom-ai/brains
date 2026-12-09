@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.923
+
+### Patch Changes
+
+- [#1313](https://github.com/rizom-ai/brains/pull/1313) [`302ba22`](https://github.com/rizom-ai/brains/commit/302ba229eb74a4abcebf6d2d38cbdc60fce4c0dc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The link conversion (`system_convert-links`) no longer rewrites a link that is part of what an entry stores, such as an item in a FAQ's list of sources. A link is converted only when the entry still reads back with it converted. A confirmed conversion now names any entry that refused its rewrite, and still writes the others.
+
 ## 0.2.0-alpha.922
 
 ### Minor Changes

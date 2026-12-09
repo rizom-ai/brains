@@ -1,7 +1,7 @@
 {
   "name": "@brains/neovim-plugin",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.922",
+  "version": "0.2.0-alpha.923",
   "devDependencies": {
     "@brains/typescript-config": "workspace:*",
     "@brains/utils": "workspace:*",
