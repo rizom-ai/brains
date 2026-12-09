@@ -5,12 +5,15 @@ import {
   type EntityReader,
 } from "@brains/sdk/entities";
 import {
+  DRAWN_PIECE_ID,
+  drawnPieceUrl,
   IMAGE_ID,
   paperstageSetMetadataSchema,
   servedPieceUrl,
   setPieces,
   type PaperstageModel,
 } from "@brains/paperstage-format";
+import { paperstagePiece } from "../paperstage-piece";
 import { paperstageSet } from "../paperstage-set";
 
 /**
@@ -87,6 +90,12 @@ export async function readCutouts(
   const served = await servedPieceIds(entities);
   const images: Record<string, string> = {};
   for (const id of cutoutIds(model, backdrop)) {
+    // A piece drawn for a visitor is served by the intake plugin.
+    if (DRAWN_PIECE_ID.test(id)) {
+      if (await entities.get(paperstagePiece, id))
+        images[id] = drawnPieceUrl(id);
+      continue;
+    }
     if (served.has(id)) {
       const image = await entities.get(imageShape, id);
       if (image) images[id] = servedPieceUrl(id, image.metadata);

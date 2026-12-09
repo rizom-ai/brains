@@ -58,3 +58,14 @@ export {
   type PaperstageSetMetadata,
   type SetPiece,
 } from "./sets";
+export {
+  DRAWN_PIECE_ID,
+  DRAWN_PIECE_PATH,
+  drawnPieceUrl,
+  drawPieceInputSchema,
+  drawPieceJobContract,
+  drawPrompt,
+  paperstagePieceMetadataSchema,
+  type DrawPieceInput,
+  type PaperstagePieceMetadata,
+} from "./pieces";

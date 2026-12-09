@@ -56,6 +56,7 @@ import {
 } from "./paste";
 import { PASTE_PAGE_PATH, idOf, keyOf } from "./state";
 import { servedImages, servedSets } from "./sets";
+import { PieceDrawing, drawRuntime } from "./draw";
 
 /** What reading pasted paperstage and claims takes. */
 export interface IntakeReads {
@@ -109,7 +110,10 @@ function siteOrigin(
 }
 
 /** `/paperstage/<key>`: a pasted paperstage, read at request time; and its script. */
-export function pastePageRoute(runtime: PageRuntime): WebRouteDefinition {
+export function pastePageRoute(
+  runtime: PageRuntime,
+  drawing?: PieceDrawing,
+): WebRouteDefinition {
   return {
     path: PASTE_PAGE_PATH,
     match: "prefix",
@@ -127,6 +131,10 @@ export function pastePageRoute(runtime: PageRuntime): WebRouteDefinition {
       if (segment === "card.jpg") return CARD_RESPONSE();
       if (segment === "examples.json") return examplesResponse(runtime);
       if (segment === "sets.json") return setsResponse(runtime);
+      if (drawing && segment.startsWith("draw/"))
+        return drawing.progress(request);
+      if (drawing && segment.startsWith("drawn/"))
+        return drawing.piece(request);
       if (segment.startsWith("source/"))
         return sourceResponse(runtime, segment);
       if (segment.startsWith("cutouts/"))
@@ -332,12 +340,15 @@ export function createPaperstagePastePackage(): ServicePackageDefinition<
     forms: [PASTE_FORM],
     // A pasted outline is long, and URL-encoding makes it longer.
     intake: { http: { maxBodyBytes: 262144 } },
-    extend: (runtime) => ({
-      routes: [pastePageRoute(runtime)],
-      maintain: async (signal): Promise<void> => {
-        await removeExpired(runtime, signal);
-      },
-    }),
+    extend: (runtime) => {
+      const drawing = new PieceDrawing(drawRuntime(runtime));
+      return {
+        routes: [pastePageRoute(runtime, drawing), drawing.startRoute()],
+        maintain: async (signal): Promise<void> => {
+          await removeExpired(runtime, signal);
+        },
+      };
+    },
   });
 }
 
@@ -515,7 +526,6 @@ async function examplesResponse(runtime: IntakeReads): Promise<Response> {
   });
 }
 
-/** `source/<slug>.md`: a published paperstage's outline, to start from. */
 /** The published sets of pieces, for the editor's drawer and backdrops. */
 async function setsResponse(runtime: IntakeReads): Promise<Response> {
   return new Response(JSON.stringify({ sets: await servedSets(runtime) }), {
@@ -526,6 +536,7 @@ async function setsResponse(runtime: IntakeReads): Promise<Response> {
   });
 }
 
+/** `source/<slug>.md`: a published paperstage's outline, to start from. */
 async function sourceResponse(
   runtime: IntakeReads,
   segment: string,

@@ -63,20 +63,19 @@ stages: [night, theatre]
 
 Flow, from the editor's drawer:
 
-1. The visitor types what to draw ("a lighthouse in a storm") and presses Draw. The current stage goes with it.
-2. `POST /paperstage/draw` checks the draw ledger.
-   - **Over the visitor's cap, or the brain's daily cap:** 429 with "Drawing is resting, try again later"; nothing is queued.
-   - **No image model configured:** 503 with "Drawing is not available here"; the Draw field is hidden when the page loads, from `sets.json` saying so.
-3. The plugin queues `paperstage:draw-piece` with the prompt and stage, and answers `202 { id }`, with id `drawn-<random>`.
-4. The editor inserts the actor line right away, with the piece id, and shows a paper placeholder where the piece will stand. It polls `GET /paperstage/draw/<id>`; the piece is at `/paperstage/drawn/<id>.png` once drawn.
-5. The job wraps the prompt in the stage's style template (one per stage, from the sample sets' prompts), asks for the piece on flat chroma green, cuts the green away, trims it, and saves it as an image entity `drawn-<random>`, public.
-   - **The model refuses the prompt (moderation):** the job fails with "That can't be drawn"; the editor removes the placeholder line and says so.
-   - **The model or the keying fails:** the job fails; the editor offers Redraw.
-6. On success, the poll returns the piece URL and the preview shows it. Redraw replaces the bytes under the same id and costs one draw.
+1. The visitor describes a piece ("a lighthouse in a storm") and presses Draw it. The current stage goes with it.
+2. `POST /paperstage/draw` checks the request comes from the page's own origin, then counts the draw in the draw ledger.
+   - **Over the network's hour or the brain's day:** 429; the editor says to try again in an hour. Nothing is queued.
+   - **The brain cannot queue a draw (no piece package installed):** 503; the editor says drawing is not available here.
+3. The plugin queues `paperstage-piece:draw` with the prompt, the stage and a fresh id `drawn-<random>`, at a priority above background work and with no retries, and answers `202 { id }`.
+4. The editor polls `GET /paperstage/draw/<id>`: drawing, drawn with its URL, or failed.
+5. The job wraps the prompt in the stage's style (material and palette per stage, from the sample sets' prompts), asks for the piece on flat chroma green, keys the green out, trims it, and saves it as a public `paperstage-piece`: a WebP of at most 1024 px, its prompt and stage beside it. Nothing is saved unless all of that succeeds.
+   - **No image model, a refused prompt, or an empty picture:** the job fails; the editor says the piece did not come out and keeps the description, so Draw it tries again.
+6. On success the editor puts the actor line on the screen being written, and keeps the piece in the drawer for the visit.
 
-A drawn piece is served by the intake plugin at `/paperstage/drawn/<id>.png`: the site build serves an image only after a rebuild, which a draw must not wait for. The route reads the image record at public scope (`getEntityRaw`) and its bytes by that record's reference (`readAsset`), and answers 404 for any id that is not a drawn piece. The drawing itself is a job of the paperstage entity package, which has the image model (`runtime.images`); the service runtime has none.
+A drawn piece is served by the intake plugin at `/paperstage/drawn/<id>.webp`, cached for good: the site build serves an image only after a rebuild, which a draw must not wait for. The route reads the piece at public scope and its bytes by its reference, and answers 404 for any id that is not a drawn piece. A pasted page names its drawn pieces by that URL, and so does a published page once the owner shows that paperstage in the gallery. The drawing is a job of the paperstage entity package, which has the image model (`runtime.images`); the service runtime has none.
 
-Limits: 6 draws per network per hour, 100 per brain per day, medium quality. A drawn piece appears only in the visitor's own paste (`noindex`), and in the gallery only after the owner approves that paperstage.
+Limits: 6 draws per network per hour, 100 per brain per day.
 
 ## Phases
 

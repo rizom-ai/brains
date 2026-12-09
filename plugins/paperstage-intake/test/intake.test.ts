@@ -932,8 +932,32 @@ describe("sets of pieces from the brain", () => {
     expect(html).not.toContain("ag-gone");
   });
 
+  it("shows a piece drawn for it, by the file it is served as", async () => {
+    const { harness, now } = await withSets();
+    const { http } = handlers(harness, now, "paste");
+    const response = await submit(http, "/paperstage/new", {
+      markdown: OUTLINE.replace(
+        '<!-- .actor: src="https://tracker.example/pixel.png" -->',
+        '<!-- .actor: src="drawn-a1b2c3d4e5f6a1b2c3d4" alt="A lighthouse" -->',
+      ),
+    });
+    const key = /\/paperstage\/([a-f0-9]{64})/.exec(
+      response.headers.get("location") ?? "",
+    )?.[1];
+    if (!key) throw new Error("No key");
+    const html = await (await open(harness, `/paperstage/${key}`)).text();
+    expect(html).toContain(
+      'src="/paperstage/drawn/drawn-a1b2c3d4e5f6a1b2c3d4.webp"',
+    );
+  });
+
   it("offers them in the editor, one set at a time", () => {
     expect(EDITOR_SCRIPT).toContain("/paperstage/sets.json");
     expect(EDITOR_SCRIPT).toContain("data-set-pick");
+  });
+
+  it("lets a visitor describe a piece and draws it in the stage's style", () => {
+    expect(EDITOR_SCRIPT).toContain("/paperstage/draw");
+    expect(EDITOR_SCRIPT).toContain("stage: named()");
   });
 });

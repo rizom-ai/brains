@@ -4,6 +4,7 @@
   "version": "0.2.0-alpha.932",
   "description": "The paperstage format: outline parser, frontmatter, and the page and script that present it",
   "dependencies": {
+    "@brains/contracts": "workspace:*",
     "@brains/utils": "workspace:*",
     "paperstage": "^0.4.0",
     "react": "^19.2.7"

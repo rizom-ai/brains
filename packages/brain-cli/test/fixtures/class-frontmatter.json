@@ -2860,6 +2860,7 @@
       },
       "required": ["title"]
     },
+    "paperstage-piece": null,
     "paperstage-claim": {
       "type": "object",
       "properties": {

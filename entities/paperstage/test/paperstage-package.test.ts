@@ -12,7 +12,10 @@ import {
 } from "@brains/plugins/test";
 import { createSilentLogger } from "@brains/test-utils";
 import { z } from "@brains/utils/zod";
-import paperstagePackage, { paperstageSetPackage } from "../src";
+import paperstagePackage, {
+  paperstagePiecePackage,
+  paperstageSetPackage,
+} from "../src";
 import { paperstageMarkdown } from "../src/lib/paperstage-markdown";
 
 function paperstagePlugin(): DeclaredEntityTypePlugin {
@@ -243,6 +246,58 @@ describe("the paperstage page's pieces from a set", () => {
     expect(page.images).toEqual({
       "in-published": "/images/in-published.png",
       "in-draft": `data:image/png;base64,${png.toString("base64")}`,
+    });
+  });
+});
+
+describe("the paperstage page's drawn pieces", () => {
+  it("names a piece drawn for it by the file the intake plugin serves, and drops one never drawn", async () => {
+    const harness = await installed();
+    const [piecePlugin] = instantiatePluginPackageDefinition(
+      paperstagePiecePackage,
+      {},
+      { name: "@brains/paperstage", version: "0.0.0-test" },
+      { pluginId: "paperstage-piece" },
+    );
+    if (!piecePlugin) throw new Error("No piece plugin");
+    await harness.installPlugin(piecePlugin);
+    const shell = harness.getMockShell();
+    const entityService = shell.getEntityService();
+    const now = new Date().toISOString();
+    shell.addEntities([
+      storedPaperstage(
+        "drawn",
+        { title: "Drawn", slug: "drawn", status: "published" },
+        '## One\n\n<!-- .actor: src="drawn-a1b2c3d4e5f6a1b2c3d4" -->\n<!-- .actor: src="drawn-ffffffffffffffffffff" -->\n',
+      ),
+      {
+        id: "drawn-a1b2c3d4e5f6a1b2c3d4",
+        entityType: "paperstage-piece",
+        content: (await entityService.stageAsset(Buffer.from("webp"))).ref,
+        visibility: "public",
+        metadata: {
+          prompt: "a boat",
+          stage: "paper",
+          mediaType: "image/webp",
+          format: "webp",
+          width: 10,
+          height: 10,
+        },
+        created: now,
+        updated: now,
+        contentHash: "drawn-hash",
+      },
+    ]);
+    const source = harness.getDataSources().get("paperstage:entities");
+    if (!source?.fetch) throw new Error("No paperstage data source");
+    const page = await source.fetch(
+      { entityType: "paperstage", query: { id: "drawn" } },
+      z.object({ images: z.record(z.string(), z.string()) }),
+      { entityService },
+    );
+    expect(page.images).toEqual({
+      "drawn-a1b2c3d4e5f6a1b2c3d4":
+        "/paperstage/drawn/drawn-a1b2c3d4e5f6a1b2c3d4.webp",
     });
   });
 });
