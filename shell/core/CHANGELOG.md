@@ -1,5 +1,24 @@
 # @brains/core
 
+## 0.2.0-alpha.921
+
+### Patch Changes
+
+- [#1312](https://github.com/rizom-ai/brains/pull/1312) [`8e790b1`](https://github.com/rizom-ai/brains/commit/8e790b13f6921d899f6e989fc705932e6959329d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The link conversion (`system_convert-links`) now also converts Markdown links that point at one of the brain's own entries, whether written as `[words](type:id)`, as a page path like `/docs/some-page`, or as a full address on the brain's own site. Each becomes `[[type/id|words]]`, keeping its words and any heading. Links to other brains and other sites stay as written. As before, the first call only reports what it would change, and nothing is written until it is confirmed.
+- Updated dependencies [[`8e790b1`](https://github.com/rizom-ai/brains/commit/8e790b13f6921d899f6e989fc705932e6959329d), [`b37a06c`](https://github.com/rizom-ai/brains/commit/b37a06c5f4564d78e836d79186fa8201f0a50aac)]:
+  - @brains/utils@0.2.0-alpha.921
+  - @brains/contracts@0.2.0-alpha.921
+  - @brains/plugins@0.2.0-alpha.921
+  - @brains/atproto-contracts@0.2.0-alpha.921
+  - @brains/image@0.2.0-alpha.921
+  - @brains/site-composition@0.2.0-alpha.921
+  - @brains/http-host@0.2.0-alpha.921
+  - @brains/recurring-checks@0.2.0-alpha.921
+  - @brains/runtime-state@0.2.0-alpha.921
+  - @brains/scheduler@0.2.0-alpha.921
+  - @brains/templates@0.2.0-alpha.921
+  - @brains/operation-context@0.2.0-alpha.921
+
 ## 0.2.0-alpha.920
 
 ### Patch Changes
