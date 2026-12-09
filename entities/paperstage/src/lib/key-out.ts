@@ -1,0 +1,79 @@
+import { PNG } from "pngjs";
+
+/**
+ * How far green stands above red and blue. Over KEYED it is the ground and
+ * goes; between SOFT and KEYED it is a fringe, kept in part and with its
+ * green taken out; under SOFT it is the piece's own colour.
+ */
+const SOFT = 60;
+const KEYED = 140;
+
+/** How much a pixel shows, and its green once the ground's spill is out. */
+function keyed(
+  r: number,
+  g: number,
+  b: number,
+): { alpha: number; green: number } {
+  const lift = g - Math.max(r, b);
+  if (lift > KEYED) return { alpha: 0, green: g };
+  if (lift <= SOFT) return { alpha: 255, green: g };
+  return {
+    alpha: Math.round(((KEYED - lift) / (KEYED - SOFT)) * 255),
+    green: Math.max(r, b),
+  };
+}
+
+/** The smallest box holding every pixel that shows, if any does. */
+function inkBox(
+  data: Uint8Array,
+  width: number,
+  height: number,
+): { x: number; y: number; w: number; h: number } | undefined {
+  const shows = (x: number, y: number): boolean =>
+    (data[(y * width + x) * 4 + 3] ?? 0) > 0;
+  const rows = Array.from({ length: height }, (_, y) =>
+    Array.from({ length: width }, (__, x) => shows(x, y)).some(Boolean),
+  );
+  const columns = Array.from({ length: width }, (_, x) =>
+    Array.from({ length: height }, (__, y) => shows(x, y)).some(Boolean),
+  );
+  const top = rows.indexOf(true);
+  const left = columns.indexOf(true);
+  if (top === -1 || left === -1) return undefined;
+  const bottom = rows.lastIndexOf(true);
+  const right = columns.lastIndexOf(true);
+  return { x: left, y: top, w: right - left + 1, h: bottom - top + 1 };
+}
+
+/**
+ * A piece drawn on flat chroma green, as a cut-out: the ground made clear,
+ * the fringe softened and its green taken out, and the picture trimmed to
+ * the piece. Throws when nothing but ground was drawn.
+ */
+export function keyOutGreen(drawn: Uint8Array): Uint8Array {
+  const source = PNG.sync.read(Buffer.from(drawn));
+  const { width, height } = source;
+  const pixels = source.data;
+  const clear = Uint8Array.from(pixels, (value, index) => {
+    const base = index - (index % 4);
+    const result = keyed(
+      pixels[base] ?? 0,
+      pixels[base + 1] ?? 0,
+      pixels[base + 2] ?? 0,
+    );
+    const channel = index % 4;
+    if (channel === 3) return Math.min(value, result.alpha);
+    if (channel === 1) return result.green;
+    return value;
+  });
+  const box = inkBox(clear, width, height);
+  if (!box) throw new Error("The picture came back empty: nothing was drawn");
+  const out = new PNG({ width: box.w, height: box.h });
+  out.data = Buffer.concat(
+    Array.from({ length: box.h }, (_, row) => {
+      const start = ((box.y + row) * width + box.x) * 4;
+      return Buffer.from(clear.subarray(start, start + box.w * 4));
+    }),
+  );
+  return new Uint8Array(PNG.sync.write(out));
+}

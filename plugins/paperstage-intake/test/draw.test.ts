@@ -1,0 +1,167 @@
+import { describe, expect, it } from "bun:test";
+import { createMemoryRuntimeStateNamespace } from "@brains/plugins/test";
+import type { DrawPieceInput } from "@brains/paperstage-format";
+import { z } from "@brains/utils/zod";
+import { DRAW_LIMITS, PieceDrawing, type DrawRuntime } from "../src/draw";
+
+const ORIGIN = "https://paperstage.test";
+const REF = `asset://sha256/${"a".repeat(64)}`;
+
+interface Setup {
+  drawing: PieceDrawing;
+  queued: DrawPieceInput[];
+  pieces: Map<string, string>;
+  jobs: Map<string, string>;
+  clock: { now: number };
+  failEnqueue: () => void;
+}
+
+function setup(): Setup {
+  let broken = false;
+  const queued: DrawPieceInput[] = [];
+  const pieces = new Map<string, string>();
+  const jobs = new Map<string, string>();
+  const clock = { now: 1_000_000 };
+  const runtime: DrawRuntime = {
+    queue: async (input): Promise<string> => {
+      if (broken) throw new Error("No handler");
+      queued.push(input);
+      const id = `job-${queued.length}`;
+      jobs.set(id, "pending");
+      return id;
+    },
+    jobStatus: async (id): Promise<string | null> => jobs.get(id) ?? null,
+    storedPiece: async (id): Promise<string | null> => pieces.get(id) ?? null,
+    readAsset: async (): Promise<Uint8Array> =>
+      new Uint8Array([82, 73, 70, 70]),
+    state: createMemoryRuntimeStateNamespace(),
+  };
+  return {
+    drawing: new PieceDrawing(runtime, () => clock.now),
+    queued,
+    pieces,
+    jobs,
+    clock,
+    failEnqueue: (): void => {
+      broken = true;
+    },
+  };
+}
+
+const progressSchema = z.object({
+  id: z.string(),
+  status: z.string(),
+  url: z.string().optional(),
+});
+const read = async (
+  response: Response,
+): Promise<z.output<typeof progressSchema>> =>
+  progressSchema.parse(await response.json());
+
+const ask = (body: unknown, origin = ORIGIN): Request =>
+  new Request(`${ORIGIN}/paperstage/draw`, {
+    method: "POST",
+    headers: { origin, "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+
+const ASK = { prompt: "a lighthouse in a storm", stage: "riso" };
+
+describe("drawing a piece on request", () => {
+  it("queues a draw under a fresh id and reports it drawing, then drawn", async () => {
+    const { drawing, queued, pieces } = setup();
+    const started = await drawing.start(ask(ASK), "203.0.113.9");
+    expect(started.status).toBe(202);
+    const { id } = await read(started);
+    expect(id).toMatch(/^drawn-[a-f0-9]{20}$/);
+    expect(queued).toEqual([{ ...ASK, id }]);
+
+    const polled = await drawing.progress(
+      new Request(`${ORIGIN}/paperstage/draw/${id}`),
+    );
+    expect(await read(polled)).toEqual({ id, status: "drawing" });
+
+    pieces.set(id, REF);
+    const done = await drawing.progress(
+      new Request(`${ORIGIN}/paperstage/draw/${id}`),
+    );
+    expect(await read(done)).toEqual({
+      id,
+      status: "drawn",
+      url: `/paperstage/drawn/${id}.webp`,
+    });
+    const file = await drawing.piece(
+      new Request(`${ORIGIN}/paperstage/drawn/${id}.webp`),
+    );
+    expect(file.headers.get("content-type")).toBe("image/webp");
+    expect(file.headers.get("cache-control")).toContain("immutable");
+  });
+
+  it("says a draw failed when its job did", async () => {
+    const { drawing, jobs } = setup();
+    const { id } = await read(await drawing.start(ask(ASK), "203.0.113.9"));
+    jobs.set("job-1", "failed");
+    const polled = await drawing.progress(
+      new Request(`${ORIGIN}/paperstage/draw/${id}`),
+    );
+    expect(await read(polled)).toEqual({ id, status: "failed" });
+  });
+
+  it("refuses another site's page, an unknown peer, and a bad description", async () => {
+    const { drawing, queued } = setup();
+    expect(
+      (await drawing.start(ask(ASK, "https://evil.test"), "203.0.113.9"))
+        .status,
+    ).toBe(403);
+    expect((await drawing.start(ask(ASK), undefined)).status).toBe(403);
+    expect(
+      (await drawing.start(ask({ prompt: "x", stage: "riso" }), "203.0.113.9"))
+        .status,
+    ).toBe(400);
+    expect(
+      (
+        await drawing.start(
+          ask({ ...ASK, id: "drawn-chosenbyvisitor" }),
+          "203.0.113.9",
+        )
+      ).status,
+    ).toBe(202);
+    expect(queued).toHaveLength(1);
+    expect(queued[0]?.id).not.toBe("drawn-chosenbyvisitor");
+  });
+
+  it("holds each network to its hour, and lets it draw again after", async () => {
+    const { drawing, queued, clock } = setup();
+    const statuses = await Array.from(
+      { length: DRAW_LIMITS.networkPerHour + 1 },
+      () => (): Promise<Response> => drawing.start(ask(ASK), "203.0.113.9"),
+    ).reduce<Promise<number[]>>(
+      async (done, next) => [...(await done), (await next()).status],
+      Promise.resolve([]),
+    );
+    expect(statuses.at(-1)).toBe(429);
+    expect(queued).toHaveLength(DRAW_LIMITS.networkPerHour);
+    expect((await drawing.start(ask(ASK), "198.51.100.4")).status).toBe(202);
+    clock.now += 3_600_000;
+    expect((await drawing.start(ask(ASK), "203.0.113.9")).status).toBe(202);
+  });
+
+  it("says drawing is unavailable on a brain that cannot queue it", async () => {
+    const { drawing, failEnqueue } = setup();
+    failEnqueue();
+    expect((await drawing.start(ask(ASK), "203.0.113.9")).status).toBe(503);
+  });
+
+  it("serves nothing that is not a drawn piece", async () => {
+    const { drawing, pieces } = setup();
+    pieces.set("landscape-moon", REF);
+    for (const path of [
+      "/paperstage/drawn/landscape-moon.webp",
+      "/paperstage/drawn/drawn-a1b2c3d4e5f6a1b2c3d4.png",
+      "/paperstage/drawn/drawn-a1b2c3d4e5f6a1b2c3d4.webp",
+    ])
+      expect(
+        (await drawing.piece(new Request(`${ORIGIN}${path}`))).status,
+      ).toBe(404);
+  });
+});

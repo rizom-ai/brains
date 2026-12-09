@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import {
+  DRAWN_PIECE_ID,
   PaperstageDetail,
   cutoutImages,
   cutoutArt,
@@ -10,6 +11,7 @@ import {
 } from "@brains/paperstage-format";
 import { PAPERSTAGE_CARD } from "./card";
 import { cutoutUrl } from "./cutouts";
+import { DRAWN_PATH } from "./draw";
 import { EDITOR_SCRIPT } from "./editor";
 import type { PaperstageModel } from "@brains/paperstage-format";
 import type { PastedPaperstage } from "./paste";
@@ -77,6 +79,25 @@ const escape = (text: string): string =>
  * and its published sets) and no other pictures: a visitor cannot upload
  * images, and a picture from elsewhere would track readers.
  */
+/** The pieces drawn for this paperstage that it names, by the file each is served as. */
+function drawnImages(
+  model: PaperstageModel,
+  backdrop: string,
+): Record<string, string> {
+  const actors = model.screens.flatMap((screen) =>
+    [screen, ...screen.details].flatMap((face) =>
+      face.faces.flatMap((side) =>
+        side.parts.flatMap((part) => (part.kind === "actor" ? [part.src] : [])),
+      ),
+    ),
+  );
+  return Object.fromEntries(
+    [...actors, backdrop]
+      .filter((id) => DRAWN_PIECE_ID.test(id))
+      .map((id) => [id, `${DRAWN_PATH}/${id}.webp`]),
+  );
+}
+
 function withPiecesOnly(
   model: PaperstageModel,
   pieces: Readonly<Record<string, string>>,
@@ -183,12 +204,14 @@ export function pastedPage(options: {
 }): string {
   const { paperstage, key, origin, themeCSS, isNew } = options;
   const stage = paperstage.metadata.stage ?? "paper";
+  const parsed = parsePaperstage(paperstage.content);
+  const named = paperstage.metadata.backdrop ?? "ridges";
   const images = {
     ...cutoutImages((id) => cutoutUrl(stage, id)),
     ...options.served,
+    ...drawnImages(parsed, named),
   };
-  const model = withPiecesOnly(parsePaperstage(paperstage.content), images);
-  const named = paperstage.metadata.backdrop ?? "ridges";
+  const model = withPiecesOnly(parsed, images);
   const backdrop =
     named === "none" || Object.hasOwn(images, named) ? named : "ridges";
   const markup = renderToStaticMarkup(

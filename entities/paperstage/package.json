@@ -8,6 +8,7 @@
     "@brains/paperstage-format": "workspace:*",
     "@brains/sdk": "workspace:*",
     "@rizom/brain-ui": "workspace:*",
+    "pngjs": "^7.0.0",
     "react": "^19.2.7"
   },
   "devDependencies": {
@@ -17,6 +18,7 @@
     "@brains/test-utils": "workspace:*",
     "@brains/typescript-config": "workspace:*",
     "@brains/utils": "workspace:*",
+    "@types/pngjs": "^6.0.5",
     "@types/react": "^19.2.17",
     "bun-types": "^1.4.0",
     "eslint": "^10.5.0",
