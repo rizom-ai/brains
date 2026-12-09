@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted 2026-12-07. Built: phase 1, the walking skeleton (#1295); phase 3, linking in the editors (#1299); phase 4, search across brains (#1297); Ask's sources from other brains carrying their address and opening through the resolver (#1305); and Related across brains, the editors' option, off by default. Not built: the rest of phase 2 and phase 5. Related across brains sends the title and opening together cut to 500 characters, the most a `search` op takes. The owner decided that one entry address is the foundation, that linking to connected brains' entries and searching, asking and (as an option) finding related entries across them are built on it in this plan, and settled the questions listed under Decisions.
+Accepted 2026-12-07. Built: phase 1, the walking skeleton (#1295); phase 3, linking in the editors (#1299); phase 4, search across brains (#1297); Ask's sources from other brains carrying their address and opening through the resolver (#1305); Related across brains, the editors' option, off by default; and phase 5, meaning, not text. Not built: the rest of phase 2. Related across brains sends the title and opening together cut to 500 characters, the most a `search` op takes. The owner decided that one entry address is the foundation, that linking to connected brains' entries and searching, asking and (as an option) finding related entries across them are built on it in this plan, and settled the questions listed under Decisions.
 
 ## Goal
 
@@ -128,7 +128,7 @@ The brain asked sets the cost, not the one asking:
 
 - **Its own limits.** A brain answers at most 60 `search` ops an hour from any one brain, and the `a2a.publicAsks` daily budget caps them all; past either it answers `busy`. The owner can lower both or turn searches from other brains off.
 - **A frugal asker.** The asking brain asks only on a person's search, or for Related after 2 s on a note with the pane open; it keeps each answer until the note changes, and stops asking a brain that said `busy` until its hour is up.
-- **Meaning, not text, when it can.** The `search` op may carry a vector with the name of the model that made it. When the brain asked indexes with the same model, it compares directly, with no embedding call of its own; otherwise it refuses the vector and the asker sends text. The fleet indexes with one model today, so most asks cost a lookup only. A vector is not the text, but it carries the text's meaning: it goes only where the text would.
+- **Meaning, not text, when it can.** The `search` op carries, beside the words, a `vector` of exactly those words, with the model, dimensions and prompt revision that made it. The asker embeds the words once per search, only when at least one brain will be asked, and sends the words alone when embedding fails or is slow. When the brain asked indexes with the same model, dimensions and prompt revision, and the vector holds that many finite numbers, it compares directly, with no embedding call of its own; otherwise it embeds the words, as a brain from before vectors does, which drops the unknown key. There is no refusal and no second ask. The brain asked counts the search against its limits either way. The fleet indexes with one model today, so most asks cost a lookup only. A vector is never of a stored entry, only of the words sent: it carries their meaning, and goes only where they would.
 
 ### The drive and other brains' entries
 
@@ -144,7 +144,7 @@ Each phase is one PR, ends usable, and needs a brain release before deployed bra
 3. **Linking in the editors.** `.brain/brains` and `.brain/resolve`; completion after `[[@` and opening such a link in Obsidian and Neovim; Studio's editor the same.
 4. **Search across brains.** The `search` op with its limits (per-brain hourly limit, `busy`, the daily budget), the drive's `brains=` and the editors' choice; results marked with their brain.
    . **Related across brains.** The editors' option, the 2 s wait and the per-note cache.
-5. **Meaning, not text.** Vectors with their model name on the `search` op, compared directly where the model matches, text otherwise.
+5. **Meaning, not text.** A vector of the words, with its model, on the `search` op beside them, compared directly where the model matches, the words embedded otherwise.
 
 ## Decisions
 
@@ -163,4 +163,4 @@ Settled with the owner on 2026-12-07:
 - Obsidian and Neovim: completion after `[[@`, opening the link, search across brains with a stopped peer named as not answering.
 - No note text leaves the brain in search, nor in Related with the option off; with it on, only the title and first 500 characters, or a vector; checked in the request bodies of the `search` op.
 - A brain asked more than 60 times in an hour by one brain answers `busy`, and the asker stops until the hour is up.
-- With matching models a `search` op with a vector makes no embedding call on the brain asked; with different models it is refused and the asker sends text.
+- With matching models a `search` op with a vector makes no embedding call on the brain asked; with different models the brain asked embeds the words, which always go too.

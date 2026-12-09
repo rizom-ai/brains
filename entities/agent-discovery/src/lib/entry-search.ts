@@ -1,6 +1,7 @@
 import type {
   EntrySearchAcrossBrainsResponse,
   EntrySearchResponse,
+  EntrySearchVector,
   entrySearchAcrossBrainsContract,
 } from "@brains/contracts";
 import { formatEntryAddress } from "@brains/utils/entry-address";
@@ -19,12 +20,16 @@ type SearchAcrossRequest = z.output<
   (typeof entrySearchAcrossBrainsContract)["schema"]
 >;
 
-/** What one brain is asked: only the words typed, and how many. */
+/**
+ * What one brain is asked: only the words typed, and how many, with the
+ * vector of exactly those words when this brain could make one.
+ */
 interface BrainSearch {
   brain: string;
   query: string;
   limit?: number;
   publicOnly?: boolean;
+  vector?: EntrySearchVector;
 }
 
 export interface EntrySearchAcrossDeps {
@@ -32,6 +37,11 @@ export interface EntrySearchAcrossDeps {
   connected(): Promise<string[]>;
   /** One brain's answer, or undefined when nothing could ask it. */
   search(request: BrainSearch): Promise<EntrySearchResponse | undefined>;
+  /**
+   * The vector of exactly these words, as this brain's search embeds them;
+   * none when it indexes no meaning.
+   */
+  embed(query: string): Promise<EntrySearchVector | undefined>;
   timeoutMs: number;
   /** Milliseconds since the epoch. */
   now(): number;
@@ -53,41 +63,45 @@ function normalized(domain: string): string {
   return domain.trim().toLowerCase();
 }
 
-/** One brain's answer, or nothing once its time is up. */
-async function withinTime(
-  deps: EntrySearchAcrossDeps,
-  request: BrainSearch,
-): Promise<EntrySearchResponse | undefined> {
+/** What a call comes to, or nothing if it fails or its time is up. */
+async function withinTime<T>(
+  timeoutMs: number,
+  call: () => Promise<T | undefined>,
+): Promise<T | undefined> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timedOut = new Promise<undefined>((resolve) => {
-    timer = setTimeout(() => resolve(undefined), deps.timeoutMs);
+    timer = setTimeout(() => resolve(undefined), timeoutMs);
   });
   try {
-    return await Promise.race([
-      deps.search(request).catch(() => undefined),
-      timedOut,
-    ]);
+    return await Promise.race([call().catch(() => undefined), timedOut]);
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** Whether a brain that said busy is still left alone. */
+function leftAlone(deps: EntrySearchAcrossDeps, brain: string): boolean {
+  return (deps.busyUntil.get(brain) ?? 0) > deps.now();
 }
 
 async function searchOne(
   deps: EntrySearchAcrossDeps,
   brain: string,
   request: SearchAcrossRequest,
+  vector: EntrySearchVector | undefined,
 ): Promise<Outcome> {
-  if ((deps.busyUntil.get(brain) ?? 0) > deps.now()) {
-    return { kind: "busy", brain };
-  }
-  const answer = await withinTime(deps, {
-    brain,
-    query: request.query,
-    ...(request.limit !== undefined && { limit: request.limit }),
-    // What a brain shares with this one is for those who may see what it
-    // shares; anyone else hears only what it shows anyone.
-    ...(request.userPermissionLevel === "public" && { publicOnly: true }),
-  });
+  if (leftAlone(deps, brain)) return { kind: "busy", brain };
+  const answer = await withinTime(deps.timeoutMs, () =>
+    deps.search({
+      brain,
+      query: request.query,
+      ...(request.limit !== undefined && { limit: request.limit }),
+      // What a brain shares with this one is for those who may see what it
+      // shares; anyone else hears only what it shows anyone.
+      ...(request.userPermissionLevel === "public" && { publicOnly: true }),
+      ...(vector && { vector }),
+    }),
+  );
   if (answer === undefined) return { kind: "not-answering", brain };
   if (answer.status === "found") return { kind: "answered", brain, answer };
   if (answer.status === "not-found") return { kind: "silent", brain };
@@ -109,6 +123,11 @@ async function searchOne(
  * address; one slow to answer or failing is named as not answering, one past
  * its limits as busy and left alone until its time is up, and one that does
  * not search is left out.
+ *
+ * When any brain is to be asked, the words are embedded once, here, and the
+ * vector goes to every brain beside them, so a brain on the same model
+ * embeds nothing. It is the vector of exactly the words sent, never of a
+ * note. When embedding fails or is slow, the words go alone.
  */
 export async function searchAcrossBrains(
   deps: EntrySearchAcrossDeps,
@@ -121,8 +140,12 @@ export async function searchAcrossBrains(
       : request.brains
           .map(normalized)
           .filter((brain) => connected.includes(brain));
+  const brains = [...new Set(named)];
+  const vector = brains.some((brain) => !leftAlone(deps, brain))
+    ? await withinTime(deps.timeoutMs, () => deps.embed(request.query))
+    : undefined;
   const outcomes = await Promise.all(
-    [...new Set(named)].map((brain) => searchOne(deps, brain, request)),
+    brains.map((brain) => searchOne(deps, brain, request, vector)),
   );
   return {
     others: outcomes

@@ -11,7 +11,8 @@ import { ENTRY_SEARCH_TIMEOUT_MS, searchAcrossBrains } from "./entry-search";
  * Searching the connected brains for what a person typed, answered for the
  * drive and anything else that asks: the brains are the approved ones this
  * brain keeps and has not archived, as the person may see them, and each is
- * searched through A2A, with no model on either side.
+ * searched through A2A, with no language model on either side. The words
+ * are embedded once here and their vector sent beside them.
  */
 export function registerEntrySearch(
   runtime: Pick<ServiceRuntime, "answer" | "messaging" | "entityReads">,
@@ -39,6 +40,9 @@ export function registerEntrySearch(
           );
           return answer.status === "answered" ? answer.data : undefined;
         },
+        // As this brain's own search embeds the words, so a brain on the
+        // same model compares the vector and embeds nothing itself.
+        embed: (query) => runtime.entityReads.embedSearchQuery(query),
         timeoutMs: options.timeoutMs ?? ENTRY_SEARCH_TIMEOUT_MS,
         now: options.now ?? Date.now,
         busyUntil,

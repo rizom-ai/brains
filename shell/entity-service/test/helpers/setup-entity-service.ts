@@ -3,6 +3,7 @@ import { EntityService } from "../../src/entityService";
 import { EntityRegistry } from "../../src/entityRegistry";
 import { createSilentLogger } from "@brains/test-utils";
 import type { IJobQueueService } from "@brains/job-queue";
+import type { IEmbeddingService } from "../../src/embedding-types";
 import type {
   EntityDbConfig,
   EntityAdapter,
@@ -43,6 +44,8 @@ export async function setupEntityService(
     embeddingsEnabled?: boolean;
     /** A queue the test keeps; the mock queue otherwise. */
     jobQueueService?: IJobQueueService;
+    /** An embedding service the test keeps; the mock one otherwise. */
+    embeddingService?: IEmbeddingService;
   },
 ): Promise<EntityServiceTestContext> {
   const testDb = await createTestEntityDatabase();
@@ -64,7 +67,7 @@ export async function setupEntityService(
   }
 
   const entityService = EntityService.createFresh({
-    embeddingService: mockEmbeddingService,
+    embeddingService: options?.embeddingService ?? mockEmbeddingService,
     ...(options?.embeddingsEnabled !== undefined && {
       embeddingsEnabled: options.embeddingsEnabled,
     }),

@@ -819,6 +819,18 @@ export interface ListOptions<
 export type SourceReadOption = boolean | undefined;
 
 /**
+ * A query's meaning as another brain embedded it: the vector of exactly
+ * the words searched, with the model, size and prompt revision that made it.
+ */
+export interface SearchQueryVector {
+  /** Canonical `provider:model`. */
+  model: string;
+  dimensions: number;
+  promptRevision: number;
+  values: number[];
+}
+
+/**
  * Search options
  */
 export interface SearchOptions extends EntityReadOptions {
@@ -837,6 +849,13 @@ export interface SearchOptions extends EntityReadOptions {
   publishedOnly?: boolean;
   /** Minimum relevance score to return. Omit for no score cutoff. */
   minScore?: number;
+  /**
+   * The query's vector, made elsewhere. Compared directly, with no
+   * embedding call, when it is of this brain's model, size and prompt
+   * revision and holds that many finite numbers; otherwise the query is
+   * embedded as usual. The query's words are matched either way.
+   */
+  vector?: SearchQueryVector | undefined;
 }
 
 export type ProjectionSourceRole =
@@ -1377,6 +1396,13 @@ export interface ICoreEntityService {
     request: EntitySearchRequest,
     schema: EntitySchema<T>,
   ): Promise<SearchResult<T>[]>;
+
+  /**
+   * A query's vector as this brain's search embeds it, with the model
+   * that made it, to send to another brain beside the query; none when the
+   * brain indexes no meaning.
+   */
+  embedSearchQuery(query: string): Promise<SearchQueryVector | undefined>;
 
   /** Return embedded entities with raw cosine distance to a query. */
   searchWithDistances(

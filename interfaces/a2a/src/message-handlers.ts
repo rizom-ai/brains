@@ -185,7 +185,8 @@ export function registerA2ACallMessageHandlers(
     PEER_ASKS,
   );
   // Which of any brain's entries match the words a person typed: no
-  // model, and only the words leave this brain.
+  // language model, and only the words leave this brain, with their vector
+  // when the asker made one.
   runtime.answer(
     a2aEntrySearchContract,
     ({ request }) => fetchEntrySearch(request, deps),

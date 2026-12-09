@@ -5,6 +5,7 @@ import {
   type ContentVisibility,
   type SearchResult,
   type SearchOptions,
+  type SearchQueryVector,
   type NearestEntity,
   type NearestToEntityRequest,
   type ProjectSemanticSpaceRequest,
@@ -28,13 +29,13 @@ import {
 } from "./semantic-space";
 
 /**
- * The one embedding call search makes: it embeds the prepared query.
+ * The one embedding call search makes, embedding the prepared query, and the
+ * identity that says whether a vector made elsewhere compares with the index.
  *
- * IEmbeddingService also embeds documents and reports its identity;
- * asking for all of it meant a test could not supply one function without
- * asserting it was the whole service.
+ * IEmbeddingService also embeds documents; asking for all of it meant a test
+ * could not supply one function without asserting it was the whole service.
  */
-export type QueryEmbedder = Pick<IEmbeddingService, "embedQuery">;
+export type QueryEmbedder = Pick<IEmbeddingService, "embedQuery" | "identity">;
 
 export const MAX_SEARCH_QUERY_CHARS = 12_000;
 const MAX_VECTOR_DISTANCE = 0.82;
@@ -78,6 +79,9 @@ const searchOptionsSchema = z.object({
   publishedOnly: z.boolean().optional().default(false),
   minScore: z.number().min(0).optional(),
   signal: z.instanceof(AbortSignal).optional(),
+  // Checked against this brain's model where it is used, not here: an
+  // unsound vector is set aside and the query embedded, never refused.
+  vector: z.custom<SearchQueryVector>().optional(),
 });
 
 const entityMetadataSchema = z.preprocess(
@@ -164,6 +168,7 @@ export class EntitySearch {
       minScore,
       signal,
       limit,
+      vector: suppliedVector,
     } = validatedOptions;
     signal?.throwIfAborted();
     const types = this.searchableTypes(requestedTypes);
@@ -192,12 +197,15 @@ export class EntitySearch {
       });
     }
 
-    // Generate embedding for the query
-    const vector = (
-      await (signal
-        ? this.embeddingService.embedQuery(preparedQuery, signal)
-        : this.embeddingService.embedQuery(preparedQuery))
-    ).embedding;
+    // A vector of this brain's own model is compared as it came; any other
+    // query is embedded here.
+    const vector =
+      this.comparableValues(suppliedVector) ??
+      (
+        await (signal
+          ? this.embeddingService.embedQuery(preparedQuery, signal)
+          : this.embeddingService.embedQuery(preparedQuery))
+      ).embedding;
     signal?.throwIfAborted();
 
     // Convert Float32Array to JSON array for SQL
@@ -241,6 +249,50 @@ export class EntitySearch {
       minScore,
       signal,
     );
+  }
+
+  /**
+   * The values of a vector made elsewhere, when they compare with this
+   * brain's index: the same model, size and prompt revision, and that many
+   * finite numbers. Nothing otherwise.
+   */
+  private comparableValues(
+    vector: SearchQueryVector | undefined,
+  ): number[] | undefined {
+    if (!vector) return undefined;
+    const { model, dimensions, promptRevision } =
+      this.embeddingService.identity;
+    const comparable =
+      vector.model === model &&
+      vector.dimensions === dimensions &&
+      vector.promptRevision === promptRevision &&
+      Array.isArray(vector.values) &&
+      vector.values.length === dimensions &&
+      vector.values.every((value) => Number.isFinite(value));
+    if (!comparable) {
+      this.logger.debug("Embedding a query whose vector does not compare", {
+        model: vector.model,
+        dimensions: vector.dimensions,
+      });
+    }
+    return comparable ? vector.values : undefined;
+  }
+
+  /**
+   * A query's vector exactly as this brain's search embeds it, with the
+   * model, size and prompt revision that made it; none when the brain
+   * indexes no meaning or the query is empty.
+   */
+  public async embedSearchQuery(
+    query: string,
+  ): Promise<SearchQueryVector | undefined> {
+    if (!this.embeddingsEnabled) return undefined;
+    const preparedQuery = prepareSearchQuery(query, this.logger);
+    if (!preparedQuery) return undefined;
+    const { embedding } = await this.embeddingService.embedQuery(preparedQuery);
+    const { model, dimensions, promptRevision } =
+      this.embeddingService.identity;
+    return { model, dimensions, promptRevision, values: Array.from(embedding) };
   }
 
   private async searchLexically(

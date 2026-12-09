@@ -532,6 +532,39 @@ describe("the entity-sharing extension", () => {
     expect(agentTurns).toBe(0);
   });
 
+  it("counts a search that brings its vector against the same limits", async () => {
+    const brain = await serving("none", {
+      config: { searchesPerCallerPerHour: 1 },
+    });
+    const withVector = {
+      ...searchRequest,
+      params: {
+        message: {
+          ...searchRequest.params.message,
+          parts: [
+            {
+              kind: "data",
+              data: {
+                op: "search",
+                query: "tea",
+                vector: {
+                  model: "test:mock",
+                  dimensions: 2,
+                  promptRevision: 0,
+                  values: [0.6, 0.8],
+                },
+              },
+            },
+          ],
+        },
+      },
+    };
+
+    expect((await ask(brain, withVector, { signed: false })).status).toBe(200);
+    expect((await ask(brain, withVector, { signed: false })).status).toBe(429);
+    expect(agentTurns).toBe(0);
+  });
+
   it("answers busy once the day's allowance of public questions is used", async () => {
     const brain = await serving("none", {
       config: { publicAsks: { enabled: false } },
