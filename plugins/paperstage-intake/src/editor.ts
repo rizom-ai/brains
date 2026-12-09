@@ -1,6 +1,11 @@
 import type { FormDefinition, FormRenderOptions } from "@brains/forms";
-import { PAPERSTAGE_STAGES, STAGE_FONTS } from "@brains/paperstage-format";
+import {
+  CUTOUT_SETS,
+  PAPERSTAGE_STAGES,
+  STAGE_FONTS,
+} from "@brains/paperstage-format";
 import { escapeHtml } from "@brains/utils/string-utils";
+import { cutoutUrl } from "./cutouts";
 import { PASTE_MAX_LENGTH, PASTE_PAGE_PATH } from "./state";
 
 /** The scripts the editor runs, in order: the player, the live renderer, the editor. */
@@ -15,8 +20,8 @@ const PICKABLE_STAGES = PAPERSTAGE_STAGES.filter((stage) => stage !== "site");
 
 /**
  * The editor's script: plays the outline beside it as it is written. Pasted
- * paperstages show text only, as their own page does, so the preview leaves
- * out the cut-outs too.
+ * paperstages show the drawn cut-outs and no other pictures, as their own
+ * page does; the drawer puts a piece on the screen being written.
  */
 export const EDITOR_SCRIPT: string = `(() => {
   const form = document.querySelector(".ps-editor__frame");
@@ -25,6 +30,15 @@ export const EDITOR_SCRIPT: string = `(() => {
   const text = form.querySelector('textarea[name="markdown"]');
   const stage = form.querySelector("[data-paperstage-preview]");
   const ACTOR = /<!--\\s*\\.actor\\b[\\s\\S]*?-->/g;
+  const PIECES = ${JSON.stringify(CUTOUT_SETS.flatMap((set) => set.pieces.map((piece) => piece.id)))};
+  const piece = (actor) => {
+    const src = /\\bsrc="([^"]+)"/.exec(actor);
+    return src !== null && PIECES.includes(src[1]);
+  };
+  const inks = (look) => (look === "riso" || look === "theatre" ? look : "night");
+  const url = (look, id) => "${PASTE_PAGE_PATH}/cutouts/" + inks(look) + "/" + id + ".svg";
+  const drawer = form.querySelector("[data-pictures]");
+  const toggle = form.querySelector("[data-pictures-toggle]");
   const pick = form.querySelector("[data-stage-pick]");
   const FONTS = ${JSON.stringify(STAGE_FONTS)};
   const FRONT = /^---\\n([\\s\\S]*?)\\n---(?:\\n|$)/;
@@ -57,14 +71,37 @@ export const EDITOR_SCRIPT: string = `(() => {
     const look = named();
     if (pick && [...pick.options].some((o) => o.value === look)) pick.value = look;
     dress(look);
+    drawer?.querySelectorAll("img[data-src]").forEach((img) => {
+      const next = url(look, img.dataset.src);
+      if (img.getAttribute("src") !== next) img.setAttribute("src", next);
+    });
     try {
-      live.render(stage, text.value.replace(ACTOR, ""));
+      const images = Object.fromEntries(PIECES.map((id) => [id, url(look, id)]));
+      live.render(stage, text.value.replace(ACTOR, (actor) => (piece(actor) ? actor : "")), { images });
       form.classList.remove("is-broken");
     } catch (error) {
       form.classList.add("is-broken");
       console.warn("Paperstage: the preview could not be shown.", error);
     }
   };
+  toggle?.addEventListener("click", () => {
+    const open = drawer.hidden;
+    drawer.hidden = !open;
+    toggle.setAttribute("aria-expanded", String(open));
+  });
+  drawer?.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-actor]");
+    if (!button) return;
+    const at = text.value.indexOf("\\n", text.selectionEnd);
+    const end = at === -1 ? text.value.length : at;
+    const line = "\\n\\n" + button.dataset.actor + "\\n";
+    const top = text.scrollTop;
+    text.value = text.value.slice(0, end) + line + text.value.slice(end);
+    text.selectionStart = text.selectionEnd = end + line.length - 1;
+    text.focus({ preventScroll: true });
+    text.scrollTop = top;
+    play();
+  });
   pick?.addEventListener("change", () => {
     choose(pick.value);
     play();
@@ -85,7 +122,7 @@ const EDITOR_CSS = `
 html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
 .ps-editor * { box-sizing: border-box; }
 .ps-editor__frame { height: 100%; display: grid; margin: 0;
-  grid-template: "bar bar" auto "notice notice" auto "write watch" 1fr / minmax(18rem, 2fr) 3fr; }
+  grid-template: "bar bar" auto "notice notice" auto "pictures pictures" auto "write watch" 1fr / minmax(18rem, 2fr) 3fr; }
 .ps-editor__bar { grid-area: bar; display: flex; align-items: center; gap: 1.25rem;
   padding: 0.7rem clamp(1rem, 2.5vw, 1.75rem); border-bottom: 2px solid var(--color-text, #18132a); }
 .ps-editor__home { font-family: var(--font-heading, Georgia, serif); font-size: 1.35rem;
@@ -93,6 +130,19 @@ html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
 .ps-editor__hint { margin: 0; flex: 1; font-size: 0.85rem; color: var(--color-text-muted, #443c54); }
 .ps-editor__hint code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 0.8rem;
   padding: 0.05rem 0.3rem; background: var(--color-bg-muted, #ebe2cb); }
+.ps-editor__toggle { cursor: pointer; padding: 0.45rem 0.8rem; border: 2px solid currentColor;
+  background: transparent; color: var(--color-text, #18132a); font: 600 0.9rem/1.2 var(--font-sans, system-ui, sans-serif); }
+.ps-editor__toggle[aria-expanded="true"] { background: var(--color-text, #18132a); color: var(--color-bg, #f4ede0); }
+.ps-editor__pictures { grid-area: pictures; display: flex; gap: 0.6rem; overflow-x: auto; align-items: center;
+  padding: 0.6rem clamp(1rem, 2.5vw, 1.75rem); border-bottom: 2px solid var(--color-text, #18132a); }
+.ps-editor__pictures[hidden] { display: none; }
+.ps-editor__set { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--color-text-muted, #443c54); margin-right: 0.4rem; }
+.ps-editor__piece { flex: none; display: flex; flex-direction: column; align-items: center; gap: 0.25rem; cursor: pointer;
+  width: 5.5rem; padding: 0.4rem; border: 2px solid transparent; background: var(--color-bg-muted, #ebe2cb);
+  color: inherit; font: 500 0.8rem/1.2 var(--font-sans, system-ui, sans-serif); }
+.ps-editor__piece:hover, .ps-editor__piece:focus-visible { border-color: var(--color-accent, #b8410c); }
+.ps-editor__piece img { width: 100%; height: 3.2rem; object-fit: contain; }
 .ps-editor__look { display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem;
   color: var(--color-text-muted, #443c54); }
 .ps-editor__look select { font: 600 0.9rem/1.2 var(--font-sans, system-ui, sans-serif); padding: 0.45rem 0.6rem;
@@ -119,11 +169,31 @@ html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
 .ps-editor__frame.is-broken .ps-editor__stage { opacity: 0.35; }
 .ps-editor__trap { position: absolute; left: -10000px; }
 @media (max-width: 760px) {
-  .ps-editor__frame { grid-template: "bar" auto "notice" auto "watch" 45% "write" 1fr / 1fr; }
+  .ps-editor__frame { grid-template: "bar" auto "notice" auto "pictures" auto "watch" 45% "write" 1fr / 1fr; }
   .ps-editor__hint { display: none; }
   .ps-editor__write { border-right: 0; border-top: 2px solid var(--color-text, #18132a); }
 }
 `;
+
+/** The button that opens the drawer of drawn cut-outs. */
+function picturesToggle(): string {
+  return `<button class="ps-editor__toggle" type="button" data-pictures-toggle aria-expanded="false" aria-controls="ps-editor-pictures">Pictures</button>`;
+}
+
+/** The drawer: each drawn piece, which puts itself on the screen being written. */
+function pictures(): string {
+  const sets = CUTOUT_SETS.map(
+    (set) =>
+      `<span class="ps-editor__set">${escapeHtml(set.name)}</span>` +
+      set.pieces
+        .map(
+          (piece) =>
+            `<button class="ps-editor__piece" type="button" data-piece="${piece.id}" data-actor="${escapeHtml(piece.actor)}"><img src="${cutoutUrl(undefined, piece.id)}" data-src="${piece.id}" alt="">${escapeHtml(piece.name)}</button>`,
+        )
+        .join(""),
+  ).join("");
+  return `<div class="ps-editor__pictures" id="ps-editor-pictures" data-pictures hidden>${sets}</div>`;
+}
 
 /** The stage picker: not a form field, it writes `stage:` into the outline. */
 function stagePicker(): string {
@@ -154,8 +224,8 @@ export function renderEditor(
   ).join("");
   return `<div class="ps-editor" data-form="${escapeHtml(form.id)}"><style>${EDITOR_CSS}</style>
 <form class="ps-editor__frame" method="post" action="${escapeHtml(form.path)}" accept-charset="UTF-8">
-<header class="ps-editor__bar"><a class="ps-editor__home" href="/">Paperstage</a><p class="ps-editor__hint">Write on the left; it plays on the right. <code>##</code> starts a screen, <code>###</code> puts detail behind it.</p>${stagePicker()}<button class="ps-editor__make" type="submit">${escapeHtml(form.submitLabel)}</button></header>
-${notice}<input type="hidden" name="token" value="${escapeHtml(options.token)}">
+<header class="ps-editor__bar"><a class="ps-editor__home" href="/">Paperstage</a><p class="ps-editor__hint">Write on the left; it plays on the right. <code>##</code> starts a screen, <code>###</code> puts detail behind it.</p>${picturesToggle()}${stagePicker()}<button class="ps-editor__make" type="submit">${escapeHtml(form.submitLabel)}</button></header>
+${notice}${pictures()}<input type="hidden" name="token" value="${escapeHtml(options.token)}">
 <label class="ps-editor__write"><span class="ps-editor__label">Your outline, in markdown</span><textarea name="markdown" required maxlength="${PASTE_MAX_LENGTH}" spellcheck="true">${escapeHtml(text)}</textarea></label>
 <section class="ps-editor__watch" aria-label="How it plays"><div class="ps-editor__stage" data-paperstage-preview></div><p class="ps-editor__fallback">The stage plays here as you write.</p></section>
 <div class="ps-editor__trap" aria-hidden="true"><label>Leave this empty<input name="website" tabindex="-1" autocomplete="off" value=""></label></div>

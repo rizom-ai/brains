@@ -32,6 +32,7 @@ import {
 import {
   PAGE_HEADERS,
   EDITOR_RESPONSE,
+  cutoutResponse,
   LIVE_RESPONSE,
   SCRIPT_RESPONSE,
   THEME_RESPONSE,
@@ -112,6 +113,10 @@ export function pastePageRoute(runtime: PageRuntime): WebRouteDefinition {
       if (segment === "theme.js") return THEME_RESPONSE();
       if (segment === "live.js") return LIVE_RESPONSE();
       if (segment === "editor.js") return EDITOR_RESPONSE();
+      if (segment.startsWith("cutouts/"))
+        return (
+          cutoutResponse(segment) ?? new Response("Not found", { status: 404 })
+        );
       const id = idOf(segment);
       const paperstage = id ? await readPasted(runtime, id) : null;
       if (!paperstage || !id) {

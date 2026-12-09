@@ -60,6 +60,7 @@ What you know.
 ## Files
 
 <!-- .actor: src="https://tracker.example/pixel.png" -->
+<!-- .actor: src="landscape-pines" alt="A stand of pines" place="bottom-left" -->
 
 Plain text. <script>alert("x")</script>
 
@@ -249,6 +250,27 @@ describe("pasting a paperstage", () => {
     expect(EDITOR_SCRIPT).toContain("fonts.googleapis.com");
   });
 
+  it("has a drawer of drawn cut-outs to put on a screen", async () => {
+    const { harness, now } = await brain();
+    const { http } = handlers(harness, now, "paste");
+    const html = await (
+      await http.handle(new Request(`${origin}/paperstage/new`), {
+        remoteAddress: peer,
+      })
+    ).text();
+    expect(html).toContain("data-pictures");
+    for (const piece of [
+      "mountains",
+      "hills",
+      "pines",
+      "moon",
+      "cloud",
+      "star",
+    ])
+      expect(html).toContain(`data-piece="landscape-${piece}"`);
+    expect(EDITOR_SCRIPT).toContain("/paperstage/cutouts/");
+  });
+
   it("escapes the outline it holds", async () => {
     const { harness, now } = await brain();
     const { http } = handlers(harness, now, "paste");
@@ -344,9 +366,12 @@ describe("a pasted paperstage's page", () => {
     expect(html).toContain('class="ps-ridge ps-ridge-1"');
   });
 
-  it("shows text only: no cut-outs, no raw HTML", async () => {
+  it("shows the drawn cut-outs in its stage's inks, no other pictures, no raw HTML", async () => {
     const { harness, key } = await pasted();
     const html = await (await open(harness, `/paperstage/${key}`)).text();
+    expect(html).toContain(
+      'src="/paperstage/cutouts/night/landscape-pines.svg"',
+    );
     expect(html).not.toContain("tracker.example");
     expect(html).not.toContain('<script>alert("x")</script>');
   });
@@ -363,6 +388,19 @@ describe("a pasted paperstage's page", () => {
     const editor = await open(harness, "/paperstage/editor.js");
     expect(editor.headers.get("content-type")).toContain("javascript");
     expect(await editor.text()).toContain("window.PaperstageLive");
+    const pines = await open(
+      harness,
+      "/paperstage/cutouts/riso/landscape-pines.svg",
+    );
+    expect(pines.headers.get("content-type")).toContain("image/svg+xml");
+    expect(await pines.text()).toContain("#FF48B0");
+    expect(
+      (await open(harness, "/paperstage/cutouts/riso/nothing.svg")).status,
+    ).toBe(404);
+    expect(
+      (await open(harness, "/paperstage/cutouts/plaid/landscape-pines.svg"))
+        .status,
+    ).toBe(404);
   });
 
   it("says a link names nothing, and that an expired paperstage expired", async () => {

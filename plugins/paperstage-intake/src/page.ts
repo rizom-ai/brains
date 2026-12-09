@@ -1,10 +1,15 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import {
+  CUTOUT_SETS,
   PaperstageDetail,
+  cutoutImages,
+  cutoutArt,
+  cutoutPalette,
   paperstageLiveScript,
   paperstageScript,
   parsePaperstage,
 } from "@brains/paperstage-format";
+import { cutoutUrl } from "./cutouts";
 import { EDITOR_SCRIPT } from "./editor";
 import type { PaperstageModel } from "@brains/paperstage-format";
 import type { PastedPaperstage } from "./paste";
@@ -31,15 +36,25 @@ const escape = (text: string): string =>
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
 
-/** A pasted paperstage shows text only: cut-outs need images the visitor cannot upload yet. */
-function withoutActors(model: PaperstageModel): PaperstageModel {
+/** The drawn pieces' image ids: the only pictures a paste can show. */
+const PIECES = new Set(
+  CUTOUT_SETS.flatMap((set) => set.pieces.map((piece) => piece.id)),
+);
+
+/**
+ * A pasted paperstage shows the drawn cut-outs and no other pictures: a visitor
+ * cannot upload images yet, and a picture from elsewhere would track readers.
+ */
+function withPiecesOnly(model: PaperstageModel): PaperstageModel {
   const strip = <S extends PaperstageModel["screens"][number]>(
     screen: S,
   ): S => ({
     ...screen,
     faces: screen.faces.map((face) => ({
       ...face,
-      parts: face.parts.filter((part) => part.kind !== "actor"),
+      parts: face.parts.filter(
+        (part) => part.kind !== "actor" || PIECES.has(part.src),
+      ),
     })),
   });
   return {
@@ -120,13 +135,14 @@ export function pastedPage(options: {
   isNew: boolean;
 }): string {
   const { paperstage, key, origin, themeCSS, isNew } = options;
-  const model = withoutActors(parsePaperstage(paperstage.content));
+  const model = withPiecesOnly(parsePaperstage(paperstage.content));
+  const stage = paperstage.metadata.stage ?? "paper";
   const markup = renderToStaticMarkup(
     PaperstageDetail({
       title: paperstage.metadata.title,
       model,
-      images: {},
-      stage: paperstage.metadata.stage ?? "paper",
+      images: cutoutImages((id) => cutoutUrl(stage, id)),
+      stage,
       backdrop: paperstage.metadata.backdrop ?? "ridges",
     }),
   );
@@ -182,3 +198,25 @@ export const THEME_RESPONSE = (): Response => script(THEME_SCRIPT);
 export const LIVE_RESPONSE = (): Response => script(paperstageLiveScript);
 /** The editor's own script. */
 export const EDITOR_RESPONSE = (): Response => script(EDITOR_SCRIPT);
+
+/**
+ * `cutouts/<palette>/<id>.svg`: a drawn piece in a palette's inks, or null
+ * for a path that names no piece.
+ */
+export function cutoutResponse(segment: string): Response | null {
+  const found = /^cutouts\/([a-z]+)\/([a-z0-9-]+)\.svg$/.exec(segment);
+  if (!found) return null;
+  const [, palette, id] = found;
+  if (!palette || !id || cutoutPalette(palette) !== palette) return null;
+  const art = cutoutArt(id, palette);
+  if (art === undefined) return null;
+  return new Response(art, {
+    headers: {
+      "Content-Type": "image/svg+xml; charset=utf-8",
+      "Cache-Control": "public, max-age=86400",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy":
+        "default-src 'none'; style-src 'unsafe-inline'",
+    },
+  });
+}
