@@ -4,6 +4,7 @@ import {
   type EntityPackageDefinition,
 } from "@brains/sdk/entities";
 import { paperstage } from "./paperstage";
+import { paperstageSet } from "./paperstage-set";
 import { readCutouts } from "./lib/cutouts";
 import { parsePaperstage } from "@brains/paperstage-format";
 
@@ -72,3 +73,16 @@ export const paperstagePackage: EntityPackageDefinition<
 export default paperstagePackage;
 
 export { paperstage } from "./paperstage";
+export { paperstageSet } from "./paperstage-set";
+
+/**
+ * Sets of pieces visitors can put on their paperstages: a package of its
+ * own, installed with the paperstage package.
+ */
+export const paperstageSetPackage: EntityPackageDefinition<
+  readonly [typeof paperstageSet],
+  readonly []
+> = defineEntityPackage({
+  id: "paperstage-set",
+  entities: [paperstageSet],
+});

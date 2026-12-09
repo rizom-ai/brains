@@ -52,6 +52,7 @@ const PENDING = new Set([
   "form",
   "paperstage",
   "paperstage-claim",
+  "paperstage-set",
   "grouping-definitions",
   "guide",
   "insight",

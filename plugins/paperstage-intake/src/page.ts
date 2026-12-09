@@ -1,6 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import {
-  CUTOUT_SETS,
   PaperstageDetail,
   cutoutImages,
   cutoutArt,
@@ -73,16 +72,15 @@ const escape = (text: string): string =>
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
 
-/** The drawn pieces' image ids: the only pictures a paste can show. */
-const PIECES = new Set(
-  CUTOUT_SETS.flatMap((set) => set.pieces.map((piece) => piece.id)),
-);
-
 /**
- * A pasted paperstage shows the drawn cut-outs and no other pictures: a visitor
- * cannot upload images yet, and a picture from elsewhere would track readers.
+ * A pasted paperstage shows the pieces the brain serves (the drawn cut-outs
+ * and its published sets) and no other pictures: a visitor cannot upload
+ * images, and a picture from elsewhere would track readers.
  */
-function withPiecesOnly(model: PaperstageModel): PaperstageModel {
+function withPiecesOnly(
+  model: PaperstageModel,
+  pieces: Readonly<Record<string, string>>,
+): PaperstageModel {
   const strip = <S extends PaperstageModel["screens"][number]>(
     screen: S,
   ): S => ({
@@ -90,7 +88,7 @@ function withPiecesOnly(model: PaperstageModel): PaperstageModel {
     faces: screen.faces.map((face) => ({
       ...face,
       parts: face.parts.filter(
-        (part) => part.kind !== "actor" || PIECES.has(part.src),
+        (part) => part.kind !== "actor" || Object.hasOwn(pieces, part.src),
       ),
     })),
   });
@@ -180,17 +178,26 @@ export function pastedPage(options: {
   origin: string;
   themeCSS: string;
   isNew: boolean;
+  /** The pieces of the brain's published sets, by image id. */
+  served?: Readonly<Record<string, string>>;
 }): string {
   const { paperstage, key, origin, themeCSS, isNew } = options;
-  const model = withPiecesOnly(parsePaperstage(paperstage.content));
   const stage = paperstage.metadata.stage ?? "paper";
+  const images = {
+    ...cutoutImages((id) => cutoutUrl(stage, id)),
+    ...options.served,
+  };
+  const model = withPiecesOnly(parsePaperstage(paperstage.content), images);
+  const named = paperstage.metadata.backdrop ?? "ridges";
+  const backdrop =
+    named === "none" || Object.hasOwn(images, named) ? named : "ridges";
   const markup = renderToStaticMarkup(
     PaperstageDetail({
       title: paperstage.metadata.title,
       model,
-      images: cutoutImages((id) => cutoutUrl(stage, id)),
+      images,
       stage,
-      backdrop: paperstage.metadata.backdrop ?? "ridges",
+      backdrop,
     }),
   );
   return document(

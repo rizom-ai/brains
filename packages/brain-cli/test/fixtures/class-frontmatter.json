@@ -2786,6 +2786,23 @@
       },
       "required": ["title", "slug"]
     },
+    "paperstage-set": {
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1 },
+        "status": {
+          "default": "draft",
+          "type": "string",
+          "enum": ["draft", "published"]
+        },
+        "stages": {
+          "default": [],
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" }
+        }
+      },
+      "required": ["title"]
+    },
     "paperstage-claim": {
       "type": "object",
       "properties": {

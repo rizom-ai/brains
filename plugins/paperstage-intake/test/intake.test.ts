@@ -7,7 +7,11 @@ import {
   type FormAdmissionPolicy,
   type FormDefinition,
 } from "@brains/forms";
-import { paperstageMetadataSchema } from "@brains/paperstage-format";
+import {
+  paperstageMetadataSchema,
+  paperstageSetMetadataSchema,
+} from "@brains/paperstage-format";
+import { z } from "@brains/utils/zod";
 import { defineEntity, defineEntityPackage } from "@brains/sdk/entities";
 import { instantiatePluginPackageDefinition } from "@brains/plugins";
 import { createPluginHarness } from "@brains/plugins/test";
@@ -779,5 +783,157 @@ describe("asking to show a paperstage in the gallery", () => {
       "pasted-with-a-title",
       "pasted-with-a-title-2",
     ]);
+  });
+});
+
+describe("sets of pieces from the brain", () => {
+  const imageType = defineEntityPackage({
+    id: "image",
+    entities: [
+      defineEntity({
+        type: "image",
+        purpose: "An image.",
+        metadata: z.object({ format: z.string().optional() }),
+      }),
+    ],
+  });
+  const setType = defineEntityPackage({
+    id: "paperstage-set",
+    entities: [
+      defineEntity({
+        type: "paperstage-set",
+        purpose: "A set of pieces.",
+        metadata: paperstageSetMetadataSchema,
+      }),
+    ],
+  });
+
+  async function withSets(): Promise<{
+    harness: Harness;
+    now: { value: number };
+  }> {
+    const made = await brain();
+    for (const [definition, pluginId] of [
+      [imageType, "image"],
+      [setType, "paperstage-set"],
+    ] as const) {
+      const [plugin] = instantiatePluginPackageDefinition(
+        definition,
+        {},
+        { name: `@brains/${pluginId}`, version: "0.0.0-test" },
+        { pluginId },
+      );
+      if (!plugin) throw new Error("No plugin");
+      await made.harness.installPlugin(plugin);
+    }
+    const entities = made.harness.getEntityService();
+    for (const id of ["ag-lobster", "ag-kite"]) {
+      await entities.createEntity({
+        entity: {
+          id,
+          entityType: "image",
+          visibility: "public",
+          content: "bytes",
+          metadata: { format: id === "ag-kite" ? "webp" : "png" },
+        },
+      });
+    }
+    await entities.createEntity({
+      entity: {
+        id: "agents",
+        entityType: "paperstage-set",
+        visibility: "public",
+        content: [
+          '![A lobster](entity://image/ag-lobster "place=bottom-right size=s")',
+          "![A kite](entity://image/ag-kite)",
+          "![Gone](entity://image/ag-missing)",
+        ].join("\n"),
+        metadata: { title: "Agents", status: "published", stages: ["night"] },
+      },
+    });
+    await entities.createEntity({
+      entity: {
+        id: "unready",
+        entityType: "paperstage-set",
+        visibility: "public",
+        content: "![A kite](entity://image/ag-kite)",
+        metadata: { title: "Unready", status: "draft", stages: [] },
+      },
+    });
+    return made;
+  }
+
+  it("lists the published sets and the pieces the site serves, and no drafts", async () => {
+    const { harness } = await withSets();
+    const response = await open(harness, "/paperstage/sets.json");
+    expect(response.headers.get("content-type")).toContain("application/json");
+    expect(await response.json()).toEqual({
+      sets: [
+        {
+          id: "agents",
+          title: "Agents",
+          stages: ["night"],
+          pieces: [
+            {
+              id: "ag-lobster",
+              alt: "A lobster",
+              url: "/images/ag-lobster.png",
+              actor:
+                '<!-- .actor: src="ag-lobster" alt="A lobster" place="bottom-right" size="s" -->',
+            },
+            {
+              id: "ag-kite",
+              alt: "A kite",
+              url: "/images/ag-kite.webp",
+              actor:
+                '<!-- .actor: src="ag-kite" alt="A kite" size="m" enter="rise" -->',
+            },
+          ],
+        },
+      ],
+    });
+  });
+
+  it("shows a set's pieces on a pasted paperstage, as a backdrop too, and no other pictures", async () => {
+    const { harness, now } = await withSets();
+    const { http } = handlers(harness, now, "paste");
+    const response = await submit(http, "/paperstage/new", {
+      markdown: OUTLINE.replace(
+        "backdrop: my-own-image",
+        "backdrop: ag-kite",
+      ).replace(
+        '<!-- .actor: src="https://tracker.example/pixel.png" -->',
+        '<!-- .actor: src="ag-lobster" alt="A lobster" -->\n<!-- .actor: src="unready-piece" -->',
+      ),
+    });
+    const key = /\/paperstage\/([a-f0-9]{64})/.exec(
+      response.headers.get("location") ?? "",
+    )?.[1];
+    if (!key) throw new Error("No key");
+    const html = await (await open(harness, `/paperstage/${key}`)).text();
+    expect(html).toContain('src="/images/ag-lobster.png"');
+    expect(html).toContain('src="/images/ag-kite.webp"');
+    expect(html).not.toContain('class="ps-ridge ps-ridge-1"');
+    expect(html).not.toContain("unready-piece");
+  });
+
+  it("falls back to the ridges for a backdrop no set serves", async () => {
+    const { harness, now } = await withSets();
+    const { http } = handlers(harness, now, "paste");
+    const response = await submit(http, "/paperstage/new", {
+      markdown: OUTLINE.replace("backdrop: my-own-image", "backdrop: ag-gone"),
+    });
+    const key = /\/paperstage\/([a-f0-9]{64})/.exec(
+      response.headers.get("location") ?? "",
+    )?.[1];
+    if (!key) throw new Error("No key");
+    const html = await (await open(harness, `/paperstage/${key}`)).text();
+    expect(html).toContain('class="ps-ridge ps-ridge-1"');
+    expect(html).not.toContain("ag-gone");
+  });
+
+  it("offers them in the editor, one set at a time", () => {
+    expect(EDITOR_SCRIPT).toContain("/paperstage/sets.json");
+    expect(EDITOR_SCRIPT).toContain("data-set-pick");
   });
 });

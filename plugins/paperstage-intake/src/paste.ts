@@ -10,7 +10,7 @@ import {
   type FormTarget,
 } from "@brains/forms";
 import {
-  CUTOUT_SETS,
+  IMAGE_ID,
   STAGE_NAME,
   firstHeading,
   paperstageMetadataSchema,
@@ -61,12 +61,11 @@ function pastedField(markdown: string, key: string): string | undefined {
   return trimmed;
 }
 
-/** The drawn pieces a backdrop may name: the brain serves them, nothing is uploaded. */
-const PIECE_IDS: ReadonlySet<string> = new Set(
-  CUTOUT_SETS.flatMap((set) => set.pieces.map((piece) => piece.id)),
-);
-
-/** A pasted stage, and a backdrop a visitor can have: ridges, none, or a drawn piece. */
+/**
+ * A pasted stage, and a backdrop named as a piece's id: ridges, none, or a
+ * piece the brain serves, which the page checks when it shows it, as it
+ * does the actors. A path or a link is not kept: nothing is uploaded.
+ */
 function pastedLook(markdown: string): {
   stage?: PaperstageStage;
   backdrop?: string;
@@ -80,7 +79,7 @@ function pastedLook(markdown: string): {
     ...(backdrop !== undefined &&
       (backdrop === "none" ||
         backdrop === "ridges" ||
-        PIECE_IDS.has(backdrop)) && { backdrop }),
+        IMAGE_ID.test(backdrop)) && { backdrop }),
   };
 }
 
