@@ -261,10 +261,22 @@ html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
 .ps-editor__frame.is-live .ps-editor__fallback { display: none; }
 .ps-editor__frame.is-broken .ps-editor__stage { opacity: 0.35; }
 .ps-editor__trap { position: absolute; left: -10000px; }
+/* A phone scrolls one column: the controls wrap above a tall stage, and the
+   outline follows below it. Controls use 1rem so iOS does not zoom on focus. */
 @media (max-width: 760px) {
-  .ps-editor__frame { grid-template: "bar" auto "notice" auto "pictures" auto "watch" 45% "write" 1fr / 1fr; }
+  html:has(.ps-editor), body:has(.ps-editor) { overflow: auto; }
+  .ps-editor { position: static; min-height: 100vh; }
+  .ps-editor__frame { height: auto; grid-template: "bar" auto "notice" auto "pictures" auto "watch" auto "write" auto / minmax(0, 1fr); }
+  .ps-editor__bar { flex-wrap: wrap; gap: 0.5rem 0.6rem; padding: 0.6rem 0.9rem; }
+  .ps-editor__home { order: -2; flex: 1; font-size: 1.2rem; }
+  .ps-editor__make { order: -1; padding: 0.6rem 0.9rem; }
   .ps-editor__hint { display: none; }
-  .ps-editor__write { border-right: 0; border-top: 2px solid var(--color-text, #18132a); }
+  .ps-editor__start, .ps-editor__look select, .ps-editor__toggle { font-size: 1rem; padding: 0.35rem 0.5rem; }
+  .ps-editor__start { flex: 1 1 100%; }
+  .ps-editor__watch { height: 72svh; }
+  .ps-editor__write { min-height: 70svh; border-right: 0; border-top: 2px solid var(--color-text, #18132a); }
+  .ps-editor__write textarea { font-size: 1rem; line-height: 1.5; padding: 0.6rem 0.9rem 2rem; }
+  .ps-editor__label { padding: 0.5rem 0.9rem 0; }
 }
 `;
 
