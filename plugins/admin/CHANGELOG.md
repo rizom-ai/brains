@@ -1,5 +1,15 @@
 # @brains/admin
 
+## 0.2.0-alpha.920
+
+### Patch Changes
+
+- [#1310](https://github.com/rizom-ai/brains/pull/1310) [`6301cce`](https://github.com/rizom-ai/brains/commit/6301cce8018ed9b6620a96d9af5e39858713526d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's Administration page now offers "Add a person" on the People tab as well as on Invitations, so you can add someone from the list of everyone who has access.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.920
+  - @brains/contracts@0.2.0-alpha.920
+  - @brains/utils@0.2.0-alpha.920
+
 ## 0.2.0-alpha.919
 
 ### Patch Changes
