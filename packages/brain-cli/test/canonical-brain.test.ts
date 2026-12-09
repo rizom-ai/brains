@@ -59,6 +59,8 @@ const expectedCatalogIds = [
   "book",
   "seminar",
   "email-workflows",
+  "discussions",
+  "hacker-news",
   "unified-inbox",
   "linkedin-import",
   "oauth-broker",

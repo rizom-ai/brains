@@ -10,7 +10,7 @@ Directory sync maps files in `brain-data/` to entities by path:
 - every subfolder is read as an entity type: files under `brain-data/<entity-type>/` use the folder name as the entity type, so `brain-data/research/idea.md` is an entity of type `research`, not a note
 - nested paths below the entity-type folder become colon-separated ids: `site-content/home/hero.md` becomes entity type `site-content` with id `home:hero`
 - a contained type lives in its container's folder: a `book-section` is stored under its book, at `brain-data/book/<book>/<section>.md`
-- `form`, `reference`, `traffic-snapshot`, and `grouping-definitions` are stored as `.yaml` files
+- `form`, `reference`, `traffic-snapshot`, `discussion`, and `grouping-definitions` are stored as `.yaml` files
 - images are stored as image files under `brain-data/image/` and documents as `.pdf` files under `brain-data/document/`
 - `shared-copy` entities stay in the database and are never written to `brain-data/`
 
@@ -71,6 +71,7 @@ Core fields such as `id`, `entityType`, `visibility`, `created`, `updated`, and 
 | `quiz-result`                                   | `quiz` (`@brains/quiz`)                          | add-only      | A quiz taken, and the report written from it, restricted.                          |
 | `mail-item`                                     | `email-workflows` (`@brains/email-workflows`)    | add-only      | Restricted routing summaries of inbound email.                                     |
 | `email-reply-draft`                             | `@brains/email-workflows`                        | not installed | Declared for the reply-drafting flow; no brain installs it yet.                    |
+| `discussion`                                    | `discussions` (`@brains/discussions`)            | add-only      | Threads elsewhere that link to the brain's domains, restricted.                    |
 
 The table describes built-in defaults. Selection names the bundle whose members include the capability. An add-only capability is in no bundle: list its member under `add` in `brain.yaml` to install it. `add` and `remove` adjust individual members; removing a member also removes its attached config and policy contributions. The `team` bundle has no members of its own: it adjusts permissions for members the other bundles bring, and the `team` recipe adds `docs` and `action-board`.
 
@@ -757,6 +758,18 @@ Key fields:
 - `days`: each with `date`, `pageviews`, `visits`, `estimated` (counts scaled up from a sample), `paths`, `referrers`, `pathReferrers`, and `countries`
 
 Metadata indexes only the week's `title` and its total `pageviews` and `visits`.
+
+### `discussion`
+
+A discussion is a thread on another site that links to one of the brain's domains, such as a Hacker News story, written by `@brains/discussions` from what a source (`@brains/hacker-news`) observes. Only the discussions service writes it. It is always `restricted`, stays out of search, embeddings, and projections, and is stored as a YAML file of its fields. The comments are never stored: the thread's source reads them when the thread is opened in the Inbox.
+
+Key fields:
+
+- `title`, `url` (the thread), `matchedUrl` (the link to the brain's domain), `author`, `createdAt`
+- `source` and `sourceName`: where the thread is, such as `hacker-news` and `Hacker News`, and `externalId`, its id there
+- `points`, `commentCount`, and `latestCommentAt`: what the source saw last
+- `seenCommentCount`: the comment count when the Anchor last marked it done; unset until they do
+- `dismissed`: the Anchor muted it for good
 
 ### `mail-item`
 
