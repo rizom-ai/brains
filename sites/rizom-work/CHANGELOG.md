@@ -1,5 +1,13 @@
 # @rizom/site-rizom-work
 
+## 0.2.0-alpha.260
+
+### Patch Changes
+
+- Updated dependencies [[`191aeeb`](https://github.com/rizom-ai/brains/commit/191aeeb5a90fe3fefb57c74e91a206d639e6b278)]:
+  - @rizom/site@0.2.0-alpha.255
+  - @rizom/site-rizom-ai@0.2.0-alpha.318
+
 ## 0.2.0-alpha.259
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @rizom/site
 
+## 0.2.0-alpha.255
+
+### Patch Changes
+
+- [#1317](https://github.com/rizom-ai/brains/pull/1317) [`191aeeb`](https://github.com/rizom-ai/brains/commit/191aeeb5a90fe3fefb57c74e91a206d639e6b278) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `SiteMetadata.ogImageId` names the image a site's links preview with, for a page that has no image of its own.
+
 ## 0.2.0-alpha.254
 
 ### Patch Changes
