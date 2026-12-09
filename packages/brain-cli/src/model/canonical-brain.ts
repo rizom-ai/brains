@@ -43,7 +43,7 @@ import conversationMemoryPackage from "@brains/conversation-memory";
 import faqPackage from "@brains/faq";
 import dashboardPackage from "@brains/dashboard";
 import decksPackage from "@brains/decks";
-import paperstagePackage from "@brains/paperstage";
+import paperstagePackage, { paperstageSetPackage } from "@brains/paperstage";
 import {
   PAPERSTAGE_CLAIM_DEPENDENCIES,
   PAPERSTAGE_PASTE_DEPENDENCIES,
@@ -316,9 +316,25 @@ export const canonicalBrain: BrainDefinition = defineBrain({
     packageCapability("decks", "@brains/decks", decksPackage, {
       pluginId: "decks",
     }),
-    packageCapability("paperstage", "@brains/paperstage", paperstagePackage, {
-      pluginId: "paperstage",
-    }),
+    // The paperstage type, and the sets of pieces visitors can use.
+    [
+      "paperstage",
+      (config): Plugin[] => [
+        ...instantiatePluginPackageDefinition(
+          paperstagePackage,
+          config,
+          { name: "@brains/paperstage", version: packageJson.version },
+          { pluginId: "paperstage" },
+        ),
+        ...instantiatePluginPackageDefinition(
+          paperstageSetPackage,
+          {},
+          { name: "@brains/paperstage", version: packageJson.version },
+          { pluginId: "paperstage-set" },
+        ),
+      ],
+      undefined,
+    ],
     // Answering on stage: a signed-in presenter asks during a showing.
     packageCapability(
       "paperstage-answer",

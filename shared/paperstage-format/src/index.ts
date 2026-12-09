@@ -51,3 +51,9 @@ export {
 export { PaperstageDetail } from "./paperstage-detail";
 export { PAPERSTAGE_SCRIPT_SRC, paperstageScript } from "./paperstage-script";
 export { paperstageLiveScript } from "./live-script";
+export {
+  paperstageSetMetadataSchema,
+  setPieces,
+  type PaperstageSetMetadata,
+  type SetPiece,
+} from "./sets";

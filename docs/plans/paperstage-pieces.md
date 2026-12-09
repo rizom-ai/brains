@@ -48,9 +48,9 @@ stages: [night, theatre]
 ### One served list, pieces by URL
 
 - `GET /paperstage/sets.json`: the published sets, each with its title, stages and pieces (`id`, `alt`, `url`). The editor's drawer and the Backdrop picker read it.
-- `GET /paperstage/pieces/<id>`: a piece's bytes, served by the intake plugin, cached for a day.
-  - **Allowed:** the id is a piece of a published set, or a drawn piece (below).
-  - **Refused (404):** anything else, so the route never exposes the brain's other images.
+- Each piece's URL is the file the site build already writes for it, `/images/<id>.<format>`: the set names it in markdown, so the build prepares it. No route serves image bytes, and no image the brain does not name publicly is reachable. (A service plugin cannot read asset bytes, which settled it.)
+- A piece in its title carries its placing as bare words, `place=bottom size=full keep`; the set reader quotes them into the actor comment and drops anything else. A piece with no title is placed `size="m" enter="rise"`.
+- The set is its own entity package, `paperstage-set`, installed by the `paperstage` capability: a package that keeps the legacy plugin id `paperstage` may declare only one type.
 - The library's drawn sets (`CUTOUT_SETS`) stay as the built-in sets, listed after the brain's own. They are recolored per stage in the browser, which an image file cannot do.
 
 ### Pastes and published pages reference pieces
@@ -74,13 +74,15 @@ Flow, from the editor's drawer:
    - **The model or the keying fails:** the job fails; the editor offers Redraw.
 6. On success, the poll returns the piece URL and the preview shows it. Redraw replaces the bytes under the same id and costs one draw.
 
+Serving a drawn piece is phase 3's first decision. The site build serves only images some entity names, and only on a rebuild, and the intake plugin cannot read asset bytes. The job, which runs in the paperstage entity package and can read them, is where the bytes are at hand.
+
 Limits: 6 draws per network per hour, 100 per brain per day, medium quality. A drawn piece appears only in the visitor's own paste (`noindex`), and in the gallery only after the owner approves that paperstage.
 
 ## Phases
 
 Each phase is one PR, shipped and deployed before the next starts.
 
-1. **Sets as content.** `paperstage-set` entity, `sets.json`, the pieces route, the drawer and the Backdrop picker reading the list, the paste filter allowing set pieces. Seed six published sets in the paperstage.tech content repo from the samples' pieces. Done when a visitor on paperstage.tech picks a piece from the Night agents set, makes a paperstage, and it plays from its link.
+1. **Sets as content.** `paperstage-set` entity, `sets.json`, the drawer and the Backdrop picker reading the list, the paste filter allowing set pieces. Seed six published sets in the paperstage.tech content repo from the samples' pieces. Done when a visitor on paperstage.tech picks a piece from the Agents and people set, makes a paperstage, and it plays from its link.
 2. **Pages reference pieces.** The page carries URLs for served pieces and inlines only the drawn pieces it uses. Done when a published sample's HTML no longer holds every set's SVG, and every sample plays as before at desktop and phone size.
 3. **Draw a piece.** The draw route, ledger, job, keying and editor flow above. Done when a visitor on paperstage.tech draws a piece in each of the four public stages, uses it, and the paperstage plays from its link; and when the caps refuse the seventh draw in an hour.
 

@@ -55,6 +55,7 @@ import {
   type PastedPaperstage,
 } from "./paste";
 import { PASTE_PAGE_PATH, idOf, keyOf } from "./state";
+import { servedImages, servedSets } from "./sets";
 
 /** What reading pasted paperstage and claims takes. */
 export interface IntakeReads {
@@ -125,6 +126,7 @@ export function pastePageRoute(runtime: PageRuntime): WebRouteDefinition {
       if (segment === "note.js") return NOTE_RESPONSE();
       if (segment === "card.jpg") return CARD_RESPONSE();
       if (segment === "examples.json") return examplesResponse(runtime);
+      if (segment === "sets.json") return setsResponse(runtime);
       if (segment.startsWith("source/"))
         return sourceResponse(runtime, segment);
       if (segment.startsWith("cutouts/"))
@@ -152,6 +154,7 @@ export function pastePageRoute(runtime: PageRuntime): WebRouteDefinition {
           origin: siteOrigin(runtime, request),
           themeCSS: runtime.themeCSS,
           isNew: url.searchParams.get("new") === "1",
+          served: servedImages(await servedSets(runtime)),
         }),
         { headers: PAGE_HEADERS },
       );
@@ -513,6 +516,16 @@ async function examplesResponse(runtime: IntakeReads): Promise<Response> {
 }
 
 /** `source/<slug>.md`: a published paperstage's outline, to start from. */
+/** The published sets of pieces, for the editor's drawer and backdrops. */
+async function setsResponse(runtime: IntakeReads): Promise<Response> {
+  return new Response(JSON.stringify({ sets: await servedSets(runtime) }), {
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      ...PUBLIC_HEADERS,
+    },
+  });
+}
+
 async function sourceResponse(
   runtime: IntakeReads,
   segment: string,

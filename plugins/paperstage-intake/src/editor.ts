@@ -32,9 +32,11 @@ export const EDITOR_SCRIPT: string = `(() => {
   const stage = form.querySelector("[data-paperstage-preview]");
   const ACTOR = /<!--\\s*\\.actor\\b[\\s\\S]*?-->/g;
   const PIECES = ${JSON.stringify(CUTOUT_SETS.flatMap((set) => set.pieces.map((piece) => piece.id)))};
+  // The brain's own pieces, by image id, once its sets are read.
+  const served = {};
   const piece = (actor) => {
     const src = /\\bsrc="([^"]+)"/.exec(actor);
-    return src !== null && PIECES.includes(src[1]);
+    return src !== null && (PIECES.includes(src[1]) || Object.hasOwn(served, src[1]));
   };
   const inks = (look) => (look === "riso" || look === "theatre" ? look : "night");
   const url = (look, id) => "${PASTE_PAGE_PATH}/cutouts/" + inks(look) + "/" + id + ".svg";
@@ -87,7 +89,7 @@ export const EDITOR_SCRIPT: string = `(() => {
       if (img.getAttribute("src") !== next) img.setAttribute("src", next);
     });
     try {
-      const images = Object.fromEntries(PIECES.map((id) => [id, url(look, id)]));
+      const images = { ...Object.fromEntries(PIECES.map((id) => [id, url(look, id)])), ...served };
       live.render(stage, text.value.replace(ACTOR, (actor) => (piece(actor) ? actor : "")), { images });
       form.classList.remove("is-broken");
     } catch (error) {
@@ -149,6 +151,63 @@ export const EDITOR_SCRIPT: string = `(() => {
     rewrite(value2, caret + comment.length - length);
     return true;
   };
+  // One set at a time: its pictures load when it is shown.
+  const setPick = form.querySelector("[data-set-pick]");
+  const showSet = (id) => {
+    drawer?.querySelectorAll("[data-set]").forEach((group) => {
+      group.hidden = group.dataset.set !== id;
+      if (group.hidden) return;
+      group.querySelectorAll("img[data-url]").forEach((img) => {
+        if (!img.getAttribute("src")) img.setAttribute("src", img.dataset.url);
+      });
+    });
+  };
+  setPick?.addEventListener("change", () => showSet(setPick.value));
+  // The brain's published sets: first in the drawer, those that suit the
+  // stage first, and their pieces offered as backdrops too.
+  fetch("${PASTE_PAGE_PATH}/sets.json")
+    .then((response) => (response.ok ? response.json() : { sets: [] }))
+    .then(({ sets }) => {
+      const look = named();
+      const suits = (set) => set.stages.length === 0 || set.stages.includes(look);
+      const ordered = [...sets].sort((a, b) => Number(suits(b)) - Number(suits(a)));
+      const first = setPick?.options[0] ?? null;
+      for (const set of ordered) {
+        const id = "brain:" + set.id;
+        const group = document.createElement("div");
+        group.className = "ps-editor__group";
+        group.dataset.set = id;
+        group.hidden = true;
+        const behind = document.createElement("optgroup");
+        behind.label = set.title;
+        for (const one of set.pieces) {
+          served[one.id] = one.url;
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "ps-editor__piece";
+          button.dataset.actor = one.actor;
+          const img = document.createElement("img");
+          img.alt = "";
+          img.dataset.url = one.url;
+          const name = document.createElement("span");
+          name.className = "ps-editor__name";
+          name.textContent = one.alt;
+          button.title = one.alt;
+          button.append(img, name);
+          group.append(button);
+          behind.append(new Option(one.alt, one.id));
+        }
+        drawer?.append(group);
+        setPick?.insertBefore(new Option(set.title, id), first);
+        backdropPick?.append(behind);
+      }
+      if (setPick && ordered.length > 0) {
+        setPick.value = "brain:" + ordered[0].id;
+        showSet(setPick.value);
+      }
+      play();
+    })
+    .catch(() => {});
   drawer?.addEventListener("click", (event) => {
     const button = event.target.closest("[data-actor]");
     if (button) insert(button.dataset.actor);
@@ -241,10 +300,13 @@ html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
 .ps-editor__pictures[hidden] { display: none; }
 .ps-editor__set { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
   color: var(--color-text-muted, #443c54); margin-right: 0.4rem; }
+.ps-editor__group { display: flex; gap: 0.6rem; align-items: center; }
+.ps-editor__group[hidden] { display: none; }
 .ps-editor__piece { flex: none; display: flex; flex-direction: column; align-items: center; gap: 0.25rem; cursor: pointer;
   width: 5.5rem; padding: 0.4rem; border: 2px solid transparent; background: var(--color-bg-muted, #ebe2cb);
   color: inherit; font: 500 0.8rem/1.2 var(--font-sans, system-ui, sans-serif); }
 .ps-editor__piece:hover, .ps-editor__piece:focus-visible { border-color: var(--color-accent, #b8410c); }
+.ps-editor__name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-align: center; }
 .ps-editor__piece img { width: 100%; height: 3.2rem; object-fit: contain; }
 .ps-editor__start { font: 600 0.9rem/1.2 var(--font-sans, system-ui, sans-serif); padding: 0.45rem 0.6rem;
   border: 2px solid currentColor; background: transparent; color: var(--color-text, #18132a); cursor: pointer; }
@@ -331,19 +393,28 @@ function picturesToggle(): string {
   return `<button class="ps-editor__toggle" type="button" data-pictures-toggle aria-expanded="false" aria-controls="ps-editor-pictures">Pictures</button>`;
 }
 
-/** The drawer: each drawn piece, which puts itself on the screen being written. */
+/**
+ * The drawer: one set of pieces at a time, each piece putting itself on the
+ * screen being written. The drawn sets are here; the script adds the
+ * brain's own sets before them.
+ */
 function pictures(): string {
-  const sets = CUTOUT_SETS.map(
+  const options = CUTOUT_SETS.map(
     (set) =>
-      `<span class="ps-editor__set">${escapeHtml(set.name)}</span>` +
+      `<option value="${escapeHtml(set.id)}">${escapeHtml(set.name)}</option>`,
+  ).join("");
+  const sets = CUTOUT_SETS.map(
+    (set, index) =>
+      `<div class="ps-editor__group" data-set="${escapeHtml(set.id)}"${index === 0 ? "" : " hidden"}>` +
       set.pieces
         .map(
           (piece) =>
             `<button class="ps-editor__piece" type="button" data-piece="${piece.id}" data-actor="${escapeHtml(piece.actor)}"><img src="${cutoutUrl(undefined, piece.id)}" data-src="${piece.id}" alt="">${escapeHtml(piece.name)}</button>`,
         )
-        .join(""),
+        .join("") +
+      "</div>",
   ).join("");
-  return `<div class="ps-editor__pictures" id="ps-editor-pictures" data-pictures hidden>${sets}</div>`;
+  return `<div class="ps-editor__pictures" id="ps-editor-pictures" data-pictures hidden><select class="ps-editor__start" data-set-pick aria-label="Which set of pieces">${options}</select>${sets}</div>`;
 }
 
 /** The stage picker: not a form field, it writes `stage:` into the outline. */
