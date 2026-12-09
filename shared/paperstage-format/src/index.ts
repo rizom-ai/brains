@@ -43,3 +43,4 @@ export {
 } from "./metadata";
 export { PaperstageDetail } from "./paperstage-detail";
 export { PAPERSTAGE_SCRIPT_SRC, paperstageScript } from "./paperstage-script";
+export { paperstageLiveScript } from "./live-script";

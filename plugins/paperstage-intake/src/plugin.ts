@@ -31,6 +31,8 @@ import {
 } from "./claim";
 import {
   PAGE_HEADERS,
+  EDITOR_RESPONSE,
+  LIVE_RESPONSE,
   SCRIPT_RESPONSE,
   THEME_RESPONSE,
   missingPage,
@@ -108,6 +110,8 @@ export function pastePageRoute(runtime: PageRuntime): WebRouteDefinition {
       const segment = url.pathname.slice(PASTE_PAGE_PATH.length + 1);
       if (segment === "paperstage.js") return SCRIPT_RESPONSE();
       if (segment === "theme.js") return THEME_RESPONSE();
+      if (segment === "live.js") return LIVE_RESPONSE();
+      if (segment === "editor.js") return EDITOR_RESPONSE();
       const id = idOf(segment);
       const paperstage = id ? await readPasted(runtime, id) : null;
       if (!paperstage || !id) {

@@ -22,6 +22,7 @@ import {
   renderThanks,
   type FormDraft,
   type FormPresentation,
+  type FormRenderOptions,
 } from "./render";
 
 /** Loopback names: the addresses, localhost and its subdomains (RFC 6761). */
@@ -97,7 +98,16 @@ export interface FormHttpOptions {
   language?: string | undefined;
   /** Where a saved post goes instead of the thanks page, given its record's id. */
   saved?: ((id: string) => string) | undefined;
+  /** The form's own section, in place of the engine's; it posts the same
+   * fields, the token and the honeypot. */
+  render?: FormSectionRenderer | undefined;
 }
+
+/** A form's section: the form itself, with its token, draft and notice. */
+export type FormSectionRenderer = (
+  form: FormDefinition,
+  options: FormRenderOptions,
+) => string;
 
 const headers = {
   "Content-Type": "text/html; charset=utf-8",
@@ -127,6 +137,7 @@ export class FormHttpHandlers {
   private readonly receipts: FormReceipts | undefined;
   private readonly language: string | undefined;
   private readonly saved: ((id: string) => string) | undefined;
+  private readonly render: FormSectionRenderer;
   private readonly origins: readonly string[];
   /** Every name the form posts: its fields, the token and the honeypot. */
   private readonly fields: ReadonlySet<string>;
@@ -148,6 +159,7 @@ export class FormHttpHandlers {
     this.receipts = options.receipts;
     this.language = options.language;
     this.saved = options.saved;
+    this.render = options.render ?? renderForm;
     this.admission = admission;
     this.intake = intake;
     this.policy = formHttpPolicySchema.parse(policy);
@@ -293,7 +305,7 @@ export class FormHttpHandlers {
         const form = await this.admission.issue(transport?.remoteAddress);
         if (form.kind === "denied") throw this.denial(form.reason);
         return this.page(
-          renderForm(this.form, {
+          this.render(this.form, {
             token: form.token,
             draft: this.prefill(url),
             presentation,
@@ -364,7 +376,7 @@ export class FormHttpHandlers {
       const failure =
         error instanceof FormHttpError ? error : this.denial("unavailable");
       const section = token
-        ? renderForm(this.form, {
+        ? this.render(this.form, {
             token,
             draft,
             errors,

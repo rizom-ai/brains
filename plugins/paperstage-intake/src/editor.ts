@@ -1,0 +1,112 @@
+import type { FormDefinition, FormRenderOptions } from "@brains/forms";
+import { escapeHtml } from "@brains/utils/string-utils";
+import { PASTE_MAX_LENGTH, PASTE_PAGE_PATH } from "./state";
+
+/** The scripts the editor runs, in order: the player, the live renderer, the editor. */
+export const EDITOR_SCRIPTS = [
+  "paperstage.js",
+  "live.js",
+  "editor.js",
+] as const;
+
+/**
+ * The editor's script: plays the outline beside it as it is written. Pasted
+ * paperstages show text only, as their own page does, so the preview leaves
+ * out the cut-outs too.
+ */
+export const EDITOR_SCRIPT = `(() => {
+  const form = document.querySelector(".ps-editor__frame");
+  const live = window.PaperstageLive;
+  if (!form || !live) return;
+  const text = form.querySelector('textarea[name="markdown"]');
+  const stage = form.querySelector("[data-paperstage-preview]");
+  const ACTOR = /<!--\\s*\\.actor\\b[\\s\\S]*?-->/g;
+  let timer = 0;
+  const play = () => {
+    try {
+      live.render(stage, text.value.replace(ACTOR, ""));
+      form.classList.remove("is-broken");
+    } catch (error) {
+      form.classList.add("is-broken");
+      console.warn("Paperstage: the preview could not be shown.", error);
+    }
+  };
+  text.addEventListener("input", () => {
+    clearTimeout(timer);
+    timer = setTimeout(play, 250);
+  });
+  form.classList.add("is-live");
+  play();
+})();
+`;
+
+const EDITOR_CSS = `
+.ps-editor { position: fixed; inset: 0; z-index: 100; display: block;
+  background: var(--color-bg, #f4ede0); color: var(--color-text, #18132a);
+  font-family: var(--font-sans, system-ui, sans-serif); }
+html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
+.ps-editor * { box-sizing: border-box; }
+.ps-editor__frame { height: 100%; display: grid; margin: 0;
+  grid-template: "bar bar" auto "notice notice" auto "write watch" 1fr / minmax(18rem, 2fr) 3fr; }
+.ps-editor__bar { grid-area: bar; display: flex; align-items: center; gap: 1.25rem;
+  padding: 0.7rem clamp(1rem, 2.5vw, 1.75rem); border-bottom: 2px solid var(--color-text, #18132a); }
+.ps-editor__home { font-family: var(--font-heading, Georgia, serif); font-size: 1.35rem;
+  font-weight: 800; color: inherit; text-decoration: none; letter-spacing: -0.01em; }
+.ps-editor__hint { margin: 0; flex: 1; font-size: 0.85rem; color: var(--color-text-muted, #443c54); }
+.ps-editor__hint code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 0.8rem;
+  padding: 0.05rem 0.3rem; background: var(--color-bg-muted, #ebe2cb); }
+.ps-editor__make { cursor: pointer; border: 0; padding: 0.7rem 1.2rem;
+  font: 700 0.95rem/1 var(--font-sans, system-ui, sans-serif);
+  background: var(--color-accent, #b8410c); color: var(--color-on-accent, #fff); }
+.ps-editor__make:hover { filter: brightness(1.08); }
+.ps-editor__notice { grid-area: notice; margin: 0; padding: 0.7rem clamp(1rem, 2.5vw, 1.75rem);
+  border-bottom: 2px solid var(--color-error, #8f2f2f); background: var(--color-bg-subtle, #faf4e6); }
+.ps-editor__write { grid-area: write; display: flex; flex-direction: column; min-height: 0;
+  border-right: 2px solid var(--color-text, #18132a); }
+.ps-editor__label { padding: 0.6rem clamp(1rem, 2.5vw, 1.75rem) 0; font-size: 0.75rem;
+  font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-text-muted, #443c54); }
+.ps-editor__write textarea { flex: 1; min-height: 0; width: 100%; resize: none; border: 0; outline: 0;
+  padding: 0.75rem clamp(1rem, 2.5vw, 1.75rem) 2rem; background: transparent; color: inherit;
+  font: 400 0.95rem/1.65 var(--font-mono, ui-monospace, monospace); tab-size: 2;
+  font-variant-ligatures: none; }
+.ps-editor__write:focus-within .ps-editor__label { color: var(--color-accent, #b8410c); }
+.ps-editor__watch { grid-area: watch; position: relative; min-height: 0; min-width: 0; }
+.ps-editor__stage { position: absolute; inset: 0; contain: strict; overflow: hidden; }
+.ps-editor__fallback { margin: 0; padding: 2rem; color: var(--color-text-muted, #443c54); }
+.ps-editor__frame.is-live .ps-editor__fallback { display: none; }
+.ps-editor__frame.is-broken .ps-editor__stage { opacity: 0.35; }
+.ps-editor__trap { position: absolute; left: -10000px; }
+@media (max-width: 760px) {
+  .ps-editor__frame { grid-template: "bar" auto "notice" auto "watch" 45% "write" 1fr / 1fr; }
+  .ps-editor__hint { display: none; }
+  .ps-editor__write { border-right: 0; border-top: 2px solid var(--color-text, #18132a); }
+}
+`;
+
+/**
+ * The try page as an editor: the outline on the left, the stage playing it
+ * on the right, and the one button that makes it a paperstage. It posts the
+ * paste form's field, token and honeypot, so the forms engine handles the
+ * post as it would its own.
+ */
+export function renderEditor(
+  form: FormDefinition,
+  options: FormRenderOptions,
+): string {
+  const draft = options.draft?.["markdown"];
+  const text = typeof draft === "string" ? draft : "";
+  const notice = options.notice
+    ? `<p class="ps-editor__notice" role="alert">${escapeHtml(options.notice)}</p>`
+    : "";
+  const scripts = EDITOR_SCRIPTS.map(
+    (name) => `<script src="${PASTE_PAGE_PATH}/${name}" defer></script>`,
+  ).join("");
+  return `<div class="ps-editor" data-form="${escapeHtml(form.id)}"><style>${EDITOR_CSS}</style>
+<form class="ps-editor__frame" method="post" action="${escapeHtml(form.path)}" accept-charset="UTF-8">
+<header class="ps-editor__bar"><a class="ps-editor__home" href="/">Paperstage</a><p class="ps-editor__hint">Write on the left; it plays on the right. <code>##</code> starts a screen, <code>###</code> puts detail behind it.</p><button class="ps-editor__make" type="submit">${escapeHtml(form.submitLabel)}</button></header>
+${notice}<input type="hidden" name="token" value="${escapeHtml(options.token)}">
+<label class="ps-editor__write"><span class="ps-editor__label">Your outline, in markdown</span><textarea name="markdown" required maxlength="${PASTE_MAX_LENGTH}" spellcheck="true">${escapeHtml(text)}</textarea></label>
+<section class="ps-editor__watch" aria-label="How it plays"><div class="ps-editor__stage" data-paperstage-preview></div><p class="ps-editor__fallback">The stage plays here as you write.</p></section>
+<div class="ps-editor__trap" aria-hidden="true"><label>Leave this empty<input name="website" tabindex="-1" autocomplete="off" value=""></label></div>
+</form>${scripts}</div>`;
+}
