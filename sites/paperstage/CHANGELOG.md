@@ -1,5 +1,11 @@
 # @rizom/site-storyfold
 
+## 0.2.0-alpha.3
+
+### Minor Changes
+
+- [#1311](https://github.com/rizom-ai/brains/pull/1311) [`5938265`](https://github.com/rizom-ai/brains/commit/5938265e403262dd6f39f253e8ef0e9576727b72) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The site for paperstage.tech, formerly `@rizom/site-storyfold`: the home page plays "How to use Paperstage". The rizom.ai theme's stage follows the library's rename (`.paperstage`, `ps-` classes).
+
 ## 0.2.0-alpha.2
 
 ### Patch Changes
