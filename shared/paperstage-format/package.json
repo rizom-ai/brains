@@ -1,0 +1,31 @@
+{
+  "name": "@brains/paperstage-format",
+  "license": "AGPL-3.0-only",
+  "version": "0.2.0-alpha.921",
+  "description": "The paperstage format: outline parser, frontmatter, and the page and script that present it",
+  "dependencies": {
+    "@brains/utils": "workspace:*",
+    "paperstage": "^0.2.0",
+    "react": "^19.2.7"
+  },
+  "devDependencies": {
+    "@brains/eslint-config": "workspace:*",
+    "@brains/typescript-config": "workspace:*",
+    "@types/react": "^19.2.17",
+    "bun-types": "^1.4.0",
+    "eslint": "^10.5.0",
+    "react-dom": "^19.2.7",
+    "typescript": "^7.0.2"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "private": true,
+  "scripts": {
+    "lint": "eslint . --max-warnings 0",
+    "lint:fix": "eslint . --max-warnings 0 --fix",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit"
+  },
+  "type": "module"
+}

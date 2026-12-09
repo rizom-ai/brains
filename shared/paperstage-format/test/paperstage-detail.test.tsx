@@ -1,0 +1,68 @@
+import { describe, expect, it } from "bun:test";
+import { renderToStaticMarkup } from "react-dom/server";
+import { parsePaperstage, renderPaperstage } from "paperstage";
+import { PaperstageDetail, paperstageMetadataSchema } from "../src";
+
+const BODY = `# Title
+
+Opening line.
+
+## Owned
+
+<!-- .place: top-left keep id="files" -->
+
+Rented.
+`;
+
+describe("the paperstage page in a brain", () => {
+  it("renders the paperstage library's outline, in a wrapper that takes no box", () => {
+    const props = {
+      title: "Title",
+      model: parsePaperstage(BODY),
+      stage: "rizom",
+      author: "Rizom",
+    };
+    const html = renderToStaticMarkup(PaperstageDetail(props));
+    expect(html).toBe(
+      `<div style="display:contents">${renderPaperstage(props)}</div>`,
+    );
+    expect(html).toContain('data-stage="rizom"');
+    expect(html).toContain('data-keep="" data-name="files"');
+  });
+
+  it("loads the typefaces of a stage that names them", () => {
+    const riso = renderToStaticMarkup(
+      PaperstageDetail({
+        title: "T",
+        model: parsePaperstage(BODY),
+        stage: "riso",
+      }),
+    );
+    expect(riso).toContain(
+      '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque',
+    );
+    const paper = renderToStaticMarkup(
+      PaperstageDetail({ title: "T", model: parsePaperstage(BODY) }),
+    );
+    expect(paper).not.toContain("fonts.googleapis.com");
+  });
+
+  it("shows a notice instead of a broken page when its data does not fit", () => {
+    expect(renderToStaticMarkup(PaperstageDetail({ title: "x" }))).toContain(
+      "This paperstage could not be shown.",
+    );
+  });
+});
+
+describe("the paperstage frontmatter", () => {
+  it("takes any well-formed stage name and drops none silently", () => {
+    const base = { title: "T", slug: "t" };
+    expect(
+      paperstageMetadataSchema.parse({ ...base, stage: "neon" }).stage,
+    ).toBe("neon");
+    expect(
+      paperstageMetadataSchema.safeParse({ ...base, stage: "Neon Lights" })
+        .success,
+    ).toBe(false);
+  });
+});

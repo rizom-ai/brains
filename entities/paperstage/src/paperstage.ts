@@ -1,0 +1,114 @@
+import {
+  ProjectionJsonObjectSchema,
+  defineEntity,
+  z,
+  type EntityDefinition,
+} from "@brains/sdk/entities";
+import { paperstageMarkdown } from "./lib/paperstage-markdown";
+import {
+  PAPERSTAGE_SCRIPT_SRC,
+  PaperstageDetail,
+  paperstageMetadataSchema,
+  paperstageScript,
+} from "@brains/paperstage-format";
+import { paperstageCreate } from "./lib/create";
+import {
+  PAPERSTAGE_GENERATION_PROMPT,
+  paperstageEvals,
+  paperstageGeneration,
+  generatedPaperstageSchema,
+} from "./lib/generation";
+import { PaperstageList } from "./templates/paperstage-list";
+import {
+  PAPERSTAGE_OG_IMAGE_ATTACHMENT_TYPE,
+  PaperstageOgCard,
+  createPaperstageOgImageProvider,
+  paperstageOgImageSchema,
+} from "./templates/paperstage-og-image";
+
+// The templates' own schemas prove only that their data is JSON; each
+// component checks the shape it renders.
+const detailSchema = z.object({
+  title: z.string(),
+  model: ProjectionJsonObjectSchema,
+  images: z.record(z.string(), z.string()).default({}),
+  stage: z.string().nullable().default(null),
+  backdrop: z.string().nullable().default(null),
+  author: z.string().nullable().default(null),
+  id: z.string().nullable().default(null),
+});
+const listSchema = z.object({
+  paperstage: z.array(ProjectionJsonObjectSchema),
+});
+
+/**
+ * A paperstage: a presentation in layers, written as a markdown outline whose
+ * screens keep their place, turn over and hold detail behind them, with
+ * cut-outs that move on beats. Its frontmatter is its metadata.
+ */
+export const paperstage: EntityDefinition<
+  "paperstage",
+  typeof paperstageMetadataSchema
+> = defineEntity({
+  type: "paperstage",
+  purpose:
+    "A presentation in layers: sliding screens that keep their place, turn over and open onto detail.",
+  metadata: paperstageMetadataSchema,
+  markdown: paperstageMarkdown,
+  config: { weight: 1.5, projectionSourceRole: "primary" },
+  coverImage: true,
+  instructions:
+    "A paperstage is a presentation written as a markdown outline: `##` screens, `###` detail screens behind them, and `<!-- .screen: … -->`, `<!-- .place: … -->`, `<!-- .actor: … -->` and `<!-- .remove: … -->` directives for roles, anchors, cut-outs and layers. Use it for presentations in layers; use a deck for plain slides. system_generate writes one from a prompt and the brain's notes; system_create with sourceEntityType deck converts a deck.",
+  // Written while it generates, then filled by the generation.
+  stub: ({ id, title }) => ({
+    content: `# ${title}\n`,
+    metadata: { title, slug: id, status: "draft" },
+  }),
+  create: paperstageCreate,
+  generation: paperstageGeneration,
+  evals: paperstageEvals,
+  // Its social card, rendered from the curtain.
+  attachments: [
+    {
+      type: PAPERSTAGE_OG_IMAGE_ATTACHMENT_TYPE,
+      provider: (context) => createPaperstageOgImageProvider(context),
+    },
+  ],
+  templates: {
+    generation: {
+      name: "generation",
+      description:
+        "Writes a paperstage's outline from a prompt and the brain's notes",
+      schema: generatedPaperstageSchema,
+      dataSourceId: "shell:ai-content",
+      requiredPermission: "public",
+      useKnowledgeContext: true,
+      basePrompt: PAPERSTAGE_GENERATION_PROMPT,
+    },
+    "paperstage-detail": {
+      name: "paperstage-detail",
+      description: "A paperstage, presented full screen",
+      schema: detailSchema,
+      dataSourceId: "entities",
+      requiredPermission: "public",
+      layout: { component: PaperstageDetail, fullscreen: true },
+      runtimeScripts: [{ src: PAPERSTAGE_SCRIPT_SRC, defer: true }],
+      staticAssets: { [PAPERSTAGE_SCRIPT_SRC]: paperstageScript },
+    },
+    "og-image": {
+      name: "og-image",
+      description: "A paperstage's social card",
+      schema: paperstageOgImageSchema,
+      requiredPermission: "public",
+      layout: { formats: { image: PaperstageOgCard } },
+    },
+    "paperstage-list": {
+      name: "paperstage-list",
+      description: "The list of paperstages",
+      schema: listSchema,
+      dataSourceId: "entities",
+      requiredPermission: "public",
+      layout: { component: PaperstageList },
+    },
+  },
+});

@@ -763,56 +763,56 @@
   }
 }
 
-/* ---------- Storyfold: the rizom stage ---------- */
+/* ---------- Paperstage: the rizom stage ---------- */
 
 /*
- * A storyfold's stage (see the storyfold library's stage contract): the rizom.ai
+ * A paperstage's stage (see the paperstage library's stage contract): the rizom.ai
  * night. The colour and font tokens, the switches its script reads, the
  * lamp, flats and threads dressed in brass, and the narration: one line per
  * scene in Fraunces with its act number in mono, the title as the site's
  * hero. It keeps the dark palette whatever the visitor's theme, and it is
- * the default here: a storyfold that states no stage plays on it.
+ * the default here: a paperstage that states no stage plays on it.
  */
-.storyfold:is([data-stage="rizom"], :not([data-stage])) {
-  --sf-stage: rizom;
-  --sf-motion: smooth;
-  --sf-pushed-back: dark;
-  --sf-spotlight: on;
-  --sf-flats: on;
-  --sf-paper: #14132b;
-  --sf-lamp: #1b1a35;
-  --sf-paper-edge: #14132b;
-  --sf-room: #0e0d20;
-  --sf-ink: #faf8f3;
-  --sf-ink-soft: #8c82c8;
-  --sf-haze: #120c26;
-  --sf-accent: #d4af37;
-  --sf-on-accent: #0e0d20;
-  --sf-thread: #e8cc6a;
-  --sf-thread-straight: #e8cc6a;
-  --sf-thread-glow: drop-shadow(0 0 3px rgb(212 175 55 / 0.9))
+.paperstage:is([data-stage="rizom"], :not([data-stage])) {
+  --ps-stage: rizom;
+  --ps-motion: smooth;
+  --ps-pushed-back: dark;
+  --ps-spotlight: on;
+  --ps-flats: on;
+  --ps-paper: #14132b;
+  --ps-lamp: #1b1a35;
+  --ps-paper-edge: #14132b;
+  --ps-room: #0e0d20;
+  --ps-ink: #faf8f3;
+  --ps-ink-soft: #8c82c8;
+  --ps-haze: #120c26;
+  --ps-accent: #d4af37;
+  --ps-on-accent: #0e0d20;
+  --ps-thread: #e8cc6a;
+  --ps-thread-straight: #e8cc6a;
+  --ps-thread-glow: drop-shadow(0 0 3px rgb(212 175 55 / 0.9))
     drop-shadow(0 0 10px rgb(212 175 55 / 0.35));
-  --sf-thread-straight-glow: drop-shadow(0 0 3px rgb(232 204 106 / 0.8))
+  --ps-thread-straight-glow: drop-shadow(0 0 3px rgb(232 204 106 / 0.8))
     drop-shadow(0 0 9px rgb(212 175 55 / 0.3));
-  --sf-pool: rgb(212 175 55 / 0.1);
-  --sf-pool-edge: rgb(212 175 55 / 0.035);
-  --sf-darkness: rgb(7 5 15 / 0.66);
-  --sf-flat-far-fill: #140d2a;
-  --sf-flat-far-rim: rgb(140 130 200 / 0.18);
-  --sf-flat-middle-fill: #1a1033;
-  --sf-flat-middle-rim: rgb(212 175 55 / 0.45);
-  --sf-shadow: transparent;
-  --sf-grain: 0.18;
-  --sf-grain-blend: soft-light;
-  --sf-font-heading: var(--font-heading, "Fraunces", Georgia, serif);
-  --sf-font-body: var(--font-sans, "IBM Plex Sans", system-ui, sans-serif);
-  --sf-font-mono: var(--font-mono, "IBM Plex Mono", ui-monospace, monospace);
+  --ps-pool: rgb(212 175 55 / 0.1);
+  --ps-pool-edge: rgb(212 175 55 / 0.035);
+  --ps-darkness: rgb(7 5 15 / 0.66);
+  --ps-flat-far-fill: #140d2a;
+  --ps-flat-far-rim: rgb(140 130 200 / 0.18);
+  --ps-flat-middle-fill: #1a1033;
+  --ps-flat-middle-rim: rgb(212 175 55 / 0.45);
+  --ps-shadow: transparent;
+  --ps-grain: 0.18;
+  --ps-grain-blend: soft-light;
+  --ps-font-heading: var(--font-heading, "Fraunces", Georgia, serif);
+  --ps-font-body: var(--font-sans, "IBM Plex Sans", system-ui, sans-serif);
+  --ps-font-mono: var(--font-mono, "IBM Plex Mono", ui-monospace, monospace);
   color-scheme: dark;
 }
-.storyfold:is([data-stage="rizom"], :not([data-stage])).is-live .sf-face {
-  --sf-edge: 7.5vmin;
+.paperstage:is([data-stage="rizom"], :not([data-stage])).is-live .ps-face {
+  --ps-edge: 7.5vmin;
 }
-.storyfold:is([data-stage="rizom"], :not([data-stage])).is-live .sf-stage {
+.paperstage:is([data-stage="rizom"], :not([data-stage])).is-live .ps-stage {
   background:
     radial-gradient(
       ellipse 50% 42% at 62% 52%,
@@ -827,32 +827,32 @@
     #14132b;
 }
 /* The night is the title screen's own: no backdrop behind the curtain. */
-.storyfold:is([data-stage="rizom"], :not([data-stage])) .sf-backdrop-layer {
+.paperstage:is([data-stage="rizom"], :not([data-stage])) .ps-backdrop-layer {
   display: none;
 }
 
 /* The title screen is the site's hero: the maker as the eyebrow in mono
    brass, the title in Fraunces, the aside with its accent in brass italic. */
-.storyfold:is([data-stage="rizom"], :not([data-stage])).is-live
-  .sf-title-card
-  > .sf-body {
+.paperstage:is([data-stage="rizom"], :not([data-stage])).is-live
+  .ps-title-card
+  > .ps-body {
   max-width: 36rem;
   text-shadow: none;
 }
-.storyfold:is([data-stage="rizom"], :not([data-stage])).is-live
-  .sf-title-card
-  > .sf-body::before {
+.paperstage:is([data-stage="rizom"], :not([data-stage])).is-live
+  .ps-title-card
+  > .ps-body::before {
   content: attr(data-maker);
   display: block;
   margin-bottom: 1.6rem;
-  font: 500 0.78rem/1 var(--sf-font-mono);
+  font: 500 0.78rem/1 var(--ps-font-mono);
   letter-spacing: 0.28em;
   text-transform: uppercase;
-  color: var(--sf-accent);
+  color: var(--ps-accent);
 }
-.storyfold:is([data-stage="rizom"], :not([data-stage])).is-live
-  .sf-title-card
-  .sf-prose
+.paperstage:is([data-stage="rizom"], :not([data-stage])).is-live
+  .ps-title-card
+  .ps-prose
   h1 {
   margin: 0 0 1.4rem;
   font-size: clamp(2.6rem, 4.8vw, 5rem);
@@ -864,9 +864,9 @@
     "opsz" 144;
   color: #faf8f3;
 }
-.storyfold:is([data-stage="rizom"], :not([data-stage])).is-live
-  .sf-title-card
-  .sf-prose
+.paperstage:is([data-stage="rizom"], :not([data-stage])).is-live
+  .ps-title-card
+  .ps-prose
   p {
   margin: 0;
   font-weight: 300;
@@ -876,13 +876,13 @@
 }
 
 /* Words are narration: one line per scene, with the act number in mono. */
-.storyfold:is([data-stage="rizom"], :not([data-stage])).is-live
-  .sf-block
-  > .sf-body {
+.paperstage:is([data-stage="rizom"], :not([data-stage])).is-live
+  .ps-block
+  > .ps-body {
   background: none;
   padding: 0;
-  color: var(--sf-ink);
-  font-family: var(--sf-font-heading);
+  color: var(--ps-ink);
+  font-family: var(--ps-font-heading);
   font-size: clamp(1.15rem, 2.2vw, 2.2rem);
   line-height: 1.22;
   max-width: 24ch;
@@ -892,80 +892,80 @@
 }
 /* The site's article styles set their own paragraph font and leading; the
    narration keeps the block's. */
-.storyfold:is([data-stage="rizom"], :not([data-stage])).is-live
-  .sf-block
-  .sf-prose,
-.storyfold:is([data-stage="rizom"], :not([data-stage])).is-live
-  .sf-block
-  .sf-prose
+.paperstage:is([data-stage="rizom"], :not([data-stage])).is-live
+  .ps-block
+  .ps-prose,
+.paperstage:is([data-stage="rizom"], :not([data-stage])).is-live
+  .ps-block
+  .ps-prose
   :is(p, li) {
   font-family: inherit;
   font-size: inherit;
   line-height: inherit;
 }
-.storyfold:is([data-stage="rizom"], :not([data-stage])).is-live
-  .sf-anchor[data-place="top"]
-  .sf-body,
-.storyfold:is([data-stage="rizom"], :not([data-stage])).is-live
-  .sf-anchor[data-place="center"]
-  .sf-body,
-.storyfold:is([data-stage="rizom"], :not([data-stage])).is-live
-  .sf-anchor[data-place="bottom"]
-  .sf-body {
+.paperstage:is([data-stage="rizom"], :not([data-stage])).is-live
+  .ps-anchor[data-place="top"]
+  .ps-body,
+.paperstage:is([data-stage="rizom"], :not([data-stage])).is-live
+  .ps-anchor[data-place="center"]
+  .ps-body,
+.paperstage:is([data-stage="rizom"], :not([data-stage])).is-live
+  .ps-anchor[data-place="bottom"]
+  .ps-body {
   max-width: 34ch;
 }
-.storyfold:is([data-stage="rizom"], :not([data-stage])).is-live
-  .sf-heading
-  > .sf-body {
+.paperstage:is([data-stage="rizom"], :not([data-stage])).is-live
+  .ps-heading
+  > .ps-body {
   max-width: none;
 }
-.storyfold:is([data-stage="rizom"], :not([data-stage])).is-live
-  .sf-heading
-  .sf-prose
+.paperstage:is([data-stage="rizom"], :not([data-stage])).is-live
+  .ps-heading
+  .ps-prose
   h2 {
-  font-family: var(--sf-font-mono);
+  font-family: var(--ps-font-mono);
   font-size: clamp(0.7rem, 0.95vw, 0.95rem);
   font-weight: 600;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   line-height: 1.2;
-  color: var(--sf-accent);
+  color: var(--ps-accent);
   margin: 0;
 }
-.storyfold:is([data-stage="rizom"], :not([data-stage])).is-live
-  .sf-heading
-  .sf-prose
+.paperstage:is([data-stage="rizom"], :not([data-stage])).is-live
+  .ps-heading
+  .ps-prose
   h2::before {
-  content: var(--sf-act, "");
+  content: var(--ps-act, "");
 }
-.storyfold:is([data-stage="rizom"], :not([data-stage])) .sf-prose strong {
+.paperstage:is([data-stage="rizom"], :not([data-stage])) .ps-prose strong {
   color: #d4af37;
   font-weight: 500;
 }
-.storyfold:is([data-stage="rizom"], :not([data-stage])) .sf-prose em {
+.paperstage:is([data-stage="rizom"], :not([data-stage])) .ps-prose em {
   color: #d4af37;
 }
 
 /* A detail stands in the light in front of the darkened scene. */
-.storyfold:is([data-stage="rizom"], :not([data-stage])).is-live
-  .sf-detail
-  .sf-block
-  > .sf-body {
-  font-family: var(--sf-font-body);
+.paperstage:is([data-stage="rizom"], :not([data-stage])).is-live
+  .ps-detail
+  .ps-block
+  > .ps-body {
+  font-family: var(--ps-font-body);
   font-size: clamp(1rem, 1.55vw, 1.45rem);
   line-height: 1.45;
   max-width: 46ch;
 }
-.storyfold:is([data-stage="rizom"], :not([data-stage])).is-live
-  .sf-detail
-  .sf-heading
-  .sf-prose
+.paperstage:is([data-stage="rizom"], :not([data-stage])).is-live
+  .ps-detail
+  .ps-heading
+  .ps-prose
   h3 {
-  font-family: var(--sf-font-heading);
+  font-family: var(--ps-font-heading);
   font-size: clamp(1.6rem, 3vw, 2.8rem);
   font-weight: 400;
   color: #e8cc6a;
 }
-.storyfold:is([data-stage="rizom"], :not([data-stage])).is-live .sf-controls {
-  color: var(--sf-ink);
+.paperstage:is([data-stage="rizom"], :not([data-stage])).is-live .ps-controls {
+  color: var(--ps-ink);
 }

@@ -1,0 +1,105 @@
+import type { JSX } from "react";
+import type {
+  NavigationItem,
+  RouteDefinitionInput,
+  SiteDefinition,
+  SiteLayoutProps,
+} from "@rizom/site";
+
+/** The paperstage the home page plays: the brain's own, edited in its content. */
+export const SHOWCASE_ID = "how-to-use-paperstage";
+
+const routes: RouteDefinitionInput[] = [
+  {
+    id: "home",
+    path: "/",
+    title: "Paperstage",
+    description: "Presentations in layers, written as markdown.",
+    layout: "default",
+    navigation: { show: false },
+    // The detail template is full screen, so the page is the paperstage alone.
+    sections: [
+      {
+        id: "showcase",
+        template: "paperstage:paperstage-detail",
+        dataQuery: { entityType: "paperstage", query: { id: SHOWCASE_ID } },
+      },
+    ],
+  },
+];
+
+/** A menu entry is current on its own page and its subpages. */
+function isCurrent(item: NavigationItem, path: string): boolean {
+  return path === item.href || path.startsWith(`${item.href}/`);
+}
+
+const PaperstageLayout = ({
+  sections,
+  path,
+  siteInfo,
+}: SiteLayoutProps): JSX.Element => (
+  <div className="paperstage-site" lang="en">
+    <header className="paperstage-bar">
+      <a className="paperstage-mark" href="/">
+        {siteInfo.title}
+      </a>
+      <nav className="paperstage-nav" aria-label="Primary">
+        {[...siteInfo.navigation.primary]
+          .sort((a, b) => a.priority - b.priority)
+          .map((item) => (
+            <a
+              key={item.href}
+              href={item.href}
+              aria-current={isCurrent(item, path) ? "page" : undefined}
+            >
+              {item.label}
+            </a>
+          ))}
+        <a className="paperstage-try" href="/paperstage/new">
+          Write one
+        </a>
+      </nav>
+    </header>
+    <main className="paperstage-main">{sections}</main>
+    <footer className="paperstage-foot">{siteInfo.copyright}</footer>
+  </div>
+);
+
+/** The frame around the pages that are not a paperstage, from the theme's tokens. */
+const layoutCSS = `
+.paperstage-site { min-height: 100vh; display: flex; flex-direction: column; background: var(--color-bg); color: var(--color-text); }
+.paperstage-bar { display: flex; align-items: baseline; justify-content: space-between; gap: 1.5rem; flex-wrap: wrap; width: 100%; max-width: 72rem; margin: 0 auto; padding: 1.5rem clamp(1rem, 4vw, 3rem) 0; box-sizing: border-box; }
+.paperstage-mark { font-family: var(--font-heading); font-size: 1.6rem; color: var(--color-heading); text-decoration: none; }
+.paperstage-nav { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem 1.5rem; font-family: var(--font-mono); font-size: var(--text-label-md); }
+.paperstage-nav a { color: var(--color-text-muted); text-decoration: none; padding-bottom: 3px; }
+.paperstage-nav a[aria-current="page"] { color: var(--color-text); border-bottom: 1.5px solid var(--color-accent); }
+.paperstage-nav .paperstage-try { color: var(--color-accent); }
+.paperstage-main { flex: 1; width: 100%; max-width: 72rem; margin: 0 auto; padding: 0 clamp(1rem, 4vw, 3rem); box-sizing: border-box; }
+.paperstage-foot { font-family: var(--font-mono); font-size: var(--text-label-sm); color: var(--color-text-light); padding: 1.5rem clamp(1rem, 4vw, 3rem) 2rem; margin-top: 3rem; border-top: 1px solid var(--color-rule-strong); }
+`;
+
+export const paperstageSite: SiteDefinition = {
+  layouts: { default: PaperstageLayout },
+  routes,
+  entityDisplay: {
+    // Every paperstage opens full screen at /paperstages/<slug>.
+    paperstage: {
+      label: "Paperstage",
+      pluralName: "paperstages",
+      layout: "default",
+      paginate: false,
+      navigation: { show: true, slot: "primary", priority: 20 },
+    },
+    // What a brain keeps beside its paperstages has its pages and no place in
+    // the menu.
+    note: { label: "Note", navigation: { show: false } },
+    link: { label: "Link", navigation: { show: false } },
+    topic: { label: "Topic", navigation: { show: false } },
+    agent: { label: "Agent", navigation: { show: false } },
+    skill: { label: "Skill", navigation: { show: false } },
+    summary: { label: "Summary", navigation: { show: false } },
+  },
+  themeOverride: layoutCSS,
+};
+
+export default paperstageSite;

@@ -1,0 +1,75 @@
+import type { EntityMarkdownCodec, z } from "@brains/sdk/entities";
+import {
+  STAGE_NAME,
+  firstHeading,
+  paperstageStatusSchema,
+  plainLabel,
+  slugify,
+  type paperstageMetadataSchema,
+} from "@brains/paperstage-format";
+
+type PaperstageMetadataInput = z.input<typeof paperstageMetadataSchema>;
+
+const OPTIONAL_TEXT = [
+  "description",
+  "author",
+  "publishedAt",
+  "event",
+  "coverImageId",
+  "ogImageId",
+  "expiresAt",
+  "backdrop",
+] as const;
+
+function text(value: unknown): string | undefined {
+  if (typeof value === "string" && value.trim()) return value.trim();
+  if (value instanceof Date) return value.toISOString();
+  return undefined;
+}
+
+/**
+ * A paperstage's document: its frontmatter is its metadata, and its body the
+ * outline. A hand-written file may state nothing: the title falls back to the
+ * first `#` heading, then the first `##`, and the slug to the title's.
+ */
+export const paperstageMarkdown: EntityMarkdownCodec<
+  typeof paperstageMetadataSchema
+> = {
+  decode: ({ content, frontmatter }) => {
+    const title =
+      text(frontmatter["title"]) ??
+      plainLabel(
+        firstHeading(content) ?? /^##\s+(.+)$/m.exec(content)?.[1] ?? "",
+      );
+    const status = paperstageStatusSchema.safeParse(frontmatter["status"]);
+    // Any well-formed stage is kept; whether the site defines it is the
+    // page's business. A malformed one is read past.
+    const named = frontmatter["stage"];
+    const stage =
+      typeof named === "string" && STAGE_NAME.test(named) ? named : undefined;
+    const metadata: PaperstageMetadataInput = {
+      title: title || "Untitled",
+      slug: text(frontmatter["slug"]) ?? slugify(title || "untitled"),
+      ...(status.success && { status: status.data }),
+      ...(stage !== undefined && { stage }),
+    };
+    for (const key of OPTIONAL_TEXT) {
+      const value = text(frontmatter[key]);
+      if (value !== undefined) metadata[key] = value;
+    }
+    return { content, metadata };
+  },
+  encode: ({ content, metadata }) => {
+    const frontmatter: Record<string, unknown> = {
+      title: metadata.title,
+      slug: metadata.slug,
+      status: metadata.status,
+      ...(metadata.stage !== undefined && { stage: metadata.stage }),
+    };
+    for (const key of OPTIONAL_TEXT) {
+      const value = metadata[key];
+      if (value !== undefined) frontmatter[key] = value;
+    }
+    return { content, frontmatter };
+  },
+};
