@@ -1,7 +1,7 @@
 {
   "name": "@brains/paperstage-intake",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.928",
+  "version": "0.2.0-alpha.929",
   "description": "Paperstage's try-it page: paste an outline, get a link, claim it to keep it",
   "dependencies": {
     "@brains/forms": "workspace:*",
