@@ -2,7 +2,7 @@
 
 Keep an Obsidian vault on your own device in step with your Rizom brain. Obsidian stays as fast as with any local vault and works offline; notes and images sync in the background.
 
-You need a Rizom brain at version 0.2.0-alpha.769 or later with its drive turned on, and an account on it. With an older brain the plugin cannot sync.
+You need a Rizom brain at version 0.2.0-alpha.769 or later with its drive turned on, and an account on it. With an older brain the plugin cannot sync. Linking to, searching and asking connected brains, Related across brains, and shared copies under `@brain/type/id` need a brain at 0.2.0-alpha.931 or later.
 
 ## What it does
 
