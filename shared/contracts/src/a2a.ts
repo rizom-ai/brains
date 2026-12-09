@@ -824,20 +824,41 @@ type EntryLinkResolveResponseSchema = z.ZodDiscriminatedUnion<
       url: z.ZodString;
       stale: z.ZodOptional<z.ZodBoolean>;
     }>,
+    z.ZodObject<{
+      status: z.ZodLiteral<"copy">;
+      title: z.ZodString;
+      path: z.ZodString;
+      copyId: z.ZodString;
+    }>,
+    z.ZodObject<{
+      status: z.ZodLiteral<"shared">;
+      title: z.ZodString;
+      text: z.ZodString;
+    }>,
     z.ZodObject<{ status: z.ZodLiteral<"not-found"> }>,
     z.ZodObject<{ status: z.ZodLiteral<"not-answering"> }>,
   ]
 >;
+
+type EntryLinkResolveRequestSchema = z.ZodObject<{
+  address: z.ZodString;
+  userPermissionLevel: PermissionLevelSchema;
+  readable: z.ZodOptional<z.ZodBoolean>;
+}>;
 
 /**
  * Where the entry a link names on another brain is, for a person following
  * it: its title and page, from what this brain last heard when it has that,
  * else asked of the brain now. `stale` when the brain did not answer and the
  * page is the one it last gave; `not-found` when it shows no such entry, and
- * `not-answering` when it did not answer and never gave one.
+ * `not-answering` when it did not answer and never gave one. Asked by an
+ * editor that can show an entry's text (`readable`), it answers first with a
+ * copy this brain holds, as the person may see it (`copy`: its file on the
+ * drive and its entry here), and with the signed text of an entry a brain
+ * shares with this one (`shared`), for a person at trusted or above.
  */
 export const entryLinkResolveContract: BusContract<
-  z.ZodObject<{ address: z.ZodString }>,
+  EntryLinkResolveRequestSchema,
   EntryLinkResolveResponseSchema,
   "request"
 > = defineBusContract({
@@ -845,6 +866,10 @@ export const entryLinkResolveContract: BusContract<
   request: z.object({
     /** The entry's address: `@brain/type/id`. */
     address: z.string().min(1).max(1024),
+    /** The level of the person asking, here. */
+    userPermissionLevel: z.enum(["admin", "trusted", "public"]),
+    /** The asking editor opens a copy held here and shows a shared entry's text. */
+    readable: z.boolean().optional(),
   }),
   response: z.discriminatedUnion("status", [
     z.object({
@@ -852,6 +877,20 @@ export const entryLinkResolveContract: BusContract<
       title: z.string(),
       url: z.string(),
       stale: z.boolean().optional(),
+    }),
+    z.object({
+      status: z.literal("copy"),
+      title: z.string(),
+      /** Where the drive serves the copy: `@brain/type/id.md`. */
+      path: z.string(),
+      /** The copy's id here. */
+      copyId: z.string(),
+    }),
+    z.object({
+      status: z.literal("shared"),
+      title: z.string(),
+      /** The owner's signed document, to read, never to edit. */
+      text: z.string(),
     }),
     z.object({ status: z.literal("not-found") }),
     z.object({ status: z.literal("not-answering") }),

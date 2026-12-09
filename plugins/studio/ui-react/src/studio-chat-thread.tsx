@@ -19,7 +19,7 @@ import {
 } from "./chat-proposals";
 import { linkCitedTitles, sourceHref, type CitedSource } from "./chat-mentions";
 import { parseEntryAddress } from "@brains/utils/entry-address";
-import { openOtherBrainEntry } from "./entry-link-open";
+import { openOtherBrainEntry, studioCopyHref } from "./entry-link-open";
 import { useStudioApi } from "./studio-api-context";
 import type { ChatSuggestedAction } from "./studio-chat-contracts";
 
@@ -464,6 +464,7 @@ function SourceAddress(props: {
         void openOtherBrainEntry(props.address, {
           openTab: () => window.open("about:blank", "_blank"),
           resolve: (address) => api.resolveEntryLink(address),
+          copyHref: studioCopyHref,
         });
       }}
     >

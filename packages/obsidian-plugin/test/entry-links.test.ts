@@ -174,3 +174,28 @@ describe("another brain's entry taken into this brain", () => {
     ).toBeUndefined();
   });
 });
+
+describe("a link to another brain's entry this brain can show", () => {
+  it("says where a copy the brain holds is while the vault has not synced it yet", () => {
+    expect(
+      resolveNotice("@yeehaa.io/post/tea", {
+        status: "copy",
+        title: "Tea",
+        path: "@yeehaa.io/post/tea.md",
+        copyId: "yeehaa-io--post--tea",
+      }),
+    ).toBe(
+      "Tea is kept in your brain at @yeehaa.io/post/tea.md: it opens here after the next sync.",
+    );
+  });
+
+  it("says nothing over the text of an entry shared with this brain, which is shown", () => {
+    expect(
+      resolveNotice("@yeehaa.io/note/pricing", {
+        status: "shared",
+        title: "Pricing",
+        text: "What we charge.",
+      }),
+    ).toBeUndefined();
+  });
+});

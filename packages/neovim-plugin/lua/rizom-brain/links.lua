@@ -453,12 +453,45 @@ function M.complete_other(folder, typed, closed, callback)
   end, folder, { brains = other.brain })
 end
 
---- Open another brain's entry, by its address: its page in the browser, or
---- say why it cannot be opened.
+--- Another brain's entry as its text, in a buffer named by its address:
+--- read, never edited, and never kept in the folder.
+function M.show_text(address, text)
+  local name = "brain://" .. address
+  local buffer = vim.fn.bufnr(name)
+  if buffer == -1 then
+    buffer = vim.api.nvim_create_buf(true, true)
+    vim.api.nvim_buf_set_name(buffer, name)
+    vim.bo[buffer].bufhidden = "wipe"
+  end
+  vim.bo[buffer].readonly = false
+  vim.bo[buffer].modifiable = true
+  vim.api.nvim_buf_set_lines(buffer, 0, -1, false, vim.split(text:gsub("\n$", ""), "\n", { plain = true }))
+  vim.bo[buffer].modifiable = false
+  vim.bo[buffer].readonly = true
+  vim.bo[buffer].filetype = "markdown"
+  vim.api.nvim_set_current_buf(buffer)
+end
+
+--- Open another brain's entry, by its address: the copy the brain holds,
+--- its page in the browser, or the text that brain shares with this one;
+--- or say why it cannot be opened.
 function M.open_other(address, folder)
   brain.resolve(address, function(found, why)
     if not found then
       notify(why, vim.log.levels.WARN)
+      return
+    end
+    if found.text then
+      M.show_text(address, found.text)
+      return
+    end
+    if found.path then
+      local copy = folder .. "/" .. found.path
+      if vim.fn.filereadable(copy) == 1 then
+        vim.cmd("edit " .. vim.fn.fnameescape(copy))
+      else
+        notify(found.title .. " is kept in your brain at " .. found.path .. ": it opens here once the folder is in step.")
+      end
       return
     end
     if found.stale then

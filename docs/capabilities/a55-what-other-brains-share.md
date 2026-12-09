@@ -11,5 +11,5 @@ bundles: [federation, core]
 docs: [docs/agent-discovery]
 maturity: Pilot
 note: not yet run between live brains
-checkedAt: 0.2.0-alpha.930
+checkedAt: 0.2.0-alpha.931
 ---

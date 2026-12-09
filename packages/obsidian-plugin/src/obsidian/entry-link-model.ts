@@ -116,7 +116,7 @@ export function otherBrainAddress(linktext: string): string | undefined {
 
 /**
  * What a person is told when a link to another brain's entry does not open
- * its page; nothing when it does. Undefined answers come from a vault not
+ * its page, its copy or its text; nothing when it does. Undefined answers come from a vault not
  * connected to a brain.
  */
 export function resolveNotice(
@@ -132,6 +132,12 @@ export function resolveNotice(
       return answer.stale
         ? `${brain} does not answer now: this is the page it last gave.`
         : undefined;
+    case "copy":
+      // Opened when the vault holds it; said where it is until it does.
+      return `${answer.title} is kept in your brain at ${answer.path}: it opens here after the next sync.`;
+    case "shared":
+      // Its text is shown.
+      return undefined;
     case "not-found":
       return `${brain} shows no entry ${address}, or not to you.`;
     case "not-answering":

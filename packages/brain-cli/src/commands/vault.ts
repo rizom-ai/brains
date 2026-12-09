@@ -158,9 +158,11 @@ export interface VaultCommands {
   brains(id: number): void;
   /**
    * Follow a link to another brain's entry (`@brain/type/id`) to its
-   * title and page; answered by `id`, without waiting on a sync.
+   * title and page; with `readable`, from an editor that can show it, to a
+   * copy the brain holds or a shared entry's text too. Answered by `id`,
+   * without waiting on a sync.
    */
-  resolve(address: string, id: number): void;
+  resolve(address: string, id: number, readable: boolean): void;
   /** Ask the brain a question; replied by `id`, without waiting on a sync. */
   question(
     input: { question: string; conversation?: string; path?: string },
@@ -539,9 +541,9 @@ export async function runVault(
         .catch((): BrainsAnswer => ({ status: "unavailable" }))
         .then((answer) => deps.io.events?.brains(answer, id));
     },
-    resolve: (address, id): void => {
+    resolve: (address, id, readable): void => {
       void engine
-        .resolve(address)
+        .resolve(address, { readable })
         .catch((): ResolveAnswer => ({ status: "unavailable" }))
         .then((answer) => deps.io.events?.resolved(answer, id));
     },

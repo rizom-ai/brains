@@ -3,12 +3,17 @@ import {
   a2aEntryResolveContract,
   connectedBrainsContract,
   entryLinkResolveContract,
+  SHARED_COPY_ENTITY_TYPE,
 } from "@brains/contracts";
 import type { Plugin } from "@brains/plugins";
 import { createPluginHarness } from "@brains/plugins/test";
 import { z } from "@brains/utils/zod";
 import { contactApprovalStore } from "../src/lib/contact-approvals";
-import { agentDiscoveryPlugins, installAll } from "./agent-discovery-plugins";
+import {
+  agentDiscoveryPlugins,
+  installAll,
+  sharedCopyPlugins,
+} from "./agent-discovery-plugins";
 import { createTestAgent } from "./fixtures/agent";
 
 type Harness = ReturnType<typeof createPluginHarness<Plugin>>;
@@ -100,6 +105,7 @@ describe("following a link to another brain's entry, as the brain answers it", (
 
     const response = await ask(harness, entryLinkResolveContract.name, {
       address: "@yeehaa.io/post/tea",
+      userPermissionLevel: "trusted",
     });
 
     expect(response).toEqual({
@@ -182,5 +188,133 @@ describe("links to other brains' entries, rechecked daily", () => {
     expect(await store.get("@yeehaa.io/note/pricing")).toMatchObject({
       status: "not-found",
     });
+  });
+});
+
+describe("following a link from an editor that can show an entry's text", () => {
+  const signed = {
+    entityType: "note",
+    id: "pricing",
+    markdown: "---\ntitle: Pricing\n---\nWhat we charge.",
+    contentHash: "hash",
+    attestation: {
+      signedAt: "2026-12-07T00:00:00.000Z",
+      keyId: "https://yeehaa.io/.well-known/jwks.json#k1",
+      signature: "c2lnbmVk",
+    },
+  };
+
+  /** A brain holding a copy of yeehaa.io's pricing note, and what A2A was asked. */
+  async function holding(
+    sourceState: "active" | "withdrawn",
+  ): Promise<{ harness: Harness; asked: unknown[] }> {
+    const harness = await connectedBrain();
+    await installAll(harness, sharedCopyPlugins());
+    await harness.getEntityService().createEntity({
+      entity: {
+        id: "yeehaa-io--note--pricing",
+        entityType: SHARED_COPY_ENTITY_TYPE,
+        content: "What we charge.",
+        metadata: {
+          title: "Pricing",
+          address: "@yeehaa.io/note/pricing",
+          sourceState,
+          sourceContentHash: "hash",
+          receivedAt: "2026-12-07T00:00:00.000Z",
+          sourceSignedAt: "2026-12-07T00:00:00.000Z",
+          sourceKeyId: "https://yeehaa.io/.well-known/jwks.json#k1",
+          sourceSignature: "c2lnbmVk",
+        },
+        visibility: "shared",
+        created: "2026-12-07T00:00:00.000Z",
+        updated: "2026-12-07T00:00:00.000Z",
+      },
+    });
+    const asked: unknown[] = [];
+    harness.subscribe<{ shared?: boolean }, unknown>(
+      a2aEntryResolveContract.name,
+      async (message) => {
+        asked.push(message.payload);
+        return {
+          success: true,
+          data: message.payload.shared
+            ? { status: "shared", entity: signed }
+            : { status: "not-found" },
+        };
+      },
+    );
+    return { harness, asked };
+  }
+
+  it("answers from the copy held here, asking no brain", async () => {
+    const { harness, asked } = await holding("active");
+
+    const response = await ask(harness, entryLinkResolveContract.name, {
+      address: "@yeehaa.io/note/pricing#Rates",
+      userPermissionLevel: "trusted",
+      readable: true,
+    });
+
+    expect(response).toEqual({
+      success: true,
+      data: {
+        status: "copy",
+        title: "Pricing",
+        path: "@yeehaa.io/note/pricing.md",
+        copyId: "yeehaa-io--note--pricing",
+      },
+    });
+    expect(asked).toEqual([]);
+  });
+
+  it("does not show the copy to a person who may not see it, nor ask for shared text for them", async () => {
+    const { harness, asked } = await holding("active");
+
+    const response = await ask(harness, entryLinkResolveContract.name, {
+      address: "@yeehaa.io/note/pricing",
+      userPermissionLevel: "public",
+      readable: true,
+    });
+
+    expect(response).toEqual({ success: true, data: { status: "not-found" } });
+    expect(asked).toEqual([
+      { brain: "yeehaa.io", entityType: "note", id: "pricing" },
+    ]);
+  });
+
+  it("does not count a withdrawn copy, and shows the text a trusted brain shares", async () => {
+    const { harness, asked } = await holding("withdrawn");
+
+    const response = await ask(harness, entryLinkResolveContract.name, {
+      address: "@yeehaa.io/note/pricing",
+      userPermissionLevel: "trusted",
+      readable: true,
+    });
+
+    expect(response).toEqual({
+      success: true,
+      data: {
+        status: "shared",
+        title: "Pricing",
+        text: "---\ntitle: Pricing\n---\nWhat we charge.",
+      },
+    });
+    expect(asked).toEqual([
+      { brain: "yeehaa.io", entityType: "note", id: "pricing", shared: true },
+    ]);
+  });
+
+  it("answers an editor from before with pages only", async () => {
+    const { harness, asked } = await holding("active");
+
+    const response = await ask(harness, entryLinkResolveContract.name, {
+      address: "@yeehaa.io/note/pricing",
+      userPermissionLevel: "trusted",
+    });
+
+    expect(response).toEqual({ success: true, data: { status: "not-found" } });
+    expect(asked).toEqual([
+      { brain: "yeehaa.io", entityType: "note", id: "pricing" },
+    ]);
   });
 });

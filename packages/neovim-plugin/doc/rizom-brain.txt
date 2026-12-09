@@ -163,8 +163,10 @@ A link to an entry of a brain yours is connected with names that brain first:
                         Picking one writes the link with its title.
 gf                      On such a link, open the entry's copy in the folder,
                         read-only, when your brain keeps one; else its page
-                        in the browser, or say that its brain does not
-                        answer or shows no such entry.
+                        in the browser; else, for an entry that brain shares
+                        with yours, its text, read-only, in a buffer named
+                        brain://@brain/type/id. Or say that its brain does
+                        not answer or shows no such entry.
 
 `links = false` in the setup leaves links alone.
 

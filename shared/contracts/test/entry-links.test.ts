@@ -17,10 +17,17 @@ describe("linking to another brain's entry", () => {
     expect(
       entryLinkResolveContract.schema.parse({
         address: "@yeehaa.io/post/tea",
+        userPermissionLevel: "public",
       }),
-    ).toEqual({ address: "@yeehaa.io/post/tea" });
+    ).toEqual({
+      address: "@yeehaa.io/post/tea",
+      userPermissionLevel: "public",
+    });
     expect(
-      entryLinkResolveContract.schema.safeParse({ address: "" }).success,
+      entryLinkResolveContract.schema.safeParse({
+        address: "",
+        userPermissionLevel: "public",
+      }).success,
     ).toBe(false);
     const { response } = entryLinkResolveContract;
     expect(
@@ -42,5 +49,41 @@ describe("linking to another brain's entry", () => {
     expect(response.parse({ status: "not-answering" })).toEqual({
       status: "not-answering",
     });
+  });
+});
+
+describe("following a link from an editor that can show an entry's text", () => {
+  it("is asked with the person's level, and whether their editor can show text", () => {
+    expect(
+      entryLinkResolveContract.schema.parse({
+        address: "@yeehaa.io/post/tea",
+        userPermissionLevel: "trusted",
+        readable: true,
+      }),
+    ).toEqual({
+      address: "@yeehaa.io/post/tea",
+      userPermissionLevel: "trusted",
+      readable: true,
+    });
+  });
+
+  it("answers with a copy held here, or a shared entry's text", () => {
+    const { response } = entryLinkResolveContract;
+    expect(
+      response.parse({
+        status: "copy",
+        title: "Pricing",
+        path: "@peer.example/note/pricing.md",
+        copyId: "peer-example--note--pricing",
+      }),
+    ).toEqual({
+      status: "copy",
+      title: "Pricing",
+      path: "@peer.example/note/pricing.md",
+      copyId: "peer-example--note--pricing",
+    });
+    expect(
+      response.parse({ status: "shared", title: "Pricing", text: "Rates." }),
+    ).toEqual({ status: "shared", title: "Pricing", text: "Rates." });
   });
 });
