@@ -38,6 +38,7 @@ export {
   yamlFileOf,
   afterGeneration,
   loggedProvider,
+  type PublishProviderRuntime,
   type AnyEntityReads,
   type EntityRuntime,
   type EntityRuntimeAttachments,

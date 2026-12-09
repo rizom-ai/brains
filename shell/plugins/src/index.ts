@@ -1052,6 +1052,7 @@ export {
   type StoredCreate,
   afterGeneration,
   loggedProvider,
+  type PublishProviderRuntime,
   type GenerationOutcome,
   type GenerationOutcomeContext,
   type GenerationStep,
