@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.935
+
+### Patch Changes
+
+- [#1331](https://github.com/rizom-ai/brains/pull/1331) [`dee1013`](https://github.com/rizom-ai/brains/commit/dee1013e8d6d3f86f1cf6332ab82f05b2ed5448c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Drawing a piece works on a hosted brain: behind the brain's own proxy, the editor's request is recognized as coming from the brain's own https page, and each visitor's hourly limit is their own instead of shared by everyone.
+
 ## 0.2.0-alpha.934
 
 ### Patch Changes
