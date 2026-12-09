@@ -65,3 +65,11 @@ describe("@rizom/site-paperstage", () => {
     expect(html).toContain("<p>The page.</p>");
   });
 });
+
+describe("the editor on a phone", () => {
+  test("hides the site's bar, so the editor's own bar is the only one", () => {
+    expect(site.themeOverride).toContain(
+      "body:has(.ps-editor) .paperstage-bar { display: none; }",
+    );
+  });
+});
