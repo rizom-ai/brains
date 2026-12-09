@@ -1,5 +1,11 @@
 # @rizom/site-storyfold
 
+## 0.2.0-alpha.5
+
+### Patch Changes
+
+- [#1325](https://github.com/rizom-ai/brains/pull/1325) [`0d4be68`](https://github.com/rizom-ai/brains/commit/0d4be687020a108079a18c6b220462a220e2a979) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On a phone, the Paperstage editor no longer shows the site's bar above its own.
+
 ## 0.2.0-alpha.4
 
 ### Patch Changes
