@@ -15,7 +15,7 @@ Today a brain publishes social posts to LinkedIn with a static `plugins.social-m
 
 ## Goal
 
-The Anchor connects LinkedIn for publishing from Studio with one click. The brain publishes with the stored token, without a restart. Before the token expires, the Anchor is told, with a link that renews it in one click. A post that fails on an expired token says so and is not retried into failure. No Bitwarden edit and no redeploy.
+The Anchor connects LinkedIn for publishing from Studio with one click. The brain publishes with the stored token, without a restart. Before the token expires, the Anchor is told, with a link that renews it in one click. A post that fails on an expired token says so, and publishes once the Anchor reconnects. No Bitwarden edit and no redeploy.
 
 ## Non-goals
 
@@ -29,20 +29,20 @@ The Anchor connects LinkedIn for publishing from Studio with one click. The brai
 - **Share the OAuth mechanics, not the token.** Move the authorization-code client, the account-settings store and the route builder out of `linkedin-import` into a shared LinkedIn module, parameterized by scope set and settings id. `linkedin-import` keeps `r_dma_portability_3rd_party`; publishing uses `openid profile w_member_social`. Each stores its own token under its own account-settings definition.
 - **The token belongs to the Anchor.** Posts publish as the member who consented. Like import, only the Anchor connects, and the token is kept encrypted in the Anchor's account settings. It never reaches the browser.
 - **Resolve the token at publish time.** The LinkedIn publish provider receives a token resolver instead of a static token, so a new connection applies to the next publish without a restart. The provider is wired when LinkedIn publishing is configured, connected or not; an unconnected brain fails a publish with "LinkedIn is not connected" instead of having no provider.
-- **Name expiry as such.** A `401` with `EXPIRED_ACCESS_TOKEN` or `REVOKED_ACCESS_TOKEN` fails the publish with "LinkedIn connection expired: reconnect in Studio" and does not consume the post's retries. The post stays queued and publishes after reconnecting.
-- **Warn before expiry.** Store `expiresAt` from the token response. A daily recurring check notifies the Anchor through `notifications` seven days before expiry and on expiry, with the reconnect link. Studio's LinkedIn workspace shows the connected member, the expiry date and **Reconnect**.
+- **Name expiry as such.** Scheduled publishing is at-most-once: a failed post becomes `failed`, with the error in its metadata, and is not retried (`plugins/content-pipeline/src/retry-tracker.ts`); Studio's **Retry** moves it back to `queued`. A `401` with `EXPIRED_ACCESS_TOKEN` or `REVOKED_ACCESS_TOKEN` fails the publish with "LinkedIn connection expired: reconnect in Studio" and a failure code, `{ code: "connection-expired", connection: "linkedin" }`, which the pipeline stores beside the error and `publishFailedPayloadSchema` carries.
+- **Re-queue on reconnect.** Saving a connection broadcasts a shared channel in `shared/contracts/src/message-channels.ts` naming the connection. `content-pipeline` answers by re-queuing every `failed` post whose code is `connection-expired` for that connection, the same move as **Retry**. Posts that failed for any other reason wait for a manual retry.
+- **Warn before expiry.** Store `expiresAt` from the token response. A daily check registered with `context.recurringChecks` alerts the Anchor seven days before expiry and on expiry, with the reconnect link. Its alerts go out through `notifications`; the dedupe key names the threshold and the token's expiry, so each alert is sent once. Studio's LinkedIn workspace shows the connected member, the expiry date and **Reconnect**.
 - **Refresh when the app allows it.** If the token response carries `refresh_token` and `refresh_token_expires_in`, store both and refresh shortly before expiry, with no notification. This covers partner apps without a separate mode. Remove the unused `linkedin.refreshToken` setting.
 - **Broker second.** Direct mode first (the instance's own LinkedIn app). Then a second broker provider for the publishing scopes, so brains without their own app connect through the central broker, as import does.
 
 ## Phases
 
-1. **Extract.** Move `linkedin-oauth`, `linkedin-connection` and the route builder into a shared LinkedIn module with scope and settings id as parameters. `linkedin-import` uses it unchanged in behavior; its tests stay green.
-2. **Resolver.** The social-media LinkedIn client takes a token resolver. With today's static `accessToken` the resolver returns it, so behavior is unchanged. Expired and revoked tokens fail as described above and keep the post queued.
-3. **Connect for publishing.** Register the publishing connection: account settings, Anchor-only start and callback routes, and a section in Studio (Publish → Publishing → LinkedIn) with Connect, Reconnect, Disconnect, the member's name and the expiry. Config takes the LinkedIn app (`clientId`, `clientSecret`, `redirectUri`) beside or instead of `accessToken`. Where this lives is open (see below).
-4. **Expiry notice.** Daily recurring check and notification, seven days before and on expiry.
-5. **Refresh.** Store and use refresh tokens when LinkedIn returns them.
-6. **Broker.** A broker provider for the publishing scopes; `social-media`'s connection gains a `broker` mode like `linkedin-import`'s.
-7. **Docs and rollout.** `docs/publishing-integrations.md`, the social-media README and `brain-yaml-reference.md`. Move yeehaa.io from `LINKEDIN_ACCESS_TOKEN` to the connection and drop the secret.
+1. **Walking skeleton.** Direct mode end to end: the Anchor clicks Connect in Studio (Publish → Publishing → LinkedIn), consents to `openid profile w_member_social`, and the next scheduled post publishes with the stored token, without a restart. This takes Anchor-only start and callback routes, the token in the Anchor's account settings, and the social-media LinkedIn client reading it through a resolver at publish time. Config takes the LinkedIn app (`clientId`, `clientSecret`, `redirectUri`) beside or instead of `accessToken`; a static `accessToken` passes through the same resolver. Extract from `linkedin-import` what this reuses (the authorization-code client, the account-settings store and the route builder, with scope and settings id as parameters); `linkedin-import` moves onto them with its tests green. Where the connection lives is open (see below).
+2. **Expiry and reconnect.** Expired and revoked tokens fail with the code described above; Studio shows the member's name, the expiry, Reconnect and Disconnect; reconnecting re-queues the posts that failed on expiry.
+3. **Expiry notice.** The daily recurring check, seven days before and on expiry.
+4. **Refresh.** Store and use refresh tokens when LinkedIn returns them.
+5. **Broker.** A broker provider for the publishing scopes; the publishing connection gains a `broker` mode like `linkedin-import`'s.
+6. **Docs and rollout.** `docs/publishing-integrations.md`, the social-media README and `brain-yaml-reference.md`. Move yeehaa.io from `LINKEDIN_ACCESS_TOKEN` to the connection and drop the secret.
 
 ## Open questions
 
@@ -53,6 +53,6 @@ The Anchor connects LinkedIn for publishing from Studio with one click. The brai
 
 ## Validation
 
-- Unit: resolver reads the stored token per publish; expired and revoked responses keep the post queued without consuming retries; refresh is used when present; the recurring check notifies once per threshold.
+- Unit: resolver reads the stored token per publish; expired and revoked responses store `connection-expired`; reconnecting re-queues those posts and no others; refresh is used when present; the recurring check notifies once per threshold.
 - Route tests as for `linkedin-import`: Anchor-only start, single-use state bound to the session, token never in a response.
-- On a test app: connect, publish a post, revoke the app on LinkedIn, see the reconnect failure and notice, reconnect, see the queued post publish, all without a restart.
+- On a test app: connect, publish a post, revoke the app on LinkedIn, see the reconnect failure and notice, reconnect, see the failed post re-queued and published, all without a restart.
