@@ -1,5 +1,15 @@
 # @brains/site-composition
 
+## 0.2.0-alpha.933
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/content-formatters@0.2.0-alpha.933
+  - @brains/contracts@0.2.0-alpha.933
+  - @brains/utils@0.2.0-alpha.933
+  - @brains/templates@0.2.0-alpha.933
+
 ## 0.2.0-alpha.932
 
 ### Patch Changes

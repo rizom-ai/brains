@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.933
+
+### Patch Changes
+
+- [#1326](https://github.com/rizom-ai/brains/pull/1326) [`e65a3da`](https://github.com/rizom-ai/brains/commit/e65a3da95e25c0ef5ed3a5883cfe5bf83990c0ca) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Social previews use an image's stored file (JPEG or PNG) instead of its optimized WebP variant, so LinkedIn and other crawlers that read only JPEG, PNG or GIF show the card.
+
+- [#1328](https://github.com/rizom-ai/brains/pull/1328) [`b057665`](https://github.com/rizom-ai/brains/commit/b05766501af09623f6007020cd441bc2e4f0c367) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A published paperstage names the pieces of published sets by the files the site serves, instead of carrying each picture inside the page: pages that weighed megabytes now load their pictures separately, and the browser caches them.
+
 ## 0.2.0-alpha.932
 
 ### Patch Changes
