@@ -1,5 +1,26 @@
 # @brains/core
 
+## 0.2.0-alpha.924
+
+### Patch Changes
+
+- [#1314](https://github.com/rizom-ai/brains/pull/1314) [`fd431b1`](https://github.com/rizom-ai/brains/commit/fd431b19dc44d92ac5e01749497d6c50c83a871a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A link on a Paperstage screen can be clicked again when a cut-out stands over it: cut-outs no longer take clicks (the `paperstage` library 0.3.3).
+
+- [#1314](https://github.com/rizom-ai/brains/pull/1314) [`4a33573`](https://github.com/rizom-ai/brains/commit/4a33573a37d889906cce21648ba50b60b866a540) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Paperstage try page (`/paperstage/new`) is an editor: the outline on the left, the stage playing it on the right as it is written, a stage picker that writes `stage:` into the outline, and one button that makes it a paperstage. It posts through the forms engine as before. A built-in form may now render its own section (`render`); the engine still issues the token and handles the post. Paperstage now uses the `paperstage` library 0.3.3, whose stage sizes its words by itself, so it plays in a panel.
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.924
+  - @brains/contracts@0.2.0-alpha.924
+  - @brains/image@0.2.0-alpha.924
+  - @brains/operation-context@0.2.0-alpha.924
+  - @brains/site-composition@0.2.0-alpha.924
+  - @brains/utils@0.2.0-alpha.924
+  - @brains/http-host@0.2.0-alpha.924
+  - @brains/plugins@0.2.0-alpha.924
+  - @brains/recurring-checks@0.2.0-alpha.924
+  - @brains/runtime-state@0.2.0-alpha.924
+  - @brains/scheduler@0.2.0-alpha.924
+  - @brains/templates@0.2.0-alpha.924
+
 ## 0.2.0-alpha.923
 
 ### Patch Changes
