@@ -250,6 +250,27 @@ describe("pasting a paperstage", () => {
     expect(EDITOR_SCRIPT).toContain("fonts.googleapis.com");
   });
 
+  it("offers backdrops for the opening screen, and writes the choice into the outline", async () => {
+    const { harness, now } = await brain();
+    const { http } = handlers(harness, now, "paste");
+    const html = await (
+      await http.handle(new Request(`${origin}/paperstage/new`), {
+        remoteAddress: peer,
+      })
+    ).text();
+    const picker =
+      /<select[^>]*data-backdrop-pick[^>]*>([\s\S]*?)<\/select>/.exec(html);
+    expect(picker?.[0]).not.toContain("name=");
+    for (const backdrop of [
+      "ridges",
+      "none",
+      "landscape-mountains",
+      "landscape-moon",
+    ])
+      expect(picker?.[1]).toContain(`<option value="${backdrop}">`);
+    expect(EDITOR_SCRIPT).toContain("data-backdrop-pick");
+  });
+
   it("has a drawer of effects for the screen being written", async () => {
     const { harness, now } = await brain();
     const { http } = handlers(harness, now, "paste");
