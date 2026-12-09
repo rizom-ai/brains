@@ -391,6 +391,26 @@ describe("a pasted paperstage's page", () => {
     expect(html).toContain('class="ps-ridge ps-ridge-1"');
   });
 
+  it("keeps a drawn piece as its backdrop, in its stage's inks", async () => {
+    const { harness, now } = await brain();
+    const { http } = handlers(harness, now, "paste");
+    const response = await submit(http, "/paperstage/new", {
+      markdown: OUTLINE.replace(
+        "backdrop: my-own-image",
+        "backdrop: landscape-mountains",
+      ),
+    });
+    const key = /\/paperstage\/([a-f0-9]{64})/.exec(
+      response.headers.get("location") ?? "",
+    )?.[1];
+    if (!key) throw new Error("No key");
+    const html = await (await open(harness, `/paperstage/${key}`)).text();
+    expect(html).toContain(
+      'src="/paperstage/cutouts/night/landscape-mountains.svg"',
+    );
+    expect(html).not.toContain('class="ps-ridge ps-ridge-1"');
+  });
+
   it("shows the drawn cut-outs in its stage's inks, no other pictures, no raw HTML", async () => {
     const { harness, key } = await pasted();
     const html = await (await open(harness, `/paperstage/${key}`)).text();
