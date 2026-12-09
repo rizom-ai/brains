@@ -192,6 +192,13 @@ describe("Admin-owned Studio Administration workspace", () => {
       },
     });
     expect(people).not.toHaveProperty("view.status");
+    // Adding a person is offered where people are listed, as on Invitations.
+    expect(people).toMatchObject({
+      view: {
+        primaryAction: { actionId: "create-invitation", label: "Add a person" },
+      },
+    });
+    expect(audit).not.toHaveProperty("view.primaryAction");
     expect(rosterLoads).toBeGreaterThan(0);
     expect(await workspace.badgeProvider?.(actor)).toBe(2);
     // Home lists each kind of waiting account with the tab that clears it.
