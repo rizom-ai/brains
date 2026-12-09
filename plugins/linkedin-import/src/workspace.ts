@@ -12,7 +12,7 @@ import {
   isExpired,
   type LinkedInConnections,
   type StoredConnection,
-} from "./lib/linkedin-connection";
+} from "@brains/linkedin-oauth";
 import type {
   ProfileImportFieldName,
   ProfileImportOutcome,

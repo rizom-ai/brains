@@ -5,6 +5,7 @@
   "description": "Import the owner's LinkedIn profile into the anchor profile from Studio",
   "dependencies": {
     "@brains/contracts": "workspace:*",
+    "@brains/linkedin-oauth": "workspace:*",
     "@brains/sdk": "workspace:*",
     "@brains/utils": "workspace:*"
   },
