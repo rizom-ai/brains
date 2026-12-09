@@ -26,6 +26,7 @@ import {
   PASTE_SLOTS,
   keyOf,
 } from "./state";
+import { renderEditor } from "./editor";
 
 const DAY_MS = 86_400_000;
 
@@ -216,6 +217,8 @@ export const PASTE_FORM: BuiltInForm = {
     admission: PASTE_ADMISSION.namespace,
     storage: PASTE_SLOTS.namespace,
   },
+  // An editor: the outline beside the stage that plays it.
+  render: renderEditor,
   // Straight to the new paperstage, which shows its link.
   saved: (id: string): string => {
     const key = keyOf(id);

@@ -28,6 +28,7 @@ import {
   PASTE_ADMISSION,
   PASTE_SLOTS,
 } from "../src/state";
+import { EDITOR_SCRIPT } from "../src/editor";
 
 const origin = "https://brain.test";
 const peer = "192.0.2.1";
@@ -151,7 +152,12 @@ function handlers(
     admission,
     intake,
     { origin, maxBodyBytes: 262144, readTimeoutMs: 10000 },
-    { copy: form.copy, prefill: form.prefill, saved: form.saved },
+    {
+      copy: form.copy,
+      prefill: form.prefill,
+      saved: form.saved,
+      render: form.render,
+    },
   );
   return { http, admission };
 }
@@ -203,6 +209,56 @@ describe("pasting a paperstage", () => {
     expect(html).toContain("Make a paperstage");
     expect(html).toContain("# How a brain works");
     expect(html).toContain('maxlength="60000"');
+  });
+
+  it("is an editor: the outline on one side, the stage playing it on the other", async () => {
+    const { harness, now } = await brain();
+    const { http } = handlers(harness, now, "paste");
+    const html = await (
+      await http.handle(new Request(`${origin}/paperstage/new`), {
+        remoteAddress: peer,
+      })
+    ).text();
+    expect(html).toContain('class="ps-editor"');
+    expect(html).toMatch(/<textarea name="markdown"[^>]*required/);
+    expect(html).toContain("data-paperstage-preview");
+    expect(html).toMatch(/name="token" value="[a-f0-9]{64}"/);
+    expect(html).toContain('name="website"');
+    for (const script of ["paperstage.js", "live.js", "editor.js"])
+      expect(html).toContain(
+        `<script src="/paperstage/${script}" defer></script>`,
+      );
+  });
+
+  it("offers the stages to play on, and writes the choice into the outline", async () => {
+    const { harness, now } = await brain();
+    const { http } = handlers(harness, now, "paste");
+    const html = await (
+      await http.handle(new Request(`${origin}/paperstage/new`), {
+        remoteAddress: peer,
+      })
+    ).text();
+    const picker = /<select[^>]*data-stage-pick[^>]*>([\s\S]*?)<\/select>/.exec(
+      html,
+    );
+    expect(picker?.[0]).not.toContain("name=");
+    for (const stage of ["paper", "night", "dusk", "theatre", "riso"])
+      expect(picker?.[1]).toContain(`<option value="${stage}">`);
+    expect(picker?.[1]).not.toContain('value="site"');
+    expect(EDITOR_SCRIPT).toContain("data-stage-pick");
+    expect(EDITOR_SCRIPT).toContain("fonts.googleapis.com");
+  });
+
+  it("escapes the outline it holds", async () => {
+    const { harness, now } = await brain();
+    const { http } = handlers(harness, now, "paste");
+    const refused = await submit(http, "/paperstage/new", {
+      markdown: "</textarea><script>alert(1)</script>" + "x".repeat(60001),
+    });
+    const html = await refused.text();
+    expect(html).not.toContain("</textarea><script>alert(1)");
+    expect(html).toContain("&lt;/textarea&gt;&lt;script&gt;");
+    expect(html).toContain('role="alert"');
   });
 
   it("stores a restricted paperstage with an unguessable link, and sends the visitor to it", async () => {
@@ -302,6 +358,11 @@ describe("a pasted paperstage's page", () => {
     expect(await response.text()).toContain("class Paperstage");
     const theme = await open(harness, "/paperstage/theme.js");
     expect(await theme.text()).toContain('localStorage.getItem("theme")');
+    const live = await open(harness, "/paperstage/live.js");
+    expect(await live.text()).toContain("PaperstageLive");
+    const editor = await open(harness, "/paperstage/editor.js");
+    expect(editor.headers.get("content-type")).toContain("javascript");
+    expect(await editor.text()).toContain("window.PaperstageLive");
   });
 
   it("says a link names nothing, and that an expired paperstage expired", async () => {

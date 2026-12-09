@@ -10,6 +10,7 @@ import {
   FormIntake,
   FormReceipts,
   formDefinitionSchema,
+  type FormHttpOptions,
 } from "../src";
 import { noteTarget } from "./fake-target";
 
@@ -90,7 +91,9 @@ const quiz = formDefinitionSchema.parse({
   },
 });
 
-async function handlers(): Promise<FormHttpHandlers> {
+async function handlers(
+  render?: FormHttpOptions["render"],
+): Promise<FormHttpHandlers> {
   const harness = createPluginHarness();
   harness
     .getEntityRegistry()
@@ -118,7 +121,10 @@ async function handlers(): Promise<FormHttpHandlers> {
     admission,
     intake,
     { origin, maxBodyBytes: 20000, readTimeoutMs: 10000 },
-    { receipts: new FormReceipts(state, "forms.quiz.receipts", 120) },
+    {
+      receipts: new FormReceipts(state, "forms.quiz.receipts", 120),
+      ...(render ? { render } : {}),
+    },
   );
 }
 
@@ -167,5 +173,47 @@ describe("a scored form over HTTP", () => {
     ).text();
     expect(bare).toContain("<h1>Your result</h1>");
     expect(bare).not.toContain('class="form__outcome"');
+  });
+});
+
+describe("a form with its own page", () => {
+  const own: NonNullable<FormHttpOptions["render"]> = (form, options) =>
+    `<section data-own="${form.id}" data-token="${options.token}" data-notice="${options.notice ?? ""}" data-draft="${JSON.stringify(options.draft ?? {}).replace(/"/g, "&quot;")}"></section>`;
+
+  it("shows its own section, with the token the engine issued", async () => {
+    const http = await handlers(own);
+    const html = await (
+      await http.handle(new Request(`${origin}/quiz`), { remoteAddress: peer })
+    ).text();
+    expect(html).toMatch(/data-own="quiz" data-token="[a-f0-9]{64}"/);
+    expect(html).not.toContain('<form method="post"');
+  });
+
+  it("shows it again, with the draft and why, when a post is refused", async () => {
+    const http = await handlers(own);
+    const page = await (
+      await http.handle(new Request(`${origin}/quiz`), { remoteAddress: peer })
+    ).text();
+    const token = /data-token="([a-f0-9]{64})"/.exec(page)?.[1];
+    if (!token) throw new Error("Missing token");
+    const refused = await http.handle(
+      new Request(`${origin}/quiz`, {
+        method: "POST",
+        headers: {
+          origin,
+          "content-type": "application/x-www-form-urlencoded",
+        },
+        body: new URLSearchParams([
+          ["token", token],
+          ["q2", "a"],
+        ]),
+      }),
+      { remoteAddress: peer },
+    );
+    expect(refused.status).toBe(400);
+    const html = await refused.text();
+    expect(html).toContain(`data-own="quiz" data-token="${token}"`);
+    expect(html).toMatch(/data-notice="[^"]+"/);
+    expect(html).toContain("&quot;q2&quot;");
   });
 });

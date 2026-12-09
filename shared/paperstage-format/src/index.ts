@@ -14,6 +14,7 @@ export {
   SIZES,
   STAGE_NAME,
   PAPERSTAGE_STAGES,
+  STAGE_FONTS,
   firstHeading,
   parseAttributes,
   parsePaperstage,
@@ -43,3 +44,4 @@ export {
 } from "./metadata";
 export { PaperstageDetail } from "./paperstage-detail";
 export { PAPERSTAGE_SCRIPT_SRC, paperstageScript } from "./paperstage-script";
+export { paperstageLiveScript } from "./live-script";

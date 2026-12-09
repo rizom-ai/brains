@@ -52,7 +52,11 @@ import {
   localizeForm,
   type FormVersions,
 } from "./localize";
-import { FormHttpHandlers, previewOriginFor } from "./http";
+import {
+  FormHttpHandlers,
+  previewOriginFor,
+  type FormSectionRenderer,
+} from "./http";
 import { FormInboxSource, type FormInboxActions } from "./inbox";
 import { FormIntake, type FormMaintenanceReport } from "./intake";
 import { formPageTemplate, formSitePages } from "./page";
@@ -86,6 +90,9 @@ export interface BuiltInForm {
    * the page of the record it became. Given the record's id; a path on the
    * brain's own origin. */
   saved?: ((id: string) => string) | undefined;
+  /** Its own section in place of the engine's, such as an editor around its
+   * one field; the engine still issues the token and handles the post. */
+  render?: FormSectionRenderer | undefined;
 }
 
 export interface FormServiceOptions<E extends BaseEntity> {
@@ -738,6 +745,7 @@ export class FormService<E extends BaseEntity = BaseEntity> {
           receipts,
           language,
           saved: form.saved,
+          render: form.render,
         },
       );
       return { intake, http };

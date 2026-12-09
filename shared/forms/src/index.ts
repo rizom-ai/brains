@@ -92,7 +92,11 @@ export {
   formHttpPolicyShape,
   previewOriginFor,
 } from "./http";
-export type { FormHttpOptions, FormHttpPolicy } from "./http";
+export type {
+  FormHttpOptions,
+  FormHttpPolicy,
+  FormSectionRenderer,
+} from "./http";
 export { formPage, formPageTemplate, formSitePages } from "./page";
 export type { FormSitePage } from "./page";
 export {

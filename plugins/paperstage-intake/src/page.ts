@@ -1,9 +1,11 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import {
   PaperstageDetail,
+  paperstageLiveScript,
   paperstageScript,
   parsePaperstage,
 } from "@brains/paperstage-format";
+import { EDITOR_SCRIPT } from "./editor";
 import type { PaperstageModel } from "@brains/paperstage-format";
 import type { PastedPaperstage } from "./paste";
 import { PASTE_PAGE_PATH } from "./state";
@@ -176,3 +178,7 @@ const script = (body: string): Response =>
 export const SCRIPT_RESPONSE = (): Response => script(paperstageScript);
 /** The theme script, which picks light or dark before the page paints. */
 export const THEME_RESPONSE = (): Response => script(THEME_SCRIPT);
+/** The live renderer, which plays an outline in the editor as it is written. */
+export const LIVE_RESPONSE = (): Response => script(paperstageLiveScript);
+/** The editor's own script. */
+export const EDITOR_RESPONSE = (): Response => script(EDITOR_SCRIPT);
