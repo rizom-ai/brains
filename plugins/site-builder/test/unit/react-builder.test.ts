@@ -654,6 +654,7 @@ describe("ReactBuilder", () => {
       images: {
         "site-card": {
           src: "/images/site-card.webp",
+          original: "/images/site-card.jpg",
           width: 1200,
           height: 630,
         },
@@ -676,10 +677,10 @@ describe("ReactBuilder", () => {
 
     const html = await fs.readFile(join(outputDir, "index.html"), "utf-8");
     expect(html).toContain(
-      '<meta property="og:image" content="https://test.site/images/site-card.webp">',
+      '<meta property="og:image" content="https://test.site/images/site-card.jpg">',
     );
     expect(html).toContain(
-      '<meta name="twitter:image" content="https://test.site/images/site-card.webp">',
+      '<meta name="twitter:image" content="https://test.site/images/site-card.jpg">',
     );
   });
 

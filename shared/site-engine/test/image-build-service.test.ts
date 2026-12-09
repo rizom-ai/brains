@@ -62,6 +62,8 @@ describe("ImageBuildService", () => {
     if (!resolved) return;
 
     expect(resolved.src).toContain(".webp");
+    // The file as stored, for readers that take only JPEG or PNG.
+    expect(resolved.original).toBe("/images/cover-photo.png");
     expect(resolved.srcset).toBeDefined();
     expect(resolved.srcset).toContain("480w");
     expect(resolved.srcset).toContain("960w");

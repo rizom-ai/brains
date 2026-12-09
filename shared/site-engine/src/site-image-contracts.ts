@@ -6,6 +6,7 @@ export const resolvedSiteImageSchema: z.ZodObject<{
   src: z.ZodString;
   srcset: z.ZodOptional<z.ZodString>;
   sizes: z.ZodOptional<z.ZodString>;
+  original: z.ZodOptional<z.ZodString>;
   width: z.ZodNumber;
   height: z.ZodNumber;
   alt: z.ZodOptional<z.ZodString>;
@@ -13,6 +14,11 @@ export const resolvedSiteImageSchema: z.ZodObject<{
   src: z.string(),
   srcset: z.string().optional(),
   sizes: z.string().optional(),
+  /**
+   * The file as stored, when `src` is an optimized variant: social previews
+   * take it, since their crawlers read only JPEG, PNG or GIF reliably.
+   */
+  original: z.string().optional(),
   width: z.number(),
   height: z.number(),
   /** The image's own alt text, when it describes the image. */
