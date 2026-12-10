@@ -15,6 +15,6 @@ Ask over the bus; the plugin answers in every process (`@brains/contracts`):
 
    A caller that can only publish, such as an entity job, announces the same on the `spend:settled` channel instead; the plugin hears it in every process.
 
-A lease nobody settles is charged its whole quote once its deadline passes (ten minutes unless the feature names one, at most an hour). `spend:status` gives the budget, this month and today per feature, and why calls are refused.
+A lease nobody settles is charged its whole quote once its deadline passes (ten minutes unless the feature names one, at most an hour). `spend:status` gives the budget, this month and today per feature, and why calls are refused. `spend:adopt-budget` hands over a monthly budget a feature kept before this plugin existed: it becomes the brain's only when none is set, and the month's charge is carried over under the feature either way. Guest chat uses it once, at ready.
 
 The ledger lives in the brain's runtime state (namespace `public-spend`), shared by every process and kept across restarts.

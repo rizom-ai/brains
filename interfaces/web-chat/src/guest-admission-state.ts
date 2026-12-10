@@ -21,6 +21,7 @@ const receiptSchema: Strict<{
   settledAt: z.ZodOptional<z.ZodNumber>;
   retainUntil: z.ZodNumber;
   deadline: z.ZodNumber;
+  spendLeaseId: z.ZodOptional<z.ZodString>;
   reservedMicroUsd: z.ZodNumber;
   state: z.ZodUnion<readonly [z.ZodLiteral<"active">, typeof outcomeSchema]>;
 }> = z
@@ -34,6 +35,8 @@ const receiptSchema: Strict<{
     retainUntil: integer,
     deadline: integer,
     /** The quote while active; the measured cost once settled with one. */
+    /** The brain budget's hold for this answer, released when it settles. */
+    spendLeaseId: z.string().min(1).max(128).optional(),
     reservedMicroUsd: integer,
     state: z.union([z.literal("active"), outcomeSchema]),
   })
@@ -65,16 +68,20 @@ const authorizationSchema: Strict<{
   maxCostMicroUsd: z.number().int().positive(),
 });
 
-/** The owner's monthly budget, granted for one origin. */
+/**
+ * The owner switched guest chat on for one origin. It spends from the
+ * brain's one budget; a monthly amount here is one set before that budget
+ * existed, handed over to it once and then dropped.
+ */
 const budgetSchema: Strict<{
   origin: z.ZodString;
-  monthlyMicroUsd: z.ZodNumber;
+  monthlyMicroUsd: z.ZodOptional<z.ZodNumber>;
 }> = z.strictObject({
   origin: z.string().url(),
-  monthlyMicroUsd: z.number().int().positive(),
+  monthlyMicroUsd: z.number().int().positive().optional(),
 });
 
-/** What the current UTC month has charged: quotes in flight and settled costs. */
+/** What a month charged before the brain's budget: read once to hand it over. */
 const monthSchema: Strict<{
   key: z.ZodString;
   chargedMicroUsd: z.ZodNumber;
@@ -104,7 +111,6 @@ export const guestAdmissionStateSchema: Strict<{
   lifetime: lifetimeUsageSchema.optional(),
   authorization: authorizationSchema.optional(),
   budget: budgetSchema.optional(),
-  // The month's charge survives receipt cleanup, so pruning never returns budget.
   month: monthSchema.optional(),
 });
 export type GuestAdmissionState = z.output<typeof guestAdmissionStateSchema>;

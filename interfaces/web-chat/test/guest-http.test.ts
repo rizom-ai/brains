@@ -36,6 +36,7 @@ import {
 } from "@brains/plugins/test";
 import { deferred } from "@brains/utils/deferred";
 import { createWebChatPlugin, type WebChatPlugin } from "./web-chat-plugin";
+import { FakeGuestSpend } from "./guest-spend-fake";
 import { resolveGuestPreset } from "../src/guest-preset";
 import { testGuestPolicy } from "./fixtures/guest-policy";
 import {
@@ -62,6 +63,8 @@ interface Browser {
   cookie(): string;
 }
 interface Fixture {
+  /** The brain's budget; none is set until a test opens guest chat with one. */
+  spend: FakeGuestSpend;
   now: number;
   ready: boolean;
   conversations: Map<string, Conversation>;
@@ -117,6 +120,7 @@ async function setup(
   );
   harnesses.push(harness);
   const state: Fixture = {
+    spend: new FakeGuestSpend(),
     now: Date.parse("2026-09-01T12:00:00Z"),
     ready: true,
     conversations: new Map(),
@@ -324,6 +328,7 @@ async function setup(
       resolveAuthSession: async (): Promise<boolean> =>
         options.authenticated !== false,
       guestHttp: {
+        spend: state.spend,
         now: (): number => state.now,
         ...(options.readiness === false
           ? {}
@@ -419,8 +424,10 @@ async function studioAct(
 }
 
 /** The owner opens managed guest chat in Studio with a monthly budget. */
+/** The owner sets the brain's budget, then opens guest chat in Studio. */
 async function openWithBudget(state: Fixture, monthlyUsd = 10): Promise<void> {
-  const input = { monthlyUsd };
+  state.spend.monthlyMicroUsd = Math.round(monthlyUsd * 1_000_000);
+  const input = {};
   const prepared = z
     .object({ token: z.string() })
     .parse(
@@ -1810,7 +1817,7 @@ describe("guest chat monitor in Studio", () => {
     expect(shown).toContain("No guest questions yet.");
     expect(shown).toContain("No refusals recorded.");
     expect(shown).toContain("switch-on");
-    expect(shown).toContain("Monthly budget (USD)");
+    expect(shown).toContain("Set a budget in Brain → Spending first");
     expect(shown).not.toContain("switch-off");
   });
 
@@ -1824,9 +1831,10 @@ describe("guest chat monitor in Studio", () => {
     expect(shown).toContain("Recording guest questions");
   });
 
-  it("opens with a budget only after a prepared confirmation, and closes at once", async () => {
+  it("opens on the brain's budget only after a prepared confirmation, and closes at once", async () => {
     const state = await setup(managed);
-    const input = { monthlyUsd: 10 };
+    state.spend.monthlyMicroUsd = 10_000_000;
+    const input = {};
     expect(act(state, { actionId: "switch-on", input })).rejects.toThrow(
       "prepared confirmation is invalid or stale",
     );
@@ -1835,7 +1843,7 @@ describe("guest chat monitor in Studio", () => {
       .parse(
         await act(state, { actionId: "switch-on", input, mode: "prepare" }),
       );
-    expect(prepared.summary).toContain("a monthly budget of $10.00");
+    expect(prepared.summary).toContain("the brain's budget of $10.00 a month");
     expect(prepared.summary).toContain("or $0.05 when that cannot be measured");
     await openWithBudget(state);
     const browser = state.browser();
@@ -1848,9 +1856,9 @@ describe("guest chat monitor in Studio", () => {
     expect(await view(state)).toContain("Guest chat is off");
   });
 
-  it("shows measured and unknown cost and refusals, against the month's budget", async () => {
+  it("shows measured and unknown cost and refusals, against the brain's budget", async () => {
     const state = await setup(managed);
-    await openWithBudget(state, 0.05);
+    await openWithBudget(state, 0.1);
     const browser = state.browser();
     await browser.client.openGuestSession();
     state.settlement = {
@@ -1881,8 +1889,10 @@ describe("guest chat monitor in Studio", () => {
     expect(shown).toContain("Measured from provider usage");
     expect(shown).toContain("when that cannot be measured");
     expect(shown).toMatch(/"label":"Cost unknown","value":1/);
-    // $0.0019 measured plus $0.05 for the unknown answer: past the $0.05 budget.
-    expect(shown).toMatch(/"label":"This month","value":0\.05,"max":0\.05/);
+    // $0.0019 measured plus $0.05 for the unknown answer: no room for a third cap.
+    expect(shown).toMatch(
+      /"label":"Brain budget, this month","value":0\.051896,"max":0\.1/,
+    );
     expect(shown).toContain("guest-denials");
   });
 

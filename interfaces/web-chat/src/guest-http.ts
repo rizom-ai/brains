@@ -70,6 +70,7 @@ import {
 } from "./guest-policy";
 import type { WebChatConversation } from "./conversation-access";
 import { writeTextPart } from "./stream-writer";
+import type { GuestSpend } from "./guest-spend";
 
 import type { AskContent } from "@brains/contracts";
 import { sha256Hex } from "@brains/utils/hash";
@@ -89,6 +90,8 @@ export interface GuestHttpOptions {
   now?: () => number;
   /** Runtime-owned activation gate; never browser or deployment configuration. */
   requireAuthorization?: boolean;
+  /** The brain's one budget, which a budgeted policy spends from. */
+  spend?: GuestSpend;
 }
 type Services = Pick<InterfaceRuntime, "agent" | "conversations"> & {
   readonly runtimeState: ClassRuntimeState;
@@ -183,6 +186,7 @@ export class GuestHttpHandlers {
           now: this.now,
           isEnabled: this.ready,
           requireAuthorization: this.requireAuthorization,
+          ...(options.spend ? { spend: options.spend } : {}),
         })
       : undefined;
     this.usage = this.policy.enabled

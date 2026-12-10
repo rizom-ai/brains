@@ -256,6 +256,7 @@ describe("pasting a paperstage", () => {
     expect(html).toMatch(
       /class="ps-editor__label">Your outline, in markdown<small class="ps-editor__how">[^<]*<code>##<\/code> starts a screen/,
     );
+    expect(html).toContain("<code>---</code> starts one without a heading");
     // The paper's color is not named like the stage called Paper.
     expect(html).toContain(">Paper color <select data-paper-pick>");
     expect(html).not.toContain(">Paper <select");

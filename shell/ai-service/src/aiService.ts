@@ -1,4 +1,5 @@
 import { generateText, NoObjectGeneratedError, Output } from "ai";
+import { describeModelFailure } from "./failure-log";
 import { AIOutputValidationError } from "./errors";
 import type { GenerationUsageMeter } from "./generation-usage-meter";
 import type { LanguageModel } from "ai";
@@ -150,7 +151,7 @@ export class AIService implements IAIService {
       return { text: result.text, usage };
     } catch (error) {
       signal?.throwIfAborted();
-      this.logger.error("Failed to generate text", error);
+      this.logger.error("Failed to generate text", describeModelFailure(error));
       throw new Error("AI text generation failed", { cause: error });
     }
   }
@@ -205,7 +206,10 @@ export class AIService implements IAIService {
       return { object: result.output, usage };
     } catch (error) {
       signal?.throwIfAborted();
-      this.logger.error("Failed to generate object", error);
+      this.logger.error(
+        "Failed to generate object",
+        describeModelFailure(error),
+      );
       if (NoObjectGeneratedError.isInstance(error)) {
         if (error.usage) measurement?.finish(error.usage);
         throw new AIOutputValidationError(error);

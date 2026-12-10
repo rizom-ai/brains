@@ -165,3 +165,25 @@ describe("the optional daily ceiling", () => {
     expect((await ledger().reserve(draw, usd(0.055))).kind).toBe("reserved");
   });
 });
+
+describe("adopting a budget set before the ledger", () => {
+  it("takes the budget when none is set, and carries the month's charge under its feature", async () => {
+    const { ledger } = setup();
+    expect(await ledger().adoptBudget(chat, usd(20), usd(1.5))).toBe(true);
+    const status = await ledger().status();
+    expect(status.budget).toEqual({ monthlyMicroUsd: usd(20) });
+    expect(status.month.chargedMicroUsd).toBe(usd(1.5));
+    expect(status.month.features).toEqual([
+      { id: "guest-chat", label: "Public Ask", chargedMicroUsd: usd(1.5) },
+    ]);
+  });
+
+  it("keeps a budget the owner already set, and still carries the charge", async () => {
+    const { ledger } = setup();
+    await ledger().setBudget({ monthlyUsd: 5 });
+    expect(await ledger().adoptBudget(chat, usd(20), usd(1))).toBe(false);
+    const status = await ledger().status();
+    expect(status.budget).toEqual({ monthlyMicroUsd: usd(5) });
+    expect(status.month.chargedMicroUsd).toBe(usd(1));
+  });
+});

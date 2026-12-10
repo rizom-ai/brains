@@ -185,3 +185,35 @@ export const spendStatusContract: BusContract<
   response: spendStatusSchema,
   delivery: "request",
 });
+
+type SpendAdoptRequestSchema = z.ZodObject<{
+  feature: SpendFeatureSchema;
+  monthlyMicroUsd: z.ZodNumber;
+  chargedMicroUsd: z.ZodNumber;
+}>;
+export const spendAdoptRequestSchema: SpendAdoptRequestSchema = z.object({
+  feature: spendFeatureSchema,
+  monthlyMicroUsd: z.number().int().positive(),
+  chargedMicroUsd: z.number().int().nonnegative(),
+});
+
+type SpendAdoptedSchema = z.ZodObject<{ adopted: z.ZodBoolean }>;
+export const spendAdoptedSchema: SpendAdoptedSchema = z.object({
+  adopted: z.boolean(),
+});
+
+/**
+ * Hand over a monthly budget a feature kept before the brain had one: it
+ * becomes the brain's only when none is set; the month's charge is carried
+ * over under the feature either way. For a one-time migration.
+ */
+export const spendAdoptBudgetContract: BusContract<
+  SpendAdoptRequestSchema,
+  SpendAdoptedSchema,
+  "request"
+> = defineBusContract({
+  channel: "spend:adopt-budget",
+  request: spendAdoptRequestSchema,
+  response: spendAdoptedSchema,
+  delivery: "request",
+});

@@ -1,5 +1,13 @@
 # @brains/translation
 
+## 0.2.0-alpha.951
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.951
+  - @brains/utils@0.2.0-alpha.951
+
 ## 0.2.0-alpha.950
 
 ### Patch Changes

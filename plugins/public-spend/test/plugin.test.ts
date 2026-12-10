@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import {
+  spendAdoptBudgetContract,
   spendReservationSchema,
   spendReserveContract,
   spendSettleContract,
@@ -94,5 +95,25 @@ describe("public spend", () => {
     expect(
       await harness.sendMessage(spendStatusContract.name, {}),
     ).toMatchObject({ month: { chargedMicroUsd: 53_530 }, heldMicroUsd: 0 });
+  });
+});
+
+describe("adopting a budget over the bus", () => {
+  it("sets the brain's budget once and carries the charge", async () => {
+    const harness = createPluginHarness();
+    await harness.installPlugin(publicSpendPlugin());
+    expect(
+      await harness.sendMessage(spendAdoptBudgetContract.name, {
+        feature: { id: "guest-chat", label: "Public Ask" },
+        monthlyMicroUsd: 20_000_000,
+        chargedMicroUsd: 400_000,
+      }),
+    ).toEqual({ adopted: true });
+    expect(
+      await harness.sendMessage(spendStatusContract.name, {}),
+    ).toMatchObject({
+      budget: { monthlyMicroUsd: 20_000_000 },
+      month: { chargedMicroUsd: 400_000 },
+    });
   });
 });

@@ -27,21 +27,24 @@ re-exported from `@rizom/brain`.
 
 With guest configuration omitted, the runtime derives its origins from deployment
 context: the site itself and, when it has its own host, its preview. One switch,
-one monthly budget and one set of limits cover both. Guest chat stays off until
-the owner switches it on in Studio with a monthly budget. Existing `guest: false`
+one set of limits cover both. Guest chat spends from the brain's one budget for
+calls made for other people, kept by `@brains/public-spend` and set in Studio
+under Brain → Spending. It stays off until the owner switches it on in Studio,
+which it refuses while no budget is set. Existing `guest: false`
 blocks this; `guest: local-test` remains a separate loopback-only test convention.
 
 On the authenticated site origin, `GET /api/chat/guest/access` reports the
-switch, budget and this month's charges without invoking a model. `POST` accepts
+switch, the brain's budget and this month's charges without invoking a model. `POST` accepts
 only `{"enabled":true}` or `{"enabled":false}`, requires an Admin browser session
 and a same-origin JSON request, and cannot override the origins, limits or
-accounting. Switching on reuses the budget last set in Studio. Either switch, in
+accounting. With no budget set, switching on answers `409`. Either switch, in
 Studio or here, asks the site builder to build every built site again, so the
 homepage Ask box appears or goes with it.
 
-Each answer is charged what it measurably cost, or a fixed cap when that cannot
-be measured; the budget starts over on the 1st (UTC). Background generation and
-indexing are accounted separately.
+Each answer holds its cap on the brain's budget while it runs and is charged what
+it measurably cost, or the cap when that cannot be measured. A budget set for
+guest chat before the brain had one becomes the brain's, with the month's
+charge. Background generation and indexing are accounted separately.
 
 Only declared guest routes and their presentation assets are served; each host
 accepts guest requests only from its own pages. Management and other APIs stay

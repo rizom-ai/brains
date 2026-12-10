@@ -143,7 +143,7 @@ Other plugins add their own, such as mail (`email-workflows`) and FAQs. From an 
 
 Visitors can ask the brain questions at `/ask` and, on sites that show it, from the homepage Ask box. Guest Ask stays off until an Admin switches it on in **Chat → Guest chat**:
 
-- **Turn on guest chat** asks for a monthly budget in dollars (at least $0.05). Each answer is charged what it measurably cost, usually about a cent; the budget starts over on the 1st of each month (UTC). **Change budget** adjusts it while it is on.
+- **Turn on guest chat** opens it on the brain's budget, set under **Brain → Spending**; with none set, it points there. Each answer is charged what it measurably cost, usually about a cent.
 - **Turn off guest chat** stops it at once, without a confirmation.
 - The page shows questions and cost today and this month, screened-out questions and why, and the recent questions with their outcome and cost. **Save as note** keeps a visitor's question as a note.
 

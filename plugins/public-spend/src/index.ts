@@ -1,5 +1,6 @@
 import {
   SdkError,
+  spendAdoptBudgetContract,
   spendReserveContract,
   spendSettleContract,
   spendSettledChannel,
@@ -83,6 +84,17 @@ const publicSpendPackage: ServicePackageDefinition<
           await ledger.settle(payload.leaseId, payload.cost);
         },
         { mode: "execution" },
+      );
+      runtime.answer(
+        spendAdoptBudgetContract,
+        async ({ request }) => ({
+          adopted: await ledger.adoptBudget(
+            request.feature,
+            request.monthlyMicroUsd,
+            request.chargedMicroUsd,
+          ),
+        }),
+        { everyProcess: true },
       );
       return [];
     },

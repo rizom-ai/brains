@@ -1,5 +1,15 @@
 # @rizom/brain
 
+## 0.2.0-alpha.951
+
+### Patch Changes
+
+- [#1363](https://github.com/rizom-ai/brains/pull/1363) [`f8c6037`](https://github.com/rizom-ai/brains/commit/f8c6037be58502d378af61da9ece3cc6c5c927d9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Email triage no longer gets stuck on one email. A message the model cannot classify, or a model call that hangs, is tried up to three times with a time limit and then filed as "Unclassified email" for you to review, so the mail after it keeps arriving. Only a failure to save the email holds the mailbox, and when that lasts more than 30 minutes the brain's health turns red and says how long. A brain with a mailbox configured but no email triage installed now reports this clearly at startup instead of silently reading nothing.
+
+- [#1360](https://github.com/rizom-ai/brains/pull/1360) [`ee16357`](https://github.com/rizom-ai/brains/commit/ee1635730fbdd5af35e1a7a41c61a3f935594a09) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage 0.8.0: three new stages to play a paperstage on. `grocer` is kraft paper with block-print pictures and stamped headings, `noir` a 1940s picture house in black and white, `cyanotype` a sun print that exposes every picture white on Prussian blue.
+
+- [#1362](https://github.com/rizom-ai/brains/pull/1362) [`782eb61`](https://github.com/rizom-ai/brains/commit/782eb61a3b437dc83e04d8f8aa9cd21c33ac68f6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain has one budget for the model calls it makes for other people, set in Studio under Brain → Spending: a monthly budget and an optional daily ceiling, with what each feature spent this month and today. With no budget set, paid calls for others are refused and the dashboard says so. Features reserve their worst-case cost before a call and settle the measured cost after, through the new `spend:reserve`, `spend:settle` and `spend:status` contracts. Public Ask and the Paperstage editor move onto it in the next releases.
+
 ## 0.2.0-alpha.950
 
 ### Patch Changes

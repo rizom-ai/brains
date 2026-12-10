@@ -161,17 +161,17 @@ brain --remote http://localhost:8080 --token "$MCP_AUTH_TOKEN" status
 
 The `web-chat` interface serves guest chat at `/ask`: site visitors ask questions and the brain answers from its public content. People with an account chat in Studio Chat at `/chat` instead, which is limited to Trusted and Admin users.
 
-Guest chat is off until the owner switches it on in Studio with a monthly budget. While it is off, `/ask` redirects to Studio Chat, or returns `404` when Studio is not installed.
+Guest chat is off until the owner switches it on in Studio. It spends from the brain's budget, set under **Brain → Spending**. While it is off, `/ask` redirects to Studio Chat, or returns `404` when Studio is not installed.
 
 ### Switching guest chat on
 
-1. Sign in to Studio as an Admin and open **Chat → Guest chat**.
-2. Choose **Turn on guest chat** and set a monthly budget in USD (at least 0.05).
+1. Sign in to Studio as an Admin and set a budget under **Brain → Spending**, if none is set.
+2. Open **Chat → Guest chat** and choose **Turn on guest chat**.
 3. Confirm. The brain rebuilds every built site, so the homepage Ask box appears with `/ask`.
 
-**Turn off guest chat** stops it in one step, without a confirmation, and the sites are rebuilt without the Ask box. Turning it on again reuses the last budget. One switch and one budget cover the site and its preview host.
+**Turn off guest chat** stops it in one step, without a confirmation, and the sites are rebuilt without the Ask box. One switch covers the site and its preview host.
 
-Each answer is charged what it measurably cost, or a fixed cap when the cost cannot be measured, and the budget starts over on the 1st of each month (UTC). Once the month's budget is spent, guest questions are refused until the next month or a higher budget. Per-visitor and site-wide rate limits apply as well.
+Each answer holds a fixed cap on the brain's budget while it runs, and is charged what it measurably cost, or the cap when the cost cannot be measured. Once the brain's budget for the month (or its daily ceiling) is used, guest questions are refused until it starts over or the budget is raised. Per-visitor and site-wide rate limits apply as well.
 
 Configuration can only block guest chat, not switch it on: `plugins.web-chat.guest: false` keeps it off whatever Studio says, and `guest: local-test` is a loopback-only convention for local testing.
 
@@ -185,7 +185,7 @@ Configuration can only block guest chat, not switch it on: `plugins.web-chat.gue
 
 ### The guest monitor
 
-**Chat → Guest chat** in Studio is also the monitor: whether guest chat is on, this month's budget and charges, questions and measured cost today, questions screened out by reason, answers given unscreened because screening failed, and the recent questions. An Admin can save a recent question as a note.
+**Chat → Guest chat** in Studio is also the monitor: whether guest chat is on, the brain's budget and what it has spent this month, questions and measured cost today, questions screened out by reason, answers given unscreened because screening failed, and the recent questions. An Admin can save a recent question as a note.
 
 See the [web chat README](../interfaces/web-chat/README.md) for the guest API, origins, and page composition.
 
