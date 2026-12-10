@@ -4,8 +4,9 @@ import { paperstagePieceMetadataSchema } from "@brains/paperstage-format";
 import { drawPieceJob } from "./jobs/draw-piece";
 
 /**
- * A piece a visitor described and the brain drew, cut out of its green: the
- * bytes in an asset, what was asked and for which stage beside them. The
+ * A piece, or a strip of scenery for a layered scene, that a visitor
+ * described and the brain drew, cut out of its green: the bytes in an
+ * asset, what was asked, for which stage and how far back, beside them. The
  * intake plugin serves it at `/paperstage/drawn/<id>.webp`.
  */
 export const paperstagePiece: EntityDefinition<

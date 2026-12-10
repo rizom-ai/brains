@@ -73,6 +73,27 @@ describe("keying out a drawn piece's green", () => {
     );
   });
 
+  it("takes the ground's green out of a pale edge, and leaves a piece's own greens inside", () => {
+    const keyed = PNG.sync.read(
+      Buffer.from(
+        keyOutGreen(
+          picture(12, 12, [
+            { x: 2, y: 2, w: 7, h: 7, rgb: [40, 110, 60] },
+            { x: 9, y: 2, w: 1, h: 7, rgb: [235, 250, 215] },
+          ]),
+        ),
+      ),
+    );
+    expect([keyed.width, keyed.height]).toEqual([8, 7]);
+    const at = (x: number, y: number): number[] => [
+      ...keyed.data.subarray((y * 8 + x) * 4, (y * 8 + x) * 4 + 4),
+    ];
+    const edge = at(7, 3);
+    expect(edge[3]).toBe(255);
+    expect(edge[1]).toBeLessThanOrEqual(Math.max(edge[0] ?? 0, edge[2] ?? 0));
+    expect(at(3, 3)).toEqual([40, 110, 60, 255]);
+  });
+
   it("refuses a picture with nothing on its ground", () => {
     expect(() => keyOutGreen(picture(8, 8, []))).toThrow("nothing was drawn");
   });

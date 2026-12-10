@@ -184,3 +184,89 @@ describe("drawing a piece", () => {
     expect(await draw.stored(INPUT.id)).toBeNull();
   });
 });
+
+/**
+ * A strip as the model sends it: green over its top half, then rolling
+ * ground down to the frame's bottom, with one notch of sky at the left so
+ * mirroring shows. 64 wide, 40 high.
+ */
+function greenStrip(): string {
+  const width = 64;
+  const height = 40;
+  const png = new PNG({ width, height });
+  png.data = Buffer.from(
+    Array.from({ length: width * height }, (_, index) => {
+      const x = index % width;
+      const y = Math.floor(index / width);
+      const top = 10 + Math.round(4 * Math.sin(x / 6)) + (x < 6 ? 3 : 0);
+      return y >= top ? [60, 50, 110, 255] : [0, 255, 0, 255];
+    }).flat(),
+  );
+  return PNG.sync.write(png).toString("base64");
+}
+
+/** A WebP's pixels, as RGBA rows. */
+async function pixels(bytes: Uint8Array): Promise<PNG> {
+  const png = await new Bun.Image(bytes).png().bytes();
+  return PNG.sync.read(Buffer.from(png));
+}
+
+const alphaAt = (png: PNG, x: number, y: number): number =>
+  png.data[(y * png.width + x) * 4 + 3] ?? 0;
+
+describe("drawing a layer of scenery", () => {
+  const STRIP = { ...INPUT, prompt: "rolling hills", stage: "theatre" };
+
+  it("draws a strip wide, keeps its full width, and cuts it shallow for its depth", async () => {
+    const draw = await drawing({ generate: async () => greenStrip() });
+    await draw.run({ ...STRIP, kind: "strip", depth: "far" });
+    expect(draw.prompts[0]).toContain("full width");
+    const stored = await draw.stored(INPUT.id);
+    expect(stored?.metadata).toMatchObject({
+      kind: "strip",
+      depth: "far",
+      width: 64,
+      height: Math.round(64 * 0.28),
+    });
+    const png = await pixels(await draw.bytes(INPUT.id));
+    expect(png.width).toBe(64);
+    // The bottom is the cut: straight and solid edge to edge.
+    const bottom = Array.from({ length: 64 }, (_, x) =>
+      alphaAt(png, x, png.height - 1),
+    );
+    expect(bottom.every((alpha) => alpha === 255)).toBe(true);
+    // The top is the scenery's own edge, with sky above it.
+    expect(alphaAt(png, 0, 0)).toBe(0);
+  });
+
+  it("draws near scenery at half size, mirrored once across, so its shapes stay whole", async () => {
+    const draw = await drawing({ generate: async () => greenStrip() });
+    await draw.run({ ...STRIP, kind: "strip", depth: "near" });
+    const stored = await draw.stored(INPUT.id);
+    expect(stored?.metadata).toMatchObject({
+      kind: "strip",
+      depth: "near",
+      width: 64,
+      height: Math.round(64 * 0.11),
+    });
+    const png = await pixels(await draw.bytes(INPUT.id));
+    const bottom = Array.from({ length: 64 }, (_, x) =>
+      alphaAt(png, x, png.height - 1),
+    );
+    expect(bottom.every((alpha) => alpha === 255)).toBe(true);
+    // The notch at the left shows again, mirrored, at the right.
+    expect(alphaAt(png, 1, 1)).toBe(0);
+    expect(alphaAt(png, 62, 1)).toBe(0);
+    expect(alphaAt(png, 32, 1)).toBe(255);
+  });
+
+  it("keeps drawing a piece as before when no kind is asked", async () => {
+    const draw = await drawing({});
+    await draw.run(INPUT);
+    expect((await draw.stored(INPUT.id))?.metadata).toMatchObject({
+      kind: "piece",
+      width: 6,
+      height: 4,
+    });
+  });
+});

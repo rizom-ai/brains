@@ -74,7 +74,7 @@ describe("drawing a piece on request", () => {
     expect(started.status).toBe(202);
     const { id } = await read(started);
     expect(id).toMatch(/^drawn-[a-f0-9]{20}$/);
-    expect(queued).toEqual([{ ...ASK, id }]);
+    expect(queued).toEqual([{ ...ASK, id, kind: "piece" }]);
 
     const polled = await drawing.progress(
       new Request(`${ORIGIN}/paperstage/draw/${id}`),
@@ -208,5 +208,46 @@ describe("drawing a piece on request", () => {
       expect(
         (await drawing.piece(new Request(`${ORIGIN}${path}`))).status,
       ).toBe(404);
+  });
+});
+
+describe("drawing a layer of scenery on request", () => {
+  const STRIP = {
+    ...ASK,
+    prompt: "rolling hills",
+    kind: "strip",
+    depth: "near",
+  };
+
+  it("queues a strip at the depth asked for", async () => {
+    const { drawing, queued } = setup();
+    expect((await drawing.start(ask(STRIP), "203.0.113.9")).status).toBe(202);
+    expect(queued[0]).toMatchObject({ kind: "strip", depth: "near" });
+  });
+
+  it("refuses a strip with no depth, a depth it does not know, and a kind it does not draw", async () => {
+    const { drawing, queued } = setup();
+    const { depth: _depth, ...depthless } = STRIP;
+    for (const body of [
+      depthless,
+      { ...STRIP, depth: "behind" },
+      { ...ASK, kind: "backdrop" },
+    ])
+      expect((await drawing.start(ask(body), "203.0.113.9")).status).toBe(400);
+    expect(queued).toHaveLength(0);
+  });
+
+  it("counts strips against the same hour as pieces", async () => {
+    const { drawing, queued } = setup();
+    const statuses = await Array.from(
+      { length: DRAW_LIMITS.networkPerHour + 1 },
+      (_, index) => (): Promise<Response> =>
+        drawing.start(ask(index % 2 ? STRIP : ASK), "203.0.113.9"),
+    ).reduce<Promise<number[]>>(
+      async (done, next) => [...(await done), (await next()).status],
+      Promise.resolve([]),
+    );
+    expect(statuses.at(-1)).toBe(429);
+    expect(queued).toHaveLength(DRAW_LIMITS.networkPerHour);
   });
 });

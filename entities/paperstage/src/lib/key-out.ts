@@ -45,16 +45,21 @@ function inkBox(
   return { x: left, y: top, w: right - left + 1, h: bottom - top + 1 };
 }
 
+/** A picture as RGBA pixels. */
+export interface Pixels {
+  width: number;
+  height: number;
+  data: Uint8Array;
+}
+
 /**
- * A piece drawn on flat chroma green, as a cut-out: the ground made clear,
- * the fringe softened and its green taken out, and the picture trimmed to
- * the piece. Throws when nothing but ground was drawn.
+ * A picture drawn on flat chroma green with the ground made clear and the
+ * fringe softened and its green taken out, at its full size.
  */
-export function keyOutGreen(drawn: Uint8Array): Uint8Array {
+export function keyGreen(drawn: Uint8Array): Pixels {
   const source = PNG.sync.read(Buffer.from(drawn));
-  const { width, height } = source;
   const pixels = source.data;
-  const clear = Uint8Array.from(pixels, (value, index) => {
+  const data = Uint8Array.from(pixels, (value, index) => {
     const base = index - (index % 4);
     const result = keyed(
       pixels[base] ?? 0,
@@ -66,14 +71,68 @@ export function keyOutGreen(drawn: Uint8Array): Uint8Array {
     if (channel === 1) return result.green;
     return value;
   });
+  return {
+    width: source.width,
+    height: source.height,
+    data: despillEdges(data, source.width, source.height),
+  };
+}
+
+/** How far in from a clear pixel the ground's green can bleed into an edge. */
+const EDGE = 2;
+/** Green this bright at an edge is the ground's, not the piece's own. */
+const SPILL = 200;
+
+/**
+ * The edges of what shows, with the ground's green taken out where it bled
+ * into a pale colour at full strength. A piece's own darker greens, and
+ * everything away from an edge, keep their colour.
+ */
+function despillEdges(
+  data: Uint8Array,
+  width: number,
+  height: number,
+): Uint8Array {
+  const alpha = (x: number, y: number): number =>
+    x < 0 || y < 0 || x >= width || y >= height
+      ? 255
+      : (data[(y * width + x) * 4 + 3] ?? 0);
+  const reach = Array.from({ length: EDGE * 2 + 1 }, (_, i) => i - EDGE);
+  const nearClear = (x: number, y: number): boolean =>
+    reach.some((dy) => reach.some((dx) => alpha(x + dx, y + dy) < 255));
+  return Uint8Array.from(data, (value, index) => {
+    if (index % 4 !== 1 || value < SPILL) return value;
+    const pixel = Math.floor(index / 4);
+    const other = Math.max(data[index - 1] ?? 0, data[index + 1] ?? 0);
+    if (value <= other || (data[index + 2] ?? 0) === 0) return value;
+    return nearClear(pixel % width, Math.floor(pixel / width)) ? other : value;
+  });
+}
+
+/** Pixels as a PNG. */
+export function encodePng({ width, height, data }: Pixels): Uint8Array {
+  const out = new PNG({ width, height });
+  out.data = Buffer.from(data);
+  return new Uint8Array(PNG.sync.write(out));
+}
+
+/**
+ * A piece drawn on flat chroma green, as a cut-out: the ground made clear,
+ * the fringe softened and its green taken out, and the picture trimmed to
+ * the piece. Throws when nothing but ground was drawn.
+ */
+export function keyOutGreen(drawn: Uint8Array): Uint8Array {
+  const { width, height, data: clear } = keyGreen(drawn);
   const box = inkBox(clear, width, height);
   if (!box) throw new Error("The picture came back empty: nothing was drawn");
-  const out = new PNG({ width: box.w, height: box.h });
-  out.data = Buffer.concat(
-    Array.from({ length: box.h }, (_, row) => {
-      const start = ((box.y + row) * width + box.x) * 4;
-      return Buffer.from(clear.subarray(start, start + box.w * 4));
-    }),
-  );
-  return new Uint8Array(PNG.sync.write(out));
+  return encodePng({
+    width: box.w,
+    height: box.h,
+    data: Buffer.concat(
+      Array.from({ length: box.h }, (_, row) => {
+        const start = ((box.y + row) * width + box.x) * 4;
+        return Buffer.from(clear.subarray(start, start + box.w * 4));
+      }),
+    ),
+  });
 }

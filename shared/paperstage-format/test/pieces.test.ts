@@ -1,5 +1,11 @@
 import { describe, expect, it } from "bun:test";
-import { DRAWN_PIECE_ID, drawPieceInputSchema, drawPrompt } from "../src";
+import {
+  DRAWN_PIECE_ID,
+  STRIP_DEPTHS,
+  drawPieceInputSchema,
+  drawPrompt,
+  drawStripPrompt,
+} from "../src";
 
 describe("drawing a piece", () => {
   it("draws in the stage's material and palette, then what was asked", () => {
@@ -26,5 +32,57 @@ describe("drawing a piece", () => {
         stage: "night",
       }).success,
     ).toBe(false);
+  });
+});
+
+describe("drawing a layer of scenery", () => {
+  const BASE = {
+    id: "drawn-a1b2c3d4e5f6",
+    prompt: "rolling hills",
+    stage: "theatre",
+  };
+
+  it("is a piece unless asked for a strip, and a strip stands at a depth", () => {
+    expect(drawPieceInputSchema.parse(BASE)).toMatchObject({ kind: "piece" });
+    expect(
+      drawPieceInputSchema.parse({ ...BASE, kind: "strip", depth: "far" }),
+    ).toMatchObject({ kind: "strip", depth: "far" });
+    for (const depth of STRIP_DEPTHS)
+      expect(
+        drawPieceInputSchema.safeParse({ ...BASE, kind: "strip", depth })
+          .success,
+      ).toBe(true);
+  });
+
+  it("refuses a strip with no depth or a depth it does not know, and a piece with one", () => {
+    expect(
+      drawPieceInputSchema.safeParse({ ...BASE, kind: "strip" }).success,
+    ).toBe(false);
+    expect(
+      drawPieceInputSchema.safeParse({
+        ...BASE,
+        kind: "strip",
+        depth: "behind",
+      }).success,
+    ).toBe(false);
+    expect(
+      drawPieceInputSchema.safeParse({ ...BASE, kind: "piece", depth: "far" })
+        .success,
+    ).toBe(false);
+    expect(
+      drawPieceInputSchema.safeParse({ ...BASE, kind: "backdrop" }).success,
+    ).toBe(false);
+  });
+
+  it("asks for a full-width strip with a straight bottom on the green, in the stage's palette", () => {
+    const prompt = drawStripPrompt("theatre", "far", " a mountain range ");
+    expect(prompt).toContain("full width");
+    expect(prompt).toContain("perfectly straight");
+    expect(prompt).toContain("#00FF00");
+    expect(prompt).toContain("#1F1B3D");
+    expect(prompt.endsWith("The scenery: a mountain range")).toBe(true);
+    expect(drawStripPrompt("theatre", "front", "grass")).not.toBe(
+      drawStripPrompt("theatre", "far", "grass"),
+    );
   });
 });

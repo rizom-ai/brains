@@ -339,6 +339,22 @@ describe("pasting a paperstage", () => {
     expect(EDITOR_SCRIPT).toContain("/paperstage/cutouts/");
   });
 
+  it("draws a piece, or a layer of scenery at the depth a visitor picks", async () => {
+    const { harness, now } = await brain();
+    const { http } = handlers(harness, now, "paste");
+    const html = await (
+      await http.handle(new Request(`${origin}/paperstage/new`), {
+        remoteAddress: peer,
+      })
+    ).text();
+    expect(html).toContain("data-draw-kind");
+    expect(html).toContain('value="piece"');
+    for (const depth of ["far", "back", "middle", "near", "front"])
+      expect(html).toContain(`value="strip ${depth}"`);
+    expect(EDITOR_SCRIPT).toContain('place="bottom" size="full" depth="');
+    expect(EDITOR_SCRIPT).toContain('enter="rise" keep');
+  });
+
   it("escapes the outline it holds", async () => {
     const { harness, now } = await brain();
     const { http } = handlers(harness, now, "paste");
