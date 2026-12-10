@@ -33,7 +33,7 @@ const detailSchema = z.object({
   model: ProjectionJsonObjectSchema,
   images: z.record(z.string(), z.string()).default({}),
   stage: z.string().nullable().default(null),
-  backdrop: z.string().nullable().default(null),
+  paper: z.string().nullable().default(null),
   author: z.string().nullable().default(null),
   id: z.string().nullable().default(null),
 });

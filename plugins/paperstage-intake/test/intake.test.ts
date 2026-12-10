@@ -56,7 +56,7 @@ const policy: FormAdmissionPolicy = {
 const OUTLINE = `---
 title: Pasted with a title
 stage: night
-backdrop: my-own-image
+paper: kraft
 ---
 
 # How a brain works
@@ -256,7 +256,7 @@ describe("pasting a paperstage", () => {
     expect(EDITOR_SCRIPT).toContain("fonts.googleapis.com");
   });
 
-  it("offers backdrops for the opening screen, and writes the choice into the outline", async () => {
+  it("offers papers to play on, and writes the choice into the outline", async () => {
     const { harness, now } = await brain();
     const { http } = handlers(harness, now, "paste");
     const html = await (
@@ -264,17 +264,14 @@ describe("pasting a paperstage", () => {
         remoteAddress: peer,
       })
     ).text();
-    const picker =
-      /<select[^>]*data-backdrop-pick[^>]*>([\s\S]*?)<\/select>/.exec(html);
+    const picker = /<select[^>]*data-paper-pick[^>]*>([\s\S]*?)<\/select>/.exec(
+      html,
+    );
     expect(picker?.[0]).not.toContain("name=");
-    for (const backdrop of [
-      "ridges",
-      "none",
-      "landscape-mountains",
-      "landscape-moon",
-    ])
-      expect(picker?.[1]).toContain(`<option value="${backdrop}">`);
-    expect(EDITOR_SCRIPT).toContain("data-backdrop-pick");
+    for (const paper of ["", "cream", "white", "kraft", "black", "indigo"])
+      expect(picker?.[1]).toContain(`<option value="${paper}">`);
+    expect(EDITOR_SCRIPT).toContain("data-paper-pick");
+    expect(html).not.toContain("data-backdrop-pick");
   });
 
   it("groups its three tools, and keeps where to start and how it looks in a panel of their own", async () => {
@@ -298,7 +295,7 @@ describe("pasting a paperstage", () => {
     for (const control of [
       "data-start-from",
       "data-stage-pick",
-      "data-backdrop-pick",
+      "data-paper-pick",
     ])
       expect(look).toContain(control);
     expect(EDITOR_SCRIPT).toContain("data-look-toggle");
@@ -432,8 +429,11 @@ describe("a pasted paperstage's page", () => {
     expect(html).toContain(`value="${origin}/paperstage/${key}"`);
     expect(html).toContain(`href="/paperstage/claim?link=${key}"`);
     expect(html).toContain('<script src="/paperstage/paperstage.js" defer>');
-    // Its stage is kept; an image backdrop is not, since nothing was uploaded.
+    // Its stage and its paper are kept.
     expect(html).toContain('data-stage="night"');
+    expect(/<div class="paperstage"[^>]*>/.exec(html)?.[0]).toContain(
+      'data-paper="kraft"',
+    );
     // A shared link previews with its title and the Paperstage card.
     expect(html).toContain(
       '<meta property="og:title" content="Pasted with a title">',
@@ -445,27 +445,23 @@ describe("a pasted paperstage's page", () => {
       '<meta name="twitter:card" content="summary_large_image">',
     );
     expect(html).toContain("data-copy-link");
-    expect(html).toContain('class="ps-ridge ps-ridge-1"');
+    expect(html).not.toContain("ps-ridge");
   });
 
-  it("keeps a drawn piece as its backdrop, in its stage's inks", async () => {
+  it("drops a malformed paper", async () => {
     const { harness, now } = await brain();
     const { http } = handlers(harness, now, "paste");
     const response = await submit(http, "/paperstage/new", {
-      markdown: OUTLINE.replace(
-        "backdrop: my-own-image",
-        "backdrop: landscape-mountains",
-      ),
+      markdown: OUTLINE.replace("paper: kraft", "paper: Brown Bag"),
     });
     const key = /\/paperstage\/([a-f0-9]{64})/.exec(
       response.headers.get("location") ?? "",
     )?.[1];
     if (!key) throw new Error("No key");
     const html = await (await open(harness, `/paperstage/${key}`)).text();
-    expect(html).toContain(
-      'src="/paperstage/cutouts/night/landscape-mountains.svg"',
+    expect(/<div class="paperstage"[^>]*>/.exec(html)?.[0]).not.toContain(
+      "data-paper=",
     );
-    expect(html).not.toContain('class="ps-ridge ps-ridge-1"');
   });
 
   it("shows the drawn cut-outs in its stage's inks, no other pictures, no raw HTML", async () => {
@@ -924,14 +920,11 @@ describe("sets of pieces from the brain", () => {
     });
   });
 
-  it("shows a set's pieces on a pasted paperstage, as a backdrop too, and no other pictures", async () => {
+  it("shows a set's pieces on a pasted paperstage, and no other pictures", async () => {
     const { harness, now } = await withSets();
     const { http } = handlers(harness, now, "paste");
     const response = await submit(http, "/paperstage/new", {
       markdown: OUTLINE.replace(
-        "backdrop: my-own-image",
-        "backdrop: ag-kite",
-      ).replace(
         '<!-- .actor: src="https://tracker.example/pixel.png" -->',
         '<!-- .actor: src="ag-lobster" alt="A lobster" -->\n<!-- .actor: src="unready-piece" -->',
       ),
@@ -942,24 +935,7 @@ describe("sets of pieces from the brain", () => {
     if (!key) throw new Error("No key");
     const html = await (await open(harness, `/paperstage/${key}`)).text();
     expect(html).toContain('src="/images/ag-lobster.png"');
-    expect(html).toContain('src="/images/ag-kite.webp"');
-    expect(html).not.toContain('class="ps-ridge ps-ridge-1"');
     expect(html).not.toContain("unready-piece");
-  });
-
-  it("falls back to the ridges for a backdrop no set serves", async () => {
-    const { harness, now } = await withSets();
-    const { http } = handlers(harness, now, "paste");
-    const response = await submit(http, "/paperstage/new", {
-      markdown: OUTLINE.replace("backdrop: my-own-image", "backdrop: ag-gone"),
-    });
-    const key = /\/paperstage\/([a-f0-9]{64})/.exec(
-      response.headers.get("location") ?? "",
-    )?.[1];
-    if (!key) throw new Error("No key");
-    const html = await (await open(harness, `/paperstage/${key}`)).text();
-    expect(html).toContain('class="ps-ridge ps-ridge-1"');
-    expect(html).not.toContain("ag-gone");
   });
 
   it("shows a piece drawn for it, by the file it is served as", async () => {

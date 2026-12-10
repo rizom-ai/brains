@@ -2837,8 +2837,9 @@
           "type": "string",
           "pattern": "^[a-z][a-z0-9-]*$"
         },
-        "backdrop": {
-          "type": "string"
+        "paper": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$"
         }
       },
       "required": ["title", "slug"]

@@ -80,10 +80,7 @@ const escape = (text: string): string =>
  * images, and a picture from elsewhere would track readers.
  */
 /** The pieces drawn for this paperstage that it names, by the file each is served as. */
-function drawnImages(
-  model: PaperstageModel,
-  backdrop: string,
-): Record<string, string> {
+function drawnImages(model: PaperstageModel): Record<string, string> {
   const actors = model.screens.flatMap((screen) =>
     [screen, ...screen.details].flatMap((face) =>
       face.faces.flatMap((side) =>
@@ -92,7 +89,7 @@ function drawnImages(
     ),
   );
   return Object.fromEntries(
-    [...actors, backdrop]
+    actors
       .filter((id) => DRAWN_PIECE_ID.test(id))
       .map((id) => [id, `${DRAWN_PATH}/${id}.webp`]),
   );
@@ -205,22 +202,19 @@ export function pastedPage(options: {
   const { paperstage, key, origin, themeCSS, isNew } = options;
   const stage = paperstage.metadata.stage ?? "paper";
   const parsed = parsePaperstage(paperstage.content);
-  const named = paperstage.metadata.backdrop ?? "ridges";
   const images = {
     ...cutoutImages((id) => cutoutUrl(stage, id)),
     ...options.served,
-    ...drawnImages(parsed, named),
+    ...drawnImages(parsed),
   };
   const model = withPiecesOnly(parsed, images);
-  const backdrop =
-    named === "none" || Object.hasOwn(images, named) ? named : "ridges";
   const markup = renderToStaticMarkup(
     PaperstageDetail({
       title: paperstage.metadata.title,
       model,
       images,
       stage,
-      backdrop,
+      paper: paperstage.metadata.paper ?? null,
     }),
   );
   return document(

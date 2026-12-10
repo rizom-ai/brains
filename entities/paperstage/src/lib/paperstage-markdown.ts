@@ -18,7 +18,6 @@ const OPTIONAL_TEXT = [
   "coverImageId",
   "ogImageId",
   "expiresAt",
-  "backdrop",
 ] as const;
 
 function text(value: unknown): string | undefined {
@@ -42,16 +41,22 @@ export const paperstageMarkdown: EntityMarkdownCodec<
         firstHeading(content) ?? /^##\s+(.+)$/m.exec(content)?.[1] ?? "",
       );
     const status = paperstageStatusSchema.safeParse(frontmatter["status"]);
-    // Any well-formed stage is kept; whether the site defines it is the
-    // page's business. A malformed one is read past.
-    const named = frontmatter["stage"];
-    const stage =
-      typeof named === "string" && STAGE_NAME.test(named) ? named : undefined;
+    // Any well-formed stage or paper is kept; whether the site defines it is
+    // the page's business. A malformed one is read past.
+    const look = (key: string): string | undefined => {
+      const named = frontmatter[key];
+      return typeof named === "string" && STAGE_NAME.test(named)
+        ? named
+        : undefined;
+    };
+    const stage = look("stage");
+    const paper = look("paper");
     const metadata: PaperstageMetadataInput = {
       title: title || "Untitled",
       slug: text(frontmatter["slug"]) ?? slugify(title || "untitled"),
       ...(status.success && { status: status.data }),
       ...(stage !== undefined && { stage }),
+      ...(paper !== undefined && { paper }),
     };
     for (const key of OPTIONAL_TEXT) {
       const value = text(frontmatter[key]);
@@ -65,6 +70,7 @@ export const paperstageMarkdown: EntityMarkdownCodec<
       slug: metadata.slug,
       status: metadata.status,
       ...(metadata.stage !== undefined && { stage: metadata.stage }),
+      ...(metadata.paper !== undefined && { paper: metadata.paper }),
     };
     for (const key of OPTIONAL_TEXT) {
       const value = metadata[key];

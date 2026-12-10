@@ -46,7 +46,7 @@ export const paperstagePackage: EntityPackageDefinition<
           event: entry.metadata.event ?? null,
           author: entry.metadata.author ?? null,
           stage: entry.metadata.stage ?? null,
-          backdrop: entry.metadata.backdrop ?? null,
+          paper: entry.metadata.paper ?? null,
         },
       }),
       list: (items) => ({ paperstage: [...items] }),
@@ -54,15 +54,13 @@ export const paperstagePackage: EntityPackageDefinition<
         const model = parsePaperstage(item.content);
         // The stage it states, or none: the site's theme then has the say.
         const stage = item.metadata.stage ?? null;
-        // The paperstage's own backdrop, or none: the template then takes the
-        // stage's (ridges, or the rizom night's none).
-        const backdrop = item.metadata.backdrop ?? null;
         return {
           title: item.metadata.title,
           model,
-          images: await readCutouts(model, entities, backdrop ?? undefined),
+          images: await readCutouts(model, entities),
           stage,
-          backdrop,
+          // The paper it names, or none: it then plays on its stage's own.
+          paper: item.metadata.paper ?? null,
           author: item.metadata.author ?? null,
           id: item.id,
         };
