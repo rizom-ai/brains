@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.943
+
+### Patch Changes
+
+- [#1349](https://github.com/rizom-ai/brains/pull/1349) [`44cc808`](https://github.com/rizom-ai/brains/commit/44cc808cca2641c9770f86bd1a7a160a9133af00) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Paperstage editor lets you change a picture after you add it. Click it on the stage, or put the caret on its line, and "This picture" opens: where it stands, its size, how far back, how it comes in and on which press, when it leaves or that it stays for the next screens, and taking it off. Each change is one edit your browser's undo takes back. The stage now follows the caret, showing the screen you are writing with every press played, and a new picture goes after a screen's settings instead of between them and its heading.
+
 ## 0.2.0-alpha.942
 
 ### Patch Changes
