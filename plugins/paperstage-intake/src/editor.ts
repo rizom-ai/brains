@@ -24,6 +24,17 @@ import {
 import { HIGHLIGHT_CSS, HIGHLIGHT_LOGIC, HIGHLIGHT_SCRIPT } from "./highlight";
 import { ONSTAGE_CSS, ONSTAGE_SCRIPT, onStageStrip } from "./onstage";
 import { SCREEN_CSS, SCREEN_SCRIPT, screenPanel } from "./screen";
+import {
+  MODES_CSS,
+  MODES_SCRIPT,
+  barExtras,
+  menuSheet,
+  modeSwitch,
+  sheetClose,
+  stageHead,
+  stageInfo,
+  whereStrip,
+} from "./modes";
 import { WRITE_PATH } from "./outline";
 import { scriptSrc } from "./scripts";
 import { PASTE_MAX_LENGTH, PASTE_PAGE_PATH } from "./state";
@@ -665,6 +676,7 @@ ${HIGHLIGHT_SCRIPT}  const stage = form.querySelector("[data-paperstage-preview]
 ${INSPECTOR_SCRIPT}
 ${ONSTAGE_SCRIPT}
 ${SCREEN_SCRIPT}
+${MODES_SCRIPT}
   form.classList.add("is-live");
   play();
 })();
@@ -799,7 +811,7 @@ html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
 .ps-editor__starter-own { display: block; margin: 1.6rem 0 0 auto; padding: 0.3rem 0; cursor: pointer; border: 0;
   border-bottom: 2px solid var(--color-accent, #b8410c); background: none; color: inherit;
   font: 600 1rem/1.2 var(--font-sans, system-ui, sans-serif); }
-@media (max-width: 760px) {
+@media (max-width: 700px) {
   .ps-editor__frame.is-live .ps-editor__starter:not([hidden]) { padding: 0; place-items: stretch; background: var(--color-bg, #f4ede0); }
   .ps-editor__starter-sheet { border: 0; box-shadow: none; padding: 1.4rem 1rem calc(1.4rem + env(safe-area-inset-bottom)); }
   .ps-editor__starter-ask { flex-direction: column; }
@@ -809,51 +821,7 @@ html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
   .ps-editor__samples { --thumb: 168; gap: 0.9rem 0.7rem; grid-template-columns: repeat(2, calc(var(--thumb) * 1px)); justify-content: space-between; }
   .ps-editor__starter-own { margin: 1.4rem auto 0; }
 }
-/* A phone writes and watches at once: the stage a 16:9 strip under the bar,
-   the outline below it, and three tools along the bottom, which open their
-   panel over the outline and never over the stage. The editor is as tall as
-   what the keyboard leaves visible. Controls use 1rem so iOS does not zoom. */
-@media (max-width: 760px) {
-  .ps-editor { inset: var(--ps-editor-top, 0px) 0 auto; height: var(--ps-editor-h, 100dvh); }
-  .ps-editor__frame { position: relative;
-    grid-template: "home make" auto "notice notice" auto "watch watch" auto "layers layers" auto "write write" minmax(0, 1fr) "tools tools" auto / minmax(0, 1fr) auto; }
-  .ps-editor__bar { display: contents; }
-  .ps-editor__home { grid-area: home; align-self: center; padding: 0.55rem 0.9rem; font-size: 1.2rem; }
-  .ps-editor__make { grid-area: make; align-self: center; margin-right: 0.9rem; padding: 0.6rem 0.9rem; }
-  .ps-editor__notice { padding: 0.6rem 0.9rem; }
-  .ps-editor__stage { inset: 0 auto auto 0; width: 640px; height: 360px;
-    transform: scale(var(--ps-preview-scale, 0.6)); transform-origin: 0 0; }
-  .ps-editor__watch { aspect-ratio: 16 / 9; overflow: hidden; border-top: 2px solid var(--color-text, #18132a); border-bottom: 2px solid var(--color-text, #18132a); }
-  .ps-editor__write { border-right: 0; }
-  .ps-editor__write textarea, .ps-editor__mirror { font-size: 1rem; line-height: 1.5; padding: 0.5rem 0.9rem 1.5rem; }
-  .ps-editor__label { padding: 0.5rem 0.9rem 0; }
-  .ps-editor__tools { grid-area: tools; display: flex; gap: 0.5rem; padding: 0.5rem 0.9rem calc(0.5rem + env(safe-area-inset-bottom));
-    border-top: 2px solid var(--color-text, #18132a); background: var(--color-bg, #f4ede0); }
-  .ps-editor__tools .ps-editor__toggle { flex: 1; display: block; font-size: 1rem; padding: 0.5rem 0.4rem; }
-  /* The panels: over the foot of the outline, full width, scrolling down. */
-  .ps-editor__pictures, .ps-editor__looks { grid-area: write; align-self: end; z-index: 5; max-height: 100%;
-    overflow: hidden auto; display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; padding: 0.8rem 0.9rem 1rem;
-    background: var(--color-bg, #f4ede0); border-top: 2px solid var(--color-text, #18132a); border-bottom: 0;
-    box-shadow: 0 -18px 30px -18px rgba(0, 0, 0, 0.35); }
-  .ps-editor__pictures[hidden], .ps-editor__looks:not(.is-open) { display: none; }
-  .ps-editor__pictures > *, .ps-editor__looks > * { flex: 1 1 100%; min-width: 0; }
-  .ps-editor__start, .ps-editor__look select, .ps-editor__draw input { font-size: 1rem; padding: 0.5rem 0.6rem; }
-  .ps-editor__look { justify-content: space-between; font-size: 0.8rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
-  .ps-editor__look select { flex: 1; max-width: 70%; }
-  .ps-editor__group { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; }
-  .ps-editor__group[hidden] { display: none; }
-  .ps-editor__piece { width: auto; }
-  .ps-editor__draw { order: 2; }
-  .ps-editor__access { order: 3; max-width: none; }
-  .ps-editor__access-ask input { font-size: 1rem; }
-  .ps-editor__draw input { flex: 1 1 100%; order: -1; width: auto; min-width: 0; }
-  .ps-editor__draw select { flex: 1; }
-  .ps-editor__said { flex-basis: 100%; max-width: none; }
-  .ps-editor__writer .ps-editor__said { max-width: none; }
-  .ps-editor__writer textarea { flex-basis: 100%; max-width: none; font-size: 1rem; }
-  .ps-editor__draw { flex-wrap: wrap; }
-}
-`;
+${MODES_CSS}`;
 
 /**
  * The starter over an empty outline: describe the talk and the brain writes
@@ -879,7 +847,7 @@ function writerToggle(): string {
  * outline, staged with this stage's pieces.
  */
 function writerDrawer(): string {
-  return `<div class="ps-editor__pictures ps-editor__writer" id="ps-editor-writer" data-writer hidden><span class="ps-editor__set">Write it for me</span><textarea rows="2" maxlength="600" placeholder="Your talk in a sentence or two: what it argues, and for whom" aria-label="Describe your talk"></textarea><button type="button" class="ps-editor__toggle" data-writer-go>Write the outline</button><span class="ps-editor__said" data-writer-status aria-live="polite"></span><button type="button" class="ps-editor__toggle" data-writer-undo hidden>Put mine back</button></div>`;
+  return `<div class="ps-editor__pictures ps-editor__writer" id="ps-editor-writer" data-writer hidden><header class="ps-sheet__head ps-sheet__head--phone"><p><span class="ps-sheet__eyebrow">Write it</span><strong>Write it for me</strong></p>${sheetClose()}</header><span class="ps-editor__set">Write it for me</span><textarea rows="2" maxlength="600" placeholder="Your talk in a sentence or two: what it argues, and for whom" aria-label="Describe your talk"></textarea><button type="button" class="ps-editor__toggle" data-writer-go>Write the outline</button><span class="ps-editor__said" data-writer-status aria-live="polite"></span><button type="button" class="ps-editor__toggle" data-writer-undo hidden>Put mine back</button></div>`;
 }
 
 /** The button that opens what the caret's screen does. */
@@ -914,10 +882,11 @@ function pictures(): string {
       "</div>",
   ).join("");
   const kinds = `<select class="ps-editor__start" data-draw-kind aria-label="What to draw"><option value="piece">A piece</option><optgroup label="A layer of scenery">${STRIP_DEPTHS.map((depth) => `<option value="strip ${depth}">Scenery, ${DEPTH_NAMES[depth]}</option>`).join("")}</optgroup></select>`;
-  const draw = `<span class="ps-editor__draw" data-draw>${kinds}<input type="text" maxlength="300" placeholder="Or describe one to draw" aria-label="Describe a piece to draw"><button type="button" class="ps-editor__toggle">Draw it</button><span class="ps-editor__said" data-draw-status aria-live="polite"></span></span>`;
+  const draw = `<span class="ps-editor__draw" data-draw><span class="ps-draw__title">Draw it <small>Free with your email</small></span>${kinds}<input type="text" maxlength="300" placeholder="Or describe one to draw" aria-label="Describe a piece to draw"><button type="button" class="ps-editor__toggle">Draw it</button><span class="ps-editor__said" data-draw-status aria-live="polite"></span></span>`;
   const access = `<div class="ps-editor__access" data-draw-access hidden><p class="ps-editor__access-title">Drawing is free with your email.</p><span class="ps-editor__access-ask"><input type="email" autocomplete="email" maxlength="254" placeholder="you@example.com" aria-label="Your email"><button type="button" class="ps-editor__toggle" data-access-send>Send me a link</button></span><p class="ps-editor__access-note">${escapeHtml(CONSENT_NOTICE.text)} <label><input type="checkbox" data-access-quiet> No news, thanks</label></p><p class="ps-editor__said" data-access-status aria-live="polite"></p></div>`;
   const drawn = `<div class="ps-editor__group" data-drawn hidden></div>`;
-  return `<div class="ps-editor__pictures" id="ps-editor-pictures" data-pictures hidden><select class="ps-editor__start" data-set-pick aria-label="Which set of pieces">${options}</select>${draw}${access}${drawn}${sets}</div>`;
+  const head = `<header class="ps-sheet__head ps-sheet__head--phone"><p><span class="ps-sheet__eyebrow" data-add-eyebrow>This screen</span><strong>Add a picture</strong></p>${sheetClose()}</header><div class="ps-sets" data-set-pills></div>`;
+  return `<div class="ps-editor__pictures" id="ps-editor-pictures" data-pictures hidden>${head}<select class="ps-editor__start" data-set-pick aria-label="Which set of pieces">${options}</select>${draw}${access}${drawn}${sets}</div>`;
 }
 
 /** How far back a drawn strip of scenery stands, as a visitor reads it. */
@@ -978,11 +947,11 @@ export function renderEditor(
     )
     .join("");
   return `<div class="ps-editor" data-form="${escapeHtml(form.id)}"><style>${EDITOR_CSS}</style>
-<form class="ps-editor__frame" method="post" action="${escapeHtml(form.path)}" accept-charset="UTF-8">
-<header class="ps-editor__bar"><a class="ps-editor__home" href="/">Paperstage</a><div class="ps-editor__tools">${writerToggle()}${picturesToggle()}${effectsToggle()}${lookToggle()}</div><div class="ps-editor__looks" id="ps-editor-look" data-look>${stagePicker()}${paperPicker()}</div><button class="ps-editor__make" type="submit">${escapeHtml(form.submitLabel)}</button></header>
-${notice}${text === "" ? starter() : ""}${writerDrawer()}${pictures()}${screenPanel()}<input type="hidden" name="token" value="${escapeHtml(options.token)}">
-<label class="ps-editor__write"><span class="ps-editor__label">Your outline, in markdown<small class="ps-editor__how">: <code>##</code> starts a screen, <code>---</code> starts one without a heading, <code>###</code> puts detail behind it</small></span><div class="ps-editor__code"><pre class="ps-editor__mirror" data-mirror aria-hidden="true"></pre><textarea name="markdown" required maxlength="${PASTE_MAX_LENGTH}" spellcheck="true">${escapeHtml(text)}</textarea></div></label>${inspectorPanel()}
-<section class="ps-editor__watch" aria-label="How it plays"><div class="ps-editor__stage" data-paperstage-preview></div><p class="ps-editor__fallback">The stage plays here as you write.</p></section>${onStageStrip()}
+<form class="ps-editor__frame" data-mode="write" method="post" action="${escapeHtml(form.path)}" accept-charset="UTF-8">
+<header class="ps-editor__bar"><a class="ps-editor__home" href="/">Paperstage</a>${barExtras()}<div class="ps-editor__tools">${writerToggle()}${picturesToggle()}${effectsToggle()}${lookToggle()}</div><div class="ps-editor__looks" id="ps-editor-look" data-look>${stagePicker()}${paperPicker()}</div><button class="ps-editor__make" type="submit">${escapeHtml(form.submitLabel)}</button></header>
+${notice}${text === "" ? starter() : ""}${writerDrawer()}${pictures()}${screenPanel()}${menuSheet(form.submitLabel)}<input type="hidden" name="token" value="${escapeHtml(options.token)}">
+${whereStrip()}${stageHead()}<label class="ps-editor__write"><span class="ps-editor__label">Your outline, in markdown<small class="ps-editor__how">: <code>##</code> starts a screen, <code>---</code> starts one without a heading, <code>###</code> puts detail behind it</small></span><div class="ps-editor__code"><pre class="ps-editor__mirror" data-mirror aria-hidden="true"></pre><textarea name="markdown" required maxlength="${PASTE_MAX_LENGTH}" spellcheck="true">${escapeHtml(text)}</textarea><div class="ps-editor__hit" data-hit hidden></div></div></label>${inspectorPanel()}
+<section class="ps-editor__watch" aria-label="How it plays"><div class="ps-editor__stage" data-paperstage-preview></div><p class="ps-editor__fallback">The stage plays here as you write.</p></section>${stageInfo(onStageStrip())}${modeSwitch()}
 <div class="ps-editor__trap" aria-hidden="true"><label>Leave this empty<input name="website" tabindex="-1" autocomplete="off" value=""></label></div>
 </form>${scripts}</div>`;
 }
