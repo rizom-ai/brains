@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.954
+
+### Patch Changes
+
+- [#1371](https://github.com/rizom-ai/brains/pull/1371) [`789502f`](https://github.com/rizom-ai/brains/commit/789502f355433c14a2e43abd51908dd30d4f5915) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Email triage no longer throws away newsletters and other list mail. Any message with a `List-Unsubscribe` or `List-Id` header, or marked as bulk, is now sorted like any other email and kept, filed as low priority with no reply needed and marked as bulk. It stays out of your Inbox and out of the default email triage list, so it doesn't crowd your attention, but you can still find it in Mail Items in Studio or by asking the triage list for bulk mail. A call for proposals or an open round that arrives by newsletter keeps its "opportunity" category. Spam is still dropped.
+
+- [#1372](https://github.com/rizom-ai/brains/pull/1372) [`108d59b`](https://github.com/rizom-ai/brains/commit/108d59bcc3cf725e81ab04431aa141348a5eaf8d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Paperstage editor highlights the outline as it is written: screens, the title, details, directives, speaker notes and frontmatter each stand out.
+
 ## 0.2.0-alpha.953
 
 ### Patch Changes
