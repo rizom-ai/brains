@@ -392,16 +392,6 @@ export const INSPECTOR_CSS = `
 .ps-editor__stage .paperstage.is-live .ps-actor.is-on img { pointer-events: auto; cursor: pointer; }
 .ps-editor__stage .paperstage.is-live .ps-actor.is-on img:hover { outline: 2px dashed var(--color-accent, #b8410c); outline-offset: 3px; }
 .ps-editor__stage .paperstage.is-live .ps-actor.is-picked > .ps-body > img { outline: 3px solid var(--color-accent, #b8410c); outline-offset: 4px; }
-@media (max-width: 760px) {
-  .ps-editor__inspector { margin: 0; border-left: 0; border-right: 0; border-bottom: 0; max-height: 100%; overflow: auto; gap: 0.6rem; padding: 0.7rem 0.9rem; }
-  .ps-insp__row > .ps-insp__label:first-child { flex-basis: 100%; }
-  .ps-insp__label--inline { margin-left: 0; flex-basis: 100%; }
-  .ps-insp__depths button { width: auto; flex: 1; }
-  .ps-insp__depths { flex: 1; }
-  .ps-editor__inspector select, .ps-insp__press input { font-size: 1rem; }
-  .ps-insp__hint { display: none; }
-  .ps-editor__inspector footer { justify-content: flex-end; }
-}
 `;
 
 /**
@@ -469,7 +459,7 @@ export const INSPECTOR_SCRIPT: string = String.raw`
     if (!inspector) return;
     const found = actorAt(text.value, here());
     // On a phone the panels share one place: a picked picture closes them.
-    if (found && !picked && window.matchMedia?.("(max-width: 760px)").matches)
+    if (found && !picked && window.matchMedia?.("(max-width: 700px)").matches)
       for (const [button, panel] of drawers) {
         show(panel, false);
         button.setAttribute("aria-expanded", "false");

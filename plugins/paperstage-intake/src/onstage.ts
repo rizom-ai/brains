@@ -25,12 +25,6 @@ export const ONSTAGE_CSS = `
 .ps-onstage__pick small { flex: none; font-weight: 500; color: var(--color-text-muted, #443c54); white-space: nowrap; }
 .ps-onstage__off { border: 0; background: none; color: var(--color-accent, #b8410c); cursor: pointer; padding: 0 0.45rem;
   font: 700 1rem/1 var(--font-sans, system-ui, sans-serif); }
-@media (max-width: 760px) {
-  .ps-editor__onstage { padding: 0.35rem 0.9rem; }
-  .ps-onstage__label { display: none; }
-  .ps-onstage__pick { min-height: 2.2rem; }
-  .ps-onstage__off { min-width: 2.2rem; }
-}
 `;
 
 /**
@@ -73,6 +67,12 @@ export const ONSTAGE_SCRIPT: string = String.raw`
         const name = document.createElement("span");
         name.textContent = item.alt || item.src || "A picture";
         pick.append(name);
+        // When it is there, as a phone's chip says it.
+        const when = document.createElement("em");
+        when.className = "ps-onstage__when";
+        const beat = Number(readActor(text.value.slice(item.start, item.end)).beat) || 0;
+        when.textContent = item.from !== null ? "Kept from " + String(item.from).padStart(2, "0") : beat > 0 ? "On press " + beat : "From the start";
+        pick.append(when);
         if (item.from !== null) {
           const note = document.createElement("small");
           note.textContent = "kept";
