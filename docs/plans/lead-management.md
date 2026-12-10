@@ -227,7 +227,8 @@ Starts when a brain runs Part A's triage on its real mailbox.
 
 ## Open questions
 
-1. **Which brain runs triage first (A6),** on which mailbox?
+1. **Which brain runs triage first (A6),** on which mailbox? Decided after A1–A5 are
+   built and the smoke.ai trial passes; nothing before it depends on the answer.
 
 Decided 2026-12-10: bulk mail is kept as low-priority items out of the default Inbox
 view (A4), not discarded. A per-sender "always discard" setting waits until a mailbox
