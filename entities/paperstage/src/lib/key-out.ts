@@ -71,7 +71,42 @@ export function keyGreen(drawn: Uint8Array): Pixels {
     if (channel === 1) return result.green;
     return value;
   });
-  return { width: source.width, height: source.height, data };
+  return {
+    width: source.width,
+    height: source.height,
+    data: despillEdges(data, source.width, source.height),
+  };
+}
+
+/** How far in from a clear pixel the ground's green can bleed into an edge. */
+const EDGE = 2;
+/** Green this bright at an edge is the ground's, not the piece's own. */
+const SPILL = 200;
+
+/**
+ * The edges of what shows, with the ground's green taken out where it bled
+ * into a pale colour at full strength. A piece's own darker greens, and
+ * everything away from an edge, keep their colour.
+ */
+function despillEdges(
+  data: Uint8Array,
+  width: number,
+  height: number,
+): Uint8Array {
+  const alpha = (x: number, y: number): number =>
+    x < 0 || y < 0 || x >= width || y >= height
+      ? 255
+      : (data[(y * width + x) * 4 + 3] ?? 0);
+  const reach = Array.from({ length: EDGE * 2 + 1 }, (_, i) => i - EDGE);
+  const nearClear = (x: number, y: number): boolean =>
+    reach.some((dy) => reach.some((dx) => alpha(x + dx, y + dy) < 255));
+  return Uint8Array.from(data, (value, index) => {
+    if (index % 4 !== 1 || value < SPILL) return value;
+    const pixel = Math.floor(index / 4);
+    const other = Math.max(data[index - 1] ?? 0, data[index + 1] ?? 0);
+    if (value <= other || (data[index + 2] ?? 0) === 0) return value;
+    return nearClear(pixel % width, Math.floor(pixel / width)) ? other : value;
+  });
 }
 
 /** Pixels as a PNG. */
