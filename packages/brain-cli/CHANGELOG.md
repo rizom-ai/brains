@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.958
+
+### Patch Changes
+
+- [#1376](https://github.com/rizom-ai/brains/pull/1376) [`6470def`](https://github.com/rizom-ai/brains/commit/6470defae5077a5e241a555762ca77ced1a18858) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The paperstage editor counts a screen begun by --- as the stage does, opens a screen's details from under the stage, shows a screen with a detail as having one, and follows the stage when its keys or presenting move it.
+
 ## 0.2.0-alpha.957
 
 ### Patch Changes

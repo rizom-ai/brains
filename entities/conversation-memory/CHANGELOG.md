@@ -1,5 +1,19 @@
 # @brains/conversation-memory
 
+## 0.2.0-alpha.958
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.958
+  - @rizom/brain-ui@0.2.0-alpha.958
+  - @brains/dashboard@0.2.0-alpha.958
+  - @brains/action-items@0.2.0-alpha.958
+  - @brains/content-formatters@0.2.0-alpha.958
+  - @brains/contracts@0.2.0-alpha.958
+  - @brains/utils@0.2.0-alpha.958
+  - @brains/conversation-service@0.2.0-alpha.958
+
 ## 0.2.0-alpha.957
 
 ### Patch Changes
