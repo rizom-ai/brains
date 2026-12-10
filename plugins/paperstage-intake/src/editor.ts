@@ -1,6 +1,7 @@
 import type { FormDefinition, FormRenderOptions } from "@brains/forms";
 import {
   CUTOUT_SETS,
+  PAPERSTAGE_PAPERS,
   PAPERSTAGE_STAGES,
   SCREEN_MOVES,
   STAGE_FONTS,
@@ -61,10 +62,18 @@ export const EDITOR_SCRIPT: string = `(() => {
     link.href = href;
     document.head.append(link);
   };
-  // Writes one frontmatter field, adding the frontmatter if there is none.
+  // Writes one frontmatter field, adding the frontmatter if there is none;
+  // an empty value takes the field out.
   const setField = (key, value) => {
     const front = FRONT.exec(text.value);
     const line = new RegExp("^" + key + ":.*$", "m");
+    if (value === "") {
+      if (front && line.test(front[1])) {
+        const head = front[1].replace(new RegExp("\\n?^" + key + ":.*$", "m"), "");
+        text.value = "---\\n" + head + "\\n---\\n" + text.value.slice(front[0].length);
+      }
+      return;
+    }
     if (!front) text.value = "---\\n" + key + ": " + value + "\\n---\\n\\n" + text.value;
     else {
       const head = line.test(front[1])
@@ -74,18 +83,18 @@ export const EDITOR_SCRIPT: string = `(() => {
     }
   };
   const choose = (stage) => setField("stage", stage);
-  const backdropPick = form.querySelector("[data-backdrop-pick]");
-  const namedBackdrop = () => {
+  const paperPick = form.querySelector("[data-paper-pick]");
+  const namedPaper = () => {
     const front = FRONT.exec(text.value);
-    const line = front && /^backdrop:\\s*["']?([a-z][a-z0-9-]*)/m.exec(front[1]);
-    return line ? line[1] : "ridges";
+    const line = front && /^paper:\\s*["']?([a-z][a-z0-9-]*)/m.exec(front[1]);
+    return line ? line[1] : "";
   };
   let timer = 0;
   const play = () => {
     const look = named();
     if (pick && [...pick.options].some((o) => o.value === look)) pick.value = look;
-    const behind = namedBackdrop();
-    if (backdropPick && [...backdropPick.options].some((o) => o.value === behind)) backdropPick.value = behind;
+    const paper = namedPaper();
+    if (paperPick && [...paperPick.options].some((o) => o.value === paper)) paperPick.value = paper;
     dress(look);
     drawer?.querySelectorAll("img[data-src]").forEach((img) => {
       const next = url(look, img.dataset.src);
@@ -167,7 +176,7 @@ export const EDITOR_SCRIPT: string = `(() => {
   };
   setPick?.addEventListener("change", () => showSet(setPick.value));
   // The brain's published sets: first in the drawer, those that suit the
-  // stage first, and their pieces offered as backdrops too.
+  // stage first.
   fetch("${PASTE_PAGE_PATH}/sets.json")
     .then((response) => (response.ok ? response.json() : { sets: [] }))
     .then(({ sets }) => {
@@ -181,8 +190,6 @@ export const EDITOR_SCRIPT: string = `(() => {
         group.className = "ps-editor__group";
         group.dataset.set = id;
         group.hidden = true;
-        const behind = document.createElement("optgroup");
-        behind.label = set.title;
         for (const one of set.pieces) {
           served[one.id] = one.url;
           const button = document.createElement("button");
@@ -198,11 +205,9 @@ export const EDITOR_SCRIPT: string = `(() => {
           button.title = one.alt;
           button.append(img, name);
           group.append(button);
-          behind.append(new Option(one.alt, one.id));
         }
         drawer?.append(group);
         setPick?.insertBefore(new Option(set.title, id), first);
-        backdropPick?.append(behind);
       }
       if (setPick && ordered.length > 0) {
         setPick.value = "brain:" + ordered[0].id;
@@ -335,8 +340,8 @@ export const EDITOR_SCRIPT: string = `(() => {
     choose(pick.value);
     play();
   });
-  backdropPick?.addEventListener("change", () => {
-    setField("backdrop", backdropPick.value);
+  paperPick?.addEventListener("change", () => {
+    setField("paper", paperPick.value);
     edited = true;
     play();
   });
@@ -508,15 +513,13 @@ function stagePicker(): string {
   return `<label class="ps-editor__look">Stage <select data-stage-pick>${options}</select></label>`;
 }
 
-/** What stands behind the opening screen: the ridges, nothing, or a drawn piece. */
-function backdropPicker(): string {
-  const pieces = CUTOUT_SETS.flatMap((set) => set.pieces)
-    .map(
-      (piece) =>
-        `<option value="${escapeHtml(piece.id)}">${escapeHtml(piece.name[0]?.toUpperCase() + piece.name.slice(1))}</option>`,
-    )
-    .join("");
-  return `<label class="ps-editor__look">Backdrop <select data-backdrop-pick><option value="ridges">Ridges</option><option value="none">None</option>${pieces}</select></label>`;
+/** The paper it plays on: its stage's own, or one the format ships. */
+function paperPicker(): string {
+  const options = PAPERSTAGE_PAPERS.map(
+    (paper) =>
+      `<option value="${paper}">${paper[0]?.toUpperCase()}${paper.slice(1)}</option>`,
+  ).join("");
+  return `<label class="ps-editor__look">Paper <select data-paper-pick><option value="">The stage's own</option>${options}</select></label>`;
 }
 
 /**
@@ -539,7 +542,7 @@ export function renderEditor(
   ).join("");
   return `<div class="ps-editor" data-form="${escapeHtml(form.id)}"><style>${EDITOR_CSS}</style>
 <form class="ps-editor__frame" method="post" action="${escapeHtml(form.path)}" accept-charset="UTF-8">
-<header class="ps-editor__bar"><a class="ps-editor__home" href="/">Paperstage</a><p class="ps-editor__hint">Write on the left; it plays on the right. <code>##</code> starts a screen, <code>###</code> puts detail behind it.</p>${startFrom()}${picturesToggle()}${effectsToggle()}${stagePicker()}${backdropPicker()}<button class="ps-editor__make" type="submit">${escapeHtml(form.submitLabel)}</button></header>
+<header class="ps-editor__bar"><a class="ps-editor__home" href="/">Paperstage</a><p class="ps-editor__hint">Write on the left; it plays on the right. <code>##</code> starts a screen, <code>###</code> puts detail behind it.</p>${startFrom()}${picturesToggle()}${effectsToggle()}${stagePicker()}${paperPicker()}<button class="ps-editor__make" type="submit">${escapeHtml(form.submitLabel)}</button></header>
 ${notice}${pictures()}${effectsDrawer()}<input type="hidden" name="token" value="${escapeHtml(options.token)}">
 <label class="ps-editor__write"><span class="ps-editor__label">Your outline, in markdown</span><textarea name="markdown" required maxlength="${PASTE_MAX_LENGTH}" spellcheck="true">${escapeHtml(text)}</textarea></label>
 <section class="ps-editor__watch" aria-label="How it plays"><div class="ps-editor__stage" data-paperstage-preview></div><p class="ps-editor__fallback">The stage plays here as you write.</p></section>

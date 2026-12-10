@@ -26,7 +26,7 @@ export const paperstageMetadataSchema: z.ZodObject<{
   ogImageId: z.ZodOptional<z.ZodString>;
   expiresAt: z.ZodOptional<z.ZodString>;
   stage: z.ZodOptional<z.ZodString>;
-  backdrop: z.ZodOptional<z.ZodString>;
+  paper: z.ZodOptional<z.ZodString>;
 }> = z.object({
   title: z.string().min(1),
   slug: z.string().min(1),
@@ -41,8 +41,8 @@ export const paperstageMetadataSchema: z.ZodObject<{
   expiresAt: z.string().optional(),
   /** What it is dressed in; the site's default (paper unless its theme names one) when it says nothing. */
   stage: z.string().regex(STAGE_NAME).optional(),
-  /** Behind the curtain's title: `ridges` (the default), `none`, or an image entity's id or a path. A stage may hide it. */
-  backdrop: z.string().optional(),
+  /** What it is played on, when not its stage's own paper: `cream`, `white`, `kraft`, `black`, `indigo`, or one the site's theme defines. */
+  paper: z.string().regex(STAGE_NAME).optional(),
 });
 
 export type PaperstageMetadata = z.output<typeof paperstageMetadataSchema>;

@@ -6,7 +6,7 @@
   "dependencies": {
     "@brains/contracts": "workspace:*",
     "@brains/utils": "workspace:*",
-    "paperstage": "^0.4.0",
+    "paperstage": "^0.6.0",
     "react": "^19.2.7"
   },
   "devDependencies": {

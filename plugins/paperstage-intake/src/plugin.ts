@@ -526,7 +526,7 @@ async function examplesResponse(runtime: IntakeReads): Promise<Response> {
   });
 }
 
-/** The published sets of pieces, for the editor's drawer and backdrops. */
+/** The published sets of pieces, for the editor's drawer. */
 async function setsResponse(runtime: IntakeReads): Promise<Response> {
   return new Response(JSON.stringify({ sets: await servedSets(runtime) }), {
     headers: {

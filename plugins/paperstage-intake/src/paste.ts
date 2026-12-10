@@ -10,7 +10,6 @@ import {
   type FormTarget,
 } from "@brains/forms";
 import {
-  IMAGE_ID,
   STAGE_NAME,
   firstHeading,
   paperstageMetadataSchema,
@@ -61,25 +60,20 @@ function pastedField(markdown: string, key: string): string | undefined {
   return trimmed;
 }
 
-/**
- * A pasted stage, and a backdrop named as a piece's id: ridges, none, or a
- * piece the brain serves, which the page checks when it shows it, as it
- * does the actors. A path or a link is not kept: nothing is uploaded.
- */
+/** A pasted stage and paper, each kept when it is a well-formed name. */
 function pastedLook(markdown: string): {
   stage?: PaperstageStage;
-  backdrop?: string;
+  paper?: string;
 } {
-  const named = pastedField(markdown, "stage");
-  const stage =
-    named !== undefined && STAGE_NAME.test(named) ? named : undefined;
-  const backdrop = pastedField(markdown, "backdrop");
+  const look = (key: string): string | undefined => {
+    const named = pastedField(markdown, key);
+    return named !== undefined && STAGE_NAME.test(named) ? named : undefined;
+  };
+  const stage = look("stage");
+  const paper = look("paper");
   return {
     ...(stage !== undefined && { stage }),
-    ...(backdrop !== undefined &&
-      (backdrop === "none" ||
-        backdrop === "ridges" ||
-        IMAGE_ID.test(backdrop)) && { backdrop }),
+    ...(paper !== undefined && { paper }),
   };
 }
 

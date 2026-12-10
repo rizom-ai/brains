@@ -227,7 +227,7 @@ describe("the paperstage page's pieces from a set", () => {
           title: "With sets",
           slug: "with-sets",
           status: "published",
-          backdrop: "in-published",
+          paper: "kraft",
         },
         '## One\n\n<!-- .actor: src="in-draft" -->\n<!-- .actor: src="in-published" -->\n',
       ),
@@ -240,9 +240,13 @@ describe("the paperstage page's pieces from a set", () => {
     if (!source?.fetch) throw new Error("No paperstage data source");
     const page = await source.fetch(
       { entityType: "paperstage", query: { id: "with-sets" } },
-      z.object({ images: z.record(z.string(), z.string()) }),
+      z.object({
+        images: z.record(z.string(), z.string()),
+        paper: z.string().nullable(),
+      }),
       { entityService },
     );
+    expect(page.paper).toBe("kraft");
     expect(page.images).toEqual({
       "in-published": "/images/in-published.png",
       "in-draft": `data:image/png;base64,${png.toString("base64")}`,
@@ -364,13 +368,13 @@ describe("the paperstage document", () => {
     });
   });
 
-  it("reads any well-formed stage and a backdrop, and drops a malformed stage", () => {
+  it("reads any well-formed stage and paper, and drops malformed ones", () => {
     expect(
       paperstageMarkdown.decode({
         content: "# T",
-        frontmatter: { stage: "night", backdrop: "hills-at-dusk" },
+        frontmatter: { stage: "night", paper: "kraft" },
       }).metadata,
-    ).toMatchObject({ stage: "night", backdrop: "hills-at-dusk" });
+    ).toMatchObject({ stage: "night", paper: "kraft" });
     expect(
       paperstageMarkdown.decode({
         content: "# T",
@@ -380,8 +384,19 @@ describe("the paperstage document", () => {
     expect(
       paperstageMarkdown.decode({
         content: "# T",
-        frontmatter: { stage: "Neon Lights" },
+        frontmatter: { stage: "Neon Lights", paper: "Brown Bag" },
       }).metadata,
     ).not.toHaveProperty("stage");
+    expect(
+      paperstageMarkdown.decode({
+        content: "# T",
+        frontmatter: { paper: "Brown Bag", backdrop: "ridges" },
+      }).metadata,
+    ).toEqual(
+      expect.not.objectContaining({
+        paper: expect.anything(),
+        backdrop: expect.anything(),
+      }),
+    );
   });
 });

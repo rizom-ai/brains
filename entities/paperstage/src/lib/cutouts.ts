@@ -40,15 +40,8 @@ function base64(bytes: Uint8Array): string {
 }
 
 /** The image ids a paperstage's actors name, across every screen and detail. */
-export function cutoutIds(model: PaperstageModel, backdrop?: string): string[] {
+export function cutoutIds(model: PaperstageModel): string[] {
   const ids = new Set<string>();
-  // A backdrop that names an image entity is read like a cut-out.
-  if (
-    backdrop !== undefined &&
-    !["ridges", "none"].includes(backdrop) &&
-    IMAGE_ID.test(backdrop)
-  )
-    ids.add(backdrop);
   const screens = model.screens.flatMap((screen) => [
     screen,
     ...screen.details,
@@ -85,11 +78,10 @@ async function servedPieceIds(entities: EntityReader): Promise<Set<string>> {
 export async function readCutouts(
   model: PaperstageModel,
   entities: EntityReader,
-  backdrop?: string,
 ): Promise<Record<string, string>> {
   const served = await servedPieceIds(entities);
   const images: Record<string, string> = {};
-  for (const id of cutoutIds(model, backdrop)) {
+  for (const id of cutoutIds(model)) {
     // A piece drawn for a visitor is served by the intake plugin.
     if (DRAWN_PIECE_ID.test(id)) {
       if (await entities.get(paperstagePiece, id))
