@@ -7,6 +7,7 @@ import type {
 import { createDefaultGuestPolicy } from "./guest-preset";
 import { GuestAdmission, type GuestBudgetStatus } from "./guest-admission";
 import type { EnabledGuestPolicy } from "./guest-policy";
+import type { GuestSpend } from "./guest-spend";
 
 function privateJsonResponse(body: unknown, status = 200): Response {
   return Response.json(body, {
@@ -31,6 +32,8 @@ interface ControlContext {
   readonly runtimeState: ClassRuntimeState;
   readonly siteUrl: string | undefined;
   readonly previewUrl: string | undefined;
+  /** The brain's one budget, which guest chat spends from. */
+  readonly spend: GuestSpend;
 }
 
 /** Operator authorization of the existing guest runtime, not deployment configuration. */
@@ -64,6 +67,7 @@ export class GuestAccessControl {
     this.policy = { ...defaults, budgeted: true };
     this.admission = new GuestAdmission(context.runtimeState, this.policy, {
       requireAuthorization: true,
+      spend: context.spend,
       ...(now ? { now } : {}),
     });
   }
@@ -72,7 +76,7 @@ export class GuestAccessControl {
     return (await this.admission?.accessStatus())?.authorized === true;
   }
 
-  /** The owner's view of the door: switched on, answering, and this month's budget. */
+  /** The owner's view of the door: switched on, answering, and the brain's budget. */
   async status(): Promise<GuestDoorStatus | undefined> {
     if (!this.policy || !this.admission) return undefined;
     const state = await this.admission.accessStatus();
@@ -86,18 +90,21 @@ export class GuestAccessControl {
   }
 
   /**
-   * Opens guest chat with this monthly budget, or with the budget last set
-   * when none is given. Never returns what the month has charged.
+   * Opens guest chat on the brain's budget. Refuses while the brain has
+   * none: that is set in Studio, under Brain → Spending.
    */
-  async switchOn(
-    monthlyMicroUsd?: number,
-  ): Promise<"on" | "not-ready" | "no-budget" | "unavailable"> {
+  async switchOn(): Promise<"on" | "not-ready" | "no-budget" | "unavailable"> {
     if (!this.admission) return "unavailable";
     if (!this.ready()) return "not-ready";
-    const budget =
-      monthlyMicroUsd ?? (await this.admission.accessStatus())?.budgetMicroUsd;
-    if (!budget) return "no-budget";
-    return (await this.admission.authorize(budget)) ? "on" : "unavailable";
+    const status = await this.admission.accessStatus();
+    if (!status) return "unavailable";
+    if (status.budgetMicroUsd === 0) return "no-budget";
+    return (await this.admission.authorize()) ? "on" : "unavailable";
+  }
+
+  /** Hands a budget guest chat kept itself to the brain, once. */
+  async adoptLegacyBudget(): Promise<void> {
+    await this.admission?.adoptLegacyBudget();
   }
 
   /** Closes guest chat; admissions stop at once. */
@@ -107,7 +114,7 @@ export class GuestAccessControl {
   }
 
   /**
-   * The owner has guest chat switched on with budget left. Unlike isOpen,
+   * The owner has guest chat switched on with the brain's budget left. Unlike isOpen,
    * this does not wait for the guest profile, which is not ready while the
    * search index loads after a restart.
    */
@@ -115,7 +122,7 @@ export class GuestAccessControl {
     return (await this.admission?.accessStatus())?.enabled === true;
   }
 
-  /** Guest chat can answer: authorized, switched on, budget left, guest profile ready. */
+  /** Guest chat can answer: authorized, switched on, brain budget left, guest profile ready. */
   async isOpen(): Promise<boolean> {
     return (
       (await this.admission?.accessStatus())?.enabled === true && this.ready()
@@ -189,7 +196,7 @@ export class GuestAccessControl {
               : await this.switchOff();
             if (switched === "no-budget")
               return privateJsonResponse(
-                { error: "Set a monthly budget in Studio first" },
+                { error: "Set a budget in Brain → Spending first" },
                 409,
               );
             if (switched === "not-ready")

@@ -21,13 +21,14 @@ import {
   type GuestTurnOutcome,
 } from "./guest-admission-state";
 import { digest } from "./guest-digest";
+import type { GuestSpend } from "./guest-spend";
 
 const minuteMs = 60_000;
 const dayMs = 86_400_000;
 const maxAttempts = 32;
 const microUsd = 1_000_000;
-/** The largest monthly budget an owner can set: $10,000. */
-const maxMonthlyMicroUsd = 10_000 * microUsd;
+/** How long past an answer's timeout the brain's budget holds its cap. */
+const holdGraceMs = minuteMs;
 
 function denied(reason: GuestAdmissionDenial): GuestAdmissionResult {
   return { kind: "denied", reason };
@@ -38,24 +39,29 @@ function monthOf(now: number): string {
   return new Date(now).toISOString().slice(0, 7);
 }
 
-/** This month's charge. A new month starts with the quotes of work still in flight. */
-function chargedThisMonth(state: GuestAdmissionState, now: number): number {
-  if (state.month?.key === monthOf(now)) return state.month.chargedMicroUsd;
-  return Object.values(state.receipts)
-    .filter((receipt) => receipt.state === "active")
-    .reduce((sum, receipt) => sum + receipt.reservedMicroUsd, 0);
-}
-
-/** The owner's view of a budgeted ledger. */
+/** The owner's view of guest chat on the brain's budget. */
 export interface GuestBudgetStatus {
   authorized: boolean;
-  /** Switched on, with this month's budget room for another question. */
+  /** Switched on, and the brain's budget is set and not used up. */
   enabled: boolean;
   month: string;
+  /** The brain's monthly budget; 0 while none is set. */
   budgetMicroUsd: number;
+  /** What the brain has spent for others this month, guest chat included. */
   chargedMicroUsd: number;
   /** The most one answer can cost: charged when its cost is unknown. */
   answerCapMicroUsd: number;
+}
+
+/** One submitted question, keyed for the ledger. */
+interface Question {
+  key: string;
+  fingerprint: string;
+  visitor: GuestVisitor;
+  conversation: WebChatConversation;
+  visitorKey: string;
+  conversationKey: string;
+  id: string;
 }
 
 interface Transition<T> {
@@ -73,8 +79,9 @@ interface Transition<T> {
  * with a measured cost returns the rest, and unknown cost keeps the whole
  * quote. Never settle merely because an SSE client left.
  *
- * A budgeted policy is limited by the owner's monthly budget; a configured one
- * by its daily budget.
+ * A budgeted policy spends from the brain's one budget: each answer holds its
+ * cap there before it runs and settles its measured cost after. A configured
+ * one is limited by its own daily budget.
  */
 export class GuestAdmission {
   private readonly store: ClassRuntimeStateStore<GuestAdmissionState>;
@@ -86,6 +93,7 @@ export class GuestAdmission {
   private readonly turnCost: number;
   private readonly dailyBudget: number;
   private readonly requireAuthorization: boolean;
+  private readonly spend: GuestSpend | undefined;
 
   constructor(
     runtimeState: ClassRuntimeState,
@@ -94,6 +102,8 @@ export class GuestAdmission {
       now?: () => number;
       isEnabled?: () => boolean;
       requireAuthorization?: boolean;
+      /** The brain's budget. Without it a budgeted policy admits nothing. */
+      spend?: GuestSpend;
     } = {},
   ) {
     const parsed = guestPolicySchema.parse(policy);
@@ -111,6 +121,7 @@ export class GuestAdmission {
     this.policyFingerprint = digest(JSON.stringify(parsed));
     this.now = options.now ?? Date.now;
     this.isEnabled = options.isEnabled ?? ((): boolean => true);
+    this.spend = options.spend;
     // Round reservations up and the available budget down. No floating-point credit.
     this.turnCost = Math.ceil(parsed.budget.maxTurnUsd * microUsd);
     this.dailyBudget = Math.floor(parsed.budget.dailyUsd * microUsd);
@@ -177,14 +188,71 @@ export class GuestAdmission {
       submissionId,
       message,
     );
-    const visitorKey = digest(this.policy.origin, "visitor", visitor.id);
-    const conversationKey = digest(
-      this.policy.origin,
-      "conversation",
-      conversation.id,
-    );
-    const id = randomUUID();
+    const question: Question = {
+      key,
+      fingerprint,
+      visitor,
+      conversation,
+      visitorKey: digest(this.policy.origin, "visitor", visitor.id),
+      conversationKey: digest(
+        this.policy.origin,
+        "conversation",
+        conversation.id,
+      ),
+      id: randomUUID(),
+    };
 
+    if (!this.policy.budgeted) return this.admit(question);
+    // Touch the brain's budget only for a door the owner has opened.
+    const door = await this.door(key);
+    if (!this.spend || door === "closed") return denied("unavailable");
+    // A retried submission answers from its receipt, never a new hold.
+    if (door === "known") return this.admit(question);
+    const hold = await this.spend.reserve(
+      this.turnCost,
+      this.policy.limits.requestTimeoutSeconds * 1000 + holdGraceMs,
+    );
+    if (hold.kind === "refused")
+      return denied(
+        hold.reason === "month-used" || hold.reason === "day-used"
+          ? "budget-exhausted"
+          : "unavailable",
+      );
+    const result = await this.admit(question, hold.leaseId);
+    // Nothing runs without a receipt, so a turned-away question costs nothing.
+    if (result.kind !== "reserved") await this.spend.settle(hold.leaseId, 0);
+    return result;
+  }
+
+  /**
+   * Whether the owner opened the door for this origin, and whether this
+   * submission already has a receipt. Read only, never a grant.
+   */
+  private async door(key: string): Promise<"closed" | "open" | "known"> {
+    // Unreadable state is a closed door, never a grant.
+    const state = await this.store.get(this.key).catch(() => null);
+    if (
+      state === null ||
+      !state.enabled ||
+      (this.requireAuthorization && !this.authorizationMatches(state))
+    )
+      return "closed";
+    return state.receipts[key] ? "known" : "open";
+  }
+
+  private admit(
+    question: Question,
+    spendLeaseId?: string,
+  ): Promise<GuestAdmissionResult> {
+    const {
+      key,
+      fingerprint,
+      visitor,
+      conversation,
+      visitorKey,
+      conversationKey,
+      id,
+    } = question;
     return this.transact<GuestAdmissionResult>((stored, now) => {
       const state = this.expireOverdue(stored, now);
       if (
@@ -215,14 +283,9 @@ export class GuestAdmission {
           },
         };
       }
-      if (this.policy.budgeted) {
-        const budget = state.budget;
-        if (!budget) return { result: denied("unavailable") };
-        // Answers already running when the budget runs out may overshoot it,
-        // by at most the concurrency limit times one answer's cap.
-        if (chargedThisMonth(state, now) >= budget.monthlyMicroUsd)
-          return { result: denied("budget-exhausted") };
-      }
+      // A budgeted answer runs only on a hold from the brain's budget.
+      if (this.policy.budgeted && spendLeaseId === undefined)
+        return { result: denied("unavailable") };
       const receipts = Object.values(state.receipts);
       const active = receipts.filter((receipt) => receipt.state === "active");
       if (active.some((receipt) => receipt.visitor === visitorKey))
@@ -280,8 +343,9 @@ export class GuestAdmission {
             this.policy.retention.maxAgeSeconds * 1000,
         ),
         deadline: now + this.policy.limits.requestTimeoutSeconds * 1000,
-        // Budgeted work is charged when it settles; nothing is held up front.
+        // Budgeted work is held on the brain's budget, not here.
         reservedMicroUsd: this.policy.budgeted ? 0 : this.turnCost,
+        ...(spendLeaseId ? { spendLeaseId } : {}),
         state: "active",
       };
       return {
@@ -308,8 +372,9 @@ export class GuestAdmission {
 
   /**
    * Budgeted work still active past its deadline has stopped holding its
-   * place: it settles as interrupted and is charged the answer cap, so a
-   * process that died mid-answer never blocks admission.
+   * place: it settles as interrupted, so a process that died mid-answer never
+   * blocks admission. Its hold on the brain's budget lapses a minute later
+   * and is charged in full there.
    */
   private expireOverdue(
     state: GuestAdmissionState,
@@ -337,50 +402,39 @@ export class GuestAdmission {
           ]),
         ),
       },
-      month: {
-        key: monthOf(now),
-        chargedMicroUsd:
-          chargedThisMonth(state, now) + overdue.length * this.turnCost,
-      },
     };
   }
 
-  /** Read-only control state of a budgeted ledger. Missing authorization is closed, never a grant. */
+  /**
+   * Read-only control state of a budgeted ledger, with the brain's budget.
+   * Missing authorization or an unreachable budget is closed, never a grant.
+   */
   async accessStatus(): Promise<GuestBudgetStatus | null> {
-    if (!this.policy.budgeted) return null;
+    if (!this.policy.budgeted || !this.spend) return null;
     try {
-      const state = await this.store.get(this.key);
+      const [state, spend] = await Promise.all([
+        this.store.get(this.key),
+        this.spend.status(),
+      ]);
       const now = this.now();
       if (
+        !spend ||
         !Number.isSafeInteger(now) ||
         now < 0 ||
         (state && now < state.lastSeenAt)
       )
         return null;
-      const month = monthOf(now);
-      if (!state)
-        return {
-          authorized: false,
-          enabled: false,
-          month,
-          budgetMicroUsd: 0,
-          chargedMicroUsd: 0,
-          answerCapMicroUsd: this.turnCost,
-        };
-      const budget = this.authorizationMatches(state)
-        ? state.budget
-        : undefined;
-      const authorized = budget !== undefined;
-      const chargedMicroUsd = chargedThisMonth(state, now);
+      const authorized = state !== null && this.authorizationMatches(state);
       return {
         authorized,
         enabled:
           authorized &&
           state.enabled &&
-          chargedMicroUsd < budget.monthlyMicroUsd,
-        month,
-        budgetMicroUsd: budget?.monthlyMicroUsd ?? 0,
-        chargedMicroUsd,
+          spend.budget !== undefined &&
+          spend.refusing === undefined,
+        month: spend.month.key,
+        budgetMicroUsd: spend.budget?.monthlyMicroUsd ?? 0,
+        chargedMicroUsd: spend.month.chargedMicroUsd,
         answerCapMicroUsd: this.turnCost,
       };
     } catch {
@@ -390,31 +444,61 @@ export class GuestAdmission {
   }
 
   /**
-   * Authenticated operator action: open guest chat with this monthly budget.
-   * Setting it again changes the budget; the month's charge is kept, so
-   * switching off and on or changing the amount never returns money.
+   * Authenticated operator action: open guest chat for this origin. What it
+   * may spend is the brain's budget, set in Studio, not here.
    */
-  async authorize(monthlyMicroUsd: number): Promise<boolean> {
-    if (
-      !this.requireAuthorization ||
-      !this.policy.budgeted ||
-      !Number.isSafeInteger(monthlyMicroUsd) ||
-      monthlyMicroUsd < this.turnCost ||
-      monthlyMicroUsd > maxMonthlyMicroUsd
-    )
-      return false;
+  async authorize(): Promise<boolean> {
+    if (!this.requireAuthorization || !this.policy.budgeted) return false;
     return this.transact<boolean>(
-      (state, now) => ({
+      (state) => ({
         result: true,
         next: {
           ...state,
           enabled: true,
           policy: this.policyFingerprint,
-          budget: { origin: this.policy.origin, monthlyMicroUsd },
-          month: {
-            key: monthOf(now),
-            chargedMicroUsd: chargedThisMonth(state, now),
-          },
+          // A budget set before the brain's is kept until it is handed over.
+          budget: { ...state.budget, origin: this.policy.origin },
+        },
+      }),
+      false,
+    );
+  }
+
+  /**
+   * Hand a monthly budget set before the brain had one to the brain, with
+   * what this month charged against it, then drop it. Claimed first, so two
+   * processes never carry the charge twice; put back if the brain's budget
+   * cannot be reached.
+   */
+  async adoptLegacyBudget(): Promise<void> {
+    if (!this.policy.budgeted || !this.spend) return;
+    const legacy = await this.transact<
+      { monthly: number; charged: number; month: string } | undefined
+    >((state, now) => {
+      const monthly = state.budget?.monthlyMicroUsd;
+      if (!state.budget || monthly === undefined) return { result: undefined };
+      return {
+        result: {
+          monthly,
+          charged:
+            state.month?.key === monthOf(now) ? state.month.chargedMicroUsd : 0,
+          month: monthOf(now),
+        },
+        next: withoutLegacyBudget(state, { origin: state.budget.origin }),
+      };
+    }, undefined);
+    if (!legacy) return;
+    if ((await this.spend.adopt(legacy.monthly, legacy.charged)) !== undefined)
+      return;
+    await this.transact<boolean>(
+      (state) => ({
+        result: true,
+        next: {
+          ...withoutLegacyBudget(state, {
+            origin: state.budget?.origin ?? this.policy.origin,
+            monthlyMicroUsd: legacy.monthly,
+          }),
+          month: { key: legacy.month, chargedMicroUsd: legacy.charged },
         },
       }),
       false,
@@ -440,57 +524,65 @@ export class GuestAdmission {
 
   /**
    * Call only after the runtime has genuinely finished or acknowledged
-   * cancellation. Budgeted work is charged its measured cost, from the usage
-   * the provider reported, or the answer cap when that is unknown. A
-   * configured policy's reservation settles to the measured cost.
+   * cancellation. Budgeted work is charged to the brain's budget at its
+   * measured cost, from the usage the provider reported, or the answer cap
+   * when that is unknown. A configured policy's reservation settles to the
+   * measured cost.
    */
   async settle(
     lease: GuestExecutionLease,
     outcome: GuestTurnOutcome,
     measuredMicroUsd?: number,
   ): Promise<boolean> {
-    return this.transact<boolean>((state, now) => {
-      const receipt = state.receipts[lease.key];
-      if (receipt?.id !== lease.id) return { result: false };
-      if (receipt.state !== "active")
-        return { result: receipt.state === outcome };
-      const measured =
-        measuredMicroUsd !== undefined &&
-        Number.isSafeInteger(measuredMicroUsd) &&
-        measuredMicroUsd >= 0
-          ? measuredMicroUsd
-          : undefined;
-      const charge = this.policy.budgeted
-        ? (measured ?? this.turnCost)
-        : Math.min(
-            measured ?? receipt.reservedMicroUsd,
-            receipt.reservedMicroUsd,
-          );
-      return {
-        result: true,
-        next: {
-          ...state,
-          receipts: {
-            ...retainedGuestReceipts(state, now),
-            [lease.key]: {
-              ...receipt,
-              state: outcome,
-              settledAt: now,
-              retainUntil: Math.max(receipt.retainUntil, now + dayMs),
-              reservedMicroUsd: charge,
+    const measured =
+      measuredMicroUsd !== undefined &&
+      Number.isSafeInteger(measuredMicroUsd) &&
+      measuredMicroUsd >= 0
+        ? measuredMicroUsd
+        : undefined;
+    const settled = await this.transact<{
+      ok: boolean;
+      spendLeaseId?: string;
+    }>(
+      (state, now) => {
+        const receipt = state.receipts[lease.key];
+        if (receipt?.id !== lease.id) return { result: { ok: false } };
+        if (receipt.state !== "active")
+          return { result: { ok: receipt.state === outcome } };
+        const charge = this.policy.budgeted
+          ? (measured ?? this.turnCost)
+          : Math.min(
+              measured ?? receipt.reservedMicroUsd,
+              receipt.reservedMicroUsd,
+            );
+        return {
+          result: {
+            ok: true,
+            ...(receipt.spendLeaseId
+              ? { spendLeaseId: receipt.spendLeaseId }
+              : {}),
+          },
+          next: {
+            ...state,
+            receipts: {
+              ...retainedGuestReceipts(state, now),
+              [lease.key]: {
+                ...receipt,
+                state: outcome,
+                settledAt: now,
+                retainUntil: Math.max(receipt.retainUntil, now + dayMs),
+                reservedMicroUsd: charge,
+              },
             },
           },
-          ...(this.policy.budgeted
-            ? {
-                month: {
-                  key: monthOf(now),
-                  chargedMicroUsd: chargedThisMonth(state, now) + charge,
-                },
-              }
-            : {}),
-        },
-      };
-    }, false);
+        };
+      },
+      { ok: false },
+    );
+    // Settled here once; a hold the brain cannot settle lapses at its cap.
+    if (settled.spendLeaseId && this.spend)
+      await this.spend.settle(settled.spendLeaseId, measured ?? "unknown");
+    return settled.ok;
   }
 
   /** Bounded references outlive content only as required for quotas/deduplication.
@@ -559,4 +651,22 @@ export class GuestAdmission {
       return unavailable;
     }
   }
+}
+
+/** The state with its pre-ledger month dropped and this budget record. */
+function withoutLegacyBudget(
+  state: GuestAdmissionState,
+  budget: NonNullable<GuestAdmissionState["budget"]>,
+): GuestAdmissionState {
+  return {
+    version: state.version,
+    revision: state.revision,
+    policy: state.policy,
+    enabled: state.enabled,
+    lastSeenAt: state.lastSeenAt,
+    receipts: state.receipts,
+    ...(state.lifetime ? { lifetime: state.lifetime } : {}),
+    ...(state.authorization ? { authorization: state.authorization } : {}),
+    budget,
+  };
 }

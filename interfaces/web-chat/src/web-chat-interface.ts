@@ -118,6 +118,7 @@ import {
 
 import { GuestStateMaintenance } from "./guest-maintenance";
 import { registerGuestMonitor } from "./guest-monitor";
+import { busGuestSpend } from "./guest-spend";
 import { loadAskContent } from "./ask-content";
 import { loadSiteSubjects } from "./site-subjects";
 import { createChatApiPaths } from "@brains/contracts/chat";
@@ -233,11 +234,16 @@ class WebChatHost {
       this.guestPolicy.enabled &&
       (this.guestPolicy.origin.startsWith("http://") ||
         this.guestPolicy.budgeted === true);
+    // Guest chat spends from the brain's one budget, kept by public-spend.
+    const spend =
+      this.guestHttpOptions.spend ??
+      busGuestSpend((contract, request) => context.request(contract, request));
     this.guestControl = new GuestAccessControl(
       {
         runtimeState: context.classRuntimeState,
         siteUrl: context.siteUrl,
         previewUrl: context.previewUrl,
+        spend,
       },
       (request) => this.resolveBrowserAccess(request),
       () => context.agent.guestReady === true,
@@ -255,6 +261,7 @@ class WebChatHost {
       managedPolicy ?? this.guestPolicy,
       {
         ...this.guestHttpOptions,
+        spend,
         presentation: (): ReturnType<typeof loadAskContent> =>
           loadAskContent(context.entityReads),
         name: (): string => context.identity.get().name,
@@ -340,6 +347,8 @@ class WebChatHost {
   /** The owner's Studio view of guest chat: what it did, and the switch. */
   async onReady(): Promise<void> {
     const context = this.runtime;
+    // Once every plugin answers: a budget set before the brain's moves over.
+    await this.guestControl?.adoptLegacyBudget();
     const usage = this.guestHttp?.usageRecord;
     if (!usage) return;
     await registerGuestMonitor(context, {

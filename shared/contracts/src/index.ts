@@ -691,6 +691,9 @@ export {
   type SeriesSourceFields,
 } from "./series-membership";
 export {
+  spendAdoptBudgetContract,
+  spendAdoptRequestSchema,
+  spendAdoptedSchema,
   spendFeatureSchema,
   spendRefusalSchema,
   spendReserveContract,

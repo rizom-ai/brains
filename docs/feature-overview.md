@@ -103,7 +103,7 @@ The live Inbox remains core-owned. Dashboard is a web rendering and notification
 
 ### Public Ask
 
-Visitors can ask the brain questions at `/ask` and, on sites that show it, from the homepage Ask box. Guest Ask stays off until the owner switches it on in Studio with a monthly budget; each guest question is screened against the site's public topics before it is answered. The `ask-content` entry holds the welcome copy and suggested questions ([details](../interfaces/web-chat/README.md)).
+Visitors can ask the brain questions at `/ask` and, on sites that show it, from the homepage Ask box. Guest Ask stays off until the owner switches it on in Studio, and spends from the brain's budget; each guest question is screened against the site's public topics before it is answered. The `ask-content` entry holds the welcome copy and suggested questions ([details](../interfaces/web-chat/README.md)).
 
 Other brains ask over A2A. Public A2A questions are bounded by `plugins.a2a.publicAsks`: daily question and answer-token limits per caller and for all public callers together, plus an `enabled` switch that refuses them all.
 
