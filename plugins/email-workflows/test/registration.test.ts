@@ -80,7 +80,14 @@ describe("the email-workflows package's registered surface", () => {
           visibility: "admin",
           sideEffects: "none",
           cli: undefined,
-          input: ["category", "priority", "status", "needsReply", "limit"],
+          input: [
+            "category",
+            "priority",
+            "status",
+            "needsReply",
+            "bulk",
+            "limit",
+          ],
         },
       ]);
       expect(capabilities.flatMap(({ resources }) => resources)).toEqual([]);

@@ -283,6 +283,7 @@ describe("inbound email intake", () => {
     expect(html.text).toContain("Hello from HTML.");
     expect(html.headers).toEqual({
       listUnsubscribe: "<mailto:unsubscribe@example.net>",
+      listId: "Platform updates <updates.example.net>",
       precedence: "bulk",
     });
 

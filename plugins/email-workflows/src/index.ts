@@ -62,7 +62,7 @@ export {
   threadOrdinalStateSchema,
   type ThreadOrdinalState,
 } from "./thread-ordinal-coordinator";
-export { isDeterministicBulkMail } from "./lib/bulk-filter";
+export { isBulkMail } from "./lib/bulk-filter";
 export {
   COPIED_WORD_RUN_LENGTH,
   assertClassificationIsDerived,
@@ -89,6 +89,7 @@ export {
   mailTriageStatusActionSchema,
   mailTriageStatusActionResultSchema,
   type MailTriageFilter,
+  type MailTriageFilterInput,
   type MailTriageListItem,
   type MailTriageListResult,
   type MailTriageListToolOutput,

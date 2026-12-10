@@ -17,6 +17,7 @@ type MailTriageFilterSchema = z.ZodObject<
     priority: z.ZodOptional<typeof mailPrioritySchema>;
     status: z.ZodOptional<typeof mailStatusSchema>;
     needsReply: z.ZodOptional<z.ZodBoolean>;
+    bulk: z.ZodDefault<z.ZodBoolean>;
     limit: z.ZodDefault<z.ZodNumber>;
   },
   z.core.$strict
@@ -27,6 +28,8 @@ export const mailTriageFilterShape: MailTriageFilterSchema["shape"] = {
   priority: mailPrioritySchema.optional(),
   status: mailStatusSchema.optional(),
   needsReply: z.boolean().optional(),
+  // Bulk mail is listed only when asked for; the default view leaves it out.
+  bulk: z.boolean().default(false),
   limit: z.number().int().min(1).max(100).default(50),
 };
 
@@ -82,6 +85,7 @@ export const mailTriageListResultSchema: MailTriageListResultSchema =
   });
 
 export type MailTriageFilter = z.output<typeof mailTriageFilterSchema>;
+export type MailTriageFilterInput = z.input<typeof mailTriageFilterSchema>;
 export type MailTriageListItem = z.output<typeof mailTriageListItemSchema>;
 export type MailTriageListResult = z.output<typeof mailTriageListResultSchema>;
 

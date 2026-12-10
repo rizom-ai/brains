@@ -58,6 +58,7 @@ function identifierValues(email: InboundEmail): string[] {
     email.replyTo?.address,
     ...email.to.map((recipient) => recipient.address),
     email.headers.listUnsubscribe,
+    email.headers.listId,
   ].filter((value): value is string => Boolean(value?.trim()));
 }
 

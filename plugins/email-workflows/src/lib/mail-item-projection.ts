@@ -1,6 +1,7 @@
 import { inboundEmailSchema, type InboundEmail } from "@brains/contracts";
 import { sha256Hex } from "@brains/utils/hash";
 import { mailItemAdapter } from "../entity/adapters/mail-item-adapter";
+import { isBulkMail } from "./bulk-filter";
 import {
   mailThreadOrdinalSchema,
   type MailItemMetadata,
@@ -29,14 +30,19 @@ export function createMailItemProjection(
   const email = inboundEmailSchema.parse(input);
   const classification =
     retainedMailClassificationSchema.parse(rawClassification);
+  const bulk = isBulkMail(email);
   return buildProjection(
     email,
     {
       title: classification.title,
       category: classification.category,
-      priority: classification.priority,
+      // Mail sent to a list waits and asks nothing of the owner, whatever
+      // the model read in it; its category stands, so an opportunity by
+      // newsletter is still one.
+      priority: bulk ? "low" : classification.priority,
       status: "new",
-      needsReply: classification.needsReply,
+      needsReply: bulk ? false : classification.needsReply,
+      ...(bulk ? { bulk } : {}),
       receivedAt: email.receivedAt,
       source: {
         ref: email.sourceRef,
@@ -88,6 +94,7 @@ export function createUnclassifiedMailItemProjection(
       priority: "high",
       status: "new",
       needsReply: true,
+      ...(isBulkMail(email) ? { bulk: true } : {}),
       receivedAt: email.receivedAt,
       source: {
         ref: email.sourceRef,

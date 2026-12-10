@@ -81,6 +81,7 @@ export const mailItemAdapter: {
         status: frontmatter.status,
         needsReply: frontmatter.needsReply,
         receivedAt: frontmatter.receivedAt,
+        bulk: frontmatter.bulk ?? false,
         ...(frontmatter.source.threadKey
           ? { threadKey: frontmatter.source.threadKey }
           : {}),

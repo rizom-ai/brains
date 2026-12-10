@@ -87,6 +87,7 @@ type MailItemFrontmatterSchema = z.ZodObject<{
   priority: typeof mailPrioritySchema;
   status: typeof mailStatusSchema;
   needsReply: z.ZodBoolean;
+  bulk: z.ZodOptional<z.ZodBoolean>;
   receivedAt: z.ZodISODateTime;
   source: typeof mailItemSourceSchema;
   senderLabel: z.ZodOptional<typeof mailSenderLabelSchema>;
@@ -101,6 +102,8 @@ export const mailItemFrontmatterSchema: MailItemFrontmatterSchema =
     priority: mailPrioritySchema,
     status: mailStatusSchema,
     needsReply: z.boolean(),
+    // Stated only on bulk mail: absent, the mail was not sent to a list.
+    bulk: z.boolean().optional(),
     receivedAt: z.iso.datetime().meta({ studioWidget: "provenance" }),
     source: mailItemSourceSchema.meta({ studioWidget: "provenance" }),
     senderLabel: mailSenderLabelSchema
@@ -194,6 +197,7 @@ type MailItemMetadataSchema = z.ZodObject<
     MailItemFrontmatterSchema["shape"],
     "title" | "category" | "priority" | "status" | "needsReply" | "receivedAt"
   > & {
+    bulk: z.ZodBoolean;
     threadKey: z.ZodOptional<typeof mailThreadKeySchema>;
     threadOrdinal: z.ZodOptional<typeof mailThreadOrdinalSchema>;
   }
@@ -210,6 +214,8 @@ export const mailItemMetadataSchema: MailItemMetadataSchema =
       receivedAt: true,
     })
     .extend({
+      // Always stated, so the default Inbox view can leave bulk mail out.
+      bulk: z.boolean(),
       threadKey: mailThreadKeySchema.optional(),
       threadOrdinal: mailThreadOrdinalSchema.optional(),
     });

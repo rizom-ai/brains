@@ -1734,6 +1734,9 @@
         "needsReply": {
           "type": "boolean"
         },
+        "bulk": {
+          "type": "boolean"
+        },
         "receivedAt": {
           "type": "string",
           "format": "date-time",

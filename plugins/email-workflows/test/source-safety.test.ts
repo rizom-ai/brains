@@ -38,6 +38,7 @@ const invitation: InboundEmail = {
   ].join(""),
   headers: {
     listUnsubscribe: "<mailto:unsubscribe@mozillafoundation.org>",
+    listId: "Fellowships <fellowships.mozillafoundation.org>",
     autoSubmitted: "no",
     precedence: "bulk",
   },
@@ -187,6 +188,13 @@ describe("assertClassificationIsDerived", () => {
         "a summary containing the list-unsubscribe header",
         {
           summary: "Unsubscribe via <mailto:unsubscribe@mozillafoundation.org>",
+        },
+      ],
+      [
+        "a summary containing the list-id header",
+        {
+          summary:
+            "Sent to Fellowships <fellowships.mozillafoundation.org> subscribers.",
         },
       ],
       [
