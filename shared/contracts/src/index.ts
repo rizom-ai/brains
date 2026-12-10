@@ -690,3 +690,19 @@ export {
   parseSeriesFields,
   type SeriesSourceFields,
 } from "./series-membership";
+export {
+  spendFeatureSchema,
+  spendRefusalSchema,
+  spendReserveContract,
+  spendReserveRequestSchema,
+  spendReservationSchema,
+  spendSettleContract,
+  spendSettleRequestSchema,
+  spendSettledSchema,
+  spendStatusContract,
+  spendStatusSchema,
+  type SpendFeature,
+  type SpendRefusal,
+  type SpendReservation,
+  type SpendStatus,
+} from "./spend";

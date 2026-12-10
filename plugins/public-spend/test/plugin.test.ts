@@ -1,0 +1,70 @@
+import { describe, expect, it } from "bun:test";
+import {
+  spendReservationSchema,
+  spendReserveContract,
+  spendSettleContract,
+  spendStatusContract,
+} from "@brains/contracts";
+import { createPluginHarness } from "@brains/plugins/test";
+import publicSpendPackage, { SpendLedger } from "../src";
+import { publicSpendPlugin } from "./public-spend-plugin";
+
+const feature = { id: "paperstage-draw", label: "Drawing" };
+
+describe("public spend", () => {
+  it("default-exports its service package definition", () => {
+    expect(publicSpendPackage).toMatchObject({
+      kind: "rizom-plugin-package",
+      family: "service",
+      id: "public-spend",
+    });
+  });
+
+  it("refuses over the bus while no budget is set", async () => {
+    const harness = createPluginHarness();
+    await harness.installPlugin(publicSpendPlugin());
+    expect(
+      await harness.sendMessage(spendReserveContract.name, {
+        feature,
+        quoteMicroUsd: 55_000,
+      }),
+    ).toEqual({ kind: "refused", reason: "no-budget" });
+    expect(
+      await harness.sendMessage(spendStatusContract.name, {}),
+    ).toMatchObject({ refusing: "no-budget" });
+  });
+
+  it("reserves and settles over the bus in a worker-only process, against the brain's one ledger", async () => {
+    const harness = createPluginHarness();
+    await publicSpendPlugin().register(harness.getMockShell(), {
+      executionOnly: true,
+    });
+    // The owner set the budget from Studio, in the web process.
+    await new SpendLedger(harness.getMockShell().getRuntimeState()).setBudget({
+      monthlyUsd: 1,
+    });
+    const reserved = await harness.sendMessage(spendReserveContract.name, {
+      feature,
+      quoteMicroUsd: 55_000,
+    });
+    const parsed = spendReservationSchema.parse(reserved);
+    if (parsed.kind !== "reserved") throw new Error("not reserved");
+    const leaseId = parsed.leaseId;
+    expect(
+      await harness.sendMessage(spendSettleContract.name, {
+        leaseId,
+        cost: 53_000,
+      }),
+    ).toEqual({ settled: true });
+    expect(
+      await harness.sendMessage(spendStatusContract.name, {}),
+    ).toMatchObject({
+      month: {
+        chargedMicroUsd: 53_000,
+        features: [
+          { id: "paperstage-draw", label: "Drawing", chargedMicroUsd: 53_000 },
+        ],
+      },
+    });
+  });
+});

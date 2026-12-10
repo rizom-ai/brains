@@ -1,0 +1,274 @@
+import { spendStatusSchema, type SpendStatus } from "@brains/contracts";
+import {
+  defineDashboardWidget,
+  defineStudioWorkspace,
+  defineWorkspaceAction,
+  type DashboardWidgetDefinition,
+} from "@brains/sdk/services";
+import { z } from "@brains/utils/zod";
+import { MAX_MONTHLY_USD } from "./ledger";
+
+const MICRO = 1_000_000;
+
+const dollars = (micro: number): string =>
+  `$${(micro / MICRO).toFixed(micro > 0 && micro < 10_000 ? 3 : 2)}`;
+
+const REFUSING: Record<NonNullable<SpendStatus["refusing"]>, string> = {
+  "no-budget":
+    "No budget is set, so drawing and public Ask are refused. Set a budget to turn them on.",
+  "month-used":
+    "This month's budget is used: paid calls are refused until the 1st (UTC) or until you raise it.",
+  "day-used":
+    "Today's ceiling is used: paid calls are refused until midnight UTC or until you raise it.",
+};
+
+/** Set the monthly budget and the daily ceiling; a ceiling of 0 means none. */
+export const setBudgetAction: ReturnType<
+  typeof defineWorkspaceAction<
+    "set-budget",
+    z.ZodObject<{ monthlyUsd: z.ZodNumber; dailyUsd: z.ZodNumber }>,
+    z.ZodObject<{ set: z.ZodBoolean }>
+  >
+> = defineWorkspaceAction({
+  name: "set-budget",
+  label: "Set budget",
+  permission: "admin",
+  confirmation: { kind: "prepared" },
+  input: z.object({
+    monthlyUsd: z.number().min(0.01).max(MAX_MONTHLY_USD),
+    dailyUsd: z.number().min(0).max(MAX_MONTHLY_USD),
+  }),
+  output: z.object({ set: z.boolean() }),
+});
+
+function budgetForm(status: SpendStatus): {
+  input: { monthlyUsd: number; dailyUsd: number };
+  form: {
+    presentation: "disclosure";
+    submitLabel: string;
+    fields: {
+      monthlyUsd: { label: string; control: "number" };
+      dailyUsd: { label: string; control: "number" };
+    };
+  };
+} {
+  return {
+    input: {
+      monthlyUsd: (status.budget?.monthlyMicroUsd ?? 10 * MICRO) / MICRO,
+      dailyUsd: (status.budget?.dailyMicroUsd ?? 0) / MICRO,
+    },
+    form: {
+      presentation: "disclosure",
+      submitLabel: status.budget ? "Change budget" : "Set budget",
+      fields: {
+        monthlyUsd: { label: "Monthly budget (USD)", control: "number" },
+        dailyUsd: {
+          label: "Daily ceiling (USD, 0 for none)",
+          control: "number",
+        },
+      },
+    },
+  };
+}
+
+/** Spending, under Brain: the budget, what it spent, and why it refuses. */
+export const spendingWorkspace: ReturnType<
+  typeof defineStudioWorkspace<
+    "spending",
+    typeof spendStatusSchema,
+    [typeof setBudgetAction]
+  >
+> = defineStudioWorkspace({
+  id: "spending",
+  label: "Spending",
+  priority: 60,
+  permission: "admin",
+  section: "brain",
+  data: spendStatusSchema,
+  actions: [setBudgetAction],
+  view: ({ data }) => {
+    const budget = data.budget;
+    const features = data.month.features.map((feature) => ({
+      ...feature,
+      today:
+        data.day.features.find((day) => day.id === feature.id)
+          ?.chargedMicroUsd ?? 0,
+    }));
+    return {
+      kicker: "Model calls for other people",
+      title: "Spending",
+      description:
+        "One budget for every model call the brain makes for others: guests in public Ask, visitors drawing and writing in the Paperstage editor. Your own use is not counted.",
+      status: data.refusing
+        ? {
+            label:
+              data.refusing === "no-budget"
+                ? "No budget set"
+                : data.refusing === "month-used"
+                  ? "Month used"
+                  : "Today used",
+            tone: "warn",
+          }
+        : { label: "Within budget", tone: "good" },
+      blocks: [
+        ...(data.refusing
+          ? [
+              {
+                type: "notice" as const,
+                id: "spend-refusing",
+                tone: "warn" as const,
+                text: REFUSING[data.refusing],
+              },
+            ]
+          : []),
+        {
+          type: "stats" as const,
+          id: "spend-numbers",
+          items: [
+            {
+              label: "This month",
+              value: dollars(data.month.chargedMicroUsd),
+              caption: budget
+                ? `of ${dollars(budget.monthlyMicroUsd)}`
+                : "No budget set",
+            },
+            {
+              label: "Today",
+              value: dollars(data.day.chargedMicroUsd),
+              caption:
+                budget?.dailyMicroUsd !== undefined
+                  ? `of a ${dollars(budget.dailyMicroUsd)} ceiling`
+                  : "No daily ceiling",
+            },
+            {
+              label: "Held",
+              value: dollars(data.heldMicroUsd),
+              caption: "Reserved by calls still running",
+            },
+          ],
+        },
+        ...(budget
+          ? [
+              {
+                type: "meters" as const,
+                id: "spend-meters",
+                items: [
+                  {
+                    id: "month",
+                    label: "This month",
+                    value:
+                      Math.min(
+                        data.month.chargedMicroUsd,
+                        budget.monthlyMicroUsd,
+                      ) / MICRO,
+                    max: budget.monthlyMicroUsd / MICRO,
+                    unit: "USD",
+                  },
+                  ...(budget.dailyMicroUsd !== undefined
+                    ? [
+                        {
+                          id: "day",
+                          label: "Today",
+                          value:
+                            Math.min(
+                              data.day.chargedMicroUsd,
+                              budget.dailyMicroUsd,
+                            ) / MICRO,
+                          max: budget.dailyMicroUsd / MICRO,
+                          unit: "USD",
+                        },
+                      ]
+                    : []),
+                ],
+              },
+            ]
+          : []),
+        {
+          type: "list" as const,
+          id: "spend-features",
+          empty: "Nothing spent this month.",
+          items: features.map((feature) => ({
+            id: feature.id,
+            title: feature.label,
+            metadata: [
+              `${dollars(feature.chargedMicroUsd)} this month`,
+              `${dollars(feature.today)} today`,
+            ],
+          })),
+        },
+        {
+          type: "notice" as const,
+          id: "spend-note",
+          text: "Each call holds its worst-case cost while it runs and is then charged what it measurably cost, or the whole worst case when that cannot be measured. The month starts over on the 1st, the day at midnight (UTC).",
+        },
+        {
+          type: "actions" as const,
+          id: "spend-set",
+          items: [{ action: setBudgetAction, ...budgetForm(data) }],
+        },
+      ],
+    };
+  },
+});
+
+/** On the dashboard only when the brain refuses paid calls, and why. */
+export const spendingWidget: DashboardWidgetDefinition<
+  "spending",
+  typeof spendStatusSchema
+> = defineDashboardWidget({
+  id: "spending",
+  title: "Spending",
+  description: "The budget for model calls the brain makes for other people",
+  group: "operations",
+  placement: "primary",
+  priority: 5,
+  permission: "admin",
+  data: spendStatusSchema,
+  digest: ({ data }) => ({
+    items: [
+      {
+        label: "This month",
+        value: dollars(data.month.chargedMicroUsd),
+        ...(data.refusing ? { tone: "warn" } : {}),
+      },
+    ],
+    attention: data.refusing ? 1 : 0,
+  }),
+  view: ({ data }) => ({
+    blocks: data.refusing
+      ? [
+          {
+            type: "notice",
+            tone: "warn",
+            text:
+              data.refusing === "no-budget"
+                ? "Set a budget to turn on drawing and public Ask."
+                : REFUSING[data.refusing],
+          },
+        ]
+      : [
+          {
+            type: "stats",
+            items: [
+              {
+                label: "This month",
+                value: dollars(data.month.chargedMicroUsd),
+              },
+              { label: "Today", value: dollars(data.day.chargedMicroUsd) },
+            ],
+          },
+        ],
+  }),
+});
+
+/** What setting this budget will do, for the owner to confirm. */
+export function budgetSummary(
+  status: SpendStatus,
+  input: { monthlyUsd: number; dailyUsd: number },
+): string {
+  const ceiling =
+    input.dailyUsd > 0
+      ? ` with a daily ceiling of ${dollars(Math.round(input.dailyUsd * MICRO))}`
+      : " with no daily ceiling";
+  return `Set the brain's budget for model calls made for other people to ${dollars(Math.round(input.monthlyUsd * MICRO))} a month${ceiling}? ${dollars(status.month.chargedMicroUsd)} is already spent this month and ${dollars(status.day.chargedMicroUsd)} today.`;
+}

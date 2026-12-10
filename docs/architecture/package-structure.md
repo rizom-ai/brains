@@ -100,6 +100,7 @@ Plugins that provide MCP tools, orchestration, or infrastructure operations.
 | `plugins/atproto`          | AT Protocol identity, publishing, discovery, feeds                     |
 | `plugins/atproto-registry` | Canonical Rizom AT Protocol lexicon registry                           |
 | `plugins/notifications`    | Notification routing for transactional + administrative messages       |
+| `plugins/public-spend`     | One budget for model calls made for other people, set in Studio        |
 
 Note: system tools (create/update/delete/search/status) are registered directly on the shell, not a plugin. See `shell/core/src/system/`.
 

@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed 2026-12-10; the owner settled its three questions the same day (see Decisions). Nothing built. Phase 1 is next, not before 16 Dec 2026.
+In progress. Proposed 2026-12-10; the owner settled its three questions the same day (see Decisions) and asked to build it at once.
 
 ## Goal
 
@@ -23,9 +23,9 @@ Both already keep their ledgers in the brain's runtime state, shared by every pr
 
 ## Design
 
-### One ledger, owned by the shell
+### One ledger, its own plugin
 
-A shell service, the spend ledger, holds the brain's public budget and its charges in runtime state. Interfaces and plugins reach it through their runtime (`runtime.spend`), never by importing each other: a plugin may not import an interface, and both features need the same ledger.
+The service plugin `@brains/public-spend` (capability `public-spend`, in the `web` bundle) holds the brain's public budget and its charges in runtime state (namespace `public-spend`). Features reach it over the bus, through `spend:reserve`, `spend:settle` and `spend:status` in `@brains/contracts`, answered in every process: a plugin may not import an interface, both features need the same ledger, and a draw settles in the job worker. No answer (no plugin) means refused.
 
 Each paid public call goes through two steps:
 
@@ -65,15 +65,16 @@ Guest chat keeps its own on/off switch in Chat → Guest chat; only its budget f
 - The guest chat budget an owner already set becomes the brain's public budget, with the month's charge carried over.
 - `plugins.paperstage-intake.spend` goes away. A brain with no budget set refuses every paid public call, as guest chat does today, so paperstage.tech needs its budget set in Studio before the release that removes the option reaches it.
 - Paperstage's daily ledger (runtime-state namespace `paperstage-spend`) is dropped; its day's charge is not carried over.
+- Guest chat's `local-test` preset (an `http://` origin, for local testing only) keeps its own configured daily budget; no deployed site uses it.
 
 ## Phases
 
-1. **Ledger and Studio, with guest chat.** The shell spend ledger, `runtime.spend`, the Spending section, guest chat moved onto it with its budget migrated. Walking skeleton: one consumer, end to end, on a test app (`personal`).
-2. **Paperstage on the ledger.** Draw, write and answer reserve and settle through `runtime.spend`; `SpendBudget` and the `spend` config option removed; per-feature lines in Spending. Fleet: set paperstage.tech's budget in Studio, then remove its `plugins.paperstage-intake` block in rover-pilot with the brain bump.
-3. **Measured image cost.** gpt-image-2 rates in the price table; draws settle to measured cost.
-4. **Daily ceiling.** The optional daily ceiling beside the monthly budget, in the ledger and in Spending.
+1. **Ledger and Studio.** `@brains/public-spend`, the `spend:*` contracts, the Spending workspace with the daily ceiling, and the dashboard notice.
+2. **Guest chat on the ledger.** Guest chat reserves and settles through `spend:*`; its budget field moves to Spending; a stored guest budget becomes the brain's, with the month's charge.
+3. **Paperstage on the ledger.** Draw, write and answer reserve and settle through `spend:*`; `SpendBudget` and the `spend` config option removed; per-feature lines in Spending. Fleet: set paperstage.tech's budget in Studio, then remove its `plugins.paperstage-intake` block in rover-pilot with the brain bump.
+4. **Measured image cost.** gpt-image-2 rates in the price table; draws settle to measured cost.
 
-Not before 16 Dec 2026: paperstage.tech runs its Show HN launch on 14 Dec on the current daily cap.
+paperstage.tech keeps its current daily cap through its Show HN launch on 14 Dec 2026: its fleet bump to a release with Phase 3 waits until 16 Dec, after its budget is set in Studio.
 
 ## Decisions
 
