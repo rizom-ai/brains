@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed 2026-12-10. Nothing built. Open questions 1 to 3 need the owner's answers before Phase 1.
+Proposed 2026-12-10; the owner settled its three questions the same day (see Decisions). Nothing built. Phase 1 is next, not before 16 Dec 2026.
 
 ## Goal
 
@@ -40,6 +40,10 @@ Each paid public call goes through two steps:
 
 Per-visitor limits stay in the features: six draws and six outlines per network an hour, five answers per showing an hour, guest chat's own per-visitor rules. They keep one visitor from spending the day; the budget bounds the brain.
 
+### Period
+
+The budget is monthly, by UTC calendar month. The owner may also set a daily ceiling, by UTC day, so one busy day (a launch, a crawler) cannot spend the month. A call is refused when either has no room left. With no ceiling set, only the month bounds the brain.
+
 ### Measured cost for every call
 
 Guest turns are already measured. Paperstage's calls are charged fixed prices. Phase 3 adds gpt-image-2's image output rate to the price table in `shell/ai-service`, so draws settle to their measured cost like text calls. Until then a Paperstage call reserves its fixed price and settles to the same figure.
@@ -48,9 +52,11 @@ Guest turns are already measured. Paperstage's calls are charged fixed prices. P
 
 One section, **Spending**, in the console:
 
-- the budget, with a form to change it (admin only, behind the console's prepared confirmation);
-- spent this period, in total and per feature (guest chat, drawing, writing, answers);
-- whether the brain is refusing calls because the budget is used.
+- the monthly budget and the optional daily ceiling, with a form to change them (admin only, behind the console's prepared confirmation);
+- spent this month and today, in total and per feature (guest chat, drawing, writing, answers);
+- whether the brain is refusing calls, and why: no budget set, the month used, or the day used.
+
+With no budget set, the Studio dashboard says so on its first screen: "Set a budget to turn on drawing and public Ask." A new Paperstage site that nobody set up shows its visitors "try again later", so the owner has to see why.
 
 Guest chat keeps its own on/off switch in Chat → Guest chat; only its budget field moves to Spending. Turning guest chat on with no budget set sends the owner to Spending.
 
@@ -65,12 +71,14 @@ Guest chat keeps its own on/off switch in Chat → Guest chat; only its budget f
 1. **Ledger and Studio, with guest chat.** The shell spend ledger, `runtime.spend`, the Spending section, guest chat moved onto it with its budget migrated. Walking skeleton: one consumer, end to end, on a test app (`personal`).
 2. **Paperstage on the ledger.** Draw, write and answer reserve and settle through `runtime.spend`; `SpendBudget` and the `spend` config option removed; per-feature lines in Spending. Fleet: set paperstage.tech's budget in Studio, then remove its `plugins.paperstage-intake` block in rover-pilot with the brain bump.
 3. **Measured image cost.** gpt-image-2 rates in the price table; draws settle to measured cost.
-4. **Daily ceiling**, if open question 1 says so.
+4. **Daily ceiling.** The optional daily ceiling beside the monthly budget, in the ledger and in Spending.
 
 Not before 16 Dec 2026: paperstage.tech runs its Show HN launch on 14 Dec on the current daily cap.
 
-## Open questions
+## Decisions
 
-1. **Period.** One monthly budget only, or a monthly budget with an optional daily ceiling so one busy day (a launch, a crawler) cannot spend the month?
-2. **Scope.** The budget covers calls made for other people: guests, visitors, and presenters asking on stage. The owner's own use (Studio chat, MCP, generation jobs) stays outside it. Is that the line?
-3. **No budget set.** Refuse every paid public call until the owner sets one (guest chat's rule today), or start every brain at a small default such as $5 a month?
+Settled by the owner on 2026-12-10:
+
+1. **Period:** a monthly budget with an optional daily ceiling.
+2. **Scope:** the budget covers calls made for other people: guests in public Ask, visitors in the Paperstage editor, and presenters asking on stage. The owner's own use (Studio chat, MCP, generation jobs) stays outside it.
+3. **No budget set:** every paid public call is refused until the owner sets one; no brain starts with a default. Studio says so plainly.
