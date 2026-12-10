@@ -1,10 +1,10 @@
 # Plan: Public authoring API compatibility for `v0.2.0`
 
-Last updated: 2026-12-06
+Last updated: 2026-12-10
 
 ## Status
 
-**Active stable-release gate. `@rizom/brain@0.2.0-alpha.931` with `@rizom/site@0.2.0-alpha.255`, from source `7e0b2e4b8f`, is nominated and passes gates 1–3; gate 4 (deployment) is pending, and gate 5 waits for explicit authorization.**
+**Active stable-release gate. `@rizom/brain@0.2.0-alpha.931` with `@rizom/site@0.2.0-alpha.255`, from source `7e0b2e4b8f`, is nominated and passes gates 1–4; the fleet and `yeehaa.io` run it, the soak restarts on 2026-12-10, and gate 5 waits for explicit authorization.**
 
 The alpha authoring foundation, external fixtures, declaration checks, packed harnesses, exact-registry harness, and site-first stable release orchestration are implemented. The declarative boundary landed on `main` in #867–#943: every package is a declarative definition importing only the SDK, and dependency-cruiser enforces the boundary.
 

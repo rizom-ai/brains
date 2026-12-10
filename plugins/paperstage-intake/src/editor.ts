@@ -5,6 +5,8 @@ import {
   PAPERSTAGE_STAGES,
   SCREEN_MOVES,
   STAGE_FONTS,
+  paperstageLiveScript,
+  paperstageScript,
   STRIP_DEPTHS,
   type StripDepth,
 } from "@brains/paperstage-format";
@@ -12,14 +14,8 @@ import { escapeHtml } from "@brains/utils/string-utils";
 import { cutoutUrl } from "./cutouts";
 import { DRAW_PATH, DRAWN_PATH } from "./draw";
 import { WRITE_PATH } from "./outline";
+import { scriptSrc } from "./scripts";
 import { PASTE_MAX_LENGTH, PASTE_PAGE_PATH } from "./state";
-
-/** The scripts the editor runs, in order: the player, the live renderer, the editor. */
-export const EDITOR_SCRIPTS = [
-  "paperstage.js",
-  "live.js",
-  "editor.js",
-] as const;
 
 /** The stages a visitor picks from: the format's own, not the site's colours. */
 const PICKABLE_STAGES = PAPERSTAGE_STAGES.filter((stage) => stage !== "site");
@@ -824,6 +820,15 @@ function paperPicker(): string {
  * paste form's field, token and honeypot, so the forms engine handles the
  * post as it would its own.
  */
+/** The scripts the editor runs, in order: the player, the live renderer, the editor. */
+function editorScripts(): [string, string][] {
+  return [
+    ["paperstage.js", paperstageScript],
+    ["live.js", paperstageLiveScript],
+    ["editor.js", EDITOR_SCRIPT],
+  ];
+}
+
 export function renderEditor(
   form: FormDefinition,
   options: FormRenderOptions,
@@ -833,9 +838,12 @@ export function renderEditor(
   const notice = options.notice
     ? `<p class="ps-editor__notice" role="alert">${escapeHtml(options.notice)}</p>`
     : "";
-  const scripts = EDITOR_SCRIPTS.map(
-    (name) => `<script src="${PASTE_PAGE_PATH}/${name}" defer></script>`,
-  ).join("");
+  const scripts = editorScripts()
+    .map(
+      ([name, body]) =>
+        `<script src="${scriptSrc(name, body)}" defer></script>`,
+    )
+    .join("");
   return `<div class="ps-editor" data-form="${escapeHtml(form.id)}"><style>${EDITOR_CSS}</style>
 <form class="ps-editor__frame" method="post" action="${escapeHtml(form.path)}" accept-charset="UTF-8">
 <header class="ps-editor__bar"><a class="ps-editor__home" href="/">Paperstage</a><p class="ps-editor__hint">Write on the left; it plays on the right. <code>##</code> starts a screen, <code>###</code> puts detail behind it.</p><div class="ps-editor__tools">${writerToggle()}${picturesToggle()}${effectsToggle()}${lookToggle()}</div><div class="ps-editor__looks" id="ps-editor-look" data-look>${stagePicker()}${paperPicker()}</div><button class="ps-editor__make" type="submit">${escapeHtml(form.submitLabel)}</button></header>

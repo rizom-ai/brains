@@ -256,9 +256,13 @@ describe("pasting a paperstage", () => {
     expect(html).toContain("data-paperstage-preview");
     expect(html).toMatch(/name="token" value="[a-f0-9]{64}"/);
     expect(html).toContain('name="website"');
+    // Each script is named by its content, so a browser or an edge never
+    // runs an old copy against a new page after an update.
     for (const script of ["paperstage.js", "live.js", "editor.js"])
-      expect(html).toContain(
-        `<script src="/paperstage/${script}" defer></script>`,
+      expect(html).toMatch(
+        new RegExp(
+          `<script src="/paperstage/${script.replace(".", "\\.")}\\?v=[0-9a-f]{12}" defer></script>`,
+        ),
       );
   });
 
@@ -465,7 +469,15 @@ describe("a pasted paperstage's page", () => {
     expect(html).toContain("Your paperstage is ready.");
     expect(html).toContain(`value="${origin}/paperstage/${key}"`);
     expect(html).toContain(`href="/paperstage/claim?link=${key}"`);
-    expect(html).toContain('<script src="/paperstage/paperstage.js" defer>');
+    expect(html).toMatch(
+      /<script src="\/paperstage\/paperstage\.js\?v=[0-9a-f]{12}" defer>/,
+    );
+    expect(html).toMatch(
+      /<script src="\/paperstage\/theme\.js\?v=[0-9a-f]{12}">/,
+    );
+    expect(html).toMatch(
+      /<script src="\/paperstage\/note\.js\?v=[0-9a-f]{12}" defer>/,
+    );
     // Its stage and its paper are kept.
     expect(html).toContain('data-stage="night"');
     expect(/<div class="paperstage"[^>]*>/.exec(html)?.[0]).toContain(
@@ -509,6 +521,32 @@ describe("a pasted paperstage's page", () => {
     );
     expect(html).not.toContain("tracker.example");
     expect(html).not.toContain('<script>alert("x")</script>');
+  });
+
+  it("keeps a script named by its content for good, and revalidates one that is not", async () => {
+    const { harness, now } = await brain();
+    const { http } = handlers(harness, now, "paste");
+    const page = await (
+      await http.handle(new Request(`${origin}/paperstage/new`), {
+        remoteAddress: peer,
+      })
+    ).text();
+    for (const name of ["paperstage.js", "live.js", "editor.js"]) {
+      const src = new RegExp(
+        `/paperstage/${name.replace(".", "\\.")}\\?v=[0-9a-f]{12}`,
+      ).exec(page)?.[0];
+      if (src === undefined) throw new Error(`no versioned ${name}`);
+      const named = await open(harness, src);
+      expect(named.headers.get("cache-control")).toBe(
+        "public, max-age=31536000, immutable",
+      );
+      const bare = await open(harness, `/paperstage/${name}`);
+      expect(bare.headers.get("cache-control")).toBe("no-cache");
+      expect(await bare.text()).toBe(await named.text());
+      // An old version asked for gets today's script, but not for good.
+      const old = await open(harness, `/paperstage/${name}?v=000000000000`);
+      expect(old.headers.get("cache-control")).toBe("no-cache");
+    }
   });
 
   it("serves its script", async () => {
