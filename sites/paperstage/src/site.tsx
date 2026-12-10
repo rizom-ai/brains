@@ -1,4 +1,6 @@
 import type { JSX } from "react";
+import { sectionGroup } from "@rizom/site";
+import { askCSS, askDataSource, askSection } from "./ask";
 import type {
   NavigationItem,
   RouteDefinitionInput,
@@ -24,6 +26,20 @@ const routes: RouteDefinitionInput[] = [
         template: "paperstage:paperstage-detail",
         dataQuery: { entityType: "paperstage", query: { id: SHOWCASE_ID } },
       },
+    ],
+  },
+  {
+    // Asking the brain: the box with its Ask copy, then the published FAQs,
+    // which the faq plugin renders (see ./ask).
+    id: "ask",
+    path: "/ask",
+    title: "Ask — Paperstage",
+    description: "Ask how paperstage works, and read what others asked.",
+    layout: "default",
+    navigation: { show: true, slot: "primary", label: "Ask", priority: 30 },
+    sections: [
+      { id: "ask", template: "paperstage:ask" },
+      { id: "asked", template: "faq:faq-section", dataQuery: {} },
     ],
   },
 ];
@@ -101,7 +117,9 @@ export const paperstageSite: SiteDefinition = {
     skill: { label: "Skill", navigation: { show: false } },
     summary: { label: "Summary", navigation: { show: false } },
   },
-  themeOverride: layoutCSS,
+  sections: sectionGroup("paperstage", { ask: askSection }),
+  dataSources: [askDataSource],
+  themeOverride: layoutCSS + askCSS,
 };
 
 export default paperstageSite;

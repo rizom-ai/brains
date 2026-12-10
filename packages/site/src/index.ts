@@ -1032,3 +1032,18 @@ export function defineSite(definition: SiteDefinition): SiteDefinition {
     entityDisplay: Object.freeze({ ...parsed.entityDisplay }),
   });
 }
+
+export {
+  ASK_BOX_ATTRIBUTE,
+  ASK_BOX_SCRIPT_PATH,
+  ASK_FILL_ATTRIBUTE,
+  ASK_NAME_ATTRIBUTE,
+  ASK_PLACEHOLDER_ATTRIBUTE,
+  ASK_READY_ATTRIBUTE,
+  ASK_SEND_ATTRIBUTE,
+  ASK_STATUS_ATTRIBUTE,
+  ASK_STYLED_ATTRIBUTE,
+  AskBox,
+  AskQuestions,
+} from "./ask-box";
+export type { AskBoxProps, AskQuestionsProps } from "./ask-box";

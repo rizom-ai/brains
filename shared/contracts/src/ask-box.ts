@@ -109,6 +109,14 @@ export const ASK_NAME_ATTRIBUTE = "data-ask-name";
 export const ASK_PLACEHOLDER_ATTRIBUTE = "data-ask-placeholder";
 
 /**
+ * Set on a suggested question a page shows beside its box, holding the
+ * question. Clicking it puts the question in the box's draft and opens the box;
+ * nothing is sent until the visitor sends it. Inert while no box is live, so a
+ * page may hide its suggestions until the host carries ASK_READY_ATTRIBUTE.
+ */
+export const ASK_FILL_ATTRIBUTE = "data-ask-fill";
+
+/**
  * The key an open sheet marks its history entry with, holding the page's
  * scroll position. A page loaded on such an entry (a reload with the sheet
  * open) steps back off it and returns to that position.

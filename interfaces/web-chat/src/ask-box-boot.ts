@@ -2,6 +2,7 @@ import {
   ASK_BOX_ATTRIBUTE,
   ASK_COVER_ATTRIBUTE,
   ASK_COVER_STYLE,
+  ASK_FILL_ATTRIBUTE,
   ASK_PAGE_LOCK_ATTRIBUTE,
   ASK_READY_ATTRIBUTE,
   ASK_SEND_ATTRIBUTE,
@@ -115,6 +116,8 @@ export function askBoxBootScript(version: string): string {
     document.head.append(code);
   }
   (window.requestIdleCallback || function (run) { window.setTimeout(run, 1000); })(prefetch);
+  // The live boxes, in page order; a suggested question goes to the first.
+  var live = [];
   document.querySelectorAll("[${ASK_BOX_ATTRIBUTE}]").forEach(function (host) {
     var input = host.querySelector("textarea");
     var send = host.querySelector("[${ASK_SEND_ATTRIBUTE}]");
@@ -201,6 +204,25 @@ export function askBoxBootScript(version: string): string {
     send.disabled = false;
     send.addEventListener("click", requestSend);
     host.setAttribute("${ASK_READY_ATTRIBUTE}", "");
+    live.push({ host: host, open: open });
+  });
+  // A suggested question goes into the first live box's draft and opens the
+  // box; the visitor still sends it. The mounted box keeps a textarea of
+  // its own, set through the prototype so it sees the new value.
+  document.addEventListener("click", function (event) {
+    var target = event.target;
+    var fill = target && target.closest ? target.closest("[${ASK_FILL_ATTRIBUTE}]") : null;
+    if (!fill) return;
+    var box = live[0];
+    var draft = box && box.host.querySelector("textarea");
+    if (!draft) return;
+    event.preventDefault();
+    var descriptor = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(draft), "value");
+    if (descriptor && descriptor.set) descriptor.set.call(draft, fill.getAttribute("${ASK_FILL_ATTRIBUTE}") || "");
+    else draft.value = fill.getAttribute("${ASK_FILL_ATTRIBUTE}") || "";
+    draft.dispatchEvent(new window.Event("input", { bubbles: true }));
+    draft.focus();
+    void box.open();
   });
 })();`;
 }
