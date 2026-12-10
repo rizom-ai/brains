@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.953
+
+### Patch Changes
+
+- [#1369](https://github.com/rizom-ai/brains/pull/1369) [`4b96f4d`](https://github.com/rizom-ai/brains/commit/4b96f4def783c9b1dfe712302ad2b2bcbce132e0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Connecting a mailbox no longer triages its whole history. The first run starts from now: mail already in the mailbox is left alone, and only mail that arrives afterwards reaches the Inbox. To include recent mail, set `backfillDays` in the email interface's `imap` settings; the first run then reads the mail received within that many days, and nothing older. The same applies when the mail server rebuilds the mailbox.
+
+- [#1370](https://github.com/rizom-ai/brains/pull/1370) [`c3d5d9e`](https://github.com/rizom-ai/brains/commit/c3d5d9e59a015878f2e39ba79a430858bbf50e28) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A Paperstage drawing is now charged what it actually cost, as OpenAI reported it, instead of a fixed price: gpt-image-2's published rates are in the AI service, and the job that draws settles the visitor's reservation in the brain's budget. A drawing whose cost was not reported, or that failed, is charged its full quote; one the brain could not draw at all is charged nothing.
+
 ## 0.2.0-alpha.952
 
 ### Patch Changes
