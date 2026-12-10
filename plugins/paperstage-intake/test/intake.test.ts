@@ -243,6 +243,28 @@ describe("pasting a paperstage", () => {
     expect(html).toContain("# Mine");
   });
 
+  it("says things once, in one way", async () => {
+    const { harness, now } = await brain();
+    const { http } = handlers(harness, now, "paste");
+    const html = await (
+      await http.handle(new Request(`${origin}/paperstage/new`), {
+        remoteAddress: peer,
+      })
+    ).text();
+    // How to write a screen sits beside the outline, at every width.
+    expect(html).not.toContain("ps-editor__hint");
+    expect(html).toMatch(
+      /class="ps-editor__label">Your outline, in markdown<small class="ps-editor__how">[^<]*<code>##<\/code> starts a screen/,
+    );
+    // The paper's color is not named like the stage called Paper.
+    expect(html).toContain(">Paper color <select data-paper-pick>");
+    expect(html).not.toContain(">Paper <select");
+    // Each piece has its name on its own line.
+    expect(html).toMatch(
+      /class="ps-editor__piece"[^>]*><img [^>]*><span class="ps-editor__name">[^<]+<\/span><\/button>/,
+    );
+  });
+
   it("is an editor: the outline on one side, the stage playing it on the other", async () => {
     const { harness, now } = await brain();
     const { http } = handlers(harness, now, "paste");
