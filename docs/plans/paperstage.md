@@ -349,7 +349,7 @@ Each phase ends with something a person can open and use.
 9. **Acting on what is on stage.** The owner (2026-12-10): the editor is not very good, the effects are not intuitive, and once a picture is added it is unclear how to move it or make it go. Mockup: [paperstage-editor-mockup.html](paperstage-editor-mockup.html). Four slices, one pull request each:
    - [x] The preview follows the caret (its screen, side and detail, every press played), and _This picture_: a caret on a picture's line, or a click on the picture on stage, opens plain-word controls (where, size, how far back, how it comes in and on which press, when it leaves or that it stays for the next screens, take it off) that rewrite that one line as an undoable edit. New pictures go after a screen's settings, not between them and its heading.
    - [x] _On this screen_: the layers standing on the caret's screen under the stage, kept ones from earlier screens included, each one picked or taken off from there.
-   - [ ] _Screen_ instead of Effects: what a screen does (plain, sets the scene, two sides, detail behind it, start clean, the view), named for the caret's screen, its current kind shown, each drawn; no moves that play as a plain open.
+   - [x] _Screen_ instead of Effects: what a screen does (plain, sets the scene, two sides, detail behind it, start clean, the view), named for the caret's screen, its current kind shown, each drawn; no moves that play as a plain open.
    - [ ] The remaining inconsistencies from the audit (labels, the hint hidden below 1500px, the stage named Paper beside the Paper picker, the cramped draw field on a phone).
 
 ### Cost
