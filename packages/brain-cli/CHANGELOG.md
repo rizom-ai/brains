@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.955
+
+### Patch Changes
+
+- [#1373](https://github.com/rizom-ai/brains/pull/1373) [`b4d572f`](https://github.com/rizom-ai/brains/commit/b4d572f246b60dde3a2dd82bbcd9cbb374232ca1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On a phone, the paperstage gallery and the starter's samples show a light poster of each paperstage's opening instead of loading live previews, so the pages no longer crash the tab on an iPhone.
+
 ## 0.2.0-alpha.954
 
 ### Patch Changes
