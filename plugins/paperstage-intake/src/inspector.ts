@@ -252,6 +252,12 @@ function removal(text, start, end) {
   return { start, end };
 }
 function pictureSpot(text, at) {
+  // A caret in the front matter adds to the first line after it.
+  const front = FRONT_MATTER.exec(text);
+  if (front && at < front[0].length) {
+    const next = text.slice(front[0].length).search(/\S/);
+    if (next >= 0) return pictureSpot(text, front[0].length + next);
+  }
   const inside = actorAt(text, at);
   if (inside) return inside.end;
   const lineStart = text.lastIndexOf("\n", at - 1) + 1;

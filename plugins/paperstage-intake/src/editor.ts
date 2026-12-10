@@ -547,9 +547,9 @@ html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
   padding: 0.7rem clamp(1rem, 2.5vw, 1.75rem); border-bottom: 2px solid var(--color-text, #18132a); }
 .ps-editor__home { font-family: var(--font-heading, Georgia, serif); font-size: 1.35rem;
   font-weight: 800; color: inherit; text-decoration: none; letter-spacing: -0.01em; }
-.ps-editor__hint { margin: 0; flex: 1; font-size: 0.85rem; color: var(--color-text-muted, #443c54); }
-@media (max-width: 1500px) { .ps-editor__hint { display: none; } .ps-editor__home { margin-right: auto; } }
-.ps-editor__hint code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 0.8rem;
+.ps-editor__home { margin-right: auto; }
+.ps-editor__how { font-size: inherit; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.ps-editor__how code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 0.8rem;
   padding: 0.05rem 0.3rem; background: var(--color-bg-muted, #ebe2cb); }
 .ps-editor__tools, .ps-editor__looks { display: contents; }
 .ps-editor__look-toggle { display: none; }
@@ -673,7 +673,6 @@ html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
   .ps-editor__bar { display: contents; }
   .ps-editor__home { grid-area: home; align-self: center; padding: 0.55rem 0.9rem; font-size: 1.2rem; }
   .ps-editor__make { grid-area: make; align-self: center; margin-right: 0.9rem; padding: 0.6rem 0.9rem; }
-  .ps-editor__hint { display: none; }
   .ps-editor__notice { padding: 0.6rem 0.9rem; }
   .ps-editor__stage { inset: 0 auto auto 0; width: 640px; height: 360px;
     transform: scale(var(--ps-preview-scale, 0.6)); transform-origin: 0 0; }
@@ -698,7 +697,8 @@ html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
   .ps-editor__group[hidden] { display: none; }
   .ps-editor__piece { width: auto; }
   .ps-editor__draw { order: 2; }
-  .ps-editor__draw input { flex: 1; width: auto; min-width: 0; }
+  .ps-editor__draw input { flex: 1 1 100%; order: -1; width: auto; min-width: 0; }
+  .ps-editor__draw select { flex: 1; }
   .ps-editor__said { flex-basis: 100%; max-width: none; }
   .ps-editor__writer .ps-editor__said { max-width: none; }
   .ps-editor__writer textarea { flex-basis: 100%; max-width: none; font-size: 1rem; }
@@ -759,7 +759,7 @@ function pictures(): string {
       set.pieces
         .map(
           (piece) =>
-            `<button class="ps-editor__piece" type="button" data-piece="${piece.id}" data-actor="${escapeHtml(piece.actor)}"><img src="${cutoutUrl(undefined, piece.id)}" data-src="${piece.id}" alt="">${escapeHtml(piece.name)}</button>`,
+            `<button class="ps-editor__piece" type="button" data-piece="${piece.id}" data-actor="${escapeHtml(piece.actor)}"><img src="${cutoutUrl(undefined, piece.id)}" data-src="${piece.id}" alt=""><span class="ps-editor__name">${escapeHtml(piece.name)}</span></button>`,
         )
         .join("") +
       "</div>",
@@ -794,7 +794,7 @@ function paperPicker(): string {
     (paper) =>
       `<option value="${paper}">${paper[0]?.toUpperCase()}${paper.slice(1)}</option>`,
   ).join("");
-  return `<label class="ps-editor__look">Paper <select data-paper-pick><option value="">The stage's own</option>${options}</select></label>`;
+  return `<label class="ps-editor__look">Paper color <select data-paper-pick><option value="">The stage's own</option>${options}</select></label>`;
 }
 
 /**
@@ -829,9 +829,9 @@ export function renderEditor(
     .join("");
   return `<div class="ps-editor" data-form="${escapeHtml(form.id)}"><style>${EDITOR_CSS}</style>
 <form class="ps-editor__frame" method="post" action="${escapeHtml(form.path)}" accept-charset="UTF-8">
-<header class="ps-editor__bar"><a class="ps-editor__home" href="/">Paperstage</a><p class="ps-editor__hint">Write on the left; it plays on the right. <code>##</code> starts a screen, <code>###</code> puts detail behind it.</p><div class="ps-editor__tools">${writerToggle()}${picturesToggle()}${effectsToggle()}${lookToggle()}</div><div class="ps-editor__looks" id="ps-editor-look" data-look>${stagePicker()}${paperPicker()}</div><button class="ps-editor__make" type="submit">${escapeHtml(form.submitLabel)}</button></header>
+<header class="ps-editor__bar"><a class="ps-editor__home" href="/">Paperstage</a><div class="ps-editor__tools">${writerToggle()}${picturesToggle()}${effectsToggle()}${lookToggle()}</div><div class="ps-editor__looks" id="ps-editor-look" data-look>${stagePicker()}${paperPicker()}</div><button class="ps-editor__make" type="submit">${escapeHtml(form.submitLabel)}</button></header>
 ${notice}${text === "" ? starter() : ""}${writerDrawer()}${pictures()}${screenPanel()}<input type="hidden" name="token" value="${escapeHtml(options.token)}">
-<label class="ps-editor__write"><span class="ps-editor__label">Your outline, in markdown</span><textarea name="markdown" required maxlength="${PASTE_MAX_LENGTH}" spellcheck="true">${escapeHtml(text)}</textarea></label>${inspectorPanel()}
+<label class="ps-editor__write"><span class="ps-editor__label">Your outline, in markdown<small class="ps-editor__how">: <code>##</code> starts a screen, <code>###</code> puts detail behind it</small></span><textarea name="markdown" required maxlength="${PASTE_MAX_LENGTH}" spellcheck="true">${escapeHtml(text)}</textarea></label>${inspectorPanel()}
 <section class="ps-editor__watch" aria-label="How it plays"><div class="ps-editor__stage" data-paperstage-preview></div><p class="ps-editor__fallback">The stage plays here as you write.</p></section>${onStageStrip()}
 <div class="ps-editor__trap" aria-hidden="true"><label>Leave this empty<input name="website" tabindex="-1" autocomplete="off" value=""></label></div>
 </form>${scripts}</div>`;

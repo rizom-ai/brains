@@ -80,7 +80,7 @@ export const SCREEN_SCRIPT: string = String.raw`
         : view ? settings.attrs.view === view
         : button.hasAttribute("data-screen-clear") ? settings.attrs.clear === true
         : false;
-      button.setAttribute("aria-pressed", String(on));
+      button.setAttribute("aria-pressed", String(!title && on));
     });
   };
   afterInspect.push(fillScreen);

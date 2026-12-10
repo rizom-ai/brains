@@ -166,6 +166,13 @@ describe("the picture inspector's outline logic", () => {
     );
   });
 
+  it("never puts a picture in the front matter: it goes on the title", () => {
+    for (const at of [0, OUTLINE.indexOf("stage: paper")])
+      expect(logic.pictureSpot(OUTLINE, at)).toBe(
+        OUTLINE.indexOf("# Title") + "# Title".length,
+      );
+  });
+
   it("changes only what differs, so the browser can undo it", () => {
     expect(logic.diff("abcXYZdef", "abc12def")).toEqual({
       start: 3,
