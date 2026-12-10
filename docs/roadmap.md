@@ -71,6 +71,7 @@ Plans:
 - [linkedin-import.md](./plans/linkedin-import.md) — an opt-in plugin that imports the owner's LinkedIn profile, skills and history into `anchor-profile` from Studio, through LinkedIn's DMA portability API (EEA) or an uploaded data export, merging without overwriting what the owner wrote; the profile basics are built, skills, history and the export upload remain.
 - [linkedin-publishing-connection.md](./plans/linkedin-publishing-connection.md) — the Anchor connects LinkedIn for publishing from Studio instead of a 60-day token in Bitwarden; the brain uses the stored token without a restart, warns before it expires, and renews in one click.
 - [paperstage.md](./plans/paperstage.md) — presentations in layers: a `paperstage` entity in markdown whose screens keep their place, turn over and hold detail behind them, shown in presenting or reading mode; anyone can paste markdown on a brain's site and get a link to a paperstage, and a brain owner's paperstages are written from their own notes.
+- [public-spend-budget.md](./plans/public-spend-budget.md) — one budget for every model call a brain makes for other people (public Ask, Paperstage drawing, writing and answers), set and watched in Studio instead of in `brain.yaml`.
 
 ### 2. The collective posture
 
