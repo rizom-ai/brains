@@ -18,10 +18,25 @@ const itemSchema = z.object({
 const listPropsSchema = z.object({ paperstage: z.array(itemSchema) });
 
 // A preview is the paperstage's own page at a screen's size, drawn at this
-// scale: what plays on its opening screen is what the card shows.
+// scale: what plays on its opening screen is what the card shows. A page is
+// loaded only while its card is near the view and let go after: a phone holds
+// only so many live pages, and six at once closed the tab on an iPhone.
 const SCREEN = { width: 1280, height: 800 };
 const SCALE = 0.3;
 const CARD_WIDTH = SCREEN.width * SCALE;
+
+const GALLERY_SCRIPT = `(() => {
+  const frames = document.querySelectorAll(".ps-gallery__preview iframe[data-src]");
+  const show = (frame, near) => {
+    const want = near ? frame.dataset.src : "about:blank";
+    if (frame.getAttribute("src") !== want) frame.setAttribute("src", want);
+  };
+  if (!("IntersectionObserver" in window)) { frames.forEach((frame) => show(frame, true)); return; }
+  const watch = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => show(entry.target, entry.isIntersecting));
+  }, { rootMargin: "0px" });
+  frames.forEach((frame) => watch.observe(frame));
+})();`;
 
 const GALLERY_CSS = `
 .ps-gallery { box-sizing: border-box; width: 100%; max-width: 1240px; margin: 0 auto; padding: 4rem 1.5rem; color: var(--color-text, inherit); }
@@ -55,9 +70,8 @@ function Preview({ item }: { item: Item }): JSX.Element {
     <div className="ps-gallery__preview">
       {item.url !== undefined && (
         <iframe
-          src={item.url}
+          data-src={item.url}
           title={`${item.metadata.title}, opening screen`}
-          loading="lazy"
           tabIndex={-1}
           aria-hidden="true"
         />
@@ -67,7 +81,7 @@ function Preview({ item }: { item: Item }): JSX.Element {
 }
 
 /**
- * The gallery of paperstages: each one's opening screen, live, as a card that
+ * The gallery of paperstages: each one's opening screen, live while in view, as a card that
  * opens it, with its title, line, occasion and date.
  */
 export function PaperstageList(props: unknown): JSX.Element {
@@ -111,6 +125,9 @@ export function PaperstageList(props: unknown): JSX.Element {
             );
           })}
         </div>
+      )}
+      {items.some((item) => item.url !== undefined) && (
+        <script dangerouslySetInnerHTML={{ __html: GALLERY_SCRIPT }} />
       )}
     </div>
   );

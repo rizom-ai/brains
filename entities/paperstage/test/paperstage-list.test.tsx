@@ -22,19 +22,29 @@ const item = (slug: string, title: string): Item => ({
 });
 
 describe("the gallery of paperstages", () => {
-  it("previews each paperstage live, as its own page, scaled down and out of reach", () => {
+  it("previews each paperstage as its own page, scaled down and out of reach", () => {
     const html = renderToStaticMarkup(
       PaperstageList({
         paperstage: [item("a-pitch", "A pitch"), item("a-lesson", "A lesson")],
       }),
     );
-    expect(html).toContain('src="/paperstages/a-pitch"');
-    expect(html).toContain('src="/paperstages/a-lesson"');
-    expect(html).toContain('loading="lazy"');
+    expect(html).toContain('data-src="/paperstages/a-pitch"');
+    expect(html).toContain('data-src="/paperstages/a-lesson"');
     expect(html).toContain('tabindex="-1"');
     expect(html).toContain('aria-hidden="true"');
     expect(html).toContain('href="/paperstages/a-pitch"');
     expect(html).toContain("A pitch");
+  });
+
+  // A phone holds only so many live pages: six at once closed the tab on an
+  // iPhone. A preview plays only while its card is in view.
+  it("loads no preview until its card comes into view, and lets it go after", () => {
+    const html = renderToStaticMarkup(
+      PaperstageList({ paperstage: [item("a-pitch", "A pitch")] }),
+    );
+    expect(html).not.toMatch(/<iframe[^>]* src=/);
+    expect(html).toContain("IntersectionObserver");
+    expect(html).toContain("about:blank");
   });
 
   it("has no frame for a paperstage without a page", () => {
