@@ -298,9 +298,31 @@ describe("ServerManager (in-process)", () => {
       expect(res.headers.get("cache-control")).toBe("no-cache");
     }
 
-    // Images stay immutable: the shared images dir is content-addressed.
+    // A site file at a stable URL is rebuilt in place too.
     const img = await fetch(`${url}/logo.png`);
-    expect(img.headers.get("cache-control")).toBe(
+    expect(img.headers.get("cache-control")).toBe("public, max-age=3600");
+  });
+
+  it("keeps an image for good only when its name holds its content's hash", async () => {
+    // An image's original is written at /images/<id>.<format>, where pages
+    // name it: replaced in the brain, it changes at that URL. The resized
+    // variants are named by their bytes' hash and never change.
+    const m = setup();
+    const imagesDir = join(testDir, "dist", "images");
+    writeFileSync(join(imagesDir, "les-sun.png"), "png");
+    writeFileSync(join(imagesDir, "0123456789abcdef-480w.webp"), "webp");
+    await m.start();
+    const url = m.getStatus().productionUrl;
+    expect(url).toBeDefined();
+    if (!url) return;
+
+    const original = await fetch(`${url}/images/les-sun.png`);
+    expect(original.status).toBe(200);
+    expect(original.headers.get("cache-control")).toBe("public, max-age=3600");
+
+    const variant = await fetch(`${url}/images/0123456789abcdef-480w.webp`);
+    expect(variant.status).toBe(200);
+    expect(variant.headers.get("cache-control")).toBe(
       "public, max-age=31536000, immutable",
     );
   });
