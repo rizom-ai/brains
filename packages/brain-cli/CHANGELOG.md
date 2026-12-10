@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.936
+
+### Patch Changes
+
+- [#1332](https://github.com/rizom-ai/brains/pull/1332) [`5731bde`](https://github.com/rizom-ai/brains/commit/5731bde51595ef1a9a81b2fee9397896107451c2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A drawn paperstage piece survives being read back from its file, as on a new server or after a sync: its format and size come from the picture itself, and what was asked for it is kept when known. A WebP with transparency now reports its real width and height instead of zero.
+
 ## 0.2.0-alpha.935
 
 ### Patch Changes
