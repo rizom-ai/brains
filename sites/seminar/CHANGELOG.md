@@ -1,5 +1,12 @@
 # @rizom/site-seminar
 
+## 0.2.0-alpha.12
+
+### Patch Changes
+
+- Updated dependencies [[`587524b`](https://github.com/rizom-ai/brains/commit/587524b56cc36aee55761fa5475227d5bbed4bc8)]:
+  - @rizom/site@0.2.0-alpha.256
+
 ## 0.2.0-alpha.11
 
 ### Patch Changes
