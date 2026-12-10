@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.944
+
+### Patch Changes
+
+- [#1352](https://github.com/rizom-ai/brains/pull/1352) [`b2113b6`](https://github.com/rizom-ai/brains/commit/b2113b642653a3e7b8b29edab0f2fad8b42ae621) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Paperstage editor shows what stands on the screen you are writing, in a strip under the stage, including pictures an earlier screen keeps on stage. Click one to change it; its × takes it off this screen. A kept picture is taken off from here on, and stays on the screens before.
+
+- [#1350](https://github.com/rizom-ai/brains/pull/1350) [`a87a23a`](https://github.com/rizom-ai/brains/commit/a87a23a63d467211cdb01ded67eaba278fc8f156) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage pages play on paperstage 0.7.0: a full-width picture hung from the top is a sky behind the scenery, clear of haze and reaching down to the scenery on a phone; words stand on a slip of paper each stage dresses; theatre hangs its headings on placards and riso knocks the paper out round them, so they read over any sky.
+
 ## 0.2.0-alpha.943
 
 ### Patch Changes
