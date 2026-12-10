@@ -52,7 +52,8 @@ import {
   PAPERSTAGE_PASTE_DEPENDENCIES,
   paperstageAnswerPackage,
   paperstageClaimPackage,
-  paperstagePastePackage,
+  createPaperstagePastePackage,
+  paperstageIntakeConfig,
 } from "@brains/paperstage-intake";
 import directorySyncPackage from "@brains/directory-sync";
 import docsPackage from "@brains/doc";
@@ -101,6 +102,7 @@ import unifiedInboxPackage from "@brains/unified-inbox";
 import { actionBoardPackage } from "@brains/action-board";
 import webChatInterface from "@brains/web-chat";
 import wishlistPackage from "@brains/wishlist";
+import opportunityPackage from "@brains/opportunity";
 import { CANONICAL_CHAT_MODEL } from "./canonical-model";
 import packageJson from "../../package.json" with { type: "json" };
 import {
@@ -294,6 +296,14 @@ export const canonicalBrain: BrainDefinition = defineBrain({
     packageCapability("wishlist", "@brains/wishlist", wishlistPackage, {
       pluginId: "wishlist",
     }),
+    packageCapability(
+      "opportunity",
+      "@brains/opportunity",
+      opportunityPackage,
+      {
+        pluginId: "opportunity",
+      },
+    ),
     // The knowledge map draws its territories from topics, so it comes and
     // goes with them, as it did while it lived in the topics package.
     [
@@ -356,26 +366,29 @@ export const canonicalBrain: BrainDefinition = defineBrain({
     // type's package: added with it, never on their own.
     [
       "paperstage-intake",
-      (config): Plugin[] => [
-        ...instantiatePluginPackageDefinition(
-          paperstagePastePackage,
-          config,
-          { name: "@brains/paperstage-intake", version: packageJson.version },
-          {
-            pluginId: "paperstage-paste",
-            dependencies: PAPERSTAGE_PASTE_DEPENDENCIES,
-          },
-        ),
-        ...instantiatePluginPackageDefinition(
-          paperstageClaimPackage,
-          config,
-          { name: "@brains/paperstage-intake", version: packageJson.version },
-          {
-            pluginId: "paperstage-claims",
-            dependencies: PAPERSTAGE_CLAIM_DEPENDENCIES,
-          },
-        ),
-      ],
+      (config): Plugin[] => {
+        const { forms, dailySpendCapUsd } = paperstageIntakeConfig(config);
+        return [
+          ...instantiatePluginPackageDefinition(
+            createPaperstagePastePackage({ dailySpendCapUsd }),
+            forms,
+            { name: "@brains/paperstage-intake", version: packageJson.version },
+            {
+              pluginId: "paperstage-paste",
+              dependencies: PAPERSTAGE_PASTE_DEPENDENCIES,
+            },
+          ),
+          ...instantiatePluginPackageDefinition(
+            paperstageClaimPackage,
+            forms,
+            { name: "@brains/paperstage-intake", version: packageJson.version },
+            {
+              pluginId: "paperstage-claims",
+              dependencies: PAPERSTAGE_CLAIM_DEPENDENCIES,
+            },
+          ),
+        ];
+      },
       undefined,
     ],
     packageCapability(

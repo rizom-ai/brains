@@ -13,8 +13,10 @@ import type {
 } from "@brains/sdk/internal/service-runtime";
 import type { WebRouteDefinition } from "@brains/sdk/internal/interface-runtime";
 import { z } from "@brains/utils/zod";
+import { DEFAULT_DAILY_SPEND_CAP_USD, SpendBudget } from "./spend";
 import { PASTE_PAGE_PATH } from "./state";
 import {
+  DAY,
   VisitorLedger,
   answer,
   visitorNetwork,
@@ -26,8 +28,9 @@ export const WRITE_PATH: string = `${PASTE_PAGE_PATH}/write`;
 
 /** How many outlines one network may have written in an hour, and the brain in a day. */
 export const WRITE_LIMITS: VisitorLimits = {
-  networkPerHour: 6,
-  brainPerDay: 100,
+  perAskerPerHour: 6,
+  brainPerWindow: 100,
+  brainWindowMs: DAY,
 };
 
 /** An outline's id: `outline-` and a random tail, never one a visitor picks. */
@@ -88,14 +91,19 @@ export class OutlineWriting {
   private readonly runtime: OutlineRuntime;
   private readonly now: () => number;
 
-  constructor(runtime: OutlineRuntime, now: () => number = Date.now) {
+  constructor(
+    runtime: OutlineRuntime,
+    now: () => number = Date.now,
+    dailySpendCapUsd: number = DEFAULT_DAILY_SPEND_CAP_USD,
+  ) {
     this.runtime = runtime;
     this.now = now;
     this.ledger = new VisitorLedger(
       runtime.state,
-      "paperstage-write-ledger",
+      "paperstage-write-asks",
       WRITE_LIMITS,
       now,
+      new SpendBudget(runtime.state, now, dailySpendCapUsd),
     );
     this.asked = runtime.state.scoped({
       namespace: "paperstage-outlines",
@@ -123,7 +131,7 @@ export class OutlineWriting {
     const body: unknown = await request.json().catch(() => null);
     const input = writeOutlineInputSchema.safeParse(body);
     if (!input.success) return answer(400, { error: "invalid" });
-    const admitted = await this.ledger.admit(network);
+    const admitted = await this.ledger.admit(network, "outline");
     if (admitted !== "allowed") return answer(429, { error: admitted });
     // A brain without the paperstage package queues nothing.
     const jobId = await this.runtime.queue(input.data).catch(() => undefined);

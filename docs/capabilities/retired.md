@@ -6,6 +6,8 @@ retired:
     reason: Dropped; hosting is a service, not part of the product
   - id: C14
     reason: Run all AI on your own hardware moved into the product as A39 (local models, Pilot)
+  - id: C5
+    reason: Opportunity pipeline moved into the product as A58 (Pilot)
   - id: C16
     reason: Dropped
 ---

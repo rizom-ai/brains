@@ -1,5 +1,31 @@
 # @brains/studio
 
+## 0.2.0-alpha.942
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.942
+  - @brains/app-ui-react@0.2.0-alpha.942
+  - @brains/console-theme@0.2.0-alpha.942
+  - @brains/contracts@0.2.0-alpha.942
+  - @brains/document@0.2.0-alpha.942
+  - @brains/operator-view-react@0.2.0-alpha.942
+  - @brains/utils@0.2.0-alpha.942
+
+## 0.2.0-alpha.941
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.941
+  - @brains/app-ui-react@0.2.0-alpha.941
+  - @brains/console-theme@0.2.0-alpha.941
+  - @brains/contracts@0.2.0-alpha.941
+  - @brains/document@0.2.0-alpha.941
+  - @brains/operator-view-react@0.2.0-alpha.941
+  - @brains/utils@0.2.0-alpha.941
+
 ## 0.2.0-alpha.940
 
 ### Patch Changes

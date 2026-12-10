@@ -38,6 +38,7 @@ import {
 } from "./claim";
 import {
   PAGE_HEADERS,
+  OPENING_HEADERS,
   CARD_RESPONSE,
   EDITOR_RESPONSE,
   NOTE_RESPONSE,
@@ -46,6 +47,7 @@ import {
   SCRIPT_RESPONSE,
   THEME_RESPONSE,
   missingPage,
+  openingPage,
   pastedPage,
 } from "./page";
 import {
@@ -57,6 +59,7 @@ import {
 import { PASTE_PAGE_PATH, idOf, keyOf } from "./state";
 import { servedImages, servedSets } from "./sets";
 import { PieceDrawing, drawRuntime } from "./draw";
+import { DEFAULT_DAILY_SPEND_CAP_USD } from "./spend";
 import { OutlineWriting, outlineRuntime } from "./outline";
 
 /** What reading pasted paperstage and claims takes. */
@@ -141,6 +144,8 @@ export function pastePageRoute(
         return writing.progress(request);
       if (segment.startsWith("source/"))
         return sourceResponse(runtime, segment);
+      if (segment.startsWith("opening/"))
+        return openingResponse(runtime, segment);
       if (segment.startsWith("cutouts/"))
         return (
           cutoutResponse(segment) ?? new Response("Not found", { status: 404 })
@@ -334,9 +339,9 @@ export function galleryActions(
  * its own link. The paperstage type is the paperstage package's; this one writes it
  * and runs after it.
  */
-export function createPaperstagePastePackage(): ServicePackageDefinition<
-  typeof formPluginConfigSchema
-> {
+export function createPaperstagePastePackage(
+  options: { dailySpendCapUsd?: number | undefined } = {},
+): ServicePackageDefinition<typeof formPluginConfigSchema> {
   return defineFormPackage<PastedPaperstage>({
     id: "paperstage-paste",
     label: "Paperstage",
@@ -345,8 +350,13 @@ export function createPaperstagePastePackage(): ServicePackageDefinition<
     // A pasted outline is long, and URL-encoding makes it longer.
     intake: { http: { maxBodyBytes: 262144 } },
     extend: (runtime) => {
-      const drawing = new PieceDrawing(drawRuntime(runtime));
-      const writing = new OutlineWriting(outlineRuntime(runtime));
+      const cap = options.dailySpendCapUsd ?? DEFAULT_DAILY_SPEND_CAP_USD;
+      const drawing = new PieceDrawing(drawRuntime(runtime), Date.now, cap);
+      const writing = new OutlineWriting(
+        outlineRuntime(runtime),
+        Date.now,
+        cap,
+      );
       return {
         routes: [
           pastePageRoute(runtime, drawing, writing),
@@ -395,6 +405,7 @@ function answerDeps(runtime: ServiceRuntime): AnswerDeps {
   const scopeOf = (presenter: Presenter): ContentVisibility =>
     permissionToVisibilityScope(presenter.permissionLevel);
   return {
+    state: runtime.classRuntimeState,
     presenter: async (request): Promise<Presenter | undefined> => {
       const principal = await runtime.auth()?.resolveSession(request);
       return principal?.status === "active"
@@ -487,6 +498,10 @@ interface Example {
   title: string;
   /** The outline as a file: its title and stage, then its body. */
   outline: string;
+  /** Its body and look, as it plays. */
+  body: string;
+  stage: string | undefined;
+  paper: string | undefined;
 }
 
 async function examples(runtime: IntakeReads): Promise<Example[]> {
@@ -502,6 +517,9 @@ async function examples(runtime: IntakeReads): Promise<Example[]> {
       {
         slug: metadata.data.slug,
         title: metadata.data.title,
+        body: entity.content,
+        stage: metadata.data.stage,
+        paper: metadata.data.paper,
         outline: [
           "---",
           `title: ${JSON.stringify(metadata.data.title)}`,
@@ -543,6 +561,33 @@ async function setsResponse(runtime: IntakeReads): Promise<Response> {
       ...PUBLIC_HEADERS,
     },
   });
+}
+
+/** `opening/<slug>`: a published paperstage's opening, as the starter pictures it. */
+async function openingResponse(
+  runtime: PageRuntime,
+  segment: string,
+): Promise<Response> {
+  const slug = /^opening\/([a-z0-9-]+)$/.exec(segment)?.[1];
+  const found = slug
+    ? (await examples(runtime)).find((example) => example.slug === slug)
+    : undefined;
+  if (!found)
+    return new Response(missingPage(runtime.themeCSS, false), {
+      status: 404,
+      headers: PAGE_HEADERS,
+    });
+  return new Response(
+    openingPage({
+      title: found.title,
+      content: found.body,
+      stage: found.stage,
+      paper: found.paper,
+      themeCSS: runtime.themeCSS,
+      served: servedImages(await servedSets(runtime)),
+    }),
+    { headers: OPENING_HEADERS },
+  );
 }
 
 /** `source/<slug>.md`: a published paperstage's outline, to start from. */
