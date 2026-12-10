@@ -83,3 +83,4 @@ export {
   type WriteOutlineInput,
   type WrittenOutline,
 } from "./outlines";
+export { PAPERSTAGE_POSTER_CSS, PHONE_QUERY, PaperstagePoster } from "./poster";

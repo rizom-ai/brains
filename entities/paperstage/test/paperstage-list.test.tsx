@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
+import { PHONE_QUERY } from "@brains/paperstage-format";
 import { PaperstageList } from "../src/templates/paperstage-list";
 
 interface Item {
@@ -11,46 +12,67 @@ interface Item {
     description: null;
     publishedAt: null;
     event: null;
+    stage?: string | null;
   };
 }
 
-const item = (slug: string, title: string): Item => ({
+const item = (slug: string, title: string, stage?: string): Item => ({
   id: slug,
   created: "2026-12-09T00:00:00.000Z",
   url: `/paperstages/${slug}`,
-  metadata: { title, description: null, publishedAt: null, event: null },
+  metadata: {
+    title,
+    description: null,
+    publishedAt: null,
+    event: null,
+    ...(stage !== undefined && { stage }),
+  },
 });
 
 describe("the gallery of paperstages", () => {
-  it("previews each paperstage as its own page, scaled down and out of reach", () => {
+  it("shows each paperstage as a poster of its opening, on its own stage", () => {
+    const html = renderToStaticMarkup(
+      PaperstageList({
+        paperstage: [
+          item("a-pitch", "A pitch", "night"),
+          item("a-lesson", "A lesson"),
+        ],
+      }),
+    );
+    expect(html).toContain('class="ps-poster"');
+    expect(html).toContain('data-stage="night"');
+    expect(html).toContain('href="/paperstages/a-pitch"');
+    expect(html).toContain("A pitch");
+  });
+
+  // A live page at a screen's size closed the tab on an iPhone, even two at
+  // once: the page carries no frame at all, so a phone and a page without
+  // script never load one.
+  it("carries no frame, only where a wide screen may play one", () => {
     const html = renderToStaticMarkup(
       PaperstageList({
         paperstage: [item("a-pitch", "A pitch"), item("a-lesson", "A lesson")],
       }),
     );
+    expect(html).not.toContain("<iframe");
     expect(html).toContain('data-src="/paperstages/a-pitch"');
     expect(html).toContain('data-src="/paperstages/a-lesson"');
-    expect(html).toContain('tabindex="-1"');
-    expect(html).toContain('aria-hidden="true"');
-    expect(html).toContain('href="/paperstages/a-pitch"');
-    expect(html).toContain("A pitch");
   });
 
-  // A phone holds only so many live pages: six at once closed the tab on an
-  // iPhone. A preview plays only while its card is in view.
-  it("loads no preview until its card comes into view, and lets it go after", () => {
+  it("plays the opening only on a wide screen with a pointer, while in view", () => {
     const html = renderToStaticMarkup(
       PaperstageList({ paperstage: [item("a-pitch", "A pitch")] }),
     );
-    expect(html).not.toMatch(/<iframe[^>]* src=/);
+    expect(html).toContain(JSON.stringify(PHONE_QUERY));
     expect(html).toContain("IntersectionObserver");
     expect(html).toContain("about:blank");
   });
 
-  it("has no frame for a paperstage without a page", () => {
+  it("has a poster and no place for a frame for a paperstage without a page", () => {
     const { url: _url, ...noPage } = item("x", "Nowhere");
     const html = renderToStaticMarkup(PaperstageList({ paperstage: [noPage] }));
-    expect(html).not.toContain("<iframe");
+    expect(html).not.toContain("data-src");
     expect(html).toContain("Nowhere");
+    expect(html).toContain('class="ps-poster"');
   });
 });

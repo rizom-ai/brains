@@ -11,7 +11,11 @@ import {
   withWebRoutes,
 } from "@brains/sdk/internal/service-runtime";
 import type { ContentVisibility } from "@brains/sdk/internal/service-runtime";
-import { paperstageMetadataSchema } from "@brains/paperstage-format";
+import {
+  PaperstagePoster,
+  paperstageMetadataSchema,
+} from "@brains/paperstage-format";
+import { renderToStaticMarkup } from "react-dom/server";
 import { z } from "@brains/utils/zod";
 import {
   ANSWER_PATH,
@@ -576,11 +580,15 @@ const PUBLIC_HEADERS = {
   "X-Content-Type-Options": "nosniff",
 };
 
-/** `examples.json`: the paperstages the editor offers to start from. */
+/**
+ * `examples.json`: the paperstages the editor offers to start from, each with
+ * its poster, which pictures it where its live opening may not play.
+ */
 async function examplesResponse(runtime: IntakeReads): Promise<Response> {
-  const list = (await examples(runtime)).map(({ slug, title }) => ({
+  const list = (await examples(runtime)).map(({ slug, title, stage }) => ({
     slug,
     title,
+    poster: renderToStaticMarkup(PaperstagePoster({ title, stage })),
   }));
   return new Response(JSON.stringify(list), {
     headers: {
