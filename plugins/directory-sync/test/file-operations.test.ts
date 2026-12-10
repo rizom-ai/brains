@@ -1139,3 +1139,46 @@ describe("FileOperations", () => {
     });
   });
 });
+
+describe("an asset-backed type's file read back", () => {
+  let testDir: string;
+  let fileOps: FileOperations;
+
+  beforeEach(() => {
+    testDir = mkdtempSync(join(tmpdir(), "test-asset-read-"));
+    const assetStore = createMockAssetStore();
+    fileOps = new FileOperations(testDir, {
+      serializeEntity: (entity: BaseEntity): string => entity.content,
+      hasEntityType: (): boolean => true,
+      openAsset: assetStore.openAsset,
+      getEntityTypes: (): string[] => [],
+      fileExtension: (): ".md" | ".yaml" => ".md",
+      deserializeEntity: (): Record<string, never> => ({}),
+      getEntityTypeConfig: (type: string): { binaryStorage?: "asset" } =>
+        type === "piece" ? { binaryStorage: "asset" } : {},
+    });
+  });
+
+  afterEach(() => {
+    rmSync(testDir, { recursive: true, force: true });
+  });
+
+  it("holds the bytes export wrote, as a data URL", async () => {
+    // Export streams an asset-backed entity's bytes into its file.
+    mkdirSync(join(testDir, "piece"), { recursive: true });
+    writeFileSync(join(testDir, "piece/drawn.md"), TINY_PNG_BYTES);
+
+    const read = await fileOps.readEntity("piece/drawn.md");
+
+    expect(read.content).toBe(TINY_PNG_DATA_URL);
+  });
+
+  it("keeps a file that already holds a data URL as written", async () => {
+    mkdirSync(join(testDir, "piece"), { recursive: true });
+    writeFileSync(join(testDir, "piece/drawn.md"), `${TINY_PNG_DATA_URL}\n`);
+
+    const read = await fileOps.readEntity("piece/drawn.md");
+
+    expect(read.content).toBe(`${TINY_PNG_DATA_URL}\n`);
+  });
+});

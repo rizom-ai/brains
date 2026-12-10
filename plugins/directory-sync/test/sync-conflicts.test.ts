@@ -78,6 +78,13 @@ describe("directory-sync against the version it last synced", () => {
       new PlainAdapter("image"),
       { binaryStorage: "asset" },
     );
+    // Another type whose records are bytes, written to a markdown file.
+    registry.registerEntityType(
+      "piece",
+      baseEntitySchema,
+      new PlainAdapter("piece"),
+      { binaryStorage: "asset" },
+    );
     for (const type of ["post", "conflict"]) {
       registry.registerEntityType(
         type,
@@ -594,6 +601,28 @@ describe("directory-sync against the version it last synced", () => {
 
       expect(same(await storedImage(), png("from the brain"))).toBe(true);
       expect(result.issues ?? []).toEqual([]);
+    });
+  });
+
+  describe("a file of another asset-backed type", () => {
+    it("imports the bytes its export wrote", async () => {
+      mkdirSync(file("piece"), { recursive: true });
+      writeFileSync(file("piece/drawn.md"), TINY_PNG_BYTES);
+
+      const result = await brain.sync.importEntities(["piece/drawn.md"]);
+
+      expect(result.imported).toBe(1);
+      const piece = await brain.service.getEntity({
+        entityType: "piece",
+        id: "drawn",
+        visibilityScope: "restricted",
+        source: true,
+      });
+      if (!piece) throw new Error("No piece");
+      const bytes = Buffer.from(
+        await brain.service.readAsset(assetRefSchema.parse(piece.content)),
+      );
+      expect(bytes.toString("base64")).toBe(TINY_PNG_BYTES.toString("base64"));
     });
   });
 });
