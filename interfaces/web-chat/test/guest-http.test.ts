@@ -863,6 +863,12 @@ describe("guest HTTP Chat integration (mocked agent)", () => {
     ).toBeLessThan(received.findIndex((event) => event.type === "text-start"));
   });
 
+  it("tells the box the brain's own name, for a page that names no one", async () => {
+    const state = await setup();
+    const session = await state.browser().client.openGuestSession();
+    expect(session.name).toBe("Test Brain");
+  });
+
   it("delivers the same bounded sources in SSE and owned history, without provenance", async () => {
     const state = await setup();
     state.sourceCards = [
