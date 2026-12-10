@@ -19,6 +19,7 @@ import {
   OUTLINE_LOGIC,
   inspectorPanel,
 } from "./inspector";
+import { ONSTAGE_CSS, ONSTAGE_SCRIPT, onStageStrip } from "./onstage";
 import { WRITE_PATH } from "./outline";
 import { scriptSrc } from "./scripts";
 import { PASTE_MAX_LENGTH, PASTE_PAGE_PATH } from "./state";
@@ -490,19 +491,20 @@ ${OUTLINE_LOGIC}
     timer = setTimeout(play, 250);
   });
 ${INSPECTOR_SCRIPT}
+${ONSTAGE_SCRIPT}
   form.classList.add("is-live");
   play();
 })();
 `;
 
-const EDITOR_CSS = `${INSPECTOR_CSS}
+const EDITOR_CSS = `${INSPECTOR_CSS}${ONSTAGE_CSS}
 .ps-editor { position: fixed; inset: 0; z-index: 100; display: block;
   background: var(--color-bg, #f4ede0); color: var(--color-text, #18132a);
   font-family: var(--font-sans, system-ui, sans-serif); }
 html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
 .ps-editor * { box-sizing: border-box; }
 .ps-editor__frame { height: 100%; display: grid; margin: 0;
-  grid-template: "bar bar" auto "notice notice" auto "pictures pictures" auto "write watch" 1fr / minmax(18rem, 2fr) 3fr; }
+  grid-template: "bar bar" auto "notice notice" auto "pictures pictures" auto "write watch" 1fr "write layers" auto / minmax(18rem, 2fr) 3fr; }
 .ps-editor__bar { grid-area: bar; display: flex; align-items: center; gap: 1.25rem;
   padding: 0.7rem clamp(1rem, 2.5vw, 1.75rem); border-bottom: 2px solid var(--color-text, #18132a); }
 .ps-editor__home { font-family: var(--font-heading, Georgia, serif); font-size: 1.35rem;
@@ -580,7 +582,7 @@ html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
 @media (max-width: 760px) {
   .ps-editor { inset: var(--ps-editor-top, 0px) 0 auto; height: var(--ps-editor-h, 100dvh); }
   .ps-editor__frame { position: relative;
-    grid-template: "home make" auto "notice notice" auto "watch watch" auto "write write" minmax(0, 1fr) "tools tools" auto / minmax(0, 1fr) auto; }
+    grid-template: "home make" auto "notice notice" auto "watch watch" auto "layers layers" auto "write write" minmax(0, 1fr) "tools tools" auto / minmax(0, 1fr) auto; }
   .ps-editor__bar { display: contents; }
   .ps-editor__home { grid-area: home; align-self: center; padding: 0.55rem 0.9rem; font-size: 1.2rem; }
   .ps-editor__make { grid-area: make; align-self: center; margin-right: 0.9rem; padding: 0.6rem 0.9rem; }
@@ -761,7 +763,7 @@ export function renderEditor(
 <header class="ps-editor__bar"><a class="ps-editor__home" href="/">Paperstage</a><p class="ps-editor__hint">Write on the left; it plays on the right. <code>##</code> starts a screen, <code>###</code> puts detail behind it.</p><div class="ps-editor__tools">${writerToggle()}${picturesToggle()}${effectsToggle()}${lookToggle()}</div><div class="ps-editor__looks" id="ps-editor-look" data-look>${startFrom()}${stagePicker()}${paperPicker()}</div><button class="ps-editor__make" type="submit">${escapeHtml(form.submitLabel)}</button></header>
 ${notice}${writerDrawer()}${pictures()}${effectsDrawer()}<input type="hidden" name="token" value="${escapeHtml(options.token)}">
 <label class="ps-editor__write"><span class="ps-editor__label">Your outline, in markdown</span><textarea name="markdown" required maxlength="${PASTE_MAX_LENGTH}" spellcheck="true">${escapeHtml(text)}</textarea></label>${inspectorPanel()}
-<section class="ps-editor__watch" aria-label="How it plays"><div class="ps-editor__stage" data-paperstage-preview></div><p class="ps-editor__fallback">The stage plays here as you write.</p></section>
+<section class="ps-editor__watch" aria-label="How it plays"><div class="ps-editor__stage" data-paperstage-preview></div><p class="ps-editor__fallback">The stage plays here as you write.</p></section>${onStageStrip()}
 <div class="ps-editor__trap" aria-hidden="true"><label>Leave this empty<input name="website" tabindex="-1" autocomplete="off" value=""></label></div>
 </form>${scripts}</div>`;
 }

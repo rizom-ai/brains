@@ -229,6 +229,7 @@ describe("pasting a paperstage", () => {
     expect(html).toContain('class="ps-editor"');
     expect(html).toMatch(/<textarea name="markdown"[^>]*required/);
     expect(html).toContain("data-paperstage-preview");
+    expect(html).toContain("data-onstage");
     expect(html).toMatch(/name="token" value="[a-f0-9]{64}"/);
     expect(html).toContain('name="website"');
     // Each script is named by its content, so a browser or an edge never

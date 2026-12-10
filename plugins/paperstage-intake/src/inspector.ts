@@ -20,7 +20,7 @@ function actorAt(text, at) {
   return null;
 }
 function actorTokens(source) {
-  const body = source.replace(/^<!--\s*\.actor:?/, "").replace(/-->$/, "");
+  const body = source.replace(/^<!--\s*\.[a-z]+:?/, "").replace(/-->$/, "");
   const out = [];
   for (const m of body.matchAll(/([A-Za-z][\w-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'))?/g)) {
     const value = m[2] !== undefined ? m[2] : m[3] !== undefined ? m[3] : true;
@@ -87,6 +87,111 @@ function actorInScreen(text, screen, src, nth) {
     seen += 1;
   }
   return null;
+}
+const SCREEN_LINE = /<!--\s*\.screen\b[\s\S]*?-->/;
+const REMOVE_LINE = /<!--\s*\.remove:?\s+([^\s"'=>]+)([\s\S]*?)-->/g;
+const BACK_LINE = /<!--\s*\.back\s*-->/;
+// A screen's body: from its heading to its first detail.
+function bodyOf(text, screen) {
+  const bounds = screenBounds(text, screen);
+  if (!bounds) return null;
+  const detail = headings(text).find((h) => h.level === 3 && h.at > bounds.start && h.at < bounds.end);
+  return { start: bounds.start, end: detail ? detail.at : bounds.end };
+}
+// The part of the outline the caret's view stands on: a detail, or a
+// screen's body; on a counter, the side the caret is on.
+function partAt(text, where) {
+  const bounds = screenBounds(text, where.screen);
+  if (!bounds) return null;
+  if (where.detail >= 0) {
+    const inner = headings(text).filter((h) => h.at > bounds.start && h.at < bounds.end);
+    const from = inner.filter((h) => h.level === 3)[where.detail];
+    if (!from) return null;
+    const next = inner.find((h) => h.at > from.at);
+    return { start: from.at, end: next ? next.at : bounds.end };
+  }
+  const body = bodyOf(text, where.screen);
+  const back = BACK_LINE.exec(text.slice(body.start, body.end));
+  if (!back) return body;
+  const split = body.start + back.index;
+  return where.face === 1
+    ? { start: split + back[0].length, end: body.end, back: true }
+    : { start: body.start, end: split };
+}
+function actorsIn(text, start, end, from) {
+  const out = [];
+  for (const m of text.matchAll(ACTOR_LINE)) {
+    if (m.index < start || m.index >= end) continue;
+    const attrs = readActor(m[0]);
+    out.push({
+      src: typeof attrs.src === "string" ? attrs.src : "",
+      alt: typeof attrs.alt === "string" ? attrs.alt : "",
+      id: typeof attrs.id === "string" ? attrs.id : "",
+      keep: attrs.keep === true && !attrs.leave,
+      start: m.index,
+      end: m.index + m[0].length,
+      from,
+    });
+  }
+  return out;
+}
+// What stands on the caret's screen: what earlier screens keep on stage,
+// then the screen's own pictures.
+function standing(text, at) {
+  const where = screenAt(text, at);
+  let kept = [];
+  for (let screen = 0; screen <= where.screen; screen += 1) {
+    const here = screen === where.screen;
+    const body = bodyOf(text, screen);
+    if (!body) continue;
+    const words = text.slice(body.start, body.end);
+    const line = SCREEN_LINE.exec(words);
+    const settings = line ? readActor(line[0]) : {};
+    if (settings.clear) kept = [];
+    const gone = new Set();
+    for (const m of words.matchAll(REMOVE_LINE)) {
+      const beat = Number((/beat\s*=\s*["']?(\d+)/.exec(m[2]) || [])[1] || 0);
+      if (!here || beat === 0) gone.add(m[1]);
+    }
+    kept = kept.filter((item) => !(item.id && gone.has(item.id)));
+    if (here) {
+      const part = partAt(text, where);
+      const own = part ? actorsIn(text, part.start, part.end, null) : [];
+      return where.detail >= 0 ? own : [...kept, ...own];
+    }
+    const carries = settings.role === "context" || settings.move === "stay" || settings.move === "fold";
+    for (const item of actorsIn(text, body.start, body.end, screen))
+      if (item.keep || (carries && !readActor(text.slice(item.start, item.end)).leave)) kept.push(item);
+  }
+  return kept;
+}
+// Takes a picture off the caret's screen: its own line goes; a picture an
+// earlier screen keeps gets a name and a removal on this screen.
+function takeOff(text, at, item) {
+  if (item.from === null) {
+    const cut = removal(text, item.start, item.end);
+    return { text: text.slice(0, cut.start) + text.slice(cut.end), caret: cut.start };
+  }
+  const source = text.slice(item.start, item.end);
+  const named = readActor(source).id;
+  let name = typeof named === "string" ? named : "";
+  let line = source;
+  if (!name) {
+    const taken = new Set([...text.matchAll(/\bid\s*=\s*["']([^"']+)["']/g)].map((m) => m[1]));
+    const base = (item.src || "picture").replace(/[^\w-]+/g, "-");
+    name = base;
+    for (let n = 2; taken.has(name); n += 1) name = base + "-" + n;
+    line = writeActor(source, { id: name });
+  }
+  const where = screenAt(text, at);
+  const part = partAt(text, { screen: where.screen, face: where.face, detail: -1 });
+  const spot = part && part.back ? part.start : pictureSpot(text, screenBounds(text, where.screen).start);
+  const added = "\n\n<!-- .remove: " + name + " -->";
+  const withRemoval = text.slice(0, spot) + added + text.slice(spot);
+  return {
+    text: withRemoval.slice(0, item.start) + line + withRemoval.slice(item.end),
+    caret: spot + added.length + line.length - source.length,
+  };
 }
 function removal(text, start, end) {
   if (text.slice(end, end + 2) === "\n\n") return { start, end: end + 2 };
@@ -248,6 +353,8 @@ export const INSPECTOR_CSS = `
 export const INSPECTOR_SCRIPT: string = String.raw`
   const inspector = form.querySelector("[data-inspector]");
   let picked = null;
+  // What runs once the picked picture is known again.
+  const afterInspect = [];
   const idOfUrl = (address) => {
     if (!address) return null;
     for (const [id, value] of Object.entries(served)) if (value === address) return id;
@@ -313,6 +420,7 @@ export const INSPECTOR_SCRIPT: string = String.raw`
     inspector.hidden = !found;
     if (found) fill(found);
     mark(found);
+    afterInspect.forEach((run) => run());
   };
   // The stage shows the screen the caret is in, every press played, and
   // opens the detail the caret is in.
@@ -366,6 +474,7 @@ export const INSPECTOR_SCRIPT: string = String.raw`
       picked = null;
       inspector.hidden = true;
       mark(null);
+      afterInspect.forEach((run) => run());
       return;
     }
     if (button.hasAttribute("data-insp-remove")) {
