@@ -125,11 +125,11 @@ export function pastePageRoute(
     handler: async (request: Request): Promise<Response> => {
       const url = new URL(request.url);
       const segment = url.pathname.slice(PASTE_PAGE_PATH.length + 1);
-      if (segment === "paperstage.js") return SCRIPT_RESPONSE();
-      if (segment === "theme.js") return THEME_RESPONSE();
-      if (segment === "live.js") return LIVE_RESPONSE();
-      if (segment === "editor.js") return EDITOR_RESPONSE();
-      if (segment === "note.js") return NOTE_RESPONSE();
+      if (segment === "paperstage.js") return SCRIPT_RESPONSE(request);
+      if (segment === "theme.js") return THEME_RESPONSE(request);
+      if (segment === "live.js") return LIVE_RESPONSE(request);
+      if (segment === "editor.js") return EDITOR_RESPONSE(request);
+      if (segment === "note.js") return NOTE_RESPONSE(request);
       if (segment === "card.jpg") return CARD_RESPONSE();
       if (segment === "examples.json") return examplesResponse(runtime);
       if (segment === "sets.json") return setsResponse(runtime);
