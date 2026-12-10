@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.939
+
+### Patch Changes
+
+- [#1337](https://github.com/rizom-ai/brains/pull/1337) [`2c1348c`](https://github.com/rizom-ai/brains/commit/2c1348ccf3918ddeee15d3bb201ae7c984744198) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A replaced image now shows on the site: an image at its own address (`/images/<name>.png`) is cached like a page, for an hour, instead of for a year, so a new picture under the same name reaches visitors after the next build. Resized copies, which are named by their content, are still cached for good.
+
+- [#1338](https://github.com/rizom-ai/brains/pull/1338) [`29837d2`](https://github.com/rizom-ai/brains/commit/29837d29de388f90ea720499f3476bad45b69be2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Paperstage editor can draw a layer of scenery as well as a piece: pick "A layer of scenery" and how far back it stands (far off, at the back, in the middle, near or up front), describe it, and the brain draws a full-width strip in the stage's style, cut shallow for its depth with a straight bottom, and puts it on the screen along the bottom, kept across screens. Near and front layers are drawn smaller and repeated once, mirrored, so their shapes stay whole.
+
 ## 0.2.0-alpha.938
 
 ### Patch Changes

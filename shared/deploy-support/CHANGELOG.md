@@ -1,5 +1,12 @@
 # @brains/deploy-support
 
+## 0.2.0-alpha.939
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.939
+
 ## 0.2.0-alpha.938
 
 ### Patch Changes
