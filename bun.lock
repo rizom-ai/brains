@@ -2937,7 +2937,6 @@
       "version": "0.2.0-alpha.6",
       "dependencies": {
         "@rizom/site": "0.2.0-alpha.256",
-        "@rizom/theme-rizom-ai": "0.2.0-alpha.242",
       },
       "devDependencies": {
         "@brains/build-tools": "workspace:*",
