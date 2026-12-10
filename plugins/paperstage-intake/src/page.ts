@@ -21,8 +21,18 @@ const SCRIPT_PATH = `${PASTE_PAGE_PATH}/paperstage.js`;
 const THEME_PATH = `${PASTE_PAGE_PATH}/theme.js`;
 const NOTE_PATH = `${PASTE_PAGE_PATH}/note.js`;
 
-/** The note's script: copies the paperstage's link. */
-const NOTE_SCRIPT = `document.addEventListener("click", (event) => {
+/** The note's script: copies the paperstage's link, and folds a new
+ * paperstage's note away once the visitor presents, so it never hides the
+ * words underneath it. */
+const NOTE_SCRIPT = `const fold = (event) => {
+  const note = document.querySelector(".ps-paste-note details[data-new]");
+  if (!note || !note.open || (event.target.closest && event.target.closest(".ps-paste-note"))) return;
+  if (event.type === "keydown" && !["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"].includes(event.key)) return;
+  note.open = false;
+};
+document.addEventListener("keydown", fold);
+document.addEventListener("click", fold);
+document.addEventListener("click", (event) => {
   const button = event.target.closest && event.target.closest("[data-copy-link]");
   if (!button) return;
   const field = button.parentElement.querySelector("input");
@@ -158,7 +168,7 @@ function note(
   const keep = `<a href="${PASTE_PAGE_PATH}/claim?link=${key}">Keep it</a>`;
   const body = `<p>Its link:</p><p class="ps-paste-link"><input readonly value="${escape(link)}" aria-label="The paperstage's link"><button type="button" data-copy-link>Copy</button></p><p>Kept until ${escape(until)}. ${keep} to keep it longer, or to ask to show it in the gallery.</p>`;
   return isNew
-    ? `<aside class="ps-paste-note"><p><strong>Your paperstage is ready.</strong> Present it, or send the link.</p>${body}</aside>`
+    ? `<aside class="ps-paste-note"><details open data-new><summary><strong>Your paperstage is ready.</strong></summary><p>Present it, or send the link.</p>${body}</details></aside>`
     : `<aside class="ps-paste-note"><details><summary>Kept until ${escape(until)}</summary>${body}</details></aside>`;
 }
 

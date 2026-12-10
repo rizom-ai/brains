@@ -442,6 +442,14 @@ describe("a pasted paperstage's page", () => {
     expect(html).toContain('class="ps-screen ps-curtain"');
     expect(html).toContain('id="files--underneath"');
     expect(html).toContain("Your paperstage is ready.");
+    // The note folds away, so it never hides words placed at the top
+    // right: open at first, it closes once the visitor presents.
+    expect(html).toContain(
+      '<aside class="ps-paste-note"><details open data-new><summary><strong>Your paperstage is ready.</strong></summary>',
+    );
+    const note = await (await open(harness, "/paperstage/note.js")).text();
+    expect(note).toContain("details[data-new]");
+    expect(note).toContain("keydown");
     expect(html).toContain(`value="${origin}/paperstage/${key}"`);
     expect(html).toContain(`href="/paperstage/claim?link=${key}"`);
     expect(html).toContain('<script src="/paperstage/paperstage.js" defer>');
