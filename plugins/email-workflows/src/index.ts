@@ -60,7 +60,10 @@ export {
   type ThreadOrdinalState,
 } from "./thread-ordinal-coordinator";
 export { isDeterministicBulkMail } from "./lib/bulk-filter";
-export { assertClassificationIsDerived } from "./lib/source-safety";
+export {
+  COPIED_WORD_RUN_LENGTH,
+  assertClassificationIsDerived,
+} from "./lib/source-safety";
 export {
   MailTriageOperatorService,
   assertMailTriageAdmin,
