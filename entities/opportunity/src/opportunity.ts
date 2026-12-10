@@ -5,14 +5,9 @@ import {
   type EntityDashboardWidget,
   type EntityDefinition,
 } from "@brains/sdk/entities";
-import { readMarkdownFrontmatter } from "@brains/utils/markdown-frontmatter";
-import { isRecord } from "@brains/utils/is-record";
 import { OPPORTUNITY_INSTRUCTIONS } from "./instructions";
 import { dueSoon, waitingOn, type DatedRow } from "./lib/views";
-import {
-  opportunityMetadataSchema,
-  opportunityRuleViolations,
-} from "./schemas/opportunity";
+import { opportunityMetadataSchema } from "./schemas/opportunity";
 import {
   opportunitiesDueWidget,
   opportunitiesWaitingWidget,
@@ -21,13 +16,6 @@ import {
 /** Today, as the calendar date the views compare against. */
 function today(): string {
   return new Date().toISOString().slice(0, 10);
-}
-
-/** A header value as the runtime reads it: a YAML date as its timestamp. */
-function asRead(value: unknown): unknown {
-  if (value instanceof Date) return value.toISOString();
-  if (Array.isArray(value)) return value.map(asRead);
-  return value;
 }
 
 function widgetItems(rows: readonly DatedRow[]): {
@@ -98,20 +86,12 @@ export const opportunity: EntityDefinition<
     metadata: opportunityMetadataSchema,
     config: { projectionSource: false, projectionSourceRole: "excluded" },
     instructions: OPPORTUNITY_INSTRUCTIONS,
-    validatePersist: ({ content, visibility }) => {
+    // Restricted, always. The runtime hands this check the body only; the
+    // status rules live on the metadata schema, which it validates.
+    validatePersist: ({ visibility }) => {
       if (visibility !== "restricted") {
         throw new Error("Opportunities must have restricted visibility");
       }
-      const { data } = readMarkdownFrontmatter(content);
-      const header = isRecord(data)
-        ? Object.fromEntries(
-            Object.entries(data).map(([key, value]) => [key, asRead(value)]),
-          )
-        : {};
-      const violations = opportunityRuleViolations(
-        opportunityMetadataSchema.parse(header),
-      );
-      if (violations.length > 0) throw new Error(violations.join("; "));
     },
     dashboardWidgets: pipelineWidgets,
   }),
