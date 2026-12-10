@@ -1,7 +1,6 @@
 import { inboundEmailSchema, type InboundEmail } from "@brains/contracts";
 import type { MessageResponse } from "@brains/sdk/internal/service-runtime";
 import type { Logger } from "@brains/utils/logger";
-import { isDeterministicBulkMail } from "./lib/bulk-filter";
 import {
   MailClassificationError,
   type MailClassificationCause,
@@ -92,11 +91,6 @@ export class EmailTriageProcessor {
       return this.persistenceFailure(itemId);
     }
     if (existing) return { success: true };
-
-    if (isDeterministicBulkMail(email)) {
-      this.logger.debug("Deterministic bulk email discarded", { itemId });
-      return { success: true };
-    }
 
     let outcome: Outcome;
     try {

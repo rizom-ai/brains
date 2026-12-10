@@ -88,6 +88,7 @@ describe("mail-item entity", () => {
       priority: "high",
       status: "new",
       needsReply: true,
+      bulk: false,
       receivedAt: email.receivedAt,
       threadKey:
         "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",

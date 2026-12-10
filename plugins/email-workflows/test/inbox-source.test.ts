@@ -28,7 +28,7 @@ function createOperatorHarness(): ReturnType<typeof createPluginHarness> {
   return harness;
 }
 
-function inbound(id: string, timestamp: string): InboundEmail {
+function inbound(id: string, timestamp: string, bulk = false): InboundEmail {
   return {
     messageId: `<private-${id}@mail.test>`,
     sourceRef: `imap:private-${id}`,
@@ -37,7 +37,9 @@ function inbound(id: string, timestamp: string): InboundEmail {
     subject: `Mailbox subject ${id}`,
     receivedAt: timestamp,
     text: `Mailbox body ${id}`,
-    headers: { listUnsubscribe: `https://private-${id}.list.test/remove` },
+    headers: bulk
+      ? { listUnsubscribe: `https://private-${id}.list.test/remove` }
+      : {},
   };
 }
 
@@ -54,10 +56,11 @@ async function persistItem(
     sender?: InboundEmail["sender"];
     threadId?: string;
     threadOrdinal?: number;
+    bulk?: boolean;
   },
 ): Promise<string> {
   const email = {
-    ...inbound(input.id, input.receivedAt),
+    ...inbound(input.id, input.receivedAt, input.bulk),
     ...(input.sender ? { sender: input.sender } : {}),
     ...(input.threadId ? { threadId: input.threadId } : {}),
   };
@@ -146,6 +149,14 @@ describe("mail triage inbox source", () => {
       priority: "high",
       receivedAt,
       status: "reviewed",
+    });
+    await persistItem(harness, {
+      id: "newsletter",
+      title: "Newsletter issue",
+      summary: "A subscribed newsletter shared its weekly issue.",
+      priority: "normal",
+      receivedAt: "2026-08-05T11:00:00.000Z",
+      bulk: true,
     });
 
     const operator = new MailTriageOperatorService(
@@ -262,7 +273,6 @@ describe("mail triage inbox source", () => {
       "operator-private@example.net",
       "imap:private-high",
       "<private-high@mail.test>",
-      "private-high.list.test",
     ]) {
       expect(JSON.stringify(items)).not.toContain(sourceValue);
     }

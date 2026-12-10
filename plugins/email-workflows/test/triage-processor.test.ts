@@ -11,6 +11,7 @@ import {
   MailClassificationError,
   createMailClassifier,
   buildClassificationPrompt,
+  isBulkMail,
   mailItemAdapter,
   mailItemIdForMessage,
   withMailThreadOrdinal,
@@ -137,20 +138,131 @@ function setup(
 }
 
 describe("email triage processor", () => {
-  it("discards only combined strong bulk signals without calling the model", async () => {
+  it("recognizes bulk mail by any one list header or a bulk precedence", () => {
+    // A Substack-style newsletter: List-Unsubscribe, no Precedence.
+    expect(
+      isBulkMail(
+        email({
+          headers: { listUnsubscribe: "<https://example.substack.com/u>" },
+        }),
+      ),
+    ).toBe(true);
+    expect(
+      isBulkMail(email({ headers: { listId: "<news.example.com>" } })),
+    ).toBe(true);
+    for (const precedence of ["bulk", "List", " junk "]) {
+      expect(isBulkMail(email({ headers: { precedence } }))).toBe(true);
+    }
+    expect(isBulkMail(email({ headers: { precedence: "first-class" } }))).toBe(
+      false,
+    );
+    // A personal reply carries no list headers.
+    expect(
+      isBulkMail(
+        email({
+          headers: {
+            inReplyTo: "<earlier@example.com>",
+            references: ["<earlier@example.com>"],
+          },
+        }),
+      ),
+    ).toBe(false);
+  });
+
+  it("keeps bulk mail: classified, low priority, no reply needed, marked bulk", async () => {
     const fixture = setup();
-    const message = email({
+    const newsletter = email({
       messageId: "<newsletter@example.com>",
+      headers: { listUnsubscribe: "<https://example.substack.com/u>" },
+    });
+
+    expect(await fixture.processor.process(newsletter)).toEqual({
+      success: true,
+    });
+
+    expect(fixture.classify).toHaveBeenCalledTimes(1);
+    const stored = fixture.entities.get(
+      mailItemIdForMessage(newsletter.messageId),
+    );
+    if (!stored) throw new Error("Expected the bulk mail to be stored");
+    const { frontmatter } = mailItemAdapter.parseMailItemContent(
+      stored.content,
+    );
+    // The model said high priority and a reply needed; bulk mail is neither.
+    expect(frontmatter).toMatchObject({
+      priority: "low",
+      needsReply: false,
+      bulk: true,
+      // An opportunity by newsletter is still an opportunity: a lead candidate.
+      category: "opportunity",
+    });
+    expect(stored.metadata).toMatchObject({
+      priority: "low",
+      needsReply: false,
+      bulk: true,
+      category: "opportunity",
+    });
+  });
+
+  it("marks mail without list headers as not bulk and keeps the model's routing", async () => {
+    const fixture = setup();
+
+    await fixture.processor.process(baseEmail);
+
+    const stored = fixture.entities.get(
+      mailItemIdForMessage(baseEmail.messageId),
+    );
+    if (!stored) throw new Error("Expected a stored mail item");
+    expect(
+      mailItemAdapter.parseMailItemContent(stored.content).frontmatter,
+    ).not.toHaveProperty("bulk");
+    expect(stored.metadata).toMatchObject({
+      priority: "high",
+      needsReply: true,
+      bulk: false,
+    });
+  });
+
+  it("marks the unclassified fallback for bulk mail as bulk", async () => {
+    const fixture = setup({
+      classify: async () => {
+        throw new Error("private model output");
+      },
+    });
+    const newsletter = email({
+      messageId: "<failed-newsletter@example.com>",
+      headers: { listId: "<news.example.com>" },
+    });
+
+    await fixture.processor.process(newsletter);
+
+    const stored = fixture.entities.get(
+      mailItemIdForMessage(newsletter.messageId),
+    );
+    if (!stored) throw new Error("Expected the fallback to be stored");
+    expect(stored.metadata).toMatchObject({
+      title: "Unclassified email",
+      category: null,
+      bulk: true,
+    });
+  });
+
+  it("drops bulk mail the model calls spam", async () => {
+    const fixture = setup({
+      classify: async () => ({ decision: "discard", reason: "spam" }),
+    });
+    const bulkSpam = email({
+      messageId: "<bulk-spam@example.com>",
       headers: {
         listUnsubscribe: "<mailto:unsubscribe@example.com>",
         precedence: "bulk",
       },
     });
 
-    const result = await fixture.processor.process(message);
-
-    expect(result).toEqual({ success: true });
-    expect(fixture.classify).not.toHaveBeenCalled();
+    expect(await fixture.processor.process(bulkSpam)).toEqual({
+      success: true,
+    });
+    expect(fixture.classify).toHaveBeenCalledTimes(1);
     expect(fixture.entities.size).toBe(0);
   });
 

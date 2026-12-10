@@ -613,6 +613,7 @@ export async function parseInboundEmail(
         "list-unsubscribe",
         "listUnsubscribe",
       ),
+      ...optionalHeader(parsed.headerLines, "list-id", "listId"),
       ...optionalHeader(parsed.headerLines, "auto-submitted", "autoSubmitted"),
       ...optionalHeader(parsed.headerLines, "precedence", "precedence"),
       ...(parsed.inReplyTo?.trim()
@@ -673,7 +674,7 @@ function normalizeReferences(input: string | string[] | undefined): string[] {
 function optionalHeader(
   headerLines: HeaderLines,
   headerName: string,
-  key: "listUnsubscribe" | "autoSubmitted" | "precedence",
+  key: "listUnsubscribe" | "listId" | "autoSubmitted" | "precedence",
 ): Partial<InboundEmail["headers"]> {
   const line = headerLines.find(
     (candidate) => candidate.key === headerName,
@@ -685,6 +686,8 @@ function optionalHeader(
   switch (key) {
     case "listUnsubscribe":
       return { listUnsubscribe: value };
+    case "listId":
+      return { listId: value };
     case "autoSubmitted":
       return { autoSubmitted: value };
     case "precedence":

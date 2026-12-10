@@ -10,11 +10,13 @@ import {
   type MailStatus,
 } from "./entity/schemas/mail-item";
 import {
+  mailTriageFilterSchema,
   mailTriageListItemSchema,
   mailTriageListResultSchema,
   mailTriageStatusActionResultSchema,
   mailTriageStatusActionSchema,
   type MailTriageFilter,
+  type MailTriageFilterInput,
   type MailTriageListItem,
   type MailTriageListResult,
   type MailTriageStatusActionResult,
@@ -37,7 +39,8 @@ export class MailTriageOperatorService {
     this.context = context;
   }
 
-  async list(filters: MailTriageFilter): Promise<MailTriageListResult> {
+  async list(input: MailTriageFilterInput): Promise<MailTriageListResult> {
+    const filters = mailTriageFilterSchema.parse(input);
     const metadata = metadataFilter(filters);
     const [entities, total] = await Promise.all([
       this.context.entityService.listEntities(
@@ -155,10 +158,9 @@ export function assertMailTriageAdmin(actor: OperatorActor): void {
   assertStudioWorkspaceAdmin(actor, "Email triage");
 }
 
-function metadataFilter(
-  filters: Omit<MailTriageFilter, "limit"> | MailTriageFilter,
-): Record<string, unknown> {
+function metadataFilter(filters: MailTriageFilter): Record<string, unknown> {
   return {
+    bulk: filters.bulk,
     ...definedFields({
       category: filters.category,
       priority: filters.priority,
