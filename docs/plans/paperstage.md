@@ -213,7 +213,7 @@ As built in Phase 5 (`plugins/paperstage-intake/src/answer.ts`, capability `pape
 - **Who**: a signed-in presenter at `trusted` or `admin`, by their browser session. The page asks `GET /paperstage/answer` whether its viewer may ask; only then does it offer **Ask ✦** (key `a`). Everyone else sees nothing.
 - **What**: the presenter types a question; `POST /paperstage/answer` (same origin only) searches the brain (not paperstage, claims or images), gives the model the screen being shown, the question and up to six notes, and returns one detail screen: a heading and a few lines, with the notes it drew on. The page adds it behind the current screen and opens it. **Nothing is stored**: the screen lives in that browser for that showing.
 - **Public-ask rules**: on a published, public paperstage, only public, published notes are searched; on a draft or restricted one, the presenter's own visibility. The model answers only from the notes given, says so when they hold no answer, and states nothing about a person, no contact details and no figures beyond the notes. Its answer is kept to text: HTML, comments, headings and images are removed before it is rendered.
-- **Cost bound**: five answers per showing (presenter and paperstage) an hour, and forty an hour for the brain, counted in the brain's runtime state with drawing and writing, and held to the day's spend cap (see Cost).
+- **Cost bound**: five answers per showing (presenter and paperstage) an hour, counted in the brain's runtime state, and each charged to the day's spend cap (see Cost).
 
 ### The Rizom theatre (Phase 6)
 
@@ -363,9 +363,7 @@ Measured 2026-12-10 from real calls with the brain's own prompts and settings, a
 | Write an outline | gpt-6-luna, structured         | 1,815 in, 3,411 out (2,100 reasoning), 25 s | $0.002 a try, at most two | $0.005  |
 | Answer on stage  | gpt-6-luna, structured         | 1,061 in, 198 out                           | $0.0002                   | $0.001  |
 
-A worst-case day at the counts alone, every bound used: a hundred pieces ($5.50), a hundred outlines ($0.50 charged, $0.40 measured at two tries each) and forty answers an hour ($0.96 charged, $0.19 measured): about $7 a day, $210 a month. Before 2026-12-10 the answer counts lived in the web process, so each restart and each extra process allowed forty more an hour.
-
-The cap holds it lower: the brain charges each paid call to its UTC day before making it and refuses every paid call, as rate-limited, once the day is spent. The default is $5 a day (about ninety pieces), $150 a month at most; the owner sets another as `plugins.paperstage-intake.spend.dailyCapUsd` in `brain.yaml`. Answers hold to the cap the intake set that day. The figures live beside the cap in `plugins/paperstage-intake/src/spend.ts`.
+The day's spend cap is the brain's one bound: the brain charges each paid call to its UTC day before making it and refuses every paid call, as rate-limited, once the day is spent. The default is $5 a day (about ninety pieces), $150 a month at most; the owner sets another, for a launch day for instance, as `plugins.paperstage-intake.spend.dailyCapUsd` in `brain.yaml`. Answers hold to the cap the intake set that day. The figures live beside the cap in `plugins/paperstage-intake/src/spend.ts`.
 
 ## Open questions
 
