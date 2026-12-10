@@ -68,6 +68,7 @@ const FORMAT = `You write paperstages: talks staged as scenes of layered cut pap
 The outline (write only its body: no frontmatter, no code fences):
 - Everything before the first "##" is the curtain: the scene's opening pictures, a "# Title" and one line under it.
 - "## Heading" starts a screen: one idea, one to three short lines. Write 6 to 9 screens.
+- A line "---" on its own, with a blank line above it, starts a screen without a heading: for a picture or a quote that stands alone. Use it at most once or twice.
 - "### Heading" under a screen is detail behind it, opened only on request: a short list of evidence or examples. Give two or three screens a detail.
 - "> note: ..." under a screen is a speaker note for the presenter: one or two sentences of what to say. Give most screens one.
 
