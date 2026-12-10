@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.938
+
+### Patch Changes
+
+- [#1336](https://github.com/rizom-ai/brains/pull/1336) [`1737e4e`](https://github.com/rizom-ai/brains/commit/1737e4e5761e9dfe0be988a761f82394f981103d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A file of a type that keeps its bytes as an asset, such as a drawn paperstage piece, now imports from the content repo: its bytes are read as bytes instead of as text, so a piece restored or added in git appears on the site.
+
+- [#1335](https://github.com/rizom-ai/brains/pull/1335) [`9766151`](https://github.com/rizom-ai/brains/commit/976615166908d996f591ecef6449072628d13cf9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage pages play on paperstage 0.6.1: a paperstage names the `paper` it is played on (cream, white, kraft, black or indigo) instead of a backdrop, the editor offers the papers, and scenes can stand in five depths with the far ones in the stage's air. The presenter view and Save as PDF from 0.5.0 come with it.
+
 ## 0.2.0-alpha.937
 
 ### Patch Changes
