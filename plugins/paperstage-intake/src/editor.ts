@@ -2,6 +2,8 @@ import type { FormDefinition, FormRenderOptions } from "@brains/forms";
 import {
   CUTOUT_SETS,
   PAPERSTAGE_PAPERS,
+  PAPERSTAGE_POSTER_CSS,
+  PHONE_QUERY,
   PAPERSTAGE_STAGES,
   STAGE_FONTS,
   paperstageLiveScript,
@@ -559,6 +561,10 @@ ${HIGHLIGHT_SCRIPT}  const stage = form.querySelector("[data-paperstage-preview]
     form.classList.add("is-starting");
     // Shown once the editor is live, at the end of this script: focused then.
     requestAnimationFrame(() => ask?.focus({ preventScroll: true }));
+    // Each sample is pictured by its poster; a wide screen with a pointer
+    // plays its opening over it. A phone never loads one: six live openings
+    // at a screen's size closed the tab on an iPhone.
+    const phone = window.matchMedia?.(${JSON.stringify(PHONE_QUERY)}).matches ?? true;
     fetch("${PASTE_PAGE_PATH}/examples.json")
       .then((response) => (response.ok ? response.json() : []))
       .then((list) => {
@@ -569,13 +575,16 @@ ${HIGHLIGHT_SCRIPT}  const stage = form.querySelector("[data-paperstage-preview]
           card.dataset.slug = example.slug;
           const thumb = document.createElement("span");
           thumb.className = "ps-editor__thumb";
-          const frame = document.createElement("iframe");
-          frame.src = "${PASTE_PAGE_PATH}/opening/" + example.slug;
-          frame.loading = "lazy";
-          frame.tabIndex = -1;
-          frame.title = "";
-          frame.setAttribute("aria-hidden", "true");
-          thumb.append(frame);
+          thumb.innerHTML = typeof example.poster === "string" ? example.poster : "";
+          if (!phone) {
+            const frame = document.createElement("iframe");
+            frame.src = "${PASTE_PAGE_PATH}/opening/" + example.slug;
+            frame.loading = "lazy";
+            frame.tabIndex = -1;
+            frame.title = "";
+            frame.setAttribute("aria-hidden", "true");
+            thumb.append(frame);
+          }
           const name = document.createElement("span");
           name.className = "ps-editor__sample-name";
           name.textContent = example.title;
@@ -661,7 +670,7 @@ ${SCREEN_SCRIPT}
 })();
 `;
 
-const EDITOR_CSS = `${INSPECTOR_CSS}${ONSTAGE_CSS}${SCREEN_CSS}${HIGHLIGHT_CSS}
+const EDITOR_CSS = `${PAPERSTAGE_POSTER_CSS}${INSPECTOR_CSS}${ONSTAGE_CSS}${SCREEN_CSS}${HIGHLIGHT_CSS}
 .ps-editor { position: fixed; inset: 0; z-index: 100; display: block;
   background: var(--color-bg, #f4ede0); color: var(--color-text, #18132a);
   font-family: var(--font-sans, system-ui, sans-serif); }

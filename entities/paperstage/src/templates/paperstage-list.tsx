@@ -1,6 +1,11 @@
 import type { JSX } from "react";
 import { formatDate } from "@rizom/brain-ui";
 import { z } from "@brains/sdk/entities";
+import {
+  PAPERSTAGE_POSTER_CSS,
+  PHONE_QUERY,
+  PaperstagePoster,
+} from "@brains/paperstage-format";
 
 // Each item as the data source lists it, with the link fields the site
 // builder adds to every entity it renders.
@@ -13,32 +18,44 @@ const itemSchema = z.object({
     description: z.string().nullable(),
     publishedAt: z.string().nullable(),
     event: z.string().nullable(),
+    stage: z.string().nullable().optional(),
   }),
 });
 const listPropsSchema = z.object({ paperstage: z.array(itemSchema) });
 
-// A preview is the paperstage's own page at a screen's size, drawn at this
-// scale: what plays on its opening screen is what the card shows. A page is
-// loaded only while its card is near the view and let go after: a phone holds
-// only so many live pages, and six at once closed the tab on an iPhone.
+// Each card shows the paperstage's poster: its opening, drawn light. On a
+// wide screen with a pointer, its own page plays over the poster while the
+// card is in view, at a screen's size drawn at this scale, and is let go
+// after. A phone never gets a page: a live stage at a screen's size, even two
+// at once, closed the tab on an iPhone. The page carries no frame; the script
+// makes one only where it may play, so without a script none loads either.
 const SCREEN = { width: 1280, height: 800 };
 const SCALE = 0.3;
 const CARD_WIDTH = SCREEN.width * SCALE;
 
 const GALLERY_SCRIPT = `(() => {
-  const frames = document.querySelectorAll(".ps-gallery__preview iframe[data-src]");
-  const show = (frame, near) => {
-    const want = near ? frame.dataset.src : "about:blank";
+  const phone = window.matchMedia?.(${JSON.stringify(PHONE_QUERY)}).matches ?? true;
+  if (phone || !("IntersectionObserver" in window)) return;
+  const show = (preview, near) => {
+    let frame = preview.querySelector("iframe");
+    if (!frame) {
+      if (!near) return;
+      frame = document.createElement("iframe");
+      frame.title = preview.dataset.title ?? "";
+      frame.tabIndex = -1;
+      frame.setAttribute("aria-hidden", "true");
+      preview.append(frame);
+    }
+    const want = near ? preview.dataset.src : "about:blank";
     if (frame.getAttribute("src") !== want) frame.setAttribute("src", want);
   };
-  if (!("IntersectionObserver" in window)) { frames.forEach((frame) => show(frame, true)); return; }
   const watch = new IntersectionObserver((entries) => {
     entries.forEach((entry) => show(entry.target, entry.isIntersecting));
   }, { rootMargin: "0px" });
-  frames.forEach((frame) => watch.observe(frame));
+  document.querySelectorAll(".ps-gallery__preview[data-src]").forEach((preview) => watch.observe(preview));
 })();`;
 
-const GALLERY_CSS = `
+const GALLERY_CSS = `${PAPERSTAGE_POSTER_CSS}
 .ps-gallery { box-sizing: border-box; width: 100%; max-width: 1240px; margin: 0 auto; padding: 4rem 1.5rem; color: var(--color-text, inherit); }
 .ps-gallery h1, .ps-gallery__title { color: var(--color-heading, var(--color-text, inherit)); }
 .ps-gallery__heading { margin: 0 0 2.5rem; font-family: var(--font-heading, inherit); font-size: clamp(2rem, 4vw, 3rem); line-height: 1.1; text-align: center; }
@@ -67,22 +84,24 @@ type Item = z.output<typeof itemSchema>;
 
 function Preview({ item }: { item: Item }): JSX.Element {
   return (
-    <div className="ps-gallery__preview">
-      {item.url !== undefined && (
-        <iframe
-          data-src={item.url}
-          title={`${item.metadata.title}, opening screen`}
-          tabIndex={-1}
-          aria-hidden="true"
-        />
-      )}
+    <div
+      className="ps-gallery__preview"
+      {...(item.url !== undefined && {
+        "data-src": item.url,
+        "data-title": `${item.metadata.title}, opening screen`,
+      })}
+    >
+      <PaperstagePoster
+        title={item.metadata.title}
+        stage={item.metadata.stage}
+      />
     </div>
   );
 }
 
 /**
- * The gallery of paperstages: each one's opening screen, live while in view, as a card that
- * opens it, with its title, line, occasion and date.
+ * The gallery of paperstages: each one's opening as a poster, played live on a
+ * wide screen while in view, as a card that opens it, with its title, line, occasion and date.
  */
 export function PaperstageList(props: unknown): JSX.Element {
   const parsed = listPropsSchema.safeParse(props);

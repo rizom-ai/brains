@@ -8,6 +8,7 @@ import {
   type FormDefinition,
 } from "@brains/forms";
 import {
+  PHONE_QUERY,
   paperstageMetadataSchema,
   paperstageSetMetadataSchema,
 } from "@brains/paperstage-format";
@@ -764,9 +765,17 @@ stage: riso
     const harness = await withExamples();
     const response = await open(harness, "/paperstage/examples.json");
     expect(response.headers.get("content-type")).toContain("application/json");
-    expect(await response.json()).toEqual([
-      { slug: "a-pitch", title: "A pitch in five screens" },
-    ]);
+    const list = await response.json();
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({
+      slug: "a-pitch",
+      title: "A pitch in five screens",
+    });
+    // Each with its poster: its opening, drawn light, on its own stage.
+    expect(list[0].poster).toContain('class="ps-poster"');
+    expect(list[0].poster).toContain('data-stage="riso"');
+    expect(list[0].poster).toContain("A pitch in five screens");
+    expect(list[0].poster).not.toContain("<iframe");
   });
 
   it("serves a published paperstage's outline to start from, and nothing else", async () => {
@@ -793,6 +802,22 @@ stage: riso
     expect(EDITOR_SCRIPT).toContain("/paperstage/source/");
     expect(EDITOR_SCRIPT).toContain("/paperstage/opening/");
     expect(EDITOR_SCRIPT).toContain("data-starter-examples");
+  });
+
+  // A live opening at a screen's size closed the tab on an iPhone, six at once:
+  // a phone gets each sample's poster and no frame.
+  it("pictures the samples on a phone by their posters, never a frame", () => {
+    expect(EDITOR_SCRIPT).toContain(
+      `matchMedia?.(${JSON.stringify(PHONE_QUERY)})`,
+    );
+    expect(EDITOR_SCRIPT).toContain("example.poster");
+    const html = renderEditor(
+      formDefinitionSchema.parse(PASTE_FORM.definition),
+      {
+        token: "t",
+      },
+    );
+    expect(html).toContain(".ps-poster");
   });
 
   it("serves a published paperstage's opening alone, to picture it, and nothing else", async () => {
