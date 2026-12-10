@@ -184,6 +184,31 @@ describe("drawing behind an email", () => {
     expect(one).toEqual([202, 202, 202, 429]);
   });
 
+  it("holds the brain to its links an hour, however many networks ask", async () => {
+    const s = setup();
+    const statuses: number[] = [];
+    for (let i = 0; i <= LINK_LIMITS.brainPerHour; i++)
+      statuses.push(
+        (
+          await s.access.requestLink(
+            requestLink({ email: `r${i}@example.com`, news: true }),
+            `198.${i}.100.4`,
+          )
+        ).status,
+      );
+    expect(statuses.slice(0, -1).every((status) => status === 202)).toBe(true);
+    expect(statuses.at(-1)).toBe(429);
+    s.clock.now += 3_600_000;
+    expect(
+      (
+        await s.access.requestLink(
+          requestLink({ email: "later@example.com", news: true }),
+          PEER,
+        )
+      ).status,
+    ).toBe(202);
+  });
+
   it("says drawing by email is unavailable when the brain cannot send mail", async () => {
     const s = setup();
     s.mail.works = false;

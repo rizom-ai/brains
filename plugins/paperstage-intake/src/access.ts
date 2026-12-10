@@ -15,14 +15,7 @@ import {
 import { escapeHtml } from "@brains/utils/string-utils";
 import { z } from "@brains/utils/zod";
 import { PASTE_PAGE_PATH } from "./state";
-import {
-  DAY,
-  VisitorLedger,
-  answer,
-  visitorNetwork,
-  visitorUrl,
-  type VisitorLimits,
-} from "./visitors";
+import { HourlyCount, answer, visitorNetwork, visitorUrl } from "./visitors";
 
 /** Where a visitor asks for a link (POST), and asks whether they may draw (GET). */
 export const ACCESS_PATH: string = `${PASTE_PAGE_PATH}/draw/access`;
@@ -33,21 +26,17 @@ const EDITOR_PATH = `${PASTE_PAGE_PATH}/new`;
 
 /** How many pieces and strips one address may have drawn in a UTC day. */
 export const DRAWS_PER_DAY = 5;
-/** How many links one network may ask for in an hour, and the brain in a day. */
-export const LINK_LIMITS: VisitorLimits = {
-  perAskerPerHour: 5,
-  brainPerWindow: 300,
-  brainWindowMs: DAY,
-};
-/** How many links one address may be sent in an hour: no flooding an inbox. */
-const LINKS_PER_ADDRESS: VisitorLimits = {
-  perAskerPerHour: 3,
-  brainPerWindow: 300,
-  brainWindowMs: DAY,
-};
+/** How many links one network, one address (no flooding an inbox) and the
+ * brain as a whole may ask for or send in an hour. */
+export const LINK_LIMITS: {
+  readonly perAskerPerHour: number;
+  readonly perAddressPerHour: number;
+  readonly brainPerHour: number;
+} = { perAskerPerHour: 5, perAddressPerHour: 3, brainPerHour: 60 };
 const LINK_LIFE_MS = 30 * 60_000;
 const DRAWER_LIFE_S = 90 * 86_400;
 const COOKIE = "ps_drawer";
+const DAY = 86_400_000;
 
 /**
  * What the visitor is told when they leave their email, kept with their
@@ -125,8 +114,9 @@ export class DrawAccess {
   private readonly links: IRuntimeStateStore<z.output<typeof linkSchema>>;
   private readonly drawers: IRuntimeStateStore<z.output<typeof drawerSchema>>;
   private readonly people: IRuntimeStateStore<Person>;
-  private readonly networks: VisitorLedger;
-  private readonly addresses: VisitorLedger;
+  private readonly networks: HourlyCount;
+  private readonly addresses: HourlyCount;
+  private readonly brain: HourlyCount;
 
   constructor(runtime: AccessRuntime, now: () => number = Date.now) {
     this.runtime = runtime;
@@ -144,16 +134,22 @@ export class DrawAccess {
       namespace: "paperstage-draw-people",
       schema: personSchema,
     });
-    this.networks = new VisitorLedger(
+    this.networks = new HourlyCount(
       state,
       "paperstage-draw-link-asks",
-      LINK_LIMITS,
+      { perAskerPerHour: LINK_LIMITS.perAskerPerHour },
       now,
     );
-    this.addresses = new VisitorLedger(
+    this.addresses = new HourlyCount(
       state,
       "paperstage-draw-link-addresses",
-      LINKS_PER_ADDRESS,
+      { perAskerPerHour: LINK_LIMITS.perAddressPerHour },
+      now,
+    );
+    this.brain = new HourlyCount(
+      state,
+      "paperstage-draw-link-brain",
+      { perAskerPerHour: LINK_LIMITS.brainPerHour },
       now,
     );
   }
@@ -185,8 +181,9 @@ export class DrawAccess {
     if (!asked.success) return answer(400, { error: "invalid-email" });
     const email = asked.data.email.trim();
     if (
-      (await this.networks.admit(network)) !== "allowed" ||
-      (await this.addresses.admit(personKey(email))) !== "allowed"
+      (await this.networks.count(network)) !== "allowed" ||
+      (await this.addresses.count(personKey(email))) !== "allowed" ||
+      (await this.brain.count("brain")) !== "allowed"
     )
       return answer(429, { error: "rate-limited" });
     const token = randomBytes(24).toString("base64url");

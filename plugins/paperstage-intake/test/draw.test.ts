@@ -3,6 +3,7 @@ import { createMemoryRuntimeStateNamespace } from "@brains/plugins/test";
 import type { DrawPieceInput } from "@brains/paperstage-format";
 import { z } from "@brains/utils/zod";
 import { DRAW_LIMITS, PieceDrawing, type DrawRuntime } from "../src/draw";
+import { PAID_CALL_COST_MICRO_USD } from "../src/spend";
 
 const ORIGIN = "https://paperstage.test";
 const REF = `asset://sha256/${"a".repeat(64)}`;
@@ -293,5 +294,39 @@ describe("the brain's daily spend on drawing", () => {
     expect(refused.status).toBe(429);
     expect(await refused.json()).toEqual({ error: "spent" });
     expect(queued).toHaveLength(2);
+  });
+
+  it("draws as many as the day's cap pays for: no count of its own caps the brain", async () => {
+    const queued: DrawPieceInput[] = [];
+    const runtime: DrawRuntime = {
+      queue: async (input): Promise<string> => {
+        queued.push(input);
+        return `job-${queued.length}`;
+      },
+      jobStatus: async (): Promise<string | null> => "pending",
+      storedPiece: async (): Promise<string | null> => null,
+      readAsset: async (): Promise<Uint8Array> => new Uint8Array(),
+      state: createMemoryRuntimeStateNamespace(),
+    };
+    const now = (): number => Date.parse("2026-12-10T12:00:00Z");
+    const pieces = 150;
+    const drawing = new PieceDrawing(
+      runtime,
+      now,
+      (pieces * PAID_CALL_COST_MICRO_USD.piece) / 1_000_000,
+    );
+    const statuses = await Array.from(
+      { length: pieces + 1 },
+      (_, index) => (): Promise<Response> =>
+        drawing.start(
+          ask(ASK),
+          `198.${18 + Math.floor(index / 250)}.${index % 250}.9`,
+        ),
+    ).reduce<Promise<number[]>>(
+      async (done, next) => [...(await done), (await next()).status],
+      Promise.resolve([]),
+    );
+    expect(queued).toHaveLength(pieces);
+    expect(statuses.at(-1)).toBe(429);
   });
 });

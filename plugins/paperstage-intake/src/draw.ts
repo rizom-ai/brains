@@ -18,7 +18,6 @@ import type { DrawAccess } from "./access";
 import { DEFAULT_DAILY_SPEND_CAP_USD, SpendBudget } from "./spend";
 import { PASTE_PAGE_PATH } from "./state";
 import {
-  DAY,
   VisitorLedger,
   answer,
   visitorNetwork,
@@ -30,12 +29,8 @@ export const DRAW_PATH: string = `${PASTE_PAGE_PATH}/draw`;
 /** Where a drawn piece is served, as `<id>.webp`. */
 export const DRAWN_PATH: string = DRAWN_PIECE_PATH;
 
-/** How many pieces one network may have drawn in an hour, and the brain in a day. */
-export const DRAW_LIMITS: VisitorLimits = {
-  perAskerPerHour: 6,
-  brainPerWindow: 100,
-  brainWindowMs: DAY,
-};
+/** How many pieces one network may have drawn in an hour; the brain draws as many as its day's spend cap pays for. */
+export const DRAW_LIMITS: VisitorLimits = { perAskerPerHour: 6 };
 
 const drawSchema = z.object({
   jobId: z.string(),
