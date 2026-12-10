@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.947
+
+### Patch Changes
+
+- [#1356](https://github.com/rizom-ai/brains/pull/1356) [`5499c70`](https://github.com/rizom-ai/brains/commit/5499c70d1df9945a4ca17bf800710e53be9f63b6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Paperstage editor says things once, in one way. How to write a screen (`##`, and `###` for a detail) now sits beside the outline at every width instead of disappearing on smaller screens. The paper picker is called Paper color, apart from the stage called Paper. A picture added before you place the caret goes on the title screen instead of into the outline's settings. On a phone, the description of a piece to draw gets its own row, and piece names wrap instead of being cut.
+
 ## 0.2.0-alpha.946
 
 ### Patch Changes
