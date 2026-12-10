@@ -2187,7 +2187,7 @@
       "dependencies": {
         "@brains/contracts": "workspace:*",
         "@brains/utils": "workspace:*",
-        "paperstage": "^0.6.1",
+        "paperstage": "^0.6.2",
         "react": "^19.2.7",
       },
       "devDependencies": {
@@ -5133,7 +5133,7 @@
 
     "package-manager-detector": ["package-manager-detector@1.7.0", "", {}, "sha512-xg1eHpwYL/D/HEdWw2goFZP6vV0FH7W+PZ5rFkGjdIDLtxq7EkzBUeT3m+lndYCt8wKbmofUu1MUdMCXkCk9ZQ=="],
 
-    "paperstage": ["paperstage@0.6.1", "", { "dependencies": { "marked": "^18.0.5", "zod": "^4.2.0" } }, "sha512-N610FPGkBGGhupq4GneYfSt+9ln8BoRvGENWk+4+xVU5sa8V+FzBg2cSpOynlxNSqtMQIfGK7lPYltwKvCFt4w=="],
+    "paperstage": ["paperstage@0.6.2", "", { "dependencies": { "marked": "^18.0.5", "zod": "^4.2.0" } }, "sha512-DBkZsShAdh/WNuPcrVHQtrc8lf2YnPETDyGmx8gi94qvKeLjveNvb/ZiU1GMbUYcbbT/D8my92rjpfqEr5vhAA=="],
 
     "parent-module": ["parent-module@1.0.1", "", { "dependencies": { "callsites": "^3.0.0" } }, "sha512-GQ2EWRpQV8/o+Aw8YqtfZZPfNRWZYkbidE9k5rpl/hC3vtHHBfGm2Ifi6qWV+coDGkrUKZAxE3Lot5kcsRlh+g=="],
 
