@@ -2,12 +2,20 @@
 
 ## Status
 
-**Proposed.** This is phase 4 of [opportunity-pipeline.md](./opportunity-pipeline.md);
-the `opportunity` entity it writes runs on the board, team and yeehaa brains. It starts
-with Part A: email triage (`interfaces/email` + `@brains/email-workflows`) has never
-run on a real mailbox, and reading its code (2026-12-10) found that it would not hold
-up on one. Part B, the lead intake itself, starts once a brain runs the hardened triage
-on its real mailbox. A lead is not a separate entity: it is an `opportunity` with status
+**Partial: Part A built, waiting on the first real mailbox.** This is phase 4 of
+[opportunity-pipeline.md](./opportunity-pipeline.md); the `opportunity` entity it writes
+runs on the board, team and yeehaa brains. Part A hardened email triage
+(`interfaces/email` + `@brains/email-workflows`), which reading its code (2026-12-10)
+showed would not hold up on a real mailbox. A1–A5 are merged (#1363, #1365, #1368,
+#1369, #1371, plus #1364 keeping prompts out of model-failure logs) and ship in the next
+release. The A6 trial on smoke@rizom.ai passed on 2026-12-10: the first run left the
+12 emails already in the mailbox alone, a newsletter carrying an open call was kept as a
+low-priority bulk `opportunity`, a 2 MB HTML email was classified on about 3,200 input
+tokens, and the model dropped it as spam. One finding for Part B: a fellowship interview
+invitation was classified `recruiting`, not `opportunity`. Lead intake that reads only
+`opportunity` would miss it, so phase 1 of Part B must settle which categories feed lead
+candidates. Still open from A6: which brain and mailbox run triage first. Part B, the lead
+intake itself, starts once a brain runs the hardened triage on its real mailbox. A lead is not a separate entity: it is an `opportunity` with status
 `watch` whose sources include mail items. The lead service consumes only durable mail
 items; it never answers raw `email:inbound`, owns no mailbox cursor, and cannot block
 later mail.
