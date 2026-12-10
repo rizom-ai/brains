@@ -62,6 +62,16 @@ export interface ServerManagerOptions {
 }
 
 const CACHE_IMMUTABLE = "public, max-age=31536000, immutable";
+const CACHE_PRODUCTION = "public, max-age=3600";
+
+/**
+ * A file named by its bytes' hash, as the image optimizer names its resized
+ * variants: it never changes, so it may be kept for good. Every other file
+ * sits at a URL that keeps its name when its bytes change (an image's
+ * original at /images/<id>.<format>, a site's logo or font), so an edge or a
+ * browser may keep it only as long as a page.
+ */
+const CONTENT_ADDRESSED = /\/[0-9a-f]{16}-\d+w\.webp$/;
 
 function resolveConfiguredRoutes(
   options: ServerManagerOptions,
@@ -85,15 +95,13 @@ export const WEBSERVER_IDLE_TIMEOUT_SECONDS = 255;
 interface AppOptions {
   distDir: string;
   compress: boolean;
-  /** Cache-Control for non-asset responses */
+  /** Cache-Control for any response not named by its content's hash */
   defaultCache: string;
-  /** File extensions that get immutable cache headers */
-  immutableExtensions: RegExp;
   /**
    * File extensions that must revalidate on every request (no-cache).
    * For assets at stable URLs whose content changes on rebuild (main.css,
    * boot.js) — a max-age lets the CDN edge serve pages against stale
-   * styles/scripts for the full window. Checked before immutableExtensions.
+   * styles/scripts for the full window.
    */
   revalidateExtensions?: RegExp;
   healthEndpoint: boolean;
@@ -204,9 +212,7 @@ export class ServerManager {
     const productionApp = this.createApp({
       distDir: this.options.productionDistDir,
       compress: true,
-      defaultCache: "public, max-age=3600",
-      // js/css are rebuilt in place at stable URLs — never immutable.
-      immutableExtensions: /\.(jpg|jpeg|png|gif|ico|webp|svg|woff|woff2)$/,
+      defaultCache: CACHE_PRODUCTION,
       revalidateExtensions: /\.(js|css)$/,
       healthEndpoint: true,
     });
@@ -215,7 +221,6 @@ export class ServerManager {
           distDir: this.options.previewDistDir,
           compress: false,
           defaultCache: "no-cache",
-          immutableExtensions: /\.(jpg|jpeg|png|gif|ico|webp|svg|woff|woff2)$/,
           healthEndpoint: false,
         })
       : undefined;
@@ -406,7 +411,7 @@ export class ServerManager {
         return;
       } else if (opts.revalidateExtensions?.test(c.req.path)) {
         c.header("Cache-Control", "no-cache");
-      } else if (opts.immutableExtensions.test(c.req.path)) {
+      } else if (CONTENT_ADDRESSED.test(c.req.path)) {
         c.header("Cache-Control", CACHE_IMMUTABLE);
       } else {
         c.header("Cache-Control", opts.defaultCache);
@@ -596,7 +601,11 @@ export class ServerManager {
     if (!(await file.exists())) return null;
 
     return new Response(file, {
-      headers: { "Cache-Control": CACHE_IMMUTABLE },
+      headers: {
+        "Cache-Control": CONTENT_ADDRESSED.test(url.pathname)
+          ? CACHE_IMMUTABLE
+          : CACHE_PRODUCTION,
+      },
     });
   }
 

@@ -683,7 +683,7 @@
     "request": "GET localhost/logo.png",
     "status": 200,
     "headers": {
-      "cache-control": "public, max-age=31536000, immutable",
+      "cache-control": "public, max-age=3600",
       "content-length": "9",
       "content-type": "image/png",
       "date": "<date>",
@@ -695,7 +695,7 @@
     "request": "GET localhost/fonts/body.woff2",
     "status": 200,
     "headers": {
-      "cache-control": "public, max-age=31536000, immutable",
+      "cache-control": "public, max-age=3600",
       "content-length": "11",
       "content-type": "font/woff2",
       "date": "<date>",
@@ -735,7 +735,7 @@
     "request": "GET localhost/images/pic.webp",
     "status": 200,
     "headers": {
-      "cache-control": "public, max-age=31536000, immutable",
+      "cache-control": "public, max-age=3600",
       "content-length": "10",
       "content-type": "image/webp",
       "date": "<date>"
@@ -832,7 +832,7 @@
     "request": "GET preview.localhost/logo.png",
     "status": 200,
     "headers": {
-      "cache-control": "public, max-age=31536000, immutable",
+      "cache-control": "no-cache",
       "content-length": "17",
       "content-type": "image/png",
       "date": "<date>",
@@ -844,7 +844,7 @@
     "request": "GET preview.localhost/images/pic.webp",
     "status": 200,
     "headers": {
-      "cache-control": "public, max-age=31536000, immutable",
+      "cache-control": "public, max-age=3600",
       "content-length": "10",
       "content-type": "image/webp",
       "date": "<date>"
