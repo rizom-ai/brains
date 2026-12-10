@@ -13,6 +13,8 @@ export type {
   InboundEmailClient,
   InboundEmailClientFactory,
   InboundEmailCursor,
+  InboundEmailMailboxStatus,
+  InboundEmailSelectedMailbox,
   InboundEmailSelection,
   InboundEmailSourceMessage,
 } from "./inbound-email";

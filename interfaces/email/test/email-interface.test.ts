@@ -97,7 +97,8 @@ describe("EmailInterface", () => {
 
     const client: InboundEmailClient = {
       connect: mock(async () => {}),
-      selectMailbox: mock(async () => "1"),
+      selectMailbox: mock(async () => ({ uidValidity: "1", uidNext: 1 })),
+      findFirstUidSince: async (): Promise<number | undefined> => undefined,
       fetchMessages: async function* (): AsyncGenerator<
         InboundEmailSourceMessage,
         void,
@@ -144,8 +145,9 @@ describe("EmailInterface", () => {
       }),
       selectMailbox: mock(async () => {
         lifecycle.push("select");
-        return "1";
+        return { uidValidity: "1", uidNext: 1 };
       }),
+      findFirstUidSince: async (): Promise<number | undefined> => undefined,
       fetchMessages: async function* (): AsyncGenerator<
         InboundEmailSourceMessage,
         void,
@@ -191,7 +193,8 @@ describe("EmailInterface", () => {
       connect: mock(async () => {
         throw new Error(leakedError);
       }),
-      selectMailbox: mock(async () => "1"),
+      selectMailbox: mock(async () => ({ uidValidity: "1", uidNext: 1 })),
+      findFirstUidSince: async (): Promise<number | undefined> => undefined,
       fetchMessages: async function* (): AsyncGenerator<
         InboundEmailSourceMessage,
         void,
@@ -244,7 +247,8 @@ describe("EmailInterface", () => {
     const leakedError = Object.values(imapConfig).join("|");
     const client: InboundEmailClient = {
       connect: mock(async () => {}),
-      selectMailbox: mock(async () => "1"),
+      selectMailbox: mock(async () => ({ uidValidity: "1", uidNext: 1 })),
+      findFirstUidSince: async (): Promise<number | undefined> => undefined,
       fetchMessages: async function* (): AsyncGenerator<
         InboundEmailSourceMessage,
         void,

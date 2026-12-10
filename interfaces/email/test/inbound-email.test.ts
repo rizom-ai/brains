@@ -19,6 +19,10 @@ import {
   type InboundEmailClient,
   type InboundEmailSourceMessage,
 } from "../src";
+import {
+  inboundEmailCursorSchema,
+  type InboundEmailMailboxStatus,
+} from "../src/inbound-email";
 import { z } from "@brains/utils/zod";
 import { INBOUND_EMAIL_HELD_THRESHOLD_MS } from "../src/email-interface";
 import {
@@ -155,14 +159,30 @@ async function waitForAbort(signal: AbortSignal): Promise<void> {
   });
 }
 
+/**
+ * A mailbox that hands out the given messages. `uidNext` is what selecting it
+ * reports; the default, 1, is a mailbox that was empty when selected, so every
+ * message counts as mail that arrived afterwards.
+ */
 function createFakeClient(
   messages: InboundEmailSourceMessage[],
   requestedUids: number[],
   uidValidity = "1",
+  uidNext = 1,
 ): InboundEmailClient {
   return {
     connect: async (): Promise<void> => {},
-    selectMailbox: async (_mailbox: string): Promise<string> => uidValidity,
+    selectMailbox: async (
+      _mailbox: string,
+    ): Promise<InboundEmailMailboxStatus> => ({ uidValidity, uidNext }),
+    findFirstUidSince: async (since: Date): Promise<number | undefined> =>
+      messages
+        .filter((message) => message.receivedAt >= since)
+        .map((message) => message.uid)
+        .reduce<number | undefined>(
+          (first, uid) => (first === undefined || uid < first ? uid : first),
+          undefined,
+        ),
     fetchMessages: async function* (
       afterUid: number,
     ): AsyncGenerator<InboundEmailSourceMessage, void, unknown> {
@@ -223,7 +243,7 @@ describe("inbound email intake", () => {
 
     await intakeInboundEmail(
       createFakeClient([message], [], "42"),
-      { mailbox: "INBOX", uidValidity: "42" },
+      { mailbox: "INBOX", uidValidity: "42", uidNext: 1 },
       {
         cursor,
         recordSourceLocator: async (sourceRef, selection, uid) => {
@@ -420,7 +440,7 @@ describe("inbound email intake", () => {
     );
   });
 
-  it("resets the cursor when UIDVALIDITY changes and replays stable message IDs", async () => {
+  it("starts a new UIDVALIDITY from now instead of replaying the rebuilt mailbox", async () => {
     const messages = [await fixtureMessage(1, "plain.eml")];
     const requestedUids: number[] = [];
     let connection = 0;
@@ -431,10 +451,12 @@ describe("inbound email intake", () => {
         {
           imapClientFactory: (): InboundEmailClient => {
             connection += 1;
+            // The rebuilt mailbox already holds the email when selected.
             return createFakeClient(
               messages,
               requestedUids,
               String(connection),
+              connection === 1 ? 1 : 2,
             );
           },
         },
@@ -455,9 +477,8 @@ describe("inbound email intake", () => {
     await registry.startPlugin("email");
     await registry.stopPlugin("email");
 
-    expect(requestedUids).toEqual([1, 1]);
-    expect(received).toHaveLength(2);
-    expect(received[1]?.messageId).toBe(received[0]?.messageId);
+    expect(requestedUids).toEqual([1, 2]);
+    expect(received).toHaveLength(1);
   });
 
   it("resets the cursor when the mailbox changes despite an equal UIDVALIDITY", async () => {
@@ -480,7 +501,7 @@ describe("inbound email intake", () => {
 
     await intakeInboundEmail(
       client,
-      { mailbox: "INBOX", uidValidity: "1" },
+      { mailbox: "INBOX", uidValidity: "1", uidNext: 1 },
       {
         cursor,
         publish: async (email) => {
@@ -492,7 +513,7 @@ describe("inbound email intake", () => {
     );
     await intakeInboundEmail(
       client,
-      { mailbox: "Archive", uidValidity: "1" },
+      { mailbox: "Archive", uidValidity: "1", uidNext: 1 },
       {
         cursor,
         publish: async (email) => {
@@ -666,7 +687,7 @@ describe("inbound email intake", () => {
         }),
       });
     const logger = createMockLogger();
-    const selection = { mailbox: "INBOX", uidValidity: "1" };
+    const selection = { mailbox: "INBOX", uidValidity: "1", uidNext: 1 };
 
     await intakeInboundEmail(client, selection, {
       cursor,
@@ -689,8 +710,350 @@ describe("inbound email intake", () => {
   });
 });
 
+describe("inbound email first run", () => {
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const now = Date.parse("2026-12-10T12:00:00.000Z");
+
+  function cursorStore(
+    namespace: string,
+  ): Parameters<typeof intakeInboundEmail>[2]["cursor"] {
+    return createPluginHarness()
+      .getMockShell()
+      .getRuntimeState()
+      .scoped({ namespace, schema: inboundEmailCursorSchema });
+  }
+
+  async function receivedDaysAgo(
+    uid: number,
+    days: number,
+  ): Promise<InboundEmailSourceMessage> {
+    return {
+      ...(await fixtureMessage(uid, "plain.eml")),
+      receivedAt: new Date(now - days * DAY_MS),
+    };
+  }
+
+  function answering(
+    received: InboundEmail[],
+  ): (email: InboundEmail) => Promise<BusResult<unknown>> {
+    return async (email) => {
+      received.push(email);
+      return { status: "answered", data: {} };
+    };
+  }
+
+  it("skips everything already in the mailbox and starts at its next UID", async () => {
+    const messages = [
+      await receivedDaysAgo(1, 30),
+      await receivedDaysAgo(2, 2),
+      await receivedDaysAgo(3, 0),
+    ];
+    const requestedUids: number[] = [];
+    const cursor = cursorStore("email.inbound.first-run-test");
+    const published: string[] = [];
+    const publish = async (
+      email: InboundEmail,
+    ): Promise<BusResult<unknown>> => {
+      published.push(email.sourceRef);
+      return { status: "answered", data: {} };
+    };
+    const selection = { mailbox: "INBOX", uidValidity: "7", uidNext: 4 };
+
+    const processed = await intakeInboundEmail(
+      createFakeClient(messages, requestedUids, "7", 4),
+      selection,
+      { cursor, publish, now: () => now, logger: createMockLogger() },
+    );
+
+    expect(processed).toBe(0);
+    expect(published).toEqual([]);
+    expect(requestedUids).toEqual([4]);
+    const stored = await cursor.get("cursor");
+    expect(inboundEmailCursorSchema.parse(stored)).toEqual({
+      mailbox: "INBOX",
+      uidValidity: "7",
+      lastUid: 3,
+    });
+
+    // Mail that arrives after the first run is triaged as usual.
+    const arrived = await receivedDaysAgo(4, 0);
+    await intakeInboundEmail(
+      createFakeClient([...messages, arrived], requestedUids, "7", 4),
+      selection,
+      { cursor, publish, now: () => now, logger: createMockLogger() },
+    );
+    expect(published).toEqual([
+      createInboundEmailSourceRef({ mailbox: "INBOX", uidValidity: "7" }, 4),
+    ]);
+  });
+
+  it("reads back exactly backfillDays, and never an older email", async () => {
+    const messages = [
+      await receivedDaysAgo(1, 30),
+      await receivedDaysAgo(2, 6),
+      await receivedDaysAgo(3, 2),
+      // Moved into the mailbox recently, but received long ago.
+      await receivedDaysAgo(4, 40),
+      await receivedDaysAgo(5, 0),
+    ];
+    const cursor = cursorStore("email.inbound.backfill-test");
+    const published: number[] = [];
+    const selection = { mailbox: "INBOX", uidValidity: "7", uidNext: 6 };
+
+    const processed = await intakeInboundEmail(
+      createFakeClient(messages, [], "7", 6),
+      selection,
+      {
+        cursor,
+        publish: async (email) => {
+          published.push(
+            messages.find(
+              (message) =>
+                createInboundEmailSourceRef(selection, message.uid) ===
+                email.sourceRef,
+            )?.uid ?? -1,
+          );
+          return { status: "answered", data: {} };
+        },
+        backfillDays: 7,
+        now: () => now,
+        logger: createMockLogger(),
+      },
+    );
+
+    expect(published).toEqual([2, 3, 5]);
+    expect(processed).toBe(3);
+    expect(inboundEmailCursorSchema.parse(await cursor.get("cursor"))).toEqual({
+      mailbox: "INBOX",
+      uidValidity: "7",
+      lastUid: 5,
+    });
+  });
+
+  it("starts from now when nothing falls inside the backfill window", async () => {
+    const messages = [await receivedDaysAgo(1, 30)];
+    const cursor = cursorStore("email.inbound.backfill-empty-test");
+    const received: InboundEmail[] = [];
+
+    await intakeInboundEmail(
+      createFakeClient(messages, [], "7", 2),
+      { mailbox: "INBOX", uidValidity: "7", uidNext: 2 },
+      {
+        cursor,
+        publish: answering(received),
+        backfillDays: 3,
+        now: () => now,
+        logger: createMockLogger(),
+      },
+    );
+
+    expect(received).toEqual([]);
+    expect((await cursor.get("cursor"))?.lastUid).toBe(1);
+  });
+
+  it("keeps the backfill floor across a held run, then drops it past the first-run range", async () => {
+    const messages = [
+      await receivedDaysAgo(1, 30),
+      await receivedDaysAgo(2, 2),
+      // Moved into the mailbox recently, but received long ago.
+      await receivedDaysAgo(3, 40),
+      await receivedDaysAgo(4, 1),
+    ];
+    const cursor = cursorStore("email.inbound.backfill-held-test");
+    const selection = { mailbox: "INBOX", uidValidity: "7", uidNext: 5 };
+    const uidOf = (email: InboundEmail): number =>
+      messages.find(
+        (message) =>
+          createInboundEmailSourceRef(selection, message.uid) ===
+          email.sourceRef,
+      )?.uid ?? -1;
+
+    await intakeInboundEmail(
+      createFakeClient(messages, [], "7", 5),
+      selection,
+      {
+        cursor,
+        publish: async () => ({
+          status: "failed",
+          error: { code: "handler_failed", message: "The operation failed" },
+        }),
+        backfillDays: 7,
+        now: () => now,
+        logger: createMockLogger(),
+      },
+    );
+    const held = inboundEmailCursorSchema.parse(await cursor.get("cursor"));
+    expect(held).toEqual({
+      mailbox: "INBOX",
+      uidValidity: "7",
+      lastUid: 1,
+      notBefore: new Date(now - 7 * DAY_MS).toISOString(),
+      notBeforeThroughUid: 4,
+    });
+
+    // Resumed with a matching cursor: the floor still keeps uid 3 out.
+    const published: number[] = [];
+    const publish = async (
+      email: InboundEmail,
+    ): Promise<BusResult<unknown>> => {
+      published.push(uidOf(email));
+      return { status: "answered", data: {} };
+    };
+    await intakeInboundEmail(
+      createFakeClient(messages, [], "7", 5),
+      selection,
+      {
+        cursor,
+        publish,
+        now: () => now,
+        logger: createMockLogger(),
+      },
+    );
+    expect(published).toEqual([2, 4]);
+    expect(await cursor.get("cursor")).toEqual({
+      mailbox: "INBOX",
+      uidValidity: "7",
+      lastUid: 4,
+    });
+
+    // Past the first-run range, an old email moved in later is triaged as usual.
+    const movedLater = await receivedDaysAgo(5, 60);
+    messages.push(movedLater);
+    await intakeInboundEmail(
+      createFakeClient(messages, [], "7", 5),
+      selection,
+      {
+        cursor,
+        publish,
+        now: () => now,
+        logger: createMockLogger(),
+      },
+    );
+    expect(published).toEqual([2, 4, 5]);
+  });
+
+  it("still reads a cursor stored without a backfill floor", () => {
+    expect(
+      inboundEmailCursorSchema.parse({
+        mailbox: "INBOX",
+        uidValidity: "7",
+        lastUid: 12,
+      }),
+    ).toEqual({ mailbox: "INBOX", uidValidity: "7", lastUid: 12 });
+  });
+
+  it("applies the first-run rule to a new UIDVALIDITY, backfill included", async () => {
+    const messages = [
+      await receivedDaysAgo(1, 10),
+      await receivedDaysAgo(2, 1),
+    ];
+    const cursor = cursorStore("email.inbound.rebuilt-mailbox-test");
+    await cursor.set("cursor", {
+      mailbox: "INBOX",
+      uidValidity: "7",
+      lastUid: 900,
+    });
+    const received: InboundEmail[] = [];
+
+    await intakeInboundEmail(
+      createFakeClient(messages, [], "8", 3),
+      { mailbox: "INBOX", uidValidity: "8", uidNext: 3 },
+      {
+        cursor,
+        publish: answering(received),
+        backfillDays: 2,
+        now: () => now,
+        logger: createMockLogger(),
+      },
+    );
+
+    expect(received).toHaveLength(1);
+    expect(await cursor.get("cursor")).toEqual({
+      mailbox: "INBOX",
+      uidValidity: "8",
+      lastUid: 2,
+    });
+  });
+
+  it("keeps reading from a matching cursor, whatever the mailbox's next UID", async () => {
+    const messages = [
+      await receivedDaysAgo(1, 30),
+      await receivedDaysAgo(2, 30),
+    ];
+    const cursor = cursorStore("email.inbound.matching-cursor-test");
+    await cursor.set("cursor", {
+      mailbox: "INBOX",
+      uidValidity: "7",
+      lastUid: 1,
+    });
+    const requestedUids: number[] = [];
+    const received: InboundEmail[] = [];
+
+    await intakeInboundEmail(
+      createFakeClient(messages, requestedUids, "7", 3),
+      { mailbox: "INBOX", uidValidity: "7", uidNext: 3 },
+      {
+        cursor,
+        publish: answering(received),
+        backfillDays: 1,
+        now: () => now,
+        logger: createMockLogger(),
+      },
+    );
+
+    expect(requestedUids).toEqual([2]);
+    expect(received).toHaveLength(1);
+  });
+
+  it("takes backfillDays from the imap config and the interface's clock", async () => {
+    const messages = [
+      await receivedDaysAgo(1, 20),
+      await receivedDaysAgo(2, 3),
+    ];
+    const harness = createPluginHarness();
+    await harness.installPlugin(
+      createEmailPlugin(
+        { imap: { ...imapConfig, backfillDays: 5 } },
+        {
+          imapClientFactory: (): InboundEmailClient =>
+            createFakeClient(messages, [], "7", 3),
+          now: (): number => now,
+        },
+      ),
+    );
+    const received: InboundEmail[] = [];
+    harness.subscribe<InboundEmail>(
+      inboundEmailContract.name,
+      async (message) => {
+        received.push(inboundEmailSchema.parse(message.payload));
+        return { success: true, data: {} };
+      },
+    );
+    const registry = harness.getMockShell().getDaemonRegistry();
+
+    await registry.startPlugin("email");
+    await registry.stopPlugin("email");
+
+    expect(received.map((email) => email.receivedAt)).toEqual([
+      new Date(now - 3 * DAY_MS).toISOString(),
+    ]);
+  });
+
+  it("accepts backfillDays only as a positive whole number of days", () => {
+    expect(() =>
+      createEmailPlugin({ imap: { ...imapConfig, backfillDays: 0 } }),
+    ).toThrow(/Invalid plugin config for email/);
+    expect(() =>
+      createEmailPlugin({ imap: { ...imapConfig, backfillDays: 1.5 } }),
+    ).toThrow(/Invalid plugin config for email/);
+    expect(() =>
+      createEmailPlugin({ imap: { ...imapConfig, backfillDays: "14" } }),
+    ).not.toThrow();
+  });
+});
+
 describe("inbound email hold", () => {
-  const selection = { mailbox: "INBOX", uidValidity: "1" };
+  const selection = { mailbox: "INBOX", uidValidity: "1", uidNext: 1 };
 
   function cursorStore(
     namespace: string,

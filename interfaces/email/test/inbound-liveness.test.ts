@@ -6,6 +6,7 @@ import { waitUntil } from "@brains/test-utils";
 import {
   type EmailImapConfig,
   type InboundEmailClient,
+  type InboundEmailMailboxStatus,
   type InboundEmailSourceMessage,
 } from "../src";
 import {
@@ -38,10 +39,11 @@ function livenessClient(options: {
         throw new Error("Connection unavailable");
       }
     },
-    selectMailbox: async (): Promise<string> => {
+    selectMailbox: async (): Promise<InboundEmailMailboxStatus> => {
       options.events.push(`${options.name}:select`);
-      return "1";
+      return { uidValidity: "1", uidNext: 1 };
     },
+    findFirstUidSince: async (): Promise<number | undefined> => undefined,
     fetchMessages: async function* (): AsyncGenerator<
       InboundEmailSourceMessage,
       void,

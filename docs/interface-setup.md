@@ -457,7 +457,10 @@ plugins:
       mailbox: INBOX # default
       pollMode: idle # default; or interval
       pollIntervalMs: 60000 # default, for interval mode
+      backfillDays: 14 # optional; first run reads this many days back
 ```
+
+The first run starts from now: mail already in the mailbox is left alone, and only mail that arrives afterwards is triaged. To triage recent mail as well, set `backfillDays`; the first run then reads the mail received within that many days, and nothing older. The same holds when the mail server rebuilds the mailbox (a new UIDVALIDITY).
 
 A message is acknowledged, and the mailbox cursor moves past it, only once a handler has taken it; until then it waits in the mailbox. A sender whose address belongs to a known person is matched to that person.
 
