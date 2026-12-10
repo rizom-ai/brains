@@ -141,35 +141,6 @@ export const pastedPaperstageTarget: FormTarget<PastedPaperstage> = {
   alert: () => ({ answers: [] }),
 };
 
-const EXAMPLE = `# How a brain works
-
-What you know, as plain files, working for you.
-
-## Your knowledge, as files you own
-
-<!-- .screen: role="context" -->
-
-Notes, essays and decisions in markdown, on your own server.
-
-## A brain reads them
-
-It answers, publishes and represents you, in your own voice.
-
-### What runs underneath
-
-MCP for your own agents, A2A for other brains, any model.
-
-## Rented, or owned
-
-<!-- .screen: role="counter" -->
-
-A platform keeps your knowledge, and you rent access to it.
-
-<!-- .back -->
-
-Your files stay yours. Move them, read them, run them anywhere.
-`;
-
 export const PASTE_COPY: FormCopy = {
   ...FORM_COPY,
   denials: {
@@ -195,7 +166,7 @@ export const PASTE_FORM: BuiltInForm = {
     path: `${PASTE_PAGE_PATH}/new`,
     title: "Make a paperstage",
     pageTitle: "Make a paperstage",
-    intro: `Paste a markdown outline and get a link to present or send. Each \`##\` heading is a screen; a \`###\` under it is detail behind it. \`<!-- .screen: role="context" -->\` keeps a screen on stage, \`role="counter"\` turns it over at \`<!-- .back -->\`. The paperstage is kept for ${PASTE_LIFETIME_DAYS} days unless you claim it. Start from the example.`,
+    intro: `Paste a markdown outline and get a link to present or send. Each \`##\` heading is a screen; a \`###\` under it is detail behind it. \`<!-- .screen: role="context" -->\` keeps a screen on stage, \`role="counter"\` turns it over at \`<!-- .back -->\`. The paperstage is kept for ${PASTE_LIFETIME_DAYS} days unless you claim it.`,
     submitLabel: "Make the paperstage",
     thanks: { title: "Your paperstage is ready" },
     steps: [
@@ -214,7 +185,6 @@ export const PASTE_FORM: BuiltInForm = {
     notify: { enabled: false },
   },
   copy: PASTE_COPY,
-  prefill: () => ({ markdown: EXAMPLE }),
   state: {
     admission: PASTE_ADMISSION.namespace,
     storage: PASTE_SLOTS.namespace,

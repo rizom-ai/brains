@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.941
+
+### Patch Changes
+
+- [#1342](https://github.com/rizom-ai/brains/pull/1342) [`ce18f06`](https://github.com/rizom-ai/brains/commit/ce18f06262492ad1c1f70016c6e1fb413079771d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - After an update, the Paperstage editor and player load the new version at once: their scripts are named by their content, so no browser or cache keeps running an old copy against a new page.
+
 ## 0.2.0-alpha.940
 
 ### Patch Changes

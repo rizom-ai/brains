@@ -1,5 +1,9 @@
 # @brains/neovim-plugin
 
+## 0.2.0-alpha.941
+
+No changes in this release.
+
 ## 0.2.0-alpha.940
 
 No changes in this release.
