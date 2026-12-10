@@ -17,7 +17,7 @@ A third service, `paperstage-answer` (its own capability): `/paperstage/answer` 
 
 ## What it may spend
 
-Drawing a piece or a strip, writing an outline and answering on stage are paid model calls. The day's spend cap is the brain's one bound on them: the brain charges each call to its UTC day at a measured cost (`PAID_CALL_COST_MICRO_USD` in `src/spend.ts`: a piece $0.055, a strip $0.045, an outline $0.005, an answer $0.001) and refuses every paid call, as rate-limited, once the day's cap is spent. Each asker also has an hour, so one visitor cannot spend the whole day:
+Drawing a piece or a strip, writing an outline and answering on stage are paid model calls. The day's spend cap is the brain's one bound on them: the brain charges each call to its UTC day at a measured cost (`PAID_CALL_COST_MICRO_USD` in `src/spend.ts`: a piece $0.055, a strip $0.045, an outline $0.005, an answer $0.001) and refuses every paid call, as spent, once the day's cap is spent. Each asker also has an hour, so one visitor cannot spend the whole day:
 
 - drawing: six per network an hour;
 - writing: six per network an hour;

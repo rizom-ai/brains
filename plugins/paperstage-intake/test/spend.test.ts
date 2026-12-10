@@ -79,7 +79,7 @@ describe("a visitor ledger with a budget", () => {
       );
     expect(await ledger().admit("10.0.0.1", "piece")).toBe("allowed");
     expect(await ledger().admit("10.0.0.2", "piece")).toBe("allowed");
-    expect(await ledger().admit("10.0.0.3", "piece")).toBe("rate-limited");
+    expect(await ledger().admit("10.0.0.3", "piece")).toBe("spent");
   });
 
   it("bounds the brain by its day's spend alone: a raised cap lets many networks past any count", async () => {
@@ -103,7 +103,7 @@ describe("a visitor ledger with a budget", () => {
       Promise.resolve([]),
     );
     expect(outcomes.slice(0, pieces).every((o) => o === "allowed")).toBe(true);
-    expect(outcomes.at(-1)).toBe("rate-limited");
+    expect(outcomes.at(-1)).toBe("spent");
   });
 
   it("keeps an asker's hour across a restart, while other askers still come in", async () => {

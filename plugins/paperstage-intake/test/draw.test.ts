@@ -254,7 +254,7 @@ describe("drawing a layer of scenery on request", () => {
 });
 
 describe("the brain's daily spend on drawing", () => {
-  it("refuses a draw as rate-limited once the day's cap is spent, whichever process asks", async () => {
+  it("refuses a draw as spent once the day's cap is spent, whichever process asks", async () => {
     const state = createMemoryRuntimeStateNamespace();
     const queued: DrawPieceInput[] = [];
     const runtime: DrawRuntime = {
@@ -292,7 +292,7 @@ describe("the brain's daily spend on drawing", () => {
     ).toBe(202);
     const refused = await one.start(from(), "203.0.113.3");
     expect(refused.status).toBe(429);
-    expect(await refused.json()).toEqual({ error: "rate-limited" });
+    expect(await refused.json()).toEqual({ error: "spent" });
     expect(queued).toHaveLength(2);
   });
 

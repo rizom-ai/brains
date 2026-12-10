@@ -351,6 +351,26 @@ Each phase ends with something a person can open and use.
    - [x] _On this screen_: the layers standing on the caret's screen under the stage, kept ones from earlier screens included, each one picked or taken off from there.
    - [x] _Screen_ instead of Effects: what a screen does (plain, sets the scene, two sides, detail behind it, start clean, the view), named for the caret's screen, its current kind shown, each drawn; no moves that play as a plain open.
    - [x] The remaining inconsistencies from the audit (labels, the hint hidden below 1500px, the stage named Paper beside the Paper picker, the cramped draw field on a phone).
+10. **Drawing behind an email.** Built on `feat/paperstage-draw-email`. Drawing costs real money, so it is free with a verified email and paid for with a newsletter address. Everything else stays open without one: the editor, sets, Write it, presenting and PDF.
+    - The first "Draw it" opens a panel in the drawer: "Drawing is free with your email". It has an email field, the notice "We'll send occasional news about Paperstage", an unticked "No news, thanks" and "Send me a link".
+      - An invalid address gets an inline error.
+      - Too many links from one network, five an hour, or to one address, three an hour, gets "Try again in an hour".
+      - A brain that cannot send mail says no link can be sent.
+      - Sent: "Check your inbox". The editor stays open and the outline is kept in the browser. The tab watches for the link to be opened and resumes drawing then.
+    - The link (`/paperstage/draw/verify`) works once, for 30 minutes. An expired, used or made-up link lands back on the editor with "Link expired, send a new one".
+      - A valid link sets `ps_drawer`, an opaque id that is httpOnly, Secure, SameSite=Lax and lasts 90 days. It lands on `/paperstage/new?drawing=ready` with the outline restored and the drawer open.
+      - Tokens and drawer ids are stored only as hashes. The address never appears in a URL or a log.
+    - Five drawings, pieces and strips together, per address per UTC day, in any browser. Then "You've drawn 5 today; more tomorrow".
+      - A draw refused by the network's hour, by the spend cap, or by a failed queue is given back. A draw that fails is given back once, the first time it reads as failed: "That didn't work; it isn't counted".
+      - The spend cap answers "spent", so the editor says "Drawing is back tomorrow".
+    - Newsletter: a verified address without "No news" is added through `newsletter:subscribers`, which the configured newsletter provider answers (Resend on paperstage.tech).
+      - A brain with no provider, or one that refuses, keeps the addition as pending. The package's `maintain` makes it once a provider answers.
+      - Verifying again with "No news" takes the address off. Unsubscribing from the newsletter never takes drawing away.
+    - Consent evidence, per address, in runtime state (`paperstage-draw-people`): the time, the notice version (`CONSENT_NOTICE` in `plugins/paperstage-intake/src/access.ts`), the choice and where the list stands. A new notice wording gets a new version.
+    - All of it lives in durable runtime state (`paperstage-draw-links`, `paperstage-drawers`, `paperstage-draw-people`), never in process memory.
+    - **GDPR.** The legal basis for the newsletter is the soft opt-in of Telecommunicatiewet article 11.7: the address is given for a service the visitor uses, the notice says so when it is given, opting out is offered then (the box) and in every mailing.
+      - Whether a free drawing service counts as the "sale of a product or service" that 11.7 requires is not settled. Before the first mailing, a lawyer checks it. If it fails, the box turns into an unticked "Send me news" (explicit consent), and the notice gets a new version.
+      - Every mailing carries an unsubscribe link (Resend's topic).
 
 ### Cost
 
@@ -363,7 +383,7 @@ Measured 2026-12-10 from real calls with the brain's own prompts and settings, a
 | Write an outline | gpt-6-luna, structured         | 1,815 in, 3,411 out (2,100 reasoning), 25 s | $0.002 a try, at most two | $0.005  |
 | Answer on stage  | gpt-6-luna, structured         | 1,061 in, 198 out                           | $0.0002                   | $0.001  |
 
-The day's spend cap is the brain's one bound: the brain charges each paid call to its UTC day before making it and refuses every paid call, as rate-limited, once the day is spent. The default is $5 a day (about ninety pieces), $150 a month at most; the owner sets another, for a launch day for instance, as `plugins.paperstage-intake.spend.dailyCapUsd` in `brain.yaml`. Answers hold to the cap the intake set that day. The figures live beside the cap in `plugins/paperstage-intake/src/spend.ts`.
+The day's spend cap is the brain's one bound: the brain charges each paid call to its UTC day before making it and refuses every paid call, as spent ("Drawing is back tomorrow" in the editor), once the day is spent. The default is $5 a day (about ninety pieces), $150 a month at most; the owner sets another, for a launch day for instance, as `plugins.paperstage-intake.spend.dailyCapUsd` in `brain.yaml`. Answers hold to the cap the intake set that day. The figures live beside the cap in `plugins/paperstage-intake/src/spend.ts`.
 
 ## Open questions
 

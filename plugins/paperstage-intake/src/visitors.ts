@@ -33,50 +33,27 @@ export const answer = (status: number, body: unknown): Response =>
   new Response(JSON.stringify(body), { status, headers: JSON_HEADERS });
 
 /**
- * A count of what visitors ask for that costs the brain money: every ask
- * is counted against its asker's hour and charged to the brain's day,
- * atomically, before it is queued, in the brain's runtime state, so a
- * restart remembers it and every process shares it. The day's spend cap is
- * the brain's one bound; the hour keeps one asker from spending all of it.
+ * Asks counted per asker per hour, atomically, in the brain's runtime
+ * state, so a restart remembers them and every process shares them.
  */
-export class VisitorLedger {
+export class HourlyCount {
   private readonly ledger: IRuntimeStateStore<Ledger, Ledger>;
   private readonly limits: VisitorLimits;
   private readonly now: () => number;
-  private readonly budget: SpendBudget;
 
   constructor(
     state: Pick<IRuntimeStateNamespace, "scoped">,
     namespace: string,
     limits: VisitorLimits,
     now: () => number,
-    budget: SpendBudget,
   ) {
     this.ledger = state.scoped({ namespace, schema: ledgerSchema });
     this.limits = limits;
     this.now = now;
-    this.budget = budget;
   }
 
-  /** Count one paid `call` from `asker`, if its hour and the brain's day's spend allow. */
-  async admit(
-    asker: string,
-    call: PaidCall,
-  ): Promise<"allowed" | "rate-limited" | "busy"> {
-    if (!(await this.budget.has(call))) return "rate-limited";
-    const counted = await this.count(asker);
-    if (counted !== "allowed") return counted;
-    // A call that lost the day's last room to another stays refused: it
-    // was counted, and the brain spends nothing on it.
-    const charged = await this.budget.charge(call);
-    return charged === "allowed"
-      ? "allowed"
-      : charged === "over"
-        ? "rate-limited"
-        : "busy";
-  }
-
-  private async count(
+  /** Count one ask from `asker`, if its hour has room. */
+  async count(
     asker: string,
     attempts = 8,
   ): Promise<"allowed" | "rate-limited" | "busy"> {
@@ -98,6 +75,50 @@ export class VisitorLedger {
       ? await this.ledger.compareAndSet("ledger", current, next)
       : await this.ledger.setIfNotExists("ledger", next);
     return written ? "allowed" : this.count(asker, attempts - 1);
+  }
+}
+
+/**
+ * A count of what visitors ask for that costs the brain money: every ask
+ * is counted against its asker's hour and charged to the brain's day before
+ * it is queued. The day's spend cap is the brain's one bound; the hour keeps
+ * one asker from spending all of it.
+ */
+export class VisitorLedger {
+  private readonly hours: HourlyCount;
+  private readonly budget: SpendBudget;
+
+  constructor(
+    state: Pick<IRuntimeStateNamespace, "scoped">,
+    namespace: string,
+    limits: VisitorLimits,
+    now: () => number,
+    budget: SpendBudget,
+  ) {
+    this.hours = new HourlyCount(state, namespace, limits, now);
+    this.budget = budget;
+  }
+
+  /**
+   * Count one paid `call` from `asker`, if its hour and the brain's day's
+   * spend allow: "spent" once the day's cap does not, as it lasts till
+   * tomorrow.
+   */
+  async admit(
+    asker: string,
+    call: PaidCall,
+  ): Promise<"allowed" | "rate-limited" | "spent" | "busy"> {
+    if (!(await this.budget.has(call))) return "spent";
+    const counted = await this.hours.count(asker);
+    if (counted !== "allowed") return counted;
+    // A call that lost the day's last room to another stays refused: it
+    // was counted, and the brain spends nothing on it.
+    const charged = await this.budget.charge(call);
+    return charged === "allowed"
+      ? "allowed"
+      : charged === "over"
+        ? "spent"
+        : "busy";
   }
 }
 
@@ -128,7 +149,7 @@ export function visitorNetwork(
  * The URL the visitor used. The brain's own proxy, a private peer, forwards
  * https as plain http and says so; nothing is taken from a public peer.
  */
-function visitorUrl(request: Request, peer: string | undefined): URL {
+export function visitorUrl(request: Request, peer: string | undefined): URL {
   const url = new URL(request.url);
   if (
     url.protocol === "http:" &&

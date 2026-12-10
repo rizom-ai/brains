@@ -14,6 +14,7 @@ import type {
 } from "@brains/sdk/internal/service-runtime";
 import type { WebRouteDefinition } from "@brains/sdk/internal/interface-runtime";
 import { z } from "@brains/utils/zod";
+import type { DrawAccess } from "./access";
 import { DEFAULT_DAILY_SPEND_CAP_USD, SpendBudget } from "./spend";
 import { PASTE_PAGE_PATH } from "./state";
 import {
@@ -31,7 +32,13 @@ export const DRAWN_PATH: string = DRAWN_PIECE_PATH;
 /** How many pieces one network may have drawn in an hour; the brain draws as many as its day's spend cap pays for. */
 export const DRAW_LIMITS: VisitorLimits = { perAskerPerHour: 6 };
 
-const drawSchema = z.object({ jobId: z.string(), at: z.number() });
+const drawSchema = z.object({
+  jobId: z.string(),
+  at: z.number(),
+  /** Whose day it was counted against, and whether it was given back. */
+  person: z.string().optional(),
+  refunded: z.boolean().optional(),
+});
 
 /** What drawing takes: a queue for the job, the pieces it saved, and a ledger. */
 export interface DrawRuntime {
@@ -86,14 +93,17 @@ export class PieceDrawing {
 
   private readonly runtime: DrawRuntime;
   private readonly now: () => number;
+  private readonly access: DrawAccess | undefined;
 
   constructor(
     runtime: DrawRuntime,
     now: () => number = Date.now,
     dailySpendCapUsd: number = DEFAULT_DAILY_SPEND_CAP_USD,
+    access?: DrawAccess,
   ) {
     this.runtime = runtime;
     this.now = now;
+    this.access = access;
     this.ledger = new VisitorLedger(
       runtime.state,
       "paperstage-draw-asks",
@@ -131,15 +141,35 @@ export class PieceDrawing {
       id,
     });
     if (!input.success) return answer(400, { error: "invalid" });
+    // Behind an email: a verified browser, with room in its address's day.
+    const person = this.access
+      ? await this.access.drawerOf(request)
+      : undefined;
+    if (this.access && !person) return answer(401, { error: "email-needed" });
+    if (this.access && person && (await this.access.take(person)) !== "allowed")
+      return answer(429, { error: "allowance" });
+    const giveBack = async (): Promise<void> => {
+      if (this.access && person) await this.access.refund(person);
+    };
     const admitted = await this.ledger.admit(
       network,
       input.data.kind === "strip" ? "strip" : "piece",
     );
-    if (admitted !== "allowed") return answer(429, { error: admitted });
+    if (admitted !== "allowed") {
+      await giveBack();
+      return answer(429, { error: admitted });
+    }
     // A brain without the drawing package queues nothing.
     const jobId = await this.runtime.queue(input.data).catch(() => undefined);
-    if (!jobId) return answer(503, { error: "unavailable" });
-    await this.draws.set(id, { jobId, at: this.now() });
+    if (!jobId) {
+      await giveBack();
+      return answer(503, { error: "unavailable" });
+    }
+    await this.draws.set(id, {
+      jobId,
+      at: this.now(),
+      ...(person !== undefined && { person }),
+    });
     return answer(202, { id, status: "drawing" });
   }
 
@@ -157,6 +187,14 @@ export class PieceDrawing {
       });
     const job = await this.runtime.jobStatus(draw.jobId);
     const failed = job === null || job === "failed";
+    // A draw that did not come out is not counted: given back once.
+    if (failed && draw.person && !draw.refunded && this.access) {
+      const marked = await this.draws.compareAndSet(id, draw, {
+        ...draw,
+        refunded: true,
+      });
+      if (marked) await this.access.refund(draw.person);
+    }
     return answer(200, { id, status: failed ? "failed" : "drawing" });
   }
 

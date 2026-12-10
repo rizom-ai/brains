@@ -5,6 +5,7 @@
   "description": "Paperstage's try-it page: paste an outline, get a link, claim it to keep it",
   "dependencies": {
     "@brains/assets": "workspace:*",
+    "@brains/contracts": "workspace:*",
     "@brains/forms": "workspace:*",
     "@brains/paperstage-format": "workspace:*",
     "@brains/sdk": "workspace:*",

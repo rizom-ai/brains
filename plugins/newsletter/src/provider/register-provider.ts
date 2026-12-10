@@ -1,6 +1,8 @@
 import {
+  newsletterSubscribersContract,
   publishCompletedChannel,
   publishRegisterContract,
+  type NewsletterSubscriberChangeResult,
 } from "@brains/contracts";
 import { siteBuilderSlotsContract } from "@brains/site-composition";
 import {
@@ -47,6 +49,28 @@ export function registerNewsletterProvider(
       });
     },
     { mode: "subscribe" },
+  );
+
+  // Another plugin adds a reader or takes one off, such as a visitor who
+  // asked for news; answered in every process, as its jobs may ask.
+  runtime.answer(
+    newsletterSubscribersContract,
+    async ({ request }): Promise<NewsletterSubscriberChangeResult> => {
+      try {
+        if (request.action === "subscribe")
+          await provider.createSubscriber({ email: request.email });
+        else await provider.unsubscribe(request.email);
+        return { status: "done" };
+      } catch {
+        // The provider's error may quote the address: it stays unlogged.
+        logger.warn("Newsletter list change refused", {
+          provider: provider.name,
+          action: request.action,
+        });
+        return { status: "failed" };
+      }
+    },
+    { everyProcess: true },
   );
 
   // Site builds run in the worker and ask for slots as they render; that
