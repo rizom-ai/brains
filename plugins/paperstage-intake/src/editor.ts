@@ -19,6 +19,7 @@ import {
   OUTLINE_LOGIC,
   inspectorPanel,
 } from "./inspector";
+import { HIGHLIGHT_CSS, HIGHLIGHT_LOGIC, HIGHLIGHT_SCRIPT } from "./highlight";
 import { ONSTAGE_CSS, ONSTAGE_SCRIPT, onStageStrip } from "./onstage";
 import { SCREEN_CSS, SCREEN_SCRIPT, screenPanel } from "./screen";
 import { WRITE_PATH } from "./outline";
@@ -38,8 +39,9 @@ export const EDITOR_SCRIPT: string = `(() => {
   const live = window.PaperstageLive;
   if (!form || !live) return;
 ${OUTLINE_LOGIC}
+${HIGHLIGHT_LOGIC}
   const text = form.querySelector('textarea[name="markdown"]');
-  const stage = form.querySelector("[data-paperstage-preview]");
+${HIGHLIGHT_SCRIPT}  const stage = form.querySelector("[data-paperstage-preview]");
   const ACTOR = /<!--\\s*\\.actor\\b[\\s\\S]*?-->/g;
   const PIECES = ${JSON.stringify(CUTOUT_SETS.flatMap((set) => set.pieces.map((piece) => piece.id)))};
   // The brain's own pieces, by image id, once its sets are read.
@@ -101,6 +103,7 @@ ${OUTLINE_LOGIC}
   // What runs once the stage has played the outline again.
   const afterPlay = [];
   const play = () => {
+    paint();
     const look = named();
     if (pick && [...pick.options].some((o) => o.value === look)) pick.value = look;
     const paper = namedPaper();
@@ -658,7 +661,7 @@ ${SCREEN_SCRIPT}
 })();
 `;
 
-const EDITOR_CSS = `${INSPECTOR_CSS}${ONSTAGE_CSS}${SCREEN_CSS}
+const EDITOR_CSS = `${INSPECTOR_CSS}${ONSTAGE_CSS}${SCREEN_CSS}${HIGHLIGHT_CSS}
 .ps-editor { position: fixed; inset: 0; z-index: 100; display: block;
   background: var(--color-bg, #f4ede0); color: var(--color-text, #18132a);
   font-family: var(--font-sans, system-ui, sans-serif); }
@@ -734,7 +737,7 @@ html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
   border-right: 2px solid var(--color-text, #18132a); }
 .ps-editor__label { padding: 0.6rem clamp(1rem, 2.5vw, 1.75rem) 0; font-size: 0.75rem;
   font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-text-muted, #443c54); }
-.ps-editor__write textarea { flex: 1; min-height: 0; width: 100%; resize: none; border: 0; outline: 0;
+.ps-editor__write textarea, .ps-editor__mirror { width: 100%; resize: none; border: 0; outline: 0;
   padding: 0.75rem clamp(1rem, 2.5vw, 1.75rem) 2rem; background: transparent; color: inherit;
   font: 400 0.95rem/1.65 var(--font-mono, ui-monospace, monospace); tab-size: 2;
   font-variant-ligatures: none; }
@@ -813,7 +816,7 @@ html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
     transform: scale(var(--ps-preview-scale, 0.6)); transform-origin: 0 0; }
   .ps-editor__watch { aspect-ratio: 16 / 9; overflow: hidden; border-top: 2px solid var(--color-text, #18132a); border-bottom: 2px solid var(--color-text, #18132a); }
   .ps-editor__write { border-right: 0; }
-  .ps-editor__write textarea { font-size: 1rem; line-height: 1.5; padding: 0.5rem 0.9rem 1.5rem; }
+  .ps-editor__write textarea, .ps-editor__mirror { font-size: 1rem; line-height: 1.5; padding: 0.5rem 0.9rem 1.5rem; }
   .ps-editor__label { padding: 0.5rem 0.9rem 0; }
   .ps-editor__tools { grid-area: tools; display: flex; gap: 0.5rem; padding: 0.5rem 0.9rem calc(0.5rem + env(safe-area-inset-bottom));
     border-top: 2px solid var(--color-text, #18132a); background: var(--color-bg, #f4ede0); }
@@ -969,7 +972,7 @@ export function renderEditor(
 <form class="ps-editor__frame" method="post" action="${escapeHtml(form.path)}" accept-charset="UTF-8">
 <header class="ps-editor__bar"><a class="ps-editor__home" href="/">Paperstage</a><div class="ps-editor__tools">${writerToggle()}${picturesToggle()}${effectsToggle()}${lookToggle()}</div><div class="ps-editor__looks" id="ps-editor-look" data-look>${stagePicker()}${paperPicker()}</div><button class="ps-editor__make" type="submit">${escapeHtml(form.submitLabel)}</button></header>
 ${notice}${text === "" ? starter() : ""}${writerDrawer()}${pictures()}${screenPanel()}<input type="hidden" name="token" value="${escapeHtml(options.token)}">
-<label class="ps-editor__write"><span class="ps-editor__label">Your outline, in markdown<small class="ps-editor__how">: <code>##</code> starts a screen, <code>---</code> starts one without a heading, <code>###</code> puts detail behind it</small></span><textarea name="markdown" required maxlength="${PASTE_MAX_LENGTH}" spellcheck="true">${escapeHtml(text)}</textarea></label>${inspectorPanel()}
+<label class="ps-editor__write"><span class="ps-editor__label">Your outline, in markdown<small class="ps-editor__how">: <code>##</code> starts a screen, <code>---</code> starts one without a heading, <code>###</code> puts detail behind it</small></span><div class="ps-editor__code"><pre class="ps-editor__mirror" data-mirror aria-hidden="true"></pre><textarea name="markdown" required maxlength="${PASTE_MAX_LENGTH}" spellcheck="true">${escapeHtml(text)}</textarea></div></label>${inspectorPanel()}
 <section class="ps-editor__watch" aria-label="How it plays"><div class="ps-editor__stage" data-paperstage-preview></div><p class="ps-editor__fallback">The stage plays here as you write.</p></section>${onStageStrip()}
 <div class="ps-editor__trap" aria-hidden="true"><label>Leave this empty<input name="website" tabindex="-1" autocomplete="off" value=""></label></div>
 </form>${scripts}</div>`;
