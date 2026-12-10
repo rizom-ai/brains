@@ -1,0 +1,179 @@
+/*
+ * The rizom stage for a paperstage: the rizom.ai night, which a paperstage on
+ * any site names with `stage: rizom`. rizom.ai plays every paperstage that
+ * names no stage on it too (theme-rizom-ai). It names its type itself, so it
+ * reads as rizom.ai on a site set in other fonts.
+ */
+@import url("https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT@0,9..144,300..900,0..100;1,9..144,300..900,0..100&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&display=swap");
+
+/*
+ * A paperstage's stage (see the paperstage library's stage contract): the rizom.ai
+ * night. The colour and font tokens, the switches its script reads, the
+ * lamp, flats and threads dressed in brass, and the narration: one line per
+ * scene in Fraunces with its act number in mono, the title as the site's
+ * hero. It keeps the dark palette whatever the visitor's theme.
+ */
+.paperstage[data-stage="rizom"] {
+  --ps-stage: rizom;
+  --ps-motion: smooth;
+  --ps-pushed-back: dark;
+  --ps-spotlight: on;
+  --ps-flats: on;
+  --ps-paper: #14132b;
+  --ps-lamp: #1b1a35;
+  --ps-paper-edge: #14132b;
+  --ps-room: #0e0d20;
+  --ps-ink: #faf8f3;
+  --ps-ink-soft: #8c82c8;
+  --ps-haze: #120c26;
+  --ps-accent: #d4af37;
+  --ps-on-accent: #0e0d20;
+  --ps-thread: #e8cc6a;
+  --ps-thread-straight: #e8cc6a;
+  --ps-thread-glow: drop-shadow(0 0 3px rgb(212 175 55 / 0.9))
+    drop-shadow(0 0 10px rgb(212 175 55 / 0.35));
+  --ps-thread-straight-glow: drop-shadow(0 0 3px rgb(232 204 106 / 0.8))
+    drop-shadow(0 0 9px rgb(212 175 55 / 0.3));
+  --ps-pool: rgb(212 175 55 / 0.1);
+  --ps-pool-edge: rgb(212 175 55 / 0.035);
+  --ps-darkness: rgb(7 5 15 / 0.66);
+  --ps-flat-far-fill: #140d2a;
+  --ps-flat-far-rim: rgb(140 130 200 / 0.18);
+  --ps-flat-middle-fill: #1a1033;
+  --ps-flat-middle-rim: rgb(212 175 55 / 0.45);
+  --ps-shadow: transparent;
+  --ps-grain: 0.18;
+  --ps-grain-blend: soft-light;
+  --ps-font-heading: "Fraunces", Georgia, serif;
+  --ps-font-body: "IBM Plex Sans", system-ui, sans-serif;
+  --ps-font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  color-scheme: dark;
+}
+.paperstage[data-stage="rizom"].is-live .ps-face {
+  --ps-edge: 7.5vmin;
+}
+.paperstage[data-stage="rizom"].is-live .ps-stage {
+  background:
+    radial-gradient(
+      ellipse 50% 42% at 62% 52%,
+      rgb(107 47 160 / 0.22),
+      transparent 72%
+    ),
+    radial-gradient(
+      ellipse 55% 30% at 50% 100%,
+      rgb(107 47 160 / 0.16),
+      transparent 70%
+    ),
+    #14132b;
+}
+/* The night is the title screen's own: no backdrop behind the curtain. */
+.paperstage[data-stage="rizom"] .ps-backdrop-layer {
+  display: none;
+}
+
+/* The title screen is the site's hero: the maker as the eyebrow in mono
+   brass, the title in Fraunces, the aside with its accent in brass italic. */
+.paperstage[data-stage="rizom"].is-live .ps-title-card > .ps-body {
+  max-width: 36rem;
+  text-shadow: none;
+}
+.paperstage[data-stage="rizom"].is-live .ps-title-card > .ps-body::before {
+  content: attr(data-maker);
+  display: block;
+  margin-bottom: 1.6rem;
+  font: 500 0.78rem/1 var(--ps-font-mono);
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--ps-accent);
+}
+.paperstage[data-stage="rizom"].is-live .ps-title-card .ps-prose h1 {
+  margin: 0 0 1.4rem;
+  font-size: clamp(2.6rem, 4.8vw, 5rem);
+  font-weight: 400;
+  line-height: 1.04;
+  letter-spacing: -0.02em;
+  font-variation-settings:
+    "SOFT" 100,
+    "opsz" 144;
+  color: #faf8f3;
+}
+.paperstage[data-stage="rizom"].is-live .ps-title-card .ps-prose p {
+  margin: 0;
+  font-weight: 300;
+  font-size: clamp(1.1rem, 1.8vw, 1.7rem);
+  font-variation-settings: "SOFT" 100;
+  color: rgb(250 248 243 / 0.72);
+}
+
+/* Words are narration: one line per scene, with the act number in mono. */
+.paperstage[data-stage="rizom"].is-live .ps-block > .ps-body {
+  background: none;
+  padding: 0;
+  color: var(--ps-ink);
+  font-family: var(--ps-font-heading);
+  font-size: clamp(1.15rem, 2.2vw, 2.2rem);
+  line-height: 1.22;
+  max-width: 24ch;
+  text-shadow:
+    0 0 1.2vmin #14132b,
+    0 0 3vmin #14132b;
+}
+/* The site's article styles set their own paragraph font and leading; the
+   narration keeps the block's. */
+.paperstage[data-stage="rizom"].is-live .ps-block .ps-prose,
+.paperstage[data-stage="rizom"].is-live .ps-block .ps-prose :is(p, li) {
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+}
+.paperstage[data-stage="rizom"].is-live .ps-anchor[data-place="top"] .ps-body,
+.paperstage[data-stage="rizom"].is-live
+  .ps-anchor[data-place="center"]
+  .ps-body,
+.paperstage[data-stage="rizom"].is-live
+  .ps-anchor[data-place="bottom"]
+  .ps-body {
+  max-width: 34ch;
+}
+.paperstage[data-stage="rizom"].is-live .ps-heading > .ps-body {
+  max-width: none;
+}
+.paperstage[data-stage="rizom"].is-live .ps-heading .ps-prose h2 {
+  font-family: var(--ps-font-mono);
+  font-size: clamp(0.7rem, 0.95vw, 0.95rem);
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  line-height: 1.2;
+  color: var(--ps-accent);
+  margin: 0;
+}
+.paperstage[data-stage="rizom"].is-live .ps-heading .ps-prose h2::before {
+  content: var(--ps-act, "");
+}
+.paperstage[data-stage="rizom"] .ps-prose strong {
+  color: #d4af37;
+  font-weight: 500;
+}
+.paperstage[data-stage="rizom"] .ps-prose em {
+  color: #d4af37;
+}
+
+/* A detail stands in the light in front of the darkened scene. */
+.paperstage[data-stage="rizom"].is-live .ps-detail .ps-block > .ps-body {
+  font-family: var(--ps-font-body);
+  font-size: clamp(1rem, 1.55vw, 1.45rem);
+  line-height: 1.45;
+  max-width: 46ch;
+}
+.paperstage[data-stage="rizom"].is-live .ps-detail .ps-heading .ps-prose h3 {
+  font-family: var(--ps-font-heading);
+  font-size: clamp(1.6rem, 3vw, 2.8rem);
+  font-weight: 400;
+  color: #e8cc6a;
+}
+.paperstage[data-stage="rizom"].is-live .ps-controls {
+  color: var(--ps-ink);
+}

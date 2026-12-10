@@ -18,6 +18,8 @@ export interface BuildThemePackageOptions {
   themeCSSOnly: string;
   /** Compose on top of another theme package instead of standing alone. */
   base?: ThemePackageBase | undefined;
+  /** More CSS the package exports by name beside its theme, e.g. a stage another site can use. */
+  exports?: Readonly<Record<string, string>> | undefined;
 }
 
 export interface BuildThemePackageResult {
@@ -51,9 +53,13 @@ export function buildThemePackage(
 function renderModule(options: BuildThemePackageOptions): string {
   const css = JSON.stringify(options.themeCSSOnly);
   const { base } = options;
+  const named = Object.entries(options.exports ?? {}).map(
+    ([name, value]) => `export const ${name} = ${JSON.stringify(value)};`,
+  );
 
   if (!base) {
     return line([
+      ...named,
       `const themeCSSOnly = ${css};`,
       `export default themeCSSOnly;`,
       `export { themeCSSOnly };`,
@@ -68,6 +74,7 @@ function renderModule(options: BuildThemePackageOptions): string {
 
   return line([
     `import baseThemeCSS from ${JSON.stringify(base.packageName)};`,
+    ...named,
     `const themeCSSOnly = ${css};`,
     `const themeCSS = ${baseExpression} + "\\n\\n" + themeCSSOnly;`,
     `export default themeCSS;`,
@@ -76,8 +83,12 @@ function renderModule(options: BuildThemePackageOptions): string {
 }
 
 function renderDeclaration(options: BuildThemePackageOptions): string {
+  const named = Object.keys(options.exports ?? {}).map(
+    (name) => `export declare const ${name}: string;`,
+  );
   if (!options.base) {
     return line([
+      ...named,
       `declare const themeCSSOnly: string;`,
       `export default themeCSSOnly;`,
       `export { themeCSSOnly };`,
@@ -86,6 +97,7 @@ function renderDeclaration(options: BuildThemePackageOptions): string {
 
   return line([
     `declare const themeCSS: string;`,
+    ...named,
     `declare const themeCSSOnly: string;`,
     `export default themeCSS;`,
     `export { themeCSS, themeCSSOnly };`,

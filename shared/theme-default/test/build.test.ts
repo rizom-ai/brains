@@ -33,3 +33,30 @@ describe("dist build", () => {
     expect(distSource).not.toMatch(/^import /m);
   });
 });
+
+/**
+ * The rizom stage: a paperstage on any site can name it, and it brings its
+ * own type, so it reads as rizom.ai on a site set in other fonts.
+ */
+describe("the rizom stage", () => {
+  it("answers to `stage: rizom` alone, in the built module as in the source", async () => {
+    const stageModuleSchema = z.object({
+      default: z.string(),
+      paperstageStageCSS: z.string(),
+    });
+    const src = stageModuleSchema.parse(
+      await import(join(packageDir, "src", "index.ts")),
+    );
+    const dist = stageModuleSchema.parse(
+      await import(join(packageDir, "dist", "index.js")),
+    );
+    expect(dist.paperstageStageCSS).toBe(src.paperstageStageCSS);
+    expect(src.paperstageStageCSS).toContain(
+      '.paperstage[data-stage="rizom"] {',
+    );
+    expect(src.paperstageStageCSS).not.toContain(":not([data-stage])");
+    expect(src.paperstageStageCSS).toContain("family=IBM+Plex+Sans");
+    expect(src.paperstageStageCSS).toContain('--ps-font-heading: "Fraunces"');
+    expect(src.default).toContain(src.paperstageStageCSS);
+  });
+});

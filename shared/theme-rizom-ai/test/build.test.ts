@@ -45,3 +45,17 @@ describe("dist build", () => {
     expect(distSource).toContain("myc-root");
   });
 });
+
+/** rizom.ai plays a paperstage that names no stage on the base's rizom stage. */
+describe("the default stage", () => {
+  it("answers to no stage with the rizom stage's rules, without loading its fonts twice", async () => {
+    const { themeCSSOnly } = srcModuleSchema.parse(
+      await import(join(packageDir, "src", "index.ts")),
+    );
+    expect(themeCSSOnly).toContain(".paperstage:not([data-stage]) {");
+    expect(themeCSSOnly).toContain("--ps-accent: #d4af37;");
+    expect(themeCSSOnly).not.toContain('[data-stage="rizom"]');
+    // theme.css imports Fraunces once; the default stage adds no second import.
+    expect(themeCSSOnly.split("family=Fraunces").length - 1).toBe(1);
+  });
+});
