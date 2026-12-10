@@ -309,7 +309,7 @@ describe("pasting a paperstage", () => {
     expect(EDITOR_SCRIPT).toContain("visualViewport");
   });
 
-  it("has a drawer of effects for the screen being written", async () => {
+  it("has a Screen panel for the screen being written", async () => {
     const { harness, now } = await brain();
     const { http } = handlers(harness, now, "paste");
     const html = await (
@@ -318,9 +318,15 @@ describe("pasting a paperstage", () => {
       })
     ).text();
     expect(html).toContain("data-effects");
-    for (const effect of ["counter", "context", "detail", "keep", "move"])
-      expect(html).toContain(`data-effect="${effect}"`);
-    expect(EDITOR_SCRIPT).toContain("data-effect");
+    for (const kind of ["claim", "context", "counter"])
+      expect(html).toContain(`data-screen-kind="${kind}"`);
+    for (const control of [
+      "data-screen-detail",
+      "data-screen-clear",
+      "data-screen-view",
+    ])
+      expect(html).toContain(control);
+    expect(EDITOR_SCRIPT).toContain("setScreenAttrs(text.value");
   });
 
   it("has a drawer of drawn cut-outs to put on a screen", async () => {

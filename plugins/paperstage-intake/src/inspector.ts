@@ -33,6 +33,11 @@ function readActor(source) {
   return Object.fromEntries(actorTokens(source));
 }
 function writeActor(source, changes) {
+  return writeDirective("actor", source, changes);
+}
+// A directive's settings with some changed; null drops one. Nothing left
+// writes nothing.
+function writeDirective(kind, source, changes) {
   const list = actorTokens(source);
   for (const [key, value] of Object.entries(changes)) {
     const at = list.findIndex((token) => token[0] === key);
@@ -44,7 +49,7 @@ function writeActor(source, changes) {
   const attrs = list.map(([key, value]) =>
     value === true ? key : key + '="' + String(value).replace(/"/g, "'") + '"',
   );
-  return "<!-- .actor: " + attrs.join(" ") + " -->";
+  return attrs.length ? "<!-- ." + kind + ": " + attrs.join(" ") + " -->" : "";
 }
 function headings(text) {
   const front = FRONT_MATTER.exec(text);
@@ -192,6 +197,53 @@ function takeOff(text, at, item) {
     text: withRemoval.slice(0, item.start) + line + withRemoval.slice(item.end),
     caret: spot + added.length + line.length - source.length,
   };
+}
+// The caret's screen (the one a detail is behind) as its settings say.
+function screenSettings(text, at) {
+  const where = screenAt(text, at);
+  const body = where.screen > 0 ? bodyOf(text, where.screen) : null;
+  if (!body) return { screen: 0, label: "", attrs: {}, details: 0 };
+  const bounds = screenBounds(text, where.screen);
+  const words = text.slice(body.start, body.end);
+  const line = SCREEN_LINE.exec(words);
+  return {
+    screen: where.screen,
+    label: /^##[ \t]+(.*)$/m.exec(words)[1].trim(),
+    attrs: line ? readActor(line[0]) : {},
+    details: headings(text).filter((h) => h.level === 3 && h.at > bounds.start && h.at < bounds.end).length,
+  };
+}
+// Changes the caret's screen's settings where they are, or writes them under
+// its heading; the caret stays on the words it was on.
+function setScreenAttrs(text, at, changes) {
+  const where = screenAt(text, at);
+  const body = where.screen > 0 ? bodyOf(text, where.screen) : null;
+  if (!body) return null;
+  const line = SCREEN_LINE.exec(text.slice(body.start, body.end));
+  const shift = (from, to, by) => (at >= to ? at + by : at > from ? from : at);
+  if (line) {
+    const start = body.start + line.index;
+    const end = start + line[0].length;
+    const next = writeDirective("screen", line[0], changes);
+    const cut = next ? { start, end } : removal(text, start, end);
+    return {
+      text: text.slice(0, cut.start) + next + text.slice(cut.end),
+      caret: shift(cut.start, cut.end, next.length - (cut.end - cut.start)),
+    };
+  }
+  const next = writeDirective("screen", "<!-- .screen: -->", changes);
+  if (!next) return { text, caret: at };
+  const newline = text.indexOf("\n", body.start);
+  const spot = newline === -1 ? text.length : newline;
+  const added = "\n\n" + next;
+  return { text: text.slice(0, spot) + added + text.slice(spot), caret: shift(spot, spot, added.length) };
+}
+// Where a new detail goes: after the screen's last words.
+function detailSpot(text, at) {
+  const bounds = screenBounds(text, screenAt(text, at).screen);
+  let end = bounds.end;
+  while (end > bounds.start && /\s/.test(text[end - 1])) end -= 1;
+  return end;
 }
 function removal(text, start, end) {
   if (text.slice(end, end + 2) === "\n\n") return { start, end: end + 2 };
@@ -409,7 +461,7 @@ export const INSPECTOR_SCRIPT: string = String.raw`
   };
   const inspect = () => {
     if (!inspector) return;
-    const found = actorAt(text.value, text.selectionStart);
+    const found = actorAt(text.value, here());
     // On a phone the panels share one place: a picked picture closes them.
     if (found && !picked && window.matchMedia?.("(max-width: 760px)").matches)
       for (const [button, panel] of drawers) {
@@ -427,7 +479,7 @@ export const INSPECTOR_SCRIPT: string = String.raw`
   const follow = () => {
     const player = window.paperstage;
     if (!player || !player.steps || (document.activeElement !== text && !picked)) return;
-    const at = screenAt(text.value, text.selectionStart);
+    const at = screenAt(text.value, here());
     let last = -1;
     player.steps.forEach((step, i) => { if (step.s === at.screen && step.face === at.face) last = i; });
     if (last < 0) player.steps.forEach((step, i) => { if (step.s === at.screen) last = i; });
@@ -519,7 +571,7 @@ export const INSPECTOR_SCRIPT: string = String.raw`
     const same = [...screen.querySelectorAll(".ps-actor img")].filter((other) => idOfUrl(other.getAttribute("src")) === id);
     const found = actorInScreen(text.value, screenIndex(screen), id, same.indexOf(img));
     if (!found) return;
-    text.setSelectionRange(found.end - 3, found.end - 3);
+    placeCaret(found.end - 3);
     if (!coarse) text.focus({ preventScroll: true });
     reveal(found.start);
     inspect();
