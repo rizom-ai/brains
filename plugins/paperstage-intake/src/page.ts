@@ -15,11 +15,8 @@ import { DRAWN_PATH } from "./draw";
 import { EDITOR_SCRIPT } from "./editor";
 import type { PaperstageModel } from "@brains/paperstage-format";
 import type { PastedPaperstage } from "./paste";
+import { scriptResponse, scriptSrc } from "./scripts";
 import { PASTE_PAGE_PATH } from "./state";
-
-const SCRIPT_PATH = `${PASTE_PAGE_PATH}/paperstage.js`;
-const THEME_PATH = `${PASTE_PAGE_PATH}/theme.js`;
-const NOTE_PATH = `${PASTE_PAGE_PATH}/note.js`;
 
 /** The note's script: copies the paperstage's link. */
 const NOTE_SCRIPT = `document.addEventListener("click", (event) => {
@@ -176,12 +173,12 @@ function document(
 <meta name="robots" content="noindex, nofollow">
 <title>${escape(title)} · Paperstage</title>
 ${previewTags(preview)}
-<script src="${THEME_PATH}"></script>
+<script src="${scriptSrc("theme.js", THEME_SCRIPT)}"></script>
 <link rel="stylesheet" href="/styles/main.css">
 <style>${themeCSS}</style>
 <style>html, body { margin: 0; } ${NOTE_CSS}</style>
-<script src="${SCRIPT_PATH}" defer></script>
-<script src="${NOTE_PATH}" defer></script>
+<script src="${scriptSrc("paperstage.js", paperstageScript)}" defer></script>
+<script src="${scriptSrc("note.js", NOTE_SCRIPT)}" defer></script>
 </head>
 <body>
 ${body}
@@ -257,23 +254,18 @@ export const PAGE_HEADERS: Record<string, string> = {
     "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https:; font-src 'self' https: data:; img-src 'self' https: data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
 };
 
-const script = (body: string): Response =>
-  new Response(body, {
-    headers: {
-      "Content-Type": "text/javascript; charset=utf-8",
-      "Cache-Control": "public, max-age=3600",
-      "X-Content-Type-Options": "nosniff",
-    },
-  });
-
 /** The paperstage script, which turns the outline into the live paperstage. */
-export const SCRIPT_RESPONSE = (): Response => script(paperstageScript);
+export const SCRIPT_RESPONSE = (request?: Request): Response =>
+  scriptResponse(paperstageScript, request);
 /** The theme script, which picks light or dark before the page paints. */
-export const THEME_RESPONSE = (): Response => script(THEME_SCRIPT);
+export const THEME_RESPONSE = (request?: Request): Response =>
+  scriptResponse(THEME_SCRIPT, request);
 /** The live renderer, which plays an outline in the editor as it is written. */
-export const LIVE_RESPONSE = (): Response => script(paperstageLiveScript);
+export const LIVE_RESPONSE = (request?: Request): Response =>
+  scriptResponse(paperstageLiveScript, request);
 /** The note's script, which copies the link. */
-export const NOTE_RESPONSE = (): Response => script(NOTE_SCRIPT);
+export const NOTE_RESPONSE = (request?: Request): Response =>
+  scriptResponse(NOTE_SCRIPT, request);
 /** The social card a shared link previews with. */
 export const CARD_RESPONSE = (): Response =>
   new Response(PAPERSTAGE_CARD, {
@@ -284,7 +276,8 @@ export const CARD_RESPONSE = (): Response =>
     },
   });
 /** The editor's own script. */
-export const EDITOR_RESPONSE = (): Response => script(EDITOR_SCRIPT);
+export const EDITOR_RESPONSE = (request?: Request): Response =>
+  scriptResponse(EDITOR_SCRIPT, request);
 
 /**
  * `cutouts/<palette>/<id>.svg`: a drawn piece in a palette's inks, or null
