@@ -104,14 +104,13 @@ const monitorDataSchema = z.object({
 });
 type MonitorData = z.output<typeof monitorDataSchema>;
 
-/** Opens guest chat with a monthly budget, or changes the budget while open. */
+/** Opens guest chat on the brain's budget, which is set under Brain → Spending. */
 const switchOnAction = defineWorkspaceAction({
   name: "switch-on",
   label: "Turn on guest chat",
   permission: "admin",
   confirmation: { kind: "prepared" },
-  // At least one answer's cap; admission refuses anything smaller.
-  input: z.object({ monthlyUsd: z.number().min(0.05).max(10_000) }),
+  input: z.object({}),
   output: z.object({ open: z.boolean() }),
 });
 /** The kill switch: one step, never behind a confirmation. */
@@ -183,33 +182,12 @@ function money(microUsd: number): string {
   return `$${usd > 0 && usd < 0.01 ? usd.toFixed(4) : usd.toFixed(2)}`;
 }
 
+/** Where the owner sets what the brain may spend for others. */
+const noBudget = "Set a budget in Brain → Spending first";
+
 /** A budget in whole cents. */
 function dollars(microUsd: number): string {
   return `$${(microUsd / 1_000_000).toFixed(2)}`;
-}
-
-/** The budget form, prefilled with the budget already set. */
-function budgetForm(door: MonitorData["door"]): {
-  input: { monthlyUsd: number };
-  form: {
-    presentation: "disclosure";
-    submitLabel: string;
-    fields: { monthlyUsd: { label: string; control: "number" } };
-  };
-} {
-  return {
-    input: {
-      monthlyUsd:
-        door.budgetMicroUsd > 0 ? door.budgetMicroUsd / 1_000_000 : 10,
-    },
-    form: {
-      presentation: "disclosure",
-      submitLabel: door.open ? "Change budget" : "Turn on guest chat",
-      fields: {
-        monthlyUsd: { label: "Monthly budget (USD)", control: "number" },
-      },
-    },
-  };
 }
 
 function period(events: GuestUsageEvent[], since: number): Period {
@@ -311,7 +289,7 @@ const guestMonitor = defineStudioWorkspace({
                       items: [
                         {
                           id: "month",
-                          label: "This month",
+                          label: "Brain budget, this month",
                           value:
                             Math.min(
                               door.chargedMicroUsd,
@@ -327,25 +305,21 @@ const guestMonitor = defineStudioWorkspace({
               {
                 type: "notice" as const,
                 id: "guest-budget-note",
-                text: `Each answer is charged what it measurably cost, usually about a cent, or ${dollars(door.answerCapMicroUsd)} when that cannot be measured. The budget starts over on the 1st of each month (UTC).`,
+                text:
+                  door.budgetMicroUsd > 0
+                    ? `Guest chat spends from the brain's budget, set under Brain → Spending. Each answer is charged what it measurably cost, usually about a cent, or ${dollars(door.answerCapMicroUsd)} when that cannot be measured.`
+                    : noBudget,
               },
               {
                 type: "actions" as const,
                 id: "guest-switch",
                 items: door.open
-                  ? [
-                      { action: switchOffAction, input: {} },
-                      {
-                        action: switchOnAction,
-                        label: "Change budget",
-                        ...budgetForm(door),
-                      },
-                    ]
+                  ? [{ action: switchOffAction, input: {} }]
                   : [
                       {
                         action: switchOnAction,
-                        ...budgetForm(door),
-                        disabled: !door.ready,
+                        input: {},
+                        disabled: !door.ready || door.budgetMicroUsd === 0,
                       },
                     ],
               },
@@ -599,30 +573,31 @@ export async function registerGuestMonitor(
           actions: [
             switchOnAction.bind(
               binding,
-              async ({ input }) => {
-                const switched = await deps.control?.switchOn(
-                  Math.round(input.monthlyUsd * 1_000_000),
-                );
+              async () => {
+                const switched = await deps.control?.switchOn();
                 if (switched !== "on")
                   throw refused(
                     "conflict",
                     switched === "not-ready"
                       ? "Guest profile unavailable"
-                      : "Guest chat cannot be switched here",
+                      : switched === "no-budget"
+                        ? noBudget
+                        : "Guest chat cannot be switched here",
                   );
                 await deps.afterSwitch();
                 return { open: true };
               },
-              async ({ input }) => {
+              async () => {
                 const status = await deps.control?.status();
                 if (!status)
                   throw refused(
                     "conflict",
                     "Guest chat cannot be switched here",
                   );
-                const budget = Math.round(input.monthlyUsd * 1_000_000);
+                if (status.budgetMicroUsd === 0)
+                  throw refused("conflict", noBudget);
                 return {
-                  summary: `Turn on guest chat on ${status.origin} with a monthly budget of ${dollars(budget)}? Each answer is charged what it measurably cost, or ${dollars(status.answerCapMicroUsd)} when that cannot be measured. ${dollars(status.chargedMicroUsd)} is already spent this month; the budget starts over on the 1st (UTC).`,
+                  summary: `Turn on guest chat on ${status.origin}? It spends from the brain's budget of ${dollars(status.budgetMicroUsd)} a month, of which ${dollars(status.chargedMicroUsd)} is spent. Each answer is charged what it measurably cost, or ${dollars(status.answerCapMicroUsd)} when that cannot be measured.`,
                   revision: `${status.enabled}:${status.budgetMicroUsd}:${status.chargedMicroUsd}`,
                 };
               },

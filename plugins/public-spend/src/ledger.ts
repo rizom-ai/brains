@@ -114,6 +114,39 @@ export class SpendLedger {
     return written === true;
   }
 
+  /**
+   * Take a monthly budget a feature kept before this ledger existed: it
+   * becomes the brain's only when none is set (true then). The charge it
+   * recorded this month is carried over under the feature either way.
+   */
+  async adoptBudget(
+    feature: SpendFeature,
+    monthlyMicroUsd: number,
+    chargedMicroUsd: number,
+  ): Promise<boolean> {
+    const parsed = spendFeatureSchema.parse(feature);
+    if (
+      !Number.isSafeInteger(monthlyMicroUsd) ||
+      monthlyMicroUsd <= 0 ||
+      monthlyMicroUsd > MAX_MONTHLY_USD * MICRO ||
+      !Number.isSafeInteger(chargedMicroUsd) ||
+      chargedMicroUsd < 0
+    )
+      return false;
+    const adopted = await this.transact((ledger) => {
+      const carried =
+        chargedMicroUsd > 0 ? charged(ledger, parsed, chargedMicroUsd) : ledger;
+      return {
+        result: ledger.budget === undefined,
+        next: {
+          ...carried,
+          budget: ledger.budget ?? { monthlyMicroUsd },
+        },
+      };
+    });
+    return adopted === true;
+  }
+
   /** Hold room for one call of `feature`, quoted at its worst-case cost. */
   async reserve(
     feature: SpendFeature,

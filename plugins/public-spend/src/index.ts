@@ -1,5 +1,6 @@
 import {
   SdkError,
+  spendAdoptBudgetContract,
   spendReserveContract,
   spendSettleContract,
   spendStatusContract,
@@ -74,6 +75,17 @@ const publicSpendPackage: ServicePackageDefinition<
       runtime.answer(spendStatusContract, () => ledger.status(), {
         everyProcess: true,
       });
+      runtime.answer(
+        spendAdoptBudgetContract,
+        async ({ request }) => ({
+          adopted: await ledger.adoptBudget(
+            request.feature,
+            request.monthlyMicroUsd,
+            request.chargedMicroUsd,
+          ),
+        }),
+        { everyProcess: true },
+      );
       return [];
     },
     dashboardWidgets: (context) => {

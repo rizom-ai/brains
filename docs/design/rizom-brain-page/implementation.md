@@ -33,4 +33,4 @@ Detailed checkpoint evidence remains in Git history and the retained files under
 
 ## Guest chat
 
-The Brain page is live on `rizom.ai`. Its Ask box appears once the owner switches guest chat on in Studio with a monthly budget; until then it is off. How the switch, budget and limits work is in the [web-chat README](../../../interfaces/web-chat/README.md).
+The Brain page is live on `rizom.ai`. Its Ask box appears once the owner switches guest chat on in Studio; until then it is off. How the switch, budget and limits work is in the [web-chat README](../../../interfaces/web-chat/README.md).
