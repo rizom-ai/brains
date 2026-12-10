@@ -1,5 +1,43 @@
 # @brains/site-professional
 
+## 0.2.0-alpha.946
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/blog@0.2.0-alpha.946
+  - @brains/decks@0.2.0-alpha.946
+  - @brains/faq@0.2.0-alpha.946
+  - @brains/sdk@0.2.0-alpha.946
+  - @rizom/brain-ui@0.2.0-alpha.946
+  - @brains/knowledge-map@0.2.0-alpha.946
+  - @brains/profile@0.2.0-alpha.946
+  - @brains/site-info@0.2.0-alpha.946
+  - @brains/content-formatters@0.2.0-alpha.946
+  - @brains/contracts@0.2.0-alpha.946
+  - @brains/site-atlas@0.2.0-alpha.946
+  - @brains/site-composition@0.2.0-alpha.946
+  - @brains/utils@0.2.0-alpha.946
+
+## 0.2.0-alpha.945
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/blog@0.2.0-alpha.945
+  - @brains/decks@0.2.0-alpha.945
+  - @brains/faq@0.2.0-alpha.945
+  - @brains/sdk@0.2.0-alpha.945
+  - @rizom/brain-ui@0.2.0-alpha.945
+  - @brains/knowledge-map@0.2.0-alpha.945
+  - @brains/profile@0.2.0-alpha.945
+  - @brains/site-info@0.2.0-alpha.945
+  - @brains/content-formatters@0.2.0-alpha.945
+  - @brains/contracts@0.2.0-alpha.945
+  - @brains/site-atlas@0.2.0-alpha.945
+  - @brains/site-composition@0.2.0-alpha.945
+  - @brains/utils@0.2.0-alpha.945
+
 ## 0.2.0-alpha.944
 
 ### Patch Changes

@@ -1,5 +1,19 @@
 # @rizom/brain
 
+## 0.2.0-alpha.946
+
+### Patch Changes
+
+- [#1355](https://github.com/rizom-ai/brains/pull/1355) [`fb559f3`](https://github.com/rizom-ai/brains/commit/fb559f330fa511fee083bf069d82de50232178c6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Saving an opportunity works on a running brain. Before, every new opportunity was refused because its check looked for fields the brain never handed it; the status rules (a passed opportunity names why, a submitted one says when) are now checked with the record's fields.
+
+- [#1354](https://github.com/rizom-ai/brains/pull/1354) [`f2f17c6`](https://github.com/rizom-ai/brains/commit/f2f17c6094738b8746a705e42e58f58116551767) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Paperstage editor's Effects become Screen: what the screen you are writing does, named for it, with what it does now marked. Plain, Sets the scene, Two sides, Detail behind it, Start clean, and Look down, level or up, each said in plain words and each undone by pressing it again. It changes the screen's settings wherever they are written, never adding a second set, and drops the choices that played as a plain opening. On a phone, the panels act on the place you were writing.
+
+## 0.2.0-alpha.945
+
+### Patch Changes
+
+- [#1353](https://github.com/rizom-ai/brains/pull/1353) [`1741f56`](https://github.com/rizom-ai/brains/commit/1741f5642784299794d7d633e618878a40769b1f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage's daily spend cap is now the brain's only daily limit on drawing, writing outlines and answering on stage. The fixed counts (a hundred pieces and a hundred outlines a day, forty answers an hour) are gone, so raising `plugins.paperstage-intake.spend.dailyCapUsd` for a launch day lets the brain draw as much as the new cap pays for. Each network still draws or writes at most six times an hour, and each showing asks at most five times an hour.
+
 ## 0.2.0-alpha.944
 
 ### Patch Changes

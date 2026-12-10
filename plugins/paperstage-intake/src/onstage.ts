@@ -49,7 +49,7 @@ export const ONSTAGE_SCRIPT: string = String.raw`
   };
   const fillStrip = () => {
     if (!strip || !stripList) return;
-    stripItems = standing(text.value, text.selectionStart);
+    stripItems = standing(text.value, here());
     const shown = JSON.stringify([stripItems, picked && picked.start]);
     if (shown === stripShown) return;
     stripShown = shown;
@@ -99,11 +99,11 @@ export const ONSTAGE_SCRIPT: string = String.raw`
     const item = stripItems[Number(off ?? button.dataset.onstagePick)];
     if (!item) return;
     if (off !== undefined) {
-      const done = takeOff(text.value, text.selectionStart, item);
+      const done = takeOff(text.value, here(), item);
       rewrite(done.text, done.caret);
       return;
     }
-    text.setSelectionRange(item.end - 3, item.end - 3);
+    placeCaret(item.end - 3);
     if (!coarse) text.focus({ preventScroll: true });
     reveal(item.start);
     inspect();
