@@ -1,7 +1,7 @@
 {
   "name": "@brains/hacker-news",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.944",
+  "version": "0.2.0-alpha.945",
   "description": "Hacker News as a discussions source: threads that link to the brain's domains",
   "dependencies": {
     "@brains/contracts": "workspace:*",

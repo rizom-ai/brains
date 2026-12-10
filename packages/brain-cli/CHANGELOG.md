@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.945
+
+### Patch Changes
+
+- [#1353](https://github.com/rizom-ai/brains/pull/1353) [`1741f56`](https://github.com/rizom-ai/brains/commit/1741f5642784299794d7d633e618878a40769b1f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage's daily spend cap is now the brain's only daily limit on drawing, writing outlines and answering on stage. The fixed counts (a hundred pieces and a hundred outlines a day, forty answers an hour) are gone, so raising `plugins.paperstage-intake.spend.dailyCapUsd` for a launch day lets the brain draw as much as the new cap pays for. Each network still draws or writes at most six times an hour, and each showing asks at most five times an hour.
+
 ## 0.2.0-alpha.944
 
 ### Patch Changes
