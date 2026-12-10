@@ -434,6 +434,39 @@ describe("the Ask box on a phone", () => {
     });
   });
 
+  describe("on a page that names no one", () => {
+    const named = {
+      expiresAt: Date.now() + 3_600_000,
+      provider: "Mock provider",
+      notice: "Do not share sensitive text.",
+      deletionLimitations: "Provider records are separate.",
+      retention: { idleSeconds: 3600, maxAgeSeconds: 7200 },
+      messageCharacters: 4000,
+      canSend: true,
+      name: "Stagehand",
+    };
+
+    it("answers in the brain's own name", async () => {
+      setup(390, true);
+      await render({ session: named, messages: answer, state: "complete" });
+      expect(host.querySelector(".brain-box-sheet-title")?.textContent).toBe(
+        "Ask Stagehand",
+      );
+      expect(host.querySelector(".guest-assistant h2")?.textContent).toBe(
+        "Stagehand",
+      );
+    });
+
+    it("still answers in the page's name where the page gives one", async () => {
+      setup(390, true);
+      host.setAttribute(ASK_NAME_ATTRIBUTE, "Yeehaa");
+      await render({ session: named, messages: answer, state: "complete" });
+      expect(host.querySelector(".guest-assistant h2")?.textContent).toBe(
+        "Yeehaa",
+      );
+    });
+  });
+
   describe("in the words of the site it sits on", () => {
     beforeEach(() => {
       setup(390, true);

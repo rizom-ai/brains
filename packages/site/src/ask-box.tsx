@@ -23,7 +23,7 @@ export const ASK_BOX_SCRIPT_PATH = "/ask/assets/box.js";
 export interface AskBoxProps {
   /** The class prefix the page frames and themes the box by. */
   prefix: string;
-  /** Whose brain the box speaks for; the box says "the brain" without it. */
+  /** Whose brain the box speaks for; without it the box answers in the brain's own name. */
   name?: string | undefined;
   /** The field's prompt, shown in the box before and after it mounts. */
   placeholder?: string | undefined;

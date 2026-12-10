@@ -77,6 +77,8 @@ import { sha256Hex } from "@brains/utils/hash";
 export interface GuestHttpOptions {
   /** Bounded public authored copy, not execution configuration. */
   presentation?: () => Promise<AskContent | undefined>;
+  /** The brain's own name, which the box answers in where its page names no one. */
+  name?: () => string;
   /** What the brain's public work is about: the subjects a question is screened against. */
   subjects?: () => Promise<string[]>;
   /** Trusted host readiness, never browser configuration. Absent means closed.
@@ -156,6 +158,7 @@ export class GuestHttpHandlers {
   private readonly services: Services;
   private readonly requireAuthorization: boolean;
   private readonly presentation: GuestHttpOptions["presentation"];
+  private readonly name: GuestHttpOptions["name"];
   private readonly subjects: GuestHttpOptions["subjects"];
   constructor(
     services: Services,
@@ -164,6 +167,7 @@ export class GuestHttpHandlers {
   ) {
     this.services = services;
     this.presentation = options.presentation;
+    this.name = options.name;
     this.subjects = options.subjects;
     this.requireAuthorization = options.requireAuthorization === true;
     this.policy = guestPolicySchema.parse(policy);
@@ -342,10 +346,17 @@ export class GuestHttpHandlers {
         messageCharacters: policy.limits.messageCharacters,
         canSend,
         presentation: await this.presentation?.(),
+        ...this.brainName(),
       }),
     );
     if (cookie) response.headers.set("Set-Cookie", cookie);
     return response;
+  }
+
+  /** The brain's name for the session, left out where it has none to give. */
+  private brainName(): { name?: string } {
+    const name = this.name?.().trim().slice(0, 120);
+    return name ? { name } : {};
   }
 
   private async owner(request: Request): Promise<GuestVisitor> {

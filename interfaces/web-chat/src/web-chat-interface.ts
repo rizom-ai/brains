@@ -257,6 +257,7 @@ class WebChatHost {
         ...this.guestHttpOptions,
         presentation: (): ReturnType<typeof loadAskContent> =>
           loadAskContent(context.entityReads),
+        name: (): string => context.identity.get().name,
         subjects: (): Promise<string[]> => loadSiteSubjects(context),
         requireAuthorization: managedPolicy !== undefined,
         ready:

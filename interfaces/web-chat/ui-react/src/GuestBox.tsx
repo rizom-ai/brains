@@ -71,7 +71,10 @@ export function GuestBox(props: GuestBoxProps): ReactElement {
   const sheet = useAskSheet(root, input);
   // Closed on a phone, the box is a composer and a way back to the conversation.
   const compact = sheet.narrow && !sheet.open;
-  const { owner, placeholder, header } = useAskHost(root);
+  const host = useAskHost(root);
+  // The page's name for whose brain this is, else the brain's own.
+  const owner = host.owner ?? session?.name;
+  const { placeholder, header } = host;
   useInitialIntent(input, {
     submitOnReady: props.submitOnReady === true,
     busy,
