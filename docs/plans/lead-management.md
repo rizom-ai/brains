@@ -6,15 +6,15 @@
 [`@brains/email-workflows`](../../plugins/email-workflows/README.md) and on the
 `opportunity` entity from [opportunity-pipeline.md](./opportunity-pipeline.md)
 (phase 1).** This is that plan's phase 4. A lead is not a separate entity: it is an
-`opportunity` in the `watch` stage whose sources include mail items. This plugin
+`opportunity` with status `watch` whose sources include mail items. This plugin
 consumes only durable mail items; it never answers raw `email:inbound`, owns no
 mailbox cursor, and cannot block later mail.
 
 ## Goal
 
-Turn qualifying derived mail items into `watch`-stage opportunities that consolidate
+Turn qualifying derived mail items into `watch` opportunities that consolidate
 multiple emails about the same opportunity, remain correctable by an operator, and move
-on through the pipeline by confirmation-gated stage changes on the same record — never
+on through the pipeline by confirmation-gated status changes on the same record — never
 by copying into a second entity.
 
 ## What exists today (fact-check)
@@ -34,8 +34,8 @@ by copying into a second entity.
    owns the durable entity and the pipeline views. `plugins/lead-management`
    (`@brains/lead-management`) owns email intake, semantic consolidation, and
    correction. It depends only on the entity package.
-2. **A lead is an opportunity in `stage=watch`.** There is no promotion copy, no
-   back-pointer, and no second record: moving on is a stage change on the same entity,
+2. **A lead is an opportunity in `status=watch`.** There is no promotion copy, no
+   back-pointer, and no second record: moving on is a status change on the same entity,
    and its sources and history stay attached for the opportunity's whole life.
    `applicant` comes from the brain's configured default.
 3. **Only configured mail categories are candidates.** Defaults are `opportunity` and
@@ -63,12 +63,12 @@ by copying into a second entity.
 8. **Matching indexes are operational, not content.** Rebuildable thread/sender lookup
    maps may live in scoped runtime state and are reconstructed from durable mail items
    and opportunities. Hashes do not inflate frontmatter.
-9. **The stage gates write authority.** While `stage=watch`, this service may update
+9. **The status gates write authority.** While `status=watch`, this service may update
    `title`, `kind`, `organization`, `url`, `amount`, `deadline`, `decisionBy`, and the
    body. Once the record leaves `watch`, its writes shrink to appending sources. In
-   every stage it never writes `stage`, `applicant`, `passedReason`, `submittedAt`, or
+   every status it never writes `status`, `applicant`, `passedReason`, `submittedAt`, or
    `nextStep`.
-10. **Attach candidacy follows stage.** `watch`, `in`, `drafting`, and `submitted`
+10. **Attach candidacy follows status.** `watch`, `in`, `drafting`, and `submitted`
     records are attach candidates — new mail on a live opportunity lands on it. `won`,
     `lost`, and `passed` records are excluded; later qualifying mail creates a fresh
     `watch` record whose sources include the earlier opportunity, so the history is one
@@ -77,8 +77,8 @@ by copying into a second entity.
     sources into a new record, or reassign a source. Each operation validates source
     IDs, prevents duplicate membership, regenerates affected summaries, and is
     confirmation-gated outside the Studio typed workflow. Merging into a record past
-    `watch` keeps that record's stage.
-12. **Qualification is a stage change.** Pursuing is `watch → in`; declining is
+    `watch` keeps that record's status.
+12. **Qualification is a status change.** Pursuing is `watch → in`; declining is
     `watch → passed` with a reason. Both are operator decisions through the entity's
     confirmation; neither is ever taken by this service's model calls.
 13. **The operator surface is the pipeline's Studio list.** Mail-sourced `watch`
@@ -87,7 +87,7 @@ by copying into a second entity.
 14. **No duplicate attention item.** Email Triage's mail item remains the unified-inbox
     source. Lead management does not register the same arrival again.
 15. **No automatic push or external action.** Creating and consolidating restricted
-    `watch` records is internal and automatic. Reply sending and stage changes remain
+    `watch` records is internal and automatic. Reply sending and status changes remain
     explicit, separately permissioned workflows.
 
 ## Entity
@@ -131,7 +131,7 @@ the `entities/opportunity` package landing first.
   no duplicate job effect; restart reconciliation backfills once; processing failure
   cannot affect inbound acknowledgement.
 - **Phase 2 — Candidate resolution + consolidation.** Build bounded candidates and use
-  an injected structured resolver to create or attach. Update only stage-permitted
+  an injected structured resolver to create or attach. Update only status-permitted
   fields and append membership atomically from the service's perspective. _Tests
   first:_ same opportunity with a new subject attaches; same sender with unrelated work
   creates; multiple contacts at one organization may attach; common/public domains do
@@ -139,11 +139,11 @@ the `entities/opportunity` package landing first.
   receives the expected mail; an `in|drafting|submitted` record attaches new mail
   without field rewrites; `won|lost|passed` records never enter the candidate set and
   are linked from the fresh record; unknown model-selected IDs reject; uncertain output
-  creates separately; model failure retries; `stage`, `applicant`, `passedReason`,
+  creates separately; model failure retries; `status`, `applicant`, `passedReason`,
   `submittedAt`, and `nextStep` survive every service write; source content never
   enters persistence or logs.
 - **Phase 3 — Correction.** Typed merge/split/reassign on the pipeline's Studio list.
-  _Tests first:_ permissions; confirmation boundaries; merge source union and stage
+  _Tests first:_ permissions; confirmation boundaries; merge source union and status
   preservation; split/reassign membership consistency; affected summaries regenerate;
   no raw mailbox data appears in responses.
 
@@ -153,7 +153,7 @@ the `entities/opportunity` package landing first.
   [`@brains/email-workflows`](../../plugins/email-workflows/README.md).
 - Reply drafting and delivery —
   [`@brains/email-workflows`](../../plugins/email-workflows/README.md).
-- Pipeline views, stage confirmation, and sweep intake —
+- Pipeline views, status confirmation, and sweep intake —
   [opportunity-pipeline.md](./opportunity-pipeline.md).
 - Treating every sender/domain match as one record.
 
@@ -163,6 +163,6 @@ the `entities/opportunity` package landing first.
   required durable source records, and owns the per-mail-item draft and confirmed send
   workflow.
 - [opportunity-pipeline.md](./opportunity-pipeline.md) — owns the `opportunity` entity,
-  its views, and the stage lifecycle.
+  its views, and the status lifecycle.
 - [`@brains/unified-inbox`](../../plugins/unified-inbox/README.md) — attention remains
   on open mail items to avoid duplicate entries.
