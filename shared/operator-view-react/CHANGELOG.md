@@ -1,5 +1,13 @@
 # @brains/operator-view-react
 
+## 0.2.0-alpha.949
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.949
+  - @brains/app-ui-react@0.2.0-alpha.949
+
 ## 0.2.0-alpha.948
 
 ### Patch Changes
