@@ -5,10 +5,13 @@ import { z } from "@brains/utils/zod";
 /**
  * Runtime state namespaces whose feature is removed. Nothing reads them any
  * more, so a boot deletes what earlier releases left: the per-surface use
- * counts of the removed data-URL bridge for asset-backed content.
+ * counts of the removed data-URL bridge for asset-backed content, and the
+ * classification attempts email triage counted across polls before it
+ * retried within one request.
  */
 export const RETIRED_RUNTIME_STATE_NAMESPACES: readonly string[] = [
   "shell.legacy-binary-content",
+  "email-workflows.classification-attempts",
 ];
 
 /** Delete every row of a retired namespace; a namespace already empty costs one query. */

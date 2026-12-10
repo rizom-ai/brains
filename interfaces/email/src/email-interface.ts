@@ -24,6 +24,7 @@ import { type FetchLike } from "@brains/utils/fetch-like";
 import { z } from "@brains/utils/zod";
 import {
   createInboundEmailClient,
+  InboundEmailHold,
   intakeInboundEmail,
   emailImapConfigSchema,
   type EmailImapConfig,
@@ -47,6 +48,12 @@ import {
   sendWithSmtp,
   type SmtpTransportFactory,
 } from "./smtp";
+
+/**
+ * How long intake may stay held at one email before the listener reports
+ * itself unhealthy: past it, mail is stuck rather than briefly delayed.
+ */
+export const INBOUND_EMAIL_HELD_THRESHOLD_MS: number = 30 * 60_000;
 
 // Unset env vars interpolate to empty strings in brain.yaml; an optional
 // outbound setting left empty means "absent", not invalid — inbound-only
@@ -174,6 +181,8 @@ export interface EmailInterfaceDependencies {
   retryDelayMs?: number;
   imapClientFactory?: InboundEmailClientFactory;
   inboundSleep?: InboundEmailSleep;
+  /** The clock health measures a held intake by; defaults to Date.now. */
+  now?: () => number;
 }
 
 /** What a mailbox keeps: the IMAP cursor and where each source can be read. */
@@ -211,6 +220,7 @@ export function createEmailInterface(
   const imapClientFactory =
     dependencies.imapClientFactory ?? createInboundEmailClient;
   const inboundSleep = dependencies.inboundSleep;
+  const now = dependencies.now ?? Date.now;
 
   const email = defineInterface({
     id: "email",
@@ -245,6 +255,7 @@ export function createEmailInterface(
     if (!inbound) return undefined;
     const runtime = interfaceRuntime(context);
     const { logger } = runtime;
+    const hold = new InboundEmailHold(now);
     const supervisor = new InboundEmailSupervisor({
       config: inbound.config,
       createClient: imapClientFactory,
@@ -260,6 +271,7 @@ export function createEmailInterface(
           recordSourceLocator: async (sourceRef, mailbox, uid) =>
             inbound.sourceLocators.record(sourceRef, mailbox, uid),
           pruneSourceLocators: async () => inbound.sourceLocators.prune(),
+          hold,
           logger,
         }),
       logger,
@@ -269,6 +281,14 @@ export function createEmailInterface(
     return {
       id: "email",
       start: async (): Promise<void> => {
+        // Every plugin has registered by the time daemons start, so whether
+        // anything answers email:inbound is settled. Without an owner, intake
+        // would stop at the first email and never move on.
+        if (!runtime.hasOwner(inboundEmailContract)) {
+          throw new Error(
+            `Inbound email needs a package that answers ${inboundEmailContract.name}: add email-workflows to the brain, or remove the email interface's imap settings`,
+          );
+        }
         try {
           await supervisor.start();
           logger.info(
@@ -288,15 +308,8 @@ export function createEmailInterface(
           throw new Error("Inbound email listener failed to disconnect");
         }
       },
-      healthCheck: async (): Promise<DaemonHealth> => ({
-        status: supervisor.isConnected() ? "healthy" : "error",
-        message: supervisor.isConnected()
-          ? "Inbound email listener connected"
-          : supervisor.isRunning()
-            ? "Inbound email listener awaiting connection"
-            : "Inbound email listener disconnected",
-        lastCheck: new Date(),
-      }),
+      healthCheck: async (): Promise<DaemonHealth> =>
+        listenerHealth(supervisor, hold.heldForMs()),
     };
   });
 
@@ -350,6 +363,33 @@ export function createEmailInterface(
       },
     ];
   });
+}
+
+/**
+ * The listener's health: unhealthy while disconnected, or once intake has
+ * been held at one email past {@link INBOUND_EMAIL_HELD_THRESHOLD_MS}. It
+ * names how long, never the email.
+ */
+function listenerHealth(
+  supervisor: InboundEmailSupervisor,
+  heldForMs: number | undefined,
+): DaemonHealth {
+  const connected = supervisor.isConnected();
+  const stuck =
+    heldForMs !== undefined && heldForMs > INBOUND_EMAIL_HELD_THRESHOLD_MS;
+  const message = !connected
+    ? supervisor.isRunning()
+      ? "Inbound email listener awaiting connection"
+      : "Inbound email listener disconnected"
+    : stuck
+      ? `Inbound email intake has been held for ${Math.floor(heldForMs / 60_000)} minutes`
+      : "Inbound email listener connected";
+  return {
+    status: connected && !stuck ? "healthy" : "error",
+    message,
+    lastCheck: new Date(),
+    ...(heldForMs === undefined ? {} : { details: { heldForMs } }),
+  };
 }
 
 async function resolveInboundSender(

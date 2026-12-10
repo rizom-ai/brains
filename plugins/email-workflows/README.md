@@ -91,9 +91,9 @@ Triage is the sole acknowledgement owner for raw inbound mail:
 
 - a deterministic discard acknowledges immediately
 - meaningful mail acknowledges only after its derived record is durable
-- classification or database failure returns an unacknowledged result, so the mailbox cursor retries
+- only a database failure returns an unacknowledged result, so the mailbox cursor retries
 
-Classification attempts are counted by hashed message identifier in scoped runtime state — the same mechanism the mailbox cursor uses. The first two failures stay unacknowledged. After the third, triage persists a safe high-priority `category=null` fallback titled "Unclassified email", containing no source content and directing the operator to the mailbox. Database failure still holds the cursor. Attempt counters are deleted as soon as a message resolves, so the state holds counters only for messages currently wedged.
+Every inbound request resolves in bounded time. Each classification attempt has a 60-second limit, after which its model call is aborted and abandoned. Up to three attempts run inside the one request, with a short backoff between them. When they are spent, triage persists a safe high-priority `category=null` fallback titled "Unclassified email", containing no source content and directing the operator to the mailbox, and acknowledges. A failing classification therefore never delays the next email. Only a database failure holds the cursor, because then nothing durable stands for the email; on replay the email is classified again.
 
 ## Dormant reply backend
 

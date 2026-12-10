@@ -151,6 +151,14 @@ export interface InterfaceRuntime {
     request: z.input<TRequest>,
   ): Promise<BusResult<z.output<TResponse>>>;
   /**
+   * Whether a package owns a request contract, so asking it can be
+   * answered. Settled once every plugin has registered, as it is when
+   * daemons start; during setup another plugin may not have registered yet.
+   */
+  hasOwner<TRequest extends z.ZodType, TResponse extends z.ZodType>(
+    contract: BusContract<TRequest, TResponse, "request">,
+  ): boolean;
+  /**
    * The runtime state the class stored, under the namespace the class named
    * (`email.inbound.uid-cursor`) rather than one qualified by the package,
    * so the records stored before the conversion are the ones it reads after.
@@ -328,6 +336,8 @@ export interface InterfaceRuntimeBinding {
     IMessagingNamespace,
     "answer" | "request" | "command" | "gather" | "subscribe"
   >;
+  /** Whether some plugin answers a message type. */
+  readonly answers: (messageType: string) => boolean;
   readonly runtimeState: Pick<IRuntimeStateNamespace, "scoped">;
   /** Keeps a release to run when the interface shuts down. */
   readonly onRelease: (release: () => void) => void;
@@ -460,6 +470,7 @@ function bindInterfaceRuntime(
       binding.messaging.command(contract, request),
     request: (contract, request) =>
       binding.messaging.request(contract, request),
+    hasOwner: (contract) => binding.answers(contract.name),
     classRuntimeState: classRuntimeStateOf(binding.runtimeState),
     ready(handler): void {
       binding.onReady(async () => handler());

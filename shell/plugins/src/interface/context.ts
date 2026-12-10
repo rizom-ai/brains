@@ -71,6 +71,11 @@ export interface IWebRoutesNamespace {
 export interface IPluginsNamespace {
   /** Check whether a plugin/interface is registered on the shell */
   has: (pluginId: string) => boolean;
+  /**
+   * Whether some plugin answers a message type. Settled once every plugin
+   * has registered, as it is when daemons start.
+   */
+  answers: (messageType: string) => boolean;
 }
 
 /**
@@ -274,6 +279,8 @@ export function createInterfacePluginContext(
     plugins: {
       has: (candidatePluginId: string): boolean =>
         shell.hasPlugin(candidatePluginId),
+      answers: (messageType: string): boolean =>
+        shell.getMessageBus().getHandlerCount(messageType) > 0,
     },
   };
 }

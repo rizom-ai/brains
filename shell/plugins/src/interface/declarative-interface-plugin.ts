@@ -350,6 +350,7 @@ class InterfaceDeclaration<
       endpoints: context.endpoints,
       interactions: context.interactions,
       messaging: context.messaging,
+      answers: (messageType) => context.plugins.answers(messageType),
       runtimeState: context.runtimeState,
       onRelease: (release) => {
         this.releases.push(release);

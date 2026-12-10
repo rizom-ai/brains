@@ -1,7 +1,7 @@
 import { describe, expect, it, mock } from "bun:test";
 import { emailSourceReadContract } from "@brains/contracts";
 import { createPluginHarness } from "@brains/plugins/test";
-import { createEmailPlugin } from "./email-plugin";
+import { answerInboundEmail, createEmailPlugin } from "./email-plugin";
 import { createMockLogger } from "@brains/test-utils";
 
 import {
@@ -110,6 +110,7 @@ describe("EmailInterface", () => {
       (_config: EmailImapConfig): InboundEmailClient => client,
     );
     const harness = createPluginHarness();
+    answerInboundEmail(harness);
     await harness.installPlugin(
       createEmailPlugin(
         {
@@ -157,6 +158,7 @@ describe("EmailInterface", () => {
     };
     const logger = createMockLogger();
     const harness = createPluginHarness({ logger });
+    answerInboundEmail(harness);
     await harness.installPlugin(
       createEmailPlugin(
         { imap: imapConfig },
@@ -200,6 +202,7 @@ describe("EmailInterface", () => {
     };
     const logger = createMockLogger();
     const harness = createPluginHarness({ logger });
+    answerInboundEmail(harness);
     await harness.installPlugin(
       createEmailPlugin(
         { imap: imapConfig },
@@ -253,6 +256,7 @@ describe("EmailInterface", () => {
       }),
     };
     const harness = createPluginHarness();
+    answerInboundEmail(harness);
     await harness.installPlugin(
       createEmailPlugin(
         { imap: imapConfig },

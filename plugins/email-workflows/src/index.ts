@@ -41,7 +41,10 @@ export {
   type MailItemProjection,
 } from "./lib/mail-item-projection";
 export {
+  CLASSIFICATION_RETRY_BACKOFF_MS,
+  CLASSIFICATION_TIME_LIMIT_MS,
   EmailTriageProcessor,
+  MAX_CLASSIFICATION_ATTEMPTS,
   type EmailTriageProcessorDependencies,
   type MailItemRepository,
 } from "./triage-processor";

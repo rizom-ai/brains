@@ -2,6 +2,8 @@ import {
   instantiatePluginPackageDefinition,
   type Plugin,
 } from "@brains/plugins";
+import { inboundEmailContract } from "@brains/contracts";
+import type { createPluginHarness } from "@brains/plugins/test";
 import packageJson from "../package.json";
 import {
   createEmailInterface,
@@ -27,4 +29,17 @@ export function createEmailPlugin(
   );
   if (!plugin) throw new Error("The Email definition created no plugin");
   return plugin;
+}
+
+/**
+ * What email-workflows is to the listener: the owner of email:inbound,
+ * acknowledging every email. The listener refuses to start without one.
+ */
+export function answerInboundEmail(
+  harness: Pick<ReturnType<typeof createPluginHarness>, "subscribe">,
+): void {
+  harness.subscribe(inboundEmailContract.name, async () => ({
+    success: true,
+    data: {},
+  }));
 }

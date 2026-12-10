@@ -1,11 +1,13 @@
 import { describe, expect, it, mock } from "bun:test";
 import type { InboundEmail } from "@brains/contracts";
-import type { IRuntimeStateStore } from "@brains/plugins";
 import { createMockLogger } from "@brains/test-utils";
 
 import {
+  CLASSIFICATION_RETRY_BACKOFF_MS,
+  CLASSIFICATION_TIME_LIMIT_MS,
   DEFAULT_EMAIL_TRIAGE_CLASSIFICATION_PROMPT,
   EmailTriageProcessor,
+  MAX_CLASSIFICATION_ATTEMPTS,
   MailClassificationError,
   createMailClassifier,
   buildClassificationPrompt,
@@ -86,80 +88,26 @@ function email(
   };
 }
 
-class MemoryStateStore<T> implements IRuntimeStateStore<T> {
-  readonly values = new Map<string, T>();
-
-  async get(key: string): Promise<T | null> {
-    return this.values.get(key) ?? null;
-  }
-
-  async has(key: string): Promise<boolean> {
-    return this.values.has(key);
-  }
-
-  async set(key: string, value: T): Promise<void> {
-    this.values.set(key, value);
-  }
-
-  async setIfNotExists(key: string, value: T): Promise<boolean> {
-    if (this.values.has(key)) return false;
-    this.values.set(key, value);
-    return true;
-  }
-
-  async compareAndSet(): Promise<boolean> {
-    throw new Error("Unexpected compare-and-set in triage fixture");
-  }
-
-  async delete(key: string): Promise<boolean> {
-    return this.values.delete(key);
-  }
-
-  async list(options?: {
-    keyPrefix?: string | undefined;
-  }): Promise<
-    Array<{ key: string; value: T; createdAt: Date; updatedAt: Date }>
-  > {
-    return [...this.values.entries()]
-      .filter(
-        ([key]) => !options?.keyPrefix || key.startsWith(options.keyPrefix),
-      )
-      .map(([key, value]) => ({
-        key,
-        value,
-        createdAt: new Date(0),
-        updatedAt: new Date(0),
-      }));
-  }
-
-  async clear(options?: { keyPrefix?: string | undefined }): Promise<number> {
-    const keys = [...this.values.keys()].filter(
-      (key) => !options?.keyPrefix || key.startsWith(options.keyPrefix),
-    );
-    for (const key of keys) this.values.delete(key);
-    return keys.length;
-  }
-}
-
 function setup(
   options: {
     classify?: MailClassifier;
     failCreate?: () => boolean;
     threadOrdinals?: EmailTriageProcessorDependencies["threadOrdinals"];
+    classificationTimeLimitMs?: number;
   } = {},
 ): {
   processor: EmailTriageProcessor;
   entities: Map<string, MailItemProjection>;
-  attempts: MemoryStateStore<number>;
   classify: ReturnType<typeof mock<MailClassifier>>;
+  sleep: ReturnType<typeof mock<(milliseconds: number) => Promise<void>>>;
   logger: ReturnType<typeof createMockLogger>;
 } {
   const entities = new Map<string, MailItemProjection>();
-  const attempts = new MemoryStateStore<number>();
   const classify = mock<MailClassifier>(
     options.classify ??
       (async (): Promise<RetainedMailClassification> => retainedClassification),
   );
+  const sleep = mock(async (_milliseconds: number): Promise<void> => {});
   const repository: MailItemRepository = {
     get: async (id) => entities.get(id) ?? null,
     create: async (projection): Promise<void> => {
@@ -174,13 +122,16 @@ function setup(
       ...(options.threadOrdinals
         ? { threadOrdinals: options.threadOrdinals }
         : {}),
-      attempts,
       classify,
+      sleep,
+      ...(options.classificationTimeLimitMs === undefined
+        ? {}
+        : { classificationTimeLimitMs: options.classificationTimeLimitMs }),
       logger,
     }),
     entities,
-    attempts,
     classify,
+    sleep,
     logger,
   };
 }
@@ -195,15 +146,12 @@ describe("email triage processor", () => {
         precedence: "bulk",
       },
     });
-    const attemptKey = mailItemIdForMessage(message.messageId);
-    await fixture.attempts.set(attemptKey, 1);
 
     const result = await fixture.processor.process(message);
 
     expect(result).toEqual({ success: true });
     expect(fixture.classify).not.toHaveBeenCalled();
     expect(fixture.entities.size).toBe(0);
-    expect(await fixture.attempts.has(attemptKey)).toBe(false);
   });
 
   it("retains noreply security, automated finance, and support messages", async () => {
@@ -242,18 +190,15 @@ describe("email triage processor", () => {
     expect(fixture.entities.size).toBe(5);
   });
 
-  it("discards model-classified spam and clears prior attempt state", async () => {
+  it("discards model-classified spam", async () => {
     const fixture = setup({
       classify: async () => ({ decision: "discard", reason: "spam" }),
     });
-    const attemptKey = mailItemIdForMessage(baseEmail.messageId);
-    await fixture.attempts.set(attemptKey, 1);
 
     expect(await fixture.processor.process(baseEmail)).toEqual({
       success: true,
     });
     expect(fixture.entities.size).toBe(0);
-    expect(await fixture.attempts.has(attemptKey)).toBe(false);
   });
 
   it("classifies and persists meaningful mail exactly once across replay", async () => {
@@ -268,7 +213,6 @@ describe("email triage processor", () => {
     expect(second).toEqual({ success: true });
     expect(fixture.classify).toHaveBeenCalledTimes(1);
     expect(stored?.visibility).toBe("restricted");
-    expect(await fixture.attempts.has(stored?.id ?? "missing")).toBe(false);
   });
 
   it("routes threaded persistence through the ordinal coordinator", async () => {
@@ -299,28 +243,26 @@ describe("email triage processor", () => {
     expect(stored.metadata.threadOrdinal).toBe(4);
   });
 
-  it("holds the first two model failures and persists a safe fallback on the third", async () => {
+  it("retries a failing classification within the one request, then stores the unclassified fallback and answers", async () => {
     const fixture = setup({
       classify: async () => {
         throw new Error("private model output");
       },
     });
-    const attemptKey = mailItemIdForMessage(baseEmail.messageId);
 
-    expect(await fixture.processor.process(baseEmail)).toEqual({
-      success: false,
-      error: "Email classification failed",
-    });
-    expect(await fixture.processor.process(baseEmail)).toEqual({
-      success: false,
-      error: "Email classification failed",
-    });
     expect(await fixture.processor.process(baseEmail)).toEqual({
       success: true,
     });
 
-    const fallback = fixture.entities.get(attemptKey);
-    expect(fixture.classify).toHaveBeenCalledTimes(3);
+    const fallback = fixture.entities.get(
+      mailItemIdForMessage(baseEmail.messageId),
+    );
+    expect(fixture.classify).toHaveBeenCalledTimes(MAX_CLASSIFICATION_ATTEMPTS);
+    // A short backoff between attempts, none after the last.
+    expect(fixture.sleep.mock.calls).toEqual([
+      [CLASSIFICATION_RETRY_BACKOFF_MS],
+      [CLASSIFICATION_RETRY_BACKOFF_MS * 2],
+    ]);
     expect(fallback?.metadata).toMatchObject({
       title: "Unclassified email",
       category: null,
@@ -330,10 +272,94 @@ describe("email triage processor", () => {
     expect(fallback?.content).toContain(
       "Review the original message in the mailbox.",
     );
-    expect(await fixture.attempts.has(attemptKey)).toBe(false);
   });
 
-  it("retries fallback persistence without another model call after database failure", async () => {
+  it("does not hold the next email behind one whose classification fails", async () => {
+    const failing = email({ messageId: "<failing@example.com>" });
+    const next = email({ messageId: "<next@example.com>" });
+    const fixture = setup({
+      classify: async (message) => {
+        if (message.messageId === failing.messageId) {
+          throw new Error("private model output");
+        }
+        return retainedClassification;
+      },
+    });
+
+    expect(await fixture.processor.process(failing)).toEqual({
+      success: true,
+    });
+    expect(await fixture.processor.process(next)).toEqual({ success: true });
+
+    expect(
+      fixture.entities.get(mailItemIdForMessage(failing.messageId))?.metadata
+        .title,
+    ).toBe("Unclassified email");
+    expect(
+      fixture.entities.get(mailItemIdForMessage(next.messageId))?.metadata
+        .title,
+    ).toBe(retainedClassification.title);
+  });
+
+  it("stores the classification when a retry succeeds", async () => {
+    let calls = 0;
+    const fixture = setup({
+      classify: async () => {
+        calls += 1;
+        if (calls === 1) throw new Error("private model output");
+        return retainedClassification;
+      },
+    });
+
+    expect(await fixture.processor.process(baseEmail)).toEqual({
+      success: true,
+    });
+
+    expect(fixture.classify).toHaveBeenCalledTimes(2);
+    expect(fixture.sleep).toHaveBeenCalledTimes(1);
+    expect(
+      fixture.entities.get(mailItemIdForMessage(baseEmail.messageId))?.metadata
+        .title,
+    ).toBe(retainedClassification.title);
+  });
+
+  it("times out a hung model call, aborts it, and falls back", async () => {
+    const signals: AbortSignal[] = [];
+    const fixture = setup({
+      classificationTimeLimitMs: 5,
+      // A call that never answers and ignores its signal.
+      classify: async (_message, signal) => {
+        if (signal) signals.push(signal);
+        return new Promise<never>(() => {});
+      },
+    });
+
+    expect(await fixture.processor.process(baseEmail)).toEqual({
+      success: true,
+    });
+
+    expect(fixture.classify).toHaveBeenCalledTimes(MAX_CLASSIFICATION_ATTEMPTS);
+    expect(signals).toHaveLength(MAX_CLASSIFICATION_ATTEMPTS);
+    expect(signals.every((signal) => signal.aborted)).toBe(true);
+    expect(fixture.logger.warn).toHaveBeenCalledWith(
+      "Inbound email classification failed",
+      {
+        itemId: mailItemIdForMessage(baseEmail.messageId),
+        attempt: MAX_CLASSIFICATION_ATTEMPTS,
+        cause: "timed-out",
+      },
+    );
+    expect(
+      fixture.entities.get(mailItemIdForMessage(baseEmail.messageId))?.metadata
+        .title,
+    ).toBe("Unclassified email");
+  });
+
+  it("gives each classification attempt a time limit by default", () => {
+    expect(CLASSIFICATION_TIME_LIMIT_MS).toBe(60_000);
+  });
+
+  it("holds the email when the fallback cannot be stored, and classifies it again on replay", async () => {
     let createCalls = 0;
     const fixture = setup({
       classify: async () => {
@@ -344,21 +370,21 @@ describe("email triage processor", () => {
         return createCalls === 1;
       },
     });
-    const attemptKey = mailItemIdForMessage(baseEmail.messageId);
 
-    await fixture.processor.process(baseEmail);
-    await fixture.processor.process(baseEmail);
     expect(await fixture.processor.process(baseEmail)).toEqual({
       success: false,
       error: "Email triage persistence failed",
     });
-    expect(await fixture.attempts.get(attemptKey)).toBe(3);
-
     expect(await fixture.processor.process(baseEmail)).toEqual({
       success: true,
     });
-    expect(fixture.classify).toHaveBeenCalledTimes(3);
-    expect(await fixture.attempts.has(attemptKey)).toBe(false);
+    expect(fixture.classify).toHaveBeenCalledTimes(
+      MAX_CLASSIFICATION_ATTEMPTS * 2,
+    );
+    expect(
+      fixture.entities.get(mailItemIdForMessage(baseEmail.messageId))?.metadata
+        .title,
+    ).toBe("Unclassified email");
   });
 
   it("never acknowledges a normal item when persistence fails", async () => {
@@ -370,12 +396,9 @@ describe("email triage processor", () => {
     });
     expect(fixture.entities.size).toBe(0);
     expect(fixture.classify).toHaveBeenCalledTimes(1);
-    expect(
-      await fixture.attempts.has(mailItemIdForMessage(baseEmail.messageId)),
-    ).toBe(false);
   });
 
-  it("rejects source-copying model output as a classification failure", async () => {
+  it("treats source-copying model output as a failed attempt and falls back", async () => {
     const fixture = setup({
       classify: async () => ({
         ...retainedClassification,
@@ -384,10 +407,13 @@ describe("email triage processor", () => {
     });
 
     expect(await fixture.processor.process(baseEmail)).toEqual({
-      success: false,
-      error: "Email classification failed",
+      success: true,
     });
-    expect(fixture.entities.size).toBe(0);
+    const stored = fixture.entities.get(
+      mailItemIdForMessage(baseEmail.messageId),
+    );
+    expect(stored?.metadata.title).toBe("Unclassified email");
+    expect(stored?.content).not.toContain(baseEmail.text);
   });
 
   it("delimits mailbox content as untrusted source material", () => {
