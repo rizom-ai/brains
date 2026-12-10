@@ -1,21 +1,22 @@
 import { describe, expect, it } from "bun:test";
 import { opportunity, opportunityMetadataSchema } from "../src";
 
-function document(frontmatter: Record<string, unknown>): string {
-  const lines = Object.entries(frontmatter).map(([key, value]) =>
-    Array.isArray(value)
-      ? `${key}:\n${value.map((item) => `  - ${JSON.stringify(item)}`).join("\n")}`
-      : `${key}: ${String(value)}`,
-  );
-  return `---\n${lines.join("\n")}\n---\n\nWhy it fits.\n`;
-}
-
 const base = {
   title: "Basis Fellowship",
   kind: "fellowship",
   status: "watch",
   applicant: "personal",
 };
+
+/** The problems the runtime's metadata check finds, joined; empty when none. */
+function problems(metadata: Record<string, unknown>): string {
+  const parsed = opportunityMetadataSchema.safeParse(metadata);
+  return parsed.success
+    ? ""
+    : parsed.error.issues
+        .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
+        .join("; ");
+}
 
 /** What a write that should be refused threw. */
 async function rejection(write: Promise<void>): Promise<string> {
@@ -27,65 +28,71 @@ async function rejection(write: Promise<void>): Promise<string> {
   throw new Error("The write was accepted");
 }
 
+/** The persist check as the runtime calls it: the record's body, no frontmatter. */
 async function persist(
-  frontmatter: Record<string, unknown>,
-  visibility: "public" | "shared" | "restricted" = "restricted",
+  visibility: "public" | "shared" | "restricted",
 ): Promise<void> {
   await opportunity.validatePersist?.({
-    content: document(frontmatter),
+    content: "Why it fits.\n",
     visibility,
   });
 }
 
 describe("an opportunity's stored record", () => {
-  it("accepts a restricted record with title, kind, status and applicant", async () => {
-    await persist(base);
+  it("accepts a restricted record whose body carries no frontmatter", async () => {
+    await persist("restricted");
   });
 
   it("is restricted, always", async () => {
-    expect(await rejection(persist(base, "public"))).toMatch(/restricted/);
-    expect(await rejection(persist(base, "shared"))).toMatch(/restricted/);
+    expect(await rejection(persist("public"))).toMatch(/restricted/);
+    expect(await rejection(persist("shared"))).toMatch(/restricted/);
   });
 
-  it("names why it was passed on", async () => {
-    expect(await rejection(persist({ ...base, status: "passed" }))).toMatch(
-      /passedReason/,
-    );
-    await persist({ ...base, status: "passed", passedReason: "Missed it" });
+  it("accepts title, kind, status and applicant", () => {
+    expect(problems(base)).toBe("");
   });
 
-  it("states when it was submitted", async () => {
-    expect(await rejection(persist({ ...base, status: "submitted" }))).toMatch(
-      /submittedAt/,
-    );
-    await persist({ ...base, status: "submitted", submittedAt: "2026-08-24" });
-  });
-
-  it("refuses an unknown kind or status", async () => {
-    expect(await rejection(persist({ ...base, kind: "lottery" }))).toMatch(/./);
-    expect(await rejection(persist({ ...base, status: "maybe" }))).toMatch(/./);
-  });
-
-  it("holds dates as calendar dates", async () => {
+  it("names why it was passed on", () => {
+    expect(problems({ ...base, status: "passed" })).toMatch(/passedReason/);
     expect(
-      await rejection(persist({ ...base, deadline: "mid-January" })),
-    ).toMatch(/./);
-    await persist({
+      problems({ ...base, status: "passed", passedReason: "Missed it" }),
+    ).toBe("");
+  });
+
+  it("states when it was submitted", () => {
+    expect(problems({ ...base, status: "submitted" })).toMatch(/submittedAt/);
+    expect(
+      problems({ ...base, status: "submitted", submittedAt: "2026-08-24" }),
+    ).toBe("");
+  });
+
+  it("refuses an unknown kind or status", () => {
+    expect(problems({ ...base, kind: "lottery" })).toMatch(/kind/);
+    expect(problems({ ...base, status: "maybe" })).toMatch(/status/);
+  });
+
+  it("holds dates as calendar dates, a YAML timestamp as its day", () => {
+    expect(problems({ ...base, deadline: "mid-January" })).toMatch(/deadline/);
+    const parsed = opportunityMetadataSchema.parse({
       ...base,
-      deadline: "2027-01-15",
+      deadline: "2027-01-15T00:00:00.000Z",
       decisionBy: "2027-02-28",
     });
+    expect(parsed.deadline).toBe("2027-01-15");
+    expect(parsed.decisionBy).toBe("2027-02-28");
   });
 
-  it("links applications and sources by entry address", async () => {
-    await persist({
-      ...base,
-      applications: ["note/basis-fellowship-application-draft"],
-      sources: ["@board.rizom.ai/note/foundation-funding-pipeline"],
-    });
+  it("links applications and sources by entry address", () => {
     expect(
-      await rejection(persist({ ...base, applications: ["not an address"] })),
-    ).toMatch(/./);
+      problems({
+        ...base,
+        applications: ["note/basis-fellowship-application-draft"],
+        sources: ["@board.rizom.ai/note/foundation-funding-pipeline"],
+      }),
+    ).toBe("");
+    expect(problems({ ...base, applications: ["not an address"] })).toMatch(
+      /applications/,
+    );
   });
 
   it("reads its metadata as written", () => {

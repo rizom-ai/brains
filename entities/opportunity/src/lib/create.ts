@@ -8,7 +8,6 @@ import type { opportunity } from "../opportunity";
 import {
   opportunityKindSchema,
   opportunityMetadataSchema,
-  opportunityRuleViolations,
 } from "../schemas/opportunity";
 
 type OpportunityDefinition = typeof opportunity;
@@ -50,12 +49,6 @@ async function resolveOpportunity(
       (issue) => `${issue.path.join(".") || "fields"}: ${issue.message}`,
     );
     return { refuse: `The opportunity was not saved: ${problems.join("; ")}.` };
-  }
-  const violations = opportunityRuleViolations(parsed.data);
-  if (violations.length > 0) {
-    return {
-      refuse: `The opportunity was not saved: ${violations.join("; ")}.`,
-    };
   }
   const id = slugify(title);
   if (await context.entities.get(definition, id)) return { existing: { id } };

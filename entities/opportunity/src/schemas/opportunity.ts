@@ -101,24 +101,32 @@ type OpportunityMetadataSchema = z.ZodObject<{
  * that hold its applications and where it was found. The body holds why it
  * fits and what happened.
  */
-export const opportunityMetadataSchema: OpportunityMetadataSchema = z.object({
-  title: z.string().min(1),
-  kind: opportunityKindSchema,
-  status: opportunityStatusSchema,
-  /** Who applies or receives, such as personal, bv or foundation. */
-  applicant: z.string().min(1),
-  organization: z.string().optional(),
-  url: z.string().url().optional(),
-  /** As written: "€50k", "6–12 months living expenses". */
-  amount: z.string().optional(),
-  deadline: calendarDate.optional().meta({ studioColumn: "date" }),
-  decisionBy: calendarDate.optional(),
-  submittedAt: calendarDate.optional(),
-  passedReason: z.string().optional(),
-  nextStep: z.string().optional(),
-  applications: z.array(entryAddress).default([]),
-  sources: z.array(entryAddress).default([]),
-});
+export const opportunityMetadataSchema: OpportunityMetadataSchema = z
+  .object({
+    title: z.string().min(1),
+    kind: opportunityKindSchema,
+    status: opportunityStatusSchema,
+    /** Who applies or receives, such as personal, bv or foundation. */
+    applicant: z.string().min(1),
+    organization: z.string().optional(),
+    url: z.string().url().optional(),
+    /** As written: "€50k", "6–12 months living expenses". */
+    amount: z.string().optional(),
+    deadline: calendarDate.optional().meta({ studioColumn: "date" }),
+    decisionBy: calendarDate.optional(),
+    submittedAt: calendarDate.optional(),
+    passedReason: z.string().optional(),
+    nextStep: z.string().optional(),
+    applications: z.array(entryAddress).default([]),
+    sources: z.array(entryAddress).default([]),
+  })
+  .superRefine((metadata, context) => {
+    // Checked wherever the runtime validates the record: create, update and
+    // import alike, since a persist check sees only the body.
+    for (const [path, message] of opportunityRuleViolations(metadata)) {
+      context.addIssue({ code: "custom", path: [path], message });
+    }
+  });
 
 export type OpportunityMetadata = z.output<typeof opportunityMetadataSchema>;
 export type OpportunityMetadataInput = z.input<
@@ -129,15 +137,23 @@ export type OpportunityMetadataInput = z.input<
  * What a record must also hold for the status it is in: a passed record
  * says why, a submitted one says when. Empty when it holds them.
  */
-export function opportunityRuleViolations(
-  metadata: OpportunityMetadata,
-): string[] {
-  const violations: string[] = [];
+export function opportunityRuleViolations(metadata: {
+  readonly status: OpportunityStatus;
+  readonly passedReason?: string | undefined;
+  readonly submittedAt?: string | undefined;
+}): Array<[field: string, message: string]> {
+  const violations: Array<[field: string, message: string]> = [];
   if (metadata.status === "passed" && !metadata.passedReason) {
-    violations.push("A passed opportunity needs a passedReason");
+    violations.push([
+      "passedReason",
+      "A passed opportunity needs a passedReason",
+    ]);
   }
   if (metadata.status === "submitted" && !metadata.submittedAt) {
-    violations.push("A submitted opportunity needs a submittedAt date");
+    violations.push([
+      "submittedAt",
+      "A submitted opportunity needs a submittedAt date",
+    ]);
   }
   return violations;
 }
