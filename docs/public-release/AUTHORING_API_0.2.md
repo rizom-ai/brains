@@ -632,6 +632,24 @@ JSON content types:
 - `JsonPrimitive`
 - `JsonValue`
 
+The Ask box, for a page that lets visitors ask the brain:
+
+- `AskBox`
+- `AskBoxProps`
+- `AskQuestions`
+- `AskQuestionsProps`
+- `ASK_BOX_ATTRIBUTE`
+- `ASK_BOX_SCRIPT_PATH`
+- `ASK_FILL_ATTRIBUTE`
+- `ASK_NAME_ATTRIBUTE`
+- `ASK_PLACEHOLDER_ATTRIBUTE`
+- `ASK_READY_ATTRIBUTE`
+- `ASK_SEND_ATTRIBUTE`
+- `ASK_STATUS_ATTRIBUTE`
+- `ASK_STYLED_ATTRIBUTE`
+
+`AskBox` renders the box disabled; the brain's script at `ASK_BOX_SCRIPT_PATH`, served only while the owner has guest asking switched on, enables it and mounts the conversation. `AskQuestions` renders questions a visitor may start from: a click puts one in the box and opens it, and the visitor still sends it. Until the box is live (`ASK_READY_ATTRIBUTE` on its host) they do nothing, so a page may hide them.
+
 A site's sections take their copy from `content`, or from its `dataSources`: fetching sources declared with `defineDataSource` from `@rizom/brain/entities`, listed on `SiteDefinition`. A section names one by its local id in its `SectionMeta`'s `dataSource`, and what the source answers is the section's content, validated by the section's schema; saved copy and `content` are the fallback when the source fails. `defineSite` refuses two sources with one id, a section naming a source the site does not declare, and anything but a fetching source. The brain registers a site's sources under the site package's name, `<site package>:<local id>`, the name other packages' sources read them by, and they read as any package's sources do: through `EntityReader`, `context.sharedState` and `context.dataSources.fetch`. A site package carries no runtime `plugin`: one that does is refused when the brain resolves it.
 
 ## `@rizom/brain-ui`

@@ -4,6 +4,7 @@ import { installGlobals, type RestoreGlobals } from "@brains/test-utils";
 import {
   ASK_COVER_ATTRIBUTE,
   ASK_COVER_STYLE,
+  ASK_FILL_ATTRIBUTE,
   ASK_BOX_ATTRIBUTE,
   ASK_READY_ATTRIBUTE,
   ASK_PAGE_LOCK_ATTRIBUTE,
@@ -291,5 +292,27 @@ describe("shared Ask box boot", () => {
     expect(
       element(`[${ASK_BOX_ATTRIBUTE}]`).hasAttribute(ASK_READY_ATTRIBUTE),
     ).toBe(false);
+  });
+
+  it("puts a suggested question in the draft and opens the box, sending nothing", () => {
+    boot(
+      `${host}<button type="button" ${ASK_FILL_ATTRIBUTE}="What is a paperstage?"><span>What is a paperstage?</span></button>`,
+    );
+    element(`[${ASK_FILL_ATTRIBUTE}] span`).dispatchEvent(
+      new window.MouseEvent("click", { bubbles: true, cancelable: true }),
+    );
+    expect(Reflect.get(input(), "value")).toBe("What is a paperstage?");
+    expect(status()).toContain("Connecting");
+    expect(input().hasAttribute("readonly")).toBe(false);
+  });
+
+  it("leaves suggested questions inert where no box can take them", () => {
+    boot(
+      `<div ${ASK_BOX_ATTRIBUTE}><textarea disabled></textarea></div><button type="button" ${ASK_FILL_ATTRIBUTE}="Why?">Why?</button>`,
+    );
+    element(`[${ASK_FILL_ATTRIBUTE}]`).dispatchEvent(
+      new window.MouseEvent("click", { bubbles: true, cancelable: true }),
+    );
+    expect(Reflect.get(input(), "value")).toBe("");
   });
 });
