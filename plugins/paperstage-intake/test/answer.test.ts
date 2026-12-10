@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { createMemoryRuntimeStateNamespace } from "@brains/plugins/test";
-import { PAID_CALL_COST_MICRO_USD, SpendBudget } from "../src/spend";
+import { PAID_CALL_COST_MICRO_USD } from "../src/paid-calls";
+import { fakeBudget, type FakeBudget } from "./paid";
 import type { AnswerScreen, AnswerSource } from "../src/answer";
 import {
   ANSWERS_PER_SHOWING,
@@ -28,6 +29,7 @@ function deps(
     status?: string;
     body?: string;
     state?: ReturnType<typeof createMemoryRuntimeStateNamespace>;
+    paid?: FakeBudget;
   } = {},
 ): { deps: AnswerDeps; recorded: Recorded; clock: { now: number } } {
   const recorded: Recorded = { scopes: [], prompts: [] };
@@ -68,6 +70,7 @@ function deps(
         };
       },
       state: options.state ?? createMemoryRuntimeStateNamespace(),
+      paid: options.paid ?? fakeBudget(5),
       now: () => clock.now,
     },
   };
@@ -172,19 +175,17 @@ describe("answering on stage", () => {
     expect((await restarted.handle(ask(question))).status).toBe(429);
   });
 
-  it("is refused once the brain's day of paid calls is spent", async () => {
-    const state = createMemoryRuntimeStateNamespace();
-    const { deps: d, clock } = deps({ state });
-    // The owner's cap, set today by drawing, has room for one piece only.
-    const budget = new SpendBudget(
-      state,
-      () => clock.now,
-      PAID_CALL_COST_MICRO_USD.piece / 1_000_000,
+  it("is refused once the brain's budget is used, or while none is set", async () => {
+    const paid = fakeBudget(PAID_CALL_COST_MICRO_USD.answer / 1_000_000);
+    const answers = new PaperstageAnswers(deps({ paid }).deps);
+    expect((await answers.handle(ask(question))).status).toBe(200);
+    expect(paid.charged()).toBe(PAID_CALL_COST_MICRO_USD.answer);
+    expect(paid.open()).toBe(0);
+    expect((await answers.handle(ask(question))).status).toBe(429);
+    const none = new PaperstageAnswers(
+      deps({ paid: fakeBudget(undefined) }).deps,
     );
-    expect(await budget.charge("piece")).toBe("allowed");
-    expect((await new PaperstageAnswers(d).handle(ask(question))).status).toBe(
-      429,
-    );
+    expect((await none.handle(ask(question))).status).toBe(429);
   });
 
   it("refuses another origin, a malformed question and an unknown paperstage", async () => {

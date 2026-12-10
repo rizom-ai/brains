@@ -5,7 +5,7 @@ import type {
 } from "@brains/sdk/internal/service-runtime";
 import { sha256Hex } from "@brains/utils/hash";
 import { z } from "@brains/utils/zod";
-import type { PaidCall, SpendBudget } from "./spend";
+import type { PaidCall, PaidCalls } from "./paid-calls";
 
 /** How many asks one asker (a network, a showing) may make in an hour. The
  * brain as a whole is bounded by its day's spend alone. */
@@ -78,47 +78,52 @@ export class HourlyCount {
   }
 }
 
+/** Whether a paid call may go ahead, and the reservation it holds if so. */
+export type Admission =
+  | { status: "allowed"; leaseId: string }
+  | { status: "rate-limited" | "spent" | "busy" };
+
 /**
- * A count of what visitors ask for that costs the brain money: every ask
- * is counted against its asker's hour and charged to the brain's day before
- * it is queued. The day's spend cap is the brain's one bound; the hour keeps
- * one asker from spending all of it.
+ * What visitors ask for that costs the brain money: every ask reserves its
+ * quote in the brain's budget for calls made for other people, then is
+ * counted against its asker's hour. The budget is the brain's one bound;
+ * the hour keeps one asker from spending all of it.
  */
 export class VisitorLedger {
   private readonly hours: HourlyCount;
-  private readonly budget: SpendBudget;
+  private readonly paid: PaidCalls;
 
   constructor(
     state: Pick<IRuntimeStateNamespace, "scoped">,
     namespace: string,
     limits: VisitorLimits,
     now: () => number,
-    budget: SpendBudget,
+    paid: PaidCalls,
   ) {
     this.hours = new HourlyCount(state, namespace, limits, now);
-    this.budget = budget;
+    this.paid = paid;
   }
 
   /**
-   * Count one paid `call` from `asker`, if its hour and the brain's day's
-   * spend allow: "spent" once the day's cap does not, as it lasts till
-   * tomorrow.
+   * Admit one paid `call` from `asker`: "spent" when the brain's budget has
+   * no room (or none is set), "rate-limited" when the asker's hour is used.
+   * An admitted call holds a reservation its caller settles.
    */
-  async admit(
-    asker: string,
-    call: PaidCall,
-  ): Promise<"allowed" | "rate-limited" | "spent" | "busy"> {
-    if (!(await this.budget.has(call))) return "spent";
+  async admit(asker: string, call: PaidCall): Promise<Admission> {
+    const reserved = await this.paid.reserve(call);
+    if (reserved.kind === "refused")
+      return { status: reserved.reason === "busy" ? "busy" : "spent" };
     const counted = await this.hours.count(asker);
-    if (counted !== "allowed") return counted;
-    // A call that lost the day's last room to another stays refused: it
-    // was counted, and the brain spends nothing on it.
-    const charged = await this.budget.charge(call);
-    return charged === "allowed"
-      ? "allowed"
-      : charged === "over"
-        ? "spent"
-        : "busy";
+    if (counted === "allowed")
+      return { status: "allowed", leaseId: reserved.leaseId };
+    // Refused after all: the call is never made, so nothing is charged.
+    await this.paid.settle(reserved.leaseId, 0);
+    return { status: counted };
+  }
+
+  /** Settle an admitted call: its measured cost, `unknown` for its quote, 0 when never made. */
+  settle(leaseId: string, cost: number | "unknown"): Promise<void> {
+    return this.paid.settle(leaseId, cost);
   }
 }
 

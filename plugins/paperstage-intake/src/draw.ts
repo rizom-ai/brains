@@ -15,7 +15,7 @@ import type {
 import type { WebRouteDefinition } from "@brains/sdk/internal/interface-runtime";
 import { z } from "@brains/utils/zod";
 import type { DrawAccess } from "./access";
-import { DEFAULT_DAILY_SPEND_CAP_USD, SpendBudget } from "./spend";
+import { busPaidCalls, type PaidCalls } from "./paid-calls";
 import { PASTE_PAGE_PATH } from "./state";
 import {
   VisitorLedger,
@@ -29,7 +29,7 @@ export const DRAW_PATH: string = `${PASTE_PAGE_PATH}/draw`;
 /** Where a drawn piece is served, as `<id>.webp`. */
 export const DRAWN_PATH: string = DRAWN_PIECE_PATH;
 
-/** How many pieces one network may have drawn in an hour; the brain draws as many as its day's spend cap pays for. */
+/** How many pieces one network may have drawn in an hour; the brain draws as many as its budget pays for. */
 export const DRAW_LIMITS: VisitorLimits = { perAskerPerHour: 6 };
 
 const drawSchema = z.object({
@@ -50,6 +50,8 @@ export interface DrawRuntime {
   storedPiece(id: string): Promise<string | null>;
   readAsset(ref: AssetRef): Promise<Uint8Array>;
   readonly state: IRuntimeStateNamespace;
+  /** The brain's budget for calls made for other people. */
+  readonly paid: PaidCalls;
 }
 
 /** Drawing, from a service's runtime. */
@@ -78,6 +80,7 @@ export function drawRuntime(runtime: ServiceRuntime): DrawRuntime {
       )?.content ?? null,
     readAsset: (ref) => runtime.entityReads.readAsset(ref),
     state: runtime.classRuntimeState,
+    paid: busPaidCalls(runtime.messaging),
   };
 }
 
@@ -98,7 +101,6 @@ export class PieceDrawing {
   constructor(
     runtime: DrawRuntime,
     now: () => number = Date.now,
-    dailySpendCapUsd: number = DEFAULT_DAILY_SPEND_CAP_USD,
     access?: DrawAccess,
   ) {
     this.runtime = runtime;
@@ -109,7 +111,7 @@ export class PieceDrawing {
       "paperstage-draw-asks",
       DRAW_LIMITS,
       now,
-      new SpendBudget(runtime.state, now, dailySpendCapUsd),
+      runtime.paid,
     );
     this.draws = runtime.state.scoped({
       namespace: "paperstage-draws",
@@ -155,16 +157,19 @@ export class PieceDrawing {
       network,
       input.data.kind === "strip" ? "strip" : "piece",
     );
-    if (admitted !== "allowed") {
+    if (admitted.status !== "allowed") {
       await giveBack();
-      return answer(429, { error: admitted });
+      return answer(429, { error: admitted.status });
     }
     // A brain without the drawing package queues nothing.
     const jobId = await this.runtime.queue(input.data).catch(() => undefined);
     if (!jobId) {
+      await this.ledger.settle(admitted.leaseId, 0);
       await giveBack();
       return answer(503, { error: "unavailable" });
     }
+    // Charged its quote: the drawing's measured cost is not known here.
+    await this.ledger.settle(admitted.leaseId, "unknown");
     await this.draws.set(id, {
       jobId,
       at: this.now(),

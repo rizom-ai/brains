@@ -4,7 +4,7 @@ import { MarkdownContent } from "@rizom/brain-ui";
 import { parsePaperstage } from "@brains/paperstage-format";
 import type { IRuntimeStateNamespace } from "@brains/sdk/internal/service-runtime";
 import { z } from "@brains/utils/zod";
-import { SpendBudget } from "./spend";
+import type { PaidCalls } from "./paid-calls";
 import { VisitorLedger } from "./visitors";
 
 /** Where a presenter asks; GET answers whether they may. */
@@ -75,8 +75,10 @@ export interface AnswerDeps {
     presenter: Presenter,
   ): Promise<AnswerSource[]>;
   write(prompt: string): Promise<AnswerScreen>;
-  /** Where the counts and the day's spend are kept, shared by every process. */
+  /** Where the counts are kept, shared by every process. */
   readonly state: Pick<IRuntimeStateNamespace, "scoped">;
+  /** The brain's budget for calls made for other people. */
+  readonly paid: PaidCalls;
   now?(): number;
 }
 
@@ -112,7 +114,7 @@ export function plainBody(body: string): string {
  * detail screen behind the current screen. Nothing is stored: the screen
  * lives in that browser for that showing. On a public paperstage the answer
  * draws on public notes only; each showing may ask a few times an hour, and
- * every answer is charged to the brain's day's spend cap.
+ * every answer is charged to the brain's budget for calls made for others.
  */
 export class PaperstageAnswers {
   private readonly deps: AnswerDeps;
@@ -121,13 +123,12 @@ export class PaperstageAnswers {
   constructor(deps: AnswerDeps) {
     this.deps = deps;
     const now = (): number => this.now();
-    // Answers hold to the day's cap the brain's owner set for paperstage.
     this.ledger = new VisitorLedger(
       deps.state,
       "paperstage-answer-asks",
       { perAskerPerHour: ANSWERS_PER_SHOWING },
       now,
-      new SpendBudget(deps.state, now),
+      deps.paid,
     );
   }
 
@@ -167,15 +168,31 @@ export class PaperstageAnswers {
 
     const paperstage = await this.deps.paperstage(id, presenter);
     if (!paperstage) return json({ error: "No such paperstage" }, 404);
-    if (
-      (await this.ledger.admit(`${presenter.userId}:${id}`, "answer")) !==
-      "allowed"
-    )
+    const admitted = await this.ledger.admit(
+      `${presenter.userId}:${id}`,
+      "answer",
+    );
+    if (admitted.status === "spent")
+      return json({ error: "No answers left in the brain's budget" }, 429);
+    if (admitted.status !== "allowed")
       return json(
         { error: "Enough questions for this showing; try again later" },
         429,
       );
+    try {
+      return await this.written(paperstage, screen, question, presenter);
+    } finally {
+      // Charged its quote: the answer's measured cost is not known here.
+      await this.ledger.settle(admitted.leaseId, "unknown");
+    }
+  }
 
+  private async written(
+    paperstage: NonNullable<Awaited<ReturnType<AnswerDeps["paperstage"]>>>,
+    screen: string,
+    question: string,
+    presenter: Presenter,
+  ): Promise<Response> {
     const isPublic =
       paperstage.visibility === "public" && paperstage.status === "published";
     const shown = parsePaperstage(paperstage.content).screens.find(

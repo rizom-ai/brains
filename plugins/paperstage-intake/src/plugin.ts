@@ -64,7 +64,7 @@ import {
   newsletterSubscribersContract,
   notificationsSendContract,
 } from "@brains/contracts";
-import { DEFAULT_DAILY_SPEND_CAP_USD } from "./spend";
+import { busPaidCalls } from "./paid-calls";
 import { OutlineWriting, outlineRuntime } from "./outline";
 
 /** What reading pasted paperstage and claims takes. */
@@ -347,9 +347,9 @@ export function galleryActions(
  * its own link. The paperstage type is the paperstage package's; this one writes it
  * and runs after it.
  */
-export function createPaperstagePastePackage(
-  options: { dailySpendCapUsd?: number | undefined } = {},
-): ServicePackageDefinition<typeof formPluginConfigSchema> {
+export function createPaperstagePastePackage(): ServicePackageDefinition<
+  typeof formPluginConfigSchema
+> {
   return defineFormPackage<PastedPaperstage>({
     id: "paperstage-paste",
     label: "Paperstage",
@@ -358,19 +358,9 @@ export function createPaperstagePastePackage(
     // A pasted outline is long, and URL-encoding makes it longer.
     intake: { http: { maxBodyBytes: 262144 } },
     extend: (runtime) => {
-      const cap = options.dailySpendCapUsd ?? DEFAULT_DAILY_SPEND_CAP_USD;
       const access = new DrawAccess(accessRuntime(runtime));
-      const drawing = new PieceDrawing(
-        drawRuntime(runtime),
-        Date.now,
-        cap,
-        access,
-      );
-      const writing = new OutlineWriting(
-        outlineRuntime(runtime),
-        Date.now,
-        cap,
-      );
+      const drawing = new PieceDrawing(drawRuntime(runtime), Date.now, access);
+      const writing = new OutlineWriting(outlineRuntime(runtime), Date.now);
       return {
         routes: [
           pastePageRoute(runtime, drawing, writing, access),
@@ -452,6 +442,7 @@ function answerDeps(runtime: ServiceRuntime): AnswerDeps {
     permissionToVisibilityScope(presenter.permissionLevel);
   return {
     state: runtime.classRuntimeState,
+    paid: busPaidCalls(runtime.messaging),
     presenter: async (request): Promise<Presenter | undefined> => {
       const principal = await runtime.auth()?.resolveSession(request);
       return principal?.status === "active"

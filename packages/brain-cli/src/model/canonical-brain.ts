@@ -52,8 +52,7 @@ import {
   PAPERSTAGE_PASTE_DEPENDENCIES,
   paperstageAnswerPackage,
   paperstageClaimPackage,
-  createPaperstagePastePackage,
-  paperstageIntakeConfig,
+  paperstagePastePackage,
 } from "@brains/paperstage-intake";
 import directorySyncPackage from "@brains/directory-sync";
 import docsPackage from "@brains/doc";
@@ -367,11 +366,10 @@ export const canonicalBrain: BrainDefinition = defineBrain({
     // type's package: added with it, never on their own.
     [
       "paperstage-intake",
-      (config): Plugin[] => {
-        const { forms, dailySpendCapUsd } = paperstageIntakeConfig(config);
+      (forms): Plugin[] => {
         return [
           ...instantiatePluginPackageDefinition(
-            createPaperstagePastePackage({ dailySpendCapUsd }),
+            paperstagePastePackage,
             forms,
             { name: "@brains/paperstage-intake", version: packageJson.version },
             {

@@ -280,7 +280,7 @@ ${OUTLINE_LOGIC}
   const DRAW_SAYS = {
     "rate-limited": "That is enough drawing for now. Try again in an hour.",
     allowance: "You've drawn ${DRAWS_PER_DAY} today; more tomorrow.",
-    spent: "Drawing is back tomorrow.",
+    spent: "Drawing is paused for now.",
     unavailable: "Drawing is not available here.",
     invalid: "Describe the piece in a few words.",
     failed: "That didn't work; it isn't counted. Try again.",
@@ -479,7 +479,7 @@ ${OUTLINE_LOGIC}
   let mine = null;
   const WRITE_SAYS = {
     "rate-limited": "That is enough writing for now. Try again in an hour.",
-    spent: "Writing is back tomorrow.",
+    spent: "Writing is paused for now.",
     unavailable: "Writing is not available here.",
     invalid: "Say in a sentence or two what your talk is about.",
     failed: "That one did not come out. Try describing your talk differently.",
