@@ -1,5 +1,15 @@
 # @brains/conversation-service
 
+## 0.2.0-alpha.956
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.956
+  - @brains/db@0.2.0-alpha.956
+  - @brains/utils@0.2.0-alpha.956
+  - @brains/messaging-service@0.2.0-alpha.956
+
 ## 0.2.0-alpha.955
 
 ### Patch Changes
