@@ -156,6 +156,22 @@ describe("detectImageDimensionsFromBytes", () => {
       detectImageDimensionsFromBytes(Buffer.from(TINY_PNG_BASE64, "base64")),
     ).toEqual({ width: 1, height: 1 });
   });
+
+  it("reads the canvas size of an extended WebP, the form a WebP with transparency takes", () => {
+    // RIFF, size, WEBP, then the VP8X chunk: flags, and the canvas width and
+    // height less one, each in three little-endian bytes.
+    const header = Buffer.concat([
+      Buffer.from("RIFF"),
+      Buffer.from([22, 0, 0, 0]),
+      Buffer.from("WEBPVP8X"),
+      Buffer.from([10, 0, 0, 0, 0x10, 0, 0, 0]),
+      Buffer.from([0x7f, 0x03, 0x00, 0x34, 0x03, 0x00]),
+    ]);
+    expect(detectImageDimensionsFromBytes(header)).toEqual({
+      width: 896,
+      height: 821,
+    });
+  });
 });
 
 describe("describeImageBytes", () => {

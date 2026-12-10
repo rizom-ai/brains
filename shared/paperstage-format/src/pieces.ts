@@ -5,17 +5,21 @@ import { STAGE_NAME } from "paperstage";
 /** A drawn piece's id: `drawn-` and a random tail, never a name a visitor picks. */
 export const DRAWN_PIECE_ID: RegExp = /^drawn-[a-z0-9]{12,32}$/;
 
-/** What a drawn piece records: what was asked, in which stage, and the file. */
+/**
+ * What a drawn piece records: the file, which its bytes always tell again,
+ * and what was asked for which stage, which a piece read back from its file
+ * alone no longer knows.
+ */
 export const paperstagePieceMetadataSchema: z.ZodObject<{
-  prompt: z.ZodString;
-  stage: z.ZodString;
+  prompt: z.ZodOptional<z.ZodString>;
+  stage: z.ZodOptional<z.ZodString>;
   mediaType: z.ZodString;
   format: z.ZodString;
   width: z.ZodNumber;
   height: z.ZodNumber;
 }> = z.object({
-  prompt: z.string().min(1),
-  stage: z.string().regex(STAGE_NAME),
+  prompt: z.string().min(1).optional(),
+  stage: z.string().regex(STAGE_NAME).optional(),
   mediaType: z.string(),
   format: z.string(),
   width: z.number().int().positive(),

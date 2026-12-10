@@ -1,3 +1,4 @@
+import { imageMetadataFor } from "@brains/image";
 import { defineEntity, type EntityDefinition } from "@brains/sdk/entities";
 import { paperstagePieceMetadataSchema } from "@brains/paperstage-format";
 import { drawPieceJob } from "./jobs/draw-piece";
@@ -21,6 +22,19 @@ export const paperstagePiece: EntityDefinition<
     projectionSource: false,
     projectionSourceRole: "excluded",
     includeInBroadSearch: false,
+  },
+  // The bytes say their format and size; what was asked arrives beside them.
+  markdown: {
+    decode: ({ content }) => {
+      const file = imageMetadataFor(content);
+      return {
+        content,
+        metadata:
+          file.format === undefined
+            ? {}
+            : { ...file, mediaType: `image/${file.format}` },
+      };
+    },
   },
   instructions:
     "Drawn paperstage pieces are made by the draw job from a visitor's description; they are not written by hand.",
