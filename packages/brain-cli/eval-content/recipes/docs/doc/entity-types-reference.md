@@ -723,6 +723,8 @@ Key fields:
 
 The body is the introduction. The file states `contactNote` and `refusal` as body sections under it.
 
+A site reads the public copy through the `@brains/ask-content:content` data source: nothing while the brain keeps none or keeps it private.
+
 ## Private operational entities
 
 ### `contact-request`

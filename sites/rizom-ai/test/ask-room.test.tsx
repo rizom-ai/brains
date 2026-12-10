@@ -71,7 +71,7 @@ describe("the Ask room on /ask", () => {
       '<textarea rows="1" disabled="" aria-label="Your question" placeholder="What’s on your mind?">',
     );
     expect(html).toContain(
-      '<button type="button" data-atlas-fill="What changes when a brain is yours?">What changes when a brain is yours?</button>',
+      '<button type="button" data-ask-fill="What changes when a brain is yours?">What changes when a brain is yours?</button>',
     );
     expect(html).toContain(
       '<script src="/ask/assets/box.js" defer=""></script>',

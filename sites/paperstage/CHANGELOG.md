@@ -1,5 +1,13 @@
 # @rizom/site-storyfold
 
+## 0.2.0-alpha.6
+
+### Patch Changes
+
+- [#1357](https://github.com/rizom-ai/brains/pull/1357) [`587524b`](https://github.com/rizom-ai/brains/commit/587524b56cc36aee55761fa5475227d5bbed4bc8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - paperstage.tech gets an Ask page at /ask, in the menu: the brain's Ask copy over the Ask box, questions to start from, and the published FAQs under "Asked before". rizom.ai's Ask room offers its questions the same way.
+- Updated dependencies [[`587524b`](https://github.com/rizom-ai/brains/commit/587524b56cc36aee55761fa5475227d5bbed4bc8)]:
+  - @rizom/site@0.2.0-alpha.256
+
 ## 0.2.0-alpha.5
 
 ### Patch Changes

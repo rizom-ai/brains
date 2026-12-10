@@ -178,6 +178,7 @@ Configuration can only block guest chat, not switch it on: `plugins.web-chat.gue
 ### What guests see
 
 - **Welcome and topics**: the `ask-content` entity (`brain-data/ask-content/ask-content.md`, `visibility: public`) supplies the introduction, an optional `title`, and `topics` buttons for `/ask`, the homepage Ask box, and the dashboard's Ask tab (`plugins.dashboard.ask: true`).
+- **On a site page**: a site package presents the box with `AskBox` from `@rizom/site`, and its suggested questions with `AskQuestions`. A click on one puts the question in the box and opens it; the visitor still sends it.
 - **Screening**: each question is first judged against the brain's public topics and the `ask-content` introduction. An off-topic, abusive, harmful, or injection question gets the site's optional `refusal` line instead of an answer.
 - **Provider refusals**: when the AI provider declines a question on content policy, the guest sees "The AI provider declined this request. Try rephrasing your message." as an error, never as an answer.
 - **Network answers**: a guest turn may use `network_ask` to ask approved peer brains. Each peer answers at public level, within its own `a2a.publicAsks` daily limits (see [A2A](#a2a)).

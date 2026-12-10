@@ -29,7 +29,7 @@ function page(path: string): string {
 
 describe("@rizom/site-paperstage", () => {
   test("opens by playing the showcase paperstage, full screen", () => {
-    expect(site.routes.map((route) => route.id)).toEqual(["home"]);
+    expect(site.routes.map((route) => route.id)).toEqual(["home", "ask"]);
     expect(site.routes[0]).toMatchObject({
       path: "/",
       navigation: { show: false },

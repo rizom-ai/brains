@@ -12,7 +12,7 @@ import {
   createTemplate,
   type Template,
 } from "@brains/sdk/internal/site-runtime";
-import { z } from "@rizom/site";
+import { AskQuestions, z } from "@rizom/site";
 import { NetworkLayer } from "./opening";
 import { placeNetwork } from "./story/network";
 
@@ -82,17 +82,11 @@ export function AskRoom(data: AskRoomData): JSX.Element {
               prefix="opening"
               placeholder={data.prompt ?? undefined}
             />
-            {data.topics.length > 0 && (
-              <ul className="ask__topics" aria-label="Suggested questions">
-                {data.topics.map((topic) => (
-                  <li key={topic}>
-                    <button type="button" data-atlas-fill={topic}>
-                      {topic}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
+            <AskQuestions
+              prefix="ask"
+              questions={data.topics}
+              label="Suggested questions"
+            />
             <script src={ASK_BOX_SCRIPT_PATH} defer />
           </div>
         </div>

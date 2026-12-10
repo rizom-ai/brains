@@ -7,8 +7,10 @@ import {
 } from "@brains/contracts";
 import { bodyFieldsCodec } from "@brains/sdk/internal/entity-runtime";
 import {
+  defineDataSource,
   defineEntity,
   defineEntityPackage,
+  type DataSourceDefinition,
   type EntityDefinition,
   type EntityOf,
   type EntityPackageDefinition,
@@ -51,10 +53,36 @@ export const askContent: EntityDefinition<
 
 export type AskContentEntity = EntityOf<typeof askContent>;
 
+/**
+ * The public Ask copy for a page that presents the box: its title,
+ * introduction, suggested questions and the heading over the published FAQs.
+ * Nothing while the brain keeps none, or keeps it out of public view.
+ */
+export const askContentDataSource: DataSourceDefinition = defineDataSource({
+  id: "content",
+  name: "Ask Content DataSource",
+  description:
+    "The public Ask copy: title, introduction, suggested questions and FAQ heading",
+  fetch: async (_query, entities) => {
+    const entity = await entities.get(askContent, "ask-content");
+    if (entity?.visibility !== "public") return {};
+    try {
+      return askContentFromRecord(entity);
+    } catch {
+      // Malformed optional copy is omitted, never replaced with fallback prose.
+      return {};
+    }
+  },
+});
+
 export const askContentPackage: EntityPackageDefinition<
   readonly [typeof askContent],
   readonly []
-> = defineEntityPackage({ id: "ask-content", entities: [askContent] });
+> = defineEntityPackage({
+  id: "ask-content",
+  entities: [askContent],
+  dataSources: [askContentDataSource],
+});
 
 export default askContentPackage;
 
