@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.957
+
+### Patch Changes
+
+- [#1375](https://github.com/rizom-ai/brains/pull/1375) [`406a2db`](https://github.com/rizom-ai/brains/commit/406a2dbcba8aa9673838c2e8dfe2d6b6d70956e8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On a wide screen, the paperstage editor shows the outline beside the stage with its steps, pictures, note and screens, opens its panels as popovers beside what opened them, and puts Present, the menu and Make in the top bar.
+
 ## 0.2.0-alpha.956
 
 ### Patch Changes
