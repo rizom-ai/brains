@@ -21,7 +21,7 @@ export async function readEmailSource(
   try {
     await client.connect();
     connected = true;
-    const uidValidity = await client.selectMailbox(locator.mailbox);
+    const { uidValidity } = await client.selectMailbox(locator.mailbox);
     if (uidValidity !== locator.uidValidity || !client.fetchMessage) {
       return { kind: "unavailable" };
     }

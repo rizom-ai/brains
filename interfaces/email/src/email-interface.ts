@@ -272,6 +272,8 @@ export function createEmailInterface(
             inbound.sourceLocators.record(sourceRef, mailbox, uid),
           pruneSourceLocators: async () => inbound.sourceLocators.prune(),
           hold,
+          backfillDays: inbound.config.backfillDays,
+          now,
           logger,
         }),
       logger,

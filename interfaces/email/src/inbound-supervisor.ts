@@ -3,7 +3,7 @@ import type {
   EmailImapConfig,
   InboundEmailClient,
   InboundEmailClientFactory,
-  InboundEmailSelection,
+  InboundEmailSelectedMailbox,
 } from "./inbound-email";
 
 const BASE_BACKOFF_MS = 1_000;
@@ -19,7 +19,7 @@ export interface InboundEmailSupervisorOptions {
   createClient: InboundEmailClientFactory;
   intake: (
     client: InboundEmailClient,
-    selection: InboundEmailSelection,
+    selection: InboundEmailSelectedMailbox,
   ) => Promise<number>;
   logger: Logger;
   sleep?: InboundEmailSleep | undefined;
@@ -27,7 +27,7 @@ export interface InboundEmailSupervisorOptions {
 
 interface InboundEmailConnection {
   client: InboundEmailClient;
-  selection: InboundEmailSelection;
+  selection: InboundEmailSelectedMailbox;
 }
 
 /** Owns the active IMAP client and its abortable IDLE/polling loop. */
@@ -219,11 +219,11 @@ export class InboundEmailSupervisor {
 
   private async connectAndIntake(
     client: InboundEmailClient,
-  ): Promise<InboundEmailSelection> {
+  ): Promise<InboundEmailSelectedMailbox> {
     await client.connect();
     const mailbox = this.options.config.mailbox;
-    const uidValidity = await client.selectMailbox(mailbox);
-    const selection = { mailbox, uidValidity };
+    const status = await client.selectMailbox(mailbox);
+    const selection = { mailbox, ...status };
     await this.options.intake(client, selection);
     return selection;
   }

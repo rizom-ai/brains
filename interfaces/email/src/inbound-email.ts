@@ -25,6 +25,9 @@ export const emailImapConfigSchema: z.ZodObject<{
   pollIntervalMs: z.ZodDefault<
     ReturnType<typeof z.coerce.number<number | string>>
   >;
+  backfillDays: z.ZodOptional<
+    ReturnType<typeof z.coerce.number<number | string>>
+  >;
 }> = z.object({
   host: z.string().min(1),
   port: z.coerce.number<number | string>().int().min(1).max(65_535),
@@ -37,6 +40,11 @@ export const emailImapConfigSchema: z.ZodObject<{
     .int()
     .positive()
     .default(60_000),
+  /**
+   * How many days back a first run reads. Without it, a first run (or a
+   * rebuilt mailbox) starts with the next email to arrive.
+   */
+  backfillDays: z.coerce.number<number | string>().int().positive().optional(),
 });
 
 export type EmailImapConfig = z.output<typeof emailImapConfigSchema>;
@@ -50,10 +58,19 @@ export interface InboundEmailSourceMessage {
   sourceTruncated?: boolean | undefined;
 }
 
+/** What selecting a mailbox reports about it. */
+export interface InboundEmailMailboxStatus {
+  /** The mailbox generation, IMAP UIDVALIDITY, as a decimal string. */
+  uidValidity: string;
+  /** The UID the next email to arrive will get, IMAP UIDNEXT. */
+  uidNext: number;
+}
+
 export interface InboundEmailClient {
   connect: () => Promise<void>;
-  /** Select a mailbox and return its IMAP UIDVALIDITY as a decimal string. */
-  selectMailbox: (mailbox: string) => Promise<string>;
+  selectMailbox: (mailbox: string) => Promise<InboundEmailMailboxStatus>;
+  /** The lowest UID received on or after this date (IMAP SEARCH SINCE). */
+  findFirstUidSince: (since: Date) => Promise<number | undefined>;
   fetchMessages: (afterUid: number) => AsyncIterable<InboundEmailSourceMessage>;
   fetchMessage?: (
     uid: number,
@@ -99,9 +116,22 @@ export function createInboundEmailClient(
         },
       );
     },
-    selectMailbox: async (mailbox: string): Promise<string> => {
+    selectMailbox: async (
+      mailbox: string,
+    ): Promise<InboundEmailMailboxStatus> => {
       const selected = await client.mailboxOpen(mailbox, { readOnly: true });
-      return selected.uidValidity.toString();
+      return {
+        uidValidity: selected.uidValidity.toString(),
+        uidNext: selected.uidNext,
+      };
+    },
+    findFirstUidSince: async (since: Date): Promise<number | undefined> => {
+      const uids = await client.search({ since }, { uid: true });
+      if (!uids) return undefined;
+      return uids.reduce<number | undefined>(
+        (first, uid) => (first === undefined || uid < first ? uid : first),
+        undefined,
+      );
     },
     fetchMessages: async function* (
       afterUid: number,
@@ -255,19 +285,40 @@ export interface InboundEmailSelection {
   uidValidity: string;
 }
 
+/** A mailbox as intake found it selected: its generation and next UID. */
+export interface InboundEmailSelectedMailbox extends InboundEmailSelection {
+  uidNext: number;
+}
+
 /** Where the mailbox was last read up to, as runtime state keeps it. */
 export const inboundEmailCursorSchema: z.ZodObject<
   {
     mailbox: z.ZodString;
     uidValidity: z.ZodString;
     lastUid: z.ZodNumber;
+    notBefore: z.ZodOptional<z.ZodISODateTime>;
+    notBeforeThroughUid: z.ZodOptional<z.ZodNumber>;
   },
   z.core.$strict
-> = z.strictObject({
-  mailbox: z.string().min(1),
-  uidValidity: z.string().regex(/^[1-9]\d*$/),
-  lastUid: z.number().int().nonnegative(),
-});
+> = z
+  .strictObject({
+    mailbox: z.string().min(1),
+    uidValidity: z.string().regex(/^[1-9]\d*$/),
+    lastUid: z.number().int().nonnegative(),
+    /**
+     * The backfill floor: up to notBeforeThroughUid, the last UID in the
+     * mailbox when the first run began, an email received before this time
+     * is skipped. Gone once the cursor has passed that range.
+     */
+    notBefore: z.iso.datetime().optional(),
+    notBeforeThroughUid: z.number().int().positive().optional(),
+  })
+  .refine(
+    (cursor) =>
+      (cursor.notBefore === undefined) ===
+      (cursor.notBeforeThroughUid === undefined),
+    { message: "notBefore and notBeforeThroughUid go together" },
+  );
 
 export type InboundEmailCursor = z.output<typeof inboundEmailCursorSchema>;
 
@@ -299,7 +350,55 @@ export interface InboundEmailIntakeDependencies {
   pruneSourceLocators?: (() => Promise<void>) | undefined;
   /** Where intake records the email it cannot get past. */
   hold?: InboundEmailHold | undefined;
+  /** How many days back a first run reads; absent, it starts from now. */
+  backfillDays?: number | undefined;
+  /** The clock the backfill window is measured by; defaults to Date.now. */
+  now?: (() => number) | undefined;
   logger: Logger;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Where a first run starts, and the window a backfill reads, if any. */
+interface InboundEmailStart {
+  readonly lastUid: number;
+  readonly backfill?: { readonly since: Date; readonly throughUid: number };
+}
+
+/** Where intake resumes from a stored cursor, its backfill floor included. */
+function storedStart(stored: InboundEmailCursor): InboundEmailStart {
+  const { lastUid, notBefore, notBeforeThroughUid } = stored;
+  if (notBefore === undefined || notBeforeThroughUid === undefined) {
+    return { lastUid };
+  }
+  return {
+    lastUid,
+    backfill: { since: new Date(notBefore), throughUid: notBeforeThroughUid },
+  };
+}
+
+/**
+ * Where intake starts in a mailbox it has no cursor for: after everything
+ * already there, or, with backfillDays, at the first email received inside
+ * that window. Emails before the window are never read.
+ */
+async function firstRunStart(
+  client: InboundEmailClient,
+  selected: InboundEmailSelectedMailbox,
+  backfillDays: number | undefined,
+  now: () => number,
+): Promise<InboundEmailStart> {
+  const highestUid = Math.max(0, selected.uidNext - 1);
+  if (backfillDays === undefined) return { lastUid: highestUid };
+  const since = new Date(now() - backfillDays * DAY_MS);
+  const firstUid = await client.findFirstUidSince(since);
+  if (firstUid === undefined || firstUid > highestUid) {
+    return { lastUid: highestUid };
+  }
+  return {
+    lastUid: firstUid - 1,
+    backfill: { since, throughUid: highestUid },
+  };
 }
 
 /**
@@ -334,7 +433,7 @@ export class InboundEmailHold {
 
 export async function intakeInboundEmail(
   client: InboundEmailClient,
-  selection: InboundEmailSelection,
+  selected: InboundEmailSelectedMailbox,
   dependencies: InboundEmailIntakeDependencies,
 ): Promise<number> {
   const {
@@ -344,8 +443,14 @@ export async function intakeInboundEmail(
     recordSourceLocator,
     pruneSourceLocators,
     hold,
+    backfillDays,
+    now = Date.now,
     logger,
   } = dependencies;
+  const selection: InboundEmailSelection = {
+    mailbox: selected.mailbox,
+    uidValidity: selected.uidValidity,
+  };
   const storedCursor = await cursor.get("cursor");
   // A UID cursor is meaningful only within one mailbox generation; distinct
   // mailboxes can share a UIDVALIDITY value, so both fields gate reuse.
@@ -353,9 +458,27 @@ export async function intakeInboundEmail(
     storedCursor !== null &&
     storedCursor.mailbox === selection.mailbox &&
     storedCursor.uidValidity === selection.uidValidity;
-  const lastUid = cursorMatches ? storedCursor.lastUid : 0;
+  const start: InboundEmailStart = cursorMatches
+    ? storedStart(storedCursor)
+    : await firstRunStart(client, selected, backfillDays, now);
+  const { lastUid, backfill } = start;
+  // The cursor at a UID, with the backfill floor while still inside its range.
+  const cursorAt = (uid: number): InboundEmailCursor => ({
+    ...selection,
+    lastUid: uid,
+    ...(backfill && uid < backfill.throughUid
+      ? {
+          notBefore: backfill.since.toISOString(),
+          notBeforeThroughUid: backfill.throughUid,
+        }
+      : {}),
+  });
   if (!cursorMatches) {
-    await cursor.set("cursor", { ...selection, lastUid: 0 });
+    await cursor.set("cursor", cursorAt(lastUid));
+    logger.debug("Inbound email intake starts a new mailbox cursor", {
+      lastUid,
+      backfill: backfill !== undefined,
+    });
   }
   let cursorUid = lastUid;
   let processed = 0;
@@ -364,6 +487,17 @@ export async function intakeInboundEmail(
 
   for await (const sourceMessage of client.fetchMessages(lastUid + 1)) {
     if (sourceMessage.uid <= cursorUid) continue;
+    // UIDs follow arrival, not receipt: an old email moved into the mailbox
+    // can sit inside the backfill range. It stays outside the window.
+    if (
+      backfill &&
+      sourceMessage.uid <= backfill.throughUid &&
+      sourceMessage.receivedAt < backfill.since
+    ) {
+      await cursor.set("cursor", cursorAt(sourceMessage.uid));
+      cursorUid = sourceMessage.uid;
+      continue;
+    }
     let email: InboundEmail;
     try {
       email = await parseInboundEmail(
@@ -374,10 +508,7 @@ export async function intakeInboundEmail(
       logger.warn("Inbound email message could not be parsed", {
         uid: sourceMessage.uid,
       });
-      await cursor.set("cursor", {
-        ...selection,
-        lastUid: sourceMessage.uid,
-      });
+      await cursor.set("cursor", cursorAt(sourceMessage.uid));
       cursorUid = sourceMessage.uid;
       continue;
     }
@@ -424,10 +555,7 @@ export async function intakeInboundEmail(
       break;
     }
 
-    await cursor.set("cursor", {
-      ...selection,
-      lastUid: sourceMessage.uid,
-    });
+    await cursor.set("cursor", cursorAt(sourceMessage.uid));
     cursorUid = sourceMessage.uid;
     processed += 1;
     logger.debug("Inbound email event published", {

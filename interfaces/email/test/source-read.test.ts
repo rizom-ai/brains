@@ -9,6 +9,7 @@ import {
   createInboundEmailSourceRef,
   type EmailImapConfig,
   type InboundEmailClient,
+  type InboundEmailMailboxStatus,
   type InboundEmailSourceMessage,
 } from "../src";
 import { emailSourceLocatorSchema } from "../src/source-locator-store";
@@ -45,7 +46,11 @@ function sourceClient(options: {
 }): InboundEmailClient {
   return {
     connect: async (): Promise<void> => undefined,
-    selectMailbox: async (): Promise<string> => options.uidValidity ?? "42",
+    selectMailbox: async (): Promise<InboundEmailMailboxStatus> => ({
+      uidValidity: options.uidValidity ?? "42",
+      uidNext: 1,
+    }),
+    findFirstUidSince: async (): Promise<number | undefined> => undefined,
     fetchMessages: async function* (): AsyncGenerator<
       InboundEmailSourceMessage,
       void,
