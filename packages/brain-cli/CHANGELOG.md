@@ -1,5 +1,25 @@
 # @rizom/brain
 
+## 0.2.0-alpha.945
+
+### Patch Changes
+
+- [#1353](https://github.com/rizom-ai/brains/pull/1353) [`1741f56`](https://github.com/rizom-ai/brains/commit/1741f5642784299794d7d633e618878a40769b1f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage's daily spend cap is now the brain's only daily limit on drawing, writing outlines and answering on stage. The fixed counts (a hundred pieces and a hundred outlines a day, forty answers an hour) are gone, so raising `plugins.paperstage-intake.spend.dailyCapUsd` for a launch day lets the brain draw as much as the new cap pays for. Each network still draws or writes at most six times an hour, and each showing asks at most five times an hour.
+
+## 0.2.0-alpha.944
+
+### Patch Changes
+
+- [#1352](https://github.com/rizom-ai/brains/pull/1352) [`b2113b6`](https://github.com/rizom-ai/brains/commit/b2113b642653a3e7b8b29edab0f2fad8b42ae621) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Paperstage editor shows what stands on the screen you are writing, in a strip under the stage, including pictures an earlier screen keeps on stage. Click one to change it; its × takes it off this screen. A kept picture is taken off from here on, and stays on the screens before.
+
+- [#1350](https://github.com/rizom-ai/brains/pull/1350) [`a87a23a`](https://github.com/rizom-ai/brains/commit/a87a23a63d467211cdb01ded67eaba278fc8f156) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage pages play on paperstage 0.7.0: a full-width picture hung from the top is a sky behind the scenery, clear of haze and reaching down to the scenery on a phone; words stand on a slip of paper each stage dresses; theatre hangs its headings on placards and riso knocks the paper out round them, so they read over any sky.
+
+## 0.2.0-alpha.943
+
+### Patch Changes
+
+- [#1349](https://github.com/rizom-ai/brains/pull/1349) [`44cc808`](https://github.com/rizom-ai/brains/commit/44cc808cca2641c9770f86bd1a7a160a9133af00) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Paperstage editor lets you change a picture after you add it. Click it on the stage, or put the caret on its line, and "This picture" opens: where it stands, its size, how far back, how it comes in and on which press, when it leaves or that it stays for the next screens, and taking it off. Each change is one edit your browser's undo takes back. The stage now follows the caret, showing the screen you are writing with every press played, and a new picture goes after a screen's settings instead of between them and its heading.
+
 ## 0.2.0-alpha.942
 
 ### Patch Changes

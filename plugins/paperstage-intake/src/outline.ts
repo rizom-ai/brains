@@ -16,7 +16,6 @@ import { z } from "@brains/utils/zod";
 import { DEFAULT_DAILY_SPEND_CAP_USD, SpendBudget } from "./spend";
 import { PASTE_PAGE_PATH } from "./state";
 import {
-  DAY,
   VisitorLedger,
   answer,
   visitorNetwork,
@@ -26,12 +25,8 @@ import {
 /** Where a visitor asks for an outline, and where they wait for it. */
 export const WRITE_PATH: string = `${PASTE_PAGE_PATH}/write`;
 
-/** How many outlines one network may have written in an hour, and the brain in a day. */
-export const WRITE_LIMITS: VisitorLimits = {
-  perAskerPerHour: 6,
-  brainPerWindow: 100,
-  brainWindowMs: DAY,
-};
+/** How many outlines one network may have written in an hour; the brain writes as many as its day's spend cap pays for. */
+export const WRITE_LIMITS: VisitorLimits = { perAskerPerHour: 6 };
 
 /** An outline's id: `outline-` and a random tail, never one a visitor picks. */
 const OUTLINE_ID = /^outline-[a-f0-9]{20}$/;

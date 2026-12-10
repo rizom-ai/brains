@@ -5,14 +5,12 @@ import { parsePaperstage } from "@brains/paperstage-format";
 import type { IRuntimeStateNamespace } from "@brains/sdk/internal/service-runtime";
 import { z } from "@brains/utils/zod";
 import { SpendBudget } from "./spend";
-import { HOUR, VisitorLedger } from "./visitors";
+import { VisitorLedger } from "./visitors";
 
 /** Where a presenter asks; GET answers whether they may. */
 export const ANSWER_PATH = "/paperstage/answer";
 /** How many answers one showing may ask for in an hour: the cost bound. */
 export const ANSWERS_PER_SHOWING = 5;
-/** How many answers the brain writes in an hour, all showings together. */
-export const ANSWERS_PER_HOUR = 40;
 const QUESTION_MAX = 500;
 
 export const answerRequestSchema: z.ZodObject<{
@@ -114,7 +112,7 @@ export function plainBody(body: string): string {
  * detail screen behind the current screen. Nothing is stored: the screen
  * lives in that browser for that showing. On a public paperstage the answer
  * draws on public notes only; each showing may ask a few times an hour, and
- * the brain answers a bounded number an hour in all.
+ * every answer is charged to the brain's day's spend cap.
  */
 export class PaperstageAnswers {
   private readonly deps: AnswerDeps;
@@ -127,11 +125,7 @@ export class PaperstageAnswers {
     this.ledger = new VisitorLedger(
       deps.state,
       "paperstage-answer-asks",
-      {
-        perAskerPerHour: ANSWERS_PER_SHOWING,
-        brainPerWindow: ANSWERS_PER_HOUR,
-        brainWindowMs: HOUR,
-      },
+      { perAskerPerHour: ANSWERS_PER_SHOWING },
       now,
       new SpendBudget(deps.state, now),
     );

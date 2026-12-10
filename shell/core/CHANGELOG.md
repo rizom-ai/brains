@@ -1,5 +1,59 @@
 # @brains/core
 
+## 0.2.0-alpha.945
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.945
+  - @brains/contracts@0.2.0-alpha.945
+  - @brains/image@0.2.0-alpha.945
+  - @brains/operation-context@0.2.0-alpha.945
+  - @brains/site-composition@0.2.0-alpha.945
+  - @brains/utils@0.2.0-alpha.945
+  - @brains/http-host@0.2.0-alpha.945
+  - @brains/plugins@0.2.0-alpha.945
+  - @brains/recurring-checks@0.2.0-alpha.945
+  - @brains/runtime-state@0.2.0-alpha.945
+  - @brains/scheduler@0.2.0-alpha.945
+  - @brains/templates@0.2.0-alpha.945
+
+## 0.2.0-alpha.944
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.944
+  - @brains/contracts@0.2.0-alpha.944
+  - @brains/image@0.2.0-alpha.944
+  - @brains/operation-context@0.2.0-alpha.944
+  - @brains/site-composition@0.2.0-alpha.944
+  - @brains/utils@0.2.0-alpha.944
+  - @brains/http-host@0.2.0-alpha.944
+  - @brains/plugins@0.2.0-alpha.944
+  - @brains/recurring-checks@0.2.0-alpha.944
+  - @brains/runtime-state@0.2.0-alpha.944
+  - @brains/scheduler@0.2.0-alpha.944
+  - @brains/templates@0.2.0-alpha.944
+
+## 0.2.0-alpha.943
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.943
+  - @brains/contracts@0.2.0-alpha.943
+  - @brains/image@0.2.0-alpha.943
+  - @brains/operation-context@0.2.0-alpha.943
+  - @brains/site-composition@0.2.0-alpha.943
+  - @brains/utils@0.2.0-alpha.943
+  - @brains/http-host@0.2.0-alpha.943
+  - @brains/plugins@0.2.0-alpha.943
+  - @brains/recurring-checks@0.2.0-alpha.943
+  - @brains/runtime-state@0.2.0-alpha.943
+  - @brains/scheduler@0.2.0-alpha.943
+  - @brains/templates@0.2.0-alpha.943
+
 ## 0.2.0-alpha.942
 
 ### Patch Changes
