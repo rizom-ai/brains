@@ -2,6 +2,8 @@ import { describe, expect, it } from "bun:test";
 import { createMemoryRuntimeStateNamespace } from "@brains/plugins/test";
 import type { WriteOutlineInput } from "@brains/paperstage-format";
 import { z } from "@brains/utils/zod";
+import { PAID_CALL_COST_MICRO_USD } from "../src/paid-calls";
+import { fakeBudget, type FakeBudget } from "./paid";
 import {
   OutlineWriting,
   WRITE_LIMITS,
@@ -13,16 +15,18 @@ const ORIGIN = "https://paperstage.test";
 
 interface Setup {
   writing: OutlineWriting;
+  paid: FakeBudget;
   queued: WriteOutlineInput[];
   jobs: Map<string, OutlineJob>;
   clock: { now: number };
   failEnqueue: () => void;
 }
 
-function setup(): Setup {
+function setup(budgetUsd: number | null = 5): Setup {
   let broken = false;
   const queued: WriteOutlineInput[] = [];
   const jobs = new Map<string, OutlineJob>();
+  const paid = fakeBudget(budgetUsd ?? undefined);
   const clock = { now: 1_000_000 };
   const runtime: OutlineRuntime = {
     queue: async (input): Promise<string> => {
@@ -34,9 +38,11 @@ function setup(): Setup {
     },
     job: async (id): Promise<OutlineJob | null> => jobs.get(id) ?? null,
     state: createMemoryRuntimeStateNamespace(),
+    paid,
   };
   return {
     writing: new OutlineWriting(runtime, () => clock.now),
+    paid,
     queued,
     jobs,
     clock,
@@ -174,11 +180,26 @@ describe("writing an outline on request", () => {
     expect((await writing.start(proxied(), "203.0.113.7")).status).toBe(403);
   });
 
-  it("says writing is unavailable on a brain that cannot queue it", async () => {
-    const { writing, failEnqueue } = setup();
+  it("says writing is unavailable on a brain that cannot queue it, and charges nothing", async () => {
+    const { writing, failEnqueue, paid } = setup();
     failEnqueue();
     const answer = await writing.start(ask(ASK), "203.0.113.9");
     expect(answer.status).toBe(503);
     expect((await read(answer)).error).toBe("unavailable");
+    expect(paid.charged()).toBe(0);
+    expect(paid.open()).toBe(0);
+  });
+
+  it("charges a queued outline its quote, and writes nothing without a budget", async () => {
+    const written = setup();
+    expect((await written.writing.start(ask(ASK), "203.0.113.9")).status).toBe(
+      202,
+    );
+    expect(written.paid.charged()).toBe(PAID_CALL_COST_MICRO_USD.outline);
+    const none = setup(null);
+    const refused = await none.writing.start(ask(ASK), "203.0.113.9");
+    expect(refused.status).toBe(429);
+    expect((await read(refused)).error).toBe("spent");
+    expect(none.queued).toHaveLength(0);
   });
 });

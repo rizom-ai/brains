@@ -1,0 +1,27 @@
+import { describe, expect, it } from "bun:test";
+import { busPaidCalls } from "../src/paid-calls";
+
+describe("paid calls over the bus", () => {
+  it("refuses as no budget on a brain without the public-spend plugin", async () => {
+    const paid = busPaidCalls({
+      request: async () => ({ status: "unavailable" }),
+    });
+    expect(await paid.reserve("piece")).toEqual({
+      kind: "refused",
+      reason: "no-budget",
+    });
+  });
+
+  it("refuses as busy when the ledger fails to answer", async () => {
+    const paid = busPaidCalls({
+      request: async () => ({
+        status: "failed",
+        error: { code: "handler_failed", message: "down" },
+      }),
+    });
+    expect(await paid.reserve("answer")).toEqual({
+      kind: "refused",
+      reason: "busy",
+    });
+  });
+});

@@ -1,6 +1,4 @@
 import { formPackageDependencies } from "@brains/forms";
-import { z } from "@brains/utils/zod";
-import { DEFAULT_DAILY_SPEND_CAP_USD } from "./spend";
 import {
   createPaperstageAnswerPackage,
   createPaperstageClaimPackage,
@@ -19,12 +17,8 @@ export {
 export type { IntakeReads, IntakeWrites, PageRuntime } from "./plugin";
 export { PASTE_FORM, pastedPaperstageTarget, pastedBody } from "./paste";
 export type { PastedPaperstage } from "./paste";
-export {
-  DEFAULT_DAILY_SPEND_CAP_USD,
-  PAID_CALL_COST_MICRO_USD,
-  SpendBudget,
-} from "./spend";
-export type { PaidCall } from "./spend";
+export { PAID_CALL_COST_MICRO_USD, busPaidCalls } from "./paid-calls";
+export type { PaidCall, PaidCalls, PaidReservation } from "./paid-calls";
 export {
   CLAIM_FORM,
   paperstageClaimEntity,
@@ -48,32 +42,6 @@ export const paperstagePastePackage: ReturnType<
 export const paperstageClaimPackage: ReturnType<
   typeof createPaperstageClaimPackage
 > = createPaperstageClaimPackage();
-
-/**
- * The intake's configuration: the forms engine's own settings, and what
- * the brain may spend on paid calls (drawing, writing) in a UTC day:
- * `spend: { dailyCapUsd: 5 }`. Answers on stage hold to the same cap.
- */
-export const paperstageIntakeConfigSchema: z.ZodObject<{
-  spend: z.ZodOptional<z.ZodObject<{ dailyCapUsd: z.ZodNumber }>>;
-}> = z.object({
-  spend: z.object({ dailyCapUsd: z.number().positive() }).optional(),
-});
-
-/** The intake's configuration split: what the forms engine takes, and the day's cap. */
-export function paperstageIntakeConfig(
-  config: Record<string, unknown> | undefined,
-): {
-  forms: Record<string, unknown>;
-  dailySpendCapUsd: number;
-} {
-  const { spend, ...forms } = config ?? {};
-  const parsed = paperstageIntakeConfigSchema.parse({ spend });
-  return {
-    forms,
-    dailySpendCapUsd: parsed.spend?.dailyCapUsd ?? DEFAULT_DAILY_SPEND_CAP_USD,
-  };
-}
 
 /** What the paste service registers after: the paperstage type's package among them. */
 export const PAPERSTAGE_PASTE_DEPENDENCIES: readonly string[] = Object.freeze(

@@ -213,7 +213,7 @@ As built in Phase 5 (`plugins/paperstage-intake/src/answer.ts`, capability `pape
 - **Who**: a signed-in presenter at `trusted` or `admin`, by their browser session. The page asks `GET /paperstage/answer` whether its viewer may ask; only then does it offer **Ask ✦** (key `a`). Everyone else sees nothing.
 - **What**: the presenter types a question; `POST /paperstage/answer` (same origin only) searches the brain (not paperstage, claims or images), gives the model the screen being shown, the question and up to six notes, and returns one detail screen: a heading and a few lines, with the notes it drew on. The page adds it behind the current screen and opens it. **Nothing is stored**: the screen lives in that browser for that showing.
 - **Public-ask rules**: on a published, public paperstage, only public, published notes are searched; on a draft or restricted one, the presenter's own visibility. The model answers only from the notes given, says so when they hold no answer, and states nothing about a person, no contact details and no figures beyond the notes. Its answer is kept to text: HTML, comments, headings and images are removed before it is rendered.
-- **Cost bound**: five answers per showing (presenter and paperstage) an hour, counted in the brain's runtime state, and each charged to the day's spend cap (see Cost).
+- **Cost bound**: five answers per showing (presenter and paperstage) an hour, counted in the brain's runtime state, and each charged to the brain's budget for calls made for others (see Cost).
 
 ### The Rizom theatre (Phase 6)
 
@@ -361,8 +361,8 @@ Each phase ends with something a person can open and use.
       - A valid link sets `ps_drawer`, an opaque id that is httpOnly, Secure, SameSite=Lax and lasts 90 days. It lands on `/paperstage/new?drawing=ready` with the outline restored and the drawer open.
       - Tokens and drawer ids are stored only as hashes. The address never appears in a URL or a log.
     - Five drawings, pieces and strips together, per address per UTC day, in any browser. Then "You've drawn 5 today; more tomorrow".
-      - A draw refused by the network's hour, by the spend cap, or by a failed queue is given back. A draw that fails is given back once, the first time it reads as failed: "That didn't work; it isn't counted".
-      - The spend cap answers "spent", so the editor says "Drawing is back tomorrow".
+      - A draw refused by the network's hour, by the budget, or by a failed queue is given back. A draw that fails is given back once, the first time it reads as failed: "That didn't work; it isn't counted".
+      - The budget answers "spent", so the editor says "Drawing is paused for now".
     - Newsletter: a verified address without "No news" is added through `newsletter:subscribers`, which the configured newsletter provider answers (Resend on paperstage.tech).
       - A brain with no provider, or one that refuses, keeps the addition as pending. The package's `maintain` makes it once a provider answers.
       - Verifying again with "No news" takes the address off. Unsubscribing from the newsletter never takes drawing away.
@@ -383,7 +383,7 @@ Measured 2026-12-10 from real calls with the brain's own prompts and settings, a
 | Write an outline | gpt-6-luna, structured         | 1,815 in, 3,411 out (2,100 reasoning), 25 s | $0.002 a try, at most two | $0.005  |
 | Answer on stage  | gpt-6-luna, structured         | 1,061 in, 198 out                           | $0.0002                   | $0.001  |
 
-The day's spend cap is the brain's one bound: the brain charges each paid call to its UTC day before making it and refuses every paid call, as spent ("Drawing is back tomorrow" in the editor), once the day is spent. The default is $5 a day (about ninety pieces), $150 a month at most; the owner sets another, for a launch day for instance, as `plugins.paperstage-intake.spend.dailyCapUsd` in `brain.yaml`. Answers hold to the cap the intake set that day. The figures live beside the cap in `plugins/paperstage-intake/src/spend.ts`.
+Paid calls count against the brain's one budget for calls made for other people, set in Studio under Brain → Spending ([public-spend-budget.md](public-spend-budget.md)): each call reserves its quote before it is made and is refused, as spent ("Drawing is paused for now" in the editor), when the budget has no room or none is set. The quotes live in `plugins/paperstage-intake/src/paid-calls.ts`.
 
 ## Open questions
 
@@ -397,7 +397,7 @@ The day's spend cap is the brain's one bound: the brain charges each paid call t
 8. **Cut-outs on the try-it page.** Settled 2026-12-06: none for now; a pasted paperstage is text only. Uploads or a starter set stay possible later.
 9. **Actor src in the public package.** Decided in Phase 2; see Images. Inline data URLs make a page with many large cut-outs heavy; optimized, cached cut-outs need the site's image pipeline to accept image ids a package names, which the public API cannot do today.
 10. **Generation and the social card leave the public API.** The social card uses the shared `@brains/media-page-composer`, and answering on stage uses the first-party service runtime (session, search, model): both are internal, so releasing `@brains/paperstage` outside this monorepo needs public equivalents or drops them.
-11. **Answer cost bound across processes.** Settled 2026-12-10: every paid call (drawing, writing, answering) is counted in the brain's runtime state, which a restart keeps and every process shares, and is charged to a daily spend cap (see Cost).
+11. **Answer cost bound across processes.** Settled 2026-12-10: every paid call (drawing, writing, answering) is counted in the brain's runtime state, which a restart keeps and every process shares, and is charged to the brain's one budget for calls made for others (see Cost; superseded by [public-spend-budget.md](public-spend-budget.md)).
 12. **Authoring API gaps found in Phase 2.** `layout.fullscreen`, `runtimeScripts` and `staticAssets` are in the public template type but not in the stable ledger (`docs/public-release/AUTHORING_API_0.2.md`), and `@rizom/brain/entities` exports no `Template` type, so the templates are declared inline in `defineEntity`. Both belong in the authoring API plan before the package leaves this monorepo.
 
 ## Verification

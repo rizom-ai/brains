@@ -13,6 +13,7 @@ import {
   type ListChange,
 } from "../src/access";
 import { PieceDrawing, type DrawRuntime } from "../src/draw";
+import { fakeBudget } from "./paid";
 
 const ORIGIN = "https://paperstage.test";
 const NOON = Date.parse("2026-12-10T12:00:00Z");
@@ -30,7 +31,7 @@ interface Setup {
   list: { answers: "done" | "unavailable" | "failed" };
 }
 
-function setup(capUsd = 5): Setup {
+function setup(budgetUsd = 5): Setup {
   const state = createMemoryRuntimeStateNamespace();
   const clock = { now: NOON };
   const mails: Setup["mails"] = [];
@@ -63,13 +64,9 @@ function setup(capUsd = 5): Setup {
     storedPiece: async (): Promise<string | null> => null,
     readAsset: async (): Promise<Uint8Array> => new Uint8Array(),
     state,
+    paid: fakeBudget(budgetUsd),
   };
-  const drawing = new PieceDrawing(
-    drawRuntime,
-    () => clock.now,
-    capUsd,
-    access,
-  );
+  const drawing = new PieceDrawing(drawRuntime, () => clock.now, access);
   return {
     access,
     drawing,
@@ -335,7 +332,7 @@ describe("drawing, once verified", () => {
     });
   });
 
-  it("says drawing is back tomorrow once the brain's day is spent, and counts nothing", async () => {
+  it("refuses drawing as spent once the brain's budget is used, and counts nothing", async () => {
     // Room for one piece only.
     const s = setup(0.06);
     const cookie = await verified(s);

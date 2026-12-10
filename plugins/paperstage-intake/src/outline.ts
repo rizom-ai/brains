@@ -13,7 +13,7 @@ import type {
 } from "@brains/sdk/internal/service-runtime";
 import type { WebRouteDefinition } from "@brains/sdk/internal/interface-runtime";
 import { z } from "@brains/utils/zod";
-import { DEFAULT_DAILY_SPEND_CAP_USD, SpendBudget } from "./spend";
+import { busPaidCalls, type PaidCalls } from "./paid-calls";
 import { PASTE_PAGE_PATH } from "./state";
 import {
   VisitorLedger,
@@ -25,7 +25,7 @@ import {
 /** Where a visitor asks for an outline, and where they wait for it. */
 export const WRITE_PATH: string = `${PASTE_PAGE_PATH}/write`;
 
-/** How many outlines one network may have written in an hour; the brain writes as many as its day's spend cap pays for. */
+/** How many outlines one network may have written in an hour; the brain writes as many as its budget pays for. */
 export const WRITE_LIMITS: VisitorLimits = { perAskerPerHour: 6 };
 
 /** An outline's id: `outline-` and a random tail, never one a visitor picks. */
@@ -50,6 +50,8 @@ export interface OutlineRuntime {
   /** A queued outline's job; null once it is gone. */
   job(jobId: string): Promise<OutlineJob | null>;
   readonly state: IRuntimeStateNamespace;
+  /** The brain's budget for calls made for other people. */
+  readonly paid: PaidCalls;
 }
 
 /** Writing outlines, from a service's runtime. */
@@ -71,6 +73,7 @@ export function outlineRuntime(runtime: ServiceRuntime): OutlineRuntime {
       return job ? { status: job.status, result: job.result ?? null } : null;
     },
     state: runtime.classRuntimeState,
+    paid: busPaidCalls(runtime.messaging),
   };
 }
 
@@ -86,11 +89,7 @@ export class OutlineWriting {
   private readonly runtime: OutlineRuntime;
   private readonly now: () => number;
 
-  constructor(
-    runtime: OutlineRuntime,
-    now: () => number = Date.now,
-    dailySpendCapUsd: number = DEFAULT_DAILY_SPEND_CAP_USD,
-  ) {
+  constructor(runtime: OutlineRuntime, now: () => number = Date.now) {
     this.runtime = runtime;
     this.now = now;
     this.ledger = new VisitorLedger(
@@ -98,7 +97,7 @@ export class OutlineWriting {
       "paperstage-write-asks",
       WRITE_LIMITS,
       now,
-      new SpendBudget(runtime.state, now, dailySpendCapUsd),
+      runtime.paid,
     );
     this.asked = runtime.state.scoped({
       namespace: "paperstage-outlines",
@@ -127,9 +126,11 @@ export class OutlineWriting {
     const input = writeOutlineInputSchema.safeParse(body);
     if (!input.success) return answer(400, { error: "invalid" });
     const admitted = await this.ledger.admit(network, "outline");
-    if (admitted !== "allowed") return answer(429, { error: admitted });
+    if (admitted.status !== "allowed")
+      return answer(429, { error: admitted.status });
     // A brain without the paperstage package queues nothing.
     const jobId = await this.runtime.queue(input.data).catch(() => undefined);
+    await this.ledger.settle(admitted.leaseId, jobId ? "unknown" : 0);
     if (!jobId) return answer(503, { error: "unavailable" });
     const id = `outline-${randomBytes(10).toString("hex")}`;
     await this.asked.set(id, {
