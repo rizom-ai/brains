@@ -213,7 +213,7 @@ As built in Phase 5 (`plugins/paperstage-intake/src/answer.ts`, capability `pape
 - **Who**: a signed-in presenter at `trusted` or `admin`, by their browser session. The page asks `GET /paperstage/answer` whether its viewer may ask; only then does it offer **Ask ✦** (key `a`). Everyone else sees nothing.
 - **What**: the presenter types a question; `POST /paperstage/answer` (same origin only) searches the brain (not paperstage, claims or images), gives the model the screen being shown, the question and up to six notes, and returns one detail screen: a heading and a few lines, with the notes it drew on. The page adds it behind the current screen and opens it. **Nothing is stored**: the screen lives in that browser for that showing.
 - **Public-ask rules**: on a published, public paperstage, only public, published notes are searched; on a draft or restricted one, the presenter's own visibility. The model answers only from the notes given, says so when they hold no answer, and states nothing about a person, no contact details and no figures beyond the notes. Its answer is kept to text: HTML, comments, headings and images are removed before it is rendered.
-- **Cost bound**: five answers per showing (presenter and paperstage) an hour, and forty an hour for the brain, counted in the web process.
+- **Cost bound**: five answers per showing (presenter and paperstage) an hour, and forty an hour for the brain, counted in the brain's runtime state with drawing and writing, and held to the day's spend cap (see Cost).
 
 ### The Rizom theatre (Phase 6)
 
@@ -347,6 +347,21 @@ Each phase ends with something a person can open and use.
 7. **The library.** `paperstage`, Apache-2.0, usable by any website; the brain uses it (see The library). Its five steps; not started.
 8. **The editor on a phone.** Today the controls wrap into ragged rows, the drawers run off the edge and the stage pushes the outline below the fold. Mockups: [paperstage-mobile-editor-mockup.html](paperstage-mobile-editor-mockup.html), three layouts; A (write and watch: a 16:9 stage strip, the outline below, Pictures, Effects and Look along the bottom) is recommended and built on `feat/paperstage-mobile-editor`, waiting for the owner's choice.
 
+### Cost
+
+Measured 2026-12-10 from real calls with the brain's own prompts and settings, at the providers' published rates ([OpenAI image generation](https://developers.openai.com/api/docs/guides/image-generation): gpt-image-2 image output at $30 per 1M tokens; [gpt-6-luna](https://developers.openai.com/api/docs/models/gpt-6-luna): $0.10 input, $0.125 cache write, $0.50 output per 1M tokens). The charged figure is rounded up, with room for longer prompts and a second outline attempt.
+
+| Paid call        | Model and setting              | Measured                                    | Cost                      | Charged |
+| ---------------- | ------------------------------ | ------------------------------------------- | ------------------------- | ------- |
+| Draw a piece     | gpt-image-2, 1024x1024, medium | 1,756 image tokens out, 166 in              | $0.053                    | $0.055  |
+| Draw a strip     | gpt-image-2, 1536x1024, medium | 1,372 image tokens out, 210 in              | $0.041                    | $0.045  |
+| Write an outline | gpt-6-luna, structured         | 1,815 in, 3,411 out (2,100 reasoning), 25 s | $0.002 a try, at most two | $0.005  |
+| Answer on stage  | gpt-6-luna, structured         | 1,061 in, 198 out                           | $0.0002                   | $0.001  |
+
+A worst-case day at the counts alone, every bound used: a hundred pieces ($5.50), a hundred outlines ($0.50 charged, $0.40 measured at two tries each) and forty answers an hour ($0.96 charged, $0.19 measured): about $7 a day, $210 a month. Before 2026-12-10 the answer counts lived in the web process, so each restart and each extra process allowed forty more an hour.
+
+The cap holds it lower: the brain charges each paid call to its UTC day before making it and refuses every paid call, as rate-limited, once the day is spent. The default is $5 a day (about ninety pieces), $150 a month at most; the owner sets another as `plugins.paperstage-intake.spend.dailyCapUsd` in `brain.yaml`. Answers hold to the cap the intake set that day. The figures live beside the cap in `plugins/paperstage-intake/src/spend.ts`.
+
 ## Open questions
 
 1. **Name.** Paperstage, chosen by the owner on 2026-12-06. It replaced "fusuma" (the painted sliding screens of a Japanese room, after the dōgugaeshi scene changes the format is modelled on), because npm already has an unscoped `fusuma`, a markdown slide tool, and "stage" before that. the unscoped `paperstage` and `@rizom/paperstage` were both free on npm, and the web shows no product of that name; the library takes the unscoped one, reserved on npm with a placeholder; "Understory" was weighed and dropped (a notes-to-outline publishing app, among others, already carries it). The trademark search comes before the first publish (Phase 7).
@@ -359,7 +374,7 @@ Each phase ends with something a person can open and use.
 8. **Cut-outs on the try-it page.** Settled 2026-12-06: none for now; a pasted paperstage is text only. Uploads or a starter set stay possible later.
 9. **Actor src in the public package.** Decided in Phase 2; see Images. Inline data URLs make a page with many large cut-outs heavy; optimized, cached cut-outs need the site's image pipeline to accept image ids a package names, which the public API cannot do today.
 10. **Generation and the social card leave the public API.** The social card uses the shared `@brains/media-page-composer`, and answering on stage uses the first-party service runtime (session, search, model): both are internal, so releasing `@brains/paperstage` outside this monorepo needs public equivalents or drops them.
-11. **Answer cost bound across processes.** The answer counts live in the web process: a restart forgets them, and two web processes would each allow the bound. Runtime state would make them durable.
+11. **Answer cost bound across processes.** Settled 2026-12-10: every paid call (drawing, writing, answering) is counted in the brain's runtime state, which a restart keeps and every process shares, and is charged to a daily spend cap (see Cost).
 12. **Authoring API gaps found in Phase 2.** `layout.fullscreen`, `runtimeScripts` and `staticAssets` are in the public template type but not in the stable ledger (`docs/public-release/AUTHORING_API_0.2.md`), and `@rizom/brain/entities` exports no `Template` type, so the templates are declared inline in `defineEntity`. Both belong in the authoring API plan before the package leaves this monorepo.
 
 ## Verification

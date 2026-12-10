@@ -1,4 +1,6 @@
 import { describe, expect, it } from "bun:test";
+import { createMemoryRuntimeStateNamespace } from "@brains/plugins/test";
+import { PAID_CALL_COST_MICRO_USD, SpendBudget } from "../src/spend";
 import type { AnswerScreen, AnswerSource } from "../src/answer";
 import {
   ANSWERS_PER_SHOWING,
@@ -25,6 +27,7 @@ function deps(
     visibility?: string;
     status?: string;
     body?: string;
+    state?: ReturnType<typeof createMemoryRuntimeStateNamespace>;
   } = {},
 ): { deps: AnswerDeps; recorded: Recorded; clock: { now: number } } {
   const recorded: Recorded = { scopes: [], prompts: [] };
@@ -64,6 +67,7 @@ function deps(
           answered: true,
         };
       },
+      state: options.state ?? createMemoryRuntimeStateNamespace(),
       now: () => clock.now,
     },
   };
@@ -154,6 +158,33 @@ describe("answering on stage", () => {
     expect((await answers.handle(ask(question))).status).toBe(429);
     clock.now += 3_600_001;
     expect((await answers.handle(ask(question))).status).toBe(200);
+  });
+
+  it("keeps a showing's count across a restart and another process", async () => {
+    const state = createMemoryRuntimeStateNamespace();
+    const first = deps({ state });
+    for (let i = 0; i < ANSWERS_PER_SHOWING; i++)
+      expect(
+        (await new PaperstageAnswers(first.deps).handle(ask(question))).status,
+      ).toBe(200);
+    // A new instance on the same store: the hour is remembered.
+    const restarted = new PaperstageAnswers(deps({ state }).deps);
+    expect((await restarted.handle(ask(question))).status).toBe(429);
+  });
+
+  it("is refused once the brain's day of paid calls is spent", async () => {
+    const state = createMemoryRuntimeStateNamespace();
+    const { deps: d, clock } = deps({ state });
+    // The owner's cap, set today by drawing, has room for one piece only.
+    const budget = new SpendBudget(
+      state,
+      () => clock.now,
+      PAID_CALL_COST_MICRO_USD.piece / 1_000_000,
+    );
+    expect(await budget.charge("piece")).toBe("allowed");
+    expect((await new PaperstageAnswers(d).handle(ask(question))).status).toBe(
+      429,
+    );
   });
 
   it("refuses another origin, a malformed question and an unknown paperstage", async () => {

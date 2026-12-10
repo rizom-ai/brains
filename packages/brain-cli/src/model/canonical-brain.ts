@@ -52,7 +52,8 @@ import {
   PAPERSTAGE_PASTE_DEPENDENCIES,
   paperstageAnswerPackage,
   paperstageClaimPackage,
-  paperstagePastePackage,
+  createPaperstagePastePackage,
+  paperstageIntakeConfig,
 } from "@brains/paperstage-intake";
 import directorySyncPackage from "@brains/directory-sync";
 import docsPackage from "@brains/doc";
@@ -356,26 +357,29 @@ export const canonicalBrain: BrainDefinition = defineBrain({
     // type's package: added with it, never on their own.
     [
       "paperstage-intake",
-      (config): Plugin[] => [
-        ...instantiatePluginPackageDefinition(
-          paperstagePastePackage,
-          config,
-          { name: "@brains/paperstage-intake", version: packageJson.version },
-          {
-            pluginId: "paperstage-paste",
-            dependencies: PAPERSTAGE_PASTE_DEPENDENCIES,
-          },
-        ),
-        ...instantiatePluginPackageDefinition(
-          paperstageClaimPackage,
-          config,
-          { name: "@brains/paperstage-intake", version: packageJson.version },
-          {
-            pluginId: "paperstage-claims",
-            dependencies: PAPERSTAGE_CLAIM_DEPENDENCIES,
-          },
-        ),
-      ],
+      (config): Plugin[] => {
+        const { forms, dailySpendCapUsd } = paperstageIntakeConfig(config);
+        return [
+          ...instantiatePluginPackageDefinition(
+            createPaperstagePastePackage({ dailySpendCapUsd }),
+            forms,
+            { name: "@brains/paperstage-intake", version: packageJson.version },
+            {
+              pluginId: "paperstage-paste",
+              dependencies: PAPERSTAGE_PASTE_DEPENDENCIES,
+            },
+          ),
+          ...instantiatePluginPackageDefinition(
+            paperstageClaimPackage,
+            forms,
+            { name: "@brains/paperstage-intake", version: packageJson.version },
+            {
+              pluginId: "paperstage-claims",
+              dependencies: PAPERSTAGE_CLAIM_DEPENDENCIES,
+            },
+          ),
+        ];
+      },
       undefined,
     ],
     packageCapability(
