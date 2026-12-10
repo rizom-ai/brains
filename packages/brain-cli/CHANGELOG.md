@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.950
+
+### Patch Changes
+
+- [#1359](https://github.com/rizom-ai/brains/pull/1359) [`c3dfab5`](https://github.com/rizom-ai/brains/commit/c3dfab5ab2ea1e52dd42ba4c0b8bf85d90f197fc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Ask box answers in the brain's own name on a page that does not name whose brain it is, instead of "Brain". A page's own name still comes first.
+
+- [#1358](https://github.com/rizom-ai/brains/pull/1358) [`507ce9c`](https://github.com/rizom-ai/brains/commit/507ce9c57b0a1a74bd83b08891dae497d433af64) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The paperstage gallery no longer closes on an iPhone: a card's live preview loads only while the card is in view and is let go after it leaves.
+
 ## 0.2.0-alpha.949
 
 ### Patch Changes

@@ -1,5 +1,17 @@
 # @brains/atproto
 
+## 0.2.0-alpha.950
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.950
+  - @brains/atproto-client@0.2.0-alpha.950
+  - @brains/atproto-contracts@0.2.0-alpha.950
+  - @brains/contracts@0.2.0-alpha.950
+  - @brains/site-composition@0.2.0-alpha.950
+  - @brains/utils@0.2.0-alpha.950
+
 ## 0.2.0-alpha.949
 
 ### Patch Changes
