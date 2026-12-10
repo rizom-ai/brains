@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.956
+
+### Patch Changes
+
+- [#1374](https://github.com/rizom-ai/brains/pull/1374) [`52d6d60`](https://github.com/rizom-ai/brains/commit/52d6d60be042e02da3b51c7223b651cefeaf0818) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On a phone, the paperstage editor has two modes, Write for the outline and Stage for the screen, with sheets for a picture, adding one, the screen and the menu.
+
 ## 0.2.0-alpha.955
 
 ### Patch Changes
