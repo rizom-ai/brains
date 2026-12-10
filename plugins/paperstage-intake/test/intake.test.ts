@@ -966,4 +966,21 @@ describe("sets of pieces from the brain", () => {
     expect(EDITOR_SCRIPT).toContain("/paperstage/draw");
     expect(EDITOR_SCRIPT).toContain("stage: named()");
   });
+
+  it("writes an outline from a talk described, and keeps the visitor's own to put back", async () => {
+    const { harness, now } = await brain();
+    const { http } = handlers(harness, now, "paste");
+    const html = await (
+      await http.handle(new Request(`${origin}/paperstage/new`), {
+        remoteAddress: peer,
+      })
+    ).text();
+    expect(html).toContain("data-writer-toggle");
+    expect(html).toContain("data-writer");
+    expect(EDITOR_SCRIPT).toContain("/paperstage/write");
+    // Written over the outline as an edit, so undo brings it back, and a
+    // button that puts it back on a phone with no undo key.
+    expect(EDITOR_SCRIPT).toContain("insertText");
+    expect(EDITOR_SCRIPT).toContain("data-writer-undo");
+  });
 });

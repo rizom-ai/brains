@@ -70,3 +70,11 @@ export {
   type DrawPieceInput,
   type PaperstagePieceMetadata,
 } from "./pieces";
+export {
+  writeOutlineInputSchema,
+  writeOutlineJobContract,
+  writtenOutlineFile,
+  writtenOutlineSchema,
+  type WriteOutlineInput,
+  type WrittenOutline,
+} from "./outlines";

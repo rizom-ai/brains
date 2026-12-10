@@ -67,6 +67,7 @@
 + paperstage-paste|handler|POST|/_forms/paperstage-paste|claim|true
 + paperstage-paste|handler|POST|/paperstage/draw|exact|true
 + paperstage-paste|handler|POST|/paperstage/new|exact|true
++ paperstage-paste|handler|POST|/paperstage/write|exact|true
 + studio|handler|DELETE|/studio/api/entities|exact|true
 + studio|handler|GET|/chat|exact|true
 + studio|handler|GET|/studio/api/agents|exact|true

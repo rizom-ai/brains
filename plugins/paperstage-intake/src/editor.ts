@@ -9,6 +9,7 @@ import {
 import { escapeHtml } from "@brains/utils/string-utils";
 import { cutoutUrl } from "./cutouts";
 import { DRAW_PATH, DRAWN_PATH } from "./draw";
+import { WRITE_PATH } from "./outline";
 import { PASTE_MAX_LENGTH, PASTE_PAGE_PATH } from "./state";
 
 /** The scripts the editor runs, in order: the player, the live renderer, the editor. */
@@ -115,7 +116,10 @@ export const EDITOR_SCRIPT: string = `(() => {
   // open as a panel of their own on a phone: it is shown by a class, not hidden.
   const looks = form.querySelector("[data-look]");
   const looksToggle = form.querySelector("[data-look-toggle]");
+  const writer = form.querySelector("[data-writer]");
+  const writerToggle = form.querySelector("[data-writer-toggle]");
   const drawers = [
+    [writerToggle, writer],
     [toggle, drawer],
     [effectsToggle, effects],
     [looksToggle, looks],
@@ -367,6 +371,83 @@ export const EDITOR_SCRIPT: string = `(() => {
         });
     });
   }
+  // Writing an outline: the talk described, the brain writes it, staged with
+  // this stage's pieces. It goes in as one edit, so undo brings the visitor's
+  // own back; where there is no undo key, a button puts it back.
+  const writeAsk = writer?.querySelector("textarea");
+  const writeGo = writer?.querySelector("[data-writer-go]");
+  const writeSay = writer?.querySelector("[data-writer-status]");
+  const writeUndo = writer?.querySelector("[data-writer-undo]");
+  let mine = null;
+  const WRITE_SAYS = {
+    "rate-limited": "That is enough writing for now. Try again in an hour.",
+    unavailable: "Writing is not available here.",
+    invalid: "Say in a sentence or two what your talk is about.",
+    failed: "That one did not come out. Try describing your talk differently.",
+  };
+  const writing = (busy, say) => {
+    if (writeGo) writeGo.disabled = busy;
+    if (writeSay) writeSay.textContent = say;
+  };
+  // The whole outline replaced as one edit the browser can undo.
+  const replaceAll = (outline) => {
+    text.focus({ preventScroll: true });
+    text.select();
+    const typed = document.execCommand?.("insertText", false, outline);
+    if (!typed || text.value !== outline) text.setRangeText(outline, 0, text.value.length, "start");
+    text.selectionStart = text.selectionEnd = 0;
+    text.scrollTop = 0;
+    edited = true;
+    play();
+  };
+  const written = (outline) => {
+    const front = FRONT.exec(text.value);
+    const paper = front && /^paper:\\s*["']?([a-z][a-z0-9-]*)/m.exec(front[1]);
+    // The paper the visitor chose stays theirs.
+    const dressed = paper ? outline.replace("\\n---\\n", "\\npaper: " + paper[1] + "\\n---\\n") : outline;
+    mine = edited && text.value.trim() ? text.value : null;
+    replaceAll(dressed);
+    if (writeUndo) writeUndo.hidden = mine === null;
+    writing(false, mine === null ? "Written. Change anything; it is yours now." : "Written. Undo, or put yours back, to return to your own.");
+  };
+  writeUndo?.addEventListener("click", () => {
+    if (mine === null) return;
+    replaceAll(mine);
+    mine = null;
+    writeUndo.hidden = true;
+    writing(false, "");
+  });
+  const waitWritten = (id, tries) =>
+    new Promise((resolve) => setTimeout(resolve, 3000))
+      .then(() => fetch("${WRITE_PATH}/" + id))
+      .then((response) => (response.ok ? response.json() : { status: "failed" }))
+      .then((answer) => {
+        if (answer.status === "written" && typeof answer.outline === "string") written(answer.outline);
+        else if (answer.status !== "writing" || tries <= 1) writing(false, WRITE_SAYS.failed);
+        else return waitWritten(id, tries - 1);
+      });
+  const askWrite = () => {
+    const prompt = writeAsk?.value.trim() ?? "";
+    if (prompt.length < 10) return writing(false, WRITE_SAYS.invalid);
+    writing(true, "Writing… this takes about a minute.");
+    fetch("${WRITE_PATH}", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ prompt, stage: named() }),
+    })
+      .then((response) => response.json().then((answer) => ({ ok: response.ok, answer })))
+      .then(({ ok, answer }) => {
+        if (!ok) return writing(false, WRITE_SAYS[answer.error] ?? WRITE_SAYS.failed);
+        return waitWritten(answer.id, 60);
+      })
+      .catch(() => writing(false, WRITE_SAYS.failed));
+  };
+  writeGo?.addEventListener("click", askWrite);
+  writeAsk?.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" || event.shiftKey) return;
+    event.preventDefault();
+    askWrite();
+  });
   pick?.addEventListener("change", () => {
     choose(pick.value);
     play();
@@ -419,6 +500,12 @@ html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
 .ps-editor__draw button:disabled { opacity: 0.5; cursor: progress; }
 .ps-editor__said { max-width: 14rem; font-size: 0.8rem; color: var(--color-text-muted, #443c54); }
 .ps-editor__said:empty { display: none; }
+.ps-editor__writer textarea { flex: 1 1 22rem; min-width: 0; max-width: 44rem; resize: vertical; padding: 0.45rem 0.6rem;
+  border: 2px solid currentColor; background: transparent; color: var(--color-text, #18132a);
+  font: 500 0.95rem/1.35 var(--font-sans, system-ui, sans-serif); }
+.ps-editor__writer button:disabled { opacity: 0.5; cursor: progress; }
+.ps-editor__writer [hidden] { display: none; }
+.ps-editor__writer .ps-editor__said { max-width: 22rem; }
 .ps-editor__group[hidden] { display: none; }
 .ps-editor__piece { flex: none; display: flex; flex-direction: column; align-items: center; gap: 0.25rem; cursor: pointer;
   width: 5.5rem; padding: 0.4rem; border: 2px solid transparent; background: var(--color-bg-muted, #ebe2cb);
@@ -497,6 +584,8 @@ html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
   .ps-editor__draw { order: 2; }
   .ps-editor__draw input { flex: 1; width: auto; min-width: 0; }
   .ps-editor__said { flex-basis: 100%; max-width: none; }
+  .ps-editor__writer .ps-editor__said { max-width: none; }
+  .ps-editor__writer textarea { flex-basis: 100%; max-width: none; font-size: 1rem; }
   .ps-editor__draw { flex-wrap: wrap; }
 }
 `;
@@ -509,6 +598,19 @@ function startFrom(): string {
 /** The button that opens where to start and how it looks: a phone's third tool. */
 function lookToggle(): string {
   return `<button class="ps-editor__toggle ps-editor__look-toggle" type="button" data-look-toggle aria-expanded="false" aria-controls="ps-editor-look">Look</button>`;
+}
+
+/** The button that opens the box where the brain writes an outline. */
+function writerToggle(): string {
+  return `<button class="ps-editor__toggle" type="button" data-writer-toggle aria-expanded="false" aria-controls="ps-editor-writer" title="Describe your talk; the brain writes its outline">Write it</button>`;
+}
+
+/**
+ * The box where a visitor describes their talk and the brain writes its
+ * outline, staged with this stage's pieces.
+ */
+function writerDrawer(): string {
+  return `<div class="ps-editor__pictures ps-editor__writer" id="ps-editor-writer" data-writer hidden><span class="ps-editor__set">Write it for me</span><textarea rows="2" maxlength="600" placeholder="Your talk in a sentence or two: what it argues, and for whom" aria-label="Describe your talk"></textarea><button type="button" class="ps-editor__toggle" data-writer-go>Write the outline</button><span class="ps-editor__said" data-writer-status aria-live="polite"></span><button type="button" class="ps-editor__toggle" data-writer-undo hidden>Put mine back</button></div>`;
 }
 
 /** The button that opens the drawer of effects. */
@@ -605,8 +707,8 @@ export function renderEditor(
   ).join("");
   return `<div class="ps-editor" data-form="${escapeHtml(form.id)}"><style>${EDITOR_CSS}</style>
 <form class="ps-editor__frame" method="post" action="${escapeHtml(form.path)}" accept-charset="UTF-8">
-<header class="ps-editor__bar"><a class="ps-editor__home" href="/">Paperstage</a><p class="ps-editor__hint">Write on the left; it plays on the right. <code>##</code> starts a screen, <code>###</code> puts detail behind it.</p><div class="ps-editor__tools">${picturesToggle()}${effectsToggle()}${lookToggle()}</div><div class="ps-editor__looks" id="ps-editor-look" data-look>${startFrom()}${stagePicker()}${paperPicker()}</div><button class="ps-editor__make" type="submit">${escapeHtml(form.submitLabel)}</button></header>
-${notice}${pictures()}${effectsDrawer()}<input type="hidden" name="token" value="${escapeHtml(options.token)}">
+<header class="ps-editor__bar"><a class="ps-editor__home" href="/">Paperstage</a><p class="ps-editor__hint">Write on the left; it plays on the right. <code>##</code> starts a screen, <code>###</code> puts detail behind it.</p><div class="ps-editor__tools">${writerToggle()}${picturesToggle()}${effectsToggle()}${lookToggle()}</div><div class="ps-editor__looks" id="ps-editor-look" data-look>${startFrom()}${stagePicker()}${paperPicker()}</div><button class="ps-editor__make" type="submit">${escapeHtml(form.submitLabel)}</button></header>
+${notice}${writerDrawer()}${pictures()}${effectsDrawer()}<input type="hidden" name="token" value="${escapeHtml(options.token)}">
 <label class="ps-editor__write"><span class="ps-editor__label">Your outline, in markdown</span><textarea name="markdown" required maxlength="${PASTE_MAX_LENGTH}" spellcheck="true">${escapeHtml(text)}</textarea></label>
 <section class="ps-editor__watch" aria-label="How it plays"><div class="ps-editor__stage" data-paperstage-preview></div><p class="ps-editor__fallback">The stage plays here as you write.</p></section>
 <div class="ps-editor__trap" aria-hidden="true"><label>Leave this empty<input name="website" tabindex="-1" autocomplete="off" value=""></label></div>
