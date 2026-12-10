@@ -178,9 +178,14 @@ something durable stands for it, so no mail is lost.
   naming the organization, city and date of an HTML invitation) pass; a copied sentence
   and an exact address still fail.
 - **Phase A4 — Bulk mail is recognized.** `List-Unsubscribe`, `List-Id` or
-  `Precedence: bulk|list|junk` mark mail as bulk; what happens to it is the open
-  question below. _Tests first:_ a Substack-style message (List-Unsubscribe, no
-  Precedence) is bulk; a personal reply with no list headers is not.
+  `Precedence: bulk|list|junk` mark mail as bulk. Bulk mail is kept, not discarded:
+  it is classified like any mail (on Phase A5's bounded input), stored with priority
+  `low` and no reply needed, marked bulk, and left out of the default Inbox view. Calls
+  and open rounds often arrive by newsletter, and lead intake (Part B) must see them.
+  _Tests first:_ a Substack-style message (List-Unsubscribe, no Precedence) is bulk; a
+  personal reply with no list headers is not; a bulk item is low priority, needs no
+  reply and is absent from the default Inbox view; a bulk item classified as
+  `opportunity` is still a lead candidate.
 - **Phase A5 — Bounded input to the model.** The prompt carries the text part, or the
   HTML converted to text when there is none, cut to a fixed size and marked cut.
   _Tests first:_ a 2 MB HTML newsletter yields a bounded prompt; the cut is stated;
@@ -222,9 +227,11 @@ Starts when a brain runs Part A's triage on its real mailbox.
 
 ## Open questions
 
-1. **What happens to bulk mail (A4):** discarded, or kept as low-priority items out of
-   the default Inbox view?
-2. **Which brain runs triage first (A6),** on which mailbox?
+1. **Which brain runs triage first (A6),** on which mailbox?
+
+Decided 2026-12-10: bulk mail is kept as low-priority items out of the default Inbox
+view (A4), not discarded. A per-sender "always discard" setting waits until a mailbox
+shows the volume that needs it.
 
 ## Out of scope
 
