@@ -13,6 +13,12 @@ import {
 import { escapeHtml } from "@brains/utils/string-utils";
 import { cutoutUrl } from "./cutouts";
 import { DRAW_PATH, DRAWN_PATH } from "./draw";
+import {
+  INSPECTOR_CSS,
+  INSPECTOR_SCRIPT,
+  OUTLINE_LOGIC,
+  inspectorPanel,
+} from "./inspector";
 import { WRITE_PATH } from "./outline";
 import { scriptSrc } from "./scripts";
 import { PASTE_MAX_LENGTH, PASTE_PAGE_PATH } from "./state";
@@ -29,6 +35,7 @@ export const EDITOR_SCRIPT: string = `(() => {
   const form = document.querySelector(".ps-editor__frame");
   const live = window.PaperstageLive;
   if (!form || !live) return;
+${OUTLINE_LOGIC}
   const text = form.querySelector('textarea[name="markdown"]');
   const stage = form.querySelector("[data-paperstage-preview]");
   const ACTOR = /<!--\\s*\\.actor\\b[\\s\\S]*?-->/g;
@@ -89,6 +96,8 @@ export const EDITOR_SCRIPT: string = `(() => {
     return line ? line[1] : "";
   };
   let timer = 0;
+  // What runs once the stage has played the outline again.
+  const afterPlay = [];
   const play = () => {
     const look = named();
     if (pick && [...pick.options].some((o) => o.value === look)) pick.value = look;
@@ -103,6 +112,7 @@ export const EDITOR_SCRIPT: string = `(() => {
       const images = { ...Object.fromEntries(PIECES.map((id) => [id, url(look, id)])), ...served };
       live.render(stage, text.value.replace(ACTOR, (actor) => (piece(actor) ? actor : "")), { images });
       form.classList.remove("is-broken");
+      afterPlay.forEach((run) => run());
     } catch (error) {
       form.classList.add("is-broken");
       console.warn("Paperstage: the preview could not be shown.", error);
@@ -159,23 +169,39 @@ export const EDITOR_SCRIPT: string = `(() => {
       watch.style.setProperty("--ps-preview-scale", String(watch.clientWidth / 640));
     }).observe(watch);
   }
-  // Writes the outline, keeping the writer's place, and plays it.
-  const rewrite = (value, caret) => {
+  // One change to the outline, made as typing is, so the browser's undo
+  // takes it back; it keeps the writer's place and plays the outline. A
+  // touch screen gets the change without the keyboard coming up.
+  const coarse = window.matchMedia?.("(pointer: coarse)").matches ?? false;
+  const edit = (start, end, value, caret) => {
     const top = text.scrollTop;
-    text.value = value;
+    const expected = text.value.slice(0, start) + value + text.value.slice(end);
+    let done = false;
+    if (!coarse && typeof document.execCommand === "function") {
+      text.focus({ preventScroll: true });
+      text.setSelectionRange(start, end);
+      if (value === "") document.execCommand("delete");
+      else document.execCommand("insertText", false, value);
+      done = text.value === expected;
+    }
+    if (!done) text.value = expected;
     text.selectionStart = text.selectionEnd = caret;
-    text.focus({ preventScroll: true });
     text.scrollTop = top;
     edited = true;
     play();
   };
-  // Puts a block on its own lines after the line the caret is on.
+  // Writes the outline as a whole, changing only what differs.
+  const rewrite = (value, caret) => {
+    const change = diff(text.value, value);
+    edit(change.start, change.end, change.text, caret);
+  };
+  // Puts a block on its own lines after the line the caret is on, or after
+  // the screen's settings when the caret is on its heading.
   const insert = (block) => {
-    const at = text.value.indexOf("\\n", text.selectionEnd);
-    const end = at === -1 ? text.value.length : at;
+    const end = pictureSpot(text.value, text.selectionEnd);
     const rest = text.value.slice(end);
     const line = "\\n\\n" + block + (rest.startsWith("\\n") ? "" : "\\n");
-    rewrite(text.value.slice(0, end) + line + rest, end + 2 + block.length);
+    edit(end, end, line, end + 2 + block.length);
   };
   // Sets one attribute of the screen the caret is in, on its .screen comment.
   const SCREEN_HEADING = /^##(?!#)[^\\n]*$/gm;
@@ -463,12 +489,13 @@ export const EDITOR_SCRIPT: string = `(() => {
     clearTimeout(timer);
     timer = setTimeout(play, 250);
   });
+${INSPECTOR_SCRIPT}
   form.classList.add("is-live");
   play();
 })();
 `;
 
-const EDITOR_CSS = `
+const EDITOR_CSS = `${INSPECTOR_CSS}
 .ps-editor { position: fixed; inset: 0; z-index: 100; display: block;
   background: var(--color-bg, #f4ede0); color: var(--color-text, #18132a);
   font-family: var(--font-sans, system-ui, sans-serif); }
@@ -733,7 +760,7 @@ export function renderEditor(
 <form class="ps-editor__frame" method="post" action="${escapeHtml(form.path)}" accept-charset="UTF-8">
 <header class="ps-editor__bar"><a class="ps-editor__home" href="/">Paperstage</a><p class="ps-editor__hint">Write on the left; it plays on the right. <code>##</code> starts a screen, <code>###</code> puts detail behind it.</p><div class="ps-editor__tools">${writerToggle()}${picturesToggle()}${effectsToggle()}${lookToggle()}</div><div class="ps-editor__looks" id="ps-editor-look" data-look>${startFrom()}${stagePicker()}${paperPicker()}</div><button class="ps-editor__make" type="submit">${escapeHtml(form.submitLabel)}</button></header>
 ${notice}${writerDrawer()}${pictures()}${effectsDrawer()}<input type="hidden" name="token" value="${escapeHtml(options.token)}">
-<label class="ps-editor__write"><span class="ps-editor__label">Your outline, in markdown</span><textarea name="markdown" required maxlength="${PASTE_MAX_LENGTH}" spellcheck="true">${escapeHtml(text)}</textarea></label>
+<label class="ps-editor__write"><span class="ps-editor__label">Your outline, in markdown</span><textarea name="markdown" required maxlength="${PASTE_MAX_LENGTH}" spellcheck="true">${escapeHtml(text)}</textarea></label>${inspectorPanel()}
 <section class="ps-editor__watch" aria-label="How it plays"><div class="ps-editor__stage" data-paperstage-preview></div><p class="ps-editor__fallback">The stage plays here as you write.</p></section>
 <div class="ps-editor__trap" aria-hidden="true"><label>Leave this empty<input name="website" tabindex="-1" autocomplete="off" value=""></label></div>
 </form>${scripts}</div>`;
