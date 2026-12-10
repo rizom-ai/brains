@@ -196,6 +196,58 @@ ${body}
 </html>`;
 }
 
+/**
+ * A paperstage as it plays here: the drawn cut-outs and the brain's
+ * published pieces, and no other pictures.
+ */
+function played(options: {
+  title: string;
+  content: string;
+  stage: string | undefined;
+  paper: string | undefined;
+  served: Readonly<Record<string, string>> | undefined;
+}): string {
+  const stage = options.stage ?? "paper";
+  const parsed = parsePaperstage(options.content);
+  const images = {
+    ...cutoutImages((id) => cutoutUrl(stage, id)),
+    ...options.served,
+    ...drawnImages(parsed),
+  };
+  return renderToStaticMarkup(
+    PaperstageDetail({
+      title: options.title,
+      model: withPiecesOnly(parsed, images),
+      images,
+      stage,
+      paper: options.paper ?? null,
+    }),
+  );
+}
+
+/**
+ * A published paperstage's opening alone, as the starter pictures it: what
+ * plays before its first screen, so the picture loads only what it shows.
+ */
+export function openingPage(options: {
+  title: string;
+  content: string;
+  stage: string | undefined;
+  paper: string | undefined;
+  themeCSS: string;
+  served?: Readonly<Record<string, string>>;
+}): string {
+  const first = /^## /m.exec(options.content);
+  const opening = first
+    ? options.content.slice(0, first.index)
+    : options.content;
+  return document(
+    options.title,
+    options.themeCSS,
+    played({ ...options, content: opening, served: options.served }),
+  );
+}
+
 /** A pasted paperstage's page: the paperstage, and its link while it can still expire. */
 export function pastedPage(options: {
   paperstage: PastedPaperstage;
@@ -207,23 +259,13 @@ export function pastedPage(options: {
   served?: Readonly<Record<string, string>>;
 }): string {
   const { paperstage, key, origin, themeCSS, isNew } = options;
-  const stage = paperstage.metadata.stage ?? "paper";
-  const parsed = parsePaperstage(paperstage.content);
-  const images = {
-    ...cutoutImages((id) => cutoutUrl(stage, id)),
-    ...options.served,
-    ...drawnImages(parsed),
-  };
-  const model = withPiecesOnly(parsed, images);
-  const markup = renderToStaticMarkup(
-    PaperstageDetail({
-      title: paperstage.metadata.title,
-      model,
-      images,
-      stage,
-      paper: paperstage.metadata.paper ?? null,
-    }),
-  );
+  const markup = played({
+    title: paperstage.metadata.title,
+    content: paperstage.content,
+    stage: paperstage.metadata.stage,
+    paper: paperstage.metadata.paper,
+    served: options.served,
+  });
   return document(
     paperstage.metadata.title,
     themeCSS,
@@ -262,6 +304,15 @@ export const PAGE_HEADERS: Record<string, string> = {
   "X-Robots-Tag": "noindex, nofollow",
   "Content-Security-Policy":
     "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https:; font-src 'self' https: data:; img-src 'self' https: data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+};
+
+/** A sample's opening: a page as any other, but pictured inside this site's own editor. */
+export const OPENING_HEADERS: Record<string, string> = {
+  ...PAGE_HEADERS,
+  "Cache-Control": "public, max-age=300",
+  "Content-Security-Policy": (
+    PAGE_HEADERS["Content-Security-Policy"] ?? ""
+  ).replace("frame-ancestors 'none'", "frame-ancestors 'self'"),
 };
 
 /** The paperstage script, which turns the outline into the live paperstage. */
