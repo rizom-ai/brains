@@ -344,6 +344,13 @@ export function detectImageDimensionsFromBytes(
         const height = ((bits >> 14) & 0x3fff) + 1;
         return { width, height };
       }
+      // VP8X (extended, as any WebP with transparency is): the canvas
+      // width and height less one, in three little-endian bytes each.
+      if (buffer[15] === 0x58) {
+        const width = buffer.readUIntLE(24, 3) + 1;
+        const height = buffer.readUIntLE(27, 3) + 1;
+        return { width, height };
+      }
     }
   }
 
