@@ -192,9 +192,44 @@ describe("Write and Stage on a phone", () => {
     expect(() => new Function(EDITOR_SCRIPT)).not.toThrow();
   });
 
-  it("leaves the wide editor as it was: the new parts are for a phone", () => {
+  it("lays a phone out on its own: the old narrow layout is gone", () => {
     const html = editor();
     expect(html).toContain("@media (max-width: 700px)");
     expect(html).not.toContain("@media (max-width: 760px)");
+  });
+});
+
+describe("Write and Stage side by side on a wide screen", () => {
+  it("has its own layout beside the phone's", () => {
+    expect(editor()).toContain("@media (min-width: 701px)");
+  });
+
+  it("puts Present, ⋯ and Make in the bar", () => {
+    const bar = /<header class="ps-editor__bar">([\s\S]*?)<\/header>/.exec(
+      editor(),
+    )?.[1];
+    expect(bar).toBeDefined();
+    const present = bar?.indexOf("data-present") ?? -1;
+    const more = bar?.indexOf("data-menu-toggle") ?? -1;
+    const make = bar?.indexOf("ps-editor__make") ?? -1;
+    expect(present).toBeGreaterThan(-1);
+    expect(present).toBeLessThan(more);
+    expect(more).toBeLessThan(make);
+  });
+
+  it("opens each sheet as a popover beside what opened it", () => {
+    for (const piece of [
+      "--ps-pop-x",
+      "--ps-pop-y",
+      "placePopover",
+      "requestFullscreen",
+    ])
+      expect(EDITOR_SCRIPT + editor()).toContain(piece);
+  });
+
+  it("closes the other panels when a picture is picked, at any width", () => {
+    expect(EDITOR_SCRIPT).not.toContain(
+      'found && !picked && window.matchMedia?.("(max-width: 700px)")',
+    );
   });
 });
