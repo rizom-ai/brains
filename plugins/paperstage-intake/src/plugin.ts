@@ -59,6 +59,7 @@ import {
 import { PASTE_PAGE_PATH, idOf, keyOf } from "./state";
 import { servedImages, servedSets } from "./sets";
 import { PieceDrawing, drawRuntime } from "./draw";
+import { DEFAULT_DAILY_SPEND_CAP_USD } from "./spend";
 import { OutlineWriting, outlineRuntime } from "./outline";
 
 /** What reading pasted paperstage and claims takes. */
@@ -338,9 +339,9 @@ export function galleryActions(
  * its own link. The paperstage type is the paperstage package's; this one writes it
  * and runs after it.
  */
-export function createPaperstagePastePackage(): ServicePackageDefinition<
-  typeof formPluginConfigSchema
-> {
+export function createPaperstagePastePackage(
+  options: { dailySpendCapUsd?: number | undefined } = {},
+): ServicePackageDefinition<typeof formPluginConfigSchema> {
   return defineFormPackage<PastedPaperstage>({
     id: "paperstage-paste",
     label: "Paperstage",
@@ -349,8 +350,13 @@ export function createPaperstagePastePackage(): ServicePackageDefinition<
     // A pasted outline is long, and URL-encoding makes it longer.
     intake: { http: { maxBodyBytes: 262144 } },
     extend: (runtime) => {
-      const drawing = new PieceDrawing(drawRuntime(runtime));
-      const writing = new OutlineWriting(outlineRuntime(runtime));
+      const cap = options.dailySpendCapUsd ?? DEFAULT_DAILY_SPEND_CAP_USD;
+      const drawing = new PieceDrawing(drawRuntime(runtime), Date.now, cap);
+      const writing = new OutlineWriting(
+        outlineRuntime(runtime),
+        Date.now,
+        cap,
+      );
       return {
         routes: [
           pastePageRoute(runtime, drawing, writing),
@@ -399,6 +405,7 @@ function answerDeps(runtime: ServiceRuntime): AnswerDeps {
   const scopeOf = (presenter: Presenter): ContentVisibility =>
     permissionToVisibilityScope(presenter.permissionLevel);
   return {
+    state: runtime.classRuntimeState,
     presenter: async (request): Promise<Presenter | undefined> => {
       const principal = await runtime.auth()?.resolveSession(request);
       return principal?.status === "active"

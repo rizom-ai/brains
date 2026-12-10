@@ -133,14 +133,14 @@ describe("drawing a piece on request", () => {
   it("holds each network to its hour, and lets it draw again after", async () => {
     const { drawing, queued, clock } = setup();
     const statuses = await Array.from(
-      { length: DRAW_LIMITS.networkPerHour + 1 },
+      { length: DRAW_LIMITS.perAskerPerHour + 1 },
       () => (): Promise<Response> => drawing.start(ask(ASK), "203.0.113.9"),
     ).reduce<Promise<number[]>>(
       async (done, next) => [...(await done), (await next()).status],
       Promise.resolve([]),
     );
     expect(statuses.at(-1)).toBe(429);
-    expect(queued).toHaveLength(DRAW_LIMITS.networkPerHour);
+    expect(queued).toHaveLength(DRAW_LIMITS.perAskerPerHour);
     expect((await drawing.start(ask(ASK), "198.51.100.4")).status).toBe(202);
     clock.now += 3_600_000;
     expect((await drawing.start(ask(ASK), "203.0.113.9")).status).toBe(202);
@@ -160,7 +160,7 @@ describe("drawing a piece on request", () => {
         body: JSON.stringify(ASK),
       });
     const statuses = await Array.from(
-      { length: DRAW_LIMITS.networkPerHour },
+      { length: DRAW_LIMITS.perAskerPerHour },
       () => (): Promise<Response> =>
         drawing.start(proxied("203.0.113.9"), "10.0.1.5"),
     ).reduce<Promise<number[]>>(
@@ -174,7 +174,7 @@ describe("drawing a piece on request", () => {
     expect(
       (await drawing.start(proxied("198.51.100.4"), "10.0.1.5")).status,
     ).toBe(202);
-    expect(queued).toHaveLength(DRAW_LIMITS.networkPerHour + 1);
+    expect(queued).toHaveLength(DRAW_LIMITS.perAskerPerHour + 1);
   });
 
   it("takes no forwarded address or protocol from a public peer", async () => {
@@ -240,7 +240,7 @@ describe("drawing a layer of scenery on request", () => {
   it("counts strips against the same hour as pieces", async () => {
     const { drawing, queued } = setup();
     const statuses = await Array.from(
-      { length: DRAW_LIMITS.networkPerHour + 1 },
+      { length: DRAW_LIMITS.perAskerPerHour + 1 },
       (_, index) => (): Promise<Response> =>
         drawing.start(ask(index % 2 ? STRIP : ASK), "203.0.113.9"),
     ).reduce<Promise<number[]>>(
@@ -248,6 +248,50 @@ describe("drawing a layer of scenery on request", () => {
       Promise.resolve([]),
     );
     expect(statuses.at(-1)).toBe(429);
-    expect(queued).toHaveLength(DRAW_LIMITS.networkPerHour);
+    expect(queued).toHaveLength(DRAW_LIMITS.perAskerPerHour);
+  });
+});
+
+describe("the brain's daily spend on drawing", () => {
+  it("refuses a draw as rate-limited once the day's cap is spent, whichever process asks", async () => {
+    const state = createMemoryRuntimeStateNamespace();
+    const queued: DrawPieceInput[] = [];
+    const runtime: DrawRuntime = {
+      queue: async (input): Promise<string> => {
+        queued.push(input);
+        return `job-${queued.length}`;
+      },
+      jobStatus: async (): Promise<string | null> => "pending",
+      storedPiece: async (): Promise<string | null> => null,
+      readAsset: async (): Promise<Uint8Array> => new Uint8Array(),
+      state,
+    };
+    const now = (): number => Date.parse("2026-12-10T12:00:00Z");
+    // Room for one piece and one strip: $0.10.
+    const one = new PieceDrawing(runtime, now, 0.1);
+    const two = new PieceDrawing(runtime, now, 0.1);
+    const from = (): Request =>
+      new Request(`${ORIGIN}/paperstage/draw`, {
+        method: "POST",
+        headers: { origin: ORIGIN, "content-type": "application/json" },
+        body: JSON.stringify(ASK),
+      });
+    expect((await one.start(from(), "203.0.113.1")).status).toBe(202);
+    expect(
+      (
+        await two.start(
+          new Request(`${ORIGIN}/paperstage/draw`, {
+            method: "POST",
+            headers: { origin: ORIGIN, "content-type": "application/json" },
+            body: JSON.stringify({ ...ASK, kind: "strip", depth: "far" }),
+          }),
+          "203.0.113.2",
+        )
+      ).status,
+    ).toBe(202);
+    const refused = await one.start(from(), "203.0.113.3");
+    expect(refused.status).toBe(429);
+    expect(await refused.json()).toEqual({ error: "rate-limited" });
+    expect(queued).toHaveLength(2);
   });
 });

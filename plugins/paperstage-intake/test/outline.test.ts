@@ -144,14 +144,14 @@ describe("writing an outline on request", () => {
   it("holds each network to its hour", async () => {
     const { writing, queued, clock } = setup();
     const statuses = await Array.from(
-      { length: WRITE_LIMITS.networkPerHour + 1 },
+      { length: WRITE_LIMITS.perAskerPerHour + 1 },
       () => (): Promise<Response> => writing.start(ask(ASK), "203.0.113.9"),
     ).reduce<Promise<number[]>>(
       async (done, next) => [...(await done), (await next()).status],
       Promise.resolve([]),
     );
     expect(statuses.at(-1)).toBe(429);
-    expect(queued).toHaveLength(WRITE_LIMITS.networkPerHour);
+    expect(queued).toHaveLength(WRITE_LIMITS.perAskerPerHour);
     expect((await writing.start(ask(ASK), "198.51.100.4")).status).toBe(202);
     clock.now += 3_600_000;
     expect((await writing.start(ask(ASK), "203.0.113.9")).status).toBe(202);
