@@ -90,7 +90,6 @@ export const paperstageAnswerPackage: ReturnType<
 > = createPaperstageAnswerPackage();
 export {
   ANSWER_PATH,
-  ANSWERS_PER_HOUR,
   ANSWERS_PER_SHOWING,
   PaperstageAnswers,
   type AnswerDeps,

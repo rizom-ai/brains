@@ -5,7 +5,7 @@ import {
   PAID_CALL_COST_MICRO_USD,
   SpendBudget,
 } from "../src/spend";
-import { HOUR, VisitorLedger } from "../src/visitors";
+import { VisitorLedger } from "../src/visitors";
 
 const DAY = 86_400_000;
 const NOON = Date.parse("2026-12-10T12:00:00Z");
@@ -68,17 +68,12 @@ describe("a visitor ledger with a budget", () => {
   it("refuses as rate-limited once the day's spend is used, across instances", async () => {
     const state = createMemoryRuntimeStateNamespace();
     const now = (): number => NOON;
-    const limits = {
-      perAskerPerHour: 50,
-      brainPerWindow: 500,
-      brainWindowMs: DAY,
-    };
     const capUsd = (2 * PAID_CALL_COST_MICRO_USD.piece) / 1_000_000;
     const ledger = (): VisitorLedger =>
       new VisitorLedger(
         state,
         "test-ledger",
-        limits,
+        { perAskerPerHour: 50 },
         now,
         new SpendBudget(state, now, capUsd),
       );
@@ -87,21 +82,46 @@ describe("a visitor ledger with a budget", () => {
     expect(await ledger().admit("10.0.0.3", "piece")).toBe("rate-limited");
   });
 
-  it("keeps a showing's hour across a restart, and two instances share the brain's bound", async () => {
+  it("bounds the brain by its day's spend alone: a raised cap lets many networks past any count", async () => {
     const state = createMemoryRuntimeStateNamespace();
     const now = (): number => NOON;
-    const limits = {
-      perAskerPerHour: 2,
-      brainPerWindow: 3,
-      brainWindowMs: HOUR,
-    };
+    const pieces = 150;
+    const capUsd = (pieces * PAID_CALL_COST_MICRO_USD.piece) / 1_000_000;
+    const ledger = new VisitorLedger(
+      state,
+      "test-ledger",
+      { perAskerPerHour: 6 },
+      now,
+      new SpendBudget(state, now, capUsd),
+    );
+    const outcomes = await Array.from(
+      { length: pieces + 1 },
+      (_, index) => (): Promise<string> =>
+        ledger.admit(`10.0.${Math.floor(index / 250)}.${index % 250}`, "piece"),
+    ).reduce<Promise<string[]>>(
+      async (done, next) => [...(await done), await next()],
+      Promise.resolve([]),
+    );
+    expect(outcomes.slice(0, pieces).every((o) => o === "allowed")).toBe(true);
+    expect(outcomes.at(-1)).toBe("rate-limited");
+  });
+
+  it("keeps an asker's hour across a restart, while other askers still come in", async () => {
+    const state = createMemoryRuntimeStateNamespace();
+    const now = (): number => NOON;
     const ledger = (): VisitorLedger =>
-      new VisitorLedger(state, "answers", limits, now);
-    expect(await ledger().admit("a")).toBe("allowed");
-    expect(await ledger().admit("a")).toBe("allowed");
-    expect(await ledger().admit("a")).toBe("rate-limited");
-    expect(await ledger().admit("b")).toBe("allowed");
-    expect(await ledger().admit("c")).toBe("rate-limited");
+      new VisitorLedger(
+        state,
+        "answers",
+        { perAskerPerHour: 2 },
+        now,
+        new SpendBudget(state, now, 1),
+      );
+    expect(await ledger().admit("a", "answer")).toBe("allowed");
+    expect(await ledger().admit("a", "answer")).toBe("allowed");
+    expect(await ledger().admit("a", "answer")).toBe("rate-limited");
+    expect(await ledger().admit("b", "answer")).toBe("allowed");
+    expect(await ledger().admit("c", "answer")).toBe("allowed");
   });
 });
 
