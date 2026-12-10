@@ -13,6 +13,7 @@ import {
   type WikiLinkConversion,
 } from "@brains/utils/wiki-link";
 import { getErrorMessage } from "@brains/utils/error";
+import { readMarkdownFrontmatter } from "@brains/utils/markdown-frontmatter";
 import { z } from "@brains/utils/zod";
 import type { SystemServices } from "./types";
 import { createConfirmationGate, createSystemTool } from "./tool-helpers";
@@ -84,7 +85,9 @@ function markdownLinkResolver(
 
 /**
  * Whether an entry still reads as its type with this body: what a write
- * checks, asked before writing.
+ * checks, asked before writing. A declared type lists its body alone, its
+ * fields in metadata, and reads only the whole document: the body is read
+ * back under the header the type writes for it, as the write stores it.
  */
 function readsBack(
   services: SystemServices,
@@ -92,8 +95,14 @@ function readsBack(
   content: string,
 ): boolean {
   try {
+    const { data } = readMarkdownFrontmatter(content);
+    const hasHeader =
+      data !== null && typeof data === "object" && Object.keys(data).length > 0;
+    const document = hasHeader
+      ? content
+      : services.entityService.serializeEntity({ ...entity, content });
     services.entityRegistry.validateEntity(entity.entityType, {
-      ...services.entityService.deserializeEntity(content, entity.entityType),
+      ...services.entityService.deserializeEntity(document, entity.entityType),
       ...entity.metadata,
       ...entity,
       content,

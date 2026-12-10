@@ -1,5 +1,33 @@
 # @brains/ai-evaluation
 
+## 0.2.0-alpha.942
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/content-formatters@0.2.0-alpha.942
+  - @brains/contracts@0.2.0-alpha.942
+  - @brains/utils@0.2.0-alpha.942
+  - @brains/ai-service@0.2.0-alpha.942
+  - @brains/app@0.2.0-alpha.942
+  - @brains/mcp-service@0.2.0-alpha.942
+  - @brains/plugins@0.2.0-alpha.942
+  - @brains/templates@0.2.0-alpha.942
+
+## 0.2.0-alpha.941
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/content-formatters@0.2.0-alpha.941
+  - @brains/contracts@0.2.0-alpha.941
+  - @brains/utils@0.2.0-alpha.941
+  - @brains/ai-service@0.2.0-alpha.941
+  - @brains/app@0.2.0-alpha.941
+  - @brains/mcp-service@0.2.0-alpha.941
+  - @brains/plugins@0.2.0-alpha.941
+  - @brains/templates@0.2.0-alpha.941
+
 ## 0.2.0-alpha.940
 
 ### Patch Changes

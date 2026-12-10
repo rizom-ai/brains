@@ -84,6 +84,14 @@ export async function settleVisualCapture(page: Bun.WebView): Promise<void> {
     style.textContent =
       "*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;transition-duration:0s!important;caret-color:transparent!important}";
     document.head.append(style);
+    // Zero durations stop only what starts afterwards: a transition already
+    // under way (a control enabled once its data loaded) keeps its own clock,
+    // so the capture could land mid-way. Run every one to its end. Infinite
+    // animations cannot finish; the zero duration above holds them instead.
+    for (const animation of document.getAnimations()) {
+      const timing = animation.effect?.getComputedTiming();
+      if (timing?.endTime !== Infinity) animation.finish();
+    }
     // SVG animations (<animate>, <animateMotion>) run on each SVG's own clock,
     // which CSS cannot stop: hold every clock at its start, so each capture
     // draws the same frame.

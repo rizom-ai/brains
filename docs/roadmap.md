@@ -127,7 +127,7 @@ Plans:
 - [npm-package-boundaries.md](./plans/npm-package-boundaries.md) — narrow official package dependencies and prove an official package through public-only imports.
 - [atproto-integration.md](./plans/atproto-integration.md) — finish the safe known-peer discovery tail before any Jetstream canary; later ingestion/feed work remains demand-gated.
 - [trustflow-federation-integration.md](./plans/trustflow-federation-integration.md) — proposed asset-catalogue federation, gated on a real external catalogue endpoint.
-- [opportunity-pipeline.md](./plans/opportunity-pipeline.md) — one record per opportunity with stage, deadline, and decision date; the pipeline as views instead of hand-maintained notes. Starts on the yeehaa brain.
+- [opportunity-pipeline.md](./plans/opportunity-pipeline.md) — one record per opportunity with status, deadline, and decision date; the pipeline as views instead of hand-maintained notes. The entity is built (A58); the board brain runs it first.
 - [lead-management.md](./plans/lead-management.md) — email intake into the opportunity pipeline, gated on the opportunity entity.
 
 ### 7. Keep the framework sustainable

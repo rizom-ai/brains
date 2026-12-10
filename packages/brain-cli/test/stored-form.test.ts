@@ -61,6 +61,7 @@ const PENDING = new Set([
   "mail-item",
   "newsletter",
   "note",
+  "opportunity",
   "playbook",
   "post",
   "project",
