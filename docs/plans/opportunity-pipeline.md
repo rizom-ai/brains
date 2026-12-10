@@ -2,7 +2,14 @@
 
 ## Status
 
-In progress. Phase 1 (the `@brains/opportunity` entity, A58) is built; the board brain is the first to run it. The unmerged `feat/opportunity-priority-engine` branch from the August 2026 priority-engine plan was deleted; work started fresh from main.
+In progress. Phases 1–3 are done (2026-12-10). The `@brains/opportunity` entity (A58)
+runs on the board (`foundation`), team (`bv`) and yeehaa (`personal`) brains from
+0.2.0-alpha.946. Migrated: 31 records from `foundation-funding-pipeline`, 79 from
+`bv-funding-pipeline` and the sales pipeline, 48 from `grants-pipeline`. The board
+note was cut to its intro; the three larger notes open with a pointer to the records
+and keep their rows as a frozen record of the pipeline when it moved. Sweeps now look
+up and update records and keep no separate dead-ends log. Phase 4 waits on a brain
+that runs `email-workflows`; none does yet.
 
 ## Goal
 

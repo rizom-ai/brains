@@ -46,9 +46,10 @@ by copying into a second entity.
    persistent processing jobs. Startup reconciliation can backfill qualifying items not
    referenced by any opportunity. Job retries never affect the mailbox cursor.
 5. **Many sources consolidate into one record; email is only the automatic one.** The
-   entity keeps an ordered list of typed source references (`{ entityType, entityId }`).
-   The schema does not know about email; this service enforces as policy that
-   automatically attached sources are `mail-item` entities. The record never copies a
+   entity keeps an ordered list of source entry addresses (`mail-item/<id>`, or
+   `@brain/type/id` for another brain). The schema does not know about email; this
+   service enforces as policy that automatically attached sources are `mail-item`
+   addresses. The record never copies a
    mail body, exact subject, address, header, or message identifier.
 6. **AI resolves semantic continuity.** Deterministic thread/sender/person/domain facts
    build a bounded candidate set. One structured call per qualifying mail item sees

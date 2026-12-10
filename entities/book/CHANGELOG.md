@@ -1,5 +1,18 @@
 # @brains/book
 
+## 0.2.0-alpha.948
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.948
+  - @rizom/brain-ui@0.2.0-alpha.948
+  - @brains/atproto-contracts@0.2.0-alpha.948
+  - @brains/contracts@0.2.0-alpha.948
+  - @brains/media-page-composer@0.2.0-alpha.948
+  - @brains/site-atlas@0.2.0-alpha.948
+  - @brains/utils@0.2.0-alpha.948
+
 ## 0.2.0-alpha.947
 
 ### Patch Changes
