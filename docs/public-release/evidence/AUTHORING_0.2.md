@@ -1,10 +1,10 @@
 # Public authoring `0.2.0` nomination evidence
 
-Last updated: 2026-12-09
+Last updated: 2026-12-10
 
 ## Status
 
-**Nominated candidate: `@rizom/brain@0.2.0-alpha.931` with `@rizom/site@0.2.0-alpha.255`, from source `7e0b2e4b8fe9e7442e36f850780b45792b8ef1af`.** Gates 1–3 pass. Gate 4 (deployment) is pending: it needs the fleet and `yeehaa.io` on alpha 931. Stable publication waits for explicit authorization.
+**Nominated candidate: `@rizom/brain@0.2.0-alpha.931` with `@rizom/site@0.2.0-alpha.255`, from source `7e0b2e4b8fe9e7442e36f850780b45792b8ef1af`.** Gates 1–4 pass; the fleet and `yeehaa.io` run it. Stable publication waits for explicit authorization.
 
 The previous candidate, `0.2.0-alpha.923` (source `4b501e4c12`, 2026-12-09), passed gates 1–4. It was superseded the same day, when the user decided that the entry-addresses work goes into stable `0.2.0`. Alpha 923 already carried most of it (#1295, #1297, #1299, #1305, #1308, #1309, and the fixes #1303 and #1307); alpha 931 adds #1322, "references and shared copies hold one address", which changes the stored form, and #1327, links to shared entries that open from a copy here or from a trusted brain. Its record is in this file's history, as are those of `0.2.0-alpha.881` and `0.2.0-alpha.744` before it.
 
@@ -80,31 +80,46 @@ None were found by the gates.
 
 ## Gate 4: deployment
 
-Not yet run for alpha 931. It needs the fleet and `yeehaa.io` on alpha 931, with health, app-managed rebuilds, asset checks and zero second-pass drift, as recorded for alpha 923.
+All rover-pilot brains but one and `yeehaa.io` run alpha 931; every deploy succeeded on its first attempt. The user approved the move on 2026-12-10, knowing that these brains cannot return to alpha 923: on start they move their stored references and shared copies to one address.
+
+| Rollout                        | Build                                                                               | Deploy                                                                          |
+| ------------------------------ | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| rover-pilot #467, every cohort | [48483600504](https://github.com/rizom-ai/rover-pilot/actions/runs/48483600504)     | [48483631323](https://github.com/rizom-ai/rover-pilot/actions/runs/48483631323) |
+| yeehaa-io #129                 | image [48482146167](https://github.com/rizom-ai/yeehaa-io/actions/runs/48482146167) | [48482340409](https://github.com/rizom-ai/yeehaa-io/actions/runs/48482340409)   |
+
+- **Health:** every deployed brain returned `/health/ready` ready and operational: smoke, natalie, becca, mindinn, taeke, sam, jo, 42, rizom-ai, rizom-board, rizom-team, rizom-work, suspicion, karl, sigmund, friedrich, thefourth and `yeehaa.io`. Every deploy job ran an image named `brain-0.2.0-alpha.931`, with the instance's unchanged site pins where it has them.
+- **Assets:** predeploy backups verified every referenced asset: `yeehaa.io` 193 of 193, sigmund 207 of 207, karl 117 of 117, friedrich 26 of 26, smoke 15 of 15, thefourth 13 of 13, jo 1 of 1, the others none referenced; no asset failed.
+- **Convergence:** `reconcile-all --dry-run` on rover-pilot `main` (`fd286d7`) found no first-pass change and no second-pass drift.
+- **`yeehaa.io`:** `system_status` reports 931, operational, on migrated asset storage. App-managed preview and production rebuilds were requested through its connector and left no active job; afterwards the site, the preview, all 155 sitemap pages and all 78 images they use returned 200.
+- **Smoke canary:** `system_status` reported 931, operational. App-managed preview and production rebuilds were requested through its connector; the queue drained, and the site, the preview and all 12 sitemap pages returned 200.
+- **Sites:** rizom.ai, rizom.work and The Fourth kept their site and theme pins and returned 200.
+- **Paperstage** stays on its own pin, alpha 938, set by the session that runs it.
+
+The soak restarts on alpha 931 for three days before the gate 5 question.
 
 ## Remaining gates
 
-- [ ] Gate 4: deploy alpha 931 to the fleet and `yeehaa.io` and record the deployment evidence.
+- [x] Gate 4: deploy alpha 931 to the fleet and `yeehaa.io` and record the deployment evidence.
 - [ ] Explicit authorization for prerelease exit, stable Site publication, exact stable-site registry verification, stable Brain publication, dist-tag changes, and fleet rollout.
 - [ ] After stable publication, freeze and rename all eight fixtures as the immutable `0.2.0` compatibility baseline.
 
 ## Final evidence table
 
-| Evidence                            | Result / link                                        |
-| ----------------------------------- | ---------------------------------------------------- |
-| Candidate Brain / Site versions     | `0.2.0-alpha.931` / `0.2.0-alpha.255`                |
-| Source and version SHAs             | `7e0b2e4b8f`; Site `e8d39f81de`                      |
-| Core Release                        | 48373691851                                          |
-| Stored-form change since alpha 923  | One address for references and shared copies (#1322) |
-| Full repository protocol            | Pass                                                 |
-| Packed canary and complete matrix   | 59 + 6 pass; 10 pass                                 |
-| Exact eight-package registry matrix | Pass, 30 assertions                                  |
-| Credentialed live harness           | Pass, `gpt-6-luna`, 21 s                             |
-| Personal eval                       | 31 of 31, `gpt-6-luna` / `gpt-5.4-mini`              |
-| Team eval                           | 49 of 49, `gpt-6-luna` / `gpt-5.4-mini`              |
-| Canary convergence and soak         | Pending (gate 4)                                     |
-| `yeehaa.io` validation              | Pending (gate 4)                                     |
-| Release authorization               | Pending                                              |
-| Stable Site publication             | Pending                                              |
-| Stable Brain publication            | Pending                                              |
-| Frozen `0.2.0` baseline             | Pending                                              |
+| Evidence                            | Result / link                                                          |
+| ----------------------------------- | ---------------------------------------------------------------------- |
+| Candidate Brain / Site versions     | `0.2.0-alpha.931` / `0.2.0-alpha.255`                                  |
+| Source and version SHAs             | `7e0b2e4b8f`; Site `e8d39f81de`                                        |
+| Core Release                        | 48373691851                                                            |
+| Stored-form change since alpha 923  | One address for references and shared copies (#1322)                   |
+| Full repository protocol            | Pass                                                                   |
+| Packed canary and complete matrix   | 59 + 6 pass; 10 pass                                                   |
+| Exact eight-package registry matrix | Pass, 30 assertions                                                    |
+| Credentialed live harness           | Pass, `gpt-6-luna`, 21 s                                               |
+| Personal eval                       | 31 of 31, `gpt-6-luna` / `gpt-5.4-mini`                                |
+| Team eval                           | 49 of 49, `gpt-6-luna` / `gpt-5.4-mini`                                |
+| Canary convergence and soak         | Zero second-pass drift; smoke rebuild passed; soak restarts 2026-12-10 |
+| `yeehaa.io` validation              | Pass on 931                                                            |
+| Release authorization               | Pending                                                                |
+| Stable Site publication             | Pending                                                                |
+| Stable Brain publication            | Pending                                                                |
+| Frozen `0.2.0` baseline             | Pending                                                                |

@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.940
+
+### Patch Changes
+
+- [#1340](https://github.com/rizom-ai/brains/pull/1340) [`0cbe70f`](https://github.com/rizom-ai/brains/commit/0cbe70f8697c60a6eaa2684b3ae9b1938a34299c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Save as PDF on a paperstage page gives a small file that keeps the look: a deck of pictures prints at a few megabytes instead of tens or a hundred, with its shadows, the air before far scenery, the paper's grain and the lamp's fall-off still there (paperstage 0.6.2).
+
+- [#1339](https://github.com/rizom-ai/brains/pull/1339) [`dd0fdd9`](https://github.com/rizom-ai/brains/commit/dd0fdd995980c91471eaed6685a6301913c7ac3b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Paperstage editor writes an outline for you: open "Write it", say in a sentence or two what your talk is about, and the brain writes it as a paperstage staged with the pieces your stage offers, in scenes of layered scenery. Your own outline is one undo away, or one "Put mine back" on a phone. Each network can ask six times an hour and a brain a hundred times a day.
+
 ## 0.2.0-alpha.939
 
 ### Patch Changes
