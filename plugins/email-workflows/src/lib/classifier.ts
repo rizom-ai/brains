@@ -1,4 +1,4 @@
-import type { InboundEmail } from "@brains/contracts";
+import type { InboundEmail, InboundEmailAddress } from "@brains/contracts";
 import type { ServiceAI } from "@brains/sdk/internal/service-runtime";
 import { sha256Hex } from "@brains/utils/hash";
 import { z } from "@brains/utils/zod";
@@ -10,6 +10,7 @@ import {
   mailTriageDecisionSchema,
   type MailTriageDecision,
 } from "../schemas/triage";
+import { htmlToText } from "./html-text";
 
 /**
  * AI-facing wire shape for one classification decision. OpenAI's strict
@@ -112,19 +113,107 @@ export function createMailClassifier(
   };
 }
 
+/**
+ * The most body text one classification sends: about 3,000 tokens. The
+ * opening of a message carries what routing needs (who, what, the ask), the
+ * cost of a long newsletter stays that of a short letter, and the prompt fits
+ * every model the brain can be configured with.
+ */
+export const CLASSIFICATION_BODY_MAX_CHARS: number = 12_000;
+/** Subjects are short; this only stops a pathological one. */
+export const CLASSIFICATION_SUBJECT_MAX_CHARS: number = 500;
+/** Recipients sent; the rest are counted, not listed. */
+export const CLASSIFICATION_RECIPIENTS_MAX: number = 20;
+/** Any one header value or address name. */
+export const CLASSIFICATION_HEADER_MAX_CHARS: number = 1_000;
+/** Thread references sent; the most recent are kept. */
+export const CLASSIFICATION_REFERENCES_MAX: number = 20;
+
+interface Cut {
+  text: string;
+  truncated: boolean;
+}
+
+/** Cuts to `max` UTF-16 units without splitting a surrogate pair. */
+function cutText(value: string, max: number): Cut {
+  if (value.length <= max) return { text: value, truncated: false };
+  const lead = value.charCodeAt(max - 1);
+  const end = lead >= 0xd800 && lead <= 0xdbff ? max - 1 : max;
+  return { text: value.slice(0, end), truncated: true };
+}
+
+function cutField(value: string, max: number): string {
+  return cutText(value, max).text;
+}
+
+/** The text part when it has words; otherwise the HTML as text. */
+function bodyOf(email: InboundEmail): string {
+  if (/[\p{L}\p{N}]/u.test(email.text) || !email.html) return email.text;
+  return htmlToText(email.html);
+}
+
+function boundedAddress(address: InboundEmailAddress): InboundEmailAddress {
+  return address.name === undefined
+    ? address
+    : {
+        ...address,
+        name: cutField(address.name, CLASSIFICATION_HEADER_MAX_CHARS),
+      };
+}
+
+function boundedHeaders(
+  headers: InboundEmail["headers"],
+): InboundEmail["headers"] {
+  const { references, ...values } = headers;
+  return {
+    ...Object.fromEntries(
+      Object.entries(values).flatMap(([key, value]) =>
+        value === undefined
+          ? []
+          : [[key, cutField(value, CLASSIFICATION_HEADER_MAX_CHARS)]],
+      ),
+    ),
+    ...(references
+      ? {
+          references: references
+            .slice(-CLASSIFICATION_REFERENCES_MAX)
+            .map((reference) =>
+              cutField(reference, CLASSIFICATION_HEADER_MAX_CHARS),
+            ),
+        }
+      : {}),
+  };
+}
+
+/**
+ * The email as the model sees it: one body, never the raw HTML, every field
+ * bounded, and each cut that matters to reading the message stated.
+ */
+function boundedSource(email: InboundEmail): Record<string, unknown> {
+  const subject = cutText(email.subject, CLASSIFICATION_SUBJECT_MAX_CHARS);
+  const body = cutText(bodyOf(email), CLASSIFICATION_BODY_MAX_CHARS);
+  const recipientsOmitted = Math.max(
+    0,
+    email.to.length - CLASSIFICATION_RECIPIENTS_MAX,
+  );
+  return {
+    from: boundedAddress(email.from),
+    to: email.to.slice(0, CLASSIFICATION_RECIPIENTS_MAX).map(boundedAddress),
+    ...(recipientsOmitted > 0 ? { recipientsOmitted } : {}),
+    subject: subject.text,
+    ...(subject.truncated ? { subjectTruncated: true } : {}),
+    receivedAt: email.receivedAt,
+    text: body.text,
+    ...(body.truncated ? { bodyTruncated: true } : {}),
+    headers: boundedHeaders(email.headers),
+  };
+}
+
 export function buildClassificationPrompt(
   email: InboundEmail,
   classificationPrompt: string,
 ): string {
-  const source = {
-    from: email.from,
-    to: email.to,
-    subject: email.subject,
-    receivedAt: email.receivedAt,
-    text: email.text,
-    ...(email.html ? { html: email.html } : {}),
-    headers: email.headers,
-  };
+  const source = boundedSource(email);
   const rubric =
     classificationPrompt.trim() || DEFAULT_EMAIL_TRIAGE_CLASSIFICATION_PROMPT;
   const boundary = `untrusted-email-${sha256Hex(email.sourceRef).slice(0, 24)}`;
