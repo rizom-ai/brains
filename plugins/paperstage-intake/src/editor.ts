@@ -14,6 +14,13 @@ import { escapeHtml } from "@brains/utils/string-utils";
 import { cutoutUrl } from "./cutouts";
 import { ACCESS_PATH, CONSENT_NOTICE, DRAWS_PER_DAY } from "./access";
 import { DRAW_PATH, DRAWN_PATH } from "./draw";
+import {
+  INSPECTOR_CSS,
+  INSPECTOR_SCRIPT,
+  OUTLINE_LOGIC,
+  inspectorPanel,
+} from "./inspector";
+import { ONSTAGE_CSS, ONSTAGE_SCRIPT, onStageStrip } from "./onstage";
 import { WRITE_PATH } from "./outline";
 import { scriptSrc } from "./scripts";
 import { PASTE_MAX_LENGTH, PASTE_PAGE_PATH } from "./state";
@@ -30,6 +37,7 @@ export const EDITOR_SCRIPT: string = `(() => {
   const form = document.querySelector(".ps-editor__frame");
   const live = window.PaperstageLive;
   if (!form || !live) return;
+${OUTLINE_LOGIC}
   const text = form.querySelector('textarea[name="markdown"]');
   const stage = form.querySelector("[data-paperstage-preview]");
   const ACTOR = /<!--\\s*\\.actor\\b[\\s\\S]*?-->/g;
@@ -90,6 +98,8 @@ export const EDITOR_SCRIPT: string = `(() => {
     return line ? line[1] : "";
   };
   let timer = 0;
+  // What runs once the stage has played the outline again.
+  const afterPlay = [];
   const play = () => {
     const look = named();
     if (pick && [...pick.options].some((o) => o.value === look)) pick.value = look;
@@ -104,6 +114,7 @@ export const EDITOR_SCRIPT: string = `(() => {
       const images = { ...Object.fromEntries(PIECES.map((id) => [id, url(look, id)])), ...served };
       live.render(stage, text.value.replace(ACTOR, (actor) => (piece(actor) ? actor : "")), { images });
       form.classList.remove("is-broken");
+      afterPlay.forEach((run) => run());
     } catch (error) {
       form.classList.add("is-broken");
       console.warn("Paperstage: the preview could not be shown.", error);
@@ -160,23 +171,39 @@ export const EDITOR_SCRIPT: string = `(() => {
       watch.style.setProperty("--ps-preview-scale", String(watch.clientWidth / 640));
     }).observe(watch);
   }
-  // Writes the outline, keeping the writer's place, and plays it.
-  const rewrite = (value, caret) => {
+  // One change to the outline, made as typing is, so the browser's undo
+  // takes it back; it keeps the writer's place and plays the outline. A
+  // touch screen gets the change without the keyboard coming up.
+  const coarse = window.matchMedia?.("(pointer: coarse)").matches ?? false;
+  const edit = (start, end, value, caret) => {
     const top = text.scrollTop;
-    text.value = value;
+    const expected = text.value.slice(0, start) + value + text.value.slice(end);
+    let done = false;
+    if (!coarse && typeof document.execCommand === "function") {
+      text.focus({ preventScroll: true });
+      text.setSelectionRange(start, end);
+      if (value === "") document.execCommand("delete");
+      else document.execCommand("insertText", false, value);
+      done = text.value === expected;
+    }
+    if (!done) text.value = expected;
     text.selectionStart = text.selectionEnd = caret;
-    text.focus({ preventScroll: true });
     text.scrollTop = top;
     edited = true;
     play();
   };
-  // Puts a block on its own lines after the line the caret is on.
+  // Writes the outline as a whole, changing only what differs.
+  const rewrite = (value, caret) => {
+    const change = diff(text.value, value);
+    edit(change.start, change.end, change.text, caret);
+  };
+  // Puts a block on its own lines after the line the caret is on, or after
+  // the screen's settings when the caret is on its heading.
   const insert = (block) => {
-    const at = text.value.indexOf("\\n", text.selectionEnd);
-    const end = at === -1 ? text.value.length : at;
+    const end = pictureSpot(text.value, text.selectionEnd);
     const rest = text.value.slice(end);
     const line = "\\n\\n" + block + (rest.startsWith("\\n") ? "" : "\\n");
-    rewrite(text.value.slice(0, end) + line + rest, end + 2 + block.length);
+    edit(end, end, line, end + 2 + block.length);
   };
   // Sets one attribute of the screen the caret is in, on its .screen comment.
   const SCREEN_HEADING = /^##(?!#)[^\\n]*$/gm;
@@ -645,19 +672,21 @@ export const EDITOR_SCRIPT: string = `(() => {
     clearTimeout(timer);
     timer = setTimeout(play, 250);
   });
+${INSPECTOR_SCRIPT}
+${ONSTAGE_SCRIPT}
   form.classList.add("is-live");
   play();
 })();
 `;
 
-const EDITOR_CSS = `
+const EDITOR_CSS = `${INSPECTOR_CSS}${ONSTAGE_CSS}
 .ps-editor { position: fixed; inset: 0; z-index: 100; display: block;
   background: var(--color-bg, #f4ede0); color: var(--color-text, #18132a);
   font-family: var(--font-sans, system-ui, sans-serif); }
 html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
 .ps-editor * { box-sizing: border-box; }
 .ps-editor__frame { height: 100%; display: grid; margin: 0;
-  grid-template: "bar bar" auto "notice notice" auto "pictures pictures" auto "write watch" 1fr / minmax(18rem, 2fr) 3fr; }
+  grid-template: "bar bar" auto "notice notice" auto "pictures pictures" auto "write watch" 1fr "write layers" auto / minmax(18rem, 2fr) 3fr; }
 .ps-editor__bar { grid-area: bar; display: flex; align-items: center; gap: 1.25rem;
   padding: 0.7rem clamp(1rem, 2.5vw, 1.75rem); border-bottom: 2px solid var(--color-text, #18132a); }
 .ps-editor__home { font-family: var(--font-heading, Georgia, serif); font-size: 1.35rem;
@@ -799,7 +828,7 @@ html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
 @media (max-width: 760px) {
   .ps-editor { inset: var(--ps-editor-top, 0px) 0 auto; height: var(--ps-editor-h, 100dvh); }
   .ps-editor__frame { position: relative;
-    grid-template: "home make" auto "notice notice" auto "watch watch" auto "write write" minmax(0, 1fr) "tools tools" auto / minmax(0, 1fr) auto; }
+    grid-template: "home make" auto "notice notice" auto "watch watch" auto "layers layers" auto "write write" minmax(0, 1fr) "tools tools" auto / minmax(0, 1fr) auto; }
   .ps-editor__bar { display: contents; }
   .ps-editor__home { grid-area: home; align-self: center; padding: 0.55rem 0.9rem; font-size: 1.2rem; }
   .ps-editor__make { grid-area: make; align-self: center; margin-right: 0.9rem; padding: 0.6rem 0.9rem; }
@@ -987,8 +1016,8 @@ export function renderEditor(
 <form class="ps-editor__frame" method="post" action="${escapeHtml(form.path)}" accept-charset="UTF-8">
 <header class="ps-editor__bar"><a class="ps-editor__home" href="/">Paperstage</a><p class="ps-editor__hint">Write on the left; it plays on the right. <code>##</code> starts a screen, <code>###</code> puts detail behind it.</p><div class="ps-editor__tools">${writerToggle()}${picturesToggle()}${effectsToggle()}${lookToggle()}</div><div class="ps-editor__looks" id="ps-editor-look" data-look>${stagePicker()}${paperPicker()}</div><button class="ps-editor__make" type="submit">${escapeHtml(form.submitLabel)}</button></header>
 ${notice}${text === "" ? starter() : ""}${writerDrawer()}${pictures()}${effectsDrawer()}<input type="hidden" name="token" value="${escapeHtml(options.token)}">
-<label class="ps-editor__write"><span class="ps-editor__label">Your outline, in markdown</span><textarea name="markdown" required maxlength="${PASTE_MAX_LENGTH}" spellcheck="true">${escapeHtml(text)}</textarea></label>
-<section class="ps-editor__watch" aria-label="How it plays"><div class="ps-editor__stage" data-paperstage-preview></div><p class="ps-editor__fallback">The stage plays here as you write.</p></section>
+<label class="ps-editor__write"><span class="ps-editor__label">Your outline, in markdown</span><textarea name="markdown" required maxlength="${PASTE_MAX_LENGTH}" spellcheck="true">${escapeHtml(text)}</textarea></label>${inspectorPanel()}
+<section class="ps-editor__watch" aria-label="How it plays"><div class="ps-editor__stage" data-paperstage-preview></div><p class="ps-editor__fallback">The stage plays here as you write.</p></section>${onStageStrip()}
 <div class="ps-editor__trap" aria-hidden="true"><label>Leave this empty<input name="website" tabindex="-1" autocomplete="off" value=""></label></div>
 </form>${scripts}</div>`;
 }

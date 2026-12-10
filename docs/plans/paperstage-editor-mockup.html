@@ -1,0 +1,923 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Paperstage editor: acting on what is on stage</title>
+    <style>
+      :root {
+        --bg: #f4ede0;
+        --muted: #ebe2cb;
+        --ink: #18132a;
+        --soft: #443c54;
+        --accent: #b8410c;
+        --paper: #f7efdc;
+        --edge: #a8875a;
+        --room: #2b2238;
+        --mono: ui-monospace, "JetBrains Mono", Menlo, monospace;
+        --sans: "Barlow", system-ui, sans-serif;
+        --serif: "Fraunces", Georgia, serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #d9cfba;
+        color: var(--ink);
+        font: 15px/1.45 var(--sans);
+      }
+      main {
+        max-width: 1500px;
+        margin: 0 auto;
+        padding: 3rem 2rem 6rem;
+      }
+      h1 {
+        font: 800 2.4rem/1.1 var(--serif);
+        margin: 0 0 0.4rem;
+        letter-spacing: -0.01em;
+      }
+      .lede {
+        max-width: 52rem;
+        color: var(--soft);
+        margin: 0 0 2.5rem;
+        font-size: 1.05rem;
+      }
+      h2 {
+        font: 700 1.35rem/1.2 var(--serif);
+        margin: 3.5rem 0 0.4rem;
+      }
+      .why {
+        max-width: 52rem;
+        color: var(--soft);
+        margin: 0 0 1.2rem;
+      }
+      .row {
+        display: flex;
+        gap: 2.5rem;
+        align-items: flex-start;
+        flex-wrap: wrap;
+      }
+
+      /* The editor frame */
+      .ed {
+        background: var(--bg);
+        border: 2px solid var(--ink);
+        width: 1100px;
+        height: 660px;
+        display: grid;
+        grid-template: "bar bar" auto "write watch" 1fr / 400px 1fr;
+        box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.45);
+      }
+      .bar {
+        grid-area: bar;
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        padding: 0.6rem 1rem;
+        border-bottom: 2px solid var(--ink);
+      }
+      .home {
+        font: 800 1.2rem var(--serif);
+        margin-right: auto;
+      }
+      .tool {
+        padding: 0.4rem 0.75rem;
+        border: 2px solid var(--ink);
+        font-weight: 600;
+        font-size: 0.85rem;
+        background: transparent;
+      }
+      .tool.on {
+        background: var(--ink);
+        color: var(--bg);
+      }
+      .make {
+        background: var(--accent);
+        color: #fff;
+        font-weight: 700;
+        padding: 0.55rem 1rem;
+        font-size: 0.85rem;
+      }
+      .write {
+        grid-area: write;
+        border-right: 2px solid var(--ink);
+        position: relative;
+        overflow: hidden;
+      }
+      .label {
+        font: 600 0.68rem var(--sans);
+        letter-spacing: 0.07em;
+        text-transform: uppercase;
+        color: var(--soft);
+        padding: 0.6rem 1rem 0;
+      }
+      .label b {
+        color: var(--accent);
+        font-weight: 700;
+      }
+      pre {
+        margin: 0;
+        padding: 0.5rem 1rem;
+        font: 0.8rem/1.7 var(--mono);
+        white-space: pre-wrap;
+        color: var(--ink);
+      }
+      .ln {
+        display: block;
+        margin: 0 -1rem;
+        padding: 0 1rem;
+        border-left: 4px solid transparent;
+      }
+      .ln.here {
+        background: color-mix(in srgb, var(--accent) 10%, transparent);
+        border-left-color: var(--accent);
+      }
+      .ln.screen {
+        color: var(--soft);
+      }
+      .tag {
+        display: inline-block;
+        font: 700 0.6rem var(--sans);
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        background: var(--accent);
+        color: #fff;
+        padding: 0.05rem 0.35rem;
+        margin-left: 0.4rem;
+        vertical-align: 1px;
+      }
+
+      .watch {
+        grid-area: watch;
+        display: grid;
+        grid-template-rows: 1fr auto;
+        min-width: 0;
+      }
+      .stage {
+        position: relative;
+        overflow: hidden;
+        background: radial-gradient(
+          ellipse 75% 65% at 50% 42%,
+          #fffaf0 0%,
+          var(--paper) 52%,
+          var(--edge) 86%,
+          var(--room) 118%
+        );
+      }
+      .stage h3 {
+        position: absolute;
+        left: 50%;
+        top: 30%;
+        transform: translateX(-50%);
+        margin: 0;
+        font: 600 2rem/1.1 var(--serif);
+        text-align: center;
+        white-space: nowrap;
+      }
+      .hills {
+        position: absolute;
+        inset: auto 0 0;
+        height: 34%;
+        background:
+          radial-gradient(60% 100% at 20% 100%, #7e8f5a 60%, transparent 61%),
+          radial-gradient(70% 90% at 75% 100%, #98a56b 60%, transparent 61%),
+          radial-gradient(90% 60% at 50% 100%, #b7b47e 60%, transparent 61%);
+      }
+      .far {
+        position: absolute;
+        inset: auto 0 22%;
+        height: 30%;
+        opacity: 0.55;
+        background:
+          radial-gradient(40% 100% at 30% 100%, #b9a98c 60%, transparent 61%),
+          radial-gradient(45% 90% at 70% 100%, #c8b897 60%, transparent 61%);
+      }
+      .tree {
+        position: absolute;
+        left: 12%;
+        bottom: 9%;
+        width: 120px;
+        height: 150px;
+      }
+      .tree i {
+        position: absolute;
+        left: 52px;
+        bottom: 0;
+        width: 16px;
+        height: 70px;
+        background: #5a3b22;
+      }
+      .tree b {
+        position: absolute;
+        left: 0;
+        bottom: 55px;
+        width: 120px;
+        height: 100px;
+        border-radius: 50%;
+        background: radial-gradient(circle at 35% 35%, #d2672a, #9b2f12 70%);
+      }
+      .selected {
+        outline: 2px solid var(--accent);
+        outline-offset: 6px;
+      }
+      .selected::after {
+        content: "A broad tree";
+        position: absolute;
+        left: -8px;
+        top: -34px;
+        font: 700 0.7rem var(--sans);
+        background: var(--accent);
+        color: #fff;
+        padding: 0.15rem 0.45rem;
+        white-space: nowrap;
+      }
+      .birds {
+        position: absolute;
+        right: 9%;
+        top: 12%;
+        font-size: 1.6rem;
+        letter-spacing: 0.3rem;
+        color: #6b2a1a;
+      }
+      .kept {
+        opacity: 0.9;
+      }
+
+      /* On this screen */
+      .layers {
+        display: flex;
+        gap: 0.45rem;
+        align-items: center;
+        padding: 0.55rem 0.8rem;
+        border-top: 2px solid var(--ink);
+        background: var(--bg);
+        overflow-x: auto;
+      }
+      .layers .label {
+        padding: 0 0.4rem 0 0;
+        flex: none;
+      }
+      .chip {
+        flex: none;
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.3rem 0.55rem 0.3rem 0.3rem;
+        background: var(--muted);
+        border: 2px solid transparent;
+        font: 600 0.78rem var(--sans);
+      }
+      .chip .th {
+        width: 26px;
+        height: 20px;
+        background: var(--paper);
+        display: grid;
+        place-items: center;
+        font-size: 0.7rem;
+      }
+      .chip.on {
+        border-color: var(--accent);
+      }
+      .chip small {
+        font-weight: 500;
+        color: var(--soft);
+      }
+      .chip.ghost {
+        background: transparent;
+        border: 2px dashed color-mix(in srgb, var(--ink) 35%, transparent);
+      }
+      .chip .x {
+        margin-left: 0.2rem;
+        font-weight: 700;
+        color: var(--accent);
+      }
+
+      /* The inspector */
+      .insp {
+        position: absolute;
+        left: 1rem;
+        right: 1rem;
+        bottom: 1rem;
+        background: var(--bg);
+        border: 2px solid var(--ink);
+        box-shadow: 0 -14px 30px -18px rgba(0, 0, 0, 0.4);
+        padding: 0.9rem 1rem 1rem;
+        display: grid;
+        gap: 0.8rem;
+      }
+      .insp header {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+      }
+      .insp header .th {
+        width: 44px;
+        height: 36px;
+        background: var(--muted);
+        display: grid;
+        place-items: center;
+      }
+      .insp header strong {
+        font: 700 1rem var(--serif);
+      }
+      .insp header .close {
+        margin-left: auto;
+        font-size: 1.1rem;
+        color: var(--soft);
+      }
+      .field {
+        display: grid;
+        grid-template-columns: 6.2rem 1fr;
+        gap: 0.6rem;
+        align-items: center;
+        font-size: 0.82rem;
+      }
+      .field > span {
+        font: 600 0.68rem var(--sans);
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--soft);
+      }
+      .grid9 {
+        display: grid;
+        grid-template-columns: repeat(3, 22px);
+        gap: 3px;
+      }
+      .grid9 i {
+        width: 22px;
+        height: 14px;
+        border: 1.5px solid var(--ink);
+      }
+      .grid9 i.on {
+        background: var(--accent);
+        border-color: var(--accent);
+      }
+      .seg {
+        display: flex;
+        border: 2px solid var(--ink);
+        width: max-content;
+      }
+      .seg em {
+        font-style: normal;
+        padding: 0.2rem 0.55rem;
+        font-weight: 600;
+        font-size: 0.78rem;
+        border-right: 2px solid var(--ink);
+      }
+      .seg em:last-child {
+        border-right: 0;
+      }
+      .seg em.on {
+        background: var(--ink);
+        color: var(--bg);
+      }
+      .depth {
+        display: flex;
+        align-items: flex-end;
+        gap: 3px;
+      }
+      .depth i {
+        display: block;
+        width: 36px;
+        border: 1.5px solid var(--ink);
+        background: color-mix(in srgb, var(--ink) var(--o), transparent);
+        font-style: normal;
+        font-size: 0.6rem;
+        text-align: center;
+        padding-top: 2px;
+      }
+      .depth i.on {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      .sel {
+        border: 2px solid var(--ink);
+        padding: 0.15rem 0.5rem;
+        font-weight: 600;
+        font-size: 0.8rem;
+      }
+      .press {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+      }
+      .press b {
+        border: 2px solid var(--ink);
+        width: 22px;
+        text-align: center;
+      }
+      .acts {
+        display: flex;
+        gap: 0.5rem;
+        justify-content: flex-end;
+        border-top: 1px solid color-mix(in srgb, var(--ink) 20%, transparent);
+        padding-top: 0.7rem;
+      }
+      .btn {
+        border: 2px solid var(--ink);
+        padding: 0.35rem 0.7rem;
+        font-weight: 600;
+        font-size: 0.8rem;
+      }
+      .btn.danger {
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+
+      /* Screen panel (was Effects) */
+      .panel {
+        grid-column: 1 / -1;
+      }
+      .screenpanel {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 0.7rem;
+        padding: 0.8rem 1rem;
+        border-bottom: 2px solid var(--ink);
+        background: var(--bg);
+      }
+      .card {
+        border: 2px solid transparent;
+        background: var(--muted);
+        padding: 0.55rem 0.6rem 0.65rem;
+        display: grid;
+        gap: 0.35rem;
+        align-content: start;
+      }
+      .card.on {
+        border-color: var(--ink);
+        background: #fff8ea;
+      }
+      .card .pic {
+        height: 54px;
+        background: var(--paper);
+        position: relative;
+        overflow: hidden;
+        border: 1.5px solid color-mix(in srgb, var(--ink) 25%, transparent);
+      }
+      .card b {
+        font-size: 0.85rem;
+      }
+      .card small {
+        color: var(--soft);
+        font-size: 0.74rem;
+        line-height: 1.3;
+      }
+      .sp {
+        position: absolute;
+        background: var(--ink);
+      }
+      .card .tick {
+        justify-self: start;
+        font: 700 0.62rem var(--sans);
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--accent);
+      }
+
+      /* Phone */
+      .phone {
+        width: 390px;
+        height: 800px;
+        background: var(--bg);
+        border: 2px solid var(--ink);
+        border-radius: 28px;
+        overflow: hidden;
+        display: grid;
+        grid-template-rows: auto auto auto 1fr auto;
+        box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.45);
+        position: relative;
+      }
+      .phone .pbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0.7rem 0.9rem;
+      }
+      .phone .stage {
+        height: 219px;
+        border-top: 2px solid var(--ink);
+      }
+      .phone .stage h3 {
+        font-size: 1.1rem;
+      }
+      .phone .tree {
+        transform: scale(0.5);
+        transform-origin: 0 100%;
+      }
+      .phone .tools {
+        display: flex;
+        gap: 0.4rem;
+        padding: 0.5rem 0.7rem;
+        border-top: 2px solid var(--ink);
+      }
+      .phone .tools .tool {
+        flex: 1;
+        text-align: center;
+        font-size: 0.9rem;
+        padding: 0.45rem 0;
+      }
+      .phone .insp {
+        left: 0;
+        right: 0;
+        bottom: 56px;
+        border-left: 0;
+        border-right: 0;
+      }
+      .note {
+        max-width: 30rem;
+        color: var(--soft);
+        font-size: 0.9rem;
+      }
+      .note li {
+        margin: 0.3rem 0;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Acting on what is on stage</h1>
+      <p class="lede">
+        Today a picture, once added, is a line of comment syntax: to move it,
+        time it or take it away, a visitor must edit that line by hand. This
+        design lets them point at the picture, on stage or in the outline, and
+        change it in plain words. Every change rewrites that one line, and the
+        browser's undo takes it back.
+      </p>
+
+      <h2>1. The preview follows the caret, and a picture can be picked</h2>
+      <p class="why">
+        Wherever the caret is, the stage shows that screen, with all its presses
+        played. Clicking a picture on stage puts the caret on its line. A caret
+        on a picture's line opens <em>This picture</em> over the foot of the
+        stage. The strip under the stage lists what stands on this screen,
+        including pictures kept from earlier screens, which today are invisible
+        in the outline.
+      </p>
+      <div class="row">
+        <div class="ed">
+          <div class="bar">
+            <span class="home">Paperstage</span
+            ><span class="tool">Pictures</span><span class="tool">Screen</span
+            ><span class="tool">Look</span><span class="tool">Write it</span
+            ><span class="make">Make the paperstage</span>
+          </div>
+          <div class="write">
+            <div class="label">
+              Your outline, in markdown · <b>screen 3 of 7</b>
+            </div>
+            <pre><span class="ln"># Organizations as living systems</span>
+<span class="ln"> </span>
+<span class="ln">## How living systems work</span>
+<span class="ln screen">&lt;!-- .screen: role="context" --&gt;</span>
+<span class="ln"> </span>
+<span class="ln">&lt;!-- .actor: src="org-wood-back" alt="A tree line" place="bottom" size="full" depth="middle" keep --&gt;</span>
+<span class="ln"> </span>
+<span class="ln here">&lt;!-- .actor: src="org-tree" alt="A broad tree" place="bottom-left" size="m" enter="grow" beat="1" --&gt;<span class="tag">picture</span></span>
+<span class="ln"> </span>
+<span class="ln">They distribute intelligence.</span>
+<span class="ln">They learn from variation.</span>
+<span class="ln"> </span>
+<span class="ln">## What becomes more valuable now</span></pre>
+          </div>
+          <div class="watch">
+            <div class="stage">
+              <div class="far"></div>
+              <div class="hills"></div>
+              <span class="birds kept">⌄ ⌄ ⌄</span>
+              <h3>How living systems work</h3>
+              <div class="tree selected"><b></b><i></i></div>
+              <div class="insp">
+                <header>
+                  <span class="th">🌳</span><strong>A broad tree</strong
+                  ><small style="color: var(--soft)">· on this screen</small
+                  ><span class="close">×</span>
+                </header>
+                <div class="field">
+                  <span>Where</span>
+                  <div style="display: flex; gap: 1.5rem; align-items: center">
+                    <div class="grid9">
+                      <i></i><i></i><i></i><i></i><i></i><i></i
+                      ><i class="on"></i><i></i><i></i>
+                    </div>
+                    <div class="field" style="grid-template-columns: auto auto">
+                      <span>Size</span>
+                      <div class="seg">
+                        <em>XS</em><em>S</em><em class="on">M</em><em>L</em
+                        ><em>XL</em><em>Full width</em>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="field">
+                  <span>How far back</span>
+                  <div class="depth">
+                    <i style="--o: 8%; height: 18px">far</i
+                    ><i style="--o: 16%; height: 22px">back</i
+                    ><i class="on" style="--o: 30%; height: 26px">middle</i
+                    ><i style="--o: 45%; height: 30px">near</i
+                    ><i style="--o: 60%; height: 34px">front</i>
+                  </div>
+                </div>
+                <div class="field">
+                  <span>Comes in</span>
+                  <div>
+                    <span class="sel">Grows ▾</span> &nbsp;
+                    <span class="press"
+                      >on press <b>1</b>
+                      <small style="color: var(--soft)"
+                        >(0 = with the screen)</small
+                      ></span
+                    >
+                  </div>
+                </div>
+                <div class="field">
+                  <span>Leaves</span>
+                  <div class="seg">
+                    <em>With this screen</em><em>On press …</em
+                    ><em class="on">Stays for the next screens</em>
+                  </div>
+                </div>
+                <div class="acts">
+                  <span class="btn">Show its line</span
+                  ><span class="btn danger">Take it off this screen</span>
+                </div>
+              </div>
+            </div>
+            <div class="layers">
+              <span class="label">On this screen</span>
+              <span class="chip ghost"
+                ><span class="th">⌄</span>Birds <small>kept from 01</small
+                ><span class="x" title="Take it off from here">×</span></span
+              >
+              <span class="chip"><span class="th">▁</span>A tree line</span>
+              <span class="chip on"
+                ><span class="th">🌳</span>A broad tree
+                <small>press 1</small></span
+              >
+              <span class="chip"
+                ><span class="th">Aa</span>Words <small>center</small></span
+              >
+            </div>
+          </div>
+        </div>
+        <ul class="note">
+          <li>
+            <b>Where</b>: the nine places as a grid; the stage moves as you
+            click.
+          </li>
+          <li>
+            <b>How far back</b>: five steps from far (pale, in the air) to
+            front.
+          </li>
+          <li><b>Comes in</b>: the move, and the press it comes on.</li>
+          <li>
+            <b>Leaves</b>: with the screen (the default), on a later press
+            (<code>leave</code>), or stays for the next screens
+            (<code>keep</code>).
+          </li>
+          <li>
+            <b>Take it off this screen</b> removes the line. On a kept picture
+            from an earlier screen, × adds <code>.remove</code> here (and names
+            the picture if it has no id).
+          </li>
+          <li>
+            Every change is one undoable edit of that line; the stage replays
+            the screen.
+          </li>
+        </ul>
+      </div>
+
+      <h2>2. Screen, not Effects: what a screen does, shown</h2>
+      <p class="why">
+        "Effects" offered jargon buttons (Context, Detail, Keep in view) and
+        moves that play as a plain open. The <em>Screen</em> panel acts on the
+        screen the caret is in, names it, shows its current kind as selected,
+        and draws what each choice does. Choosing one again turns it off.
+      </p>
+      <div class="ed" style="height: auto">
+        <div class="bar">
+          <span class="home">Paperstage</span><span class="tool">Pictures</span
+          ><span class="tool on">Screen</span><span class="tool">Look</span
+          ><span class="tool">Write it</span
+          ><span class="make">Make the paperstage</span>
+        </div>
+        <div class="panel">
+          <div class="screenpanel">
+            <div class="label" style="grid-column: 1/-1; padding: 0">
+              This screen · <b>How living systems work</b>
+            </div>
+            <div class="card">
+              <div class="pic">
+                <span
+                  class="sp"
+                  style="left: 30%; top: 40%; width: 40%; height: 8px"
+                ></span>
+              </div>
+              <b>Plain</b
+              ><small>Its pictures go when the next screen comes.</small>
+            </div>
+            <div class="card on">
+              <div class="pic">
+                <span
+                  class="sp"
+                  style="
+                    left: 0;
+                    right: 0;
+                    bottom: 0;
+                    height: 14px;
+                    opacity: 0.5;
+                  "
+                ></span
+                ><span
+                  class="sp"
+                  style="left: 30%; top: 30%; width: 40%; height: 8px"
+                ></span>
+              </div>
+              <b>Sets the scene</b
+              ><small>Its pictures stay behind the screens after it.</small
+              ><span class="tick">✓ this screen</span>
+            </div>
+            <div class="card">
+              <div class="pic">
+                <span
+                  class="sp"
+                  style="left: 12%; top: 30%; width: 30%; height: 8px"
+                ></span
+                ><span
+                  class="sp"
+                  style="
+                    right: 12%;
+                    top: 30%;
+                    width: 30%;
+                    height: 8px;
+                    opacity: 0.4;
+                  "
+                ></span>
+              </div>
+              <b>Two sides</b
+              ><small>It turns over: the back says the other side.</small>
+            </div>
+            <div class="card">
+              <div class="pic">
+                <span
+                  class="sp"
+                  style="left: 30%; top: 22%; width: 40%; height: 8px"
+                ></span
+                ><span
+                  class="sp"
+                  style="
+                    left: 36%;
+                    bottom: 8px;
+                    width: 28%;
+                    height: 8px;
+                    opacity: 0.4;
+                  "
+                ></span>
+              </div>
+              <b>Detail behind it</b
+              ><small
+                >More for whoever opens it; skipped when presenting.</small
+              >
+            </div>
+            <div class="card">
+              <div class="pic"></div>
+              <b>Start clean</b
+              ><small>Takes every kept picture off as this screen comes.</small>
+            </div>
+            <div class="card">
+              <div class="pic">
+                <span
+                  class="sp"
+                  style="
+                    left: 0;
+                    right: 0;
+                    bottom: -6px;
+                    height: 30px;
+                    opacity: 0.5;
+                  "
+                ></span>
+              </div>
+              <b>Look down</b><small>The scenery tilts to the ground.</small>
+            </div>
+            <div class="card">
+              <div class="pic">
+                <span
+                  class="sp"
+                  style="
+                    left: 0;
+                    right: 0;
+                    bottom: 0;
+                    height: 14px;
+                    opacity: 0.5;
+                  "
+                ></span>
+              </div>
+              <b>Look level</b><small>Back to the horizon.</small>
+            </div>
+            <div class="card">
+              <div class="pic">
+                <span
+                  class="sp"
+                  style="
+                    left: 0;
+                    right: 0;
+                    bottom: -18px;
+                    height: 14px;
+                    opacity: 0.5;
+                  "
+                ></span>
+              </div>
+              <b>Look up</b><small>The scenery sinks; the sky opens.</small>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <h2>3. On a phone</h2>
+      <p class="why">
+        The same three parts: the stage strip follows the caret, a tap on a
+        picture picks it, and <em>This picture</em> rises over the outline above
+        the tools.
+      </p>
+      <div class="row">
+        <div class="phone">
+          <div class="pbar">
+            <span class="home">Paperstage</span><span class="make">Make</span>
+          </div>
+          <div class="stage">
+            <div class="far"></div>
+            <div class="hills"></div>
+            <h3>How living systems work</h3>
+            <div class="tree selected"><b></b><i></i></div>
+          </div>
+          <div class="layers" style="border-bottom: 2px solid var(--ink)">
+            <span class="chip ghost"><span class="th">⌄</span>Birds</span
+            ><span class="chip"><span class="th">▁</span>Tree line</span
+            ><span class="chip on"><span class="th">🌳</span>Broad tree</span>
+          </div>
+          <div style="position: relative">
+            <pre style="font-size: 0.95rem">
+## How living systems work
+
+&lt;!-- .actor: src="org-tree" … --&gt;</pre>
+          </div>
+          <div class="tools">
+            <span class="tool">Pictures</span><span class="tool">Screen</span
+            ><span class="tool">Look</span><span class="tool">Write</span>
+          </div>
+          <div class="insp">
+            <header>
+              <span class="th">🌳</span><strong>A broad tree</strong
+              ><span class="close">×</span>
+            </header>
+            <div class="field">
+              <span>Where</span>
+              <div class="grid9">
+                <i></i><i></i><i></i><i></i><i></i><i></i><i class="on"></i
+                ><i></i><i></i>
+              </div>
+            </div>
+            <div class="field">
+              <span>Size</span>
+              <div class="seg">
+                <em>S</em><em class="on">M</em><em>L</em><em>Full</em>
+              </div>
+            </div>
+            <div class="field">
+              <span>Far back</span>
+              <div class="depth">
+                <i style="--o: 8%; height: 16px">far</i
+                ><i style="--o: 16%; height: 18px">back</i
+                ><i class="on" style="--o: 30%; height: 20px">mid</i
+                ><i style="--o: 45%; height: 22px">near</i
+                ><i style="--o: 60%; height: 24px">front</i>
+              </div>
+            </div>
+            <div class="field">
+              <span>Comes in</span>
+              <div>
+                <span class="sel">Grows ▾</span>
+                <span class="press">press <b>1</b></span>
+              </div>
+            </div>
+            <div class="field">
+              <span>Leaves</span
+              ><span class="sel">Stays for the next screens ▾</span>
+            </div>
+            <div class="acts"><span class="btn danger">Take it off</span></div>
+          </div>
+        </div>
+        <ul class="note">
+          <li>
+            Built in four slices, one pull request each: (a) the preview follows
+            the caret, and <em>This picture</em>; (b) <em>On this screen</em>;
+            (c) the <em>Screen</em> panel; (d) the remaining inconsistencies
+            from the audit.
+          </li>
+        </ul>
+      </div>
+    </main>
+  </body>
+</html>

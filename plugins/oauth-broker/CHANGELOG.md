@@ -1,5 +1,23 @@
 # @brains/oauth-broker
 
+## 0.2.0-alpha.944
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.944
+  - @brains/contracts@0.2.0-alpha.944
+  - @brains/utils@0.2.0-alpha.944
+
+## 0.2.0-alpha.943
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.943
+  - @brains/contracts@0.2.0-alpha.943
+  - @brains/utils@0.2.0-alpha.943
+
 ## 0.2.0-alpha.942
 
 ### Patch Changes

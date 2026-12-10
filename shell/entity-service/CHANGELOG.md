@@ -1,5 +1,31 @@
 # @brains/entity-service
 
+## 0.2.0-alpha.944
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.944
+  - @brains/content-formatters@0.2.0-alpha.944
+  - @brains/contracts@0.2.0-alpha.944
+  - @brains/db@0.2.0-alpha.944
+  - @brains/utils@0.2.0-alpha.944
+  - @brains/job-queue@0.2.0-alpha.944
+  - @brains/messaging-service@0.2.0-alpha.944
+
+## 0.2.0-alpha.943
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.943
+  - @brains/content-formatters@0.2.0-alpha.943
+  - @brains/contracts@0.2.0-alpha.943
+  - @brains/db@0.2.0-alpha.943
+  - @brains/utils@0.2.0-alpha.943
+  - @brains/job-queue@0.2.0-alpha.943
+  - @brains/messaging-service@0.2.0-alpha.943
+
 ## 0.2.0-alpha.942
 
 ### Patch Changes
