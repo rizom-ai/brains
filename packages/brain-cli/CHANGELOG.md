@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.948
+
+### Patch Changes
+
+- [#1357](https://github.com/rizom-ai/brains/pull/1357) [`587524b`](https://github.com/rizom-ai/brains/commit/587524b56cc36aee55761fa5475227d5bbed4bc8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A page that shows the Ask box can offer questions to start from: clicking one puts it in the box and opens it, and the visitor still sends it. A brain's Ask copy (title, introduction, suggested questions and the heading over its FAQs) is now readable by a site through the `@brains/ask-content:content` data source, and `@rizom/site` exports `AskBox` and `AskQuestions` so any site package can present the box.
+
 ## 0.2.0-alpha.947
 
 ### Patch Changes
