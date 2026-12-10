@@ -5,6 +5,8 @@ import {
   PAPERSTAGE_STAGES,
   SCREEN_MOVES,
   STAGE_FONTS,
+  STRIP_DEPTHS,
+  type StripDepth,
 } from "@brains/paperstage-format";
 import { escapeHtml } from "@brains/utils/string-utils";
 import { cutoutUrl } from "./cutouts";
@@ -251,6 +253,7 @@ export const EDITOR_SCRIPT: string = `(() => {
   // screen being written and kept in the drawer for this visit.
   const draw = drawer?.querySelector("[data-draw]");
   const drawPrompt = draw?.querySelector("input");
+  const drawKind = draw?.querySelector("[data-draw-kind]");
   const drawGo = draw?.querySelector("button");
   const drawSay = draw?.querySelector("[data-draw-status]");
   const drawn = drawer?.querySelector("[data-drawn]");
@@ -264,13 +267,14 @@ export const EDITOR_SCRIPT: string = `(() => {
     if (drawGo) drawGo.disabled = busy;
     if (drawSay) drawSay.textContent = say;
   };
-  const keep = (id, alt) => {
+  const keep = (id, alt, depth) => {
     const url = "${DRAWN_PATH}/" + id + ".webp";
     served[id] = url;
     const button = document.createElement("button");
     button.type = "button";
     button.className = "ps-editor__piece";
-    button.dataset.actor = '<!-- .actor: src="' + id + '" alt="' + alt.replace(/["<>]/g, "") + '" size="m" enter="rise" -->';
+    const shape = depth ? 'place="bottom" size="full" depth="' + depth + '" enter="rise" keep' : 'size="m" enter="rise"';
+    button.dataset.actor = '<!-- .actor: src="' + id + '" alt="' + alt.replace(/["<>]/g, "") + '" ' + shape + ' -->';
     const img = document.createElement("img");
     img.alt = "";
     img.src = url;
@@ -283,7 +287,7 @@ export const EDITOR_SCRIPT: string = `(() => {
     if (drawn) drawn.hidden = false;
     insert(button.dataset.actor);
   };
-  const wait = (id, alt, tries) =>
+  const wait = (id, alt, depth, tries) =>
     new Promise((resolve) => setTimeout(resolve, 3000))
       .then(() => fetch("${DRAW_PATH}/" + id))
       .then((response) => (response.ok ? response.json() : { status: "failed" }))
@@ -291,23 +295,24 @@ export const EDITOR_SCRIPT: string = `(() => {
         if (answer.status === "drawn") {
           drawing(false, "");
           if (drawPrompt?.value.trim() === alt) drawPrompt.value = "";
-          keep(id, alt);
+          keep(id, alt, depth);
         } else if (answer.status === "failed" || tries <= 1) drawing(false, DRAW_SAYS.failed);
-        else return wait(id, alt, tries - 1);
+        else return wait(id, alt, depth, tries - 1);
       });
   const ask = () => {
     const prompt = drawPrompt?.value.trim() ?? "";
     if (prompt.length < 3) return drawing(false, DRAW_SAYS.invalid);
+    const [kind, depth] = (drawKind?.value ?? "piece").split(" ");
     drawing(true, "Drawing… this takes about a minute.");
     fetch("${DRAW_PATH}", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ prompt, stage: named() }),
+      body: JSON.stringify({ prompt, stage: named(), kind, ...(depth ? { depth } : {}) }),
     })
       .then((response) => response.json().then((answer) => ({ ok: response.ok, answer })))
       .then(({ ok, answer }) => {
         if (!ok) return drawing(false, DRAW_SAYS[answer.error] ?? DRAW_SAYS.failed);
-        return wait(answer.id, prompt, 60);
+        return wait(answer.id, prompt, depth, 60);
       })
       .catch(() => drawing(false, DRAW_SAYS.failed));
   };
@@ -414,6 +419,7 @@ html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
   color: var(--color-text-muted, #443c54); margin-right: 0.4rem; }
 .ps-editor__group { display: flex; gap: 0.6rem; align-items: center; }
 .ps-editor__draw { flex: none; display: flex; gap: 0.4rem; align-items: center; }
+.ps-editor__draw select { flex: none; }
 .ps-editor__draw input { width: 15rem; padding: 0.45rem 0.6rem; border: 2px solid currentColor; background: transparent;
   color: var(--color-text, #18132a); font: 500 0.9rem/1.2 var(--font-sans, system-ui, sans-serif); }
 .ps-editor__draw button:disabled { opacity: 0.5; cursor: progress; }
@@ -562,10 +568,20 @@ function pictures(): string {
         .join("") +
       "</div>",
   ).join("");
-  const draw = `<span class="ps-editor__draw" data-draw><input type="text" maxlength="300" placeholder="Or describe one to draw" aria-label="Describe a piece to draw"><button type="button" class="ps-editor__toggle">Draw it</button><span class="ps-editor__said" data-draw-status aria-live="polite"></span></span>`;
+  const kinds = `<select class="ps-editor__start" data-draw-kind aria-label="What to draw"><option value="piece">A piece</option><optgroup label="A layer of scenery">${STRIP_DEPTHS.map((depth) => `<option value="strip ${depth}">Scenery, ${DEPTH_NAMES[depth]}</option>`).join("")}</optgroup></select>`;
+  const draw = `<span class="ps-editor__draw" data-draw>${kinds}<input type="text" maxlength="300" placeholder="Or describe one to draw" aria-label="Describe a piece to draw"><button type="button" class="ps-editor__toggle">Draw it</button><span class="ps-editor__said" data-draw-status aria-live="polite"></span></span>`;
   const drawn = `<div class="ps-editor__group" data-drawn hidden></div>`;
   return `<div class="ps-editor__pictures" id="ps-editor-pictures" data-pictures hidden><select class="ps-editor__start" data-set-pick aria-label="Which set of pieces">${options}</select>${draw}${drawn}${sets}</div>`;
 }
+
+/** How far back a drawn strip of scenery stands, as a visitor reads it. */
+const DEPTH_NAMES: Readonly<Record<StripDepth, string>> = {
+  far: "far off",
+  back: "at the back",
+  middle: "in the middle",
+  near: "near",
+  front: "up front",
+};
 
 /** The stage picker: not a form field, it writes `stage:` into the outline. */
 function stagePicker(): string {
