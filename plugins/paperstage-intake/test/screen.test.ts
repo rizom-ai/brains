@@ -73,6 +73,17 @@ describe("the caret's screen, as its settings say", () => {
     });
     expect(logic.screenSettings(OUTLINE, at("Title")).screen).toBe(0);
   });
+
+  it("names a screen begun by --- after its first words", () => {
+    const text =
+      "# T\n\n## One\n\nWords.\n\n---\n\n<!-- .screen: clear -->\n\n**Its** first words.\n";
+    expect(logic.screenSettings(text, at("first words", text))).toEqual({
+      screen: 2,
+      label: "Its first words.",
+      attrs: { clear: true },
+      details: 0,
+    });
+  });
 });
 
 describe("setting the caret's screen", () => {

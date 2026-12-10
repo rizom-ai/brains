@@ -51,12 +51,26 @@ function writeDirective(kind, source, changes) {
   );
   return attrs.length ? "<!-- ." + kind + ": " + attrs.join(" ") + " -->" : "";
 }
+// Where screens and details start, as the stage reads them: a ## or ###
+// heading, or a --- break after a blank line; nothing in fenced code.
 function headings(text) {
   const front = FRONT_MATTER.exec(text);
   const from = front ? front[0].length : 0;
-  return [...text.matchAll(/^(#{2,3})(?!#)[ \t].*$/gm)]
-    .filter((m) => m.index >= from)
-    .map((m) => ({ at: m.index, level: m[1].length }));
+  const out = [];
+  let at = from;
+  let previous = "";
+  let fenced = false;
+  for (const line of text.slice(from).split("\n")) {
+    if (line.startsWith("\x60\x60\x60")) fenced = !fenced;
+    else if (!fenced) {
+      const heading = /^(#{2,3})[ \t]/.exec(line);
+      if (heading) out.push({ at, level: heading[1].length });
+      else if (/^-{3,}\s*$/.test(line) && previous.trim() === "") out.push({ at, level: 2 });
+    }
+    previous = line;
+    at += line.length + 1;
+  }
+  return out;
 }
 function screenAt(text, at) {
   let screen = 0;
@@ -198,6 +212,13 @@ function takeOff(text, at, item) {
     caret: spot + added.length + line.length - source.length,
   };
 }
+// A screen's name: its heading's words, or a --- screen's first words.
+function screenLabel(words) {
+  const heading = /^##[ \t]+(.*)$/m.exec(words);
+  if (heading) return heading[1].trim();
+  const first = words.split("\n").find((line) => line.trim() !== "" && !/^\s*(-{3,}\s*$|<!--)/.test(line));
+  return first ? first.replace(/^\s*([#>]+|[-*+]|\d+[.)])\s*/, "").replace(/[*_\x60~]/g, "").trim() : "";
+}
 // The caret's screen (the one a detail is behind) as its settings say.
 function screenSettings(text, at) {
   const where = screenAt(text, at);
@@ -208,7 +229,7 @@ function screenSettings(text, at) {
   const line = SCREEN_LINE.exec(words);
   return {
     screen: where.screen,
-    label: /^##[ \t]+(.*)$/m.exec(words)[1].trim(),
+    label: screenLabel(words),
     attrs: line ? readActor(line[0]) : {},
     details: headings(text).filter((h) => h.level === 3 && h.at > bounds.start && h.at < bounds.end).length,
   };

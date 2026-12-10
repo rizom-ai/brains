@@ -85,7 +85,7 @@ export const SCREEN_SCRIPT: string = String.raw`
     if (!effects || !screenName) return;
     const settings = screenSettings(text.value, here());
     const title = settings.screen === 0;
-    screenName.textContent = title ? "Put the caret under a ## heading" : settings.label;
+    screenName.textContent = title ? "The opening has none of these" : settings.label;
     const role = typeof settings.attrs.role === "string" ? settings.attrs.role : "claim";
     effects.querySelectorAll(".ps-screen__card").forEach((button) => {
       button.disabled = title;
@@ -93,6 +93,7 @@ export const SCREEN_SCRIPT: string = String.raw`
       const view = button.dataset.screenView;
       const on = kind ? role === kind
         : view ? settings.attrs.view === view
+        : button.hasAttribute("data-screen-detail") ? settings.details > 0
         : button.hasAttribute("data-screen-clear") ? settings.attrs.clear === true
         : false;
       button.setAttribute("aria-pressed", String(!title && on));

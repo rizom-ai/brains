@@ -136,6 +136,43 @@ describe("the picture inspector's outline logic", () => {
     });
   });
 
+  it("counts screens as the stage does: a --- break starts one, code does not", () => {
+    const text = [
+      "---",
+      "title: T",
+      "---",
+      "",
+      "# T",
+      "",
+      "## One",
+      "",
+      "Words one.",
+      "",
+      "---",
+      "",
+      "Words two.",
+      "",
+      "```",
+      "## Not a screen",
+      "```",
+      "",
+      "Still two.",
+      "",
+      "## Three",
+      "",
+      "Words three.",
+    ].join("\n");
+    const screen = (words: string): number =>
+      logic.screenAt(text, text.indexOf(words)).screen;
+    expect(screen("Words one.")).toBe(1);
+    expect(screen("Words two.")).toBe(2);
+    expect(screen("Still two.")).toBe(2);
+    expect(screen("Words three.")).toBe(3);
+    // A --- right under words underlines them: it starts no screen.
+    const rule = "## One\n\nWords.\n---\n\nMore.";
+    expect(logic.screenAt(rule, rule.indexOf("More.")).screen).toBe(1);
+  });
+
   it("finds a picture's line from the screen it plays in", () => {
     expect(logic.actorInScreen(OUTLINE, 2, "tree", 0)?.source).toBe(
       '<!-- .actor: src="tree" alt="A tree" -->',
