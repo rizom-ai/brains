@@ -1,4 +1,5 @@
 import { generateImage } from "ai";
+import { describeModelFailure } from "./failure-log";
 import type { Logger } from "@brains/utils/logger";
 import type {
   AspectRatio,
@@ -57,7 +58,7 @@ export async function generateImageResult(
     return { base64, dataUrl };
   } catch (error) {
     signal?.throwIfAborted();
-    logger.error("Failed to generate image", error);
+    logger.error("Failed to generate image", describeModelFailure(error));
     throw new Error("Image generation failed", { cause: error });
   }
 }
