@@ -458,8 +458,8 @@ export const INSPECTOR_SCRIPT: string = String.raw`
   const inspect = () => {
     if (!inspector) return;
     const found = actorAt(text.value, here());
-    // On a phone the panels share one place: a picked picture closes them.
-    if (found && !picked && window.matchMedia?.("(max-width: 700px)").matches)
+    // The panels open one at a time: a picked picture closes them.
+    if (found && !picked)
       for (const [button, panel] of drawers) {
         show(panel, false);
         button.setAttribute("aria-expanded", "false");
