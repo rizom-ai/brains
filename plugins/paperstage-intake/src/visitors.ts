@@ -65,14 +65,15 @@ export class VisitorLedger {
 
   /**
    * Count one ask from `asker`, if its hour, the brain's window and, for a
-   * paid `call`, the brain's day's spend allow.
+   * paid `call`, the brain's day's spend allow: "spent" once it does not.
    */
   async admit(
     asker: string,
     call?: PaidCall,
-  ): Promise<"allowed" | "rate-limited" | "busy"> {
+  ): Promise<"allowed" | "rate-limited" | "spent" | "busy"> {
     const budget = call === undefined ? undefined : this.budget;
-    if (budget && call && !(await budget.has(call))) return "rate-limited";
+    // The brain's day is spent: said apart, as it lasts till tomorrow.
+    if (budget && call && !(await budget.has(call))) return "spent";
     const counted = await this.count(asker);
     if (counted !== "allowed" || !budget || !call) return counted;
     // A call that lost the day's last room to another stays refused: it
@@ -81,7 +82,7 @@ export class VisitorLedger {
     return charged === "allowed"
       ? "allowed"
       : charged === "over"
-        ? "rate-limited"
+        ? "spent"
         : "busy";
   }
 
@@ -152,7 +153,7 @@ export function visitorNetwork(
  * The URL the visitor used. The brain's own proxy, a private peer, forwards
  * https as plain http and says so; nothing is taken from a public peer.
  */
-function visitorUrl(request: Request, peer: string | undefined): URL {
+export function visitorUrl(request: Request, peer: string | undefined): URL {
   const url = new URL(request.url);
   if (
     url.protocol === "http:" &&

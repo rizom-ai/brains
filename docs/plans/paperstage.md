@@ -346,6 +346,26 @@ Each phase ends with something a person can open and use.
 
 7. **The library.** `paperstage`, Apache-2.0, usable by any website; the brain uses it (see The library). Its five steps; not started.
 8. **The editor on a phone.** Today the controls wrap into ragged rows, the drawers run off the edge and the stage pushes the outline below the fold. Mockups: [paperstage-mobile-editor-mockup.html](paperstage-mobile-editor-mockup.html), three layouts; A (write and watch: a 16:9 stage strip, the outline below, Pictures, Effects and Look along the bottom) is recommended and built on `feat/paperstage-mobile-editor`, waiting for the owner's choice.
+9. **Drawing behind an email.** Built on `feat/paperstage-draw-email`. Drawing costs real money, so it is free with a verified email and paid for with a newsletter address. Everything else stays open without one: the editor, sets, Write it, presenting and PDF.
+   - The first "Draw it" opens a panel in the drawer: "Drawing is free with your email". It has an email field, the notice "We'll send occasional news about Paperstage", an unticked "No news, thanks" and "Send me a link".
+     - An invalid address gets an inline error.
+     - Too many links from one network, five an hour, or to one address, three an hour, gets "Try again in an hour".
+     - A brain that cannot send mail says no link can be sent.
+     - Sent: "Check your inbox". The editor stays open and the outline is kept in the browser. The tab watches for the link to be opened and resumes drawing then.
+   - The link (`/paperstage/draw/verify`) works once, for 30 minutes. An expired, used or made-up link lands back on the editor with "Link expired, send a new one".
+     - A valid link sets `ps_drawer`, an opaque id that is httpOnly, Secure, SameSite=Lax and lasts 90 days. It lands on `/paperstage/new?drawing=ready` with the outline restored and the drawer open.
+     - Tokens and drawer ids are stored only as hashes. The address never appears in a URL or a log.
+   - Five drawings, pieces and strips together, per address per UTC day, in any browser. Then "You've drawn 5 today; more tomorrow".
+     - A draw refused by the network's hour, by the spend cap, or by a failed queue is given back. A draw that fails is given back once, the first time it reads as failed: "That didn't work; it isn't counted".
+     - The spend cap answers "spent", so the editor says "Drawing is back tomorrow".
+   - Newsletter: a verified address without "No news" is added through `newsletter:subscribers`, which the configured newsletter provider answers (Resend on paperstage.tech).
+     - A brain with no provider, or one that refuses, keeps the addition as pending. The package's `maintain` makes it once a provider answers.
+     - Verifying again with "No news" takes the address off. Unsubscribing from the newsletter never takes drawing away.
+   - Consent evidence, per address, in runtime state (`paperstage-draw-people`): the time, the notice version (`CONSENT_NOTICE` in `plugins/paperstage-intake/src/access.ts`), the choice and where the list stands. A new notice wording gets a new version.
+   - All of it lives in durable runtime state (`paperstage-draw-links`, `paperstage-drawers`, `paperstage-draw-people`), never in process memory.
+   - **GDPR.** The legal basis for the newsletter is the soft opt-in of Telecommunicatiewet article 11.7: the address is given for a service the visitor uses, the notice says so when it is given, opting out is offered then (the box) and in every mailing.
+     - Whether a free drawing service counts as the "sale of a product or service" that 11.7 requires is not settled. Before the first mailing, a lawyer checks it. If it fails, the box turns into an unticked "Send me news" (explicit consent), and the notice gets a new version.
+     - Every mailing carries an unsubscribe link (Resend's topic).
 
 ### Cost
 

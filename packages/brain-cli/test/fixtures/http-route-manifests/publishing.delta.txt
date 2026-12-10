@@ -65,6 +65,7 @@
 + paperstage-paste|handler|GET|/paperstage/new|exact|true
 + paperstage-paste|handler|GET|/paperstage|prefix|true
 + paperstage-paste|handler|POST|/_forms/paperstage-paste|claim|true
++ paperstage-paste|handler|POST|/paperstage/draw/access|exact|true
 + paperstage-paste|handler|POST|/paperstage/draw|exact|true
 + paperstage-paste|handler|POST|/paperstage/new|exact|true
 + paperstage-paste|handler|POST|/paperstage/write|exact|true

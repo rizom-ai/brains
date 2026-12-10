@@ -59,6 +59,11 @@ import {
 import { PASTE_PAGE_PATH, idOf, keyOf } from "./state";
 import { servedImages, servedSets } from "./sets";
 import { PieceDrawing, drawRuntime } from "./draw";
+import { DrawAccess, linkMail, type AccessRuntime } from "./access";
+import {
+  newsletterSubscribersContract,
+  notificationsSendContract,
+} from "@brains/contracts";
 import { DEFAULT_DAILY_SPEND_CAP_USD } from "./spend";
 import { OutlineWriting, outlineRuntime } from "./outline";
 
@@ -118,6 +123,7 @@ export function pastePageRoute(
   runtime: PageRuntime,
   drawing?: PieceDrawing,
   writing?: OutlineWriting,
+  access?: DrawAccess,
 ): WebRouteDefinition {
   return {
     path: PASTE_PAGE_PATH,
@@ -136,6 +142,8 @@ export function pastePageRoute(
       if (segment === "card.jpg") return CARD_RESPONSE();
       if (segment === "examples.json") return examplesResponse(runtime);
       if (segment === "sets.json") return setsResponse(runtime);
+      if (access && segment === "draw/access") return access.status(request);
+      if (access && segment === "draw/verify") return access.verify(request);
       if (drawing && segment.startsWith("draw/"))
         return drawing.progress(request);
       if (drawing && segment.startsWith("drawn/"))
@@ -351,7 +359,13 @@ export function createPaperstagePastePackage(
     intake: { http: { maxBodyBytes: 262144 } },
     extend: (runtime) => {
       const cap = options.dailySpendCapUsd ?? DEFAULT_DAILY_SPEND_CAP_USD;
-      const drawing = new PieceDrawing(drawRuntime(runtime), Date.now, cap);
+      const access = new DrawAccess(accessRuntime(runtime));
+      const drawing = new PieceDrawing(
+        drawRuntime(runtime),
+        Date.now,
+        cap,
+        access,
+      );
       const writing = new OutlineWriting(
         outlineRuntime(runtime),
         Date.now,
@@ -359,16 +373,48 @@ export function createPaperstagePastePackage(
       );
       return {
         routes: [
-          pastePageRoute(runtime, drawing, writing),
+          pastePageRoute(runtime, drawing, writing, access),
           drawing.startRoute(),
+          access.requestRoute(),
           writing.startRoute(),
         ],
         maintain: async (signal): Promise<void> => {
           await removeExpired(runtime, signal);
+          // Additions to the newsletter that waited for one to be set up.
+          await access.syncList();
         },
       };
     },
   });
+}
+
+/** What drawing by email takes, from a service's runtime: its state, the
+ * brain's own mail, and its newsletter, when one is set up. */
+function accessRuntime(runtime: ServiceRuntime): AccessRuntime {
+  return {
+    state: runtime.classRuntimeState,
+    sendLink: async (email, link): Promise<"sent" | "unavailable"> => {
+      const mail = linkMail(link, runtime.identity.getProfile().name);
+      const sent = await runtime.messaging.request(notificationsSendContract, {
+        recipient: { type: "email", address: email },
+        title: mail.title,
+        body: mail.body,
+        html: mail.html,
+        sensitivity: "secret",
+      });
+      return sent.status === "answered" && sent.data.status === "sent"
+        ? "sent"
+        : "unavailable";
+    },
+    changeList: async (change): Promise<"done" | "failed" | "unavailable"> => {
+      const changed = await runtime.messaging.request(
+        newsletterSubscribersContract,
+        change,
+      );
+      if (changed.status !== "answered") return "unavailable";
+      return changed.data.status;
+    },
+  };
 }
 
 /** Claiming: a visitor leaves an email, and their paperstage no longer expires. */

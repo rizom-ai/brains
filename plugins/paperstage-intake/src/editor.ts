@@ -12,6 +12,7 @@ import {
 } from "@brains/paperstage-format";
 import { escapeHtml } from "@brains/utils/string-utils";
 import { cutoutUrl } from "./cutouts";
+import { ACCESS_PATH, CONSENT_NOTICE, DRAWS_PER_DAY } from "./access";
 import { DRAW_PATH, DRAWN_PATH } from "./draw";
 import { WRITE_PATH } from "./outline";
 import { scriptSrc } from "./scripts";
@@ -259,10 +260,89 @@ export const EDITOR_SCRIPT: string = `(() => {
   const drawn = drawer?.querySelector("[data-drawn]");
   const DRAW_SAYS = {
     "rate-limited": "That is enough drawing for now. Try again in an hour.",
+    allowance: "You've drawn ${DRAWS_PER_DAY} today; more tomorrow.",
+    spent: "Drawing is back tomorrow.",
     unavailable: "Drawing is not available here.",
     invalid: "Describe the piece in a few words.",
-    failed: "That one did not come out. Try describing it differently.",
+    failed: "That didn't work; it isn't counted. Try again.",
   };
+  // Drawing is free with an email: asked for at the first draw, verified by
+  // a link. The outline waits in this browser meanwhile, for the link's tab.
+  const access = drawer?.querySelector("[data-draw-access]");
+  const accessEmail = access?.querySelector('input[type="email"]');
+  const accessQuiet = access?.querySelector("[data-access-quiet]");
+  const accessSend = access?.querySelector("[data-access-send]");
+  const accessSay = access?.querySelector("[data-access-status]");
+  const ACCESS_SAYS = {
+    "invalid-email": "That doesn't look like an email address.",
+    "rate-limited": "Too many links asked for here. Try again in an hour.",
+    unavailable: "No link can be sent from here right now.",
+    failed: "That didn't go through. Try again.",
+  };
+  const DRAFT = "paperstage-draft";
+  const remember = () => {
+    try {
+      localStorage.setItem(DRAFT, JSON.stringify({ markdown: text.value, prompt: drawPrompt?.value ?? "", kind: drawKind?.value ?? "piece" }));
+    } catch {}
+  };
+  const askEmail = (say) => {
+    if (!access) return;
+    access.hidden = false;
+    if (accessSay) accessSay.textContent = say ?? "";
+    accessEmail?.focus({ preventScroll: true });
+  };
+  const verified = () => {
+    if (access) access.hidden = true;
+    drawing(false, "You can draw now.");
+    try {
+      localStorage.removeItem(DRAFT);
+    } catch {}
+  };
+  // While the link is on its way: drawing resumes here once it is opened.
+  const watchAccess = (tries) =>
+    new Promise((resolve) => setTimeout(resolve, 4000))
+      .then(() => fetch("${ACCESS_PATH}", { cache: "no-store" }))
+      .then((response) => (response.ok ? response.json() : { verified: false }))
+      .then((answer) => {
+        if (answer.verified) return verified();
+        if (tries > 1) return watchAccess(tries - 1);
+      })
+      .catch(() => {});
+  const sendLink = () => {
+    const email = accessEmail?.value.trim() ?? "";
+    if (!accessEmail?.checkValidity() || email === "") {
+      if (accessSay) accessSay.textContent = ACCESS_SAYS["invalid-email"];
+      return accessEmail?.focus();
+    }
+    remember();
+    if (accessSend) accessSend.disabled = true;
+    if (accessSay) accessSay.textContent = "Sending…";
+    fetch("${ACCESS_PATH}", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email, news: !accessQuiet?.checked }),
+    })
+      .then((response) => response.json().then((answer) => ({ ok: response.ok, answer })))
+      .then(({ ok, answer }) => {
+        if (accessSend) accessSend.disabled = false;
+        if (!ok) {
+          if (accessSay) accessSay.textContent = ACCESS_SAYS[answer.error] ?? ACCESS_SAYS.failed;
+          return;
+        }
+        if (accessSay) accessSay.textContent = "Check your inbox: open the link there, and drawing starts here.";
+        watchAccess(150);
+      })
+      .catch(() => {
+        if (accessSend) accessSend.disabled = false;
+        if (accessSay) accessSay.textContent = ACCESS_SAYS.failed;
+      });
+  };
+  accessSend?.addEventListener("click", sendLink);
+  accessEmail?.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    sendLink();
+  });
   const drawing = (busy, say) => {
     if (drawGo) drawGo.disabled = busy;
     if (drawSay) drawSay.textContent = say;
@@ -311,12 +391,35 @@ export const EDITOR_SCRIPT: string = `(() => {
     })
       .then((response) => response.json().then((answer) => ({ ok: response.ok, answer })))
       .then(({ ok, answer }) => {
+        if (!ok && answer.error === "email-needed") {
+          drawing(false, "");
+          return askEmail();
+        }
         if (!ok) return drawing(false, DRAW_SAYS[answer.error] ?? DRAW_SAYS.failed);
         return wait(answer.id, prompt, depth, 60);
       })
       .catch(() => drawing(false, DRAW_SAYS.failed));
   };
   drawGo?.addEventListener("click", ask);
+  // Back from the link: the outline as it was left, and the drawer open.
+  const arrived = new URLSearchParams(location.search).get("drawing");
+  if (arrived === "ready" || arrived === "expired") {
+    history.replaceState(null, "", location.pathname);
+    let draft = null;
+    try {
+      draft = JSON.parse(localStorage.getItem(DRAFT) ?? "null");
+    } catch {}
+    if (draft && typeof draft.markdown === "string" && draft.markdown.trim() && !text.value.trim()) {
+      form.querySelector("[data-starter]")?.remove();
+      text.value = draft.markdown;
+      if (drawPrompt && typeof draft.prompt === "string") drawPrompt.value = draft.prompt;
+      if (drawKind && typeof draft.kind === "string") drawKind.value = draft.kind;
+      play();
+    } else form.querySelector("[data-starter]")?.remove();
+    if (drawer?.hidden) toggle?.click();
+    if (arrived === "ready") verified();
+    else askEmail("Link expired, send a new one.");
+  }
   drawPrompt?.addEventListener("keydown", (event) => {
     if (event.key !== "Enter") return;
     event.preventDefault();
@@ -352,6 +455,7 @@ export const EDITOR_SCRIPT: string = `(() => {
   let mine = null;
   const WRITE_SAYS = {
     "rate-limited": "That is enough writing for now. Try again in an hour.",
+    spent: "Writing is back tomorrow.",
     unavailable: "Writing is not available here.",
     invalid: "Say in a sentence or two what your talk is about.",
     failed: "That one did not come out. Try describing your talk differently.",
@@ -559,6 +663,18 @@ html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
 .ps-editor__draw input { width: 15rem; padding: 0.45rem 0.6rem; border: 2px solid currentColor; background: transparent;
   color: var(--color-text, #18132a); font: 500 0.9rem/1.2 var(--font-sans, system-ui, sans-serif); }
 .ps-editor__draw button:disabled { opacity: 0.5; cursor: progress; }
+/* Drawing is free with an email: the ask stands beside the draw box. */
+.ps-editor__access { flex: none; display: flex; flex-direction: column; gap: 0.3rem; max-width: 26rem;
+  padding: 0.5rem 0.7rem; border: 2px solid currentColor; background: var(--color-bg-muted, #ebe2cb); }
+.ps-editor__access[hidden] { display: none; }
+.ps-editor__access-title { margin: 0; font-weight: 700; font-size: 0.9rem; }
+.ps-editor__access-ask { display: flex; gap: 0.4rem; }
+.ps-editor__access-ask input { flex: 1; min-width: 0; padding: 0.45rem 0.6rem; border: 2px solid currentColor;
+  background: var(--color-bg, #f4ede0); color: var(--color-text, #18132a); font: 500 0.9rem/1.2 var(--font-sans, system-ui, sans-serif); }
+.ps-editor__access-ask button:disabled { opacity: 0.5; cursor: progress; }
+.ps-editor__access-note { margin: 0; font-size: 0.75rem; color: var(--color-text-muted, #443c54); }
+.ps-editor__access-note label { white-space: nowrap; margin-left: 0.3rem; }
+.ps-editor__access .ps-editor__said { max-width: none; margin: 0; }
 .ps-editor__said { max-width: 14rem; font-size: 0.8rem; color: var(--color-text-muted, #443c54); }
 .ps-editor__said:empty { display: none; }
 .ps-editor__writer textarea { flex: 1 1 22rem; min-width: 0; max-width: 44rem; resize: vertical; padding: 0.45rem 0.6rem;
@@ -695,6 +811,8 @@ html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
   .ps-editor__group[hidden] { display: none; }
   .ps-editor__piece { width: auto; }
   .ps-editor__draw { order: 2; }
+  .ps-editor__access { order: 3; max-width: none; }
+  .ps-editor__access-ask input { font-size: 1rem; }
   .ps-editor__draw input { flex: 1; width: auto; min-width: 0; }
   .ps-editor__said { flex-basis: 100%; max-width: none; }
   .ps-editor__writer .ps-editor__said { max-width: none; }
@@ -783,8 +901,9 @@ function pictures(): string {
   ).join("");
   const kinds = `<select class="ps-editor__start" data-draw-kind aria-label="What to draw"><option value="piece">A piece</option><optgroup label="A layer of scenery">${STRIP_DEPTHS.map((depth) => `<option value="strip ${depth}">Scenery, ${DEPTH_NAMES[depth]}</option>`).join("")}</optgroup></select>`;
   const draw = `<span class="ps-editor__draw" data-draw>${kinds}<input type="text" maxlength="300" placeholder="Or describe one to draw" aria-label="Describe a piece to draw"><button type="button" class="ps-editor__toggle">Draw it</button><span class="ps-editor__said" data-draw-status aria-live="polite"></span></span>`;
+  const access = `<div class="ps-editor__access" data-draw-access hidden><p class="ps-editor__access-title">Drawing is free with your email.</p><span class="ps-editor__access-ask"><input type="email" autocomplete="email" maxlength="254" placeholder="you@example.com" aria-label="Your email"><button type="button" class="ps-editor__toggle" data-access-send>Send me a link</button></span><p class="ps-editor__access-note">${escapeHtml(CONSENT_NOTICE.text)} <label><input type="checkbox" data-access-quiet> No news, thanks</label></p><p class="ps-editor__said" data-access-status aria-live="polite"></p></div>`;
   const drawn = `<div class="ps-editor__group" data-drawn hidden></div>`;
-  return `<div class="ps-editor__pictures" id="ps-editor-pictures" data-pictures hidden><select class="ps-editor__start" data-set-pick aria-label="Which set of pieces">${options}</select>${draw}${drawn}${sets}</div>`;
+  return `<div class="ps-editor__pictures" id="ps-editor-pictures" data-pictures hidden><select class="ps-editor__start" data-set-pick aria-label="Which set of pieces">${options}</select>${draw}${access}${drawn}${sets}</div>`;
 }
 
 /** How far back a drawn strip of scenery stands, as a visitor reads it. */

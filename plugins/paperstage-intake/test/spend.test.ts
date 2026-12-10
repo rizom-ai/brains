@@ -84,7 +84,7 @@ describe("a visitor ledger with a budget", () => {
       );
     expect(await ledger().admit("10.0.0.1", "piece")).toBe("allowed");
     expect(await ledger().admit("10.0.0.2", "piece")).toBe("allowed");
-    expect(await ledger().admit("10.0.0.3", "piece")).toBe("rate-limited");
+    expect(await ledger().admit("10.0.0.3", "piece")).toBe("spent");
   });
 
   it("keeps a showing's hour across a restart, and two instances share the brain's bound", async () => {

@@ -545,6 +545,13 @@ export {
   type SendNotificationInput,
   type SendNotificationResult,
 } from "./notification";
+export {
+  newsletterSubscribersContract,
+  newsletterSubscriberChangeSchema,
+  newsletterSubscriberChangeResultSchema,
+  type NewsletterSubscriberChange,
+  type NewsletterSubscriberChangeResult,
+} from "./newsletter-subscribers";
 export { topicTitlesContract, topicTitlesResponseSchema } from "./topic-titles";
 export {
   collectionMembersContract,
