@@ -542,12 +542,16 @@ export function contractJobHandler(
                   options?: {
                     readonly aspectRatio?: ImageAspectRatio | undefined;
                   },
-                ): Promise<{ readonly dataUrl: string }> => {
-                  const { dataUrl } = await context.ai.generateImage(
-                    prompt,
-                    definedFields({ aspectRatio: options?.aspectRatio }),
-                  );
-                  return { dataUrl };
+                ): Promise<{
+                  readonly dataUrl: string;
+                  readonly costMicroUsd?: number | undefined;
+                }> => {
+                  const { dataUrl, costMicroUsd } =
+                    await context.ai.generateImage(
+                      prompt,
+                      definedFields({ aspectRatio: options?.aspectRatio }),
+                    );
+                  return { dataUrl, ...definedFields({ costMicroUsd }) };
                 },
                 canDescribe: (): boolean => context.ai.canDescribeImages(),
                 describe: (

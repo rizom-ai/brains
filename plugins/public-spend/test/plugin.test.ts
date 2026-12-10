@@ -4,6 +4,7 @@ import {
   spendReservationSchema,
   spendReserveContract,
   spendSettleContract,
+  spendSettledChannel,
   spendStatusContract,
 } from "@brains/contracts";
 import { createPluginHarness } from "@brains/plugins/test";
@@ -67,6 +68,33 @@ describe("public spend", () => {
         ],
       },
     });
+  });
+
+  it("settles a lease announced on the settled channel, in a worker-only process", async () => {
+    const harness = createPluginHarness();
+    await publicSpendPlugin().register(harness.getMockShell(), {
+      executionOnly: true,
+    });
+    await new SpendLedger(harness.getMockShell().getRuntimeState()).setBudget({
+      monthlyUsd: 1,
+    });
+    const parsed = spendReservationSchema.parse(
+      await harness.sendMessage(spendReserveContract.name, {
+        feature,
+        quoteMicroUsd: 55_000,
+      }),
+    );
+    if (parsed.kind !== "reserved") throw new Error("not reserved");
+    // A draw job announces what the drawing cost.
+    await harness.sendMessage(
+      spendSettledChannel.name,
+      { leaseId: parsed.leaseId, cost: 53_530 },
+      "paperstage",
+      true,
+    );
+    expect(
+      await harness.sendMessage(spendStatusContract.name, {}),
+    ).toMatchObject({ month: { chargedMicroUsd: 53_530 }, heldMicroUsd: 0 });
   });
 });
 

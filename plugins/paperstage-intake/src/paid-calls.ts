@@ -36,6 +36,13 @@ export const PAID_CALL_COST_MICRO_USD = {
 export type PaidCall = keyof typeof PAID_CALL_COST_MICRO_USD;
 
 /** What each call is counted under in Studio's Spending. */
+/**
+ * How long a draw's reservation is held for its queued job to settle: a
+ * draw waits behind others in the queue. A lease left unsettled is charged
+ * its whole quote once this passes.
+ */
+export const DRAW_LEASE_MS: number = 30 * 60_000;
+
 export const PAID_CALL_FEATURES: Readonly<Record<PaidCall, SpendFeature>> = {
   piece: { id: "paperstage-draw", label: "Paperstage drawing" },
   strip: { id: "paperstage-draw", label: "Paperstage drawing" },
@@ -68,6 +75,9 @@ export function busPaidCalls(
       const reserved = await messaging.request(spendReserveContract, {
         feature: PAID_CALL_FEATURES[call],
         quoteMicroUsd: PAID_CALL_COST_MICRO_USD[call],
+        ...((call === "piece" || call === "strip") && {
+          leaseMs: DRAW_LEASE_MS,
+        }),
       });
       if (reserved.status === "answered") return reserved.data;
       return {

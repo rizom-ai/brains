@@ -1,3 +1,4 @@
+import { spendSettledChannel } from "@brains/contracts";
 import {
   drawPieceJobContract,
   drawPrompt,
@@ -41,20 +42,36 @@ export function drawPieceJob(
 ): EntityJobDeclaration<typeof drawPieceJobContract.input> {
   return contractJob(drawPieceJobContract, {
     handle: async (context): Promise<{ id: string }> => {
-      const { id, prompt, stage, kind, depth } = context.input;
+      const { id, prompt, stage, kind, depth, spendLeaseId } = context.input;
       const strip = kind === "strip" && depth ? depth : undefined;
       const runtime = entityRuntime(context);
+      // A visitor's draw settles its reservation in the brain's budget.
+      const settle = async (cost: number | "unknown"): Promise<void> => {
+        if (spendLeaseId)
+          await context.messaging.publish(spendSettledChannel, {
+            leaseId: spendLeaseId,
+            cost,
+          });
+      };
       if (!runtime.images.canGenerate()) {
+        await settle(0);
         throw new Error("Drawing is not available: no image model");
       }
       await context.progress.report({ progress: 10, message: "Drawing" });
-      const drawn = strip
-        ? await runtime.images.generate(drawStripPrompt(stage, strip, prompt), {
-            aspectRatio: "16:9",
-          })
-        : await runtime.images.generate(drawPrompt(stage, prompt), {
-            aspectRatio: "1:1",
-          });
+      const drawn = await (
+        strip
+          ? runtime.images.generate(drawStripPrompt(stage, strip, prompt), {
+              aspectRatio: "16:9",
+            })
+          : runtime.images.generate(drawPrompt(stage, prompt), {
+              aspectRatio: "1:1",
+            })
+      ).catch(async (error: unknown) => {
+        // The provider may have billed a call that failed on the way back.
+        await settle("unknown");
+        throw error;
+      });
+      await settle(drawn.costMicroUsd ?? "unknown");
       await context.progress.report({ progress: 80, message: "Cutting out" });
       const bytes = dataUrlBytes(drawn.dataUrl);
       const cut = strip ? cutStrip(bytes, strip) : keyOutGreen(bytes);

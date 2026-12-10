@@ -10,6 +10,7 @@ import { instantiatePluginPackageDefinition } from "@brains/plugins";
 import { createMockShell, isDeclaredEntityType } from "@brains/plugins/test";
 import { createSilentLogger, createTestDirectory } from "@brains/test-utils";
 import { CallbackProgressReporter } from "@brains/utils/progress";
+import { spendSettledChannel } from "@brains/contracts";
 import { paperstagePiecePackage } from "../src";
 
 /** A drawing on flat green with one red block on it, as the model sends it. */
@@ -34,7 +35,9 @@ afterEach(async () => {
 async function drawing(options: {
   canGenerate?: boolean;
   generate?: (prompt: string) => Promise<string>;
+  costMicroUsd?: number;
 }): Promise<{
+  settled: unknown[];
   run: (data: unknown) => Promise<unknown>;
   stored: (id: string) => ReturnType<IEntityService["getEntityRaw"]>;
   bytes: (id: string) => Promise<Uint8Array>;
@@ -94,17 +97,29 @@ async function drawing(options: {
   shell.canGenerateImages = (): boolean => options.canGenerate ?? true;
   shell.generateImage = async (
     prompt: string,
-  ): Promise<{ base64: string; dataUrl: string }> => {
+  ): Promise<{ base64: string; dataUrl: string; costMicroUsd?: number }> => {
     prompts.push(prompt);
     const base64 = await (
       options.generate ?? (async (): Promise<string> => greenDrawing())
     )(prompt);
-    return { base64, dataUrl: `data:image/png;base64,${base64}` };
+    return {
+      base64,
+      dataUrl: `data:image/png;base64,${base64}`,
+      ...(options.costMicroUsd !== undefined && {
+        costMicroUsd: options.costMicroUsd,
+      }),
+    };
   };
+  const settled: unknown[] = [];
+  shell.getMessageBus().subscribe(spendSettledChannel.name, async (message) => {
+    settled.push(message.payload);
+    return { success: true };
+  });
   for (const plugin of plugins) await plugin.register(shell);
   const reporter = CallbackProgressReporter.from(async (): Promise<void> => {});
   if (!reporter) throw new Error("No reporter");
   return {
+    settled,
     prompts,
     async run(data): Promise<unknown> {
       const job = shell
@@ -268,5 +283,51 @@ describe("drawing a layer of scenery", () => {
       width: 6,
       height: 4,
     });
+  });
+});
+
+describe("charging a visitor's draw to the brain's budget", () => {
+  const leased = { ...INPUT, spendLeaseId: "lease-1" };
+
+  it("settles the draw's lease to the drawing's measured cost", async () => {
+    const draw = await drawing({ costMicroUsd: 53_530 });
+    await draw.run(leased);
+    expect(draw.settled).toEqual([{ leaseId: "lease-1", cost: 53_530 }]);
+  });
+
+  it("settles to the whole quote when the cost was not measured", async () => {
+    const draw = await drawing({});
+    await draw.run(leased);
+    expect(draw.settled).toEqual([{ leaseId: "lease-1", cost: "unknown" }]);
+  });
+
+  it("settles to the whole quote when the drawing fails, as it may have been billed", async () => {
+    const draw = await drawing({
+      generate: async (): Promise<string> => {
+        throw new Error("Image generation failed");
+      },
+    });
+    const failed = await draw.run(leased).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    expect(failed).toBeInstanceOf(Error);
+    expect(draw.settled).toEqual([{ leaseId: "lease-1", cost: "unknown" }]);
+  });
+
+  it("frees the lease when the brain has no image model to draw with", async () => {
+    const draw = await drawing({ canGenerate: false });
+    const failed = await draw.run(leased).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    expect(String(failed)).toContain("Drawing is not available");
+    expect(draw.settled).toEqual([{ leaseId: "lease-1", cost: 0 }]);
+  });
+
+  it("settles nothing for a draw with no lease", async () => {
+    const draw = await drawing({ costMicroUsd: 53_530 });
+    await draw.run(INPUT);
+    expect(draw.settled).toEqual([]);
   });
 });

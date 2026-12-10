@@ -50,6 +50,7 @@ type DrawPieceInputSchema = z.ZodObject<{
   stage: z.ZodString;
   kind: z.ZodDefault<z.ZodEnum<{ piece: "piece"; strip: "strip" }>>;
   depth: z.ZodOptional<z.ZodEnum<{ [D in Depth]: D }>>;
+  spendLeaseId: z.ZodOptional<z.ZodString>;
 }>;
 
 /** A draw: a piece, or a strip, which always stands at a depth. */
@@ -60,6 +61,8 @@ export const drawPieceInputSchema: DrawPieceInputSchema = z
     stage: z.string().regex(STAGE_NAME),
     kind: z.enum(DRAWN_KINDS).default("piece"),
     depth: z.enum(STRIP_DEPTHS).optional(),
+    /** The reservation in the brain's budget the draw settles once drawn. */
+    spendLeaseId: z.string().min(1).max(100).optional(),
   })
   .refine((draw) => (draw.kind === "strip") === (draw.depth !== undefined), {
     message: "A strip stands at a depth; a piece has none",
