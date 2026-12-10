@@ -2,9 +2,7 @@
 
 ## Status
 
-Proposed. Replaces the August 2026 priority-engine plan. The unmerged
-`feat/opportunity-priority-engine` branch (last touched 2026-08-04, thousands of
-commits behind main) is dropped; work starts fresh from main.
+In progress. Phase 1 (the `@brains/opportunity` entity, A58) is built; the board brain is the first to run it. The unmerged `feat/opportunity-priority-engine` branch from the August 2026 priority-engine plan was deleted; work started fresh from main.
 
 ## Goal
 
@@ -43,7 +41,7 @@ const opportunityKindSchema = z.enum([
   "other",
 ]);
 
-const opportunityStageSchema = z.enum([
+const opportunityStatusSchema = z.enum([
   "watch", // seen, not decided
   "in", // decided to pursue
   "drafting", // application or proposal in progress
@@ -56,18 +54,18 @@ const opportunityStageSchema = z.enum([
 const opportunityFrontmatterSchema = z.object({
   title: z.string(),
   kind: opportunityKindSchema,
-  stage: opportunityStageSchema,
+  status: opportunityStatusSchema,
   applicant: z.string(), // who applies or receives; brain config sets the default
   organization: z.string().optional(),
   url: z.string().url().optional(),
   amount: z.string().optional(), // as written: "€50k", "6–12 months living expenses"
-  deadline: z.string().optional(), // ISO date
-  decisionBy: z.string().optional(), // ISO date
-  submittedAt: z.string().optional(), // ISO date
+  deadline: calendarDate.optional(), // YYYY-MM-DD; an unquoted YAML date reads as the same day
+  decisionBy: calendarDate.optional(),
+  submittedAt: calendarDate.optional(),
   passedReason: z.string().optional(),
   nextStep: z.string().optional(),
-  applications: z.array(entityRefSchema).default([]), // notes holding drafts and submissions
-  sources: z.array(entityRefSchema).default([]), // where it came from
+  applications: z.array(entryAddress).default([]), // entries holding drafts and submissions
+  sources: z.array(entryAddress).default([]), // where it came from
 });
 ```
 
@@ -87,33 +85,41 @@ plugins:
 
 ## Views
 
-- **Due** — `watch | in | drafting` with a deadline within 30 days, soonest first.
-- **Waiting** — `submitted`, ordered by `decisionBy`; overdue decisions flagged.
-- **Pipeline** — open records grouped by stage, filterable by applicant and kind.
-- **Passed** — title, organization, reason. The lookup intake runs before creating a
-  record.
+- **Due** — Dashboard widget `opportunities-due`: `watch | in | drafting` with a
+  deadline within 30 days, a missed deadline first and flagged, then soonest first.
+- **Waiting** — Dashboard widget `opportunities-waiting`: `submitted`, earliest
+  `decisionBy` first, an overdue decision flagged, undated last.
+- **Pipeline** — `system_list` of `opportunity`, filtered by `status`. The field is
+  named `status` so the shared list filter works on it unchanged.
+- **Passed** — the type's instructions make the agent search `opportunity`, passed
+  records included, before creating one; a title already held returns that record.
 
-Each view is a `DataSource` plus template, reachable from chat and from a Studio list.
+The widgets are admin-only, because every record is restricted. In chat the
+instructions tell the agent how to answer "what is due" and "what are we waiting on"
+from the list.
+
+A create request must carry a body: create routes run only for content or a prompt,
+and only they apply the default applicant, the `watch` default and the duplicate check.
 
 ## Write authority
 
 - The model may create `watch` records and fill factual fields: `organization`, `url`,
   `amount`, `deadline`, `decisionBy`, `sources`.
-- Every other stage change is a human decision, confirmation-gated.
+- Every other status change is a human decision, confirmation-gated.
 - The model never sets `won`, `lost`, or `passed` on its own.
 
 ## Phased delivery (thin vertical slices, TDD)
 
-1. **Entity and views on the yeehaa brain.** `entities/opportunity`
-   (`@brains/opportunity`) with schema, adapter, refinements, the four views, and a
-   Studio list. Compose it on the yeehaa brain, migrate `grants-pipeline` into
-   records, and reduce the note to its strategy text (the two pitch lanes). Use it for
-   a week. _Tests:_ refinement cases, markdown round-trip, view filters and ordering,
-   the 30-day boundary.
-2. **Team and board brains.** Compose on both; migrate `bv-funding-pipeline`, the sales
-   pipeline (as `client` and `partnership` records), and `foundation-funding-pipeline`.
-   Each migration is verified by counting the note's named items against the records
-   created.
+1. **Entity and views on the board brain.** `entities/opportunity`
+   (`@brains/opportunity`, capability A58) with schema, refinements, create route, and
+   the two widgets. Compose it on the board brain (`defaultApplicant: foundation`),
+   migrate `foundation-funding-pipeline` into records, and reduce the note to what is
+   not an opportunity. _Tests:_ refinement cases, create route, view ordering, the
+   30-day boundary, widgets at admin visibility.
+2. **Team and yeehaa brains.** Compose on both (`bv` and `personal`); migrate
+   `bv-funding-pipeline`, the sales pipeline (as `client` and `partnership` records),
+   and `grants-pipeline`. Each migration is verified by counting the note's named
+   items against the records created.
 3. **Sweep intake.** Saved-post and research sweeps look up existing records,
    including `passed`, before creating; a match is updated or linked, never duplicated.
    The separate dead-ends log goes away.
@@ -126,7 +132,7 @@ Each view is a `DataSource` plus template, reachable from chat and from a Studio
 ## Decisions
 
 1. One entity package; no service plugin until intake (phase 3).
-2. Stages follow the application lifecycle, not a priority bucket.
+2. Status follows the application lifecycle, not a priority bucket.
 3. No scoring in phases 1–5.
 4. A record lives on the applicant's brain; moving it means changing `applicant` and
    moving the record.

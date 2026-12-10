@@ -80,6 +80,7 @@ Core fields such as `id`, `entityType`, `visibility`, `created`, `updated`, and 
 | `mail-item`                                     | `email-workflows` (`@brains/email-workflows`)    | add-only      | Restricted routing summaries of inbound email.                                     |
 | `email-reply-draft`                             | `@brains/email-workflows`                        | not installed | Declared for the reply-drafting flow; no brain installs it yet.                    |
 | `discussion`                                    | `discussions` (`@brains/discussions`)            | add-only      | Threads elsewhere that link to the brain's domains, restricted.                    |
+| `opportunity`                                   | `opportunity` (`@brains/opportunity`)            | add-only      | One grant, fellowship, programme, call, client or partnership, restricted.         |
 
 The table describes built-in defaults. Selection names the bundle whose members include the capability. An add-only capability is in no bundle: list its member under `add` in `brain.yaml` to install it. `add` and `remove` adjust individual members; removing a member also removes its attached config and policy contributions. The `team` bundle has no members of its own: it adjusts permissions for members the other bundles bring, and the `team` recipe adds `docs` and `action-board`.
 
@@ -778,6 +779,21 @@ Key fields:
 - `points`, `commentCount`, and `latestCommentAt`: what the source saw last
 - `seenCommentCount`: the comment count when the Anchor last marked it done; unset until they do
 - `dismissed`: the Anchor muted it for good
+
+### `opportunity`
+
+An opportunity is one grant, fellowship, programme, call, competition, client, partnership, investment or job, and where it stands. The pipeline is the list of these records. It is always `restricted` and stays out of projections. A create request must carry a body: it then gets the brain's `defaultApplicant` when it names none, `watch` when it names no status, and the existing record when its title is already held.
+
+Key fields:
+
+- `title`, `kind`, `status` (`watch`, `in`, `drafting`, `submitted`, `won`, `lost`, `passed`), and `applicant`: who applies or receives
+- `organization`, `url`, and `amount`, as the funder writes it
+- `deadline`, `decisionBy`, and `submittedAt`, as `YYYY-MM-DD`; a `submitted` record needs `submittedAt`
+- `passedReason`: required when `passed`
+- `nextStep`: one line
+- `applications` and `sources`: entry addresses, such as `note/x` or `@brain/note/x`
+
+The Dashboard shows admins two lists: open records due within 30 days, and submitted records by expected decision.
 
 ### `mail-item`
 

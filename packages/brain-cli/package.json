@@ -92,6 +92,7 @@
     "@brains/obsidian-plugin": "workspace:*",
     "@brains/onboarding": "workspace:*",
     "@brains/operation-context": "workspace:*",
+    "@brains/opportunity": "workspace:*",
     "@brains/paperstage": "workspace:*",
     "@brains/paperstage-intake": "workspace:*",
     "@brains/playbooks": "workspace:*",
