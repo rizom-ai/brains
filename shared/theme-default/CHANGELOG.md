@@ -1,5 +1,11 @@
 # @brains/theme-default
 
+## 0.2.0-alpha.238
+
+### Patch Changes
+
+- [#1360](https://github.com/rizom-ai/brains/pull/1360) [`ee16357`](https://github.com/rizom-ai/brains/commit/ee1635730fbdd5af35e1a7a41c61a3f935594a09) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A paperstage on any site can play on the rizom stage, rizom.ai's night, by naming `stage: rizom`: the default theme carries it (also as `paperstageStageCSS`), with its own type. rizom.ai still plays every paperstage that names no stage on it.
+
 ## 0.2.0-alpha.237
 
 ### Patch Changes
