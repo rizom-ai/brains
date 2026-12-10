@@ -12,6 +12,7 @@ import {
   paperstageScript,
 } from "@brains/paperstage-format";
 import { paperstageCreate } from "./lib/create";
+import { writeOutlineJob } from "./jobs/write-outline";
 import {
   PAPERSTAGE_GENERATION_PROMPT,
   paperstageEvals,
@@ -67,6 +68,8 @@ export const paperstage: EntityDefinition<
   create: paperstageCreate,
   generation: paperstageGeneration,
   evals: paperstageEvals,
+  // A visitor's outline, written from what they say their talk is.
+  jobs: { "write-outline": writeOutlineJob() },
   // Its social card, rendered from the curtain.
   attachments: [
     {

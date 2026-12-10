@@ -57,6 +57,7 @@ import {
 import { PASTE_PAGE_PATH, idOf, keyOf } from "./state";
 import { servedImages, servedSets } from "./sets";
 import { PieceDrawing, drawRuntime } from "./draw";
+import { OutlineWriting, outlineRuntime } from "./outline";
 
 /** What reading pasted paperstage and claims takes. */
 export interface IntakeReads {
@@ -113,6 +114,7 @@ function siteOrigin(
 export function pastePageRoute(
   runtime: PageRuntime,
   drawing?: PieceDrawing,
+  writing?: OutlineWriting,
 ): WebRouteDefinition {
   return {
     path: PASTE_PAGE_PATH,
@@ -135,6 +137,8 @@ export function pastePageRoute(
         return drawing.progress(request);
       if (drawing && segment.startsWith("drawn/"))
         return drawing.piece(request);
+      if (writing && segment.startsWith("write/"))
+        return writing.progress(request);
       if (segment.startsWith("source/"))
         return sourceResponse(runtime, segment);
       if (segment.startsWith("cutouts/"))
@@ -342,8 +346,13 @@ export function createPaperstagePastePackage(): ServicePackageDefinition<
     intake: { http: { maxBodyBytes: 262144 } },
     extend: (runtime) => {
       const drawing = new PieceDrawing(drawRuntime(runtime));
+      const writing = new OutlineWriting(outlineRuntime(runtime));
       return {
-        routes: [pastePageRoute(runtime, drawing), drawing.startRoute()],
+        routes: [
+          pastePageRoute(runtime, drawing, writing),
+          drawing.startRoute(),
+          writing.startRoute(),
+        ],
         maintain: async (signal): Promise<void> => {
           await removeExpired(runtime, signal);
         },

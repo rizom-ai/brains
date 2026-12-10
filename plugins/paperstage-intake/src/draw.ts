@@ -1,6 +1,5 @@
 import { randomBytes } from "node:crypto";
 import { assetRefSchema, type AssetRef } from "@brains/assets";
-import { isPrivatePeer, peerNetwork } from "@brains/forms";
 import {
   DRAWN_PIECE_ID,
   DRAWN_PIECE_PATH,
@@ -14,9 +13,14 @@ import type {
   ServiceRuntime,
 } from "@brains/sdk/internal/service-runtime";
 import type { WebRouteDefinition } from "@brains/sdk/internal/interface-runtime";
-import { sha256Hex } from "@brains/utils/hash";
 import { z } from "@brains/utils/zod";
 import { PASTE_PAGE_PATH } from "./state";
+import {
+  VisitorLedger,
+  answer,
+  visitorNetwork,
+  type VisitorLimits,
+} from "./visitors";
 
 /** Where a visitor asks for a piece, and where they watch it come. */
 export const DRAW_PATH: string = `${PASTE_PAGE_PATH}/draw`;
@@ -24,22 +28,10 @@ export const DRAW_PATH: string = `${PASTE_PAGE_PATH}/draw`;
 export const DRAWN_PATH: string = DRAWN_PIECE_PATH;
 
 /** How many pieces one network may have drawn in an hour, and the brain in a day. */
-export const DRAW_LIMITS: {
-  readonly networkPerHour: number;
-  readonly brainPerDay: number;
-} = { networkPerHour: 6, brainPerDay: 100 };
-
-const HOUR = 3_600_000;
-const DAY = 86_400_000;
-
-const ledgerSchema = z.object({
-  revision: z.number().int(),
-  hourStart: z.number(),
-  dayStart: z.number(),
-  day: z.number().int(),
-  networks: z.record(z.string(), z.number().int()),
-});
-type Ledger = z.output<typeof ledgerSchema>;
+export const DRAW_LIMITS: VisitorLimits = {
+  networkPerHour: 6,
+  brainPerDay: 100,
+};
 
 const drawSchema = z.object({ jobId: z.string(), at: z.number() });
 
@@ -84,15 +76,6 @@ export function drawRuntime(runtime: ServiceRuntime): DrawRuntime {
   };
 }
 
-const JSON_HEADERS = {
-  "Content-Type": "application/json; charset=utf-8",
-  "Cache-Control": "no-store",
-  "X-Content-Type-Options": "nosniff",
-};
-
-const answer = (status: number, body: unknown): Response =>
-  new Response(JSON.stringify(body), { status, headers: JSON_HEADERS });
-
 /**
  * Drawing pieces on request: a visitor describes one, the brain draws it in
  * their stage's style, and the page polls until it is there. Each draw costs
@@ -100,7 +83,7 @@ const answer = (status: number, body: unknown): Response =>
  * day before it is queued, and never retried.
  */
 export class PieceDrawing {
-  private readonly ledger: IRuntimeStateStore<Ledger, Ledger>;
+  private readonly ledger: VisitorLedger;
   private readonly draws: IRuntimeStateStore<z.output<typeof drawSchema>>;
 
   private readonly runtime: DrawRuntime;
@@ -109,10 +92,12 @@ export class PieceDrawing {
   constructor(runtime: DrawRuntime, now: () => number = Date.now) {
     this.runtime = runtime;
     this.now = now;
-    this.ledger = runtime.state.scoped({
-      namespace: "paperstage-draw-ledger",
-      schema: ledgerSchema,
-    });
+    this.ledger = new VisitorLedger(
+      runtime.state,
+      "paperstage-draw-ledger",
+      DRAW_LIMITS,
+      now,
+    );
     this.draws = runtime.state.scoped({
       namespace: "paperstage-draws",
       schema: drawSchema,
@@ -134,15 +119,8 @@ export class PieceDrawing {
 
   /** `POST /paperstage/draw` `{prompt, stage}`: queue a draw, if the limits allow. */
   async start(request: Request, peer: string | undefined): Promise<Response> {
-    const url = visitorUrl(request, peer);
-    if (url.pathname !== DRAW_PATH) return answer(404, { error: "not-found" });
-    if (
-      request.headers.get("origin") !== url.origin ||
-      request.headers.get("sec-fetch-site") === "cross-site"
-    )
-      return answer(403, { error: "denied" });
-    const network = peerNetwork(visitorAddress(request, peer));
-    if (!network) return answer(403, { error: "denied" });
+    const network = visitorNetwork(request, peer, DRAW_PATH);
+    if (network instanceof Response) return network;
     const body: unknown = await request.json().catch(() => null);
     const id = `drawn-${randomBytes(10).toString("hex")}`;
     const input = drawPieceInputSchema.safeParse({
@@ -150,7 +128,7 @@ export class PieceDrawing {
       id,
     });
     if (!input.success) return answer(400, { error: "invalid" });
-    const admitted = await this.admit(network);
+    const admitted = await this.ledger.admit(network);
     if (admitted !== "allowed") return answer(429, { error: admitted });
     // A brain without the drawing package queues nothing.
     const jobId = await this.runtime.queue(input.data).catch(() => undefined);
@@ -193,69 +171,4 @@ export class PieceDrawing {
       },
     });
   }
-
-  /** Count a draw against the network's hour and the brain's day, atomically. */
-  private async admit(
-    network: string,
-    attempts = 8,
-  ): Promise<"allowed" | "rate-limited" | "busy"> {
-    if (attempts === 0) return "busy";
-    const now = this.now();
-    const current = await this.ledger.get("ledger");
-    const fresh: Ledger = {
-      revision: 0,
-      hourStart: now,
-      dayStart: now,
-      day: 0,
-      networks: {},
-    };
-    const base = current ?? fresh;
-    const hourly = now - base.hourStart >= HOUR;
-    const daily = now - base.dayStart >= DAY;
-    const key = sha256Hex(network);
-    const networks = hourly ? {} : base.networks;
-    const day = daily ? 0 : base.day;
-    const used = networks[key] ?? 0;
-    if (used >= DRAW_LIMITS.networkPerHour || day >= DRAW_LIMITS.brainPerDay)
-      return "rate-limited";
-    const next: Ledger = {
-      revision: base.revision + 1,
-      hourStart: hourly ? now : base.hourStart,
-      dayStart: daily ? now : base.dayStart,
-      day: day + 1,
-      networks: { ...networks, [key]: used + 1 },
-    };
-    const written = current
-      ? await this.ledger.compareAndSet("ledger", current, next)
-      : await this.ledger.setIfNotExists("ledger", next);
-    return written ? "allowed" : this.admit(network, attempts - 1);
-  }
-}
-
-/**
- * The URL the visitor used. The brain's own proxy, a private peer, forwards
- * https as plain http and says so; nothing is taken from a public peer.
- */
-function visitorUrl(request: Request, peer: string | undefined): URL {
-  const url = new URL(request.url);
-  if (
-    url.protocol === "http:" &&
-    isPrivatePeer(peer) &&
-    request.headers.get("x-forwarded-proto")?.trim().toLowerCase() === "https"
-  )
-    url.protocol = "https:";
-  return url;
-}
-
-/**
- * Whose draw it is: behind the brain's own proxy, the address Cloudflare
- * saw the visitor connect from; else the socket's. A forged header only
- * moves a draw to another network's hour: the brain's day still holds.
- */
-function visitorAddress(
-  request: Request,
-  peer: string | undefined,
-): string | undefined {
-  const forwarded = request.headers.get("cf-connecting-ip")?.trim();
-  return isPrivatePeer(peer) && forwarded ? forwarded : peer;
 }
