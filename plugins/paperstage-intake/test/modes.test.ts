@@ -233,3 +233,30 @@ describe("Write and Stage side by side on a wide screen", () => {
     );
   });
 });
+
+describe("what the modes leave to tidy", () => {
+  it("names the opening in the Screen panel, with no caret to move", () => {
+    expect(EDITOR_SCRIPT).not.toContain("Put the caret under a ## heading");
+    expect(EDITOR_SCRIPT).toContain("The opening has none of these");
+  });
+
+  it("shows a screen with a detail as having one, and goes to it", () => {
+    expect(EDITOR_SCRIPT).toContain(
+      'hasAttribute("data-screen-detail") ? settings.details > 0',
+    );
+  });
+
+  it("follows the stage when its keys or presenting move it", () => {
+    expect(EDITOR_SCRIPT).toContain("const followPlayer");
+    expect(EDITOR_SCRIPT).toMatch(/fullscreenchange[\s\S]*followPlayer\(\)/);
+  });
+
+  it("lists the details behind a screen under the stage, to open there", () => {
+    const html = editor();
+    const info = html.indexOf('class="ps-editor__info"');
+    const details = html.indexOf("data-stage-details");
+    expect(details).toBeGreaterThan(info);
+    expect(details).toBeLessThan(html.indexOf("data-film", info));
+    expect(EDITOR_SCRIPT).toContain("openDetail(");
+  });
+});

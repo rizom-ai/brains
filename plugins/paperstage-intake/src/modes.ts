@@ -73,8 +73,9 @@ export function stageHead(): string {
 export function stageInfo(onStage: string): string {
   const step = `<div class="ps-step"><span class="ps-step__label" data-step-label>Step <b>1</b> of 1</span><button type="button" class="ps-step__go" data-step-go aria-label="Next step">${ICONS.play}</button><button type="button" class="ps-step__add" data-add-picture aria-controls="ps-editor-pictures" aria-expanded="false" aria-label="Add a picture">${ICONS.plus}</button></div>`;
   const note = `<div class="ps-stage__part ps-stage__note" data-stage-note hidden><p class="ps-stage__label">Your note</p><p class="ps-stage__said" data-stage-note-text></p></div>`;
+  const details = `<div class="ps-stage__part ps-stage__details" data-stage-details hidden><p class="ps-stage__label">Behind this screen</p><div class="ps-details" data-details></div></div>`;
   const film = `<div class="ps-stage__part"><p class="ps-stage__label">Screens</p><div class="ps-film" data-film></div></div>`;
-  return `<section class="ps-editor__info" data-stage-info aria-label="This screen">${step}${onStage}${note}${film}</section>`;
+  return `<section class="ps-editor__info" data-stage-info aria-label="This screen">${step}${onStage}${note}${details}${film}</section>`;
 }
 
 /** The switch at the bottom of a phone. */
@@ -316,6 +317,12 @@ export const MODES_CSS: string = `
 .ps-editor__info .ps-onstage__when { grid-area: when; display: block; font: 500 0.76rem/1.2 var(--font-sans, system-ui, sans-serif);
   color: var(--ps-soft); white-space: nowrap; }
 .ps-editor__info .ps-onstage__off { display: none; }
+.ps-details { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.ps-details button { height: 2.3rem; padding: 0 0.9rem; border: 1px solid var(--ps-line-strong); border-radius: 1.15rem; background: none;
+  color: inherit; cursor: pointer; font: 600 0.9rem/1 var(--font-sans, system-ui, sans-serif); }
+.ps-details button::before { content: "↓ "; color: var(--ps-soft); }
+.ps-details button[aria-pressed="true"] { background: var(--color-text, #18132a); color: var(--color-bg, #f4ede0); border-color: transparent; }
+.ps-details button[aria-pressed="true"]::before { content: "↑ "; color: inherit; }
 .ps-sheet__head, .ps-editor__inspector header { display: flex; align-items: center; gap: 0.75rem; margin: 0 -1.1rem 0.25rem;
   padding: 0.25rem 0.6rem 0.7rem 1.1rem; border-bottom: 1px solid var(--ps-line); }
 .ps-sheet__head p { margin: 0; display: grid; min-width: 0; }
@@ -489,7 +496,7 @@ export const MODES_CSS: string = `
   .ps-step__add svg { width: 1.3rem; height: 1.3rem; }
   .ps-stage__part, .ps-editor__info .ps-editor__onstage { padding: 0 0 1rem; }
   .ps-editor__info .ps-editor__onstage { grid-area: auto; grid-column: 1; min-width: 0; max-width: 34rem; }
-  .ps-stage__note { grid-column: 2; }
+  .ps-stage__note, .ps-stage__details { grid-column: 2; }
   .ps-stage__part:last-child { grid-column: 1 / -1; }
   .ps-editor__info .ps-editor__onstage ul { margin: 0; padding: 0; flex-wrap: wrap; overflow: visible; }
   .ps-film { margin: 0; padding: 0.15rem 0.15rem 0.4rem; }
@@ -541,6 +548,10 @@ ${MODES_LOGIC}
   const noteBox = form.querySelector("[data-stage-note]");
   const noteText = form.querySelector("[data-stage-note-text]");
   const film = form.querySelector("[data-film]");
+  const detailsBox = form.querySelector("[data-stage-details]");
+  const detailsList = form.querySelector("[data-details]");
+  // The detail open on stage, if one is.
+  let detailOpen = null;
   const menu = form.querySelector("[data-menu]");
   const menuToggle = form.querySelector("[data-menu-toggle]");
   const scrim = form.querySelector("[data-scrim]");
@@ -776,6 +787,8 @@ ${MODES_LOGIC}
       const role = screenSettings(text.value, here()).attrs.role;
       stageKind.textContent = screen === 0 ? "Opening" : KIND_NAMES[typeof role === "string" ? role : "claim"] ?? "";
     }
+    const kicker = effects?.querySelector(".ps-screen__name span");
+    if (kicker) kicker.textContent = "This screen · " + screenNumber(screen);
     const add = drawer?.querySelector("[data-add-eyebrow]");
     if (add) add.textContent = "Screen " + screenNumber(screen);
   };
@@ -879,6 +892,36 @@ ${MODES_LOGIC}
     noteText.textContent = said;
     noteBox.hidden = said === "";
   };
+  // The details behind the screen, each opened on stage from here.
+  const fillDetails = () => {
+    if (!detailsBox || !detailsList) return;
+    const list = player()?.screens?.[current()]?.details ?? [];
+    detailsBox.hidden = list.length === 0;
+    detailsList.replaceChildren(
+      ...list.map((detail, d) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.dataset.detail = String(d);
+        button.setAttribute("aria-pressed", String(detailOpen === d));
+        button.textContent = detail.label || "More";
+        return button;
+      }),
+    );
+  };
+  detailsList?.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-detail]");
+    const p = player();
+    if (!button || !p) return;
+    const d = Number(button.dataset.detail);
+    if (detailOpen === d) {
+      detailOpen = null;
+      p.closeOverlays?.();
+    } else {
+      detailOpen = d;
+      p.openDetail?.(d);
+    }
+    fillDetails();
+  });
   const showStage = (animate) => {
     fillNames();
     const p = player();
@@ -895,7 +938,11 @@ ${MODES_LOGIC}
       fillNames();
     }
     press = Math.max(0, Math.min(press, steps.length - 1));
-    if (p.position !== steps[press] || p.detail !== null) p.go(steps[press], { animate: Boolean(animate) });
+    if (detailOpen !== null && detailOpen >= (p.screens[screen]?.details?.length ?? 0)) detailOpen = null;
+    if (p.position !== steps[press] || p.detail !== detailOpen) {
+      p.go(steps[press], { animate: Boolean(animate) });
+      if (detailOpen !== null) p.openDetail?.(detailOpen);
+    }
     ghost(steps);
     if (stepLabel) stepLabel.innerHTML = "Step <b>" + (press + 1) + "</b> of " + steps.length;
     if (stepGo) {
@@ -905,6 +952,7 @@ ${MODES_LOGIC}
       stepGo.setAttribute("aria-label", last ? "From the first step" : "Next step");
     }
     fillNote();
+    fillDetails();
     fillFilm();
   };
   // Beside the outline the stage follows the caret: its step is the one the
@@ -913,6 +961,7 @@ ${MODES_LOGIC}
     if (onPhone()) return;
     const at = stepsOf(current()).indexOf(player()?.position ?? -1);
     if (at >= 0) press = at;
+    detailOpen = player()?.detail ?? null;
   };
   afterPlay.push(() => {
     fillLooks();
@@ -925,6 +974,7 @@ ${MODES_LOGIC}
     showStage(false);
   });
   stepGo?.addEventListener("click", () => {
+    detailOpen = null;
     const steps = stepsOf(current());
     if (press >= steps.length - 1) {
       press = 0;
@@ -939,6 +989,7 @@ ${MODES_LOGIC}
     closePicture();
     placeCaret(screenHome(text.value, screen));
     press = 0;
+    detailOpen = null;
     showStage(false);
     afterInspect.forEach((run) => run());
     // Beside the stage the outline shows the screen gone to.
@@ -1010,6 +1061,7 @@ ${MODES_LOGIC}
     // A caret on a picture's line would open its sheet: the stage opens on the screen.
     if (actorAt(text.value, here())) placeCaret(screenHome(text.value, current()));
     press = 0;
+    detailOpen = null;
     inspect();
     showStage(false);
   };
@@ -1107,9 +1159,43 @@ ${MODES_LOGIC}
     if (!watch?.requestFullscreen) return player()?.setMode?.("present");
     watch.requestFullscreen().then(() => player()?.setMode?.("present")).catch(() => {});
   });
-  document.addEventListener("fullscreenchange", () => {
-    if (!document.fullscreenElement && player()?.mode === "present") player().setMode?.("reading");
+  // The stage's own keys, and presenting, move it without the editor: the
+  // editor then takes up the screen and step the stage stands at.
+  const followPlayer = () => {
+    const p = player();
+    const step = p?.steps?.[p.position];
+    if (!step || !stageShown() || document.fullscreenElement) return;
+    if (step.s !== current()) {
+      placeCaret(screenHome(text.value, step.s));
+      if (!onPhone()) reveal(screenHome(text.value, step.s));
+    }
+    const at = stepsOf(step.s).indexOf(p.position);
+    if (at >= 0) press = at;
+    detailOpen = p.detail ?? null;
+    showStage(false);
+    afterInspect.forEach((run) => run());
+  };
+  const STAGE_KEYS = ["ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp", " ", "PageDown", "PageUp", "Home", "End"];
+  document.addEventListener("keydown", (event) => {
+    const target = event.target;
+    if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName || "")) return;
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    if (STAGE_KEYS.includes(event.key) || /^[0-9]$/.test(event.key)) setTimeout(followPlayer, 0);
   });
+  document.addEventListener("fullscreenchange", () => {
+    if (document.fullscreenElement) return;
+    if (player()?.mode === "present") player().setMode?.("reading");
+    followPlayer();
+  });
+  // A screen with a detail already has one: its card goes to it.
+  effects?.addEventListener("click", (event) => {
+    const card = event.target.closest && event.target.closest("[data-screen-detail]");
+    if (!card || card.getAttribute("aria-pressed") !== "true") return;
+    event.stopPropagation();
+    const bounds = screenBounds(text.value, current());
+    const first = bounds && headings(text.value).find((h) => h.level === 3 && h.at > bounds.start && h.at < bounds.end);
+    if (first) toWrite(first.at, true);
+  }, true);
   narrow?.addEventListener?.("change", () => {
     closeSheets();
     showStage(false);
