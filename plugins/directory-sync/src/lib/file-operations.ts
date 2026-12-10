@@ -1,4 +1,5 @@
 import { documentOrigin } from "@brains/document";
+import { detectImageFormatFromBytes, imageMediaType } from "@brains/image";
 import {
   contentOfYamlFile,
   yamlFileOf,
@@ -254,6 +255,22 @@ export class FileOperations {
     return filePath.endsWith(".yaml") ? contentOfYamlFile(text) : text;
   }
 
+  /**
+   * An asset-backed type's markdown file: export streams the entity's bytes
+   * into it, so they come back as a data URL. A file that already holds a
+   * data URL as text (an image's markdown form) is kept as written.
+   */
+  private async readAssetFile(fullPath: string): Promise<string> {
+    const buffer = await readFile(fullPath);
+    const text = buffer.toString("utf-8");
+    if (text.startsWith("data:")) return text;
+    const format = detectImageFormatFromBytes(buffer);
+    const mediaType = format
+      ? imageMediaType(format)
+      : "application/octet-stream";
+    return `data:${mediaType};base64,${buffer.toString("base64")}`;
+  }
+
   async readEntity(filePath: string, maxBytes?: number): Promise<RawEntity> {
     const { fullPath, entityType, id, created, updated } =
       await this.statEntityFile(filePath, maxBytes);
@@ -271,6 +288,11 @@ export class FileOperations {
       if (isDocumentFile(filePath)) {
         metadata = await this.readDocumentSidecar(fullPath, filePath);
       }
+    } else if (
+      this.entityService.getEntityTypeConfig(entityType).binaryStorage ===
+      "asset"
+    ) {
+      content = await this.readAssetFile(fullPath);
     } else {
       content = await this.readStoredText(fullPath);
     }
