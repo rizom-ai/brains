@@ -162,14 +162,15 @@ export class PieceDrawing {
       return answer(429, { error: admitted.status });
     }
     // A brain without the drawing package queues nothing.
-    const jobId = await this.runtime.queue(input.data).catch(() => undefined);
+    // The draw job settles the lease to what the drawing cost.
+    const jobId = await this.runtime
+      .queue({ ...input.data, spendLeaseId: admitted.leaseId })
+      .catch(() => undefined);
     if (!jobId) {
       await this.ledger.settle(admitted.leaseId, 0);
       await giveBack();
       return answer(503, { error: "unavailable" });
     }
-    // Charged its quote: the drawing's measured cost is not known here.
-    await this.ledger.settle(admitted.leaseId, "unknown");
     await this.draws.set(id, {
       jobId,
       at: this.now(),

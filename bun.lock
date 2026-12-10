@@ -423,6 +423,7 @@
       "name": "@brains/paperstage",
       "version": "0.2.0-alpha.950",
       "dependencies": {
+        "@brains/contracts": "workspace:*",
         "@brains/image": "workspace:*",
         "@brains/media-page-composer": "workspace:*",
         "@brains/paperstage-format": "workspace:*",
@@ -2353,7 +2354,7 @@
     },
     "shared/theme-default": {
       "name": "@rizom/theme-default",
-      "version": "0.2.0-alpha.237",
+      "version": "0.2.0-alpha.238",
       "devDependencies": {
         "@brains/build-tools": "workspace:*",
         "@brains/eslint-config": "workspace:*",
@@ -2365,7 +2366,7 @@
     },
     "shared/theme-rizom": {
       "name": "@brains/theme-rizom",
-      "version": "0.2.0-alpha.245",
+      "version": "0.2.0-alpha.246",
       "dependencies": {
         "@rizom/theme-default": "workspace:*",
       },
@@ -2378,7 +2379,7 @@
     },
     "shared/theme-rizom-ai": {
       "name": "@rizom/theme-rizom-ai",
-      "version": "0.2.0-alpha.242",
+      "version": "0.2.0-alpha.243",
       "dependencies": {
         "@rizom/theme-default": "0.2.0-alpha.237",
       },
@@ -2937,7 +2938,6 @@
       "version": "0.2.0-alpha.6",
       "dependencies": {
         "@rizom/site": "0.2.0-alpha.256",
-        "@rizom/theme-rizom-ai": "0.2.0-alpha.242",
       },
       "devDependencies": {
         "@brains/build-tools": "workspace:*",

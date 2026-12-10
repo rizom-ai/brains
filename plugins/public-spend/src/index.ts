@@ -2,6 +2,7 @@ import {
   SdkError,
   spendReserveContract,
   spendSettleContract,
+  spendSettledChannel,
   spendStatusContract,
 } from "@brains/contracts";
 import {
@@ -74,6 +75,15 @@ const publicSpendPackage: ServicePackageDefinition<
       runtime.answer(spendStatusContract, () => ledger.status(), {
         everyProcess: true,
       });
+      // A settlement announced by a caller that can only publish, such as
+      // the job that drew a Paperstage piece in a worker.
+      runtime.listen(
+        spendSettledChannel,
+        async ({ payload }) => {
+          await ledger.settle(payload.leaseId, payload.cost);
+        },
+        { mode: "execution" },
+      );
       return [];
     },
     dashboardWidgets: (context) => {

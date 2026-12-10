@@ -251,7 +251,11 @@ export interface EntityRuntimeImages {
   generate(
     prompt: string,
     options?: { readonly aspectRatio?: ImageAspectRatio | undefined },
-  ): Promise<{ readonly dataUrl: string }>;
+  ): Promise<{
+    readonly dataUrl: string;
+    /** What the call cost in micro-USD, as the provider reported it; absent when unknown. */
+    readonly costMicroUsd?: number | undefined;
+  }>;
   /** Whether the brain has a model that reads images. */
   canDescribe(): boolean;
   /** What that model sees in the image, following the instruction. */

@@ -146,4 +146,6 @@ export interface ImageGenerationResult {
   base64: string;
   /** Data URL format: data:image/png;base64,... */
   dataUrl: string;
+  /** What the call cost in micro-USD, measured from the provider's usage; absent when unknown. */
+  costMicroUsd?: number;
 }

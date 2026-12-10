@@ -698,6 +698,7 @@ export {
   spendReservationSchema,
   spendSettleContract,
   spendSettleRequestSchema,
+  spendSettledChannel,
   spendSettledSchema,
   spendStatusContract,
   spendStatusSchema,

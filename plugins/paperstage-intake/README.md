@@ -17,7 +17,7 @@ A third service, `paperstage-answer` (its own capability): `/paperstage/answer` 
 
 ## What it may spend
 
-Drawing a piece or a strip, writing an outline and answering on stage are paid model calls made for other people, so they count against the brain's one budget for those calls, which the owner sets in Studio under Brain → Spending (`@brains/public-spend`). Each call reserves its quote first (`PAID_CALL_COST_MICRO_USD` in `src/paid-calls.ts`: a piece $0.055, a strip $0.045, an outline $0.005, an answer $0.001) and is refused, as spent, when the budget has no room or none is set. A call that is never made is charged nothing. In Spending they show as Paperstage drawing, writing and answers. Each asker also has an hour, so one visitor cannot spend the whole budget:
+Drawing a piece or a strip, writing an outline and answering on stage are paid model calls made for other people, so they count against the brain's one budget for those calls, which the owner sets in Studio under Brain → Spending (`@brains/public-spend`). Each call reserves its quote first (`PAID_CALL_COST_MICRO_USD` in `src/paid-calls.ts`: a piece $0.055, a strip $0.045, an outline $0.005, an answer $0.001) and is refused, as spent, when the budget has no room or none is set. A draw's lease goes with its job, which settles it to what the drawing cost as the provider reported it (its quote when unreported, or when the call failed); writing and answers are charged their quotes. A call that is never made is charged nothing. In Spending they show as Paperstage drawing, writing and answers. Each asker also has an hour, so one visitor cannot spend the whole budget:
 
 - drawing: six per network an hour;
 - writing: six per network an hour;

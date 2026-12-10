@@ -4,6 +4,7 @@
   "version": "0.2.0-alpha.950",
   "description": "Paperstage: presentations in layers, written as markdown outlines",
   "dependencies": {
+    "@brains/contracts": "workspace:*",
     "@brains/image": "workspace:*",
     "@brains/media-page-composer": "workspace:*",
     "@brains/paperstage-format": "workspace:*",

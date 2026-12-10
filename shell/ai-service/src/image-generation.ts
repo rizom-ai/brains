@@ -7,6 +7,7 @@ import type {
 } from "./types";
 import { getImageModel, type ProviderClients } from "./provider-clients";
 import { selectImageProvider } from "./provider-selection";
+import { openAiImageCostMicroUsd } from "./openai-image-pricing";
 
 export async function generateImageResult(
   prompt: string,
@@ -48,13 +49,19 @@ export async function generateImageResult(
 
     const base64 = result.image.base64;
     const dataUrl = `data:image/png;base64,${base64}`;
+    const costMicroUsd =
+      provider === "openai" ? measuredCost(imageModel, result) : undefined;
 
     logger.debug("Image generated successfully", {
       provider,
       model: modelId,
     });
 
-    return { base64, dataUrl };
+    return {
+      base64,
+      dataUrl,
+      ...(costMicroUsd !== undefined && { costMicroUsd }),
+    };
   } catch (error) {
     signal?.throwIfAborted();
     logger.error("Failed to generate image", error);
@@ -72,3 +79,34 @@ const ASPECT_RATIO_TO_OPENAI_SIZE: Record<
   "4:3": "1536x1024",
   "3:4": "1024x1536",
 };
+
+/** One generated image's cost from what the provider reported, if it reported enough. */
+function measuredCost(
+  imageModel: string | undefined,
+  result: Awaited<ReturnType<typeof generateImage>>,
+): number | undefined {
+  // The SDK reports the input split per image; the brain asks for one.
+  const details: unknown = result.providerMetadata["openai"]?.images[0];
+  const split = inputSplit(details);
+  if (result.images.length !== 1) return undefined;
+  return openAiImageCostMicroUsd(imageModel, {
+    usage: {
+      inputTokens: result.usage.inputTokens,
+      outputTokens: result.usage.outputTokens,
+    },
+    inputDetails: split,
+  });
+}
+
+function inputSplit(
+  details: unknown,
+):
+  | { textTokens: number | undefined; imageTokens: number | undefined }
+  | undefined {
+  if (typeof details !== "object" || details === null) return undefined;
+  const count = (key: string): number | undefined => {
+    const value: unknown = Reflect.get(details, key);
+    return typeof value === "number" ? value : undefined;
+  };
+  return { textTokens: count("textTokens"), imageTokens: count("imageTokens") };
+}

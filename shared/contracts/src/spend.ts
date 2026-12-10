@@ -1,5 +1,6 @@
 import { z } from "@brains/utils/zod";
 import { defineBusContract, type BusContract } from "./bus-contract";
+import { defineChannel, type Channel } from "./channel";
 
 /**
  * The brain's one budget for model calls it makes for other people (guests
@@ -164,6 +165,14 @@ export const spendSettleContract: BusContract<
   response: spendSettledSchema,
   delivery: "request",
 });
+
+/**
+ * A settlement announced rather than asked, for a caller that can only
+ * publish, such as an entity job: a draw settles from the job that drew it.
+ * The public-spend plugin hears it in every process, each its own.
+ */
+export const spendSettledChannel: Channel<z.output<SpendSettleRequestSchema>> =
+  defineChannel("spend:settled", spendSettleRequestSchema);
 
 /** The brain's budget and what it spent, for a feature that shows it. */
 export const spendStatusContract: BusContract<

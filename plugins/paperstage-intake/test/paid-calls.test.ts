@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { busPaidCalls } from "../src/paid-calls";
+import { DRAW_LEASE_MS, busPaidCalls } from "../src/paid-calls";
 
 describe("paid calls over the bus", () => {
   it("refuses as no budget on a brain without the public-spend plugin", async () => {
@@ -23,5 +23,26 @@ describe("paid calls over the bus", () => {
       kind: "refused",
       reason: "busy",
     });
+  });
+});
+
+describe("how long a paid call's reservation is held", () => {
+  it("holds a draw long enough for its queued job, and the rest for the default", async () => {
+    const asked: unknown[] = [];
+    const paid = busPaidCalls({
+      request: async (_contract, request) => {
+        asked.push(request);
+        return { status: "unavailable" };
+      },
+    });
+    await paid.reserve("piece");
+    await paid.reserve("strip");
+    await paid.reserve("outline");
+    expect(asked).toMatchObject([
+      { leaseMs: DRAW_LEASE_MS },
+      { leaseMs: DRAW_LEASE_MS },
+      {},
+    ]);
+    expect(asked[2]).not.toHaveProperty("leaseMs");
   });
 });

@@ -13,6 +13,8 @@ Ask over the bus; the plugin answers in every process (`@brains/contracts`):
 1. `spend:reserve` with the feature (`{ id, label }`) and the call's worst-case quote in micro-USD. The answer is `reserved` with a lease id, or `refused` with `no-budget`, `month-used`, `day-used` or `busy`. An unavailable contract (no plugin) means refused.
 2. `spend:settle` with the lease id and the measured cost, or `unknown` to charge the whole quote. A cost of 0 frees a reservation whose call was never made.
 
+   A caller that can only publish, such as an entity job, announces the same on the `spend:settled` channel instead; the plugin hears it in every process.
+
 A lease nobody settles is charged its whole quote once its deadline passes (ten minutes unless the feature names one, at most an hour). `spend:status` gives the budget, this month and today per feature, and why calls are refused.
 
 The ledger lives in the brain's runtime state (namespace `public-spend`), shared by every process and kept across restarts.

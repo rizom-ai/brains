@@ -46,7 +46,7 @@ The budget is monthly, by UTC calendar month. The owner may also set a daily cei
 
 ### Measured cost for every call
 
-Guest turns are already measured. Paperstage's calls are charged fixed prices. Phase 3 adds gpt-image-2's image output rate to the price table in `shell/ai-service`, so draws settle to their measured cost like text calls. Until then a Paperstage call reserves its fixed price and settles to the same figure.
+Guest turns are already measured. Phase 4 adds gpt-image-2's published rates (text input, image input, image output) to `shell/ai-service/src/openai-image-pricing.ts`, so a draw settles to its measured cost: the draw job, in the worker, announces it on `spend:settled`, since an entity job can publish but not ask. Writing and answers on stage settle to their fixed quotes.
 
 ### Studio
 
@@ -72,7 +72,7 @@ Guest chat keeps its own on/off switch in Chat → Guest chat; only its budget f
 1. **Ledger and Studio.** `@brains/public-spend`, the `spend:*` contracts, the Spending workspace with the daily ceiling, and the dashboard notice.
 2. **Guest chat on the ledger.** Guest chat reserves and settles through `spend:*`; its budget field moves to Spending; a stored guest budget becomes the brain's, with the month's charge.
 3. **Paperstage on the ledger.** Draw, write and answer reserve and settle through `spend:*`; `SpendBudget` and the `spend` config option removed; per-feature lines in Spending. Fleet: set paperstage.tech's budget in Studio, then remove its `plugins.paperstage-intake` block in rover-pilot with the brain bump.
-4. **Measured image cost.** gpt-image-2 rates in the price table; draws settle to measured cost.
+4. **Measured image cost.** gpt-image-2 rates in the AI service; the image result carries its measured cost; the draw job settles its lease on `spend:settled` (unknown when unmeasured or failed, 0 with no image model). Draw leases last 30 minutes, for a queued draw.
 
 paperstage.tech keeps its current daily cap through its Show HN launch on 14 Dec 2026: its fleet bump to a release with Phase 3 waits until 16 Dec, after its budget is set in Studio.
 

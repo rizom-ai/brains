@@ -598,6 +598,8 @@ export function createMockShell(options: MockShellOptions = {}): MockShell {
       return {
         base64: placeholderBase64,
         dataUrl: `data:image/png;base64,${placeholderBase64}`,
+        // A drawing's measured cost, as the AI service reports it.
+        costMicroUsd: 53_530,
       };
     },
     canGenerateImages: () => false,

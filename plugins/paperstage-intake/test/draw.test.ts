@@ -77,7 +77,9 @@ describe("drawing a piece on request", () => {
     expect(started.status).toBe(202);
     const { id } = await read(started);
     expect(id).toMatch(/^drawn-[a-f0-9]{20}$/);
-    expect(queued).toEqual([{ ...ASK, id, kind: "piece" }]);
+    expect(queued).toEqual([
+      { ...ASK, id, kind: "piece", spendLeaseId: "lease-1" },
+    ]);
 
     const polled = await drawing.progress(
       new Request(`${ORIGIN}/paperstage/draw/${id}`),
@@ -285,7 +287,7 @@ describe("drawing against the brain's budget for calls made for others", () => {
     expect(queued).toHaveLength(0);
   });
 
-  it("charges each queued draw its quote, and refuses as spent once the budget is used", async () => {
+  it("hands each queued draw its lease, held at its quote, and refuses as spent once the budget is used", async () => {
     const queued: DrawPieceInput[] = [];
     // Room for one piece and one strip: $0.10.
     const paid = fakeBudget(0.1);
@@ -299,10 +301,15 @@ describe("drawing against the brain's budget for calls made for others", () => {
         )
       ).status,
     ).toBe(202);
+    // Held at their quotes until each draw job settles its own lease.
     expect(paid.charged()).toBe(
       PAID_CALL_COST_MICRO_USD.piece + PAID_CALL_COST_MICRO_USD.strip,
     );
-    expect(paid.open()).toBe(0);
+    expect(paid.open()).toBe(2);
+    expect(queued.map((draw) => draw.spendLeaseId)).toEqual([
+      "lease-1",
+      "lease-2",
+    ]);
     const refused = await drawing.start(ask(ASK), "192.0.2.3");
     expect(refused.status).toBe(429);
     expect(await refused.json()).toEqual({ error: "spent" });

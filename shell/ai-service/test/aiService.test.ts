@@ -211,6 +211,18 @@ describe("AIService", () => {
           data: VALID_PNG_BASE64,
           mediaType: "image/png",
         }),
+        images: [
+          new ai.DefaultGeneratedFile({
+            data: VALID_PNG_BASE64,
+            mediaType: "image/png",
+          }),
+        ],
+        usage: {
+          inputTokens: undefined,
+          outputTokens: undefined,
+          totalTokens: undefined,
+        },
+        providerMetadata: {},
       }),
     );
     // Provider factories run for real: they only build model handles, and the
@@ -846,6 +858,41 @@ describe("AIService", () => {
         expect(result.base64).toBe(VALID_PNG_BASE64);
         expect(result.dataUrl).toBe(
           `data:image/png;base64,${VALID_PNG_BASE64}`,
+        );
+      });
+
+      it("reports the drawing's measured cost from the provider's usage, and none without it", async () => {
+        const service = AIService.createFresh(
+          { providerKeys: OPENAI_KEYS },
+          logger,
+        );
+        expect(
+          (await service.generateImage("A sunset")).costMicroUsd,
+        ).toBeUndefined();
+        generateImageSpy.mockResolvedValueOnce(
+          sdkResult<typeof ai.generateImage>({
+            image: new ai.DefaultGeneratedFile({
+              data: VALID_PNG_BASE64,
+              mediaType: "image/png",
+            }),
+            images: [
+              new ai.DefaultGeneratedFile({
+                data: VALID_PNG_BASE64,
+                mediaType: "image/png",
+              }),
+            ],
+            usage: {
+              inputTokens: 170,
+              outputTokens: 1_756,
+              totalTokens: 1_926,
+            },
+            providerMetadata: {
+              openai: { images: [{ textTokens: 170, imageTokens: 0 }] },
+            },
+          }),
+        );
+        expect((await service.generateImage("A sunset")).costMicroUsd).toBe(
+          53_530,
         );
       });
 
