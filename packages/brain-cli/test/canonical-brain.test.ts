@@ -31,6 +31,7 @@ const expectedCatalogIds = [
   "assessment",
   "auth-service",
   "notifications",
+  "public-spend",
   "contact",
   "quiz",
   "playbooks",

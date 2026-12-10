@@ -191,6 +191,7 @@ Service plugins live in `plugins/` and provide tools, handlers, routes, orchestr
 | `plugins/matrix-server`    | A Matrix homeserver at the brain's domain: forwarding, discovery, the bot account, sign-in with the brain |
 | `plugins/newsletter`       | Compound newsletter entity with selectable Buttondown or Resend delivery                                  |
 | `plugins/notifications`    | Notification routing for transactional and administrative messages                                        |
+| `plugins/public-spend`     | One budget for the model calls a brain makes for other people (public Ask, Paperstage), set in Studio     |
 | `plugins/oauth-broker`     | Managed OAuth broker: one central callback per provider, one-time grants for instance brains              |
 | `plugins/knowledge-map`    | The corpus in semantic space with topic territories: a site section and a Dashboard widget                |
 | `plugins/onboarding`       | Canonical onboarding playbook bundle and its activation                                                   |

@@ -72,6 +72,7 @@ import mcpInterface from "@brains/mcp";
 import { selectNewsletterPackages } from "@brains/newsletter";
 import notePackage from "@brains/note";
 import notificationsPackage from "@brains/notifications";
+import publicSpendPackage from "@brains/public-spend";
 import { linkedInImportPackage } from "@brains/linkedin-import";
 import { createLinkedInBrokerProvider } from "@brains/linkedin-import/broker-provider";
 import { createOAuthBrokerPackage } from "@brains/oauth-broker";
@@ -478,6 +479,12 @@ export const canonicalBrain: BrainDefinition = defineBrain({
       "@brains/notifications",
       notificationsPackage,
       { pluginId: "notifications" },
+    ),
+    packageCapability(
+      "public-spend",
+      "@brains/public-spend",
+      publicSpendPackage,
+      { pluginId: "public-spend" },
     ),
     packageCapability("contact", "@brains/contact", contactPackage, {
       // Under the id its class had, after what its class depended on; its

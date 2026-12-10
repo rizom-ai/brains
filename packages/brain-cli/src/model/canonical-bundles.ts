@@ -52,9 +52,17 @@ export const automationBundle: CapabilityBundleDefinition = defineBundle({
 
 export const webBundle: CapabilityBundleDefinition = defineBundle({
   id: WEB_BUNDLE_ID,
-  members: ["auth-service", "admin", "dashboard", "studio", "webdav"],
+  members: [
+    "auth-service",
+    "admin",
+    "dashboard",
+    "studio",
+    "webdav",
+    "public-spend",
+  ],
   // The runtime serves the web surface, health, the built site and the drive
-  // over HTTP; the drive signs people in through auth-service.
+  // over HTTP; the drive signs people in through auth-service. Public spend
+  // holds the budget public Ask and the Paperstage editor spend from.
   http: true,
   config: [{ member: "dashboard", value: { routePath: "/" } }],
   permissions: [

@@ -333,6 +333,8 @@ describe("brain config migration preview", () => {
           "faq",
           // Forms in content come with every site.
           "form",
+          // The budget for model calls made for other people, with the web.
+          "public-spend",
           // Federation points to what other brains publish.
           "references",
           "refined-note",
@@ -369,6 +371,7 @@ describe("brain config migration preview", () => {
           "conflict",
           "faq",
           ...(preset === "core" ? [] : ["form"]),
+          "public-spend",
           "refined-note",
           "studio",
           ...(preset === "core" ? [] : ["translation"]),
