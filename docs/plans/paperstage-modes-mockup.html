@@ -400,40 +400,20 @@
         display: flex;
         align-items: center;
         gap: 6px;
-        padding: 8px 10px;
-      }
-      .nav-btn {
-        width: 40px;
-        height: 40px;
-        border-radius: 12px;
-        display: grid;
-        place-items: center;
-        border: 1px solid var(--line);
-        color: var(--text);
-      }
-      .nav-btn:hover {
-        border-color: var(--line-strong);
-        background: var(--subtle);
-      }
-      .nav-btn:disabled {
-        opacity: 0.3;
-        cursor: default;
-      }
-      .nav-btn svg {
-        width: 18px;
-        height: 18px;
+        padding: 8px 12px;
       }
       .screen-btn {
         flex: 1;
         min-width: 0;
-        height: 40px;
+        height: 44px;
         border-radius: 12px;
         background: var(--subtle);
         border: 1px solid var(--line);
         display: flex;
         align-items: center;
         gap: 0.5rem;
-        padding: 0 12px;
+        padding: 0 14px;
+        font-size: 1.02rem;
         font-weight: 600;
         text-align: left;
       }
@@ -451,16 +431,15 @@
         text-overflow: ellipsis;
       }
       .screen-btn .sb-kind {
-        margin-left: auto;
-        font-size: 0.78rem;
         font-weight: 500;
         color: var(--dim);
         white-space: nowrap;
       }
       .screen-btn svg {
-        width: 14px;
-        height: 14px;
+        width: 16px;
+        height: 16px;
         flex: none;
+        margin-left: auto;
         color: var(--dim);
       }
       .stage-wrap {
@@ -539,6 +518,19 @@
         color: #1d1626;
         letter-spacing: -0.01em;
         z-index: 6;
+      }
+      .st-h.is-none {
+        display: none;
+      }
+      .tap-text {
+        cursor: text;
+      }
+      .tap-text:hover {
+        outline: 2px dashed rgb(255 139 61 / 0.7);
+        outline-offset: 0.6cqw;
+        border-radius: 3px;
+      }
+      .mini .tap-text {
         pointer-events: none;
       }
       .stage[data-stage="riso"] .st-h {
@@ -558,7 +550,6 @@
         font: 500 2.3cqw/1.3 var(--sans);
         box-shadow: 0 0.6cqw 1.4cqw -0.4cqw rgb(80 55 20 / 0.45);
         white-space: nowrap;
-        pointer-events: none;
       }
       .st-h.is-none + .st-w {
         top: 12%;
@@ -657,31 +648,128 @@
         scrollbar-width: none;
         padding: 14px 0 12px;
       }
-      .presses {
+      .step {
         display: flex;
         align-items: center;
-        gap: 0.6rem;
+        gap: 0.7rem;
         padding: 0 78px 0 18px;
-        font-size: 0.85rem;
+        font-size: 0.95rem;
         color: var(--dim);
-        min-height: 26px;
+        min-height: 36px;
       }
-      .dots {
+      .step b {
+        color: var(--text);
+        font-weight: 700;
+      }
+      .step button {
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        border: 1px solid var(--line-strong);
+        display: grid;
+        place-items: center;
+        color: var(--text);
+      }
+      .step button:hover {
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+      .step button svg {
+        width: 14px;
+        height: 14px;
+      }
+      .step button:disabled {
+        opacity: 0.3;
+        cursor: default;
+      }
+      .actor.just {
+        animation: rise 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+      }
+      @keyframes rise {
+        from {
+          translate: 0 40%;
+          opacity: 0;
+        }
+      }
+      .ln.hit {
+        background: rgb(255 139 61 / 0.18);
+        box-shadow: inset 0 0 0 1px rgb(255 139 61 / 0.5);
+      }
+
+      /* The keyboard, while typing */
+      .kbd {
+        flex: none;
+        height: 380px;
+        background: #2c2a33;
+        padding: 6px 4px 0;
         display: flex;
-        gap: 5px;
+        flex-direction: column;
+        font-family: -apple-system, system-ui, sans-serif;
       }
-      .dots button {
+      .kbd-sug {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr 44px;
+        height: 40px;
+        align-items: center;
+        color: #f2f2f2;
+        font-size: 1rem;
+        text-align: center;
+        margin-bottom: 6px;
+      }
+      .kbd-sug span + span {
+        border-left: 1px solid rgb(255 255 255 / 0.15);
+      }
+      .kbd-sug button {
+        display: grid;
+        place-items: center;
+        height: 40px;
+        color: #f2f2f2;
+      }
+      .kbd-sug svg {
         width: 22px;
         height: 22px;
-        border-radius: 7px;
-        border: 1px solid var(--line-strong);
-        font: 600 0.72rem var(--mono);
-        color: var(--dim);
       }
-      .dots button.on {
-        background: var(--text);
-        color: var(--bg);
-        border-color: var(--text);
+      .kbd-row {
+        display: flex;
+        justify-content: center;
+        gap: 6px;
+        margin-bottom: 11px;
+        padding: 0 2px;
+      }
+      .kbd-row i {
+        font-style: normal;
+        flex: 0 0 calc((100% - 54px) / 10);
+        height: 44px;
+        border-radius: 6px;
+        background: #6b6a72;
+        color: #fff;
+        display: grid;
+        place-items: center;
+        font-size: 1.35rem;
+        box-shadow: 0 1px 0 rgb(0 0 0 / 0.45);
+      }
+      .kbd-row i.fn {
+        background: #47464d;
+        flex-basis: 44px;
+        font-size: 1rem;
+      }
+      .kbd-row i.sp {
+        flex: 1;
+        font-size: 1rem;
+      }
+      .kbd-row i.ret {
+        flex-basis: 92px;
+        font-size: 1rem;
+      }
+      .kbd-row:nth-child(3) {
+        padding: 0 20px;
+      }
+      .kbd-home {
+        margin: auto auto 8px;
+        width: 134px;
+        height: 5px;
+        border-radius: 3px;
+        background: #fff;
       }
       .sect {
         padding: 18px 18px 0;
@@ -1405,7 +1493,7 @@
       }
       .is-desk .screen-btn {
         flex: 0 1 auto;
-        min-width: 340px;
+        min-width: 420px;
       }
       .is-desk .stage {
         border-radius: 4px;
@@ -1432,7 +1520,7 @@
         padding-left: 0;
         padding-right: 0;
       }
-      .is-desk .presses {
+      .is-desk .step {
         padding: 0;
         grid-column: 1 / -1;
         margin-bottom: 12px;
@@ -1529,15 +1617,25 @@
         <div class="tour">
           <p>
             Tap around the phone, or jump to a state. On the stage: tap a
-            picture, the <b>+</b>, the screen's name, or swipe for the next
-            screen.
+            picture, the words, the <b>+</b>, the screen's name, or swipe for
+            the next screen. In Write, tap a line to type.
           </p>
           <ol id="tour">
             <li>
               <button data-go="write">Write <span>the outline</span></button>
             </li>
             <li>
+              <button data-go="typing">
+                Write, typing <span>keyboard open</span>
+              </button>
+            </li>
+            <li>
               <button data-go="stage">Stage <span>screen 04</span></button>
+            </li>
+            <li>
+              <button data-go="words">
+                Words to Write <span>tap the words</span>
+              </button>
             </li>
             <li>
               <button data-go="picture">
@@ -1870,6 +1968,10 @@
           '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>',
         pdf: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 13h6M9 17h4"/></svg>',
         play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg>',
+        replay:
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v4h4"/></svg>',
+        kbdOff:
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3" width="19" height="12" rx="2"/><path d="M6 7h1M10 7h1M14 7h1M18 7h0M7 11h10M9 19l3 3 3-3"/></svg>',
       };
 
       /* ---------- One editor instance ---------- */
@@ -1881,7 +1983,11 @@
           cur: 3,
           sel: null,
           sheet: null,
-          press: 1,
+          press: 0,
+          typing: false,
+          caretLine: null,
+          hit: false,
+          just: false,
           drawAsk: false,
           set: "Paper",
         };
@@ -1902,12 +2008,20 @@
                 !opts.mini &&
                 i === st.cur &&
                 a.screen === i &&
-                a.beat > st.press;
+                a.beat > st.press &&
+                st.sel !== a.id;
               const cls = [
                 "actor",
                 a.size === "full" ? "full" : "",
                 st.sel === a.id && !opts.mini ? "sel" : "",
                 later ? "later" : "",
+                st.just &&
+                !opts.mini &&
+                i === st.cur &&
+                a.screen === i &&
+                a.beat === st.press
+                  ? "just"
+                  : "",
               ]
                 .filter(Boolean)
                 .join(" ");
@@ -1915,26 +2029,36 @@
               return `<${tag} class="${cls}" data-act="pick" data-id="${a.id}" data-depth="${a.depth}" aria-label="${PIECE_NAMES[a.art]}" style="left:${left}%;bottom:${a.size === "full" ? 0 : bottom}%;width:${w}%">${ART[a.art]}</${tag}>`;
             })
             .join("");
-          return `<div class="stage" data-view="${s.view || "level"}" data-paper="${st.talk.paper}" data-stage="${st.talk.stage}"><div class="scenery">${acts}</div><h3 class="st-h ${s.name ? "" : "is-none"}">${esc(s.name)}</h3><p class="st-w">${esc(s.words)}</p>${opts.hint ? `<span class="hint">${opts.hint}</span>` : ""}</div>`;
+          return `<div class="stage" data-view="${s.view || "level"}" data-paper="${st.talk.paper}" data-stage="${st.talk.stage}"><div class="scenery">${acts}</div><h3 class="st-h tap-text ${s.name ? "" : "is-none"}" data-act="text" data-k="screen" title="Edit in Write">${esc(s.name)}</h3><p class="st-w tap-text" data-act="text" data-k="words" title="Edit in Write">${esc(s.words)}</p>${opts.hint ? `<span class="hint">${opts.hint}</span>` : ""}</div>`;
         }
 
         function writeHTML() {
           const s = st.talk.screens[st.cur];
           const lines = outlineLines(st.talk);
-          const lastOfCur = lines.reduce(
-            (acc, l, idx) =>
-              l.screen === st.cur && l.kind === "words" ? idx : acc,
-            -1,
-          );
+          const caretAt =
+            st.caretLine ??
+            lines.reduce(
+              (acc, l, idx) =>
+                l.screen === st.cur && l.kind === "words" ? idx : acc,
+              -1,
+            );
           const body = lines
             .map((l, idx) => {
               const here = l.screen === st.cur ? " here" : "";
+              const hit = st.hit && idx === caretAt ? " hit" : "";
               const caret =
-                idx === lastOfCur ? '<span class="caret"></span>' : "";
-              return `<span class="ln${here}" data-act="line" data-s="${Math.max(0, l.screen)}"${l.kind === "screen" && l.screen === st.cur ? ' id="cur-' + kind + '"' : ""}>${paint(l) || " "}${caret}</span>`;
+                idx === caretAt ? '<span class="caret"></span>' : "";
+              const anchor =
+                st.caretLine !== null
+                  ? idx === caretAt
+                  : l.kind === "screen" && l.screen === st.cur;
+              return `<span class="ln${here}${hit}" data-act="line" data-i="${idx}" data-s="${Math.max(0, l.screen)}"${anchor ? ' id="cur-' + kind + '"' : ""}>${paint(l) || " "}${caret}</span>`;
             })
             .join("");
-          return `<button class="where" data-act="mode" data-v="stage"><span class="num">${num(st.cur)}</span><span class="nm">${esc(label(s))}</span><span class="go">See it on stage ${I.next}</span></button><div class="outline" id="out-${kind}">${body}</div>`;
+          const strip = st.typing
+            ? ""
+            : `<button class="where" data-act="mode" data-v="stage"><span class="num">${num(st.cur)}</span><span class="nm">${esc(label(s))}</span><span class="go">See it on stage ${I.next}</span></button>`;
+          return `${strip}<div class="outline" id="out-${kind}">${body}</div>`;
         }
 
         function stageModeHTML() {
@@ -1964,21 +2088,16 @@
                 `<button class="frame ${i === st.cur ? "on" : ""}" data-act="go" data-v="${i}"><div class="mini">${stageHTML(i, { mini: true })}</div><span><b>${num(i)}</b>${esc(label(sc))}</span></button>`,
             )
             .join("");
-          const dots = Array.from(
-            { length: beats + 1 },
-            (_, b) =>
-              `<button class="${b === st.press ? "on" : ""}" data-act="press" data-v="${b}">${b}</button>`,
-          ).join("");
+          const last = st.press >= beats;
+          const step = `<div class="step"><span>Step <b>${st.press + 1}</b> of ${beats + 1}</span><button data-act="step" ${beats ? "" : "disabled"} aria-label="${last ? "From the first step" : "Next step"}">${last && beats ? I.replay : I.play}</button></div>`;
           return `
             <div class="stagebar">
-              <button class="nav-btn" data-act="go" data-v="${st.cur - 1}" ${st.cur === 0 ? "disabled" : ""} aria-label="Previous screen">${I.prev}</button>
-              <button class="screen-btn ${st.sheet === "screen" ? "on" : ""}" data-act="sheet" data-v="screen" id="sb-${kind}"><span class="num">${num(st.cur)}</span><span class="nm">${esc(label(s))}</span><span class="sb-kind">${kindName}</span>${I.down}</button>
-              <button class="nav-btn" data-act="go" data-v="${st.cur + 1}" ${st.cur === st.talk.screens.length - 1 ? "disabled" : ""} aria-label="Next screen">${I.next}</button>
+              <button class="screen-btn ${st.sheet === "screen" ? "on" : ""}" data-act="sheet" data-v="screen" id="sb-${kind}"><span class="num">${num(st.cur)}</span><span class="nm">${esc(label(s))}</span><span class="sb-kind">· ${kindName}</span>${I.down}</button>
             </div>
             <div class="stage-wrap" id="sw-${kind}">${stageHTML(st.cur)}
               <button class="fab ${st.sheet === "add" ? "on" : ""}" data-act="sheet" data-v="add" id="fab-${kind}" aria-label="Add a picture">${I.plus}</button></div>
             <div class="stage-info">
-              <div class="presses"><span>Press</span><div class="dots">${dots}</div><span>${beats ? `${here.filter((a) => a.screen === st.cur && a.beat <= st.press).length} of ${here.filter((a) => a.screen === st.cur).length} in` : "Everything is there from the start"}</span></div>
+              ${step}
               <div class="sect"><h4>On this screen <span>Tap one to change it</span></h4><div class="chips">${chips || '<button class="chip empty" data-act="sheet" data-v="add">Nothing yet. Add a picture</button>'}</div></div>
               ${s.note ? `<div class="sect"><h4>Your note</h4><p class="note-card">${esc(s.note)}</p></div>` : ""}
               <div class="sect s-film"><h4>Screens</h4><div class="film" id="film-${kind}">${film}</div></div>
@@ -2151,6 +2270,18 @@
           return `<div class="scrim${st.sheet === "picture" ? " light" : ""}" data-act="close"></div><div class="sheet${anim}"><div class="grab"></div>${head}</div>`;
         }
 
+        // A phone keyboard, drawn: while it is open, only the outline shows.
+        function keyboardHTML() {
+          const row = (keys) =>
+            `<div class="kbd-row">${keys.map((k) => `<i>${k}</i>`).join("")}</div>`;
+          return `<div class="kbd" aria-hidden="false">
+            <div class="kbd-sug"><span>it</span><span>"fix"</span><span>itself</span><button data-act="kbd-off" aria-label="Hide the keyboard">${I.kbdOff}</button></div>
+            ${row([..."qwertyuiop"])}${row([..."asdfghjkl"])}
+            <div class="kbd-row"><i class="fn">⇧</i>${[..."zxcvbnm"].map((k) => `<i>${k}</i>`).join("")}<i class="fn">⌫</i></div>
+            <div class="kbd-row"><i class="fn">123</i><i class="fn">#</i><i class="sp">space</i><i class="fn ret">return</i></div>
+            <div class="kbd-home"></div></div>`;
+        }
+
         function render() {
           if (!st.sheet) opened = null;
           const s = st.talk.screens[st.cur];
@@ -2161,14 +2292,30 @@
           if (desk)
             main = `<div class="cols"><section class="w">${writeHTML()}</section><section class="s">${stageModeHTML()}</section></div>`;
           else
-            main = `<div class="body">${st.mode === "write" ? writeHTML() : stageModeHTML()}</div>
-              <nav class="switch"><div class="switch-track ${st.mode === "stage" ? "is-stage" : ""}"><button class="${st.mode === "write" ? "on" : ""}" data-act="mode" data-v="write">${I.write}Write</button><button class="${st.mode === "stage" ? "on" : ""}" data-act="mode" data-v="stage">${I.stage}Stage</button></div></nav>`;
+            main = `<div class="body">${st.mode === "write" ? writeHTML() : stageModeHTML()}</div>${
+              st.typing && st.mode === "write"
+                ? keyboardHTML()
+                : `<nav class="switch"><div class="switch-track ${st.mode === "stage" ? "is-stage" : ""}"><button class="${st.mode === "write" ? "on" : ""}" data-act="mode" data-v="write">${I.write}Write</button><button class="${st.mode === "stage" ? "on" : ""}" data-act="mode" data-v="stage">${I.stage}Stage</button></div></nav>`
+            }`;
+          const before = root.querySelector(`#out-${kind}`);
+          const kept = before ? before.scrollTop : 0;
           root.innerHTML = bar + main + sheetHTML();
           // Keep the caret's screen in view, and the current frame in the strip.
           const out = root.querySelector(`#out-${kind}`);
           const cur = root.querySelector(`#cur-${kind}`);
-          if (out && cur)
-            out.scrollTop = cur.offsetTop - out.offsetTop - (desk ? 140 : 70);
+          if (out && st.keepScroll) {
+            out.scrollTop = kept;
+            // The keyboard takes room: bring the caret's line back into view.
+            const y = cur ? cur.offsetTop - out.offsetTop - out.scrollTop : 0;
+            if (cur && (y < 0 || y > out.clientHeight - 60))
+              out.scrollTop += y - out.clientHeight / 2;
+          } else if (out && cur)
+            out.scrollTop =
+              cur.offsetTop -
+              out.offsetTop -
+              (desk ? 140 : st.caretLine !== null ? 150 : 70);
+          st.keepScroll = false;
+          st.just = false;
           const film = root.querySelector(`#film-${kind}`);
           const on = film && film.querySelector(".frame.on");
           if (on) film.scrollLeft = on.offsetLeft - film.offsetLeft - 120;
@@ -2254,13 +2401,17 @@
           if (i < 0 || i >= st.talk.screens.length) return;
           st.cur = i;
           st.sel = null;
-          st.press = Math.max(
+          st.press = 0;
+          st.caretLine = null;
+          st.hit = false;
+        }
+        const beatsOf = (i) =>
+          Math.max(
             0,
             ...onScreen(st.talk, i)
               .filter((a) => a.screen === i)
               .map((a) => a.beat),
           );
-        }
 
         root.addEventListener("click", (e) => {
           const t = e.target.closest("[data-act]");
@@ -2271,17 +2422,41 @@
             case "mode":
               if (!desk) st.mode = v;
               st.sheet = null;
+              st.typing = false;
+              st.hit = false;
               break;
-            case "line":
-              if (+v !== st.cur) go(+v);
-              else return;
+            case "line": {
+              const s = +t.dataset.s;
+              if (s !== st.cur) go(s);
+              st.caretLine = +t.dataset.i;
+              st.hit = false;
+              st.keepScroll = true;
+              if (!desk) st.typing = true;
+              break;
+            }
+            case "kbd-off":
+              st.typing = false;
+              st.keepScroll = true;
+              break;
+            case "text": {
+              // Tapping the words on stage: write them, caret on their line.
+              const lines = outlineLines(st.talk);
+              st.caretLine = lines.findIndex(
+                (l) => l.screen === st.cur && l.kind === t.dataset.k,
+              );
+              st.hit = true;
+              st.sheet = null;
+              st.sel = null;
+              if (!desk) st.mode = "write";
+              break;
+            }
+            case "step":
+              st.press = st.press >= beatsOf(st.cur) ? 0 : st.press + 1;
+              st.just = true;
               break;
             case "go":
               go(+v);
               st.sheet = null;
-              break;
-            case "press":
-              st.press = +v;
               break;
             case "pick":
               if (desk && st.sheet === "picture" && st.sel === t.dataset.id) {
@@ -2383,7 +2558,13 @@
 
         function syncTour() {
           if (desk) return;
-          const now = st.sheet || st.mode;
+          const now =
+            st.sheet ||
+            (st.mode === "write" && st.typing
+              ? "typing"
+              : st.mode === "write" && st.hit
+                ? "words"
+                : st.mode);
           document
             .querySelectorAll("#tour button")
             .forEach((b) => b.classList.toggle("on", b.dataset.go === now));
@@ -2396,8 +2577,23 @@
             st.sheet = null;
             st.sel = null;
             st.drawAsk = false;
-            if (st.cur !== 3) go(3);
-            st.mode = state === "write" ? "write" : "stage";
+            go(3);
+            st.typing = false;
+            st.mode =
+              state === "write" || state === "typing" ? "write" : "stage";
+            if (state === "typing") {
+              st.typing = true;
+              st.caretLine = outlineLines(st.talk).findIndex(
+                (l) => l.screen === 3 && l.kind === "words",
+              );
+            }
+            if (state === "words") {
+              st.mode = "write";
+              st.hit = true;
+              st.caretLine = outlineLines(st.talk).findIndex(
+                (l) => l.screen === 3 && l.kind === "words",
+              );
+            }
             if (state === "picture") {
               st.sel = "a4";
               st.sheet = "picture";
@@ -2414,7 +2610,6 @@
       desk.st.sel = "a4";
       desk.st.sheet = "picture";
       desk.st.press = 1;
-      phone.st.press = 1;
       phone.render();
 
       document.getElementById("tour").addEventListener("click", (e) => {
