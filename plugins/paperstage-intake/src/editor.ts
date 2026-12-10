@@ -111,20 +111,51 @@ export const EDITOR_SCRIPT: string = `(() => {
   };
   const effects = form.querySelector("[data-effects]");
   const effectsToggle = form.querySelector("[data-effects-toggle]");
+  // Where to start and how it looks stand in the bar on a wide screen, and
+  // open as a panel of their own on a phone: it is shown by a class, not hidden.
+  const looks = form.querySelector("[data-look]");
+  const looksToggle = form.querySelector("[data-look-toggle]");
   const drawers = [
     [toggle, drawer],
     [effectsToggle, effects],
+    [looksToggle, looks],
   ].filter(([button, panel]) => button && panel);
+  const shown = (panel) => (panel === looks ? panel.classList.contains("is-open") : !panel.hidden);
+  const show = (panel, on) => {
+    if (panel === looks) panel.classList.toggle("is-open", on);
+    else panel.hidden = !on;
+  };
   for (const [button, panel] of drawers) {
     button.addEventListener("click", () => {
-      const open = panel.hidden;
+      const open = !shown(panel);
       for (const [other, otherPanel] of drawers) {
-        otherPanel.hidden = true;
+        show(otherPanel, false);
         other.setAttribute("aria-expanded", "false");
       }
-      panel.hidden = !open;
+      show(panel, open);
       button.setAttribute("aria-expanded", String(open));
     });
+  }
+  // A phone's keyboard covers the page rather than shrinking it: the editor
+  // fits itself to what stays visible, so its tools stand just above the keys.
+  const editor = form.closest(".ps-editor");
+  const viewport = window.visualViewport;
+  if (editor && viewport) {
+    const fit = () => {
+      editor.style.setProperty("--ps-editor-h", viewport.height + "px");
+      editor.style.setProperty("--ps-editor-top", viewport.offsetTop + "px");
+    };
+    viewport.addEventListener("resize", fit);
+    viewport.addEventListener("scroll", fit);
+    fit();
+  }
+  // A phone shows the stage as a miniature of its 16:9 self: played at a
+  // fixed landscape size and scaled to the strip, which the script measures.
+  const watch = form.querySelector(".ps-editor__watch");
+  if (watch && window.ResizeObserver) {
+    new ResizeObserver(() => {
+      watch.style.setProperty("--ps-preview-scale", String(watch.clientWidth / 640));
+    }).observe(watch);
   }
   // Writes the outline, keeping the writer's place, and plays it.
   const rewrite = (value, caret) => {
@@ -371,6 +402,8 @@ html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
 @media (max-width: 1500px) { .ps-editor__hint { display: none; } .ps-editor__home { margin-right: auto; } }
 .ps-editor__hint code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 0.8rem;
   padding: 0.05rem 0.3rem; background: var(--color-bg-muted, #ebe2cb); }
+.ps-editor__tools, .ps-editor__looks { display: contents; }
+.ps-editor__look-toggle { display: none; }
 .ps-editor__toggle { cursor: pointer; padding: 0.45rem 0.8rem; border: 2px solid currentColor;
   background: transparent; color: var(--color-text, #18132a); font: 600 0.9rem/1.2 var(--font-sans, system-ui, sans-serif); }
 .ps-editor__toggle[aria-expanded="true"] { background: var(--color-text, #18132a); color: var(--color-bg, #f4ede0); }
@@ -424,28 +457,58 @@ html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
 .ps-editor__frame.is-live .ps-editor__fallback { display: none; }
 .ps-editor__frame.is-broken .ps-editor__stage { opacity: 0.35; }
 .ps-editor__trap { position: absolute; left: -10000px; }
-/* A phone scrolls one column: the controls wrap above a tall stage, and the
-   outline follows below it. Controls use 1rem so iOS does not zoom on focus. */
+/* A phone writes and watches at once: the stage a 16:9 strip under the bar,
+   the outline below it, and three tools along the bottom, which open their
+   panel over the outline and never over the stage. The editor is as tall as
+   what the keyboard leaves visible. Controls use 1rem so iOS does not zoom. */
 @media (max-width: 760px) {
-  html:has(.ps-editor), body:has(.ps-editor) { overflow: auto; }
-  .ps-editor { position: static; min-height: 100vh; }
-  .ps-editor__frame { height: auto; grid-template: "bar" auto "notice" auto "pictures" auto "watch" auto "write" auto / minmax(0, 1fr); }
-  .ps-editor__bar { flex-wrap: wrap; gap: 0.5rem 0.6rem; padding: 0.6rem 0.9rem; }
-  .ps-editor__home { order: -2; flex: 1; font-size: 1.2rem; }
-  .ps-editor__make { order: -1; padding: 0.6rem 0.9rem; }
+  .ps-editor { inset: var(--ps-editor-top, 0px) 0 auto; height: var(--ps-editor-h, 100dvh); }
+  .ps-editor__frame { position: relative;
+    grid-template: "home make" auto "notice notice" auto "watch watch" auto "write write" minmax(0, 1fr) "tools tools" auto / minmax(0, 1fr) auto; }
+  .ps-editor__bar { display: contents; }
+  .ps-editor__home { grid-area: home; align-self: center; padding: 0.55rem 0.9rem; font-size: 1.2rem; }
+  .ps-editor__make { grid-area: make; align-self: center; margin-right: 0.9rem; padding: 0.6rem 0.9rem; }
   .ps-editor__hint { display: none; }
-  .ps-editor__start, .ps-editor__look select, .ps-editor__toggle { font-size: 1rem; padding: 0.35rem 0.5rem; }
-  .ps-editor__start { flex: 1 1 100%; }
-  .ps-editor__watch { height: 72svh; }
-  .ps-editor__write { min-height: 70svh; border-right: 0; border-top: 2px solid var(--color-text, #18132a); }
-  .ps-editor__write textarea { font-size: 1rem; line-height: 1.5; padding: 0.6rem 0.9rem 2rem; }
+  .ps-editor__notice { padding: 0.6rem 0.9rem; }
+  .ps-editor__stage { inset: 0 auto auto 0; width: 640px; height: 360px;
+    transform: scale(var(--ps-preview-scale, 0.6)); transform-origin: 0 0; }
+  .ps-editor__watch { aspect-ratio: 16 / 9; overflow: hidden; border-top: 2px solid var(--color-text, #18132a); border-bottom: 2px solid var(--color-text, #18132a); }
+  .ps-editor__write { border-right: 0; }
+  .ps-editor__write textarea { font-size: 1rem; line-height: 1.5; padding: 0.5rem 0.9rem 1.5rem; }
   .ps-editor__label { padding: 0.5rem 0.9rem 0; }
+  .ps-editor__tools { grid-area: tools; display: flex; gap: 0.5rem; padding: 0.5rem 0.9rem calc(0.5rem + env(safe-area-inset-bottom));
+    border-top: 2px solid var(--color-text, #18132a); background: var(--color-bg, #f4ede0); }
+  .ps-editor__tools .ps-editor__toggle { flex: 1; display: block; font-size: 1rem; padding: 0.5rem 0.4rem; }
+  /* The panels: over the foot of the outline, full width, scrolling down. */
+  .ps-editor__pictures, .ps-editor__looks { grid-area: write; align-self: end; z-index: 5; max-height: 100%;
+    overflow: hidden auto; display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; padding: 0.8rem 0.9rem 1rem;
+    background: var(--color-bg, #f4ede0); border-top: 2px solid var(--color-text, #18132a); border-bottom: 0;
+    box-shadow: 0 -18px 30px -18px rgba(0, 0, 0, 0.35); }
+  .ps-editor__pictures[hidden], .ps-editor__looks:not(.is-open) { display: none; }
+  .ps-editor__pictures > *, .ps-editor__looks > * { flex: 1 1 100%; min-width: 0; }
+  .ps-editor__effects > .ps-editor__effect { flex: 1 1 calc(50% - 0.3rem); }
+  .ps-editor__effects > .ps-editor__set { flex-basis: 100%; }
+  .ps-editor__start, .ps-editor__look select, .ps-editor__draw input { font-size: 1rem; padding: 0.5rem 0.6rem; }
+  .ps-editor__look { justify-content: space-between; font-size: 0.8rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+  .ps-editor__look select { flex: 1; max-width: 70%; }
+  .ps-editor__group { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; }
+  .ps-editor__group[hidden] { display: none; }
+  .ps-editor__piece { width: auto; }
+  .ps-editor__draw { order: 2; }
+  .ps-editor__draw input { flex: 1; width: auto; min-width: 0; }
+  .ps-editor__said { flex-basis: 100%; max-width: none; }
+  .ps-editor__draw { flex-wrap: wrap; }
 }
 `;
 
 /** Where an outline can start: the published paperstages, filled in by the script. */
 function startFrom(): string {
   return `<select class="ps-editor__start" data-start-from aria-label="Start from a published paperstage" hidden><option value="">Start from…</option></select>`;
+}
+
+/** The button that opens where to start and how it looks: a phone's third tool. */
+function lookToggle(): string {
+  return `<button class="ps-editor__toggle ps-editor__look-toggle" type="button" data-look-toggle aria-expanded="false" aria-controls="ps-editor-look">Look</button>`;
 }
 
 /** The button that opens the drawer of effects. */
@@ -542,7 +605,7 @@ export function renderEditor(
   ).join("");
   return `<div class="ps-editor" data-form="${escapeHtml(form.id)}"><style>${EDITOR_CSS}</style>
 <form class="ps-editor__frame" method="post" action="${escapeHtml(form.path)}" accept-charset="UTF-8">
-<header class="ps-editor__bar"><a class="ps-editor__home" href="/">Paperstage</a><p class="ps-editor__hint">Write on the left; it plays on the right. <code>##</code> starts a screen, <code>###</code> puts detail behind it.</p>${startFrom()}${picturesToggle()}${effectsToggle()}${stagePicker()}${paperPicker()}<button class="ps-editor__make" type="submit">${escapeHtml(form.submitLabel)}</button></header>
+<header class="ps-editor__bar"><a class="ps-editor__home" href="/">Paperstage</a><p class="ps-editor__hint">Write on the left; it plays on the right. <code>##</code> starts a screen, <code>###</code> puts detail behind it.</p><div class="ps-editor__tools">${picturesToggle()}${effectsToggle()}${lookToggle()}</div><div class="ps-editor__looks" id="ps-editor-look" data-look>${startFrom()}${stagePicker()}${paperPicker()}</div><button class="ps-editor__make" type="submit">${escapeHtml(form.submitLabel)}</button></header>
 ${notice}${pictures()}${effectsDrawer()}<input type="hidden" name="token" value="${escapeHtml(options.token)}">
 <label class="ps-editor__write"><span class="ps-editor__label">Your outline, in markdown</span><textarea name="markdown" required maxlength="${PASTE_MAX_LENGTH}" spellcheck="true">${escapeHtml(text)}</textarea></label>
 <section class="ps-editor__watch" aria-label="How it plays"><div class="ps-editor__stage" data-paperstage-preview></div><p class="ps-editor__fallback">The stage plays here as you write.</p></section>

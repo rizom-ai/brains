@@ -1,0 +1,885 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Paperstage editor on a phone — mockups</title>
+    <style>
+      :root {
+        --bg: #f4ede0;
+        --muted-bg: #ebe2cb;
+        --ink: #18132a;
+        --ink-soft: #443c54;
+        --accent: #b8410c;
+        --on-accent: #fff;
+        --paper: #f1e3c6;
+        --edge: #d8bd8e;
+        --room: #6b4a2b;
+        --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+        --serif: Georgia, serif;
+        --mono: ui-monospace, Menlo, monospace;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #8d8676;
+        font-family: var(--sans);
+        color: #f3eee4;
+      }
+      .head {
+        max-width: 1280px;
+        margin: 0 auto;
+        padding: 40px 24px 0;
+      }
+      .head h1 {
+        font: 500 30px/1.2 var(--serif);
+        margin: 0 0 8px;
+      }
+      .head p {
+        max-width: 820px;
+        margin: 0 0 6px;
+        font-size: 14px;
+        line-height: 1.55;
+        opacity: 0.88;
+      }
+      section.option {
+        max-width: 1280px;
+        margin: 40px auto 0;
+        padding: 0 24px 24px;
+      }
+      section.option h2 {
+        font: 500 22px/1.3 var(--serif);
+        margin: 0 0 4px;
+      }
+      section.option h2 .rec {
+        font: 700 11px/1 var(--sans);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        background: var(--accent);
+        color: #fff;
+        padding: 4px 7px;
+        margin-left: 10px;
+        vertical-align: 4px;
+      }
+      section.option > p {
+        max-width: 860px;
+        font-size: 14px;
+        line-height: 1.55;
+        margin: 0 0 18px;
+        opacity: 0.9;
+      }
+      .row {
+        display: flex;
+        gap: 28px;
+        flex-wrap: wrap;
+      }
+      figure {
+        margin: 0;
+        width: 300px;
+      }
+      figcaption {
+        font-size: 12.5px;
+        line-height: 1.45;
+        margin-top: 10px;
+        opacity: 0.9;
+      }
+
+      /* A phone: 390 x 844 shown at 300 wide. */
+      .phone {
+        width: 300px;
+        height: 649px;
+        border-radius: 34px;
+        padding: 10px;
+        background: #111;
+        box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.6);
+      }
+      .screen {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        border-radius: 26px;
+        overflow: hidden;
+        background: var(--bg);
+        color: var(--ink);
+        display: flex;
+        flex-direction: column;
+        font-size: 12px;
+      }
+
+      .bar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 26px 12px 8px;
+        border-bottom: 2px solid var(--ink);
+      }
+      .logo {
+        font: 800 15px/1 var(--serif);
+        flex: 1;
+        letter-spacing: -0.01em;
+      }
+      .make {
+        background: var(--accent);
+        color: var(--on-accent);
+        font: 700 11px/1 var(--sans);
+        padding: 8px 10px;
+      }
+      .icon {
+        width: 26px;
+        height: 26px;
+        border: 2px solid var(--ink);
+        display: grid;
+        place-items: center;
+        font: 700 12px/1 var(--sans);
+      }
+
+      .stage {
+        position: relative;
+        background: radial-gradient(
+          ellipse at 50% 40%,
+          #fbf3e2 0%,
+          var(--paper) 55%,
+          var(--edge) 100%
+        );
+        overflow: hidden;
+        border-bottom: 2px solid var(--ink);
+        flex: none;
+      }
+      .stage .t {
+        position: absolute;
+        left: 0;
+        right: 0;
+        text-align: center;
+        font: 700 17px/1.05 var(--serif);
+      }
+      .stage .s {
+        position: absolute;
+        left: 0;
+        right: 0;
+        text-align: center;
+        font-size: 8.5px;
+        color: #4a3a2c;
+      }
+      .stage .ridge {
+        position: absolute;
+        left: -5%;
+        right: -5%;
+        bottom: 0;
+        border-radius: 50% 50% 0 0 / 30% 30% 0 0;
+      }
+      .stage .nav {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 18px;
+        background: #6b4a2b;
+        color: #f3e6cf;
+        font: 9px/18px var(--serif);
+        padding: 0 8px;
+        display: flex;
+        justify-content: space-between;
+      }
+      .strip {
+        height: 169px;
+      } /* 16:9 at full width */
+      .tall {
+        flex: 1;
+      }
+
+      .tools {
+        display: flex;
+        gap: 6px;
+        padding: 7px 10px;
+        border-bottom: 2px solid var(--ink);
+        background: var(--bg);
+        align-items: center;
+      }
+      .tool {
+        flex: 1;
+        text-align: center;
+        border: 2px solid var(--ink);
+        padding: 6px 0;
+        font: 600 11px/1 var(--sans);
+      }
+      .tool.on {
+        background: var(--ink);
+        color: var(--bg);
+      }
+      .label {
+        font: 600 8.5px/1 var(--sans);
+        letter-spacing: 0.07em;
+        text-transform: uppercase;
+        color: var(--ink-soft);
+        padding: 8px 12px 0;
+      }
+      .code {
+        font: 10.5px/1.6 var(--mono);
+        padding: 4px 12px;
+        white-space: pre;
+        color: var(--ink);
+        overflow: hidden;
+        flex: 1;
+      }
+      .code b {
+        color: var(--accent);
+        font-weight: 600;
+      }
+      .caret {
+        display: inline-block;
+        width: 1.5px;
+        height: 12px;
+        background: var(--accent);
+        vertical-align: -2px;
+      }
+
+      .sheet {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 41px;
+        background: var(--bg);
+        border-top: 2px solid var(--ink);
+        box-shadow: 0 -18px 30px -18px rgba(0, 0, 0, 0.35);
+        padding: 8px 12px 18px;
+      }
+      .grab {
+        width: 36px;
+        height: 4px;
+        border-radius: 2px;
+        background: #b9ad94;
+        margin: 0 auto 8px;
+      }
+      .sheet h4 {
+        margin: 0 0 8px;
+        font: 600 9px/1 var(--sans);
+        letter-spacing: 0.07em;
+        text-transform: uppercase;
+        color: var(--ink-soft);
+        display: flex;
+        justify-content: space-between;
+      }
+      .chips {
+        display: flex;
+        gap: 5px;
+        overflow: hidden;
+        margin-bottom: 9px;
+      }
+      .chip {
+        flex: none;
+        border: 2px solid var(--ink);
+        padding: 5px 8px;
+        font: 600 10px/1 var(--sans);
+      }
+      .chip.on {
+        background: var(--ink);
+        color: var(--bg);
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 6px;
+      }
+      .piece {
+        background: var(--muted-bg);
+        height: 58px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: end;
+        padding: 4px;
+        font: 500 8.5px/1.1 var(--sans);
+      }
+      .piece i {
+        flex: 1;
+        width: 70%;
+        margin-bottom: 3px;
+      }
+      .draw {
+        display: flex;
+        gap: 5px;
+        margin-top: 9px;
+      }
+      .draw span {
+        flex: 1;
+        border: 2px solid var(--ink);
+        padding: 7px 8px;
+        color: #8b8170;
+        font-size: 10.5px;
+      }
+      .draw em {
+        font-style: normal;
+        border: 2px solid var(--ink);
+        padding: 7px 9px;
+        font: 600 10.5px/1 var(--sans);
+      }
+      .field {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border: 2px solid var(--ink);
+        padding: 8px 9px;
+        margin-bottom: 7px;
+        font: 600 11px/1 var(--sans);
+      }
+      .field small {
+        font: 500 10px/1 var(--sans);
+        color: var(--ink-soft);
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+      }
+      .list .item {
+        border-bottom: 1px solid #d6cbb2;
+        padding: 8px 0;
+        font-size: 11px;
+        display: flex;
+        justify-content: space-between;
+      }
+      .list .item span {
+        color: var(--ink-soft);
+        font-size: 9.5px;
+      }
+      .kbd {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 205px;
+        background: #cfd3da;
+        border-top: 1px solid #aab;
+        display: grid;
+        grid-template-rows: repeat(4, 1fr);
+        gap: 7px;
+        padding: 9px 4px 26px;
+      }
+      .kbd div {
+        display: flex;
+        gap: 4px;
+        justify-content: center;
+      }
+      .kbd div span {
+        width: 23px;
+        background: #fff;
+        border-radius: 4px;
+        box-shadow: 0 1px 0 #889;
+      }
+      .acc {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 205px;
+        display: flex;
+        gap: 5px;
+        padding: 6px 8px;
+        background: #eef0f3;
+        border-top: 1px solid #c4c8cf;
+      }
+      .acc span {
+        flex: 1;
+        text-align: center;
+        background: #fff;
+        border: 1px solid #c4c8cf;
+        border-radius: 6px;
+        padding: 6px 0;
+        font: 600 10px/1 var(--sans);
+      }
+      .tabs {
+        display: flex;
+        border-bottom: 2px solid var(--ink);
+      }
+      .tabs span {
+        flex: 1;
+        text-align: center;
+        padding: 8px 0;
+        font: 600 11px/1 var(--sans);
+      }
+      .tabs span.on {
+        background: var(--ink);
+        color: var(--bg);
+      }
+      .dock {
+        display: flex;
+        border-top: 2px solid var(--ink);
+      }
+      .dock span {
+        flex: 1;
+        text-align: center;
+        padding: 10px 0 18px;
+        font: 600 10.5px/1 var(--sans);
+        border-right: 2px solid var(--ink);
+      }
+      .dock span:last-child {
+        border-right: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="head">
+      <h1>The paperstage editor on a phone</h1>
+      <p>
+        Today (390px): the controls wrap into four ragged rows and the backdrop
+        picker runs off the edge; the pictures drawer opens as a blank band with
+        the pieces off-screen to the right; the effects row is clipped; and the
+        stage fills 72% of the height, so the outline is below the fold. You
+        can't write and watch at once.
+      </p>
+      <p>
+        Each layout keeps one bar with the logo and the one button, and moves
+        every other control into one place you open on purpose.
+      </p>
+    </div>
+
+    <!-- ───────────── A: write and watch ───────────── -->
+    <section class="option">
+      <h2>A. Write and watch<span class="rec">Recommended</span></h2>
+      <p>
+        As on desktop, you see both at once: the stage is a 16:9 strip pinned
+        under the bar, the outline fills the rest, and three tools run along the
+        bottom. Pictures, Effects and Look each open a panel above the tools,
+        over the outline but never over the stage, so you see each piece land as
+        you tap it. While the keyboard is up, the editor shrinks to what stays
+        visible, so the tools sit just above the keys.
+      </p>
+      <div class="row">
+        <figure>
+          <div class="phone">
+            <div class="screen">
+              <div class="bar">
+                <span class="logo">Paperstage</span
+                ><span class="make">Make it</span>
+              </div>
+              <div class="stage strip">
+                <div class="t" style="top: 42px">How a brain works</div>
+                <div class="s" style="top: 66px">
+                  What you know, as plain files, working for you.
+                </div>
+                <div
+                  class="ridge"
+                  style="height: 62px; background: #c9b08a; bottom: 18px"
+                ></div>
+                <div
+                  class="ridge"
+                  style="
+                    height: 40px;
+                    background: #9c8160;
+                    bottom: 18px;
+                    left: 10%;
+                  "
+                ></div>
+                <div class="nav">
+                  <span>← &nbsp;Next →</span><span>Present ▶</span>
+                </div>
+              </div>
+              <div class="label">Your outline, in markdown</div>
+              <div class="code">
+                <b># How a brain works</b>
+
+                What you know, as plain files, working for you.
+
+                <b>## Roots</b>
+
+                Under everything, one root system. &lt;!-- .actor: src="roots"
+                place= "bottom" size="full" --&gt;
+
+                <b>## A trunk</b>
+
+                Your brain grows from them.
+              </div>
+              <div class="tools">
+                <span class="tool">Pictures</span
+                ><span class="tool">Effects</span><span class="tool">Look</span>
+              </div>
+            </div>
+          </div>
+          <figcaption>
+            <b>Writing.</b> The stage strip stays pinned while the outline
+            scrolls under it: a miniature of the 16:9 stage, played at a
+            landscape size and scaled down.
+          </figcaption>
+        </figure>
+
+        <figure>
+          <div class="phone">
+            <div class="screen">
+              <div class="bar">
+                <span class="logo">Paperstage</span
+                ><span class="make">Make it</span>
+              </div>
+              <div class="stage strip">
+                <div class="t" style="top: 30px">Roots</div>
+                <div class="s" style="top: 50px">
+                  Under everything, one root system.
+                </div>
+                <div
+                  class="ridge"
+                  style="
+                    height: 54px;
+                    background: #7d6a4c;
+                    bottom: 18px;
+                    border-radius: 40% 40% 0 0/50% 50% 0 0;
+                  "
+                ></div>
+                <div class="nav">
+                  <span>← &nbsp;Next →</span><span>Present ▶</span>
+                </div>
+              </div>
+              <div class="code" style="opacity: 0.35">
+                <b>## Roots</b>
+
+                Under everything…
+              </div>
+              <div class="sheet">
+                <div class="grab"></div>
+                <div class="field">
+                  Living organizations <small>Set ▾</small>
+                </div>
+                <div class="grid">
+                  <div class="piece">
+                    <i
+                      style="
+                        background: #7d6a4c;
+                        border-radius: 40% 40% 4px 4px;
+                      "
+                    ></i
+                    >Roots
+                  </div>
+                  <div class="piece">
+                    <i style="background: #9a3b2a; border-radius: 50%"></i>Gear
+                  </div>
+                  <div class="piece">
+                    <i
+                      style="background: #5f7c3a; border-radius: 50% 50% 0 0"
+                    ></i
+                    >Meadow
+                  </div>
+                  <div class="piece">
+                    <i style="background: #3b2f25"></i>Machine
+                  </div>
+                  <div class="piece">
+                    <i style="background: #c08a3a; border-radius: 50%"></i>Sun
+                  </div>
+                  <div class="piece">
+                    <i style="background: #4b6a8a; border-radius: 6px"></i
+                    >Window
+                  </div>
+                  <div class="piece">
+                    <i
+                      style="background: #6f5b8f; border-radius: 50% 50% 0 0"
+                    ></i
+                    >Hills
+                  </div>
+                  <div class="piece">
+                    <i
+                      style="
+                        background: #2f4a3a;
+                        clip-path: polygon(50% 0, 100% 100%, 0 100%);
+                      "
+                    ></i
+                    >Pines
+                  </div>
+                </div>
+                <div class="draw">
+                  <span>Or describe one to draw…</span><em>Draw it</em>
+                </div>
+              </div>
+              <div
+                class="tools"
+                style="position: absolute; left: 0; right: 0; bottom: 0"
+              >
+                <span class="tool on">Pictures</span
+                ><span class="tool">Effects</span><span class="tool">Look</span>
+              </div>
+            </div>
+          </div>
+          <figcaption>
+            <b>Pictures.</b> One panel above the tools: a set picker, the pieces
+            in a grid of four, and drawing a new one underneath. Tapping a piece
+            puts it on the screen being written; the sheet stays open for the
+            next.
+          </figcaption>
+        </figure>
+
+        <figure>
+          <div class="phone">
+            <div class="screen">
+              <div class="bar">
+                <span class="logo">Paperstage</span
+                ><span class="make">Make it</span>
+              </div>
+              <div class="stage strip">
+                <div class="t" style="top: 42px">How a brain works</div>
+                <div class="s" style="top: 66px">
+                  What you know, as plain files, working for you.
+                </div>
+                <div
+                  class="ridge"
+                  style="height: 62px; background: #c9b08a; bottom: 18px"
+                ></div>
+                <div class="nav">
+                  <span>← &nbsp;Next →</span><span>Present ▶</span>
+                </div>
+              </div>
+              <div class="sheet" style="top: auto">
+                <div class="grab"></div>
+                <h4>Start from</h4>
+                <div class="field">
+                  A pitch in five screens <small>▾</small>
+                </div>
+                <h4 style="margin-top: 12px">Look</h4>
+                <div class="field">Paper <small>Stage ▾</small></div>
+                <div class="field">Ridges <small>Backdrop ▾</small></div>
+                <h4 style="margin-top: 12px">This screen</h4>
+                <div class="chips" style="flex-wrap: wrap">
+                  <span class="chip">Turn over</span
+                  ><span class="chip">Context</span
+                  ><span class="chip">Detail</span
+                  ><span class="chip">Keep in view</span
+                  ><span class="chip">Arrives by ▾</span>
+                </div>
+              </div>
+              <div
+                class="tools"
+                style="position: absolute; left: 0; right: 0; bottom: 0"
+              >
+                <span class="tool">Pictures</span
+                ><span class="tool">Effects</span
+                ><span class="tool on">Look</span>
+              </div>
+            </div>
+          </div>
+          <figcaption>
+            <b>Look.</b> Start from, the stage and the backdrop together, full
+            width so nothing runs off the edge. Effects opens its own panel the
+            same way (shown here below Look for comparison); nothing scrolls
+            sideways.
+          </figcaption>
+        </figure>
+
+        <figure>
+          <div class="phone">
+            <div class="screen">
+              <div class="bar">
+                <span class="logo">Paperstage</span
+                ><span class="make">Make it</span>
+              </div>
+              <div class="stage strip">
+                <div class="t" style="top: 30px">A trunk</div>
+                <div class="s" style="top: 50px">
+                  Your brain grows from them.
+                </div>
+                <div class="nav">
+                  <span>← &nbsp;Next →</span><span>Present ▶</span>
+                </div>
+              </div>
+              <div class="label">Your outline, in markdown</div>
+              <div class="code">
+                <b>## A trunk</b>
+
+                Your brain grows from them: on your server, in your own
+                voice.<span class="caret"></span>
+              </div>
+              <div class="acc">
+                <span>Pictures</span><span>Effects</span><span>Look</span>
+              </div>
+              <div class="kbd">
+                <div>
+                  <span></span><span></span><span></span><span></span
+                  ><span></span><span></span><span></span><span></span
+                  ><span></span><span></span>
+                </div>
+                <div>
+                  <span></span><span></span><span></span><span></span
+                  ><span></span><span></span><span></span><span></span
+                  ><span></span>
+                </div>
+                <div>
+                  <span></span><span></span><span></span><span></span
+                  ><span></span><span></span><span></span>
+                </div>
+                <div><span style="width: 200px"></span></div>
+              </div>
+            </div>
+          </div>
+          <figcaption>
+            <b>Typing.</b> The keyboard takes the bottom; the stage strip and
+            the three tools stay visible, so you still see what you're writing
+            play.
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- ───────────── B: tabs ───────────── -->
+    <section class="option">
+      <h2>B. Write or watch</h2>
+      <p>
+        Two tabs, each with the whole screen: Write is all outline, Watch is the
+        stage at full height. The tools sit in a dock at the bottom. It's
+        simpler and gives each side more room, but you switch back and forth to
+        see a change land.
+      </p>
+      <div class="row">
+        <figure>
+          <div class="phone">
+            <div class="screen">
+              <div class="bar">
+                <span class="logo">Paperstage</span
+                ><span class="make">Make it</span>
+              </div>
+              <div class="tabs">
+                <span class="on">Write</span><span>Watch</span>
+              </div>
+              <div class="code" style="padding-top: 10px">
+                <b># How a brain works</b>
+
+                What you know, as plain files, working for you.
+
+                <b>## Roots</b>
+
+                Under everything, one root system.
+
+                <b>## A trunk</b>
+
+                Your brain grows from them: on your server, in your own voice.
+
+                <b>## Branches</b>
+              </div>
+              <div class="dock">
+                <span>Pictures</span><span>Effects</span><span>Look</span>
+              </div>
+            </div>
+          </div>
+          <figcaption>
+            <b>Write.</b> The whole screen for the outline.
+          </figcaption>
+        </figure>
+        <figure>
+          <div class="phone">
+            <div class="screen">
+              <div class="bar">
+                <span class="logo">Paperstage</span
+                ><span class="make">Make it</span>
+              </div>
+              <div class="tabs">
+                <span>Write</span><span class="on">Watch</span>
+              </div>
+              <div class="stage tall">
+                <div class="t" style="top: 150px; font-size: 26px">
+                  How a<br />brain works
+                </div>
+                <div class="s" style="top: 220px; font-size: 11px">
+                  What you know, as plain files,<br />working for you.
+                </div>
+                <div
+                  class="ridge"
+                  style="height: 150px; background: #c9b08a; bottom: 18px"
+                ></div>
+                <div
+                  class="ridge"
+                  style="
+                    height: 100px;
+                    background: #9c8160;
+                    bottom: 18px;
+                    left: 10%;
+                  "
+                ></div>
+                <div class="nav">
+                  <span>← &nbsp;Next →</span><span>Present ▶</span>
+                </div>
+              </div>
+              <div class="dock">
+                <span>Pictures</span><span>Effects</span><span>Look</span>
+              </div>
+            </div>
+          </div>
+          <figcaption>
+            <b>Watch.</b> The stage as a phone audience sees it, at full height.
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- ───────────── C: stage first ───────────── -->
+    <section class="option">
+      <h2>C. Stage first, outline in a drawer</h2>
+      <p>
+        The stage fills the screen and the outline lives in a drawer you pull
+        up, at half or full height. It reads beautifully and suits trying out a
+        sample, but editing a long outline in a drawer is cramped.
+      </p>
+      <div class="row">
+        <figure>
+          <div class="phone">
+            <div class="screen">
+              <div class="bar">
+                <span class="logo">Paperstage</span><span class="icon">⋯</span
+                ><span class="make">Make it</span>
+              </div>
+              <div class="stage tall">
+                <div class="t" style="top: 120px; font-size: 26px">
+                  How a<br />brain works
+                </div>
+                <div class="s" style="top: 190px; font-size: 11px">
+                  What you know, as plain files,<br />working for you.
+                </div>
+                <div
+                  class="ridge"
+                  style="height: 150px; background: #c9b08a; bottom: 18px"
+                ></div>
+                <div class="nav" style="bottom: auto; top: calc(100% - 18px)">
+                  <span>← &nbsp;Next →</span><span>Present ▶</span>
+                </div>
+              </div>
+              <div class="sheet" style="padding-bottom: 22px">
+                <div class="grab"></div>
+                <h4>Your outline <span>Pull up to edit</span></h4>
+                <div class="code" style="padding: 0; height: 40px">
+                  <b># How a brain works</b> What you know, as plain files…
+                </div>
+              </div>
+            </div>
+          </div>
+          <figcaption>
+            <b>Closed.</b> The stage, with the outline's first lines peeking up.
+          </figcaption>
+        </figure>
+        <figure>
+          <div class="phone">
+            <div class="screen">
+              <div class="bar">
+                <span class="logo">Paperstage</span><span class="icon">⋯</span
+                ><span class="make">Make it</span>
+              </div>
+              <div class="stage" style="height: 190px">
+                <div class="t" style="top: 60px">How a brain works</div>
+                <div class="nav">
+                  <span>← &nbsp;Next →</span><span>Present ▶</span>
+                </div>
+              </div>
+              <div class="sheet" style="top: 240px">
+                <div class="grab"></div>
+                <h4>Your outline <span>Pictures · Effects · Look</span></h4>
+                <div class="code" style="padding: 0">
+                  <b># How a brain works</b>
+
+                  What you know, as plain files, working for you.
+
+                  <b>## Roots</b>
+
+                  Under everything, one root system.
+                </div>
+              </div>
+            </div>
+          </div>
+          <figcaption>
+            <b>Pulled up.</b> The outline at two-thirds height over the stage;
+            tools sit in the drawer's header.
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+    <div style="height: 60px"></div>
+  </body>
+</html>
