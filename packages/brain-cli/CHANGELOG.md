@@ -1,5 +1,21 @@
 # @rizom/brain
 
+## 0.2.0-alpha.952
+
+### Patch Changes
+
+- [#1368](https://github.com/rizom-ai/brains/pull/1368) [`1547872`](https://github.com/rizom-ai/brains/commit/1547872fc0e83754313ff3f057b31baca3e96e0d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Email triage now sends the model a bounded version of each email. It reads the plain-text part, or the HTML turned into text when a message has no plain text, and only the first 12,000 characters of it; very long subjects, recipient lists and headers are shortened too. A large marketing email therefore costs about as much to sort as a short letter, and no longer fails because it is too big for the model, which used to file it as "Unclassified email". When an email is cut, the model is told so.
+
+- [#1365](https://github.com/rizom-ai/brains/pull/1365) [`8412678`](https://github.com/rizom-ai/brains/commit/8412678ef307c5a4a5ef94856a5aa7d234d42fa9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Email triage no longer turns ordinary mail into "Unclassified email" because its summary names the sender's organization, a city or a date. The brain still refuses to store a copy of your mail: a summary that repeats eight or more words in a row from the message or its subject, contains an email address or message id, or simply repeats the subject is still rejected, so your mailbox stays the only place the mail itself lives.
+
+- [#1364](https://github.com/rizom-ai/brains/pull/1364) [`035adef`](https://github.com/rizom-ai/brains/commit/035adefae8920350eeab197aa394a4287c420c50) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A failed AI call no longer writes its prompt to the brain's logs. Before, the log line for a failed text, structured or image generation carried the full request (your notes, a conversation, or an incoming email) and sometimes the model's own reply; now it names only the kind of failure and the provider's status code.
+
+- [#1361](https://github.com/rizom-ai/brains/pull/1361) [`3c33606`](https://github.com/rizom-ai/brains/commit/3c3360689fcd992caca6c7fc758eadf6d28de15c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage 0.8.1: a `---` line, with a blank line above it, starts a screen without a heading, for a picture or a quote on its own. The editor's hint and Write it know it.
+
+- [#1366](https://github.com/rizom-ai/brains/pull/1366) [`4821817`](https://github.com/rizom-ai/brains/commit/48218170ec0fa638ccc776a48fa77c00fe820a0d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage's drawing, writing and answers on stage now count against the brain's one budget for calls made for other people, set in Studio under Brain → Spending, and show there as their own lines. The `spend.dailyCapUsd` option of `paperstage-intake` is gone: remove it from `brain.yaml` and set the budget in Studio. Until a budget is set, the editor says drawing and writing are paused.
+
+- [#1367](https://github.com/rizom-ai/brains/pull/1367) [`ba279fb`](https://github.com/rizom-ai/brains/commit/ba279fb02e41be074011768a913c335b00664950) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Public Ask now spends from the brain's one budget. Each guest answer holds its cap on the budget set under Brain → Spending and is charged its measured cost there. Turning guest chat on no longer asks for an amount, and it is refused while no budget is set. A monthly budget set for guest chat before is handed to the brain once, with this month's charge.
+
 ## 0.2.0-alpha.951
 
 ### Patch Changes
