@@ -345,6 +345,7 @@ Each phase ends with something a person can open and use.
    - [x] Teach generation the new devices (`entities/paperstage/src/lib/generation.ts`, the prompt: threads, `straight`, depth, views, `raise`, `turn`, `on` across screens) and add an eval case for threads (`evals/test-cases/generate-paperstage-threads.yaml`; `evalReport` counts `threads` and `usesThreads`). Not run: no model key.
 
 7. **The library.** `paperstage`, Apache-2.0, usable by any website; the brain uses it (see The library). Its five steps; not started.
+8. **The editor on a phone.** Today the controls wrap into ragged rows, the drawers run off the edge and the stage pushes the outline below the fold. Mockups: [paperstage-mobile-editor-mockup.html](paperstage-mobile-editor-mockup.html), three layouts; A (write and watch: a 16:9 stage strip, the outline below, Pictures, Effects and Look along the bottom) is recommended and built on `feat/paperstage-mobile-editor`, waiting for the owner's choice.
 
 ## Open questions
 

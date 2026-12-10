@@ -277,6 +277,36 @@ describe("pasting a paperstage", () => {
     expect(EDITOR_SCRIPT).toContain("data-backdrop-pick");
   });
 
+  it("groups its three tools, and keeps where to start and how it looks in a panel of their own", async () => {
+    const { harness, now } = await brain();
+    const { http } = handlers(harness, now, "paste");
+    const html = await (
+      await http.handle(new Request(`${origin}/paperstage/new`), {
+        remoteAddress: peer,
+      })
+    ).text();
+    const tools = /<div class="ps-editor__tools">([\s\S]*?)<\/div>/.exec(
+      html,
+    )?.[1];
+    for (const toggle of ["pictures", "effects", "look"])
+      expect(tools).toContain(`data-${toggle}-toggle`);
+    expect(tools).toContain('aria-controls="ps-editor-look"');
+    const look =
+      /<div class="ps-editor__looks" id="ps-editor-look" data-look>([\s\S]*?)<\/label><\/div>/.exec(
+        html,
+      )?.[1];
+    for (const control of [
+      "data-start-from",
+      "data-stage-pick",
+      "data-backdrop-pick",
+    ])
+      expect(look).toContain(control);
+    expect(EDITOR_SCRIPT).toContain("data-look-toggle");
+    // A phone's keyboard shrinks what is visible, not the page: the editor
+    // fits itself to what is left, so the tools stay above the keys.
+    expect(EDITOR_SCRIPT).toContain("visualViewport");
+  });
+
   it("has a drawer of effects for the screen being written", async () => {
     const { harness, now } = await brain();
     const { http } = handlers(harness, now, "paste");
