@@ -409,16 +409,35 @@ export const EDITOR_SCRIPT: string = `(() => {
     try {
       draft = JSON.parse(localStorage.getItem(DRAFT) ?? "null");
     } catch {}
-    if (draft && typeof draft.markdown === "string" && draft.markdown.trim() && !text.value.trim()) {
+    const restored = draft && typeof draft.markdown === "string" && draft.markdown.trim() && !text.value.trim();
+    if (restored) {
       form.querySelector("[data-starter]")?.remove();
       text.value = draft.markdown;
       if (drawPrompt && typeof draft.prompt === "string") drawPrompt.value = draft.prompt;
       if (drawKind && typeof draft.kind === "string") drawKind.value = draft.kind;
       play();
-    } else form.querySelector("[data-starter]")?.remove();
-    if (drawer?.hidden) toggle?.click();
-    if (arrived === "ready") verified();
-    else askEmail("Link expired, send a new one.");
+      if (drawer?.hidden) toggle?.click();
+    }
+    // Without a draft the starter stays, and says how the link went.
+    const tell = (say) => {
+      const starterSay = form.querySelector("[data-starter] [data-starter-status]");
+      if (starterSay) starterSay.textContent = say;
+    };
+    const ready = () => {
+      verified();
+      if (!restored) tell("You can draw now: Pictures, then Draw it.");
+    };
+    // A link used before, in a browser that may draw already, is not news.
+    if (arrived === "ready") ready();
+    else
+      fetch("${ACCESS_PATH}", { cache: "no-store" })
+        .then((response) => (response.ok ? response.json() : { verified: false }))
+        .catch(() => ({ verified: false }))
+        .then((answer) => {
+          if (answer.verified) return ready();
+          askEmail("Link expired, send a new one.");
+          if (!restored) tell("That link expired. Draw it asks for a new one.");
+        });
   }
   drawPrompt?.addEventListener("keydown", (event) => {
     if (event.key !== "Enter") return;
@@ -811,6 +830,7 @@ html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
   .ps-editor__group[hidden] { display: none; }
   .ps-editor__piece { width: auto; }
   .ps-editor__draw { order: 2; }
+  .ps-editor__draw select { flex: 1 1 100%; }
   .ps-editor__access { order: 3; max-width: none; }
   .ps-editor__access-ask input { font-size: 1rem; }
   .ps-editor__draw input { flex: 1; width: auto; min-width: 0; }
