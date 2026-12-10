@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.937
+
+### Patch Changes
+
+- [#1334](https://github.com/rizom-ai/brains/pull/1334) [`b596f14`](https://github.com/rizom-ai/brains/commit/b596f145f20dc283ad0a80216030755795dd2e9a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The paperstage editor works on a phone: the stage is a 16:9 strip above the outline, so you write and watch at once; Pictures, Effects and Look sit along the bottom and open a full-width panel over the outline; and the editor fits itself above the keyboard.
+
 ## 0.2.0-alpha.936
 
 ### Patch Changes
