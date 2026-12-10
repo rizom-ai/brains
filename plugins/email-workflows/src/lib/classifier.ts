@@ -63,12 +63,13 @@ Choose the closest routing category for every retained message. Message form doe
 
 /**
  * Why a classification failed, as a content-free category: the model call
- * failed, its decision failed the fixed schema, or the classification was
- * not derived from the mail (it copies the mail's own text). The warning
- * names it; nothing from the mail or the error travels with it.
+ * failed, it ran past its time limit, its decision failed the fixed schema,
+ * or the classification was not derived from the mail (it copies the mail's
+ * own text). The warning names it; nothing from the mail or the error
+ * travels with it.
  */
 export type MailClassificationCause =
-  "model-call" | "decision-schema" | "not-derived";
+  "model-call" | "timed-out" | "decision-schema" | "not-derived";
 
 /** A classification failure tagged with its stage; its cause is kept off logs. */
 export class MailClassificationError extends Error {
@@ -82,20 +83,23 @@ export class MailClassificationError extends Error {
   }
 }
 
+/** One classification attempt; `signal` aborts it when its time limit passes. */
 export type MailClassifier = (
   email: InboundEmail,
+  signal?: AbortSignal,
 ) => Promise<MailTriageDecision>;
 
 export function createMailClassifier(
   ai: Pick<ServiceAI, "generateObject">,
   classificationPrompt: string,
 ): MailClassifier {
-  return async (email): Promise<MailTriageDecision> => {
+  return async (email, signal): Promise<MailTriageDecision> => {
     let object: unknown;
     try {
       ({ object } = await ai.generateObject(
         buildClassificationPrompt(email, classificationPrompt),
         wireClassificationSchema,
+        signal,
       ));
     } catch (error) {
       throw new MailClassificationError("model-call", error);

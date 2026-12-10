@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { createPluginHarness } from "@brains/plugins/test";
-import { createEmailPlugin } from "./email-plugin";
+import { answerInboundEmail, createEmailPlugin } from "./email-plugin";
 import { waitUntil } from "@brains/test-utils";
 
 import {
@@ -86,6 +86,7 @@ describe("inbound email liveness", () => {
       sleeps.push(milliseconds);
     };
     const harness = createPluginHarness();
+    answerInboundEmail(harness);
     await harness.installPlugin(
       createEmailPlugin(
         { imap: config },
@@ -133,6 +134,7 @@ describe("inbound email liveness", () => {
     const sleeps: number[] = [];
     let clientCount = 0;
     const harness = createPluginHarness();
+    answerInboundEmail(harness);
     await harness.installPlugin(
       createEmailPlugin(
         { imap: config },

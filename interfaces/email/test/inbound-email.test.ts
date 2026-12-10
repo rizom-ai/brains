@@ -5,6 +5,7 @@ import {
   authPrincipalResolveRequestSchema,
   createExternalActorId,
   inboundEmailContract,
+  type BusResult,
 } from "@brains/contracts";
 import { createPluginHarness } from "@brains/plugins/test";
 import { createEmailPlugin } from "./email-plugin";
@@ -19,8 +20,10 @@ import {
   type InboundEmailSourceMessage,
 } from "../src";
 import { z } from "@brains/utils/zod";
+import { INBOUND_EMAIL_HELD_THRESHOLD_MS } from "../src/email-interface";
 import {
   connectImapWithIpv4TlsFallback,
+  InboundEmailHold,
   intakeInboundEmail,
   parseInboundEmail,
   preventUnhandledImapErrors,
@@ -683,5 +686,188 @@ describe("inbound email intake", () => {
 
     expect(requestedUids).toEqual([1, 1]);
     expect(received).toHaveLength(1);
+  });
+});
+
+describe("inbound email hold", () => {
+  const selection = { mailbox: "INBOX", uidValidity: "1" };
+
+  function cursorStore(
+    namespace: string,
+  ): Parameters<typeof intakeInboundEmail>[2]["cursor"] {
+    return createPluginHarness()
+      .getMockShell()
+      .getRuntimeState()
+      .scoped({
+        namespace,
+        schema: z.strictObject({
+          mailbox: z.string(),
+          uidValidity: z.string(),
+          lastUid: z.number().int().nonnegative(),
+        }),
+      });
+  }
+
+  it("times how long intake has stopped at one email, and clears once past it", async () => {
+    const messages = [await fixtureMessage(3, "plain.eml")];
+    const client = createFakeClient(messages, []);
+    const cursor = cursorStore("email.inbound.hold-test");
+    let now = 1_000_000;
+    const hold = new InboundEmailHold(() => now);
+    const refused = async (): Promise<BusResult<unknown>> => ({
+      status: "failed",
+      error: { code: "handler_failed", message: "The operation failed" },
+    });
+
+    expect(hold.heldForMs()).toBeUndefined();
+    await intakeInboundEmail(client, selection, {
+      cursor,
+      publish: refused,
+      hold,
+      logger: createMockLogger(),
+    });
+    expect(hold.heldForMs()).toBe(0);
+
+    now += 10 * 60_000;
+    await intakeInboundEmail(client, selection, {
+      cursor,
+      publish: refused,
+      hold,
+      logger: createMockLogger(),
+    });
+    // Still the same email: the clock runs from the first stop.
+    expect(hold.heldForMs()).toBe(10 * 60_000);
+
+    await intakeInboundEmail(client, selection, {
+      cursor,
+      publish: async () => ({ status: "answered", data: {} }),
+      hold,
+      logger: createMockLogger(),
+    });
+    expect(hold.heldForMs()).toBeUndefined();
+  });
+
+  it("holds when the source locator cannot be stored", async () => {
+    const messages = [await fixtureMessage(4, "plain.eml")];
+    const cursor = cursorStore("email.inbound.hold-locator-test");
+    const hold = new InboundEmailHold(() => 0);
+    const publish = async (): Promise<BusResult<unknown>> => ({
+      status: "answered",
+      data: {},
+    });
+
+    await intakeInboundEmail(createFakeClient(messages, []), selection, {
+      cursor,
+      publish,
+      recordSourceLocator: async () => {
+        throw new Error("private database failure");
+      },
+      hold,
+      logger: createMockLogger(),
+    });
+
+    expect(hold.heldForMs()).toBe(0);
+    expect((await cursor.get("cursor"))?.lastUid).toBe(0);
+  });
+});
+
+describe("inbound email ownership and health", () => {
+  function acknowledgingOwner(
+    harness: ReturnType<typeof createPluginHarness>,
+    answer: () => boolean = (): boolean => true,
+  ): void {
+    harness.subscribe<InboundEmail>(inboundEmailContract.name, async () =>
+      answer()
+        ? { success: true, data: {} }
+        : { success: false, error: "Email triage persistence failed" },
+    );
+  }
+
+  it("refuses to start the listener when nothing answers email:inbound", async () => {
+    let clients = 0;
+    const harness = createPluginHarness();
+    await harness.installPlugin(
+      createEmailPlugin(
+        { imap: imapConfig },
+        {
+          imapClientFactory: (): InboundEmailClient => {
+            clients += 1;
+            return createFakeClient([], []);
+          },
+        },
+      ),
+    );
+
+    const failure = await harness
+      .getMockShell()
+      .getDaemonRegistry()
+      .startPlugin("email")
+      .then(
+        (): undefined => undefined,
+        (error: unknown): unknown => error,
+      );
+
+    expect(failure).toBeInstanceOf(Error);
+    expect(String(failure)).toContain("email:inbound");
+    expect(String(failure)).toContain("email-workflows");
+    expect(clients).toBe(0);
+  });
+
+  it("reports how long intake has been held, and turns unhealthy past the threshold", async () => {
+    const message = await fixtureMessage(1, "plain.eml");
+    let now = 5_000_000;
+    let acknowledge = false;
+    const logger = createMockLogger();
+    const harness = createPluginHarness({ logger });
+    await harness.installPlugin(
+      createEmailPlugin(
+        { imap: imapConfig },
+        {
+          imapClientFactory: (): InboundEmailClient =>
+            createFakeClient([message], []),
+          now: (): number => now,
+        },
+      ),
+    );
+    acknowledgingOwner(harness, () => acknowledge);
+    const registry = harness.getMockShell().getDaemonRegistry();
+
+    await registry.startPlugin("email");
+    const fresh = await registry.checkHealth("email:email");
+    now += INBOUND_EMAIL_HELD_THRESHOLD_MS + 60_000;
+    const stale = await registry.checkHealth("email:email");
+    await registry.stopPlugin("email");
+
+    expect(fresh).toMatchObject({
+      status: "healthy",
+      details: { heldForMs: 0 },
+    });
+    expect(stale).toMatchObject({
+      status: "error",
+      details: { heldForMs: INBOUND_EMAIL_HELD_THRESHOLD_MS + 60_000 },
+    });
+    expect(stale?.message).toBe(
+      "Inbound email intake has been held for 31 minutes",
+    );
+    // Content-free: nothing of the email reaches health or the log.
+    for (const secret of [
+      "Plain inquiry",
+      "plain-1@example.com",
+      "alice@example.com",
+      "Hello from the plain text fixture.",
+    ]) {
+      expect(JSON.stringify([fresh, stale])).not.toContain(secret);
+      expectLoggerNotToContain(logger, secret);
+    }
+
+    acknowledge = true;
+    await registry.startPlugin("email");
+    const recovered = await registry.checkHealth("email:email");
+    await registry.stopPlugin("email");
+    expect(recovered).toEqual({
+      status: "healthy",
+      message: "Inbound email listener connected",
+      lastCheck: expect.any(Date),
+    });
   });
 });

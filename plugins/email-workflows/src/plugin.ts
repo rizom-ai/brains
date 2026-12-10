@@ -7,7 +7,6 @@ import {
   serviceRuntime,
   withTools,
 } from "@brains/sdk/internal/service-runtime";
-import { z } from "@brains/utils/zod";
 import { mailItemEntity } from "./entity/mail-item-entity";
 import { MailTriageInboxSource } from "./inbox-source";
 import {
@@ -68,10 +67,6 @@ export function createEmailWorkflowsPackage(): ServicePackageDefinition<
       const processor = new EmailTriageProcessor({
         repository: new EntityMailItemRepository(email.entityService),
         threadOrdinals,
-        attempts: runtime.classRuntimeState.scoped({
-          namespace: "email-workflows.classification-attempts",
-          schema: z.number().int().min(1).max(3),
-        }),
         classify: createMailClassifier(runtime.ai, classificationPrompt),
         logger: runtime.logger,
       });

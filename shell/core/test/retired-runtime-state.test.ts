@@ -20,6 +20,9 @@ afterEach(async () => {
 });
 
 const RETIRED_NAMESPACE = "shell.legacy-binary-content";
+// Classification attempts counted across polls, before triage retried
+// within one request.
+const RETIRED_ATTEMPTS_NAMESPACE = "email-workflows.classification-attempts";
 
 it("deletes the retired data-URL bridge counts when it boots", async () => {
   const testDirectory = await createTestDirectory();
@@ -46,6 +49,9 @@ it("deletes the retired data-URL bridge counts when it boots", async () => {
     count: 31,
   });
   await retired.set("listEntities:document", { count: 2 });
+  await earlier
+    .scoped({ namespace: RETIRED_ATTEMPTS_NAMESPACE, schema: z.number() })
+    .set("mail-0", 2);
   const live = earlier.scoped({ namespace: "shell.kept", schema: z.string() });
   await live.set("key", "value");
   earlier.close();
@@ -67,6 +73,11 @@ it("deletes the retired data-URL bridge counts when it boots", async () => {
     expect(
       await after
         .scoped({ namespace: RETIRED_NAMESPACE, schema: z.unknown() })
+        .list(),
+    ).toEqual([]);
+    expect(
+      await after
+        .scoped({ namespace: RETIRED_ATTEMPTS_NAMESPACE, schema: z.unknown() })
         .list(),
     ).toEqual([]);
     expect(

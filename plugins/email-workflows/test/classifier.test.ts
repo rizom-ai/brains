@@ -101,6 +101,28 @@ describe("mail classifier wire schema", () => {
   });
 });
 
+describe("mail classifier time limit", () => {
+  it("hands the attempt's abort signal to the model call", async () => {
+    const signals: Array<AbortSignal | undefined> = [];
+    const classify = createMailClassifier(
+      {
+        generateObject: async (_prompt, schema, signal) => {
+          signals.push(signal);
+          return {
+            object: schema.parse({ decision: "discard", retained: null }),
+          };
+        },
+      },
+      "",
+    );
+    const controller = new AbortController();
+
+    await classify(email, controller.signal);
+
+    expect(signals).toEqual([controller.signal]);
+  });
+});
+
 describe("mail classifier failures", () => {
   it("tags a failed model call", async () => {
     const classify = createMailClassifier(

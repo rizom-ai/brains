@@ -297,7 +297,39 @@ export interface InboundEmailIntakeDependencies {
       ) => Promise<void>)
     | undefined;
   pruneSourceLocators?: (() => Promise<void>) | undefined;
+  /** Where intake records the email it cannot get past. */
+  hold?: InboundEmailHold | undefined;
   logger: Logger;
+}
+
+/**
+ * The email intake cannot get past, and since when: a UID and a time, never
+ * any of its content. The clock starts the first time intake stops at an
+ * email and keeps running while it stays stopped there.
+ */
+export class InboundEmailHold {
+  private readonly now: () => number;
+  private held: { readonly uid: number; readonly since: number } | undefined;
+
+  constructor(now: () => number = Date.now) {
+    this.now = now;
+  }
+
+  /** Intake stopped at this email; nothing durable stands for it yet. */
+  stoppedAt(uid: number): void {
+    if (this.held?.uid === uid) return;
+    this.held = { uid, since: this.now() };
+  }
+
+  /** Intake got past every email it had read. */
+  cleared(): void {
+    this.held = undefined;
+  }
+
+  /** How long intake has been held, or undefined when nothing holds it. */
+  heldForMs(): number | undefined {
+    return this.held ? this.now() - this.held.since : undefined;
+  }
 }
 
 export async function intakeInboundEmail(
@@ -311,6 +343,7 @@ export async function intakeInboundEmail(
     resolveSender,
     recordSourceLocator,
     pruneSourceLocators,
+    hold,
     logger,
   } = dependencies;
   const storedCursor = await cursor.get("cursor");
@@ -326,6 +359,8 @@ export async function intakeInboundEmail(
   }
   let cursorUid = lastUid;
   let processed = 0;
+  // The email intake stopped at, when nothing durable stands for it yet.
+  let heldUid: number | undefined;
 
   for await (const sourceMessage of client.fetchMessages(lastUid + 1)) {
     if (sourceMessage.uid <= cursorUid) continue;
@@ -358,6 +393,7 @@ export async function intakeInboundEmail(
         logger.warn("Inbound email source locator could not be recorded", {
           uid: sourceMessage.uid,
         });
+        heldUid = sourceMessage.uid;
         break;
       }
     }
@@ -384,6 +420,7 @@ export async function intakeInboundEmail(
       logger.warn("Inbound email event was not acknowledged", {
         messageKey: sha256Hex(email.messageId),
       });
+      heldUid = sourceMessage.uid;
       break;
     }
 
@@ -397,6 +434,9 @@ export async function intakeInboundEmail(
       messageKey: sha256Hex(email.messageId),
     });
   }
+
+  if (heldUid === undefined) hold?.cleared();
+  else hold?.stoppedAt(heldUid);
 
   if (pruneSourceLocators) {
     try {
