@@ -2,13 +2,15 @@
 
 ## Status
 
-**Proposed, gated on the shipped
-[`@brains/email-workflows`](../../plugins/email-workflows/README.md) and on the
-`opportunity` entity from [opportunity-pipeline.md](./opportunity-pipeline.md)
-(phase 1).** This is that plan's phase 4. A lead is not a separate entity: it is an
-`opportunity` with status `watch` whose sources include mail items. This plugin
-consumes only durable mail items; it never answers raw `email:inbound`, owns no
-mailbox cursor, and cannot block later mail.
+**Proposed.** This is phase 4 of [opportunity-pipeline.md](./opportunity-pipeline.md);
+the `opportunity` entity it writes runs on the board, team and yeehaa brains. It starts
+with Part A: email triage (`interfaces/email` + `@brains/email-workflows`) has never
+run on a real mailbox, and reading its code (2026-12-10) found that it would not hold
+up on one. Part B, the lead intake itself, starts once a brain runs the hardened triage
+on its real mailbox. A lead is not a separate entity: it is an `opportunity` with status
+`watch` whose sources include mail items. The lead service consumes only durable mail
+items; it never answers raw `email:inbound`, owns no mailbox cursor, and cannot block
+later mail.
 
 ## Goal
 
@@ -21,9 +23,36 @@ by copying into a second entity.
 
 - No lead-management service and no `lead` entity exist; none will be added.
 - Email triage persists safe derived `mail-item` records before acknowledging inbound
-  mail, and ships its own operator surfaces in `@brains/email-workflows` on main.
-- The `opportunity` entity is specified in
-  [opportunity-pipeline.md](./opportunity-pipeline.md) and not yet built.
+  mail, and ships its own operator surfaces in `@brains/email-workflows` on main. No
+  brain in the fleet runs it; only the `unified-inbox` test app does, against the
+  smoke@rizom.ai mailbox.
+- Triage reads the mailbox strictly in order and moves its cursor only past an
+  acknowledged email (`interfaces/email/src/inbound-email.ts`). Today that costs:
+  - **A failing email holds back every later one.** A classification that fails (the
+    model call, its schema, or the copy check) is retried once per poll, three times,
+    before the unclassified fallback is stored, and later mail waits throughout.
+  - **Some failures stop intake for good,** with only a warning in the log: IMAP
+    configured without `email-workflows` (the request finds no owner and returns
+    `unavailable`), a source locator that cannot be recorded, or an item that cannot be
+    stored.
+  - **The classification call has no time limit,** so one hung model call freezes the
+    mailbox.
+  - **Health reports "healthy" whenever IMAP is connected** (`email-interface.ts`),
+    however long mail has been stuck.
+- **A first run reads the whole mailbox history.** With no cursor, intake starts at
+  UID 1, so every old email costs a model call and becomes an item.
+- **The copy check refuses ordinary summaries** (`lib/source-safety.ts`). It refuses any
+  generated field equal to a header value, and any output containing a body fragment of
+  eight or more characters; an HTML body splits into short fragments at every tag. A
+  summary naming the organization, a place or a date is refused, and so is an
+  `organization` equal to the sender's display name — which the item already stores
+  as its `senderLabel`. After three refusals the mail is stored as "Unclassified email",
+  priority high, needs reply.
+- **Newsletters reach the Inbox.** The deterministic filter (`lib/bulk-filter.ts`) needs
+  both `List-Unsubscribe` and `Precedence: bulk|list|junk`, and the classifier is told
+  to discard only spam.
+- **What goes to the model is unbounded:** the full text and the full HTML.
+- The `opportunity` entity is built and running (A58, Pilot).
 - Entity plugins own schemas/adapters but no CRUD tools. Service plugins own background
   jobs, orchestration, narrow tools, and Studio workspaces.
 - `context.ai.generateObject(prompt, schema)` supports bounded structured decisions.
@@ -118,8 +147,51 @@ capability enters the canonical catalog but no fixed bundle and no generated ins
 ## Phased delivery (thin vertical slices, strict TDD)
 
 A phase starts with its behavior matrix committed as failing tests. Implementation does
-not begin until those tests are red for the intended reason. Every phase is gated on
-the `entities/opportunity` package landing first.
+not begin until those tests are red for the intended reason. One PR per phase.
+
+### Part A — Email triage holds up on a real mailbox
+
+The fixes live where the behavior does: `interfaces/email` and
+`@brains/email-workflows`. The rule they keep: an email moves the cursor only once
+something durable stands for it, so no mail is lost.
+
+- **Phase A1 — One email never holds back the rest.** The triage request always
+  resolves in bounded time: the classification call gets a time limit, its retries run
+  inside the request with a short backoff, and when they are spent the unclassified
+  fallback is stored and the email acknowledged. Only a storage failure (the item or
+  the source locator cannot be written) holds intake, because then nothing durable
+  stands for the email. The email interface refuses to start with IMAP configured and
+  no owner for `email:inbound`. Health reports the age of the oldest email intake has
+  not got past, and turns unhealthy past a threshold. _Tests first:_ a failing
+  classification does not delay the next email; a hung model call times out and falls
+  back; a storage failure holds intake and health turns unhealthy; IMAP without
+  `email-workflows` fails at start; no mail content in any log.
+- **Phase A2 — A first run starts from now.** With no cursor, intake starts at the
+  mailbox's next UID. An optional `backfillDays` reads that many days back (IMAP
+  `SEARCH SINCE`). _Tests first:_ first run on a full mailbox triages nothing old;
+  `backfillDays` triages exactly that window; a new UIDVALIDITY follows the same rule.
+- **Phase A3 — The copy check stops copying, not naming.** It refuses runs of eight or
+  more consecutive words from the body and exact addresses, message ids and headers.
+  Names, places, dates and amounts pass, and so does an `organization` equal to the
+  sender's display name. Body fragments are taken from the text after stripping tags,
+  not split at every tag. _Tests first:_ the realistic cases from the review (summary
+  naming the organization, city and date of an HTML invitation) pass; a copied sentence
+  and an exact address still fail.
+- **Phase A4 — Bulk mail is recognized.** `List-Unsubscribe`, `List-Id` or
+  `Precedence: bulk|list|junk` mark mail as bulk; what happens to it is the open
+  question below. _Tests first:_ a Substack-style message (List-Unsubscribe, no
+  Precedence) is bulk; a personal reply with no list headers is not.
+- **Phase A5 — Bounded input to the model.** The prompt carries the text part, or the
+  HTML converted to text when there is none, cut to a fixed size and marked cut.
+  _Tests first:_ a 2 MB HTML newsletter yields a bounded prompt; the cut is stated;
+  classification still runs.
+- **Phase A6 — Live trial.** The `unified-inbox` test app against smoke@rizom.ai with
+  a realistic set (an opportunity, a recruiter, a newsletter, a reply in a thread, an
+  oversized marketing mail), then the first brain on its real mailbox.
+
+### Part B — Lead intake
+
+Starts when a brain runs Part A's triage on its real mailbox.
 
 - **Phase 0 — Service skeleton + membership helpers.** Add `@brains/lead-management`
   with candidate-category config, stable source-membership helpers, and catalog entry.
@@ -148,9 +220,15 @@ the `entities/opportunity` package landing first.
   preservation; split/reassign membership consistency; affected summaries regenerate;
   no raw mailbox data appears in responses.
 
+## Open questions
+
+1. **What happens to bulk mail (A4):** discarded, or kept as low-priority items out of
+   the default Inbox view?
+2. **Which brain runs triage first (A6),** on which mailbox?
+
 ## Out of scope
 
-- Raw email intake, classification, acknowledgement, and mail-item UX —
+- Mail-item UX beyond Part A's fixes —
   [`@brains/email-workflows`](../../plugins/email-workflows/README.md).
 - Reply drafting and delivery —
   [`@brains/email-workflows`](../../plugins/email-workflows/README.md).
@@ -160,9 +238,10 @@ the `entities/opportunity` package landing first.
 
 ## Related plans
 
-- [`@brains/email-workflows`](../../plugins/email-workflows/README.md) — shipped;
-  required durable source records, and owns the per-mail-item draft and confirmed send
-  workflow.
+- [`@brains/email-workflows`](../../plugins/email-workflows/README.md) — shipped,
+  hardened in Part A; required durable source records.
+- [email-reply-drafts.md](./email-reply-drafts.md) — replies as drafts in the mailbox;
+  not needed for lead intake.
 - [opportunity-pipeline.md](./opportunity-pipeline.md) — owns the `opportunity` entity,
   its views, and the status lifecycle.
 - [`@brains/unified-inbox`](../../plugins/unified-inbox/README.md) — attention remains

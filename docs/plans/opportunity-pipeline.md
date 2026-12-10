@@ -8,8 +8,9 @@ runs on the board (`foundation`), team (`bv`) and yeehaa (`personal`) brains fro
 `bv-funding-pipeline` and the sales pipeline, 48 from `grants-pipeline`. The board
 note was cut to its intro; the three larger notes open with a pointer to the records
 and keep their rows as a frozen record of the pipeline when it moved. Sweeps now look
-up and update records and keep no separate dead-ends log. Phase 4 waits on a brain
-that runs `email-workflows`; none does yet.
+up and update records and keep no separate dead-ends log. Phase 4 starts by
+hardening email triage, which has never run on a real mailbox
+([lead-management.md](./lead-management.md), Part A).
 
 ## Goal
 
@@ -130,8 +131,9 @@ and only they apply the default applicant, the `watch` default and the duplicate
 3. **Sweep intake.** Saved-post and research sweeps look up existing records,
    including `passed`, before creating; a match is updated or linked, never duplicated.
    The separate dead-ends log goes away.
-4. **Email intake.** [lead-management.md](./lead-management.md): qualifying mail items
-   become or attach to `watch` records.
+4. **Email intake.** [lead-management.md](./lead-management.md): first email triage holds
+   up on a real mailbox (Part A), then qualifying mail items become or attach to `watch`
+   records (Part B).
 5. **Combined view across brains.** Records shared through cross-brain pointers. Gated
    on per-note sharing, because there is no board↔team trust until that lands.
 6. **Later, on demand.** Reminders for stale records and scoring.
