@@ -40,6 +40,9 @@ const readable = (
 ): ReturnType<typeof createMockSystemServices> => {
   services.entityRegistry.validateEntity = (_type, entity): BaseEntity =>
     baseEntitySchema.parse(entity);
+  // A type writes its fields as a header over the body.
+  services.entityService.serializeEntity = (entity): string =>
+    `---\ntitle: ${String(entity.metadata["title"])}\n---\n${entity.content}`;
   const deserialize = services.entityService.deserializeEntity;
   services.entityService.deserializeEntity = (
     markdown,
@@ -224,6 +227,30 @@ describe("converting a brain's links to the one form", () => {
     ).toBe(
       "Because of [[note/plan|the plan]].\n\n## Sources\n\n- [Notes from the rhizome](post:notes)",
     );
+  });
+
+  it("converts an entry whose body reads back only under its header, such as a post", async () => {
+    // As a declared type lists it: the body alone, its fields in metadata,
+    // and a reader that needs the header the type writes for it.
+    const deserialize = services.entityService.deserializeEntity;
+    services.entityService.deserializeEntity = (
+      markdown,
+      entityType,
+    ): Partial<BaseEntity> => {
+      if (entityType === "essay" && !markdown.startsWith("---\n"))
+        throw new Error("title: Invalid input: expected string");
+      return deserialize(markdown, entityType);
+    };
+    services.addEntities([entry("essay", "foam", "Foam", "See [[notes]].")]);
+    const response = toolResponseSchema.parse(
+      await tool.handler({}, as("admin")),
+    );
+    if (!("needsConfirmation" in response))
+      throw new Error(`Expected a report, got ${JSON.stringify(response)}`);
+    expect(response.preview).toContain(
+      "essay/foam: [[notes]] → [[post/notes|Notes from the rhizome]]",
+    );
+    expect(response.preview).not.toContain("would no longer read as a essay");
   });
 
   it("names an entry that refuses its rewrite, and writes the others", async () => {

@@ -2,7 +2,10 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MarkdownContent } from "@rizom/brain-ui";
 import { parsePaperstage } from "@brains/paperstage-format";
+import type { IRuntimeStateNamespace } from "@brains/sdk/internal/service-runtime";
 import { z } from "@brains/utils/zod";
+import { SpendBudget } from "./spend";
+import { HOUR, VisitorLedger } from "./visitors";
 
 /** Where a presenter asks; GET answers whether they may. */
 export const ANSWER_PATH = "/paperstage/answer";
@@ -10,7 +13,6 @@ export const ANSWER_PATH = "/paperstage/answer";
 export const ANSWERS_PER_SHOWING = 5;
 /** How many answers the brain writes in an hour, all showings together. */
 export const ANSWERS_PER_HOUR = 40;
-const HOUR_MS = 3_600_000;
 const QUESTION_MAX = 500;
 
 export const answerRequestSchema: z.ZodObject<{
@@ -75,6 +77,8 @@ export interface AnswerDeps {
     presenter: Presenter,
   ): Promise<AnswerSource[]>;
   write(prompt: string): Promise<AnswerScreen>;
+  /** Where the counts and the day's spend are kept, shared by every process. */
+  readonly state: Pick<IRuntimeStateNamespace, "scoped">;
   now?(): number;
 }
 
@@ -114,11 +118,23 @@ export function plainBody(body: string): string {
  */
 export class PaperstageAnswers {
   private readonly deps: AnswerDeps;
-  private readonly asked = new Map<string, number[]>();
-  private all: number[] = [];
+  private readonly ledger: VisitorLedger;
 
   constructor(deps: AnswerDeps) {
     this.deps = deps;
+    const now = (): number => this.now();
+    // Answers hold to the day's cap the brain's owner set for paperstage.
+    this.ledger = new VisitorLedger(
+      deps.state,
+      "paperstage-answer-asks",
+      {
+        perAskerPerHour: ANSWERS_PER_SHOWING,
+        brainPerWindow: ANSWERS_PER_HOUR,
+        brainWindowMs: HOUR,
+      },
+      now,
+      new SpendBudget(deps.state, now),
+    );
   }
 
   private now(): number {
@@ -130,24 +146,6 @@ export class PaperstageAnswers {
     return presenter && presenter.permissionLevel !== "public"
       ? presenter
       : undefined;
-  }
-
-  /** Whether this showing may ask once more; counts the ask when it may. */
-  private admit(showing: string): boolean {
-    const since = this.now() - HOUR_MS;
-    this.all = this.all.filter((t) => t > since);
-    const mine = (this.asked.get(showing) ?? []).filter((t) => t > since);
-    if (
-      mine.length >= ANSWERS_PER_SHOWING ||
-      this.all.length >= ANSWERS_PER_HOUR
-    ) {
-      this.asked.set(showing, mine);
-      return false;
-    }
-    mine.push(this.now());
-    this.all.push(this.now());
-    this.asked.set(showing, mine);
-    return true;
   }
 
   async handle(request: Request): Promise<Response> {
@@ -175,7 +173,10 @@ export class PaperstageAnswers {
 
     const paperstage = await this.deps.paperstage(id, presenter);
     if (!paperstage) return json({ error: "No such paperstage" }, 404);
-    if (!this.admit(`${presenter.userId}:${id}`))
+    if (
+      (await this.ledger.admit(`${presenter.userId}:${id}`, "answer")) !==
+      "allowed"
+    )
       return json(
         { error: "Enough questions for this showing; try again later" },
         429,

@@ -19,6 +19,7 @@ const expectedCatalogIds = [
   "link",
   "references",
   "wishlist",
+  "opportunity",
   "topics",
   "decks",
   "paperstage",

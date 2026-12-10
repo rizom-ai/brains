@@ -121,8 +121,8 @@ ${OUTLINE_LOGIC}
   };
   const effects = form.querySelector("[data-effects]");
   const effectsToggle = form.querySelector("[data-effects-toggle]");
-  // Where to start and how it looks stand in the bar on a wide screen, and
-  // open as a panel of their own on a phone: it is shown by a class, not hidden.
+  // How it looks stands in the bar on a wide screen, and
+  // opens as a panel of its own on a phone: it is shown by a class, not hidden.
   const looks = form.querySelector("[data-look]");
   const looksToggle = form.querySelector("[data-look-toggle]");
   const writer = form.querySelector("[data-writer]");
@@ -346,37 +346,7 @@ ${OUTLINE_LOGIC}
     const button = event.target.closest("[data-actor]");
     if (button) insert(button.dataset.actor);
   });
-  const start = form.querySelector("[data-start-from]");
   let edited = false;
-  if (start) {
-    fetch("${PASTE_PAGE_PATH}/examples.json")
-      .then((response) => (response.ok ? response.json() : []))
-      .then((list) => {
-        for (const example of list) start.append(new Option(example.title, example.slug));
-        start.hidden = list.length === 0;
-      })
-      .catch(() => {});
-    start.addEventListener("change", () => {
-      const slug = start.value;
-      if (!slug) return;
-      if (edited && !window.confirm("Replace your outline with this one?")) {
-        start.value = "";
-        return;
-      }
-      fetch("${PASTE_PAGE_PATH}/source/" + slug + ".md")
-        .then((response) => (response.ok ? response.text() : Promise.reject(response.status)))
-        .then((outline) => {
-          text.value = outline;
-          edited = false;
-          text.scrollTop = 0;
-          play();
-        })
-        .catch(() => {})
-        .finally(() => {
-          start.value = "";
-        });
-    });
-  }
   // Writing an outline: the talk described, the brain writes it, staged with
   // this stage's pieces. It goes in as one edit, so undo brings the visitor's
   // own back; where there is no undo key, a button puts it back.
@@ -449,6 +419,95 @@ ${OUTLINE_LOGIC}
       .catch(() => writing(false, WRITE_SAYS.failed));
   };
   writeGo?.addEventListener("click", askWrite);
+  // The starter, over an empty outline: the talk described, a sample to
+  // start from, or a blank page with a title to type over.
+  const starter = form.querySelector("[data-starter]");
+  if (starter) {
+    const cards = starter.querySelector("[data-starter-examples]");
+    const ask = starter.querySelector("[data-starter-ask]");
+    const say = starter.querySelector("[data-starter-status]");
+    const close = () => {
+      starter.hidden = true;
+      form.classList.remove("is-starting");
+    };
+    form.classList.add("is-starting");
+    // Shown once the editor is live, at the end of this script: focused then.
+    requestAnimationFrame(() => ask?.focus({ preventScroll: true }));
+    fetch("${PASTE_PAGE_PATH}/examples.json")
+      .then((response) => (response.ok ? response.json() : []))
+      .then((list) => {
+        for (const example of list) {
+          const card = document.createElement("button");
+          card.type = "button";
+          card.className = "ps-editor__sample";
+          card.dataset.slug = example.slug;
+          const thumb = document.createElement("span");
+          thumb.className = "ps-editor__thumb";
+          const frame = document.createElement("iframe");
+          frame.src = "${PASTE_PAGE_PATH}/opening/" + example.slug;
+          frame.loading = "lazy";
+          frame.tabIndex = -1;
+          frame.title = "";
+          frame.setAttribute("aria-hidden", "true");
+          thumb.append(frame);
+          const name = document.createElement("span");
+          name.className = "ps-editor__sample-name";
+          name.textContent = example.title;
+          card.append(thumb, name);
+          cards.append(card);
+        }
+        starter.classList.toggle("has-samples", list.length > 0);
+      })
+      .catch(() => {});
+    cards?.addEventListener("click", (event) => {
+      const card = event.target.closest("[data-slug]");
+      if (!card) return;
+      card.disabled = true;
+      fetch("${PASTE_PAGE_PATH}/source/" + card.dataset.slug + ".md")
+        .then((response) => (response.ok ? response.text() : Promise.reject(response.status)))
+        .then((outline) => {
+          close();
+          text.value = outline;
+          edited = false;
+          text.scrollTop = 0;
+          play();
+        })
+        .catch(() => {
+          card.disabled = false;
+        });
+    });
+    const own = () => {
+      close();
+      const title = "Your talk's title";
+      text.value = "# " + title + "\\n\\nWhat it is about, in a line.\\n\\n## The first screen\\n\\nWhat you say on it.\\n";
+      text.focus();
+      text.setSelectionRange(2, 2 + title.length);
+      text.scrollTop = 0;
+      play();
+    };
+    starter.querySelector("[data-starter-own]")?.addEventListener("click", own);
+    const write = () => {
+      const prompt = ask?.value.trim() ?? "";
+      if (prompt.length < 10) {
+        if (say) say.textContent = WRITE_SAYS.invalid;
+        ask?.focus();
+        return;
+      }
+      close();
+      if (writeAsk) writeAsk.value = prompt;
+      if (writer?.hidden) writerToggle?.click();
+      askWrite();
+    };
+    starter.querySelector("[data-starter-write]")?.addEventListener("click", write);
+    ask?.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" || event.shiftKey) return;
+      event.preventDefault();
+      write();
+    });
+    starter.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") own();
+    });
+  }
   writeAsk?.addEventListener("keydown", (event) => {
     if (event.key !== "Enter" || event.shiftKey) return;
     event.preventDefault();
@@ -551,6 +610,58 @@ html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
 .ps-editor__frame.is-live .ps-editor__fallback { display: none; }
 .ps-editor__frame.is-broken .ps-editor__stage { opacity: 0.35; }
 .ps-editor__trap { position: absolute; left: -10000px; }
+/* The starter: over the empty editor until the visitor picks how to begin.
+   Without the script there is nothing to pick, so it shows only once live. */
+.ps-editor__starter { display: none; }
+.ps-editor__frame.is-live .ps-editor__starter:not([hidden]) { position: fixed; inset: 0; z-index: 20; display: grid;
+  place-items: start center; overflow-y: auto; padding: clamp(1rem, 6vh, 4.5rem) clamp(1rem, 4vw, 2.5rem);
+  background: color-mix(in srgb, var(--color-bg, #f4ede0) 86%, transparent); backdrop-filter: blur(6px); }
+.ps-editor__starter-sheet { width: min(100%, 54rem); padding: clamp(1.25rem, 4vw, 2.75rem);
+  background: var(--color-bg, #f4ede0); border: 2px solid var(--color-text, #18132a);
+  box-shadow: 10px 10px 0 var(--color-text, #18132a); }
+.ps-editor__starter-title { margin: 0 0 1.1rem; font-family: var(--font-heading, Georgia, serif);
+  font-size: clamp(1.9rem, 4.5vw, 3rem); line-height: 1.05; letter-spacing: -0.015em; }
+.ps-editor__starter-ask { display: flex; gap: 0.75rem; align-items: stretch; }
+.ps-editor__starter-ask textarea { flex: 1; min-width: 0; resize: none; padding: 0.75rem 0.9rem;
+  border: 2px solid var(--color-text, #18132a); background: var(--color-bg-subtle, #faf4e6); color: inherit;
+  font: 500 1.1rem/1.4 var(--font-sans, system-ui, sans-serif); }
+.ps-editor__starter-ask textarea:focus { outline: 3px solid var(--color-accent, #b8410c); outline-offset: 2px; }
+.ps-editor__starter-go { flex: none; cursor: pointer; border: 0; padding: 0 1.3rem;
+  font: 700 1rem/1.1 var(--font-sans, system-ui, sans-serif);
+  background: var(--color-accent, #b8410c); color: var(--color-on-accent, #fff); }
+.ps-editor__starter-go:hover { filter: brightness(1.08); }
+.ps-editor__starter-said { min-height: 1.3em; margin: 0.5rem 0 0; font-size: 0.9rem; color: var(--color-text-muted, #443c54); }
+.ps-editor__starter-or { display: none; margin: 1.6rem 0 0.9rem; font-size: 0.75rem; font-weight: 600;
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-text-muted, #443c54); }
+.ps-editor__starter.has-samples .ps-editor__starter-or { display: block; }
+.ps-editor__samples { --thumb: 238; display: grid; gap: 1.1rem 1.15rem; grid-template-columns: repeat(auto-fill, calc(var(--thumb) * 1px));
+  justify-content: space-between; }
+.ps-editor__sample { display: flex; flex-direction: column; gap: 0.45rem; padding: 0; border: 0; background: none;
+  color: inherit; text-align: left; cursor: pointer; font: 600 0.9rem/1.3 var(--font-sans, system-ui, sans-serif); }
+.ps-editor__sample:disabled { cursor: progress; opacity: 0.6; }
+.ps-editor__thumb { position: relative; display: block; overflow: hidden;
+  width: calc(var(--thumb) * 1px); height: calc(var(--thumb) * 0.625px);
+  border: 2px solid var(--color-text, #18132a); background: var(--color-bg-muted, #ebe2cb);
+  transition: transform 140ms ease, box-shadow 140ms ease; }
+.ps-editor__thumb iframe { position: absolute; inset: 0 auto auto 0; width: 1280px; height: 800px; border: 0;
+  transform: scale(calc(var(--thumb) / 1280)); transform-origin: 0 0; pointer-events: none; }
+.ps-editor__sample:hover .ps-editor__thumb, .ps-editor__sample:focus-visible .ps-editor__thumb {
+  transform: translate(-3px, -3px); box-shadow: 5px 5px 0 var(--color-accent, #b8410c); }
+.ps-editor__sample:focus-visible { outline: none; }
+.ps-editor__sample:focus-visible .ps-editor__sample-name { text-decoration: underline; }
+.ps-editor__starter-own { display: block; margin: 1.6rem 0 0 auto; padding: 0.3rem 0; cursor: pointer; border: 0;
+  border-bottom: 2px solid var(--color-accent, #b8410c); background: none; color: inherit;
+  font: 600 1rem/1.2 var(--font-sans, system-ui, sans-serif); }
+@media (max-width: 760px) {
+  .ps-editor__frame.is-live .ps-editor__starter:not([hidden]) { padding: 0; place-items: stretch; background: var(--color-bg, #f4ede0); }
+  .ps-editor__starter-sheet { border: 0; box-shadow: none; padding: 1.4rem 1rem calc(1.4rem + env(safe-area-inset-bottom)); }
+  .ps-editor__starter-ask { flex-direction: column; }
+  .ps-editor__starter-ask textarea { font-size: 1rem; }
+  .ps-editor__starter-go { padding: 0.8rem 1rem; }
+  /* Two samples side by side, as wide as the screen allows. */
+  .ps-editor__samples { --thumb: 168; gap: 0.9rem 0.7rem; grid-template-columns: repeat(2, calc(var(--thumb) * 1px)); justify-content: space-between; }
+  .ps-editor__starter-own { margin: 1.4rem auto 0; }
+}
 /* A phone writes and watches at once: the stage a 16:9 strip under the bar,
    the outline below it, and three tools along the bottom, which open their
    panel over the outline and never over the stage. The editor is as tall as
@@ -595,12 +706,16 @@ html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
 }
 `;
 
-/** Where an outline can start: the published paperstages, filled in by the script. */
-function startFrom(): string {
-  return `<select class="ps-editor__start" data-start-from aria-label="Start from a published paperstage" hidden><option value="">Start from…</option></select>`;
+/**
+ * The starter over an empty outline: describe the talk and the brain writes
+ * it, or start from a published sample (the script adds them as pictures of
+ * their opening), or start blank.
+ */
+function starter(): string {
+  return `<section class="ps-editor__starter" data-starter role="dialog" aria-modal="true" aria-labelledby="ps-editor-starter-title"><div class="ps-editor__starter-sheet"><h2 class="ps-editor__starter-title" id="ps-editor-starter-title">What's your talk about?</h2><div class="ps-editor__starter-ask"><textarea data-starter-ask rows="2" maxlength="600" placeholder="A lesson on why the sky is dark" aria-label="Your talk in a sentence or two"></textarea><button type="button" class="ps-editor__starter-go" data-starter-write>Write it for me</button></div><p class="ps-editor__starter-said" data-starter-status aria-live="polite"></p><h3 class="ps-editor__starter-or">or start from one of these</h3><div class="ps-editor__samples" data-starter-examples></div><button type="button" class="ps-editor__starter-own" data-starter-own>or write your own →</button></div></section>`;
 }
 
-/** The button that opens where to start and how it looks: a phone's third tool. */
+/** The button that opens how it looks: a phone's last tool. */
 function lookToggle(): string {
   return `<button class="ps-editor__toggle ps-editor__look-toggle" type="button" data-look-toggle aria-expanded="false" aria-controls="ps-editor-look">Look</button>`;
 }
@@ -714,8 +829,8 @@ export function renderEditor(
     .join("");
   return `<div class="ps-editor" data-form="${escapeHtml(form.id)}"><style>${EDITOR_CSS}</style>
 <form class="ps-editor__frame" method="post" action="${escapeHtml(form.path)}" accept-charset="UTF-8">
-<header class="ps-editor__bar"><a class="ps-editor__home" href="/">Paperstage</a><p class="ps-editor__hint">Write on the left; it plays on the right. <code>##</code> starts a screen, <code>###</code> puts detail behind it.</p><div class="ps-editor__tools">${writerToggle()}${picturesToggle()}${effectsToggle()}${lookToggle()}</div><div class="ps-editor__looks" id="ps-editor-look" data-look>${startFrom()}${stagePicker()}${paperPicker()}</div><button class="ps-editor__make" type="submit">${escapeHtml(form.submitLabel)}</button></header>
-${notice}${writerDrawer()}${pictures()}${screenPanel()}<input type="hidden" name="token" value="${escapeHtml(options.token)}">
+<header class="ps-editor__bar"><a class="ps-editor__home" href="/">Paperstage</a><p class="ps-editor__hint">Write on the left; it plays on the right. <code>##</code> starts a screen, <code>###</code> puts detail behind it.</p><div class="ps-editor__tools">${writerToggle()}${picturesToggle()}${effectsToggle()}${lookToggle()}</div><div class="ps-editor__looks" id="ps-editor-look" data-look>${stagePicker()}${paperPicker()}</div><button class="ps-editor__make" type="submit">${escapeHtml(form.submitLabel)}</button></header>
+${notice}${text === "" ? starter() : ""}${writerDrawer()}${pictures()}${screenPanel()}<input type="hidden" name="token" value="${escapeHtml(options.token)}">
 <label class="ps-editor__write"><span class="ps-editor__label">Your outline, in markdown</span><textarea name="markdown" required maxlength="${PASTE_MAX_LENGTH}" spellcheck="true">${escapeHtml(text)}</textarea></label>${inspectorPanel()}
 <section class="ps-editor__watch" aria-label="How it plays"><div class="ps-editor__stage" data-paperstage-preview></div><p class="ps-editor__fallback">The stage plays here as you write.</p></section>${onStageStrip()}
 <div class="ps-editor__trap" aria-hidden="true"><label>Leave this empty<input name="website" tabindex="-1" autocomplete="off" value=""></label></div>

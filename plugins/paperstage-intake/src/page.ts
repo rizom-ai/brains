@@ -18,8 +18,18 @@ import type { PastedPaperstage } from "./paste";
 import { scriptResponse, scriptSrc } from "./scripts";
 import { PASTE_PAGE_PATH } from "./state";
 
-/** The note's script: copies the paperstage's link. */
-const NOTE_SCRIPT = `document.addEventListener("click", (event) => {
+/** The note's script: copies the paperstage's link, and folds a new
+ * paperstage's note away once the visitor presents, so it never hides the
+ * words underneath it. */
+const NOTE_SCRIPT = `const fold = (event) => {
+  const note = document.querySelector(".ps-paste-note details[data-new]");
+  if (!note || !note.open || (event.target.closest && event.target.closest(".ps-paste-note"))) return;
+  if (event.type === "keydown" && !["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"].includes(event.key)) return;
+  note.open = false;
+};
+document.addEventListener("keydown", fold);
+document.addEventListener("click", fold);
+document.addEventListener("click", (event) => {
   const button = event.target.closest && event.target.closest("[data-copy-link]");
   if (!button) return;
   const field = button.parentElement.querySelector("input");
@@ -155,7 +165,7 @@ function note(
   const keep = `<a href="${PASTE_PAGE_PATH}/claim?link=${key}">Keep it</a>`;
   const body = `<p>Its link:</p><p class="ps-paste-link"><input readonly value="${escape(link)}" aria-label="The paperstage's link"><button type="button" data-copy-link>Copy</button></p><p>Kept until ${escape(until)}. ${keep} to keep it longer, or to ask to show it in the gallery.</p>`;
   return isNew
-    ? `<aside class="ps-paste-note"><p><strong>Your paperstage is ready.</strong> Present it, or send the link.</p>${body}</aside>`
+    ? `<aside class="ps-paste-note"><details open data-new><summary><strong>Your paperstage is ready.</strong></summary><p>Present it, or send the link.</p>${body}</details></aside>`
     : `<aside class="ps-paste-note"><details><summary>Kept until ${escape(until)}</summary>${body}</details></aside>`;
 }
 
@@ -186,6 +196,58 @@ ${body}
 </html>`;
 }
 
+/**
+ * A paperstage as it plays here: the drawn cut-outs and the brain's
+ * published pieces, and no other pictures.
+ */
+function played(options: {
+  title: string;
+  content: string;
+  stage: string | undefined;
+  paper: string | undefined;
+  served: Readonly<Record<string, string>> | undefined;
+}): string {
+  const stage = options.stage ?? "paper";
+  const parsed = parsePaperstage(options.content);
+  const images = {
+    ...cutoutImages((id) => cutoutUrl(stage, id)),
+    ...options.served,
+    ...drawnImages(parsed),
+  };
+  return renderToStaticMarkup(
+    PaperstageDetail({
+      title: options.title,
+      model: withPiecesOnly(parsed, images),
+      images,
+      stage,
+      paper: options.paper ?? null,
+    }),
+  );
+}
+
+/**
+ * A published paperstage's opening alone, as the starter pictures it: what
+ * plays before its first screen, so the picture loads only what it shows.
+ */
+export function openingPage(options: {
+  title: string;
+  content: string;
+  stage: string | undefined;
+  paper: string | undefined;
+  themeCSS: string;
+  served?: Readonly<Record<string, string>>;
+}): string {
+  const first = /^## /m.exec(options.content);
+  const opening = first
+    ? options.content.slice(0, first.index)
+    : options.content;
+  return document(
+    options.title,
+    options.themeCSS,
+    played({ ...options, content: opening, served: options.served }),
+  );
+}
+
 /** A pasted paperstage's page: the paperstage, and its link while it can still expire. */
 export function pastedPage(options: {
   paperstage: PastedPaperstage;
@@ -197,23 +259,13 @@ export function pastedPage(options: {
   served?: Readonly<Record<string, string>>;
 }): string {
   const { paperstage, key, origin, themeCSS, isNew } = options;
-  const stage = paperstage.metadata.stage ?? "paper";
-  const parsed = parsePaperstage(paperstage.content);
-  const images = {
-    ...cutoutImages((id) => cutoutUrl(stage, id)),
-    ...options.served,
-    ...drawnImages(parsed),
-  };
-  const model = withPiecesOnly(parsed, images);
-  const markup = renderToStaticMarkup(
-    PaperstageDetail({
-      title: paperstage.metadata.title,
-      model,
-      images,
-      stage,
-      paper: paperstage.metadata.paper ?? null,
-    }),
-  );
+  const markup = played({
+    title: paperstage.metadata.title,
+    content: paperstage.content,
+    stage: paperstage.metadata.stage,
+    paper: paperstage.metadata.paper,
+    served: options.served,
+  });
   return document(
     paperstage.metadata.title,
     themeCSS,
@@ -252,6 +304,15 @@ export const PAGE_HEADERS: Record<string, string> = {
   "X-Robots-Tag": "noindex, nofollow",
   "Content-Security-Policy":
     "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https:; font-src 'self' https: data:; img-src 'self' https: data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+};
+
+/** A sample's opening: a page as any other, but pictured inside this site's own editor. */
+export const OPENING_HEADERS: Record<string, string> = {
+  ...PAGE_HEADERS,
+  "Cache-Control": "public, max-age=300",
+  "Content-Security-Policy": (
+    PAGE_HEADERS["Content-Security-Policy"] ?? ""
+  ).replace("frame-ancestors 'none'", "frame-ancestors 'self'"),
 };
 
 /** The paperstage script, which turns the outline into the live paperstage. */

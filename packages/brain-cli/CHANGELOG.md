@@ -1,5 +1,33 @@
 # @rizom/brain
 
+## 0.2.0-alpha.943
+
+### Patch Changes
+
+- [#1349](https://github.com/rizom-ai/brains/pull/1349) [`44cc808`](https://github.com/rizom-ai/brains/commit/44cc808cca2641c9770f86bd1a7a160a9133af00) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Paperstage editor lets you change a picture after you add it. Click it on the stage, or put the caret on its line, and "This picture" opens: where it stands, its size, how far back, how it comes in and on which press, when it leaves or that it stays for the next screens, and taking it off. Each change is one edit your browser's undo takes back. The stage now follows the caret, showing the screen you are writing with every press played, and a new picture goes after a screen's settings instead of between them and its heading.
+
+## 0.2.0-alpha.942
+
+### Patch Changes
+
+- [#1346](https://github.com/rizom-ai/brains/pull/1346) [`eefe010`](https://github.com/rizom-ai/brains/commit/eefe01059dadab6dbb324277b2f573b7503e5587) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The link conversion (`system_convert-links`) now converts links in posts, decks, FAQs, newsletters, seminars and every other type whose fields sit in its header. It checked each rewrite against the body alone, which these types cannot read without their header, so it left every link in them as written. A FAQ's list of sources still stays as written.
+
+- [#1344](https://github.com/rizom-ai/brains/pull/1344) [`1467405`](https://github.com/rizom-ai/brains/commit/146740598e1b79f9a0a544027602becdb613b1a6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain can keep an opportunity pipeline: add `opportunity` to keep one restricted record per grant, fellowship, programme, call, client or partnership, with its status (watch, in, drafting, submitted, won, lost, passed), deadline, decision date, amount and who applies. A passed record keeps its reason and a submitted one its date. The Dashboard shows admins what is due in the next 30 days and what is waiting on a decision. `defaultApplicant` sets who a new record is for when the request names no one.
+
+- [#1343](https://github.com/rizom-ai/brains/pull/1343) [`428892a`](https://github.com/rizom-ai/brains/commit/428892acd6799eddcc6791c32647df3817c670c1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage pages play on paperstage 0.6.3: the bar keeps to playing, with Presenter view and Save as PDF behind ⋯, and on a phone the stage is lit edge to edge instead of a narrow sheet down the middle.
+
+- [#1341](https://github.com/rizom-ai/brains/pull/1341) [`935bcf4`](https://github.com/rizom-ai/brains/commit/935bcf4475ce11fe916cce5978f23000f3787181) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A new paperstage's "ready" note folds away once you start presenting, so it no longer covers words placed at the top right; open it again from its heading.
+
+- [#1347](https://github.com/rizom-ai/brains/pull/1347) [`4a72742`](https://github.com/rizom-ai/brains/commit/4a72742cec12f34f39d9d4754a90eae0ed644ad4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage's paid calls (drawing, writing an outline, answering on stage) now have a daily spend cap, $5 a day unless the owner sets `plugins.paperstage-intake.spend.dailyCapUsd`; once it is spent, they are refused until the next UTC day. Answer limits are now remembered across restarts and shared by every process, as drawing and writing already were.
+
+- [#1345](https://github.com/rizom-ai/brains/pull/1345) [`ee0c3ed`](https://github.com/rizom-ai/brains/commit/ee0c3ed5d380cbe1e027ee8b798a7260bd829a3e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Paperstage editor opens on a starter instead of a sample talk: say what your talk is about and the brain writes it, start from one of the published samples (each shown as a picture of its opening), or write your own. The "Start from…" menu is gone.
+
+## 0.2.0-alpha.941
+
+### Patch Changes
+
+- [#1342](https://github.com/rizom-ai/brains/pull/1342) [`ce18f06`](https://github.com/rizom-ai/brains/commit/ce18f06262492ad1c1f70016c6e1fb413079771d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - After an update, the Paperstage editor and player load the new version at once: their scripts are named by their content, so no browser or cache keeps running an old copy against a new page.
+
 ## 0.2.0-alpha.940
 
 ### Patch Changes

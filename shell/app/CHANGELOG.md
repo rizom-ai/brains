@@ -1,5 +1,68 @@
 # @brains/app
 
+## 0.2.0-alpha.943
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/chat-repl@0.2.0-alpha.943
+  - @brains/sdk@0.2.0-alpha.943
+  - @brains/contracts@0.2.0-alpha.943
+  - @brains/site-composition@0.2.0-alpha.943
+  - @brains/theme-base@0.2.0-alpha.943
+  - @brains/utils@0.2.0-alpha.943
+  - @brains/conversation-service@0.2.0-alpha.943
+  - @brains/core@0.2.0-alpha.943
+  - @brains/entity-service@0.2.0-alpha.943
+  - @brains/job-queue@0.2.0-alpha.943
+  - @brains/mcp-service@0.2.0-alpha.943
+  - @brains/messaging-service@0.2.0-alpha.943
+  - @brains/plugins@0.2.0-alpha.943
+  - @brains/runtime-state@0.2.0-alpha.943
+  - @brains/templates@0.2.0-alpha.943
+
+## 0.2.0-alpha.942
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/chat-repl@0.2.0-alpha.942
+  - @brains/sdk@0.2.0-alpha.942
+  - @brains/contracts@0.2.0-alpha.942
+  - @brains/site-composition@0.2.0-alpha.942
+  - @brains/theme-base@0.2.0-alpha.942
+  - @brains/utils@0.2.0-alpha.942
+  - @brains/conversation-service@0.2.0-alpha.942
+  - @brains/core@0.2.0-alpha.942
+  - @brains/entity-service@0.2.0-alpha.942
+  - @brains/job-queue@0.2.0-alpha.942
+  - @brains/mcp-service@0.2.0-alpha.942
+  - @brains/messaging-service@0.2.0-alpha.942
+  - @brains/plugins@0.2.0-alpha.942
+  - @brains/runtime-state@0.2.0-alpha.942
+  - @brains/templates@0.2.0-alpha.942
+
+## 0.2.0-alpha.941
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/chat-repl@0.2.0-alpha.941
+  - @brains/sdk@0.2.0-alpha.941
+  - @brains/contracts@0.2.0-alpha.941
+  - @brains/site-composition@0.2.0-alpha.941
+  - @brains/theme-base@0.2.0-alpha.941
+  - @brains/utils@0.2.0-alpha.941
+  - @brains/conversation-service@0.2.0-alpha.941
+  - @brains/core@0.2.0-alpha.941
+  - @brains/entity-service@0.2.0-alpha.941
+  - @brains/job-queue@0.2.0-alpha.941
+  - @brains/mcp-service@0.2.0-alpha.941
+  - @brains/messaging-service@0.2.0-alpha.941
+  - @brains/plugins@0.2.0-alpha.941
+  - @brains/runtime-state@0.2.0-alpha.941
+  - @brains/templates@0.2.0-alpha.941
+
 ## 0.2.0-alpha.940
 
 ### Patch Changes

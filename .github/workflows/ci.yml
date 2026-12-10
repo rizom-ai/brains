@@ -304,10 +304,10 @@ jobs:
           bun run --filter @brains/web-chat build
           bun run --filter @brains/studio build
 
-      - name: Audit Studio in every site theme, and test the axe helper
+      - name: Audit Studio in every site theme, and test the axe helper and the capture settle
         env:
           CONSOLE_CHROMIUM_PATH: ${{ steps.chrome.outputs.chrome-path }}
-        run: bun test scripts/accessibility
+        run: bun test scripts/accessibility scripts/console-visual/capture.test.ts
 
       - name: Compare console baselines and audit accessibility
         env:

@@ -14,8 +14,10 @@ import type {
 } from "@brains/sdk/internal/service-runtime";
 import type { WebRouteDefinition } from "@brains/sdk/internal/interface-runtime";
 import { z } from "@brains/utils/zod";
+import { DEFAULT_DAILY_SPEND_CAP_USD, SpendBudget } from "./spend";
 import { PASTE_PAGE_PATH } from "./state";
 import {
+  DAY,
   VisitorLedger,
   answer,
   visitorNetwork,
@@ -29,8 +31,9 @@ export const DRAWN_PATH: string = DRAWN_PIECE_PATH;
 
 /** How many pieces one network may have drawn in an hour, and the brain in a day. */
 export const DRAW_LIMITS: VisitorLimits = {
-  networkPerHour: 6,
-  brainPerDay: 100,
+  perAskerPerHour: 6,
+  brainPerWindow: 100,
+  brainWindowMs: DAY,
 };
 
 const drawSchema = z.object({ jobId: z.string(), at: z.number() });
@@ -89,14 +92,19 @@ export class PieceDrawing {
   private readonly runtime: DrawRuntime;
   private readonly now: () => number;
 
-  constructor(runtime: DrawRuntime, now: () => number = Date.now) {
+  constructor(
+    runtime: DrawRuntime,
+    now: () => number = Date.now,
+    dailySpendCapUsd: number = DEFAULT_DAILY_SPEND_CAP_USD,
+  ) {
     this.runtime = runtime;
     this.now = now;
     this.ledger = new VisitorLedger(
       runtime.state,
-      "paperstage-draw-ledger",
+      "paperstage-draw-asks",
       DRAW_LIMITS,
       now,
+      new SpendBudget(runtime.state, now, dailySpendCapUsd),
     );
     this.draws = runtime.state.scoped({
       namespace: "paperstage-draws",
@@ -128,7 +136,10 @@ export class PieceDrawing {
       id,
     });
     if (!input.success) return answer(400, { error: "invalid" });
-    const admitted = await this.ledger.admit(network);
+    const admitted = await this.ledger.admit(
+      network,
+      input.data.kind === "strip" ? "strip" : "piece",
+    );
     if (admitted !== "allowed") return answer(429, { error: admitted });
     // A brain without the drawing package queues nothing.
     const jobId = await this.runtime.queue(input.data).catch(() => undefined);
