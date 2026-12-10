@@ -38,6 +38,7 @@ import {
 } from "./claim";
 import {
   PAGE_HEADERS,
+  OPENING_HEADERS,
   CARD_RESPONSE,
   EDITOR_RESPONSE,
   NOTE_RESPONSE,
@@ -46,6 +47,7 @@ import {
   SCRIPT_RESPONSE,
   THEME_RESPONSE,
   missingPage,
+  openingPage,
   pastedPage,
 } from "./page";
 import {
@@ -141,6 +143,8 @@ export function pastePageRoute(
         return writing.progress(request);
       if (segment.startsWith("source/"))
         return sourceResponse(runtime, segment);
+      if (segment.startsWith("opening/"))
+        return openingResponse(runtime, segment);
       if (segment.startsWith("cutouts/"))
         return (
           cutoutResponse(segment) ?? new Response("Not found", { status: 404 })
@@ -487,6 +491,10 @@ interface Example {
   title: string;
   /** The outline as a file: its title and stage, then its body. */
   outline: string;
+  /** Its body and look, as it plays. */
+  body: string;
+  stage: string | undefined;
+  paper: string | undefined;
 }
 
 async function examples(runtime: IntakeReads): Promise<Example[]> {
@@ -502,6 +510,9 @@ async function examples(runtime: IntakeReads): Promise<Example[]> {
       {
         slug: metadata.data.slug,
         title: metadata.data.title,
+        body: entity.content,
+        stage: metadata.data.stage,
+        paper: metadata.data.paper,
         outline: [
           "---",
           `title: ${JSON.stringify(metadata.data.title)}`,
@@ -543,6 +554,33 @@ async function setsResponse(runtime: IntakeReads): Promise<Response> {
       ...PUBLIC_HEADERS,
     },
   });
+}
+
+/** `opening/<slug>`: a published paperstage's opening, as the starter pictures it. */
+async function openingResponse(
+  runtime: PageRuntime,
+  segment: string,
+): Promise<Response> {
+  const slug = /^opening\/([a-z0-9-]+)$/.exec(segment)?.[1];
+  const found = slug
+    ? (await examples(runtime)).find((example) => example.slug === slug)
+    : undefined;
+  if (!found)
+    return new Response(missingPage(runtime.themeCSS, false), {
+      status: 404,
+      headers: PAGE_HEADERS,
+    });
+  return new Response(
+    openingPage({
+      title: found.title,
+      content: found.body,
+      stage: found.stage,
+      paper: found.paper,
+      themeCSS: runtime.themeCSS,
+      served: servedImages(await servedSets(runtime)),
+    }),
+    { headers: OPENING_HEADERS },
+  );
 }
 
 /** `source/<slug>.md`: a published paperstage's outline, to start from. */

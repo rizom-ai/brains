@@ -33,7 +33,7 @@ import {
   PASTE_ADMISSION,
   PASTE_SLOTS,
 } from "../src/state";
-import { EDITOR_SCRIPT } from "../src/editor";
+import { EDITOR_SCRIPT, renderEditor } from "../src/editor";
 import type { PaperstageClaim } from "../src/claim";
 
 const origin = "https://brain.test";
@@ -206,7 +206,7 @@ async function open(harness: Harness, path: string): Promise<Response> {
 }
 
 describe("pasting a paperstage", () => {
-  it("offers the format and an example to start from", async () => {
+  it("opens on a starter: describe the talk, or start from one of the samples", async () => {
     const { harness, now } = await brain();
     const { http } = handlers(harness, now, "paste");
     const page = await http.handle(new Request(`${origin}/paperstage/new`), {
@@ -214,8 +214,33 @@ describe("pasting a paperstage", () => {
     });
     const html = await page.text();
     expect(html).toContain("Make a paperstage");
-    expect(html).toContain("# How a brain works");
     expect(html).toContain('maxlength="60000"');
+    // The outline starts empty; the starter stands over it.
+    expect(html).toMatch(/<textarea name="markdown"[^>]*><\/textarea>/);
+    const starter =
+      /<section class="ps-editor__starter"[^>]*data-starter[\s\S]*?<\/section>/.exec(
+        html,
+      )?.[0];
+    expect(starter).toContain("What's your talk about?");
+    expect(starter).toContain("data-starter-ask");
+    expect(starter).toContain("Write it for me");
+    expect(starter).toContain("data-starter-examples");
+    expect(starter).toContain("data-starter-own");
+    // No dropdown of samples any more.
+    expect(html).not.toContain("data-start-from");
+    expect(html).not.toContain("Start from…");
+  });
+
+  it("skips the starter when the visitor comes back to their own outline", () => {
+    const html = renderEditor(
+      formDefinitionSchema.parse(PASTE_FORM.definition),
+      {
+        token: "t",
+        draft: { markdown: "# Mine\n\n## One\n" },
+      },
+    );
+    expect(html).not.toContain("data-starter");
+    expect(html).toContain("# Mine");
   });
 
   it("is an editor: the outline on one side, the stage playing it on the other", async () => {
@@ -292,11 +317,7 @@ describe("pasting a paperstage", () => {
       /<div class="ps-editor__looks" id="ps-editor-look" data-look>([\s\S]*?)<\/label><\/div>/.exec(
         html,
       )?.[1];
-    for (const control of [
-      "data-start-from",
-      "data-stage-pick",
-      "data-paper-pick",
-    ])
+    for (const control of ["data-stage-pick", "data-paper-pick"])
       expect(look).toContain(control);
     expect(EDITOR_SCRIPT).toContain("data-look-toggle");
     // A phone's keyboard shrinks what is visible, not the page: the editor
@@ -687,10 +708,33 @@ stage: riso
     );
   });
 
-  it("offers them in the editor", () => {
+  it("ships an editor script the browser can parse", () => {
+    expect(() => new Function(EDITOR_SCRIPT)).not.toThrow();
+  });
+
+  it("offers them in the starter, each as a picture of its opening", () => {
     expect(EDITOR_SCRIPT).toContain("/paperstage/examples.json");
     expect(EDITOR_SCRIPT).toContain("/paperstage/source/");
-    expect(EDITOR_SCRIPT).toContain("data-start-from");
+    expect(EDITOR_SCRIPT).toContain("/paperstage/opening/");
+    expect(EDITOR_SCRIPT).toContain("data-starter-examples");
+  });
+
+  it("serves a published paperstage's opening alone, to picture it, and nothing else", async () => {
+    const harness = await withExamples();
+    const response = await open(harness, "/paperstage/opening/a-pitch");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+    const html = await response.text();
+    expect(html).toContain('data-stage="riso"');
+    expect(html).toContain("ps-curtain");
+    // Only its opening: no screen after it.
+    expect(html).not.toContain("The problem");
+    expect((await open(harness, "/paperstage/opening/a-draft")).status).toBe(
+      404,
+    );
+    expect((await open(harness, "/paperstage/opening/nothing")).status).toBe(
+      404,
+    );
   });
 });
 
