@@ -519,6 +519,42 @@ describe("prepareSiteBuild", () => {
     );
   });
 
+  it("makes an installable site's manifest and worker, named after the site, and links them on every page", async () => {
+    const routes = [createRoute({ heading: "Prepared heading" })];
+    const prepare = (
+      installable: { themeColor?: string } | undefined,
+    ): ReturnType<typeof prepareAll> =>
+      prepareAll({
+        ...sourceOptions(routes),
+        buildOptions: {
+          headScripts: ['<script id="global"></script>'],
+          ...(installable && { installable }),
+        },
+      });
+
+    const plain = await prepare(undefined);
+    expect(plain.preparedBuild.staticAssets["/site.webmanifest"]).toBe(
+      undefined,
+    );
+    expect(plain.preparedBuild.globalHeadScripts).toEqual([
+      '<script id="global"></script>',
+    ]);
+
+    const installed = await prepare({ themeColor: "#1b1b1b" });
+    const { staticAssets, globalHeadScripts } = installed.preparedBuild;
+    expect(JSON.parse(staticAssets["/site.webmanifest"] ?? "")).toMatchObject({
+      name: "Fixture Site",
+      theme_color: "#1b1b1b",
+      // The lantern this build gets, since it brings no icon.
+      icons: [{ src: "/favicon.svg", sizes: "any" }],
+    });
+    expect(staticAssets["/site-sw.js"]).toContain('addEventListener("fetch"');
+    expect(globalHeadScripts[0]).toBe('<script id="global"></script>');
+    expect(globalHeadScripts.join("\n")).toContain(
+      '<link rel="manifest" href="/site.webmanifest">',
+    );
+  });
+
   function sourceOptions(
     routes: BuildRoute[],
     pipelineContext: BuildPipelineContext = createPipelineContext(routes),

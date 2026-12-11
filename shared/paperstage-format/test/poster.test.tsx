@@ -5,6 +5,7 @@ import {
   PHONE_QUERY,
   PaperstagePoster,
 } from "../src/poster";
+import { PAPERSTAGE_STAGES } from "../src";
 
 describe("a paperstage's poster", () => {
   it("shows its title on its stage's own colors", () => {
@@ -14,6 +15,13 @@ describe("a paperstage's poster", () => {
     expect(html).toContain("A pitch");
     expect(html).toContain('data-stage="night"');
     expect(html).toContain("#2b2118");
+  });
+
+  it("has a poster for every stage the format ships", () => {
+    for (const stage of PAPERSTAGE_STAGES)
+      expect(
+        renderToStaticMarkup(<PaperstagePoster title="T" stage={stage} />),
+      ).toContain(`data-stage="${stage}"`);
   });
 
   it("plays on paper when its stage is unknown or unstated", () => {

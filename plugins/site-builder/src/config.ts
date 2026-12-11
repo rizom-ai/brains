@@ -1,6 +1,7 @@
 import type { Template } from "@brains/sdk/internal/presentation";
 import type { LayoutComponent } from "@brains/site-engine";
 import { z } from "@brains/utils/zod";
+import { installableSchema } from "./lib/installable-site";
 import {
   languageTagSchema,
   siteLayoutCopySchema,
@@ -40,6 +41,7 @@ type SiteBuilderConfigSchema = z.ZodObject<{
   autoRebuild: z.ZodDefault<z.ZodBoolean>;
   rebuildDebounce: z.ZodDefault<z.ZodNumber>;
   staticAssets: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
+  installable: z.ZodOptional<typeof installableSchema>;
   languages: z.ZodOptional<z.ZodArray<typeof languageTagSchema>>;
   layoutCopy: z.ZodOptional<typeof siteLayoutCopySchema>;
 }>;
@@ -114,6 +116,11 @@ export const siteBuilderConfigSchema: SiteBuilderConfigSchema = z.object({
     .optional()
     .describe(
       "Static files to write to the output directory at build time. Keys are output paths (e.g. '/canvases/tree.js'), values are file contents as strings. Typically supplied by a SitePackage via text imports.",
+    ),
+  installable: installableSchema
+    .optional()
+    .describe(
+      "Makes the site installable: a web app manifest, and a service worker that keeps the pages and files a reader opens so they read again offline. Only what the brain marks as cacheable is kept.",
     ),
   languages: z
     .array(languageTagSchema)

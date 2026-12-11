@@ -1,10 +1,11 @@
 import type { FormDefinition, FormRenderOptions } from "@brains/forms";
 import {
   CUTOUT_SETS,
+  INKED_PATH,
+  ONE_INK_STAGES,
   PAPERSTAGE_PAPERS,
   PAPERSTAGE_POSTER_CSS,
   PHONE_QUERY,
-  PAPERSTAGE_STAGES,
   STAGE_FONTS,
   paperstageLiveScript,
   paperstageScript,
@@ -30,8 +31,10 @@ import {
 import { ONSTAGE_CSS, ONSTAGE_SCRIPT, onStageStrip } from "./onstage";
 import { SCREEN_CSS, SCREEN_SCRIPT, screenPanel } from "./screen";
 import {
+  FAMILY_NAMES,
   MODES_CSS,
   MODES_SCRIPT,
+  STAGE_GROUPS,
   barExtras,
   menuSheet,
   modeSwitch,
@@ -50,9 +53,6 @@ import {
 } from "./placing";
 import { scriptSrc } from "./scripts";
 import { PASTE_MAX_LENGTH, PASTE_PAGE_PATH } from "./state";
-
-/** The stages a visitor picks from: the format's own, not the site's colours. */
-const PICKABLE_STAGES = PAPERSTAGE_STAGES.filter((stage) => stage !== "site");
 
 /**
  * The editor's script: plays the outline beside it as it is written. Pasted
@@ -85,7 +85,13 @@ ${HIGHLIGHT_SCRIPT}  const stage = form.querySelector("[data-paperstage-preview]
     if (src !== null && DRAWN.test(src[1])) served[src[1]] = "${DRAWN_PATH}/" + src[1] + ".webp";
     return src !== null && (PIECES.includes(src[1]) || Object.hasOwn(served, src[1]));
   };
-  const inks = (look) => (look === "riso" || look === "theatre" ? look : "night");
+  // A one-ink stage's pictures come already in its ink, from the brain.
+  const ONE_INK = ${JSON.stringify(ONE_INK_STAGES)};
+  const inks = (look) => (look === "riso" || look === "theatre" || ONE_INK.includes(look) ? look : "night");
+  const own = (look) =>
+    ONE_INK.includes(look)
+      ? Object.fromEntries(Object.keys(served).map((id) => [id, "${INKED_PATH}/" + look + "/" + id + ".webp"]))
+      : served;
   const url = (look, id) => "${PASTE_PAGE_PATH}/cutouts/" + inks(look) + "/" + id + ".svg";
   const drawer = form.querySelector("[data-pictures]");
   const toggle = form.querySelector("[data-pictures-toggle]");
@@ -147,8 +153,8 @@ ${HIGHLIGHT_SCRIPT}  const stage = form.querySelector("[data-paperstage-preview]
       if (img.getAttribute("src") !== next) img.setAttribute("src", next);
     });
     try {
-      const images = { ...Object.fromEntries(PIECES.map((id) => [id, url(look, id)])), ...served };
-      live.render(stage, text.value.replace(ACTOR, (actor) => (piece(actor) ? actor : "")), { images });
+      const images = { ...Object.fromEntries(PIECES.map((id) => [id, url(look, id)])), ...own(look) };
+      live.render(stage, text.value.replace(ACTOR, (actor) => (piece(actor) ? actor : "")), { images, inked: ONE_INK.includes(look) });
       form.classList.remove("is-broken");
       afterPlay.forEach((run) => run());
     } catch (error) {
@@ -864,9 +870,14 @@ const DEPTH_NAMES: Readonly<Record<StripDepth, string>> = {
 
 /** The stage picker: not a form field, it writes `stage:` into the outline. */
 function stagePicker(): string {
-  const options = PICKABLE_STAGES.map(
-    (stage) =>
-      `<option value="${stage}">${stage[0]?.toUpperCase()}${stage.slice(1)}</option>`,
+  const options = STAGE_GROUPS.map(
+    ({ family, stages }) =>
+      `<optgroup label="${FAMILY_NAMES[family]}">${stages
+        .map(
+          (stage) =>
+            `<option value="${stage}">${stage[0]?.toUpperCase()}${stage.slice(1)}</option>`,
+        )
+        .join("")}</optgroup>`,
   ).join("");
   return `<label class="ps-editor__look">Stage <select data-stage-pick>${options}</select></label>`;
 }

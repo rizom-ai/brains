@@ -240,6 +240,8 @@ const listPresentationSchema = z.enum([
   "ranked",
   // Short labels with their counts, side by side.
   "chips",
+  // Cards in a grid, each led by its picture.
+  "gallery",
 ]);
 const listBlockObjectSchema = z
   .object({
@@ -567,7 +569,22 @@ const sourceActionControlSchema = z
   })
   .strict();
 
+/**
+ * A picture the brain serves itself, by its path: a list item never loads
+ * one from another address.
+ */
+const pictureSchema = z
+  .object({
+    src: z
+      .string()
+      .max(2_048)
+      .regex(/^\/(?!\/)[^\s"'<>\\]*$/, "Expected a path on this brain"),
+    alt: shortTextSchema,
+  })
+  .strict();
+
 const studioListItemSchema = listItemSchema.extend({
+  picture: pictureSchema.optional(),
   actionsLabel: labelSchema.optional(),
   actions: z.array(sourceActionControlSchema).max(20).optional(),
 });

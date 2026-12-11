@@ -1,10 +1,12 @@
 import { describe, expect, it } from "bun:test";
 import {
   PAPERSTAGE_SHELVES,
+  drawnPieceLine,
   paperstageSetMetadataSchema,
   paperstageShelfSchema,
   servedPieceUrl,
   setPieces,
+  withPieceLine,
 } from "../src";
 
 describe("a set of pieces", () => {
@@ -112,5 +114,47 @@ describe("a served piece's address", () => {
     );
     expect(servedPieceUrl("moon", {})).toBe("/images/moon.png");
     expect(servedPieceUrl("moon", { format: "../x" })).toBe("/images/moon.png");
+  });
+});
+
+describe("a drawn piece on a set", () => {
+  const id = "drawn-a1b2c3d4e5f6a1b2c3d4";
+
+  it("is named by its piece entity and listed with the images", () => {
+    const pieces = setPieces(
+      [
+        "![The moon](entity://image/land-moon)",
+        `![A lighthouse](entity://paperstage-piece/${id})`,
+        "![Not drawn](entity://paperstage-piece/lighthouse)",
+      ].join("\n"),
+    );
+    expect(pieces.map((piece) => [piece.entityType, piece.id])).toEqual([
+      ["image", "land-moon"],
+      ["paperstage-piece", id],
+    ]);
+  });
+
+  it("gets a line of its own: a piece rises at a middle size, a strip lies at its depth", () => {
+    expect(
+      drawnPieceLine({ id, prompt: "A lighthouse [tall]\non a rock" }),
+    ).toBe(`![A lighthouse tall on a rock](entity://paperstage-piece/${id})`);
+    const strip = drawnPieceLine({
+      id,
+      prompt: "Rolling hills",
+      kind: "strip",
+      depth: "back",
+    });
+    expect(setPieces(strip)[0]?.actor).toBe(
+      `<!-- .actor: src="${id}" alt="Rolling hills" place="bottom" size="full" depth="back" enter="rise" keep -->`,
+    );
+  });
+
+  it("joins a set at the end of its body, once", () => {
+    const body = "# People\n\n![A cook](entity://image/cook)\n";
+    const line = drawnPieceLine({ id, prompt: "A lighthouse" });
+    const added = withPieceLine(body, line);
+    expect(added).toBe(`# People\n\n![A cook](entity://image/cook)\n${line}\n`);
+    expect(withPieceLine(added, line)).toBe(added);
+    expect(withPieceLine("", line)).toBe(`${line}\n`);
   });
 });

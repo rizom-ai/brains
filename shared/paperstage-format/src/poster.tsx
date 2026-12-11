@@ -77,6 +77,13 @@ const STAGES: Record<string, PosterColors> = {
     ink: "#f4f7fb",
     accent: "#ffe7a3",
   },
+  flat: {
+    paper: "#fbfaf6",
+    lamp: "#fbfaf6",
+    edge: "#fbfaf6",
+    ink: "#18132a",
+    accent: "#b8410c",
+  },
   site: {
     paper: "var(--color-bg, #f2eee8)",
     lamp: "color-mix(in srgb, var(--color-bg, #f2eee8) 80%, white)",

@@ -5,6 +5,8 @@ import {
   cutoutImages,
   cutoutArt,
   cutoutPalette,
+  inkedImageUrl,
+  isOneInk,
   paperstageLiveScript,
   paperstageScript,
   parsePaperstage,
@@ -209,10 +211,16 @@ function played(options: {
 }): string {
   const stage = options.stage ?? "paper";
   const parsed = parsePaperstage(options.content);
+  const pictures = { ...options.served, ...drawnImages(parsed) };
+  // A one-ink stage's pictures come already in its ink: no live filter.
+  const inked = isOneInk(stage);
   const images = {
     ...cutoutImages((id) => cutoutUrl(stage, id)),
-    ...options.served,
-    ...drawnImages(parsed),
+    ...(inked
+      ? Object.fromEntries(
+          Object.keys(pictures).map((id) => [id, inkedImageUrl(stage, id)]),
+        )
+      : pictures),
   };
   return renderToStaticMarkup(
     PaperstageDetail({
@@ -221,6 +229,7 @@ function played(options: {
       images,
       stage,
       paper: options.paper ?? null,
+      inked,
     }),
   );
 }
