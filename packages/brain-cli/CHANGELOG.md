@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.971
+
+### Patch Changes
+
+- [#1400](https://github.com/rizom-ai/brains/pull/1400) [`f2eb764`](https://github.com/rizom-ai/brains/commit/f2eb7646989df7ae60f841d057d23083085c8337) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Play in the Paperstage editor no longer shows the stage's own Present button. Play already fills the window. ← Next and ⋯ stay.
+
 ## 0.2.0-alpha.970
 
 ### Patch Changes
