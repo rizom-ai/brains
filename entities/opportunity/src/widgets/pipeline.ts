@@ -39,6 +39,24 @@ export const pipelineWidgetDataSchema: PipelineWidgetDataSchema = z.object({
 
 type PipelineWidgetData = z.output<typeof pipelineWidgetDataSchema>;
 
+/**
+ * What waits on the person: the rows whose date has passed, as a digest line
+ * and the count Home's Needs you takes.
+ */
+function overdue(
+  data: PipelineWidgetData,
+  label: string,
+): {
+  lines: { label: string; value: string; tone: "warn" }[];
+  attention: number;
+} {
+  const count = data.items.filter((item) => item.overdue).length;
+  return {
+    lines: count > 0 ? [{ label, value: String(count), tone: "warn" }] : [],
+    attention: count,
+  };
+}
+
 function listView(
   data: PipelineWidgetData,
   empty: string,
@@ -83,10 +101,15 @@ export const opportunitiesDueWidget: DashboardWidgetDefinition<
   data: pipelineWidgetDataSchema,
   digest: ({ data }) => {
     const first = data.items[0];
+    const missed = overdue(data, "Deadlines missed");
     return {
-      items: first
-        ? [{ label: "Next deadline", value: `${first.title} · ${first.date}` }]
-        : [{ label: "Deadlines", value: "none in 30 days" }],
+      items: [
+        ...missed.lines,
+        first
+          ? { label: "Next deadline", value: `${first.title} · ${first.date}` }
+          : { label: "Deadlines", value: "none in 30 days" },
+      ],
+      attention: missed.attention,
     };
   },
   view: ({ data }) =>
@@ -105,8 +128,15 @@ export const opportunitiesWaitingWidget: DashboardWidgetDefinition<
   priority: 21,
   permission: "admin",
   data: pipelineWidgetDataSchema,
-  digest: ({ data }) => ({
-    items: [{ label: "Submitted", value: String(data.items.length) }],
-  }),
+  digest: ({ data }) => {
+    const late = overdue(data, "Decisions overdue");
+    return {
+      items: [
+        ...late.lines,
+        { label: "Submitted", value: String(data.items.length) },
+      ],
+      attention: late.attention,
+    };
+  },
   view: ({ data }) => listView(data, "Nothing submitted.", "decision overdue"),
 });

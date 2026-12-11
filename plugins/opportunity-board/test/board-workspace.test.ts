@@ -74,7 +74,15 @@ const RECORDS: Record_[] = [
   },
   {
     id: "old-win",
-    metadata: { title: "Old win", status: "won" },
+    metadata: {
+      title: "Old win",
+      status: "won",
+      kind: "grant",
+      organization: "City Fund",
+      amount: "€40k",
+      submittedAt: "2026-06-01",
+      decisionBy: "2026-09-01",
+    },
   },
   {
     id: "old-loss",
@@ -179,6 +187,10 @@ const viewSchema = z.looseObject({
       tone: z.string().optional(),
     })
     .optional(),
+  facts: z
+    .array(z.object({ label: z.string(), tone: z.string().optional() }))
+    .optional(),
+  headQuery: z.looseObject({ key: z.string() }).optional(),
   blocks: z.array(z.looseObject({ type: z.string(), id: z.string() })),
 });
 
@@ -245,6 +257,18 @@ async function act(
 ): Promise<unknown> {
   if (!registration.actionHandler) throw new Error("The board has no actions");
   return registration.actionHandler({ actionId, input }, ada);
+}
+
+/** What a refused move threw: Studio shows its public message as the failure. */
+async function refused(
+  registration: StudioWorkspaceRegistration,
+  actionId: string,
+  input: Record<string, unknown>,
+): Promise<unknown> {
+  return act(registration, actionId, input).then(
+    (output) => ({ notRefused: output }),
+    (error: unknown) => error,
+  );
 }
 
 describe("the opportunity board", () => {
@@ -326,7 +350,37 @@ describe("the opportunity board", () => {
     expect(lost).toContain("Old loss");
     expect(lost).toContain("Other loss");
     expect(lost).not.toContain("Old pass");
-    expect(lost).toContain('"label":"Open in editor"');
+    expect(lost).toContain('"id":"old-loss"');
+  });
+
+  it("gives a won record's amount and dates in the closed list, its title opening it", async () => {
+    const { registration } = await opened();
+    const won = z
+      .object({
+        blocks: z.array(z.looseObject({ id: z.string().optional() })),
+      })
+      .parse(
+        (await view(registration, { closed: "won" })).blocks.find(
+          (block) => block.id === "closed",
+        ),
+      )
+      .blocks.find((block) => block.id === "closed-records");
+    const [record] = z
+      .object({ items: z.array(z.looseObject({ id: z.string() })) })
+      .parse(won).items;
+    expect(record).toMatchObject({
+      title: "Old win",
+      metadata: [
+        "grant",
+        "City Fund",
+        "€40k",
+        "submitted 1 Jun",
+        "decision by 1 Sep",
+      ],
+    });
+    // The title opens it in the editor; no link floats at the row's far end.
+    expect(JSON.stringify(record?.["link"])).toContain('"id":"old-win"');
+    expect(record?.["links"]).toBeUndefined();
   });
 
   it("gives a passed record's reason in the closed list", async () => {
@@ -449,6 +503,8 @@ describe("the opportunity board", () => {
     expect(
       pass.form?.fields.map((field) => [field.name, field.control]),
     ).toEqual([["reason", "textarea"]]);
+    // The form will not send an empty reason; the record rules still refuse one.
+    expect(pass.form?.fields[0]?.required).toBe(true);
     expect(pass.dropTarget).toBeUndefined();
     const submit = await move("drafting", "creative-fund", "Submitted…");
     expect(
@@ -474,9 +530,18 @@ describe("the opportunity board", () => {
     expect(blocks).toContain(
       "Funds one person for a year to build open tools.",
     );
+    expect(
+      open?.blocks.find((block) => block.id === "record-body"),
+    ).toMatchObject({ label: "Why it fits" });
     const facts = z
       .object({
-        items: z.array(z.object({ label: z.string(), value: z.unknown() })),
+        items: z.array(
+          z.object({
+            label: z.string(),
+            value: z.unknown(),
+            tone: z.string().optional(),
+          }),
+        ),
       })
       .parse(open?.blocks.find((block) => block.id === "record-facts")).items;
     expect(facts).toEqual([
@@ -484,7 +549,7 @@ describe("the opportunity board", () => {
       { label: "Kind", value: "Fellowship" },
       { label: "Organization", value: "Open Knowledge Institute" },
       { label: "Amount", value: "€36k" },
-      { label: "Deadline", value: "18 Dec 2026 · in 7 days" },
+      { label: "Deadline", value: "18 Dec 2026 · in 7 days", tone: "warn" },
       { label: "Next step", value: "Ask two references by Monday" },
       { label: "Applicant", value: "foundation" },
       { label: "URL", value: "https://openknowledge.example/fellowship" },
@@ -519,6 +584,10 @@ describe("the opportunity board", () => {
     expect(await facts("eu-call")).toContain(
       '{"label":"Decision by","value":"28 Feb 2027"}',
     );
+    // Late, as its card says.
+    expect(await facts("archive-call")).toContain(
+      '{"label":"Decision by","value":"1 Dec 2026 · 10 days late","tone":"error"}',
+    );
     expect(await facts("eu-call")).toContain(
       '{"label":"Submitted","value":"1 Nov 2026"}',
     );
@@ -527,22 +596,24 @@ describe("the opportunity board", () => {
     );
   });
 
-  it("sums up the open records in the head: how many, missed and due soon", async () => {
+  it("sums up the open records in the head, toning only what is late or soon", async () => {
     const { registration } = await opened();
-    expect((await view(registration)).status).toEqual({
-      label: "6 open",
-      detail: "1 deadline missed · 1 due within 14 days",
-      tone: "error",
-    });
+    const head = await view(registration);
+    expect(head.status).toEqual({ label: "6 open" });
+    expect(head.facts).toEqual([
+      { label: "1 deadline missed", tone: "error" },
+      { label: "1 decision overdue", tone: "error" },
+      { label: "1 due within 14 days", tone: "warn" },
+    ]);
     const calm = await view((await opened(RECORDS.slice(0, 1))).registration);
     expect(calm.status).toEqual({ label: "1 open" });
+    expect(calm.facts).toBeUndefined();
   });
 
   it("filters the columns by kind, counting each kind open", async () => {
     const { registration } = await opened();
-    const filters = JSON.stringify(
-      (await view(registration)).blocks.find((block) => block.id === "kinds"),
-    );
+    // In the head, beside the title, so it takes no row of its own.
+    const filters = JSON.stringify((await view(registration)).headQuery);
     expect(filters).toContain('"key":"kind"');
     expect(filters).toContain('"allLabel":"All kinds"');
     expect(filters).toContain('{"value":"call","label":"Calls","count":2}');
@@ -608,18 +679,19 @@ describe("the opportunity board", () => {
     );
   });
 
-  it("refuses to pass without a reason, saying why, and leaves the record", async () => {
+  it("refuses to pass without a reason as a failure, saying why, and leaves the record", async () => {
     const { registration, service } = await opened();
     for (const reason of [undefined, "   "]) {
       expect(
-        await act(registration, "pass", {
+        await refused(registration, "pass", {
           entityType: "opportunity",
           entityId: "library-pilot",
           from: "watch",
           ...(reason === undefined ? {} : { reason }),
         }),
-      ).toEqual({
-        status:
+      ).toMatchObject({
+        code: "invalid_input",
+        publicMessage:
           "Not passed: say why. A passed opportunity keeps its reason, so a later search finds it.",
       });
     }
@@ -654,17 +726,18 @@ describe("the opportunity board", () => {
     );
   });
 
-  it("refuses a submitted date that is no date, saying why", async () => {
+  it("refuses a submitted date that is no date as a failure, saying why", async () => {
     const { registration, service } = await opened();
     expect(
-      await act(registration, "submit", {
+      await refused(registration, "submit", {
         entityType: "opportunity",
         entityId: "creative-fund",
         from: "drafting",
         submittedAt: "last week",
       }),
-    ).toEqual({
-      status: "Not submitted: write the date it was sent as YYYY-MM-DD.",
+    ).toMatchObject({
+      code: "invalid_input",
+      publicMessage: "Not submitted: write the date it was sent as YYYY-MM-DD.",
     });
     expect((await stored(service, "creative-fund"))?.status).toBe("drafting");
   });
@@ -689,16 +762,17 @@ describe("the opportunity board", () => {
     expect(closed).toContain('{"label":"Won","value":2,"tone":"good"}');
   });
 
-  it("reports a move from a column the record has already left", async () => {
+  it("refuses a move from a column the record has already left", async () => {
     const { registration, service } = await opened();
     expect(
-      await act(registration, "draft", {
+      await refused(registration, "draft", {
         entityType: "opportunity",
         entityId: "open-knowledge-fellowship",
         from: "watch",
       }),
-    ).toEqual({
-      status: "This opportunity is now In; your move was not applied.",
+    ).toMatchObject({
+      code: "conflict",
+      publicMessage: "This opportunity is now In; your move was not applied.",
     });
     expect((await stored(service, "open-knowledge-fellowship"))?.status).toBe(
       "in",

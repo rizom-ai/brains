@@ -8,6 +8,7 @@ import {
   type EntityLifecycleInput,
   type OperatorCaller,
   type OperatorRegionBlock,
+  SdkError,
 } from "@brains/sdk/services";
 import { permissionToVisibilityScope } from "@brains/sdk/internal/service-runtime";
 import {
@@ -176,7 +177,13 @@ const openRecordSchema = z.object({
   /** Why it fits: the record's body. */
   body: z.string().optional(),
   status: opportunityStatusSchema,
-  facts: z.array(z.object({ label: z.string(), value: z.string() })),
+  facts: z.array(
+    z.object({
+      label: z.string(),
+      value: z.string(),
+      tone: toneSchema.optional(),
+    }),
+  ),
   linked: z.array(linkSchema),
   /** Entries on other brains, or of types this brain does not hold. */
   elsewhere: z.array(z.string()),
@@ -198,6 +205,8 @@ const dataSchema = z.object({
   summary: z.object({
     open: z.number(),
     missed: z.number(),
+    /** Submitted records whose decision date has passed. */
+    overdue: z.number(),
     soon: z.number(),
   }),
   kinds: z.object({
@@ -232,15 +241,10 @@ const boardEntries = defineEntityCatalog({
 });
 
 /**
- * What went wrong with a move, in a sentence for the person who made it. A
- * move that worked says nothing: the board shows the change.
+ * A move that worked says nothing: the board shows the change. One refused
+ * throws, its sentence the failure Studio shows where the move was made.
  */
-const moveResultSchema = z.object({ status: z.string().optional() });
-
-const moveResult = {
-  title: "Move",
-  fields: { status: { label: "Outcome" } },
-} as const;
+const moveResultSchema = z.object({});
 
 /** A move on a record: the entry it moves and, from the board, the column it was seen in. */
 const stepInput = z.object({
@@ -317,7 +321,6 @@ type PlainMove<T> = T extends PlainAction
       action: T;
       label: string;
       input: MoveInput;
-      result: typeof moveResult;
       dropTarget?: OpenStatus;
     }
   : never;
@@ -336,7 +339,6 @@ type RecordMove =
           submittedAt: { label: string; control: "text"; hint: string };
         };
       };
-      result: typeof moveResult;
     }
   | {
       action: typeof passAction;
@@ -347,10 +349,14 @@ type RecordMove =
         presentation: "disclosure";
         submitLabel: string;
         fields: {
-          reason: { label: string; control: "textarea"; hint: string };
+          reason: {
+            label: string;
+            control: "textarea";
+            hint: string;
+            required: true;
+          };
         };
       };
-      result: typeof moveResult;
     };
 
 /** The moves open from the record's status, as the lifecycle declares them. */
@@ -380,7 +386,6 @@ function recordMoves(
                 },
               },
             },
-            result: moveResult,
           },
         ];
       }
@@ -398,11 +403,11 @@ function recordMoves(
                 reason: {
                   label: "Why pass?",
                   control: "textarea",
+                  required: true,
                   hint: "Required. A later search finds this reason before anyone adds the opportunity again.",
                 },
               },
             },
-            result: moveResult,
           },
         ];
       }
@@ -410,7 +415,6 @@ function recordMoves(
       const move = {
         label,
         input,
-        result: moveResult,
         ...(to.success ? { dropTarget: to.data } : {}),
       };
       switch (step.action) {
@@ -501,7 +505,14 @@ function openRecordBlocks(
   });
   return [
     ...(record.body
-      ? [{ type: "text" as const, id: "record-body", text: record.body }]
+      ? [
+          {
+            type: "text" as const,
+            id: "record-body",
+            label: "Why it fits",
+            text: record.body,
+          },
+        ]
       : []),
     { type: "key-values", id: "record-facts", items: record.facts },
     ...(linked.length > 0
@@ -568,7 +579,10 @@ function closedBlock(
                 title: record.title,
                 metadata: record.metadata,
                 ...(record.reason ? { description: record.reason } : {}),
-                links: editorLink(record.id),
+                // The title opens it: a closed record has nothing else to do.
+                ...editorLink(record.id).map(({ target }) => ({
+                  link: target,
+                }))[0],
               })),
             },
           ]
@@ -577,25 +591,42 @@ function closedBlock(
   };
 }
 
-/** "6 open", then what needs attention, in the head. */
-function headStatus(summary: BoardData["summary"]): {
-  label: string;
-  detail?: string;
-  tone?: "warn" | "error";
-} {
-  const parts = [
-    summary.missed > 0
-      ? `${summary.missed} deadline${summary.missed === 1 ? "" : "s"} missed`
-      : "",
-    summary.soon > 0 ? `${summary.soon} due within ${SOON_DAYS} days` : "",
-  ].filter((part) => part.length > 0);
-  const tone =
-    summary.missed > 0 ? "error" : summary.soon > 0 ? "warn" : undefined;
-  return {
-    label: `${summary.open} open`,
-    ...(parts.length > 0 ? { detail: parts.join(" · ") } : {}),
-    ...(tone ? { tone } : {}),
-  };
+/** "6 open" in the head, and under it, toned, only what is late or soon. */
+function headFacts(
+  summary: BoardData["summary"],
+): { label: string; tone: "warn" | "error" }[] {
+  const count = (n: number, one: string, many: string): string =>
+    `${n} ${n === 1 ? one : many}`;
+  return [
+    ...(summary.missed > 0
+      ? [
+          {
+            label: count(summary.missed, "deadline missed", "deadlines missed"),
+            tone: "error" as const,
+          },
+        ]
+      : []),
+    ...(summary.overdue > 0
+      ? [
+          {
+            label: count(
+              summary.overdue,
+              "decision overdue",
+              "decisions overdue",
+            ),
+            tone: "error" as const,
+          },
+        ]
+      : []),
+    ...(summary.soon > 0
+      ? [
+          {
+            label: `${summary.soon} due within ${SOON_DAYS} days`,
+            tone: "warn" as const,
+          },
+        ]
+      : []),
+  ];
 }
 
 const opportunityBoard = defineStudioWorkspace({
@@ -613,27 +644,23 @@ const opportunityBoard = defineStudioWorkspace({
   lifecycle: OPPORTUNITY_LIFECYCLE_INPUT,
   view: ({ data }) => ({
     title: "Opportunities",
-    status: headStatus(data.summary),
+    status: { label: `${data.summary.open} open` },
+    ...(headFacts(data.summary).length > 0
+      ? { facts: headFacts(data.summary) }
+      : {}),
+    // The kinds as a switch in the head, beside the title.
+    ...(data.kinds.options.length > 0
+      ? {
+          headQuery: {
+            key: "kind",
+            label: "Kind",
+            allLabel: "All kinds",
+            ...(data.kinds.selected ? { value: data.kinds.selected } : {}),
+            options: data.kinds.options,
+          },
+        }
+      : {}),
     blocks: [
-      ...(data.kinds.options.length > 0
-        ? [
-            {
-              type: "query" as const,
-              id: "kinds",
-              controls: [
-                {
-                  key: "kind",
-                  label: "Kind",
-                  allLabel: "All kinds",
-                  ...(data.kinds.selected
-                    ? { value: data.kinds.selected }
-                    : {}),
-                  options: data.kinds.options,
-                },
-              ],
-            },
-          ]
-        : []),
       {
         type: "links" as const,
         id: "add",
@@ -731,6 +758,21 @@ function rowWhen(date: StatusDate): string {
   }
   const prefix = date.field === "deadline" ? "deadline" : "decision by";
   return `${prefix} ${formatShortDate(date.date)}${distance(date)}`;
+}
+
+/** What a closed record was: its kind, from whom, how much, and when. */
+function closedMetadata(metadata: OpportunityMetadata): string[] {
+  return [
+    metadata.kind,
+    metadata.organization ?? "",
+    metadata.amount ?? "",
+    metadata.submittedAt
+      ? `submitted ${formatShortDate(metadata.submittedAt)}`
+      : "",
+    metadata.decisionBy
+      ? `decision by ${formatShortDate(metadata.decisionBy)}`
+      : "",
+  ].filter((segment) => segment.length > 0);
 }
 
 function longDate(day: string): string {
@@ -834,7 +876,8 @@ export async function registerOpportunityBoard(
       }),
     );
     const body = markdownBody(record.content, { trim: true });
-    const facts: { label: string; value: string }[] = [
+    const tone = date ? toneOf(date) : undefined;
+    const facts: OpenRecord["facts"] = [
       { label: "Status", value: statusLabel(metadata.status) },
       { label: "Kind", value: capitalize(metadata.kind) },
       ...(metadata.organization
@@ -846,6 +889,8 @@ export async function registerOpportunityBoard(
             {
               label: date.field === "deadline" ? "Deadline" : "Decision by",
               value: `${longDate(date.date)}${distance(date)}`,
+              // Late or soon, as its card says.
+              ...(tone ? { tone } : {}),
             },
           ]
         : []),
@@ -971,6 +1016,9 @@ export async function registerOpportunityBoard(
       summary: {
         open: open.length,
         missed: deadlines.filter((entry) => entry.date.overdue).length,
+        overdue: open.filter(
+          (entry) => entry.status === "submitted" && entry.date.overdue,
+        ).length,
         soon: deadlines.filter((entry) => entry.date.soon).length,
       },
       kinds: {
@@ -988,10 +1036,7 @@ export async function registerOpportunityBoard(
         records: closedRecords.map((record) => ({
           id: record.id,
           title: record.metadata.title,
-          metadata: [
-            record.metadata.kind,
-            record.metadata.organization ?? "",
-          ].filter((segment) => segment.length > 0),
+          metadata: closedMetadata(record.metadata),
           ...(record.metadata.passedReason
             ? { reason: record.metadata.passedReason }
             : {}),
@@ -1010,32 +1055,38 @@ export async function registerOpportunityBoard(
       reason?: string | undefined;
       submittedAt?: string | undefined;
     },
-  ): Promise<{ status?: string }> => {
+  ): Promise<Record<string, never>> => {
     if (!caller) throw new Error("Moving an opportunity requires an admin");
     const entity = await service.getEntity({
       entityType: OPPORTUNITY,
       id: input.entityId,
       visibilityScope: permissionToVisibilityScope(caller.permission),
     });
-    if (!entity) return { status: "This opportunity is no longer here." };
+    if (!entity) {
+      throw new SdkError("not_found", {
+        publicMessage: "This opportunity is no longer here.",
+      });
+    }
     const current = opportunityStatusSchema.safeParse(
       entity.metadata["status"],
     );
     if (!current.success) {
-      return { status: "This opportunity has no status the board knows." };
+      throw new SdkError("conflict", {
+        publicMessage: "This opportunity has no status the board knows.",
+      });
     }
     if (input.from !== undefined && input.from !== current.data) {
-      return {
-        status: `This opportunity is now ${statusLabel(current.data)}; your move was not applied.`,
-      };
+      throw new SdkError("conflict", {
+        publicMessage: `This opportunity is now ${statusLabel(current.data)}; your move was not applied.`,
+      });
     }
     const to = OPPORTUNITY_LIFECYCLE.steps.find(
       (step) => step.action === actionName && step.from.includes(current.data),
     )?.to;
     if (to === undefined) {
-      return {
-        status: `This opportunity is ${statusLabel(current.data)}; that move is not open to it.`,
-      };
+      throw new SdkError("conflict", {
+        publicMessage: `This opportunity is ${statusLabel(current.data)}; that move is not open to it.`,
+      });
     }
     const reason = input.reason?.trim();
     const sent = input.submittedAt?.trim();
@@ -1052,23 +1103,27 @@ export async function registerOpportunityBoard(
         : {}),
     });
     if (!metadata.success) {
-      return {
-        status: refusal(
+      throw new SdkError("invalid_input", {
+        publicMessage: refusal(
           actionName,
           metadata.error.issues.map((issue) => ({
             field: String(issue.path[0] ?? ""),
             message: issue.message,
           })),
         ),
-      };
+      });
     }
     const result = await service.updateEntity({
       entity: { ...entity, metadata: metadata.data },
       options: { expectedContentHash: entity.contentHash },
     });
-    return result.skipReason === "content-conflict"
-      ? { status: "This opportunity changed while you moved it; try again." }
-      : {};
+    if (result.skipReason === "content-conflict") {
+      throw new SdkError("conflict", {
+        publicMessage:
+          "This opportunity changed while you moved it; try again.",
+      });
+    }
+    return {};
   };
 
   if (!context.studio.isAvailable()) return undefined;

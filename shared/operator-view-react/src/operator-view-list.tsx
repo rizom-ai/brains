@@ -49,6 +49,11 @@ export function ListItems(props: {
   onOpenEntity: (entityType: string, id: string) => void;
   onLaunch: (launch: RuntimeOperatorLaunchIntent) => void;
   openId?: string | undefined;
+  /**
+   * Cards of a matrix: badges and further links read under the copy, and the
+   * card's own link and its moves share the foot.
+   */
+  card?: boolean | undefined;
   /** Cards with drop actions can be dragged; the matrix answers the drop. */
   drag?:
     { start: (item: RuntimeListItem) => void; end: () => void } | undefined;
@@ -64,6 +69,41 @@ export function ListItems(props: {
     >
       {props.items.map((item, index) => {
         const metadata = item.metadata ?? [];
+        const card = props.card === true;
+        const links = item.links ?? [];
+        const footLinks = card ? links.slice(0, 1) : links;
+        const copyLinks = card ? links.slice(1) : [];
+        const linkNav = (
+          shown: typeof links,
+          label: string,
+        ): ReactElement | null =>
+          shown.length > 0 ? (
+            <nav {...stylex.props(list.links)} aria-label={label}>
+              {shown.map((link, linkIndex) => (
+                <OperatorLink
+                  key={`${link.label}:${linkIndex}`}
+                  target={link.target}
+                  emphasis={
+                    // Attention links are what to do next, offered as buttons.
+                    props.presentation === "attention" ? "action" : "normal"
+                  }
+                  onOpenEntity={props.onOpenEntity}
+                  onLaunch={props.onLaunch}
+                >
+                  {link.label}
+                </OperatorLink>
+              ))}
+            </nav>
+          ) : null;
+        const badges = item.badges?.map((badge, badgeIndex) => (
+          <OperatorBadge
+            key={`${badge.label}:${badgeIndex}`}
+            density={components.density}
+            tone={badge.tone}
+          >
+            {badge.label}
+          </OperatorBadge>
+        ));
         return (
           <OperatorRecordRow
             key={item.id}
@@ -72,7 +112,9 @@ export function ListItems(props: {
             tone={item.tone}
             selected={props.openId === item.id}
             master={master && props.openId !== undefined}
+            card={card}
             stacked={
+              card ||
               props.presentation === "activity" ||
               props.presentation === "attention"
             }
@@ -95,45 +137,15 @@ export function ListItems(props: {
             }
             trailing={
               item.count !== undefined ||
-              Boolean(item.badges?.length) ||
+              (!card && Boolean(item.badges?.length)) ||
               Boolean(item.actions?.length) ||
-              Boolean(item.links?.length) ? (
+              footLinks.length > 0 ? (
                 <>
-                  {item.links && item.links.length > 0 && (
-                    <nav
-                      {...stylex.props(list.links)}
-                      aria-label={`${item.title} links`}
-                    >
-                      {item.links.map((link, index) => (
-                        <OperatorLink
-                          key={`${link.label}:${index}`}
-                          target={link.target}
-                          emphasis={
-                            // Attention links are what to do next, offered as buttons.
-                            props.presentation === "attention"
-                              ? "action"
-                              : "normal"
-                          }
-                          onOpenEntity={props.onOpenEntity}
-                          onLaunch={props.onLaunch}
-                        >
-                          {link.label}
-                        </OperatorLink>
-                      ))}
-                    </nav>
-                  )}
+                  {linkNav(footLinks, `${item.title} links`)}
                   {item.count !== undefined && (
                     <span {...stylex.props(list.count)}>{item.count}</span>
                   )}
-                  {item.badges?.map((badge, index) => (
-                    <OperatorBadge
-                      key={`${badge.label}:${index}`}
-                      density={components.density}
-                      tone={badge.tone}
-                    >
-                      {badge.label}
-                    </OperatorBadge>
-                  ))}
+                  {!card && badges}
                   <Actions
                     actions={item.actions ?? []}
                     onAction={props.onAction}
@@ -199,6 +211,10 @@ export function ListItems(props: {
                 )
               }
             >
+              {card && badges && badges.length > 0 && (
+                <span {...stylex.props(list.tags)}>{badges}</span>
+              )}
+              {linkNav(copyLinks, `${item.title} sources`)}
               {item.tags && item.tags.length > 0 && (
                 <span {...stylex.props(list.tags)}>
                   {item.tags.map((tag) => (

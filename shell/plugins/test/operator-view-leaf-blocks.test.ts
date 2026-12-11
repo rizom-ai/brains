@@ -102,4 +102,20 @@ describe("the derived leaf block types", () => {
     expect(parse(undefined)).toBe(false);
     expect(parse({ nested: true })).toBe(false);
   });
+
+  it("lets a key-value carry a tone, as a late date does", () => {
+    const late = {
+      type: "key-values" as const,
+      items: [
+        { label: "Deadline", value: "8 Dec 2026", tone: "error" as const },
+      ],
+    };
+    expect(operatorKeyValuesBlockSchema.parse(late)).toEqual(late);
+    expect(
+      operatorKeyValuesBlockSchema.safeParse({
+        type: "key-values",
+        items: [{ label: "Deadline", value: "8 Dec", tone: "loud" }],
+      }).success,
+    ).toBe(false);
+  });
 });

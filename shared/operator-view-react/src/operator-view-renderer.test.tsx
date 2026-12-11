@@ -340,6 +340,30 @@ describe("OperatorViewRenderer", () => {
     expect(html).not.toContain("<script>");
   });
 
+  it("gives a key-value its tone, so a late date reads as late", () => {
+    const html = renderToStaticMarkup(
+      createElement(OperatorViewRenderer, {
+        data: {
+          view: {
+            blocks: [
+              {
+                type: "key-values",
+                items: [
+                  { label: "Deadline", value: "8 Dec 2026", tone: "error" },
+                  { label: "Kind", value: "Call" },
+                ],
+              },
+            ],
+          },
+        },
+        onAction: async () => ({}),
+        onOpenEntity: () => {},
+      }),
+    );
+    expect(html).toMatch(/data-tone="error"[^>]*><dt[^>]*>Deadline<\/dt>/);
+    expect(html).toMatch(/data-tone="neutral"[^>]*><dt[^>]*>Kind<\/dt>/);
+  });
+
   it("promotes leading totals into the workspace head instead of a body card", () => {
     const html = renderToStaticMarkup(
       createElement(OperatorViewRenderer, {
@@ -1192,6 +1216,94 @@ describe("OperatorViewRenderer confirmations", () => {
     expect(error?.textContent).toContain(
       "Action failed: Delivery identity is already connected",
     );
+    // Drawn as a failure, in the error tone, not as a passing note.
+    expect(error?.getAttribute("data-tone")).toBe("error");
+  });
+
+  it("opens a row action's form in place inside its menu, every move a row alike", async () => {
+    const invocations: RuntimeOperatorActionControl[] = [];
+    await act(async () =>
+      root.render(
+        <OperatorViewRenderer
+          data={{
+            view: {
+              blocks: [
+                {
+                  type: "list",
+                  id: "records",
+                  empty: "Empty",
+                  items: [
+                    {
+                      id: "aster",
+                      title: "Aster Research Grant",
+                      actionsLabel: "Move",
+                      actions: [
+                        {
+                          actionId: "back",
+                          label: "Back to in",
+                          input: { id: "aster" },
+                        },
+                        {
+                          actionId: "pass",
+                          label: "Pass…",
+                          input: { id: "aster" },
+                          destructive: true,
+                          form: {
+                            presentation: "disclosure",
+                            submitLabel: "Pass",
+                            fields: [
+                              {
+                                name: "reason",
+                                label: "Why pass?",
+                                control: "textarea",
+                                required: true,
+                              },
+                            ],
+                          },
+                        },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+          }}
+          onAction={async (action) => {
+            invocations.push(action);
+            return {};
+          }}
+          onOpenEntity={() => {}}
+        />,
+      ),
+    );
+    const menu = container.querySelector<HTMLDetailsElement>(
+      ".operator-actions-options",
+    );
+    if (!menu) throw new Error("Expected the Move menu");
+    // One menu, titled by its record: no second dialog for the form.
+    expect(menu.querySelectorAll("details")).toHaveLength(0);
+    const pass = Array.from(menu.querySelectorAll("button")).find(
+      (button) => button.textContent === "Pass…",
+    );
+    if (!pass) throw new Error("Expected Pass… as a button like the others");
+    expect(pass.getAttribute("aria-expanded")).toBe("false");
+    expect(menu.querySelector("textarea")).toBeNull();
+
+    await act(async () => pass.click());
+
+    expect(pass.getAttribute("aria-expanded")).toBe("true");
+    const reason = menu.querySelector<HTMLTextAreaElement>(
+      'textarea[name="reason"]',
+    );
+    expect(reason?.required).toBe(true);
+    if (!reason) throw new Error("Expected the reason field");
+    reason.value = "Not before 2027";
+    await clickButton("Pass");
+    expect(invocations).toMatchObject([
+      { actionId: "pass", input: { id: "aster", reason: "Not before 2027" } },
+    ]);
+    // Done, the form folds away again.
+    expect(menu.querySelector("textarea")).toBeNull();
   });
 
   it("keeps a sensitive action receipt when refreshed data removes its control", async () => {

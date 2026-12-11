@@ -283,7 +283,7 @@ function normalizeActionForm(
       name,
       label: field.label,
       control: field.control,
-      required: unwrapField(schema).required,
+      required: field.required === true || unwrapField(schema).required,
       ...(field.secret ? { secret: true } : {}),
       ...(field.options ? { options: field.options } : {}),
       ...(field.labelBy ? { labelBy: field.labelBy } : {}),

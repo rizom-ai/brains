@@ -49,6 +49,7 @@ export function KeyValuesBlock({
       items={block.items.map((item) => ({
         label: item.label,
         value: displayScalar(item.value),
+        ...(item.tone ? { tone: item.tone } : {}),
       }))}
     />
   );

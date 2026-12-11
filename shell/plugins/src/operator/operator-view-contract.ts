@@ -125,10 +125,19 @@ export const operatorStatsBlockSchema: z.ZodObject<
 export type OperatorStatsBlock = z.output<typeof operatorStatsBlockSchema>;
 
 export const operatorKeyValueItemSchema: z.ZodObject<
-  { label: z.ZodString; value: typeof operatorScalarSchema },
+  {
+    label: z.ZodString;
+    value: typeof operatorScalarSchema;
+    tone: z.ZodOptional<typeof operatorToneSchema>;
+  },
   z.core.$strict
 > = z
-  .object({ label: operatorLabelSchema, value: operatorScalarSchema })
+  .object({
+    label: operatorLabelSchema,
+    value: operatorScalarSchema,
+    // A value that needs the reader, such as a date already missed.
+    tone: operatorToneSchema.optional(),
+  })
   .strict();
 export type OperatorKeyValueItem = z.output<typeof operatorKeyValueItemSchema>;
 
@@ -631,6 +640,11 @@ export interface WorkspaceActionFormOption {
 export interface WorkspaceActionFormFieldDefinition extends OperatorFieldDefinitionBase<WorkspaceActionFormControl> {
   /** One line under the field on what it is for. */
   readonly hint?: string | undefined;
+  /**
+   * Required in the form though the schema leaves it optional, as a lifecycle
+   * step's value must be: its action also takes the record alone.
+   */
+  readonly required?: true | undefined;
   readonly options?: readonly WorkspaceActionFormOption[] | undefined;
   /** Replace this field's label from the selected value of another form field. */
   readonly labelBy?:

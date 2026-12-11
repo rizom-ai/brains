@@ -1298,6 +1298,47 @@ describe("workspace action forms and results", () => {
     });
   });
 
+  it("lets a form require a field its schema leaves optional", () => {
+    // A lifecycle step's action takes its record alone, so the value its
+    // form asks for stays optional in the schema and the form requires it.
+    const pass = defineWorkspaceAction({
+      name: "pass",
+      label: "Pass",
+      permission: "admin",
+      input: z.object({ reason: z.string().optional() }),
+      output: z.object({ status: z.string() }),
+    });
+    const result = safeParseRuntimeStudioOperatorView(
+      {
+        blocks: [
+          {
+            type: "action",
+            action: pass,
+            form: {
+              fields: {
+                reason: { label: "Why", control: "textarea", required: true },
+              },
+            },
+          },
+        ],
+      },
+      { actions: [pass], permission: "admin" },
+    );
+
+    expect(result).toMatchObject({
+      success: true,
+      data: {
+        blocks: [
+          {
+            form: {
+              fields: [{ name: "reason", required: true }],
+            },
+          },
+        ],
+      },
+    });
+  });
+
   it("normalizes disclosure presentation and selected-field labels", () => {
     const deliver = defineWorkspaceAction({
       name: "deliver",
