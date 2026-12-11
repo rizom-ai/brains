@@ -59,11 +59,15 @@ export { PaperstageDetail } from "./paperstage-detail";
 export { PAPERSTAGE_SCRIPT_SRC, paperstageScript } from "./paperstage-script";
 export { paperstageLiveScript } from "./live-script";
 export {
+  drawnPieceLine,
   paperstageSetMetadataSchema,
   servedPieceUrl,
   setPieces,
+  withPieceLine,
+  type DrawnPieceOnSet,
   type PaperstageSetMetadata,
   type SetPiece,
+  type SetPieceType,
 } from "./sets";
 export {
   DRAWN_PIECE_ID,

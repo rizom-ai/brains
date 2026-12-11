@@ -243,6 +243,7 @@ export interface RuntimeOperatorListBlock {
     | "log"
     | "ranked"
     | "chips"
+    | "gallery"
     | undefined;
   readonly unit?: string | undefined;
   readonly filter?: RuntimeOperatorListFilter | undefined;
@@ -509,7 +510,14 @@ export interface RuntimeOperatorActionControl {
     | undefined;
 }
 
+/** A picture the brain serves, by its path, and what it shows. */
+export interface RuntimeOperatorPicture {
+  readonly src: string;
+  readonly alt: string;
+}
+
 export interface RuntimeStudioOperatorListItem extends RuntimeOperatorListItem {
+  readonly picture?: RuntimeOperatorPicture | undefined;
   readonly actionsLabel?: string | undefined;
   readonly actions?: readonly RuntimeOperatorActionControl[] | undefined;
 }
