@@ -219,26 +219,28 @@ function screenLabel(words) {
   const first = words.split("\n").find((line) => line.trim() !== "" && !/^\s*(-{3,}\s*$|<!--)/.test(line));
   return first ? first.replace(/^\s*([#>]+|[-*+]|\d+[.)])\s*/, "").replace(/[*_\x60~]/g, "").trim() : "";
 }
-// The caret's screen (the one a detail is behind) as its settings say.
+// The caret's screen (the one a detail is behind) as its settings say. The
+// opening is named by its title.
 function screenSettings(text, at) {
   const where = screenAt(text, at);
-  const body = where.screen > 0 ? bodyOf(text, where.screen) : null;
-  if (!body) return { screen: 0, label: "", attrs: {}, details: 0 };
-  const bounds = screenBounds(text, where.screen);
+  const body = bodyOf(text, where.screen);
+  if (!body) return { screen: where.screen, label: "", attrs: {}, details: 0 };
   const words = text.slice(body.start, body.end);
   const line = SCREEN_LINE.exec(words);
+  const title = where.screen === 0 ? /^#[ \t]+(.*)$/m.exec(words) : null;
   return {
     screen: where.screen,
-    label: screenLabel(words),
+    label: title ? title[1].trim() : screenLabel(words),
     attrs: line ? readActor(line[0]) : {},
-    details: headings(text).filter((h) => h.level === 3 && h.at > bounds.start && h.at < bounds.end).length,
+    details: headings(text).filter((h) => h.level === 3 && h.at > body.start && h.at < screenBounds(text, where.screen).end).length,
   };
 }
 // Changes the caret's screen's settings where they are, or writes them under
-// its heading; the caret stays on the words it was on.
+// its heading (the opening's under its title, else at its top); the caret
+// stays on the words it was on.
 function setScreenAttrs(text, at, changes) {
   const where = screenAt(text, at);
-  const body = where.screen > 0 ? bodyOf(text, where.screen) : null;
+  const body = bodyOf(text, where.screen);
   if (!body) return null;
   const line = SCREEN_LINE.exec(text.slice(body.start, body.end));
   const shift = (from, to, by) => (at >= to ? at + by : at > from ? from : at);
@@ -247,17 +249,29 @@ function setScreenAttrs(text, at, changes) {
     const end = start + line[0].length;
     const next = writeDirective("screen", line[0], changes);
     const cut = next ? { start, end } : removal(text, start, end);
+    // A caret in settings taken out stands on the blank line before, never
+    // on the line after, which may be a picture's.
+    const gone = !next && at >= cut.start && at <= cut.end && cut.start > 0 && text[cut.start - 1] === "\n";
     return {
       text: text.slice(0, cut.start) + next + text.slice(cut.end),
-      caret: shift(cut.start, cut.end, next.length - (cut.end - cut.start)),
+      caret: gone ? cut.start - 1 : shift(cut.start, cut.end, next.length - (cut.end - cut.start)),
     };
   }
   const next = writeDirective("screen", "<!-- .screen: -->", changes);
   if (!next) return { text, caret: at };
-  const newline = text.indexOf("\n", body.start);
+  const opening = text.slice(body.start, body.end);
+  const title = where.screen === 0 ? /^#[ \t]/m.exec(opening) : null;
+  if (where.screen === 0 && !title) {
+    const first = opening.search(/\S/);
+    const spot = body.start + (first < 0 ? 0 : first);
+    const added = next + "\n\n";
+    return { text: text.slice(0, spot) + added + text.slice(spot), caret: shift(spot - 1, spot, added.length) };
+  }
+  const from = title ? body.start + title.index : body.start;
+  const newline = text.indexOf("\n", from);
   const spot = newline === -1 ? text.length : newline;
   const added = "\n\n" + next;
-  return { text: text.slice(0, spot) + added + text.slice(spot), caret: shift(spot, spot, added.length) };
+  return { text: text.slice(0, spot) + added + text.slice(spot), caret: at > spot ? at + added.length : at };
 }
 // Where a new detail goes: after the screen's last words.
 function detailSpot(text, at) {
@@ -478,7 +492,8 @@ export const INSPECTOR_SCRIPT: string = String.raw`
   };
   const inspect = () => {
     if (!inspector) return;
-    const found = actorAt(text.value, here());
+    // Writing the words alone picks no picture: its line is hidden.
+    const found = wordsOn && document.activeElement === wordsField ? null : actorAt(text.value, here());
     // The panels open one at a time: a picked picture closes them.
     if (found && !picked)
       for (const [button, panel] of drawers) {
@@ -495,7 +510,7 @@ export const INSPECTOR_SCRIPT: string = String.raw`
   // opens the detail the caret is in.
   const follow = () => {
     const player = window.paperstage;
-    if (!player || !player.steps || (document.activeElement !== text && !picked)) return;
+    if (!player || !player.steps || (!typingIn() && !picked)) return;
     const at = screenAt(text.value, here());
     let last = -1;
     player.steps.forEach((step, i) => { if (step.s === at.screen && step.face === at.face) last = i; });
@@ -509,14 +524,17 @@ export const INSPECTOR_SCRIPT: string = String.raw`
   afterPlay.push(() => { follow(); inspect(); });
   let caretTimer = 0;
   document.addEventListener("selectionchange", () => {
-    if (document.activeElement !== text) return;
+    if (!typingIn()) return;
     clearTimeout(caretTimer);
     caretTimer = setTimeout(() => { follow(); inspect(); }, 120);
   });
-  // Shows a place in the outline a third of the way down the field.
+  // Shows a place in the outline a third of the way down the field, or in
+  // the words while the stage directions are hidden.
   const reveal = (at) => {
+    const field = wordsOn ? wordsField : text;
+    const before = wordsOn ? wordsOf(text.value).slice(0, toWords(text.value, at)) : text.value.slice(0, at);
     const mirror = document.createElement("div");
-    const style = getComputedStyle(text);
+    const style = getComputedStyle(field);
     for (const name of ["fontFamily", "fontSize", "fontWeight", "lineHeight", "letterSpacing", "paddingTop", "paddingLeft", "paddingRight", "tabSize"])
       mirror.style[name] = style[name];
     mirror.style.position = "absolute";
@@ -524,12 +542,12 @@ export const INSPECTOR_SCRIPT: string = String.raw`
     mirror.style.whiteSpace = "pre-wrap";
     mirror.style.overflowWrap = "break-word";
     mirror.style.boxSizing = "border-box";
-    mirror.style.width = text.clientWidth + "px";
-    mirror.textContent = text.value.slice(0, at);
+    mirror.style.width = field.clientWidth + "px";
+    mirror.textContent = before;
     document.body.append(mirror);
     const top = mirror.scrollHeight;
     mirror.remove();
-    text.scrollTop = Math.max(0, top - text.clientHeight / 3);
+    field.scrollTop = Math.max(0, top - field.clientHeight / 3);
   };
   const change = (changes) => {
     if (!picked) return;
