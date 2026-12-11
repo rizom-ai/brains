@@ -7,6 +7,7 @@ import {
 import { type ProgressCallback } from "@brains/utils/progress";
 import { z } from "@brains/utils/zod";
 import type { LayoutComponent, LayoutSlots } from "@brains/site-engine";
+import type { Installable } from "../lib/installable-site";
 
 /**
  * Site builder options schema
@@ -65,6 +66,8 @@ export interface SiteBuilderOptions extends SiteBuilderOptionsSchemaInput {
    * text imports.
    */
   staticAssets?: Record<string, string> | undefined;
+  /** An installable site: its manifest's settings (see installable-site.ts). */
+  installable?: Installable | undefined;
   /** Environment-specific public URL used for staged SEO extension artifacts. */
   siteUrl: string | undefined;
   /** Optional caller cancellation combined with the builder-owned signal. */

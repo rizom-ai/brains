@@ -1,7 +1,7 @@
 {
   "name": "@brains/media-renderer",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.959",
+  "version": "0.2.0-alpha.960",
   "dependencies": {
     "@brains/utils": "workspace:*"
   },
