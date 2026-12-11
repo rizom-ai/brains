@@ -63,6 +63,7 @@ import {
 import { PASTE_PAGE_PATH, idOf, keyOf } from "./state";
 import { servedImages, servedSets } from "./sets";
 import { PieceDrawing, drawRuntime } from "./draw";
+import { InkedPictures, inkedRuntime } from "./inked";
 import { DrawAccess, linkMail, type AccessRuntime } from "./access";
 import {
   newsletterSubscribersContract,
@@ -128,6 +129,7 @@ export function pastePageRoute(
   drawing?: PieceDrawing,
   writing?: OutlineWriting,
   access?: DrawAccess,
+  inked?: InkedPictures,
 ): WebRouteDefinition {
   return {
     path: PASTE_PAGE_PATH,
@@ -152,6 +154,7 @@ export function pastePageRoute(
         return drawing.progress(request);
       if (drawing && segment.startsWith("drawn/"))
         return drawing.piece(request);
+      if (inked && segment.startsWith("inked/")) return inked.serve(request);
       if (writing && segment.startsWith("write/"))
         return writing.progress(request);
       if (segment.startsWith("source/"))
@@ -365,9 +368,10 @@ export function createPaperstagePastePackage(): ServicePackageDefinition<
       const access = new DrawAccess(accessRuntime(runtime));
       const drawing = new PieceDrawing(drawRuntime(runtime), Date.now, access);
       const writing = new OutlineWriting(outlineRuntime(runtime), Date.now);
+      const inked = new InkedPictures(inkedRuntime(runtime));
       return {
         routes: [
-          pastePageRoute(runtime, drawing, writing, access),
+          pastePageRoute(runtime, drawing, writing, access, inked),
           drawing.startRoute(),
           access.requestRoute(),
           writing.startRoute(),

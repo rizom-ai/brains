@@ -3,11 +3,66 @@ import {
   DRAWN_PIECE_ID,
   STRIP_DEPTHS,
   drawPieceInputSchema,
+  DRAWN_FAMILIES,
+  drawFamily,
   drawPrompt,
   drawStripPrompt,
+  paperstagePieceMetadataSchema,
 } from "../src";
 
 describe("drawing a piece", () => {
+  it("draws in its stage's family: cut paper, print or flat, one ink as cut paper", () => {
+    expect([...DRAWN_FAMILIES]).toEqual(["cut-paper", "print", "flat"]);
+    for (const stage of [
+      "paper",
+      "night",
+      "dusk",
+      "theatre",
+      "noir",
+      "cyanotype",
+      "brand-x",
+    ])
+      expect(drawFamily(stage)).toBe("cut-paper");
+    expect(drawFamily("riso")).toBe("print");
+    expect(drawFamily("grocer")).toBe("print");
+    expect(drawFamily("flat")).toBe("flat");
+    expect(drawFamily("site")).toBe("flat");
+  });
+
+  it("draws one style per family: every stage in a family asks for the same drawing", () => {
+    const kite = (stage: string): string => drawPrompt(stage, "a kite");
+    for (const stage of ["night", "dusk", "theatre", "noir", "cyanotype"])
+      expect(kite(stage)).toBe(kite("paper"));
+    expect(kite("grocer")).toBe(kite("riso"));
+    expect(kite("site")).toBe(kite("flat"));
+    expect(new Set([kite("paper"), kite("riso"), kite("flat")]).size).toBe(3);
+  });
+
+  it("draws flat as a few solid tones, with no texture or gradients", () => {
+    const prompt = drawPrompt("flat", "a kite");
+    expect(prompt).toContain("solid");
+    expect(prompt).toContain("no texture");
+    expect(prompt).toContain("no gradients");
+    expect(prompt).not.toContain("paper grain");
+    expect(prompt).toContain("#00FF00");
+  });
+
+  it("records the family a piece was drawn in", () => {
+    const base = {
+      mediaType: "image/webp",
+      format: "webp",
+      width: 1,
+      height: 1,
+    };
+    expect(
+      paperstagePieceMetadataSchema.parse({ ...base, family: "print" }),
+    ).toMatchObject({ family: "print" });
+    expect(
+      paperstagePieceMetadataSchema.safeParse({ ...base, family: "one-ink" })
+        .success,
+    ).toBe(false);
+  });
+
   it("draws in the stage's material and palette, then what was asked", () => {
     const prompt = drawPrompt("riso", "  a lighthouse in a storm ");
     expect(prompt).toContain("risograph");
@@ -74,12 +129,16 @@ describe("drawing a layer of scenery", () => {
     ).toBe(false);
   });
 
-  it("asks for a full-width strip with a straight bottom on the green, in the stage's palette", () => {
+  it("asks for a full-width strip with a straight bottom on the green, in the family's palette", () => {
     const prompt = drawStripPrompt("theatre", "far", " a mountain range ");
     expect(prompt).toContain("full width");
     expect(prompt).toContain("perfectly straight");
     expect(prompt).toContain("#00FF00");
-    expect(prompt).toContain("#1F1B3D");
+    expect(prompt).toContain("cut from paper");
+    expect(prompt).toBe(drawStripPrompt("paper", "far", "a mountain range"));
+    expect(drawStripPrompt("flat", "far", "a mountain range")).toContain(
+      "solid",
+    );
     expect(prompt.endsWith("The scenery: a mountain range")).toBe(true);
     expect(drawStripPrompt("theatre", "front", "grass")).not.toBe(
       drawStripPrompt("theatre", "far", "grass"),
