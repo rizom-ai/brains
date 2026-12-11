@@ -42,7 +42,8 @@ const card = (
 
 /**
  * "Screen": what the screen the caret is in does, named for it, its current
- * settings shown pressed. The editor's script fills and acts on it.
+ * settings shown pressed, and what a tap changed said as the stage shows it.
+ * The editor's script fills and acts on it.
  */
 export function screenPanel(): string {
   const kinds = KINDS.map(([kind, name, words]) =>
@@ -53,7 +54,8 @@ export function screenPanel(): string {
   ).join("");
   return `<div class="ps-editor__pictures ps-editor__effects" id="ps-editor-effects" data-effects hidden>
 <p class="ps-screen__name"><span>This screen</span><strong data-screen-name></strong>${sheetClose()}</p>
-<div class="ps-screen__cards">${kinds}${card("data-screen-detail", "Detail behind it", "More for whoever opens it; skipped when presenting.", "detail")}${card("data-screen-clear", "Start clean", "Takes every kept picture off as this screen comes.", "clear")}<div class="ps-screen__views">${views}</div></div>
+<p class="ps-screen__say" data-screen-say aria-live="polite" hidden></p>
+<div class="ps-screen__cards">${kinds}${card("data-screen-detail", "Detail behind it", "More for whoever opens it; skipped when presenting.", "detail")}${card("data-screen-clear", "Start clean", "Takes every kept picture off as this screen comes.", "clear")}<div class="ps-screen__views">${views}<p class="ps-screen__look" data-screen-look-note hidden></p></div></div>
 </div>`;
 }
 
@@ -73,6 +75,10 @@ export const SCREEN_CSS = `
 .ps-screen__card[aria-pressed="true"] { border-color: var(--color-accent, #b8410c); background: color-mix(in srgb, var(--color-accent, #b8410c) 12%, transparent); }
 .ps-screen__card[aria-pressed="true"] b::after { content: " ✓"; color: var(--color-accent, #b8410c); }
 .ps-screen__card:disabled { opacity: 0.45; cursor: default; border-color: color-mix(in srgb, var(--color-text, #18132a) 25%, transparent); }
+.ps-screen__card[hidden], .ps-screen__say[hidden], .ps-screen__look[hidden] { display: none; }
+.ps-screen__say { margin: 0.6rem 0 0; padding: 0.5rem 0.7rem; border-radius: 0.5rem; background: color-mix(in srgb, var(--color-accent, #b8410c) 12%, transparent);
+  font: 600 0.88rem/1.3 var(--font-sans, system-ui, sans-serif); }
+.ps-screen__look { grid-column: 1 / -1; margin: 0.4rem 0 0; color: var(--color-text-muted, #443c54); font: 500 0.82rem/1.35 var(--font-sans, system-ui, sans-serif); }
 `;
 
 /**
@@ -81,23 +87,53 @@ export const SCREEN_CSS = `
  */
 export const SCREEN_SCRIPT: string = String.raw`
   const screenName = effects?.querySelector("[data-screen-name]");
+  const lookNote = effects?.querySelector("[data-screen-look-note]");
+  // What runs once a setting is written and played: the stage shows it.
+  const screenSet = [];
+  // The stages whose own scenery a look moves: the format's, as each says.
+  let sceneryStages = null;
+  const withScenery = () => {
+    if (sceneryStages) return sceneryStages;
+    sceneryStages = [];
+    for (const tile of form.querySelectorAll("[data-stage-tile]")) {
+      const probe = document.createElement("div");
+      probe.className = "paperstage";
+      probe.dataset.stage = tile.dataset.stageTile;
+      probe.hidden = true;
+      document.body.append(probe);
+      if (getComputedStyle(probe).getPropertyValue("--ps-flats").trim() === "on") sceneryStages.push(tile.textContent.trim());
+      probe.remove();
+    }
+    return sceneryStages;
+  };
+  // A look moves the stage's scenery and the pictures standing on the screen.
+  const hasScenery = () => Boolean(window.paperstage?.hasSet) || standing(text.value, here()).length > 0;
   const fillScreen = () => {
     if (!effects || !screenName) return;
     const settings = screenSettings(text.value, here());
-    const title = settings.screen === 0;
-    screenName.textContent = title ? "The opening has none of these" : settings.label;
+    // The opening has no back, nothing behind it and nothing before it to clear.
+    const opening = settings.screen === 0;
+    screenName.textContent = settings.label || (opening ? "The opening" : "");
     const role = typeof settings.attrs.role === "string" ? settings.attrs.role : "claim";
+    const scenery = hasScenery();
     effects.querySelectorAll(".ps-screen__card").forEach((button) => {
-      button.disabled = title;
       const kind = button.dataset.screenKind;
       const view = button.dataset.screenView;
+      button.hidden = opening && (kind === "counter" || button.hasAttribute("data-screen-detail") || button.hasAttribute("data-screen-clear"));
+      button.disabled = Boolean(view) && !scenery;
       const on = kind ? role === kind
         : view ? settings.attrs.view === view
         : button.hasAttribute("data-screen-detail") ? settings.details > 0
         : button.hasAttribute("data-screen-clear") ? settings.attrs.clear === true
         : false;
-      button.setAttribute("aria-pressed", String(!title && on));
+      button.setAttribute("aria-pressed", String(on));
     });
+    if (lookNote) {
+      const stages = withScenery();
+      lookNote.hidden = scenery;
+      lookNote.textContent = "Look moves the pictures on this screen; add one first." +
+        (stages.length ? " Or pick a stage with scenery: " + stages.join(", ") + "." : "");
+    }
   };
   afterInspect.push(fillScreen);
   effectsToggle?.addEventListener("click", fillScreen);
@@ -105,6 +141,8 @@ export const SCREEN_SCRIPT: string = String.raw`
     const button = event.target.closest(".ps-screen__card");
     if (!button || button.disabled) return;
     const at = here();
+    const was = window.paperstage?.screens?.[screenAt(text.value, at).screen]?.viewIs ?? "level";
+    const shown = () => screenSet.forEach((run) => run(button, was));
     const pressed = button.getAttribute("aria-pressed") === "true";
     const kind = button.dataset.screenKind;
     const view = button.dataset.screenView;
@@ -118,13 +156,20 @@ export const SCREEN_SCRIPT: string = String.raw`
       : { clear: pressed ? null : true };
     const done = setScreenAttrs(text.value, at, changes);
     if (!done) return;
-    if (kind !== "counter") return rewrite(done.text, done.caret);
+    if (kind !== "counter") {
+      rewrite(done.text, done.caret);
+      return shown();
+    }
     // A screen that turns over gets a back to write, unless it has one.
     const body = bodyOf(done.text, screenAt(done.text, done.caret).screen);
-    if (BACK_LINE.test(done.text.slice(body.start, body.end))) return rewrite(done.text, done.caret);
+    if (BACK_LINE.test(done.text.slice(body.start, body.end))) {
+      rewrite(done.text, done.caret);
+      return shown();
+    }
     let end = body.end;
     while (end > body.start && /\s/.test(done.text[end - 1])) end -= 1;
     const back = "\n\n<!-- .back -->\n\nWhat the other side of this screen says.";
     rewrite(done.text.slice(0, end) + back + done.text.slice(end), end + back.length);
+    shown();
   });
 `;
