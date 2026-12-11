@@ -167,6 +167,32 @@ describe("Write and Stage on a phone", () => {
     expect(menu).toMatch(/<button[^>]*type="submit"[^>]*>Make the paperstage</);
   });
 
+  it("groups the stages by how their pictures are drawn, a row of pills per family", () => {
+    const menu =
+      /<section class="ps-editor__menu"[^>]*data-menu[\s\S]*?<\/section>/.exec(
+        editor(),
+      )?.[0] ?? "";
+    const rows = [
+      ...menu.matchAll(
+        /<span class="ps-menu__family">([^<]+)<\/span><div class="ps-menu__pills">([\s\S]*?)<\/div>/g,
+      ),
+    ].map(([, family, pills]) => [
+      family,
+      [...(pills ?? "").matchAll(/data-stage-tile="([a-z-]+)"/g)].map(
+        ([, stage]) => stage,
+      ),
+    ]);
+    expect(rows).toEqual([
+      ["Cut paper", ["paper", "night", "dusk", "theatre"]],
+      ["Print", ["riso", "grocer"]],
+      ["One ink", ["noir", "cyanotype"]],
+      ["Flat", ["flat"]],
+    ]);
+    expect(menu).toMatch(
+      /data-stage-tile="flat"[^>]*>[\s\S]*?<span>Flat<\/span>/,
+    );
+  });
+
   it("gives each sheet a way to close it", () => {
     const html = editor();
     for (const panel of ["data-pictures", "data-effects", "data-writer"]) {
