@@ -1,0 +1,1558 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Paperstage editor: pictures and sets</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700;9..144,800&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --doc-bg: #e9e0cc;
+        --doc-ink: #18132a;
+        --doc-soft: #4d4560;
+        --cream: #f6eddd;
+        --sheet: #faf3e6;
+        --ink: #18132a;
+        --soft: #6b6275;
+        --line: rgb(24 19 42 / 0.12);
+        --line-strong: rgb(24 19 42 / 0.24);
+        --accent: #b8410c;
+        --chip: #f1e6d2;
+        --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+        --sans: "Barlow", ui-sans-serif, system-ui, sans-serif;
+        --serif: "Fraunces", Georgia, serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--doc-bg);
+        color: var(--doc-ink);
+        font: 16px/1.45 var(--sans);
+      }
+      .doc {
+        max-width: 1560px;
+        margin: 0 auto;
+        padding: 3rem 2rem 6rem;
+      }
+      h1 {
+        font: 800 2.4rem/1.1 var(--serif);
+        margin: 0 0 0.5rem;
+      }
+      h2 {
+        font: 700 1.4rem/1.2 var(--serif);
+        margin: 4rem 0 0.4rem;
+      }
+      .lede {
+        max-width: 50rem;
+        color: var(--doc-soft);
+        margin: 0 0 1rem;
+        font-size: 1.08rem;
+      }
+      .changes {
+        max-width: 50rem;
+        color: var(--doc-soft);
+        margin: 0 0 2rem;
+        padding-left: 1.2rem;
+      }
+      .changes li {
+        margin: 0.2rem 0;
+      }
+      .row {
+        display: flex;
+        gap: 2.2rem;
+        flex-wrap: wrap;
+        align-items: flex-start;
+      }
+      figure {
+        margin: 0;
+        width: 330px;
+      }
+      figcaption {
+        margin-top: 0.9rem;
+        color: var(--doc-soft);
+        font-size: 0.95rem;
+      }
+      figcaption b {
+        color: var(--doc-ink);
+        display: block;
+        font-size: 1rem;
+        margin-bottom: 0.15rem;
+      }
+
+      /* A phone */
+      .phone {
+        width: 330px;
+        height: 714px;
+        border-radius: 38px;
+        background: var(--cream);
+        border: 9px solid #18132a;
+        overflow: hidden;
+        position: relative;
+        box-shadow: 0 24px 50px -24px rgb(24 19 42 / 0.5);
+        display: flex;
+        flex-direction: column;
+        font-size: 14px;
+      }
+      .bar {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.85rem 1rem 0.7rem;
+        border-bottom: 1px solid var(--line);
+        flex: none;
+      }
+      .bar .mark {
+        font: 800 1.05rem var(--serif);
+      }
+      .bar .talk {
+        color: var(--soft);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .bar .more {
+        margin-left: auto;
+        letter-spacing: 2px;
+        font-weight: 700;
+      }
+      .head {
+        margin: 0.55rem 0.65rem;
+        padding: 0.5rem 0.8rem;
+        border: 1px solid var(--line-strong);
+        border-radius: 12px;
+        display: flex;
+        gap: 0.45rem;
+        align-items: center;
+        flex: none;
+        background: var(--sheet);
+      }
+      .num {
+        font: 500 0.85rem var(--mono);
+        color: var(--accent);
+      }
+      .head .kind {
+        color: var(--soft);
+      }
+      .head .kind::before {
+        content: "· ";
+      }
+      .head .down {
+        margin-left: auto;
+        color: var(--soft);
+      }
+
+      /* The stage, in its looks */
+      .stage {
+        position: relative;
+        flex: none;
+        height: 230px;
+        overflow: hidden;
+        background: radial-gradient(
+          ellipse at 50% 40%,
+          #f3e7cf 0%,
+          #e5d4b2 70%,
+          #c9b28a 100%
+        );
+      }
+      .stage.tall {
+        height: 330px;
+      }
+      .stage .title {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 34%;
+        text-align: center;
+        font: 700 1.25rem var(--serif);
+        color: #1d1611;
+        z-index: 3;
+      }
+      .stage .words {
+        position: absolute;
+        left: 50%;
+        top: 52%;
+        transform: translateX(-50%);
+        background: rgb(255 255 255 / 0.55);
+        padding: 0.2rem 0.55rem;
+        font-size: 0.72rem;
+        color: #1d1611;
+        z-index: 3;
+        white-space: nowrap;
+      }
+      .stage img {
+        position: absolute;
+        z-index: 2;
+      }
+      .stage.night {
+        background: radial-gradient(
+          ellipse at 50% 30%,
+          #2a1d12 0%,
+          #0f0a06 80%
+        );
+      }
+      .stage.night .title {
+        color: #f3e6cc;
+      }
+      .stage.night .words {
+        background: rgb(243 230 204 / 0.15);
+        color: #f3e6cc;
+      }
+      .stage.riso {
+        background: #f4f0e6
+          radial-gradient(
+            circle,
+            rgb(0 120 191 / 0.55) 1.6px,
+            transparent 1.8px
+          )
+          0 0 / 9px 9px;
+      }
+      .stage.riso .title {
+        color: #23356b;
+      }
+      .stage.cyan {
+        background: radial-gradient(
+          ellipse at 50% 35%,
+          #2f5d9a 0%,
+          #173a6b 75%,
+          #0f2a52 100%
+        );
+      }
+      .stage.cyan .title {
+        color: #eef3fa;
+      }
+      .stage.cyan .words {
+        background: rgb(238 243 250 / 0.16);
+        color: #eef3fa;
+      }
+      .stage.noir {
+        background: radial-gradient(
+          ellipse at 50% 30%,
+          #3a3a3a 0%,
+          #121212 80%
+        );
+      }
+      .stage.noir .title {
+        color: #f2f2f2;
+      }
+      .stage.noir .words {
+        background: rgb(255 255 255 / 0.12);
+        color: #f2f2f2;
+      }
+      .t-paper {
+        filter: url(#tint-paper);
+      }
+      .t-night {
+        filter: url(#tint-night);
+      }
+      .t-riso {
+        filter: url(#tint-riso);
+      }
+      .t-cyan {
+        filter: url(#tint-cyan);
+      }
+      .t-noir {
+        filter: url(#tint-noir);
+      }
+
+      /* A picture being placed */
+      .picked {
+        outline: 2px solid var(--accent);
+        outline-offset: 3px;
+      }
+      .handle {
+        position: absolute;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: #fff;
+        border: 2px solid var(--accent);
+        z-index: 4;
+      }
+      .hint {
+        position: absolute;
+        z-index: 5;
+        left: 50%;
+        bottom: 10px;
+        transform: translateX(-50%);
+        background: rgb(24 19 42 / 0.82);
+        color: #fff;
+        font-size: 0.72rem;
+        padding: 0.3rem 0.65rem;
+        border-radius: 999px;
+        white-space: nowrap;
+      }
+      .finger {
+        position: absolute;
+        z-index: 5;
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        background: rgb(184 65 12 / 0.25);
+        border: 2px solid rgb(184 65 12 / 0.7);
+      }
+
+      /* Sheets */
+      .sheet {
+        flex: 1;
+        min-height: 0;
+        background: var(--sheet);
+        border-radius: 20px 20px 0 0;
+        box-shadow: 0 -8px 24px -12px rgb(24 19 42 / 0.35);
+        padding: 0.4rem 0.9rem 0.9rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.65rem;
+        overflow: hidden;
+        position: relative;
+        z-index: 6;
+      }
+      .sheet.over {
+        margin-top: -36px;
+      }
+      .grip {
+        width: 40px;
+        height: 4px;
+        border-radius: 2px;
+        background: var(--line-strong);
+        margin: 0.2rem auto 0.1rem;
+        flex: none;
+      }
+      .sheet-head {
+        display: flex;
+        align-items: baseline;
+        gap: 0.5rem;
+      }
+      .eyebrow {
+        font: 600 0.68rem var(--sans);
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--accent);
+      }
+      .sheet-title {
+        font: 700 1.1rem var(--serif);
+      }
+      .close {
+        margin-left: auto;
+        color: var(--soft);
+        font-size: 1.1rem;
+      }
+      .search {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        border: 1px solid var(--line-strong);
+        border-radius: 12px;
+        padding: 0.55rem 0.75rem;
+        background: #fff;
+      }
+      .search .q {
+        color: var(--ink);
+      }
+      .search .ph {
+        color: var(--soft);
+      }
+      .search .caret {
+        display: inline-block;
+        width: 1.5px;
+        height: 1em;
+        background: var(--accent);
+        vertical-align: -2px;
+        margin-left: 1px;
+      }
+      .label {
+        font: 600 0.68rem var(--sans);
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--soft);
+        display: flex;
+        justify-content: space-between;
+      }
+      .label em {
+        font-style: normal;
+        text-transform: none;
+        letter-spacing: 0;
+        color: var(--soft);
+        font-weight: 500;
+      }
+      .pills {
+        display: flex;
+        gap: 0.4rem;
+        flex-wrap: wrap;
+      }
+      .pill {
+        border: 1px solid var(--line-strong);
+        border-radius: 999px;
+        padding: 0.28rem 0.7rem;
+        font-weight: 500;
+        background: #fff;
+        white-space: nowrap;
+      }
+      .pill.on {
+        background: var(--ink);
+        color: #fff;
+        border-color: var(--ink);
+      }
+      .pills.scroll {
+        flex-wrap: nowrap;
+        overflow: hidden;
+        mask-image: linear-gradient(90deg, #000 85%, transparent);
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 0.4rem;
+      }
+      .tile {
+        aspect-ratio: 1;
+        border-radius: 10px;
+        border: 1px solid var(--line);
+        display: grid;
+        place-items: center;
+        overflow: hidden;
+        padding: 6px;
+        position: relative;
+      }
+      .tile img {
+        max-width: 100%;
+        max-height: 100%;
+      }
+      .tile.on {
+        border: 2px solid var(--accent);
+      }
+      .tiles-paper .tile {
+        background: radial-gradient(#f3e7cf, #e1cfab);
+      }
+      .tiles-riso .tile {
+        background: #f4f0e6;
+      }
+      .tiles-cyan .tile {
+        background: #1f4a82;
+      }
+      .tile .from {
+        position: absolute;
+        left: 4px;
+        bottom: 3px;
+        font-size: 0.55rem;
+        color: var(--soft);
+        background: rgb(255 255 255 / 0.8);
+        padding: 0 3px;
+        border-radius: 3px;
+      }
+      .cards {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.5rem;
+      }
+      .card {
+        border: 1px solid var(--line-strong);
+        border-radius: 12px;
+        padding: 0.55rem 0.65rem;
+        background: #fff;
+      }
+      .card b {
+        display: block;
+        font-size: 0.9rem;
+      }
+      .card small {
+        color: var(--soft);
+        font-size: 0.72rem;
+      }
+      .toggle {
+        display: inline-flex;
+        border: 1px solid var(--line-strong);
+        border-radius: 999px;
+        overflow: hidden;
+        font-size: 0.8rem;
+        background: #fff;
+      }
+      .toggle span {
+        padding: 0.25rem 0.65rem;
+      }
+      .toggle .on {
+        background: var(--ink);
+        color: #fff;
+      }
+      .seg {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        border: 1px solid var(--line-strong);
+        border-radius: 12px;
+        overflow: hidden;
+        background: #fff;
+      }
+      .seg span {
+        padding: 0.5rem 0.3rem;
+        text-align: center;
+        font-weight: 500;
+        font-size: 0.82rem;
+        border-left: 1px solid var(--line);
+      }
+      .seg span:first-child {
+        border-left: 0;
+      }
+      .seg .on {
+        background: var(--ink);
+        color: #fff;
+      }
+      .rowline {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-top: 1px solid var(--line);
+        padding-top: 0.6rem;
+        font-weight: 500;
+      }
+      .rowline small {
+        color: var(--soft);
+        font-weight: 400;
+      }
+      .stepper {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.7rem;
+        border: 1px solid var(--line-strong);
+        border-radius: 999px;
+        padding: 0.2rem 0.7rem;
+        background: #fff;
+        font-family: var(--mono);
+      }
+      .depth {
+        display: flex;
+        align-items: flex-end;
+        gap: 0.3rem;
+      }
+      .depth span {
+        flex: 1;
+        text-align: center;
+        font-size: 0.72rem;
+        border: 1px solid var(--line-strong);
+        border-radius: 8px;
+        padding: 0.35rem 0;
+        background: #fff;
+      }
+      .depth .on {
+        background: var(--ink);
+        color: #fff;
+      }
+      .btn {
+        background: var(--accent);
+        color: #fff;
+        border-radius: 12px;
+        padding: 0.65rem;
+        text-align: center;
+        font-weight: 600;
+      }
+      .upload {
+        border-radius: 12px;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.5rem;
+      }
+      .upload .side {
+        border-radius: 10px;
+        height: 120px;
+        display: grid;
+        place-items: center;
+        position: relative;
+        overflow: hidden;
+      }
+      .upload .side small {
+        position: absolute;
+        bottom: 4px;
+        left: 6px;
+        font-size: 0.65rem;
+        color: var(--soft);
+        background: rgb(255 255 255 / 0.85);
+        padding: 0 4px;
+        border-radius: 3px;
+      }
+      .photo {
+        background: linear-gradient(160deg, #8aa7b8, #c8d6c1 60%, #a7b58e);
+      }
+      .checker {
+        background: repeating-conic-gradient(#eee 0 25%, #fff 0 50%) 0 0 / 14px
+          14px;
+      }
+      .looks {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 0.45rem;
+      }
+      .look {
+        border-radius: 10px;
+        overflow: hidden;
+        border: 1px solid var(--line);
+        font-size: 0.72rem;
+        background: #fff;
+      }
+      .look.on {
+        border: 2px solid var(--accent);
+      }
+      .look .mini {
+        height: 62px;
+        position: relative;
+        overflow: hidden;
+      }
+      .look .mini img {
+        position: absolute;
+        height: 54px;
+        bottom: 2px;
+        left: 50%;
+        transform: translateX(-50%);
+      }
+      .look span {
+        display: block;
+        padding: 0.2rem 0.4rem;
+        font-weight: 500;
+      }
+      .note {
+        font-size: 0.78rem;
+        color: var(--soft);
+      }
+
+      /* Desktop */
+      .desk {
+        width: 1100px;
+        height: 620px;
+        border-radius: 14px;
+        background: var(--cream);
+        border: 1px solid var(--line-strong);
+        box-shadow: 0 24px 50px -24px rgb(24 19 42 / 0.5);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        font-size: 14px;
+        position: relative;
+      }
+      .desk .cols {
+        flex: 1;
+        display: grid;
+        grid-template-columns: 380px 1fr;
+        min-height: 0;
+      }
+      .desk .write {
+        border-right: 1px solid var(--line);
+        padding: 1rem 1.2rem;
+        font: 13px/1.9 var(--mono);
+        color: var(--ink);
+      }
+      .desk .write .h {
+        color: var(--accent);
+      }
+      .desk .write .dir {
+        color: var(--soft);
+        opacity: 0.6;
+      }
+      .desk .right {
+        padding: 0.9rem 1.2rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.7rem;
+        position: relative;
+      }
+      .desk .stage {
+        height: 360px;
+        border-radius: 10px;
+      }
+      .desk .stage .title {
+        font-size: 1.9rem;
+      }
+      .desk .stage .words {
+        font-size: 0.9rem;
+      }
+      .pop {
+        position: absolute;
+        width: 360px;
+        background: var(--sheet);
+        border-radius: 14px;
+        border: 1px solid var(--line-strong);
+        box-shadow: 0 18px 40px -16px rgb(24 19 42 / 0.45);
+        padding: 0.8rem 0.9rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.6rem;
+        z-index: 8;
+      }
+      .pop::before {
+        content: "";
+        position: absolute;
+        width: 14px;
+        height: 14px;
+        background: var(--sheet);
+        border-left: 1px solid var(--line-strong);
+        border-top: 1px solid var(--line-strong);
+        transform: rotate(135deg);
+        right: -8px;
+        bottom: 22px;
+      }
+      .steprow {
+        display: flex;
+        align-items: center;
+        gap: 0.7rem;
+        color: var(--soft);
+      }
+      .plus {
+        margin-left: auto;
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        background: var(--accent);
+        color: #fff;
+        display: grid;
+        place-items: center;
+        font-size: 1.3rem;
+      }
+      .plus.on {
+        box-shadow: 0 0 0 4px rgb(184 65 12 / 0.25);
+      }
+      .open-q {
+        max-width: 50rem;
+        color: var(--doc-soft);
+        padding-left: 1.2rem;
+      }
+      .open-q li {
+        margin: 0.35rem 0;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Tints: every piece is mapped onto its stage's inks (dark ink → light paper), as the real thing would do with one SVG filter per stage. -->
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <defs>
+        <filter id="tint-paper" color-interpolation-filters="sRGB">
+          <feColorMatrix type="saturate" values="0" />
+          <feComponentTransfer>
+            <feFuncR type="table" tableValues="0.11 0.29 0.66 0.76 0.95" />
+            <feFuncG type="table" tableValues="0.09 0.23 0.16 0.48 0.89" />
+            <feFuncB type="table" tableValues="0.07 0.17 0.12 0.17 0.78" />
+          </feComponentTransfer>
+        </filter>
+        <filter id="tint-night" color-interpolation-filters="sRGB">
+          <feColorMatrix type="saturate" values="0" />
+          <feComponentTransfer>
+            <feFuncR type="table" tableValues="0.06 0.16 0.89 0.95" />
+            <feFuncG type="table" tableValues="0.04 0.11 0.46 0.90" />
+            <feFuncB type="table" tableValues="0.02 0.07 0.24 0.80" />
+          </feComponentTransfer>
+        </filter>
+        <filter id="tint-riso" color-interpolation-filters="sRGB">
+          <feColorMatrix type="saturate" values="0" />
+          <feComponentTransfer>
+            <feFuncR type="table" tableValues="0.14 0 1 1" />
+            <feFuncG type="table" tableValues="0.21 0.47 0.28 0.91" />
+            <feFuncB type="table" tableValues="0.42 0.75 0.69 0" />
+          </feComponentTransfer>
+        </filter>
+        <filter id="tint-cyan" color-interpolation-filters="sRGB">
+          <feColorMatrix type="saturate" values="0" />
+          <feComponentTransfer>
+            <feFuncR type="table" tableValues="0.04 0.42 0.93" />
+            <feFuncG type="table" tableValues="0.12 0.6 0.95" />
+            <feFuncB type="table" tableValues="0.27 0.82 0.98" />
+          </feComponentTransfer>
+        </filter>
+        <filter id="tint-noir" color-interpolation-filters="sRGB">
+          <feColorMatrix type="saturate" values="0" />
+          <feComponentTransfer>
+            <feFuncR type="table" tableValues="0.05 0.95" />
+            <feFuncG type="table" tableValues="0.05 0.95" />
+            <feFuncB type="table" tableValues="0.05 0.95" />
+          </feComponentTransfer>
+        </filter>
+      </defs>
+    </svg>
+
+    <main class="doc">
+      <h1>Pictures and sets</h1>
+      <p class="lede">
+        Where adding and placing pictures should end up. The pictures are real
+        pieces from the live sets, shown in the stage's own inks the way the
+        tint would do it.
+      </p>
+      <ul class="changes">
+        <li>
+          <b>Find, don't browse.</b> One search across every piece, with
+          suggestions from the screen's own words.
+        </li>
+        <li>
+          <b>Shelves named for what they hold</b> (People, Nature, City, Work,
+          Objects, Sky), not for the talk a set was made for.
+        </li>
+        <li>
+          <b>Every piece takes the stage's inks.</b> The stage carries the
+          style; any piece fits any stage. "As drawn" stays one tap away.
+        </li>
+        <li>
+          <b>Place it on the stage itself.</b> Drag to move, pinch or pull a
+          corner to size. The sheet stays low, so the stage stays in view.
+        </li>
+        <li>
+          <b>A short picture sheet.</b> When it leaves, up front; how far back
+          and how it comes in, behind More.
+        </li>
+        <li>
+          <b>Your own picture.</b> Upload a logo, photo or screenshot; cut out
+          its background; in the stage's inks or as it is.
+        </li>
+      </ul>
+
+      <h2>On a phone</h2>
+      <p class="lede">From adding a picture to changing the stage under it.</p>
+
+      <div class="row">
+        <!-- 1. Add -->
+        <figure>
+          <div class="phone">
+            <div class="bar">
+              <span class="mark">Paperstage</span
+              ><span class="talk">/ Own your notes</span
+              ><span class="more">···</span>
+            </div>
+            <div class="head">
+              <span class="num">02</span><b>Notes that grow</b
+              ><span class="kind">Plain</span><span class="down">⌄</span>
+            </div>
+            <div class="stage">
+              <div class="title">Notes that grow</div>
+              <div class="words">Every note is a seed.</div>
+            </div>
+            <div class="sheet over">
+              <div class="grip"></div>
+              <div class="sheet-head">
+                <div>
+                  <div class="eyebrow">Screen 02</div>
+                  <div class="sheet-title">Add a picture</div>
+                </div>
+                <span class="close">✕</span>
+              </div>
+              <div class="search">
+                <span>⌕</span
+                ><span class="ph">Find a picture: tree, person, phone…</span>
+              </div>
+              <div class="label">For this screen <em>from your words</em></div>
+              <div class="grid tiles-paper">
+                <div class="tile">
+                  <img
+                    class="t-paper"
+                    src="https://paperstage.tech/images/org-tree.png"
+                    alt=""
+                  />
+                </div>
+                <div class="tile">
+                  <img
+                    class="t-paper"
+                    src="https://paperstage.tech/images/brain-rhizome.png"
+                    alt=""
+                  />
+                </div>
+                <div class="tile">
+                  <img
+                    class="t-paper"
+                    src="https://paperstage.tech/images/org-meadow.png"
+                    alt=""
+                  />
+                </div>
+                <div class="tile">
+                  <img
+                    class="t-paper"
+                    src="https://paperstage.tech/images/brain-soil-notes.png"
+                    alt=""
+                  />
+                </div>
+              </div>
+              <div class="label">Shelves</div>
+              <div class="pills scroll">
+                <span class="pill">People</span><span class="pill">Nature</span
+                ><span class="pill">City</span><span class="pill">Work</span
+                ><span class="pill">Objects</span><span class="pill">Sky</span>
+              </div>
+              <div class="cards">
+                <div class="card">
+                  <b>Your own picture</b
+                  ><small>A logo, photo or screenshot</small>
+                </div>
+                <div class="card">
+                  <b>Draw it</b
+                  ><small>Describe it; drawn in this stage's style</small>
+                </div>
+              </div>
+            </div>
+          </div>
+          <figcaption>
+            <b>1 · Add</b>
+            The + opens a short sheet: search first, then four suggestions
+            picked from what the screen says. Shelves are named for what they
+            hold. Your own picture and Draw it sit at the bottom.
+          </figcaption>
+        </figure>
+
+        <!-- 2. Search -->
+        <figure>
+          <div class="phone">
+            <div class="bar">
+              <span class="mark">Paperstage</span
+              ><span class="talk">/ Own your notes</span
+              ><span class="more">···</span>
+            </div>
+            <div class="head">
+              <span class="num">02</span><b>Notes that grow</b
+              ><span class="kind">Plain</span><span class="down">⌄</span>
+            </div>
+            <div class="sheet" style="margin-top: 0.2rem">
+              <div class="grip"></div>
+              <div class="sheet-head">
+                <div>
+                  <div class="eyebrow">Screen 02</div>
+                  <div class="sheet-title">Add a picture</div>
+                </div>
+                <span class="close">✕</span>
+              </div>
+              <div class="search">
+                <span>⌕</span
+                ><span class="q">tree<span class="caret"></span></span
+                ><span style="margin-left: auto; color: var(--soft)">✕</span>
+              </div>
+              <div class="label">
+                9 pictures
+                <span class="toggle"
+                  ><span class="on">Stage colors</span
+                  ><span>As drawn</span></span
+                >
+              </div>
+              <div class="grid tiles-paper">
+                <div class="tile">
+                  <img
+                    class="t-paper"
+                    src="https://paperstage.tech/images/org-tree.png"
+                    alt=""
+                  /><span class="from">Nature</span>
+                </div>
+                <div class="tile on">
+                  <img
+                    class="t-paper"
+                    src="https://paperstage.tech/images/org-wood-back.png"
+                    alt=""
+                  /><span class="from">Nature</span>
+                </div>
+                <div class="tile">
+                  <img
+                    class="t-paper"
+                    src="https://paperstage.tech/images/les-trees.png"
+                    alt=""
+                  /><span class="from">Nature</span>
+                </div>
+                <div class="tile">
+                  <img
+                    class="t-paper"
+                    src="https://paperstage.tech/images/brain-grove-left.png"
+                    alt=""
+                  /><span class="from">Nature</span>
+                </div>
+                <div class="tile">
+                  <img
+                    class="t-paper"
+                    src="https://paperstage.tech/images/brain-grove-right.png"
+                    alt=""
+                  /><span class="from">Nature</span>
+                </div>
+                <div class="tile">
+                  <img
+                    class="t-paper"
+                    src="https://paperstage.tech/images/brain-branches.png"
+                    alt=""
+                  /><span class="from">Nature</span>
+                </div>
+                <div class="tile">
+                  <img
+                    class="t-paper"
+                    src="https://paperstage.tech/images/les-forest-2.png"
+                    alt=""
+                  /><span class="from">Nature</span>
+                </div>
+                <div class="tile">
+                  <img
+                    class="t-paper"
+                    src="https://paperstage.tech/images/brain-rhizome.png"
+                    alt=""
+                  /><span class="from">Nature</span>
+                </div>
+              </div>
+              <div class="card">
+                <b>Not quite it? Draw "tree"</b
+                ><small
+                  >Free with your email · drawn in this stage's style</small
+                >
+              </div>
+            </div>
+          </div>
+          <figcaption>
+            <b>2 · Search</b>
+            Typing searches every shelf at once. Every result is shown in the
+            stage's inks, because that's how it will look; "As drawn" shows the
+            original. With no good match, Draw it is offered with the words
+            already typed.
+          </figcaption>
+        </figure>
+
+        <!-- 3. Place -->
+        <figure>
+          <div class="phone">
+            <div class="bar">
+              <span class="mark">Paperstage</span
+              ><span class="talk">/ Own your notes</span
+              ><span class="more">···</span>
+            </div>
+            <div class="head">
+              <span class="num">02</span><b>Notes that grow</b
+              ><span class="kind">Plain</span><span class="down">⌄</span>
+            </div>
+            <div class="stage tall">
+              <div class="title">Notes that grow</div>
+              <div class="words">Every note is a seed.</div>
+              <img
+                class="t-paper picked"
+                src="https://paperstage.tech/images/org-tree.png"
+                alt=""
+                style="
+                  right: 22px;
+                  bottom: 30px;
+                  width: 130px;
+                  height: 130px;
+                  object-fit: contain;
+                "
+              />
+              <span class="handle" style="left: 150px; top: 160px"></span>
+              <span class="handle" style="left: 286px; top: 160px"></span>
+              <span class="handle" style="left: 150px; bottom: 20px"></span>
+              <span class="handle" style="left: 286px; bottom: 20px"></span>
+              <span class="finger" style="left: 280px; top: 150px"></span>
+              <div class="hint" style="top: 10px; bottom: auto">
+                Drag to move · pull a corner to size
+              </div>
+            </div>
+            <div class="sheet over">
+              <div class="grip"></div>
+              <div class="sheet-head">
+                <div>
+                  <div class="eyebrow">This picture</div>
+                  <div class="sheet-title">A broad tree</div>
+                </div>
+                <span class="close">✕</span>
+              </div>
+              <div class="label">It leaves</div>
+              <div class="seg">
+                <span class="on">With this screen</span><span>On a press</span
+                ><span>Stays on</span>
+              </div>
+              <div class="rowline">
+                More <small>how far back · how it comes in ›</small>
+              </div>
+              <div class="rowline">Swap picture <small>›</small></div>
+              <div class="rowline" style="color: var(--accent)">
+                Take it off
+              </div>
+            </div>
+          </div>
+          <figcaption>
+            <b>3 · Place it on the stage</b>
+            The picture lands where it fits and is picked: drag it, pull a
+            corner, or pinch. The sheet only holds what can't be done by hand. A
+            new picture on a Plain screen leaves with that screen.
+          </figcaption>
+        </figure>
+
+        <!-- 4. More -->
+        <figure>
+          <div class="phone">
+            <div class="bar">
+              <span class="mark">Paperstage</span
+              ><span class="talk">/ Own your notes</span
+              ><span class="more">···</span>
+            </div>
+            <div class="head">
+              <span class="num">02</span><b>Notes that grow</b
+              ><span class="kind">Plain</span><span class="down">⌄</span>
+            </div>
+            <div class="stage">
+              <div class="title">Notes that grow</div>
+              <div class="words">Every note is a seed.</div>
+              <img
+                class="t-paper picked"
+                src="https://paperstage.tech/images/org-tree.png"
+                alt=""
+                style="
+                  right: 18px;
+                  bottom: 14px;
+                  width: 104px;
+                  height: 104px;
+                  object-fit: contain;
+                "
+              />
+            </div>
+            <div class="sheet over">
+              <div class="grip"></div>
+              <div class="sheet-head">
+                <div>
+                  <div class="eyebrow">This picture · More</div>
+                  <div class="sheet-title">A broad tree</div>
+                </div>
+                <span class="close">‹</span>
+              </div>
+              <div class="label">How far back</div>
+              <div class="depth">
+                <span>Front</span><span class="on">Middle</span><span>Back</span
+                ><span>Far</span>
+              </div>
+              <div class="note">
+                Further back moves slower and sits behind the words.
+              </div>
+              <div class="label">It comes in</div>
+              <div class="seg">
+                <span>Fades</span><span class="on">Grows</span
+                ><span>Slides</span>
+              </div>
+              <div class="rowline">
+                On press <span class="stepper">− <b>1</b> +</span>
+              </div>
+              <div class="note">
+                Press 1 is when the screen opens. It plays on the stage as you
+                change it.
+              </div>
+            </div>
+          </div>
+          <figcaption>
+            <b>4 · More, when you want it</b>
+            Depth gets words instead of bars. How it comes in and on which press
+            stay here, out of the way. Every change plays on the stage above, so
+            you see it happen.
+          </figcaption>
+        </figure>
+      </div>
+
+      <div class="row" style="margin-top: 3rem">
+        <!-- 5. Own picture -->
+        <figure>
+          <div class="phone">
+            <div class="bar">
+              <span class="mark">Paperstage</span
+              ><span class="talk">/ Own your notes</span
+              ><span class="more">···</span>
+            </div>
+            <div class="head">
+              <span class="num">02</span><b>Notes that grow</b
+              ><span class="kind">Plain</span><span class="down">⌄</span>
+            </div>
+            <div class="sheet" style="margin-top: 0.2rem">
+              <div class="grip"></div>
+              <div class="sheet-head">
+                <div>
+                  <div class="eyebrow">Your own picture</div>
+                  <div class="sheet-title">team-photo.jpg</div>
+                </div>
+                <span class="close">✕</span>
+              </div>
+              <div class="upload">
+                <div class="side photo">
+                  <img
+                    src="https://paperstage.tech/images/ag-person-left.png"
+                    alt=""
+                    style="height: 100px"
+                  /><small>As uploaded</small>
+                </div>
+                <div class="side checker">
+                  <img
+                    class="t-paper"
+                    src="https://paperstage.tech/images/ag-person-left.png"
+                    alt=""
+                    style="height: 100px"
+                  /><small>On the stage</small>
+                </div>
+              </div>
+              <div class="rowline">
+                Cut out the background
+                <span class="toggle"
+                  ><span class="on">On</span><span>Off</span></span
+                >
+              </div>
+              <div class="rowline">
+                Colors
+                <span class="toggle"
+                  ><span class="on">Stage's inks</span
+                  ><span>As it is</span></span
+                >
+              </div>
+              <div class="note">
+                A logo usually wants "As it is"; a photo sits better in the
+                stage's inks.
+              </div>
+              <div class="rowline">
+                Keep it in <small>Your pictures ›</small>
+              </div>
+              <div style="flex: 1"></div>
+              <div class="btn">Put it on screen 02</div>
+            </div>
+          </div>
+          <figcaption>
+            <b>5 · Your own picture</b>
+            Upload a logo, photo or screenshot. The background is cut out, and
+            the picture takes the stage's inks unless you keep it as it is. It's
+            kept under "Your pictures" for the rest of the talk.
+          </figcaption>
+        </figure>
+
+        <!-- 6. Change the stage -->
+        <figure>
+          <div class="phone">
+            <div class="bar">
+              <span class="mark">Paperstage</span
+              ><span class="talk">/ Own your notes</span
+              ><span class="more">···</span>
+            </div>
+            <div class="head">
+              <span class="num">02</span><b>Notes that grow</b
+              ><span class="kind">Plain</span><span class="down">⌄</span>
+            </div>
+            <div class="stage riso">
+              <div class="title">Notes that grow</div>
+              <div class="words">Every note is a seed.</div>
+              <img
+                class="t-riso"
+                src="https://paperstage.tech/images/org-tree.png"
+                alt=""
+                style="
+                  right: 18px;
+                  bottom: 14px;
+                  width: 104px;
+                  height: 104px;
+                  object-fit: contain;
+                "
+              />
+              <img
+                class="t-riso"
+                src="https://paperstage.tech/images/org-meadow.png"
+                alt=""
+                style="left: 0; right: 0; width: 100%; bottom: -4px"
+              />
+            </div>
+            <div class="sheet over">
+              <div class="grip"></div>
+              <div class="sheet-head">
+                <div>
+                  <div class="eyebrow">How it looks</div>
+                  <div class="sheet-title">Stage</div>
+                </div>
+                <span class="close">✕</span>
+              </div>
+              <div class="looks">
+                <div class="look">
+                  <div class="mini stage">
+                    <img
+                      class="t-paper"
+                      src="https://paperstage.tech/images/org-tree.png"
+                      alt=""
+                    />
+                  </div>
+                  <span>Paper</span>
+                </div>
+                <div class="look">
+                  <div class="mini stage night">
+                    <img
+                      class="t-night"
+                      src="https://paperstage.tech/images/org-tree.png"
+                      alt=""
+                    />
+                  </div>
+                  <span>Night</span>
+                </div>
+                <div class="look on">
+                  <div class="mini stage riso">
+                    <img
+                      class="t-riso"
+                      src="https://paperstage.tech/images/org-tree.png"
+                      alt=""
+                    />
+                  </div>
+                  <span>Riso</span>
+                </div>
+                <div class="look">
+                  <div class="mini stage cyan">
+                    <img
+                      class="t-cyan"
+                      src="https://paperstage.tech/images/org-tree.png"
+                      alt=""
+                    />
+                  </div>
+                  <span>Cyanotype</span>
+                </div>
+                <div class="look">
+                  <div class="mini stage noir">
+                    <img
+                      class="t-noir"
+                      src="https://paperstage.tech/images/org-tree.png"
+                      alt=""
+                    />
+                  </div>
+                  <span>Noir</span>
+                </div>
+                <div class="look">
+                  <div class="mini stage" style="background: #f7efe3">
+                    <img
+                      src="https://paperstage.tech/images/org-tree.png"
+                      alt=""
+                    />
+                  </div>
+                  <span>As drawn</span>
+                </div>
+              </div>
+              <div class="note">
+                Each tile shows your own screen in that stage. Every picture
+                follows, except ones you keep "As it is".
+              </div>
+            </div>
+          </div>
+          <figcaption>
+            <b>6 · Change the stage, pictures follow</b>
+            The stage tiles under ⋯ preview your own screen, not a sample.
+            Switching re-inks every picture at once; a logo kept "As it is"
+            stays as it is.
+          </figcaption>
+        </figure>
+
+        <!-- Same piece, every stage -->
+        <figure style="width: 360px">
+          <div
+            style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem"
+          >
+            <div class="stage" style="height: 150px; border-radius: 10px">
+              <img
+                class="t-paper"
+                src="https://paperstage.tech/images/ag-robot.png"
+                alt=""
+                style="
+                  height: 120px;
+                  left: 50%;
+                  transform: translateX(-50%);
+                  bottom: 8px;
+                "
+              />
+            </div>
+            <div class="stage night" style="height: 150px; border-radius: 10px">
+              <img
+                class="t-night"
+                src="https://paperstage.tech/images/ag-robot.png"
+                alt=""
+                style="
+                  height: 120px;
+                  left: 50%;
+                  transform: translateX(-50%);
+                  bottom: 8px;
+                "
+              />
+            </div>
+            <div class="stage riso" style="height: 150px; border-radius: 10px">
+              <img
+                class="t-riso"
+                src="https://paperstage.tech/images/ag-robot.png"
+                alt=""
+                style="
+                  height: 120px;
+                  left: 50%;
+                  transform: translateX(-50%);
+                  bottom: 8px;
+                "
+              />
+            </div>
+            <div class="stage cyan" style="height: 150px; border-radius: 10px">
+              <img
+                class="t-cyan"
+                src="https://paperstage.tech/images/ag-robot.png"
+                alt=""
+                style="
+                  height: 120px;
+                  left: 50%;
+                  transform: translateX(-50%);
+                  bottom: 8px;
+                "
+              />
+            </div>
+            <div class="stage noir" style="height: 150px; border-radius: 10px">
+              <img
+                class="t-noir"
+                src="https://paperstage.tech/images/ag-robot.png"
+                alt=""
+                style="
+                  height: 120px;
+                  left: 50%;
+                  transform: translateX(-50%);
+                  bottom: 8px;
+                "
+              />
+            </div>
+            <div
+              class="stage"
+              style="height: 150px; border-radius: 10px; background: #f7efe3"
+            >
+              <img
+                src="https://paperstage.tech/images/ag-robot.png"
+                alt=""
+                style="
+                  height: 120px;
+                  left: 50%;
+                  transform: translateX(-50%);
+                  bottom: 8px;
+                "
+              />
+            </div>
+          </div>
+          <figcaption>
+            <b>One piece, every stage</b>
+            The same robot in Paper, Night, Riso, Cyanotype and Noir inks, and
+            as drawn. This is what lets one shelf serve every stage, and what
+            keeps a talk from mixing styles.
+          </figcaption>
+        </figure>
+      </div>
+
+      <h2>On a desktop</h2>
+      <p class="lede">
+        The same steps as popovers beside the +, with the outline still in view.
+      </p>
+      <div class="desk" style="height: 680px">
+        <div class="bar" style="padding: 0.8rem 1.2rem">
+          <span class="mark">Paperstage</span
+          ><span class="talk">/ Own your notes</span
+          ><span
+            class="more"
+            style="margin-left: auto; letter-spacing: 0; font-weight: 500"
+            >Present ▶ &nbsp; ··· &nbsp;
+            <span
+              style="
+                background: var(--accent);
+                color: #fff;
+                padding: 0.35rem 0.8rem;
+                border-radius: 10px;
+              "
+              >Make</span
+            ></span
+          >
+        </div>
+        <div class="cols">
+          <div class="write">
+            <div class="h"># Own your notes</div>
+            <div>&nbsp;</div>
+            <div class="h">## Notes that grow</div>
+            <div class="dir">&lt;!-- .actor: src="org-tree" … --&gt;</div>
+            <div>Every note is a seed.</div>
+            <div>&nbsp;</div>
+            <div class="h">## A grove of your own</div>
+            <div>Keep it where you can reach it.</div>
+          </div>
+          <div class="right">
+            <div class="head" style="margin: 0">
+              <span class="num">02</span><b>Notes that grow</b
+              ><span class="kind">Plain</span><span class="down">⌄</span>
+            </div>
+            <div class="stage">
+              <div class="title">Notes that grow</div>
+              <div class="words">Every note is a seed.</div>
+              <img
+                class="t-paper picked"
+                src="https://paperstage.tech/images/org-tree.png"
+                alt=""
+                style="
+                  right: 60px;
+                  bottom: 20px;
+                  width: 200px;
+                  height: 200px;
+                  object-fit: contain;
+                "
+              />
+            </div>
+            <div class="steprow">
+              Step <b style="color: var(--ink)">1</b> of 1 ▶
+              <span class="plus on">+</span>
+            </div>
+          </div>
+        </div>
+        <div class="pop" style="right: 78px; bottom: 26px; width: 380px">
+          <div class="sheet-head">
+            <div>
+              <div class="eyebrow">Screen 02</div>
+              <div class="sheet-title">Add a picture</div>
+            </div>
+            <span class="close">✕</span>
+          </div>
+          <div class="search">
+            <span>⌕</span><span class="q">tree<span class="caret"></span></span>
+          </div>
+          <div class="grid tiles-paper">
+            <div class="tile on">
+              <img
+                class="t-paper"
+                src="https://paperstage.tech/images/org-tree.png"
+                alt=""
+              />
+            </div>
+            <div class="tile">
+              <img
+                class="t-paper"
+                src="https://paperstage.tech/images/les-trees.png"
+                alt=""
+              />
+            </div>
+            <div class="tile">
+              <img
+                class="t-paper"
+                src="https://paperstage.tech/images/brain-grove-left.png"
+                alt=""
+              />
+            </div>
+            <div class="tile">
+              <img
+                class="t-paper"
+                src="https://paperstage.tech/images/les-forest-2.png"
+                alt=""
+              />
+            </div>
+          </div>
+          <div class="cards">
+            <div class="card">
+              <b>Your own picture</b><small>Or drop a file on the stage</small>
+            </div>
+            <div class="card">
+              <b>Draw "tree"</b><small>In this stage's style</small>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="lede" style="margin-top: 1rem">
+        On a desktop a file can also be dropped straight onto the stage; it
+        lands where it's dropped.
+      </p>
+
+      <h2>Open questions</h2>
+      <ul class="open-q">
+        <li>
+          Which shelves, and which pieces in them? The current Rizom sets
+          (Living organizations, A brain's grove, Agents and people, Pitch
+          props) would be sorted into the shelves or kept only on Rizom's own
+          talks.
+        </li>
+        <li>
+          Should "As drawn" be a stage of its own, or only a per-picture choice?
+        </li>
+        <li>
+          Uploaded pictures need storage and a size limit, and are per talk
+          unless signed in.
+        </li>
+      </ul>
+    </main>
+  </body>
+</html>

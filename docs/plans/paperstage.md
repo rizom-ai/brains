@@ -352,6 +352,7 @@ Each phase ends with something a person can open and use.
    - [x] _Screen_ instead of Effects: what a screen does (plain, sets the scene, two sides, detail behind it, start clean, the view), named for the caret's screen, its current kind shown, each drawn; no moves that play as a plain open.
    - [x] The remaining inconsistencies from the audit (labels, the hint hidden below 1500px, the stage named Paper beside the Paper picker, the cramped draw field on a phone).
    - Next, two modes, Write and Stage, approved as the direction: [paperstage-modes-mockup.html](paperstage-modes-mockup.html).
+   - Two modes shipped (alpha.956–958). Next, pictures and sets: search across shelves named for what they hold, every piece in the stage's inks, placing by hand on the stage, a shorter picture sheet, and your own picture: [paperstage-pictures-mockup.html](paperstage-pictures-mockup.html).
 10. **Drawing behind an email.** Built on `feat/paperstage-draw-email`. Drawing costs real money, so it is free with a verified email and paid for with a newsletter address. Everything else stays open without one: the editor, sets, Write it, presenting and PDF.
     - The first "Draw it" opens a panel in the drawer: "Drawing is free with your email". It has an email field, the notice "We'll send occasional news about Paperstage", an unticked "No news, thanks" and "Send me a link".
       - An invalid address gets an inline error.
