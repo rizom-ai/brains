@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.965
+
+### Patch Changes
+
+- [#1384](https://github.com/rizom-ai/brains/pull/1384) [`1041c91`](https://github.com/rizom-ai/brains/commit/1041c911a0f96f0d0746c79afdb1c5f9e6c1d3d6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage editor: a picked picture is placed by hand on the stage. Drag it to move it, pull a corner or pinch to size it; it snaps to the nearest of the nine places and six sizes, and each gesture is one edit to undo. The "This picture" sheet is shorter: when it leaves (With this screen, On a press, Stays on), then More (how far back as Front, Middle, Back, Far; Fades, Grows or Slides in; on which press), Swap picture and Take it off. A new picture on a Plain screen leaves with that screen. Sheets no longer carry explanatory lines; the stage shows what each choice does.
+
 ## 0.2.0-alpha.964
 
 ### Patch Changes
