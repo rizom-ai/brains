@@ -29,11 +29,11 @@ A new entity type `video` (`entities/video`), shaped like `image`: the MP4's byt
 
 ### Getting a video in
 
-The same path as an image or a PDF: a file attached to a conversation (chat, Studio's chat, or MCP), saved with `system_create` and the `preserve` transform, which picks the entity type from the media type. The upload policy learns `video/mp4`, and the save handler maps it to `video`. Phase 1 checks that a 50 MB file gets through every upload path, and raises the limit where one does not.
+The same path as an image or a PDF: a file attached to a chat conversation (a chat interface or Studio's chat), saved with `system_create` and the `preserve` transform, which picks the entity type from the media type. The upload policy learns `video/mp4`, and the save handler maps it to `video`. MCP has no upload path, so a video cannot come in over MCP. Chat uploads take an MP4 up to 50 MB; other files stay at 5 MB. A video mirrored to the brain's files comes back from them up to the same 50 MB: the type declares it as its `assetMaxBytes`, above the 25 MB other asset types import at.
 
 ### The post carries it
 
-The social post gets `videoId`, beside `coverImageId` and `documents[]`. Only one kind of media goes out per post. When more than one is set, a video wins over documents, and documents over an image, and the post's editor says which one will go out. `PublishMediaData` gains `{ type: "video", mimeType: "video/mp4", sizeBytes, filename, open }`, where `open` streams the bytes from the asset store (`openAsset`, 1 MB chunks) instead of holding the whole file in memory.
+The social post gets `videoId`, beside `coverImageId` and `documents[]`. Only one kind of media goes out per post. When more than one is set, a video wins over documents, and documents over an image, and the post's editor says which one will go out. A new stable public type, `PublishVideoData` (`{ type: "video", mimeType: "video/mp4", sizeBytes, filename, title?, open }`), reaches the provider as a fifth, optional `publish` argument, `videoData`; `PublishMediaData` and `documentData` stay as they were, so providers written against them keep compiling. `open` streams the bytes from the asset store (`openAsset`, 1 MB chunks) instead of holding the whole file in memory.
 
 ### Publishing to LinkedIn
 
@@ -56,7 +56,7 @@ The Library shows a video with a player (the Library takes no uploads today; a v
 
 ## Phases
 
-1. **Walking skeleton.** The `video` entity, MP4 uploads over MCP and chat, `videoId` on a post, and LinkedIn video publishing. Unit tests cover the upload steps and each failure branch against a fake LinkedIn. The first real publish is the owner's own post, after a yes from the owner.
+1. **Walking skeleton.** The `video` entity, MP4 uploads in chat, `videoId` on a post, and LinkedIn video publishing. Unit tests cover the upload steps and each failure branch against a fake LinkedIn. The first real publish is the owner's own post, after a yes from the owner.
 2. **Studio.** A video in the Library with a player, the video picker and preview in the post editor.
 
 ### Later
