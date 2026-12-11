@@ -1,5 +1,72 @@
 # @brains/plugins
 
+## 0.2.0-alpha.966
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.966
+  - @brains/content-formatters@0.2.0-alpha.966
+  - @brains/contracts@0.2.0-alpha.966
+  - @brains/site-composition@0.2.0-alpha.966
+  - @brains/utils@0.2.0-alpha.966
+  - @brains/ai-service@0.2.0-alpha.966
+  - @brains/content-service@0.2.0-alpha.966
+  - @brains/conversation-service@0.2.0-alpha.966
+  - @brains/entity-service@0.2.0-alpha.966
+  - @brains/identity-service@0.2.0-alpha.966
+  - @brains/job-queue@0.2.0-alpha.966
+  - @brains/mcp-service@0.2.0-alpha.966
+  - @brains/messaging-service@0.2.0-alpha.966
+  - @brains/recurring-checks@0.2.0-alpha.966
+  - @brains/runtime-state@0.2.0-alpha.966
+  - @brains/templates@0.2.0-alpha.966
+
+## 0.2.0-alpha.965
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.965
+  - @brains/content-formatters@0.2.0-alpha.965
+  - @brains/contracts@0.2.0-alpha.965
+  - @brains/site-composition@0.2.0-alpha.965
+  - @brains/utils@0.2.0-alpha.965
+  - @brains/ai-service@0.2.0-alpha.965
+  - @brains/content-service@0.2.0-alpha.965
+  - @brains/conversation-service@0.2.0-alpha.965
+  - @brains/entity-service@0.2.0-alpha.965
+  - @brains/identity-service@0.2.0-alpha.965
+  - @brains/job-queue@0.2.0-alpha.965
+  - @brains/mcp-service@0.2.0-alpha.965
+  - @brains/messaging-service@0.2.0-alpha.965
+  - @brains/recurring-checks@0.2.0-alpha.965
+  - @brains/runtime-state@0.2.0-alpha.965
+  - @brains/templates@0.2.0-alpha.965
+
+## 0.2.0-alpha.964
+
+### Patch Changes
+
+- [#1324](https://github.com/rizom-ai/brains/pull/1324) [`5d6b22d`](https://github.com/rizom-ai/brains/commit/5d6b22db490292a703dbf9cb70bc241010d1674b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Anchor can now connect LinkedIn for publishing from Studio, instead of pasting a 60-day token into the brain's secrets. Add `linkedin-publishing` with the brain's own LinkedIn app (Share on LinkedIn and Sign In with OpenID Connect, separate from the profile import's app) and **Connect LinkedIn** under Publish → LinkedIn. The brain reads the token at each publish, so a new connection applies to the next post without a restart. With a `linkedin` section and no `accessToken`, `social-media` publishes with that connection; a post fails with "LinkedIn is not connected" or "LinkedIn connection expired" until the Anchor connects.
+- Updated dependencies [[`5d6b22d`](https://github.com/rizom-ai/brains/commit/5d6b22db490292a703dbf9cb70bc241010d1674b)]:
+  - @brains/contracts@0.2.0-alpha.964
+  - @brains/atproto-contracts@0.2.0-alpha.964
+  - @brains/content-formatters@0.2.0-alpha.964
+  - @brains/site-composition@0.2.0-alpha.964
+  - @brains/ai-service@0.2.0-alpha.964
+  - @brains/content-service@0.2.0-alpha.964
+  - @brains/conversation-service@0.2.0-alpha.964
+  - @brains/entity-service@0.2.0-alpha.964
+  - @brains/identity-service@0.2.0-alpha.964
+  - @brains/job-queue@0.2.0-alpha.964
+  - @brains/mcp-service@0.2.0-alpha.964
+  - @brains/messaging-service@0.2.0-alpha.964
+  - @brains/templates@0.2.0-alpha.964
+  - @brains/recurring-checks@0.2.0-alpha.964
+  - @brains/utils@0.2.0-alpha.964
+  - @brains/runtime-state@0.2.0-alpha.964
+
 ## 0.2.0-alpha.963
 
 ### Patch Changes

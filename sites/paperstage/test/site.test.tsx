@@ -73,3 +73,12 @@ describe("the editor on a phone", () => {
     );
   });
 });
+
+describe("the icon", () => {
+  test("is Paperstage's own: two sheets in the riso inks, overprinted where they meet", () => {
+    const icon = site.staticAssets?.["/favicon.svg"] ?? "";
+    expect(icon).toStartWith("<svg");
+    for (const ink of ["#0078bf", "#ff48b0", "#23356b", "#f4f0e6"])
+      expect(icon).toContain(ink);
+  });
+});

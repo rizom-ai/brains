@@ -8,7 +8,11 @@ import {
   DRAWS_PER_DAY,
   DrawAccess,
   LINK_LIMITS,
+  SIGN_IN_PATH,
+  SIGN_IN_VERIFY_PATH,
+  SIGN_OUT_PATH,
   VERIFY_PATH,
+  personKey,
   type AccessRuntime,
   type ListChange,
 } from "../src/access";
@@ -23,7 +27,7 @@ const PEER = "203.0.113.9";
 interface Setup {
   access: DrawAccess;
   drawing: PieceDrawing;
-  mails: { to: string; link: string }[];
+  mails: { to: string; link: string; purpose: string }[];
   changes: ListChange[];
   queued: DrawPieceInput[];
   jobs: Map<string, string>;
@@ -41,9 +45,9 @@ function setup(budgetUsd = 5): Setup {
   const list: Setup["list"] = { answers: "done" };
   const runtime: AccessRuntime = {
     state,
-    sendLink: async (to, link) => {
+    sendLink: async (to, link, purpose) => {
       if (!mail.works) return "unavailable";
-      mails.push({ to, link });
+      mails.push({ to, link, purpose });
       return "sent";
     },
     changeList: async (change) => {
@@ -410,5 +414,170 @@ describe("the newsletter, for those who did not decline", () => {
     expect((await s.access.consentOf("reader@example.com"))?.list).toBe(
       "removed",
     );
+  });
+});
+
+const signInAsk = (
+  values: Record<string, string>,
+  { origin = ORIGIN }: { origin?: string } = {},
+): Request =>
+  new Request(`${ORIGIN}${SIGN_IN_PATH}`, {
+    method: "POST",
+    headers: { origin, "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams(values).toString(),
+  });
+
+const EDIT_KEY = "a".repeat(64);
+
+describe("signing in by email, to edit", () => {
+  it("mails a sign-in link and says the same thing for every address", async () => {
+    const s = setup();
+    const response = await s.access.requestSignIn(
+      signInAsk({ email: "maker@example.com" }),
+      PEER,
+    );
+    expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toBe("/paperstage/mine?sent=1");
+    expect(s.mails).toHaveLength(1);
+    expect(s.mails[0]?.purpose).toBe("sign-in");
+    const link = new URL(s.mails[0]?.link ?? "");
+    expect(link.pathname).toBe(SIGN_IN_VERIFY_PATH);
+    expect(link.href).not.toContain("maker");
+    const other = await s.access.requestSignIn(
+      signInAsk({ email: "nobody@example.com" }),
+      "198.51.100.4",
+    );
+    expect(other.headers.get("location")).toBe("/paperstage/mine?sent=1");
+  });
+
+  it("refuses a bad address and another site's page", async () => {
+    const s = setup();
+    const bad = await s.access.requestSignIn(
+      signInAsk({ email: "nope", edit: EDIT_KEY }),
+      PEER,
+    );
+    expect(bad.headers.get("location")).toBe(
+      `/paperstage/mine?error=invalid-email&edit=${EDIT_KEY}`,
+    );
+    const evil = await s.access.requestSignIn(
+      signInAsk(
+        { email: "maker@example.com" },
+        { origin: "https://evil.test" },
+      ),
+      PEER,
+    );
+    expect(evil.status).toBe(403);
+    expect(s.mails).toHaveLength(0);
+  });
+
+  it("shares the hourly limits with drawing links, per address and per network", async () => {
+    const s = setup();
+    await s.access.requestLink(
+      requestLink({ email: "maker@example.com", news: true }),
+      PEER,
+    );
+    const said: (string | null)[] = [];
+    for (let i = 0; i < 3; i++)
+      said.push(
+        (
+          await s.access.requestSignIn(
+            signInAsk({ email: "maker@example.com" }),
+            `198.51.100.${i}`,
+          )
+        ).headers.get("location"),
+      );
+    expect(said).toEqual([
+      "/paperstage/mine?sent=1",
+      "/paperstage/mine?sent=1",
+      "/paperstage/mine?error=rate-limited",
+    ]);
+    expect(s.mails).toHaveLength(3);
+  });
+
+  it("signs the browser in once, for a quarter of an hour, and lands on the paperstage to edit", async () => {
+    const s = setup();
+    await s.access.requestSignIn(
+      signInAsk({ email: "Maker@Example.com", edit: EDIT_KEY }),
+      PEER,
+    );
+    const link = s.mails[0]?.link ?? "";
+    const first = await s.access.verify(new Request(link), "sign-in");
+    expect(first.status).toBe(303);
+    expect(first.headers.get("location")).toBe(
+      `/paperstage/new?edit=${EDIT_KEY}`,
+    );
+    const cookie = (first.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
+    expect(cookie).toMatch(/^ps_drawer=/);
+    expect(
+      await s.access.personOf(new Request(ORIGIN, { headers: { cookie } })),
+    ).toBe(personKey("maker@example.com"));
+
+    const again = await s.access.verify(new Request(link), "sign-in");
+    expect(again.headers.get("location")).toBe("/paperstage/mine?link=expired");
+
+    await s.access.requestSignIn(
+      signInAsk({ email: "maker@example.com" }),
+      "198.51.100.8",
+    );
+    s.clock.now += 16 * 60_000;
+    const late = await s.access.verify(
+      new Request(s.mails[1]?.link ?? ""),
+      "sign-in",
+    );
+    expect(late.headers.get("location")).toBe("/paperstage/mine?link=expired");
+  });
+
+  it("lands on My paperstages when no paperstage was named", async () => {
+    const s = setup();
+    await s.access.requestSignIn(
+      signInAsk({ email: "maker@example.com" }),
+      PEER,
+    );
+    const landed = await s.access.verify(
+      new Request(s.mails[0]?.link ?? ""),
+      "sign-in",
+    );
+    expect(landed.headers.get("location")).toBe("/paperstage/mine");
+  });
+
+  it("neither draws nor joins the newsletter, and signs out", async () => {
+    const s = setup();
+    await s.access.requestSignIn(
+      signInAsk({ email: "maker@example.com" }),
+      PEER,
+    );
+    const landed = await s.access.verify(
+      new Request(s.mails[0]?.link ?? ""),
+      "sign-in",
+    );
+    const cookie = (landed.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
+    expect(s.changes).toEqual([]);
+    expect(await s.access.consentOf("maker@example.com")).toBeUndefined();
+    const status = await s.access.status(
+      new Request(`${ORIGIN}${ACCESS_PATH}`, { headers: { cookie } }),
+    );
+    expect(await status.json()).toEqual({ verified: false });
+    expect((await s.drawing.start(drawAsk(cookie), PEER)).status).toBe(401);
+
+    const out = await s.access.signOut(
+      new Request(`${ORIGIN}${SIGN_OUT_PATH}`, {
+        method: "POST",
+        headers: { origin: ORIGIN, cookie },
+      }),
+      PEER,
+    );
+    expect(out.status).toBe(303);
+    expect(out.headers.get("set-cookie")).toContain("Max-Age=0");
+    expect(
+      await s.access.personOf(new Request(ORIGIN, { headers: { cookie } })),
+    ).toBeUndefined();
+  });
+
+  it("is signed in too by a link to draw", async () => {
+    const s = setup();
+    const cookie = await verified(s, "maker@example.com");
+    expect(
+      await s.access.personOf(new Request(ORIGIN, { headers: { cookie } })),
+    ).toBe(personKey("maker@example.com"));
   });
 });

@@ -34,6 +34,24 @@ const NOTE_SCRIPT = `const fold = (event) => {
 };
 document.addEventListener("keydown", fold);
 document.addEventListener("click", fold);
+// Edit shows in the browser that made the paperstage: it kept the form's
+// token, whose SHA-256 is the key in the link.
+const own = document.querySelector("[data-edit-own]");
+const key = location.pathname.split("/").pop();
+if (own && window.crypto && crypto.subtle) {
+  let made = [];
+  try {
+    made = JSON.parse(localStorage.getItem("paperstage-made") || "[]");
+  } catch {}
+  const hex = (buffer) => [...new Uint8Array(buffer)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  Promise.all(
+    (Array.isArray(made) ? made : [])
+      .filter((token) => typeof token === "string")
+      .map((token) => crypto.subtle.digest("SHA-256", new TextEncoder().encode(token)).then(hex)),
+  ).then((keys) => {
+    if (keys.includes(key)) own.hidden = false;
+  }, () => {});
+}
 document.addEventListener("click", (event) => {
   const button = event.target.closest && event.target.closest("[data-copy-link]");
   if (!button) return;
@@ -149,8 +167,21 @@ const NOTE_CSS = `
   padding: 0.3rem 0.7rem; border: 0; background: var(--color-brand, #c45a08); color: #fff; }
 .ps-paste-note a { color: var(--color-brand, #c45a08); font-weight: 600; }
 .ps-paste-note summary { cursor: pointer; }
+.ps-paste-note { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 1rem; }
+.ps-paste-note details { flex: 1 1 auto; }
+.ps-paste-note .ps-paste-edit { margin-left: auto; }
+.ps-paste-note .ps-paste-edit[hidden] { display: none; }
 @media print { .ps-paste-note { display: none; } }
 `;
+
+/**
+ * Edit: anyone may ask to edit a claimed paperstage (the editor asks for the
+ * claim's email); an unclaimed one only in the browser that made it, which
+ * the note's script shows it in.
+ */
+function editLink(key: string, claimed: boolean): string {
+  return `<a class="ps-paste-edit" href="${PASTE_PAGE_PATH}/new?edit=${key}"${claimed ? "" : " data-edit-own hidden"}>Edit</a>`;
+}
 
 function note(
   paperstage: PastedPaperstage,
@@ -159,7 +190,8 @@ function note(
   isNew: boolean,
 ): string {
   const expiresAt = paperstage.metadata.expiresAt;
-  if (!expiresAt) return "";
+  if (!expiresAt)
+    return `<aside class="ps-paste-note">${editLink(key, true)}</aside>`;
   const until = new Date(expiresAt).toLocaleDateString("en-GB", {
     day: "numeric",
     month: "long",
@@ -170,8 +202,8 @@ function note(
   const keep = `<a href="${PASTE_PAGE_PATH}/claim?link=${key}">Keep it</a>`;
   const body = `<p>Its link:</p><p class="ps-paste-link"><input readonly value="${escape(link)}" aria-label="The paperstage's link"><button type="button" data-copy-link>Copy</button></p><p>Kept until ${escape(until)}. ${keep} to keep it longer, or to ask to show it in the gallery.</p>`;
   return isNew
-    ? `<aside class="ps-paste-note"><details open data-new><summary><strong>Your paperstage is ready.</strong></summary><p>Present it, or send the link.</p>${body}</details></aside>`
-    : `<aside class="ps-paste-note"><details><summary>Kept until ${escape(until)}</summary>${body}</details></aside>`;
+    ? `<aside class="ps-paste-note"><details open data-new><summary><strong>Your paperstage is ready.</strong></summary><p>Present it, or send the link.</p>${body}</details>${editLink(key, false)}</aside>`
+    : `<aside class="ps-paste-note"><details><summary>Kept until ${escape(until)}</summary>${body}</details>${editLink(key, false)}</aside>`;
 }
 
 function document(
@@ -295,6 +327,80 @@ export function pastedPage(options: {
       url: `${origin}${PASTE_PAGE_PATH}/${key}`,
       image: `${origin}${PASTE_PAGE_PATH}/card.jpg`,
     },
+  );
+}
+
+const MINE_SAYS: Readonly<Record<string, string>> = {
+  sent: "Check your inbox for a link to sign in.",
+  "invalid-email": "That doesn't look like an email address.",
+  "rate-limited": "Too many links asked for. Try again in an hour.",
+  unavailable: "No link can be sent from here right now.",
+  expired: "That link expired. Send a new one.",
+  "not-yours": "That paperstage isn't kept with this email.",
+};
+
+const MINE_CSS = `
+.ps-mine { box-sizing: border-box; width: 100%; max-width: 36rem; margin: 12vh auto; padding: 0 1.5rem;
+  font-family: var(--font-sans, system-ui, sans-serif); color: var(--color-text, #1a1625); }
+.ps-mine h1 { font-family: var(--font-heading, Georgia, serif); font-size: clamp(1.9rem, 6vw, 2.6rem); line-height: 1.1; margin: 0 0 1.25rem; }
+.ps-mine__said { padding: 0.6rem 0.8rem; border-left: 3px solid var(--color-brand, #c45a08);
+  background: var(--color-bg-subtle, rgba(0, 0, 0, 0.04)); }
+.ps-mine ul { list-style: none; padding: 0; margin: 1.5rem 0; }
+.ps-mine li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 1rem;
+  padding: 0.7rem 0; border-bottom: 1px solid var(--color-border, rgba(0, 0, 0, 0.12)); }
+.ps-mine li span { flex: 1 1 12rem; font-weight: 600; }
+.ps-mine a { color: var(--color-brand, #c45a08); font-weight: 600; }
+.ps-mine form { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1.25rem 0; }
+.ps-mine input[type="email"] { flex: 1 1 14rem; min-width: 0; font: inherit; padding: 0.55rem 0.7rem;
+  border: 1px solid var(--color-border, rgba(0, 0, 0, 0.3)); background: var(--color-bg-card, #fff); color: inherit; }
+.ps-mine button { cursor: pointer; font: 600 0.95rem/1 var(--font-sans, system-ui, sans-serif);
+  padding: 0.6rem 1rem; border: 0; background: var(--color-brand, #c45a08); color: #fff; }
+.ps-mine .ps-mine__out button { background: none; color: inherit; padding: 0; text-decoration: underline; font-weight: 400; }
+`;
+
+/**
+ * My paperstages: signed in, every paperstage kept with the email, each to
+ * open or edit; else the email to send a link to.
+ */
+export function minePage(options: {
+  themeCSS: string;
+  /** The paperstages kept with the signed-in email; undefined when no one is signed in. */
+  mine: { key: string; title: string }[] | undefined;
+  query: URLSearchParams;
+}): string {
+  const { mine, query } = options;
+  const edit = /^[a-f0-9]{64}$/.test(query.get("edit") ?? "")
+    ? (query.get("edit") ?? "")
+    : "";
+  const said =
+    mine && edit && !mine.some((item) => item.key === edit)
+      ? MINE_SAYS["not-yours"]
+      : query.get("sent") === "1"
+        ? MINE_SAYS["sent"]
+        : query.get("link") === "expired"
+          ? MINE_SAYS["expired"]
+          : MINE_SAYS[query.get("error") ?? ""];
+  const notice = said
+    ? `<p class="ps-mine__said" role="status">${escape(said)}</p>`
+    : "";
+  const body = mine
+    ? `${
+        mine.length > 0
+          ? `<ul>${mine
+              .map(
+                (item) =>
+                  `<li><span>${escape(item.title)}</span><a href="${PASTE_PAGE_PATH}/${item.key}">Open</a><a href="${PASTE_PAGE_PATH}/new?edit=${item.key}">Edit</a></li>`,
+              )
+              .join("")}</ul>`
+          : "<p>None kept with this email yet.</p>"
+      }<p><a href="${PASTE_PAGE_PATH}/new">Make a paperstage</a></p><form class="ps-mine__out" method="post" action="${PASTE_PAGE_PATH}/signout"><button type="submit">Sign out</button></form>`
+    : query.get("sent") === "1"
+      ? ""
+      : `<form method="post" action="${PASTE_PAGE_PATH}/signin"><input type="email" name="email" required maxlength="254" autocomplete="email" placeholder="you@example.com" aria-label="Your email">${edit ? `<input type="hidden" name="edit" value="${edit}">` : ""}<button type="submit">Send me a link</button></form>`;
+  return document(
+    "My paperstages",
+    options.themeCSS,
+    `<style>${MINE_CSS}</style><main class="ps-mine"><h1>My paperstages</h1>${notice}${body}</main>`,
   );
 }
 

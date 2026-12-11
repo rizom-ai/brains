@@ -1,5 +1,35 @@
 # @brains/messaging-service
 
+## 0.2.0-alpha.966
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.966
+  - @brains/operation-context@0.2.0-alpha.966
+  - @brains/utils@0.2.0-alpha.966
+  - @brains/templates@0.2.0-alpha.966
+
+## 0.2.0-alpha.965
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.965
+  - @brains/operation-context@0.2.0-alpha.965
+  - @brains/utils@0.2.0-alpha.965
+  - @brains/templates@0.2.0-alpha.965
+
+## 0.2.0-alpha.964
+
+### Patch Changes
+
+- Updated dependencies [[`5d6b22d`](https://github.com/rizom-ai/brains/commit/5d6b22db490292a703dbf9cb70bc241010d1674b)]:
+  - @brains/contracts@0.2.0-alpha.964
+  - @brains/operation-context@0.2.0-alpha.964
+  - @brains/templates@0.2.0-alpha.964
+  - @brains/utils@0.2.0-alpha.964
+
 ## 0.2.0-alpha.963
 
 ### Patch Changes

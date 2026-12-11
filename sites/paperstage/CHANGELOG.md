@@ -1,5 +1,11 @@
 # @rizom/site-storyfold
 
+## 0.2.0-alpha.7
+
+### Patch Changes
+
+- [#1386](https://github.com/rizom-ai/brains/pull/1386) [`9c501a6`](https://github.com/rizom-ai/brains/commit/9c501a64f2cc83bf7043c92d338bad5458a1e628) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage has its own icon in place of the brain's lantern: two cut sheets in the riso inks, blue and fluorescent pink, overprinted navy where they meet, on paper.
+
 ## 0.2.0-alpha.6
 
 ### Patch Changes

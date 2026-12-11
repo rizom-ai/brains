@@ -1,0 +1,437 @@
+import { describe, expect, it } from "bun:test";
+import { formDefinitionSchema, type FormHttpHandlers } from "@brains/forms";
+import { z } from "@brains/utils/zod";
+import { PASTE_FORM, pastePageRoute } from "../src";
+import { personKey } from "../src/access";
+import { EDITOR_SCRIPT, renderEditor } from "../src/editor";
+import {
+  EDIT_PATH,
+  PaperstageEditing,
+  SAVE_PATH,
+  SAVES_PER_HOUR,
+} from "../src/edit";
+import { editRuntime } from "../src/plugin";
+import {
+  DAY,
+  brain,
+  handlers,
+  origin,
+  peer,
+  submit,
+  type Harness,
+} from "./brain";
+
+const OUTLINE = `---
+title: Pasted with a title
+stage: night
+paper: kraft
+---
+
+# How a brain works
+
+## Files
+
+Plain text.
+`;
+
+const MAKER = "maker@example.com";
+/** A browser signed in as the maker, as the session cookie names them. */
+const SIGNED_IN = "ps_drawer=maker";
+const OTHER = "ps_drawer=other";
+
+interface Setup {
+  harness: Harness;
+  now: { value: number };
+  editing: PaperstageEditing;
+  paste: FormHttpHandlers;
+  claim: FormHttpHandlers;
+}
+
+async function setup(): Promise<Setup> {
+  const { harness, now } = await brain();
+  const entities = harness.getEntityService();
+  const sessions = {
+    personOf: async (request: Request): Promise<string | undefined> => {
+      const cookie = request.headers.get("cookie");
+      if (cookie === SIGNED_IN) return personKey(MAKER);
+      if (cookie === OTHER) return personKey("other@example.com");
+      return undefined;
+    },
+  };
+  const editing = new PaperstageEditing(
+    editRuntime({
+      entityReads: entities,
+      entityWrites: entities,
+      classRuntimeState: harness.getMockShell().getRuntimeState(),
+    }),
+    sessions,
+    () => now.value,
+  );
+  return {
+    harness,
+    now,
+    editing,
+    paste: handlers(harness, now, "paste").http,
+    claim: handlers(harness, now, "claim").http,
+  };
+}
+
+/** Make a paperstage as a browser does: the key in its link, and the form's token it kept. */
+async function make(
+  s: Setup,
+  markdown = OUTLINE,
+): Promise<{ key: string; secret: string }> {
+  const page = await s.paste.handle(new Request(`${origin}/paperstage/new`), {
+    remoteAddress: peer,
+  });
+  const secret = /name="token" value="([a-f0-9]{64})"/.exec(
+    await page.text(),
+  )?.[1];
+  if (!secret) throw new Error("No form token");
+  const made = await s.paste.handle(
+    new Request(`${origin}/paperstage/new`, {
+      method: "POST",
+      body: new URLSearchParams({
+        token: secret,
+        markdown,
+        website: "",
+      }).toString(),
+      headers: { origin, "content-type": "application/x-www-form-urlencoded" },
+    }),
+    { remoteAddress: peer },
+  );
+  const key = /\/paperstage\/([a-f0-9]{64})/.exec(
+    made.headers.get("location") ?? "",
+  )?.[1];
+  if (!key) throw new Error("No key");
+  return { key, secret };
+}
+
+async function claimIt(s: Setup, key: string, email = MAKER): Promise<void> {
+  await submit(s.claim, "/paperstage/claim", {
+    link: `${origin}/paperstage/${key}`,
+    email,
+  });
+}
+
+const post = (
+  path: string,
+  body: unknown,
+  { cookie, from = origin }: { cookie?: string; from?: string } = {},
+): Request =>
+  new Request(`${origin}${path}`, {
+    method: "POST",
+    headers: {
+      origin: from,
+      "content-type": "application/json",
+      ...(cookie ? { cookie } : {}),
+    },
+    body: JSON.stringify(body),
+  });
+
+const loaded = z.object({ markdown: z.string(), version: z.string() });
+
+async function load(
+  s: Setup,
+  body: unknown,
+  options: { cookie?: string } = {},
+): Promise<Response> {
+  return s.editing.load(post(EDIT_PATH, body, options), peer);
+}
+
+async function save(
+  s: Setup,
+  body: unknown,
+  options: { cookie?: string; from?: string; peer?: string } = {},
+): Promise<Response> {
+  return s.editing.save(post(SAVE_PATH, body, options), options.peer ?? peer);
+}
+
+function pageRoute(s: Setup): ReturnType<typeof pastePageRoute> {
+  return pastePageRoute(
+    {
+      entityReads: s.harness.getEntityService(),
+      themeCSS: "",
+      siteUrl: origin,
+      localSiteUrl: undefined,
+      preferLocalUrls: false,
+    },
+    { editing: s.editing },
+  );
+}
+
+async function open(
+  s: Setup,
+  path: string,
+  cookie?: string,
+): Promise<Response> {
+  return pageRoute(s).handler(
+    new Request(`${origin}${path}`, cookie ? { headers: { cookie } } : {}),
+  );
+}
+
+describe("editing a paperstage in the browser that made it", () => {
+  it("loads its outline, with its title, stage and paper", async () => {
+    const s = await setup();
+    const { key, secret } = await make(s);
+    const response = await load(s, { key, secret });
+    expect(response.status).toBe(200);
+    const body = loaded.parse(await response.json());
+    expect(body.markdown).toContain("title: Pasted with a title");
+    expect(body.markdown).toContain("stage: night");
+    expect(body.markdown).toContain("paper: kraft");
+    expect(body.markdown).toContain("## Files");
+    expect(body.version).toMatch(/^[a-f0-9]{16,}$/);
+  });
+
+  it("leaves out a title its first heading already gives", async () => {
+    const s = await setup();
+    const { key, secret } = await make(s, "# Just a heading\n\n## One\n");
+    const body = loaded.parse(await (await load(s, { key, secret })).json());
+    expect(body.markdown).toBe("# Just a heading\n\n## One\n");
+  });
+
+  it("saves over the same link, and the link shows the newest version", async () => {
+    const s = await setup();
+    const { key, secret } = await make(s);
+    const { version } = loaded.parse(
+      await (await load(s, { key, secret })).json(),
+    );
+    const saved = await save(s, {
+      key,
+      secret,
+      version,
+      markdown: "---\ntitle: Renamed\npaper: kraft\n---\n\n# X\n\n## Fresh\n",
+    });
+    expect(saved.status).toBe(200);
+    const html = await (await open(s, `/paperstage/${key}`)).text();
+    expect(html).toContain("Fresh");
+    expect(html).toContain("<title>Renamed · Paperstage</title>");
+    const stored = await s.harness.getEntityService().getEntity({
+      entityType: "paperstage",
+      id: `paperstage-paste-${key}`,
+      visibilityScope: "restricted",
+    });
+    expect(stored?.metadata["stage"]).toBeUndefined();
+    expect(stored?.metadata["paper"]).toBe("kraft");
+    // An edit keeps its time: an unclaimed paperstage still expires.
+    expect(stored?.metadata["expiresAt"]).toBeDefined();
+    expect(stored?.visibility).toBe("restricted");
+  });
+
+  it("refuses a save that started from an older version", async () => {
+    const s = await setup();
+    const { key, secret } = await make(s);
+    const { version } = loaded.parse(
+      await (await load(s, { key, secret })).json(),
+    );
+    expect(
+      (await save(s, { key, secret, version, markdown: "# A\n\n## First\n" }))
+        .status,
+    ).toBe(200);
+    const late = await save(s, {
+      key,
+      secret,
+      version,
+      markdown: "# B\n\n## Second\n",
+    });
+    expect(late.status).toBe(409);
+    expect(await late.json()).toEqual({ error: "changed" });
+    const html = await (await open(s, `/paperstage/${key}`)).text();
+    expect(html).toContain("First");
+    expect(html).not.toContain("Second");
+  });
+
+  it("takes a save that changes nothing", async () => {
+    const s = await setup();
+    const { key, secret } = await make(s);
+    const { markdown, version } = loaded.parse(
+      await (await load(s, { key, secret })).json(),
+    );
+    expect((await save(s, { key, secret, version, markdown })).status).toBe(
+      200,
+    );
+  });
+
+  it("refuses another browser, a wrong secret, and a signed-in stranger", async () => {
+    const s = await setup();
+    const { key } = await make(s);
+    const other = await make(s, "# Other\n\n## B\n");
+    for (const response of [
+      await load(s, { key }),
+      await load(s, { key, secret: other.secret }),
+      await load(s, { key }, { cookie: SIGNED_IN }),
+      await save(s, { key, version: "x", markdown: "# Mine now\n" }),
+    ]) {
+      expect(response.status).toBe(401);
+      expect(await response.json()).toEqual({ error: "sign-in" });
+    }
+  });
+
+  it("refuses an empty or over-long outline, another site, and links to nothing or to an expired paperstage", async () => {
+    const s = await setup();
+    const { key, secret } = await make(s);
+    const { version } = loaded.parse(
+      await (await load(s, { key, secret })).json(),
+    );
+    expect(
+      (await save(s, { key, secret, version, markdown: "  " })).status,
+    ).toBe(400);
+    expect(
+      (await save(s, { key, secret, version, markdown: "x".repeat(60_001) }))
+        .status,
+    ).toBe(400);
+    expect(
+      (
+        await save(
+          s,
+          { key, secret, version, markdown: "# Hi\n" },
+          { from: "https://evil.test" },
+        )
+      ).status,
+    ).toBe(403);
+    expect((await load(s, { key: "b".repeat(64), secret })).status).toBe(404);
+    s.now.value += 31 * DAY;
+    expect((await load(s, { key, secret })).status).toBe(410);
+  });
+
+  it("holds one network to its saves an hour", async () => {
+    const s = await setup();
+    const { key, secret } = await make(s);
+    const { markdown, version } = loaded.parse(
+      await (await load(s, { key, secret })).json(),
+    );
+    const statuses: number[] = [];
+    for (let i = 0; i <= SAVES_PER_HOUR; i++)
+      statuses.push((await save(s, { key, secret, version, markdown })).status);
+    expect(statuses.at(-1)).toBe(429);
+    expect(statuses.slice(0, -1).every((status) => status === 200)).toBe(true);
+  });
+});
+
+describe("editing a claimed paperstage by its email", () => {
+  it("lets the claim's email load and save it from any browser, and no one else", async () => {
+    const s = await setup();
+    const { key, secret } = await make(s);
+    const { version } = loaded.parse(
+      await (await load(s, { key, secret })).json(),
+    );
+    // Claiming changes no word, so a save started before it still goes.
+    await claimIt(s, key);
+    const mine = await load(s, { key }, { cookie: SIGNED_IN });
+    expect(mine.status).toBe(200);
+    expect(
+      (
+        await save(
+          s,
+          { key, version, markdown: "# Mine\n\n## From my phone\n" },
+          { cookie: SIGNED_IN },
+        )
+      ).status,
+    ).toBe(200);
+    expect((await load(s, { key }, { cookie: OTHER })).status).toBe(401);
+    // The browser that made it still may.
+    expect((await load(s, { key, secret })).status).toBe(200);
+  });
+});
+
+describe("My paperstages", () => {
+  it("asks a browser that is not signed in for its email", async () => {
+    const s = await setup();
+    const key = "c".repeat(64);
+    const page = await open(s, `/paperstage/mine?edit=${key}`);
+    expect(page.status).toBe(200);
+    const html = await page.text();
+    expect(html).toContain('action="/paperstage/signin"');
+    expect(html).toContain('type="email"');
+    expect(html).toContain(`name="edit" value="${key}"`);
+    const sent = await (await open(s, "/paperstage/mine?sent=1")).text();
+    expect(sent).toContain("Check your inbox");
+    expect(sent).not.toContain('name="email"');
+    const expired = await (
+      await open(s, "/paperstage/mine?link=expired")
+    ).text();
+    expect(expired).toContain("That link expired");
+  });
+
+  it("lists every paperstage claimed with the signed-in email, each with Open and Edit", async () => {
+    const s = await setup();
+    const first = await make(s);
+    const second = await make(s, "# Second talk\n\n## B\n");
+    const theirs = await make(s, "# Theirs\n\n## C\n");
+    await claimIt(s, first.key);
+    await claimIt(s, second.key, "MAKER@example.com");
+    await claimIt(s, theirs.key, "other@example.com");
+    const html = await (await open(s, "/paperstage/mine", SIGNED_IN)).text();
+    expect(html).toContain("Pasted with a title");
+    expect(html).toContain("Second talk");
+    expect(html).not.toContain("Theirs");
+    for (const key of [first.key, second.key]) {
+      expect(html).toContain(`href="/paperstage/${key}"`);
+      expect(html).toContain(`href="/paperstage/new?edit=${key}"`);
+    }
+    expect(html).toContain('action="/paperstage/signout"');
+  });
+
+  it("says when the paperstage asked for is not kept with this email", async () => {
+    const s = await setup();
+    const { key } = await make(s);
+    const html = await (
+      await open(s, `/paperstage/mine?edit=${key}`, SIGNED_IN)
+    ).text();
+    expect(html).toContain("isn't kept with this email");
+  });
+});
+
+describe("Edit, where it shows", () => {
+  it("shows Edit to the claim's email, and on a claimed paperstage to anyone", async () => {
+    const s = await setup();
+    const { key } = await make(s);
+    await claimIt(s, key);
+    const edit = `<a class="ps-paste-edit" href="/paperstage/new?edit=${key}">Edit</a>`;
+    expect(
+      await (await open(s, `/paperstage/${key}`, SIGNED_IN)).text(),
+    ).toContain(edit);
+    expect(await (await open(s, `/paperstage/${key}`)).text()).toContain(edit);
+  });
+
+  it("keeps Edit hidden on an unclaimed paperstage, for the browser that made it to show", async () => {
+    const s = await setup();
+    const { key } = await make(s);
+    const html = await (await open(s, `/paperstage/${key}`)).text();
+    expect(html).toContain(
+      `<a class="ps-paste-edit" href="/paperstage/new?edit=${key}" data-edit-own hidden>Edit</a>`,
+    );
+    const note = await (await open(s, "/paperstage/note.js")).text();
+    expect(note).toContain("paperstage-made");
+    expect(note).toContain("crypto.subtle");
+  });
+
+  it("opens the editor on the paperstage, saving instead of making", () => {
+    const key = "d".repeat(64);
+    const draft = PASTE_FORM.prefill?.(
+      new URL(`${origin}/paperstage/new?edit=${key}`),
+    );
+    expect(draft).toEqual({ edit: key });
+    expect(
+      PASTE_FORM.prefill?.(new URL(`${origin}/paperstage/new?edit=nope`)),
+    ).toEqual({});
+    const html = renderEditor(
+      formDefinitionSchema.parse(PASTE_FORM.definition),
+      {
+        token: "t",
+        draft: { edit: key },
+      },
+    );
+    expect(html).toContain(`data-edit="${key}"`);
+    expect(html).not.toContain("data-starter ");
+    expect(html).toContain(">Save</button>");
+    // The script loads it, saves with the version it started from, keeps
+    // the token it made a paperstage with, and sends a stranger to sign in.
+    expect(EDITOR_SCRIPT).toContain('"/paperstage/edit"');
+    expect(EDITOR_SCRIPT).toContain('"/paperstage/save"');
+    expect(EDITOR_SCRIPT).toContain("paperstage-made");
+    expect(EDITOR_SCRIPT).toContain("changed elsewhere");
+    expect(EDITOR_SCRIPT).toContain("/paperstage/mine?edit=");
+  });
+});
