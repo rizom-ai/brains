@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.970
+
+### Patch Changes
+
+- [#1389](https://github.com/rizom-ai/brains/pull/1389) [`da12bd7`](https://github.com/rizom-ai/brains/commit/da12bd7248fdfca3c8e579b7baf4a0418472d5d4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A LinkedIn post can go out with a short video. Attach an MP4 in chat and save it: it is kept as a new `video` entry, up to 50 MB and 3 seconds to 10 minutes long, with its length and frame size read from the file. A social post names it with `videoId`, and the video then goes out instead of the post's documents or cover image. Publishing uploads the video to LinkedIn in 4 MB parts, waits up to five minutes for LinkedIn to process it, then posts it; if any step fails, the publish fails and the post stays unpublished. Chat uploads now take MP4 files up to 50 MB (other files stay at 5 MB), and a saved video opens from its chat link. A video mirrored to the brain's files comes back from them up to its 50 MB. Publish providers receive the video as a new optional fifth argument, `PublishVideoData`, and an asset-backed entity type can declare `assetMaxBytes` to have its files imported up to a larger size than the default.
+
+- [#1396](https://github.com/rizom-ai/brains/pull/1396) [`fb185ec`](https://github.com/rizom-ai/brains/commit/fb185ecd85c43ff7508b7dca55b2f445946db02d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An edit to a gallery paperstage that no one claimed now also puts a review to-do in the Inbox: "A paperstage in the gallery was edited and needs review again." It holds the paperstage's link and no email, alerts no one, and opens again on later edits. **Show in the gallery** shows the new version. The to-do does not keep the paperstage or make it anyone's.
+
 ## 0.2.0-alpha.969
 
 ### Patch Changes
