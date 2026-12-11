@@ -512,6 +512,9 @@ export function createSiteBuilderPackage(
                 ...(config.staticAssets && {
                   staticAssets: config.staticAssets,
                 }),
+                ...(config.installable && {
+                  installable: config.installable,
+                }),
                 ...(config.languages && { languages: config.languages }),
                 ...(config.layoutCopy && { layoutCopy: config.layoutCopy }),
                 statusService: state.status,
