@@ -558,6 +558,7 @@ export function createPaperstagePastePackage(): ServicePackageDefinition<
           drawing.startRoute(),
           redrawing.startRoute(),
           access.requestRoute(),
+          access.codeRoute(),
           ...access.signInRoutes(),
           ...editing.routes(),
           writing.startRoute(),
@@ -577,8 +578,18 @@ export function createPaperstagePastePackage(): ServicePackageDefinition<
 function accessRuntime(runtime: ServiceRuntime): AccessRuntime {
   return {
     state: runtime.classRuntimeState,
-    sendLink: async (email, link, purpose): Promise<"sent" | "unavailable"> => {
-      const mail = linkMail(link, runtime.identity.getProfile().name, purpose);
+    sendLink: async (
+      email,
+      link,
+      purpose,
+      code,
+    ): Promise<"sent" | "unavailable"> => {
+      const mail = linkMail(
+        link,
+        runtime.identity.getProfile().name,
+        purpose,
+        code,
+      );
       const sent = await runtime.messaging.request(notificationsSendContract, {
         recipient: { type: "email", address: email },
         title: mail.title,
