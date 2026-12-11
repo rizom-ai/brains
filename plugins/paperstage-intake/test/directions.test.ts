@@ -10,12 +10,13 @@ interface Logic {
   toWords(text: string, at: number): number;
   toFull(text: string, at: number): number;
   editWords(text: string, after: string, caret: number): string | null;
+  directionsHidden(stored: string | null): boolean;
 }
 
 // The logic as the page runs it: the same text, evaluated.
 function loadLogic(): Logic {
   return new Function(
-    `${OUTLINE_LOGIC}\n${DIRECTIONS_LOGIC}; return { wordsOf, toWords, toFull, editWords };`,
+    `${OUTLINE_LOGIC}\n${DIRECTIONS_LOGIC}; return { wordsOf, toWords, toFull, editWords, directionsHidden };`,
   )();
 }
 const logic = loadLogic();
@@ -180,7 +181,164 @@ describe("writing with the stage directions hidden", () => {
   });
 });
 
+// Each stage direction in an outline, whole, in order: a directive with
+// its lines, or a note with its quoted lines. Read on its own here, so the
+// tests do not lean on the logic they check.
+function directionsIn(text: string): string[] {
+  const lines = text.split("\n");
+  const front = lines[0] === "---" ? lines.indexOf("---", 1) : -1;
+  const found: string[] = [];
+  let fenced = false;
+  for (let n = front + 1; n < lines.length; n += 1) {
+    const line = lines[n] ?? "";
+    if (/^ {0,3}(`{3,}|~{3,})/.test(line)) {
+      fenced = !fenced;
+      continue;
+    }
+    if (fenced) continue;
+    if (/^ {0,3}>\s*note:/i.test(line)) {
+      const note = [line];
+      while (lines[n + 1]?.startsWith(">")) note.push(lines[++n] ?? "");
+      found.push(note.join("\n"));
+      continue;
+    }
+    if (!/^\s*<!--\s*\.[A-Za-z]/.test(line)) continue;
+    const last = lines.findIndex((l, k) => k >= n && l.includes("-->"));
+    if (last < 0) continue;
+    found.push(lines.slice(n, last + 1).join("\n"));
+    n = last;
+  }
+  return found;
+}
+
+// Whether every one of "before" is still there, whole and in order.
+const kept = (before: string[], after: string[]): boolean => {
+  let at = 0;
+  for (const one of after) if (one === before[at]) at += 1;
+  return at === before.length;
+};
+
+describe("hidden stage directions stay whole", () => {
+  const BUSY = [
+    "# Title",
+    "",
+    '<!-- .screen: role="context" -->',
+    "",
+    "What it is about.",
+    "",
+    "## One",
+    "",
+    '<!-- .actor: src="tree"',
+    '  alt="A tree" -->',
+    "> note: Let it sit.",
+    "> A second line.",
+    "Words one.",
+    "",
+    "<!-- .back -->",
+    "The other side.",
+    "",
+    "## Two",
+    "",
+    "Words two.",
+    "",
+    '<!-- .actor: src="last" -->',
+  ].join("\n");
+  const DIRECTIONS = directionsIn(BUSY);
+
+  it("keeps a direction when the words around it are deleted", () => {
+    // From "One" to the "T" of "The": two hidden runs go with them.
+    const shown = logic.wordsOf(BUSY);
+    const from = shown.indexOf("One");
+    const after = shown.slice(0, from) + shown.slice(shown.indexOf("he other"));
+    const next = logic.editWords(BUSY, after, from) ?? "";
+    expect(directionsIn(next)).toEqual(DIRECTIONS);
+    expect(logic.wordsOf(next)).toBe(after);
+  });
+
+  it("keeps a direction when words typed over a selection replace it", () => {
+    const shown = logic.wordsOf(BUSY);
+    const from = shown.indexOf("about.") + "about.".length;
+    const after =
+      shown.slice(0, from) + "\nx y" + shown.slice(shown.indexOf("e other"));
+    const next = logic.editWords(BUSY, after, from + 4) ?? "";
+    expect(directionsIn(next)).toEqual(DIRECTIONS);
+    expect(logic.wordsOf(next)).toBe(after);
+  });
+
+  it("keeps a note its own when a quoted line is typed after it", () => {
+    const shown = logic.wordsOf(BUSY);
+    const at = shown.indexOf("Words one.");
+    const after = shown.slice(0, at) + ">" + shown.slice(at);
+    const next = logic.editWords(BUSY, after, at + 1) ?? "";
+    expect(directionsIn(next)).toEqual(DIRECTIONS);
+    expect(logic.wordsOf(next)).toBe(after);
+  });
+
+  it("keeps the words after an unfinished direction being typed in sight", () => {
+    const shown = logic.wordsOf(BUSY);
+    const at = shown.indexOf("Words one.");
+    const after =
+      shown.slice(0, at) + "<!-- .actor: src=x\n\n" + shown.slice(at);
+    const next = logic.editWords(BUSY, after, at + 20) ?? "";
+    expect(next).toContain("\n<!-- .back -->\n");
+    expect(logic.wordsOf(next)).toContain("Words one.");
+    expect(logic.wordsOf(next)).not.toContain(".back");
+  });
+
+  it("survives any typing, deleting or pasting in the words", () => {
+    let seed = 7;
+    const random = (): number => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return seed / 2147483648;
+    };
+    const pick = (from: string[]): string =>
+      from[Math.floor(random() * from.length)] ?? "";
+    const typing = [
+      "a",
+      " ",
+      "\n",
+      "\n\n",
+      ">",
+      "> ",
+      "x y",
+      "#",
+      "## ",
+      "-",
+      "words\n\nmore",
+    ];
+    // Four edits in a row, three thousand times over, each checked.
+    const edit = (text: string): string => {
+      const shown = logic.wordsOf(text);
+      const from = Math.floor(random() * (shown.length + 1));
+      const to = Math.min(
+        shown.length,
+        from + Math.floor(random() * 3) * Math.floor(random() * 15),
+      );
+      const typed =
+        random() < 0.4
+          ? ""
+          : pick(typing) + (random() < 0.3 ? pick(typing) : "");
+      const after = shown.slice(0, from) + typed + shown.slice(to);
+      const next = logic.editWords(text, after, from + typed.length) ?? "";
+      expect({
+        kept: kept(DIRECTIONS, directionsIn(next)),
+        words: logic.wordsOf(next),
+      }).toEqual({ kept: true, words: after });
+      return next;
+    };
+    Array.from({ length: 3000 }).forEach(() =>
+      Array.from({ length: 4 }).reduce<string>((text) => edit(text), BUSY),
+    );
+  });
+});
+
 describe("the stage directions toggle", () => {
+  it("hides them unless this browser chose to show them", () => {
+    expect(logic.directionsHidden(null)).toBe(true);
+    expect(logic.directionsHidden("hidden")).toBe(true);
+    expect(logic.directionsHidden("shown")).toBe(false);
+  });
+
   const editor = (): string =>
     renderEditor(formDefinitionSchema.parse(PASTE_FORM.definition), {
       token: "t",
@@ -205,6 +363,7 @@ describe("the stage directions toggle", () => {
   it("is run by the editor's script, kept per browser", () => {
     expect(EDITOR_SCRIPT).toContain("editWords(text.value");
     expect(EDITOR_SCRIPT).toContain("paperstage-stage-directions");
+    expect(EDITOR_SCRIPT).toContain("showWords(directionsHidden(chosen))");
     expect(EDITOR_SCRIPT).toContain("Show stage directions");
     expect(() => new Function(EDITOR_SCRIPT)).not.toThrow();
   });
