@@ -33,7 +33,7 @@ function setup(budgetUsd: number | null = 5): Setup {
       if (broken) throw new Error("No handler");
       queued.push(input);
       const id = `job-${queued.length}`;
-      jobs.set(id, { status: "pending", result: null });
+      jobs.set(id, { status: "pending", result: null, ahead: 0 });
       return id;
     },
     job: async (id): Promise<OutlineJob | null> => jobs.get(id) ?? null,
@@ -55,6 +55,7 @@ function setup(budgetUsd: number | null = 5): Setup {
 const progressSchema = z.object({
   id: z.string().optional(),
   status: z.string().optional(),
+  ahead: z.number().optional(),
   outline: z.string().optional(),
   error: z.string().optional(),
 });
@@ -92,10 +93,25 @@ describe("writing an outline on request", () => {
 
     expect(await read(await poll(writing, id))).toEqual({
       id,
+      status: "waiting",
+      ahead: 0,
+    });
+
+    jobs.set("job-1", { status: "pending", result: null, ahead: 3 });
+    expect(await read(await poll(writing, id))).toEqual({
+      id,
+      status: "waiting",
+      ahead: 3,
+    });
+
+    jobs.set("job-1", { status: "processing", result: null, ahead: 0 });
+    expect(await read(await poll(writing, id))).toEqual({
+      id,
       status: "writing",
     });
 
     jobs.set("job-1", {
+      ahead: 0,
       status: "completed",
       result: {
         title: "Plant the city",
@@ -113,9 +129,9 @@ describe("writing an outline on request", () => {
   it("says it failed when the job did, or left no outline", async () => {
     const { writing, jobs } = setup();
     const { id } = await read(await writing.start(ask(ASK), "203.0.113.9"));
-    jobs.set("job-1", { status: "failed", result: null });
+    jobs.set("job-1", { status: "failed", result: null, ahead: 0 });
     expect((await read(await poll(writing, id))).status).toBe("failed");
-    jobs.set("job-1", { status: "completed", result: { title: 3 } });
+    jobs.set("job-1", { status: "completed", result: { title: 3 }, ahead: 0 });
     expect((await read(await poll(writing, id))).status).toBe("failed");
     jobs.delete("job-1");
     expect((await read(await poll(writing, id))).status).toBe("failed");

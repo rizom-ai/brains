@@ -27,6 +27,17 @@ export interface JobQueueEnqueueRequest {
   options?: JobOptions;
 }
 
+/** The types one set of a worker's slots claims. */
+export interface JobLane {
+  readonly types: readonly string[];
+}
+
+/** A type that runs in slots of its own. */
+export interface SlottedType {
+  readonly type: string;
+  readonly slots: number;
+}
+
 /** Ownership attached atomically when a worker dequeues a job. */
 export interface JobClaimOptions {
   workerSlotId: string;
@@ -152,6 +163,13 @@ export interface JobHandler<
    * second is not claimed while another holds a live lease.
    */
   readonly exclusive?: boolean | undefined;
+
+  /**
+   * This type runs in slots of its own, at most this many at once in each
+   * worker, beside the shared slots: long waits on another service never
+   * hold up the brain's own work, and its work never holds them up.
+   */
+  readonly slots?: number | undefined;
 
   /**
    * Process a job of this type
@@ -292,8 +310,15 @@ export interface IJobQueueService {
    */
   enqueue(request: JobQueueEnqueueRequest): Promise<string>;
 
-  /** Dequeue and attach explicit attempt ownership. */
-  dequeue(claim?: JobClaimOptions): Promise<JobInfo | null>;
+  /**
+   * Dequeue and attach explicit attempt ownership. Without a lane, the
+   * shared slots' work: every type without slots of its own. With one, only
+   * the lane's types.
+   */
+  dequeue(claim?: JobClaimOptions, lane?: JobLane): Promise<JobInfo | null>;
+
+  /** The registered types that run in slots of their own, and how many. */
+  getSlottedTypes(): SlottedType[];
 
   /** Register a worker session in its own slot within a stable worker slot. */
   startWorkerSession(

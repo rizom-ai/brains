@@ -212,6 +212,7 @@ export function createShellServices(options: {
       brainVersion: config.version,
     },
     workerConcurrency: config.jobQueue.workerConcurrency,
+    jobSlots: config.jobQueue.slots,
     messageBus,
     operationContext,
     projectionBatchScope: lateProjectionBatchScope,

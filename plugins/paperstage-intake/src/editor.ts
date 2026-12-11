@@ -46,6 +46,7 @@ import {
 } from "./modes";
 import { REDRAW_CSS, REDRAW_LOGIC, REDRAW_SCRIPT } from "./redraw-card";
 import { WRITE_PATH } from "./outline";
+import { WAIT_LOGIC } from "./waiting";
 import { ADD_CSS, ADD_SCRIPT, addSheet } from "./shelves";
 import {
   PLACING_CSS,
@@ -73,6 +74,7 @@ export const EDITOR_SCRIPT: string = `(() => {
   const live = window.PaperstageLive;
   if (!form || !live) return;
 ${OUTLINE_LOGIC}
+${WAIT_LOGIC}
 ${PLACING_LOGIC}
 ${DIRECTIONS_LOGIC}
 ${HIGHLIGHT_LOGIC}
@@ -302,10 +304,11 @@ ${REDRAW_LOGIC}
   const DRAW_SAYS = {
     "rate-limited": "That is enough drawing for now. Try again in an hour.",
     allowance: "You've drawn ${DRAWS_PER_DAY} today; more tomorrow.",
-    spent: "Drawing is paused for now.",
+    spent: "Drawing is paused: this site's drawing budget is used up for now.",
     unavailable: "Drawing is not available here.",
     invalid: "Describe the piece in a few words.",
     failed: "That didn't work; it isn't counted. Try again.",
+    stalled: "That one is taking too long. Try again later.",
   };
   // Drawing is free with an email: asked for at the first draw, verified by
   // a link. The outline waits in this browser meanwhile, for the link's tab.
@@ -471,11 +474,26 @@ ${REDRAW_LOGIC}
     event.preventDefault();
     sendLink();
   });
+  // Each drawing on its way and how it stands, for the one line that says
+  // so. A notice (came, failed) holds that line a few seconds first.
+  const onTheWay = new Map();
+  let noteUntil = 0;
+  const report = () => {
+    if (!drawSay || Date.now() < noteUntil) return;
+    drawSay.textContent = comingSay([...onTheWay.values()], Date.now());
+  };
+  const note = (say) => {
+    if (drawSay) drawSay.textContent = say;
+    noteUntil = say ? Date.now() + 6000 : 0;
+  };
   const drawing = (busy, say) => {
     if (drawGo) drawGo.disabled = busy;
-    if (drawSay) drawSay.textContent = say;
+    note(say);
+    if (!say) report();
   };
-  const keep = (id, alt, depth) => {
+  // Put on the screen being written, unless it came after a reload: then
+  // it waits in the drawer.
+  const keep = (id, alt, depth, put = true) => {
     const url = "${DRAWN_PATH}/" + id + ".webp";
     served[id] = url;
     const button = document.createElement("button");
@@ -493,25 +511,63 @@ ${REDRAW_LOGIC}
     button.append(img, name);
     drawn?.append(button);
     if (drawn) drawn.hidden = false;
-    insert(button.dataset.actor);
+    if (put) insert(button.dataset.actor);
   };
-  const wait = (id, alt, depth, tries) =>
+  // Drawings on their way, remembered in this browser: a reload, or a tab
+  // closed and opened again, still gets them.
+  const coming = () => {
+    try {
+      return stillComing(JSON.parse(localStorage.getItem(PENDING_DRAWINGS) ?? "[]"), Date.now());
+    } catch {
+      return [];
+    }
+  };
+  const setComing = (list) => {
+    try {
+      localStorage.setItem(PENDING_DRAWINGS, JSON.stringify(list));
+    } catch {}
+  };
+  const landed = (id) => setComing(coming().filter((other) => other.id !== id));
+  // Asks every few seconds while the job is alive: waiting for a turn, then
+  // drawing, with the time it has taken since it began.
+  const wait = (item, put, started) =>
     new Promise((resolve) => setTimeout(resolve, 3000))
-      .then(() => fetch("${DRAW_PATH}/" + id))
-      .then((response) => (response.ok ? response.json() : { status: "failed" }))
+      .then(() => fetch("${DRAW_PATH}/" + item.id, { cache: "no-store" }))
+      .then(
+        (response) => (response.ok ? response.json() : { status: "failed" }),
+        () => ({ status: "offline" }),
+      )
       .then((answer) => {
+        const settle = (say) => {
+          landed(item.id);
+          onTheWay.delete(item.id);
+          note(say);
+          report();
+        };
         if (answer.status === "drawn") {
-          drawing(false, "");
-          if (drawPrompt?.value.trim() === alt) drawPrompt.value = "";
-          keep(id, alt, depth);
-        } else if (answer.status === "failed" || tries <= 1) drawing(false, DRAW_SAYS.failed);
-        else return wait(id, alt, depth, tries - 1);
+          settle(put ? "" : "Your drawing came: it is in Pictures.");
+          return keep(item.id, item.alt, item.depth, put);
+        }
+        if (answer.status === "failed") return settle(DRAW_SAYS.failed);
+        // Past the limit it may still come, so it is not said to be uncounted.
+        if (Date.now() - item.at > WAIT_LIMIT_MS) return settle(DRAW_SAYS.stalled);
+        const begun = answer.status === "drawing" ? (started ?? Date.now()) : started;
+        if (answer.status !== "offline") {
+          onTheWay.set(item.id, {
+            status: answer.status === "waiting" ? "waiting" : "drawing",
+            ahead: answer.ahead,
+            since: begun ?? Date.now(),
+          });
+          report();
+        }
+        return wait(item, put, begun);
       });
   const ask = () => {
     const prompt = drawPrompt?.value.trim() ?? "";
     if (prompt.length < 3) return drawing(false, DRAW_SAYS.invalid);
     const [kind, depth] = (drawKind?.value ?? "piece").split(" ");
-    drawing(true, "Drawing… this takes about a minute.");
+    // Busy only while asking: once it is queued, the next can be described.
+    drawing(true, "Asking for your drawing…");
     fetch("${DRAW_PATH}", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -524,11 +580,23 @@ ${REDRAW_LOGIC}
           return askEmail();
         }
         if (!ok) return drawing(false, DRAW_SAYS[answer.error] ?? DRAW_SAYS.failed);
-        return wait(answer.id, prompt, depth, 60);
+        const item = { id: answer.id, alt: prompt, ...(depth ? { depth } : {}), at: Date.now() };
+        setComing([...coming(), item]);
+        if (drawPrompt?.value.trim() === prompt) drawPrompt.value = "";
+        onTheWay.set(item.id, { status: "waiting", ahead: 0, since: Date.now() });
+        drawing(false, "");
+        return wait(item, true);
       })
       .catch(() => drawing(false, DRAW_SAYS.failed));
   };
   drawGo?.addEventListener("click", ask);
+  // Drawings asked for before a reload: they land in the drawer.
+  const resumed = coming();
+  resumed.forEach((item) => {
+    onTheWay.set(item.id, { status: "waiting", ahead: 0, since: Date.now() });
+    wait(item, false);
+  });
+  if (resumed.length > 0) note(resumed.length === 1 ? "Your drawing is still on its way." : resumed.length + " drawings are still on their way.");
   // Back from the link: the outline as it was left, and the drawer open.
   const arrived = new URLSearchParams(location.search).get("drawing");
   if (arrived === "ready" || arrived === "expired") {
@@ -591,10 +659,11 @@ ${ADD_SCRIPT}
   let mine = null;
   const WRITE_SAYS = {
     "rate-limited": "That is enough writing for now. Try again in an hour.",
-    spent: "Writing is paused for now.",
+    spent: "Writing is paused: this site's writing budget is used up for now.",
     unavailable: "Writing is not available here.",
     invalid: "Say in a sentence or two what your talk is about.",
     failed: "That one did not come out. Try describing your talk differently.",
+    stalled: "That one is taking too long. Try again later.",
   };
   const writing = (busy, say) => {
     if (writeGo) writeGo.disabled = busy;
@@ -631,14 +700,21 @@ ${ADD_SCRIPT}
     writeUndo.hidden = true;
     writing(false, "");
   });
-  const waitWritten = (id, tries) =>
+  // Asks every few seconds while the job is alive, as drawing does.
+  const waitWritten = (id, since, started) =>
     new Promise((resolve) => setTimeout(resolve, 3000))
-      .then(() => fetch("${WRITE_PATH}/" + id))
-      .then((response) => (response.ok ? response.json() : { status: "failed" }))
+      .then(() => fetch("${WRITE_PATH}/" + id, { cache: "no-store" }))
+      .then(
+        (response) => (response.ok ? response.json() : { status: "failed" }),
+        () => ({ status: "offline" }),
+      )
       .then((answer) => {
-        if (answer.status === "written" && typeof answer.outline === "string") written(answer.outline);
-        else if (answer.status !== "writing" || tries <= 1) writing(false, WRITE_SAYS.failed);
-        else return waitWritten(id, tries - 1);
+        if (answer.status === "written" && typeof answer.outline === "string") return written(answer.outline);
+        if (answer.status === "failed" || answer.status === "written") return writing(false, WRITE_SAYS.failed);
+        if (Date.now() - since > WAIT_LIMIT_MS) return writing(false, WRITE_SAYS.stalled);
+        const begun = answer.status === "writing" ? (started ?? Date.now()) : started;
+        if (answer.status !== "offline") writing(true, waitSay(answer, "Writing", begun ?? Date.now(), Date.now()));
+        return waitWritten(id, since, begun);
       });
   const askWrite = () => {
     const prompt = writeAsk?.value.trim() ?? "";
@@ -652,7 +728,7 @@ ${ADD_SCRIPT}
       .then((response) => response.json().then((answer) => ({ ok: response.ok, answer })))
       .then(({ ok, answer }) => {
         if (!ok) return writing(false, WRITE_SAYS[answer.error] ?? WRITE_SAYS.failed);
-        return waitWritten(answer.id, 60);
+        return waitWritten(answer.id, Date.now());
       })
       .catch(() => writing(false, WRITE_SAYS.failed));
   };

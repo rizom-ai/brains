@@ -96,14 +96,19 @@ export const REDRAW_SCRIPT: string = `
     if (families[from]) families[from].drawings[family] = url;
     play();
   };
-  const waitDrawing = (id, tries) =>
+  // Asks while the job is alive (WAIT_LOGIC): a queue of visitors' drawings
+  // can keep a redraw waiting for its turn for minutes.
+  const waitDrawing = (id, since) =>
     new Promise((resolve) => setTimeout(resolve, 3000))
       .then(() => fetch("${DRAW_PATH}/" + id, { cache: "no-store" }))
-      .then((response) => (response.ok ? response.json() : { status: "failed" }))
+      .then(
+        (response) => (response.ok ? response.json() : { status: "failed" }),
+        () => ({ status: "offline" }),
+      )
       .then((answer) => {
         if (answer.status === "drawn") return answer.url;
-        if (answer.status === "failed" || tries <= 1) return null;
-        return waitDrawing(id, tries - 1);
+        if (answer.status === "failed" || Date.now() - since > WAIT_LIMIT_MS) return null;
+        return waitDrawing(id, since);
       })
       .catch(() => null);
   const redraw = (family) => {
@@ -140,7 +145,7 @@ export const REDRAW_SCRIPT: string = `
         progress();
         return Promise.all(
           coming.map((one) =>
-            waitDrawing(one.id, 60).then((url) => {
+            waitDrawing(one.id, Date.now()).then((url) => {
               done += 1;
               if (url) drawingArrived(family, one.from, url);
               else failed += 1;

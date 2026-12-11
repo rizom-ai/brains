@@ -6,6 +6,8 @@ import { DEFAULT_WORKER_SESSION_TIMEOUT_MS } from "./types";
 import type {
   IJobQueueService,
   JobClaimOptions,
+  JobLane,
+  SlottedType,
   JobExecutionRegistration,
   JobHandler,
   JobHandlerRegistrationMode,
@@ -53,6 +55,8 @@ export interface JobQueueServiceRuntimeOptions {
   operationContext?: OperationContext | undefined;
   projectionAdmission?: ProjectionJobAdmission | undefined;
   handlerRegistrationMode?: JobHandlerRegistrationMode | undefined;
+  /** The brain's own slots for a job type, over the type's declared ones. */
+  slots?: Readonly<Record<string, number>> | undefined;
 }
 
 /**
@@ -119,6 +123,7 @@ export class JobQueueService implements IJobQueueService {
     this.handlerRegistry = new HandlerRegistry(
       this.logger,
       runtimeOptions?.handlerRegistrationMode ?? "combined",
+      runtimeOptions?.slots,
     );
     this.repository = new JobQueueRepository(db, client, url, this.logger);
     this.directLeaseDurationMs = config.claimTimeoutMs ?? 300_000;
@@ -189,6 +194,10 @@ export class JobQueueService implements IJobQueueService {
    */
   public getRegisteredTypes(): string[] {
     return this.handlerRegistry.getRegisteredTypes();
+  }
+
+  public getSlottedTypes(): SlottedType[] {
+    return this.handlerRegistry.getSlottedTypes();
   }
 
   /**
@@ -380,8 +389,18 @@ export class JobQueueService implements IJobQueueService {
    * direct administrative callers receive one service-local fallback session.
    * Jobs without a local execution handler remain pending.
    */
-  public async dequeue(claim?: JobClaimOptions): Promise<JobQueue | null> {
-    const executableTypes = this.handlerRegistry.getRegisteredTypes();
+  public async dequeue(
+    claim?: JobClaimOptions,
+    lane?: JobLane,
+  ): Promise<JobQueue | null> {
+    const slotted = new Set(
+      this.handlerRegistry.getSlottedTypes().map(({ type }) => type),
+    );
+    const executableTypes = this.handlerRegistry
+      .getRegisteredTypes()
+      .filter((type) =>
+        lane ? lane.types.includes(type) : !slotted.has(type),
+      );
     if (executableTypes.length === 0) return null;
 
     const { onTerminalReclaim, ...ownership } =
