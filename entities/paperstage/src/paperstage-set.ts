@@ -23,5 +23,5 @@ export const paperstageSet: EntityDefinition<
     publish: { publishStatuses: ["published"] },
   },
   instructions:
-    'A paperstage set lists cut-out pieces, one markdown image per line: `![alt](entity://image/<id> "place=bottom size=l")`. The optional title places the piece as an actor\'s attributes would. Frontmatter: title, status (draft or published), stages (the stages it suits; none means all).',
+    'A paperstage set lists cut-out pieces, one markdown image per line: `![alt](entity://image/<id> "place=bottom size=l")`. The optional title places the piece as an actor\'s attributes would, and may put it on a shelf visitors find pieces on: shelf=people, nature, city, work, objects or sky. A piece on no shelf is served for the talks that use it but not offered. Frontmatter: title, status (draft or published), stages (the stages it suits; none means all).',
 });
