@@ -1,5 +1,15 @@
 # @rizom/brain
 
+## 0.2.0-alpha.975
+
+### Patch Changes
+
+- [#1404](https://github.com/rizom-ai/brains/pull/1404) [`8e0bfa4`](https://github.com/rizom-ai/brains/commit/8e0bfa4e8bd6e95643ca9cb61a8482aee77f4e2a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Guest chat no longer has its own on/off switch: on a brain's site it is open exactly while the brain's budget, set in Studio under Brain → Spending, has money left and the guest profile is ready. The `/api/chat/guest/access` endpoint and the Guest chat tab's Turn on and Turn off actions are removed. The Guest chat tab now shows questions, screening, refusals and the usage record, says why guest chat is on or off, and points to Brain → Spending for what it spent. The Ask box and the public Ask door follow the budget, checked every minute, and a site build is requested when they change. A switch stored by an earlier release is ignored: a brain whose owner had switched guest chat off opens it again while a budget is set. Configured guest policies (`plugins.web-chat.guest`) are unchanged.
+
+- [#1388](https://github.com/rizom-ai/brains/pull/1388) [`1c0b27d`](https://github.com/rizom-ai/brains/commit/1c0b27d825c5119524e1ae2cc5649034e8e18c9d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Brains with the `opportunity` add-on now have an **Opportunities** board in Studio, under Home next to Board, for admins. Open opportunities sit in four columns, Watch, In, Drafting and Submitted; each row shows its kind, organization and amount, the deadline while open or the decision date once submitted (red once missed, amber within 14 days), and the email it came from. **Move** offers what the status allows: Go for it, Start drafting, Submitted… (asks the date it was sent, today by default), Back, Pass… (asks why) and, once submitted, Won or Lost. A move the record's rules refuse says why and changes nothing. Won, lost and passed records are counted under Closed, which lists them by status, and the board can be narrowed to one kind. No configuration is needed.
+
+  Missed deadlines and overdue decisions now count under **Needs you** on Studio Home. Across Studio, a row action that asks for a value (such as Pass…) opens its form inside the row's menu instead of a second dialog, and a matrix card shows its date or state under what it is, with its editor link and Move together at the foot; the action board's cards follow the same layout.
+
 ## 0.2.0-alpha.974
 
 ### Patch Changes
