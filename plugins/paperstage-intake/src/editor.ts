@@ -12,7 +12,12 @@ import {
   type StripDepth,
 } from "@brains/paperstage-format";
 import { escapeHtml } from "@brains/utils/string-utils";
-import { ACCESS_PATH, CONSENT_NOTICE, DRAWS_PER_DAY } from "./access";
+import {
+  ACCESS_PATH,
+  CONSENT_NOTICE,
+  DRAW_CODE_PATH,
+  DRAWS_PER_DAY,
+} from "./access";
 import { DRAW_PATH, DRAWN_PATH } from "./draw";
 import {
   INSPECTOR_CSS,
@@ -320,6 +325,10 @@ ${REDRAW_LOGIC}
   const accessQuiet = access?.querySelector("[data-access-quiet]");
   const accessSend = access?.querySelector("[data-access-send]");
   const accessSay = access?.querySelector("[data-access-status]");
+  const accessCode = access?.querySelector("[data-access-code]");
+  const accessCodeLabel = access?.querySelector("[data-access-code-label]");
+  const accessCodeField = accessCode?.querySelector("input");
+  const accessCodeSend = access?.querySelector("[data-access-code-send]");
   const ACCESS_SAYS = {
     "invalid-email": "That doesn't look like an email address.",
     "rate-limited": "Too many links asked for here. Try again in an hour.",
@@ -491,6 +500,8 @@ ${REDRAW_LOGIC}
           return;
         }
         if (accessSay) accessSay.textContent = "Check your inbox: open the link there, and drawing starts here.";
+        if (accessCode) accessCode.hidden = false;
+        if (accessCodeLabel) accessCodeLabel.hidden = false;
         watchAccess(150);
       })
       .catch(() => {
@@ -499,6 +510,33 @@ ${REDRAW_LOGIC}
       });
   };
   accessSend?.addEventListener("click", sendLink);
+  // The code from the mail, for an app or browser the link opens outside of.
+  const CODE_SAYS = { "wrong-code": "That code didn't work.", "rate-limited": "Too many tries. Try again in an hour." };
+  const sendCode = () => {
+    const code = (accessCodeField?.value ?? "").replace(/\\s/g, "");
+    if (!/^\\d{6}$/.test(code)) {
+      if (accessSay) accessSay.textContent = CODE_SAYS["wrong-code"];
+      return accessCodeField?.focus();
+    }
+    if (accessCodeSend) accessCodeSend.disabled = true;
+    fetch("${DRAW_CODE_PATH}", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code }) })
+      .then((response) => response.json().catch(() => ({})).then((answer) => ({ ok: response.ok, answer })))
+      .then(({ ok, answer }) => {
+        if (accessCodeSend) accessCodeSend.disabled = false;
+        if (ok) return verified();
+        if (accessSay) accessSay.textContent = CODE_SAYS[answer.error] ?? ACCESS_SAYS.failed;
+      })
+      .catch(() => {
+        if (accessCodeSend) accessCodeSend.disabled = false;
+        if (accessSay) accessSay.textContent = ACCESS_SAYS.failed;
+      });
+  };
+  accessCodeSend?.addEventListener("click", sendCode);
+  accessCodeField?.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    sendCode();
+  });
   accessEmail?.addEventListener("keydown", (event) => {
     if (event.key !== "Enter") return;
     event.preventDefault();
@@ -1076,7 +1114,7 @@ function picturesToggle(): string {
 function pictures(): string {
   const kinds = `<select class="ps-editor__start" data-draw-kind aria-label="What to draw"><option value="piece">A piece</option><optgroup label="A layer of scenery">${STRIP_DEPTHS.map((depth) => `<option value="strip ${depth}">Scenery, ${DEPTH_NAMES[depth]}</option>`).join("")}</optgroup></select>`;
   const draw = `<span class="ps-editor__draw" data-draw hidden><span class="ps-draw__title">Draw it <small>Free with your email</small></span>${kinds}<input type="text" maxlength="300" placeholder="Describe what to draw" aria-label="Describe a piece to draw"><button type="button" class="ps-editor__toggle">Draw it</button><span class="ps-editor__said" data-draw-status aria-live="polite"></span></span>`;
-  const access = `<div class="ps-editor__access" data-draw-access hidden><p class="ps-editor__access-title">Drawing is free with your email.</p><span class="ps-editor__access-ask"><input type="email" autocomplete="email" maxlength="254" placeholder="you@example.com" aria-label="Your email"><button type="button" class="ps-editor__toggle" data-access-send>Send me a link</button></span><p class="ps-editor__access-note">${escapeHtml(CONSENT_NOTICE.text)} <label><input type="checkbox" data-access-quiet> No news, thanks</label></p><p class="ps-editor__said" data-access-status aria-live="polite"></p></div>`;
+  const access = `<div class="ps-editor__access" data-draw-access hidden><p class="ps-editor__access-title">Drawing is free with your email.</p><span class="ps-editor__access-ask"><input type="email" autocomplete="email" maxlength="254" placeholder="you@example.com" aria-label="Your email"><button type="button" class="ps-editor__toggle" data-access-send>Send me a link</button></span><p class="ps-editor__access-note">${escapeHtml(CONSENT_NOTICE.text)} <label><input type="checkbox" data-access-quiet> No news, thanks</label></p><p class="ps-editor__said" data-access-status aria-live="polite"></p><p class="ps-editor__access-note" data-access-code-label hidden>Or enter the code from the email</p><span class="ps-editor__access-ask" data-access-code hidden><input type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="123456" aria-label="Or enter the code from the email"><button type="button" class="ps-editor__toggle" data-access-code-send>Verify</button></span></div>`;
   return addSheet(draw, access);
 }
 
