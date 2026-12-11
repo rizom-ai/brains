@@ -31,15 +31,17 @@ const statusSchema: z.ZodEnum<{ new: "new"; handled: "handled" }> = z.enum([
   "new",
   "handled",
 ]);
+/** "none": a review to-do no one submitted, which alerts no one. */
 const notificationSchema: z.ZodEnum<{
   pending: "pending";
   sent: "sent";
   failed: "failed";
-}> = z.enum(["pending", "sent", "failed"]);
+  none: "none";
+}> = z.enum(["pending", "sent", "failed", "none"]);
 
 type ClaimHeaderSchema = z.ZodObject<
   {
-    email: z.ZodString;
+    email: z.ZodOptional<z.ZodString>;
     link: z.ZodString;
     paperstageId: z.ZodOptional<z.ZodString>;
     gallery: z.ZodOptional<z.ZodBoolean>;
@@ -53,11 +55,13 @@ type ClaimHeaderSchema = z.ZodObject<
 
 /** Who claimed which paperstage, and what happened since: facts, not fields to edit. */
 export const claimHeaderSchema: ClaimHeaderSchema = z.strictObject({
+  /** Absent only on a review to-do for a gallery paperstage no one claimed. */
   email: z
     .string()
     .trim()
     .email()
     .max(254)
+    .optional()
     .meta({ studioWidget: "provenance" }),
   link: z.string().trim().min(1).max(300).meta({ studioWidget: "provenance" }),
   /** The paperstage the link names, when it names one. */
@@ -190,6 +194,26 @@ export function reviewAgain(claim: PaperstageClaim): FormRecord {
   });
 }
 
+/**
+ * A review to-do for a gallery paperstage no one claimed, edited by the
+ * browser that made it: a gallery ask without an email, alerting no one.
+ */
+export function unclaimedReview(
+  paperstageId: string,
+  link: string,
+  receivedAt: string,
+): FormRecord {
+  return claimRecord({
+    link,
+    paperstageId,
+    gallery: true,
+    edited: true,
+    receivedAt,
+    status: "new",
+    notification: "none",
+  });
+}
+
 /** The gallery box, ticked. */
 function askedGallery(answers: FormSubmission["answers"]): boolean {
   const value = answers["gallery"];
@@ -266,10 +290,12 @@ export const paperstageClaimTarget: FormInboxTarget<PaperstageClaim> = {
     const labels = new Map(formFields(form).map((f) => [f.id, f.label]));
     return {
       answers: [
-        { label: labels.get("email") ?? "Email", value: claim.email },
+        ...(claim.email !== undefined
+          ? [{ label: labels.get("email") ?? "Email", value: claim.email }]
+          : []),
         { label: labels.get("link") ?? "Link", value: claim.link },
       ],
-      replyTo: claim.email,
+      ...(claim.email !== undefined && { replyTo: claim.email }),
     };
   },
 
@@ -295,7 +321,7 @@ export const paperstageClaimTarget: FormInboxTarget<PaperstageClaim> = {
     },
     detail(entity: PaperstageClaim): string {
       const claim = header(entity.content);
-      return `Email: ${claim.email}\nLink: ${claim.link}\nPaperstage: ${claim.paperstageId ?? "none"}\nNotification: ${claim.notification}${claim.edited ? "\nGallery: edited, review again" : claim.gallery ? "\nGallery: asked" : ""}`;
+      return `Email: ${claim.email ?? "none, not claimed"}\nLink: ${claim.link}\nPaperstage: ${claim.paperstageId ?? "none"}\nNotification: ${claim.notification}${claim.edited ? "\nGallery: edited, review again" : claim.gallery ? "\nGallery: asked" : ""}`;
     },
     withHandled(entity: PaperstageClaim): FormRecord {
       return claimRecord({ ...header(entity.content), status: "handled" });
@@ -374,7 +400,7 @@ export const CLAIM_FORM: BuiltInForm = {
   },
 };
 
-/** The address a claim was made with. */
-export function claimEmail(claim: PaperstageClaim): string {
+/** The address a claim was made with; none on a review to-do no one claimed. */
+export function claimEmail(claim: PaperstageClaim): string | undefined {
   return header(claim.content).email;
 }
