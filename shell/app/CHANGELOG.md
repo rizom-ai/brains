@@ -1,5 +1,219 @@
 # @brains/app
 
+## 0.2.0-alpha.973
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/chat-repl@0.2.0-alpha.973
+  - @brains/sdk@0.2.0-alpha.973
+  - @brains/contracts@0.2.0-alpha.973
+  - @brains/site-composition@0.2.0-alpha.973
+  - @brains/theme-base@0.2.0-alpha.973
+  - @brains/utils@0.2.0-alpha.973
+  - @brains/conversation-service@0.2.0-alpha.973
+  - @brains/core@0.2.0-alpha.973
+  - @brains/entity-service@0.2.0-alpha.973
+  - @brains/job-queue@0.2.0-alpha.973
+  - @brains/mcp-service@0.2.0-alpha.973
+  - @brains/messaging-service@0.2.0-alpha.973
+  - @brains/plugins@0.2.0-alpha.973
+  - @brains/runtime-state@0.2.0-alpha.973
+  - @brains/templates@0.2.0-alpha.973
+
+## 0.2.0-alpha.972
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/chat-repl@0.2.0-alpha.972
+  - @brains/sdk@0.2.0-alpha.972
+  - @brains/contracts@0.2.0-alpha.972
+  - @brains/site-composition@0.2.0-alpha.972
+  - @brains/theme-base@0.2.0-alpha.972
+  - @brains/utils@0.2.0-alpha.972
+  - @brains/conversation-service@0.2.0-alpha.972
+  - @brains/core@0.2.0-alpha.972
+  - @brains/entity-service@0.2.0-alpha.972
+  - @brains/job-queue@0.2.0-alpha.972
+  - @brains/mcp-service@0.2.0-alpha.972
+  - @brains/messaging-service@0.2.0-alpha.972
+  - @brains/plugins@0.2.0-alpha.972
+  - @brains/runtime-state@0.2.0-alpha.972
+  - @brains/templates@0.2.0-alpha.972
+
+## 0.2.0-alpha.971
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/chat-repl@0.2.0-alpha.971
+  - @brains/sdk@0.2.0-alpha.971
+  - @brains/contracts@0.2.0-alpha.971
+  - @brains/site-composition@0.2.0-alpha.971
+  - @brains/theme-base@0.2.0-alpha.971
+  - @brains/utils@0.2.0-alpha.971
+  - @brains/conversation-service@0.2.0-alpha.971
+  - @brains/core@0.2.0-alpha.971
+  - @brains/entity-service@0.2.0-alpha.971
+  - @brains/job-queue@0.2.0-alpha.971
+  - @brains/mcp-service@0.2.0-alpha.971
+  - @brains/messaging-service@0.2.0-alpha.971
+  - @brains/plugins@0.2.0-alpha.971
+  - @brains/runtime-state@0.2.0-alpha.971
+  - @brains/templates@0.2.0-alpha.971
+
+## 0.2.0-alpha.970
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/chat-repl@0.2.0-alpha.970
+  - @brains/sdk@0.2.0-alpha.970
+  - @brains/contracts@0.2.0-alpha.970
+  - @brains/site-composition@0.2.0-alpha.970
+  - @brains/theme-base@0.2.0-alpha.970
+  - @brains/utils@0.2.0-alpha.970
+  - @brains/conversation-service@0.2.0-alpha.970
+  - @brains/core@0.2.0-alpha.970
+  - @brains/entity-service@0.2.0-alpha.970
+  - @brains/job-queue@0.2.0-alpha.970
+  - @brains/mcp-service@0.2.0-alpha.970
+  - @brains/messaging-service@0.2.0-alpha.970
+  - @brains/plugins@0.2.0-alpha.970
+  - @brains/runtime-state@0.2.0-alpha.970
+  - @brains/templates@0.2.0-alpha.970
+
+## 0.2.0-alpha.969
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/chat-repl@0.2.0-alpha.969
+  - @brains/sdk@0.2.0-alpha.969
+  - @brains/contracts@0.2.0-alpha.969
+  - @brains/site-composition@0.2.0-alpha.969
+  - @brains/theme-base@0.2.0-alpha.969
+  - @brains/utils@0.2.0-alpha.969
+  - @brains/conversation-service@0.2.0-alpha.969
+  - @brains/core@0.2.0-alpha.969
+  - @brains/entity-service@0.2.0-alpha.969
+  - @brains/job-queue@0.2.0-alpha.969
+  - @brains/mcp-service@0.2.0-alpha.969
+  - @brains/messaging-service@0.2.0-alpha.969
+  - @brains/plugins@0.2.0-alpha.969
+  - @brains/runtime-state@0.2.0-alpha.969
+  - @brains/templates@0.2.0-alpha.969
+
+## 0.2.0-alpha.968
+
+### Patch Changes
+
+- [#1390](https://github.com/rizom-ai/brains/pull/1390) [`b4ab387`](https://github.com/rizom-ai/brains/commit/b4ab3878d5847ed051638c1a74632505a46d7bd1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A job type can now run in slots of its own, beside the brain's shared ones, so jobs that mostly wait on another service no longer queue behind the brain's own work or hold it up. `brain.yaml` sets both: `jobQueue.workerConcurrency` for the shared slots (default 4) and `jobQueue.slots` per job type. Paperstage's drawing, redrawing and outline writing get 12 slots each by default.
+
+  On paperstage.tech, a visitor waiting for a drawing or an outline now sees how many wait ahead of theirs, then a running clock once it starts. The editor keeps waiting while the job is alive, instead of reporting a failure after three minutes while the drawing was still coming. Visitors can ask for the next drawing while one is on its way; one line says how many are drawing and how many wait. A drawing asked for before a reload still arrives in Pictures, and a spent budget says so instead of "paused for now".
+
+- Updated dependencies [[`b4ab387`](https://github.com/rizom-ai/brains/commit/b4ab3878d5847ed051638c1a74632505a46d7bd1)]:
+  - @brains/job-queue@0.2.0-alpha.968
+  - @brains/core@0.2.0-alpha.968
+  - @brains/plugins@0.2.0-alpha.968
+  - @brains/entity-service@0.2.0-alpha.968
+  - @brains/chat-repl@0.2.0-alpha.968
+  - @brains/sdk@0.2.0-alpha.968
+  - @brains/contracts@0.2.0-alpha.968
+  - @brains/site-composition@0.2.0-alpha.968
+  - @brains/theme-base@0.2.0-alpha.968
+  - @brains/utils@0.2.0-alpha.968
+  - @brains/conversation-service@0.2.0-alpha.968
+  - @brains/mcp-service@0.2.0-alpha.968
+  - @brains/messaging-service@0.2.0-alpha.968
+  - @brains/runtime-state@0.2.0-alpha.968
+  - @brains/templates@0.2.0-alpha.968
+
+## 0.2.0-alpha.967
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/chat-repl@0.2.0-alpha.967
+  - @brains/sdk@0.2.0-alpha.967
+  - @brains/contracts@0.2.0-alpha.967
+  - @brains/site-composition@0.2.0-alpha.967
+  - @brains/theme-base@0.2.0-alpha.967
+  - @brains/utils@0.2.0-alpha.967
+  - @brains/conversation-service@0.2.0-alpha.967
+  - @brains/core@0.2.0-alpha.967
+  - @brains/entity-service@0.2.0-alpha.967
+  - @brains/job-queue@0.2.0-alpha.967
+  - @brains/mcp-service@0.2.0-alpha.967
+  - @brains/messaging-service@0.2.0-alpha.967
+  - @brains/plugins@0.2.0-alpha.967
+  - @brains/runtime-state@0.2.0-alpha.967
+  - @brains/templates@0.2.0-alpha.967
+
+## 0.2.0-alpha.966
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/chat-repl@0.2.0-alpha.966
+  - @brains/sdk@0.2.0-alpha.966
+  - @brains/contracts@0.2.0-alpha.966
+  - @brains/site-composition@0.2.0-alpha.966
+  - @brains/theme-base@0.2.0-alpha.966
+  - @brains/utils@0.2.0-alpha.966
+  - @brains/conversation-service@0.2.0-alpha.966
+  - @brains/core@0.2.0-alpha.966
+  - @brains/entity-service@0.2.0-alpha.966
+  - @brains/job-queue@0.2.0-alpha.966
+  - @brains/mcp-service@0.2.0-alpha.966
+  - @brains/messaging-service@0.2.0-alpha.966
+  - @brains/plugins@0.2.0-alpha.966
+  - @brains/runtime-state@0.2.0-alpha.966
+  - @brains/templates@0.2.0-alpha.966
+
+## 0.2.0-alpha.965
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/chat-repl@0.2.0-alpha.965
+  - @brains/sdk@0.2.0-alpha.965
+  - @brains/contracts@0.2.0-alpha.965
+  - @brains/site-composition@0.2.0-alpha.965
+  - @brains/theme-base@0.2.0-alpha.965
+  - @brains/utils@0.2.0-alpha.965
+  - @brains/conversation-service@0.2.0-alpha.965
+  - @brains/core@0.2.0-alpha.965
+  - @brains/entity-service@0.2.0-alpha.965
+  - @brains/job-queue@0.2.0-alpha.965
+  - @brains/mcp-service@0.2.0-alpha.965
+  - @brains/messaging-service@0.2.0-alpha.965
+  - @brains/plugins@0.2.0-alpha.965
+  - @brains/runtime-state@0.2.0-alpha.965
+  - @brains/templates@0.2.0-alpha.965
+
+## 0.2.0-alpha.964
+
+### Patch Changes
+
+- Updated dependencies [[`5d6b22d`](https://github.com/rizom-ai/brains/commit/5d6b22db490292a703dbf9cb70bc241010d1674b)]:
+  - @brains/contracts@0.2.0-alpha.964
+  - @brains/plugins@0.2.0-alpha.964
+  - @brains/sdk@0.2.0-alpha.964
+  - @brains/chat-repl@0.2.0-alpha.964
+  - @brains/site-composition@0.2.0-alpha.964
+  - @brains/conversation-service@0.2.0-alpha.964
+  - @brains/core@0.2.0-alpha.964
+  - @brains/entity-service@0.2.0-alpha.964
+  - @brains/job-queue@0.2.0-alpha.964
+  - @brains/mcp-service@0.2.0-alpha.964
+  - @brains/messaging-service@0.2.0-alpha.964
+  - @brains/templates@0.2.0-alpha.964
+  - @brains/theme-base@0.2.0-alpha.964
+  - @brains/utils@0.2.0-alpha.964
+  - @brains/runtime-state@0.2.0-alpha.964
+
 ## 0.2.0-alpha.963
 
 ### Patch Changes

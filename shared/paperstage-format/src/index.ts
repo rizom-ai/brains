@@ -62,6 +62,7 @@ export {
   FLAT_INK_SCRIPT_SRC,
   flatInkScript,
   inkFlatSvg,
+  withCurrentFlatTones,
 } from "./flat-ink";
 export { paperstageLiveScript } from "./live-script";
 export {
@@ -101,6 +102,9 @@ export {
   DRAWN_KINDS,
   DRAWN_FAMILIES,
   drawFamily,
+  drawStyle,
+  DRAW_STYLES,
+  type DrawStyle,
   STRIP_DEPTHS,
   type DrawnFamily,
   type DrawnKind,

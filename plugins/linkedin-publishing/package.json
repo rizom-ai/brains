@@ -1,7 +1,7 @@
 {
   "name": "@brains/linkedin-publishing",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.963",
+  "version": "0.2.0-alpha.973",
   "description": "The Anchor connects LinkedIn for publishing from Studio; the brain publishes with that connection",
   "dependencies": {
     "@brains/contracts": "workspace:*",

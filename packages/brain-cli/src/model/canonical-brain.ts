@@ -74,6 +74,7 @@ import { selectNewsletterPackages } from "@brains/newsletter";
 import notePackage from "@brains/note";
 import notificationsPackage from "@brains/notifications";
 import publicSpendPackage from "@brains/public-spend";
+import videoPackage from "@brains/video";
 import { linkedInImportPackage } from "@brains/linkedin-import";
 import { createLinkedInBrokerProvider } from "@brains/linkedin-import/broker-provider";
 import { linkedInPublishingPackage } from "@brains/linkedin-publishing";
@@ -599,6 +600,9 @@ export const canonicalBrain: BrainDefinition = defineBrain({
       socialMediaPackage,
       { pluginId: "social-media" },
     ),
+    packageCapability("video", "@brains/video", videoPackage, {
+      pluginId: "video",
+    }),
     ["newsletter", newsletterPlugins, undefined],
     packageCapability("stock-photo", "@brains/stock-photo", stockPhotoPackage, {
       pluginId: "stock-photo",

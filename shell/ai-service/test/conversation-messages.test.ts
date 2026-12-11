@@ -567,6 +567,26 @@ describe("resolveConversationUploadContinuity", () => {
 });
 
 describe("buildMessageWithAttachments", () => {
+  it("names an attached video to the model instead of sending its bytes", () => {
+    const content = buildMessageWithAttachments("save this video", [
+      {
+        kind: "file",
+        filename: "launch.mp4",
+        mediaType: "video/mp4",
+        data: new Uint8Array([0, 0, 0, 24]),
+        source: { kind: "upload", id: "upload-video" },
+      },
+    ]);
+
+    expect(typeof content).toBe("string");
+    expect(content).toContain(
+      'launch.mp4 is a video: you cannot watch it. Keep it as a video with system_create source.kind upload, transform "preserve".',
+    );
+    expect(content).toContain(
+      '{ entityType: "video", source: { kind: "upload", id: "upload-video", transform: "preserve" } }',
+    );
+  });
+
   it("tells the model a bare reply to an upload receipt asks for nothing yet", () => {
     const content = buildMessageWithAttachments("drunken", undefined, {
       uploadRefs: [

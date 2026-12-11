@@ -10,6 +10,7 @@ import {
 } from "@brains/paperstage-format";
 import { escapeHtml } from "@brains/utils/string-utils";
 import { directionsToggle } from "./directions";
+import { PASTE_PAGE_PATH } from "./state";
 
 /**
  * Write and Stage: on a phone the editor is two modes on the same screen of
@@ -18,9 +19,6 @@ import { directionsToggle } from "./directions";
  * behind ⋯. A wide screen shows the two side by side, its sheets opening as
  * popovers beside what opened them.
  */
-
-/** The stages a visitor picks from: the format's own, not the site's colours. */
-const PICKABLE_STAGES = PAPERSTAGE_STAGES.filter((stage) => stage !== "site");
 
 /** What each family is called where the stages are grouped. */
 export const FAMILY_NAMES: Readonly<Record<PaperstageFamily, string>> = {
@@ -36,7 +34,7 @@ export const STAGE_GROUPS: ReadonlyArray<{
   stages: string[];
 }> = PAPERSTAGE_FAMILIES.map((family) => ({
   family,
-  stages: PICKABLE_STAGES.filter((stage) => stageFamily(stage) === family),
+  stages: PAPERSTAGE_STAGES.filter((stage) => stageFamily(stage) === family),
 })).filter((group) => group.stages.length > 0);
 
 /** Each paper's own color, as the paperstage stylesheet paints it. */
@@ -52,6 +50,10 @@ const PAPER_COLORS: Readonly<
 
 const title = (word: string): string =>
   `${word[0]?.toUpperCase() ?? ""}${word.slice(1)}`;
+
+/** A stage's name where it is picked: Site plays in the site's own colors. */
+export const stageLabel = (stage: string): string =>
+  stage === "site" ? "Your site's colors" : title(stage);
 
 /** The icons the modes use, drawn in the text's color. */
 export const ICONS = {
@@ -73,9 +75,9 @@ export const ICONS = {
 export const sheetClose = (): string =>
   `<button type="button" class="ps-sheet__close" data-sheet-close aria-label="Close">${ICONS.close}</button>`;
 
-/** The talk's name beside the mark, Present on a wide screen, and the ⋯ that opens the menu. */
-export function barExtras(): string {
-  return `<span class="ps-editor__talk" data-talk></span><button type="button" class="ps-editor__present" data-present>${ICONS.play}<span>Present</span></button><button type="button" class="ps-editor__more" data-menu-toggle aria-expanded="false" aria-controls="ps-editor-menu" aria-label="More">${ICONS.more}</button>`;
+/** The talk's name beside the mark, Play, and the ⋯ that opens the menu. */
+export function barExtras(play: string): string {
+  return `<span class="ps-editor__talk" data-talk></span>${play}<button type="button" class="ps-editor__more" data-menu-toggle aria-expanded="false" aria-controls="ps-editor-menu" aria-label="More">${ICONS.more}</button>`;
 }
 
 /** Write's strip: the screen being written, and the stage directions hidden or shown. */
@@ -114,7 +116,7 @@ export function menuSheet(submitLabel: string): string {
       `<span class="ps-menu__family">${FAMILY_NAMES[family]}</span><div class="ps-menu__pills">${stages
         .map(
           (stage) =>
-            `<button type="button" class="ps-menu__stage" data-stage-tile="${stage}" aria-pressed="false"><span class="ps-menu__swatch" hidden>${renderToStaticMarkup(PaperstagePoster({ title: "Aa", stage }))}</span><span>${title(stage)}</span></button>`,
+            `<button type="button" class="ps-menu__stage" data-stage-tile="${stage}" aria-pressed="false"><span class="ps-menu__swatch" hidden>${renderToStaticMarkup(PaperstagePoster({ title: "Aa", stage }))}</span><span>${stageLabel(stage)}</span></button>`,
         )
         .join("")}</div>`,
   ).join("");
@@ -136,8 +138,9 @@ export function menuSheet(submitLabel: string): string {
 <header class="ps-sheet__head"><p><span class="ps-sheet__eyebrow" data-talk-eyebrow></span><strong>Your paperstage</strong></p>${sheetClose()}</header>
 <p class="ps-sheet__label">Stage</p><div class="ps-menu__stages">${tiles}</div>${redrawCard()}
 <p class="ps-sheet__label">Paper color <em data-paper-name>The stage's own</em></p><div class="ps-menu__papers">${swatches}</div>
-<div class="ps-menu__rows">${row("data-menu-write", ICONS.sparkle, "Write it", "Rewrite the outline with AI")}${row("data-menu-present", ICONS.presenter, "Presenter view", "Your notes and what comes next")}${row("data-menu-pdf", ICONS.pdf, "Save as PDF", "One page per screen")}</div>
-<button class="ps-menu__make" type="submit">${escapeHtml(submitLabel)}</button><p class="ps-menu__fine">You get a link to present or send.</p>
+<div class="ps-menu__rows">${row("data-menu-write", ICONS.sparkle, "Write it", "Rewrite the outline with AI")}${row("data-menu-present", ICONS.presenter, "Presenter view", "Your notes and what comes next")}${row("data-menu-pdf", ICONS.pdf, "Save as PDF", "One page per screen")}<a class="ps-menu__row" href="${PASTE_PAGE_PATH}/mine"><span class="ps-menu__icon">${ICONS.write}</span><span><b>My paperstages</b><small>Open or edit yours</small></span></a></div>
+<nav class="ps-menu__out" data-site-links hidden aria-label="Elsewhere on the site"></nav>
+<button class="ps-menu__make" type="submit">${escapeHtml(submitLabel)}</button>
 </section><div class="ps-editor__scrim" data-scrim></div>`;
 }
 
@@ -199,9 +202,9 @@ const SHEET_PANELS =
   ".ps-editor__pictures, .ps-editor__menu, .ps-editor__inspector";
 
 export const MODES_CSS: string = `
-.ps-editor__talk, .ps-editor__present, .ps-editor__more, .ps-where, .ps-stagehead, .ps-modes, .ps-editor__menu, .ps-editor__scrim,
+.ps-editor__more, .ps-where, .ps-stagehead, .ps-modes, .ps-editor__menu, .ps-editor__scrim,
 .ps-sheet__close, .ps-sheet__head--phone, .ps-sets, .ps-draw__title, .ps-step, .ps-stage__part, .ps-editor__hit,
-.ps-screen__pic, .ps-onstage__when, .ps-pills, .ps-stepper { display: none; }
+.ps-screen__pic, .ps-onstage__when { display: none; }
 .ps-editor__info { display: contents; }
 @media (max-width: 700px) {
   /* The editor is as tall as what the keyboard leaves visible. Controls use 1rem so iOS does not zoom. */
@@ -218,9 +221,6 @@ export const MODES_CSS: string = `
   .ps-editor__frame[data-mode="stage"] :is(.ps-where, .ps-editor__write) { display: none; }
 
   /* The bar: the mark, the talk's name, and ⋯. */
-  .ps-editor__bar { grid-area: bar; display: flex; align-items: center; gap: 0.7rem; min-width: 0; height: 3.25rem;
-    padding: 0 0.4rem 0 1.1rem; border-bottom: 1px solid var(--ps-line); }
-  .ps-editor__home { grid-area: auto; flex: none; padding: 0; font-size: 1.2rem; margin: 0; }
   .ps-editor__bar .ps-editor__tools, .ps-editor__bar .ps-editor__make, .ps-editor__looks, .ps-editor__looks.is-open { display: none; }
 
   /* Write: the screen being written, then the outline. */
@@ -271,12 +271,6 @@ export const MODES_CSS: string = `
   .ps-editor__frame.is-watching .ps-editor__effects { max-height: calc(100% - var(--ps-stage-bottom, 6.5rem)); }
 }
 .ps-editor__frame.has-sheet.is-watching .ps-editor__scrim { background: none; }
-.ps-editor { --ps-line: var(--color-border, rgb(127 127 127 / 0.25)); --ps-line-strong: var(--color-border-light, rgb(127 127 127 / 0.4));
-  --ps-sheet: var(--color-bg-subtle, #faf4e6); --ps-soft: var(--color-text-muted, #443c54); --ps-faint: var(--color-text-light, #6b6478);
-  --ps-accent-soft: var(--color-accent-soft, color-mix(in srgb, var(--color-accent, #b8410c) 14%, transparent)); }
-.ps-editor__talk { display: block; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  color: var(--ps-soft); font-size: 0.95rem; }
-.ps-editor__talk:not(:empty)::before { content: "/"; margin-right: 0.6rem; color: var(--ps-faint); }
 .ps-editor__more { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; border: 0; border-radius: 0.75rem;
   background: none; color: inherit; cursor: pointer; }
 .ps-editor__more svg { width: 1.4rem; height: 1.4rem; }
@@ -390,7 +384,10 @@ export const MODES_CSS: string = `
 .ps-menu__icon svg { width: 1.25rem; height: 1.25rem; }
 .ps-menu__make { margin-top: 1.1rem; height: 3rem; border: 0; border-radius: 0.75rem; cursor: pointer;
   background: var(--color-accent, #b8410c); color: var(--color-on-accent, var(--color-bg, #fff)); font: 700 1.05rem/1 var(--font-sans, system-ui, sans-serif); }
-.ps-menu__fine { margin: 0.6rem 0 0; color: var(--ps-soft); font-size: 0.85rem; }
+.ps-menu__out:not([hidden]) { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; margin-top: 0.9rem; padding-top: 0.8rem;
+  border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent); }
+.ps-menu__out a { color: inherit; font-weight: 600; text-decoration: none; padding: 0.3rem 0; }
+.ps-menu__out a::after { content: " →"; color: var(--ps-soft); }
 
 /* Add a picture: the shelves as pills, the pieces in a grid, Draw it below. */
 .ps-editor__pictures .ps-sheet__head { order: -2; }
@@ -409,12 +406,6 @@ export const MODES_CSS: string = `
   background: linear-gradient(160deg, color-mix(in srgb, var(--color-accent, #b8410c) 10%, transparent), transparent 60%); }
 .ps-draw__title { display: flex; align-items: baseline; justify-content: space-between; margin: 0; font: 700 1.1rem/1.2 var(--font-heading, Georgia, serif); }
 .ps-draw__title small { font: 500 0.8rem/1.2 var(--font-sans, system-ui, sans-serif); color: var(--ps-soft); }
-.ps-editor__pictures .ps-editor__draw input, .ps-editor__pictures .ps-editor__draw select, .ps-editor__access-ask input,
-.ps-editor__writer textarea { width: 100%; order: 0; min-height: 2.9rem; padding: 0.6rem 0.75rem; border: 1px solid var(--ps-line-strong); border-radius: 0.65rem;
-  background: var(--color-bg, #f4ede0); color: inherit; font: 500 1rem/1.3 var(--font-sans, system-ui, sans-serif); }
-.ps-editor__pictures .ps-editor__draw .ps-editor__toggle, .ps-editor__access-ask .ps-editor__toggle, .ps-editor__writer [data-writer-go] {
-  height: 3rem; border: 0; border-radius: 0.75rem; background: var(--color-accent, #b8410c); color: var(--color-on-accent, var(--color-bg, #fff));
-  font: 700 1rem/1 var(--font-sans, system-ui, sans-serif); }
 .ps-editor__pictures .ps-editor__access { order: 3; margin-top: 0.75rem; border: 1px solid var(--ps-line-strong); border-radius: 0.9rem; background: none; padding: 0.9rem; }
 .ps-editor__access-ask { flex-direction: column; }
 .ps-editor__writer .ps-editor__set { display: none; }
@@ -429,7 +420,7 @@ export const MODES_CSS: string = `
 .ps-screen__name strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ps-screen__name .ps-sheet__close { display: grid; margin-top: -1.2rem; }
 .ps-screen__cards, .ps-editor__effects .ps-screen__cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; margin-top: 0.8rem; }
-.ps-screen__card { grid-template: "pic name tick" auto "pic words tick" auto / 4rem minmax(0, 1fr) 1.9rem; column-gap: 0.75rem; align-items: center;
+.ps-screen__card { grid-template: "pic name tick" auto / 4rem minmax(0, 1fr) 1.9rem; column-gap: 0.75rem; align-items: center;
   padding: 0.55rem 0.75rem 0.55rem 0.5rem; border: 1px solid var(--ps-line); border-radius: 0.75rem; background: var(--color-bg, #f4ede0); }
 .ps-screen__card::after { content: ""; grid-area: tick; width: 1.6rem; height: 1.6rem; border-radius: 50%; border: 1.5px solid var(--ps-line-strong); }
 .ps-screen__card[aria-pressed="true"]::after { border-color: var(--color-accent, #b8410c);
@@ -437,7 +428,6 @@ export const MODES_CSS: string = `
 .ps-screen__card[aria-pressed="true"] { background: var(--ps-accent-soft); }
 .ps-screen__card[aria-pressed="true"] b::after { content: none; }
 .ps-screen__card b { grid-area: name; font-size: 1.02rem; }
-.ps-screen__card small { grid-area: words; font-size: 0.86rem; }
 .ps-screen__pic { grid-area: pic; display: block; width: 4rem; height: 2.5rem; border-radius: 0.4rem; }
 .ps-screen__views { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 0.4rem; }
 .ps-screen__views::before { content: "Look"; grid-column: 1 / -1; padding: 0.5rem 0; font: 600 0.72rem/1.2 var(--font-sans, system-ui, sans-serif);
@@ -446,51 +436,37 @@ export const MODES_CSS: string = `
   border-radius: 0; background: none; text-align: center; }
 .ps-screen__views .ps-screen__card:first-child { border-left-width: 1px; border-radius: 0.65rem 0 0 0.65rem; }
 .ps-screen__views .ps-screen__card:last-child { border-radius: 0 0.65rem 0.65rem 0; }
-.ps-screen__views .ps-screen__card::after, .ps-screen__views small, .ps-screen__views .ps-screen__pic { display: none; }
+.ps-screen__views .ps-screen__card::after, .ps-screen__views .ps-screen__pic { display: none; }
 .ps-screen__views .ps-screen__card b { font-size: 0.95rem; }
 .ps-screen__views .ps-screen__card[aria-pressed="true"] { background: var(--color-text, #18132a); color: var(--color-bg, #f4ede0); }
 
-/* This picture: its line's settings in plain controls. */
-.ps-editor__frame .ps-editor__inspector { gap: 1rem; font-size: 0.9rem; }
-.ps-insp__row > .ps-insp__label:first-child, .ps-insp__label--inline { flex-basis: 100%; margin-left: 0; }
-/* Where on the left, its size on the right, as a phone has room for. */
-.ps-insp__row:has(.ps-insp__places) { display: grid; grid-template: "where size" auto "places seg" auto / auto minmax(0, 1fr); gap: 0.5rem 1.1rem; align-items: start; }
-.ps-insp__row:has(.ps-insp__places) > .ps-insp__label:first-child { grid-area: where; }
-.ps-insp__row:has(.ps-insp__places) > .ps-insp__label--inline { grid-area: size; }
-.ps-insp__row:has(.ps-insp__places) > .ps-insp__places { grid-area: places; }
-.ps-insp__row:has(.ps-insp__places) > .ps-insp__seg { grid-area: seg; flex-wrap: wrap; }
-.ps-insp__row:has(.ps-insp__places) .ps-insp__seg button { flex: 1 0 33%; border-bottom: 1px solid var(--ps-line); }
-.ps-insp__depths { flex: 1; }
-.ps-insp__depths button { width: auto; flex: 1; }
-.ps-insp__hint { display: none; }
-.ps-editor__inspector header img { width: 2.6rem; height: 2.6rem; padding: 0.25rem; border-radius: 0.6rem; background: #f3e8d0; }
-.ps-insp__label { font-size: 0.72rem; letter-spacing: 0.09em; color: var(--ps-soft); }
-.ps-insp__places { grid-template-columns: repeat(3, 2.1rem); gap: 4px; padding: 6px; border-radius: 0.75rem; background: #f3e8d0; }
-.ps-insp__places button { width: 2.1rem; height: 1.5rem; border-radius: 5px; border: 1.5px solid rgb(29 22 38 / 0.22); }
-.ps-insp__seg { flex: 1; border: 1px solid var(--ps-line-strong); border-radius: 0.6rem; overflow: hidden; }
-.ps-insp__seg button { flex: 1; height: 2.4rem; border-right: 1px solid var(--ps-line); }
-.ps-insp__depths button { height: calc(1.4rem + var(--step) * 0.4rem); border: 1px solid var(--ps-line-strong); border-radius: 0.4rem 0.4rem 0.2rem 0.2rem;
-  background: var(--color-bg-muted, #ebe2cb); }
-.ps-insp__depths button span { display: none; }
-.ps-editor__inspector select, .ps-insp__press input { font-size: 1rem; height: 2.6rem; border: 1px solid var(--ps-line-strong); border-radius: 0.6rem;
-  background: var(--color-bg, #f4ede0); }
-.ps-editor__inspector select { flex: 1; min-width: 0; }
-.ps-editor__inspector [data-insp-leave] { display: none; }
-.ps-pills { display: flex; flex-wrap: wrap; gap: 0.4rem; flex-basis: 100%; }
-.ps-pills button { height: 2.4rem; padding: 0 0.9rem; border: 1px solid var(--ps-line-strong); border-radius: 1.2rem; background: none; color: inherit;
-  cursor: pointer; font: 600 0.9rem/1 var(--font-sans, system-ui, sans-serif); }
-.ps-pills button[aria-pressed="true"] { background: var(--color-text, #18132a); color: var(--color-bg, #f4ede0); border-color: transparent; }
-.ps-insp__press { display: inline-flex; align-items: center; height: 2.6rem; padding: 0 0 0 0.7rem; border: 1px solid var(--ps-line-strong);
-  border-radius: 0.6rem; color: var(--ps-soft); white-space: nowrap; }
-.ps-insp__press[hidden] { display: none; }
+/* This picture: when it leaves up front; how far back and how it comes in behind More. */
+.ps-editor__frame .ps-editor__inspector { gap: 0; font-size: 0.9rem; }
+.ps-insp__back { display: grid; place-items: center; flex: none; width: 2rem; height: 2.75rem; margin-right: -0.5rem; padding: 0; border: 0;
+  background: none; color: inherit; cursor: pointer; font: 500 1.6rem/1 var(--font-sans, system-ui, sans-serif); }
+.ps-insp__label { display: block; margin: 0.85rem 0 0.45rem; font: 600 0.72rem/1.2 var(--font-sans, system-ui, sans-serif); letter-spacing: 0.09em;
+  text-transform: uppercase; color: var(--ps-soft); }
+.ps-insp__choice { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border: 1px solid var(--ps-line-strong);
+  border-radius: 0.75rem; overflow: hidden; }
+.ps-insp__choice button { min-height: 2.75rem; padding: 0.4rem 0.5rem; border: 0; border-left: 1px solid var(--ps-line); background: none;
+  color: inherit; cursor: pointer; font: 600 0.92rem/1.2 var(--font-sans, system-ui, sans-serif); }
+.ps-insp__choice button:first-child { border-left: 0; }
+.ps-insp__choice button[aria-pressed="true"] { background: var(--color-text, #18132a); color: var(--color-bg, #f4ede0); }
+.ps-insp__rows { display: grid; margin-top: 0.7rem; border-top: 1px solid var(--ps-line); }
+.ps-insp__row { display: flex; align-items: center; gap: 0.6rem; min-height: 2.9rem; padding: 0; border: 0; border-bottom: 1px solid var(--ps-line);
+  background: none; color: inherit; text-align: left; cursor: pointer; font: 600 0.95rem/1.2 var(--font-sans, system-ui, sans-serif); }
+.ps-insp__row span { flex: 1; }
+.ps-insp__row small { font: 500 0.8rem/1.2 var(--font-sans, system-ui, sans-serif); color: var(--ps-soft); }
+.ps-insp__row::after { content: "›"; color: var(--ps-soft); font-size: 1.2rem; }
+.ps-insp__row.ps-insp__remove { border-bottom: 0; color: var(--color-accent, #b8410c); }
+.ps-insp__row.ps-insp__remove::after { content: none; }
+.ps-insp__press { display: inline-flex; align-items: center; align-self: start; height: 2.6rem; margin-top: 0.7rem; padding: 0 0 0 0.75rem;
+  border: 1px solid var(--ps-line-strong); border-radius: 0.6rem; color: var(--ps-soft); white-space: nowrap; }
 .ps-editor__inspector .ps-insp__press input { width: 1.8rem; height: auto; padding: 0; border: 0; background: none; text-align: center;
   font: 600 1rem/1 var(--font-mono, ui-monospace, monospace); color: var(--color-text, #18132a); -moz-appearance: textfield; appearance: textfield; }
 .ps-insp__press input::-webkit-inner-spin-button, .ps-insp__press input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .ps-stepper { display: grid; place-items: center; width: 2.2rem; height: 100%; padding: 0; border: 0; background: none; color: var(--color-text, #18132a);
   cursor: pointer; font: 600 1.15rem/1 var(--font-sans, system-ui, sans-serif); }
-.ps-insp__press { padding-left: 0.2rem; }
-.ps-insp__remove { width: 100%; height: 2.75rem; border-radius: 0.75rem; border-width: 1px; }
-.ps-editor__inspector footer { padding-top: 0.2rem; border-top: 0; }
 
 /* Pictures later on a screen show faint until stepped to, and can be picked. */
 .ps-editor__stage .paperstage.is-live .ps-actor.is-later img { pointer-events: auto; cursor: pointer; }
@@ -499,13 +475,7 @@ export const MODES_CSS: string = `
   .ps-editor__frame, .ps-editor__frame[data-mode] { position: relative;
     grid-template: "bar bar" auto "notice notice" auto "where head" auto "write watch" auto "write info" minmax(0, 1fr)
       / minmax(18rem, min(36rem, 38%)) minmax(0, 1fr); }
-  .ps-editor__bar { gap: 0.6rem; height: 3.75rem; padding: 0 0.9rem 0 1.6rem; border-bottom: 1px solid var(--ps-line); }
-  .ps-editor__home { margin: 0; }
   .ps-editor__bar .ps-editor__tools, .ps-editor__looks, .ps-editor__looks.is-open, .ps-editor__look-toggle { display: none; }
-  .ps-editor__present { display: flex; align-items: center; gap: 0.45rem; height: 2.5rem; padding: 0 0.9rem; border: 1px solid var(--ps-line-strong);
-    border-radius: 0.6rem; background: none; color: inherit; cursor: pointer; font: 600 0.95rem/1 var(--font-sans, system-ui, sans-serif); }
-  .ps-editor__present:hover { background: var(--ps-sheet); }
-  .ps-editor__present svg { width: 0.85rem; height: 0.85rem; }
   .ps-editor__bar .ps-editor__make { height: 2.5rem; padding: 0 1.1rem; border-radius: 0.6rem; }
 
   /* The outline: the screen being written above it. */
@@ -563,7 +533,9 @@ ${MODES_LOGIC}
   const mode = () => form.dataset.mode;
   // A wide screen shows the stage beside the outline; a phone, in Stage.
   const stageShown = () => !onPhone() || mode() === "stage";
-  const player = () => window.paperstage;
+  // While Play has the window, its player is not the editor's to move.
+  let playing = false;
+  const player = () => (playing ? null : window.paperstage);
   const talk = form.querySelector("[data-talk]");
   const talkEyebrow = form.querySelector("[data-talk-eyebrow]");
   const where = form.querySelector("[data-where]");
@@ -586,6 +558,26 @@ ${MODES_LOGIC}
   const menu = form.querySelector("[data-menu]");
   const menuToggle = form.querySelector("[data-menu-toggle]");
   const scrim = form.querySelector("[data-scrim]");
+  // The site's own pages, the shortcuts an installable site lists in its
+  // manifest (its primary navigation): this page stands outside the site's
+  // layout, and an installed app has no back button to leave it by.
+  fetch("/site.webmanifest")
+    .then((response) => (response.ok ? response.json() : {}))
+    .catch(() => ({}))
+    .then((manifest) => {
+      const siteLinks = (Array.isArray(manifest.shortcuts) ? manifest.shortcuts : [])
+        .filter((s) => s && typeof s.name === "string" && typeof s.url === "string")
+        .filter((s) => new URL(s.url, location.href).pathname !== location.pathname);
+      for (const slot of form.querySelectorAll("[data-site-links]")) {
+        for (const { name, url } of siteLinks) {
+          const link = document.createElement("a");
+          link.href = url;
+          link.textContent = name;
+          slot.append(link);
+        }
+        slot.hidden = slot.querySelector("a") === null;
+      }
+    });
   const code = form.querySelector(".ps-editor__code");
   const KIND_NAMES = { claim: "Plain", context: "Sets the scene", counter: "Two sides" };
   const playIcon = stepGo?.innerHTML ?? "";
@@ -699,10 +691,7 @@ ${MODES_LOGIC}
     closePicture();
     if (panel === menu) menu.hidden = false;
     else show(panel, true);
-    if (panel === effects) {
-      sayScreen("");
-      fillScreen();
-    }
+    if (panel === effects) fillScreen();
     panel.scrollTop = 0;
     syncSheets();
   };
@@ -743,27 +732,7 @@ ${MODES_LOGIC}
     syncSheets();
   });
 
-  // On a phone, when a picture leaves is a row of pills, and a press is
-  // stepped with − and +: each stands for the field the inspector reads.
-  const leave = inspector?.querySelector("[data-insp-leave]");
-  const leavePills = document.createElement("div");
-  leavePills.className = "ps-pills";
-  if (leave) {
-    for (const option of leave.options) {
-      const pill = document.createElement("button");
-      pill.type = "button";
-      pill.dataset.leavePill = option.value;
-      pill.textContent = option.textContent;
-      leavePills.append(pill);
-    }
-    leave.after(leavePills);
-    leavePills.addEventListener("click", (event) => {
-      const pill = event.target.closest("[data-leave-pill]");
-      if (!pill) return;
-      leave.value = pill.dataset.leavePill;
-      leave.dispatchEvent(new Event("change", { bubbles: true }));
-    });
-  }
+  // A press is stepped with − and +.
   inspector?.querySelectorAll('input[type="number"]').forEach((field) => {
     const step = (by, sign) => {
       const button = document.createElement("button");
@@ -782,11 +751,6 @@ ${MODES_LOGIC}
     field.before(step(-1, "−"));
     field.after(step(1, "+"));
   });
-  afterInspect.push(() => {
-    if (!leave) return;
-    leavePills.querySelectorAll("[data-leave-pill]").forEach((pill) => pill.setAttribute("aria-pressed", String(pill.dataset.leavePill === leave.value)));
-  });
-
   // The Write strip and the Stage header name the screen both modes are on.
   const fillNames = () => {
     const screen = current();
@@ -1017,26 +981,19 @@ ${MODES_LOGIC}
   };
   // A Screen setting shown at once: the stage plays the step it changes,
   // then comes back to where the writer was. A look tilts the scenery.
-  const screenSay = effects?.querySelector("[data-screen-say]");
+  // The stage says it; the sheet says nothing.
   let showing = [];
-  const sayScreen = (words) => {
-    if (!screenSay) return;
-    screenSay.textContent = words;
-    screenSay.hidden = words === "";
-  };
   const stopShowing = () => {
     showing.forEach(clearTimeout);
     showing = [];
   };
-  const playStep = (from, to, words) => {
+  const playStep = (from, to) => {
     const p = player();
     stopShowing();
-    sayScreen(words);
     p.go(from, { animate: false });
     showing.push(setTimeout(() => player() === p && p.go(to, { animate: true }), 450));
     showing.push(setTimeout(() => {
       if (player() !== p) return;
-      sayScreen("");
       p.go(stepsOf(current())[press] ?? from, { animate: false });
       showStage(false);
     }, 3400));
@@ -1047,7 +1004,6 @@ ${MODES_LOGIC}
     const steps = stepsOf(screen);
     if (!p?.steps || !steps.length) return;
     stopShowing();
-    sayScreen("");
     const view = button.dataset.screenView;
     if (view) {
       const now = p.screens?.[screen]?.viewIs ?? "level";
@@ -1059,22 +1015,20 @@ ${MODES_LOGIC}
     const all = p.steps;
     if (button.hasAttribute("data-screen-clear")) {
       const before = steps[0] - 1;
-      if (before < 0 || all[before].s === screen) return sayScreen("No screen comes before this one, so there is nothing to clear.");
-      const on = button.getAttribute("aria-pressed") !== "true";
-      return playStep(before, steps[0], on ? "Coming in. What was kept goes." : "Coming in. What was kept stays.");
+      if (before < 0 || all[before].s === screen) return;
+      return playStep(before, steps[0]);
     }
     const kind = button.dataset.screenKind;
     if (kind === "counter") {
       const back = steps.find((i) => all[i].face === 1);
       const front = steps.filter((i) => all[i].face === 0).pop();
       if (back === undefined || front === undefined) return;
-      return playStep(front, back, "Turning it over.");
+      return playStep(front, back);
     }
     if (!kind) return;
     const last = steps[steps.length - 1];
     const next = all.findIndex((step, i) => i > last && step.s !== screen && step.recall === undefined);
-    if (next < 0) return sayScreen("No screen after this one yet. Add one to see what stays.");
-    playStep(last, next, kind === "context" ? "On to the next screen. Its pictures stay." : "On to the next screen. Its pictures go.");
+    if (next >= 0) playStep(last, next);
   });
   film?.addEventListener("click", (event) => {
     const button = event.target.closest("[data-film-screen]");
@@ -1235,14 +1189,6 @@ ${MODES_LOGIC}
   form.addEventListener("invalid", () => {
     if (mode() === "stage") toWrite(null, false);
   }, true);
-  // Present: the stage takes the whole screen, and plays from where it is.
-  const present = form.querySelector("[data-present]");
-  present?.addEventListener("click", () => {
-    closeSheets();
-    closePicture();
-    if (!watch?.requestFullscreen) return player()?.setMode?.("present");
-    watch.requestFullscreen().then(() => player()?.setMode?.("present")).catch(() => {});
-  });
   // The stage's own keys, and presenting, move it without the editor: the
   // editor then takes up the screen and step the stage stands at.
   const followPlayer = () => {

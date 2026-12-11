@@ -22,8 +22,10 @@ import {
   PASTE_ADMISSION,
   PASTE_LIFETIME_DAYS,
   PASTE_MAX_LENGTH,
+  EDITOR_PAGE_PATH,
   PASTE_PAGE_PATH,
   PASTE_SLOTS,
+  idOf,
   keyOf,
 } from "./state";
 import { renderEditor } from "./editor";
@@ -77,6 +79,26 @@ function pastedLook(markdown: string): {
   };
 }
 
+/** The title a body names by its headings, when no frontmatter names one. */
+export function headingTitle(body: string): string {
+  return (
+    plainLabel(firstHeading(body) ?? /^##\s+(.+)$/m.exec(body)?.[1] ?? "") ||
+    "Untitled"
+  );
+}
+
+/** What a pasted outline says of itself: its title, and its stage and paper when well-formed. */
+export function pastedHeader(markdown: string): {
+  title: string;
+  stage?: PaperstageStage;
+  paper?: string;
+} {
+  return {
+    title: pastedField(markdown, "title") ?? headingTitle(pastedBody(markdown)),
+    ...pastedLook(markdown),
+  };
+}
+
 function expiry(receivedAt: number): string {
   return new Date(receivedAt + PASTE_LIFETIME_DAYS * DAY_MS).toISOString();
 }
@@ -106,18 +128,13 @@ export const pastedPaperstageTarget: FormTarget<PastedPaperstage> = {
 
   record({ answers, receivedAt }: FormSubmission): FormRecord {
     const markdown = answerText(answers, "markdown");
-    const body = pastedBody(markdown);
-    const title =
-      pastedField(markdown, "title") ??
-      plainLabel(firstHeading(body) ?? /^##\s+(.+)$/m.exec(body)?.[1] ?? "");
     return {
-      content: body,
+      content: pastedBody(markdown),
       metadata: paperstageMetadataSchema.parse({
-        title: title || "Untitled",
+        ...pastedHeader(markdown),
         slug: "pasted",
         status: "draft",
         expiresAt: expiry(receivedAt),
-        ...pastedLook(markdown),
       }),
     };
   },
@@ -163,7 +180,7 @@ export const PASTE_FORM: BuiltInForm = {
   definition: {
     id: "paperstage-paste",
     target: "paperstage",
-    path: `${PASTE_PAGE_PATH}/new`,
+    path: EDITOR_PAGE_PATH,
     title: "Make a paperstage",
     pageTitle: "Make a paperstage",
     intro: `Paste a markdown outline and get a link to present or send. Each \`##\` heading is a screen; a \`###\` under it is detail behind it. \`<!-- .screen: role="context" -->\` keeps a screen on stage, \`role="counter"\` turns it over at \`<!-- .back -->\`. The paperstage is kept for ${PASTE_LIFETIME_DAYS} days unless you claim it.`,
@@ -191,9 +208,14 @@ export const PASTE_FORM: BuiltInForm = {
   },
   // An editor: the outline beside the stage that plays it.
   render: renderEditor,
+  // `?edit=<key>`: the editor opens on that paperstage, to save over it.
+  prefill: (url: URL): Record<string, string> => {
+    const key = url.searchParams.get("edit") ?? "";
+    return idOf(key) ? { edit: key } : {};
+  },
   // Straight to the new paperstage, which shows its link.
   saved: (id: string): string => {
     const key = keyOf(id);
-    return key ? `${PASTE_PAGE_PATH}/${key}?new=1` : `${PASTE_PAGE_PATH}/new`;
+    return key ? `${PASTE_PAGE_PATH}/${key}?new=1` : EDITOR_PAGE_PATH;
   },
 };

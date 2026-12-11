@@ -1,5 +1,75 @@
 # @brains/operation-context
 
+## 0.2.0-alpha.973
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.973
+
+## 0.2.0-alpha.972
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.972
+
+## 0.2.0-alpha.971
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.971
+
+## 0.2.0-alpha.970
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.970
+
+## 0.2.0-alpha.969
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.969
+
+## 0.2.0-alpha.968
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.968
+
+## 0.2.0-alpha.967
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.967
+
+## 0.2.0-alpha.966
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.966
+
+## 0.2.0-alpha.965
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.965
+
+## 0.2.0-alpha.964
+
+### Patch Changes
+
+- Updated dependencies [[`5d6b22d`](https://github.com/rizom-ai/brains/commit/5d6b22db490292a703dbf9cb70bc241010d1674b)]:
+  - @brains/contracts@0.2.0-alpha.964
+
 ## 0.2.0-alpha.963
 
 ### Patch Changes

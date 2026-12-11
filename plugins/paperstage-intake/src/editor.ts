@@ -2,8 +2,6 @@ import type { FormDefinition, FormRenderOptions } from "@brains/forms";
 import {
   CUTOUT_SETS,
   FLAT_INK_LOGIC,
-  INKED_PATH,
-  ONE_INK_STAGES,
   PAPERSTAGE_PAPERS,
   PAPERSTAGE_POSTER_CSS,
   PHONE_QUERY,
@@ -36,6 +34,7 @@ import {
   MODES_CSS,
   MODES_SCRIPT,
   STAGE_GROUPS,
+  stageLabel,
   barExtras,
   menuSheet,
   modeSwitch,
@@ -44,11 +43,27 @@ import {
   stageInfo,
   whereStrip,
 } from "./modes";
+import { PLAY_CSS, PLAY_SCRIPT, playButton, playOverlay } from "./play";
 import { REDRAW_CSS, REDRAW_LOGIC, REDRAW_SCRIPT } from "./redraw-card";
 import { WRITE_PATH } from "./outline";
+import { WAIT_LOGIC } from "./waiting";
 import { ADD_CSS, ADD_SCRIPT, addSheet } from "./shelves";
+import {
+  PLACING_CSS,
+  PLACING_LOGIC,
+  PLACING_SCRIPT,
+  placingHandles,
+} from "./placing";
+import { PAPER_CSS, homeMark } from "./paper";
 import { scriptSrc } from "./scripts";
-import { PASTE_MAX_LENGTH, PASTE_PAGE_PATH } from "./state";
+import {
+  EDIT_PATH,
+  MINE_PATH,
+  PASTE_MAX_LENGTH,
+  PASTE_PAGE_PATH,
+  SAVE_PATH,
+  idOf,
+} from "./state";
 
 /**
  * The editor's script: plays the outline beside it as it is written. Pasted
@@ -60,6 +75,8 @@ export const EDITOR_SCRIPT: string = `(() => {
   const live = window.PaperstageLive;
   if (!form || !live) return;
 ${OUTLINE_LOGIC}
+${WAIT_LOGIC}
+${PLACING_LOGIC}
 ${DIRECTIONS_LOGIC}
 ${HIGHLIGHT_LOGIC}
   const text = form.querySelector('textarea[name="markdown"]');
@@ -87,14 +104,11 @@ ${REDRAW_LOGIC}
     if (src !== null && DRAWN.test(src[1])) served[src[1]] = "${DRAWN_PATH}/" + src[1] + ".webp";
     return src !== null && (PIECES.includes(src[1]) || Object.hasOwn(served, src[1]));
   };
-  // A one-ink stage's pictures come already in its ink, from the brain.
-  const ONE_INK = ${JSON.stringify(ONE_INK_STAGES)};
   const inks = (look) => (familyOf(look) === "flat" ? "flat" : look === "riso" || look === "theatre" || ONE_INK.includes(look) ? look : "night");
-  const own = (look) =>
-    ONE_INK.includes(look)
-      ? Object.fromEntries(Object.keys(served).map((id) => [id, "${INKED_PATH}/" + look + "/" + id + ".webp"]))
-      : served;
   const url = (look, id) => "${PASTE_PAGE_PATH}/cutouts/" + inks(look) + "/" + id + ".svg";
+  const stageImages = (look) => picturesFor(look, PIECES, served, families, url);
+  // Each address on stage, by the picture it shows, for picking one there.
+  let shownIds = new Map();
   const drawer = form.querySelector("[data-pictures]");
   const toggle = form.querySelector("[data-pictures-toggle]");
   const pick = form.querySelector("[data-stage-pick]");
@@ -143,6 +157,16 @@ ${REDRAW_LOGIC}
   let timer = 0;
   // What runs once the stage has played the outline again.
   const afterPlay = [];
+  // The outline as it plays, and the pictures it may show, each in the
+  // stage's family where it has a drawing in it.
+  const draft = () => {
+    const look = named();
+    const images = stageImages(look);
+    return {
+      text: text.value.replace(ACTOR, (actor) => (piece(actor) ? actor : "")),
+      options: { images, inked: ONE_INK.includes(look) },
+    };
+  };
   const play = () => {
     paint();
     const look = named();
@@ -155,15 +179,9 @@ ${REDRAW_LOGIC}
       if (img.getAttribute("src") !== next) img.setAttribute("src", next);
     });
     try {
-      const images = { ...Object.fromEntries(PIECES.map((id) => [id, url(look, id)])), ...own(look) };
-      // Off one ink, each picture in the stage's family, where it has a drawing in it.
-      const family = familyOf(look);
-      if (!ONE_INK.includes(look))
-        for (const id of Object.keys(images)) {
-          const drawing = families[id]?.drawings[family];
-          if (drawing) images[id] = drawing;
-        }
-      live.render(stage, text.value.replace(ACTOR, (actor) => (piece(actor) ? actor : "")), { images, inked: ONE_INK.includes(look) });
+      const drafted = draft();
+      shownIds = new Map(Object.entries(drafted.options.images).map(([id, address]) => [address, id]));
+      live.render(stage, drafted.text, drafted.options);
       inkFlat(stage);
       form.classList.remove("is-broken");
       afterPlay.forEach((run) => run());
@@ -268,8 +286,10 @@ ${REDRAW_LOGIC}
     edit(change.start, change.end, change.text, caret);
   };
   // Puts a block on its own lines after the line the caret is on, or after
-  // the screen's settings when the caret is on its heading.
-  const insert = (block) => {
+  // the screen's settings when the caret is on its heading. A picture leaves
+  // with a Plain screen.
+  const insert = (given) => {
+    const block = newPicture(text.value, here(), given);
     const end = pictureSpot(text.value, here());
     const rest = text.value.slice(end);
     const line = "\\n\\n" + block + (rest.startsWith("\\n") ? "" : "\\n");
@@ -286,10 +306,11 @@ ${REDRAW_LOGIC}
   const DRAW_SAYS = {
     "rate-limited": "That is enough drawing for now. Try again in an hour.",
     allowance: "You've drawn ${DRAWS_PER_DAY} today; more tomorrow.",
-    spent: "Drawing is paused for now.",
+    spent: "Drawing is paused: this site's drawing budget is used up for now.",
     unavailable: "Drawing is not available here.",
     invalid: "Describe the piece in a few words.",
     failed: "That didn't work; it isn't counted. Try again.",
+    stalled: "That one is taking too long. Try again later.",
   };
   // Drawing is free with an email: asked for at the first draw, verified by
   // a link. The outline waits in this browser meanwhile, for the link's tab.
@@ -304,10 +325,96 @@ ${REDRAW_LOGIC}
     unavailable: "No link can be sent from here right now.",
     failed: "That didn't go through. Try again.",
   };
+  // Editing a made paperstage: its outline loaded, Make saving over the
+  // same link. The browser that made it proves it by the form's token, kept
+  // here at Make; any other signs in with the claim's email.
+  const MADE = "paperstage-made";
+  const madeTokens = () => {
+    try {
+      const list = JSON.parse(localStorage.getItem(MADE) ?? "[]");
+      return Array.isArray(list) ? list.filter((token) => typeof token === "string") : [];
+    } catch {
+      return [];
+    }
+  };
+  const hexOf = (buffer) => [...new Uint8Array(buffer)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  const secretFor = (key) =>
+    window.crypto?.subtle
+      ? Promise.all(
+          madeTokens().map((token) =>
+            crypto.subtle.digest("SHA-256", new TextEncoder().encode(token)).then((digest) => [token, hexOf(digest)]),
+          ),
+        )
+          .then((pairs) => pairs.find(([, hash]) => hash === key)?.[0])
+          .catch(() => undefined)
+      : Promise.resolve(undefined);
+  const editSay = form.querySelector("[data-edit-notice]");
+  const EDIT_SAYS = {
+    changed: "This paperstage changed elsewhere. Reload to get the newest version.",
+    "not-found": "This paperstage is gone.",
+    expired: "This paperstage has expired.",
+    invalid: "Write an outline of at most ${PASTE_MAX_LENGTH.toLocaleString("en-US")} characters.",
+    "rate-limited": "Too many saves. Try again in an hour.",
+    failed: "That didn't go through. Try again.",
+  };
+  const sayEdit = (say) => {
+    if (!editSay) return;
+    editSay.textContent = say;
+    editSay.hidden = !say;
+  };
+  let editing = null;
+  const enterEdit = (state) => {
+    editing = state;
+    form.querySelectorAll('button[type="submit"]').forEach((button) => {
+      button.textContent = "Save";
+    });
+  };
+  const signIn = (key) => location.assign("${MINE_PATH}?edit=" + key);
+  const postJson = (path, body) =>
+    fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((response) =>
+      response
+        .json()
+        .catch(() => ({}))
+        .then((answer) => ({ status: response.status, answer })),
+    );
+  const askedEdit = form.dataset.edit;
+  if (askedEdit)
+    secretFor(askedEdit)
+      .then((secret) =>
+        postJson("${EDIT_PATH}", secret ? { key: askedEdit, secret } : { key: askedEdit }).then(({ status, answer }) => {
+          if (status === 401) return signIn(askedEdit);
+          if (status !== 200) return sayEdit(EDIT_SAYS[answer.error] ?? EDIT_SAYS.failed);
+          text.value = answer.markdown;
+          enterEdit({ key: askedEdit, version: answer.version, ...(secret ? { secret } : {}) });
+          play();
+        }),
+      )
+      .catch(() => sayEdit(EDIT_SAYS.failed));
+  form.addEventListener("submit", (event) => {
+    if (!editing) {
+      // Made here: the token is this browser's proof, to edit it later.
+      const token = form.querySelector('input[name="token"]')?.value;
+      if (token)
+        try {
+          localStorage.setItem(MADE, JSON.stringify([token, ...madeTokens().filter((kept) => kept !== token)].slice(0, 100)));
+        } catch {}
+      return;
+    }
+    event.preventDefault();
+    sayEdit("");
+    const { key, version, secret } = editing;
+    postJson("${SAVE_PATH}", { key, version, markdown: text.value, ...(secret ? { secret } : {}) })
+      .then(({ status, answer }) => {
+        if (status === 200) return location.assign("${PASTE_PAGE_PATH}/" + key + (answer.review ? "?review=1" : ""));
+        if (status === 401) return signIn(key);
+        sayEdit(EDIT_SAYS[answer.error] ?? EDIT_SAYS.failed);
+      })
+      .catch(() => sayEdit(EDIT_SAYS.failed));
+  });
   const DRAFT = "paperstage-draft";
   const remember = () => {
     try {
-      localStorage.setItem(DRAFT, JSON.stringify({ markdown: text.value, prompt: drawPrompt?.value ?? "", kind: drawKind?.value ?? "piece" }));
+      localStorage.setItem(DRAFT, JSON.stringify({ markdown: text.value, prompt: drawPrompt?.value ?? "", kind: drawKind?.value ?? "piece", ...(editing ? { edit: editing } : {}) }));
     } catch {}
   };
   const askEmail = (say) => {
@@ -369,11 +476,26 @@ ${REDRAW_LOGIC}
     event.preventDefault();
     sendLink();
   });
+  // Each drawing on its way and how it stands, for the one line that says
+  // so. A notice (came, failed) holds that line a few seconds first.
+  const onTheWay = new Map();
+  let noteUntil = 0;
+  const report = () => {
+    if (!drawSay || Date.now() < noteUntil) return;
+    drawSay.textContent = comingSay([...onTheWay.values()], Date.now());
+  };
+  const note = (say) => {
+    if (drawSay) drawSay.textContent = say;
+    noteUntil = say ? Date.now() + 6000 : 0;
+  };
   const drawing = (busy, say) => {
     if (drawGo) drawGo.disabled = busy;
-    if (drawSay) drawSay.textContent = say;
+    note(say);
+    if (!say) report();
   };
-  const keep = (id, alt, depth) => {
+  // Put on the screen being written, unless it came after a reload: then
+  // it waits in the drawer.
+  const keep = (id, alt, depth, put = true) => {
     const url = "${DRAWN_PATH}/" + id + ".webp";
     served[id] = url;
     const button = document.createElement("button");
@@ -391,25 +513,63 @@ ${REDRAW_LOGIC}
     button.append(img, name);
     drawn?.append(button);
     if (drawn) drawn.hidden = false;
-    insert(button.dataset.actor);
+    if (put) insert(button.dataset.actor);
   };
-  const wait = (id, alt, depth, tries) =>
+  // Drawings on their way, remembered in this browser: a reload, or a tab
+  // closed and opened again, still gets them.
+  const coming = () => {
+    try {
+      return stillComing(JSON.parse(localStorage.getItem(PENDING_DRAWINGS) ?? "[]"), Date.now());
+    } catch {
+      return [];
+    }
+  };
+  const setComing = (list) => {
+    try {
+      localStorage.setItem(PENDING_DRAWINGS, JSON.stringify(list));
+    } catch {}
+  };
+  const landed = (id) => setComing(coming().filter((other) => other.id !== id));
+  // Asks every few seconds while the job is alive: waiting for a turn, then
+  // drawing, with the time it has taken since it began.
+  const wait = (item, put, started) =>
     new Promise((resolve) => setTimeout(resolve, 3000))
-      .then(() => fetch("${DRAW_PATH}/" + id))
-      .then((response) => (response.ok ? response.json() : { status: "failed" }))
+      .then(() => fetch("${DRAW_PATH}/" + item.id, { cache: "no-store" }))
+      .then(
+        (response) => (response.ok ? response.json() : { status: "failed" }),
+        () => ({ status: "offline" }),
+      )
       .then((answer) => {
+        const settle = (say) => {
+          landed(item.id);
+          onTheWay.delete(item.id);
+          note(say);
+          report();
+        };
         if (answer.status === "drawn") {
-          drawing(false, "");
-          if (drawPrompt?.value.trim() === alt) drawPrompt.value = "";
-          keep(id, alt, depth);
-        } else if (answer.status === "failed" || tries <= 1) drawing(false, DRAW_SAYS.failed);
-        else return wait(id, alt, depth, tries - 1);
+          settle(put ? "" : "Your drawing came: it is in Pictures.");
+          return keep(item.id, item.alt, item.depth, put);
+        }
+        if (answer.status === "failed") return settle(DRAW_SAYS.failed);
+        // Past the limit it may still come, so it is not said to be uncounted.
+        if (Date.now() - item.at > WAIT_LIMIT_MS) return settle(DRAW_SAYS.stalled);
+        const begun = answer.status === "drawing" ? (started ?? Date.now()) : started;
+        if (answer.status !== "offline") {
+          onTheWay.set(item.id, {
+            status: answer.status === "waiting" ? "waiting" : "drawing",
+            ahead: answer.ahead,
+            since: begun ?? Date.now(),
+          });
+          report();
+        }
+        return wait(item, put, begun);
       });
   const ask = () => {
     const prompt = drawPrompt?.value.trim() ?? "";
     if (prompt.length < 3) return drawing(false, DRAW_SAYS.invalid);
     const [kind, depth] = (drawKind?.value ?? "piece").split(" ");
-    drawing(true, "Drawing… this takes about a minute.");
+    // Busy only while asking: once it is queued, the next can be described.
+    drawing(true, "Asking for your drawing…");
     fetch("${DRAW_PATH}", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -422,11 +582,23 @@ ${REDRAW_LOGIC}
           return askEmail();
         }
         if (!ok) return drawing(false, DRAW_SAYS[answer.error] ?? DRAW_SAYS.failed);
-        return wait(answer.id, prompt, depth, 60);
+        const item = { id: answer.id, alt: prompt, ...(depth ? { depth } : {}), at: Date.now() };
+        setComing([...coming(), item]);
+        if (drawPrompt?.value.trim() === prompt) drawPrompt.value = "";
+        onTheWay.set(item.id, { status: "waiting", ahead: 0, since: Date.now() });
+        drawing(false, "");
+        return wait(item, true);
       })
       .catch(() => drawing(false, DRAW_SAYS.failed));
   };
   drawGo?.addEventListener("click", ask);
+  // Drawings asked for before a reload: they land in the drawer.
+  const resumed = coming();
+  resumed.forEach((item) => {
+    onTheWay.set(item.id, { status: "waiting", ahead: 0, since: Date.now() });
+    wait(item, false);
+  });
+  if (resumed.length > 0) note(resumed.length === 1 ? "Your drawing is still on its way." : resumed.length + " drawings are still on their way.");
   // Back from the link: the outline as it was left, and the drawer open.
   const arrived = new URLSearchParams(location.search).get("drawing");
   if (arrived === "ready" || arrived === "expired") {
@@ -441,6 +613,8 @@ ${REDRAW_LOGIC}
       text.value = draft.markdown;
       if (drawPrompt && typeof draft.prompt === "string") drawPrompt.value = draft.prompt;
       if (drawKind && typeof draft.kind === "string") drawKind.value = draft.kind;
+      // An edit goes on: Save still saves over the paperstage it started from.
+      if (draft.edit && typeof draft.edit.key === "string" && typeof draft.edit.version === "string") enterEdit(draft.edit);
       play();
       if (drawer?.hidden) toggle?.click();
     }
@@ -473,7 +647,7 @@ ${REDRAW_LOGIC}
   drawer?.addEventListener("click", (event) => {
     if (event.target.closest("[data-draw]")) return;
     const button = event.target.closest("[data-actor]");
-    if (button) insert(button.dataset.actor);
+    if (button) (swapping ? swapTo(button.dataset.actor) : insert(button.dataset.actor));
   });
 ${ADD_SCRIPT}
   let edited = false;
@@ -487,10 +661,11 @@ ${ADD_SCRIPT}
   let mine = null;
   const WRITE_SAYS = {
     "rate-limited": "That is enough writing for now. Try again in an hour.",
-    spent: "Writing is paused for now.",
+    spent: "Writing is paused: this site's writing budget is used up for now.",
     unavailable: "Writing is not available here.",
     invalid: "Say in a sentence or two what your talk is about.",
     failed: "That one did not come out. Try describing your talk differently.",
+    stalled: "That one is taking too long. Try again later.",
   };
   const writing = (busy, say) => {
     if (writeGo) writeGo.disabled = busy;
@@ -527,14 +702,21 @@ ${ADD_SCRIPT}
     writeUndo.hidden = true;
     writing(false, "");
   });
-  const waitWritten = (id, tries) =>
+  // Asks every few seconds while the job is alive, as drawing does.
+  const waitWritten = (id, since, started) =>
     new Promise((resolve) => setTimeout(resolve, 3000))
-      .then(() => fetch("${WRITE_PATH}/" + id))
-      .then((response) => (response.ok ? response.json() : { status: "failed" }))
+      .then(() => fetch("${WRITE_PATH}/" + id, { cache: "no-store" }))
+      .then(
+        (response) => (response.ok ? response.json() : { status: "failed" }),
+        () => ({ status: "offline" }),
+      )
       .then((answer) => {
-        if (answer.status === "written" && typeof answer.outline === "string") written(answer.outline);
-        else if (answer.status !== "writing" || tries <= 1) writing(false, WRITE_SAYS.failed);
-        else return waitWritten(id, tries - 1);
+        if (answer.status === "written" && typeof answer.outline === "string") return written(answer.outline);
+        if (answer.status === "failed" || answer.status === "written") return writing(false, WRITE_SAYS.failed);
+        if (Date.now() - since > WAIT_LIMIT_MS) return writing(false, WRITE_SAYS.stalled);
+        const begun = answer.status === "writing" ? (started ?? Date.now()) : started;
+        if (answer.status !== "offline") writing(true, waitSay(answer, "Writing", begun ?? Date.now(), Date.now()));
+        return waitWritten(id, since, begun);
       });
   const askWrite = () => {
     const prompt = writeAsk?.value.trim() ?? "";
@@ -548,7 +730,7 @@ ${ADD_SCRIPT}
       .then((response) => response.json().then((answer) => ({ ok: response.ok, answer })))
       .then(({ ok, answer }) => {
         if (!ok) return writing(false, WRITE_SAYS[answer.error] ?? WRITE_SAYS.failed);
-        return waitWritten(answer.id, 60);
+        return waitWritten(answer.id, Date.now());
       })
       .catch(() => writing(false, WRITE_SAYS.failed));
   };
@@ -672,6 +854,8 @@ ${INSPECTOR_SCRIPT}
 ${ONSTAGE_SCRIPT}
 ${SCREEN_SCRIPT}
 ${MODES_SCRIPT}
+${PLAY_SCRIPT}
+${PLACING_SCRIPT}
 ${DIRECTIONS_SCRIPT}
 ${REDRAW_SCRIPT}
   form.classList.add("is-live");
@@ -680,18 +864,11 @@ ${REDRAW_SCRIPT}
 `;
 
 const EDITOR_CSS = `${PAPERSTAGE_POSTER_CSS}${INSPECTOR_CSS}${ONSTAGE_CSS}${SCREEN_CSS}${HIGHLIGHT_CSS}${DIRECTIONS_CSS}${REDRAW_CSS}
-.ps-editor { position: fixed; inset: 0; z-index: 100; display: block;
-  background: var(--color-bg, #f4ede0); color: var(--color-text, #18132a);
-  font-family: var(--font-sans, system-ui, sans-serif); }
+.ps-editor { position: fixed; inset: 0; z-index: 100; display: block; }
 html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
 .ps-editor * { box-sizing: border-box; }
 .ps-editor__frame { height: 100%; display: grid; margin: 0;
   grid-template: "bar bar" auto "notice notice" auto "pictures pictures" auto "write watch" 1fr "write layers" auto / minmax(18rem, 2fr) 3fr; }
-.ps-editor__bar { grid-area: bar; display: flex; align-items: center; gap: 1.25rem;
-  padding: 0.7rem clamp(1rem, 2.5vw, 1.75rem); border-bottom: 2px solid var(--color-text, #18132a); }
-.ps-editor__home { font-family: var(--font-heading, Georgia, serif); font-size: 1.35rem;
-  font-weight: 800; color: inherit; text-decoration: none; letter-spacing: -0.01em; }
-.ps-editor__home { margin-right: auto; }
 .ps-editor__how { font-size: inherit; font-weight: 500; letter-spacing: 0; text-transform: none; }
 .ps-editor__how code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 0.8rem;
   padding: 0.05rem 0.3rem; background: var(--color-bg-muted, #ebe2cb); }
@@ -775,6 +952,10 @@ html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
 .ps-editor__starter-sheet { width: min(100%, 54rem); padding: clamp(1.25rem, 4vw, 2.75rem);
   background: var(--color-bg, #f4ede0); border: 2px solid var(--color-text, #18132a);
   box-shadow: 10px 10px 0 var(--color-text, #18132a); }
+.ps-editor__starter-nav:not([hidden]) { display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem; margin: 0 0 1.2rem;
+  font-family: var(--font-mono, ui-monospace, monospace); font-size: 0.8rem; }
+.ps-editor__starter-nav a { color: var(--color-text-muted, #443c54); text-decoration: none; }
+.ps-editor__starter-nav a:hover { color: var(--color-text, #1d1a26); }
 .ps-editor__starter-title { margin: 0 0 1.1rem; font-family: var(--font-heading, Georgia, serif);
   font-size: clamp(1.9rem, 4.5vw, 3rem); line-height: 1.05; letter-spacing: -0.015em; }
 .ps-editor__starter-ask { display: flex; gap: 0.75rem; align-items: stretch; }
@@ -808,6 +989,9 @@ html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
 .ps-editor__starter-own { display: block; margin: 1.6rem 0 0 auto; padding: 0.3rem 0; cursor: pointer; border: 0;
   border-bottom: 2px solid var(--color-accent, #b8410c); background: none; color: inherit;
   font: 600 1rem/1.2 var(--font-sans, system-ui, sans-serif); }
+.ps-editor__starter-foot { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.8rem 1.2rem; margin-top: 1.6rem; }
+.ps-editor__starter-foot .ps-editor__starter-own { margin: 0 0 0 auto; }
+.ps-editor__starter-mine { color: inherit; font: 500 0.95rem/1.2 var(--font-sans, system-ui, sans-serif); opacity: 0.75; }
 @media (max-width: 700px) {
   .ps-editor__frame.is-live .ps-editor__starter:not([hidden]) { padding: 0; place-items: stretch; background: var(--color-bg, #f4ede0); }
   .ps-editor__starter-sheet { border: 0; box-shadow: none; padding: 1.4rem 1rem calc(1.4rem + env(safe-area-inset-bottom)); }
@@ -818,7 +1002,7 @@ html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
   .ps-editor__samples { --thumb: 168; gap: 0.9rem 0.7rem; grid-template-columns: repeat(2, calc(var(--thumb) * 1px)); justify-content: space-between; }
   .ps-editor__starter-own { margin: 1.4rem auto 0; }
 }
-${MODES_CSS}${ADD_CSS}`;
+${MODES_CSS}${PLAY_CSS}${ADD_CSS}${PLACING_CSS}${PAPER_CSS}`;
 
 /**
  * The starter over an empty outline: describe the talk and the brain writes
@@ -826,7 +1010,7 @@ ${MODES_CSS}${ADD_CSS}`;
  * their opening), or start blank.
  */
 function starter(): string {
-  return `<section class="ps-editor__starter" data-starter role="dialog" aria-modal="true" aria-labelledby="ps-editor-starter-title"><div class="ps-editor__starter-sheet"><h2 class="ps-editor__starter-title" id="ps-editor-starter-title">What's your talk about?</h2><div class="ps-editor__starter-ask"><textarea data-starter-ask rows="2" maxlength="600" placeholder="A lesson on why the sky is dark" aria-label="Your talk in a sentence or two"></textarea><button type="button" class="ps-editor__starter-go" data-starter-write>Write it for me</button></div><p class="ps-editor__starter-said" data-starter-status aria-live="polite"></p><h3 class="ps-editor__starter-or">or start from one of these</h3><div class="ps-editor__samples" data-starter-examples></div><button type="button" class="ps-editor__starter-own" data-starter-own>or write your own →</button></div></section>`;
+  return `<section class="ps-editor__starter" data-starter role="dialog" aria-modal="true" aria-labelledby="ps-editor-starter-title"><div class="ps-editor__starter-sheet"><nav class="ps-editor__starter-nav" data-site-links hidden aria-label="Elsewhere on the site"><a href="/">Home</a></nav><h2 class="ps-editor__starter-title" id="ps-editor-starter-title">What's your talk about?</h2><div class="ps-editor__starter-ask"><textarea data-starter-ask rows="2" maxlength="600" placeholder="A lesson on why the sky is dark" aria-label="Your talk in a sentence or two"></textarea><button type="button" class="ps-editor__starter-go" data-starter-write>Write it for me</button></div><p class="ps-editor__starter-said" data-starter-status aria-live="polite"></p><h3 class="ps-editor__starter-or">or start from one of these</h3><div class="ps-editor__samples" data-starter-examples></div><div class="ps-editor__starter-foot"><a class="ps-editor__starter-mine" href="${PASTE_PAGE_PATH}/mine">My paperstages</a><button type="button" class="ps-editor__starter-own" data-starter-own>or write your own →</button></div></div></section>`;
 }
 
 /** The button that opens how it looks: a phone's last tool. */
@@ -883,8 +1067,7 @@ function stagePicker(): string {
     ({ family, stages }) =>
       `<optgroup label="${FAMILY_NAMES[family]}">${stages
         .map(
-          (stage) =>
-            `<option value="${stage}">${stage[0]?.toUpperCase()}${stage.slice(1)}</option>`,
+          (stage) => `<option value="${stage}">${stageLabel(stage)}</option>`,
         )
         .join("")}</optgroup>`,
   ).join("");
@@ -921,6 +1104,11 @@ export function renderEditor(
 ): string {
   const draft = options.draft?.["markdown"];
   const text = typeof draft === "string" ? draft : "";
+  // Editing a made paperstage: its outline is loaded by the script, and
+  // Make saves over the same link.
+  const asked = options.draft?.["edit"];
+  const edit = typeof asked === "string" && idOf(asked) ? asked : "";
+  const submitLabel = edit ? "Save" : form.submitLabel;
   const notice = options.notice
     ? `<p class="ps-editor__notice" role="alert">${escapeHtml(options.notice)}</p>`
     : "";
@@ -931,11 +1119,11 @@ export function renderEditor(
     )
     .join("");
   return `<div class="ps-editor" data-form="${escapeHtml(form.id)}"><style>${EDITOR_CSS}</style>
-<form class="ps-editor__frame" data-mode="write" method="post" action="${escapeHtml(form.path)}" accept-charset="UTF-8">
-<header class="ps-editor__bar"><a class="ps-editor__home" href="/">Paperstage</a>${barExtras()}<div class="ps-editor__tools">${writerToggle()}${picturesToggle()}${effectsToggle()}${lookToggle()}</div><div class="ps-editor__looks" id="ps-editor-look" data-look>${stagePicker()}${paperPicker()}</div><button class="ps-editor__make" type="submit">${escapeHtml(form.submitLabel)}</button></header>
-${notice}${text === "" ? starter() : ""}${writerDrawer()}${pictures()}${screenPanel()}${menuSheet(form.submitLabel)}<input type="hidden" name="token" value="${escapeHtml(options.token)}">
+<form class="ps-editor__frame" data-mode="write" method="post" action="${escapeHtml(form.path)}" accept-charset="UTF-8"${edit ? ` data-edit="${edit}"` : ""}>
+<header class="ps-editor__bar">${homeMark("/")}${barExtras(playButton())}<div class="ps-editor__tools">${writerToggle()}${picturesToggle()}${effectsToggle()}${lookToggle()}</div><div class="ps-editor__looks" id="ps-editor-look" data-look>${stagePicker()}${paperPicker()}</div><button class="ps-editor__make" type="submit">${escapeHtml(submitLabel)}</button></header>
+${notice}<p class="ps-editor__notice" data-edit-notice role="alert" hidden></p>${text === "" && !edit ? starter() : ""}${writerDrawer()}${pictures()}${screenPanel()}${menuSheet(submitLabel)}<input type="hidden" name="token" value="${escapeHtml(options.token)}">
 ${whereStrip()}${stageHead()}<label class="ps-editor__write"><span class="ps-editor__label">Your outline, in markdown<small class="ps-editor__how">: <code>##</code> starts a screen, <code>---</code> starts one without a heading, <code>###</code> puts detail behind it</small></span><div class="ps-editor__code"><pre class="ps-editor__mirror" data-mirror aria-hidden="true"></pre><textarea name="markdown" required maxlength="${PASTE_MAX_LENGTH}" spellcheck="true">${escapeHtml(text)}</textarea>${wordsPane()}<div class="ps-editor__hit" data-hit hidden></div></div></label>${inspectorPanel()}
-<section class="ps-editor__watch" aria-label="How it plays"><div class="ps-editor__stage" data-paperstage-preview></div><p class="ps-editor__fallback">The stage plays here as you write.</p></section>${stageInfo(onStageStrip())}${modeSwitch()}
+<section class="ps-editor__watch" aria-label="How it plays"><div class="ps-editor__stage" data-paperstage-preview></div>${placingHandles()}<p class="ps-editor__fallback">The stage plays here as you write.</p></section>${stageInfo(onStageStrip())}${modeSwitch()}
 <div class="ps-editor__trap" aria-hidden="true"><label>Leave this empty<input name="website" tabindex="-1" autocomplete="off" value=""></label></div>
-</form>${scripts}</div>`;
+</form>${playOverlay()}${scripts}</div>`;
 }

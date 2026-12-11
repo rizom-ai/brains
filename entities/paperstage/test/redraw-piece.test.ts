@@ -54,6 +54,30 @@ describe("redrawing a piece in another family", () => {
     expect(new TextDecoder().decode(bytes.subarray(8, 12))).toBe("WEBP");
   });
 
+  it("redraws for Theatre in its own indigo cut paper, and records the stage", async () => {
+    const jobs = await open();
+    await jobs.run("paperstage-piece:draw", {
+      id: PIECE,
+      prompt: "a lighthouse in a storm",
+      stage: "riso",
+    });
+
+    await jobs.run("paperstage-piece:redraw", {
+      from: PIECE,
+      family: "cut-paper",
+      stage: "theatre",
+    });
+
+    expect(jobs.edits[0]?.prompt).toContain("cut from paper");
+    expect(jobs.edits[0]?.prompt).toContain("#1F1B3D");
+    const stored = await jobs.stored(`${PIECE}--cut-paper`);
+    expect(stored?.metadata).toMatchObject({
+      family: "cut-paper",
+      from: PIECE,
+      stage: "theatre",
+    });
+  });
+
   it("traces a flat drawing to an SVG colored by the stage", async () => {
     const jobs = await open({
       edited: async () =>
@@ -66,7 +90,7 @@ describe("redrawing a piece in another family", () => {
 
     await jobs.run("paperstage-piece:redraw", { from: PIECE, family: "flat" });
 
-    expect(jobs.edits[0]?.prompt).toContain("#5B556B");
+    expect(jobs.edits[0]?.prompt).toContain("#8A84A0");
     const stored = await jobs.stored(`${PIECE}--flat`);
     expect(stored?.metadata).toMatchObject({
       family: "flat",

@@ -5,6 +5,9 @@ import {
   messageTextUploadMaxBytes,
   messageUploadAccept,
   messageUploadMaxBytes,
+  messageVideoUploadMaxBytes,
+  isMessageUploadDeclaredSizeAllowed,
+  messageUploadLargestMaxBytes,
   normalizeTextUploadMediaType,
   sanitizeUploadFilename,
   validateMessageUpload,
@@ -17,10 +20,12 @@ describe("message upload policy", () => {
       ".md,.txt,.markdown,text/plain,text/markdown,text/x-markdown",
     );
     expect(messageUploadAccept).toBe(
-      ".md,.txt,.markdown,.png,.jpg,.jpeg,.webp,.gif,.pdf,text/plain,text/markdown,text/x-markdown,image/png,image/jpeg,image/webp,image/gif,application/pdf",
+      ".md,.txt,.markdown,.png,.jpg,.jpeg,.webp,.gif,.pdf,.mp4,text/plain,text/markdown,text/x-markdown,image/png,image/jpeg,image/webp,image/gif,application/pdf,video/mp4",
     );
     expect(messageTextUploadMaxBytes).toBe(100_000);
     expect(messageUploadMaxBytes).toBe(5_000_000);
+    expect(messageVideoUploadMaxBytes).toBe(50 * 1024 * 1024);
+    expect(messageUploadLargestMaxBytes).toBe(50 * 1024 * 1024);
   });
 
   it("sanitizes uploaded filenames to a safe leaf name", () => {
@@ -109,6 +114,51 @@ describe("message upload policy", () => {
       mediaType: "application/pdf",
       sizeBytes: pdfBytes.byteLength,
     });
+  });
+
+  it("accepts an MP4 by its ftyp box, up to 50 MB", () => {
+    const mp4 = (size: number): Buffer => {
+      const bytes = Buffer.alloc(size);
+      bytes.write("ftypisom", 4, "latin1");
+      return bytes;
+    };
+    expect(
+      validateMessageUpload({
+        filename: "launch.mp4",
+        mediaType: "",
+        content: mp4(50 * 1024 * 1024),
+      }),
+    ).toMatchObject({ ok: true, kind: "file", mediaType: "video/mp4" });
+    expect(
+      validateMessageUpload({
+        filename: "launch.mp4",
+        mediaType: "video/mp4",
+        content: mp4(50 * 1024 * 1024 + 1),
+      }),
+    ).toMatchObject({ ok: false, code: "file_too_large" });
+    expect(
+      validateMessageUpload({
+        filename: "launch.mp4",
+        mediaType: "video/mp4",
+        content: Buffer.from("not a video at all"),
+      }),
+    ).toMatchObject({ ok: false, code: "unsupported_type" });
+  });
+
+  it("allows a declared size by the file's media type: 50 MB for a video, 5 MB otherwise", () => {
+    expect(
+      isMessageUploadDeclaredSizeAllowed("file", 40_000_000, "video/mp4"),
+    ).toBe(true);
+    expect(
+      isMessageUploadDeclaredSizeAllowed("file", 40_000_000, "application/pdf"),
+    ).toBe(false);
+    expect(
+      validateMessageUpload({
+        filename: "deck.pdf",
+        mediaType: "application/pdf",
+        content: Buffer.concat([Buffer.from("%PDF-"), Buffer.alloc(5_000_000)]),
+      }),
+    ).toMatchObject({ ok: false, code: "file_too_large" });
   });
 
   it("rejects spoofed binary uploads with unsupported content", () => {

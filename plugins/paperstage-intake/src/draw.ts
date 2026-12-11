@@ -7,6 +7,7 @@ import {
   familyDrawingFrom,
   familyDrawingUrl,
   drawPieceJobContract,
+  withCurrentFlatTones,
   type DrawPieceInput,
 } from "@brains/paperstage-format";
 import type {
@@ -17,6 +18,7 @@ import type {
 import type { WebRouteDefinition } from "@brains/sdk/internal/interface-runtime";
 import { z } from "@brains/utils/zod";
 import type { DrawAccess } from "./access";
+import { jobPlaceOf, type JobPlace } from "./job-place";
 import { busPaidCalls, type PaidCalls } from "./paid-calls";
 import { PASTE_PAGE_PATH } from "./state";
 import {
@@ -55,8 +57,8 @@ export const drawRecordSchema: z.ZodObject<{
 export interface DrawRuntime {
   /** Queue a draw; its job id. */
   queue(input: DrawPieceInput): Promise<string>;
-  /** How a queued draw's job stands; null once it is gone. */
-  jobStatus(jobId: string): Promise<string | null>;
+  /** Where a queued draw's job stands; null once it is gone. */
+  jobPlace(jobId: string): Promise<JobPlace | null>;
   /** A drawn piece's stored content, read at public scope, if it is there. */
   storedPiece(id: string): Promise<string | null>;
   readAsset(ref: AssetRef): Promise<Uint8Array>;
@@ -79,8 +81,7 @@ export function drawRuntime(runtime: ServiceRuntime): DrawRuntime {
           metadata: { operationType: "content_operations" },
         },
       }),
-    jobStatus: async (jobId) =>
-      (await runtime.jobs.getStatus(jobId))?.status ?? null,
+    jobPlace: (jobId) => jobPlaceOf(runtime.jobs, jobId),
     storedPiece: async (id) =>
       (
         await runtime.entityReads.getEntityRaw({
@@ -202,8 +203,8 @@ export class PieceDrawing {
         status: "drawn",
         url: servedUrl(id),
       });
-    const job = await this.runtime.jobStatus(draw.jobId);
-    const failed = job === null || job === "failed";
+    const place = await this.runtime.jobPlace(draw.jobId);
+    const failed = place === null || place.status === "failed";
     // A draw that did not come out is not counted: given back once.
     if (failed && draw.person && !draw.refunded && this.access) {
       const marked = await this.draws.compareAndSet(id, draw, {
@@ -212,7 +213,11 @@ export class PieceDrawing {
       });
       if (marked) await this.access.refund(draw.person);
     }
-    return answer(200, { id, status: failed ? "failed" : "drawing" });
+    if (failed) return answer(200, { id, status: "failed" });
+    // Waiting for a slot: the page says how many are ahead.
+    if (place.status === "pending")
+      return answer(200, { id, status: "waiting", ahead: place.ahead });
+    return answer(200, { id, status: "drawing" });
   }
 
   /**
@@ -227,11 +232,14 @@ export class PieceDrawing {
       id && served === `${DRAWN_PATH}/${file}`
         ? await this.runtime.storedPiece(id)
         : null;
-    const ref = assetRefSchema.safeParse(record?.trim());
-    if (!ref.success) return new Response("Not found", { status: 404 });
-    const bytes = await this.runtime.readAsset(ref.data);
     const svg = file.endsWith(".svg");
-    return new Response(Buffer.from(bytes), {
+    const bytes = await this.bytesOf(record, svg);
+    if (!bytes) return new Response("Not found", { status: 404 });
+    // A drawing traced before a tone changed is served in today's tones.
+    const body = svg
+      ? withCurrentFlatTones(new TextDecoder().decode(bytes))
+      : Buffer.from(bytes);
+    return new Response(body, {
       headers: {
         "Content-Type": svg ? "image/svg+xml" : "image/webp",
         // A traced drawing is shapes only: nothing in it may run or load.
@@ -244,7 +252,22 @@ export class PieceDrawing {
       },
     });
   }
+
+  /** A stored piece's bytes: its asset's, or a flat drawing's inline SVG. */
+  private async bytesOf(
+    record: string | null,
+    svg: boolean,
+  ): Promise<Uint8Array | null> {
+    const content = record?.trim() ?? "";
+    const ref = assetRefSchema.safeParse(content);
+    if (ref.success) return this.runtime.readAsset(ref.data);
+    const inline = svg ? INLINE_SVG.exec(content)?.[1] : undefined;
+    return inline ? Uint8Array.from(Buffer.from(inline, "base64")) : null;
+  }
 }
+
+/** An SVG held inline: a flat drawing read back from its file, which has no asset. */
+const INLINE_SVG = /^data:image\/svg\+xml;base64,([A-Za-z0-9+/=\s]+)$/;
 
 /**
  * Where a drawn piece, or a piece's drawing in another family, is served;

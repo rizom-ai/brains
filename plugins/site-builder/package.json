@@ -1,7 +1,7 @@
 {
   "name": "@brains/site-builder-plugin",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.963",
+  "version": "0.2.0-alpha.973",
   "description": "Static site generation plugin for Brain system",
   "dependencies": {
     "@brains/contracts": "workspace:*",
@@ -10,6 +10,7 @@
     "@brains/site-composition": "workspace:*",
     "@brains/site-engine": "workspace:*",
     "@brains/utils": "workspace:*",
+    "@resvg/resvg-wasm": "^2.6.2",
     "@rizom/brain-ui": "workspace:*",
     "@tailwindcss/typography": "^0.5.20",
     "react": "^19.2.7",

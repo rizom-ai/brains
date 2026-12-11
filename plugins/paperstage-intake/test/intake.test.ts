@@ -1,58 +1,31 @@
 import { describe, expect, it } from "bun:test";
-import {
-  FormAdmission,
-  FormHttpHandlers,
-  FormIntake,
-  formDefinitionSchema,
-  type FormAdmissionPolicy,
-  type FormDefinition,
-} from "@brains/forms";
+import { formDefinitionSchema } from "@brains/forms";
 import {
   PHONE_QUERY,
-  paperstageMetadataSchema,
   paperstageSetMetadataSchema,
 } from "@brains/paperstage-format";
 import { z } from "@brains/utils/zod";
 import { defineEntity, defineEntityPackage } from "@brains/sdk/entities";
 import { instantiatePluginPackageDefinition } from "@brains/plugins";
-import { createPluginHarness } from "@brains/plugins/test";
-import { createSilentLogger } from "@brains/test-utils";
 import {
-  CLAIM_FORM,
   PASTE_FORM,
-  applyClaim,
   galleryActions,
-  createPaperstageClaimPackage,
   paperstageClaimTarget,
   pastePageRoute,
-  pastedPaperstageTarget,
   removeExpired,
 } from "../src";
-import {
-  CLAIM_ADMISSION,
-  CLAIM_SLOTS,
-  PASTE_ADMISSION,
-  PASTE_SLOTS,
-} from "../src/state";
 import { EDITOR_SCRIPT, renderEditor } from "../src/editor";
 import type { PaperstageClaim } from "../src/claim";
-
-const origin = "https://brain.test";
-const peer = "192.0.2.1";
-const start = Date.parse("2026-12-04T10:00:00.000Z");
-const DAY = 86_400_000;
-const policy: FormAdmissionPolicy = {
-  windowSeconds: 60,
-  globalRequests: 100,
-  networkRequests: 50,
-  globalForms: 10,
-  networkForms: 5,
-  globalSubmissions: 8,
-  networkSubmissions: 4,
-  tokenTtlSeconds: 30,
-  receiptTtlSeconds: 120,
-  maxEntries: 20,
-};
+import {
+  DAY,
+  brain,
+  handlers,
+  origin,
+  peer,
+  start,
+  submit,
+  type Harness,
+} from "./brain";
 
 const OUTLINE = `---
 title: Pasted with a title
@@ -76,122 +49,6 @@ Plain text. <script>alert("x")</script>
 Markdown.
 `;
 
-type Harness = ReturnType<typeof createPluginHarness>;
-
-/** The paperstage type, as the paperstage package installs it; its frontmatter is its metadata. */
-const paperstagePackage = defineEntityPackage({
-  id: "paperstage",
-  entities: [
-    defineEntity({
-      type: "paperstage",
-      purpose: "A presentation in layers.",
-      metadata: paperstageMetadataSchema,
-    }),
-  ],
-});
-
-async function brain(): Promise<{ harness: Harness; now: { value: number } }> {
-  const harness = createPluginHarness({
-    logger: createSilentLogger("paperstage-intake"),
-  });
-  const [paperstagePlugin] = instantiatePluginPackageDefinition(
-    paperstagePackage,
-    {},
-    { name: "@brains/paperstage", version: "0.0.0-test" },
-    { pluginId: "paperstage" },
-  );
-  const [claimPlugin] = instantiatePluginPackageDefinition(
-    createPaperstageClaimPackage(),
-    {},
-    { name: "@brains/paperstage-intake", version: "0.0.0-test" },
-    { pluginId: "paperstage-claims" },
-  );
-  if (!paperstagePlugin || !claimPlugin) throw new Error("No plugins");
-  await harness.installPlugin(paperstagePlugin);
-  await harness.installPlugin(claimPlugin);
-  return { harness, now: { value: start } };
-}
-
-function handlers(
-  harness: Harness,
-  now: { value: number },
-  which: "paste" | "claim",
-): { http: FormHttpHandlers; admission: FormAdmission } {
-  const state = harness.getMockShell().getRuntimeState();
-  const form = which === "paste" ? PASTE_FORM : CLAIM_FORM;
-  const definition: FormDefinition = formDefinitionSchema.parse(
-    form.definition,
-  );
-  const admission = new FormAdmission(
-    state,
-    policy,
-    which === "paste" ? PASTE_ADMISSION : CLAIM_ADMISSION,
-    () => now.value,
-  );
-  const entities = harness.getEntityService();
-  const common = {
-    form: definition,
-    admission,
-    entities,
-    state,
-    enqueueNotification: async (): Promise<void> => {},
-    now: (): number => now.value,
-  };
-  const intake =
-    which === "paste"
-      ? new FormIntake({
-          ...common,
-          target: pastedPaperstageTarget,
-          slots: PASTE_SLOTS,
-        })
-      : new FormIntake({
-          ...common,
-          target: paperstageClaimTarget,
-          slots: CLAIM_SLOTS,
-          afterStored: async (id): Promise<void> => {
-            await applyClaim(
-              { entityReads: entities, entityWrites: entities },
-              id,
-            );
-          },
-        });
-  const http = new FormHttpHandlers(
-    definition,
-    admission,
-    intake,
-    { origin, maxBodyBytes: 262144, readTimeoutMs: 10000 },
-    {
-      copy: form.copy,
-      prefill: form.prefill,
-      saved: form.saved,
-      render: form.render,
-    },
-  );
-  return { http, admission };
-}
-
-async function submit(
-  http: FormHttpHandlers,
-  path: string,
-  values: Record<string, string>,
-): Promise<Response> {
-  const page = await http.handle(new Request(`${origin}${path}`), {
-    remoteAddress: peer,
-  });
-  const token = /name="token" value="([a-f0-9]{64})"/.exec(
-    await page.text(),
-  )?.[1];
-  if (!token) throw new Error("No form token");
-  return http.handle(
-    new Request(`${origin}${path}`, {
-      method: "POST",
-      body: new URLSearchParams({ token, ...values, website: "" }).toString(),
-      headers: { origin, "content-type": "application/x-www-form-urlencoded" },
-    }),
-    { remoteAddress: peer },
-  );
-}
-
 function pageRoute(harness: Harness): ReturnType<typeof pastePageRoute> {
   return pastePageRoute({
     entityReads: harness.getEntityService(),
@@ -207,10 +64,17 @@ async function open(harness: Harness, path: string): Promise<Response> {
 }
 
 describe("pasting a paperstage", () => {
+  it("is written at /write; the old address leads there, keeping what it asked", async () => {
+    const { harness } = await brain();
+    const moved = await open(harness, "/paperstage/new?edit=abc");
+    expect(moved.status).toBe(301);
+    expect(moved.headers.get("Location")).toBe("/write?edit=abc");
+  });
+
   it("opens on a starter: describe the talk, or start from one of the samples", async () => {
     const { harness, now } = await brain();
     const { http } = handlers(harness, now, "paste");
-    const page = await http.handle(new Request(`${origin}/paperstage/new`), {
+    const page = await http.handle(new Request(`${origin}/write`), {
       remoteAddress: peer,
     });
     const html = await page.text();
@@ -227,6 +91,10 @@ describe("pasting a paperstage", () => {
     expect(starter).toContain("Write it for me");
     expect(starter).toContain("data-starter-examples");
     expect(starter).toContain("data-starter-own");
+    // Over everything on a phone, so it leads home and to the site's pages.
+    expect(starter).toMatch(
+      /<nav[^>]*data-site-links[^>]*hidden[^>]*><a href="\/">Home<\/a><\/nav>/,
+    );
     // No dropdown of samples any more.
     expect(html).not.toContain("data-start-from");
     expect(html).not.toContain("Start from…");
@@ -248,7 +116,7 @@ describe("pasting a paperstage", () => {
     const { harness, now } = await brain();
     const { http } = handlers(harness, now, "paste");
     const html = await (
-      await http.handle(new Request(`${origin}/paperstage/new`), {
+      await http.handle(new Request(`${origin}/write`), {
         remoteAddress: peer,
       })
     ).text();
@@ -270,7 +138,7 @@ describe("pasting a paperstage", () => {
     const { harness, now } = await brain();
     const { http } = handlers(harness, now, "paste");
     const html = await (
-      await http.handle(new Request(`${origin}/paperstage/new`), {
+      await http.handle(new Request(`${origin}/write`), {
         remoteAddress: peer,
       })
     ).text();
@@ -294,7 +162,7 @@ describe("pasting a paperstage", () => {
     const { harness, now } = await brain();
     const { http } = handlers(harness, now, "paste");
     const html = await (
-      await http.handle(new Request(`${origin}/paperstage/new`), {
+      await http.handle(new Request(`${origin}/write`), {
         remoteAddress: peer,
       })
     ).text();
@@ -304,7 +172,10 @@ describe("pasting a paperstage", () => {
     expect(picker?.[0]).not.toContain("name=");
     for (const stage of ["paper", "night", "dusk", "theatre", "riso"])
       expect(picker?.[1]).toContain(`<option value="${stage}">`);
-    expect(picker?.[1]).not.toContain('value="site"');
+    // Site plays in the site's own colors, under Flat.
+    expect(picker?.[1]).toMatch(
+      /<optgroup label="Flat"><option value="flat">Flat<\/option><option value="site">/,
+    );
     expect(EDITOR_SCRIPT).toContain("data-stage-pick");
     expect(EDITOR_SCRIPT).toContain("fonts.googleapis.com");
   });
@@ -313,7 +184,7 @@ describe("pasting a paperstage", () => {
     const { harness, now } = await brain();
     const { http } = handlers(harness, now, "paste");
     const html = await (
-      await http.handle(new Request(`${origin}/paperstage/new`), {
+      await http.handle(new Request(`${origin}/write`), {
         remoteAddress: peer,
       })
     ).text();
@@ -331,7 +202,7 @@ describe("pasting a paperstage", () => {
     const { harness, now } = await brain();
     const { http } = handlers(harness, now, "paste");
     const html = await (
-      await http.handle(new Request(`${origin}/paperstage/new`), {
+      await http.handle(new Request(`${origin}/write`), {
         remoteAddress: peer,
       })
     ).text();
@@ -357,7 +228,7 @@ describe("pasting a paperstage", () => {
     const { harness, now } = await brain();
     const { http } = handlers(harness, now, "paste");
     const html = await (
-      await http.handle(new Request(`${origin}/paperstage/new`), {
+      await http.handle(new Request(`${origin}/write`), {
         remoteAddress: peer,
       })
     ).text();
@@ -377,7 +248,7 @@ describe("pasting a paperstage", () => {
     const { harness, now } = await brain();
     const { http } = handlers(harness, now, "paste");
     const html = await (
-      await http.handle(new Request(`${origin}/paperstage/new`), {
+      await http.handle(new Request(`${origin}/write`), {
         remoteAddress: peer,
       })
     ).text();
@@ -398,7 +269,7 @@ describe("pasting a paperstage", () => {
     const { harness, now } = await brain();
     const { http } = handlers(harness, now, "paste");
     const html = await (
-      await http.handle(new Request(`${origin}/paperstage/new`), {
+      await http.handle(new Request(`${origin}/write`), {
         remoteAddress: peer,
       })
     ).text();
@@ -413,7 +284,7 @@ describe("pasting a paperstage", () => {
   it("escapes the outline it holds", async () => {
     const { harness, now } = await brain();
     const { http } = handlers(harness, now, "paste");
-    const refused = await submit(http, "/paperstage/new", {
+    const refused = await submit(http, "/write", {
       markdown: "</textarea><script>alert(1)</script>" + "x".repeat(60001),
     });
     const html = await refused.text();
@@ -425,7 +296,7 @@ describe("pasting a paperstage", () => {
   it("stores a restricted paperstage with an unguessable link, and sends the visitor to it", async () => {
     const { harness, now } = await brain();
     const { http } = handlers(harness, now, "paste");
-    const response = await submit(http, "/paperstage/new", {
+    const response = await submit(http, "/write", {
       markdown: OUTLINE,
     });
     expect(response.status).toBe(303);
@@ -450,10 +321,10 @@ describe("pasting a paperstage", () => {
   it("refuses an empty paste and one past the limit, keeping the text", async () => {
     const { harness, now } = await brain();
     const { http } = handlers(harness, now, "paste");
-    const empty = await submit(http, "/paperstage/new", { markdown: "   " });
+    const empty = await submit(http, "/write", { markdown: "   " });
     expect(empty.status).toBe(400);
     const long = "## A\n\n" + "x".repeat(60001);
-    const tooLong = await submit(http, "/paperstage/new", { markdown: long });
+    const tooLong = await submit(http, "/write", { markdown: long });
     expect(tooLong.status).toBe(400);
     expect(await tooLong.text()).toContain("x".repeat(100));
   });
@@ -463,7 +334,7 @@ describe("pasting a paperstage", () => {
     const { http } = handlers(harness, now, "paste");
     const long = `# Long\n\n${"## Screen\n\nA line of text & more, ".repeat(1500)}`;
     expect(long.length).toBeGreaterThan(40000);
-    const response = await submit(http, "/paperstage/new", {
+    const response = await submit(http, "/write", {
       markdown: long.slice(0, 59000),
     });
     expect(response.status).toBe(303);
@@ -478,7 +349,7 @@ describe("a pasted paperstage's page", () => {
   }> {
     const { harness, now } = await brain();
     const { http } = handlers(harness, now, "paste");
-    const response = await submit(http, "/paperstage/new", {
+    const response = await submit(http, "/write", {
       markdown: OUTLINE,
     });
     const key = /\/paperstage\/([a-f0-9]{64})/.exec(
@@ -538,7 +409,7 @@ describe("a pasted paperstage's page", () => {
   it("drops a malformed paper", async () => {
     const { harness, now } = await brain();
     const { http } = handlers(harness, now, "paste");
-    const response = await submit(http, "/paperstage/new", {
+    const response = await submit(http, "/write", {
       markdown: OUTLINE.replace("paper: kraft", "paper: Brown Bag"),
     });
     const key = /\/paperstage\/([a-f0-9]{64})/.exec(
@@ -565,7 +436,7 @@ describe("a pasted paperstage's page", () => {
     const { harness, now } = await brain();
     const { http } = handlers(harness, now, "paste");
     const page = await (
-      await http.handle(new Request(`${origin}/paperstage/new`), {
+      await http.handle(new Request(`${origin}/write`), {
         remoteAddress: peer,
       })
     ).text();
@@ -646,11 +517,11 @@ describe("expiry and claiming", () => {
   it("removes unclaimed paperstage once their time runs out, and only those", async () => {
     const { harness, now } = await brain();
     const { http } = handlers(harness, now, "paste");
-    const first = await submit(http, "/paperstage/new", {
+    const first = await submit(http, "/write", {
       markdown: "# One\n\n## A\n",
     });
     now.value += 2 * DAY;
-    await submit(http, "/paperstage/new", { markdown: "# Two\n\n## B\n" });
+    await submit(http, "/write", { markdown: "# Two\n\n## B\n" });
     const entities = harness.getEntityService();
     const runtime = { entityReads: entities, entityWrites: entities };
     const signal = new AbortController().signal;
@@ -666,7 +537,7 @@ describe("expiry and claiming", () => {
   it("keeps a claimed paperstage: its expiry goes, and the claim is an Inbox to-do", async () => {
     const { harness, now } = await brain();
     const paste = handlers(harness, now, "paste");
-    const response = await submit(paste.http, "/paperstage/new", {
+    const response = await submit(paste.http, "/write", {
       markdown: OUTLINE,
     });
     const key = /\/paperstage\/([a-f0-9]{64})/.exec(
@@ -849,7 +720,7 @@ describe("asking to show a paperstage in the gallery", () => {
   }> {
     const { harness, now } = await brain();
     const paste = handlers(harness, now, "paste");
-    const response = await submit(paste.http, "/paperstage/new", { markdown });
+    const response = await submit(paste.http, "/write", { markdown });
     const key = /\/paperstage\/([a-f0-9]{64})/.exec(
       response.headers.get("location") ?? "",
     )?.[1];
@@ -1114,7 +985,7 @@ describe("sets of pieces from the brain", () => {
   it("shows a set's pieces on a pasted paperstage, and no other pictures", async () => {
     const { harness, now } = await withSets();
     const { http } = handlers(harness, now, "paste");
-    const response = await submit(http, "/paperstage/new", {
+    const response = await submit(http, "/write", {
       markdown: OUTLINE.replace(
         '<!-- .actor: src="https://tracker.example/pixel.png" -->',
         '<!-- .actor: src="ag-lobster" alt="A lobster" -->\n<!-- .actor: src="unready-piece" -->',
@@ -1132,7 +1003,7 @@ describe("sets of pieces from the brain", () => {
   it("shows a piece drawn for it, by the file it is served as", async () => {
     const { harness, now } = await withSets();
     const { http } = handlers(harness, now, "paste");
-    const response = await submit(http, "/paperstage/new", {
+    const response = await submit(http, "/write", {
       markdown: OUTLINE.replace(
         '<!-- .actor: src="https://tracker.example/pixel.png" -->',
         '<!-- .actor: src="drawn-a1b2c3d4e5f6a1b2c3d4" alt="A lighthouse" -->',
@@ -1163,7 +1034,7 @@ describe("sets of pieces from the brain", () => {
     const { harness, now } = await brain();
     const { http } = handlers(harness, now, "paste");
     const html = await (
-      await http.handle(new Request(`${origin}/paperstage/new`), {
+      await http.handle(new Request(`${origin}/write`), {
         remoteAddress: peer,
       })
     ).text();

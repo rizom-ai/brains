@@ -642,6 +642,75 @@ describe("JobQueueService", () => {
       expect((await service.dequeue())?.id).toBe(otherId);
     });
 
+    it("leaves a type with its own slots to those slots", async () => {
+      service.registerHandler(
+        "shell:slotted",
+        Object.assign(new TestJobHandler(), { slots: 3 }),
+        "shell",
+      );
+      const slottedId = await service.enqueue({
+        type: "shell:slotted",
+        data: testEntity,
+        options: defaultEnqueueOptions,
+      });
+
+      // The shared slots never take it; its own slots do.
+      expect(await service.dequeue()).toBeNull();
+      expect(
+        (await service.dequeue(undefined, { types: ["shell:slotted"] }))?.id,
+      ).toBe(slottedId);
+    });
+
+    it("claims only the types asked for", async () => {
+      const sharedId = await service.enqueue({
+        type: "shell:embedding",
+        data: testEntity,
+        options: defaultEnqueueOptions,
+      });
+
+      expect(
+        await service.dequeue(undefined, { types: ["shell:other"] }),
+      ).toBeNull();
+      expect((await service.dequeue())?.id).toBe(sharedId);
+    });
+
+    it("names the types with slots of their own", () => {
+      service.registerHandler(
+        "shell:slotted",
+        Object.assign(new TestJobHandler(), { slots: 3 }),
+        "shell",
+      );
+
+      expect(service.getSlottedTypes()).toEqual([
+        { type: "shell:slotted", slots: 3 },
+      ]);
+    });
+
+    it("gives a type the slots the brain configures, over its own", () => {
+      const configured = JobQueueService.createFresh(
+        config,
+        createSilentLogger(),
+        { slots: { "shell:slotted": 12, "shell:configured": 2 } },
+      );
+      configured.registerHandler(
+        "shell:slotted",
+        Object.assign(new TestJobHandler(), { slots: 3 }),
+        "shell",
+      );
+      configured.registerHandler(
+        "shell:configured",
+        new TestJobHandler(),
+        "shell",
+      );
+      configured.registerHandler("shell:shared", new TestJobHandler(), "shell");
+
+      expect(configured.getSlottedTypes()).toEqual([
+        { type: "shell:slotted", slots: 12 },
+        { type: "shell:configured", slots: 2 },
+      ]);
+      configured.close();
+    });
+
     it("should dequeue next pending job", async () => {
       const jobId = await service.enqueue({
         type: "shell:embedding",

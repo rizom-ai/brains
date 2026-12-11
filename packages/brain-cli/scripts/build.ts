@@ -145,6 +145,9 @@ const sharedExternals = [
   "@matrix-org/matrix-sdk-crypto-wasm",
   // Paperstage traces flat drawings with a native module: it cannot be bundled.
   "@neplex/vectorizer",
+  // An installable site draws its PNG icons with resvg, which reads its
+  // WebAssembly from beside its own module.
+  "@resvg/resvg-wasm",
   "libsql",
   "lightningcss",
   "@tailwindcss/oxide",

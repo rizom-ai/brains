@@ -503,6 +503,7 @@ This is the actual post content.`,
         expect.anything(),
         undefined,
         undefined,
+        undefined,
       );
     });
 
@@ -561,6 +562,7 @@ Post content with an image.`,
           mimeType: "image/png",
         }),
         undefined,
+        undefined,
       );
     });
 
@@ -601,6 +603,7 @@ Post content without image.`,
       expect(linkedinProvider.publish).toHaveBeenCalledWith(
         "Post content without image.",
         expect.anything(),
+        undefined,
         undefined,
         undefined,
       );

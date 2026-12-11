@@ -1,5 +1,145 @@
 # @brains/conversation-memory
 
+## 0.2.0-alpha.973
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.973
+  - @rizom/brain-ui@0.2.0-alpha.973
+  - @brains/dashboard@0.2.0-alpha.973
+  - @brains/action-items@0.2.0-alpha.973
+  - @brains/content-formatters@0.2.0-alpha.973
+  - @brains/contracts@0.2.0-alpha.973
+  - @brains/utils@0.2.0-alpha.973
+  - @brains/conversation-service@0.2.0-alpha.973
+
+## 0.2.0-alpha.972
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.972
+  - @rizom/brain-ui@0.2.0-alpha.972
+  - @brains/dashboard@0.2.0-alpha.972
+  - @brains/action-items@0.2.0-alpha.972
+  - @brains/content-formatters@0.2.0-alpha.972
+  - @brains/contracts@0.2.0-alpha.972
+  - @brains/utils@0.2.0-alpha.972
+  - @brains/conversation-service@0.2.0-alpha.972
+
+## 0.2.0-alpha.971
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.971
+  - @rizom/brain-ui@0.2.0-alpha.971
+  - @brains/dashboard@0.2.0-alpha.971
+  - @brains/action-items@0.2.0-alpha.971
+  - @brains/content-formatters@0.2.0-alpha.971
+  - @brains/contracts@0.2.0-alpha.971
+  - @brains/utils@0.2.0-alpha.971
+  - @brains/conversation-service@0.2.0-alpha.971
+
+## 0.2.0-alpha.970
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.970
+  - @rizom/brain-ui@0.2.0-alpha.970
+  - @brains/dashboard@0.2.0-alpha.970
+  - @brains/action-items@0.2.0-alpha.970
+  - @brains/content-formatters@0.2.0-alpha.970
+  - @brains/contracts@0.2.0-alpha.970
+  - @brains/utils@0.2.0-alpha.970
+  - @brains/conversation-service@0.2.0-alpha.970
+
+## 0.2.0-alpha.969
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.969
+  - @rizom/brain-ui@0.2.0-alpha.969
+  - @brains/dashboard@0.2.0-alpha.969
+  - @brains/action-items@0.2.0-alpha.969
+  - @brains/content-formatters@0.2.0-alpha.969
+  - @brains/contracts@0.2.0-alpha.969
+  - @brains/utils@0.2.0-alpha.969
+  - @brains/conversation-service@0.2.0-alpha.969
+
+## 0.2.0-alpha.968
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.968
+  - @brains/dashboard@0.2.0-alpha.968
+  - @brains/action-items@0.2.0-alpha.968
+  - @rizom/brain-ui@0.2.0-alpha.968
+  - @brains/content-formatters@0.2.0-alpha.968
+  - @brains/contracts@0.2.0-alpha.968
+  - @brains/utils@0.2.0-alpha.968
+  - @brains/conversation-service@0.2.0-alpha.968
+
+## 0.2.0-alpha.967
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.967
+  - @rizom/brain-ui@0.2.0-alpha.967
+  - @brains/dashboard@0.2.0-alpha.967
+  - @brains/action-items@0.2.0-alpha.967
+  - @brains/content-formatters@0.2.0-alpha.967
+  - @brains/contracts@0.2.0-alpha.967
+  - @brains/utils@0.2.0-alpha.967
+  - @brains/conversation-service@0.2.0-alpha.967
+
+## 0.2.0-alpha.966
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.966
+  - @rizom/brain-ui@0.2.0-alpha.966
+  - @brains/dashboard@0.2.0-alpha.966
+  - @brains/action-items@0.2.0-alpha.966
+  - @brains/content-formatters@0.2.0-alpha.966
+  - @brains/contracts@0.2.0-alpha.966
+  - @brains/utils@0.2.0-alpha.966
+  - @brains/conversation-service@0.2.0-alpha.966
+
+## 0.2.0-alpha.965
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.965
+  - @rizom/brain-ui@0.2.0-alpha.965
+  - @brains/dashboard@0.2.0-alpha.965
+  - @brains/action-items@0.2.0-alpha.965
+  - @brains/content-formatters@0.2.0-alpha.965
+  - @brains/contracts@0.2.0-alpha.965
+  - @brains/utils@0.2.0-alpha.965
+  - @brains/conversation-service@0.2.0-alpha.965
+
+## 0.2.0-alpha.964
+
+### Patch Changes
+
+- Updated dependencies [[`5d6b22d`](https://github.com/rizom-ai/brains/commit/5d6b22db490292a703dbf9cb70bc241010d1674b)]:
+  - @brains/contracts@0.2.0-alpha.964
+  - @brains/sdk@0.2.0-alpha.964
+  - @rizom/brain-ui@0.2.0-alpha.964
+  - @brains/dashboard@0.2.0-alpha.964
+  - @brains/action-items@0.2.0-alpha.964
+  - @brains/content-formatters@0.2.0-alpha.964
+  - @brains/conversation-service@0.2.0-alpha.964
+  - @brains/utils@0.2.0-alpha.964
+
 ## 0.2.0-alpha.963
 
 ### Patch Changes

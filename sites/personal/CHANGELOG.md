@@ -1,5 +1,145 @@
 # @brains/site-personal
 
+## 0.2.0-alpha.973
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/blog@0.2.0-alpha.973
+  - @brains/sdk@0.2.0-alpha.973
+  - @rizom/brain-ui@0.2.0-alpha.973
+  - @brains/profile@0.2.0-alpha.973
+  - @brains/site-info@0.2.0-alpha.973
+  - @brains/site-composition@0.2.0-alpha.973
+  - @brains/site-engine@0.2.0-alpha.973
+  - @brains/utils@0.2.0-alpha.973
+
+## 0.2.0-alpha.972
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/blog@0.2.0-alpha.972
+  - @brains/sdk@0.2.0-alpha.972
+  - @rizom/brain-ui@0.2.0-alpha.972
+  - @brains/profile@0.2.0-alpha.972
+  - @brains/site-info@0.2.0-alpha.972
+  - @brains/site-composition@0.2.0-alpha.972
+  - @brains/site-engine@0.2.0-alpha.972
+  - @brains/utils@0.2.0-alpha.972
+
+## 0.2.0-alpha.971
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/blog@0.2.0-alpha.971
+  - @brains/sdk@0.2.0-alpha.971
+  - @rizom/brain-ui@0.2.0-alpha.971
+  - @brains/profile@0.2.0-alpha.971
+  - @brains/site-info@0.2.0-alpha.971
+  - @brains/site-composition@0.2.0-alpha.971
+  - @brains/site-engine@0.2.0-alpha.971
+  - @brains/utils@0.2.0-alpha.971
+
+## 0.2.0-alpha.970
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/blog@0.2.0-alpha.970
+  - @brains/sdk@0.2.0-alpha.970
+  - @rizom/brain-ui@0.2.0-alpha.970
+  - @brains/profile@0.2.0-alpha.970
+  - @brains/site-info@0.2.0-alpha.970
+  - @brains/site-composition@0.2.0-alpha.970
+  - @brains/site-engine@0.2.0-alpha.970
+  - @brains/utils@0.2.0-alpha.970
+
+## 0.2.0-alpha.969
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/blog@0.2.0-alpha.969
+  - @brains/sdk@0.2.0-alpha.969
+  - @rizom/brain-ui@0.2.0-alpha.969
+  - @brains/profile@0.2.0-alpha.969
+  - @brains/site-info@0.2.0-alpha.969
+  - @brains/site-composition@0.2.0-alpha.969
+  - @brains/site-engine@0.2.0-alpha.969
+  - @brains/utils@0.2.0-alpha.969
+
+## 0.2.0-alpha.968
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/blog@0.2.0-alpha.968
+  - @brains/sdk@0.2.0-alpha.968
+  - @brains/profile@0.2.0-alpha.968
+  - @brains/site-info@0.2.0-alpha.968
+  - @brains/site-engine@0.2.0-alpha.968
+  - @rizom/brain-ui@0.2.0-alpha.968
+  - @brains/site-composition@0.2.0-alpha.968
+  - @brains/utils@0.2.0-alpha.968
+
+## 0.2.0-alpha.967
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/blog@0.2.0-alpha.967
+  - @brains/sdk@0.2.0-alpha.967
+  - @rizom/brain-ui@0.2.0-alpha.967
+  - @brains/profile@0.2.0-alpha.967
+  - @brains/site-info@0.2.0-alpha.967
+  - @brains/site-composition@0.2.0-alpha.967
+  - @brains/site-engine@0.2.0-alpha.967
+  - @brains/utils@0.2.0-alpha.967
+
+## 0.2.0-alpha.966
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/blog@0.2.0-alpha.966
+  - @brains/sdk@0.2.0-alpha.966
+  - @rizom/brain-ui@0.2.0-alpha.966
+  - @brains/profile@0.2.0-alpha.966
+  - @brains/site-info@0.2.0-alpha.966
+  - @brains/site-composition@0.2.0-alpha.966
+  - @brains/site-engine@0.2.0-alpha.966
+  - @brains/utils@0.2.0-alpha.966
+
+## 0.2.0-alpha.965
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/blog@0.2.0-alpha.965
+  - @brains/sdk@0.2.0-alpha.965
+  - @rizom/brain-ui@0.2.0-alpha.965
+  - @brains/profile@0.2.0-alpha.965
+  - @brains/site-info@0.2.0-alpha.965
+  - @brains/site-composition@0.2.0-alpha.965
+  - @brains/site-engine@0.2.0-alpha.965
+  - @brains/utils@0.2.0-alpha.965
+
+## 0.2.0-alpha.964
+
+### Patch Changes
+
+- Updated dependencies [[`5d6b22d`](https://github.com/rizom-ai/brains/commit/5d6b22db490292a703dbf9cb70bc241010d1674b)]:
+  - @brains/sdk@0.2.0-alpha.964
+  - @brains/blog@0.2.0-alpha.964
+  - @rizom/brain-ui@0.2.0-alpha.964
+  - @brains/profile@0.2.0-alpha.964
+  - @brains/site-composition@0.2.0-alpha.964
+  - @brains/site-engine@0.2.0-alpha.964
+  - @brains/site-info@0.2.0-alpha.964
+  - @brains/utils@0.2.0-alpha.964
+
 ## 0.2.0-alpha.963
 
 ### Patch Changes

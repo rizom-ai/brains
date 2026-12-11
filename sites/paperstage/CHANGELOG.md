@@ -1,5 +1,23 @@
 # @rizom/site-storyfold
 
+## 0.2.0-alpha.9
+
+### Patch Changes
+
+- [#1401](https://github.com/rizom-ai/brains/pull/1401) [`8c113a8`](https://github.com/rizom-ai/brains/commit/8c113a87dc54c62f5af2ceb3ea085c2b70ac75b9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A tighter top bar: the name, the menu, and Write one as a button. On a phone it keeps only the name and Write one, and the menu moves to the footer. Newsletters is no longer in the menu: issues go out by email, and the signup is in the footer.
+
+## 0.2.0-alpha.8
+
+### Patch Changes
+
+- [#1395](https://github.com/rizom-ai/brains/pull/1395) [`1359171`](https://github.com/rizom-ai/brains/commit/13591718d9263476b9dc51370463566e99ee58d6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Ask page is now About, at `/about`, opening with what Paperstage is, who makes it and a link to its library on GitHub, in words the brain keeps (`paperstage:intro`); `/ask` belongs to the brain's chat, which sent visitors to a sign-in. The footer holds the brain's newsletter signup when it offers one, and credits the Rizom brain the site is made with, linking to rizom.ai, in words the brain keeps (`paperstage:words`). "Write one" leads to `/write`.
+
+## 0.2.0-alpha.7
+
+### Patch Changes
+
+- [#1386](https://github.com/rizom-ai/brains/pull/1386) [`9c501a6`](https://github.com/rizom-ai/brains/commit/9c501a64f2cc83bf7043c92d338bad5458a1e628) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage has its own icon in place of the brain's lantern: two cut sheets in the riso inks, blue and fluorescent pink, overprinted navy where they meet, on paper.
+
 ## 0.2.0-alpha.6
 
 ### Patch Changes

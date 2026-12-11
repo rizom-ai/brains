@@ -1,5 +1,119 @@
 # @brains/job-queue
 
+## 0.2.0-alpha.973
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.973
+  - @brains/db@0.2.0-alpha.973
+  - @brains/operation-context@0.2.0-alpha.973
+  - @brains/utils@0.2.0-alpha.973
+  - @brains/mcp-service@0.2.0-alpha.973
+
+## 0.2.0-alpha.972
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.972
+  - @brains/db@0.2.0-alpha.972
+  - @brains/operation-context@0.2.0-alpha.972
+  - @brains/utils@0.2.0-alpha.972
+  - @brains/mcp-service@0.2.0-alpha.972
+
+## 0.2.0-alpha.971
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.971
+  - @brains/db@0.2.0-alpha.971
+  - @brains/operation-context@0.2.0-alpha.971
+  - @brains/utils@0.2.0-alpha.971
+  - @brains/mcp-service@0.2.0-alpha.971
+
+## 0.2.0-alpha.970
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.970
+  - @brains/db@0.2.0-alpha.970
+  - @brains/operation-context@0.2.0-alpha.970
+  - @brains/utils@0.2.0-alpha.970
+  - @brains/mcp-service@0.2.0-alpha.970
+
+## 0.2.0-alpha.969
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.969
+  - @brains/db@0.2.0-alpha.969
+  - @brains/operation-context@0.2.0-alpha.969
+  - @brains/utils@0.2.0-alpha.969
+  - @brains/mcp-service@0.2.0-alpha.969
+
+## 0.2.0-alpha.968
+
+### Patch Changes
+
+- [#1390](https://github.com/rizom-ai/brains/pull/1390) [`b4ab387`](https://github.com/rizom-ai/brains/commit/b4ab3878d5847ed051638c1a74632505a46d7bd1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A job type can now run in slots of its own, beside the brain's shared ones, so jobs that mostly wait on another service no longer queue behind the brain's own work or hold it up. `brain.yaml` sets both: `jobQueue.workerConcurrency` for the shared slots (default 4) and `jobQueue.slots` per job type. Paperstage's drawing, redrawing and outline writing get 12 slots each by default.
+
+  On paperstage.tech, a visitor waiting for a drawing or an outline now sees how many wait ahead of theirs, then a running clock once it starts. The editor keeps waiting while the job is alive, instead of reporting a failure after three minutes while the drawing was still coming. Visitors can ask for the next drawing while one is on its way; one line says how many are drawing and how many wait. A drawing asked for before a reload still arrives in Pictures, and a spent budget says so instead of "paused for now".
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.968
+  - @brains/db@0.2.0-alpha.968
+  - @brains/operation-context@0.2.0-alpha.968
+  - @brains/utils@0.2.0-alpha.968
+  - @brains/mcp-service@0.2.0-alpha.968
+
+## 0.2.0-alpha.967
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.967
+  - @brains/db@0.2.0-alpha.967
+  - @brains/operation-context@0.2.0-alpha.967
+  - @brains/utils@0.2.0-alpha.967
+  - @brains/mcp-service@0.2.0-alpha.967
+
+## 0.2.0-alpha.966
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.966
+  - @brains/db@0.2.0-alpha.966
+  - @brains/operation-context@0.2.0-alpha.966
+  - @brains/utils@0.2.0-alpha.966
+  - @brains/mcp-service@0.2.0-alpha.966
+
+## 0.2.0-alpha.965
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.965
+  - @brains/db@0.2.0-alpha.965
+  - @brains/operation-context@0.2.0-alpha.965
+  - @brains/utils@0.2.0-alpha.965
+  - @brains/mcp-service@0.2.0-alpha.965
+
+## 0.2.0-alpha.964
+
+### Patch Changes
+
+- Updated dependencies [[`5d6b22d`](https://github.com/rizom-ai/brains/commit/5d6b22db490292a703dbf9cb70bc241010d1674b)]:
+  - @brains/contracts@0.2.0-alpha.964
+  - @brains/operation-context@0.2.0-alpha.964
+  - @brains/mcp-service@0.2.0-alpha.964
+  - @brains/db@0.2.0-alpha.964
+  - @brains/utils@0.2.0-alpha.964
+
 ## 0.2.0-alpha.963
 
 ### Patch Changes

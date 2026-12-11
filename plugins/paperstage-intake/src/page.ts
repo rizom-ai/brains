@@ -20,8 +20,9 @@ import { DRAWN_PATH } from "./draw";
 import { EDITOR_SCRIPT } from "./editor";
 import type { PaperstageModel } from "@brains/paperstage-format";
 import type { PastedPaperstage } from "./paste";
+import { PAPER_CSS, pageBar } from "./paper";
 import { scriptResponse, scriptSrc } from "./scripts";
-import { PASTE_PAGE_PATH } from "./state";
+import { EDITOR_PAGE_PATH, PASTE_PAGE_PATH } from "./state";
 
 /** The note's script: copies the paperstage's link, and folds a new
  * paperstage's note away once the visitor presents, so it never hides the
@@ -34,6 +35,24 @@ const NOTE_SCRIPT = `const fold = (event) => {
 };
 document.addEventListener("keydown", fold);
 document.addEventListener("click", fold);
+// Edit shows in the browser that made the paperstage: it kept the form's
+// token, whose SHA-256 is the key in the link.
+const own = document.querySelector("[data-edit-own]");
+const key = location.pathname.split("/").pop();
+if (own && window.crypto && crypto.subtle) {
+  let made = [];
+  try {
+    made = JSON.parse(localStorage.getItem("paperstage-made") || "[]");
+  } catch {}
+  const hex = (buffer) => [...new Uint8Array(buffer)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  Promise.all(
+    (Array.isArray(made) ? made : [])
+      .filter((token) => typeof token === "string")
+      .map((token) => crypto.subtle.digest("SHA-256", new TextEncoder().encode(token)).then(hex)),
+  ).then((keys) => {
+    if (keys.includes(key)) own.hidden = false;
+  }, () => {});
+}
 document.addEventListener("click", (event) => {
   const button = event.target.closest && event.target.closest("[data-copy-link]");
   if (!button) return;
@@ -149,17 +168,37 @@ const NOTE_CSS = `
   padding: 0.3rem 0.7rem; border: 0; background: var(--color-brand, #c45a08); color: #fff; }
 .ps-paste-note a { color: var(--color-brand, #c45a08); font-weight: 600; }
 .ps-paste-note summary { cursor: pointer; }
+.ps-paste-note { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 1rem; }
+.ps-paste-note details { flex: 1 1 auto; }
+.ps-paste-note .ps-paste-edit { margin-left: auto; }
+.ps-paste-note .ps-paste-edit[hidden] { display: none; }
 @media print { .ps-paste-note { display: none; } }
 `;
+
+/**
+ * Edit: anyone may ask to edit a claimed paperstage (the editor asks for the
+ * claim's email); an unclaimed one only in the browser that made it, which
+ * the note's script shows it in.
+ */
+function editLink(key: string, claimed: boolean): string {
+  return `<a class="ps-paste-edit" href="${EDITOR_PAGE_PATH}?edit=${key}"${claimed ? "" : " data-edit-own hidden"}>Edit</a>`;
+}
+
+/** After a save took it out of the gallery. */
+const REVIEW_AGAIN =
+  "<p>Saved. It's back in the gallery once it's been looked at again.</p>";
 
 function note(
   paperstage: PastedPaperstage,
   key: string,
   origin: string,
   isNew: boolean,
+  reviewing: boolean,
 ): string {
+  const saved = reviewing ? REVIEW_AGAIN : "";
   const expiresAt = paperstage.metadata.expiresAt;
-  if (!expiresAt) return "";
+  if (!expiresAt)
+    return `<aside class="ps-paste-note">${saved}${editLink(key, true)}</aside>`;
   const until = new Date(expiresAt).toLocaleDateString("en-GB", {
     day: "numeric",
     month: "long",
@@ -170,8 +209,8 @@ function note(
   const keep = `<a href="${PASTE_PAGE_PATH}/claim?link=${key}">Keep it</a>`;
   const body = `<p>Its link:</p><p class="ps-paste-link"><input readonly value="${escape(link)}" aria-label="The paperstage's link"><button type="button" data-copy-link>Copy</button></p><p>Kept until ${escape(until)}. ${keep} to keep it longer, or to ask to show it in the gallery.</p>`;
   return isNew
-    ? `<aside class="ps-paste-note"><details open data-new><summary><strong>Your paperstage is ready.</strong></summary><p>Present it, or send the link.</p>${body}</details></aside>`
-    : `<aside class="ps-paste-note"><details><summary>Kept until ${escape(until)}</summary>${body}</details></aside>`;
+    ? `<aside class="ps-paste-note">${saved}<details open data-new><summary><strong>Your paperstage is ready.</strong></summary><p>Present it, or send the link.</p>${body}</details>${editLink(key, false)}</aside>`
+    : `<aside class="ps-paste-note">${saved}<details><summary>Kept until ${escape(until)}</summary>${body}</details>${editLink(key, false)}</aside>`;
 }
 
 function document(
@@ -272,6 +311,8 @@ export function pastedPage(options: {
   origin: string;
   themeCSS: string;
   isNew: boolean;
+  /** Just saved out of the gallery: it waits to be looked at again. */
+  reviewing?: boolean;
   /** The pieces of the brain's published sets, by image id. */
   served?: Readonly<Record<string, string>>;
   /** Each piece's drawings in other families. */
@@ -289,12 +330,91 @@ export function pastedPage(options: {
   return document(
     paperstage.metadata.title,
     themeCSS,
-    `${note(paperstage, key, origin, isNew)}${markup}`,
+    `${note(paperstage, key, origin, isNew, options.reviewing === true)}${markup}`,
     {
       title: paperstage.metadata.title,
       url: `${origin}${PASTE_PAGE_PATH}/${key}`,
       image: `${origin}${PASTE_PAGE_PATH}/card.jpg`,
     },
+  );
+}
+
+const MINE_SAYS: Readonly<Record<string, string>> = {
+  "invalid-email": "That doesn't look like an email address.",
+  "rate-limited": "Too many links asked for. Try again in an hour.",
+  unavailable: "No link can be sent from here right now.",
+  expired: "That link expired. Send a new one.",
+  "not-yours": "That paperstage isn't kept with this email.",
+};
+
+const MINE_CSS = `
+.ps-mine { box-sizing: border-box; min-height: 100vh; min-height: 100dvh; }
+.ps-mine * { box-sizing: border-box; }
+.ps-mine__body { width: 100%; max-width: 38rem; margin: 0 auto; padding: clamp(2rem, 9vh, 5rem) 1.1rem 3rem; }
+.ps-mine h2 { margin: 0 0 1.1rem; font-family: var(--font-heading, Georgia, serif); font-size: clamp(1.7rem, 5vw, 2.3rem);
+  line-height: 1.1; letter-spacing: -0.015em; }
+.ps-mine p { margin: 0 0 1rem; }
+.ps-mine__said { padding: 0.7rem 0.9rem; border: 1px solid var(--ps-line-strong); border-radius: 0.75rem; background: var(--ps-sheet); }
+.ps-mine__ask { display: grid; gap: 0.6rem; }
+@media (min-width: 701px) { .ps-mine__ask { grid-template-columns: minmax(0, 1fr) auto; } }
+.ps-mine__ask .ps-paper__go { padding: 0 1.3rem; cursor: pointer; }
+.ps-mine__list { list-style: none; margin: 0 0 1.5rem; padding: 0; border-top: 1px solid var(--ps-line); }
+.ps-mine__list li { display: flex; align-items: center; gap: 0.5rem; min-height: 3.5rem; padding: 0.5rem 0;
+  border-bottom: 1px solid var(--ps-line); }
+.ps-mine__list span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.ps-mine__list a { flex: none; display: inline-grid; place-items: center; height: 2.5rem; padding: 0 0.9rem;
+  border: 1px solid var(--ps-line-strong); border-radius: 0.6rem; color: inherit; font-weight: 600; text-decoration: none; }
+.ps-mine__list a:hover { background: var(--ps-sheet); }
+.ps-mine__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
+.ps-mine__foot .ps-paper__go { display: inline-grid; place-items: center; padding: 0 1.3rem; text-decoration: none; }
+.ps-mine__out button { cursor: pointer; padding: 0; border: 0; background: none; color: var(--ps-soft);
+  font: 500 0.95rem/1 var(--font-sans, system-ui, sans-serif); text-decoration: underline; }
+`;
+
+/**
+ * My paperstages, on the editor's paper under its bar: signed in, every
+ * paperstage kept with the email, each to open or edit; else the email to
+ * send a link to, then word to check the inbox.
+ */
+export function minePage(options: {
+  themeCSS: string;
+  /** The paperstages kept with the signed-in email; undefined when no one is signed in. */
+  mine: { key: string; title: string }[] | undefined;
+  query: URLSearchParams;
+}): string {
+  const { mine, query } = options;
+  const edit = /^[a-f0-9]{64}$/.test(query.get("edit") ?? "")
+    ? (query.get("edit") ?? "")
+    : "";
+  const sent = !mine && query.get("sent") === "1";
+  const said =
+    mine && edit && !mine.some((item) => item.key === edit)
+      ? MINE_SAYS["not-yours"]
+      : query.get("link") === "expired"
+        ? MINE_SAYS["expired"]
+        : MINE_SAYS[query.get("error") ?? ""];
+  const notice =
+    said && !sent
+      ? `<p class="ps-mine__said" role="status">${escape(said)}</p>`
+      : "";
+  const body = mine
+    ? `${
+        mine.length > 0
+          ? `<ul class="ps-mine__list">${mine
+              .map(
+                (item) =>
+                  `<li><span>${escape(item.title)}</span><a href="${PASTE_PAGE_PATH}/${item.key}">Open</a><a href="${EDITOR_PAGE_PATH}?edit=${item.key}">Edit</a></li>`,
+              )
+              .join("")}</ul>`
+          : "<p>No paperstages yet.</p>"
+      }<div class="ps-mine__foot"><a class="ps-paper__go" href="${EDITOR_PAGE_PATH}">Make a paperstage</a><form class="ps-mine__out" method="post" action="${PASTE_PAGE_PATH}/signout"><button type="submit">Sign out</button></form></div>`
+    : sent
+      ? `<h2>Check your inbox</h2><p>We sent you a link to sign in.</p>`
+      : `<h2>Sign in</h2>${notice}<form class="ps-mine__ask" method="post" action="${PASTE_PAGE_PATH}/signin"><input class="ps-paper__field" type="email" name="email" required maxlength="254" autocomplete="email" placeholder="you@example.com" aria-label="Your email">${edit ? `<input type="hidden" name="edit" value="${edit}">` : ""}<button class="ps-paper__go" type="submit">Send me a link</button></form>`;
+  return document(
+    "My paperstages",
+    options.themeCSS,
+    `<style>${PAPER_CSS}${MINE_CSS}</style><div class="ps-paper ps-mine">${pageBar("My paperstages")}<main class="ps-mine__body">${mine ? notice : ""}${body}</main></div>`,
   );
 }
 
@@ -312,7 +432,7 @@ export function missingPage(themeCSS: string, expired: boolean): string {
   return document(
     title,
     themeCSS,
-    `<main style="max-width: 36rem; margin: 15vh auto; padding: 0 1.5rem; font-family: var(--font-sans, system-ui, sans-serif); color: var(--color-text, #1a1625)"><h1 style="font-family: var(--font-heading, Georgia, serif)">${title}</h1><p>${text}</p><p><a href="${PASTE_PAGE_PATH}/new">Make a paperstage</a></p></main>`,
+    `<main style="max-width: 36rem; margin: 15vh auto; padding: 0 1.5rem; font-family: var(--font-sans, system-ui, sans-serif); color: var(--color-text, #1a1625)"><h1 style="font-family: var(--font-heading, Georgia, serif)">${title}</h1><p>${text}</p><p><a href="${EDITOR_PAGE_PATH}">Make a paperstage</a></p></main>`,
   );
 }
 

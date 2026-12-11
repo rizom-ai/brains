@@ -299,6 +299,24 @@ function applyEmbeddingConfig(
   };
 }
 
+function applyJobQueueConfig(
+  appConfig: AppConfigInput,
+  jobQueue: InstanceOverrides["jobQueue"],
+): void {
+  if (!jobQueue) return;
+
+  appConfig.shellConfig = {
+    ...appConfig.shellConfig,
+    jobQueue: {
+      ...appConfig.shellConfig?.jobQueue,
+      ...(jobQueue.workerConcurrency !== undefined && {
+        workerConcurrency: jobQueue.workerConcurrency,
+      }),
+      ...(jobQueue.slots && { slots: jobQueue.slots }),
+    },
+  };
+}
+
 function applySharedTheme(
   appConfig: AppConfigInput,
   themeCSS: string | undefined,
@@ -495,6 +513,7 @@ function resolveRuntimeDefinition(
   // Merge any extra config (escape hatch)
   applyExtraConfig(appConfig, definition);
   applyEmbeddingConfig(appConfig, overrides?.embedding);
+  applyJobQueueConfig(appConfig, overrides?.jobQueue);
   applySharedTheme(appConfig, theme);
   applySiteEntityDisplay(appConfig, site);
 

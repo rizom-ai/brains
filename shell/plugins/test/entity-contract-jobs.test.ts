@@ -414,6 +414,31 @@ describe("a contract job", () => {
     );
   });
 
+  it("runs in the slots of its own it declares", async () => {
+    const slotted = defineEntity({
+      type: "slotted",
+      purpose: "Declares a contract job that waits on another service.",
+      metadata: z.object({ title: z.string() }),
+      jobs: {
+        render: contractJob(renderContract, {
+          slots: 12,
+          handle: async () => null,
+        }),
+      },
+    });
+    const [plugin] = instantiatePluginPackageDefinition(
+      defineEntityPackage({ id: "renders", entities: [slotted] }),
+      {},
+      { name: "@fixture/renders", version: "0.1.0" },
+      { pluginId: "renders" },
+    );
+    if (!plugin) throw new Error("No plugin");
+    const shell = createMockShell();
+    await plugin.register(shell);
+
+    expect(handler(shell, "renders:render").slots).toBe(12);
+  });
+
   // The link plugin class registered its capture handler under its own
   // generation job too; jobs queued under that name still run.
   const captureInput = z.object({ url: z.string() });

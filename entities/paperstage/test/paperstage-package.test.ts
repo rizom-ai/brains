@@ -141,10 +141,19 @@ describe("the paperstage package", () => {
           screens: z.array(z.object({ id: z.string() })),
           path: z.array(z.unknown()),
         }),
+        entry: z.looseObject({}),
       }),
       context,
     );
     expect(page.title).toBe("How a brain works");
+    // The entry the site builder gives the list's address, which the page
+    // offers as a way out.
+    expect(page.entry).toEqual({
+      id: "how-a-brain-works",
+      entityType: "paperstage",
+      content: "",
+      metadata: { slug: "how-a-brain-works" },
+    });
     expect(page.model.screens.map((s) => s.id)).toEqual(["curtain", "files"]);
   });
 });

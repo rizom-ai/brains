@@ -293,8 +293,31 @@ ${SHELF_LOGIC}
       ask();
     } else drawPrompt?.focus();
   });
+  // Swapping a picture: the sheet opens for it, and the piece picked takes
+  // its place in the same line, every setting kept.
+  const addTitle = drawer?.querySelector(".ps-sheet__head strong");
+  let swapping = null;
+  const swapTo = (actor) => {
+    const line = swapping;
+    swapping = null;
+    if (!line || text.value.slice(line.start, line.end) !== line.source) return;
+    const chosen = readActor(actor);
+    const next = writeActor(line.source, { src: chosen.src, alt: chosen.alt || null });
+    closeSheets();
+    edit(line.start, line.end, next, line.start + next.length - 3);
+  };
+  const swapPicture = (line) => {
+    if (!line) return;
+    const kept = { start: line.start, end: line.end, source: line.source };
+    openSheet(drawer);
+    freshAdd();
+    swapping = kept;
+    if (addTitle) addTitle.textContent = "Swap picture";
+  };
   // Opened again, the sheet starts from the screen it is on.
   const freshAdd = () => {
+    swapping = null;
+    if (addTitle) addTitle.textContent = "Add a picture";
     if (find) find.value = "";
     search();
     openShelf(null);

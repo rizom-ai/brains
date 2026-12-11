@@ -8,6 +8,7 @@ import {
   type PublishMediaData,
   type PublishProvider,
   type PublishResult,
+  type PublishVideoData,
 } from "@rizom/brain/entities";
 
 // Compile-only: checked by the fixture typecheck, never loaded by the brain.
@@ -21,11 +22,19 @@ const reviewMetadata = z.object({
 function describeMedia(
   image: PublishImageData | undefined,
   documents: readonly PublishMediaData[] | undefined,
+  video?: PublishVideoData,
 ): string {
   const files = (documents ?? []).map(
     ({ filename, data }) => `${filename} (${data.byteLength} bytes)`,
   );
-  return [image ? `image ${image.mimeType}` : "no image", ...files].join(", ");
+  const clip = video
+    ? [`video ${video.filename} (${video.sizeBytes} bytes)`]
+    : [];
+  return [
+    image ? `image ${image.mimeType}` : "no image",
+    ...files,
+    ...clip,
+  ].join(", ");
 }
 
 const readerFeed: PublishProvider = {
@@ -35,9 +44,10 @@ const readerFeed: PublishProvider = {
     metadata,
     imageData,
     documentData,
+    videoData,
   ): Promise<PublishResult> => ({
     id: `${String(metadata["title"])}:${content.length}`,
-    metadata: { media: describeMedia(imageData, documentData) },
+    metadata: { media: describeMedia(imageData, documentData, videoData) },
   }),
   validateCredentials: async () => true,
 };

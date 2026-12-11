@@ -39,6 +39,9 @@ import {
   paperstageClaimEntity,
   paperstageClaimSchema,
   paperstageClaimTarget,
+  claimEmail,
+  reviewAgain,
+  unclaimedReview,
   type PaperstageClaim,
 } from "./claim";
 import {
@@ -52,22 +55,30 @@ import {
   LIVE_RESPONSE,
   SCRIPT_RESPONSE,
   THEME_RESPONSE,
+  minePage,
   missingPage,
   openingPage,
   pastedPage,
 } from "./page";
+import { PaperstageEditing, type EditRuntime } from "./edit";
 import {
   PASTE_FORM,
   pastedPaperstageSchema,
   pastedPaperstageTarget,
   type PastedPaperstage,
 } from "./paste";
-import { PASTE_PAGE_PATH, idOf, keyOf } from "./state";
+import {
+  CLAIM_ID_PREFIX,
+  EDITOR_PAGE_PATH,
+  PASTE_PAGE_PATH,
+  idOf,
+  keyOf,
+} from "./state";
 import { servedImages, servedSets } from "./sets";
 import { PieceDrawing, drawRuntime } from "./draw";
 import { PieceRedrawing, redrawRuntime } from "./redraw";
 import { InkedPictures, inkedRuntime } from "./inked";
-import { DrawAccess, linkMail, type AccessRuntime } from "./access";
+import { DrawAccess, linkMail, personKey, type AccessRuntime } from "./access";
 import {
   newsletterSubscribersContract,
   notificationsSendContract,
@@ -126,15 +137,22 @@ function siteOrigin(
   return new URL(configured ?? request.url).origin;
 }
 
+/** What the paperstage pages hand on to: each a service a brain may run. */
+export interface PageServices {
+  drawing?: PieceDrawing;
+  writing?: OutlineWriting;
+  access?: DrawAccess;
+  inked?: InkedPictures;
+  redrawing?: PieceRedrawing;
+  editing?: PaperstageEditing;
+}
+
 /** `/paperstage/<key>`: a pasted paperstage, read at request time; and its script. */
 export function pastePageRoute(
   runtime: PageRuntime,
-  drawing?: PieceDrawing,
-  writing?: OutlineWriting,
-  access?: DrawAccess,
-  inked?: InkedPictures,
-  redrawing?: PieceRedrawing,
+  services: PageServices = {},
 ): WebRouteDefinition {
+  const { drawing, writing, access, inked, redrawing, editing } = services;
   return {
     path: PASTE_PAGE_PATH,
     match: "prefix",
@@ -144,6 +162,12 @@ export function pastePageRoute(
     handler: async (request: Request): Promise<Response> => {
       const url = new URL(request.url);
       const segment = url.pathname.slice(PASTE_PAGE_PATH.length + 1);
+      // The editor moved to the top level; links to its old address follow it.
+      if (segment === "new")
+        return new Response(null, {
+          status: 301,
+          headers: { Location: `${EDITOR_PAGE_PATH}${url.search}` },
+        });
       if (segment === "paperstage.js") return SCRIPT_RESPONSE(request);
       if (segment === "theme.js") return THEME_RESPONSE(request);
       if (segment === "live.js") return LIVE_RESPONSE(request);
@@ -156,6 +180,17 @@ export function pastePageRoute(
       if (redrawing && segment === "drawings") return redrawing.lookup(request);
       if (access && segment === "draw/access") return access.status(request);
       if (access && segment === "draw/verify") return access.verify(request);
+      if (access && segment === "signin/verify")
+        return access.verify(request, "sign-in");
+      if (editing && segment === "mine")
+        return new Response(
+          minePage({
+            themeCSS: runtime.themeCSS,
+            mine: await editing.mine(request),
+            query: url.searchParams,
+          }),
+          { headers: PAGE_HEADERS },
+        );
       if (drawing && segment.startsWith("draw/"))
         return drawing.progress(request);
       if (drawing && segment.startsWith("drawn/"))
@@ -192,12 +227,107 @@ export function pastePageRoute(
           origin: siteOrigin(runtime, request),
           themeCSS: runtime.themeCSS,
           isNew: url.searchParams.get("new") === "1",
+          reviewing:
+            url.searchParams.get("review") === "1" &&
+            paperstage.metadata.status !== "published",
           served: servedImages(await servedSets(runtime)),
           drawings: await drawingsOf(redrawing, paperstage.content),
         }),
         { headers: PAGE_HEADERS },
       );
     },
+  };
+}
+
+/** Every claim, read by this package for the reason given. */
+async function allClaims(
+  runtime: IntakeReads,
+  reason: string,
+): Promise<PaperstageClaim[]> {
+  const claims = await runtime.entityReads.listEntities({
+    entityType: "paperstage-claim",
+    options: {
+      limit: 1000,
+      filter: {
+        visibilityScope: internalFullScope(reason),
+      },
+    },
+  });
+  return claims.flatMap((entity) => {
+    const claim = paperstageClaimSchema.safeParse(entity);
+    return claim.success ? [claim.data] : [];
+  });
+}
+
+/**
+ * The claim that brings an edited gallery paperstage back to the Inbox: its
+ * newest gallery ask, else its newest claim.
+ */
+async function reviewedClaim(
+  runtime: IntakeReads,
+  paperstageId: string,
+): Promise<PaperstageClaim | undefined> {
+  const naming = (
+    await allClaims(runtime, "an edited gallery paperstage is reviewed again")
+  )
+    .filter((claim) => claimedPaperstageId(claim) === paperstageId)
+    .sort((a, b) => b.metadata.receivedAt.localeCompare(a.metadata.receivedAt));
+  return naming.find(claimAsksGallery) ?? naming[0];
+}
+
+/**
+ * What editing takes, through the entity service: pasted paperstages, and
+ * the claims that name them with an address.
+ */
+export function editRuntime(
+  runtime: IntakeWrites & {
+    entityWrites: Pick<ServiceRuntime["entityWrites"], "createEntity">;
+  } & Pick<ServiceRuntime, "classRuntimeState">,
+): EditRuntime {
+  return {
+    read: (id) => readPasted(runtime, id),
+    write: async (next, expectedContentHash): Promise<boolean> => {
+      const result = await runtime.entityWrites.updateEntity({
+        entity: next,
+        options: { expectedContentHash },
+      });
+      return !result.skipped;
+    },
+    reviewAgain: async (id): Promise<void> => {
+      const claim = await reviewedClaim(runtime, id);
+      const key = keyOf(id);
+      if (!claim) {
+        // No one claimed it: a to-do of its own, opened again on later edits.
+        if (key)
+          await runtime.entityWrites.createEntity({
+            entity: {
+              id: `${CLAIM_ID_PREFIX}-review-${key}`,
+              entityType: "paperstage-claim",
+              visibility: "restricted",
+              ...unclaimedReview(
+                id,
+                `${PASTE_PAGE_PATH}/${key}`,
+                new Date().toISOString(),
+              ),
+            },
+          });
+        return;
+      }
+      await runtime.entityWrites.updateEntity({
+        entity: { ...claim, ...reviewAgain(claim) },
+        options: { expectedContentHash: claim.contentHash },
+      });
+    },
+    claimedBy: async (person): Promise<string[]> =>
+      (
+        await allClaims(runtime, "a visitor's own claims are listed for them")
+      ).flatMap((claim) => {
+        const email = claimEmail(claim);
+        if (email === undefined || personKey(email) !== person) return [];
+        const id = claimedPaperstageId(claim);
+        return id ? [id] : [];
+      }),
+    state: runtime.classRuntimeState,
   };
 }
 
@@ -242,6 +372,8 @@ export async function applyClaim(
   });
   const claim = paperstageClaimSchema.safeParse(entity);
   if (!claim.success) return false;
+  // A review to-do no one claimed keeps nothing.
+  if (claimEmail(claim.data) === undefined) return false;
   const paperstageId = claimedPaperstageId(claim.data);
   const paperstage = paperstageId
     ? await readPasted(runtime, paperstageId)
@@ -381,12 +513,22 @@ export function createPaperstagePastePackage(): ServicePackageDefinition<
       );
       const writing = new OutlineWriting(outlineRuntime(runtime), Date.now);
       const inked = new InkedPictures(inkedRuntime(runtime));
+      const editing = new PaperstageEditing(editRuntime(runtime), access);
       return {
         routes: [
-          pastePageRoute(runtime, drawing, writing, access, inked, redrawing),
+          pastePageRoute(runtime, {
+            drawing,
+            writing,
+            access,
+            inked,
+            redrawing,
+            editing,
+          }),
           drawing.startRoute(),
           redrawing.startRoute(),
           access.requestRoute(),
+          ...access.signInRoutes(),
+          ...editing.routes(),
           writing.startRoute(),
         ],
         maintain: async (signal): Promise<void> => {
@@ -404,8 +546,8 @@ export function createPaperstagePastePackage(): ServicePackageDefinition<
 function accessRuntime(runtime: ServiceRuntime): AccessRuntime {
   return {
     state: runtime.classRuntimeState,
-    sendLink: async (email, link): Promise<"sent" | "unavailable"> => {
-      const mail = linkMail(link, runtime.identity.getProfile().name);
+    sendLink: async (email, link, purpose): Promise<"sent" | "unavailable"> => {
+      const mail = linkMail(link, runtime.identity.getProfile().name, purpose);
       const sent = await runtime.messaging.request(notificationsSendContract, {
         recipient: { type: "email", address: email },
         title: mail.title,

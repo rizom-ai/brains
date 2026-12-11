@@ -1,10 +1,14 @@
 import { defineJobContract, type JobContract } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
-import { IMAGE_ID } from "paperstage";
+import { IMAGE_ID, STAGE_NAME } from "paperstage";
+import { FLAT_TONES } from "./piece-art";
 import {
+  DRAW_STYLE_TEXTS,
   DRAWN_FAMILIES,
   DRAWN_PIECE_PATH,
   drawFamily,
+  drawStyle,
+  type DrawStyle,
   type DrawnFamily,
 } from "./pieces";
 
@@ -51,13 +55,16 @@ const fromSchema: z.ZodString = z
 type RedrawPieceInputSchema = z.ZodObject<{
   from: typeof fromSchema;
   family: z.ZodEnum<{ "cut-paper": "cut-paper"; print: "print"; flat: "flat" }>;
+  stage: z.ZodOptional<z.ZodString>;
   spendLeaseId: z.ZodOptional<z.ZodString>;
 }>;
 
-/** A redraw: which piece, in which family, and the reservation it settles. */
+/** A redraw: which piece, in which family, for which stage, and the reservation it settles. */
 export const redrawPieceInputSchema: RedrawPieceInputSchema = z.object({
   from: fromSchema,
   family: z.enum(DRAWN_FAMILIES),
+  /** The stage it was asked from, whose own style a drawing in its family takes. */
+  stage: z.string().regex(STAGE_NAME).optional(),
   /** The reservation in the brain's budget the redraw settles once drawn. */
   spendLeaseId: z.string().min(1).max(100).optional(),
 });
@@ -74,21 +81,44 @@ export const redrawPieceJobContract: JobContract<RedrawPieceInputSchema> =
 const GROUND =
   "The piece stands alone, centered, whole and uncropped, on a completely flat, uniform pure chroma-green background (#00FF00) that fills the whole frame; no green anywhere on the piece itself.";
 
-/** Each family's technique, as a redraw asks for it: material, ground, palette. */
-const REDRAW_STYLES: Readonly<Record<DrawnFamily, string>> = {
-  "cut-paper": `cut from paper: flat matte shapes with crisp scissor-cut edges and a faint paper grain, layered paper giving slight depth, no outlines, no gradients, no text, no cast shadow. ${GROUND} Palette: deep umber ink #1D1611, umber #4A3A2C, lamp red #A8281E, ochre #C27A2C, cream #F1E3C6, and for plants only an olive #6D7A38.`,
-  print: `printed by risograph and cut out: flat overprinted spot colors with slight misregistration and a fine halftone grain, crisp cut edges, no outlines, no text, no cast shadow. Only these inks: fluorescent pink #FF48B0, yellow #FFE800, blue #0078BF, navy #23356B, and white paper #F4F0E6. ${GROUND}`,
+const flatHex = (variable: string): string =>
+  FLAT_TONES.find((tone) => tone.variable === variable)?.hex ?? "";
+
+/** A cut-paper style as a redraw asks for it: material, ground, palette. */
+const cutPaper = (style: "cut-paper" | "theatre"): string =>
+  `a single stage piece for a paper theatre, ${DRAW_STYLE_TEXTS[style].material} ${GROUND} ${DRAW_STYLE_TEXTS[style].palette}`;
+
+/** Each style's technique, as a redraw asks for it: material, ground, palette. */
+const REDRAW_STYLES: Readonly<Record<DrawStyle, string>> = {
+  "cut-paper": cutPaper("cut-paper"),
+  theatre: cutPaper("theatre"),
+  // Redrawn from cut paper, a print kept its layers and shadows: it is told
+  // what a risograph print is, and what of the picture not to keep.
+  print: `a single stage piece as a two-ink risograph print, not cut paper: printed flat onto the paper, with no paper layers, no cut edges, no lifted shapes and no shadows of any kind; keep only the picture's shapes, not its paper. Each color is a flat area of solid spot ink with a visible grainy riso texture and slight speckle where the ink runs thin; mid tones are coarse, clearly visible halftone dots; two inks overprint slightly out of register, so a thin sliver of one shows beside the other along the edges, and where they overlap they mix into a darker third color. No outlines, no gradients, no text. Only these inks: fluorescent pink #FF48B0 and blue #0078BF, with touches of yellow #FFE800 and navy #23356B, on white paper #F4F0E6. ${GROUND}`,
   // Exactly the four tones a flat drawing is traced in.
-  flat: `a flat vector illustration: 3 to 4 solid tones only (a very dark tone, a mid tone, one accent tone, and a light tone), large simple shapes with clean smooth edges, no gradients, no texture, no grain, no shading, no outlines thinner than a finger, no text, no shadow. Use exactly these flat colors: dark #18132A, mid #5B556B, accent #B8410C, light #E8D8BC. ${GROUND}`,
+  flat: `a single stage piece for a paper theatre, a flat vector illustration: 3 to 4 solid tones only (a very dark tone, a mid tone, one accent tone, and a light tone), large simple shapes with clean smooth edges, no gradients, no texture, no grain, no shading, no outlines thinner than a finger, no text, no shadow. Use exactly these flat colors: dark ${flatHex("--ps-flat-ink")}, mid ${flatHex("--ps-flat-mid")}, accent ${flatHex("--ps-flat-accent")}, light ${flatHex("--ps-flat-light")}. ${GROUND}`,
 };
+
+/**
+ * The style a redraw in `family` asks for: the stage's own when the stage
+ * is of that family (Theatre's indigo cut paper), else the family's.
+ */
+function redrawStyle(
+  family: DrawnFamily,
+  stage: string | undefined,
+): DrawStyle {
+  return stage !== undefined && drawFamily(stage) === family
+    ? drawStyle(stage)
+    : family;
+}
 
 /**
  * The prompt a piece is redrawn from, with the piece itself as the picture:
  * keep everything it shows, change only the technique. Without the picture
  * the model draws a different piece.
  */
-export function redrawPrompt(family: DrawnFamily): string {
-  return `Redraw this exact piece in a different technique. Keep the subject, its pose, proportions, silhouette and composition identical — same parts in the same places, same framing — and change only the technique and colors. The new technique: a single stage piece for a paper theatre, ${REDRAW_STYLES[family]}`;
+export function redrawPrompt(family: DrawnFamily, stage?: string): string {
+  return `Redraw this exact piece in a different technique. Keep the subject, its pose, proportions, silhouette and composition identical — same parts in the same places, same framing — and change only the technique and colors. The new technique: ${REDRAW_STYLES[redrawStyle(family, stage)]}`;
 }
 
 /** Each piece's drawings by family, as served. */

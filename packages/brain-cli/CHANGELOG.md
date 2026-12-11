@@ -1,5 +1,77 @@
 # @rizom/brain
 
+## 0.2.0-alpha.973
+
+### Patch Changes
+
+- [#1398](https://github.com/rizom-ai/brains/pull/1398) [`8ba737d`](https://github.com/rizom-ai/brains/commit/8ba737d8f250d1f737c5d43de853429ef8a87888) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage pictures polish. The editor's stage picker offers Site under Flat, as "Your site's colors". Theatre draws its pieces, fresh and redrawn, in its own indigo palette, still as cut paper; a redraw carries the stage it was asked from. Print redraws ask for a real risograph print (grain, two inks slightly out of register, halftone dots, no paper-cut shadows) instead of recolored cut paper. The flat stage's second tone is lighter (#8A84A0), so it reads against both ink and paper; flat drawings traced before are served in it. The editor's "On this screen" thumbnails, and picking a picture on stage, now show the picture as the stage shows it: its drawing in the stage's family, or inked on a one-ink stage.
+
+## 0.2.0-alpha.972
+
+### Patch Changes
+
+- [#1399](https://github.com/rizom-ai/brains/pull/1399) [`0c24c98`](https://github.com/rizom-ai/brains/commit/0c24c987a883d820288c0a2469ee9a3d98f825eb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - My paperstages (`/paperstage/mine`) sits on the editor's paper under the editor's bar: the Paperstage mark, which goes back to the editor, and "My paperstages" beside it. The email form, "Check your inbox" and the signed-in list with Open, Edit and Sign out use the editor's fields and buttons in a centered column. The editor and the page share the bar, surface, field and button styles from one place.
+
+## 0.2.0-alpha.971
+
+### Patch Changes
+
+- [#1400](https://github.com/rizom-ai/brains/pull/1400) [`f2eb764`](https://github.com/rizom-ai/brains/commit/f2eb7646989df7ae60f841d057d23083085c8337) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Play in the Paperstage editor no longer shows the stage's own Present button. Play already fills the window. ← Next and ⋯ stay.
+
+## 0.2.0-alpha.970
+
+### Patch Changes
+
+- [#1389](https://github.com/rizom-ai/brains/pull/1389) [`da12bd7`](https://github.com/rizom-ai/brains/commit/da12bd7248fdfca3c8e579b7baf4a0418472d5d4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A LinkedIn post can go out with a short video. Attach an MP4 in chat and save it: it is kept as a new `video` entry, up to 50 MB and 3 seconds to 10 minutes long, with its length and frame size read from the file. A social post names it with `videoId`, and the video then goes out instead of the post's documents or cover image. Publishing uploads the video to LinkedIn in 4 MB parts, waits up to five minutes for LinkedIn to process it, then posts it; if any step fails, the publish fails and the post stays unpublished. Chat uploads now take MP4 files up to 50 MB (other files stay at 5 MB), and a saved video opens from its chat link. A video mirrored to the brain's files comes back from them up to its 50 MB. Publish providers receive the video as a new optional fifth argument, `PublishVideoData`, and an asset-backed entity type can declare `assetMaxBytes` to have its files imported up to a larger size than the default.
+
+- [#1396](https://github.com/rizom-ai/brains/pull/1396) [`fb185ec`](https://github.com/rizom-ai/brains/commit/fb185ecd85c43ff7508b7dca55b2f445946db02d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An edit to a gallery paperstage that no one claimed now also puts a review to-do in the Inbox: "A paperstage in the gallery was edited and needs review again." It holds the paperstage's link and no email, alerts no one, and opens again on later edits. **Show in the gallery** shows the new version. The to-do does not keep the paperstage or make it anyone's.
+
+## 0.2.0-alpha.969
+
+### Patch Changes
+
+- [#1397](https://github.com/rizom-ai/brains/pull/1397) [`f063b2a`](https://github.com/rizom-ai/brains/commit/f063b2af426310d4b52396617f2de7f7ba268058) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Paperstage editor has a **Play** button beside ⋯, on a phone and a wide screen. It plays the draft over the whole window as the made paperstage plays, from the screen being written: tap, click, swipe or the arrow keys move it on. × or Escape closes it, and the editor stays on the screen it ended on. Nothing is made, saved or sent. Play takes the place of Present on a wide screen. The line "You get a link to present or send." under Make in the ⋯ menu is gone.
+
+## 0.2.0-alpha.968
+
+### Patch Changes
+
+- [#1390](https://github.com/rizom-ai/brains/pull/1390) [`b4ab387`](https://github.com/rizom-ai/brains/commit/b4ab3878d5847ed051638c1a74632505a46d7bd1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A job type can now run in slots of its own, beside the brain's shared ones, so jobs that mostly wait on another service no longer queue behind the brain's own work or hold it up. `brain.yaml` sets both: `jobQueue.workerConcurrency` for the shared slots (default 4) and `jobQueue.slots` per job type. Paperstage's drawing, redrawing and outline writing get 12 slots each by default.
+
+  On paperstage.tech, a visitor waiting for a drawing or an outline now sees how many wait ahead of theirs, then a running clock once it starts. The editor keeps waiting while the job is alive, instead of reporting a failure after three minutes while the drawing was still coming. Visitors can ask for the next drawing while one is on its way; one line says how many are drawing and how many wait. A drawing asked for before a reload still arrives in Pictures, and a spent budget says so instead of "paused for now".
+
+- [#1394](https://github.com/rizom-ai/brains/pull/1394) [`64e4100`](https://github.com/rizom-ai/brains/commit/64e41002b4de378c0b2af42a3176dfd7434c40fa) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The paperstage editor is at `/write`, a short address to share. `/paperstage/new` redirects there, keeping its query (`?edit=…`), so existing links still work.
+
+## 0.2.0-alpha.967
+
+### Patch Changes
+
+- [#1391](https://github.com/rizom-ai/brains/pull/1391) [`455901a`](https://github.com/rizom-ai/brains/commit/455901a3ac814a18f745a783315330dd14cdad47) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A visitor's edit to a paperstage shown in the gallery takes it out of the gallery until the owner looks at it again. The link shows the new version at once. Its claim comes back to the Inbox as "A paperstage in the gallery was edited and needs review again.", and **Show in the gallery** shows the new version. After saving, the maker sees "Saved. It's back in the gallery once it's been looked at again." Edits to paperstages not in the gallery are unchanged.
+
+- [#1392](https://github.com/rizom-ai/brains/pull/1392) [`7af1adf`](https://github.com/rizom-ai/brains/commit/7af1adf3284531868bfcf4f7305ee482044a2c9a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage leaves no dead ends in an installed app, where there is no back button. Presenting on a touch screen keeps a ✕ that leads back to reading. A paperstage's page lists all paperstages and home under ⋯. ⋯ also offers to install the site where the browser can ("Install app"), or says how on an iPhone. The editor's ⋯ and its starter lead to the site's pages. An installable site lists its primary navigation as its manifest's `shortcuts`, which the editor reads. paperstage 0.11.1.
+
+- [#1393](https://github.com/rizom-ai/brains/pull/1393) [`cdff784`](https://github.com/rizom-ai/brains/commit/cdff78404b85d98aa06a5801e6919848e23d11e2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On a phone, Studio's bottom tab bar is now solid in every theme. With the Rizom themes it was nearly see-through, so a page scrolling under it showed through and its text collided with the tab labels.
+
+## 0.2.0-alpha.966
+
+### Patch Changes
+
+- [#1387](https://github.com/rizom-ai/brains/pull/1387) [`9e04ef2`](https://github.com/rizom-ai/brains/commit/9e04ef24bbda423ac81989eecb04ceb012757489) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The try-it page lets a visitor edit their paperstage. In the browser that made it, the paperstage's page shows **Edit**: the editor opens with its outline, and **Save** writes over the same link. On any other browser a claimed paperstage's **Edit**, and **My paperstages** (in the editor's ⋯ and its starter), ask for the email it was claimed with and send a sign-in link that works once, for 15 minutes, through the same mail and limits as drawing's link. Signed in, `/paperstage/mine` lists every paperstage claimed with that email, each with Open and Edit. A save that started from an older version is refused with "This paperstage changed elsewhere". An unclaimed paperstage can only be edited in the browser that made it.
+
+- [#1385](https://github.com/rizom-ai/brains/pull/1385) [`83d8889`](https://github.com/rizom-ai/brains/commit/83d88893b839379b42ee962c2b15a278da671cbe) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An installable site with an SVG icon gets PNG icons drawn from it at build time: `/apple-touch-icon.png` (180×180, opaque) linked on every page, so an iPhone's home screen shows the site's own icon, and `/icon-192.png` and `/icon-512.png` in the manifest. A site's own file under any of these paths is kept. `@rizom/brain` adds `@resvg/resvg-wasm` as a runtime dependency.
+
+## 0.2.0-alpha.965
+
+### Patch Changes
+
+- [#1384](https://github.com/rizom-ai/brains/pull/1384) [`1041c91`](https://github.com/rizom-ai/brains/commit/1041c911a0f96f0d0746c79afdb1c5f9e6c1d3d6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage editor: a picked picture is placed by hand on the stage. Drag it to move it, pull a corner or pinch to size it; it snaps to the nearest of the nine places and six sizes, and each gesture is one edit to undo. The "This picture" sheet is shorter: when it leaves (With this screen, On a press, Stays on), then More (how far back as Front, Middle, Back, Far; Fades, Grows or Slides in; on which press), Swap picture and Take it off. A new picture on a Plain screen leaves with that screen. Sheets no longer carry explanatory lines; the stage shows what each choice does.
+
+## 0.2.0-alpha.964
+
+### Patch Changes
+
+- [#1324](https://github.com/rizom-ai/brains/pull/1324) [`5d6b22d`](https://github.com/rizom-ai/brains/commit/5d6b22db490292a703dbf9cb70bc241010d1674b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Anchor can now connect LinkedIn for publishing from Studio, instead of pasting a 60-day token into the brain's secrets. Add `linkedin-publishing` with the brain's own LinkedIn app (Share on LinkedIn and Sign In with OpenID Connect, separate from the profile import's app) and **Connect LinkedIn** under Publish → LinkedIn. The brain reads the token at each publish, so a new connection applies to the next post without a restart. With a `linkedin` section and no `accessToken`, `social-media` publishes with that connection; a post fails with "LinkedIn is not connected" or "LinkedIn connection expired" until the Anchor connects.
+
 ## 0.2.0-alpha.963
 
 ### Patch Changes

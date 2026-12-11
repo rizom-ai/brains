@@ -194,6 +194,16 @@ describe("Social Post Schemas", () => {
       expect(result.coverImageId).toBeUndefined();
     });
 
+    it("carries a video by its id", () => {
+      const result = socialPostFrontmatterSchema.parse({
+        title: "Video Post",
+        platform: "linkedin",
+        status: "draft",
+        videoId: "launch-video",
+      });
+      expect(result.videoId).toBe("launch-video");
+    });
+
     it("should validate frontmatter with document attachments", () => {
       const withDocuments = {
         title: "PDF Carousel Post",

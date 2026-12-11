@@ -128,22 +128,24 @@ export async function prepareSiteBuild(
     Object.keys(publicAssets),
   );
 
-  // An installable site adds its manifest and worker, and their tags.
-  const installable = options.buildOptions.installable
-    ? installableSite({
-        installable: options.buildOptions.installable,
-        site: options.siteMetadata,
-        staticAssets: siteAssets,
-        publicAssets,
-      })
-    : undefined;
-  const staticAssets = { ...siteAssets, ...installable?.staticAssets };
-
   const site = buildSiteLayoutInfo(
     options.siteMetadata,
     options.pipelineContext.profileService,
     options.pipelineContext.routeRegistry,
   );
+
+  // An installable site adds its manifest and worker, and their tags.
+  const installable = options.buildOptions.installable
+    ? await installableSite({
+        installable: options.buildOptions.installable,
+        site: options.siteMetadata,
+        staticAssets: siteAssets,
+        publicAssets,
+        navigation: site.navigation.primary,
+      })
+    : undefined;
+  const staticAssets = { ...siteAssets, ...installable?.staticAssets };
+
   const publicAssetPaths = new Set(Object.keys(publicAssets));
   for (const staticAssetPath of Object.keys(staticAssets)) {
     const path = staticAssetPath.startsWith("/")
@@ -171,6 +173,7 @@ export async function prepareSiteBuild(
     links: { ...options.buildOptions.entryLinks, ...siteLinks(options.routes) },
     staticAssets,
     publicAssets,
+    ...(installable && { generatedAssets: installable.generatedAssets }),
     globalHeadScripts: [
       ...(options.buildOptions.headScripts ?? []),
       ...(installable?.headScripts ?? []),

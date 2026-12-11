@@ -74,6 +74,15 @@ export const paperstagePackage: EntityPackageDefinition<
           paper: item.metadata.paper ?? null,
           author: item.metadata.author ?? null,
           id: item.id,
+          // The entry as the site builder knows it, which it gives the
+          // address of the site's list of paperstages: the page offers that,
+          // and home, as ways out for a reader in an app with no back button.
+          entry: {
+            id: item.id,
+            entityType: item.entityType,
+            content: "",
+            metadata: { slug: item.metadata.slug },
+          },
         };
       },
     }),

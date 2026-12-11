@@ -264,7 +264,10 @@ export class FileOperations {
     const buffer = await readFile(fullPath);
     const text = buffer.toString("utf-8");
     if (text.startsWith("data:")) return text;
-    const format = detectImageFormatFromBytes(buffer);
+    // An SVG, such as a traced drawing, is text with no magic bytes.
+    const format =
+      detectImageFormatFromBytes(buffer) ??
+      (/^\s*(?:<\?xml[^>]*>\s*)?<svg[\s>]/.test(text) ? "svg" : null);
     const mediaType = format
       ? imageMediaType(format)
       : "application/octet-stream";

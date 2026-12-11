@@ -1,3 +1,4 @@
+import { AI_JOB_SLOTS } from "./slots";
 import {
   CUTOUT_SETS,
   paperstageSetMetadataSchema,
@@ -203,6 +204,7 @@ export function writeOutlineJob(): EntityJobDeclaration<
   typeof writeOutlineJobContract.input
 > {
   return contractJob(writeOutlineJobContract, {
+    slots: AI_JOB_SLOTS,
     handle: async (context): Promise<WrittenOutline> => {
       const runtime = entityRuntime(context);
       await context.progress.report({ progress: 10, message: "Writing" });

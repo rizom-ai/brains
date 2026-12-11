@@ -13,8 +13,10 @@ interface WebChatRouteHandlers {
   handleArchiveSessionRequest(request: Request): Promise<Response>;
   handleMessagesRequest(request: Request): Promise<Response>;
   handleContextSessionRequest(request: Request): Promise<Response>;
-  handleDocumentAttachmentRequest(request: Request): Promise<Response>;
-  handleImageAttachmentRequest(request: Request): Promise<Response>;
+  handleArtifactAttachmentRequest(
+    entityType: "document" | "image" | "video",
+    request: Request,
+  ): Promise<Response>;
   handleJobStatusRequest(request: Request): Promise<Response>;
   handleUploadRequest(request: Request): Promise<Response>;
   handleUploadDownloadRequest(request: Request): Promise<Response>;
@@ -103,14 +105,21 @@ export function createWebChatRoutes({
       method: "GET",
       public: true,
       handler: (request): Promise<Response> =>
-        handlers.handleDocumentAttachmentRequest(request),
+        handlers.handleArtifactAttachmentRequest("document", request),
     },
     {
       path: paths.imageAttachments,
       method: "GET",
       public: true,
       handler: (request): Promise<Response> =>
-        handlers.handleImageAttachmentRequest(request),
+        handlers.handleArtifactAttachmentRequest("image", request),
+    },
+    {
+      path: paths.videoAttachments,
+      method: "GET",
+      public: true,
+      handler: (request): Promise<Response> =>
+        handlers.handleArtifactAttachmentRequest("video", request),
     },
     {
       path: paths.jobStatus,

@@ -72,6 +72,8 @@ export interface JobQueueServiceLayerOptions {
   operationContext?: OperationContext;
   projectionAdmission?: ProjectionJobAdmission;
   handlerRegistrationMode?: JobHandlerRegistrationMode;
+  /** The brain's own slots for a job type, over its declared ones. */
+  slots?: Readonly<Record<string, number>>;
   service?: IJobQueueService;
 }
 
@@ -112,6 +114,7 @@ export function createJobQueueServiceLayer(
         ...(options.handlerRegistrationMode && {
           handlerRegistrationMode: options.handlerRegistrationMode,
         }),
+        ...(options.slots && { slots: options.slots }),
       });
     return { service, close: () => service.close() };
   });

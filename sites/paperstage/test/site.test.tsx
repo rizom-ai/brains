@@ -2,6 +2,8 @@
 import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup as render } from "react-dom/server";
 import site, { SHOWCASE_ID } from "../src";
+import { introSection } from "../src/about";
+import type { SiteLayoutProps } from "@rizom/site";
 
 const siteInfo = {
   title: "Paperstage",
@@ -13,7 +15,10 @@ const siteInfo = {
   },
 };
 
-function page(path: string): string {
+function page(
+  path: string,
+  extra: Partial<Pick<SiteLayoutProps, "slots" | "copy">> = {},
+): string {
   const Layout = site.layouts["default"];
   if (!Layout) throw new Error("no default layout");
   return render(
@@ -23,13 +28,14 @@ function page(path: string): string {
       description=""
       path={path}
       siteInfo={siteInfo}
+      {...extra}
     />,
   );
 }
 
 describe("@rizom/site-paperstage", () => {
   test("opens by playing the showcase paperstage, full screen", () => {
-    expect(site.routes.map((route) => route.id)).toEqual(["home", "ask"]);
+    expect(site.routes.map((route) => route.id)).toEqual(["home", "about"]);
     expect(site.routes[0]).toMatchObject({
       path: "/",
       navigation: { show: false },
@@ -50,7 +56,14 @@ describe("@rizom/site-paperstage", () => {
       pluralName: "paperstages",
       navigation: { show: true, slot: "primary" },
     });
-    for (const type of ["note", "link", "topic", "agent", "skill"])
+    for (const type of [
+      "note",
+      "link",
+      "topic",
+      "agent",
+      "skill",
+      "newsletter",
+    ])
       expect(site.entityDisplay[type]).toMatchObject({
         navigation: { show: false },
       });
@@ -61,7 +74,7 @@ describe("@rizom/site-paperstage", () => {
     expect(html).toContain('href="/"');
     expect(html).toContain("Paperstage");
     expect(html).toContain('href="/paperstages" aria-current="page"');
-    expect(html).toContain('href="/paperstage/new"');
+    expect(html).toContain('href="/write"');
     expect(html).toContain("<p>The page.</p>");
   });
 });
@@ -70,6 +83,113 @@ describe("the editor on a phone", () => {
   test("hides the site's bar, so the editor's own bar is the only one", () => {
     expect(site.themeOverride).toContain(
       "body:has(.ps-editor) .paperstage-bar { display: none; }",
+    );
+  });
+});
+
+describe("the icon", () => {
+  test("is Paperstage's own: two sheets in the riso inks, overprinted where they meet", () => {
+    const icon = site.staticAssets?.["/favicon.svg"] ?? "";
+    expect(icon).toStartWith("<svg");
+    for (const ink of ["#0078bf", "#ff48b0", "#23356b", "#f4f0e6"])
+      expect(icon).toContain(ink);
+  });
+});
+
+describe("the footer", () => {
+  test("credits the Rizom brain it is made with, a link to rizom.ai, in the brain's words", () => {
+    expect(page("/about")).toMatch(
+      /<a[^>]*href="https:\/\/rizom\.ai"[^>]*>Made with a Rizom brain<\/a>/,
+    );
+    expect(page("/about", { copy: { credit: "Built on Rizom" } })).toContain(
+      ">Built on Rizom</a>",
+    );
+    expect(site.layoutCopy).toMatchObject({
+      template: "paperstage:words",
+      content: { credit: "Made with a Rizom brain" },
+    });
+  });
+
+  test("holds the newsletter signup the brain offers, and none when it offers none", () => {
+    const slots = (entries: string[]): SiteLayoutProps["slots"] => ({
+      getSlot: (name) =>
+        name === "footer-top"
+          ? entries.map((text) => ({
+              pluginId: "newsletter",
+              render: () => <form>{text}</form>,
+            }))
+          : [],
+      hasSlot: (name) => name === "footer-top" && entries.length > 0,
+    });
+    expect(page("/about", { slots: slots(["Subscribe"]) })).toContain(
+      "<form>Subscribe</form>",
+    );
+    expect(page("/about", { slots: slots([]) })).not.toContain(
+      "paperstage-signup",
+    );
+  });
+});
+
+describe("about", () => {
+  test("opens with what paperstage is, who makes it and where its library lives, in the brain's words", () => {
+    const about = site.routes.find((route) => route.id === "about");
+    expect(about?.sections?.map((section) => section.id)).toEqual([
+      "intro",
+      "ask",
+      "asked",
+    ]);
+    const intro = about?.sections?.[0];
+    expect(intro?.template).toBe("paperstage:intro");
+    expect(JSON.stringify(intro?.content)).toContain(
+      "https://github.com/yeehaa123/paperstage",
+    );
+    const Intro = introSection.component;
+    const html = render(
+      <Intro
+        heading="About"
+        paragraphs={["One.", "Two."]}
+        links={[{ label: "Library", href: "https://example.com" }]}
+      />,
+    );
+    expect(html).toContain("<h1");
+    expect(html).toContain("<p>One.</p><p>Two.</p>");
+    // A paragraph links as markdown does, and nothing else in it is markup.
+    expect(
+      render(
+        <Intro
+          heading="About"
+          paragraphs={[
+            "Made by [yeehaa](https://yeehaa.io) <b>, on [the site](/).",
+            "[bad](javascript:alert(1))",
+          ]}
+          links={[]}
+        />,
+      ),
+    ).toContain(
+      '<p>Made by <a href="https://yeehaa.io">yeehaa</a> &lt;b&gt;, on <a href="/">the site</a>.</p><p>[bad](javascript:alert(1))</p>',
+    );
+    expect(html).toContain('<a href="https://example.com">Library</a>');
+  });
+});
+
+describe("the top bar", () => {
+  test("is the name, the menu and Write one as a button; on a phone the menu moves to the footer", () => {
+    const html = page("/paperstages");
+    const bar = /<header class="paperstage-bar">[\s\S]*?<\/header>/.exec(
+      html,
+    )?.[0];
+    expect(bar).toMatch(
+      /<a class="paperstage-try" href="\/write">Write one<\/a>/,
+    );
+    expect(bar).toContain('<nav class="paperstage-nav" aria-label="Primary">');
+    // Write one stands apart from the menu, so a phone can keep it alone.
+    expect(bar).not.toMatch(/<nav[^>]*>[^]*paperstage-try[^]*<\/nav>/);
+    const footer = /<footer[\s\S]*?<\/footer>/.exec(html)?.[0];
+    expect(footer).toMatch(
+      /<nav class="paperstage-foot-nav" aria-label="Site">[\s\S]*href="\/paperstages"/,
+    );
+    expect(site.themeOverride).toMatch(
+      /@media \(max-width: 40rem\) \{[^}]*\.paperstage-bar \.paperstage-nav \{ display: none; \}/,
     );
   });
 });

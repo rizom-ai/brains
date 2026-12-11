@@ -163,6 +163,7 @@ Entity packages live in `entities/`. Most packages define one entity type; a few
 | `entities/prompt`              | `prompt`                                        | Editable AI prompt entities                                      |
 | `entities/series`              | `series`                                        | Derived post grouping                                            |
 | `entities/social-media`        | `social-post`                                   | Social publishing content                                        |
+| `entities/video`               | `video`                                         | Short MP4 videos that social posts go out with                   |
 | `entities/conversation-memory` | `decision`, `insight`, `action-item`, `summary` | Conversation memory picked up from chat spaces; no new summaries |
 | `entities/faq`                 | `faq`                                           | Chat Q&A captured as draft FAQs                                  |
 | `entities/topics`              | `topic`                                         | Derived topic/tag entities                                       |

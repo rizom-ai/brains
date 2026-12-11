@@ -1024,6 +1024,77 @@ describe("JobQueueWorker", () => {
   });
 
   describe("Job processing integration", () => {
+    it("runs a type with its own slots beside full shared slots", async () => {
+      const database = await createTestJobQueueDatabase();
+      const service = JobQueueService.createFresh(
+        database.config,
+        createSilentLogger(),
+      );
+      const { promise: released, resolve: release } =
+        Promise.withResolvers<void>();
+      const running = { shared: 0, slotted: 0 };
+      const blocking = (lane: keyof typeof running): MockHandler => ({
+        ...createMockHandler(),
+        process: mock(async () => {
+          running[lane]++;
+          await released;
+          running[lane]--;
+          return { success: true };
+        }),
+      });
+      service.registerHandler("shell:embedding", blocking("shared"));
+      service.registerHandler("shell:slotted", {
+        ...blocking("slotted"),
+        slots: 2,
+      });
+      worker = JobQueueWorker.createFresh(
+        service,
+        mockProgressMonitor,
+        createSilentLogger(),
+        { concurrency: 1, pollInterval: 10 },
+      );
+      const enqueue = (type: string): Promise<string> =>
+        service.enqueue({
+          type,
+          data: { id: "entity-123", content: "test" },
+          options: {
+            source: "test",
+            metadata: { operationType: "data_processing" },
+          },
+        });
+      try {
+        const ids = [
+          await enqueue("shell:embedding"),
+          await enqueue("shell:embedding"),
+          await enqueue("shell:slotted"),
+          await enqueue("shell:slotted"),
+          await enqueue("shell:slotted"),
+        ];
+        await worker.start();
+        await waitUntil(
+          () => running.shared === 1 && running.slotted === 2,
+          "one shared job and two slotted jobs to run at once",
+        );
+        // A full lane leaves its third job waiting, and the shared slot too.
+        await Bun.sleep(50);
+        expect(running).toEqual({ shared: 1, slotted: 2 });
+
+        release();
+        await waitUntil(
+          async () =>
+            (await Promise.all(ids.map((id) => service.getStatus(id)))).every(
+              (job) => job?.status === "completed",
+            ),
+          "every job to complete",
+        );
+      } finally {
+        release();
+        await worker.stop();
+        service.close();
+        await database.cleanup();
+      }
+    });
+
     it("should poll on schedule and stop polling when stopped", async () => {
       const program = Effect.gen(function* () {
         const clock = yield* TestClock.testClockWith(Effect.succeed);

@@ -41,6 +41,7 @@ export function socialPostFrontmatter(
     platform: metadata.platform,
     status: metadata.status,
     coverImageId: metadata.coverImageId,
+    videoId: metadata.videoId,
     documents: metadata.documents?.map(({ id }) => ({ id })),
     publishedAt: metadata.publishedAt,
     platformPostId: metadata.platformPostId,
