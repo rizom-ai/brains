@@ -114,9 +114,10 @@ describe("Write and Stage on a phone", () => {
     expect(html).toContain('data-mode="write"');
   });
 
-  it("names the screen being written, with a way to see it on stage", () => {
+  it("names the screen being written, with its stage instructions to hide", () => {
     const html = editor();
-    expect(html).toMatch(/data-where[\s\S]*?See it on stage/);
+    expect(html).toMatch(/data-where[\s\S]*?Hide stage instructions/);
+    expect(html).not.toContain("See it on stage");
   });
 
   it("heads the stage with the screen's name, which opens what it does", () => {
@@ -235,9 +236,10 @@ describe("Write and Stage side by side on a wide screen", () => {
 });
 
 describe("what the modes leave to tidy", () => {
-  it("names the opening in the Screen panel, with no caret to move", () => {
+  it("names the opening in the Screen panel, with what it can do", () => {
     expect(EDITOR_SCRIPT).not.toContain("Put the caret under a ## heading");
-    expect(EDITOR_SCRIPT).toContain("The opening has none of these");
+    expect(EDITOR_SCRIPT).not.toContain("The opening has none of these");
+    expect(EDITOR_SCRIPT).toContain("The opening");
   });
 
   it("shows a screen with a detail as having one, and goes to it", () => {

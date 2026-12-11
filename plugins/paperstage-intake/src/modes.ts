@@ -5,6 +5,7 @@ import {
   PaperstagePoster,
 } from "@brains/paperstage-format";
 import { escapeHtml } from "@brains/utils/string-utils";
+import { instructionsToggle } from "./instructions";
 
 /**
  * Write and Stage: on a phone the editor is two modes on the same screen of
@@ -56,9 +57,9 @@ export function barExtras(): string {
   return `<span class="ps-editor__talk" data-talk></span><button type="button" class="ps-editor__present" data-present>${ICONS.play}<span>Present</span></button><button type="button" class="ps-editor__more" data-menu-toggle aria-expanded="false" aria-controls="ps-editor-menu" aria-label="More">${ICONS.more}</button>`;
 }
 
-/** Write's strip: the screen being written, and the way to see it on stage. */
+/** Write's strip: the screen being written, and the stage instructions hidden or shown. */
 export function whereStrip(): string {
-  return `<button type="button" class="ps-where" data-where data-mode-to="stage"><span class="ps-num" data-where-num></span><span class="ps-where__name" data-where-name></span><span class="ps-where__go">See it on stage ${ICONS.next}</span></button>`;
+  return `<div class="ps-where" data-where><span class="ps-num" data-where-num></span><span class="ps-where__name" data-where-name></span>${instructionsToggle()}</div>`;
 }
 
 /** Stage's header: the screen's name and what it does, which opens the Screen sheet. */
@@ -195,8 +196,6 @@ export const MODES_CSS: string = `
   .ps-editor__bar .ps-editor__tools, .ps-editor__bar .ps-editor__make, .ps-editor__looks, .ps-editor__looks.is-open { display: none; }
 
   /* Write: the screen being written, then the outline. */
-  .ps-where__go { display: flex; align-items: center; gap: 0.2rem; margin-left: auto; flex: none; color: var(--ps-soft); font-weight: 500; font-size: 0.85rem; }
-  .ps-where__go svg { width: 1rem; height: 1rem; }
   .ps-editor__write { border-right: 0; }
   .ps-editor__write textarea, .ps-editor__mirror { font-size: 0.95rem; line-height: 1.75; padding: 0.75rem 1.1rem 2.5rem; }
   /* Typing: the keyboard is up, so only the outline shows above it. */
@@ -241,7 +240,9 @@ export const MODES_CSS: string = `
   .ps-editor__frame.has-sheet.is-light .ps-editor__scrim { background: rgb(5 4 15 / 0.2); }
   /* Over a picture's sheet the stage stays live: another picture is picked, the stage elsewhere closes it. */
   .ps-editor__frame.has-sheet.is-light .ps-editor__scrim { bottom: auto; height: var(--ps-stage-bottom, 0); pointer-events: none; }
+  .ps-editor__frame.is-watching .ps-editor__effects { max-height: calc(100% - var(--ps-stage-bottom, 6.5rem)); }
 }
+.ps-editor__frame.has-sheet.is-watching .ps-editor__scrim { background: none; }
 .ps-editor { --ps-line: var(--color-border, rgb(127 127 127 / 0.25)); --ps-line-strong: var(--color-border-light, rgb(127 127 127 / 0.4));
   --ps-sheet: var(--color-bg-subtle, #faf4e6); --ps-soft: var(--color-text-muted, #443c54); --ps-faint: var(--color-text-light, #6b6478);
   --ps-accent-soft: var(--color-accent-soft, color-mix(in srgb, var(--color-accent, #b8410c) 14%, transparent)); }
@@ -253,9 +254,12 @@ export const MODES_CSS: string = `
 .ps-editor__more svg { width: 1.4rem; height: 1.4rem; }
 .ps-editor__more[aria-expanded="true"] { background: var(--color-bg-muted, #ebe2cb); }
 .ps-num { flex: none; font: 600 0.8rem/1 var(--font-mono, ui-monospace, monospace); color: var(--color-accent, #b8410c); }
-.ps-where { grid-area: where; display: flex; align-items: center; gap: 0.55rem; width: 100%; height: 2.6rem; padding: 0 0.9rem 0 1.1rem;
-  border: 0; border-bottom: 1px solid var(--ps-line); background: var(--ps-sheet); color: inherit; text-align: left; cursor: pointer;
+.ps-where { grid-area: where; display: flex; align-items: center; gap: 0.55rem; width: 100%; height: 2.6rem; padding: 0 0.4rem 0 1.1rem;
+  border: 0; border-bottom: 1px solid var(--ps-line); background: var(--ps-sheet); color: inherit; text-align: left;
   font: 600 0.95rem/1.2 var(--font-sans, system-ui, sans-serif); }
+.ps-where__toggle { flex: none; margin-left: auto; height: 2.2rem; padding: 0 0.6rem; border: 0; border-radius: 0.5rem; background: none;
+  color: var(--ps-soft); cursor: pointer; font: 500 0.85rem/1 var(--font-sans, system-ui, sans-serif); white-space: nowrap; }
+.ps-where__toggle:hover, .ps-where__toggle:focus-visible { color: var(--color-text, #18132a); background: var(--color-bg-muted, #ebe2cb); }
 .ps-where__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ps-editor__label { display: none; }
 .ps-editor__hit { position: absolute; left: 0; right: 0; z-index: 0; pointer-events: none;
@@ -478,9 +482,8 @@ export const MODES_CSS: string = `
   .ps-editor__bar .ps-editor__make { height: 2.5rem; padding: 0 1.1rem; border-radius: 0.6rem; }
 
   /* The outline: the screen being written above it. */
-  .ps-where { cursor: default; pointer-events: none; height: 100%; min-height: 2.75rem; padding: 0 1.6rem; border-right: 1px solid var(--ps-line); }
+  .ps-where { height: 100%; min-height: 2.75rem; padding: 0 0.9rem 0 1.6rem; border-right: 1px solid var(--ps-line); }
   .ps-editor__write { border-right: 1px solid var(--ps-line); }
-  .ps-where__go { display: none; }
 
   /* The stage: its screen's name, the screen, then its steps, what stands on it, its note and every screen. */
   .ps-stagehead { padding: 0.9rem 2.5rem 0.75rem; }
@@ -610,8 +613,9 @@ ${MODES_LOGIC}
     let x;
     let y;
     if (panel === effects) {
-      x = box.x;
-      y = box.y + box.h + gap;
+      // Beside the stage, over the outline, so the stage shows what a tap does.
+      x = box.x - gap - width;
+      y = box.y;
     } else if (panel === menu || panel === writer) {
       x = box.x + box.w - width;
       y = box.y + box.h + gap;
@@ -634,6 +638,11 @@ ${MODES_LOGIC}
     const picture = onPhone() && mode() === "stage" && inspector && !inspector.hidden;
     form.classList.toggle("has-sheet", open || picture);
     form.classList.toggle("is-light", !open && picture);
+    // The Screen sheet leaves the stage in sight, to show what it changes.
+    const watching = Boolean(effects) && isOpen(effects);
+    form.classList.toggle("is-watching", watching);
+    if (watching && onPhone() && watch)
+      form.style.setProperty("--ps-stage-bottom", Math.round(watch.getBoundingClientRect().bottom - form.getBoundingClientRect().top) + "px");
     placeAll();
     for (const panel of panels) {
       const button = toggles.get(panel);
@@ -662,7 +671,10 @@ ${MODES_LOGIC}
     closePicture();
     if (panel === menu) menu.hidden = false;
     else show(panel, true);
-    if (panel === effects) fillScreen();
+    if (panel === effects) {
+      sayScreen("");
+      fillScreen();
+    }
     panel.scrollTop = 0;
     syncSheets();
   };
@@ -788,7 +800,7 @@ ${MODES_LOGIC}
       stageKind.textContent = screen === 0 ? "Opening" : KIND_NAMES[typeof role === "string" ? role : "claim"] ?? "";
     }
     const kicker = effects?.querySelector(".ps-screen__name span");
-    if (kicker) kicker.textContent = "This screen · " + screenNumber(screen);
+    if (kicker) kicker.textContent = screen === 0 ? "The opening · 00" : "This screen · " + screenNumber(screen);
     const add = drawer?.querySelector("[data-add-eyebrow]");
     if (add) add.textContent = "Screen " + screenNumber(screen);
   };
@@ -1000,6 +1012,67 @@ ${MODES_LOGIC}
     const next = list[list.indexOf(current()) + delta];
     if (next !== undefined) goTo(next);
   };
+  // A Screen setting shown at once: the stage plays the step it changes,
+  // then comes back to where the writer was. A look tilts the scenery.
+  const screenSay = effects?.querySelector("[data-screen-say]");
+  let showing = [];
+  const sayScreen = (words) => {
+    if (!screenSay) return;
+    screenSay.textContent = words;
+    screenSay.hidden = words === "";
+  };
+  const stopShowing = () => {
+    showing.forEach(clearTimeout);
+    showing = [];
+  };
+  const playStep = (from, to, words) => {
+    const p = player();
+    stopShowing();
+    sayScreen(words);
+    p.go(from, { animate: false });
+    showing.push(setTimeout(() => player() === p && p.go(to, { animate: true }), 450));
+    showing.push(setTimeout(() => {
+      if (player() !== p) return;
+      sayScreen("");
+      p.go(stepsOf(current())[press] ?? from, { animate: false });
+      showStage(false);
+    }, 3400));
+  };
+  screenSet.push((button, was) => {
+    const p = player();
+    const screen = current();
+    const steps = stepsOf(screen);
+    if (!p?.steps || !steps.length) return;
+    stopShowing();
+    sayScreen("");
+    const view = button.dataset.screenView;
+    if (view) {
+      const now = p.screens?.[screen]?.viewIs ?? "level";
+      if (!p.hasViews || !p.setView || was === now) return;
+      p.setView(was, false);
+      requestAnimationFrame(() => requestAnimationFrame(() => player() === p && p.setView(now, true)));
+      return;
+    }
+    const all = p.steps;
+    if (button.hasAttribute("data-screen-clear")) {
+      const before = steps[0] - 1;
+      if (before < 0 || all[before].s === screen) return sayScreen("No screen comes before this one, so there is nothing to clear.");
+      const on = button.getAttribute("aria-pressed") !== "true";
+      return playStep(before, steps[0], on ? "Coming in. What was kept goes." : "Coming in. What was kept stays.");
+    }
+    const kind = button.dataset.screenKind;
+    if (kind === "counter") {
+      const back = steps.find((i) => all[i].face === 1);
+      const front = steps.filter((i) => all[i].face === 0).pop();
+      if (back === undefined || front === undefined) return;
+      return playStep(front, back, "Turning it over.");
+    }
+    if (!kind) return;
+    const last = steps[steps.length - 1];
+    const next = all.findIndex((step, i) => i > last && step.s !== screen && step.recall === undefined);
+    if (next < 0) return sayScreen("No screen after this one yet. Add one to see what stays.");
+    playStep(last, next, kind === "context" ? "On to the next screen. Its pictures stay." : "On to the next screen. Its pictures go.");
+  });
   film?.addEventListener("click", (event) => {
     const button = event.target.closest("[data-film-screen]");
     if (button) goTo(Number(button.dataset.filmScreen));
@@ -1007,9 +1080,14 @@ ${MODES_LOGIC}
 
   // Write: the outline, the line from the stage marked until it is touched.
   const hit = form.querySelector("[data-hit]");
+  // The field the writer sees, and a place in it: the words alone while the
+  // stage instructions are hidden.
+  const fieldNow = () => (wordsOn ? wordsField : text);
+  const placeIn = (at) => (wordsOn ? toWords(text.value, at) : at);
   const measure = (at) => {
+    const field = fieldNow();
     const mirror = document.createElement("div");
-    const style = getComputedStyle(text);
+    const style = getComputedStyle(field);
     for (const name of ["fontFamily", "fontSize", "fontWeight", "lineHeight", "letterSpacing", "paddingTop", "paddingLeft", "paddingRight", "tabSize"])
       mirror.style[name] = style[name];
     mirror.style.position = "absolute";
@@ -1017,8 +1095,8 @@ ${MODES_LOGIC}
     mirror.style.whiteSpace = "pre-wrap";
     mirror.style.overflowWrap = "break-word";
     mirror.style.boxSizing = "border-box";
-    mirror.style.width = text.clientWidth + "px";
-    mirror.textContent = text.value.slice(0, at) + "\u200b";
+    mirror.style.width = field.clientWidth + "px";
+    mirror.textContent = field.value.slice(0, at) + "\u200b";
     document.body.append(mirror);
     const bottom = mirror.scrollHeight;
     mirror.remove();
@@ -1027,13 +1105,15 @@ ${MODES_LOGIC}
   let hitAt = null;
   const placeHit = () => {
     if (!hit || hitAt === null) return;
-    const start = text.value.lastIndexOf("\n", hitAt - 1) + 1;
-    const newline = text.value.indexOf("\n", hitAt);
-    const end = newline === -1 ? text.value.length : newline;
+    const field = fieldNow();
+    const at = placeIn(hitAt);
+    const start = field.value.lastIndexOf("\n", at - 1) + 1;
+    const newline = field.value.indexOf("\n", at);
+    const end = newline === -1 ? field.value.length : newline;
     const first = measure(start);
     const top = first.bottom - first.line;
     const bottom = measure(end).bottom;
-    hit.style.top = top - text.scrollTop + "px";
+    hit.style.top = top - field.scrollTop + "px";
     hit.style.height = bottom - top + "px";
     hit.hidden = false;
   };
@@ -1055,7 +1135,7 @@ ${MODES_LOGIC}
     if (mode() === "stage") return;
     writeCaret = here();
     clearHit();
-    if (document.activeElement === text) text.blur();
+    if (typingIn()) document.activeElement.blur();
     closeSheets();
     setMode("stage");
     // A caret on a picture's line would open its sheet: the stage opens on the screen.
@@ -1128,14 +1208,15 @@ ${MODES_LOGIC}
 
   // While the keyboard is up, only the outline shows, the caret's line in it.
   const keepCaret = () => {
-    if (document.activeElement !== text) return;
-    const box = measure(text.selectionStart);
+    if (!typingIn()) return;
+    const field = fieldNow();
+    const box = measure(field.selectionStart);
     const top = box.bottom - box.line;
-    if (top < text.scrollTop || box.bottom > text.scrollTop + text.clientHeight)
-      text.scrollTop = Math.max(0, box.bottom - text.clientHeight / 2);
+    if (top < field.scrollTop || box.bottom > field.scrollTop + field.clientHeight)
+      field.scrollTop = Math.max(0, box.bottom - field.clientHeight / 2);
   };
   const typing = () => {
-    const up = onPhone() && mode() === "write" && document.activeElement === text && Boolean(viewport) && viewport.height < window.innerHeight - 120;
+    const up = onPhone() && mode() === "write" && typingIn() && Boolean(viewport) && viewport.height < window.innerHeight - 120;
     if (form.classList.contains("is-typing") === up) return;
     form.classList.toggle("is-typing", up);
     requestAnimationFrame(keepCaret);
@@ -1145,7 +1226,7 @@ ${MODES_LOGIC}
   text.addEventListener("blur", typing);
   // Writing in Write follows the caret into its screen.
   document.addEventListener("selectionchange", () => {
-    if (document.activeElement === text && mode() === "write") fillNames();
+    if (typingIn() && mode() === "write") fillNames();
   });
   // A form sent from the stage with no outline shows the outline to fill.
   form.addEventListener("invalid", () => {
