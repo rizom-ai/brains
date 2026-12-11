@@ -1,9 +1,10 @@
 import { describe, expect, it } from "bun:test";
-import type { LinkedInFetch } from "../src/lib/linkedin-client";
 import {
   createLinkedInBrokerProvider,
   LinkedInBrokerClient,
-} from "../src/lib/linkedin-broker";
+  PORTABILITY_SCOPES,
+  type LinkedInFetch,
+} from "../src";
 
 interface Recorded {
   url: string;
@@ -38,6 +39,7 @@ describe("LinkedIn broker provider", () => {
     const provider = createLinkedInBrokerProvider({
       clientId: "app",
       clientSecret: "app-secret",
+      scopes: PORTABILITY_SCOPES,
     });
 
     const consent = provider.authorizationUrl({
@@ -58,7 +60,11 @@ describe("LinkedIn broker provider", () => {
       Response.json({ access_token: "member-token", expires_in: 60 }),
     );
     const provider = createLinkedInBrokerProvider(
-      { clientId: "app", clientSecret: "app-secret" },
+      {
+        clientId: "app",
+        clientSecret: "app-secret",
+        scopes: PORTABILITY_SCOPES,
+      },
       { fetch, now: (): number => Date.parse("2026-11-06T00:00:00.000Z") },
     );
 

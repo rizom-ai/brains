@@ -6,13 +6,15 @@ import { loggedProvider } from "@brains/sdk/internal/entity-runtime";
 import { socialMediaConfigSchema } from "./config";
 import { socialPostDataSource } from "./datasources/social-post-datasource";
 import { createLinkedInProvider } from "./lib/linkedin-client";
+import { linkedInConnectionToken } from "./lib/linkedin-token";
 import { createSocialPostProjectionRule } from "./lib/social-post-projection";
 import { socialPost } from "./social-post";
 
 /**
  * The social media posts: one entity, a social post, rendered through the
- * social post data source. With a LinkedIn access token configured, posts
- * publish to LinkedIn through the publish pipeline; with
+ * social post data source. With a `linkedin` section, posts publish to
+ * LinkedIn through the publish pipeline, with the Anchor's publishing
+ * connection (or a configured `accessToken`), read at each publish; with
  * `autoGenerateOnBlogPublish`, each queued blog post gets a LinkedIn draft.
  */
 export const socialMediaPackage: EntityPackageDefinition<
@@ -30,12 +32,15 @@ export const socialMediaPackage: EntityPackageDefinition<
       entities: [
         {
           entity: socialPost,
-          ...(linkedin?.accessToken && {
+          ...(linkedin && {
             publish: {
-              provider: loggedProvider("linkedin", (logger) =>
+              provider: loggedProvider("linkedin", (logger, { messaging }) =>
                 createLinkedInProvider(
                   linkedin,
                   logger.child("LinkedInClient"),
+                  linkedin.accessToken
+                    ? {}
+                    : { token: linkedInConnectionToken(messaging) },
                 ),
               ),
               resultIdField: "platformPostId",

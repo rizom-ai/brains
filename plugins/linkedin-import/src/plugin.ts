@@ -9,17 +9,22 @@ import {
 } from "@brains/sdk/internal/service-runtime";
 import { z } from "@brains/utils/zod";
 import { LinkedInClient, type LinkedInFetch } from "./lib/linkedin-client";
-import { LinkedInConnections } from "./lib/linkedin-connection";
-import { LinkedInBrokerClient } from "./lib/linkedin-broker";
-import { createOAuthStates, LinkedInOAuthClient } from "./lib/linkedin-oauth";
-import { ProfileImport } from "./lib/profile-import";
 import {
-  BROKER_RETURN_PATH,
-  CALLBACK_PATH,
   createOAuthRoutes,
-  START_PATH,
+  createOAuthStates,
+  LinkedInBrokerClient,
+  LinkedInConnections,
+  LinkedInOAuthClient,
+  PORTABILITY_SCOPES,
   type ConsentMode,
-} from "./oauth-routes";
+  type OAuthPaths,
+} from "@brains/linkedin-oauth";
+import { ProfileImport } from "./lib/profile-import";
+const PATHS: OAuthPaths = {
+  start: "/linkedin/oauth/start",
+  callback: "/linkedin/oauth/callback",
+  brokerReturn: "/linkedin/oauth/broker/return",
+};
 import { registerLinkedInWorkspace } from "./workspace";
 import packageJson from "../package.json";
 
@@ -35,7 +40,7 @@ const oauthConfigSchema: z.ZodObject<{
   redirectUri: z
     .url({ protocol: /^https?$/ })
     .describe(
-      `This brain's callback URL ending at ${CALLBACK_PATH}, registered with the LinkedIn app`,
+      `This brain's callback URL ending at ${PATHS.callback}, registered with the LinkedIn app`,
     ),
 });
 
@@ -51,7 +56,7 @@ const brokerConfigSchema: z.ZodObject<{
   returnUri: z
     .url({ protocol: /^https?$/ })
     .describe(
-      `This brain's return URL ending at ${BROKER_RETURN_PATH}, registered with the broker`,
+      `This brain's return URL ending at ${PATHS.brokerReturn}, registered with the broker`,
     ),
 });
 
@@ -90,20 +95,23 @@ function consentMode(
       "linkedin-import: configure either oauth (direct) or broker, not both",
     );
   }
-  if (oauth && new URL(oauth.redirectUri).pathname !== CALLBACK_PATH) {
+  if (oauth && new URL(oauth.redirectUri).pathname !== PATHS.callback) {
     throw new Error(
-      `linkedin-import: oauth.redirectUri must end at ${CALLBACK_PATH}`,
+      `linkedin-import: oauth.redirectUri must end at ${PATHS.callback}`,
     );
   }
-  if (broker && new URL(broker.returnUri).pathname !== BROKER_RETURN_PATH) {
+  if (broker && new URL(broker.returnUri).pathname !== PATHS.brokerReturn) {
     throw new Error(
-      `linkedin-import: broker.returnUri must end at ${BROKER_RETURN_PATH}`,
+      `linkedin-import: broker.returnUri must end at ${PATHS.brokerReturn}`,
     );
   }
   if (oauth) {
     return {
       kind: "direct",
-      oauth: new LinkedInOAuthClient(oauth, deps.fetch),
+      oauth: new LinkedInOAuthClient(
+        { ...oauth, scopes: PORTABILITY_SCOPES },
+        deps.fetch,
+      ),
     };
   }
   if (broker) {
@@ -132,10 +140,16 @@ export function createLinkedInImportPackage(
       const ownUrl = config.oauth?.redirectUri ?? config.broker?.returnUri;
       if (!mode || !ownUrl) return { routes: [] };
       const runtime = serviceRuntime(context);
-      const connections = new LinkedInConnections(runtime.accountSettings, {
-        pluginId: runtime.pluginId,
-        packageName: packageJson.name,
-      });
+      const connections = new LinkedInConnections(
+        runtime.accountSettings,
+        { pluginId: runtime.pluginId, packageName: packageJson.name },
+        {
+          definitionId: "linkedin",
+          title: "LinkedIn",
+          description:
+            "The LinkedIn connection the LinkedIn import reads your profile with. Connect from the LinkedIn workspace, or paste a member token with the r_dma_portability_3rd_party scope.",
+        },
+      );
       let workspaceUrl = DEFAULT_WORKSPACE_URL;
       runtime.registered(async () => {
         const url = await registerLinkedInWorkspace(runtime.studio, {
@@ -143,12 +157,13 @@ export function createLinkedInImportPackage(
           clientFor: (accessToken) =>
             new LinkedInClient(accessToken, deps.fetch),
           connections,
-          startUrl: new URL(START_PATH, ownUrl).toString(),
+          startUrl: new URL(PATHS.start, ownUrl).toString(),
         });
         if (url) workspaceUrl = url;
       });
       return {
         routes: createOAuthRoutes({
+          paths: PATHS,
           mode,
           states: createOAuthStates(),
           connections,

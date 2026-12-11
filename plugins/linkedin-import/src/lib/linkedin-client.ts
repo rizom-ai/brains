@@ -1,9 +1,8 @@
 import { z } from "@brains/utils/zod";
 
-export type LinkedInFetch = (
-  input: string | URL | Request,
-  init?: RequestInit,
-) => Promise<Response>;
+import type { LinkedInFetch } from "@brains/linkedin-oauth";
+
+export type { LinkedInFetch };
 
 export type LinkedInSnapshotRecord = Record<string, unknown>;
 

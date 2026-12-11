@@ -1,0 +1,289 @@
+import { afterEach, describe, expect, it } from "bun:test";
+import {
+  createMockAuthBackend,
+  createPluginHarness,
+  type PluginTestHarness,
+} from "@brains/plugins/test";
+import {
+  instantiatePluginPackageDefinition,
+  studioWorkspaceRegisterContract,
+  type AccountSettingsBackend,
+  type AccountSettingsStorageIdentity,
+  type AuthBackend,
+  type Plugin,
+  type StoredAccountSettings,
+  type StudioWorkspaceActor,
+  type StudioWorkspaceRegistration,
+} from "@brains/plugins";
+import {
+  linkedInPublishingTokenContract,
+  type LinkedInPublishingToken,
+} from "@brains/contracts";
+import { requestContract } from "@brains/messaging-service";
+import {
+  createLinkedInPublishingPackage,
+  type LinkedInPublishingDeps,
+} from "../src";
+import packageJson from "../package.json";
+
+const harnesses: PluginTestHarness<Plugin>[] = [];
+afterEach(async () => {
+  for (const harness of harnesses.splice(0)) await harness.reset();
+});
+
+const oauth = {
+  clientId: "client-1",
+  clientSecret: "secret-1",
+  redirectUri: "https://brain.example/linkedin/publishing/oauth/callback",
+};
+
+type Session = Awaited<ReturnType<AuthBackend["resolveSession"]>>;
+
+const owner: NonNullable<Session> = {
+  userId: "owner",
+  personId: "person-owner",
+  displayName: "Ada",
+  role: "admin",
+  status: "active",
+  permissionLevel: "admin",
+  isAnchor: true,
+};
+
+const studioActor: StudioWorkspaceActor = {
+  interfaceType: "studio",
+  userId: "owner",
+  actor: { kind: "user", userId: "owner" },
+  userPermissionLevel: "admin",
+  visibilityScope: "restricted",
+  isAnchor: true,
+};
+
+class MemoryBackend implements AccountSettingsBackend {
+  readonly records = new Map<string, StoredAccountSettings>();
+
+  private key(identity: AccountSettingsStorageIdentity): string {
+    return JSON.stringify([
+      identity.packageName,
+      identity.definitionId,
+      identity.actorId,
+    ]);
+  }
+
+  async read(
+    identity: AccountSettingsStorageIdentity,
+  ): Promise<StoredAccountSettings | null> {
+    return this.records.get(this.key(identity)) ?? null;
+  }
+
+  async list(): Promise<never[]> {
+    return [];
+  }
+
+  async write(
+    identity: AccountSettingsStorageIdentity,
+    values: StoredAccountSettings["values"],
+  ): Promise<StoredAccountSettings> {
+    const stored = {
+      values,
+      revision: (this.records.get(this.key(identity))?.revision ?? 0) + 1,
+    };
+    this.records.set(this.key(identity), stored);
+    return stored;
+  }
+
+  async delete(identity: AccountSettingsStorageIdentity): Promise<boolean> {
+    return this.records.delete(this.key(identity));
+  }
+
+  async deleteActor(): Promise<number> {
+    return 0;
+  }
+}
+
+/** LinkedIn's token endpoint, granting the publishing scopes for an hour. */
+const linkedIn: NonNullable<LinkedInPublishingDeps["fetch"]> = async () =>
+  Response.json({
+    access_token: "member-token",
+    expires_in: 3600,
+    scope: "openid,profile,w_member_social",
+  });
+
+interface Fixture {
+  plugins: Plugin[];
+  workspace: StudioWorkspaceRegistration | undefined;
+  clock: { now: number };
+  get(path: string): Promise<Response>;
+  token(): Promise<LinkedInPublishingToken | "unavailable">;
+  view(): Promise<string>;
+  act(request: Record<string, unknown>): Promise<unknown>;
+  handOverAnchor(): void;
+}
+
+async function fixture(config: Record<string, unknown>): Promise<Fixture> {
+  const harness = createPluginHarness<Plugin>({
+    logContext: "linkedin-publishing-test",
+  });
+  harnesses.push(harness);
+  const shell = harness.getMockShell();
+  shell.getAccountSettingsRegistry().bindBackend(new MemoryBackend());
+  let ownerIsAnchor = true;
+  shell.getAuthRegistry().bindBackend(
+    createMockAuthBackend({
+      resolveSession: async () => owner,
+      listUsers: async () => [{ ...owner, isAnchor: ownerIsAnchor }],
+    }),
+  );
+  const workspaces: StudioWorkspaceRegistration[] = [];
+  shell
+    .getMessageBus()
+    .subscribe<StudioWorkspaceRegistration>(
+      studioWorkspaceRegisterContract.name,
+      (message) => {
+        workspaces.push(message.payload);
+        return {
+          success: true,
+          data: { workspaceUrl: "/studio/linkedin-publishing" },
+        };
+      },
+    );
+  const clock = { now: Date.parse("2026-12-10T00:00:00.000Z") };
+  const plugins = instantiatePluginPackageDefinition(
+    createLinkedInPublishingPackage({
+      fetch: linkedIn,
+      now: () => clock.now,
+    }),
+    config,
+    { name: packageJson.name, version: packageJson.version },
+    { pluginId: "linkedin-publishing" },
+  );
+  for (const plugin of plugins) await harness.installPlugin(plugin);
+  for (const plugin of plugins) await plugin.finalizeRegistration?.();
+  const workspace = workspaces.find(
+    (registered) => registered.id === "linkedin-publishing:linkedin",
+  );
+  const signal = (): AbortSignal => new AbortController().signal;
+  return {
+    plugins,
+    workspace,
+    clock,
+    get: async (path): Promise<Response> => {
+      const url = new URL(path, "https://brain.example");
+      const route = plugins
+        .flatMap((plugin) => plugin.getWebRoutes?.() ?? [])
+        .find((candidate) => candidate.path === url.pathname);
+      if (!route) return new Response("Not found", { status: 404 });
+      return route.handler(new Request(url), { remoteAddress: "127.0.0.1" });
+    },
+    token: async (): Promise<LinkedInPublishingToken | "unavailable"> => {
+      const asked = await requestContract(
+        shell.getMessageBus(),
+        linkedInPublishingTokenContract,
+        {},
+        "social-media",
+      );
+      return asked.status === "answered" ? asked.data : "unavailable";
+    },
+    view: async (): Promise<string> =>
+      JSON.stringify(await workspace?.dataProvider(studioActor, {}, signal())),
+    act: async (request): Promise<unknown> => {
+      if (!workspace?.actionHandler) throw new Error("No workspace");
+      return workspace.actionHandler(request, studioActor, signal());
+    },
+    handOverAnchor: (): void => {
+      ownerIsAnchor = false;
+    },
+  };
+}
+
+async function connect(state: Fixture): Promise<Response> {
+  const start = await state.get("/linkedin/publishing/oauth/start");
+  const consent = new URL(start.headers.get("Location") ?? "");
+  const issued = consent.searchParams.get("state") ?? "";
+  return state.get(
+    `/linkedin/publishing/oauth/callback?code=code-1&state=${issued}`,
+  );
+}
+
+describe("the LinkedIn publishing connection", () => {
+  it("serves its consent routes with the instance's LinkedIn app, and nothing without one", async () => {
+    const routes = (state: Fixture): string[] =>
+      state.plugins
+        .flatMap((plugin) => plugin.getWebRoutes?.() ?? [])
+        .map((route) => route.path);
+
+    expect(routes(await fixture({ oauth }))).toEqual([
+      "/linkedin/publishing/oauth/start",
+      "/linkedin/publishing/oauth/callback",
+    ]);
+    expect(routes(await fixture({}))).toEqual([]);
+  });
+
+  it("asks LinkedIn for the publishing scopes", async () => {
+    const state = await fixture({ oauth });
+
+    const start = await state.get("/linkedin/publishing/oauth/start");
+
+    expect(
+      new URL(start.headers.get("Location") ?? "").searchParams.get("scope"),
+    ).toBe("openid profile w_member_social");
+  });
+
+  it("answers that LinkedIn is not connected until the Anchor connects", async () => {
+    const state = await fixture({ oauth });
+
+    expect(await state.token()).toEqual({ status: "not-connected" });
+  });
+
+  it("answers the Anchor's token once they connect, without a restart", async () => {
+    const state = await fixture({ oauth });
+
+    await connect(state);
+
+    expect(await state.token()).toEqual({
+      status: "connected",
+      accessToken: "member-token",
+    });
+  });
+
+  it("answers expired once the token's expiry passes", async () => {
+    const state = await fixture({ oauth });
+    await connect(state);
+
+    state.clock.now += 3600 * 1000;
+
+    expect(await state.token()).toEqual({ status: "expired" });
+  });
+
+  it("answers not connected once the person who connected is no longer the Anchor", async () => {
+    const state = await fixture({ oauth });
+    await connect(state);
+
+    state.handOverAnchor();
+
+    expect(await state.token()).toEqual({ status: "not-connected" });
+  });
+
+  it("shows Connect in Studio's Publish section, then the expiry and Disconnect", async () => {
+    const state = await fixture({ oauth });
+
+    expect(state.workspace?.section).toBe("publish");
+    expect(await state.view()).toContain(
+      "https://brain.example/linkedin/publishing/oauth/start",
+    );
+
+    await connect(state);
+    const connected = await state.view();
+
+    expect(connected).toContain("2026-12-10T01:00:00.000Z");
+    expect(connected).not.toContain("member-token");
+  });
+
+  it("forgets the token on Disconnect", async () => {
+    const state = await fixture({ oauth });
+    await connect(state);
+
+    await state.act({ actionId: "disconnect", input: {} });
+
+    expect(await state.token()).toEqual({ status: "not-connected" });
+  });
+});
