@@ -74,6 +74,12 @@ export const paperstagePackage: EntityPackageDefinition<
           paper: item.metadata.paper ?? null,
           author: item.metadata.author ?? null,
           id: item.id,
+          // Ways out under the player's ⋯, for a reader in an installed app
+          // with no back button: the list, at its default route, and home.
+          links: [
+            { label: "All paperstages", href: "/paperstages" },
+            { label: "Home", href: "/" },
+          ],
         };
       },
     }),

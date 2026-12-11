@@ -138,6 +138,7 @@ export function menuSheet(submitLabel: string): string {
 <p class="ps-sheet__label">Stage</p><div class="ps-menu__stages">${tiles}</div>${redrawCard()}
 <p class="ps-sheet__label">Paper color <em data-paper-name>The stage's own</em></p><div class="ps-menu__papers">${swatches}</div>
 <div class="ps-menu__rows">${row("data-menu-write", ICONS.sparkle, "Write it", "Rewrite the outline with AI")}${row("data-menu-present", ICONS.presenter, "Presenter view", "Your notes and what comes next")}${row("data-menu-pdf", ICONS.pdf, "Save as PDF", "One page per screen")}<a class="ps-menu__row" href="${PASTE_PAGE_PATH}/mine"><span class="ps-menu__icon">${ICONS.write}</span><span><b>My paperstages</b><small>Open or edit yours</small></span></a></div>
+<nav class="ps-menu__out" data-site-links hidden aria-label="Elsewhere on the site"></nav>
 <button class="ps-menu__make" type="submit">${escapeHtml(submitLabel)}</button>
 </section><div class="ps-editor__scrim" data-scrim></div>`;
 }
@@ -391,6 +392,10 @@ export const MODES_CSS: string = `
 .ps-menu__icon svg { width: 1.25rem; height: 1.25rem; }
 .ps-menu__make { margin-top: 1.1rem; height: 3rem; border: 0; border-radius: 0.75rem; cursor: pointer;
   background: var(--color-accent, #b8410c); color: var(--color-on-accent, var(--color-bg, #fff)); font: 700 1.05rem/1 var(--font-sans, system-ui, sans-serif); }
+.ps-menu__out:not([hidden]) { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; margin-top: 0.9rem; padding-top: 0.8rem;
+  border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent); }
+.ps-menu__out a { color: inherit; font-weight: 600; text-decoration: none; padding: 0.3rem 0; }
+.ps-menu__out a::after { content: " →"; color: var(--ps-soft); }
 
 /* Add a picture: the shelves as pills, the pieces in a grid, Draw it below. */
 .ps-editor__pictures .ps-sheet__head { order: -2; }
@@ -569,6 +574,26 @@ ${MODES_LOGIC}
   const menu = form.querySelector("[data-menu]");
   const menuToggle = form.querySelector("[data-menu-toggle]");
   const scrim = form.querySelector("[data-scrim]");
+  // The site's own pages, the shortcuts an installable site lists in its
+  // manifest (its primary navigation): this page stands outside the site's
+  // layout, and an installed app has no back button to leave it by.
+  fetch("/site.webmanifest")
+    .then((response) => (response.ok ? response.json() : {}))
+    .catch(() => ({}))
+    .then((manifest) => {
+      const siteLinks = (Array.isArray(manifest.shortcuts) ? manifest.shortcuts : [])
+        .filter((s) => s && typeof s.name === "string" && typeof s.url === "string")
+        .filter((s) => new URL(s.url, location.href).pathname !== location.pathname);
+      for (const slot of form.querySelectorAll("[data-site-links]")) {
+        for (const { name, url } of siteLinks) {
+          const link = document.createElement("a");
+          link.href = url;
+          link.textContent = name;
+          slot.append(link);
+        }
+        slot.hidden = slot.querySelector("a") === null;
+      }
+    });
   const code = form.querySelector(".ps-editor__code");
   const KIND_NAMES = { claim: "Plain", context: "Sets the scene", counter: "Two sides" };
   const playIcon = stepGo?.innerHTML ?? "";
