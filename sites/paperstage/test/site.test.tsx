@@ -2,6 +2,7 @@
 import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup as render } from "react-dom/server";
 import site, { SHOWCASE_ID } from "../src";
+import { introSection } from "../src/about";
 import type { SiteLayoutProps } from "@rizom/site";
 
 const siteInfo = {
@@ -119,5 +120,32 @@ describe("the footer", () => {
     expect(page("/about", { slots: slots([]) })).not.toContain(
       "paperstage-signup",
     );
+  });
+});
+
+describe("about", () => {
+  test("opens with what paperstage is, who makes it and where its library lives, in the brain's words", () => {
+    const about = site.routes.find((route) => route.id === "about");
+    expect(about?.sections?.map((section) => section.id)).toEqual([
+      "intro",
+      "ask",
+      "asked",
+    ]);
+    const intro = about?.sections?.[0];
+    expect(intro?.template).toBe("paperstage:intro");
+    expect(JSON.stringify(intro?.content)).toContain(
+      "https://github.com/yeehaa123/paperstage",
+    );
+    const Intro = introSection.component;
+    const html = render(
+      <Intro
+        heading="About"
+        paragraphs={["One.", "Two."]}
+        links={[{ label: "Library", href: "https://example.com" }]}
+      />,
+    );
+    expect(html).toContain("<h1");
+    expect(html).toContain("<p>One.</p><p>Two.</p>");
+    expect(html).toContain('<a href="https://example.com">Library</a>');
   });
 });

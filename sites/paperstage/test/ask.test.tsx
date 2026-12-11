@@ -35,6 +35,7 @@ describe("the Ask page", () => {
       path: "/about",
       navigation: { show: true, slot: "primary", label: "About" },
       sections: [
+        { id: "intro", template: "paperstage:intro" },
         { id: "ask", template: "paperstage:ask" },
         { id: "asked", template: "faq:faq-section", dataQuery: {} },
       ],

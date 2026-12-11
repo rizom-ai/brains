@@ -2,6 +2,7 @@ import type { JSX } from "react";
 import { defineSection, sectionGroup, z } from "@rizom/site";
 import { createElement, Fragment } from "react";
 import { askCSS, askDataSource, askSection } from "./ask";
+import { aboutCSS, introContent, introSection } from "./about";
 import favicon from "./favicon.svg" with { type: "text" };
 import type {
   NavigationItem,
@@ -43,6 +44,7 @@ const routes: RouteDefinitionInput[] = [
     layout: "default",
     navigation: { show: true, slot: "primary", label: "About", priority: 30 },
     sections: [
+      { id: "intro", template: "paperstage:intro", content: introContent },
       { id: "ask", template: "paperstage:ask" },
       { id: "asked", template: "faq:faq-section", dataQuery: {} },
     ],
@@ -163,6 +165,7 @@ export const paperstageSite: SiteDefinition = {
     summary: { label: "Summary", navigation: { show: false } },
   },
   sections: sectionGroup("paperstage", {
+    intro: introSection,
     ask: askSection,
     // Drawn by the layout, not on a page.
     words: defineSection(wordsSchema, () => createElement(Fragment), {
@@ -172,7 +175,7 @@ export const paperstageSite: SiteDefinition = {
   }),
   layoutCopy,
   dataSources: [askDataSource],
-  themeOverride: layoutCSS + askCSS,
+  themeOverride: layoutCSS + aboutCSS + askCSS,
   // Two cut sheets in the riso inks, the navy where they overprint: the
   // layers a paperstage is made of.
   staticAssets: { "/favicon.svg": favicon },
