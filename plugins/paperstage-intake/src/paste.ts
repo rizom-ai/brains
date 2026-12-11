@@ -24,6 +24,7 @@ import {
   PASTE_MAX_LENGTH,
   PASTE_PAGE_PATH,
   PASTE_SLOTS,
+  idOf,
   keyOf,
 } from "./state";
 import { renderEditor } from "./editor";
@@ -77,6 +78,26 @@ function pastedLook(markdown: string): {
   };
 }
 
+/** The title a body names by its headings, when no frontmatter names one. */
+export function headingTitle(body: string): string {
+  return (
+    plainLabel(firstHeading(body) ?? /^##\s+(.+)$/m.exec(body)?.[1] ?? "") ||
+    "Untitled"
+  );
+}
+
+/** What a pasted outline says of itself: its title, and its stage and paper when well-formed. */
+export function pastedHeader(markdown: string): {
+  title: string;
+  stage?: PaperstageStage;
+  paper?: string;
+} {
+  return {
+    title: pastedField(markdown, "title") ?? headingTitle(pastedBody(markdown)),
+    ...pastedLook(markdown),
+  };
+}
+
 function expiry(receivedAt: number): string {
   return new Date(receivedAt + PASTE_LIFETIME_DAYS * DAY_MS).toISOString();
 }
@@ -106,18 +127,13 @@ export const pastedPaperstageTarget: FormTarget<PastedPaperstage> = {
 
   record({ answers, receivedAt }: FormSubmission): FormRecord {
     const markdown = answerText(answers, "markdown");
-    const body = pastedBody(markdown);
-    const title =
-      pastedField(markdown, "title") ??
-      plainLabel(firstHeading(body) ?? /^##\s+(.+)$/m.exec(body)?.[1] ?? "");
     return {
-      content: body,
+      content: pastedBody(markdown),
       metadata: paperstageMetadataSchema.parse({
-        title: title || "Untitled",
+        ...pastedHeader(markdown),
         slug: "pasted",
         status: "draft",
         expiresAt: expiry(receivedAt),
-        ...pastedLook(markdown),
       }),
     };
   },
@@ -191,6 +207,11 @@ export const PASTE_FORM: BuiltInForm = {
   },
   // An editor: the outline beside the stage that plays it.
   render: renderEditor,
+  // `?edit=<key>`: the editor opens on that paperstage, to save over it.
+  prefill: (url: URL): Record<string, string> => {
+    const key = url.searchParams.get("edit") ?? "";
+    return idOf(key) ? { edit: key } : {};
+  },
   // Straight to the new paperstage, which shows its link.
   saved: (id: string): string => {
     const key = keyOf(id);

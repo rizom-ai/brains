@@ -39,6 +39,7 @@ import {
   paperstageClaimEntity,
   paperstageClaimSchema,
   paperstageClaimTarget,
+  claimEmail,
   type PaperstageClaim,
 } from "./claim";
 import {
@@ -52,10 +53,12 @@ import {
   LIVE_RESPONSE,
   SCRIPT_RESPONSE,
   THEME_RESPONSE,
+  minePage,
   missingPage,
   openingPage,
   pastedPage,
 } from "./page";
+import { PaperstageEditing, type EditRuntime } from "./edit";
 import {
   PASTE_FORM,
   pastedPaperstageSchema,
@@ -67,7 +70,7 @@ import { servedImages, servedSets } from "./sets";
 import { PieceDrawing, drawRuntime } from "./draw";
 import { PieceRedrawing, redrawRuntime } from "./redraw";
 import { InkedPictures, inkedRuntime } from "./inked";
-import { DrawAccess, linkMail, type AccessRuntime } from "./access";
+import { DrawAccess, linkMail, personKey, type AccessRuntime } from "./access";
 import {
   newsletterSubscribersContract,
   notificationsSendContract,
@@ -126,15 +129,22 @@ function siteOrigin(
   return new URL(configured ?? request.url).origin;
 }
 
+/** What the paperstage pages hand on to: each a service a brain may run. */
+export interface PageServices {
+  drawing?: PieceDrawing;
+  writing?: OutlineWriting;
+  access?: DrawAccess;
+  inked?: InkedPictures;
+  redrawing?: PieceRedrawing;
+  editing?: PaperstageEditing;
+}
+
 /** `/paperstage/<key>`: a pasted paperstage, read at request time; and its script. */
 export function pastePageRoute(
   runtime: PageRuntime,
-  drawing?: PieceDrawing,
-  writing?: OutlineWriting,
-  access?: DrawAccess,
-  inked?: InkedPictures,
-  redrawing?: PieceRedrawing,
+  services: PageServices = {},
 ): WebRouteDefinition {
+  const { drawing, writing, access, inked, redrawing, editing } = services;
   return {
     path: PASTE_PAGE_PATH,
     match: "prefix",
@@ -156,6 +166,17 @@ export function pastePageRoute(
       if (redrawing && segment === "drawings") return redrawing.lookup(request);
       if (access && segment === "draw/access") return access.status(request);
       if (access && segment === "draw/verify") return access.verify(request);
+      if (access && segment === "signin/verify")
+        return access.verify(request, "sign-in");
+      if (editing && segment === "mine")
+        return new Response(
+          minePage({
+            themeCSS: runtime.themeCSS,
+            mine: await editing.mine(request),
+            query: url.searchParams,
+          }),
+          { headers: PAGE_HEADERS },
+        );
       if (drawing && segment.startsWith("draw/"))
         return drawing.progress(request);
       if (drawing && segment.startsWith("drawn/"))
@@ -198,6 +219,46 @@ export function pastePageRoute(
         { headers: PAGE_HEADERS },
       );
     },
+  };
+}
+
+/**
+ * What editing takes, through the entity service: pasted paperstages, and
+ * the claims that name them with an address.
+ */
+export function editRuntime(
+  runtime: IntakeWrites & Pick<ServiceRuntime, "classRuntimeState">,
+): EditRuntime {
+  return {
+    read: (id) => readPasted(runtime, id),
+    write: async (next, expectedContentHash): Promise<boolean> => {
+      const result = await runtime.entityWrites.updateEntity({
+        entity: next,
+        options: { expectedContentHash },
+      });
+      return !result.skipped;
+    },
+    claimedBy: async (person): Promise<string[]> => {
+      const claims = await runtime.entityReads.listEntities({
+        entityType: "paperstage-claim",
+        options: {
+          limit: 1000,
+          filter: {
+            visibilityScope: internalFullScope(
+              "a visitor's own claims are listed for them",
+            ),
+          },
+        },
+      });
+      return claims.flatMap((entity) => {
+        const claim = paperstageClaimSchema.safeParse(entity);
+        if (!claim.success || personKey(claimEmail(claim.data)) !== person)
+          return [];
+        const id = claimedPaperstageId(claim.data);
+        return id ? [id] : [];
+      });
+    },
+    state: runtime.classRuntimeState,
   };
 }
 
@@ -381,12 +442,22 @@ export function createPaperstagePastePackage(): ServicePackageDefinition<
       );
       const writing = new OutlineWriting(outlineRuntime(runtime), Date.now);
       const inked = new InkedPictures(inkedRuntime(runtime));
+      const editing = new PaperstageEditing(editRuntime(runtime), access);
       return {
         routes: [
-          pastePageRoute(runtime, drawing, writing, access, inked, redrawing),
+          pastePageRoute(runtime, {
+            drawing,
+            writing,
+            access,
+            inked,
+            redrawing,
+            editing,
+          }),
           drawing.startRoute(),
           redrawing.startRoute(),
           access.requestRoute(),
+          ...access.signInRoutes(),
+          ...editing.routes(),
           writing.startRoute(),
         ],
         maintain: async (signal): Promise<void> => {
@@ -404,8 +475,8 @@ export function createPaperstagePastePackage(): ServicePackageDefinition<
 function accessRuntime(runtime: ServiceRuntime): AccessRuntime {
   return {
     state: runtime.classRuntimeState,
-    sendLink: async (email, link): Promise<"sent" | "unavailable"> => {
-      const mail = linkMail(link, runtime.identity.getProfile().name);
+    sendLink: async (email, link, purpose): Promise<"sent" | "unavailable"> => {
+      const mail = linkMail(link, runtime.identity.getProfile().name, purpose);
       const sent = await runtime.messaging.request(notificationsSendContract, {
         recipient: { type: "email", address: email },
         title: mail.title,

@@ -1,0 +1,209 @@
+import type { IRuntimeStateNamespace } from "@brains/sdk/internal/service-runtime";
+import type { WebRouteDefinition } from "@brains/sdk/internal/interface-runtime";
+import { sha256Hex } from "@brains/utils/hash";
+import { z } from "@brains/utils/zod";
+import { headingTitle, pastedBody, pastedHeader } from "./paste";
+import type { PastedPaperstage } from "./paste";
+import { EDIT_PATH, PASTE_MAX_LENGTH, SAVE_PATH, idOf } from "./state";
+import { HourlyCount, answer, visitorNetwork } from "./visitors";
+
+export { EDIT_PATH, SAVE_PATH };
+/** How many saves one network may make in an hour. */
+export const SAVES_PER_HOUR = 120;
+
+/** What editing takes: the pasted paperstages and the claims on them, through the entity service. */
+export interface EditRuntime {
+  /** A pasted paperstage, by its id; null when there is none. */
+  read(id: string): Promise<PastedPaperstage | null>;
+  /** Write a paperstage over the one stored, if that is still the one read; false when it changed. */
+  write(next: PastedPaperstage, expectedContentHash: string): Promise<boolean>;
+  /** The ids of the paperstages claimed with an address, by its person key. */
+  claimedBy(person: string): Promise<string[]>;
+  readonly state: Pick<IRuntimeStateNamespace, "scoped">;
+}
+
+/** Who a browser is signed in as, by their address's person key. */
+export interface Sessions {
+  personOf(request: Request): Promise<string | undefined>;
+}
+
+/** The browser's proof: the form token it made the paperstage with, kept in that browser. */
+const secretSchema = z.string().regex(/^[a-f0-9]{64}$/);
+const loadSchema = z.object({
+  key: z.string(),
+  secret: secretSchema.optional(),
+});
+const saveSchema = loadSchema.extend({
+  version: z.string().max(128),
+  markdown: z
+    .string()
+    .max(PASTE_MAX_LENGTH)
+    .refine((text) => text.trim() !== ""),
+});
+
+/**
+ * What a save must start from: the words, the title and the look. Not the
+ * rest of the record, so a claim or an approval meanwhile is no conflict.
+ */
+export function versionOf(paperstage: PastedPaperstage): string {
+  const { title, stage, paper } = paperstage.metadata;
+  return sha256Hex(
+    JSON.stringify([paperstage.content, title, stage ?? null, paper ?? null]),
+  ).slice(0, 32);
+}
+
+/** A paperstage as the editor holds it: a header with what its body does not say, then the body. */
+export function outlineOf(paperstage: PastedPaperstage): string {
+  const { title, stage, paper } = paperstage.metadata;
+  const body = paperstage.content.trim();
+  const header = [
+    ...(title !== headingTitle(body) ? [`title: ${title}`] : []),
+    ...(stage ? [`stage: ${stage}`] : []),
+    ...(paper ? [`paper: ${paper}`] : []),
+  ];
+  return header.length > 0
+    ? `---\n${header.join("\n")}\n---\n\n${body}\n`
+    : `${body}\n`;
+}
+
+/** The paperstage with an edited outline: its words, title and look; the rest kept. */
+function edited(
+  paperstage: PastedPaperstage,
+  markdown: string,
+): PastedPaperstage {
+  const { stage: _stage, paper: _paper, ...kept } = paperstage.metadata;
+  return {
+    ...paperstage,
+    content: pastedBody(markdown),
+    metadata: { ...kept, ...pastedHeader(markdown) },
+  };
+}
+
+/**
+ * Editing a made paperstage, over the same link. The browser that made it
+ * proves it with the form token it made it with; anyone else signs in with
+ * the email it was claimed with. A save carries the version it started from
+ * and is refused when the paperstage changed since.
+ */
+export class PaperstageEditing {
+  private readonly runtime: EditRuntime;
+  private readonly sessions: Sessions;
+  private readonly now: () => number;
+  private readonly saves: HourlyCount;
+
+  constructor(
+    runtime: EditRuntime,
+    sessions: Sessions,
+    now: () => number = Date.now,
+  ) {
+    this.runtime = runtime;
+    this.sessions = sessions;
+    this.now = now;
+    this.saves = new HourlyCount(
+      runtime.state,
+      "paperstage-edit-saves",
+      { perAskerPerHour: SAVES_PER_HOUR },
+      now,
+    );
+  }
+
+  /** Its routes: loading an outline to edit, and saving it. */
+  routes(): WebRouteDefinition[] {
+    return [
+      {
+        path: EDIT_PATH,
+        method: "POST",
+        public: true,
+        preview: true,
+        handler: (request, transport) =>
+          this.load(request, transport?.remoteAddress),
+      },
+      {
+        path: SAVE_PATH,
+        method: "POST",
+        public: true,
+        preview: true,
+        handler: (request, transport) =>
+          this.save(request, transport?.remoteAddress),
+      },
+    ];
+  }
+
+  /** `POST /paperstage/edit` `{key, secret?}`: the outline and its version, to whoever may edit it. */
+  async load(request: Request, peer: string | undefined): Promise<Response> {
+    const network = visitorNetwork(request, peer, EDIT_PATH);
+    if (network instanceof Response) return network;
+    const asked = loadSchema.safeParse(await request.json().catch(() => null));
+    if (!asked.success) return answer(400, { error: "invalid" });
+    const found = await this.editable(request, asked.data);
+    if (found instanceof Response) return found;
+    return answer(200, {
+      markdown: outlineOf(found),
+      version: versionOf(found),
+    });
+  }
+
+  /** `POST /paperstage/save` `{key, secret?, version, markdown}`: the outline over the same link. */
+  async save(request: Request, peer: string | undefined): Promise<Response> {
+    const network = visitorNetwork(request, peer, SAVE_PATH);
+    if (network instanceof Response) return network;
+    const asked = saveSchema.safeParse(await request.json().catch(() => null));
+    if (!asked.success) return answer(400, { error: "invalid" });
+    if ((await this.saves.count(network)) !== "allowed")
+      return answer(429, { error: "rate-limited" });
+    const found = await this.editable(request, asked.data);
+    if (found instanceof Response) return found;
+    if (versionOf(found) !== asked.data.version)
+      return answer(409, { error: "changed" });
+    const next = edited(found, asked.data.markdown);
+    if (versionOf(next) === versionOf(found)) return answer(200, { saved: 1 });
+    return (await this.runtime.write(next, found.contentHash))
+      ? answer(200, { saved: 1 })
+      : answer(409, { error: "changed" });
+  }
+
+  /** Whether this browser is signed in with the email a paperstage is claimed with. */
+  async owns(request: Request, id: string): Promise<boolean> {
+    const person = await this.sessions.personOf(request);
+    return person ? (await this.runtime.claimedBy(person)).includes(id) : false;
+  }
+
+  /** The paperstages claimed with the signed-in email; undefined when no one is signed in. */
+  async mine(
+    request: Request,
+  ): Promise<{ key: string; title: string }[] | undefined> {
+    const person = await this.sessions.personOf(request);
+    if (!person) return undefined;
+    const ids = [...new Set(await this.runtime.claimedBy(person))];
+    const found = await Promise.all(
+      ids.map(async (id) => {
+        const paperstage = await this.runtime.read(id);
+        return paperstage && !this.expired(paperstage)
+          ? [{ key: id.slice(-64), title: paperstage.metadata.title }]
+          : [];
+      }),
+    );
+    return found.flat();
+  }
+
+  /** The paperstage a key names, if this browser may edit it; else the answer that says why not. */
+  private async editable(
+    request: Request,
+    asked: z.output<typeof loadSchema>,
+  ): Promise<PastedPaperstage | Response> {
+    const id = idOf(asked.key);
+    const paperstage = id ? await this.runtime.read(id) : null;
+    if (!paperstage || !id) return answer(404, { error: "not-found" });
+    if (this.expired(paperstage)) return answer(410, { error: "expired" });
+    const made =
+      asked.secret !== undefined && sha256Hex(asked.secret) === asked.key;
+    if (!made && !(await this.owns(request, id)))
+      return answer(401, { error: "sign-in" });
+    return paperstage;
+  }
+
+  private expired(paperstage: PastedPaperstage): boolean {
+    const at = paperstage.metadata.expiresAt;
+    return at !== undefined && Date.parse(at) <= this.now();
+  }
+}

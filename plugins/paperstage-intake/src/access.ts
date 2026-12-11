@@ -14,7 +14,7 @@ import {
 } from "@brains/utils/mail-frame";
 import { escapeHtml } from "@brains/utils/string-utils";
 import { z } from "@brains/utils/zod";
-import { PASTE_PAGE_PATH } from "./state";
+import { MINE_PATH, PASTE_PAGE_PATH } from "./state";
 import { HourlyCount, answer, visitorNetwork, visitorUrl } from "./visitors";
 
 /** Where a visitor asks for a link (POST), and asks whether they may draw (GET). */
@@ -23,6 +23,12 @@ export const ACCESS_PATH: string = `${PASTE_PAGE_PATH}/draw/access`;
 export const VERIFY_PATH: string = `${PASTE_PAGE_PATH}/draw/verify`;
 /** Where the visitor lands after the link: the editor, saying how it went. */
 const EDITOR_PATH = `${PASTE_PAGE_PATH}/new`;
+/** Where a visitor asks for a link to sign in with (a form's POST). */
+export const SIGN_IN_PATH: string = `${PASTE_PAGE_PATH}/signin`;
+/** Where a sign-in link leads. */
+export const SIGN_IN_VERIFY_PATH: string = `${PASTE_PAGE_PATH}/signin/verify`;
+/** Where a browser signs out (a form's POST). */
+export const SIGN_OUT_PATH: string = `${PASTE_PAGE_PATH}/signout`;
 
 /** How many pieces and strips one address may have drawn in a UTC day. */
 export const DRAWS_PER_DAY = 5;
@@ -33,7 +39,13 @@ export const LINK_LIMITS: {
   readonly perAddressPerHour: number;
   readonly brainPerHour: number;
 } = { perAskerPerHour: 5, perAddressPerHour: 3, brainPerHour: 60 };
-const LINK_LIFE_MS = 30 * 60_000;
+/** What a link is for: drawing (with the newsletter's choice) or signing in to edit. */
+export type LinkPurpose = "draw" | "sign-in";
+const LINK_LIFE_MS: Readonly<Record<LinkPurpose, number>> = {
+  draw: 30 * 60_000,
+  "sign-in": 15 * 60_000,
+};
+const KEY = /^[a-f0-9]{64}$/;
 const DRAWER_LIFE_S = 90 * 86_400;
 const COOKIE = "ps_drawer";
 const DAY = 86_400_000;
@@ -54,6 +66,9 @@ const linkSchema = z.object({
   email: z.string(),
   news: z.boolean(),
   expiresAt: z.number(),
+  purpose: z.enum(["draw", "sign-in"]).default("draw"),
+  /** The paperstage to edit once signed in, by its key. */
+  edit: z.string().regex(KEY).optional(),
 });
 const drawerSchema = z.object({ person: z.string(), expiresAt: z.number() });
 /** Where an address stands with the newsletter's list. */
@@ -92,18 +107,25 @@ export interface ListChange {
 export interface AccessRuntime {
   readonly state: Pick<IRuntimeStateNamespace, "scoped">;
   /** Mail the visitor their link: sent, or not sendable from this brain. */
-  sendLink(email: string, link: string): Promise<"sent" | "unavailable">;
+  sendLink(
+    email: string,
+    link: string,
+    purpose: LinkPurpose,
+  ): Promise<"sent" | "unavailable">;
   /** Change the newsletter's list: done, refused, or no list on this brain. */
   changeList(change: ListChange): Promise<"done" | "failed" | "unavailable">;
 }
 
-/** Who drew, by their address, as the brain keeps them: never logged. */
-const personKey = (email: string): string => sha256Hex(email.toLowerCase());
+/** Who drew or signed in, by their address, as the brain keeps them: never logged. */
+export const personKey = (email: string): string =>
+  sha256Hex(email.trim().toLowerCase());
 
 /**
- * Drawing behind an email. A visitor leaves their address and gets a link;
- * the link, once, sets an opaque cookie that lets this browser draw for 90
- * days, five pieces or strips a day per address. Unless they tick No news,
+ * Drawing behind an email, and signing in by email to edit. A visitor leaves
+ * their address and gets a link; the link, once, sets an opaque cookie that
+ * signs this browser in as that address for 90 days. A link to draw also
+ * keeps the newsletter's choice, and lets the browser draw five pieces or
+ * strips a day per address; a link to sign in only signs in. Unless they tick No news,
  * the address joins the newsletter; the choice and the notice they saw are
  * kept. Links and drawers are stored hashed; everything lives in the brain's
  * runtime state, so a restart forgets nothing and every process agrees.
@@ -167,6 +189,28 @@ export class DrawAccess {
     };
   }
 
+  /** Asking for a link to sign in, and signing out: both a plain form's POST. */
+  signInRoutes(): WebRouteDefinition[] {
+    return [
+      {
+        path: SIGN_IN_PATH,
+        method: "POST",
+        public: true,
+        preview: true,
+        handler: (request, transport) =>
+          this.requestSignIn(request, transport?.remoteAddress),
+      },
+      {
+        path: SIGN_OUT_PATH,
+        method: "POST",
+        public: true,
+        preview: true,
+        handler: (request, transport) =>
+          this.signOut(request, transport?.remoteAddress),
+      },
+    ];
+  }
+
   /** `POST /paperstage/draw/access` `{email, news}`: mail a link, if the limits allow. */
   async requestLink(
     request: Request,
@@ -179,77 +223,162 @@ export class DrawAccess {
       .object({ email: z.email().max(254), news: z.boolean() })
       .safeParse(body);
     if (!asked.success) return answer(400, { error: "invalid-email" });
-    const email = asked.data.email.trim();
-    if (
-      (await this.networks.count(network)) !== "allowed" ||
-      (await this.addresses.count(personKey(email))) !== "allowed" ||
-      (await this.brain.count("brain")) !== "allowed"
-    )
-      return answer(429, { error: "rate-limited" });
-    const token = randomBytes(24).toString("base64url");
-    const key = sha256Hex(token);
-    await this.links.set(key, {
-      email,
+    const sent = await this.mailLink(request, peer, network, {
+      email: asked.data.email.trim(),
       news: asked.data.news,
-      expiresAt: this.now() + LINK_LIFE_MS,
+      purpose: "draw",
     });
-    const origin = visitorUrl(request, peer).origin;
-    const sent = await this.runtime
-      .sendLink(email, `${origin}${VERIFY_PATH}?t=${token}`)
-      .catch(() => "unavailable" as const);
-    if (sent !== "sent") {
-      await this.links.delete(key);
-      return answer(503, { error: "unavailable" });
-    }
+    if (sent === "rate-limited") return answer(429, { error: "rate-limited" });
+    if (sent === "unavailable") return answer(503, { error: "unavailable" });
     return answer(202, { status: "sent" });
   }
 
-  /** `GET /paperstage/draw/verify?t=…`: the link, once; back to the editor. */
-  async verify(request: Request): Promise<Response> {
+  /**
+   * `POST /paperstage/signin` `email[, edit]`: mail a link to sign in, and
+   * on to My paperstages, which says to check the inbox. It says so whether
+   * or not the address keeps any paperstage.
+   */
+  async requestSignIn(
+    request: Request,
+    peer: string | undefined,
+  ): Promise<Response> {
+    const network = visitorNetwork(request, peer, SIGN_IN_PATH);
+    if (network instanceof Response) return network;
+    const form = new URLSearchParams(
+      (await request.text().catch(() => "")).slice(0, 2048),
+    );
+    const edit = KEY.test(form.get("edit") ?? "")
+      ? (form.get("edit") ?? undefined)
+      : undefined;
+    const email = z
+      .email()
+      .max(254)
+      .safeParse(form.get("email")?.trim() ?? "");
+    const mine = (query: string): Response =>
+      see(`${MINE_PATH}?${query}${edit ? `&edit=${edit}` : ""}`);
+    if (!email.success) return mine("error=invalid-email");
+    const sent = await this.mailLink(request, peer, network, {
+      email: email.data,
+      news: false,
+      purpose: "sign-in",
+      ...(edit !== undefined && { edit }),
+    });
+    if (sent === "sent") return see(`${MINE_PATH}?sent=1`);
+    return mine(`error=${sent}`);
+  }
+
+  /** `POST /paperstage/signout`: this browser is no one again. */
+  async signOut(request: Request, peer: string | undefined): Promise<Response> {
+    const network = visitorNetwork(request, peer, SIGN_OUT_PATH);
+    if (network instanceof Response) return network;
+    const value = cookieOf(request);
+    if (value) await this.drawers.delete(sha256Hex(value));
+    const secure =
+      visitorUrl(request, peer).protocol === "https:" ? "; Secure" : "";
+    return see(MINE_PATH, {
+      "Set-Cookie": `${COOKIE}=; Path=${PASTE_PAGE_PATH}; Max-Age=0; HttpOnly${secure}; SameSite=Lax`,
+    });
+  }
+
+  /** Mail a link, if the hour's limits allow: per network, per address and for the brain. */
+  private async mailLink(
+    request: Request,
+    peer: string | undefined,
+    network: string,
+    link: {
+      email: string;
+      news: boolean;
+      purpose: LinkPurpose;
+      edit?: string;
+    },
+  ): Promise<"sent" | "rate-limited" | "unavailable"> {
+    if (
+      (await this.networks.count(network)) !== "allowed" ||
+      (await this.addresses.count(personKey(link.email))) !== "allowed" ||
+      (await this.brain.count("brain")) !== "allowed"
+    )
+      return "rate-limited";
+    const token = randomBytes(24).toString("base64url");
+    const key = sha256Hex(token);
+    await this.links.set(key, {
+      ...link,
+      expiresAt: this.now() + LINK_LIFE_MS[link.purpose],
+    });
+    const origin = visitorUrl(request, peer).origin;
+    const path = link.purpose === "draw" ? VERIFY_PATH : SIGN_IN_VERIFY_PATH;
+    const sent = await this.runtime
+      .sendLink(link.email, `${origin}${path}?t=${token}`, link.purpose)
+      .catch(() => "unavailable" as const);
+    if (sent === "sent") return "sent";
+    await this.links.delete(key);
+    return "unavailable";
+  }
+
+  /**
+   * `GET /paperstage/draw/verify?t=…` or `/paperstage/signin/verify?t=…`:
+   * the link, once. A link to draw goes back to the editor; one to sign in
+   * to the paperstage it names, or My paperstages. A link that does not
+   * work goes back where the path it was opened at leads.
+   */
+  async verify(
+    request: Request,
+    opened: LinkPurpose = "draw",
+  ): Promise<Response> {
     const url = new URL(request.url);
     const token = url.searchParams.get("t") ?? "";
     const key = sha256Hex(token);
     const link = token ? await this.links.get(key) : null;
     // Single use: whoever deletes it first has it.
     const taken = link ? await this.links.delete(key) : false;
-    if (!link || !taken || link.expiresAt <= this.now()) return back("expired");
+    if (!link || !taken || link.expiresAt <= this.now())
+      return opened === "draw"
+        ? back("expired")
+        : see(`${MINE_PATH}?link=expired`);
     const person = personKey(link.email);
-    await this.remember(person, link.email, link.news);
+    if (link.purpose === "draw")
+      await this.remember(person, link.email, link.news);
     const drawer = randomBytes(24).toString("base64url");
     await this.drawers.set(sha256Hex(drawer), {
       person,
       expiresAt: this.now() + DRAWER_LIFE_S * 1000,
     });
-    await this.syncOne(person);
     const secure = url.protocol === "https:" ? "; Secure" : "";
-    return back("ready", {
+    const cookie = {
       "Set-Cookie": `${COOKIE}=${drawer}; Path=${PASTE_PAGE_PATH}; Max-Age=${DRAWER_LIFE_S}; HttpOnly${secure}; SameSite=Lax`,
-    });
+    };
+    if (link.purpose === "sign-in")
+      return see(
+        link.edit ? `${EDITOR_PATH}?edit=${link.edit}` : MINE_PATH,
+        cookie,
+      );
+    await this.syncOne(person);
+    return back("ready", cookie);
   }
 
   /** `GET /paperstage/draw/access`: may this browser draw, and how many are left today. */
   async status(request: Request): Promise<Response> {
-    const person = await this.drawerOf(request);
-    if (!person) return answer(200, { verified: false });
-    const record = await this.people.get(person);
-    const drawn = record?.day === this.today() ? record.drawn : 0;
+    const person = await this.personOf(request);
+    const record = person ? await this.people.get(person) : null;
+    if (!record) return answer(200, { verified: false });
+    const drawn = record.day === this.today() ? record.drawn : 0;
     return answer(200, {
       verified: true,
       left: Math.max(0, DRAWS_PER_DAY - drawn),
     });
   }
 
-  /** Whose drawer this browser holds, while it lasts. */
-  async drawerOf(request: Request): Promise<string | undefined> {
-    const cookie = request.headers.get("cookie") ?? "";
-    const value = cookie
-      .split(";")
-      .map((part) => part.trim())
-      .find((part) => part.startsWith(`${COOKIE}=`))
-      ?.slice(COOKIE.length + 1);
+  /** Who this browser is signed in as, while it lasts. */
+  async personOf(request: Request): Promise<string | undefined> {
+    const value = cookieOf(request);
     if (!value) return undefined;
     const drawer = await this.drawers.get(sha256Hex(value));
     return drawer && drawer.expiresAt > this.now() ? drawer.person : undefined;
+  }
+
+  /** Whose drawer this browser holds: signed in, by an address that chose about the news. */
+  async drawerOf(request: Request): Promise<string | undefined> {
+    const person = await this.personOf(request);
+    return person && (await this.people.get(person)) ? person : undefined;
   }
 
   /** Count one draw against the address's day, if it has room. */
@@ -371,6 +500,24 @@ export class DrawAccess {
   }
 }
 
+/** The session cookie this browser sent, if any. */
+function cookieOf(request: Request): string | undefined {
+  const value = (request.headers.get("cookie") ?? "")
+    .split(";")
+    .map((part) => part.trim())
+    .find((part) => part.startsWith(`${COOKIE}=`))
+    ?.slice(COOKIE.length + 1);
+  return value === "" ? undefined : value;
+}
+
+/** On to another page of the site, kept by no cache. */
+function see(location: string, headers: Record<string, string> = {}): Response {
+  return new Response(null, {
+    status: 303,
+    headers: { Location: location, "Cache-Control": "no-store", ...headers },
+  });
+}
+
 /** Back to the editor, saying how the link went. */
 function back(
   drawing: "ready" | "expired",
@@ -386,18 +533,41 @@ function back(
   });
 }
 
+/** What each link's mail says. */
+const MAIL_WORDS: Readonly<
+  Record<
+    LinkPurpose,
+    { title: string; open: string; button: string; fine: string }
+  >
+> = {
+  draw: {
+    title: "Your link to draw on Paperstage",
+    open: "Open this link to draw pieces and scenery for your paperstage",
+    button: "Start drawing",
+    fine: "It works once, for half an hour, in the browser you open it in. Afterwards that browser can draw five a day.",
+  },
+  "sign-in": {
+    title: "Your link to sign in to Paperstage",
+    open: "Open this link to edit your paperstages",
+    button: "Sign in",
+    fine: "It works once, for 15 minutes, in the browser you open it in.",
+  },
+};
+
 /** The link mail: what it says, plain and in the brain's mail frame. */
 export function linkMail(
   link: string,
   brainName: string,
+  purpose: LinkPurpose = "draw",
 ): { title: string; body: string; html: string } {
-  const title = "Your link to draw on Paperstage";
+  const words = MAIL_WORDS[purpose];
+  const title = words.title;
   const body = [
-    "Open this link to draw pieces and scenery for your paperstage:",
+    `${words.open}:`,
     "",
     link,
     "",
-    "It works once, for half an hour, in the browser you open it in. Afterwards that browser can draw five a day.",
+    words.fine,
     "",
     "Didn't ask for this? Ignore it; nothing happens.",
   ].join("\n");
@@ -407,9 +577,9 @@ export function linkMail(
     rows: [
       mailHeaderRow({ eyebrow: brainName, heading: title }),
       `<tr><td style="padding:8px 32px 0;font-family:${MAIL_FONT};color:${MAIL_INK};font-size:15px;line-height:1.5;">
-<p style="margin:0 0 16px;">Open the link to draw pieces and scenery for your paperstage.</p>
-<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="background:${MAIL_INK};border-radius:6px;"><a href="${safe}" style="display:inline-block;padding:10px 18px;font-size:14px;font-weight:600;color:#ffffff;text-decoration:none;">Start drawing</a></td></tr></table>
-<p style="margin:16px 0 0;font-size:13px;color:${MAIL_MUTED};">It works once, for half an hour, in the browser you open it in. Afterwards that browser can draw five a day. Didn't ask for this? Ignore it; nothing happens.</p>
+<p style="margin:0 0 16px;">${escapeHtml(words.open)}.</p>
+<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="background:${MAIL_INK};border-radius:6px;"><a href="${safe}" style="display:inline-block;padding:10px 18px;font-size:14px;font-weight:600;color:#ffffff;text-decoration:none;">${escapeHtml(words.button)}</a></td></tr></table>
+<p style="margin:16px 0 0;font-size:13px;color:${MAIL_MUTED};">${escapeHtml(words.fine)} Didn't ask for this? Ignore it; nothing happens.</p>
 </td></tr>`,
     ],
     footer: escapeHtml(brainName),

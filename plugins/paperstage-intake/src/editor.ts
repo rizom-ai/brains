@@ -54,7 +54,14 @@ import {
   placingHandles,
 } from "./placing";
 import { scriptSrc } from "./scripts";
-import { PASTE_MAX_LENGTH, PASTE_PAGE_PATH } from "./state";
+import {
+  EDIT_PATH,
+  MINE_PATH,
+  PASTE_MAX_LENGTH,
+  PASTE_PAGE_PATH,
+  SAVE_PATH,
+  idOf,
+} from "./state";
 
 /**
  * The editor's script: plays the outline beside it as it is written. Pasted
@@ -313,10 +320,96 @@ ${REDRAW_LOGIC}
     unavailable: "No link can be sent from here right now.",
     failed: "That didn't go through. Try again.",
   };
+  // Editing a made paperstage: its outline loaded, Make saving over the
+  // same link. The browser that made it proves it by the form's token, kept
+  // here at Make; any other signs in with the claim's email.
+  const MADE = "paperstage-made";
+  const madeTokens = () => {
+    try {
+      const list = JSON.parse(localStorage.getItem(MADE) ?? "[]");
+      return Array.isArray(list) ? list.filter((token) => typeof token === "string") : [];
+    } catch {
+      return [];
+    }
+  };
+  const hexOf = (buffer) => [...new Uint8Array(buffer)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  const secretFor = (key) =>
+    window.crypto?.subtle
+      ? Promise.all(
+          madeTokens().map((token) =>
+            crypto.subtle.digest("SHA-256", new TextEncoder().encode(token)).then((digest) => [token, hexOf(digest)]),
+          ),
+        )
+          .then((pairs) => pairs.find(([, hash]) => hash === key)?.[0])
+          .catch(() => undefined)
+      : Promise.resolve(undefined);
+  const editSay = form.querySelector("[data-edit-notice]");
+  const EDIT_SAYS = {
+    changed: "This paperstage changed elsewhere. Reload to get the newest version.",
+    "not-found": "This paperstage is gone.",
+    expired: "This paperstage has expired.",
+    invalid: "Write an outline of at most ${PASTE_MAX_LENGTH.toLocaleString("en-US")} characters.",
+    "rate-limited": "Too many saves. Try again in an hour.",
+    failed: "That didn't go through. Try again.",
+  };
+  const sayEdit = (say) => {
+    if (!editSay) return;
+    editSay.textContent = say;
+    editSay.hidden = !say;
+  };
+  let editing = null;
+  const enterEdit = (state) => {
+    editing = state;
+    form.querySelectorAll('button[type="submit"]').forEach((button) => {
+      button.textContent = "Save";
+    });
+  };
+  const signIn = (key) => location.assign("${MINE_PATH}?edit=" + key);
+  const postJson = (path, body) =>
+    fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((response) =>
+      response
+        .json()
+        .catch(() => ({}))
+        .then((answer) => ({ status: response.status, answer })),
+    );
+  const askedEdit = form.dataset.edit;
+  if (askedEdit)
+    secretFor(askedEdit)
+      .then((secret) =>
+        postJson("${EDIT_PATH}", secret ? { key: askedEdit, secret } : { key: askedEdit }).then(({ status, answer }) => {
+          if (status === 401) return signIn(askedEdit);
+          if (status !== 200) return sayEdit(EDIT_SAYS[answer.error] ?? EDIT_SAYS.failed);
+          text.value = answer.markdown;
+          enterEdit({ key: askedEdit, version: answer.version, ...(secret ? { secret } : {}) });
+          play();
+        }),
+      )
+      .catch(() => sayEdit(EDIT_SAYS.failed));
+  form.addEventListener("submit", (event) => {
+    if (!editing) {
+      // Made here: the token is this browser's proof, to edit it later.
+      const token = form.querySelector('input[name="token"]')?.value;
+      if (token)
+        try {
+          localStorage.setItem(MADE, JSON.stringify([token, ...madeTokens().filter((kept) => kept !== token)].slice(0, 100)));
+        } catch {}
+      return;
+    }
+    event.preventDefault();
+    sayEdit("");
+    const { key, version, secret } = editing;
+    postJson("${SAVE_PATH}", { key, version, markdown: text.value, ...(secret ? { secret } : {}) })
+      .then(({ status, answer }) => {
+        if (status === 200) return location.assign("${PASTE_PAGE_PATH}/" + key);
+        if (status === 401) return signIn(key);
+        sayEdit(EDIT_SAYS[answer.error] ?? EDIT_SAYS.failed);
+      })
+      .catch(() => sayEdit(EDIT_SAYS.failed));
+  });
   const DRAFT = "paperstage-draft";
   const remember = () => {
     try {
-      localStorage.setItem(DRAFT, JSON.stringify({ markdown: text.value, prompt: drawPrompt?.value ?? "", kind: drawKind?.value ?? "piece" }));
+      localStorage.setItem(DRAFT, JSON.stringify({ markdown: text.value, prompt: drawPrompt?.value ?? "", kind: drawKind?.value ?? "piece", ...(editing ? { edit: editing } : {}) }));
     } catch {}
   };
   const askEmail = (say) => {
@@ -450,6 +543,8 @@ ${REDRAW_LOGIC}
       text.value = draft.markdown;
       if (drawPrompt && typeof draft.prompt === "string") drawPrompt.value = draft.prompt;
       if (drawKind && typeof draft.kind === "string") drawKind.value = draft.kind;
+      // An edit goes on: Save still saves over the paperstage it started from.
+      if (draft.edit && typeof draft.edit.key === "string" && typeof draft.edit.version === "string") enterEdit(draft.edit);
       play();
       if (drawer?.hidden) toggle?.click();
     }
@@ -818,6 +913,9 @@ html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
 .ps-editor__starter-own { display: block; margin: 1.6rem 0 0 auto; padding: 0.3rem 0; cursor: pointer; border: 0;
   border-bottom: 2px solid var(--color-accent, #b8410c); background: none; color: inherit;
   font: 600 1rem/1.2 var(--font-sans, system-ui, sans-serif); }
+.ps-editor__starter-foot { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.8rem 1.2rem; margin-top: 1.6rem; }
+.ps-editor__starter-foot .ps-editor__starter-own { margin: 0 0 0 auto; }
+.ps-editor__starter-mine { color: inherit; font: 500 0.95rem/1.2 var(--font-sans, system-ui, sans-serif); opacity: 0.75; }
 @media (max-width: 700px) {
   .ps-editor__frame.is-live .ps-editor__starter:not([hidden]) { padding: 0; place-items: stretch; background: var(--color-bg, #f4ede0); }
   .ps-editor__starter-sheet { border: 0; box-shadow: none; padding: 1.4rem 1rem calc(1.4rem + env(safe-area-inset-bottom)); }
@@ -836,7 +934,7 @@ ${MODES_CSS}${ADD_CSS}${PLACING_CSS}`;
  * their opening), or start blank.
  */
 function starter(): string {
-  return `<section class="ps-editor__starter" data-starter role="dialog" aria-modal="true" aria-labelledby="ps-editor-starter-title"><div class="ps-editor__starter-sheet"><h2 class="ps-editor__starter-title" id="ps-editor-starter-title">What's your talk about?</h2><div class="ps-editor__starter-ask"><textarea data-starter-ask rows="2" maxlength="600" placeholder="A lesson on why the sky is dark" aria-label="Your talk in a sentence or two"></textarea><button type="button" class="ps-editor__starter-go" data-starter-write>Write it for me</button></div><p class="ps-editor__starter-said" data-starter-status aria-live="polite"></p><h3 class="ps-editor__starter-or">or start from one of these</h3><div class="ps-editor__samples" data-starter-examples></div><button type="button" class="ps-editor__starter-own" data-starter-own>or write your own →</button></div></section>`;
+  return `<section class="ps-editor__starter" data-starter role="dialog" aria-modal="true" aria-labelledby="ps-editor-starter-title"><div class="ps-editor__starter-sheet"><h2 class="ps-editor__starter-title" id="ps-editor-starter-title">What's your talk about?</h2><div class="ps-editor__starter-ask"><textarea data-starter-ask rows="2" maxlength="600" placeholder="A lesson on why the sky is dark" aria-label="Your talk in a sentence or two"></textarea><button type="button" class="ps-editor__starter-go" data-starter-write>Write it for me</button></div><p class="ps-editor__starter-said" data-starter-status aria-live="polite"></p><h3 class="ps-editor__starter-or">or start from one of these</h3><div class="ps-editor__samples" data-starter-examples></div><div class="ps-editor__starter-foot"><a class="ps-editor__starter-mine" href="${PASTE_PAGE_PATH}/mine">My paperstages</a><button type="button" class="ps-editor__starter-own" data-starter-own>or write your own →</button></div></div></section>`;
 }
 
 /** The button that opens how it looks: a phone's last tool. */
@@ -931,6 +1029,11 @@ export function renderEditor(
 ): string {
   const draft = options.draft?.["markdown"];
   const text = typeof draft === "string" ? draft : "";
+  // Editing a made paperstage: its outline is loaded by the script, and
+  // Make saves over the same link.
+  const asked = options.draft?.["edit"];
+  const edit = typeof asked === "string" && idOf(asked) ? asked : "";
+  const submitLabel = edit ? "Save" : form.submitLabel;
   const notice = options.notice
     ? `<p class="ps-editor__notice" role="alert">${escapeHtml(options.notice)}</p>`
     : "";
@@ -941,9 +1044,9 @@ export function renderEditor(
     )
     .join("");
   return `<div class="ps-editor" data-form="${escapeHtml(form.id)}"><style>${EDITOR_CSS}</style>
-<form class="ps-editor__frame" data-mode="write" method="post" action="${escapeHtml(form.path)}" accept-charset="UTF-8">
-<header class="ps-editor__bar"><a class="ps-editor__home" href="/">Paperstage</a>${barExtras()}<div class="ps-editor__tools">${writerToggle()}${picturesToggle()}${effectsToggle()}${lookToggle()}</div><div class="ps-editor__looks" id="ps-editor-look" data-look>${stagePicker()}${paperPicker()}</div><button class="ps-editor__make" type="submit">${escapeHtml(form.submitLabel)}</button></header>
-${notice}${text === "" ? starter() : ""}${writerDrawer()}${pictures()}${screenPanel()}${menuSheet(form.submitLabel)}<input type="hidden" name="token" value="${escapeHtml(options.token)}">
+<form class="ps-editor__frame" data-mode="write" method="post" action="${escapeHtml(form.path)}" accept-charset="UTF-8"${edit ? ` data-edit="${edit}"` : ""}>
+<header class="ps-editor__bar"><a class="ps-editor__home" href="/">Paperstage</a>${barExtras()}<div class="ps-editor__tools">${writerToggle()}${picturesToggle()}${effectsToggle()}${lookToggle()}</div><div class="ps-editor__looks" id="ps-editor-look" data-look>${stagePicker()}${paperPicker()}</div><button class="ps-editor__make" type="submit">${escapeHtml(submitLabel)}</button></header>
+${notice}<p class="ps-editor__notice" data-edit-notice role="alert" hidden></p>${text === "" && !edit ? starter() : ""}${writerDrawer()}${pictures()}${screenPanel()}${menuSheet(submitLabel, edit !== "")}<input type="hidden" name="token" value="${escapeHtml(options.token)}">
 ${whereStrip()}${stageHead()}<label class="ps-editor__write"><span class="ps-editor__label">Your outline, in markdown<small class="ps-editor__how">: <code>##</code> starts a screen, <code>---</code> starts one without a heading, <code>###</code> puts detail behind it</small></span><div class="ps-editor__code"><pre class="ps-editor__mirror" data-mirror aria-hidden="true"></pre><textarea name="markdown" required maxlength="${PASTE_MAX_LENGTH}" spellcheck="true">${escapeHtml(text)}</textarea>${wordsPane()}<div class="ps-editor__hit" data-hit hidden></div></div></label>${inspectorPanel()}
 <section class="ps-editor__watch" aria-label="How it plays"><div class="ps-editor__stage" data-paperstage-preview></div>${placingHandles()}<p class="ps-editor__fallback">The stage plays here as you write.</p></section>${stageInfo(onStageStrip())}${modeSwitch()}
 <div class="ps-editor__trap" aria-hidden="true"><label>Leave this empty<input name="website" tabindex="-1" autocomplete="off" value=""></label></div>
