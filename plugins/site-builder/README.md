@@ -72,7 +72,23 @@ Build status is a site-builder-owned projection stored in runtime state.
 | `autoRebuild`         | `true`                   | Rebuild when content changes                                |
 | `rebuildDebounce`     | `5000`                   | Milliseconds to wait before an automatic rebuild            |
 | `staticAssets`        | none                     | Inline static assets a site package supplies                |
+| `installable`         | none                     | Makes the site installable and readable offline (below)     |
 | `languages`           | none                     | The site's languages, the first its default                 |
+
+### Installable site
+
+`installable` turns a site into one a browser offers to install and that reads offline what a reader opened:
+
+```yaml
+plugins:
+  site-builder:
+    installable:
+      shortName: Paperstage # under the icon; the site's title if not set
+      themeColor: "#1b1b1b" # the installed window's title bar
+      backgroundColor: "#f4efe6" # while it opens
+```
+
+Every build then writes `/site.webmanifest` (name and description from the site's metadata, the site's `favicon.svg` or `favicon.png` as its icon) and `/site-sw.js`, and every page links the one and registers the other. A site's own file under either path is kept. The worker asks the network first, so a reader online always gets the current page, and keeps a copy of what the brain marks as cacheable: a `Cache-Control` without `no-store` or `private`, so Studio, chat and other signed-in surfaces are never kept. Versioned files (`?v=`) and other sites' fonts and stylesheets come from the copy first. A page never opened shows an offline notice. Its caches are named `site-pages-v1` and `site-files-v1`; a worker of a newer version drops older `site-` caches.
 
 ## License
 
