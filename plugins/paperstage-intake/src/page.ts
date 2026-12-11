@@ -20,6 +20,7 @@ import { DRAWN_PATH } from "./draw";
 import { EDITOR_SCRIPT } from "./editor";
 import type { PaperstageModel } from "@brains/paperstage-format";
 import type { PastedPaperstage } from "./paste";
+import { PAPER_CSS, pageBar } from "./paper";
 import { scriptResponse, scriptSrc } from "./scripts";
 import { EDITOR_PAGE_PATH, PASTE_PAGE_PATH } from "./state";
 
@@ -339,7 +340,6 @@ export function pastedPage(options: {
 }
 
 const MINE_SAYS: Readonly<Record<string, string>> = {
-  sent: "Check your inbox for a link to sign in.",
   "invalid-email": "That doesn't look like an email address.",
   "rate-limited": "Too many links asked for. Try again in an hour.",
   unavailable: "No link can be sent from here right now.",
@@ -348,27 +348,33 @@ const MINE_SAYS: Readonly<Record<string, string>> = {
 };
 
 const MINE_CSS = `
-.ps-mine { box-sizing: border-box; width: 100%; max-width: 36rem; margin: 12vh auto; padding: 0 1.5rem;
-  font-family: var(--font-sans, system-ui, sans-serif); color: var(--color-text, #1a1625); }
-.ps-mine h1 { font-family: var(--font-heading, Georgia, serif); font-size: clamp(1.9rem, 6vw, 2.6rem); line-height: 1.1; margin: 0 0 1.25rem; }
-.ps-mine__said { padding: 0.6rem 0.8rem; border-left: 3px solid var(--color-brand, #c45a08);
-  background: var(--color-bg-subtle, rgba(0, 0, 0, 0.04)); }
-.ps-mine ul { list-style: none; padding: 0; margin: 1.5rem 0; }
-.ps-mine li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 1rem;
-  padding: 0.7rem 0; border-bottom: 1px solid var(--color-border, rgba(0, 0, 0, 0.12)); }
-.ps-mine li span { flex: 1 1 12rem; font-weight: 600; }
-.ps-mine a { color: var(--color-brand, #c45a08); font-weight: 600; }
-.ps-mine form { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1.25rem 0; }
-.ps-mine input[type="email"] { flex: 1 1 14rem; min-width: 0; font: inherit; padding: 0.55rem 0.7rem;
-  border: 1px solid var(--color-border, rgba(0, 0, 0, 0.3)); background: var(--color-bg-card, #fff); color: inherit; }
-.ps-mine button { cursor: pointer; font: 600 0.95rem/1 var(--font-sans, system-ui, sans-serif);
-  padding: 0.6rem 1rem; border: 0; background: var(--color-brand, #c45a08); color: #fff; }
-.ps-mine .ps-mine__out button { background: none; color: inherit; padding: 0; text-decoration: underline; font-weight: 400; }
+.ps-mine { box-sizing: border-box; min-height: 100vh; min-height: 100dvh; }
+.ps-mine * { box-sizing: border-box; }
+.ps-mine__body { width: 100%; max-width: 38rem; margin: 0 auto; padding: clamp(2rem, 9vh, 5rem) 1.1rem 3rem; }
+.ps-mine h2 { margin: 0 0 1.1rem; font-family: var(--font-heading, Georgia, serif); font-size: clamp(1.7rem, 5vw, 2.3rem);
+  line-height: 1.1; letter-spacing: -0.015em; }
+.ps-mine p { margin: 0 0 1rem; }
+.ps-mine__said { padding: 0.7rem 0.9rem; border: 1px solid var(--ps-line-strong); border-radius: 0.75rem; background: var(--ps-sheet); }
+.ps-mine__ask { display: grid; gap: 0.6rem; }
+@media (min-width: 701px) { .ps-mine__ask { grid-template-columns: minmax(0, 1fr) auto; } }
+.ps-mine__ask .ps-paper__go { padding: 0 1.3rem; cursor: pointer; }
+.ps-mine__list { list-style: none; margin: 0 0 1.5rem; padding: 0; border-top: 1px solid var(--ps-line); }
+.ps-mine__list li { display: flex; align-items: center; gap: 0.5rem; min-height: 3.5rem; padding: 0.5rem 0;
+  border-bottom: 1px solid var(--ps-line); }
+.ps-mine__list span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.ps-mine__list a { flex: none; display: inline-grid; place-items: center; height: 2.5rem; padding: 0 0.9rem;
+  border: 1px solid var(--ps-line-strong); border-radius: 0.6rem; color: inherit; font-weight: 600; text-decoration: none; }
+.ps-mine__list a:hover { background: var(--ps-sheet); }
+.ps-mine__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
+.ps-mine__foot .ps-paper__go { display: inline-grid; place-items: center; padding: 0 1.3rem; text-decoration: none; }
+.ps-mine__out button { cursor: pointer; padding: 0; border: 0; background: none; color: var(--ps-soft);
+  font: 500 0.95rem/1 var(--font-sans, system-ui, sans-serif); text-decoration: underline; }
 `;
 
 /**
- * My paperstages: signed in, every paperstage kept with the email, each to
- * open or edit; else the email to send a link to.
+ * My paperstages, on the editor's paper under its bar: signed in, every
+ * paperstage kept with the email, each to open or edit; else the email to
+ * send a link to, then word to check the inbox.
  */
 export function minePage(options: {
   themeCSS: string;
@@ -380,35 +386,35 @@ export function minePage(options: {
   const edit = /^[a-f0-9]{64}$/.test(query.get("edit") ?? "")
     ? (query.get("edit") ?? "")
     : "";
+  const sent = !mine && query.get("sent") === "1";
   const said =
     mine && edit && !mine.some((item) => item.key === edit)
       ? MINE_SAYS["not-yours"]
-      : query.get("sent") === "1"
-        ? MINE_SAYS["sent"]
-        : query.get("link") === "expired"
-          ? MINE_SAYS["expired"]
-          : MINE_SAYS[query.get("error") ?? ""];
-  const notice = said
-    ? `<p class="ps-mine__said" role="status">${escape(said)}</p>`
-    : "";
+      : query.get("link") === "expired"
+        ? MINE_SAYS["expired"]
+        : MINE_SAYS[query.get("error") ?? ""];
+  const notice =
+    said && !sent
+      ? `<p class="ps-mine__said" role="status">${escape(said)}</p>`
+      : "";
   const body = mine
     ? `${
         mine.length > 0
-          ? `<ul>${mine
+          ? `<ul class="ps-mine__list">${mine
               .map(
                 (item) =>
                   `<li><span>${escape(item.title)}</span><a href="${PASTE_PAGE_PATH}/${item.key}">Open</a><a href="${EDITOR_PAGE_PATH}?edit=${item.key}">Edit</a></li>`,
               )
               .join("")}</ul>`
-          : "<p>None kept with this email yet.</p>"
-      }<p><a href="${EDITOR_PAGE_PATH}">Make a paperstage</a></p><form class="ps-mine__out" method="post" action="${PASTE_PAGE_PATH}/signout"><button type="submit">Sign out</button></form>`
-    : query.get("sent") === "1"
-      ? ""
-      : `<form method="post" action="${PASTE_PAGE_PATH}/signin"><input type="email" name="email" required maxlength="254" autocomplete="email" placeholder="you@example.com" aria-label="Your email">${edit ? `<input type="hidden" name="edit" value="${edit}">` : ""}<button type="submit">Send me a link</button></form>`;
+          : "<p>No paperstages yet.</p>"
+      }<div class="ps-mine__foot"><a class="ps-paper__go" href="${EDITOR_PAGE_PATH}">Make a paperstage</a><form class="ps-mine__out" method="post" action="${PASTE_PAGE_PATH}/signout"><button type="submit">Sign out</button></form></div>`
+    : sent
+      ? `<h2>Check your inbox</h2><p>We sent you a link to sign in.</p>`
+      : `<h2>Sign in</h2>${notice}<form class="ps-mine__ask" method="post" action="${PASTE_PAGE_PATH}/signin"><input class="ps-paper__field" type="email" name="email" required maxlength="254" autocomplete="email" placeholder="you@example.com" aria-label="Your email">${edit ? `<input type="hidden" name="edit" value="${edit}">` : ""}<button class="ps-paper__go" type="submit">Send me a link</button></form>`;
   return document(
     "My paperstages",
     options.themeCSS,
-    `<style>${MINE_CSS}</style><main class="ps-mine"><h1>My paperstages</h1>${notice}${body}</main>`,
+    `<style>${PAPER_CSS}${MINE_CSS}</style><div class="ps-paper ps-mine">${pageBar("My paperstages")}<main class="ps-mine__body">${mine ? notice : ""}${body}</main></div>`,
   );
 }
 

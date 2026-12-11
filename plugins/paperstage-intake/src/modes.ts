@@ -201,7 +201,7 @@ const SHEET_PANELS =
   ".ps-editor__pictures, .ps-editor__menu, .ps-editor__inspector";
 
 export const MODES_CSS: string = `
-.ps-editor__talk, .ps-editor__more, .ps-where, .ps-stagehead, .ps-modes, .ps-editor__menu, .ps-editor__scrim,
+.ps-editor__more, .ps-where, .ps-stagehead, .ps-modes, .ps-editor__menu, .ps-editor__scrim,
 .ps-sheet__close, .ps-sheet__head--phone, .ps-sets, .ps-draw__title, .ps-step, .ps-stage__part, .ps-editor__hit,
 .ps-screen__pic, .ps-onstage__when { display: none; }
 .ps-editor__info { display: contents; }
@@ -220,9 +220,6 @@ export const MODES_CSS: string = `
   .ps-editor__frame[data-mode="stage"] :is(.ps-where, .ps-editor__write) { display: none; }
 
   /* The bar: the mark, the talk's name, and ⋯. */
-  .ps-editor__bar { grid-area: bar; display: flex; align-items: center; gap: 0.7rem; min-width: 0; height: 3.25rem;
-    padding: 0 0.4rem 0 1.1rem; border-bottom: 1px solid var(--ps-line); }
-  .ps-editor__home { grid-area: auto; flex: none; padding: 0; font-size: 1.2rem; margin: 0; }
   .ps-editor__bar .ps-editor__tools, .ps-editor__bar .ps-editor__make, .ps-editor__looks, .ps-editor__looks.is-open { display: none; }
 
   /* Write: the screen being written, then the outline. */
@@ -273,12 +270,6 @@ export const MODES_CSS: string = `
   .ps-editor__frame.is-watching .ps-editor__effects { max-height: calc(100% - var(--ps-stage-bottom, 6.5rem)); }
 }
 .ps-editor__frame.has-sheet.is-watching .ps-editor__scrim { background: none; }
-.ps-editor { --ps-line: var(--color-border, rgb(127 127 127 / 0.25)); --ps-line-strong: var(--color-border-light, rgb(127 127 127 / 0.4));
-  --ps-sheet: var(--color-bg-subtle, #faf4e6); --ps-soft: var(--color-text-muted, #443c54); --ps-faint: var(--color-text-light, #6b6478);
-  --ps-accent-soft: var(--color-accent-soft, color-mix(in srgb, var(--color-accent, #b8410c) 14%, transparent)); }
-.ps-editor__talk { display: block; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  color: var(--ps-soft); font-size: 0.95rem; }
-.ps-editor__talk:not(:empty)::before { content: "/"; margin-right: 0.6rem; color: var(--ps-faint); }
 .ps-editor__more { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; border: 0; border-radius: 0.75rem;
   background: none; color: inherit; cursor: pointer; }
 .ps-editor__more svg { width: 1.4rem; height: 1.4rem; }
@@ -414,12 +405,6 @@ export const MODES_CSS: string = `
   background: linear-gradient(160deg, color-mix(in srgb, var(--color-accent, #b8410c) 10%, transparent), transparent 60%); }
 .ps-draw__title { display: flex; align-items: baseline; justify-content: space-between; margin: 0; font: 700 1.1rem/1.2 var(--font-heading, Georgia, serif); }
 .ps-draw__title small { font: 500 0.8rem/1.2 var(--font-sans, system-ui, sans-serif); color: var(--ps-soft); }
-.ps-editor__pictures .ps-editor__draw input, .ps-editor__pictures .ps-editor__draw select, .ps-editor__access-ask input,
-.ps-editor__writer textarea { width: 100%; order: 0; min-height: 2.9rem; padding: 0.6rem 0.75rem; border: 1px solid var(--ps-line-strong); border-radius: 0.65rem;
-  background: var(--color-bg, #f4ede0); color: inherit; font: 500 1rem/1.3 var(--font-sans, system-ui, sans-serif); }
-.ps-editor__pictures .ps-editor__draw .ps-editor__toggle, .ps-editor__access-ask .ps-editor__toggle, .ps-editor__writer [data-writer-go] {
-  height: 3rem; border: 0; border-radius: 0.75rem; background: var(--color-accent, #b8410c); color: var(--color-on-accent, var(--color-bg, #fff));
-  font: 700 1rem/1 var(--font-sans, system-ui, sans-serif); }
 .ps-editor__pictures .ps-editor__access { order: 3; margin-top: 0.75rem; border: 1px solid var(--ps-line-strong); border-radius: 0.9rem; background: none; padding: 0.9rem; }
 .ps-editor__access-ask { flex-direction: column; }
 .ps-editor__writer .ps-editor__set { display: none; }
@@ -489,8 +474,6 @@ export const MODES_CSS: string = `
   .ps-editor__frame, .ps-editor__frame[data-mode] { position: relative;
     grid-template: "bar bar" auto "notice notice" auto "where head" auto "write watch" auto "write info" minmax(0, 1fr)
       / minmax(18rem, min(36rem, 38%)) minmax(0, 1fr); }
-  .ps-editor__bar { gap: 0.6rem; height: 3.75rem; padding: 0 0.9rem 0 1.6rem; border-bottom: 1px solid var(--ps-line); }
-  .ps-editor__home { margin: 0; }
   .ps-editor__bar .ps-editor__tools, .ps-editor__looks, .ps-editor__looks.is-open, .ps-editor__look-toggle { display: none; }
   .ps-editor__bar .ps-editor__make { height: 2.5rem; padding: 0 1.1rem; border-radius: 0.6rem; }
 
