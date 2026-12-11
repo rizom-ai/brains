@@ -161,8 +161,11 @@
           #c9b28a 100%
         );
       }
-      .stage.tall {
-        height: 330px;
+      /* On a phone the stage takes whatever the sheet leaves. */
+      .phone .stage {
+        flex: 1;
+        height: auto;
+        min-height: 180px;
       }
       .stage .title {
         position: absolute;
@@ -299,9 +302,9 @@
       }
 
       /* Sheets */
+      /* A sheet takes only the room its contents need. */
       .sheet {
-        flex: 1;
-        min-height: 0;
+        flex: none;
         background: var(--sheet);
         border-radius: 20px 20px 0 0;
         box-shadow: 0 -8px 24px -12px rgb(24 19 42 / 0.35);
@@ -398,6 +401,16 @@
         background: var(--ink);
         color: #fff;
         border-color: var(--ink);
+      }
+      .groups {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 0.45rem 0.6rem;
+        align-items: center;
+      }
+      .groups .pill {
+        padding: 0.22rem 0.55rem;
+        font-size: 0.82rem;
       }
       .pills.scroll {
         flex-wrap: nowrap;
@@ -950,15 +963,9 @@
                 ><span class="pill">City</span><span class="pill">Work</span
                 ><span class="pill">Objects</span><span class="pill">Sky</span>
               </div>
-              <div class="cards">
-                <div class="card">
-                  <b>Your own picture</b
-                  ><small>A logo, photo or screenshot</small>
-                </div>
-                <div class="card">
-                  <b>Draw it</b
-                  ><small>Describe it; drawn in this stage's style</small>
-                </div>
+              <div class="card">
+                <b>Draw it</b
+                ><small>Describe it; drawn in this stage's style</small>
               </div>
             </div>
           </div>
@@ -966,7 +973,7 @@
             <b>1 · Add</b>
             The + opens a short sheet: search first, then four suggestions
             picked from what the screen says. Shelves are named for what they
-            hold. Your own picture and Draw it sit at the bottom.
+            hold. Draw it sits at the bottom.
           </figcaption>
         </figure>
 
@@ -982,7 +989,11 @@
               <span class="num">02</span><b>Notes that grow</b
               ><span class="kind">Plain</span><span class="down">⌄</span>
             </div>
-            <div class="sheet" style="margin-top: 0.2rem">
+            <div class="stage">
+              <div class="title">Notes that grow</div>
+              <div class="words">Every note is a seed.</div>
+            </div>
+            <div class="sheet over">
               <div class="grip"></div>
               <div class="sheet-head">
                 <div>
@@ -1105,11 +1116,11 @@
                   object-fit: contain;
                 "
               />
-              <span class="handle" style="left: 150px; top: 160px"></span>
-              <span class="handle" style="left: 286px; top: 160px"></span>
+              <span class="handle" style="left: 150px; bottom: 156px"></span>
+              <span class="handle" style="left: 286px; bottom: 156px"></span>
               <span class="handle" style="left: 150px; bottom: 20px"></span>
               <span class="handle" style="left: 286px; bottom: 20px"></span>
-              <span class="finger" style="left: 280px; top: 150px"></span>
+              <span class="finger" style="left: 280px; bottom: 146px"></span>
               <div class="hint" style="top: 10px; bottom: auto">
                 Drag to move · pull a corner to size
               </div>
@@ -1219,7 +1230,11 @@
               <span class="num">02</span><b>Notes that grow</b
               ><span class="kind">Plain</span><span class="down">⌄</span>
             </div>
-            <div class="sheet" style="margin-top: 0.2rem">
+            <div class="stage">
+              <div class="title">Notes that grow</div>
+              <div class="words">Every note is a seed.</div>
+            </div>
+            <div class="sheet over">
               <div class="grip"></div>
               <div class="sheet-head">
                 <div>
@@ -1261,7 +1276,6 @@
               <div class="rowline">
                 Keep it in <small>Your pictures ›</small>
               </div>
-              <div style="flex: 1"></div>
               <div class="btn">Put it on screen 02</div>
             </div>
           </div>
@@ -1321,31 +1335,30 @@
                 </div>
                 <span class="close">✕</span>
               </div>
-              <div class="label">Cut paper</div>
-              <div class="pills">
-                <span class="pill">Paper</span><span class="pill">Night</span
-                ><span class="pill">Dusk</span><span class="pill">Theatre</span>
-              </div>
-              <div class="label">Print</div>
-              <div class="pills">
-                <span class="pill on">Riso</span
-                ><span class="pill">Grocer</span>
-              </div>
-              <div class="label">One ink</div>
-              <div class="pills">
-                <span class="pill">Noir</span
-                ><span class="pill">Cyanotype</span>
-              </div>
-              <div class="label">Flat</div>
-              <div class="pills">
-                <span class="pill">Your site's colors</span>
+              <div class="groups">
+                <span class="label">Cut paper</span>
+                <div class="pills">
+                  <span class="pill">Paper</span><span class="pill">Night</span
+                  ><span class="pill">Dusk</span
+                  ><span class="pill">Theatre</span>
+                </div>
+                <span class="label">Print</span>
+                <div class="pills">
+                  <span class="pill on">Riso</span
+                  ><span class="pill">Grocer</span>
+                </div>
+                <span class="label">One ink</span>
+                <div class="pills">
+                  <span class="pill">Noir</span
+                  ><span class="pill">Cyanotype</span>
+                </div>
+                <span class="label">Flat</span>
+                <div class="pills">
+                  <span class="pill">Flat</span><span class="pill">Site</span>
+                </div>
               </div>
               <div class="card" style="border-color: var(--accent)">
-                <b>Riso is drawn as a print</b>
-                <small
-                  >2 of your pictures are cut paper. Draw them as prints, or
-                  keep them as they are.</small
-                >
+                <b>2 pictures are cut paper</b>
                 <div class="pills" style="margin-top: 0.5rem">
                   <span class="pill on">Draw 2 as prints</span
                   ><span class="pill">Keep them</span>
@@ -1579,20 +1592,11 @@
               />
             </div>
           </div>
-          <div class="cards">
-            <div class="card">
-              <b>Your own picture</b><small>Or drop a file on the stage</small>
-            </div>
-            <div class="card">
-              <b>Draw "tree"</b><small>In this stage's style</small>
-            </div>
+          <div class="card">
+            <b>Draw "tree"</b><small>In this stage's style</small>
           </div>
         </div>
       </div>
-      <p class="lede" style="margin-top: 1rem">
-        On a desktop a file can also be dropped straight onto the stage; it
-        lands where it's dropped.
-      </p>
 
       <h2>Decided</h2>
       <ul class="open-q">
