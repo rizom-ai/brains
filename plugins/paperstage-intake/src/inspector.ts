@@ -379,11 +379,13 @@ export const INSPECTOR_SCRIPT: string = String.raw`
   const afterInspect = [];
   const idOfUrl = (address) => {
     if (!address) return null;
+    const shown = shownIds.get(address);
+    if (shown) return shown;
     for (const [id, value] of Object.entries(served)) if (value === address) return id;
     const cut = /\/cutouts\/[a-z]+\/([A-Za-z0-9_-]+)\.svg$/.exec(address);
     return cut ? cut[1] : null;
   };
-  const thumbOf = (src) => served[src] || (PIECES.includes(src) ? url(named(), src) : "");
+  const thumbOf = (src) => stageImages(named())[src] || "";
   // The screen a node on stage belongs to, by the player's own count; a
   // detail belongs to the screen it opens from.
   const screenNode = (index) => window.paperstage?.screens?.[index]?.node ?? null;
@@ -404,7 +406,7 @@ export const INSPECTOR_SCRIPT: string = String.raw`
       if (m.index >= found.start) break;
       if (screenAt(text.value, m.index).screen === where.screen && readActor(m[0]).src === src) nth += 1;
     }
-    const same = [...screen.querySelectorAll(".ps-actor img")].filter((img) => idOfUrl(img.getAttribute("src")) === src);
+    const same = [...screen.querySelectorAll(".ps-actor img")].filter((img) => idOfUrl(img.dataset.psFlat || img.getAttribute("src")) === src);
     same[nth]?.closest(".ps-actor")?.classList.add("is-picked");
   };
   const pressed = (attr, value) =>
@@ -549,10 +551,10 @@ export const INSPECTOR_SCRIPT: string = String.raw`
     if (!img) return;
     event.stopPropagation();
     if (event.type !== "pointerup") return;
-    const id = idOfUrl(img.getAttribute("src"));
+    const id = idOfUrl(img.dataset.psFlat || img.getAttribute("src"));
     const screen = img.closest(".ps-screen");
     if (!id || !screen) return;
-    const same = [...screen.querySelectorAll(".ps-actor img")].filter((other) => idOfUrl(other.getAttribute("src")) === id);
+    const same = [...screen.querySelectorAll(".ps-actor img")].filter((other) => idOfUrl(other.dataset.psFlat || other.getAttribute("src")) === id);
     const found = actorInScreen(text.value, screenIndex(screen), id, same.indexOf(img));
     if (!found) return;
     placeCaret(found.end - 3);

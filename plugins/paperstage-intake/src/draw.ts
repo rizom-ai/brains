@@ -7,6 +7,7 @@ import {
   familyDrawingFrom,
   familyDrawingUrl,
   drawPieceJobContract,
+  withCurrentFlatTones,
   type DrawPieceInput,
 } from "@brains/paperstage-format";
 import type {
@@ -227,11 +228,14 @@ export class PieceDrawing {
       id && served === `${DRAWN_PATH}/${file}`
         ? await this.runtime.storedPiece(id)
         : null;
-    const ref = assetRefSchema.safeParse(record?.trim());
-    if (!ref.success) return new Response("Not found", { status: 404 });
-    const bytes = await this.runtime.readAsset(ref.data);
     const svg = file.endsWith(".svg");
-    return new Response(Buffer.from(bytes), {
+    const bytes = await this.bytesOf(record, svg);
+    if (!bytes) return new Response("Not found", { status: 404 });
+    // A drawing traced before a tone changed is served in today's tones.
+    const body = svg
+      ? withCurrentFlatTones(new TextDecoder().decode(bytes))
+      : Buffer.from(bytes);
+    return new Response(body, {
       headers: {
         "Content-Type": svg ? "image/svg+xml" : "image/webp",
         // A traced drawing is shapes only: nothing in it may run or load.
@@ -244,7 +248,22 @@ export class PieceDrawing {
       },
     });
   }
+
+  /** A stored piece's bytes: its asset's, or a flat drawing's inline SVG. */
+  private async bytesOf(
+    record: string | null,
+    svg: boolean,
+  ): Promise<Uint8Array | null> {
+    const content = record?.trim() ?? "";
+    const ref = assetRefSchema.safeParse(content);
+    if (ref.success) return this.runtime.readAsset(ref.data);
+    const inline = svg ? INLINE_SVG.exec(content)?.[1] : undefined;
+    return inline ? Uint8Array.from(Buffer.from(inline, "base64")) : null;
+  }
 }
+
+/** An SVG held inline: a flat drawing read back from its file, which has no asset. */
+const INLINE_SVG = /^data:image\/svg\+xml;base64,([A-Za-z0-9+/=\s]+)$/;
 
 /**
  * Where a drawn piece, or a piece's drawing in another family, is served;

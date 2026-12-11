@@ -1,4 +1,9 @@
-import { PAPERSTAGE_STAGES, drawFamily } from "@brains/paperstage-format";
+import {
+  INKED_PATH,
+  ONE_INK_STAGES,
+  PAPERSTAGE_STAGES,
+  drawFamily,
+} from "@brains/paperstage-format";
 import { DRAW_PATH } from "./draw";
 import { DRAWINGS_PATH, REDRAW_PATH } from "./redraw";
 
@@ -36,10 +41,32 @@ export const REDRAW_CSS: string = `
  * to draw the rest. Runs inside the editor's script, after the modes, so
  * it shares its outline, its stage and its email gate.
  */
-/** The family of each stage's pictures, early in the editor's script: it plays before the rest is set up. */
+/**
+ * The family of each stage's pictures, and the pictures a stage shows, early
+ * in the editor's script: it plays before the rest is set up. The stage, the
+ * strip under it and picking a picture on it all use the same pictures.
+ */
 export const REDRAW_LOGIC: string = `
   const PICTURE_FAMILIES = ${JSON.stringify(PICTURE_FAMILIES)};
   const familyOf = (look) => PICTURE_FAMILIES[look] ?? "cut-paper";
+  // A one-ink stage's pictures come already in its ink, from the brain.
+  const ONE_INK = ${JSON.stringify(ONE_INK_STAGES)};
+  // What a stage shows for each picture: the built-in pieces in its art; on
+  // one ink a served picture inked by the brain; elsewhere a picture's
+  // drawing in the stage's family, where it has one.
+  const picturesFor = (look, pieces, served, families, cutout) => {
+    const oneInk = ONE_INK.includes(look);
+    const family = familyOf(look);
+    const images = Object.fromEntries(pieces.map((id) => [id, cutout(look, id)]));
+    for (const [id, address] of Object.entries(served))
+      images[id] = oneInk ? "${INKED_PATH}/" + look + "/" + id + ".webp" : address;
+    if (oneInk) return images;
+    for (const id of Object.keys(images)) {
+      const drawing = families[id]?.drawings?.[family];
+      if (drawing) images[id] = drawing;
+    }
+    return images;
+  };
 `;
 
 export const REDRAW_SCRIPT: string = `
@@ -114,7 +141,7 @@ export const REDRAW_SCRIPT: string = `
     fetch("${REDRAW_PATH}", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ ids, family }),
+      body: JSON.stringify({ ids, family, stage: named() }),
     })
       .then((response) => response.json().then((answer) => ({ ok: response.ok, answer })))
       .then(({ ok, answer }) => {

@@ -159,7 +159,6 @@ describe("Write and Stage on a phone", () => {
       )?.[0];
     for (const stage of ["paper", "riso", "theatre", "night"])
       expect(menu).toContain(`data-stage-tile="${stage}"`);
-    expect(menu).not.toContain('data-stage-tile="site"');
     for (const paper of ["", "cream", "white", "kraft", "black", "indigo"])
       expect(menu).toContain(`data-paper-swatch="${paper}"`);
     expect(menu).toContain("Write it");
@@ -187,10 +186,16 @@ describe("Write and Stage on a phone", () => {
       ["Cut paper", ["paper", "night", "dusk", "theatre"]],
       ["Print", ["riso", "grocer"]],
       ["One ink", ["noir", "cyanotype"]],
-      ["Flat", ["flat"]],
+      ["Flat", ["flat", "site"]],
     ]);
     expect(menu).toMatch(
       /data-stage-tile="flat"[^>]*>[\s\S]*?<span>Flat<\/span>/,
+    );
+    expect(menu).toMatch(
+      /data-stage-tile="site"[^>]*>[\s\S]*?<span>Your site's colors<\/span>/,
+    );
+    expect(editor()).toContain(
+      `<option value="site">Your site's colors</option>`,
     );
   });
 

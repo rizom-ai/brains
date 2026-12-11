@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { DRAWN_FAMILIES } from "../src/pieces";
+import { FLAT_TONES } from "../src/piece-art";
 import {
   familyDrawingFrom,
   familyDrawingId,
@@ -69,9 +70,45 @@ describe("the redraw prompt", () => {
 
   it("asks a flat drawing for exactly the four tones it is traced in", () => {
     const prompt = redrawPrompt("flat");
-    for (const tone of ["#18132A", "#5B556B", "#B8410C", "#E8D8BC"])
-      expect(prompt).toContain(tone);
+    for (const tone of FLAT_TONES) expect(prompt).toContain(tone.hex);
     expect(prompt).toContain("no gradients");
+  });
+
+  it("asks a print for real riso: grain, two inks out of register, halftone dots, no paper-cut shadows", () => {
+    const prompt = redrawPrompt("print");
+    expect(prompt).toContain("not cut paper");
+    expect(prompt).toContain("halftone dots");
+    expect(prompt).toContain("out of register");
+    expect(prompt).toContain("grain");
+    expect(prompt).toContain("no shadows");
+    expect(prompt).not.toContain("paper theatre");
+  });
+
+  it("redraws for Theatre in its indigo palette, still cut paper", () => {
+    const theatre = redrawPrompt("cut-paper", "theatre");
+    expect(theatre).toContain("cut from paper");
+    expect(theatre).toContain("#1F1B3D");
+    expect(theatre).not.toContain("#1D1611");
+    expect(redrawPrompt("cut-paper", "paper")).toBe(redrawPrompt("cut-paper"));
+    // A stage of another family does not change the family asked for.
+    expect(redrawPrompt("print", "theatre")).toBe(redrawPrompt("print"));
+  });
+
+  it("takes the stage it was asked from", () => {
+    expect(
+      redrawPieceInputSchema.parse({
+        from: "org-tree",
+        family: "cut-paper",
+        stage: "theatre",
+      }),
+    ).toMatchObject({ stage: "theatre" });
+    expect(
+      redrawPieceInputSchema.safeParse({
+        from: "org-tree",
+        family: "cut-paper",
+        stage: "Not A Stage",
+      }).success,
+    ).toBe(false);
   });
 });
 

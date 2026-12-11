@@ -1,4 +1,8 @@
-import { imageMetadataFor } from "@brains/image";
+import {
+  imageMediaType,
+  imageMetadataFor,
+  tryParseDataUrl,
+} from "@brains/image";
 import { defineEntity, type EntityDefinition } from "@brains/sdk/entities";
 import { paperstagePieceMetadataSchema } from "@brains/paperstage-format";
 import { drawPieceJob } from "./jobs/draw-piece";
@@ -34,7 +38,11 @@ export const paperstagePiece: EntityDefinition<
         metadata:
           file.format === undefined
             ? {}
-            : { ...file, mediaType: `image/${file.format}` },
+            : {
+                ...file,
+                ...(file.format === "svg" && svgSize(content)),
+                mediaType: imageMediaType(file.format),
+              },
       };
     },
   },
@@ -46,3 +54,14 @@ export const paperstagePiece: EntityDefinition<
     redraw: redrawPieceJob(() => paperstagePiece),
   },
 });
+
+/** A traced drawing's size, from its viewBox: an SVG has no header to read it from. */
+function svgSize(content: string): Partial<{ width: number; height: number }> {
+  const base64 = tryParseDataUrl(content)?.base64;
+  const text = base64 ? Buffer.from(base64, "base64").toString("utf-8") : "";
+  const box =
+    /<svg[^>]*\bviewBox="[-\d.]+\s+[-\d.]+\s+([\d.]+)\s+([\d.]+)"/.exec(text);
+  const width = Math.round(Number(box?.[1]));
+  const height = Math.round(Number(box?.[2]));
+  return width > 0 && height > 0 ? { width, height } : {};
+}

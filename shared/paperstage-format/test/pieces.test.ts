@@ -6,6 +6,7 @@ import {
   DRAWN_FAMILIES,
   drawFamily,
   drawPrompt,
+  drawStyle,
   drawStripPrompt,
   paperstagePieceMetadataSchema,
 } from "../src";
@@ -29,13 +30,33 @@ describe("drawing a piece", () => {
     expect(drawFamily("site")).toBe("flat");
   });
 
-  it("draws one style per family: every stage in a family asks for the same drawing", () => {
+  it("draws one style per family: every stage in a family asks for the same drawing, but Theatre", () => {
     const kite = (stage: string): string => drawPrompt(stage, "a kite");
-    for (const stage of ["night", "dusk", "theatre", "noir", "cyanotype"])
+    for (const stage of ["night", "dusk", "noir", "cyanotype"])
       expect(kite(stage)).toBe(kite("paper"));
     expect(kite("grocer")).toBe(kite("riso"));
     expect(kite("site")).toBe(kite("flat"));
-    expect(new Set([kite("paper"), kite("riso"), kite("flat")]).size).toBe(3);
+    expect(
+      new Set([kite("paper"), kite("theatre"), kite("riso"), kite("flat")])
+        .size,
+    ).toBe(4);
+  });
+
+  it("draws Theatre's pieces in its own indigo palette, still as cut paper", () => {
+    expect(drawStyle("theatre")).toBe("theatre");
+    expect(drawFamily("theatre")).toBe("cut-paper");
+    expect(drawStyle("paper")).toBe("cut-paper");
+    expect(drawStyle("riso")).toBe("print");
+    expect(drawStyle("noir")).toBe("cut-paper");
+    for (const prompt of [
+      drawPrompt("theatre", "a kite"),
+      drawStripPrompt("theatre", "far", "hills"),
+    ]) {
+      expect(prompt).toContain("cut from paper");
+      expect(prompt).toContain("#1F1B3D");
+      expect(prompt).toContain("#E2553A");
+      expect(prompt).not.toContain("#1D1611");
+    }
   });
 
   it("draws flat as a few solid tones, with no texture or gradients", () => {
@@ -129,13 +150,15 @@ describe("drawing a layer of scenery", () => {
     ).toBe(false);
   });
 
-  it("asks for a full-width strip with a straight bottom on the green, in the family's palette", () => {
+  it("asks for a full-width strip with a straight bottom on the green, in the stage style's palette", () => {
     const prompt = drawStripPrompt("theatre", "far", " a mountain range ");
     expect(prompt).toContain("full width");
     expect(prompt).toContain("perfectly straight");
     expect(prompt).toContain("#00FF00");
     expect(prompt).toContain("cut from paper");
-    expect(prompt).toBe(drawStripPrompt("paper", "far", "a mountain range"));
+    expect(drawStripPrompt("night", "far", "a mountain range")).toBe(
+      drawStripPrompt("paper", "far", "a mountain range"),
+    );
     expect(drawStripPrompt("flat", "far", "a mountain range")).toContain(
       "solid",
     );

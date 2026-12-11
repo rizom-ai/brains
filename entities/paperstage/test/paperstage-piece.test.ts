@@ -38,4 +38,19 @@ describe("a drawn piece read back from its file", () => {
       height: 7,
     });
   });
+
+  it("reads a traced flat drawing back as an SVG, its size from its viewBox", () => {
+    const svg =
+      '<svg viewBox="0 0 610 899" xmlns="http://www.w3.org/2000/svg"><path fill="var(--ps-flat-ink, #18132A)" d="M0 0h1v1H0Z"/></svg>';
+    const read = pieceAdapter().fromMarkdown(
+      `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`,
+    );
+
+    expect(paperstagePieceMetadataSchema.parse(read.metadata)).toEqual({
+      mediaType: "image/svg+xml",
+      format: "svg",
+      width: 610,
+      height: 899,
+    });
+  });
 });

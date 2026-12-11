@@ -94,7 +94,7 @@ export function redrawPieceJob(
 ): EntityJobDeclaration<typeof redrawPieceJobContract.input> {
   return contractJob(redrawPieceJobContract, {
     handle: async (context): Promise<{ id: string }> => {
-      const { from, family, spendLeaseId } = context.input;
+      const { from, family, stage, spendLeaseId } = context.input;
       const runtime = entityRuntime(context);
       // A visitor's redraw settles its reservation in the brain's budget.
       const settle = async (cost: number | "unknown"): Promise<void> => {
@@ -119,9 +119,13 @@ export function redrawPieceJob(
       });
       await context.progress.report({ progress: 10, message: "Redrawing" });
       const drawn = await runtime.images
-        .edit({ bytes: laid, mediaType: "image/png" }, redrawPrompt(family), {
-          size: "1024x1024",
-        })
+        .edit(
+          { bytes: laid, mediaType: "image/png" },
+          redrawPrompt(family, stage),
+          {
+            size: "1024x1024",
+          },
+        )
         .catch(async (error: unknown) => {
           // The provider may have billed a call that failed on the way back.
           await settle("unknown");
@@ -140,6 +144,7 @@ export function redrawPieceJob(
           metadata: {
             family,
             from,
+            ...(stage !== undefined && { stage }),
             mediaType: kept.mediaType,
             format: kept.format,
             width: kept.width,

@@ -8,6 +8,8 @@
  * ink, soft ink and accent, and its paper tinted with the accent.
  */
 
+import { FLAT_TONES } from "./piece-art";
+
 /** The path a site serves the script at, beside the paperstage script. */
 export const FLAT_INK_SCRIPT_SRC = "/scripts/paperstage-flat.js";
 
@@ -23,8 +25,23 @@ export function inkFlatSvg(
 }
 
 /**
- * The browser side, as a statement: `inkFlat(root)` colors every flat
- * drawing under `root` for the stage it stands on. A drawing's own file is
+ * A flat drawing's SVG with today's tones as its fallbacks: a drawing traced
+ * before a tone changed shows the new one wherever no stage sets it.
+ */
+export function withCurrentFlatTones(text: string): string {
+  return text.replace(
+    /var\((--ps-flat-[a-z]+),\s*#[0-9A-Fa-f]{3,8}\)/g,
+    (match: string, name: string) => {
+      const tone = FLAT_TONES.find((one) => one.variable === name);
+      return tone ? `var(${name}, ${tone.hex})` : match;
+    },
+  );
+}
+
+/**
+ * The browser side, as a statement: `inkFlat(root, from?)` colors every
+ * flat drawing under `root` for the stage it stands on, or for `from`
+ * when it stands on none. A drawing's own file is
  * fetched once; its colored copy is kept per stage colors, so a stage that
  * plays again shows it at once.
  */
@@ -57,7 +74,7 @@ export const FLAT_INK_LOGIC: string = `
       ),
     };
   };
-  const inkFlat = (root) => {
+  const inkFlat = (root, from) => {
     for (const img of root.querySelectorAll("img")) {
       const src = img.dataset.psFlat || img.getAttribute("src") || "";
       let path = "";
@@ -65,7 +82,8 @@ export const FLAT_INK_LOGIC: string = `
         path = new URL(src, location.href).pathname;
       } catch {}
       if (!FLAT_DRAWING.test(path)) continue;
-      const stage = img.closest(".paperstage");
+      // A picture shown off its stage, as a thumbnail, takes the stage it is from.
+      const stage = img.closest(".paperstage") || from;
       if (!stage) continue;
       img.dataset.psFlat = src;
       // On the flat stage a drawing shows its own colors.
@@ -97,7 +115,7 @@ export const FLAT_INK_LOGIC: string = `
 
 /** The page script: colors the flat drawings once the page is read. */
 export const flatInkScript: string = `(() => {${FLAT_INK_LOGIC}
-  const run = () => document.querySelectorAll(".paperstage").forEach(inkFlat);
+  const run = () => document.querySelectorAll(".paperstage").forEach((root) => inkFlat(root));
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", run);
   else run();
   window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change", run);

@@ -76,8 +76,18 @@ function setup(
   const drawRuntime: DrawRuntime = {
     queue: async () => "job-draw",
     jobStatus: async (id) => jobs.get(id) ?? null,
-    storedPiece: async (id) => (records.has(id) ? REF : null),
-    readAsset: async () => new TextEncoder().encode("<svg></svg>"),
+    storedPiece: async (id) => {
+      const content = records.get(id)?.["content"];
+      return typeof content === "string"
+        ? content
+        : records.has(id)
+          ? REF
+          : null;
+    },
+    readAsset: async () =>
+      new TextEncoder().encode(
+        '<svg><path fill="var(--ps-flat-mid, #5B556B)" d="M0 0h1v1H0Z"/></svg>',
+      ),
     state,
     paid: budget,
   };
@@ -151,6 +161,26 @@ describe("the families a talk's pictures are in", () => {
 });
 
 describe("drawing a talk's pictures in another family", () => {
+  it("passes on the stage it was asked from, so Theatre draws in its own colors", async () => {
+    const { redrawing, queued } = setup({ person: "p1" });
+    const response = await redrawing.start(
+      ask({ ids: ["pit-bin"], family: "cut-paper", stage: "theatre" }),
+      "203.0.113.9",
+    );
+    expect(response.status).toBe(202);
+    expect(queued).toMatchObject([
+      { from: "pit-bin", family: "cut-paper", stage: "theatre" },
+    ]);
+    expect(
+      (
+        await redrawing.start(
+          ask({ ids: ["pit-bin"], family: "cut-paper", stage: "Not A Stage" }),
+          "203.0.113.9",
+        )
+      ).status,
+    ).toBe(400);
+  });
+
   it("asks for an email first, as drawing does", async () => {
     const { redrawing, queued } = setup();
     const response = await redrawing.start(
@@ -281,6 +311,8 @@ describe("a redraw's progress and file", () => {
     );
     expect(file.status).toBe(200);
     expect(file.headers.get("content-type")).toBe("image/svg+xml");
+    // A drawing traced in an older second tone is served in today's.
+    expect(await file.text()).toContain("var(--ps-flat-mid, #8A84A0)");
     expect(file.headers.get("content-security-policy")).toContain(
       "script-src 'none'",
     );
@@ -292,6 +324,27 @@ describe("a redraw's progress and file", () => {
         )
       ).status,
     ).toBe(404);
+  });
+});
+
+describe("a flat drawing read back from its file", () => {
+  it("is served from the SVG it holds inline, in today's tones", async () => {
+    const { drawing, records } = setup();
+    const svg =
+      '<svg><path fill="var(--ps-flat-mid, #5B556B)" d="M0 0h1v1H0Z"/></svg>';
+    const id = `${DRAWN}--flat`;
+    records.set(id, {
+      family: "flat",
+      content: `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`,
+    });
+
+    const file = await drawing.piece(
+      new Request(`${ORIGIN}/paperstage/drawn/${id}.svg`),
+    );
+
+    expect(file.status).toBe(200);
+    expect(file.headers.get("content-type")).toBe("image/svg+xml");
+    expect(await file.text()).toContain("var(--ps-flat-mid, #8A84A0)");
   });
 });
 

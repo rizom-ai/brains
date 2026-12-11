@@ -31,6 +31,54 @@ describe("drawing a talk's pictures in another family, in the editor", () => {
     expect(familyOf("noir")).toBe("cut-paper");
   });
 
+  it("shows each picture as the stage does: its family's drawing, or inked on one ink", () => {
+    type Pictures = (
+      look: string,
+      pieces: string[],
+      served: Record<string, string>,
+      families: Record<string, { drawings: Record<string, string> }>,
+      cutout: (look: string, id: string) => string,
+    ) => Record<string, string>;
+    const { picturesFor }: { picturesFor: Pictures } = new Function(
+      `${REDRAW_LOGIC}; return { picturesFor };`,
+    )();
+    const served = { tree: "/images/tree.png", "drawn-a1": "/drawn/a1.webp" };
+    const families = {
+      tree: { drawings: { print: "/drawn/tree--print.webp" } },
+      moon: { drawings: {} },
+    };
+    const cutout = (look: string, id: string): string =>
+      `/cutouts/${look}/${id}.svg`;
+    expect(picturesFor("riso", ["moon"], served, families, cutout)).toEqual({
+      moon: "/cutouts/riso/moon.svg",
+      tree: "/drawn/tree--print.webp",
+      "drawn-a1": "/drawn/a1.webp",
+    });
+    expect(picturesFor("paper", ["moon"], served, families, cutout)).toEqual({
+      moon: "/cutouts/paper/moon.svg",
+      tree: "/images/tree.png",
+      "drawn-a1": "/drawn/a1.webp",
+    });
+    expect(picturesFor("noir", ["moon"], served, families, cutout)).toEqual({
+      moon: "/cutouts/noir/moon.svg",
+      tree: "/paperstage/inked/noir/tree.webp",
+      "drawn-a1": "/paperstage/inked/noir/drawn-a1.webp",
+    });
+  });
+
+  it("shows the strip's thumbnails, and finds a picked picture, as the stage shows them", () => {
+    expect(EDITOR_SCRIPT).toContain(
+      'const thumbOf = (src) => stageImages(named())[src] || "";',
+    );
+    expect(EDITOR_SCRIPT).toContain("shownIds.get(address)");
+  });
+
+  it("asks for a redraw from the stage it is on", () => {
+    expect(EDITOR_SCRIPT).toContain(
+      "JSON.stringify({ ids, family, stage: named() })",
+    );
+  });
+
   it("serves the built-in pieces in the flat tones for a flat stage", async () => {
     const served = cutoutResponse("cutouts/flat/landscape-moon.svg");
     expect(served?.status).toBe(200);
