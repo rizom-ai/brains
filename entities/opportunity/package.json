@@ -1,7 +1,7 @@
 {
   "name": "@brains/opportunity",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.968",
+  "version": "0.2.0-alpha.969",
   "description": "Opportunity entity: one record per grant, fellowship, programme, call, client or partnership, and the pipeline as views over them",
   "dependencies": {
     "@brains/sdk": "workspace:*",
