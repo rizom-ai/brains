@@ -1,5 +1,18 @@
 # @brains/studio
 
+## 0.2.0-alpha.971
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.971
+  - @brains/app-ui-react@0.2.0-alpha.971
+  - @brains/console-theme@0.2.0-alpha.971
+  - @brains/contracts@0.2.0-alpha.971
+  - @brains/document@0.2.0-alpha.971
+  - @brains/operator-view-react@0.2.0-alpha.971
+  - @brains/utils@0.2.0-alpha.971
+
 ## 0.2.0-alpha.970
 
 ### Patch Changes
