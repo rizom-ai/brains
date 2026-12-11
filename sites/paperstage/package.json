@@ -1,6 +1,6 @@
 {
   "name": "@rizom/site-paperstage",
-  "version": "0.2.0-alpha.11",
+  "version": "0.2.0-alpha.12",
   "description": "Site for paperstage.tech: the home page plays a paperstage, and every paperstage opens full screen",
   "type": "module",
   "exports": {

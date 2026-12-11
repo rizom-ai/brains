@@ -1,5 +1,11 @@
 # @rizom/site-storyfold
 
+## 0.2.0-alpha.12
+
+### Patch Changes
+
+- [#1411](https://github.com/rizom-ai/brains/pull/1411) [`7693239`](https://github.com/rizom-ai/brains/commit/7693239b9d46c78b5576012ab04797c2c3a6e1d8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage's site pages follow the editor's rules: About's Stagehand box is a card with the one field, its suggested questions are plain pills that outline in orange, and nothing on About or in the footer is set in mono; the footer's signup takes the 10px control corner.
+
 ## 0.2.0-alpha.11
 
 ### Patch Changes
