@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.981
+
+### Patch Changes
+
+- [#1411](https://github.com/rizom-ai/brains/pull/1411) [`7693239`](https://github.com/rizom-ai/brains/commit/7693239b9d46c78b5576012ab04797c2c3a6e1d8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Paperstage gallery shows each talk as a card: its opening over a sans caption, in one hairline frame with a 14px corner that outlines in orange on hover.
+
+- [#1410](https://github.com/rizom-ai/brains/pull/1410) [`4f851bf`](https://github.com/rizom-ai/brains/commit/4f851bf542d2c165f0cd71caa4c1d3135d472f04) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage's editor follows one set of rules: whatever is chosen is outlined in orange with a soft halo (the Write / Stage switch takes the bar's orange underline), with no dark fills or check circles; pills, choices and fields share one 10px control; screens and pictures are 14px cards with a sans caption; sheets keep a 22px top corner; the + is the one round button.
+
 ## 0.2.0-alpha.980
 
 ### Patch Changes
