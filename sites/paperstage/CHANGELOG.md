@@ -1,5 +1,11 @@
 # @rizom/site-storyfold
 
+## 0.2.0-alpha.9
+
+### Patch Changes
+
+- [#1401](https://github.com/rizom-ai/brains/pull/1401) [`8c113a8`](https://github.com/rizom-ai/brains/commit/8c113a87dc54c62f5af2ceb3ea085c2b70ac75b9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A tighter top bar: the name, the menu, and Write one as a button. On a phone it keeps only the name and Write one, and the menu moves to the footer. Newsletters is no longer in the menu: issues go out by email, and the signup is in the footer.
+
 ## 0.2.0-alpha.8
 
 ### Patch Changes
