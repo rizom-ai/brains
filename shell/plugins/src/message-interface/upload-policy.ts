@@ -3,11 +3,15 @@ export const defaultMessageUploadFilename = "upload.txt";
 export const messageTextUploadAccept =
   ".md,.txt,.markdown,text/plain,text/markdown,text/x-markdown";
 export const messageBinaryUploadAccept =
-  ".png,.jpg,.jpeg,.webp,.gif,.pdf,image/png,image/jpeg,image/webp,image/gif,application/pdf";
+  ".png,.jpg,.jpeg,.webp,.gif,.pdf,.mp4,image/png,image/jpeg,image/webp,image/gif,application/pdf,video/mp4";
 export const messageUploadAccept =
-  ".md,.txt,.markdown,.png,.jpg,.jpeg,.webp,.gif,.pdf,text/plain,text/markdown,text/x-markdown,image/png,image/jpeg,image/webp,image/gif,application/pdf";
+  ".md,.txt,.markdown,.png,.jpg,.jpeg,.webp,.gif,.pdf,.mp4,text/plain,text/markdown,text/x-markdown,image/png,image/jpeg,image/webp,image/gif,application/pdf,video/mp4";
 export const messageTextUploadMaxBytes = 100_000;
 export const messageUploadMaxBytes = 5_000_000;
+/** A video is kept up to 50 MB: short feed videos, not films. */
+export const messageVideoUploadMaxBytes: number = 50 * 1024 * 1024;
+/** The largest any upload may be, for checks made before its type is known. */
+export const messageUploadLargestMaxBytes: number = messageVideoUploadMaxBytes;
 
 const textFileExtensions = [".md", ".txt", ".markdown"];
 const textMimeTypes = ["text/plain", "text/markdown", "text/x-markdown"];
@@ -18,6 +22,7 @@ const binaryFileExtensionMediaTypes = new Map([
   [".webp", "image/webp"],
   [".gif", "image/gif"],
   [".pdf", "application/pdf"],
+  [".mp4", "video/mp4"],
 ]);
 const binaryMimeTypes = new Set(binaryFileExtensionMediaTypes.values());
 
@@ -135,8 +140,20 @@ export function isTextUploadSizeAllowed(sizeBytes: number): boolean {
   return sizeBytes <= messageTextUploadMaxBytes;
 }
 
-export function isMessageUploadSizeAllowed(sizeBytes: number): boolean {
-  return sizeBytes <= messageUploadMaxBytes;
+/** The largest a file upload of this media type may be. */
+export function messageUploadMaxBytesFor(
+  mediaType: string | undefined,
+): number {
+  return mediaType?.toLowerCase() === "video/mp4"
+    ? messageVideoUploadMaxBytes
+    : messageUploadMaxBytes;
+}
+
+export function isMessageUploadSizeAllowed(
+  sizeBytes: number,
+  mediaType?: string,
+): boolean {
+  return sizeBytes <= messageUploadMaxBytesFor(mediaType);
 }
 
 export function isUploadableBinaryFile(
@@ -168,11 +185,12 @@ export function getMessageUploadKind(
 export function isMessageUploadDeclaredSizeAllowed(
   uploadKind: "text" | "file",
   sizeBytes: number,
+  mediaType?: string,
 ): boolean {
   if (sizeBytes <= 0) return true;
   return uploadKind === "text"
     ? isTextUploadSizeAllowed(sizeBytes)
-    : isMessageUploadSizeAllowed(sizeBytes);
+    : isMessageUploadSizeAllowed(sizeBytes, mediaType);
 }
 
 export function isLikelyUtf8Text(bytes: Uint8Array): boolean {
@@ -255,7 +273,7 @@ export function validateMessageUpload(
     };
   }
 
-  if (!isMessageUploadSizeAllowed(input.content.byteLength)) {
+  if (!isMessageUploadSizeAllowed(input.content.byteLength, mediaType)) {
     return {
       ok: false,
       code: "file_too_large",
@@ -302,6 +320,8 @@ function hasExpectedBinarySignature(
       return startsWithAscii(bytes, "RIFF") && hasAsciiAt(bytes, "WEBP", 8);
     case "application/pdf":
       return startsWithAscii(bytes, "%PDF-");
+    case "video/mp4":
+      return hasAsciiAt(bytes, "ftyp", 4);
     default:
       return false;
   }

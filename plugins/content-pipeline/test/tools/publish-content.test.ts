@@ -9,7 +9,7 @@ import {
   type ServicePluginContext,
 } from "@brains/plugins/test";
 import type { BaseEntity } from "@brains/plugins";
-import { createSilentLogger } from "@brains/test-utils";
+import { caughtError, createSilentLogger } from "@brains/test-utils";
 import type { PublishableMetadata } from "../../src/schemas/publishable";
 import { preparePublishContent } from "../../src/tools/publish-content";
 
@@ -70,6 +70,13 @@ describe("preparePublishContent", () => {
         "document",
         baseEntitySchema,
         createStubAdapter("document"),
+      );
+    mockShell
+      .getEntityRegistry()
+      .registerEntityType(
+        "video",
+        baseEntitySchema,
+        createStubAdapter("video"),
       );
   });
 
@@ -500,6 +507,80 @@ Post with unresolvable document refs.`;
 
     expect(result.documentData).toHaveLength(1);
     expect(result.documentData?.[0]?.filename).toBe("deck-carousel.pdf");
+  });
+
+  it("streams a post's video, and sends it instead of its documents and cover", async () => {
+    const bytes = Buffer.from("....ftypisom video bytes");
+    const asset = await context.entityService.stageAsset(bytes);
+    await context.entityService.createEntity({
+      entity: {
+        id: "launch-video",
+        entityType: "video",
+        content: asset.ref,
+        metadata: {
+          title: "Building a paperstage",
+          filename: "launch.mp4",
+          sizeBytes: bytes.byteLength,
+        },
+      },
+    });
+    const pdf = await context.entityService.stageAsset(Buffer.from("%PDF-1.7"));
+    await context.entityService.createEntity({
+      entity: {
+        id: "carousel",
+        entityType: "document",
+        content: pdf.ref,
+        metadata: { filename: "c.pdf", mimeType: "application/pdf" },
+      },
+    });
+    const cover = await context.entityService.stageAsset(Buffer.from("png"));
+    await context.entityService.createEntity({
+      entity: {
+        id: "cover",
+        entityType: "image",
+        content: cover.ref,
+        metadata: { mediaType: "image/png", sizeBytes: 3 },
+      },
+    });
+
+    const result = await preparePublishContent(
+      context,
+      createPublishableEntity(`---
+videoId: launch-video
+coverImageId: cover
+documents:
+  - id: carousel
+---
+Post with a video.`),
+    );
+
+    expect(result.imageData).toBeUndefined();
+    expect(result.documentData).toBeUndefined();
+    const video = result.videoData;
+    if (!video) throw new Error("no video");
+    expect(video).toMatchObject({
+      mimeType: "video/mp4",
+      filename: "launch.mp4",
+      sizeBytes: bytes.byteLength,
+      title: "Building a paperstage",
+    });
+    const chunks: Uint8Array[] = [];
+    for await (const chunk of await video.open()) chunks.push(chunk);
+    expect(Buffer.concat(chunks).toString()).toBe(bytes.toString());
+  });
+
+  it("refuses to publish a post whose video is missing, rather than send its text alone", async () => {
+    const refused = await preparePublishContent(
+      context,
+      createPublishableEntity(`---
+videoId: gone
+---
+Post with a lost video.`),
+    ).then(
+      () => undefined,
+      (error: unknown) => caughtError(error).message,
+    );
+    expect(refused).toContain("video gone");
   });
 
   it("should ignore missing or invalid image data", async () => {

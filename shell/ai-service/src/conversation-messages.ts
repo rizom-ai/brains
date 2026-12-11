@@ -420,6 +420,14 @@ export function buildMessageWithAttachments(
   } = {},
 ): UserContent {
   const nativeAttachments = attachments ?? [];
+  // A model cannot watch a video, and its bytes are too large to send: the
+  // model is told it is there, and how to keep it.
+  const videoNotes = nativeAttachments
+    .filter(isVideoAttachment)
+    .map(
+      (attachment) =>
+        `${attachment.filename} is a video: you cannot watch it. Keep it as a video with system_create source.kind upload, transform "preserve".`,
+    );
   const textAttachments = nativeAttachments
     .filter((attachment) => attachment.kind === "text")
     .map(formatTextAttachment);
@@ -427,6 +435,7 @@ export function buildMessageWithAttachments(
     message,
     formatPastedTextSource(message),
     ...textAttachments,
+    ...videoNotes,
     formatUploadRefs(
       message,
       nativeAttachments,
@@ -438,7 +447,8 @@ export function buildMessageWithAttachments(
     .filter((part) => part.length > 0)
     .join("\n\n");
   const fileAttachments = nativeAttachments.filter(
-    (attachment) => attachment.kind === "file",
+    (attachment): attachment is Extract<ChatAttachment, { kind: "file" }> =>
+      attachment.kind === "file" && !isVideoAttachment(attachment),
   );
 
   if (fileAttachments.length === 0) return text;
@@ -452,6 +462,11 @@ export function buildMessageWithAttachments(
       filename: attachment.filename,
     })),
   ];
+}
+
+/** A video attachment: named to the model, never sent to it. */
+function isVideoAttachment(attachment: ChatAttachment): boolean {
+  return attachment.mediaType.toLowerCase().startsWith("video/");
 }
 
 /**
@@ -586,11 +601,17 @@ function formatNewestUploadCandidate(
   const mediaType = ref.mediaType.toLowerCase();
   const save = mediaType.startsWith("image/")
     ? { saved: "an image", entityType: "image", transform: "preserve" }
-    : mediaType === "application/pdf"
-      ? { saved: "a document", entityType: "document", transform: "preserve" }
-      : mediaType.startsWith("text/")
-        ? { saved: "a note", entityType: "note", transform: "extract-markdown" }
-        : undefined;
+    : mediaType === "video/mp4"
+      ? { saved: "a video", entityType: "video", transform: "preserve" }
+      : mediaType === "application/pdf"
+        ? { saved: "a document", entityType: "document", transform: "preserve" }
+        : mediaType.startsWith("text/")
+          ? {
+              saved: "a note",
+              entityType: "note",
+              transform: "extract-markdown",
+            }
+          : undefined;
   if (!save) return "";
   const asSaved = `Available system_create candidate for saving the newest upload, ${ref.filename}, as ${save.saved} when the user asks to save it without naming another file (call without confirmed to request confirmation): { entityType: "${save.entityType}", source: { kind: "upload", id: "${ref.source.id}", transform: "${save.transform}" } }`;
   // A PDF also becomes a note of its text, as a single PDF note import does.

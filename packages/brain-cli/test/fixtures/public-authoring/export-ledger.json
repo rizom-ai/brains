@@ -207,6 +207,7 @@
         "PublishMediaData",
         "PublishProvider",
         "PublishResult",
+        "PublishVideoData",
         "SharedStateReader",
         "defineDashboardWidget",
         "defineDataSource",

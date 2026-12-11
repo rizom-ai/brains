@@ -84,7 +84,9 @@ export class ChatInputBuilder {
         agentInput.notices.push(`Unsupported file upload type: ${filename}`);
         continue;
       }
-      if (!isMessageUploadDeclaredSizeAllowed(uploadKind, declaredSize)) {
+      if (
+        !isMessageUploadDeclaredSizeAllowed(uploadKind, declaredSize, mediaType)
+      ) {
         agentInput.notices.push(`File upload too large: ${filename}`);
         continue;
       }

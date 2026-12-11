@@ -77,6 +77,7 @@ Entity plugins define content types with schemas, adapters, generation handlers,
 | `entities/assessment`          | Derived assessment outputs (SWOT)                   |
 | `entities/doc`                 | Generic docs entity backing `/docs`                 |
 | `entities/document`            | Generated PDFs and publishable document attachments |
+| `entities/video`               | Short MP4 videos for social posts                   |
 
 ## Plugins (services — tools + infrastructure)
 

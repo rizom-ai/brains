@@ -1,10 +1,11 @@
 import {
   messageTextUploadMaxBytes,
   messageUploadMaxBytes,
+  messageVideoUploadMaxBytes,
 } from "@brains/sdk/internal/message-display";
 import { type ChatCard } from "@brains/contracts/chat";
 
-export const CHAT_UPLOAD_GUIDANCE: string = `Text/Markdown up to ${messageTextUploadMaxBytes / 1000} KB; PNG, JPEG, WebP, GIF or PDF up to ${messageUploadMaxBytes / 1000000} MB.`;
+export const CHAT_UPLOAD_GUIDANCE: string = `Text/Markdown up to ${messageTextUploadMaxBytes / 1000} KB; PNG, JPEG, WebP, GIF or PDF up to ${messageUploadMaxBytes / 1000000} MB; MP4 video up to ${messageVideoUploadMaxBytes / 1024 / 1024} MB.`;
 
 /** Cache keys for the session list and a conversation's messages. */
 export const studioChatKeys: {

@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed 2026-12-11; the owner settled its three questions the same day (see Decisions). Nothing built.
+Proposed 2026-12-11; the owner settled its three questions the same day (see Decisions). Phase 1 is in review; no video has been published to LinkedIn yet.
 
 ## Goal
 

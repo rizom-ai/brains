@@ -37,7 +37,8 @@ export type SourceEntityType = z.output<typeof sourceEntityTypeSchema>;
 
 /**
  * Publishable document attachments for social posts.
- * coverImageId remains the image/visual-preview field; documents[] is for
+ * coverImageId remains the image/visual-preview field; videoId names a video
+ * that goes out instead of any other media; documents[] is for
  * generated PDF carousel/document attachments.
  */
 type SocialPostDocumentAttachmentSchema = z.ZodObject<{
@@ -62,6 +63,7 @@ type SocialPostFrontmatterSchema = z.ZodObject<{
   platform: typeof platformSchema;
   status: typeof socialPostStatusSchema;
   coverImageId: z.ZodOptional<z.ZodString>;
+  videoId: z.ZodOptional<z.ZodString>;
   documents: z.ZodOptional<z.ZodArray<SocialPostDocumentAttachmentSchema>>;
   publishedAt: z.ZodOptional<z.ZodString>;
   platformPostId: z.ZodOptional<z.ZodString>;
@@ -80,6 +82,12 @@ export const socialPostFrontmatterSchema: SocialPostFrontmatterSchema =
       .string()
       .optional()
       .describe("Image entity ID for post image"),
+    videoId: z
+      .string()
+      .optional()
+      .describe(
+        "Video entity ID: the post goes out with this video, instead of its documents or cover image",
+      ),
     documents: z
       .array(socialPostDocumentAttachmentSchema)
       .optional()

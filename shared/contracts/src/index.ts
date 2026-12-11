@@ -524,6 +524,7 @@ export type {
   PublishProvider,
   PublishImageData,
   PublishMediaData,
+  PublishVideoData,
 } from "./publish-types";
 export {
   defaultQueryResponseSchema,

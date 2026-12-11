@@ -74,10 +74,7 @@ import {
   createUIMessageStreamResponse,
   type UIMessage,
 } from "ai";
-import {
-  handleDocumentAttachmentRequest as handleDocumentAttachmentRouteRequest,
-  handleImageAttachmentRequest as handleImageAttachmentRouteRequest,
-} from "./attachment-handlers";
+import { handleArtifactAttachmentRequest as handleArtifactAttachmentRouteRequest } from "./attachment-handlers";
 import {
   chatRequestSchema,
   extractLastUserInput,
@@ -410,10 +407,11 @@ class WebChatHost {
           this.handleMessagesRequest(request),
         handleContextSessionRequest: (request): Promise<Response> =>
           this.handleContextSessionRequest(request),
-        handleDocumentAttachmentRequest: (request): Promise<Response> =>
-          this.handleDocumentAttachmentRequest(request),
-        handleImageAttachmentRequest: (request): Promise<Response> =>
-          this.handleImageAttachmentRequest(request),
+        handleArtifactAttachmentRequest: (
+          entityType,
+          request,
+        ): Promise<Response> =>
+          this.handleArtifactAttachmentRequest(entityType, request),
         handleJobStatusRequest: (request): Promise<Response> =>
           this.handleJobStatusRequest(request),
         handleUploadRequest: (request): Promise<Response> =>
@@ -1217,22 +1215,11 @@ class WebChatHost {
     });
   }
 
-  private async handleDocumentAttachmentRequest(
+  private async handleArtifactAttachmentRequest(
+    entityType: "document" | "image" | "video",
     request: Request,
   ): Promise<Response> {
-    return handleDocumentAttachmentRouteRequest(request, {
-      resolvePermissionLevel: (nextRequest) =>
-        this.resolveAttachmentPermissionLevel(nextRequest),
-      createAuthLoginRequiredResponse: (nextRequest) =>
-        this.createAuthLoginRequiredResponse(nextRequest),
-      entityService: this.runtime.entityReads,
-    });
-  }
-
-  private async handleImageAttachmentRequest(
-    request: Request,
-  ): Promise<Response> {
-    return handleImageAttachmentRouteRequest(request, {
+    return handleArtifactAttachmentRouteRequest(entityType, request, {
       resolvePermissionLevel: (nextRequest) =>
         this.resolveAttachmentPermissionLevel(nextRequest),
       createAuthLoginRequiredResponse: (nextRequest) =>

@@ -7,7 +7,7 @@ import type { AttachmentCard } from "../contracts/agent";
 import { parseBase64DataUrl } from "@brains/utils/data-url";
 import { formatContentDispositionHeader } from "./content-disposition";
 
-export type ArtifactEntityType = "document" | "image";
+export type ArtifactEntityType = "document" | "image" | "video";
 
 export interface ArtifactEntityRef {
   entityType: ArtifactEntityType;
@@ -32,6 +32,7 @@ export type ArtifactContent =
 const ARTIFACT_MEDIA_TYPES: Record<ArtifactEntityType, RegExp> = {
   document: /^application\/(pdf|epub\+zip)$/i,
   image: /^image\/[a-z0-9.+-]+$/i,
+  video: /^video\/mp4$/i,
 };
 
 export function resolveArtifactEntityRefFromCard(
@@ -40,7 +41,9 @@ export function resolveArtifactEntityRefFromCard(
 ): ArtifactEntityRef | undefined {
   const source = card.attachment.source;
   if (
-    (source?.entityType === "document" || source?.entityType === "image") &&
+    (source?.entityType === "document" ||
+      source?.entityType === "image" ||
+      source?.entityType === "video") &&
     source.entityId
   ) {
     return { entityType: source.entityType, id: source.entityId };
@@ -71,6 +74,9 @@ export function resolveArtifactEntityRefFromUrl(
   }
   if (parsed.pathname === "/api/chat/attachments/image") {
     return { entityType: "image", id };
+  }
+  if (parsed.pathname === "/api/chat/attachments/video") {
+    return { entityType: "video", id };
   }
   return undefined;
 }
@@ -204,6 +210,7 @@ export function getArtifactEntityFilename(
   if (typeof filename === "string" && filename.trim()) return filename;
   if (entityType === "document")
     return `${entityId}.${/epub/i.test(mediaType) ? "epub" : "pdf"}`;
+  if (entityType === "video") return `${entityId}.mp4`;
 
   const format = metadata?.["format"];
   if (typeof format === "string" && format.trim()) {
@@ -222,10 +229,10 @@ function assetMediaType(
   entityType: ArtifactEntityType,
   entity: StoredArtifact,
 ): string | undefined {
-  // An image records `mediaType`; a document records `mimeType`.
+  // An image records `mediaType`; a document and a video record `mimeType`.
   const recorded =
     entity.metadata?.["mediaType"] ??
-    (entityType === "document" ? entity.metadata?.["mimeType"] : undefined);
+    (entityType === "image" ? undefined : entity.metadata?.["mimeType"]);
   const format = entity.metadata?.["format"];
   const mediaType =
     typeof recorded === "string"

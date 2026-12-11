@@ -62,6 +62,7 @@ describe("public headless Chat contract", () => {
       contextSessions: "/custom/chat/context-sessions",
       documentAttachments: "/custom/chat/attachments/document",
       imageAttachments: "/custom/chat/attachments/image",
+      videoAttachments: "/custom/chat/attachments/video",
       jobStatus: "/custom/chat/jobs/status",
     });
     expect(() => createChatApiPaths("https://example.com/chat")).toThrow(

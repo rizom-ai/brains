@@ -6,8 +6,10 @@ import type {
   PublishResult,
   PublishImageData,
   PublishMediaData,
+  PublishVideoData,
 } from "@brains/contracts";
 import type { LinkedinConfig } from "../config";
+import { uploadLinkedInVideo } from "./linkedin-video-upload";
 
 /**
  * External HTTP dependency for the LinkedIn client.
@@ -16,6 +18,9 @@ import type { LinkedinConfig } from "../config";
  */
 export interface LinkedInClientDeps {
   fetch?: FetchLike;
+  /** The clock and the wait a video upload polls with; real time unless given. */
+  now?: () => number;
+  sleep?: (ms: number) => Promise<void>;
 }
 
 const ERROR_BODY_MAX_LENGTH = 200;
@@ -125,6 +130,8 @@ export class LinkedInClient implements PublishProvider {
   private readonly apiBaseUrl = "https://api.linkedin.com/v2";
   private readonly restApiBaseUrl = "https://api.linkedin.com/rest";
   private readonly fetch: FetchLike;
+  private readonly now: () => number;
+  private readonly sleep: (ms: number) => Promise<void>;
   private cachedUserId: string | null = null;
 
   constructor(
@@ -135,6 +142,13 @@ export class LinkedInClient implements PublishProvider {
     this.config = config;
     this.logger = logger;
     this.fetch = deps.fetch ?? globalThis.fetch.bind(globalThis);
+    this.now = deps.now ?? Date.now;
+    this.sleep =
+      deps.sleep ??
+      ((ms): Promise<void> =>
+        new Promise((resolve) => {
+          setTimeout(resolve, ms);
+        }));
   }
 
   /**
@@ -147,6 +161,7 @@ export class LinkedInClient implements PublishProvider {
     _metadata: Record<string, unknown>,
     imageData?: PublishImageData,
     documentData?: PublishMediaData[],
+    videoData?: PublishVideoData,
   ): Promise<PublishResult> {
     if (!this.config.accessToken) {
       throw new Error("LinkedIn access token not configured");
@@ -154,6 +169,30 @@ export class LinkedInClient implements PublishProvider {
 
     // Get author URN (organization or personal)
     const author = await this.getAuthor();
+
+    // A video is the post: it goes out alone, and any failure fails the
+    // publish. Like documents, it uses LinkedIn's versioned /rest APIs.
+    if (videoData) {
+      const videoUrn = await uploadLinkedInVideo(
+        {
+          fetch: this.fetch,
+          logger: this.logger,
+          restApiBaseUrl: this.restApiBaseUrl,
+          accessToken: this.config.accessToken,
+          restHeaders: () => this.getRestHeaders(),
+          now: this.now,
+          sleep: this.sleep,
+        },
+        author,
+        videoData,
+      );
+      return this.publishDocumentPost(
+        author,
+        content,
+        videoUrn,
+        videoData.title ?? videoData.filename,
+      );
+    }
 
     const documentAttachment = documentData?.[0];
     if (documentData && documentData.length > 1) {

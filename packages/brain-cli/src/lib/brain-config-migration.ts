@@ -62,6 +62,7 @@ const roverDefaultRemovals = [
   "portfolio",
   "content-pipeline",
   "social-media",
+  "video",
   "newsletter",
   "stock-photo",
 ];
