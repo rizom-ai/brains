@@ -1,4 +1,4 @@
-import { ANCHORS, PART_MOVES, SIZES } from "@brains/paperstage-format";
+import { ANCHORS } from "@brains/paperstage-format";
 import { escapeHtml } from "@brains/utils/string-utils";
 
 /**
@@ -316,117 +316,56 @@ function diff(before, after) {
 }
 `;
 
-/** How a picture comes in, as a visitor reads it. */
-const MOVE_NAMES: Readonly<Record<(typeof PART_MOVES)[number], string>> = {
-  none: "Appears at once",
-  fade: "Fades in",
-  drop: "Drops in",
-  pop: "Pops up",
-  "slide-left": "Slides in from the right",
-  "slide-right": "Slides in from the left",
-  rise: "Rises",
-  hinge: "Swings in",
-  stomp: "Stomps down",
-  wobble: "Pops in and rocks",
-  grow: "Grows",
-  peel: "Peels in",
-  squash: "Springs up",
-  raise: "Swings up",
-  turn: "Turns round",
-};
-
-const SIZE_NAMES: Readonly<Record<(typeof SIZES)[number], string>> = {
-  xs: "XS",
-  s: "S",
-  m: "M",
-  l: "L",
-  xl: "XL",
-  full: "Full width",
-};
-
-const DEPTH_STEPS = [
-  ["far", "Far off"],
-  ["back", "At the back"],
-  ["middle", "In the middle"],
-  ["near", "Near"],
-  ["front", "Up front"],
+/** How far back a picture stands, in words. */
+const DEPTHS = [
+  ["front", "Front"],
+  ["middle", "Middle"],
+  ["back", "Back"],
+  ["far", "Far"],
 ] as const;
 
+/** How it comes in: fading, growing, or the slide from its edge every picture has unless told. */
+const ENTRANCES = [
+  ["fade", "Fades"],
+  ["grow", "Grows"],
+  ["", "Slides"],
+] as const;
+
+const LEAVES = [
+  ["screen", "With this screen"],
+  ["press", "On a press"],
+  ["keep", "Stays on"],
+] as const;
+
+const choices = (
+  attr: string,
+  list: readonly (readonly [string, string])[],
+): string =>
+  `<div class="ps-insp__choice">${list.map(([value, name]) => `<button type="button" ${attr}="${value}" aria-pressed="false">${escapeHtml(name)}</button>`).join("")}</div>`;
+
 /**
- * "This picture": what a visitor changes about the picture they picked, in
- * plain words. The editor's script fills it from the picture's line and
- * rewrites that line as they choose.
+ * "This picture": when the picture the visitor picked leaves, up front;
+ * how far back it stands and how it comes in behind More. Where it stands
+ * and how big it is are done by hand on the stage. The editor's script fills
+ * it from the picture's line and rewrites that line as they choose.
  */
 export function inspectorPanel(): string {
-  const places = ANCHORS.map(
-    (place) =>
-      `<button type="button" data-insp-place="${place}" aria-label="${place.replace("-", " ")}" title="${place.replace("-", " ")}"></button>`,
-  ).join("");
-  const sizes = SIZES.map(
-    (size) =>
-      `<button type="button" data-insp-size="${size}">${SIZE_NAMES[size]}</button>`,
-  ).join("");
-  const depths = DEPTH_STEPS.map(
-    ([depth, name], index) =>
-      `<button type="button" data-insp-depth="${depth}" style="--step:${index}" title="${name}"><span>${escapeHtml(name)}</span></button>`,
-  ).join("");
-  const moves = PART_MOVES.map(
-    (move) => `<option value="${move}">${MOVE_NAMES[move]}</option>`,
-  ).join("");
   return `<section class="ps-editor__inspector" data-inspector hidden aria-label="This picture">
-<header><img data-insp-thumb alt=""><p><span class="ps-insp__kicker">This picture</span><strong data-insp-name></strong></p><button type="button" class="ps-insp__close" data-insp-close aria-label="Close">×</button></header>
-<div class="ps-insp__row"><span class="ps-insp__label">Where</span><div class="ps-insp__places">${places}</div><span class="ps-insp__label ps-insp__label--inline">Size</span><div class="ps-insp__seg">${sizes}</div></div>
-<div class="ps-insp__row"><span class="ps-insp__label">How far back</span><div class="ps-insp__depths">${depths}</div></div>
-<div class="ps-insp__row"><span class="ps-insp__label">Comes in</span><select data-insp-enter aria-label="How it comes in"><option value="">Slides in from its edge</option>${moves}</select><label class="ps-insp__press">on press <input type="number" min="0" max="20" inputmode="numeric" data-insp-beat aria-label="The press it comes on"></label></div>
-<div class="ps-insp__row"><span class="ps-insp__label">Leaves</span><select data-insp-leave aria-label="When it leaves"><option value="screen">With this screen</option><option value="press">On a later press</option><option value="keep">Stays for the next screens</option></select><label class="ps-insp__press" data-insp-leave-at>on press <input type="number" min="1" max="20" inputmode="numeric" data-insp-leave-beat aria-label="The press it leaves on"></label></div>
-<footer><span class="ps-insp__hint">Press 0 comes with the screen; each press of → plays the next.</span><button type="button" class="ps-insp__remove" data-insp-remove>Take it off this screen</button></footer>
+<header><button type="button" class="ps-insp__back" data-insp-back aria-label="Back" hidden>‹</button><p><span class="ps-insp__kicker" data-insp-kicker>This picture</span><strong data-insp-name></strong></p><button type="button" class="ps-insp__close" data-insp-close aria-label="Close">×</button></header>
+<div class="ps-insp__main" data-insp-main><p class="ps-insp__label">It leaves</p>${choices("data-insp-leave", LEAVES)}<label class="ps-insp__press" data-insp-leave-at>Leaves on press <input type="number" min="1" max="20" inputmode="numeric" data-insp-leave-beat aria-label="The press it leaves on"></label>
+<div class="ps-insp__rows"><button type="button" class="ps-insp__row" data-insp-more><span>More</span><small>how far back · how it comes in</small></button><button type="button" class="ps-insp__row" data-insp-swap><span>Swap picture</span></button><button type="button" class="ps-insp__row ps-insp__remove" data-insp-remove><span>Take it off</span></button></div></div>
+<div class="ps-insp__more" data-insp-more-view hidden><p class="ps-insp__label">How far back</p>${choices("data-insp-depth", DEPTHS)}<p class="ps-insp__label">It comes in</p>${choices("data-insp-enter", ENTRANCES)}<label class="ps-insp__press">On press <input type="number" min="0" max="20" inputmode="numeric" data-insp-beat aria-label="The press it comes on"></label></div>
 </section>`;
 }
 
 export const INSPECTOR_CSS = `
-.ps-editor__inspector { grid-area: write; align-self: end; z-index: 6; margin: 0 0.8rem 0.8rem; display: grid; gap: 0.7rem;
-  padding: 0.85rem 1rem 0.9rem; background: var(--color-bg, #f4ede0); border: 2px solid var(--color-text, #18132a);
-  box-shadow: 0 -16px 32px -20px rgba(0, 0, 0, 0.45); font-size: 0.85rem; }
-.ps-editor__inspector[hidden] { display: none; }
-.ps-editor__inspector header { display: flex; align-items: center; gap: 0.7rem; }
-.ps-editor__inspector header img { width: 3rem; height: 2.4rem; object-fit: contain; background: var(--color-bg-muted, #ebe2cb); }
-.ps-editor__inspector header img:not([src]) { visibility: hidden; }
-.ps-editor__inspector header p { margin: 0; display: grid; min-width: 0; }
-.ps-insp__kicker, .ps-insp__label { font: 600 0.68rem/1.2 var(--font-sans, system-ui, sans-serif); letter-spacing: 0.07em;
-  text-transform: uppercase; color: var(--color-text-muted, #443c54); }
-.ps-editor__inspector strong { font: 700 1rem/1.2 var(--font-heading, Georgia, serif); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ps-insp__close { margin-left: auto; align-self: start; border: 0; background: none; color: inherit; font-size: 1.4rem; line-height: 1; cursor: pointer; padding: 0 0.2rem; }
-.ps-insp__row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.7rem; }
-.ps-insp__row > .ps-insp__label:first-child { flex: 0 0 6.5rem; }
-.ps-insp__label--inline { margin-left: 0.6rem; }
-.ps-insp__places { display: grid; grid-template-columns: repeat(3, 1.6rem); gap: 3px; }
-.ps-insp__places button { width: 1.6rem; height: 1.05rem; padding: 0; border: 2px solid var(--color-text, #18132a); background: transparent; cursor: pointer; }
-.ps-insp__places button[aria-pressed="true"] { background: var(--color-accent, #b8410c); border-color: var(--color-accent, #b8410c); }
-.ps-insp__seg { display: inline-flex; border: 2px solid var(--color-text, #18132a); }
-.ps-insp__seg button { border: 0; border-right: 2px solid var(--color-text, #18132a); background: transparent; color: inherit;
-  padding: 0.25rem 0.55rem; font: 600 0.78rem/1.2 var(--font-sans, system-ui, sans-serif); cursor: pointer; }
-.ps-insp__seg button:last-child { border-right: 0; }
-.ps-insp__seg button[aria-pressed="true"], .ps-insp__depths button[aria-pressed="true"] { background: var(--color-text, #18132a); color: var(--color-bg, #f4ede0); }
-.ps-insp__depths { display: flex; align-items: flex-end; gap: 4px; }
-.ps-insp__depths button { width: 4.4rem; height: calc(1.5rem + var(--step) * 0.35rem); display: flex; align-items: flex-end; justify-content: center; cursor: pointer;
-  border: 2px solid var(--color-text, #18132a); color: inherit; padding: 0 0 0.1rem;
-  background: color-mix(in srgb, var(--color-text, #18132a) calc(6% + var(--step) * 8%), transparent);
-  font: 600 0.66rem/1.1 var(--font-sans, system-ui, sans-serif); }
-.ps-editor__inspector select, .ps-insp__press input { font: 600 0.82rem/1.2 var(--font-sans, system-ui, sans-serif); padding: 0.3rem 0.45rem;
-  border: 2px solid var(--color-text, #18132a); background: transparent; color: inherit; }
-.ps-insp__press { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--color-text-muted, #443c54); }
-.ps-insp__press input { width: 3.4rem; }
-.ps-insp__press[hidden] { display: none; }
-.ps-editor__inspector footer { display: flex; align-items: center; gap: 0.8rem; padding-top: 0.6rem;
-  border-top: 1px solid color-mix(in srgb, var(--color-text, #18132a) 20%, transparent); }
-.ps-insp__hint { flex: 1; font-size: 0.76rem; color: var(--color-text-muted, #443c54); }
-.ps-insp__remove { border: 2px solid var(--color-accent, #b8410c); color: var(--color-accent, #b8410c); background: transparent;
-  padding: 0.35rem 0.7rem; font: 700 0.8rem/1.2 var(--font-sans, system-ui, sans-serif); cursor: pointer; }
-.ps-insp__remove:hover { background: var(--color-accent, #b8410c); color: var(--color-on-accent, #fff); }
+.ps-editor__inspector header p { flex: 1; margin: 0; display: grid; min-width: 0; }
+.ps-editor__inspector header strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ps-editor__inspector[hidden], .ps-insp__main[hidden], .ps-insp__more[hidden], .ps-insp__back[hidden], .ps-insp__press[hidden] { display: none; }
 /* On the editor's stage a picture can be picked: it takes the pointer. */
 .ps-editor__stage .paperstage.is-live .ps-actor.is-on img { pointer-events: auto; cursor: pointer; }
 .ps-editor__stage .paperstage.is-live .ps-actor.is-on img:hover { outline: 2px dashed var(--color-accent, #b8410c); outline-offset: 3px; }
-.ps-editor__stage .paperstage.is-live .ps-actor.is-picked > .ps-body > img { outline: 3px solid var(--color-accent, #b8410c); outline-offset: 4px; }
+.ps-editor__stage .paperstage.is-live .ps-actor.is-picked > .ps-body > img { outline: none; }
 `;
 
 /**
@@ -472,21 +411,29 @@ export const INSPECTOR_SCRIPT: string = String.raw`
     inspector.querySelectorAll("[" + attr + "]").forEach((button) =>
       button.setAttribute("aria-pressed", String(button.getAttribute(attr) === value)),
     );
+  // Up front when it leaves; How far back and how it comes in behind More.
+  const moreView = inspector?.querySelector("[data-insp-more-view]");
+  const mainView = inspector?.querySelector("[data-insp-main]");
+  const showMore = (on) => {
+    if (!inspector) return;
+    moreView.hidden = !on;
+    mainView.hidden = on;
+    inspector.querySelector("[data-insp-back]").hidden = !on;
+    inspector.querySelector("[data-insp-kicker]").textContent = on ? "This picture · More" : "This picture";
+  };
+  let pickedAt = null;
   const fill = (found) => {
     const actor = readActor(found.source);
-    const thumb = inspector.querySelector("[data-insp-thumb]");
-    const address = thumbOf(actor.src);
-    if (address) thumb.setAttribute("src", address);
-    else thumb.removeAttribute("src");
+    // Another picture opens on what is up front.
+    if (pickedAt !== found.start) showMore(false);
+    pickedAt = found.start;
     inspector.querySelector("[data-insp-name]").textContent = actor.alt || actor.src || "A picture";
-    pressed("data-insp-place", actor.place || "center");
-    pressed("data-insp-size", actor.size || "m");
     pressed("data-insp-depth", actor.depth || "middle");
-    inspector.querySelector("[data-insp-enter]").value = typeof actor.enter === "string" ? actor.enter : "";
+    pressed("data-insp-enter", typeof actor.enter === "string" ? actor.enter : "");
     const beat = Number(actor.beat) || 0;
     inspector.querySelector("[data-insp-beat]").value = String(beat);
     const leave = actor.keep ? "keep" : actor.leave ? "press" : "screen";
-    inspector.querySelector("[data-insp-leave]").value = leave;
+    pressed("data-insp-leave", leave);
     inspector.querySelector("[data-insp-leave-at]").hidden = leave !== "press";
     inspector.querySelector("[data-insp-leave-beat]").value = String(Number(actor.leave) || beat + 1);
   };
@@ -569,26 +516,28 @@ export const INSPECTOR_SCRIPT: string = String.raw`
       edit(cut.start, cut.end, "", cut.start);
       return;
     }
-    const place = button.getAttribute("data-insp-place");
-    if (place) return change({ place });
-    const size = button.getAttribute("data-insp-size");
-    if (size) return change({ size });
+    if (button.hasAttribute("data-insp-swap")) return swapPicture(picked);
+    if (button.hasAttribute("data-insp-more")) return showMore(true);
+    if (button.hasAttribute("data-insp-back")) return showMore(false);
     const depth = button.getAttribute("data-insp-depth");
     if (depth) return change({ depth });
+    const enter = button.getAttribute("data-insp-enter");
+    if (enter !== null) return change({ enter: enter || null });
+    const leave = button.getAttribute("data-insp-leave");
+    const beat = Number(inspector.querySelector("[data-insp-beat]").value) || 0;
+    if (leave === "keep") return change({ keep: true, leave: null });
+    if (leave === "press") {
+      const at = Math.max(beat + 1, Number(inspector.querySelector("[data-insp-leave-beat]").value) || 0);
+      return change({ keep: null, leave: String(at) });
+    }
+    if (leave === "screen") return change({ keep: null, leave: null });
   });
   inspector?.addEventListener("change", (event) => {
     const field = event.target;
     if (!picked) return;
     const beat = Number(inspector.querySelector("[data-insp-beat]").value) || 0;
-    if (field.matches("[data-insp-enter]")) change({ enter: field.value || null });
-    else if (field.matches("[data-insp-beat]")) change({ beat: beat > 0 ? String(beat) : null });
-    else if (field.matches("[data-insp-leave]")) {
-      if (field.value === "keep") change({ keep: true, leave: null });
-      else if (field.value === "press") {
-        const at = Math.max(beat + 1, Number(inspector.querySelector("[data-insp-leave-beat]").value) || 0);
-        change({ keep: null, leave: String(at) });
-      } else change({ keep: null, leave: null });
-    } else if (field.matches("[data-insp-leave-beat]")) {
+    if (field.matches("[data-insp-beat]")) change({ beat: beat > 0 ? String(beat) : null });
+    else if (field.matches("[data-insp-leave-beat]")) {
       const at = Math.max(beat + 1, Number(field.value) || 0);
       change({ keep: null, leave: String(at) });
     }
