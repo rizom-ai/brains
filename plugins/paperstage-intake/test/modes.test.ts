@@ -114,9 +114,9 @@ describe("Write and Stage on a phone", () => {
     expect(html).toContain('data-mode="write"');
   });
 
-  it("names the screen being written, with its stage instructions to hide", () => {
+  it("names the screen being written, with its stage directions to hide", () => {
     const html = editor();
-    expect(html).toMatch(/data-where[\s\S]*?Hide stage instructions/);
+    expect(html).toMatch(/data-where[\s\S]*?Hide stage directions/);
     expect(html).not.toContain("See it on stage");
   });
 

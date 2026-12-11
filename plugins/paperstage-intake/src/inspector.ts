@@ -529,7 +529,7 @@ export const INSPECTOR_SCRIPT: string = String.raw`
     caretTimer = setTimeout(() => { follow(); inspect(); }, 120);
   });
   // Shows a place in the outline a third of the way down the field, or in
-  // the words while the stage instructions are hidden.
+  // the words while the stage directions are hidden.
   const reveal = (at) => {
     const field = wordsOn ? wordsField : text;
     const before = wordsOn ? wordsOf(text.value).slice(0, toWords(text.value, at)) : text.value.slice(0, at);

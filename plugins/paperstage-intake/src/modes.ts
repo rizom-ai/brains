@@ -5,7 +5,7 @@ import {
   PaperstagePoster,
 } from "@brains/paperstage-format";
 import { escapeHtml } from "@brains/utils/string-utils";
-import { instructionsToggle } from "./instructions";
+import { directionsToggle } from "./directions";
 
 /**
  * Write and Stage: on a phone the editor is two modes on the same screen of
@@ -57,9 +57,9 @@ export function barExtras(): string {
   return `<span class="ps-editor__talk" data-talk></span><button type="button" class="ps-editor__present" data-present>${ICONS.play}<span>Present</span></button><button type="button" class="ps-editor__more" data-menu-toggle aria-expanded="false" aria-controls="ps-editor-menu" aria-label="More">${ICONS.more}</button>`;
 }
 
-/** Write's strip: the screen being written, and the stage instructions hidden or shown. */
+/** Write's strip: the screen being written, and the stage directions hidden or shown. */
 export function whereStrip(): string {
-  return `<div class="ps-where" data-where><span class="ps-num" data-where-num></span><span class="ps-where__name" data-where-name></span>${instructionsToggle()}</div>`;
+  return `<div class="ps-where" data-where><span class="ps-num" data-where-num></span><span class="ps-where__name" data-where-name></span>${directionsToggle()}</div>`;
 }
 
 /** Stage's header: the screen's name and what it does, which opens the Screen sheet. */
@@ -1081,7 +1081,7 @@ ${MODES_LOGIC}
   // Write: the outline, the line from the stage marked until it is touched.
   const hit = form.querySelector("[data-hit]");
   // The field the writer sees, and a place in it: the words alone while the
-  // stage instructions are hidden.
+  // stage directions are hidden.
   const fieldNow = () => (wordsOn ? wordsField : text);
   const placeIn = (at) => (wordsOn ? toWords(text.value, at) : at);
   const measure = (at) => {

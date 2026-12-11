@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { EDITOR_SCRIPT, renderEditor } from "../src/editor";
 import { OUTLINE_LOGIC } from "../src/inspector";
-import { INSTRUCTIONS_LOGIC } from "../src/instructions";
+import { DIRECTIONS_LOGIC } from "../src/directions";
 import { formDefinitionSchema } from "@brains/forms";
 import { PASTE_FORM } from "../src";
 
@@ -15,7 +15,7 @@ interface Logic {
 // The logic as the page runs it: the same text, evaluated.
 function loadLogic(): Logic {
   return new Function(
-    `${OUTLINE_LOGIC}\n${INSTRUCTIONS_LOGIC}; return { wordsOf, toWords, toFull, editWords };`,
+    `${OUTLINE_LOGIC}\n${DIRECTIONS_LOGIC}; return { wordsOf, toWords, toFull, editWords };`,
   )();
 }
 const logic = loadLogic();
@@ -82,17 +82,17 @@ const WORDS = [
   "",
 ].join("\n");
 
-describe("the outline with its stage instructions hidden", () => {
+describe("the outline with its stage directions hidden", () => {
   it("leaves only the words: no directive, note or back lines", () => {
     expect(logic.wordsOf(OUTLINE)).toBe(WORDS);
   });
 
-  it("keeps an outline without instructions as it is", () => {
+  it("keeps an outline without directions as it is", () => {
     const plain = "# T\n\n## One\n\nWords.\n";
     expect(logic.wordsOf(plain)).toBe(plain);
   });
 
-  it("hides instructions before the first words too", () => {
+  it("hides directions before the first words too", () => {
     expect(logic.wordsOf("<!-- .screen: clear -->\n\n# T\n")).toBe("# T\n");
   });
 
@@ -115,7 +115,7 @@ describe("the outline with its stage instructions hidden", () => {
   });
 });
 
-describe("writing with the stage instructions hidden", () => {
+describe("writing with the stage directions hidden", () => {
   const typed = (text: string, at: string, words: string): string => {
     const shown = logic.wordsOf(text);
     const p = shown.indexOf(at);
@@ -124,7 +124,7 @@ describe("writing with the stage instructions hidden", () => {
   const caretAfter = (after: string, words: string): number =>
     after.indexOf(words) + words.length;
 
-  it("writes into the outline, every instruction kept", () => {
+  it("writes into the outline, every direction kept", () => {
     const after = typed(OUTLINE, "Words one.", "New words. ");
     const next = logic.editWords(
       OUTLINE,
@@ -180,7 +180,7 @@ describe("writing with the stage instructions hidden", () => {
   });
 });
 
-describe("the stage instructions toggle", () => {
+describe("the stage directions toggle", () => {
   const editor = (): string =>
     renderEditor(formDefinitionSchema.parse(PASTE_FORM.definition), {
       token: "t",
@@ -190,8 +190,8 @@ describe("the stage instructions toggle", () => {
   it("sits in the strip above the outline, in plain words", () => {
     const html = editor();
     const strip = /<div class="ps-where"[\s\S]*?<\/div>/.exec(html)?.[0];
-    expect(strip).toContain("data-instructions-toggle");
-    expect(strip).toContain("Hide stage instructions");
+    expect(strip).toContain("data-directions-toggle");
+    expect(strip).toContain("Hide stage directions");
     expect(strip).not.toContain("See it on stage");
   });
 
@@ -204,8 +204,8 @@ describe("the stage instructions toggle", () => {
 
   it("is run by the editor's script, kept per browser", () => {
     expect(EDITOR_SCRIPT).toContain("editWords(text.value");
-    expect(EDITOR_SCRIPT).toContain("paperstage-stage-instructions");
-    expect(EDITOR_SCRIPT).toContain("Show stage instructions");
+    expect(EDITOR_SCRIPT).toContain("paperstage-stage-directions");
+    expect(EDITOR_SCRIPT).toContain("Show stage directions");
     expect(() => new Function(EDITOR_SCRIPT)).not.toThrow();
   });
 });

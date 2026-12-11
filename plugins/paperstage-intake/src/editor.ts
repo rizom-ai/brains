@@ -23,11 +23,11 @@ import {
 } from "./inspector";
 import { HIGHLIGHT_CSS, HIGHLIGHT_LOGIC, HIGHLIGHT_SCRIPT } from "./highlight";
 import {
-  INSTRUCTIONS_CSS,
-  INSTRUCTIONS_LOGIC,
-  INSTRUCTIONS_SCRIPT,
+  DIRECTIONS_CSS,
+  DIRECTIONS_LOGIC,
+  DIRECTIONS_SCRIPT,
   wordsPane,
-} from "./instructions";
+} from "./directions";
 import { ONSTAGE_CSS, ONSTAGE_SCRIPT, onStageStrip } from "./onstage";
 import { SCREEN_CSS, SCREEN_SCRIPT, screenPanel } from "./screen";
 import {
@@ -58,10 +58,10 @@ export const EDITOR_SCRIPT: string = `(() => {
   const live = window.PaperstageLive;
   if (!form || !live) return;
 ${OUTLINE_LOGIC}
-${INSTRUCTIONS_LOGIC}
+${DIRECTIONS_LOGIC}
 ${HIGHLIGHT_LOGIC}
   const text = form.querySelector('textarea[name="markdown"]');
-  // The words alone, in a field of their own while the stage instructions
+  // The words alone, in a field of their own while the stage directions
   // are hidden; the outline's field keeps all of it.
   const wordsField = form.querySelector("[data-words]");
   const wordsMirror = form.querySelector("[data-words-mirror]");
@@ -700,13 +700,13 @@ ${INSPECTOR_SCRIPT}
 ${ONSTAGE_SCRIPT}
 ${SCREEN_SCRIPT}
 ${MODES_SCRIPT}
-${INSTRUCTIONS_SCRIPT}
+${DIRECTIONS_SCRIPT}
   form.classList.add("is-live");
   play();
 })();
 `;
 
-const EDITOR_CSS = `${PAPERSTAGE_POSTER_CSS}${INSPECTOR_CSS}${ONSTAGE_CSS}${SCREEN_CSS}${HIGHLIGHT_CSS}${INSTRUCTIONS_CSS}
+const EDITOR_CSS = `${PAPERSTAGE_POSTER_CSS}${INSPECTOR_CSS}${ONSTAGE_CSS}${SCREEN_CSS}${HIGHLIGHT_CSS}${DIRECTIONS_CSS}
 .ps-editor { position: fixed; inset: 0; z-index: 100; display: block;
   background: var(--color-bg, #f4ede0); color: var(--color-text, #18132a);
   font-family: var(--font-sans, system-ui, sans-serif); }

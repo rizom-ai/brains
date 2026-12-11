@@ -1,19 +1,19 @@
 /**
- * Stage instructions hidden: the outline as words alone. A textarea cannot
+ * Stage directions hidden: the outline as words alone. A textarea cannot
  * fold lines away, so the words show in a second field of their own; the
  * outline's field keeps the whole markdown, and every change made in the
- * words is written into it with the stage instructions kept where they are.
+ * words is written into it with the stage directions kept where they are.
  *
- * A stage instruction is a line that is a directive (`<!-- .actor … -->`,
+ * A stage direction is a line that is a directive (`<!-- .actor … -->`,
  * `<!-- .screen … -->`, `<!-- .back -->`, which may run on over lines) or a
  * note (`> note:` and the quoted lines after it). Each run of them is hidden
  * with the blank lines after it, so the words read as they would without.
  * Plain browser JavaScript, run after OUTLINE_LOGIC (it uses `diff`), so the
  * tests run it as the page does.
  */
-export const INSTRUCTIONS_LOGIC: string = String.raw`
+export const DIRECTIONS_LOGIC: string = String.raw`
 // The hidden stretches of the outline, in order: each from the start of an
-// instruction's line to the start of the next line with words on it.
+// direction's line to the start of the next line with words on it.
 function stageChunks(text) {
   const lines = text.split("\n");
   const starts = [];
@@ -86,7 +86,7 @@ function toFull(text, p) {
 // the change is made to the words alone, and every hidden stretch kept
 // whole, on lines of its own. Typed where words meet a hidden stretch, a
 // new line goes before it, anything else after it. Words typed into an
-// instruction of their own become one, and hide.
+// direction of their own become one, and hide.
 function editWords(text, after, caret) {
   const before = wordsOf(text);
   if (before === after) return text;
@@ -143,17 +143,17 @@ function editWords(text, after, caret) {
 }
 `;
 
-/** The words' own field and mirror, beside the outline's; shown while the stage instructions are hidden. */
+/** The words' own field and mirror, beside the outline's; shown while the stage directions are hidden. */
 export function wordsPane(): string {
-  return `<pre class="ps-editor__mirror" data-words-mirror aria-hidden="true"></pre><textarea class="ps-editor__words" data-words spellcheck="true" aria-label="Your words, the stage instructions hidden"></textarea>`;
+  return `<pre class="ps-editor__mirror" data-words-mirror aria-hidden="true"></pre><textarea class="ps-editor__words" data-words spellcheck="true" aria-label="Your words, the stage directions hidden"></textarea>`;
 }
 
 /** The button that hides and shows them, in the strip above the outline. */
-export function instructionsToggle(): string {
-  return `<button type="button" class="ps-where__toggle" data-instructions-toggle aria-pressed="false">Hide stage instructions</button>`;
+export function directionsToggle(): string {
+  return `<button type="button" class="ps-where__toggle" data-directions-toggle aria-pressed="false">Hide stage directions</button>`;
 }
 
-export const INSTRUCTIONS_CSS = `
+export const DIRECTIONS_CSS = `
 .ps-editor__code > [data-words], .ps-editor__code > [data-words-mirror] { display: none; }
 .ps-editor__code.is-words > [data-words], .ps-editor__code.is-words > [data-words-mirror] { display: block; }
 .ps-editor__code.is-words > textarea[name="markdown"], .ps-editor__code.is-words > [data-mirror] { visibility: hidden; }
@@ -163,10 +163,10 @@ export const INSTRUCTIONS_CSS = `
  * The script that hides and shows them inside the editor's own, after the
  * modes: it keeps the two fields as one outline, and the choice per browser.
  */
-export const INSTRUCTIONS_SCRIPT: string = String.raw`
-  const INSTRUCTIONS = "paperstage-stage-instructions";
+export const DIRECTIONS_SCRIPT: string = String.raw`
+  const DIRECTIONS = "paperstage-stage-directions";
   const codeBox = form.querySelector(".ps-editor__code");
-  const instructionsButton = form.querySelector("[data-instructions-toggle]");
+  const directionsButton = form.querySelector("[data-directions-toggle]");
   const paintWords = () => {
     if (!wordsMirror || !wordsOn) return;
     wordsMirror.innerHTML = highlight(wordsField.value);
@@ -189,9 +189,9 @@ export const INSTRUCTIONS_SCRIPT: string = String.raw`
     const focused = typingIn();
     wordsOn = Boolean(on && wordsField && codeBox);
     codeBox?.classList.toggle("is-words", wordsOn);
-    if (instructionsButton) {
-      instructionsButton.textContent = wordsOn ? "Show stage instructions" : "Hide stage instructions";
-      instructionsButton.setAttribute("aria-pressed", String(wordsOn));
+    if (directionsButton) {
+      directionsButton.textContent = wordsOn ? "Show stage directions" : "Hide stage directions";
+      directionsButton.setAttribute("aria-pressed", String(wordsOn));
     }
     if (was === wordsOn) return;
     if (wordsOn) {
@@ -218,15 +218,15 @@ export const INSTRUCTIONS_SCRIPT: string = String.raw`
     wordsField.addEventListener("blur", typing);
   }
   afterPlay.push(syncWords);
-  instructionsButton?.addEventListener("click", () => {
+  directionsButton?.addEventListener("click", () => {
     showWords(!wordsOn);
     try {
-      localStorage.setItem(INSTRUCTIONS, wordsOn ? "hidden" : "shown");
+      localStorage.setItem(DIRECTIONS, wordsOn ? "hidden" : "shown");
     } catch {}
   });
   // A form sent with no outline shows the outline's own field to fill.
   form.addEventListener("invalid", () => showWords(false), true);
   try {
-    showWords(localStorage.getItem(INSTRUCTIONS) === "hidden");
+    showWords(localStorage.getItem(DIRECTIONS) === "hidden");
   } catch {}
 `;
