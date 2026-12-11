@@ -151,8 +151,8 @@ export const ADD_CSS = `
 .ps-editor__frame .ps-add { gap: 0; }
 .ps-add .ps-sheet__head { order: 0; }
 .ps-find { display: flex; align-items: center; gap: 0.5rem; margin: 0.35rem 0 0.2rem; padding: 0 0.4rem 0 0.8rem; min-height: 2.9rem;
-  border: 1px solid var(--ps-line-strong); border-radius: 0.8rem; background: var(--color-bg, #fff); color: var(--ps-soft); }
-.ps-find:focus-within { border-color: var(--color-accent, #b8410c); }
+  border: 1px solid var(--ps-line-strong); border-radius: var(--ps-r-control); background: var(--ps-field); color: var(--ps-soft); }
+.ps-find:focus-within { border-color: var(--ps-accent); box-shadow: 0 0 0 3px var(--ps-accent-soft); }
 .ps-find svg { flex: none; width: 1.05rem; height: 1.05rem; }
 .ps-find input { flex: 1; min-width: 0; height: 2.7rem; border: 0; outline: 0; background: none; color: var(--color-text, #18132a);
   font: 500 1rem/1.2 var(--font-sans, system-ui, sans-serif); -webkit-appearance: none; appearance: none; }
@@ -169,17 +169,16 @@ export const ADD_CSS = `
 .ps-add__shelves button { flex: none; }
 .ps-add [data-shelf]:not([hidden]) { margin-top: 0.6rem; }
 .ps-editor__frame .ps-add .ps-editor__piece { position: relative; width: auto; aspect-ratio: 1; padding: 0.3rem; gap: 0; justify-content: center;
-  border: 1px solid var(--ps-line); border-radius: 0.75rem; background: #f3e8d0; }
+  border: 1px solid var(--ps-line); border-radius: var(--ps-r-card); background: #f3e8d0; }
 .ps-editor__frame .ps-add .ps-editor__piece img { width: 100%; height: 100%; padding: 0; border-radius: 0; background: none; object-fit: contain; }
 .ps-add .ps-editor__piece .ps-editor__name { display: none; }
 .ps-add__shelf { position: absolute; left: 0.25rem; bottom: 0.25rem; padding: 0.05rem 0.3rem; border-radius: 0.3rem;
   background: rgb(250 244 230 / 0.9); color: #4d4560; font: 600 0.62rem/1.3 var(--font-sans, system-ui, sans-serif); }
-.ps-add__draw { display: grid; gap: 0.15rem; margin-top: 0.9rem; padding: 0.75rem 0.9rem; text-align: left; cursor: pointer;
-  border: 1px solid var(--ps-line-strong); border-radius: 0.9rem; color: inherit;
-  background: linear-gradient(160deg, color-mix(in srgb, var(--color-accent, #b8410c) 10%, transparent), transparent 60%); }
-.ps-add__draw b { font: 700 1.05rem/1.25 var(--font-sans, system-ui, sans-serif); }
-.ps-add__draw small { font: 500 0.82rem/1.3 var(--font-sans, system-ui, sans-serif); color: var(--ps-soft); }
-.ps-add__draw:hover, .ps-add__draw:focus-visible { border-color: var(--color-accent, #b8410c); }
+.ps-add__draw { display: grid; justify-items: center; gap: 0.15rem; margin-top: 0.9rem; padding: 0.6rem 0.9rem; text-align: center; cursor: pointer;
+  border: 1px solid var(--ps-line-strong); border-radius: var(--ps-r-control); color: var(--color-text, #18132a); background: var(--ps-field); }
+.ps-add__draw b { font: 600 1rem/1.25 var(--font-sans, system-ui, sans-serif); }
+.ps-add__draw small { font: 500 0.8rem/1.3 var(--font-sans, system-ui, sans-serif); color: var(--ps-soft); }
+.ps-add__draw:hover, .ps-add__draw:focus-visible { border-color: var(--ps-soft); }
 .ps-editor__frame .ps-add .ps-editor__draw { margin-top: 0.9rem; }
 /* Adding leaves the stage in plain sight above the sheet. */
 .ps-editor__frame.has-sheet:has(.ps-add:not([hidden])) .ps-editor__scrim { background: rgb(5 4 15 / 0.2); }

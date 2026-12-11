@@ -61,8 +61,7 @@ export const SCREEN_CSS = `
   padding: 0.5rem 0.65rem; border: 2px solid color-mix(in srgb, var(--color-text, #18132a) 25%, transparent); background: transparent; color: inherit; }
 .ps-screen__card b { font: 700 0.85rem/1.2 var(--font-sans, system-ui, sans-serif); }
 .ps-screen__card:hover, .ps-screen__card:focus-visible { border-color: var(--color-accent, #b8410c); }
-.ps-screen__card[aria-pressed="true"] { border-color: var(--color-accent, #b8410c); background: color-mix(in srgb, var(--color-accent, #b8410c) 12%, transparent); }
-.ps-screen__card[aria-pressed="true"] b::after { content: " ✓"; color: var(--color-accent, #b8410c); }
+.ps-screen__card[aria-pressed="true"] { border-color: var(--color-accent, #b8410c); }
 .ps-screen__card:disabled { opacity: 0.45; cursor: default; border-color: color-mix(in srgb, var(--color-text, #18132a) 25%, transparent); }
 .ps-screen__card[hidden] { display: none; }
 `;

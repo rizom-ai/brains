@@ -17,21 +17,16 @@ const PICTURE_FAMILIES: Readonly<Record<string, string>> = Object.fromEntries(
  * are in another family than the stage just picked.
  */
 export function redrawCard(): string {
-  return `<div class="ps-redraw" data-redraw hidden role="status"><p class="ps-redraw__say" data-redraw-say></p><div class="ps-redraw__acts"><button type="button" class="ps-redraw__go" data-redraw-go></button><button type="button" class="ps-redraw__keep" data-redraw-keep>Keep them</button></div></div>`;
+  return `<div class="ps-redraw" data-redraw hidden role="status"><p class="ps-redraw__say" data-redraw-say></p><div class="ps-redraw__acts"><button type="button" class="ps-btn ps-btn--secondary ps-btn--sm ps-redraw__go" data-redraw-go></button><button type="button" class="ps-btn ps-btn--quiet ps-redraw__keep" data-redraw-keep>Keep them</button></div></div>`;
 }
 
 export const REDRAW_CSS: string = `
-.ps-redraw { margin: 0.6rem 0 0.2rem; padding: 0.7rem 0.8rem; border-radius: 0.75rem;
-  background: color-mix(in srgb, var(--color-brand, #c45a08) 10%, var(--color-bg-card, #fffdf8));
-  border: 1px solid color-mix(in srgb, var(--color-brand, #c45a08) 30%, transparent); }
+.ps-redraw { margin: 0.6rem 0 0.2rem; padding: 0.7rem 0.8rem; border-radius: var(--ps-r-control, 10px);
+  background: var(--ps-accent-soft, color-mix(in srgb, #b8410c 12%, transparent)); border: 1px solid var(--ps-line-strong, rgb(127 127 127 / 0.4)); }
 .ps-redraw[hidden] { display: none; }
 .ps-redraw__say { margin: 0 0 0.55rem; font-size: 0.9rem; font-weight: 600; }
-.ps-redraw__acts { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.ps-redraw__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem 1rem; }
 .ps-redraw__acts[hidden] { display: none; }
-.ps-redraw__go, .ps-redraw__keep { font: 600 0.85rem/1 var(--font-sans, system-ui, sans-serif); padding: 0.55rem 0.9rem;
-  border-radius: 999px; cursor: pointer; border: 1px solid var(--color-brand, #c45a08); }
-.ps-redraw__go { background: var(--color-brand, #c45a08); color: #fff; }
-.ps-redraw__keep { background: transparent; color: var(--color-brand, #c45a08); }
 `;
 
 /**
