@@ -56,7 +56,14 @@ describe("@rizom/site-paperstage", () => {
       pluralName: "paperstages",
       navigation: { show: true, slot: "primary" },
     });
-    for (const type of ["note", "link", "topic", "agent", "skill"])
+    for (const type of [
+      "note",
+      "link",
+      "topic",
+      "agent",
+      "skill",
+      "newsletter",
+    ])
       expect(site.entityDisplay[type]).toMatchObject({
         navigation: { show: false },
       });

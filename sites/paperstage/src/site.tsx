@@ -163,6 +163,8 @@ export const paperstageSite: SiteDefinition = {
     agent: { label: "Agent", navigation: { show: false } },
     skill: { label: "Skill", navigation: { show: false } },
     summary: { label: "Summary", navigation: { show: false } },
+    // Issues go out by email; the signup is in the footer.
+    newsletter: { label: "Newsletter", navigation: { show: false } },
   },
   sections: sectionGroup("paperstage", {
     intro: introSection,
