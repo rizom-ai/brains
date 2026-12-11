@@ -577,22 +577,26 @@ ${MODES_LOGIC}
   const menu = form.querySelector("[data-menu]");
   const menuToggle = form.querySelector("[data-menu-toggle]");
   const scrim = form.querySelector("[data-scrim]");
-  // The site's own pages, from its primary navigation, which the editor's
-  // page hides behind the editor's bar: without them an installed app,
-  // with no back button, would have no way out.
-  const siteLinks = [...document.querySelectorAll('nav[aria-label="Primary"] a[href]')]
-    .filter((a) => !form.contains(a) && new URL(a.href, location.href).pathname !== location.pathname)
-    .map((a) => [a.textContent.trim(), a.getAttribute("href")]);
-  for (const slot of form.querySelectorAll("[data-site-links]")) {
-    const own = [...slot.querySelectorAll("a")].length;
-    for (const [label, href] of siteLinks) {
-      const link = document.createElement("a");
-      link.href = href;
-      link.textContent = label;
-      slot.append(link);
-    }
-    slot.hidden = own + siteLinks.length === 0;
-  }
+  // The site's own pages, the shortcuts an installable site lists in its
+  // manifest (its primary navigation): this page stands outside the site's
+  // layout, and an installed app has no back button to leave it by.
+  fetch("/site.webmanifest")
+    .then((response) => (response.ok ? response.json() : {}))
+    .catch(() => ({}))
+    .then((manifest) => {
+      const siteLinks = (Array.isArray(manifest.shortcuts) ? manifest.shortcuts : [])
+        .filter((s) => s && typeof s.name === "string" && typeof s.url === "string")
+        .filter((s) => new URL(s.url, location.href).pathname !== location.pathname);
+      for (const slot of form.querySelectorAll("[data-site-links]")) {
+        for (const { name, url } of siteLinks) {
+          const link = document.createElement("a");
+          link.href = url;
+          link.textContent = name;
+          slot.append(link);
+        }
+        slot.hidden = slot.querySelector("a") === null;
+      }
+    });
   const code = form.querySelector(".ps-editor__code");
   const KIND_NAMES = { claim: "Plain", context: "Sets the scene", counter: "Two sides" };
   const playIcon = stepGo?.innerHTML ?? "";

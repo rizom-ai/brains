@@ -175,8 +175,9 @@ describe("Write and Stage on a phone", () => {
         html,
       )?.[0];
     expect(menu).toMatch(/<nav[^>]*data-site-links[^>]*hidden/);
-    // The links are the page's primary navigation, read where it stands.
-    expect(EDITOR_SCRIPT).toContain('nav[aria-label="Primary"] a[href]');
+    // The links are the site's shortcuts, from its manifest.
+    expect(EDITOR_SCRIPT).toContain('fetch("/site.webmanifest")');
+    expect(EDITOR_SCRIPT).toContain("manifest.shortcuts");
   });
 
   it("groups the stages by how their pictures are drawn, a row of pills per family", () => {
