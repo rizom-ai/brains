@@ -17,6 +17,7 @@ import {
   type ListChange,
 } from "../src/access";
 import { PieceDrawing, type DrawRuntime } from "../src/draw";
+import type { JobPlace } from "../src/job-place";
 import { fakeBudget } from "./paid";
 
 const ORIGIN = "https://paperstage.test";
@@ -64,7 +65,10 @@ function setup(budgetUsd = 5): Setup {
       jobs.set(id, "pending");
       return id;
     },
-    jobStatus: async (id): Promise<string | null> => jobs.get(id) ?? null,
+    jobPlace: async (id): Promise<JobPlace | null> => {
+      const status = jobs.get(id);
+      return status === undefined ? null : { status, ahead: 0 };
+    },
     storedPiece: async (): Promise<string | null> => null,
     readAsset: async (): Promise<Uint8Array> => new Uint8Array(),
     state,
@@ -230,7 +234,7 @@ describe("drawing behind an email", () => {
     const link = s.mails[0]?.link ?? "";
     const first = await s.access.verify(new Request(link));
     expect(first.status).toBe(303);
-    expect(first.headers.get("location")).toBe("/paperstage/new?drawing=ready");
+    expect(first.headers.get("location")).toBe("/write?drawing=ready");
     const cookie = first.headers.get("set-cookie") ?? "";
     expect(cookie).toMatch(/^ps_drawer=[A-Za-z0-9_-]{32,};/);
     expect(cookie).toContain("HttpOnly");
@@ -240,9 +244,7 @@ describe("drawing behind an email", () => {
     expect(cookie).not.toContain("reader");
 
     const again = await s.access.verify(new Request(link));
-    expect(again.headers.get("location")).toBe(
-      "/paperstage/new?drawing=expired",
-    );
+    expect(again.headers.get("location")).toBe("/write?drawing=expired");
     expect(again.headers.get("set-cookie")).toBeNull();
   });
 
@@ -254,15 +256,11 @@ describe("drawing behind an email", () => {
     );
     s.clock.now += 31 * 60_000;
     const late = await s.access.verify(new Request(s.mails[0]?.link ?? ""));
-    expect(late.headers.get("location")).toBe(
-      "/paperstage/new?drawing=expired",
-    );
+    expect(late.headers.get("location")).toBe("/write?drawing=expired");
     const forged = await s.access.verify(
       new Request(`${ORIGIN}${VERIFY_PATH}?t=made-up`),
     );
-    expect(forged.headers.get("location")).toBe(
-      "/paperstage/new?drawing=expired",
-    );
+    expect(forged.headers.get("location")).toBe("/write?drawing=expired");
   });
 
   it("tells the editor whether this browser may draw, and how many are left today", async () => {
@@ -499,9 +497,7 @@ describe("signing in by email, to edit", () => {
     const link = s.mails[0]?.link ?? "";
     const first = await s.access.verify(new Request(link), "sign-in");
     expect(first.status).toBe(303);
-    expect(first.headers.get("location")).toBe(
-      `/paperstage/new?edit=${EDIT_KEY}`,
-    );
+    expect(first.headers.get("location")).toBe(`/write?edit=${EDIT_KEY}`);
     const cookie = (first.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
     expect(cookie).toMatch(/^ps_drawer=/);
     expect(

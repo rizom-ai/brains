@@ -224,6 +224,7 @@ export function createMockJobQueue(): MockJobQueue {
     // No worker loop is modelled: nothing is ever dequeued, so lease and
     // session calls are inert rather than pretending to hold a claim.
     dequeue: async () => null,
+    getSlottedTypes: () => [],
     startWorkerSession: async () => {},
     heartbeatWorkerSession: async () => true,
     endWorkerSession: async () => true,

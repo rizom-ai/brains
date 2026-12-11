@@ -1,5 +1,27 @@
 # @brains/dashboard
 
+## 0.2.0-alpha.968
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.968
+  - @brains/operator-view-react@0.2.0-alpha.968
+  - @brains/console-theme@0.2.0-alpha.968
+  - @brains/contracts@0.2.0-alpha.968
+  - @brains/utils@0.2.0-alpha.968
+
+## 0.2.0-alpha.967
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.967
+  - @brains/console-theme@0.2.0-alpha.967
+  - @brains/contracts@0.2.0-alpha.967
+  - @brains/operator-view-react@0.2.0-alpha.967
+  - @brains/utils@0.2.0-alpha.967
+
 ## 0.2.0-alpha.966
 
 ### Patch Changes

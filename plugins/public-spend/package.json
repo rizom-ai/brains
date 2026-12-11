@@ -1,7 +1,7 @@
 {
   "name": "@brains/public-spend",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.966",
+  "version": "0.2.0-alpha.968",
   "description": "One budget for the model calls a brain makes for other people, set in Studio",
   "dependencies": {
     "@brains/contracts": "workspace:*",

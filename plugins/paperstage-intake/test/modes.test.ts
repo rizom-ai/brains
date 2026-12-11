@@ -168,6 +168,18 @@ describe("Write and Stage on a phone", () => {
     expect(menu).toMatch(/<button[^>]*type="submit"[^>]*>Make the paperstage</);
   });
 
+  it("leads out to the site's own pages from ⋯, with no back button needed", () => {
+    const html = editor();
+    const menu =
+      /<section class="ps-editor__menu"[^>]*data-menu[\s\S]*?<\/section>/.exec(
+        html,
+      )?.[0];
+    expect(menu).toMatch(/<nav[^>]*data-site-links[^>]*hidden/);
+    // The links are the site's shortcuts, from its manifest.
+    expect(EDITOR_SCRIPT).toContain('fetch("/site.webmanifest")');
+    expect(EDITOR_SCRIPT).toContain("manifest.shortcuts");
+  });
+
   it("groups the stages by how their pictures are drawn, a row of pills per family", () => {
     const menu =
       /<section class="ps-editor__menu"[^>]*data-menu[\s\S]*?<\/section>/.exec(
@@ -231,26 +243,21 @@ describe("Write and Stage side by side on a wide screen", () => {
     expect(editor()).toContain("@media (min-width: 701px)");
   });
 
-  it("puts Present, ⋯ and Make in the bar", () => {
+  it("puts Play, ⋯ and Make in the bar", () => {
     const bar = /<header class="ps-editor__bar">([\s\S]*?)<\/header>/.exec(
       editor(),
     )?.[1];
     expect(bar).toBeDefined();
-    const present = bar?.indexOf("data-present") ?? -1;
+    const play = bar?.indexOf("data-play-open") ?? -1;
     const more = bar?.indexOf("data-menu-toggle") ?? -1;
     const make = bar?.indexOf("ps-editor__make") ?? -1;
-    expect(present).toBeGreaterThan(-1);
-    expect(present).toBeLessThan(more);
+    expect(play).toBeGreaterThan(-1);
+    expect(play).toBeLessThan(more);
     expect(more).toBeLessThan(make);
   });
 
   it("opens each sheet as a popover beside what opened it", () => {
-    for (const piece of [
-      "--ps-pop-x",
-      "--ps-pop-y",
-      "placePopover",
-      "requestFullscreen",
-    ])
+    for (const piece of ["--ps-pop-x", "--ps-pop-y", "placePopover"])
       expect(EDITOR_SCRIPT + editor()).toContain(piece);
   });
 

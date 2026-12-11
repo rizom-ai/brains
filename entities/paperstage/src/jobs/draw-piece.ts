@@ -1,3 +1,4 @@
+import { AI_JOB_SLOTS } from "./slots";
 import { spendSettledChannel } from "@brains/contracts";
 import {
   drawFamily,
@@ -42,6 +43,7 @@ export function drawPieceJob(
   piece: () => PieceDefinition,
 ): EntityJobDeclaration<typeof drawPieceJobContract.input> {
   return contractJob(drawPieceJobContract, {
+    slots: AI_JOB_SLOTS,
     handle: async (context): Promise<{ id: string }> => {
       const { id, prompt, stage, kind, depth, spendLeaseId } = context.input;
       const strip = kind === "strip" && depth ? depth : undefined;

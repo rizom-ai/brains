@@ -13,6 +13,7 @@ import type {
 } from "@brains/sdk/internal/service-runtime";
 import type { WebRouteDefinition } from "@brains/sdk/internal/interface-runtime";
 import { z } from "@brains/utils/zod";
+import { aheadOf } from "./job-place";
 import { busPaidCalls, type PaidCalls } from "./paid-calls";
 import { PASTE_PAGE_PATH } from "./state";
 import {
@@ -41,6 +42,8 @@ const askedSchema = z.object({
 export interface OutlineJob {
   status: string;
   result: unknown;
+  /** While it waits: how many outlines wait ahead of it. */
+  ahead: number;
 }
 
 /** What writing takes: a queue for the job, its status, and a ledger. */
@@ -70,7 +73,13 @@ export function outlineRuntime(runtime: ServiceRuntime): OutlineRuntime {
       }),
     job: async (jobId): Promise<OutlineJob | null> => {
       const job = await runtime.jobs.getStatus(jobId);
-      return job ? { status: job.status, result: job.result ?? null } : null;
+      return job
+        ? {
+            status: job.status,
+            result: job.result ?? null,
+            ahead: await aheadOf(runtime.jobs, job),
+          }
+        : null;
     },
     state: runtime.classRuntimeState,
     paid: busPaidCalls(runtime.messaging),
@@ -158,7 +167,11 @@ export class OutlineWriting {
           })
         : answer(200, { id, status: "failed" });
     }
-    const failed = job === null || job.status === "failed";
-    return answer(200, { id, status: failed ? "failed" : "writing" });
+    if (job === null || job.status === "failed")
+      return answer(200, { id, status: "failed" });
+    // Waiting for a slot: the page says how many are ahead.
+    if (job.status === "pending")
+      return answer(200, { id, status: "waiting", ahead: job.ahead });
+    return answer(200, { id, status: "writing" });
   }
 }

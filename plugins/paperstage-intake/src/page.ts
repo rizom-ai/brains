@@ -21,7 +21,7 @@ import { EDITOR_SCRIPT } from "./editor";
 import type { PaperstageModel } from "@brains/paperstage-format";
 import type { PastedPaperstage } from "./paste";
 import { scriptResponse, scriptSrc } from "./scripts";
-import { PASTE_PAGE_PATH } from "./state";
+import { EDITOR_PAGE_PATH, PASTE_PAGE_PATH } from "./state";
 
 /** The note's script: copies the paperstage's link, and folds a new
  * paperstage's note away once the visitor presents, so it never hides the
@@ -180,18 +180,24 @@ const NOTE_CSS = `
  * the note's script shows it in.
  */
 function editLink(key: string, claimed: boolean): string {
-  return `<a class="ps-paste-edit" href="${PASTE_PAGE_PATH}/new?edit=${key}"${claimed ? "" : " data-edit-own hidden"}>Edit</a>`;
+  return `<a class="ps-paste-edit" href="${EDITOR_PAGE_PATH}?edit=${key}"${claimed ? "" : " data-edit-own hidden"}>Edit</a>`;
 }
+
+/** After a save took it out of the gallery. */
+const REVIEW_AGAIN =
+  "<p>Saved. It's back in the gallery once it's been looked at again.</p>";
 
 function note(
   paperstage: PastedPaperstage,
   key: string,
   origin: string,
   isNew: boolean,
+  reviewing: boolean,
 ): string {
+  const saved = reviewing ? REVIEW_AGAIN : "";
   const expiresAt = paperstage.metadata.expiresAt;
   if (!expiresAt)
-    return `<aside class="ps-paste-note">${editLink(key, true)}</aside>`;
+    return `<aside class="ps-paste-note">${saved}${editLink(key, true)}</aside>`;
   const until = new Date(expiresAt).toLocaleDateString("en-GB", {
     day: "numeric",
     month: "long",
@@ -202,8 +208,8 @@ function note(
   const keep = `<a href="${PASTE_PAGE_PATH}/claim?link=${key}">Keep it</a>`;
   const body = `<p>Its link:</p><p class="ps-paste-link"><input readonly value="${escape(link)}" aria-label="The paperstage's link"><button type="button" data-copy-link>Copy</button></p><p>Kept until ${escape(until)}. ${keep} to keep it longer, or to ask to show it in the gallery.</p>`;
   return isNew
-    ? `<aside class="ps-paste-note"><details open data-new><summary><strong>Your paperstage is ready.</strong></summary><p>Present it, or send the link.</p>${body}</details>${editLink(key, false)}</aside>`
-    : `<aside class="ps-paste-note"><details><summary>Kept until ${escape(until)}</summary>${body}</details>${editLink(key, false)}</aside>`;
+    ? `<aside class="ps-paste-note">${saved}<details open data-new><summary><strong>Your paperstage is ready.</strong></summary><p>Present it, or send the link.</p>${body}</details>${editLink(key, false)}</aside>`
+    : `<aside class="ps-paste-note">${saved}<details><summary>Kept until ${escape(until)}</summary>${body}</details>${editLink(key, false)}</aside>`;
 }
 
 function document(
@@ -304,6 +310,8 @@ export function pastedPage(options: {
   origin: string;
   themeCSS: string;
   isNew: boolean;
+  /** Just saved out of the gallery: it waits to be looked at again. */
+  reviewing?: boolean;
   /** The pieces of the brain's published sets, by image id. */
   served?: Readonly<Record<string, string>>;
   /** Each piece's drawings in other families. */
@@ -321,7 +329,7 @@ export function pastedPage(options: {
   return document(
     paperstage.metadata.title,
     themeCSS,
-    `${note(paperstage, key, origin, isNew)}${markup}`,
+    `${note(paperstage, key, origin, isNew, options.reviewing === true)}${markup}`,
     {
       title: paperstage.metadata.title,
       url: `${origin}${PASTE_PAGE_PATH}/${key}`,
@@ -389,11 +397,11 @@ export function minePage(options: {
           ? `<ul>${mine
               .map(
                 (item) =>
-                  `<li><span>${escape(item.title)}</span><a href="${PASTE_PAGE_PATH}/${item.key}">Open</a><a href="${PASTE_PAGE_PATH}/new?edit=${item.key}">Edit</a></li>`,
+                  `<li><span>${escape(item.title)}</span><a href="${PASTE_PAGE_PATH}/${item.key}">Open</a><a href="${EDITOR_PAGE_PATH}?edit=${item.key}">Edit</a></li>`,
               )
               .join("")}</ul>`
           : "<p>None kept with this email yet.</p>"
-      }<p><a href="${PASTE_PAGE_PATH}/new">Make a paperstage</a></p><form class="ps-mine__out" method="post" action="${PASTE_PAGE_PATH}/signout"><button type="submit">Sign out</button></form>`
+      }<p><a href="${EDITOR_PAGE_PATH}">Make a paperstage</a></p><form class="ps-mine__out" method="post" action="${PASTE_PAGE_PATH}/signout"><button type="submit">Sign out</button></form>`
     : query.get("sent") === "1"
       ? ""
       : `<form method="post" action="${PASTE_PAGE_PATH}/signin"><input type="email" name="email" required maxlength="254" autocomplete="email" placeholder="you@example.com" aria-label="Your email">${edit ? `<input type="hidden" name="edit" value="${edit}">` : ""}<button type="submit">Send me a link</button></form>`;
@@ -418,7 +426,7 @@ export function missingPage(themeCSS: string, expired: boolean): string {
   return document(
     title,
     themeCSS,
-    `<main style="max-width: 36rem; margin: 15vh auto; padding: 0 1.5rem; font-family: var(--font-sans, system-ui, sans-serif); color: var(--color-text, #1a1625)"><h1 style="font-family: var(--font-heading, Georgia, serif)">${title}</h1><p>${text}</p><p><a href="${PASTE_PAGE_PATH}/new">Make a paperstage</a></p></main>`,
+    `<main style="max-width: 36rem; margin: 15vh auto; padding: 0 1.5rem; font-family: var(--font-sans, system-ui, sans-serif); color: var(--color-text, #1a1625)"><h1 style="font-family: var(--font-heading, Georgia, serif)">${title}</h1><p>${text}</p><p><a href="${EDITOR_PAGE_PATH}">Make a paperstage</a></p></main>`,
   );
 }
 

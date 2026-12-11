@@ -1,7 +1,13 @@
 import { describe, expect, it } from "bun:test";
 import { formDefinitionSchema, type FormHttpHandlers } from "@brains/forms";
 import { z } from "@brains/utils/zod";
-import { PASTE_FORM, pastePageRoute } from "../src";
+import {
+  PASTE_FORM,
+  galleryActions,
+  pastePageRoute,
+  paperstageClaimTarget,
+  type PaperstageClaim,
+} from "../src";
 import { personKey } from "../src/access";
 import { EDITOR_SCRIPT, renderEditor } from "../src/editor";
 import {
@@ -81,7 +87,7 @@ async function make(
   s: Setup,
   markdown = OUTLINE,
 ): Promise<{ key: string; secret: string }> {
-  const page = await s.paste.handle(new Request(`${origin}/paperstage/new`), {
+  const page = await s.paste.handle(new Request(`${origin}/write`), {
     remoteAddress: peer,
   });
   const secret = /name="token" value="([a-f0-9]{64})"/.exec(
@@ -89,7 +95,7 @@ async function make(
   )?.[1];
   if (!secret) throw new Error("No form token");
   const made = await s.paste.handle(
-    new Request(`${origin}/paperstage/new`, {
+    new Request(`${origin}/write`, {
       method: "POST",
       body: new URLSearchParams({
         token: secret,
@@ -107,10 +113,16 @@ async function make(
   return { key, secret };
 }
 
-async function claimIt(s: Setup, key: string, email = MAKER): Promise<void> {
+async function claimIt(
+  s: Setup,
+  key: string,
+  email = MAKER,
+  gallery = false,
+): Promise<void> {
   await submit(s.claim, "/paperstage/claim", {
     link: `${origin}/paperstage/${key}`,
     email,
+    ...(gallery && { gallery: "show" }),
   });
 }
 
@@ -368,7 +380,7 @@ describe("My paperstages", () => {
     expect(html).not.toContain("Theirs");
     for (const key of [first.key, second.key]) {
       expect(html).toContain(`href="/paperstage/${key}"`);
-      expect(html).toContain(`href="/paperstage/new?edit=${key}"`);
+      expect(html).toContain(`href="/write?edit=${key}"`);
     }
     expect(html).toContain('action="/paperstage/signout"');
   });
@@ -388,7 +400,7 @@ describe("Edit, where it shows", () => {
     const s = await setup();
     const { key } = await make(s);
     await claimIt(s, key);
-    const edit = `<a class="ps-paste-edit" href="/paperstage/new?edit=${key}">Edit</a>`;
+    const edit = `<a class="ps-paste-edit" href="/write?edit=${key}">Edit</a>`;
     expect(
       await (await open(s, `/paperstage/${key}`, SIGNED_IN)).text(),
     ).toContain(edit);
@@ -400,7 +412,7 @@ describe("Edit, where it shows", () => {
     const { key } = await make(s);
     const html = await (await open(s, `/paperstage/${key}`)).text();
     expect(html).toContain(
-      `<a class="ps-paste-edit" href="/paperstage/new?edit=${key}" data-edit-own hidden>Edit</a>`,
+      `<a class="ps-paste-edit" href="/write?edit=${key}" data-edit-own hidden>Edit</a>`,
     );
     const note = await (await open(s, "/paperstage/note.js")).text();
     expect(note).toContain("paperstage-made");
@@ -409,13 +421,11 @@ describe("Edit, where it shows", () => {
 
   it("opens the editor on the paperstage, saving instead of making", () => {
     const key = "d".repeat(64);
-    const draft = PASTE_FORM.prefill?.(
-      new URL(`${origin}/paperstage/new?edit=${key}`),
-    );
+    const draft = PASTE_FORM.prefill?.(new URL(`${origin}/write?edit=${key}`));
     expect(draft).toEqual({ edit: key });
-    expect(
-      PASTE_FORM.prefill?.(new URL(`${origin}/paperstage/new?edit=nope`)),
-    ).toEqual({});
+    expect(PASTE_FORM.prefill?.(new URL(`${origin}/write?edit=nope`))).toEqual(
+      {},
+    );
     const html = renderEditor(
       formDefinitionSchema.parse(PASTE_FORM.definition),
       {
@@ -433,5 +443,151 @@ describe("Edit, where it shows", () => {
     expect(EDITOR_SCRIPT).toContain("paperstage-made");
     expect(EDITOR_SCRIPT).toContain("changed elsewhere");
     expect(EDITOR_SCRIPT).toContain("/paperstage/mine?edit=");
+  });
+});
+
+describe("editing a paperstage shown in the gallery", () => {
+  const entities = (s: Setup): ReturnType<Harness["getEntityService"]> =>
+    s.harness.getEntityService();
+  const gallery = (s: Setup): ReturnType<typeof galleryActions> =>
+    galleryActions({ entityReads: entities(s), entityWrites: entities(s) });
+
+  async function onlyClaim(s: Setup): Promise<PaperstageClaim> {
+    const claims = await entities(s).listEntities({
+      entityType: "paperstage-claim",
+      options: { filter: { visibilityScope: "restricted" } },
+    });
+    const parsed = paperstageClaimTarget.schema.safeParse(claims[0]);
+    if (claims.length !== 1 || !parsed.success) throw new Error("No claim");
+    return parsed.data;
+  }
+
+  const stored = (
+    s: Setup,
+    key: string,
+  ): ReturnType<ReturnType<Harness["getEntityService"]>["getEntity"]> =>
+    entities(s).getEntity({
+      entityType: "paperstage",
+      id: `paperstage-paste-${key}`,
+      visibilityScope: "restricted",
+    });
+
+  /** Made, claimed with the gallery box ticked, and approved by the owner. */
+  async function shown(s: Setup): Promise<{ key: string; secret: string }> {
+    const made = await make(s);
+    await claimIt(s, made.key, MAKER, true);
+    expect(await gallery(s).take(await onlyClaim(s), "show-in-gallery")).toBe(
+      true,
+    );
+    expect((await stored(s, made.key))?.visibility).toBe("public");
+    return made;
+  }
+
+  async function edit(
+    s: Setup,
+    made: { key: string; secret: string },
+    markdown: string,
+  ): Promise<Response> {
+    const { version } = loaded.parse(await (await load(s, made)).json());
+    return save(s, { ...made, version, markdown });
+  }
+
+  it("takes it out of the gallery for review again, and the link shows the new version", async () => {
+    const s = await setup();
+    const made = await shown(s);
+    const saved = await edit(s, made, "# Swapped\n\n## Something else\n");
+    expect(saved.status).toBe(200);
+    expect(await saved.json()).toEqual({ saved: 1, review: true });
+
+    const after = await stored(s, made.key);
+    expect(after?.visibility).toBe("restricted");
+    expect(after?.metadata["status"]).toBe("draft");
+    expect(after?.metadata["slug"]).toBe("pasted");
+    expect(after?.metadata["publishedAt"]).toBeUndefined();
+    // Kept: the claim's keeping stands.
+    expect(after?.metadata["expiresAt"]).toBeUndefined();
+    const inGallery = await entities(s).listEntities({
+      entityType: "paperstage",
+      options: { filter: { visibilityScope: "public" } },
+    });
+    expect(inGallery).toHaveLength(0);
+
+    const html = await (await open(s, `/paperstage/${made.key}`)).text();
+    expect(html).toContain("Something else");
+  });
+
+  it("puts a to-do in the Inbox, and approving it shows the new version again", async () => {
+    const s = await setup();
+    const made = await shown(s);
+    await edit(s, made, "# Swapped\n\n## Something else\n");
+
+    const claim = await onlyClaim(s);
+    expect(paperstageClaimTarget.handled(claim)).toBe(false);
+    expect(claim.metadata.status).toBe("new");
+    expect(paperstageClaimTarget.inbox.item(claim)?.summary).toBe(
+      "A paperstage in the gallery was edited and needs review again.",
+    );
+    expect(paperstageClaimTarget.inbox.detail(claim)).toContain(
+      "Gallery: edited, review again",
+    );
+    expect((await gallery(s).offered([claim])).get(claim.id)).toEqual([
+      { id: "show-in-gallery", label: "Show in the gallery" },
+    ]);
+
+    expect(await gallery(s).take(claim, "show-in-gallery")).toBe(true);
+    const back = await entities(s).listEntities({
+      entityType: "paperstage",
+      options: { filter: { visibilityScope: "public" } },
+    });
+    expect(back).toHaveLength(1);
+    expect(back[0]?.content).toContain("Something else");
+    expect(back[0]?.metadata["slug"]).toBe("swapped");
+    expect(paperstageClaimTarget.handled(await onlyClaim(s))).toBe(true);
+  });
+
+  it("tells the maker it is back in the gallery once looked at again", async () => {
+    const s = await setup();
+    const made = await shown(s);
+    await edit(s, made, "# Swapped\n\n## Something else\n");
+    const html = await (
+      await open(s, `/paperstage/${made.key}?review=1`)
+    ).text();
+    expect(html).toContain(
+      "Saved. It's back in the gallery once it's been looked at again.",
+    );
+    // Not on a plain visit, nor once it is shown again.
+    expect(
+      await (await open(s, `/paperstage/${made.key}`)).text(),
+    ).not.toContain("looked at again");
+    await gallery(s).take(await onlyClaim(s), "show-in-gallery");
+    expect(
+      await (await open(s, `/paperstage/${made.key}?review=1`)).text(),
+    ).not.toContain("looked at again");
+    expect(EDITOR_SCRIPT).toContain("?review=1");
+  });
+
+  it("leaves the gallery alone on a save that changes nothing", async () => {
+    const s = await setup();
+    const made = await shown(s);
+    const { markdown, version } = loaded.parse(
+      await (await load(s, made)).json(),
+    );
+    const saved = await save(s, { ...made, version, markdown });
+    expect(await saved.json()).toEqual({ saved: 1 });
+    expect((await stored(s, made.key))?.visibility).toBe("public");
+    expect(paperstageClaimTarget.handled(await onlyClaim(s))).toBe(true);
+  });
+
+  it("changes nothing else for a paperstage not in the gallery", async () => {
+    const s = await setup();
+    const made = await make(s);
+    await claimIt(s, made.key, MAKER, true);
+    const saved = await edit(s, made, "# Waiting\n\n## Still waiting\n");
+    expect(await saved.json()).toEqual({ saved: 1 });
+    const claim = await onlyClaim(s);
+    expect(paperstageClaimTarget.inbox.item(claim)?.summary).toContain(
+      "asks to show it in the gallery",
+    );
+    expect((await stored(s, made.key))?.visibility).toBe("restricted");
   });
 });

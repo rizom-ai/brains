@@ -4,6 +4,7 @@ import type {
   JobHandler,
   JobHandlerRegistrationMode,
   JobValidator,
+  SlottedType,
 } from "./types";
 
 interface OwnedHandler {
@@ -18,12 +19,23 @@ export class HandlerRegistry {
   private readonly validators = new Map<string, JobValidator>();
   private readonly logger: Logger;
   private readonly mode: JobHandlerRegistrationMode;
+  private readonly slots: Readonly<Record<string, number>>;
   private finalizedRegistrations:
     readonly JobExecutionRegistration[] | undefined;
 
-  public constructor(logger: Logger, mode: JobHandlerRegistrationMode) {
+  /**
+   * `slots`: the brain's own slots for a job type, over the type's declared
+   * ones; a type the brain names runs in its own slots even if it declares
+   * none.
+   */
+  public constructor(
+    logger: Logger,
+    mode: JobHandlerRegistrationMode,
+    slots: Readonly<Record<string, number>> = {},
+  ) {
     this.logger = logger.child("HandlerRegistry");
     this.mode = mode;
+    this.slots = slots;
   }
 
   public registerHandler(
@@ -103,6 +115,16 @@ export class HandlerRegistry {
     return [...this.handlers]
       .filter(([, handler]) => handler.exclusive === true)
       .map(([type]) => type);
+  }
+
+  /** The registered types that run in slots of their own. */
+  public getSlottedTypes(): SlottedType[] {
+    return [...this.handlers]
+      .map(([type, handler]) => ({
+        type,
+        slots: this.slots[type] ?? handler.slots ?? 0,
+      }))
+      .filter(({ slots }) => slots > 0);
   }
 
   public getHandler(type: string): JobHandler | undefined {

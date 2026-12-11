@@ -436,6 +436,7 @@ export function entityJobHandler(
   // Queued data names who started the job; data without it is invalid.
   const dataSchema = serviceJobDataSchema(declaration.input);
   return {
+    ...(declaration.slots !== undefined && { slots: declaration.slots }),
     // The queue checks a job's data when it is queued and when it runs, and
     // keeps what this answers: the input as written, so it is parsed once.
     validateAndParse(data): ServiceJobData | null {
@@ -487,6 +488,7 @@ export function contractJobHandler(
   template: (localName: string) => string,
 ): JobHandler<string, unknown, unknown> {
   return {
+    ...(declaration.slots !== undefined && { slots: declaration.slots }),
     validateAndParse(data): unknown {
       const parsed = declaration.input.safeParse(data);
       return parsed.success ? parsed.data : null;
