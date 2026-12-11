@@ -1,5 +1,17 @@
 # @brains/contact
 
+## 0.2.0-alpha.976
+
+### Patch Changes
+
+- Updated dependencies [[`cd7221a`](https://github.com/rizom-ai/brains/commit/cd7221ab48b766ce87cd65e45f37c3798565c74d)]:
+  - @brains/forms@0.2.0-alpha.976
+  - @brains/sdk@0.2.0-alpha.976
+  - @brains/console-theme@0.2.0-alpha.976
+  - @brains/contracts@0.2.0-alpha.976
+  - @brains/site-composition@0.2.0-alpha.976
+  - @brains/utils@0.2.0-alpha.976
+
 ## 0.2.0-alpha.975
 
 ### Patch Changes
