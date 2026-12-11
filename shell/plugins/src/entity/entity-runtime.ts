@@ -22,6 +22,7 @@ import {
   type EntityReadText,
 } from "@brains/entity-service";
 import { isPlainRecord } from "@brains/utils/predicates";
+import type { IMessagingNamespace } from "../base/context-types";
 import type { Logger } from "@brains/utils/logger";
 import { z } from "@brains/utils/zod";
 import { generateMarkdownWithFrontmatter } from "@brains/entity-service";
@@ -1560,20 +1561,29 @@ export type GenerationStep<TInput> = (
   context: GenerationOutcomeContext<TInput>,
 ) => Promise<void>;
 
-const providerBuilders = new WeakMap<
-  PublishProvider,
-  (logger: Logger) => PublishProvider
->();
+/** What a first-party publish provider is built with besides its logger. */
+export interface PublishProviderRuntime {
+  /** The plugin's messaging, to ask a contract's owner at publish time. */
+  readonly messaging: Pick<IMessagingNamespace, "request">;
+}
+
+type ProviderBuilder = (
+  logger: Logger,
+  runtime: PublishProviderRuntime,
+) => PublishProvider;
+
+const providerBuilders = new WeakMap<PublishProvider, ProviderBuilder>();
 
 /**
  * A first-party publish provider built with the plugin's logger, as an
- * entity plugin class built its client with a child of its own: the runtime
+ * entity plugin class built its client with a child of its own, and with the
+ * plugin's messaging, to ask for what it needs at publish time: the runtime
  * builds it when it hands the provider to the publish pipeline. Until then
  * it carries its name and refuses to publish.
  */
 export function loggedProvider(
   name: string,
-  build: (logger: Logger) => PublishProvider,
+  build: ProviderBuilder,
 ): PublishProvider {
   const provider: PublishProvider = Object.freeze({
     name,
@@ -1587,12 +1597,13 @@ export function loggedProvider(
   return provider;
 }
 
-/** The provider to hand the publish pipeline: built, when it is built with a logger. */
+/** The provider to hand the publish pipeline: built, when it is built by the runtime. */
 export function builtProvider(
   provider: PublishProvider,
   logger: Logger,
+  runtime: PublishProviderRuntime,
 ): PublishProvider {
-  return providerBuilders.get(provider)?.(logger) ?? provider;
+  return providerBuilders.get(provider)?.(logger, runtime) ?? provider;
 }
 
 const afterGenerationKey = Symbol("rizom.after-generation");

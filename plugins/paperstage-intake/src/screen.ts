@@ -15,30 +15,21 @@ const PICTURES: Readonly<Record<string, string>> = {
     '<rect width="64" height="40" fill="#f3e8d0"/><path d="M14 30l36-20" stroke="#c9772e" stroke-width="3" stroke-linecap="round"/><circle cx="18" cy="14" r="4" fill="none" stroke="#8a7f72" stroke-dasharray="2 2"/><circle cx="46" cy="28" r="4" fill="none" stroke="#8a7f72" stroke-dasharray="2 2"/>',
 };
 
-/** What a screen can do, each in the words a visitor reads it in. */
+/** What a screen can do, each by its name: the stage shows what it does. */
 const KINDS = [
-  ["claim", "Plain", "Its pictures go when the next screen comes."],
-  [
-    "context",
-    "Sets the scene",
-    "Its pictures stay on behind the screens after it.",
-  ],
-  ["counter", "Two sides", "It turns over: the back says the other side."],
+  ["claim", "Plain"],
+  ["context", "Sets the scene"],
+  ["counter", "Two sides"],
 ] as const;
 
 const VIEWS = [
-  ["down", "Look down", "The scenery tilts to the ground."],
-  ["level", "Look level", "Back to the horizon."],
-  ["up", "Look up", "The scenery sinks; the sky opens."],
+  ["down", "Look down"],
+  ["level", "Look level"],
+  ["up", "Look up"],
 ] as const;
 
-const card = (
-  attrs: string,
-  name: string,
-  words: string,
-  picture?: string,
-): string =>
-  `<button type="button" class="ps-screen__card" ${attrs} aria-pressed="false">${picture ? `<svg class="ps-screen__pic" viewBox="0 0 64 40" aria-hidden="true">${PICTURES[picture] ?? ""}</svg>` : ""}<b>${escapeHtml(name)}</b><small>${escapeHtml(words)}</small></button>`;
+const card = (attrs: string, name: string, picture?: string): string =>
+  `<button type="button" class="ps-screen__card" ${attrs} aria-pressed="false">${picture ? `<svg class="ps-screen__pic" viewBox="0 0 64 40" aria-hidden="true">${PICTURES[picture] ?? ""}</svg>` : ""}<b>${escapeHtml(name)}</b></button>`;
 
 /**
  * "Screen": what the screen the caret is in does, named for it, its current
@@ -46,16 +37,15 @@ const card = (
  * The editor's script fills and acts on it.
  */
 export function screenPanel(): string {
-  const kinds = KINDS.map(([kind, name, words]) =>
-    card(`data-screen-kind="${kind}"`, name, words, kind),
+  const kinds = KINDS.map(([kind, name]) =>
+    card(`data-screen-kind="${kind}"`, name, kind),
   ).join("");
-  const views = VIEWS.map(([view, name, words]) =>
-    card(`data-screen-view="${view}"`, name, words),
+  const views = VIEWS.map(([view, name]) =>
+    card(`data-screen-view="${view}"`, name),
   ).join("");
   return `<div class="ps-editor__pictures ps-editor__effects" id="ps-editor-effects" data-effects hidden>
 <p class="ps-screen__name"><span>This screen</span><strong data-screen-name></strong>${sheetClose()}</p>
-<p class="ps-screen__say" data-screen-say aria-live="polite" hidden></p>
-<div class="ps-screen__cards">${kinds}${card("data-screen-detail", "Detail behind it", "More for whoever opens it; skipped when presenting.", "detail")}${card("data-screen-clear", "Start clean", "Takes every kept picture off as this screen comes.", "clear")}<div class="ps-screen__views">${views}<p class="ps-screen__look" data-screen-look-note hidden></p></div></div>
+<div class="ps-screen__cards">${kinds}${card("data-screen-detail", "Detail behind it", "detail")}${card("data-screen-clear", "Start clean", "clear")}<div class="ps-screen__views">${views}</div></div>
 </div>`;
 }
 
@@ -70,15 +60,11 @@ export const SCREEN_CSS = `
 .ps-screen__card { flex: 1 1 0; min-width: 7.5rem; display: grid; align-content: start; gap: 0.25rem; text-align: left; cursor: pointer;
   padding: 0.5rem 0.65rem; border: 2px solid color-mix(in srgb, var(--color-text, #18132a) 25%, transparent); background: transparent; color: inherit; }
 .ps-screen__card b { font: 700 0.85rem/1.2 var(--font-sans, system-ui, sans-serif); }
-.ps-screen__card small { font: 500 0.74rem/1.3 var(--font-sans, system-ui, sans-serif); color: var(--color-text-muted, #443c54); }
 .ps-screen__card:hover, .ps-screen__card:focus-visible { border-color: var(--color-accent, #b8410c); }
 .ps-screen__card[aria-pressed="true"] { border-color: var(--color-accent, #b8410c); background: color-mix(in srgb, var(--color-accent, #b8410c) 12%, transparent); }
 .ps-screen__card[aria-pressed="true"] b::after { content: " ✓"; color: var(--color-accent, #b8410c); }
 .ps-screen__card:disabled { opacity: 0.45; cursor: default; border-color: color-mix(in srgb, var(--color-text, #18132a) 25%, transparent); }
-.ps-screen__card[hidden], .ps-screen__say[hidden], .ps-screen__look[hidden] { display: none; }
-.ps-screen__say { margin: 0.6rem 0 0; padding: 0.5rem 0.7rem; border-radius: 0.5rem; background: color-mix(in srgb, var(--color-accent, #b8410c) 12%, transparent);
-  font: 600 0.88rem/1.3 var(--font-sans, system-ui, sans-serif); }
-.ps-screen__look { grid-column: 1 / -1; margin: 0.4rem 0 0; color: var(--color-text-muted, #443c54); font: 500 0.82rem/1.35 var(--font-sans, system-ui, sans-serif); }
+.ps-screen__card[hidden] { display: none; }
 `;
 
 /**
@@ -87,25 +73,8 @@ export const SCREEN_CSS = `
  */
 export const SCREEN_SCRIPT: string = String.raw`
   const screenName = effects?.querySelector("[data-screen-name]");
-  const lookNote = effects?.querySelector("[data-screen-look-note]");
   // What runs once a setting is written and played: the stage shows it.
   const screenSet = [];
-  // The stages whose own scenery a look moves: the format's, as each says.
-  let sceneryStages = null;
-  const withScenery = () => {
-    if (sceneryStages) return sceneryStages;
-    sceneryStages = [];
-    for (const tile of form.querySelectorAll("[data-stage-tile]")) {
-      const probe = document.createElement("div");
-      probe.className = "paperstage";
-      probe.dataset.stage = tile.dataset.stageTile;
-      probe.hidden = true;
-      document.body.append(probe);
-      if (getComputedStyle(probe).getPropertyValue("--ps-flats").trim() === "on") sceneryStages.push(tile.textContent.trim());
-      probe.remove();
-    }
-    return sceneryStages;
-  };
   // A look moves the stage's scenery and the pictures standing on the screen.
   const hasScenery = () => Boolean(window.paperstage?.hasSet) || standing(text.value, here()).length > 0;
   const fillScreen = () => {
@@ -128,12 +97,6 @@ export const SCREEN_SCRIPT: string = String.raw`
         : false;
       button.setAttribute("aria-pressed", String(on));
     });
-    if (lookNote) {
-      const stages = withScenery();
-      lookNote.hidden = scenery;
-      lookNote.textContent = "Look moves the pictures on this screen; add one first." +
-        (stages.length ? " Or pick a stage with scenery: " + stages.join(", ") + "." : "");
-    }
   };
   afterInspect.push(fillScreen);
   effectsToggle?.addEventListener("click", fillScreen);

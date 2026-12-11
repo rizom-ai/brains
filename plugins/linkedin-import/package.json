@@ -1,10 +1,11 @@
 {
   "name": "@brains/linkedin-import",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.963",
+  "version": "0.2.0-alpha.964",
   "description": "Import the owner's LinkedIn profile into the anchor profile from Studio",
   "dependencies": {
     "@brains/contracts": "workspace:*",
+    "@brains/linkedin-oauth": "workspace:*",
     "@brains/sdk": "workspace:*",
     "@brains/utils": "workspace:*"
   },

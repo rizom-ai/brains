@@ -3,17 +3,32 @@ import {
   SingleUseStore,
 } from "@brains/utils/single-use-store";
 import { z } from "@brains/utils/zod";
-import type { LinkedInFetch } from "./linkedin-client";
+/** The fetch LinkedIn calls go through, injectable for tests. */
+export type LinkedInFetch = (
+  input: string | URL | Request,
+  init?: RequestInit,
+) => Promise<Response>;
 
 const AUTHORIZATION_URL = "https://www.linkedin.com/oauth/v2/authorization";
 const ACCESS_TOKEN_URL = "https://www.linkedin.com/oauth/v2/accessToken";
-export const PORTABILITY_SCOPE = "r_dma_portability_3rd_party";
+/** The profile import: LinkedIn's Member Data Portability API (EEA). */
+export const PORTABILITY_SCOPES: readonly string[] = [
+  "r_dma_portability_3rd_party",
+];
+/** Publishing as the member: Share on LinkedIn, with OpenID Connect for who they are. */
+export const PUBLISHING_SCOPES: readonly string[] = [
+  "openid",
+  "profile",
+  "w_member_social",
+];
 const MAX_ERROR_LENGTH = 500;
 
 export interface LinkedInOAuthConfig {
   clientId: string;
   clientSecret: string;
   redirectUri: string;
+  /** The scopes consent asks for; a token missing any of them is refused. */
+  scopes: readonly string[];
 }
 
 export interface LinkedInToken {
@@ -41,7 +56,7 @@ async function json(response: Response): Promise<unknown> {
   }
 }
 
-/** LinkedIn's server-side authorization-code flow for the portability scope. */
+/** LinkedIn's server-side authorization-code flow for one set of scopes. */
 export class LinkedInOAuthClient {
   private readonly config: LinkedInOAuthConfig;
   private readonly fetchFn: LinkedInFetch;
@@ -60,7 +75,7 @@ export class LinkedInOAuthClient {
     url.searchParams.set("client_id", this.config.clientId);
     url.searchParams.set("redirect_uri", this.config.redirectUri);
     url.searchParams.set("state", state);
-    url.searchParams.set("scope", PORTABILITY_SCOPE);
+    url.searchParams.set("scope", this.config.scopes.join(" "));
     return url;
   }
 
@@ -93,8 +108,15 @@ export class LinkedInOAuthClient {
       );
     }
     const token = tokenResponseSchema.parse(payload);
-    if (token.scope !== undefined && token.scope !== PORTABILITY_SCOPE) {
-      throw new Error("LinkedIn granted a token without the portability scope");
+    if (token.scope !== undefined) {
+      // LinkedIn separates granted scopes with commas; accept spaces too.
+      const granted = new Set(token.scope.split(/[\s,]+/));
+      const missing = this.config.scopes.filter((scope) => !granted.has(scope));
+      if (missing.length > 0) {
+        throw new Error(
+          `LinkedIn granted a token without ${missing.join(", ")}`,
+        );
+      }
     }
     return {
       accessToken: token.access_token,

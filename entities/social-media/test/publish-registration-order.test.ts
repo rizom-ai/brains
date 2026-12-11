@@ -1,5 +1,10 @@
 import { describe, it, expect, beforeEach } from "bun:test";
-import { publishRegisterContract } from "@brains/contracts";
+import {
+  linkedInPublishingTokenContract,
+  publishRegisterContract,
+  type PublishProvider,
+} from "@brains/contracts";
+import { caughtError } from "@brains/test-utils";
 import { SYSTEM_CHANNELS } from "@brains/plugins";
 import { z } from "@brains/utils/zod";
 
@@ -8,6 +13,10 @@ const publishRegistrationSchema = z.looseObject({
   entityType: z.string(),
   provider: z.unknown(),
 });
+
+const publishProviderSchema = z.custom<PublishProvider>(
+  (value) => typeof value === "object" && value !== null && "publish" in value,
+);
 import {
   createPluginHarness,
   type PluginTestHarness,
@@ -79,6 +88,35 @@ describe("publish:register ordering", () => {
 
     expect(received.length).toBe(1);
     expect(received[0]?.entityType).toBe("social-post");
+  });
+
+  it("registers LinkedIn with a linkedin section and no token, failing a publish until LinkedIn is connected", async () => {
+    const received: Array<{ entityType: string; provider: unknown }> = [];
+    harness.subscribe(publishRegisterContract.name, async (msg) => {
+      received.push(publishRegistrationSchema.parse(msg.payload));
+      return { success: true };
+    });
+    harness.subscribe(linkedInPublishingTokenContract.name, async () => ({
+      success: true,
+      data: { status: "not-connected" },
+    }));
+
+    await harness.installPlugin(socialMediaPlugin({ linkedin: {} }));
+    await harness.sendMessage(
+      SYSTEM_CHANNELS.pluginsRegistered,
+      { timestamp: new Date().toISOString(), pluginCount: 1 },
+      "shell",
+      true,
+    );
+
+    const provider = publishProviderSchema.parse(received[0]?.provider);
+    const refused = await provider.publish("Hello", {}).then(
+      () => "published",
+      (error: unknown) => caughtError(error).message,
+    );
+    expect(refused).toBe(
+      "LinkedIn is not connected: connect it in Studio, under Publish → LinkedIn",
+    );
   });
 
   it("should not send publish:register when no providers are configured", async () => {

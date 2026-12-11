@@ -4,13 +4,15 @@ import type { AuthBackend } from "@brains/sdk/internal/service-runtime";
 import { getErrorMessage } from "@brains/utils/error";
 import type { Logger } from "@brains/utils/logger";
 import type { SingleUseStore } from "@brains/utils/single-use-store";
-import type { LinkedInBrokerClient } from "./lib/linkedin-broker";
-import type { LinkedInConnections } from "./lib/linkedin-connection";
-import type { LinkedInOAuthClient, LinkedInToken } from "./lib/linkedin-oauth";
+import type { LinkedInBrokerClient } from "./broker";
+import type { LinkedInOAuthClient, LinkedInToken } from "./oauth";
 
-export const START_PATH = "/linkedin/oauth/start";
-export const CALLBACK_PATH = "/linkedin/oauth/callback";
-export const BROKER_RETURN_PATH = "/linkedin/oauth/broker/return";
+/** Where one connection's consent starts and returns, on the brain's origin. */
+export interface OAuthPaths {
+  start: string;
+  callback: string;
+  brokerReturn: string;
+}
 
 export type ConnectionOutcome = "connected" | "declined" | "failed";
 
@@ -22,9 +24,11 @@ export type ConsentMode =
   | { kind: "broker"; broker: LinkedInBrokerClient };
 
 export interface OAuthRouteDeps {
+  paths: OAuthPaths;
   mode: ConsentMode;
   states: SingleUseStore<string>;
-  connections: LinkedInConnections;
+  /** Where the token goes, for the Anchor who consented. */
+  connections: { save(userId: string, token: LinkedInToken): Promise<void> };
   resolveSession(request: Request): Promise<Session>;
   /** Where the owner returns after consent: the LinkedIn workspace. */
   workspaceUrl(): string;
@@ -144,18 +148,18 @@ export function createOAuthRoutes(deps: OAuthRouteDeps): WebRouteDefinition[] {
       return connect(userId, () => broker.redeem(grant));
     };
 
-  const { mode } = deps;
+  const { mode, paths } = deps;
   return [
-    { path: START_PATH, method: "GET", public: true, handler: start },
+    { path: paths.start, method: "GET", public: true, handler: start },
     mode.kind === "direct"
       ? {
-          path: CALLBACK_PATH,
+          path: paths.callback,
           method: "GET",
           public: true,
           handler: callback(mode.oauth),
         }
       : {
-          path: BROKER_RETURN_PATH,
+          path: paths.brokerReturn,
           method: "GET",
           public: true,
           handler: brokerReturn(mode.broker),

@@ -6,8 +6,11 @@ import {
   type OAuthBrokerProvider,
 } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
-import type { LinkedInFetch } from "./linkedin-client";
-import { LinkedInOAuthClient, type LinkedInToken } from "./linkedin-oauth";
+import {
+  LinkedInOAuthClient,
+  type LinkedInFetch,
+  type LinkedInToken,
+} from "./oauth";
 
 export const LINKEDIN_PROVIDER = "linkedin";
 
@@ -21,7 +24,7 @@ const tokenSchema = z.strictObject({
  * run on the central brain against the shared LinkedIn app.
  */
 export function createLinkedInBrokerProvider(
-  app: { clientId: string; clientSecret: string },
+  app: { clientId: string; clientSecret: string; scopes: readonly string[] },
   deps: { fetch?: LinkedInFetch; now?: () => number } = {},
 ): OAuthBrokerProvider {
   const client = (redirectUri: string): LinkedInOAuthClient =>

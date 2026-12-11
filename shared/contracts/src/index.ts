@@ -98,6 +98,10 @@ export {
   type A2APeerTrustChangedPayload,
 } from "./a2a";
 export {
+  linkedInPublishingTokenContract,
+  type LinkedInPublishingToken,
+} from "./linkedin-publishing";
+export {
   agentActionContract,
   agentActionRequestSchema,
   type AgentActionRequest,

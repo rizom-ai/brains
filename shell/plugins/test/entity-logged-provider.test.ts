@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import {
+  defineBusContract,
   publishRegisterContract,
   type PublishProvider,
 } from "@brains/contracts";
@@ -61,6 +62,33 @@ const ledger = loggedProvider("ledger", (logger) => {
   };
 });
 
+const ledgerKeyContract = defineBusContract({
+  channel: "fixture:ledger-key",
+  request: z.object({}),
+  response: z.object({ key: z.string() }),
+  delivery: "request",
+});
+
+const keyedLedger = loggedProvider(
+  "keyed-ledger",
+  (_logger, { messaging }) => ({
+    name: "keyed-ledger",
+    publish: async (): Promise<{ id: string }> => {
+      const asked = await messaging.request(ledgerKeyContract, {});
+      if (asked.status !== "answered") throw new Error("No ledger key");
+      return { id: `published with ${asked.data.key}` };
+    },
+  }),
+);
+
+const keyedEntry = defineEntity({
+  type: "keyed-entry",
+  purpose:
+    "An entry published to a ledger with a key asked for at publish time.",
+  metadata: z.object({ title: z.string() }),
+  publish: { provider: keyedLedger },
+});
+
 const entry = defineEntity({
   type: "entry",
   purpose: "An entry published to a ledger.",
@@ -115,6 +143,36 @@ describe("a publish provider built with the plugin's logger", () => {
       ({ message }) => message === "published Entry one",
     );
     expect(published?.path.length).toBeGreaterThan(1);
+  });
+
+  it("is built with the plugin's messaging, which it can ask at publish time", async () => {
+    const harness = createPluginHarness();
+    const [plugin] = instantiatePluginPackageDefinition(
+      defineEntityPackage({ id: "keyed-ledgers", entities: [keyedEntry] }),
+      {},
+      { name: "@fixture/keyed-ledgers", version: "0.1.0" },
+    );
+    if (!plugin) throw new Error("No keyed ledger plugin");
+    await harness.installPlugin(plugin);
+    harness.subscribe(ledgerKeyContract.name, async () => ({
+      success: true,
+      data: { key: "key-1" },
+    }));
+    const heard: Array<z.output<typeof registration>> = [];
+    harness.subscribe(publishRegisterContract.name, async (message) => {
+      heard.push(registration.parse(message.payload));
+      return { success: true };
+    });
+    await harness.sendMessage(
+      SYSTEM_CHANNELS.pluginsRegistered,
+      { timestamp: new Date().toISOString(), pluginCount: 1 },
+      "shell",
+      true,
+    );
+
+    expect(await heard[0]?.provider.publish("Entry one", {})).toEqual({
+      id: "published with key-1",
+    });
   });
 
   it("refuses to publish before the runtime builds it", async () => {

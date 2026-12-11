@@ -191,21 +191,17 @@ describe("the Screen panel", () => {
     expect(panel).toContain("data-screen-name");
   });
 
-  it("says what a tap shows, and when a look has nothing to move", () => {
+  it("says nothing beside its settings: the stage shows what each does", () => {
     const panel = screenPanel();
-    expect(panel).toContain("data-screen-say");
-    expect(panel).toContain("data-screen-look-note");
+    expect(panel).not.toContain("data-screen-say");
+    expect(panel).not.toContain("data-screen-look-note");
+    expect(panel).not.toContain("<small>");
+    expect(EDITOR_SCRIPT).not.toContain("add one first");
+    expect(EDITOR_SCRIPT).not.toContain("No screen after this one yet");
   });
 
   it("shows each setting on the stage as it is tapped", () => {
-    for (const piece of [
-      "screenSet.push(",
-      "On to the next screen",
-      "No screen after this one yet",
-      "Turning it over",
-      "setView(was, false)",
-      "--ps-flats",
-    ])
+    for (const piece of ["screenSet.push(", "playStep(", "setView(was, false)"])
       expect(EDITOR_SCRIPT).toContain(piece);
   });
 

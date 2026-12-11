@@ -66,6 +66,7 @@ const expectedCatalogIds = [
   "hacker-news",
   "unified-inbox",
   "linkedin-import",
+  "linkedin-publishing",
   "oauth-broker",
   "webdav",
   "matrix-server",

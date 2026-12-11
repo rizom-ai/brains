@@ -1226,7 +1226,7 @@ class DeclarativeEntityPlugin extends PluginCore<
     this.registerGenerationEnqueuer();
     this.registerCreateRouting();
     this.registerEvals();
-    // Built once, with the plugin's logger, when it is built with one.
+    // Built once, with the plugin's logger and messaging, when the runtime builds it.
     const publishProvider = this.publishProvider();
     this.registerAnalyticsReports();
     const widgets = this.boundWidgets();
@@ -1428,7 +1428,12 @@ class DeclarativeEntityPlugin extends PluginCore<
 
   private publishProvider(): PublishProvider | undefined {
     const publish = this.definition.publish;
-    return publish && builtProvider(publish.provider, this.logger);
+    return (
+      publish &&
+      builtProvider(publish.provider, this.logger, {
+        messaging: this.getContext().messaging,
+      })
+    );
   }
 
   /**

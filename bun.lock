@@ -925,6 +925,7 @@
         "@brains/knowledge-map": "workspace:*",
         "@brains/link": "workspace:*",
         "@brains/linkedin-import": "workspace:*",
+        "@brains/linkedin-publishing": "workspace:*",
         "@brains/matrix-server": "workspace:*",
         "@brains/mcp": "workspace:*",
         "@brains/mcp-service": "workspace:*",
@@ -1462,6 +1463,7 @@
       "version": "0.2.0-alpha.963",
       "dependencies": {
         "@brains/contracts": "workspace:*",
+        "@brains/linkedin-oauth": "workspace:*",
         "@brains/sdk": "workspace:*",
         "@brains/utils": "workspace:*",
       },
@@ -1470,6 +1472,27 @@
         "@brains/eslint-config": "workspace:*",
         "@brains/plugins": "workspace:*",
         "@brains/profile": "workspace:*",
+        "@brains/test-utils": "workspace:*",
+        "@brains/typescript-config": "workspace:*",
+        "@types/bun": "^1.4.0",
+        "bun-types": "^1.4.0",
+        "eslint": "^10.5.0",
+        "typescript": "^7.0.2",
+      },
+    },
+    "plugins/linkedin-publishing": {
+      "name": "@brains/linkedin-publishing",
+      "version": "0.2.0-alpha.928",
+      "dependencies": {
+        "@brains/contracts": "workspace:*",
+        "@brains/linkedin-oauth": "workspace:*",
+        "@brains/sdk": "workspace:*",
+        "@brains/utils": "workspace:*",
+      },
+      "devDependencies": {
+        "@brains/eslint-config": "workspace:*",
+        "@brains/messaging-service": "workspace:*",
+        "@brains/plugins": "workspace:*",
         "@brains/test-utils": "workspace:*",
         "@brains/typescript-config": "workspace:*",
         "@types/bun": "^1.4.0",
@@ -2160,6 +2183,24 @@
       "devDependencies": {
         "@brains/eslint-config": "workspace:*",
         "@brains/plugins": "workspace:*",
+        "@brains/test-utils": "workspace:*",
+        "@brains/typescript-config": "workspace:*",
+        "@types/bun": "^1.4.0",
+        "bun-types": "^1.4.0",
+        "eslint": "^10.5.0",
+        "typescript": "^7.0.2",
+      },
+    },
+    "shared/linkedin-oauth": {
+      "name": "@brains/linkedin-oauth",
+      "version": "0.2.0-alpha.928",
+      "dependencies": {
+        "@brains/contracts": "workspace:*",
+        "@brains/sdk": "workspace:*",
+        "@brains/utils": "workspace:*",
+      },
+      "devDependencies": {
+        "@brains/eslint-config": "workspace:*",
         "@brains/test-utils": "workspace:*",
         "@brains/typescript-config": "workspace:*",
         "@types/bun": "^1.4.0",
@@ -3361,6 +3402,10 @@
     "@brains/link": ["@brains/link@workspace:entities/link"],
 
     "@brains/linkedin-import": ["@brains/linkedin-import@workspace:plugins/linkedin-import"],
+
+    "@brains/linkedin-oauth": ["@brains/linkedin-oauth@workspace:shared/linkedin-oauth"],
+
+    "@brains/linkedin-publishing": ["@brains/linkedin-publishing@workspace:plugins/linkedin-publishing"],
 
     "@brains/matrix-server": ["@brains/matrix-server@workspace:plugins/matrix-server"],
 

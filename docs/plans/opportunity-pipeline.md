@@ -8,9 +8,10 @@ runs on the board (`foundation`), team (`bv`) and yeehaa (`personal`) brains fro
 `bv-funding-pipeline` and the sales pipeline, 48 from `grants-pipeline`. The board
 note was cut to its intro; the three larger notes open with a pointer to the records
 and keep their rows as a frozen record of the pipeline when it moved. Sweeps now look
-up and update records and keep no separate dead-ends log. Phase 4 starts by
-hardening email triage, which has never run on a real mailbox
-([lead-management.md](./lead-management.md), Part A).
+up and update records and keep no separate dead-ends log. Phase 4, the board, is
+being built. Phase 5's first part, hardening email triage
+([lead-management.md](./lead-management.md), Part A), is built and waits on the first
+real mailbox.
 
 ## Goal
 
@@ -99,6 +100,15 @@ plugins:
   `decisionBy` first, an overdue decision flagged, undated last.
 - **Pipeline** — `system_list` of `opportunity`, filtered by `status`. The field is
   named `status` so the shared list filter works on it unchanged.
+- **Board** — a Studio workspace under Home, built like the action-item board: one
+  column per open status (`watch`, `in`, `drafting`, `submitted`), each row showing
+  kind, organization, amount and the date that matters for its status (deadline while
+  open, decision date once submitted; missed red, within 14 days amber) and the mail
+  it came from. `won`, `lost` and `passed` fold into a Closed strip with counts. A row
+  opens the record beside the columns; Move offers the moves its status allows, and
+  the two that the record rules require a value for ask for it: Submitted asks for
+  the date sent, Pass for the reason. Mockup:
+  [opportunity-board-mockup.html](./opportunity-board-mockup.html).
 - **Passed** — the type's instructions make the agent search `opportunity`, passed
   records included, before creating one; a title already held returns that record.
 
@@ -131,12 +141,17 @@ and only they apply the default applicant, the `watch` default and the duplicate
 3. **Sweep intake.** Saved-post and research sweeps look up existing records,
    including `passed`, before creating; a match is updated or linked, never duplicated.
    The separate dead-ends log goes away.
-4. **Email intake.** [lead-management.md](./lead-management.md): first email triage holds
+4. **Board.** A service plugin `plugins/opportunity-board` (`@brains/opportunity-board`)
+   registers the board workspace (see Views), composed wherever the entity is. _Tests:_
+   column membership per status, the Closed counts, date and tone per status, the
+   moves each status offers, Submitted and Pass refusing without their value, admin-only
+   visibility.
+5. **Email intake.** [lead-management.md](./lead-management.md): first email triage holds
    up on a real mailbox (Part A), then qualifying mail items become or attach to `watch`
-   records (Part B).
-5. **Combined view across brains.** Records shared through cross-brain pointers. Gated
+   records (Part B), which land in the board's Watch column.
+6. **Combined view across brains.** Records shared through cross-brain pointers. Gated
    on per-note sharing, because there is no board↔team trust until that lands.
-6. **Later, on demand.** Reminders for stale records and scoring.
+7. **Later, on demand.** Reminders for stale records and scoring.
 
 ## Decisions
 

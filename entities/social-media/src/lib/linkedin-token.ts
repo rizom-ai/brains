@@ -1,0 +1,42 @@
+import {
+  linkedInPublishingTokenContract,
+  type BusResult,
+  type LinkedInPublishingToken,
+} from "@brains/contracts";
+
+/** The one request the token needs from the plugin's messaging. */
+export interface TokenMessaging {
+  request(
+    contract: typeof linkedInPublishingTokenContract,
+    payload: Record<string, never>,
+  ): Promise<BusResult<LinkedInPublishingToken>>;
+}
+
+const WHERE = "in Studio, under Publish → LinkedIn";
+
+/**
+ * The token a LinkedIn publish uses: the Anchor's publishing connection,
+ * asked for at each publish so a new connection applies without a restart.
+ * Without one it refuses with what the Anchor can do about it.
+ */
+export function linkedInConnectionToken(
+  messaging: TokenMessaging,
+): () => Promise<string> {
+  return async (): Promise<string> => {
+    const asked = await messaging.request(linkedInPublishingTokenContract, {});
+    if (asked.status === "unavailable") {
+      throw new Error(
+        "LinkedIn is not connected: add linkedin-publishing with the brain's LinkedIn app",
+      );
+    }
+    if (asked.status === "failed") {
+      throw new Error("LinkedIn connection could not be read");
+    }
+    const answer = asked.data;
+    if (answer.status === "connected") return answer.accessToken;
+    if (answer.status === "expired") {
+      throw new Error(`LinkedIn connection expired: reconnect ${WHERE}`);
+    }
+    throw new Error(`LinkedIn is not connected: connect it ${WHERE}`);
+  };
+}
