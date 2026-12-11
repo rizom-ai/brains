@@ -87,6 +87,8 @@ import {
 } from "@brains/contracts";
 import { busPaidCalls } from "./paid-calls";
 import { OutlineWriting, outlineRuntime } from "./outline";
+import { siteBuilderSlotsContract } from "@brains/site-composition";
+import { barSlots } from "./bar-slots";
 
 /** What reading pasted paperstage and claims takes. */
 export interface IntakeReads {
@@ -535,6 +537,13 @@ export function createPaperstagePastePackage(): ServicePackageDefinition<
     // A pasted outline is long, and URL-encoding makes it longer.
     intake: { http: { maxBodyBytes: 262144 } },
     extend: (runtime) => {
+      // The one bar, for the site's layout: site builds run in the worker,
+      // which asks for slots as it renders.
+      runtime.answer(
+        siteBuilderSlotsContract,
+        () => barSlots("paperstage-paste"),
+        { everyProcess: true },
+      );
       const access = new DrawAccess(accessRuntime(runtime));
       const drawing = new PieceDrawing(drawRuntime(runtime), Date.now, access);
       const redrawing = new PieceRedrawing(

@@ -59,7 +59,7 @@ import {
   PLACING_SCRIPT,
   placingHandles,
 } from "./placing";
-import { PAPER_CSS, homeMark } from "./paper";
+import { PAPER_CSS, barCrumb, paperBar } from "./paper";
 import { scriptSrc } from "./scripts";
 import {
   EDITOR_PAGE_PATH,
@@ -825,7 +825,7 @@ ${ADD_SCRIPT}
         for (const example of list) {
           const card = document.createElement("button");
           card.type = "button";
-          card.className = "ps-editor__sample";
+          card.className = "ps-card ps-editor__sample";
           card.dataset.slug = example.slug;
           const thumb = document.createElement("span");
           thumb.className = "ps-editor__thumb";
@@ -840,7 +840,7 @@ ${ADD_SCRIPT}
             thumb.append(frame);
           }
           const name = document.createElement("span");
-          name.className = "ps-editor__sample-name";
+          name.className = "ps-card__cap ps-editor__sample-name";
           name.textContent = example.title;
           card.append(thumb, name);
           cards.append(card);
@@ -942,7 +942,6 @@ html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
 .ps-editor__look-toggle { display: none; }
 .ps-editor__toggle { cursor: pointer; padding: 0.45rem 0.8rem; border: 2px solid currentColor;
   background: transparent; color: var(--color-text, #18132a); font: 600 0.9rem/1.2 var(--font-sans, system-ui, sans-serif); }
-.ps-editor__toggle[aria-expanded="true"] { background: var(--color-text, #18132a); color: var(--color-bg, #f4ede0); }
 .ps-editor__pictures { grid-area: pictures; display: flex; gap: 0.6rem; overflow-x: auto; align-items: center;
   padding: 0.6rem clamp(1rem, 2.5vw, 1.75rem); border-bottom: 2px solid var(--color-text, #18132a); }
 .ps-editor__pictures[hidden] { display: none; }
@@ -951,26 +950,20 @@ html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
 .ps-editor__group { display: flex; gap: 0.6rem; align-items: center; }
 .ps-editor__draw { flex: none; display: flex; gap: 0.4rem; align-items: center; }
 .ps-editor__draw select { flex: none; }
-.ps-editor__draw input { width: 15rem; padding: 0.45rem 0.6rem; border: 2px solid currentColor; background: transparent;
-  color: var(--color-text, #18132a); font: 500 0.9rem/1.2 var(--font-sans, system-ui, sans-serif); }
 .ps-editor__draw button:disabled { opacity: 0.5; cursor: progress; }
 /* Drawing is free with an email: the ask stands beside the draw box. */
-.ps-editor__access { flex: none; display: flex; flex-direction: column; gap: 0.3rem; max-width: 26rem;
-  padding: 0.5rem 0.7rem; border: 2px solid currentColor; background: var(--color-bg-muted, #ebe2cb); }
+.ps-editor__access { flex: none; display: flex; flex-direction: column; gap: 0.4rem; max-width: 26rem; }
 .ps-editor__access[hidden] { display: none; }
 .ps-editor__access-title { margin: 0; font-weight: 700; font-size: 0.9rem; }
 .ps-editor__access-ask { display: flex; gap: 0.4rem; }
-.ps-editor__access-ask input { flex: 1; min-width: 0; padding: 0.45rem 0.6rem; border: 2px solid currentColor;
-  background: var(--color-bg, #f4ede0); color: var(--color-text, #18132a); font: 500 0.9rem/1.2 var(--font-sans, system-ui, sans-serif); }
+.ps-editor__access-ask input { flex: 1; min-width: 0; }
 .ps-editor__access-ask button:disabled { opacity: 0.5; cursor: progress; }
 .ps-editor__access-note { margin: 0; font-size: 0.75rem; color: var(--color-text-muted, #443c54); }
 .ps-editor__access-note label { white-space: nowrap; margin-left: 0.3rem; }
 .ps-editor__access .ps-editor__said { max-width: none; margin: 0; }
 .ps-editor__said { max-width: 14rem; font-size: 0.8rem; color: var(--color-text-muted, #443c54); }
 .ps-editor__said:empty { display: none; }
-.ps-editor__writer textarea { flex: 1 1 22rem; min-width: 0; max-width: 44rem; resize: vertical; padding: 0.45rem 0.6rem;
-  border: 2px solid currentColor; background: transparent; color: var(--color-text, #18132a);
-  font: 500 0.95rem/1.35 var(--font-sans, system-ui, sans-serif); }
+.ps-editor__writer textarea { resize: vertical; }
 .ps-editor__writer button:disabled { opacity: 0.5; cursor: progress; }
 .ps-editor__writer [hidden] { display: none; }
 .ps-editor__writer .ps-editor__said { max-width: 22rem; }
@@ -981,17 +974,10 @@ html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
 .ps-editor__piece:hover, .ps-editor__piece:focus-visible { border-color: var(--color-accent, #b8410c); }
 .ps-editor__name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-align: center; }
 .ps-editor__piece img { width: 100%; height: 3.2rem; object-fit: contain; }
-.ps-editor__start { font: 600 0.9rem/1.2 var(--font-sans, system-ui, sans-serif); padding: 0.45rem 0.6rem;
-  border: 2px solid currentColor; background: transparent; color: var(--color-text, #18132a); cursor: pointer; }
-.ps-editor__start[hidden] { display: none; }
 .ps-editor__look { display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem;
   color: var(--color-text-muted, #443c54); }
 .ps-editor__look select { font: 600 0.9rem/1.2 var(--font-sans, system-ui, sans-serif); padding: 0.45rem 0.6rem;
   border: 2px solid currentColor; background: transparent; color: var(--color-text, #18132a); cursor: pointer; }
-.ps-editor__make { cursor: pointer; border: 0; padding: 0.7rem 1.2rem;
-  font: 700 0.95rem/1 var(--font-sans, system-ui, sans-serif);
-  background: var(--color-accent, #b8410c); color: var(--color-on-accent, #fff); }
-.ps-editor__make:hover { filter: brightness(1.08); }
 .ps-editor__notice { grid-area: notice; margin: 0; padding: 0.7rem clamp(1rem, 2.5vw, 1.75rem);
   border-bottom: 2px solid var(--color-error, #8f2f2f); background: var(--color-bg-subtle, #faf4e6); }
 .ps-editor__write { grid-area: write; display: flex; flex-direction: column; min-height: 0;
@@ -1009,64 +995,39 @@ html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
 .ps-editor__frame.is-live .ps-editor__fallback { display: none; }
 .ps-editor__frame.is-broken .ps-editor__stage { opacity: 0.35; }
 .ps-editor__trap { position: absolute; left: -10000px; }
-/* The starter: over the empty editor until the visitor picks how to begin.
-   Without the script there is nothing to pick, so it shows only once live. */
+/* The starter: a page of its own over the empty editor, under the site's
+   bar, until the visitor picks how to begin. Without the script there is
+   nothing to pick, so it shows only once live. */
 .ps-editor__starter { display: none; }
-.ps-editor__frame.is-live .ps-editor__starter:not([hidden]) { position: fixed; inset: 0; z-index: 20; display: grid;
-  place-items: start center; overflow-y: auto; padding: clamp(1rem, 6vh, 4.5rem) clamp(1rem, 4vw, 2.5rem);
-  background: color-mix(in srgb, var(--color-bg, #f4ede0) 86%, transparent); backdrop-filter: blur(6px); }
-.ps-editor__starter-sheet { width: min(100%, 54rem); padding: clamp(1.25rem, 4vw, 2.75rem);
-  background: var(--color-bg, #f4ede0); border: 2px solid var(--color-text, #18132a);
-  box-shadow: 10px 10px 0 var(--color-text, #18132a); }
-.ps-editor__starter-nav:not([hidden]) { display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem; margin: 0 0 1.2rem;
-  font-family: var(--font-mono, ui-monospace, monospace); font-size: 0.8rem; }
-.ps-editor__starter-nav a { color: var(--color-text-muted, #443c54); text-decoration: none; }
-.ps-editor__starter-nav a:hover { color: var(--color-text, #1d1a26); }
-.ps-editor__starter-title { margin: 0 0 1.1rem; font-family: var(--font-heading, Georgia, serif);
-  font-size: clamp(1.9rem, 4.5vw, 3rem); line-height: 1.05; letter-spacing: -0.015em; }
+.ps-editor__frame.is-live .ps-editor__starter:not([hidden]) { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column;
+  overflow-y: auto; background: var(--color-bg, #f4ede0); }
+.ps-editor__starter .ps-bar { flex: none; }
+.ps-editor__starter-sheet { box-sizing: border-box; width: min(100%, 52rem); margin: 0 auto;
+  padding: clamp(1.4rem, 6vh, 3.5rem) clamp(1.1rem, 4vw, 2.5rem) calc(2rem + env(safe-area-inset-bottom)); }
+.ps-editor__starter-title { margin: 0 0 1rem; font: 700 clamp(1.6rem, 4.5vw, 2.6rem)/1.1 var(--ps-serif); letter-spacing: -0.015em; }
 .ps-editor__starter-ask { display: flex; gap: 0.75rem; align-items: stretch; }
-.ps-editor__starter-ask textarea { flex: 1; min-width: 0; resize: none; padding: 0.75rem 0.9rem;
-  border: 2px solid var(--color-text, #18132a); background: var(--color-bg-subtle, #faf4e6); color: inherit;
-  font: 500 1.1rem/1.4 var(--font-sans, system-ui, sans-serif); }
-.ps-editor__starter-ask textarea:focus { outline: 3px solid var(--color-accent, #b8410c); outline-offset: 2px; }
-.ps-editor__starter-go { flex: none; cursor: pointer; border: 0; padding: 0 1.3rem;
-  font: 700 1rem/1.1 var(--font-sans, system-ui, sans-serif);
-  background: var(--color-accent, #b8410c); color: var(--color-on-accent, #fff); }
-.ps-editor__starter-go:hover { filter: brightness(1.08); }
-.ps-editor__starter-said { min-height: 1.3em; margin: 0.5rem 0 0; font-size: 0.9rem; color: var(--color-text-muted, #443c54); }
-.ps-editor__starter-or { display: none; margin: 1.6rem 0 0.9rem; font-size: 0.75rem; font-weight: 600;
-  letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-text-muted, #443c54); }
+.ps-editor__starter-ask textarea { flex: 1; min-width: 0; resize: none; font-size: 1.05rem; }
+.ps-editor__starter-ask .ps-btn--big { width: auto; height: auto; min-height: 3rem; padding: 0 1.4rem; }
+.ps-editor__starter-said { min-height: 1.3em; margin: 0.5rem 0 0; font-size: 0.9rem; color: var(--ps-soft); }
+.ps-editor__starter-or { display: none; margin: 1.4rem 0 0.75rem; }
 .ps-editor__starter.has-samples .ps-editor__starter-or { display: block; }
-.ps-editor__samples { --thumb: 238; display: grid; gap: 1.1rem 1.15rem; grid-template-columns: repeat(auto-fill, calc(var(--thumb) * 1px));
+.ps-editor__samples { --thumb: 238; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, calc(var(--thumb) * 1px + 2px));
   justify-content: space-between; }
-.ps-editor__sample { display: flex; flex-direction: column; gap: 0.45rem; padding: 0; border: 0; background: none;
-  color: inherit; text-align: left; cursor: pointer; font: 600 0.9rem/1.3 var(--font-sans, system-ui, sans-serif); }
+.ps-editor__sample { padding: 0; text-align: left; cursor: pointer; font: inherit; }
+.ps-editor__sample:hover, .ps-editor__sample:focus-visible { outline: none; border-color: var(--ps-accent); box-shadow: 0 0 0 2px var(--ps-accent-soft); }
 .ps-editor__sample:disabled { cursor: progress; opacity: 0.6; }
 .ps-editor__thumb { position: relative; display: block; overflow: hidden;
-  width: calc(var(--thumb) * 1px); height: calc(var(--thumb) * 0.625px);
-  border: 2px solid var(--color-text, #18132a); background: var(--color-bg-muted, #ebe2cb);
-  transition: transform 140ms ease, box-shadow 140ms ease; }
+  width: calc(var(--thumb) * 1px); height: calc(var(--thumb) * 0.625px); background: var(--color-bg-muted, #ebe2cb); }
 .ps-editor__thumb iframe { position: absolute; inset: 0 auto auto 0; width: 1280px; height: 800px; border: 0;
   transform: scale(calc(var(--thumb) / 1280)); transform-origin: 0 0; pointer-events: none; }
-.ps-editor__sample:hover .ps-editor__thumb, .ps-editor__sample:focus-visible .ps-editor__thumb {
-  transform: translate(-3px, -3px); box-shadow: 5px 5px 0 var(--color-accent, #b8410c); }
-.ps-editor__sample:focus-visible { outline: none; }
-.ps-editor__sample:focus-visible .ps-editor__sample-name { text-decoration: underline; }
-.ps-editor__starter-own { display: block; margin: 1.6rem 0 0 auto; padding: 0.3rem 0; cursor: pointer; border: 0;
-  border-bottom: 2px solid var(--color-accent, #b8410c); background: none; color: inherit;
-  font: 600 1rem/1.2 var(--font-sans, system-ui, sans-serif); }
-.ps-editor__starter-foot { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.8rem 1.2rem; margin-top: 1.6rem; }
-.ps-editor__starter-foot .ps-editor__starter-own { margin: 0 0 0 auto; }
-.ps-editor__starter-mine { color: inherit; font: 500 0.95rem/1.2 var(--font-sans, system-ui, sans-serif); opacity: 0.75; }
+.ps-editor__sample .ps-card__cap { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ps-editor__starter-foot { display: flex; justify-content: flex-end; margin-top: 1.4rem; }
 @media (max-width: 700px) {
-  .ps-editor__frame.is-live .ps-editor__starter:not([hidden]) { padding: 0; place-items: stretch; background: var(--color-bg, #f4ede0); }
-  .ps-editor__starter-sheet { border: 0; box-shadow: none; padding: 1.4rem 1rem calc(1.4rem + env(safe-area-inset-bottom)); }
   .ps-editor__starter-ask { flex-direction: column; }
-  .ps-editor__starter-ask textarea { font-size: 1rem; }
-  .ps-editor__starter-go { padding: 0.8rem 1rem; }
+  .ps-editor__starter-ask textarea { font-size: 1rem; min-height: 5.25rem; }
+  .ps-editor__starter-ask .ps-btn--big { width: 100%; }
   /* Two samples side by side, as wide as the screen allows. */
-  .ps-editor__samples { --thumb: 168; gap: 0.9rem 0.7rem; grid-template-columns: repeat(2, calc(var(--thumb) * 1px)); justify-content: space-between; }
-  .ps-editor__starter-own { margin: 1.4rem auto 0; }
+  .ps-editor__samples { --thumb: 166; gap: 0.6rem; grid-template-columns: repeat(2, calc(var(--thumb) * 1px + 2px)); }
 }
 ${MODES_CSS}${PLAY_CSS}${ADD_CSS}${PLACING_CSS}${PAPER_CSS}`;
 
@@ -1076,7 +1037,7 @@ ${MODES_CSS}${PLAY_CSS}${ADD_CSS}${PLACING_CSS}${PAPER_CSS}`;
  * their opening), or start blank.
  */
 function starter(): string {
-  return `<section class="ps-editor__starter" data-starter role="dialog" aria-modal="true" aria-labelledby="ps-editor-starter-title"><div class="ps-editor__starter-sheet"><nav class="ps-editor__starter-nav" data-site-links hidden aria-label="Elsewhere on the site"><a href="/">Home</a></nav><h2 class="ps-editor__starter-title" id="ps-editor-starter-title">What's your talk about?</h2><div class="ps-editor__starter-ask"><textarea data-starter-ask rows="2" maxlength="600" placeholder="A lesson on why the sky is dark" aria-label="Your talk in a sentence or two"></textarea><button type="button" class="ps-editor__starter-go" data-starter-write>Write it for me</button></div><p class="ps-editor__starter-said" data-starter-status aria-live="polite"></p><h3 class="ps-editor__starter-or">or start from one of these</h3><div class="ps-editor__samples" data-starter-examples></div><div class="ps-editor__starter-foot"><a class="ps-editor__starter-mine" href="${PASTE_PAGE_PATH}/mine">My paperstages</a><button type="button" class="ps-editor__starter-own" data-starter-own>or write your own →</button></div></div></section>`;
+  return `<section class="ps-editor__starter" data-starter role="dialog" aria-modal="true" aria-labelledby="ps-editor-starter-title">${paperBar({ primary: false })}<div class="ps-editor__starter-sheet"><h2 class="ps-editor__starter-title" id="ps-editor-starter-title">What's your talk about?</h2><div class="ps-editor__starter-ask"><textarea class="ps-field" data-starter-ask rows="2" maxlength="600" placeholder="A lesson on why the sky is dark" aria-label="Your talk in a sentence or two"></textarea><button type="button" class="ps-btn ps-btn--primary ps-btn--big" data-starter-write>Write it for me</button></div><p class="ps-editor__starter-said" data-starter-status aria-live="polite"></p><h3 class="ps-label ps-editor__starter-or">Or start from one of these</h3><div class="ps-editor__samples" data-starter-examples></div><div class="ps-editor__starter-foot"><button type="button" class="ps-btn ps-btn--quiet ps-editor__starter-own" data-starter-own>Or write your own →</button></div></div></section>`;
 }
 
 /** The button that opens how it looks: a phone's last tool. */
@@ -1094,7 +1055,7 @@ function writerToggle(): string {
  * outline, staged with this stage's pieces.
  */
 function writerDrawer(): string {
-  return `<div class="ps-editor__pictures ps-editor__writer" id="ps-editor-writer" data-writer hidden><header class="ps-sheet__head ps-sheet__head--phone"><p><span class="ps-sheet__eyebrow">Write it</span><strong>Write it for me</strong></p>${sheetClose()}</header><span class="ps-editor__set">Write it for me</span><textarea rows="2" maxlength="600" placeholder="Your talk in a sentence or two: what it argues, and for whom" aria-label="Describe your talk"></textarea><button type="button" class="ps-editor__toggle" data-writer-go>Write the outline</button><span class="ps-editor__said" data-writer-status aria-live="polite"></span><button type="button" class="ps-editor__toggle" data-writer-undo hidden>Put mine back</button></div>`;
+  return `<div class="ps-editor__pictures ps-editor__writer" id="ps-editor-writer" data-writer hidden><header class="ps-sheet__head ps-sheet__head--phone"><p><span class="ps-sheet__eyebrow">Write it</span><strong>Write it for me</strong></p>${sheetClose()}</header><span class="ps-editor__set">Write it for me</span><textarea class="ps-field" rows="2" maxlength="600" placeholder="Your talk in a sentence or two: what it argues, and for whom" aria-label="Describe your talk"></textarea><button type="button" class="ps-btn ps-btn--primary" data-writer-go>Write the outline</button><span class="ps-editor__said" data-writer-status aria-live="polite"></span><button type="button" class="ps-btn ps-btn--secondary" data-writer-undo hidden>Put mine back</button></div>`;
 }
 
 /** The button that opens what the caret's screen does. */
@@ -1112,9 +1073,9 @@ function picturesToggle(): string {
  * Draw it card, and the ask for an email drawing needs.
  */
 function pictures(): string {
-  const kinds = `<select class="ps-editor__start" data-draw-kind aria-label="What to draw"><option value="piece">A piece</option><optgroup label="A layer of scenery">${STRIP_DEPTHS.map((depth) => `<option value="strip ${depth}">Scenery, ${DEPTH_NAMES[depth]}</option>`).join("")}</optgroup></select>`;
-  const draw = `<span class="ps-editor__draw" data-draw hidden><span class="ps-draw__title">Draw it <small>Free with your email</small></span>${kinds}<input type="text" maxlength="300" placeholder="Describe what to draw" aria-label="Describe a piece to draw"><button type="button" class="ps-editor__toggle">Draw it</button><span class="ps-editor__said" data-draw-status aria-live="polite"></span></span>`;
-  const access = `<div class="ps-editor__access" data-draw-access hidden><p class="ps-editor__access-title">Drawing is free with your email.</p><span class="ps-editor__access-ask"><input type="email" autocomplete="email" maxlength="254" placeholder="you@example.com" aria-label="Your email"><button type="button" class="ps-editor__toggle" data-access-send>Send me a link</button></span><p class="ps-editor__access-note">${escapeHtml(CONSENT_NOTICE.text)} <label><input type="checkbox" data-access-quiet> No news, thanks</label></p><p class="ps-editor__said" data-access-status aria-live="polite"></p><p class="ps-editor__access-note" data-access-code-label hidden>Or enter the code from the email</p><span class="ps-editor__access-ask" data-access-code hidden><input type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="123456" aria-label="Or enter the code from the email"><button type="button" class="ps-editor__toggle" data-access-code-send>Verify</button></span></div>`;
+  const kinds = `<select class="ps-field" data-draw-kind aria-label="What to draw"><option value="piece">A piece</option><optgroup label="A layer of scenery">${STRIP_DEPTHS.map((depth) => `<option value="strip ${depth}">Scenery, ${DEPTH_NAMES[depth]}</option>`).join("")}</optgroup></select>`;
+  const draw = `<span class="ps-editor__draw" data-draw hidden><span class="ps-draw__title">Draw it <small>Free with your email</small></span>${kinds}<input class="ps-field" type="text" maxlength="300" placeholder="Describe what to draw" aria-label="Describe a piece to draw"><button type="button" class="ps-btn ps-btn--secondary">Draw it</button><span class="ps-editor__said" data-draw-status aria-live="polite"></span></span>`;
+  const access = `<div class="ps-editor__access" data-draw-access hidden><p class="ps-editor__access-title">Drawing is free with your email.</p><span class="ps-editor__access-ask"><input class="ps-field" type="email" autocomplete="email" maxlength="254" placeholder="you@example.com" aria-label="Your email"><button type="button" class="ps-btn ps-btn--secondary" data-access-send>Send me a link</button></span><p class="ps-editor__access-note">${escapeHtml(CONSENT_NOTICE.text)} <label><input type="checkbox" data-access-quiet> No news, thanks</label></p><p class="ps-editor__said" data-access-status aria-live="polite"></p><p class="ps-editor__access-note" data-access-code-label hidden>Or enter the code from the email</p><span class="ps-editor__access-ask" data-access-code hidden><input class="ps-field" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="123456" aria-label="Or enter the code from the email"><button type="button" class="ps-btn ps-btn--secondary" data-access-code-send>Verify</button></span></div>`;
   return addSheet(draw, access);
 }
 
@@ -1164,6 +1125,19 @@ function editorScripts(): [string, string][] {
   ];
 }
 
+/**
+ * The one bar, as the editor wears it: the talk beside the mark, then Gallery,
+ * Mine, Play, ⋯ and Make it (Save when editing). Its drawers' toggles ride
+ * along, hidden, for the script.
+ */
+function editorBar(submitLabel: string): string {
+  return paperBar({
+    crumb: barCrumb("", " data-talk"),
+    actions: `${barExtras(playButton())}<div class="ps-editor__tools">${writerToggle()}${picturesToggle()}${effectsToggle()}${lookToggle()}</div><div class="ps-editor__looks" id="ps-editor-look" data-look>${stagePicker()}${paperPicker()}</div>`,
+    primary: `<button class="ps-btn ps-btn--primary ps-bar__primary" type="submit">${escapeHtml(submitLabel)}</button>`,
+  });
+}
+
 export function renderEditor(
   form: FormDefinition,
   options: FormRenderOptions,
@@ -1186,7 +1160,7 @@ export function renderEditor(
     .join("");
   return `<div class="ps-editor" data-form="${escapeHtml(form.id)}"><style>${EDITOR_CSS}</style>
 <form class="ps-editor__frame" data-mode="write" method="post" action="${escapeHtml(form.path)}" accept-charset="UTF-8"${edit ? ` data-edit="${edit}"` : ""}>
-<header class="ps-editor__bar">${homeMark("/")}${barExtras(playButton())}<div class="ps-editor__tools">${writerToggle()}${picturesToggle()}${effectsToggle()}${lookToggle()}</div><div class="ps-editor__looks" id="ps-editor-look" data-look>${stagePicker()}${paperPicker()}</div><button class="ps-editor__make" type="submit">${escapeHtml(submitLabel)}</button></header>
+${editorBar(submitLabel)}
 ${notice}<p class="ps-editor__notice" data-edit-notice role="alert" hidden></p>${text === "" && !edit ? starter() : ""}${writerDrawer()}${pictures()}${screenPanel()}${menuSheet(submitLabel)}<input type="hidden" name="token" value="${escapeHtml(options.token)}">
 ${whereStrip()}${stageHead()}<label class="ps-editor__write"><span class="ps-editor__label">Your outline, in markdown<small class="ps-editor__how">: <code>##</code> starts a screen, <code>---</code> starts one without a heading, <code>###</code> puts detail behind it</small></span><div class="ps-editor__code"><pre class="ps-editor__mirror" data-mirror aria-hidden="true"></pre><textarea name="markdown" required maxlength="${PASTE_MAX_LENGTH}" spellcheck="true">${escapeHtml(text)}</textarea>${wordsPane()}<div class="ps-editor__hit" data-hit hidden></div></div></label>${inspectorPanel()}
 <section class="ps-editor__watch" aria-label="How it plays"><div class="ps-editor__stage" data-paperstage-preview></div>${placingHandles()}<p class="ps-editor__fallback">The stage plays here as you write.</p></section>${stageInfo(onStageStrip())}${modeSwitch()}

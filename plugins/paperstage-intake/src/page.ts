@@ -20,7 +20,7 @@ import { DRAWN_PATH } from "./draw";
 import { EDITOR_SCRIPT } from "./editor";
 import type { PaperstageModel } from "@brains/paperstage-format";
 import type { PastedPaperstage } from "./paste";
-import { PAPER_CSS, siteBar } from "./paper";
+import { GALLERY_PATH, PAPER_CSS, paperBar } from "./paper";
 import { scriptResponse, scriptSrc } from "./scripts";
 import { SIGN_IN_CODE_PATH } from "./access";
 import { EDITOR_PAGE_PATH, MADE_PATH, PASTE_PAGE_PATH } from "./state";
@@ -407,25 +407,19 @@ const MINE_CSS = `
 .ps-mine { box-sizing: border-box; min-height: 100vh; min-height: 100dvh; }
 .ps-mine * { box-sizing: border-box; }
 .ps-mine__body { width: 100%; max-width: 38rem; margin: 0 auto; padding: clamp(2rem, 9vh, 5rem) 1.1rem 3rem; }
-.ps-mine h2 { margin: 0 0 1.1rem; font-family: var(--font-heading, Georgia, serif); font-size: clamp(1.7rem, 5vw, 2.3rem);
+.ps-mine h2 { margin: 0 0 1rem; font-family: var(--ps-serif); font-weight: 700; font-size: clamp(1.6rem, 5vw, 2.2rem);
   line-height: 1.1; letter-spacing: -0.015em; }
 .ps-mine p { margin: 0 0 1rem; }
-.ps-mine__said { padding: 0.7rem 0.9rem; border: 1px solid var(--ps-line-strong); border-radius: 0.75rem; background: var(--ps-sheet); }
+.ps-mine__said { padding: 0.7rem 0.9rem; border: 1px solid var(--ps-line-strong); border-radius: var(--ps-r-control); background: var(--ps-sheet); }
 .ps-mine__ask { display: grid; gap: 0.6rem; }
 .ps-mine__code-label { display: block; margin: 1.5rem 0 0.5rem; color: var(--ps-soft); font-weight: 500; }
+.ps-mine__ask .ps-btn { height: auto; min-height: 2.9rem; }
 @media (min-width: 701px) { .ps-mine__ask { grid-template-columns: minmax(0, 1fr) auto; } }
-.ps-mine__ask .ps-paper__go { padding: 0 1.3rem; cursor: pointer; }
 .ps-mine__list { list-style: none; margin: 0 0 1.5rem; padding: 0; border-top: 1px solid var(--ps-line); }
 .ps-mine__list li { display: flex; align-items: center; gap: 0.5rem; min-height: 3.5rem; padding: 0.5rem 0;
   border-bottom: 1px solid var(--ps-line); }
-.ps-mine__list span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-.ps-mine__list a { flex: none; display: inline-grid; place-items: center; height: 2.5rem; padding: 0 0.9rem;
-  border: 1px solid var(--ps-line-strong); border-radius: 0.6rem; color: inherit; font-weight: 600; text-decoration: none; }
-.ps-mine__list a:hover { background: var(--ps-sheet); }
-.ps-mine__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
-.ps-mine__foot .ps-paper__go { display: inline-grid; place-items: center; padding: 0 1.3rem; text-decoration: none; }
-.ps-mine__out button { cursor: pointer; padding: 0; border: 0; background: none; color: var(--ps-soft);
-  font: 500 0.95rem/1 var(--font-sans, system-ui, sans-serif); text-decoration: underline; }
+.ps-mine__list span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.ps-mine__out { display: flex; justify-content: flex-end; }
 `;
 
 /**
@@ -460,22 +454,22 @@ export function minePage(options: {
           ? `<ul class="ps-mine__list">${mine
               .map(
                 (item) =>
-                  `<li><span>${escape(item.title)}</span><a href="${PASTE_PAGE_PATH}/${item.key}">Open</a><a href="${EDITOR_PAGE_PATH}?edit=${item.key}">Edit</a></li>`,
+                  `<li><span>${escape(item.title)}</span><a class="ps-btn ps-btn--secondary ps-btn--sm" href="${PASTE_PAGE_PATH}/${item.key}">Open</a><a class="ps-btn ps-btn--secondary ps-btn--sm" href="${EDITOR_PAGE_PATH}?edit=${item.key}">Edit</a></li>`,
               )
               .join("")}</ul>`
           : "<p>No paperstages yet.</p>"
-      }<script src="${scriptSrc("mine.js", MINE_SCRIPT)}" defer></script><div class="ps-mine__foot"><a class="ps-paper__go" href="${EDITOR_PAGE_PATH}">Make a paperstage</a><form class="ps-mine__out" method="post" action="${PASTE_PAGE_PATH}/signout"><button type="submit">Sign out</button></form></div>`
+      }<script src="${scriptSrc("mine.js", MINE_SCRIPT)}" defer></script><form class="ps-mine__out" method="post" action="${PASTE_PAGE_PATH}/signout"><button class="ps-btn ps-btn--quiet" type="submit">Sign out</button></form>`
     : sent
       ? `<h2>Check your inbox</h2><p>We sent you a link to sign in.</p>${
           CODE_SAYS[query.get("code") ?? ""]
             ? `<p class="ps-mine__said" role="status">${escape(CODE_SAYS[query.get("code") ?? ""] ?? "")}</p>`
             : ""
-        }<label class="ps-mine__code-label" for="ps-mine-code">Or enter the code from the email</label><form class="ps-mine__ask" method="post" action="${SIGN_IN_CODE_PATH}"><input class="ps-paper__field" id="ps-mine-code" type="text" name="code" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="123456"><button class="ps-paper__go" type="submit">Sign in</button></form>`
-      : `<h2>Sign in</h2>${notice}<form class="ps-mine__ask" method="post" action="${PASTE_PAGE_PATH}/signin"><input class="ps-paper__field" type="email" name="email" required maxlength="254" autocomplete="email" placeholder="you@example.com" aria-label="Your email">${edit ? `<input type="hidden" name="edit" value="${edit}">` : ""}<button class="ps-paper__go" type="submit">Send me a link</button></form>`;
+        }<label class="ps-mine__code-label" for="ps-mine-code">Or enter the code from the email</label><form class="ps-mine__ask" method="post" action="${SIGN_IN_CODE_PATH}"><input class="ps-field" id="ps-mine-code" type="text" name="code" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="123456"><button class="ps-btn ps-btn--secondary" type="submit">Sign in</button></form>`
+      : `<h2>Sign in</h2>${notice}<form class="ps-mine__ask" method="post" action="${PASTE_PAGE_PATH}/signin"><input class="ps-field" type="email" name="email" required maxlength="254" autocomplete="email" placeholder="you@example.com" aria-label="Your email">${edit ? `<input type="hidden" name="edit" value="${edit}">` : ""}<button class="ps-btn ps-btn--secondary" type="submit">Send me a link</button></form>`;
   return document(
     "My paperstages",
     options.themeCSS,
-    `<style>${PAPER_CSS}${MINE_CSS}</style><div class="ps-paper ps-mine">${siteBar("mine")}<main class="ps-mine__body">${mine ? notice : ""}${body}</main></div>`,
+    `<style>${PAPER_CSS}${MINE_CSS}</style><div class="ps-paper ps-mine">${paperBar({ current: "mine" })}<main class="ps-mine__body">${mine ? notice : ""}${body}</main></div>`,
   );
 }
 
@@ -484,16 +478,16 @@ export function missingPage(themeCSS: string, expired: boolean): string {
   const [title, text] = expired
     ? [
         "This paperstage has expired",
-        "It was not claimed in time, so it is gone. Make a new one from your outline.",
+        "It was not claimed in time, so it is gone. Unclaimed paperstages expire.",
       ]
     : [
         "No paperstage here",
-        "This link names no paperstage. It may have expired, as unclaimed paperstages do.",
+        "This link names no paperstage. Unclaimed paperstages expire.",
       ];
   return document(
     title,
     themeCSS,
-    `<style>${PAPER_CSS}${MINE_CSS}</style><div class="ps-paper ps-mine">${siteBar()}<main class="ps-mine__body"><h2>${title}</h2><p>${text}</p><div class="ps-mine__foot"><a class="ps-paper__go" href="${EDITOR_PAGE_PATH}">Make a paperstage</a></div></main></div>`,
+    `<style>${PAPER_CSS}${MINE_CSS}</style><div class="ps-paper ps-mine">${paperBar()}<main class="ps-mine__body"><h2>${title}</h2><p>${text}</p><a class="ps-btn ps-btn--secondary" href="${GALLERY_PATH}">Go to the gallery</a></main></div>`,
   );
 }
 

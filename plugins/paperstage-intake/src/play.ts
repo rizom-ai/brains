@@ -9,7 +9,7 @@ import { ICONS } from "./modes";
 
 /** Play, beside ⋯ in the bar. */
 export function playButton(): string {
-  return `<button type="button" class="ps-editor__play" data-play-open aria-label="Play">${ICONS.play}<span>Play</span></button>`;
+  return `<button type="button" class="ps-btn ps-btn--secondary ps-editor__play" data-play-open aria-label="Play">${ICONS.play}<span>Play</span></button>`;
 }
 
 /** The window-wide stage Play plays in, and its way out. */
@@ -38,15 +38,11 @@ function playEnd(steps, position) {
 `;
 
 export const PLAY_CSS = `
-.ps-editor__play { display: flex; align-items: center; justify-content: center; gap: 0.45rem; flex: none; height: 2.5rem;
-  padding: 0 0.9rem; border: 1px solid var(--ps-line-strong, rgb(24 19 42 / 0.3)); border-radius: 0.6rem; background: none;
-  color: inherit; cursor: pointer; font: 600 0.95rem/1 var(--font-sans, system-ui, sans-serif); }
-.ps-editor__play:hover { background: var(--ps-sheet, #faf4e6); }
-.ps-editor__play svg { width: 0.85rem; height: 0.85rem; }
+/* Play is a secondary in the bar; on a phone, its icon alone. */
 @media (max-width: 700px) {
-  .ps-editor__play { width: 2.75rem; height: 2.75rem; padding: 0; border: 0; border-radius: 0.75rem; }
+  .ps-editor__frame .ps-editor__play { width: 2.5rem; padding: 0; border-color: transparent; background: none; }
   .ps-editor__play span { display: none; }
-  .ps-editor__play svg { width: 1.1rem; height: 1.1rem; }
+  .ps-editor__play svg { width: 1.05rem; height: 1.05rem; }
 }
 .ps-play { position: fixed; inset: 0; z-index: 1000; overscroll-behavior: none; background: var(--color-bg, #f4ede0); }
 .ps-play[hidden] { display: none; }

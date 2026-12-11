@@ -109,7 +109,7 @@ export function PaperstageList(props: unknown): JSX.Element {
   return (
     <div className="ps-gallery">
       <style dangerouslySetInnerHTML={{ __html: GALLERY_CSS }} />
-      <h1 className="ps-gallery__heading">Paperstages</h1>
+      <h1 className="ps-gallery__heading">Gallery</h1>
       {items.length === 0 ? (
         <p>No paperstages yet.</p>
       ) : (

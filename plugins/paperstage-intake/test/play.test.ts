@@ -75,7 +75,7 @@ describe("where the editor lands after Play", () => {
 
 describe("Play in the editor", () => {
   it("puts Play beside ⋯ in the bar, named for a screen reader", () => {
-    const bar = /<header class="ps-editor__bar">([\s\S]*?)<\/header>/.exec(
+    const bar = /<header class="ps-bar">([\s\S]*?)<\/header>/.exec(
       editor(),
     )?.[1];
     expect(bar).toBeDefined();
