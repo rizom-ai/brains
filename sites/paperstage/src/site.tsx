@@ -158,18 +158,18 @@ const PaperstageLayout = ({
 );
 
 /** The frame around the pages that are not a paperstage, from the theme's tokens. */
-const layoutCSS = `
+export const layoutCSS: string = `
 .paperstage-site { min-height: 100vh; display: flex; flex-direction: column; background: var(--color-bg); color: var(--color-text); }
 .paperstage-foot-nav { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; margin-bottom: 1.25rem; }
 .paperstage-foot-nav a { color: var(--color-text-muted); text-decoration: none; padding: 3px 0; }
 .paperstage-foot-nav a:hover { color: var(--color-text); }
 .paperstage-main { flex: 1; width: 100%; max-width: 72rem; margin: 0 auto; padding: 0 clamp(1rem, 4vw, 3rem); box-sizing: border-box; }
 .paperstage-signup { margin-bottom: 1.5rem; }
-.paperstage-signup button { border-radius: 0; }
+.paperstage-signup :is(button, input) { border-radius: 10px; }
 .paperstage-credit { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 1.5rem; margin: 0; }
 .paperstage-credit a { color: var(--color-text-muted); text-decoration: underline; text-underline-offset: 3px; }
 .paperstage-credit a:hover { color: var(--color-text); }
-.paperstage-foot { font-family: var(--font-mono); font-size: var(--text-label-sm); color: var(--color-text-light); padding: 1.5rem clamp(1rem, 4vw, 3rem) 2rem; margin-top: 3rem; border-top: 1px solid var(--color-rule-strong); }
+.paperstage-foot { font-family: var(--font-sans); font-size: 0.875rem; color: var(--color-text-light); padding: 1.5rem clamp(1rem, 4vw, 3rem) 2rem; margin-top: 3rem; border-top: 1px solid var(--color-rule-strong); }
 `;
 
 export const paperstageSite: SiteDefinition = {

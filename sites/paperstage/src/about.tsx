@@ -87,6 +87,6 @@ export const aboutCSS = `
 .paperstage-about h1 { font-family: var(--font-heading); color: var(--color-heading); font-size: clamp(2rem, 5vw, 3rem); line-height: 1.1; margin: 0 0 1.2rem; }
 .paperstage-about p { font-size: 1.1rem; line-height: 1.6; margin: 0 0 1rem; color: var(--color-text); }
 .paperstage-about p a { color: inherit; text-decoration: underline; text-decoration-color: var(--color-accent); text-underline-offset: 3px; }
-.paperstage-about__links { list-style: none; padding: 0; margin: 1.2rem 0 0; font-family: var(--font-mono); font-size: var(--text-label-md); }
-.paperstage-about__links a { color: var(--color-accent); }
+.paperstage-about__links { list-style: none; padding: 0; margin: 1.2rem 0 0; font-family: var(--font-sans); font-size: 1rem; }
+.paperstage-about__links a { color: var(--color-text); text-decoration: underline; text-decoration-color: var(--color-accent); text-underline-offset: 3px; }
 `;
