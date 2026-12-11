@@ -101,6 +101,12 @@ export interface FormHttpOptions {
   /** The form's own section, in place of the engine's; it posts the same
    * fields, the token and the honeypot. */
   render?: FormSectionRenderer | undefined;
+  /** When a visitor is issued the form's token. "page" (the default) issues
+   * it with the page. "save" serves the page without one, so loading the
+   * page counts against no limit, and issues it at a POST to the token path
+   * beneath the form, which the page's script asks before posting; a post
+   * that comes without one is issued one then. */
+  tokenAt?: "page" | "save" | undefined;
 }
 
 /** A form's section: the form itself, with its token, draft and notice. */
@@ -138,6 +144,7 @@ export class FormHttpHandlers {
   private readonly language: string | undefined;
   private readonly saved: ((id: string) => string) | undefined;
   private readonly render: FormSectionRenderer;
+  private readonly tokenAt: "page" | "save";
   private readonly origins: readonly string[];
   /** Every name the form posts: its fields, the token and the honeypot. */
   private readonly fields: ReadonlySet<string>;
@@ -160,6 +167,7 @@ export class FormHttpHandlers {
     this.language = options.language;
     this.saved = options.saved;
     this.render = options.render ?? renderForm;
+    this.tokenAt = options.tokenAt ?? "page";
     this.admission = admission;
     this.intake = intake;
     this.policy = formHttpPolicySchema.parse(policy);
@@ -187,6 +195,20 @@ export class FormHttpHandlers {
 
   private get thanksPath(): string {
     return `${this.form.path}/thanks`;
+  }
+
+  /** Where a form that issues its token at the save is asked for one. */
+  private get tokenPath(): string {
+    return `${this.form.path}/token`;
+  }
+
+  /** Every path this form serves. */
+  get paths(): string[] {
+    return [
+      this.form.path,
+      this.thanksPath,
+      ...(this.tokenAt === "save" ? [this.tokenPath] : []),
+    ];
   }
 
   /** The URL the visitor used. A trusted private proxy's forwarded https
@@ -274,11 +296,12 @@ export class FormHttpHandlers {
         )
       )
         throw new FormHttpError(403, this.copy.denied);
-      if (![this.form.path, this.thanksPath].includes(url.pathname))
+      if (!this.paths.includes(url.pathname))
         throw new FormHttpError(404, this.copy.notFound);
       if (
         !["GET", "POST"].includes(request.method) ||
-        (url.pathname === this.thanksPath && request.method !== "GET")
+        (url.pathname === this.thanksPath && request.method !== "GET") ||
+        (url.pathname === this.tokenPath && request.method !== "POST")
       )
         throw new FormHttpError(405, this.copy.methodNotAllowed);
       if (
@@ -287,9 +310,37 @@ export class FormHttpHandlers {
           request.headers.get("sec-fetch-site") === "cross-site")
       )
         throw new FormHttpError(403, this.copy.denied);
+      // A page served without a token writes nothing, so it counts nothing.
+      if (
+        this.tokenAt === "save" &&
+        request.method === "GET" &&
+        url.pathname === this.form.path
+      )
+        return this.page(
+          this.render(this.form, {
+            token: "",
+            draft: this.prefill(url),
+            presentation,
+            copy: this.copy,
+          }),
+          presentation,
+        );
       const gate = await this.admission.checkRequest(transport?.remoteAddress);
       if (gate.kind === "denied") throw this.denial(gate.reason);
       request.signal.throwIfAborted();
+      if (url.pathname === this.tokenPath) {
+        const form = await this.admission.issue(transport?.remoteAddress);
+        return Response.json(
+          form.kind === "issued"
+            ? { token: form.token, expiresAt: form.expiresAt }
+            : { error: form.reason },
+          {
+            status:
+              form.kind === "issued" ? 200 : this.denial(form.reason).status,
+            headers: { "Cache-Control": "no-store" },
+          },
+        );
+      }
       if (url.pathname === this.thanksPath) {
         const receipt = url.searchParams.get("receipt");
         const results =
@@ -335,6 +386,12 @@ export class FormHttpHandlers {
         typeof credential === "string" && /^[a-f0-9]{64}$/.test(credential)
           ? credential
           : "";
+      if (!token && this.tokenAt === "save") {
+        // Posted without the page's script: issued its token now.
+        const form = await this.admission.issue(transport?.remoteAddress);
+        if (form.kind === "denied") throw this.denial(form.reason);
+        token = form.token;
+      }
       if (!token) throw this.denial("invalid-submission");
       const result = await this.intake.submit(
         token,

@@ -208,6 +208,8 @@ export const PASTE_FORM: BuiltInForm = {
   },
   // An editor: the outline beside the stage that plays it.
   render: renderEditor,
+  // Its token comes at Make, so opening the editor counts against no limit.
+  tokenAt: "save",
   // `?edit=<key>`: the editor opens on that paperstage, to save over it.
   prefill: (url: URL): Record<string, string> => {
     const key = url.searchParams.get("edit") ?? "";

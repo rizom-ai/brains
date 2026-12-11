@@ -57,6 +57,7 @@ import {
 import { PAPER_CSS, homeMark } from "./paper";
 import { scriptSrc } from "./scripts";
 import {
+  EDITOR_PAGE_PATH,
   EDIT_PATH,
   MINE_PATH,
   PASTE_MAX_LENGTH,
@@ -390,10 +391,37 @@ ${REDRAW_LOGIC}
         }),
       )
       .catch(() => sayEdit(EDIT_SAYS.failed));
+  // The token comes at Make, so opening the editor counts against no limit.
+  const MAKE_SAYS = {
+    "rate-limited": "Too many paperstages made here this hour. Try again later.",
+    capacity: "No paperstages can be made right now. Try again later.",
+    unavailable: "No paperstages can be made right now. Try again later.",
+    failed: "That didn't go through. Try again.",
+  };
   form.addEventListener("submit", (event) => {
     if (!editing) {
+      const field = form.querySelector('input[name="token"]');
+      if (field && !field.value) {
+        event.preventDefault();
+        sayEdit("");
+        const submitter = event.submitter;
+        fetch("${EDITOR_PAGE_PATH}/token", { method: "POST", cache: "no-store" })
+          .then((response) =>
+            response
+              .json()
+              .catch(() => ({}))
+              .then((answer) => ({ ok: response.ok, answer })),
+          )
+          .then(({ ok, answer }) => {
+            if (!ok || typeof answer.token !== "string") return sayEdit(MAKE_SAYS[answer.error] ?? MAKE_SAYS.failed);
+            field.value = answer.token;
+            form.requestSubmit(submitter && submitter.form === form ? submitter : undefined);
+          })
+          .catch(() => sayEdit(MAKE_SAYS.failed));
+        return;
+      }
       // Made here: the token is this browser's proof, to edit it later.
-      const token = form.querySelector('input[name="token"]')?.value;
+      const token = field?.value;
       if (token)
         try {
           localStorage.setItem(MADE, JSON.stringify([token, ...madeTokens().filter((kept) => kept !== token)].slice(0, 100)));

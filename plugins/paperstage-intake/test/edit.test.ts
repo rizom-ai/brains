@@ -21,6 +21,7 @@ import { editRuntime } from "../src/plugin";
 import {
   DAY,
   brain,
+  formToken,
   handlers,
   origin,
   peer,
@@ -88,13 +89,7 @@ async function make(
   s: Setup,
   markdown = OUTLINE,
 ): Promise<{ key: string; secret: string }> {
-  const page = await s.paste.handle(new Request(`${origin}/write`), {
-    remoteAddress: peer,
-  });
-  const secret = /name="token" value="([a-f0-9]{64})"/.exec(
-    await page.text(),
-  )?.[1];
-  if (!secret) throw new Error("No form token");
+  const secret = await formToken(s.paste, "/write");
   const made = await s.paste.handle(
     new Request(`${origin}/write`, {
       method: "POST",
@@ -655,5 +650,13 @@ describe("editing a paperstage shown in the gallery", () => {
       "asks to show it in the gallery",
     );
     expect((await stored(s, made.key))?.visibility).toBe("restricted");
+  });
+});
+
+describe("making a paperstage in the editor", () => {
+  it("asks for the form's token at Make, then sends the form with it", () => {
+    expect(EDITOR_SCRIPT).toContain('fetch("/write/token", { method: "POST"');
+    expect(EDITOR_SCRIPT).toContain("form.requestSubmit(");
+    expect(() => new Function(EDITOR_SCRIPT)).not.toThrow();
   });
 });

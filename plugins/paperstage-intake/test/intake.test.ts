@@ -146,7 +146,8 @@ describe("pasting a paperstage", () => {
     expect(html).toMatch(/<textarea name="markdown"[^>]*required/);
     expect(html).toContain("data-paperstage-preview");
     expect(html).toContain("data-onstage");
-    expect(html).toMatch(/name="token" value="[a-f0-9]{64}"/);
+    // The token comes at Make, so opening the editor counts against no limit.
+    expect(html).toContain('name="token" value=""');
     expect(html).toContain('name="website"');
     // Each script is named by its content, so a browser or an edge never
     // runs an old copy against a new page after an update.

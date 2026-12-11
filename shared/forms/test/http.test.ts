@@ -12,6 +12,7 @@ import {
   formDefinitionSchema,
   type FormHttpOptions,
 } from "../src";
+import { z } from "@brains/utils/zod";
 import { noteTarget } from "./fake-target";
 
 const origin = "https://brain.test";
@@ -215,5 +216,134 @@ describe("a form with its own page", () => {
     expect(html).toContain(`data-own="quiz" data-token="${token}"`);
     expect(html).toMatch(/data-notice="[^"]+"/);
     expect(html).toContain("&quot;q2&quot;");
+  });
+});
+
+const issuedSchema = z.object({ token: z.string() });
+
+describe("a form that issues its token at the save", () => {
+  const tight = {
+    ...policy,
+    globalRequests: 3,
+    networkRequests: 3,
+    globalForms: 2,
+    networkForms: 2,
+  };
+  async function onSave(): Promise<FormHttpHandlers> {
+    const harness = createPluginHarness();
+    harness
+      .getEntityRegistry()
+      .registerEntityType(
+        "note-request",
+        baseEntitySchema.partial().passthrough(),
+        createTestEntityAdapter("note-request"),
+      );
+    const state = harness.getMockShell().getRuntimeState();
+    const admission = new FormAdmission(state, tight, {
+      namespace: "forms.quiz.admission",
+      idPrefix: "quiz",
+    });
+    const intake = new FormIntake({
+      form: quiz,
+      target: noteTarget,
+      admission,
+      entities: harness.getEntityService(),
+      state,
+      slots: { namespace: "forms.quiz.storage", idPrefix: "quiz" },
+      enqueueNotification: async (): Promise<void> => {},
+    });
+    return new FormHttpHandlers(
+      quiz,
+      admission,
+      intake,
+      { origin, maxBodyBytes: 20000, readTimeoutMs: 10000 },
+      { tokenAt: "save" },
+    );
+  }
+  const post = (path: string, body?: URLSearchParams): Request =>
+    new Request(`${origin}${path}`, {
+      method: "POST",
+      headers: {
+        origin,
+        ...(body
+          ? { "content-type": "application/x-www-form-urlencoded" }
+          : {}),
+      },
+      ...(body ? { body } : {}),
+    });
+  const answers = (token?: string): URLSearchParams =>
+    new URLSearchParams([...(token ? [["token", token]] : []), ["q1", "a"]]);
+
+  it("serves its page without a token, and without counting it", async () => {
+    const http = await onSave();
+    const loads = await Promise.all(
+      Array.from({ length: 10 }, () =>
+        http.handle(new Request(`${origin}/quiz`), { remoteAddress: peer }),
+      ),
+    );
+    expect(loads.map((page) => page.status)).toEqual(Array(10).fill(200));
+    expect(await loads[0]?.text()).toContain('name="token" value=""');
+  });
+
+  it("issues a token on asking, counted against the form's limits", async () => {
+    const http = await onSave();
+    const asked = await http.handle(post("/quiz/token"), {
+      remoteAddress: peer,
+    });
+    expect(asked.status).toBe(200);
+    expect(asked.headers.get("cache-control")).toBe("no-store");
+    const { token } = issuedSchema.parse(await asked.json());
+    expect(token).toMatch(/^[a-f0-9]{64}$/);
+    await http.handle(post("/quiz/token"), { remoteAddress: peer });
+    const third = await http.handle(post("/quiz/token"), {
+      remoteAddress: peer,
+    });
+    expect(third.status).toBe(429);
+    expect(await third.json()).toEqual({ error: "rate-limited" });
+  });
+
+  it("saves a post made with the token it issued", async () => {
+    const http = await onSave();
+    const { token } = issuedSchema.parse(
+      await (
+        await http.handle(post("/quiz/token"), { remoteAddress: peer })
+      ).json(),
+    );
+    const sent = await http.handle(post("/quiz", answers(token)), {
+      remoteAddress: peer,
+    });
+    expect(sent.status).toBe(303);
+  });
+
+  it("saves a post that came without a token, issuing one for it", async () => {
+    const http = await onSave();
+    const sent = await http.handle(post("/quiz", answers()), {
+      remoteAddress: peer,
+    });
+    expect(sent.status).toBe(303);
+  });
+
+  it("refuses a token asked for from another site or by GET", async () => {
+    const http = await onSave();
+    const foreign = await http.handle(
+      new Request(`${origin}/quiz/token`, {
+        method: "POST",
+        headers: { origin: "https://elsewhere.test" },
+      }),
+      { remoteAddress: peer },
+    );
+    expect(foreign.status).toBe(403);
+    const read = await http.handle(new Request(`${origin}/quiz/token`), {
+      remoteAddress: peer,
+    });
+    expect(read.status).toBe(405);
+  });
+
+  it("is not served by a form that issues its token with the page", async () => {
+    const http = await handlers();
+    const asked = await http.handle(post("/quiz/token"), {
+      remoteAddress: peer,
+    });
+    expect(asked.status).toBe(404);
   });
 });
