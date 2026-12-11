@@ -66,10 +66,13 @@
 + paperstage-paste|handler|GET|/write|exact|true
 + paperstage-paste|handler|POST|/_forms/paperstage-paste|claim|true
 + paperstage-paste|handler|POST|/paperstage/draw/access|exact|true
++ paperstage-paste|handler|POST|/paperstage/draw/code|exact|true
 + paperstage-paste|handler|POST|/paperstage/draw|exact|true
 + paperstage-paste|handler|POST|/paperstage/edit|exact|true
++ paperstage-paste|handler|POST|/paperstage/mine/made|exact|true
 + paperstage-paste|handler|POST|/paperstage/redraw|exact|true
 + paperstage-paste|handler|POST|/paperstage/save|exact|true
++ paperstage-paste|handler|POST|/paperstage/signin/code|exact|true
 + paperstage-paste|handler|POST|/paperstage/signin|exact|true
 + paperstage-paste|handler|POST|/paperstage/signout|exact|true
 + paperstage-paste|handler|POST|/paperstage/write|exact|true

@@ -22,12 +22,52 @@ import type { PaperstageModel } from "@brains/paperstage-format";
 import type { PastedPaperstage } from "./paste";
 import { PAPER_CSS, pageBar } from "./paper";
 import { scriptResponse, scriptSrc } from "./scripts";
-import { EDITOR_PAGE_PATH, PASTE_PAGE_PATH } from "./state";
+import { SIGN_IN_CODE_PATH } from "./access";
+import { EDITOR_PAGE_PATH, MADE_PATH, PASTE_PAGE_PATH } from "./state";
+
+/**
+ * Claim for the signed-in email what this browser made, by the form tokens
+ * the editor kept at Make: `keepMade(key?)`, all of them or the one, to how
+ * many were kept. What the brain settled (kept, another's, gone) is marked
+ * and never sent again; a browser not signed in settles nothing.
+ */
+const KEEP_MADE_SCRIPT = `const keepMade = (only) => {
+  let made = [];
+  let settled = [];
+  try {
+    made = JSON.parse(localStorage.getItem("paperstage-made") || "[]");
+    settled = JSON.parse(localStorage.getItem("paperstage-settled") || "[]");
+  } catch {}
+  if (!Array.isArray(made) || !Array.isArray(settled) || !window.crypto || !crypto.subtle) return Promise.resolve(0);
+  const hex = (buffer) => [...new Uint8Array(buffer)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return Promise.all(
+    made
+      .filter((token) => typeof token === "string" && /^[a-f0-9]{64}$/.test(token))
+      .map((token) => crypto.subtle.digest("SHA-256", new TextEncoder().encode(token)).then((digest) => [token, hex(digest)])),
+  )
+    .then((pairs) => pairs.filter(([, key]) => !settled.includes(key) && (!only || key === only)).map(([token]) => token).slice(0, 100))
+    .then((secrets) =>
+      secrets.length === 0
+        ? 0
+        : fetch("${MADE_PATH}", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ secrets }) })
+            .then((response) => (response.ok ? response.json() : { kept: 0, settled: [] }))
+            .then((answer) => {
+              const done = Array.isArray(answer.settled) ? answer.settled : [];
+              try {
+                localStorage.setItem("paperstage-settled", JSON.stringify([...settled, ...done].slice(-200)));
+              } catch {}
+              return typeof answer.kept === "number" ? answer.kept : 0;
+            }),
+    )
+    .catch(() => 0);
+};
+`;
 
 /** The note's script: copies the paperstage's link, and folds a new
  * paperstage's note away once the visitor presents, so it never hides the
  * words underneath it. */
-const NOTE_SCRIPT = `const fold = (event) => {
+const NOTE_SCRIPT = `{
+${KEEP_MADE_SCRIPT}const fold = (event) => {
   const note = document.querySelector(".ps-paste-note details[data-new]");
   if (!note || !note.open || (event.target.closest && event.target.closest(".ps-paste-note"))) return;
   if (event.type === "keydown" && !["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"].includes(event.key)) return;
@@ -53,6 +93,9 @@ if (own && window.crypto && crypto.subtle) {
     if (keys.includes(key)) own.hidden = false;
   }, () => {});
 }
+// Made while signed in: kept with that email at once, then shown as kept.
+if (new URLSearchParams(location.search).get("new") === "1")
+  keepMade(key).then((kept) => { if (kept > 0) location.reload(); });
 document.addEventListener("click", (event) => {
   const button = event.target.closest && event.target.closest("[data-copy-link]");
   if (!button) return;
@@ -61,6 +104,7 @@ document.addEventListener("click", (event) => {
   if (navigator.clipboard) navigator.clipboard.writeText(field.value).then(done, () => { field.select(); });
   else { field.select(); document.execCommand("copy"); done(); }
 });
+}
 `;
 
 /** What a shared link previews with. */
@@ -339,12 +383,24 @@ export function pastedPage(options: {
   );
 }
 
+/** My paperstages, signed in: what this browser made joins the list. */
+const MINE_SCRIPT = `{
+${KEEP_MADE_SCRIPT}keepMade().then((kept) => { if (kept > 0) location.reload(); });
+}
+`;
+
 const MINE_SAYS: Readonly<Record<string, string>> = {
   "invalid-email": "That doesn't look like an email address.",
   "rate-limited": "Too many links asked for. Try again in an hour.",
   unavailable: "No link can be sent from here right now.",
   expired: "That link expired. Send a new one.",
   "not-yours": "That paperstage isn't kept with this email.",
+};
+
+/** What the code's form says after a try. */
+const CODE_SAYS: Readonly<Record<string, string>> = {
+  wrong: "That code didn't work.",
+  "rate-limited": "Too many tries. Try again in an hour.",
 };
 
 const MINE_CSS = `
@@ -356,6 +412,7 @@ const MINE_CSS = `
 .ps-mine p { margin: 0 0 1rem; }
 .ps-mine__said { padding: 0.7rem 0.9rem; border: 1px solid var(--ps-line-strong); border-radius: 0.75rem; background: var(--ps-sheet); }
 .ps-mine__ask { display: grid; gap: 0.6rem; }
+.ps-mine__code-label { display: block; margin: 1.5rem 0 0.5rem; color: var(--ps-soft); font-weight: 500; }
 @media (min-width: 701px) { .ps-mine__ask { grid-template-columns: minmax(0, 1fr) auto; } }
 .ps-mine__ask .ps-paper__go { padding: 0 1.3rem; cursor: pointer; }
 .ps-mine__list { list-style: none; margin: 0 0 1.5rem; padding: 0; border-top: 1px solid var(--ps-line); }
@@ -407,9 +464,13 @@ export function minePage(options: {
               )
               .join("")}</ul>`
           : "<p>No paperstages yet.</p>"
-      }<div class="ps-mine__foot"><a class="ps-paper__go" href="${EDITOR_PAGE_PATH}">Make a paperstage</a><form class="ps-mine__out" method="post" action="${PASTE_PAGE_PATH}/signout"><button type="submit">Sign out</button></form></div>`
+      }<script src="${scriptSrc("mine.js", MINE_SCRIPT)}" defer></script><div class="ps-mine__foot"><a class="ps-paper__go" href="${EDITOR_PAGE_PATH}">Make a paperstage</a><form class="ps-mine__out" method="post" action="${PASTE_PAGE_PATH}/signout"><button type="submit">Sign out</button></form></div>`
     : sent
-      ? `<h2>Check your inbox</h2><p>We sent you a link to sign in.</p>`
+      ? `<h2>Check your inbox</h2><p>We sent you a link to sign in.</p>${
+          CODE_SAYS[query.get("code") ?? ""]
+            ? `<p class="ps-mine__said" role="status">${escape(CODE_SAYS[query.get("code") ?? ""] ?? "")}</p>`
+            : ""
+        }<label class="ps-mine__code-label" for="ps-mine-code">Or enter the code from the email</label><form class="ps-mine__ask" method="post" action="${SIGN_IN_CODE_PATH}"><input class="ps-paper__field" id="ps-mine-code" type="text" name="code" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="123456"><button class="ps-paper__go" type="submit">Sign in</button></form>`
       : `<h2>Sign in</h2>${notice}<form class="ps-mine__ask" method="post" action="${PASTE_PAGE_PATH}/signin"><input class="ps-paper__field" type="email" name="email" required maxlength="254" autocomplete="email" placeholder="you@example.com" aria-label="Your email">${edit ? `<input type="hidden" name="edit" value="${edit}">` : ""}<button class="ps-paper__go" type="submit">Send me a link</button></form>`;
   return document(
     "My paperstages",
@@ -464,6 +525,9 @@ export const THEME_RESPONSE = (request?: Request): Response =>
 /** The live renderer, which plays an outline in the editor as it is written. */
 export const LIVE_RESPONSE = (request?: Request): Response =>
   scriptResponse(paperstageLiveScript, request);
+/** My paperstages' script, which keeps what this browser made. */
+export const MINE_RESPONSE = (request?: Request): Response =>
+  scriptResponse(MINE_SCRIPT, request);
 /** The note's script, which copies the link. */
 export const NOTE_RESPONSE = (request?: Request): Response =>
   scriptResponse(NOTE_SCRIPT, request);
