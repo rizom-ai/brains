@@ -70,7 +70,12 @@ const linkSchema = z.object({
   /** The paperstage to edit once signed in, by its key. */
   edit: z.string().regex(KEY).optional(),
 });
-const drawerSchema = z.object({ person: z.string(), expiresAt: z.number() });
+/** A signed-in browser: whose address, the address itself (to claim with), and until when. */
+const drawerSchema = z.object({
+  person: z.string(),
+  email: z.string().optional(),
+  expiresAt: z.number(),
+});
 /** Where an address stands with the newsletter's list. */
 export type ListState =
   "pending" | "added" | "declined" | "remove-pending" | "removed";
@@ -318,13 +323,15 @@ export class DrawAccess {
    * `GET /paperstage/draw/verify?t=…` or `/paperstage/signin/verify?t=…`:
    * the link, once. A link to draw goes back to the editor; one to sign in
    * to the paperstage it names, or My paperstages. A link that does not
-   * work goes back where the path it was opened at leads.
+   * work goes back where the path it was opened at leads. Behind the
+   * brain's proxy the cookie is still Secure.
    */
   async verify(
     request: Request,
     opened: LinkPurpose = "draw",
+    peer?: string,
   ): Promise<Response> {
-    const url = new URL(request.url);
+    const url = visitorUrl(request, peer);
     const token = url.searchParams.get("t") ?? "";
     const key = sha256Hex(token);
     const link = token ? await this.links.get(key) : null;
@@ -340,6 +347,7 @@ export class DrawAccess {
     const drawer = randomBytes(24).toString("base64url");
     await this.drawers.set(sha256Hex(drawer), {
       person,
+      email: link.email,
       expiresAt: this.now() + DRAWER_LIFE_S * 1000,
     });
     const secure = url.protocol === "https:" ? "; Secure" : "";
@@ -369,10 +377,23 @@ export class DrawAccess {
 
   /** Who this browser is signed in as, while it lasts. */
   async personOf(request: Request): Promise<string | undefined> {
+    return (await this.sessionOf(request))?.person;
+  }
+
+  /** The address this browser is signed in with: kept with the session, or with the drawing it chose about. */
+  async emailOf(request: Request): Promise<string | undefined> {
+    const session = await this.sessionOf(request);
+    if (!session) return undefined;
+    return session.email ?? (await this.people.get(session.person))?.email;
+  }
+
+  private async sessionOf(
+    request: Request,
+  ): Promise<z.output<typeof drawerSchema> | undefined> {
     const value = cookieOf(request);
     if (!value) return undefined;
     const drawer = await this.drawers.get(sha256Hex(value));
-    return drawer && drawer.expiresAt > this.now() ? drawer.person : undefined;
+    return drawer && drawer.expiresAt > this.now() ? drawer : undefined;
   }
 
   /** Whose drawer this browser holds: signed in, by an address that chose about the news. */

@@ -214,6 +214,26 @@ export function unclaimedReview(
   });
 }
 
+/**
+ * A claim made by signing in, not by the claim form: a paperstage made in a
+ * signed-in browser, kept with its email. Nothing to do and no one alerted.
+ */
+export function keptClaim(
+  email: string,
+  paperstageId: string,
+  link: string,
+  receivedAt: string,
+): FormRecord {
+  return claimRecord({
+    email,
+    link,
+    paperstageId,
+    receivedAt,
+    status: "handled",
+    notification: "none",
+  });
+}
+
 /** The gallery box, ticked. */
 function askedGallery(answers: FormSubmission["answers"]): boolean {
   const value = answers["gallery"];
