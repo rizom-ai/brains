@@ -93,6 +93,8 @@ export interface BuiltInForm {
   /** Its own section in place of the engine's, such as an editor around its
    * one field; the engine still issues the token and handles the post. */
   render?: FormSectionRenderer | undefined;
+  /** When a visitor is issued its token; see `FormHttpOptions.tokenAt`. */
+  tokenAt?: "page" | "save" | undefined;
 }
 
 export interface FormServiceOptions<E extends BaseEntity> {
@@ -524,6 +526,7 @@ export class FormService<E extends BaseEntity = BaseEntity> {
       this.builtIns.flatMap(({ definition }) => [
         definition.path,
         `${definition.path}/thanks`,
+        `${definition.path}/token`,
       ]),
     );
     return entities.flatMap((entity): FormDefinition[] => {
@@ -617,10 +620,8 @@ export class FormService<E extends BaseEntity = BaseEntity> {
         ...(this.isBuiltIn(running.definition.id) ? [] : [running.http]),
         ...running.translated,
       ];
-      for (const http of served) {
-        claimed.set(http.path, http);
-        claimed.set(`${http.path}/thanks`, http);
-      }
+      for (const http of served)
+        for (const path of http.paths) claimed.set(path, http);
     }
     for (const [id, running] of this.forms)
       if (!next.has(id)) this.retired.set(id, running);
@@ -746,6 +747,7 @@ export class FormService<E extends BaseEntity = BaseEntity> {
           language,
           saved: form.saved,
           render: form.render,
+          tokenAt: form.tokenAt,
         },
       );
       return { intake, http };
@@ -840,6 +842,9 @@ export class FormService<E extends BaseEntity = BaseEntity> {
         { path: definition.path, method: "GET" as const, ...role },
         { path: definition.path, method: "POST" as const, ...role },
         { path: `${definition.path}/thanks`, method: "GET" as const },
+        ...(form.tokenAt === "save"
+          ? [{ path: `${definition.path}/token`, method: "POST" as const }]
+          : []),
       ].map((route) => ({
         ...route,
         public: true,
@@ -855,7 +860,10 @@ export class FormService<E extends BaseEntity = BaseEntity> {
       preview: true,
       claims: (path: string): boolean => {
         const http = this.claimed.get(path);
-        return http !== undefined && (method === "GET" || path === http.path);
+        return (
+          http !== undefined &&
+          (method === "GET" || path !== `${http.path}/thanks`)
+        );
       },
       handler: (request, transport) =>
         this.serve(

@@ -73,6 +73,7 @@
 + paperstage-paste|handler|POST|/paperstage/signin|exact|true
 + paperstage-paste|handler|POST|/paperstage/signout|exact|true
 + paperstage-paste|handler|POST|/paperstage/write|exact|true
++ paperstage-paste|handler|POST|/write/token|exact|true
 + paperstage-paste|handler|POST|/write|exact|true
 + studio|handler|DELETE|/studio/api/entities|exact|true
 + studio|handler|GET|/chat|exact|true

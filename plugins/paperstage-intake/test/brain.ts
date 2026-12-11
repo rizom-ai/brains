@@ -11,6 +11,7 @@ import { defineEntity, defineEntityPackage } from "@brains/sdk/entities";
 import { instantiatePluginPackageDefinition } from "@brains/plugins";
 import { createPluginHarness } from "@brains/plugins/test";
 import { createSilentLogger } from "@brains/test-utils";
+import { z } from "@brains/utils/zod";
 import {
   CLAIM_FORM,
   PASTE_FORM,
@@ -136,6 +137,7 @@ export function handlers(
       prefill: form.prefill,
       saved: form.saved,
       render: form.render,
+      tokenAt: form.tokenAt,
     },
   );
   return { http, admission };
@@ -146,13 +148,7 @@ export async function submit(
   path: string,
   values: Record<string, string>,
 ): Promise<Response> {
-  const page = await http.handle(new Request(`${origin}${path}`), {
-    remoteAddress: peer,
-  });
-  const token = /name="token" value="([a-f0-9]{64})"/.exec(
-    await page.text(),
-  )?.[1];
-  if (!token) throw new Error("No form token");
+  const token = await formToken(http, path);
   return http.handle(
     new Request(`${origin}${path}`, {
       method: "POST",
@@ -161,4 +157,27 @@ export async function submit(
     }),
     { remoteAddress: peer },
   );
+}
+
+/** The token a visitor posts with: the page's own, or, for a form that
+ * issues it at the save, the one its token path gives. */
+export async function formToken(
+  http: FormHttpHandlers,
+  path: string,
+): Promise<string> {
+  const page = await http.handle(new Request(`${origin}${path}`), {
+    remoteAddress: peer,
+  });
+  const onPage = /name="token" value="([a-f0-9]{64})"/.exec(
+    await page.text(),
+  )?.[1];
+  if (onPage) return onPage;
+  const asked = await http.handle(
+    new Request(`${origin}${path}/token`, {
+      method: "POST",
+      headers: { origin },
+    }),
+    { remoteAddress: peer },
+  );
+  return z.object({ token: z.string() }).parse(await asked.json()).token;
 }
