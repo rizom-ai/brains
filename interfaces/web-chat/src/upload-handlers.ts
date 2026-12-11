@@ -4,7 +4,7 @@ import {
   defaultMessageUploadFilename,
   chatAttachmentFromUpload,
   formatContentDispositionHeader,
-  messageUploadMaxBytes,
+  messageUploadLargestMaxBytes,
   sanitizeUploadFilename,
   validateMessageUpload,
   type ChatAttachment,
@@ -37,11 +37,12 @@ export async function handleUploadRequest(
 
   // Reject obviously oversized bodies before buffering the whole upload into
   // memory. Best-effort: Content-Length may be absent, so the post-decode
-  // size check below remains authoritative.
+  // size check below remains authoritative, by the file's own type.
   const declaredSize = Number(request.headers.get("content-length"));
   if (
     Number.isFinite(declaredSize) &&
-    declaredSize > messageUploadMaxBytes + webChatUploadEnvelopeSlackBytes
+    declaredSize >
+      messageUploadLargestMaxBytes + webChatUploadEnvelopeSlackBytes
   ) {
     return new Response("File upload too large", { status: 400 });
   }

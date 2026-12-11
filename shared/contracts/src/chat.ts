@@ -471,6 +471,7 @@ export interface ChatApiPaths {
   contextSessions: string;
   documentAttachments: string;
   imageAttachments: string;
+  videoAttachments: string;
   jobStatus: string;
 }
 
@@ -488,6 +489,7 @@ export function createChatApiPaths(
     contextSessions: `${normalized}/context-sessions`,
     documentAttachments: `${normalized}/attachments/document`,
     imageAttachments: `${normalized}/attachments/image`,
+    videoAttachments: `${normalized}/attachments/video`,
     jobStatus: `${normalized}/jobs/status`,
   };
 }

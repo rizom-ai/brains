@@ -2,7 +2,11 @@ import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 import { recordFields } from "@brains/contracts";
 import { assetRefSchema } from "@brains/sdk/internal/service-runtime";
 import { z } from "@brains/utils/zod";
-import type { PublishImageData, PublishMediaData } from "@brains/contracts";
+import type {
+  PublishImageData,
+  PublishMediaData,
+  PublishVideoData,
+} from "@brains/contracts";
 import type { PublishableMetadata } from "../schemas/publishable";
 import type { PipelineContext } from "../lib/pipeline-context";
 import { parseBase64DataUrl } from "@brains/utils/data-url";
@@ -18,6 +22,7 @@ type PublishDocumentReference = z.output<typeof publishDocumentReferenceSchema>;
 interface ParsedPublishContent {
   bodyContent: string;
   coverImageId?: string;
+  videoId?: string;
   documents?: PublishDocumentReference[];
   sourceEntityType?: string;
   sourceEntityId?: string;
@@ -27,6 +32,8 @@ export interface PreparedPublishContent {
   bodyContent: string;
   imageData?: PublishImageData;
   documentData?: PublishMediaData[];
+  /** Set, the post goes out with this video and no other media. */
+  videoData?: PublishVideoData;
 }
 
 export async function preparePublishContent(
@@ -36,10 +43,20 @@ export async function preparePublishContent(
   const {
     bodyContent,
     coverImageId,
+    videoId,
     documents,
     sourceEntityType,
     sourceEntityId,
   } = parsePublishContent(entity);
+  // A post goes out with one kind of media: a video is the post, so it
+  // wins over documents and a cover image, and one that cannot be read
+  // fails the publish rather than send the text alone.
+  if (videoId) {
+    return {
+      bodyContent,
+      videoData: await fetchPublishVideoData(context, videoId),
+    };
+  }
   const imageData = coverImageId
     ? await fetchPublishImageData(context, coverImageId)
     : undefined;
@@ -95,6 +112,7 @@ function parsePublishContent(entity: PublishableEntity): ParsedPublishContent {
   const rawCoverImageId = fields["coverImageId"];
   const coverImageId =
     typeof rawCoverImageId === "string" ? rawCoverImageId : undefined;
+  const videoId = parseStringField(fields["videoId"]);
   const documents = parseDocumentReferences(fields["documents"]);
   const sourceEntityType = parseStringField(fields["sourceEntityType"]);
   const sourceEntityId = parseStringField(fields["sourceEntityId"]);
@@ -102,6 +120,7 @@ function parsePublishContent(entity: PublishableEntity): ParsedPublishContent {
   return {
     bodyContent: parsed.body,
     ...(coverImageId && { coverImageId }),
+    ...(videoId && { videoId }),
     ...(documents.length > 0 && { documents }),
     ...(sourceEntityType && { sourceEntityType }),
     ...(sourceEntityId && { sourceEntityId }),
@@ -206,6 +225,43 @@ async function fetchPublishDocumentItem(
     data,
     mimeType: "application/pdf",
     filename: getFilename(entity, reference.id),
+  };
+}
+
+/**
+ * A post's video, read at the public scope as stored, its bytes streamed
+ * from the asset store each time the provider opens it.
+ */
+async function fetchPublishVideoData(
+  context: PipelineContext,
+  videoId: string,
+): Promise<PublishVideoData> {
+  const video = await context.entityService.getEntity({
+    entityType: "video",
+    id: videoId,
+  });
+  const ref = video ? assetRefSchema.safeParse(video.content) : undefined;
+  if (!video || !ref?.success) {
+    throw new Error(
+      `Cannot publish: the post's video ${videoId} is not available`,
+    );
+  }
+  const { metadata } = video;
+  const filename = parseStringField(metadata["filename"]) ?? `${videoId}.mp4`;
+  const title = parseStringField(metadata["title"]);
+  const sizeBytes = metadata["sizeBytes"];
+  if (typeof sizeBytes !== "number") {
+    throw new Error(
+      `Cannot publish: the post's video ${videoId} has no recorded size`,
+    );
+  }
+  return {
+    type: "video",
+    mimeType: "video/mp4",
+    filename,
+    sizeBytes,
+    ...(title !== undefined && { title }),
+    open: () => context.entityService.openAsset(ref.data),
   };
 }
 

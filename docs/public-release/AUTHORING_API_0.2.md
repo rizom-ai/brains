@@ -241,6 +241,7 @@ Types:
 - `PublishMediaData`
 - `PublishProvider`
 - `PublishResult`
+- `PublishVideoData`
 - `SharedStateReader`
 
 `defineEntity` accepts plugin-owned `classification: "content" | "system"` (default `content`). Use `system` for operating instructions, identity, configuration and other brain machinery. System entities never participate in groupings; Studio consumes the classification rather than guessing from type names. Classification is registration metadata, not user-authored frontmatter or a permission/embedding/projection setting.
@@ -257,6 +258,7 @@ A record read through an `EntityReader`, or handed to any declared slot, is an `
 
 - `weight`, `embeddable`, `fullTextSearchable`, `includeInBroadSearch`, `projectionSource` and `projectionSourceRole` shape search and projection sourcing. System configuration typically opts out of embeddings and projection sourcing; `includeInBroadSearch: false` keeps derived answers out of searches that name no type, while a search naming the type still finds them.
 - `binaryStorage: "data-url" | "asset"` declares a binary representation; absent means text content. An `"asset"` type keeps its bytes as a durable asset: a record's `content` is the opaque reference `asset://sha256/<hex>` to those bytes, an identity rather than a URL, and the bytes are read with `readBytes`. Every read hands back that reference, never the bytes or a data URL in its place. A binary type stores its content unchanged, with no frontmatter, and keeps its metadata beside it: its `markdown` codec needs only `decode`, which is handed the content and returns what the bytes say, partial metadata that an import merges with the metadata handed beside the file; the type's schema checks the record when it is stored. Its metadata is not re-derived from its content at startup, and a binary type declares no `coverImage`, which is recorded in frontmatter.
+- `assetMaxBytes` (an `"asset"` type only) is the largest one record's bytes may be when the type keeps larger files than the default: the brain imports its mirrored files up to this size, never less than the importer's own limit (25 MB unless configured).
 - `defaultSort` sets the default `system_list` order: at most ten `{ field, direction: "asc" | "desc", nullsFirst?, nullsLast? }` entries with field names of 1–100 characters.
 - `markdownImport: true` opts into upload text extraction through `system_create`; it grants no write permission.
 - `retiredFields` and `translatedFields` name frontmatter keys the type no longer owns: retired keys are read past and removed on start, translated keys are still read and moved to their new field.
@@ -331,7 +333,7 @@ Operator slots on `defineEntity`:
 
 Publishing on `defineEntity`:
 
-- `publish` (`EntityPublishDeclaration`) hands the brain's publish pipeline the `PublishProvider` that publishes the type, once every plugin is registered. When a record goes out, the pipeline calls `provider.publish(content, metadata, imageData, documentData)` with the record's body, its metadata, its cover image (`PublishImageData`) and attached documents (`PublishMediaData`, bytes as `Uint8Array`), and records the outcome on the record: its `status` becomes `published`, the time goes in `timestampField` (`publishedAt` by default) and the `PublishResult` id in `resultIdField` when one is named. Both fields are metadata fields of the type.
+- `publish` (`EntityPublishDeclaration`) hands the brain's publish pipeline the `PublishProvider` that publishes the type, once every plugin is registered. When a record goes out, the pipeline calls `provider.publish(content, metadata, imageData, documentData, videoData)` with the record's body, its metadata, its cover image (`PublishImageData`), attached documents (`PublishMediaData`, bytes as `Uint8Array`) and, when the record names one, a video (`PublishVideoData`: an MP4 whose `open()` streams its bytes, never held whole; it is passed alone, without the image and documents), and records the outcome on the record: its `status` becomes `published`, the time goes in `timestampField` (`publishedAt` by default) and the `PublishResult` id in `resultIdField` when one is named. Both fields are metadata fields of the type.
 - `publishAssets` (`EntityPublishAssetDeclaration`) names images the pipeline renders before a record goes out, such as a social card: each renders from one of the type's `attachments` through the brain's image job and records the image's id in `field` — `ogImageId`, or `coverImageId` on a type that declares `coverImage`. `requiredWhen` limits it to records with a given `status` or `visibility`; a record whose field is already set keeps it. An asset that names an attachment the type does not declare, or a cover on a type without one, is refused when the entity is defined.
 
 Publishing to AT Protocol on `defineEntity`:

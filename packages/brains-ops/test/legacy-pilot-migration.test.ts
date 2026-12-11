@@ -52,6 +52,7 @@ describe("offline legacy pilot migration", () => {
         "portfolio",
         "content-pipeline",
         "social-media",
+        "video",
         "newsletter",
         "stock-photo",
       ],

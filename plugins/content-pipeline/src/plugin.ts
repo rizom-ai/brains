@@ -53,6 +53,7 @@ function pipelineContextOf(runtime: ServiceRuntime): PipelineContext {
       getEntityRaw: runtime.entityReads.getEntityRaw,
       listEntities: runtime.entityReads.listEntities,
       readAsset: runtime.entityReads.readAsset,
+      openAsset: runtime.entityReads.openAsset,
       getEntityTypeConfig: runtime.entityReads.getEntityTypeConfig,
       updateEntity: runtime.entityWrites.updateEntity,
     },

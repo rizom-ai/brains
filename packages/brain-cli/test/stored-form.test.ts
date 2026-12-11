@@ -29,7 +29,7 @@ import {
 const SHELL_TYPES = ["anchor-profile", "brain-character"] as const;
 
 /** Binary types: their stored content is bytes, with no header. */
-const BINARY = new Set(["document", "image", "paperstage-piece"]);
+const BINARY = new Set(["document", "image", "paperstage-piece", "video"]);
 
 /** Moved, with golden files in the old and the new form. */
 const MOVED = new Set(["site-info"]);

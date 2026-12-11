@@ -21,7 +21,7 @@ Each integration is off until it is selected and given its credentials. Some are
 
 ## LinkedIn posting
 
-The `social-media` capability (in the `publishing` bundle) keeps social posts as `social-post` entries: short posts drafted for LinkedIn, written by the AI in the brain's voice, as the Anchor. With a LinkedIn access token, the content pipeline publishes queued posts to LinkedIn: text, an image from `coverImageId`, or a native PDF document post from `documents`. A published post records `platformPostId` and `publishedAt`.
+The `social-media` capability (in the `publishing` bundle) keeps social posts as `social-post` entries: short posts drafted for LinkedIn, written by the AI in the brain's voice, as the Anchor. With a LinkedIn access token, the content pipeline publishes queued posts to LinkedIn: text, an image from `coverImageId`, a native PDF document post from `documents`, or a video from `videoId`. A post goes out with one kind of media: a video before documents, and documents before an image. A video is an MP4 of up to 50 MB and 3 seconds to 10 minutes, kept as a `video` entry when it is attached in chat and saved; publishing uploads it to LinkedIn in parts and waits up to five minutes for LinkedIn to process it, and any failure fails the publish. A published post records `platformPostId` and `publishedAt`.
 
 ```yaml
 plugins:

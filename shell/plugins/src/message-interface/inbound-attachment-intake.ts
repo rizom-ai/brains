@@ -95,7 +95,7 @@ async function takeOne(
     const content =
       attachment.read !== undefined
         ? inboundAttachmentBytesSchema.parse(await attachment.read())
-        : await download(attachment.url, kind, input.signal);
+        : await download(attachment.url, kind, mediaType, input.signal);
     if (content === "too-large") {
       return { notice: `File upload too large: ${filename}` };
     }
@@ -149,6 +149,7 @@ async function takeOne(
 async function download(
   url: string,
   kind: "text" | "file",
+  mediaType: string,
   signal: AbortSignal,
 ): Promise<Uint8Array | "too-large"> {
   const response = await fetch(url, { signal });
@@ -156,7 +157,7 @@ async function download(
     throw new Error(`Attachment download failed (${response.status})`);
   }
   const declared = Number(response.headers.get("content-length") ?? 0);
-  if (!isMessageUploadDeclaredSizeAllowed(kind, declared)) {
+  if (!isMessageUploadDeclaredSizeAllowed(kind, declared, mediaType)) {
     await response.body?.cancel();
     return "too-large";
   }

@@ -1494,6 +1494,10 @@
           "description": "Image entity ID for post image",
           "type": "string"
         },
+        "videoId": {
+          "description": "Video entity ID: the post goes out with this video, instead of its documents or cover image",
+          "type": "string"
+        },
         "publishedAt": {
           "studioWidget": "provenance",
           "studioColumn": "date",
@@ -2865,6 +2869,7 @@
       "required": ["title"]
     },
     "paperstage-piece": null,
+    "video": null,
     "paperstage-claim": {
       "type": "object",
       "properties": {

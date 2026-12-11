@@ -23,8 +23,7 @@ describe("Web Chat public API routes", () => {
         handleArchiveSessionRequest: ok,
         handleMessagesRequest: ok,
         handleContextSessionRequest: ok,
-        handleDocumentAttachmentRequest: ok,
-        handleImageAttachmentRequest: ok,
+        handleArtifactAttachmentRequest: ok,
         handleJobStatusRequest: ok,
         handleUploadRequest: ok,
         handleUploadDownloadRequest: ok,
@@ -41,6 +40,7 @@ describe("Web Chat public API routes", () => {
     expect(registered).toContain(paths.contextSessions);
     expect(registered).toContain(paths.documentAttachments);
     expect(registered).toContain(paths.imageAttachments);
+    expect(registered).toContain(paths.videoAttachments);
     expect(registered).toContain(paths.jobStatus);
     expect(registered).not.toContain("/api/chat/sessions");
   });

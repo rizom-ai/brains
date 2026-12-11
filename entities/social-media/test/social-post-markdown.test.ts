@@ -46,6 +46,7 @@ describe("a social post's markdown", () => {
           publishedAt: "2025-03-01T10:00:00.000Z",
           documents: [{ id: "doc-1" }],
           coverImageId: "img-1",
+          videoId: "video-1",
           status: "published",
           platform: "linkedin",
           title: "Launch Day",
@@ -59,6 +60,7 @@ describe("a social post's markdown", () => {
         platform: "linkedin",
         status: "published",
         coverImageId: "img-1",
+        videoId: "video-1",
         documentIds: ["doc-1"],
         publishedAt: "2025-03-01T10:00:00.000Z",
         platformPostId: "urn:1",
@@ -67,6 +69,15 @@ describe("a social post's markdown", () => {
         slug: "custom",
       },
     });
+  });
+
+  it("reads back the video a file names", () => {
+    expect(
+      socialPostMarkdown.decode({
+        content: "",
+        frontmatter: { title: "With video", videoId: "launch-video" },
+      }).metadata,
+    ).toMatchObject({ videoId: "launch-video" });
   });
 
   it("starts a generated post as a LinkedIn post being generated", () => {

@@ -23,6 +23,7 @@ export interface PipelineContext {
     | "getEntityRaw"
     | "listEntities"
     | "readAsset"
+    | "openAsset"
     | "getEntityTypeConfig"
   > &
     Pick<ServiceEntityWrites, "updateEntity">;

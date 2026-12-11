@@ -883,6 +883,12 @@ export interface EntityTypeConfig {
   /** Binary storage policy. Absence means text content. */
   binaryStorage?: "data-url" | "asset";
   /**
+   * The largest one record's bytes may be, for an asset-backed type that
+   * keeps larger files than the default: its mirrored files are imported up
+   * to this size. Unset, the importer's default applies.
+   */
+  assetMaxBytes?: number;
+  /**
    * How a text type's records are stored as files: markdown (the default),
    * or YAML, for a type whose record is data with no body; its files are
    * YAML once the store writes the next form (docs/external-plugin-authoring.md, The stored format).

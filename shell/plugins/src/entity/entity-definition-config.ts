@@ -50,6 +50,7 @@ export const entityDefinitionConfigSchema: z.ZodObject<
     binaryStorage: z.ZodOptional<
       z.ZodEnum<{ "data-url": "data-url"; asset: "asset" }>
     >;
+    assetMaxBytes: z.ZodOptional<z.ZodNumber>;
     storage: z.ZodOptional<z.ZodEnum<{ markdown: "markdown"; yaml: "yaml" }>>;
     defaultSort: z.ZodOptional<z.ZodArray<SortFieldSchema>>;
     markdownImport: z.ZodOptional<z.ZodBoolean>;
@@ -94,6 +95,7 @@ export const entityDefinitionConfigSchema: z.ZodObject<
   fullTextSearchable: z.boolean().optional(),
   includeInBroadSearch: z.boolean().optional(),
   binaryStorage: z.enum(["data-url", "asset"]).optional(),
+  assetMaxBytes: z.number().int().positive().optional(),
   storage: z.enum(["markdown", "yaml"]).optional(),
   defaultSort: z.array(sortFieldSchema).max(10).optional(),
   markdownImport: z.boolean().optional(),

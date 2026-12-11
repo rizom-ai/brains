@@ -24,6 +24,20 @@ export type PublishMediaData =
       filename: string;
     };
 
+/**
+ * A video to publish with a post. Its bytes are streamed from where the
+ * brain keeps them, never held whole: `open` starts a fresh read each time.
+ */
+export interface PublishVideoData {
+  type: "video";
+  mimeType: "video/mp4";
+  filename: string;
+  sizeBytes: number;
+  /** What the platform shows as the video's title, if anything. */
+  title?: string;
+  open(): Promise<AsyncIterable<Uint8Array>>;
+}
+
 export interface PublishProvider {
   name: string;
   publish(
@@ -31,6 +45,8 @@ export interface PublishProvider {
     metadata: Record<string, unknown>,
     imageData?: PublishImageData,
     documentData?: PublishMediaData[],
+    /** A video the post goes out with instead of its other media. */
+    videoData?: PublishVideoData,
   ): Promise<PublishResult>;
   validateCredentials?(): Promise<boolean>;
 }

@@ -26,4 +26,5 @@ export {
   messageTextUploadMaxBytes,
   messageUploadAccept,
   messageUploadMaxBytes,
+  messageVideoUploadMaxBytes,
 } from "@brains/plugins/message-interface/upload-policy";

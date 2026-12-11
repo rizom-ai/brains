@@ -9,7 +9,7 @@ type PermissionLevelResolver = (
   request: Request,
 ) => Promise<UserPermissionLevel>;
 type EntityService = InterfaceRuntime["entityReads"];
-type ArtifactEntityType = "document" | "image";
+type ArtifactEntityType = "document" | "image" | "video";
 
 interface AttachmentHandlerDeps {
   resolvePermissionLevel: PermissionLevelResolver;
@@ -17,7 +17,23 @@ interface AttachmentHandlerDeps {
   entityService: EntityService;
 }
 
-export async function handleDocumentAttachmentRequest(
+/** How each artifact type names itself in an answer that refuses it. */
+const ARTIFACT_LABELS: Record<
+  ArtifactEntityType,
+  { name: string; notReadable: string }
+> = {
+  document: { name: "Document", notReadable: "Document content is not a PDF" },
+  image: { name: "Image", notReadable: "Image content is not an image" },
+  video: { name: "Video", notReadable: "Video content is not an MP4" },
+};
+
+/**
+ * An artifact's bytes, for a caller allowed to see it: the record is read
+ * at the caller's scope, and only its own stored reference is opened, so
+ * bytes shared with another artifact never answer for this one.
+ */
+export async function handleArtifactAttachmentRequest(
+  entityType: ArtifactEntityType,
   request: Request,
   deps: AttachmentHandlerDeps,
 ): Promise<Response> {
@@ -26,69 +42,29 @@ export async function handleDocumentAttachmentRequest(
     return deps.createAuthLoginRequiredResponse(request);
   }
 
+  const labels = ARTIFACT_LABELS[entityType];
   const url = new URL(request.url);
-  const documentId = url.searchParams.get("id")?.trim();
-  if (!documentId) {
-    return new Response("Missing document id", { status: 400 });
+  const id = url.searchParams.get("id")?.trim();
+  if (!id) {
+    return new Response(`Missing ${entityType} id`, { status: 400 });
   }
 
-  const document = await resolveVisibleArtifactEntity({
-    entityType: "document",
-    id: documentId,
+  const entity = await resolveVisibleArtifactEntity({
+    entityType,
+    id,
     permissionLevel,
     entityService: deps.entityService,
   });
-  if (!document) {
-    return new Response("Document not found", { status: 404 });
+  if (!entity) {
+    return new Response(`${labels.name} not found`, { status: 404 });
   }
-  // Only the reference of the record read at the caller's scope is opened:
-  // bytes shared with another document never answer for this one.
   const response = await createArtifactResponse(deps.entityService, {
-    entityType: "document",
-    id: documentId,
-    entity: document,
+    entityType,
+    id,
+    entity,
     disposition: url.searchParams.has("download") ? "attachment" : "inline",
   });
-  return (
-    response ?? new Response("Document content is not a PDF", { status: 415 })
-  );
-}
-
-export async function handleImageAttachmentRequest(
-  request: Request,
-  deps: AttachmentHandlerDeps,
-): Promise<Response> {
-  const permissionLevel = await deps.resolvePermissionLevel(request);
-  if (permissionLevel === "public") {
-    return deps.createAuthLoginRequiredResponse(request);
-  }
-
-  const url = new URL(request.url);
-  const imageId = url.searchParams.get("id")?.trim();
-  if (!imageId) {
-    return new Response("Missing image id", { status: 400 });
-  }
-
-  const image = await resolveVisibleArtifactEntity({
-    entityType: "image",
-    id: imageId,
-    permissionLevel,
-    entityService: deps.entityService,
-  });
-  if (!image) {
-    return new Response("Image not found", { status: 404 });
-  }
-  // Only the reference of the record read at the caller's scope is opened:
-  // bytes shared with another image never answer for this one.
-  const response = await createArtifactResponse(deps.entityService, {
-    entityType: "image",
-    id: imageId,
-    entity: image,
-    disposition: url.searchParams.has("download") ? "attachment" : "inline",
-  });
-  return (
-    response ?? new Response("Image content is not an image", { status: 415 })
-  );
+  return response ?? new Response(labels.notReadable, { status: 415 });
 }
 
 async function resolveVisibleArtifactEntity(input: {

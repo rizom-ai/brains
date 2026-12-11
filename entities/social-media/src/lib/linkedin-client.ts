@@ -6,8 +6,10 @@ import type {
   PublishResult,
   PublishImageData,
   PublishMediaData,
+  PublishVideoData,
 } from "@brains/contracts";
 import type { LinkedinConfig } from "../config";
+import { uploadLinkedInVideo } from "./linkedin-video-upload";
 
 /**
  * External HTTP dependency for the LinkedIn client.
@@ -16,6 +18,9 @@ import type { LinkedinConfig } from "../config";
  */
 export interface LinkedInClientDeps {
   fetch?: FetchLike;
+  /** The clock and the wait a video upload polls with; real time unless given. */
+  now?: () => number;
+  sleep?: (ms: number) => Promise<void>;
   /**
    * The token for this publish, read each time so a new connection applies
    * to the next post; it throws with the reason when there is none. Without
@@ -131,6 +136,8 @@ export class LinkedInClient implements PublishProvider {
   private readonly apiBaseUrl = "https://api.linkedin.com/v2";
   private readonly restApiBaseUrl = "https://api.linkedin.com/rest";
   private readonly fetch: FetchLike;
+  private readonly now: () => number;
+  private readonly sleep: (ms: number) => Promise<void>;
   private readonly token: () => Promise<string>;
   /** The member id, for the token it was read with. */
   private cachedUser: { token: string; id: string } | null = null;
@@ -143,6 +150,13 @@ export class LinkedInClient implements PublishProvider {
     this.config = config;
     this.logger = logger;
     this.fetch = deps.fetch ?? globalThis.fetch.bind(globalThis);
+    this.now = deps.now ?? Date.now;
+    this.sleep =
+      deps.sleep ??
+      ((ms): Promise<void> =>
+        new Promise((resolve) => {
+          setTimeout(resolve, ms);
+        }));
     this.token =
       deps.token ??
       (async (): Promise<string> => {
@@ -163,11 +177,37 @@ export class LinkedInClient implements PublishProvider {
     _metadata: Record<string, unknown>,
     imageData?: PublishImageData,
     documentData?: PublishMediaData[],
+    videoData?: PublishVideoData,
   ): Promise<PublishResult> {
     const accessToken = await this.token();
 
     // Get author URN (organization or personal)
     const author = await this.getAuthor(accessToken);
+
+    // A video is the post: it goes out alone, and any failure fails the
+    // publish. Like documents, it uses LinkedIn's versioned /rest APIs.
+    if (videoData) {
+      const videoUrn = await uploadLinkedInVideo(
+        {
+          fetch: this.fetch,
+          logger: this.logger,
+          restApiBaseUrl: this.restApiBaseUrl,
+          accessToken,
+          restHeaders: () => this.getRestHeaders(accessToken),
+          now: this.now,
+          sleep: this.sleep,
+        },
+        author,
+        videoData,
+      );
+      return this.publishDocumentPost(
+        accessToken,
+        author,
+        content,
+        videoUrn,
+        videoData.title ?? videoData.filename,
+      );
+    }
 
     const documentAttachment = documentData?.[0];
     if (documentData && documentData.length > 1) {

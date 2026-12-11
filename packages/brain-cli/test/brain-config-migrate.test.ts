@@ -234,6 +234,7 @@ describe("brain config migration preview", () => {
         "portfolio",
         "content-pipeline",
         "social-media",
+        "video",
         "newsletter",
         "stock-photo",
       ],
@@ -277,6 +278,7 @@ describe("brain config migration preview", () => {
       "portfolio",
       "content-pipeline",
       "social-media",
+      "video",
       "newsletter",
       "stock-photo",
     ]);
@@ -342,6 +344,8 @@ describe("brain config migration preview", () => {
           // Language versions of what a site translates.
           "translation",
           "unified-inbox",
+          // Videos come with the social posts that go out with them.
+          ...(preset === "full" ? ["video"] : []),
           "webdav",
         ],
         // playbook folded into playbooks, which installs the playbook type;
@@ -474,6 +478,7 @@ permissions:
       "portfolio",
       "content-pipeline",
       "social-media",
+      "video",
       "newsletter",
       "stock-photo",
     ]);

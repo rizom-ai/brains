@@ -795,7 +795,7 @@ describe("WebChatPlugin", () => {
 
     const routes = plugin.getWebRoutes();
 
-    expect(routes).toHaveLength(22);
+    expect(routes).toHaveLength(23);
     expect(routes.slice(-2)).toMatchObject([
       { path: "/api/chat/guest/access", method: "GET", public: true },
       { path: "/api/chat/guest/access", method: "POST", public: true },
@@ -856,26 +856,31 @@ describe("WebChatPlugin", () => {
       public: true,
     });
     expect(routes[11]).toMatchObject({
-      path: "/api/chat/jobs/status",
+      path: "/api/chat/attachments/video",
       method: "GET",
       public: true,
     });
     expect(routes[12]).toMatchObject({
-      path: "/api/chat/uploads",
-      method: "POST",
+      path: "/api/chat/jobs/status",
+      method: "GET",
       public: true,
     });
     expect(routes[13]).toMatchObject({
       path: "/api/chat/uploads",
-      method: "GET",
+      method: "POST",
       public: true,
     });
     expect(routes[14]).toMatchObject({
+      path: "/api/chat/uploads",
+      method: "GET",
+      public: true,
+    });
+    expect(routes[15]).toMatchObject({
       path: "/api/agent/chat",
       method: "POST",
       public: true,
     });
-    expect(routes[15]).toMatchObject({
+    expect(routes[16]).toMatchObject({
       path: "/api/agent/chat/confirm",
       method: "POST",
       public: true,
@@ -2516,6 +2521,40 @@ describe("WebChatPlugin", () => {
     expect(new Uint8Array(body ?? new ArrayBuffer(0))).toEqual(bytes);
   });
 
+  it("streams a stored video from its bytes, as an MP4", async () => {
+    const plugin = adminPlugin();
+    const bytes = new Uint8Array(
+      Buffer.from("\0\0\0\x18ftypisom-stored-video"),
+    );
+    const asset = await harness.getEntityService().stageAsset(bytes);
+    harness.addEntities([
+      {
+        id: "launch",
+        entityType: "video",
+        content: asset.ref,
+        metadata: {
+          filename: "launch.mp4",
+          mimeType: "video/mp4",
+          sizeBytes: bytes.byteLength,
+        },
+      },
+    ]);
+    await harness.installPlugin(plugin);
+    const route = getRoute(plugin, "/api/chat/attachments/video", "GET");
+
+    const response = await route?.handler(
+      new Request("http://brain/api/chat/attachments/video?id=launch"),
+    );
+    const body = await response?.arrayBuffer();
+
+    expect(response?.status).toBe(200);
+    expect(response?.headers.get("content-type")).toBe("video/mp4");
+    expect(response?.headers.get("content-disposition")).toBe(
+      "inline; filename=\"launch.mp4\"; filename*=UTF-8''launch.mp4",
+    );
+    expect(new Uint8Array(body ?? new ArrayBuffer(0))).toEqual(bytes);
+  });
+
   it("does not serve restricted document attachments to trusted callers", async () => {
     const plugin = trustedPlugin();
     harness.addEntities([
@@ -2976,6 +3015,35 @@ describe("WebChatPlugin", () => {
     expect(await response?.text()).toContain("File upload too large");
   });
 
+  it("accepts a 50 MB MP4 video upload", async () => {
+    const plugin = trustedAuthPlugin();
+    await harness.installPlugin(plugin);
+    const route = getRoute(plugin, "/api/chat/uploads", "POST");
+    const video = new Uint8Array(50 * 1024 * 1024);
+    video.set(new TextEncoder().encode("ftypisom"), 4);
+    const form = new FormData();
+    form.set("file", new File([video], "launch.mp4", { type: "video/mp4" }));
+    const request = new Request("http://brain/api/chat/uploads", {
+      method: "POST",
+      body: form,
+    });
+
+    const response = await route?.handler(
+      new Request(request, {
+        headers: {
+          "content-length": String(
+            (await request.clone().arrayBuffer()).byteLength,
+          ),
+        },
+      }),
+    );
+    const body = uploadResponseSchema.parse(await response?.json());
+
+    expect(response?.status).toBe(201);
+    expect(body.mediaType).toBe("video/mp4");
+    expect(body.sizeBytes).toBe(50 * 1024 * 1024);
+  });
+
   it("rejects oversized uploads via Content-Length before buffering", async () => {
     const plugin = adminPlugin();
     await harness.installPlugin(plugin);
@@ -2989,7 +3057,7 @@ describe("WebChatPlugin", () => {
         // Declared length far exceeds the upload limit + envelope slack, so the
         // guard rejects before the multipart body is buffered. No filename is
         // known yet, so the message carries no filename suffix.
-        headers: { "content-length": "6000000" },
+        headers: { "content-length": "60000000" },
         body: form,
       }),
     );
