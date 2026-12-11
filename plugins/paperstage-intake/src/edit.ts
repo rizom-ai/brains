@@ -17,6 +17,8 @@ export interface EditRuntime {
   read(id: string): Promise<PastedPaperstage | null>;
   /** Write a paperstage over the one stored, if that is still the one read; false when it changed. */
   write(next: PastedPaperstage, expectedContentHash: string): Promise<boolean>;
+  /** Its claim open again in the Inbox: a paperstage taken out of the gallery by an edit, to look at again. */
+  reviewAgain(id: string): Promise<void>;
   /** The ids of the paperstages claimed with an address, by its person key. */
   claimedBy(person: string): Promise<string[]>;
   readonly state: Pick<IRuntimeStateNamespace, "scoped">;
@@ -66,6 +68,14 @@ export function outlineOf(paperstage: PastedPaperstage): string {
     : `${body}\n`;
 }
 
+/** Whether a paperstage is shown in the gallery: published, for anyone. */
+function shown(paperstage: PastedPaperstage): boolean {
+  return (
+    paperstage.metadata.status === "published" ||
+    paperstage.visibility === "public"
+  );
+}
+
 /** The paperstage with an edited outline: its words, title and look; the rest kept. */
 function edited(
   paperstage: PastedPaperstage,
@@ -76,6 +86,16 @@ function edited(
     ...paperstage,
     content: pastedBody(markdown),
     metadata: { ...kept, ...pastedHeader(markdown) },
+  };
+}
+
+/** Out of the gallery, as before it was asked for: restricted, a draft, at its link only. */
+function withdrawn(paperstage: PastedPaperstage): PastedPaperstage {
+  const { publishedAt: _published, ...kept } = paperstage.metadata;
+  return {
+    ...paperstage,
+    visibility: "restricted",
+    metadata: { ...kept, slug: "pasted", status: "draft" },
   };
 }
 
@@ -155,11 +175,18 @@ export class PaperstageEditing {
     if (found instanceof Response) return found;
     if (versionOf(found) !== asked.data.version)
       return answer(409, { error: "changed" });
-    const next = edited(found, asked.data.markdown);
-    if (versionOf(next) === versionOf(found)) return answer(200, { saved: 1 });
-    return (await this.runtime.write(next, found.contentHash))
-      ? answer(200, { saved: 1 })
-      : answer(409, { error: "changed" });
+    const changed = edited(found, asked.data.markdown);
+    if (versionOf(changed) === versionOf(found))
+      return answer(200, { saved: 1 });
+    // A changed paperstage in the gallery leaves it, in the same write, and
+    // is shown again once the owner has looked at it again.
+    const review = shown(found);
+    const next = review ? withdrawn(changed) : changed;
+    if (!(await this.runtime.write(next, found.contentHash)))
+      return answer(409, { error: "changed" });
+    if (!review) return answer(200, { saved: 1 });
+    await this.runtime.reviewAgain(found.id);
+    return answer(200, { saved: 1, review: true });
   }
 
   /** Whether this browser is signed in with the email a paperstage is claimed with. */

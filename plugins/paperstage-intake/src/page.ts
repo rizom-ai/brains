@@ -183,15 +183,21 @@ function editLink(key: string, claimed: boolean): string {
   return `<a class="ps-paste-edit" href="${PASTE_PAGE_PATH}/new?edit=${key}"${claimed ? "" : " data-edit-own hidden"}>Edit</a>`;
 }
 
+/** After a save took it out of the gallery. */
+const REVIEW_AGAIN =
+  "<p>Saved. It's back in the gallery once it's been looked at again.</p>";
+
 function note(
   paperstage: PastedPaperstage,
   key: string,
   origin: string,
   isNew: boolean,
+  reviewing: boolean,
 ): string {
+  const saved = reviewing ? REVIEW_AGAIN : "";
   const expiresAt = paperstage.metadata.expiresAt;
   if (!expiresAt)
-    return `<aside class="ps-paste-note">${editLink(key, true)}</aside>`;
+    return `<aside class="ps-paste-note">${saved}${editLink(key, true)}</aside>`;
   const until = new Date(expiresAt).toLocaleDateString("en-GB", {
     day: "numeric",
     month: "long",
@@ -202,8 +208,8 @@ function note(
   const keep = `<a href="${PASTE_PAGE_PATH}/claim?link=${key}">Keep it</a>`;
   const body = `<p>Its link:</p><p class="ps-paste-link"><input readonly value="${escape(link)}" aria-label="The paperstage's link"><button type="button" data-copy-link>Copy</button></p><p>Kept until ${escape(until)}. ${keep} to keep it longer, or to ask to show it in the gallery.</p>`;
   return isNew
-    ? `<aside class="ps-paste-note"><details open data-new><summary><strong>Your paperstage is ready.</strong></summary><p>Present it, or send the link.</p>${body}</details>${editLink(key, false)}</aside>`
-    : `<aside class="ps-paste-note"><details><summary>Kept until ${escape(until)}</summary>${body}</details>${editLink(key, false)}</aside>`;
+    ? `<aside class="ps-paste-note">${saved}<details open data-new><summary><strong>Your paperstage is ready.</strong></summary><p>Present it, or send the link.</p>${body}</details>${editLink(key, false)}</aside>`
+    : `<aside class="ps-paste-note">${saved}<details><summary>Kept until ${escape(until)}</summary>${body}</details>${editLink(key, false)}</aside>`;
 }
 
 function document(
@@ -304,6 +310,8 @@ export function pastedPage(options: {
   origin: string;
   themeCSS: string;
   isNew: boolean;
+  /** Just saved out of the gallery: it waits to be looked at again. */
+  reviewing?: boolean;
   /** The pieces of the brain's published sets, by image id. */
   served?: Readonly<Record<string, string>>;
   /** Each piece's drawings in other families. */
@@ -321,7 +329,7 @@ export function pastedPage(options: {
   return document(
     paperstage.metadata.title,
     themeCSS,
-    `${note(paperstage, key, origin, isNew)}${markup}`,
+    `${note(paperstage, key, origin, isNew, options.reviewing === true)}${markup}`,
     {
       title: paperstage.metadata.title,
       url: `${origin}${PASTE_PAGE_PATH}/${key}`,

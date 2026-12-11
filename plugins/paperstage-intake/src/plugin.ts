@@ -40,6 +40,7 @@ import {
   paperstageClaimSchema,
   paperstageClaimTarget,
   claimEmail,
+  reviewAgain,
   type PaperstageClaim,
 } from "./claim";
 import {
@@ -213,6 +214,9 @@ export function pastePageRoute(
           origin: siteOrigin(runtime, request),
           themeCSS: runtime.themeCSS,
           isNew: url.searchParams.get("new") === "1",
+          reviewing:
+            url.searchParams.get("review") === "1" &&
+            paperstage.metadata.status !== "published",
           served: servedImages(await servedSets(runtime)),
           drawings: await drawingsOf(redrawing, paperstage.content),
         }),
@@ -220,6 +224,42 @@ export function pastePageRoute(
       );
     },
   };
+}
+
+/** Every claim, read by this package for the reason given. */
+async function allClaims(
+  runtime: IntakeReads,
+  reason: string,
+): Promise<PaperstageClaim[]> {
+  const claims = await runtime.entityReads.listEntities({
+    entityType: "paperstage-claim",
+    options: {
+      limit: 1000,
+      filter: {
+        visibilityScope: internalFullScope(reason),
+      },
+    },
+  });
+  return claims.flatMap((entity) => {
+    const claim = paperstageClaimSchema.safeParse(entity);
+    return claim.success ? [claim.data] : [];
+  });
+}
+
+/**
+ * The claim that brings an edited gallery paperstage back to the Inbox: its
+ * newest gallery ask, else its newest claim.
+ */
+async function reviewedClaim(
+  runtime: IntakeReads,
+  paperstageId: string,
+): Promise<PaperstageClaim | undefined> {
+  const naming = (
+    await allClaims(runtime, "an edited gallery paperstage is reviewed again")
+  )
+    .filter((claim) => claimedPaperstageId(claim) === paperstageId)
+    .sort((a, b) => b.metadata.receivedAt.localeCompare(a.metadata.receivedAt));
+  return naming.find(claimAsksGallery) ?? naming[0];
 }
 
 /**
@@ -238,26 +278,22 @@ export function editRuntime(
       });
       return !result.skipped;
     },
-    claimedBy: async (person): Promise<string[]> => {
-      const claims = await runtime.entityReads.listEntities({
-        entityType: "paperstage-claim",
-        options: {
-          limit: 1000,
-          filter: {
-            visibilityScope: internalFullScope(
-              "a visitor's own claims are listed for them",
-            ),
-          },
-        },
-      });
-      return claims.flatMap((entity) => {
-        const claim = paperstageClaimSchema.safeParse(entity);
-        if (!claim.success || personKey(claimEmail(claim.data)) !== person)
-          return [];
-        const id = claimedPaperstageId(claim.data);
-        return id ? [id] : [];
+    reviewAgain: async (id): Promise<void> => {
+      const claim = await reviewedClaim(runtime, id);
+      if (!claim) return;
+      await runtime.entityWrites.updateEntity({
+        entity: { ...claim, ...reviewAgain(claim) },
+        options: { expectedContentHash: claim.contentHash },
       });
     },
+    claimedBy: async (person): Promise<string[]> =>
+      (
+        await allClaims(runtime, "a visitor's own claims are listed for them")
+      ).flatMap((claim) => {
+        if (personKey(claimEmail(claim)) !== person) return [];
+        const id = claimedPaperstageId(claim);
+        return id ? [id] : [];
+      }),
     state: runtime.classRuntimeState,
   };
 }

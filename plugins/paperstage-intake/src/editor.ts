@@ -400,7 +400,7 @@ ${REDRAW_LOGIC}
     const { key, version, secret } = editing;
     postJson("${SAVE_PATH}", { key, version, markdown: text.value, ...(secret ? { secret } : {}) })
       .then(({ status, answer }) => {
-        if (status === 200) return location.assign("${PASTE_PAGE_PATH}/" + key);
+        if (status === 200) return location.assign("${PASTE_PAGE_PATH}/" + key + (answer.review ? "?review=1" : ""));
         if (status === 401) return signIn(key);
         sayEdit(EDIT_SAYS[answer.error] ?? EDIT_SAYS.failed);
       })
