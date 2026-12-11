@@ -146,6 +146,21 @@ describe("about", () => {
     );
     expect(html).toContain("<h1");
     expect(html).toContain("<p>One.</p><p>Two.</p>");
+    // A paragraph links as markdown does, and nothing else in it is markup.
+    expect(
+      render(
+        <Intro
+          heading="About"
+          paragraphs={[
+            "Made by [yeehaa](https://yeehaa.io) <b>, on [the site](/).",
+            "[bad](javascript:alert(1))",
+          ]}
+          links={[]}
+        />,
+      ),
+    ).toContain(
+      '<p>Made by <a href="https://yeehaa.io">yeehaa</a> &lt;b&gt;, on <a href="/">the site</a>.</p><p>[bad](javascript:alert(1))</p>',
+    );
     expect(html).toContain('<a href="https://example.com">Library</a>');
   });
 });
