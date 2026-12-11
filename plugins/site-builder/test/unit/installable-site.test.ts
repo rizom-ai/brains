@@ -52,6 +52,26 @@ describe("installableSite", () => {
     });
   });
 
+  it("lists the site's primary navigation as the app's shortcuts", async () => {
+    const result = await installableSite({
+      installable: installableSchema.parse({}),
+      site,
+      staticAssets: {},
+      publicAssets: {},
+      navigation: [
+        { label: "Paperstages", href: "/paperstages" },
+        { label: "Ask", href: "/ask" },
+      ],
+    });
+    expect(
+      JSON.parse(result.staticAssets[INSTALLABLE_MANIFEST_PATH] ?? "")
+        .shortcuts,
+    ).toEqual([
+      { name: "Paperstages", url: "/paperstages" },
+      { name: "Ask", url: "/ask" },
+    ]);
+  });
+
   it("draws an iPhone's home-screen icon from the SVG, and links it", async () => {
     const { generatedAssets, headScripts } = await installableSite({
       installable: installableSchema.parse({ backgroundColor: "#f4efe6" }),
