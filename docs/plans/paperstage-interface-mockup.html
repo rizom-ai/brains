@@ -1,0 +1,1054 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Paperstage: one interface</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700;9..144,800&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --doc-bg: #e9e0cc;
+        --doc-soft: #4d4560;
+        --bg: #f4ede0;
+        --sheet: #faf4e6;
+        --field: #fbf6ec;
+        --ink: #18132a;
+        --soft: #4d4560;
+        --faint: #7a7186;
+        --line: rgb(24 19 42 / 0.12);
+        --line-strong: rgb(24 19 42 / 0.24);
+        --accent: #b8410c;
+        --accent-soft: rgb(184 65 12 / 0.12);
+        --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+        --sans: "Barlow", ui-sans-serif, system-ui, sans-serif;
+        --serif: "Fraunces", Georgia, serif;
+        --r-control: 10px;
+        --r-card: 14px;
+        --r-sheet: 22px;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--doc-bg);
+        color: var(--ink);
+        font: 16px/1.45 var(--sans);
+      }
+      .doc {
+        max-width: 1560px;
+        margin: 0 auto;
+        padding: 3rem 2rem 6rem;
+      }
+      h1 {
+        font: 800 2.4rem/1.1 var(--serif);
+        margin: 0 0 0.5rem;
+      }
+      h2 {
+        font: 700 1.4rem/1.2 var(--serif);
+        margin: 4rem 0 0.6rem;
+      }
+      .lede {
+        max-width: 52rem;
+        color: var(--doc-soft);
+        font-size: 1.08rem;
+        margin: 0 0 1rem;
+      }
+      .cols {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 2rem;
+        max-width: 72rem;
+      }
+      .cols ul {
+        margin: 0;
+        padding-left: 1.2rem;
+        color: var(--doc-soft);
+      }
+      .cols li {
+        margin: 0.25rem 0;
+      }
+      .cols h3 {
+        font: 600 1rem/1.2 var(--sans);
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        font-size: 0.8rem;
+        margin: 0 0 0.5rem;
+        color: var(--ink);
+      }
+      table.rules {
+        border-collapse: collapse;
+        max-width: 72rem;
+        width: 100%;
+        background: var(--sheet);
+        border-radius: var(--r-card);
+        overflow: hidden;
+      }
+      .rules th,
+      .rules td {
+        text-align: left;
+        vertical-align: top;
+        padding: 0.7rem 1rem;
+        border-bottom: 1px solid var(--line);
+      }
+      .rules th {
+        width: 11rem;
+        font-weight: 600;
+      }
+      .rules td.ex {
+        width: 22rem;
+      }
+      .row {
+        display: flex;
+        gap: 2.4rem;
+        padding: 12px;
+        flex-wrap: wrap;
+        align-items: flex-start;
+      }
+      figure {
+        margin: 0;
+      }
+      figcaption {
+        margin-top: 0.8rem;
+        color: var(--doc-soft);
+        font-size: 0.95rem;
+        max-width: 375px;
+      }
+      figcaption b {
+        color: var(--ink);
+      }
+
+      /* ---------- the system ---------- */
+      .phone .bar {
+        gap: 0.35rem;
+        padding: 0 12px;
+      }
+      .phone .nav a {
+        padding: 0 0.4rem;
+      }
+      .phone .bar .btn {
+        padding: 0 0.7rem;
+      }
+      .phone {
+        width: 375px;
+        height: 700px;
+        background: var(--bg);
+        border-radius: 34px;
+        box-shadow:
+          0 0 0 9px #1b1726,
+          0 24px 50px rgb(0 0 0 / 0.25);
+        overflow: hidden;
+        position: relative;
+        display: flex;
+        flex-direction: column;
+      }
+      .desk {
+        width: 1100px;
+        height: 640px;
+        background: var(--bg);
+        border-radius: 12px;
+        box-shadow: 0 24px 50px rgb(0 0 0 / 0.2);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+      .bar {
+        flex: none;
+        height: 52px;
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        padding: 0 14px;
+        border-bottom: 1px solid var(--line);
+        background: var(--bg);
+      }
+      .mark {
+        font: 700 1.15rem/1 var(--serif);
+        color: var(--ink);
+        text-decoration: none;
+        white-space: nowrap;
+      }
+      .crumb {
+        color: var(--faint);
+        font-size: 0.9rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        min-width: 0;
+      }
+      .crumb::before {
+        content: "/ ";
+        color: var(--line-strong);
+      }
+      .grow {
+        flex: 1;
+      }
+      .nav {
+        display: flex;
+        align-items: center;
+        gap: 0.2rem;
+      }
+      .nav a {
+        color: var(--soft);
+        text-decoration: none;
+        font-size: 0.92rem;
+        padding: 0 0.5rem;
+        height: 52px;
+        display: grid;
+        place-items: center;
+      }
+      .nav a.on {
+        color: var(--ink);
+        box-shadow: inset 0 -2px var(--accent);
+      }
+      .icon {
+        width: 36px;
+        height: 36px;
+        border-radius: var(--r-control);
+        display: grid;
+        place-items: center;
+        color: var(--ink);
+        font-size: 1rem;
+        border: 1px solid transparent;
+      }
+      .icon.line {
+        border-color: var(--line-strong);
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.4rem;
+        height: 36px;
+        padding: 0 0.9rem;
+        border-radius: var(--r-control);
+        font: 600 0.92rem/1 var(--sans);
+        white-space: nowrap;
+        border: 1px solid transparent;
+      }
+      .btn.big {
+        height: 46px;
+        font-size: 1rem;
+        width: 100%;
+      }
+      .primary {
+        background: var(--accent);
+        color: #fff;
+      }
+      .secondary {
+        background: var(--field);
+        border-color: var(--line-strong);
+        color: var(--ink);
+      }
+      .quiet {
+        color: var(--ink);
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        text-decoration-color: var(--line-strong);
+        padding: 0;
+        height: auto;
+        font-weight: 500;
+      }
+      .field {
+        background: var(--field);
+        border: 1px solid var(--line-strong);
+        border-radius: var(--r-control);
+        padding: 0.75rem 0.9rem;
+        color: var(--faint);
+        font-size: 0.98rem;
+      }
+      .field.focus {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px var(--accent-soft);
+        color: var(--ink);
+      }
+      .eyebrow {
+        font: 600 0.72rem/1 var(--sans);
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--accent);
+      }
+      .label {
+        font: 600 0.72rem/1 var(--sans);
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--soft);
+        margin: 1.1rem 0 0.55rem;
+      }
+      .serif {
+        font-family: var(--serif);
+        font-weight: 700;
+      }
+      .page {
+        flex: 1;
+        overflow: hidden;
+        padding: 22px 18px;
+      }
+      .page h3 {
+        font: 700 1.6rem/1.15 var(--serif);
+        margin: 0.2rem 0 0.9rem;
+      }
+      .page p {
+        margin: 0 0 0.9rem;
+        color: var(--soft);
+      }
+      .card {
+        border-radius: var(--r-card);
+        background: var(--sheet);
+        border: 1px solid var(--line);
+        overflow: hidden;
+      }
+      .card.sel {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 2px var(--accent-soft);
+      }
+      .thumb {
+        aspect-ratio: 16 / 10;
+        display: grid;
+        place-items: center;
+        text-align: center;
+        font: 700 0.95rem/1.15 var(--serif);
+        padding: 0.5rem;
+        background: radial-gradient(ellipse at center, #fbf2df 30%, #e2c99c 100%);
+      }
+      .thumb.night {
+        background: radial-gradient(ellipse at center, #3a3442 10%, #141218 90%);
+        color: #f3ead6;
+      }
+      .thumb::after {
+        content: "";
+      }
+      .cap {
+        padding: 0.5rem 0.65rem 0.6rem;
+        font-size: 0.88rem;
+        font-weight: 500;
+      }
+      .grid2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+      .stage {
+        flex: none;
+        height: 186px;
+        display: grid;
+        place-items: center;
+        text-align: center;
+        background: radial-gradient(ellipse at center, #fbf2df 25%, #d8bd8c 100%);
+        position: relative;
+      }
+      .stage .t {
+        font: 700 1.35rem/1.1 var(--serif);
+      }
+      .stage .s {
+        display: inline-block;
+        margin-top: 0.5rem;
+        background: #fdf7ea;
+        padding: 0.25rem 0.6rem;
+        font-size: 0.78rem;
+        box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
+      }
+      .picker {
+        margin: 10px 12px;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        background: var(--field);
+        border: 1px solid var(--line-strong);
+        border-radius: var(--r-control);
+        padding: 0 0.8rem;
+        height: 40px;
+        font-size: 0.92rem;
+      }
+      .num {
+        font-family: var(--mono);
+        color: var(--accent);
+        font-size: 0.82rem;
+      }
+      .fab {
+        position: absolute;
+        right: 14px;
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        background: var(--accent);
+        color: #fff;
+        display: grid;
+        place-items: center;
+        font-size: 1.6rem;
+        box-shadow: 0 6px 16px rgb(184 65 12 / 0.35);
+      }
+      .seg {
+        flex: none;
+        margin: 10px 12px 14px;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        background: var(--field);
+        border: 1px solid var(--line-strong);
+        border-radius: var(--r-control);
+        padding: 3px;
+      }
+      .seg span {
+        height: 38px;
+        display: grid;
+        place-items: center;
+        font-weight: 600;
+        font-size: 0.95rem;
+        color: var(--soft);
+        border-radius: 7px;
+      }
+      .seg span.on {
+        background: var(--bg);
+        color: var(--ink);
+        box-shadow:
+          inset 0 -2px var(--accent),
+          0 1px 3px rgb(0 0 0 / 0.1);
+      }
+      .md {
+        flex: 1;
+        padding: 14px 16px;
+        font: 0.9rem/1.7 var(--mono);
+        overflow: hidden;
+      }
+      .md .h {
+        color: var(--accent);
+      }
+      .md .dim {
+        color: var(--faint);
+      }
+      .subbar {
+        flex: none;
+        height: 40px;
+        display: flex;
+        align-items: center;
+        padding: 0 14px;
+        gap: 0.5rem;
+        border-bottom: 1px solid var(--line);
+        background: var(--sheet);
+        font-size: 0.88rem;
+      }
+      .scrim {
+        position: absolute;
+        inset: 0;
+        background: rgb(24 19 42 / 0.28);
+      }
+      .sheet {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: var(--sheet);
+        border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+        padding: 10px 16px 18px;
+        box-shadow: 0 -10px 30px rgb(0 0 0 / 0.15);
+      }
+      .grab {
+        width: 40px;
+        height: 4px;
+        border-radius: 4px;
+        background: var(--line-strong);
+        margin: 0 auto 12px;
+      }
+      .sheethead {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.5rem;
+        padding-bottom: 10px;
+        border-bottom: 1px solid var(--line);
+        margin-bottom: 4px;
+      }
+      .sheethead h4 {
+        font: 700 1.3rem/1.15 var(--serif);
+        margin: 0.25rem 0 0;
+      }
+      .x {
+        margin-left: auto;
+        font-size: 1.2rem;
+        color: var(--ink);
+      }
+      .pills {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .pill {
+        height: 32px;
+        padding: 0 0.8rem;
+        border-radius: var(--r-control);
+        background: var(--field);
+        border: 1px solid var(--line-strong);
+        display: grid;
+        place-items: center;
+        font-size: 0.88rem;
+        font-weight: 500;
+      }
+      .pill.on {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 2px var(--accent-soft);
+      }
+      .tiles {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 6px;
+      }
+      .tile {
+        aspect-ratio: 1;
+        border-radius: var(--r-control);
+        background: #f1e6d2;
+        border: 1px solid var(--line);
+        display: grid;
+        place-items: end center;
+        overflow: hidden;
+      }
+      .tile i {
+        display: block;
+        width: 70%;
+        height: 55%;
+        background: #3b2a1f;
+        clip-path: polygon(0 100%, 20% 40%, 35% 70%, 50% 10%, 65% 65%, 80% 35%, 100% 100%);
+      }
+      .menu a,
+      .menu div {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        height: 44px;
+        color: var(--ink);
+        text-decoration: none;
+        border-bottom: 1px solid var(--line);
+        font-size: 0.98rem;
+      }
+      .menu .sub {
+        color: var(--faint);
+        margin-left: auto;
+        font-size: 0.85rem;
+      }
+      .list .item {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.65rem 0;
+        border-bottom: 1px solid var(--line);
+        font-size: 0.95rem;
+      }
+      .list .item b {
+        flex: 1;
+        font-weight: 500;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .btn.sm {
+        height: 32px;
+        padding: 0 0.7rem;
+        font-size: 0.85rem;
+      }
+      .ann {
+        position: absolute;
+        background: #fff;
+        color: var(--ink);
+        border-radius: 8px;
+        padding: 0.2rem 0.45rem;
+        font-size: 0.72rem;
+        box-shadow: 0 2px 6px rgb(0 0 0 / 0.2);
+        border: 1px solid var(--accent);
+      }
+      .split {
+        flex: 1;
+        display: grid;
+        grid-template-columns: 380px 1fr;
+        min-height: 0;
+      }
+      .split > div {
+        min-height: 0;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+      .split > div + div {
+        border-left: 1px solid var(--line);
+        padding: 14px 22px;
+        position: relative;
+      }
+      .dstage {
+        height: 330px;
+        display: grid;
+        place-items: center;
+        text-align: center;
+        border-radius: 6px;
+        background: radial-gradient(ellipse at center, #fbf2df 25%, #d2b583 100%);
+        box-shadow: 0 14px 30px rgb(0 0 0 / 0.15);
+      }
+      .dstage .t {
+        font: 700 2.2rem/1.1 var(--serif);
+      }
+      .gallery {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 18px;
+      }
+      .gallery .thumb {
+        font-size: 1.15rem;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="doc">
+      <h1>Paperstage: one interface</h1>
+      <p class="lede">
+        Every screen on paperstage.tech, redrawn under one set of rules. Today
+        the site has three top bars, four button styles, three ways to show what
+        is selected, two visual languages and five names for overlapping things.
+        This mockup fixes the rules first, then shows each screen on a phone and
+        the main two on a desktop.
+      </p>
+
+      <h2>What is inconsistent now</h2>
+      <div class="cols">
+        <div>
+          <h3>Structure</h3>
+          <ul>
+            <li>
+              Three bars: the starter's mono row (Home · Paperstages · About),
+              the editor's bar (mark / title ▶ ⋯), and the site bar (Gallery ·
+              Mine · Write one).
+            </li>
+            <li>
+              The editor shows Gallery and My paperstages on a desktop but hides
+              them on a phone; the starter links to About, nothing else does.
+            </li>
+            <li>
+              Make sits in the bar on a desktop and in ⋯ on a phone.
+            </li>
+            <li>
+              About is in the footer on site pages and in the bar on the
+              starter.
+            </li>
+          </ul>
+        </div>
+        <div>
+          <h3>Look and words</h3>
+          <ul>
+            <li>
+              Buttons: square orange (Write it for me), rounded orange (Write
+              one), dark segmented (Write / Stage), outlined (Play), and the
+              round +.
+            </li>
+            <li>
+              Selected: orange outline (screens), dark fill (Write / Stage),
+              orange underline (bar), check circle (Screen panel).
+            </li>
+            <li>
+              The starter's heavy double-ruled field and sample cards and About's
+              hand-drawn Stagehand box speak a different language from the soft
+              rounded sheets.
+            </li>
+            <li>
+              "Write one", "Make a paperstage", "Make the paperstage", "Write it
+              for me"; "Paperstages" and "Gallery"; "Mine" and "My paperstages".
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <h2>The rules</h2>
+      <table class="rules">
+        <tr>
+          <th>Top bar</th>
+          <td>
+            One bar on every page except a talk that is playing. Left: the
+            Paperstage mark (always home), then where you are. Right: Gallery,
+            Mine, then the page's one main action. In the editor the main action
+            is <b>Make it</b> (or <b>Save</b> when editing), with ▶ Play and ⋯
+            before it. On a phone the editor keeps ▶ and ⋯, and Gallery and Mine
+            move to the top of ⋯; site pages keep them in the bar.
+          </td>
+          <td class="ex">
+            <div class="bar" style="border: 1px solid var(--line); border-radius: 10px">
+              <span class="mark">Paperstage</span><span class="crumb">Gallery</span
+              ><span class="grow"></span
+              ><span class="nav"><a class="on">Gallery</a><a>Mine</a></span
+              ><span class="btn primary">Write one</span>
+            </div>
+          </td>
+        </tr>
+        <tr>
+          <th>Names</th>
+          <td>
+            <b>Gallery</b> for the public list, <b>Mine</b> in the bar and
+            <b>My paperstages</b> as the page title, <b>Write one</b> to open the
+            editor, <b>Make it</b> to turn a draft into a link, <b>Save</b> when
+            it already is one, <b>Play</b> to watch the draft. About moves to the
+            footer everywhere.
+          </td>
+          <td class="ex">
+            <span class="btn primary">Write one</span>
+            <span class="btn primary">Make it</span>
+            <span class="btn secondary">▶ Play</span>
+          </td>
+        </tr>
+        <tr>
+          <th>Buttons</th>
+          <td>
+            Three kinds and the round +. <b>Primary</b>: orange, one per screen.
+            <b>Secondary</b>: paper with a line. <b>Quiet</b>: underlined text.
+            All controls share one corner (10px); the + stays round because it
+            floats over the stage.
+          </td>
+          <td class="ex">
+            <span class="btn primary">Primary</span>
+            <span class="btn secondary">Secondary</span>
+            <span class="btn quiet">Quiet</span>
+          </td>
+        </tr>
+        <tr>
+          <th>Selected</th>
+          <td>
+            Always orange: an orange underline for the bar and the Write / Stage
+            switch, an orange outline with a soft halo for cards, pills and
+            choices. Dark fills and check circles go.
+          </td>
+          <td class="ex">
+            <div class="pills">
+              <span class="pill on">Nature</span><span class="pill">City</span
+              ><span class="pill">Sky</span>
+            </div>
+          </td>
+        </tr>
+        <tr>
+          <th>Fields</th>
+          <td>
+            One field: light paper, one line, 10px corner, an orange ring when
+            focused. The starter's double rule and About's sketched box use it
+            too.
+          </td>
+          <td class="ex"><div class="field focus">A lesson on why the sky is dark</div></td>
+        </tr>
+        <tr>
+          <th>Cards and sheets</th>
+          <td>
+            Cards (samples, gallery, screens, pictures) share a 14px corner, a
+            hairline, and a caption below in sans. Sheets share a 22px top
+            corner, a grab handle, an orange eyebrow, a serif title and ×.
+          </td>
+          <td class="ex">
+            <div class="card" style="width: 160px">
+              <div class="thumb">A pitch in five screens</div>
+              <div class="cap">A pitch in five screens</div>
+            </div>
+          </td>
+        </tr>
+        <tr>
+          <th>Type</th>
+          <td>
+            Serif for the mark, page titles, sheet titles and anything on stage.
+            Sans for everything you press or read around it. Mono only for the
+            outline you write and screen numbers.
+          </td>
+          <td class="ex">
+            <span class="serif" style="font-size: 1.2rem">Title</span> ·
+            <span>Sans</span> · <span class="num">01</span>
+          </td>
+        </tr>
+      </table>
+
+      <h2>On a phone</h2>
+      <div class="row">
+        <figure>
+          <div class="phone">
+            <div class="bar">
+              <span class="mark">Paperstage</span><span class="grow"></span
+              ><span class="nav"><a>Gallery</a><a>Mine</a></span>
+            </div>
+            <div class="page">
+              <h3>What's your talk about?</h3>
+              <div class="field focus" style="height: 84px">A lesson on why the sky is dark</div>
+              <div style="height: 10px"></div>
+              <span class="btn primary big">Write it for me</span>
+              <div class="label">Or start from one of these</div>
+              <div class="grid2">
+                <div class="card"><div class="thumb">How to use Paperstage</div><div class="cap">How to use Paperstage</div></div>
+                <div class="card"><div class="thumb">A pitch in five screens</div><div class="cap">A pitch in five screens</div></div>
+                <div class="card"><div class="thumb night">Have Your Agent Call My Agent</div><div class="cap">Have your agent…</div></div>
+                <div class="card"><div class="thumb">How a brain works</div><div class="cap">How a brain works</div></div>
+              </div>
+              <div style="margin-top: 14px; text-align: right"><span class="btn quiet">Or write your own →</span></div>
+            </div>
+          </div>
+          <figcaption>
+            <b>1 · Start.</b> The same bar as every page; "Write one" is the page
+            itself, so it drops out. One field, one primary button, sample cards
+            like the gallery's. The mono row and the bottom My paperstages link
+            go.
+          </figcaption>
+        </figure>
+
+        <figure>
+          <div class="phone">
+            <div class="bar">
+              <span class="mark">Paperstage</span><span class="crumb">Your talk's title</span
+              ><span class="grow"></span><span class="icon">▶</span><span class="icon">⋯</span>
+            </div>
+            <div class="subbar">
+              <span class="num">00</span><b>Your talk's title</b><span class="grow"></span
+              ><span class="btn quiet" style="font-size: 0.85rem">Show stage directions</span>
+            </div>
+            <div class="md">
+              <div><span class="h">#</span> Your talk's title</div>
+              <br />
+              <div>What it is about, in a line.</div>
+              <br />
+              <div class="h">## The first screen</div>
+              <br />
+              <div>What you say on it.</div>
+            </div>
+            <div class="seg"><span class="on">Write</span><span>Stage</span></div>
+          </div>
+          <figcaption>
+            <b>2 · Write.</b> Unchanged in shape. The Write / Stage switch marks
+            the current mode with the same orange underline as the bar, not a
+            dark fill.
+          </figcaption>
+        </figure>
+
+        <figure>
+          <div class="phone">
+            <div class="bar">
+              <span class="mark">Paperstage</span><span class="crumb">Your talk's title</span
+              ><span class="grow"></span><span class="icon">▶</span><span class="icon">⋯</span>
+            </div>
+            <div class="picker"><span class="num">01</span><b>The first screen</b><span class="grow"></span>⌄</div>
+            <div class="stage">
+              <div><div class="t">The first screen</div><div class="s">What you say on it.</div></div>
+            </div>
+            <div style="position: relative; padding: 12px 14px; flex: 1">
+              <div style="color: var(--soft); font-size: 0.95rem">Step <b>1</b> of 1</div>
+              <span class="fab" style="top: 0">+</span>
+              <div class="label" style="margin-top: 22px">Screens</div>
+              <div style="display: flex; gap: 8px">
+                <div class="card" style="width: 110px"><div class="thumb" style="font-size: 0.75rem">Your talk's title</div><div class="cap" style="font-size: 0.75rem"><span class="num">00</span> Opening</div></div>
+                <div class="card sel" style="width: 110px"><div class="thumb" style="font-size: 0.75rem">The first screen</div><div class="cap" style="font-size: 0.75rem"><span class="num">01</span> The first…</div></div>
+              </div>
+            </div>
+            <div class="seg"><span>Write</span><span class="on">Stage</span></div>
+          </div>
+          <figcaption>
+            <b>3 · Stage.</b> The screen picker is a field, the screens are cards,
+            the current one has the orange outline and halo: the same
+            "selected" as everywhere.
+          </figcaption>
+        </figure>
+
+        <figure>
+          <div class="phone">
+            <div class="bar">
+              <span class="mark">Paperstage</span><span class="crumb">Your talk's title</span
+              ><span class="grow"></span><span class="icon">▶</span><span class="icon">⋯</span>
+            </div>
+            <div class="stage"><div class="t">The first screen</div></div>
+            <div class="scrim"></div>
+            <div class="sheet">
+              <div class="grab"></div>
+              <div class="sheethead">
+                <div><div class="eyebrow">Screen 01</div><h4>Add a picture</h4></div>
+                <span class="x">×</span>
+              </div>
+              <div style="height: 8px"></div>
+              <div class="field">⌕ Find a picture: tree, person…</div>
+              <div class="label">For this screen</div>
+              <div class="tiles"><div class="tile"><i></i></div><div class="tile"><i></i></div><div class="tile"><i></i></div><div class="tile"><i></i></div></div>
+              <div class="label">Shelves</div>
+              <div class="pills"><span class="pill">People</span><span class="pill">Nature</span><span class="pill">City</span><span class="pill">Work</span></div>
+              <div style="height: 12px"></div>
+              <span class="btn secondary big">Draw it</span>
+            </div>
+          </div>
+          <figcaption>
+            <b>4 · A sheet.</b> Every sheet (Add a picture, This picture, the
+            Screen panel) has the same head: orange eyebrow, serif title, ×.
+            Fields, pills and tiles share the 10px corner. Draw it is
+            secondary; there is no primary here because nothing is committed.
+          </figcaption>
+        </figure>
+
+        <figure>
+          <div class="phone">
+            <div class="bar">
+              <span class="mark">Paperstage</span><span class="crumb">Your talk's title</span
+              ><span class="grow"></span><span class="icon">▶</span><span class="icon line">⋯</span>
+            </div>
+            <div class="stage"><div class="t">The first screen</div></div>
+            <div class="scrim"></div>
+            <div class="sheet">
+              <div class="grab"></div>
+              <div class="menu">
+                <a>Gallery</a>
+                <a>My paperstages</a>
+                <div class="label" style="border: 0; height: auto; margin: 14px 0 4px">This talk</div>
+                <a>Stage <span class="sub">Paper</span></a>
+                <a>Paper <span class="sub">Ivory</span></a>
+                <a>Download as one file</a>
+                <a>Start over</a>
+              </div>
+              <div style="height: 14px"></div>
+              <span class="btn primary big">Make it</span>
+            </div>
+          </div>
+          <figcaption>
+            <b>5 · ⋯ on a phone.</b> Gallery and My paperstages come first, the
+            talk's own settings after, and Make it is the one primary at the
+            bottom, exactly where it sits in the desktop bar's order.
+          </figcaption>
+        </figure>
+
+        <figure>
+          <div class="phone">
+            <div class="bar">
+              <span class="mark">Paperstage</span><span class="grow"></span
+              ><span class="nav"><a class="on">Gallery</a><a>Mine</a></span
+              ><span class="btn primary">Write one</span>
+            </div>
+            <div class="page">
+              <h3>Gallery</h3>
+              <div class="card" style="margin-bottom: 12px"><div class="thumb" style="font-size: 1.1rem">Organizations as Living Systems</div><div class="cap">Organizations as Living Systems</div></div>
+              <div class="card"><div class="thumb night" style="font-size: 1.1rem">Have Your Agent Call My Agent</div><div class="cap">Have Your Agent Call My Agent</div></div>
+            </div>
+          </div>
+          <figcaption>
+            <b>6 · Gallery.</b> Titled Gallery, like its link. Cards are the
+            starter's cards, larger. "Paperstages" as a heading goes.
+          </figcaption>
+        </figure>
+
+        <figure>
+          <div class="phone">
+            <div class="bar">
+              <span class="mark">Paperstage</span><span class="grow"></span
+              ><span class="nav"><a>Gallery</a><a class="on">Mine</a></span
+              ><span class="btn primary">Write one</span>
+            </div>
+            <div class="page">
+              <h3>My paperstages</h3>
+              <div class="list">
+                <div class="item"><b>Onboarding for the new studio</b><span class="btn secondary sm">Open</span><span class="btn secondary sm">Edit</span></div>
+                <div class="item"><b>A short history of paper theatre</b><span class="btn secondary sm">Open</span><span class="btn secondary sm">Edit</span></div>
+                <div class="item"><b>Why the sky is dark at night</b><span class="btn secondary sm">Open</span><span class="btn secondary sm">Edit</span></div>
+              </div>
+              <div style="margin-top: 16px; text-align: right"><span class="btn quiet">Sign out</span></div>
+            </div>
+          </div>
+          <figcaption>
+            <b>7 · My paperstages.</b> The page title says what the bar link
+            abbreviates. Write one is already in the bar, so the second "Make a
+            paperstage" button goes.
+          </figcaption>
+        </figure>
+
+        <figure>
+          <div class="phone">
+            <div class="bar">
+              <span class="mark">Paperstage</span><span class="grow"></span
+              ><span class="nav"><a>Gallery</a><a>Mine</a></span
+              ><span class="btn primary">Write one</span>
+            </div>
+            <div class="page">
+              <h3>No paperstage here</h3>
+              <p>This link names no paperstage. Unclaimed paperstages expire.</p>
+              <span class="btn secondary">Go to the gallery</span>
+            </div>
+          </div>
+          <figcaption>
+            <b>8 · Missing or expired.</b> Write one is in the bar, so the page
+            offers the other way on, as a secondary button.
+          </figcaption>
+        </figure>
+      </div>
+
+      <h2>On a desktop</h2>
+      <div class="row">
+        <figure>
+          <div class="desk">
+            <div class="bar">
+              <span class="mark">Paperstage</span><span class="crumb">Your talk's title</span
+              ><span class="grow"></span
+              ><span class="nav"><a>Gallery</a><a>Mine</a></span
+              ><span class="btn secondary">▶ Play</span><span class="icon">⋯</span
+              ><span class="btn primary">Make it</span>
+            </div>
+            <div class="split">
+              <div>
+                <div class="subbar">
+                  <span class="num">00</span><b>Your talk's title</b><span class="grow"></span
+                  ><span class="btn quiet" style="font-size: 0.85rem">Show stage directions</span>
+                </div>
+                <div class="md">
+                  <div><span class="h">#</span> Your talk's title</div>
+                  <br />
+                  <div>What it is about, in a line.</div>
+                  <br />
+                  <div class="h">## The first screen</div>
+                  <br />
+                  <div>What you say on it.</div>
+                </div>
+              </div>
+              <div>
+                <div class="picker" style="margin: 0 0 12px; width: 380px"><span class="num">00</span><b>Your talk's title</b> <span style="color: var(--faint)">· Opening</span><span class="grow"></span>⌄</div>
+                <div class="dstage"><div class="t">Your talk's title</div></div>
+                <span class="fab" style="top: 356px; right: 22px">+</span>
+                <div class="label" style="margin-top: 26px">Screens</div>
+                <div style="display: flex; gap: 10px">
+                  <div class="card sel" style="width: 130px"><div class="thumb" style="font-size: 0.8rem">Your talk's title</div><div class="cap" style="font-size: 0.78rem"><span class="num">00</span> Opening</div></div>
+                  <div class="card" style="width: 130px"><div class="thumb" style="font-size: 0.8rem">The first screen</div><div class="cap" style="font-size: 0.78rem"><span class="num">01</span> The first screen</div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <figcaption style="max-width: 1100px">
+            <b>9 · The editor.</b> The same bar as the gallery's, with the
+            editor's actions in a fixed order: Gallery, Mine, ▶ Play
+            (secondary), ⋯, and Make it as the one primary. "Make the
+            paperstage" becomes Make it; My paperstages becomes Mine, as on every
+            page.
+          </figcaption>
+        </figure>
+
+        <figure>
+          <div class="desk" style="height: 520px">
+            <div class="bar">
+              <span class="mark">Paperstage</span><span class="grow"></span
+              ><span class="nav"><a class="on">Gallery</a><a>Mine</a></span
+              ><span class="btn primary">Write one</span>
+            </div>
+            <div class="page" style="padding: 30px 60px">
+              <h3 style="font-size: 2rem">Gallery</h3>
+              <div class="gallery">
+                <div class="card"><div class="thumb">Organizations as Living Systems</div><div class="cap">Organizations as Living Systems</div></div>
+                <div class="card"><div class="thumb night">Have Your Agent Call My Agent</div><div class="cap">Have Your Agent Call My Agent</div></div>
+                <div class="card"><div class="thumb">How a brain works</div><div class="cap">How a brain works</div></div>
+              </div>
+            </div>
+          </div>
+          <figcaption style="max-width: 1100px">
+            <b>10 · Gallery on a desktop.</b> Identical bar; the editor only adds
+            its own actions between Mine and its primary. About, the library and
+            Stagehand live in the footer and on About, which uses the same field
+            and card as everywhere else.
+          </figcaption>
+        </figure>
+      </div>
+
+      <h2>Not changed</h2>
+      <p class="lede">
+        A playing talk (home, a gallery talk, a made paperstage, Play) keeps no
+        bar so nothing covers the stage; its way out stays the ⋯ in the
+        library's controls. The stage's own look, the pictures and the screen
+        options are untouched.
+      </p>
+    </main>
+  </body>
+</html>
