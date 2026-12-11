@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed 2026-12-11. Nothing built. Three questions for the owner (see Decisions).
+Proposed 2026-12-11; the owner settled its three questions the same day (see Decisions). Nothing built.
 
 ## Goal
 
@@ -59,10 +59,12 @@ The Library shows a video with a player (the Library takes no uploads today; a v
 1. **Walking skeleton.** The `video` entity, MP4 uploads over MCP and chat, `videoId` on a post, and LinkedIn video publishing. Unit tests cover the upload steps and each failure branch against a fake LinkedIn. The first real publish is the owner's own post, after a yes from the owner.
 2. **Studio.** A video in the Library with a player, the video picker and preview in the post editor.
 
-## Decisions
+### Later
 
-Open, for the owner:
+- **Video on the site.** A page or post on the brain's site can embed a video, played from the brain with a poster frame, at the public visibility of its entry. It needs its own design for serving large files (ranged requests, caching) before it is built.
+
+## Decisions
 
 1. **Its own type:** a new `video` entity, rather than letting `document` hold MP4s. Settled 2026-12-11: its own type.
 2. **Size limit:** 50 MB a video, stored in the brain's database and mirrored to its content repo like images and PDFs. Settled 2026-12-11: 50 MB, with the upload to LinkedIn streamed in parts.
-3. **Scope:** LinkedIn only for now; the site does not show videos. Recommended: LinkedIn only.
+3. **Scope:** LinkedIn only for now. Settled 2026-12-11: LinkedIn only; video on the site comes later (see Phases).
