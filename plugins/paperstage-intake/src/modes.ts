@@ -173,7 +173,7 @@ const SHEET_PANELS =
 export const MODES_CSS: string = `
 .ps-editor__talk, .ps-editor__present, .ps-editor__more, .ps-where, .ps-stagehead, .ps-modes, .ps-editor__menu, .ps-editor__scrim,
 .ps-sheet__close, .ps-sheet__head--phone, .ps-sets, .ps-draw__title, .ps-step, .ps-stage__part, .ps-editor__hit,
-.ps-screen__pic, .ps-onstage__when, .ps-pills, .ps-stepper { display: none; }
+.ps-screen__pic, .ps-onstage__when { display: none; }
 .ps-editor__info { display: contents; }
 @media (max-width: 700px) {
   /* The editor is as tall as what the keyboard leaves visible. Controls use 1rem so iOS does not zoom. */
@@ -401,7 +401,7 @@ export const MODES_CSS: string = `
 .ps-screen__name strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ps-screen__name .ps-sheet__close { display: grid; margin-top: -1.2rem; }
 .ps-screen__cards, .ps-editor__effects .ps-screen__cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; margin-top: 0.8rem; }
-.ps-screen__card { grid-template: "pic name tick" auto "pic words tick" auto / 4rem minmax(0, 1fr) 1.9rem; column-gap: 0.75rem; align-items: center;
+.ps-screen__card { grid-template: "pic name tick" auto / 4rem minmax(0, 1fr) 1.9rem; column-gap: 0.75rem; align-items: center;
   padding: 0.55rem 0.75rem 0.55rem 0.5rem; border: 1px solid var(--ps-line); border-radius: 0.75rem; background: var(--color-bg, #f4ede0); }
 .ps-screen__card::after { content: ""; grid-area: tick; width: 1.6rem; height: 1.6rem; border-radius: 50%; border: 1.5px solid var(--ps-line-strong); }
 .ps-screen__card[aria-pressed="true"]::after { border-color: var(--color-accent, #b8410c);
@@ -409,7 +409,6 @@ export const MODES_CSS: string = `
 .ps-screen__card[aria-pressed="true"] { background: var(--ps-accent-soft); }
 .ps-screen__card[aria-pressed="true"] b::after { content: none; }
 .ps-screen__card b { grid-area: name; font-size: 1.02rem; }
-.ps-screen__card small { grid-area: words; font-size: 0.86rem; }
 .ps-screen__pic { grid-area: pic; display: block; width: 4rem; height: 2.5rem; border-radius: 0.4rem; }
 .ps-screen__views { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 0.4rem; }
 .ps-screen__views::before { content: "Look"; grid-column: 1 / -1; padding: 0.5rem 0; font: 600 0.72rem/1.2 var(--font-sans, system-ui, sans-serif);
@@ -418,51 +417,37 @@ export const MODES_CSS: string = `
   border-radius: 0; background: none; text-align: center; }
 .ps-screen__views .ps-screen__card:first-child { border-left-width: 1px; border-radius: 0.65rem 0 0 0.65rem; }
 .ps-screen__views .ps-screen__card:last-child { border-radius: 0 0.65rem 0.65rem 0; }
-.ps-screen__views .ps-screen__card::after, .ps-screen__views small, .ps-screen__views .ps-screen__pic { display: none; }
+.ps-screen__views .ps-screen__card::after, .ps-screen__views .ps-screen__pic { display: none; }
 .ps-screen__views .ps-screen__card b { font-size: 0.95rem; }
 .ps-screen__views .ps-screen__card[aria-pressed="true"] { background: var(--color-text, #18132a); color: var(--color-bg, #f4ede0); }
 
-/* This picture: its line's settings in plain controls. */
-.ps-editor__frame .ps-editor__inspector { gap: 1rem; font-size: 0.9rem; }
-.ps-insp__row > .ps-insp__label:first-child, .ps-insp__label--inline { flex-basis: 100%; margin-left: 0; }
-/* Where on the left, its size on the right, as a phone has room for. */
-.ps-insp__row:has(.ps-insp__places) { display: grid; grid-template: "where size" auto "places seg" auto / auto minmax(0, 1fr); gap: 0.5rem 1.1rem; align-items: start; }
-.ps-insp__row:has(.ps-insp__places) > .ps-insp__label:first-child { grid-area: where; }
-.ps-insp__row:has(.ps-insp__places) > .ps-insp__label--inline { grid-area: size; }
-.ps-insp__row:has(.ps-insp__places) > .ps-insp__places { grid-area: places; }
-.ps-insp__row:has(.ps-insp__places) > .ps-insp__seg { grid-area: seg; flex-wrap: wrap; }
-.ps-insp__row:has(.ps-insp__places) .ps-insp__seg button { flex: 1 0 33%; border-bottom: 1px solid var(--ps-line); }
-.ps-insp__depths { flex: 1; }
-.ps-insp__depths button { width: auto; flex: 1; }
-.ps-insp__hint { display: none; }
-.ps-editor__inspector header img { width: 2.6rem; height: 2.6rem; padding: 0.25rem; border-radius: 0.6rem; background: #f3e8d0; }
-.ps-insp__label { font-size: 0.72rem; letter-spacing: 0.09em; color: var(--ps-soft); }
-.ps-insp__places { grid-template-columns: repeat(3, 2.1rem); gap: 4px; padding: 6px; border-radius: 0.75rem; background: #f3e8d0; }
-.ps-insp__places button { width: 2.1rem; height: 1.5rem; border-radius: 5px; border: 1.5px solid rgb(29 22 38 / 0.22); }
-.ps-insp__seg { flex: 1; border: 1px solid var(--ps-line-strong); border-radius: 0.6rem; overflow: hidden; }
-.ps-insp__seg button { flex: 1; height: 2.4rem; border-right: 1px solid var(--ps-line); }
-.ps-insp__depths button { height: calc(1.4rem + var(--step) * 0.4rem); border: 1px solid var(--ps-line-strong); border-radius: 0.4rem 0.4rem 0.2rem 0.2rem;
-  background: var(--color-bg-muted, #ebe2cb); }
-.ps-insp__depths button span { display: none; }
-.ps-editor__inspector select, .ps-insp__press input { font-size: 1rem; height: 2.6rem; border: 1px solid var(--ps-line-strong); border-radius: 0.6rem;
-  background: var(--color-bg, #f4ede0); }
-.ps-editor__inspector select { flex: 1; min-width: 0; }
-.ps-editor__inspector [data-insp-leave] { display: none; }
-.ps-pills { display: flex; flex-wrap: wrap; gap: 0.4rem; flex-basis: 100%; }
-.ps-pills button { height: 2.4rem; padding: 0 0.9rem; border: 1px solid var(--ps-line-strong); border-radius: 1.2rem; background: none; color: inherit;
-  cursor: pointer; font: 600 0.9rem/1 var(--font-sans, system-ui, sans-serif); }
-.ps-pills button[aria-pressed="true"] { background: var(--color-text, #18132a); color: var(--color-bg, #f4ede0); border-color: transparent; }
-.ps-insp__press { display: inline-flex; align-items: center; height: 2.6rem; padding: 0 0 0 0.7rem; border: 1px solid var(--ps-line-strong);
-  border-radius: 0.6rem; color: var(--ps-soft); white-space: nowrap; }
-.ps-insp__press[hidden] { display: none; }
+/* This picture: when it leaves up front; how far back and how it comes in behind More. */
+.ps-editor__frame .ps-editor__inspector { gap: 0; font-size: 0.9rem; }
+.ps-insp__back { display: grid; place-items: center; flex: none; width: 2rem; height: 2.75rem; margin-right: -0.5rem; padding: 0; border: 0;
+  background: none; color: inherit; cursor: pointer; font: 500 1.6rem/1 var(--font-sans, system-ui, sans-serif); }
+.ps-insp__label { display: block; margin: 0.85rem 0 0.45rem; font: 600 0.72rem/1.2 var(--font-sans, system-ui, sans-serif); letter-spacing: 0.09em;
+  text-transform: uppercase; color: var(--ps-soft); }
+.ps-insp__choice { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border: 1px solid var(--ps-line-strong);
+  border-radius: 0.75rem; overflow: hidden; }
+.ps-insp__choice button { min-height: 2.75rem; padding: 0.4rem 0.5rem; border: 0; border-left: 1px solid var(--ps-line); background: none;
+  color: inherit; cursor: pointer; font: 600 0.92rem/1.2 var(--font-sans, system-ui, sans-serif); }
+.ps-insp__choice button:first-child { border-left: 0; }
+.ps-insp__choice button[aria-pressed="true"] { background: var(--color-text, #18132a); color: var(--color-bg, #f4ede0); }
+.ps-insp__rows { display: grid; margin-top: 0.7rem; border-top: 1px solid var(--ps-line); }
+.ps-insp__row { display: flex; align-items: center; gap: 0.6rem; min-height: 2.9rem; padding: 0; border: 0; border-bottom: 1px solid var(--ps-line);
+  background: none; color: inherit; text-align: left; cursor: pointer; font: 600 0.95rem/1.2 var(--font-sans, system-ui, sans-serif); }
+.ps-insp__row span { flex: 1; }
+.ps-insp__row small { font: 500 0.8rem/1.2 var(--font-sans, system-ui, sans-serif); color: var(--ps-soft); }
+.ps-insp__row::after { content: "›"; color: var(--ps-soft); font-size: 1.2rem; }
+.ps-insp__row.ps-insp__remove { border-bottom: 0; color: var(--color-accent, #b8410c); }
+.ps-insp__row.ps-insp__remove::after { content: none; }
+.ps-insp__press { display: inline-flex; align-items: center; align-self: start; height: 2.6rem; margin-top: 0.7rem; padding: 0 0 0 0.75rem;
+  border: 1px solid var(--ps-line-strong); border-radius: 0.6rem; color: var(--ps-soft); white-space: nowrap; }
 .ps-editor__inspector .ps-insp__press input { width: 1.8rem; height: auto; padding: 0; border: 0; background: none; text-align: center;
   font: 600 1rem/1 var(--font-mono, ui-monospace, monospace); color: var(--color-text, #18132a); -moz-appearance: textfield; appearance: textfield; }
 .ps-insp__press input::-webkit-inner-spin-button, .ps-insp__press input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .ps-stepper { display: grid; place-items: center; width: 2.2rem; height: 100%; padding: 0; border: 0; background: none; color: var(--color-text, #18132a);
   cursor: pointer; font: 600 1.15rem/1 var(--font-sans, system-ui, sans-serif); }
-.ps-insp__press { padding-left: 0.2rem; }
-.ps-insp__remove { width: 100%; height: 2.75rem; border-radius: 0.75rem; border-width: 1px; }
-.ps-editor__inspector footer { padding-top: 0.2rem; border-top: 0; }
 
 /* Pictures later on a screen show faint until stepped to, and can be picked. */
 .ps-editor__stage .paperstage.is-live .ps-actor.is-later img { pointer-events: auto; cursor: pointer; }
@@ -670,10 +655,7 @@ ${MODES_LOGIC}
     closePicture();
     if (panel === menu) menu.hidden = false;
     else show(panel, true);
-    if (panel === effects) {
-      sayScreen("");
-      fillScreen();
-    }
+    if (panel === effects) fillScreen();
     panel.scrollTop = 0;
     syncSheets();
   };
@@ -714,27 +696,7 @@ ${MODES_LOGIC}
     syncSheets();
   });
 
-  // On a phone, when a picture leaves is a row of pills, and a press is
-  // stepped with − and +: each stands for the field the inspector reads.
-  const leave = inspector?.querySelector("[data-insp-leave]");
-  const leavePills = document.createElement("div");
-  leavePills.className = "ps-pills";
-  if (leave) {
-    for (const option of leave.options) {
-      const pill = document.createElement("button");
-      pill.type = "button";
-      pill.dataset.leavePill = option.value;
-      pill.textContent = option.textContent;
-      leavePills.append(pill);
-    }
-    leave.after(leavePills);
-    leavePills.addEventListener("click", (event) => {
-      const pill = event.target.closest("[data-leave-pill]");
-      if (!pill) return;
-      leave.value = pill.dataset.leavePill;
-      leave.dispatchEvent(new Event("change", { bubbles: true }));
-    });
-  }
+  // A press is stepped with − and +.
   inspector?.querySelectorAll('input[type="number"]').forEach((field) => {
     const step = (by, sign) => {
       const button = document.createElement("button");
@@ -753,11 +715,6 @@ ${MODES_LOGIC}
     field.before(step(-1, "−"));
     field.after(step(1, "+"));
   });
-  afterInspect.push(() => {
-    if (!leave) return;
-    leavePills.querySelectorAll("[data-leave-pill]").forEach((pill) => pill.setAttribute("aria-pressed", String(pill.dataset.leavePill === leave.value)));
-  });
-
   // The Write strip and the Stage header name the screen both modes are on.
   const fillNames = () => {
     const screen = current();
@@ -988,26 +945,19 @@ ${MODES_LOGIC}
   };
   // A Screen setting shown at once: the stage plays the step it changes,
   // then comes back to where the writer was. A look tilts the scenery.
-  const screenSay = effects?.querySelector("[data-screen-say]");
+  // The stage says it; the sheet says nothing.
   let showing = [];
-  const sayScreen = (words) => {
-    if (!screenSay) return;
-    screenSay.textContent = words;
-    screenSay.hidden = words === "";
-  };
   const stopShowing = () => {
     showing.forEach(clearTimeout);
     showing = [];
   };
-  const playStep = (from, to, words) => {
+  const playStep = (from, to) => {
     const p = player();
     stopShowing();
-    sayScreen(words);
     p.go(from, { animate: false });
     showing.push(setTimeout(() => player() === p && p.go(to, { animate: true }), 450));
     showing.push(setTimeout(() => {
       if (player() !== p) return;
-      sayScreen("");
       p.go(stepsOf(current())[press] ?? from, { animate: false });
       showStage(false);
     }, 3400));
@@ -1018,7 +968,6 @@ ${MODES_LOGIC}
     const steps = stepsOf(screen);
     if (!p?.steps || !steps.length) return;
     stopShowing();
-    sayScreen("");
     const view = button.dataset.screenView;
     if (view) {
       const now = p.screens?.[screen]?.viewIs ?? "level";
@@ -1030,22 +979,20 @@ ${MODES_LOGIC}
     const all = p.steps;
     if (button.hasAttribute("data-screen-clear")) {
       const before = steps[0] - 1;
-      if (before < 0 || all[before].s === screen) return sayScreen("No screen comes before this one, so there is nothing to clear.");
-      const on = button.getAttribute("aria-pressed") !== "true";
-      return playStep(before, steps[0], on ? "Coming in. What was kept goes." : "Coming in. What was kept stays.");
+      if (before < 0 || all[before].s === screen) return;
+      return playStep(before, steps[0]);
     }
     const kind = button.dataset.screenKind;
     if (kind === "counter") {
       const back = steps.find((i) => all[i].face === 1);
       const front = steps.filter((i) => all[i].face === 0).pop();
       if (back === undefined || front === undefined) return;
-      return playStep(front, back, "Turning it over.");
+      return playStep(front, back);
     }
     if (!kind) return;
     const last = steps[steps.length - 1];
     const next = all.findIndex((step, i) => i > last && step.s !== screen && step.recall === undefined);
-    if (next < 0) return sayScreen("No screen after this one yet. Add one to see what stays.");
-    playStep(last, next, kind === "context" ? "On to the next screen. Its pictures stay." : "On to the next screen. Its pictures go.");
+    if (next >= 0) playStep(last, next);
   });
   film?.addEventListener("click", (event) => {
     const button = event.target.closest("[data-film-screen]");

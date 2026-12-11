@@ -221,22 +221,42 @@ describe("the picture inspector's outline logic", () => {
 });
 
 describe("the picture inspector", () => {
-  it("says in plain words where a picture stands, how far back, how it comes and goes", () => {
+  it("asks up front when a picture leaves, and keeps how far back and how it comes in behind More", () => {
     const panel = inspectorPanel();
     expect(panel).toContain("data-inspector");
     expect(panel).toContain("hidden");
     for (const word of [
-      "Where",
-      "Size",
+      "It leaves",
+      "With this screen",
+      "On a press",
+      "Stays on",
+      "More",
+      "Swap picture",
+      "Take it off",
       "How far back",
-      "Comes in",
-      "Leaves",
-      "Take it off this screen",
-      "Stays for the next screens",
+      "It comes in",
+      "Fades",
+      "Grows",
+      "Slides",
+      "On press",
     ])
       expect(panel).toContain(word);
-    expect(panel.match(/data-insp-place="/g)?.length).toBe(9);
-    expect(panel.match(/data-insp-depth="/g)?.length).toBe(5);
+    expect(panel.indexOf("It leaves")).toBeLessThan(
+      panel.indexOf("data-insp-more-view"),
+    );
+    expect(panel.indexOf("How far back")).toBeGreaterThan(
+      panel.indexOf("data-insp-more-view"),
+    );
+    expect(panel.match(/data-insp-depth="/g)?.length).toBe(4);
+    expect(panel.match(/data-insp-enter="/g)?.length).toBe(3);
+  });
+
+  it("leaves where and how big to the stage, and says nothing it does not need to", () => {
+    const panel = inspectorPanel();
+    expect(panel).not.toContain("data-insp-place");
+    expect(panel).not.toContain("data-insp-size");
+    expect(panel).not.toContain("ps-insp__hint");
+    expect(panel).not.toContain("Press 0 comes with the screen");
   });
 
   it("is part of the editor: the preview follows the caret and a picture can be picked on stage", () => {

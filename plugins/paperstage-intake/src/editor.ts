@@ -42,6 +42,12 @@ import {
 } from "./modes";
 import { WRITE_PATH } from "./outline";
 import { ADD_CSS, ADD_SCRIPT, addSheet } from "./shelves";
+import {
+  PLACING_CSS,
+  PLACING_LOGIC,
+  PLACING_SCRIPT,
+  placingHandles,
+} from "./placing";
 import { scriptSrc } from "./scripts";
 import { PASTE_MAX_LENGTH, PASTE_PAGE_PATH } from "./state";
 
@@ -58,6 +64,7 @@ export const EDITOR_SCRIPT: string = `(() => {
   const live = window.PaperstageLive;
   if (!form || !live) return;
 ${OUTLINE_LOGIC}
+${PLACING_LOGIC}
 ${DIRECTIONS_LOGIC}
 ${HIGHLIGHT_LOGIC}
   const text = form.querySelector('textarea[name="markdown"]');
@@ -245,8 +252,10 @@ ${HIGHLIGHT_SCRIPT}  const stage = form.querySelector("[data-paperstage-preview]
     edit(change.start, change.end, change.text, caret);
   };
   // Puts a block on its own lines after the line the caret is on, or after
-  // the screen's settings when the caret is on its heading.
-  const insert = (block) => {
+  // the screen's settings when the caret is on its heading. A picture leaves
+  // with a Plain screen.
+  const insert = (given) => {
+    const block = newPicture(text.value, here(), given);
     const end = pictureSpot(text.value, here());
     const rest = text.value.slice(end);
     const line = "\\n\\n" + block + (rest.startsWith("\\n") ? "" : "\\n");
@@ -449,7 +458,7 @@ ${HIGHLIGHT_SCRIPT}  const stage = form.querySelector("[data-paperstage-preview]
   drawer?.addEventListener("click", (event) => {
     if (event.target.closest("[data-draw]")) return;
     const button = event.target.closest("[data-actor]");
-    if (button) insert(button.dataset.actor);
+    if (button) (swapping ? swapTo(button.dataset.actor) : insert(button.dataset.actor));
   });
 ${ADD_SCRIPT}
   let edited = false;
@@ -648,6 +657,7 @@ ${INSPECTOR_SCRIPT}
 ${ONSTAGE_SCRIPT}
 ${SCREEN_SCRIPT}
 ${MODES_SCRIPT}
+${PLACING_SCRIPT}
 ${DIRECTIONS_SCRIPT}
   form.classList.add("is-live");
   play();
@@ -793,7 +803,7 @@ html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
   .ps-editor__samples { --thumb: 168; gap: 0.9rem 0.7rem; grid-template-columns: repeat(2, calc(var(--thumb) * 1px)); justify-content: space-between; }
   .ps-editor__starter-own { margin: 1.4rem auto 0; }
 }
-${MODES_CSS}${ADD_CSS}`;
+${MODES_CSS}${ADD_CSS}${PLACING_CSS}`;
 
 /**
  * The starter over an empty outline: describe the talk and the brain writes
@@ -905,7 +915,7 @@ export function renderEditor(
 <header class="ps-editor__bar"><a class="ps-editor__home" href="/">Paperstage</a>${barExtras()}<div class="ps-editor__tools">${writerToggle()}${picturesToggle()}${effectsToggle()}${lookToggle()}</div><div class="ps-editor__looks" id="ps-editor-look" data-look>${stagePicker()}${paperPicker()}</div><button class="ps-editor__make" type="submit">${escapeHtml(form.submitLabel)}</button></header>
 ${notice}${text === "" ? starter() : ""}${writerDrawer()}${pictures()}${screenPanel()}${menuSheet(form.submitLabel)}<input type="hidden" name="token" value="${escapeHtml(options.token)}">
 ${whereStrip()}${stageHead()}<label class="ps-editor__write"><span class="ps-editor__label">Your outline, in markdown<small class="ps-editor__how">: <code>##</code> starts a screen, <code>---</code> starts one without a heading, <code>###</code> puts detail behind it</small></span><div class="ps-editor__code"><pre class="ps-editor__mirror" data-mirror aria-hidden="true"></pre><textarea name="markdown" required maxlength="${PASTE_MAX_LENGTH}" spellcheck="true">${escapeHtml(text)}</textarea>${wordsPane()}<div class="ps-editor__hit" data-hit hidden></div></div></label>${inspectorPanel()}
-<section class="ps-editor__watch" aria-label="How it plays"><div class="ps-editor__stage" data-paperstage-preview></div><p class="ps-editor__fallback">The stage plays here as you write.</p></section>${stageInfo(onStageStrip())}${modeSwitch()}
+<section class="ps-editor__watch" aria-label="How it plays"><div class="ps-editor__stage" data-paperstage-preview></div>${placingHandles()}<p class="ps-editor__fallback">The stage plays here as you write.</p></section>${stageInfo(onStageStrip())}${modeSwitch()}
 <div class="ps-editor__trap" aria-hidden="true"><label>Leave this empty<input name="website" tabindex="-1" autocomplete="off" value=""></label></div>
 </form>${scripts}</div>`;
 }
