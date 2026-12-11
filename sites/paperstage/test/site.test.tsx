@@ -2,6 +2,7 @@
 import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup as render } from "react-dom/server";
 import site, { SHOWCASE_ID } from "../src";
+import type { SiteLayoutProps } from "@rizom/site";
 
 const siteInfo = {
   title: "Paperstage",
@@ -13,7 +14,10 @@ const siteInfo = {
   },
 };
 
-function page(path: string): string {
+function page(
+  path: string,
+  extra: Partial<Pick<SiteLayoutProps, "slots" | "copy">> = {},
+): string {
   const Layout = site.layouts["default"];
   if (!Layout) throw new Error("no default layout");
   return render(
@@ -23,13 +27,14 @@ function page(path: string): string {
       description=""
       path={path}
       siteInfo={siteInfo}
+      {...extra}
     />,
   );
 }
 
 describe("@rizom/site-paperstage", () => {
   test("opens by playing the showcase paperstage, full screen", () => {
-    expect(site.routes.map((route) => route.id)).toEqual(["home", "ask"]);
+    expect(site.routes.map((route) => route.id)).toEqual(["home", "about"]);
     expect(site.routes[0]).toMatchObject({
       path: "/",
       navigation: { show: false },
@@ -61,7 +66,7 @@ describe("@rizom/site-paperstage", () => {
     expect(html).toContain('href="/"');
     expect(html).toContain("Paperstage");
     expect(html).toContain('href="/paperstages" aria-current="page"');
-    expect(html).toContain('href="/paperstage/new"');
+    expect(html).toContain('href="/write"');
     expect(html).toContain("<p>The page.</p>");
   });
 });
@@ -80,5 +85,39 @@ describe("the icon", () => {
     expect(icon).toStartWith("<svg");
     for (const ink of ["#0078bf", "#ff48b0", "#23356b", "#f4f0e6"])
       expect(icon).toContain(ink);
+  });
+});
+
+describe("the footer", () => {
+  test("credits the Rizom brain it is made with, a link to rizom.ai, in the brain's words", () => {
+    expect(page("/about")).toMatch(
+      /<a[^>]*href="https:\/\/rizom\.ai"[^>]*>Made with a Rizom brain<\/a>/,
+    );
+    expect(page("/about", { copy: { credit: "Built on Rizom" } })).toContain(
+      ">Built on Rizom</a>",
+    );
+    expect(site.layoutCopy).toMatchObject({
+      template: "paperstage:words",
+      content: { credit: "Made with a Rizom brain" },
+    });
+  });
+
+  test("holds the newsletter signup the brain offers, and none when it offers none", () => {
+    const slots = (entries: string[]): SiteLayoutProps["slots"] => ({
+      getSlot: (name) =>
+        name === "footer-top"
+          ? entries.map((text) => ({
+              pluginId: "newsletter",
+              render: () => <form>{text}</form>,
+            }))
+          : [],
+      hasSlot: (name) => name === "footer-top" && entries.length > 0,
+    });
+    expect(page("/about", { slots: slots(["Subscribe"]) })).toContain(
+      "<form>Subscribe</form>",
+    );
+    expect(page("/about", { slots: slots([]) })).not.toContain(
+      "paperstage-signup",
+    );
   });
 });
