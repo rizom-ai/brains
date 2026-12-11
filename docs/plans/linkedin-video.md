@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed 2026-12-11. Nothing built. Three questions for the owner (see Decisions).
+Proposed 2026-12-11; the owner settled its three questions the same day (see Decisions). Nothing built.
 
 ## Goal
 
@@ -24,23 +24,23 @@ So there is no place for a video, no way to upload one, and no way to publish on
 A new entity type `video` (`entities/video`), shaped like `image`: the MP4's bytes in an asset row, with its title, filename, size, duration, and width and height beside them. A video is media to show, not a document to read, so it gets its own type rather than widening `document`. Search finds it by title and description, not by its bytes.
 
 - Format: MP4 only (LinkedIn's one format), recognized by its `ftyp` box.
-- Size: up to 100 MB, which holds several minutes of feed video. Above that, the upload is refused with the limit named.
+- Size: up to 50 MB; a 30 to 60 second feed video is typically 5 to 20 MB. Above that, the upload is refused with the limit named. The limit keeps three costs small: the database and its backups grow by each video, and the brain mirrors its files into its content repo, where GitHub warns on files over 50 MB and refuses them over 100 MB.
 - Length: 3 seconds to 10 minutes, read from the file. Outside that range, the upload is refused, since LinkedIn refuses it anyway.
 
 ### Getting a video in
 
-The same path as an image or a PDF: a file attached to a conversation (chat, Studio's chat, or MCP), saved with `system_create` and the `preserve` transform, which picks the entity type from the media type. The upload policy learns `video/mp4`, and the save handler maps it to `video`. Phase 1 checks that a 100 MB file gets through every upload path, and raises the limit where one does not.
+The same path as an image or a PDF: a file attached to a conversation (chat, Studio's chat, or MCP), saved with `system_create` and the `preserve` transform, which picks the entity type from the media type. The upload policy learns `video/mp4`, and the save handler maps it to `video`. Phase 1 checks that a 50 MB file gets through every upload path, and raises the limit where one does not.
 
 ### The post carries it
 
-The social post gets `videoId`, beside `coverImageId` and `documents[]`. Only one kind of media goes out per post. When more than one is set, a video wins over documents, and documents over an image, and the post's editor says which one will go out. `PublishMediaData` gains `{ type: "video", mimeType: "video/mp4", data, filename }`.
+The social post gets `videoId`, beside `coverImageId` and `documents[]`. Only one kind of media goes out per post. When more than one is set, a video wins over documents, and documents over an image, and the post's editor says which one will go out. `PublishMediaData` gains `{ type: "video", mimeType: "video/mp4", sizeBytes, filename, open }`, where `open` streams the bytes from the asset store (`openAsset`, 1 MB chunks) instead of holding the whole file in memory.
 
 ### Publishing to LinkedIn
 
 The client uses LinkedIn's Videos API and Posts API (`/rest`, the same `Linkedin-Version` as documents, scope `w_member_social`, which the brain already has):
 
 1. `POST /rest/videos?action=initializeUpload` with the owner and `fileSizeBytes`. LinkedIn returns the video URN, an upload token and one upload URL per 4 MB part.
-2. `PUT` each part to its URL, in order, keeping each response's `etag`.
+2. `PUT` each part to its URL, in order, keeping each response's `etag`. Parts are gathered from the stream, so at most one 4 MB part is in memory at a time.
    - A part that fails is tried again up to twice; then publishing fails.
 3. `POST /rest/videos?action=finalizeUpload` with the video URN, the token and the ETags in order.
 4. Poll `GET /rest/videos/{urn}` every 5 seconds until `status` is `AVAILABLE`.
@@ -59,10 +59,12 @@ The Library shows a video with a player (the Library takes no uploads today; a v
 1. **Walking skeleton.** The `video` entity, MP4 uploads over MCP and chat, `videoId` on a post, and LinkedIn video publishing. Unit tests cover the upload steps and each failure branch against a fake LinkedIn. The first real publish is the owner's own post, after a yes from the owner.
 2. **Studio.** A video in the Library with a player, the video picker and preview in the post editor.
 
+### Later
+
+- **Video on the site.** A page or post on the brain's site can embed a video, played from the brain with a poster frame, at the public visibility of its entry. It needs its own design for serving large files (ranged requests, caching) before it is built.
+
 ## Decisions
 
-Open, for the owner:
-
-1. **Its own type:** a new `video` entity, rather than letting `document` hold MP4s. Recommended: its own type.
-2. **Size limit:** 100 MB a video, stored in the brain's database like images and PDFs. Recommended: 100 MB.
-3. **Scope:** LinkedIn only for now; the site does not show videos. Recommended: LinkedIn only.
+1. **Its own type:** a new `video` entity, rather than letting `document` hold MP4s. Settled 2026-12-11: its own type.
+2. **Size limit:** 50 MB a video, stored in the brain's database and mirrored to its content repo like images and PDFs. Settled 2026-12-11: 50 MB, with the upload to LinkedIn streamed in parts.
+3. **Scope:** LinkedIn only for now. Settled 2026-12-11: LinkedIn only; video on the site comes later (see Phases).

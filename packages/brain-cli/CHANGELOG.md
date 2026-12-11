@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.963
+
+### Patch Changes
+
+- [#1382](https://github.com/rizom-ai/brains/pull/1382) [`01a8ea7`](https://github.com/rizom-ai/brains/commit/01a8ea7605ba3a113c47744b04e8d9ad0a6e3fcc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage pieces get a drawing per drawing family. The AI service can edit an image (OpenAI GPT Image edits, cost measured like a drawing), and entity jobs reach it as `images.edit`. A `paperstage-piece:redraw` job redraws a piece from itself in cut paper, print or flat; a flat drawing is traced to an SVG whose four tones the stage colors. Talks show each piece in the stage's family where it has a drawing. In the editor, picking a stage in another family offers to draw the talk's pictures in it, through the same email and budget gate as drawing. Owners get `paperstage_shelf_drawings` and `paperstage_draw_shelves` to draw every shelf piece in the other families.
+
 ## 0.2.0-alpha.962
 
 ### Patch Changes
