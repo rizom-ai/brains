@@ -43,6 +43,7 @@ type ClaimHeaderSchema = z.ZodObject<
     link: z.ZodString;
     paperstageId: z.ZodOptional<z.ZodString>;
     gallery: z.ZodOptional<z.ZodBoolean>;
+    edited: z.ZodOptional<z.ZodBoolean>;
     receivedAt: z.ZodISODateTime;
     status: typeof statusSchema;
     notification: typeof notificationSchema;
@@ -63,6 +64,8 @@ export const claimHeaderSchema: ClaimHeaderSchema = z.strictObject({
   paperstageId: z.string().optional().meta({ studioWidget: "provenance" }),
   /** Whether the visitor asked to show it in the site's gallery. */
   gallery: z.boolean().optional().meta({ studioWidget: "provenance" }),
+  /** Its paperstage was edited after it was shown in the gallery, and waits to be looked at again. */
+  edited: z.boolean().optional().meta({ studioWidget: "provenance" }),
   receivedAt: z.iso.datetime().meta({ studioWidget: "provenance" }),
   status: statusSchema,
   notification: notificationSchema.meta({ studioWidget: "provenance" }),
@@ -174,6 +177,19 @@ export function claimAsksGallery(claim: PaperstageClaim): boolean {
   return header(claim.content).gallery === true;
 }
 
+/**
+ * The claim open again as a gallery ask: its paperstage was edited after it
+ * was shown, and waits to be looked at again before it is shown.
+ */
+export function reviewAgain(claim: PaperstageClaim): FormRecord {
+  return claimRecord({
+    ...header(claim.content),
+    gallery: true,
+    edited: true,
+    status: "new",
+  });
+}
+
 /** The gallery box, ticked. */
 function askedGallery(answers: FormSubmission["answers"]): boolean {
   const value = answers["gallery"];
@@ -268,16 +284,18 @@ export const paperstageClaimTarget: FormInboxTarget<PaperstageClaim> = {
       return {
         title: "Paperstage claim",
         summary: claim.paperstageId
-          ? claim.gallery
-            ? "A visitor wants to keep a paperstage they made, and asks to show it in the gallery."
-            : "A visitor wants to keep a paperstage they made."
+          ? claim.edited
+            ? "A paperstage in the gallery was edited and needs review again."
+            : claim.gallery
+              ? "A visitor wants to keep a paperstage they made, and asks to show it in the gallery."
+              : "A visitor wants to keep a paperstage they made."
           : "A visitor claimed a link that names no paperstage.",
         receivedAt: claim.receivedAt,
       };
     },
     detail(entity: PaperstageClaim): string {
       const claim = header(entity.content);
-      return `Email: ${claim.email}\nLink: ${claim.link}\nPaperstage: ${claim.paperstageId ?? "none"}\nNotification: ${claim.notification}${claim.gallery ? "\nGallery: asked" : ""}`;
+      return `Email: ${claim.email}\nLink: ${claim.link}\nPaperstage: ${claim.paperstageId ?? "none"}\nNotification: ${claim.notification}${claim.edited ? "\nGallery: edited, review again" : claim.gallery ? "\nGallery: asked" : ""}`;
     },
     withHandled(entity: PaperstageClaim): FormRecord {
       return claimRecord({ ...header(entity.content), status: "handled" });
