@@ -1,5 +1,8 @@
 import { escapeHtml } from "@brains/utils/string-utils";
-import { EDITOR_PAGE_PATH } from "./state";
+import { EDITOR_PAGE_PATH, MINE_PATH } from "./state";
+
+/** Where the gallery of paperstages is: the site's own page. */
+const GALLERY_PATH = "/paperstages";
 
 /**
  * The editor's paper, shared with the pages around it: the surface, the bar
@@ -13,9 +16,23 @@ export function homeMark(href: string): string {
   return `<a class="ps-editor__home" href="${escapeHtml(href)}">Paperstage</a>`;
 }
 
-/** A page's bar: the mark, back to the editor, and the page's title beside it. */
-export function pageBar(title: string): string {
-  return `<header class="ps-editor__bar">${homeMark(EDITOR_PAGE_PATH)}<h1 class="ps-editor__talk">${escapeHtml(title)}</h1></header>`;
+/** The pages the bar leads to; the editor leaves out Write one, which is itself. */
+export type BarPage = "gallery" | "mine" | "write";
+
+/**
+ * The site's destinations, the page it is on marked: the gallery, My
+ * paperstages (Mine on a phone) and, unless left out, Write one. The site's
+ * own layout draws the same.
+ */
+export function siteNav(current?: BarPage, write = true): string {
+  const mark = (page: BarPage): string =>
+    current === page ? ' aria-current="page"' : "";
+  return `<nav class="ps-editor__nav" aria-label="Paperstage"><a href="${GALLERY_PATH}"${mark("gallery")}>Gallery</a><a href="${MINE_PATH}"${mark("mine")}><span class="ps-editor__long">My paperstages</span><span class="ps-editor__short">Mine</span></a>${write ? `<a class="ps-editor__try" href="${EDITOR_PAGE_PATH}"${mark("write")}>Write one</a>` : ""}</nav>`;
+}
+
+/** The site's one bar, on every page around the editor: the mark home and its destinations. */
+export function siteBar(current?: BarPage): string {
+  return `<header class="ps-editor__bar">${homeMark("/")}${siteNav(current)}</header>`;
 }
 
 export const PAPER_CSS: string = `
@@ -32,9 +49,23 @@ export const PAPER_CSS: string = `
   color: var(--ps-soft); font-family: var(--font-sans, system-ui, sans-serif); font-size: 0.95rem; font-weight: 400;
   line-height: inherit; letter-spacing: normal; }
 .ps-editor__talk:not(:empty)::before { content: "/"; margin-right: 0.6rem; color: var(--ps-faint); }
+.ps-editor__nav { display: flex; align-items: center; gap: 0.15rem; margin-left: auto; font: 500 0.95rem/1 var(--font-sans, system-ui, sans-serif); }
+.ps-editor__nav a { display: inline-grid; place-items: center; height: 2.5rem; padding: 0 0.6rem; border-radius: 0.6rem;
+  color: var(--ps-soft); text-decoration: none; white-space: nowrap; }
+.ps-editor__nav a:hover { color: inherit; background: var(--ps-sheet); }
+.ps-editor__nav a[aria-current="page"] { color: inherit; box-shadow: inset 0 -2px var(--color-accent, #b8410c); border-radius: 0; }
+.ps-editor__nav .ps-editor__try { margin-left: 0.4rem; padding: 0 1rem; border-radius: 0.6rem; background: var(--color-accent, #b8410c);
+  color: var(--color-on-accent, var(--color-bg, #fff)); font-weight: 700; box-shadow: none; }
+.ps-editor__nav .ps-editor__try:hover { background: var(--color-accent, #b8410c); color: var(--color-on-accent, var(--color-bg, #fff)); }
+.ps-editor__long { display: none; }
+/* In the editor's bar, beside its own tools, only where there is room; its ⋯ menu has them on a phone. */
+.ps-editor .ps-editor__nav { display: none; margin-left: 0; }
+@media (min-width: 1100px) { .ps-editor .ps-editor__nav { display: flex; } }
 @media (min-width: 701px) {
   .ps-editor__bar { gap: 0.6rem; height: 3.75rem; padding: 0 0.9rem 0 1.6rem; }
   .ps-editor__home { font-size: 1.35rem; }
+  .ps-editor__long { display: inline; }
+  .ps-editor__short { display: none; }
 }
 .ps-editor__pictures .ps-editor__draw input, .ps-editor__pictures .ps-editor__draw select, .ps-editor__access-ask input,
 .ps-editor__writer textarea, .ps-paper__field { width: 100%; order: 0; min-height: 2.9rem; padding: 0.6rem 0.75rem;

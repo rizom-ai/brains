@@ -20,7 +20,7 @@ import { DRAWN_PATH } from "./draw";
 import { EDITOR_SCRIPT } from "./editor";
 import type { PaperstageModel } from "@brains/paperstage-format";
 import type { PastedPaperstage } from "./paste";
-import { PAPER_CSS, pageBar } from "./paper";
+import { PAPER_CSS, siteBar } from "./paper";
 import { scriptResponse, scriptSrc } from "./scripts";
 import { SIGN_IN_CODE_PATH } from "./access";
 import { EDITOR_PAGE_PATH, MADE_PATH, PASTE_PAGE_PATH } from "./state";
@@ -455,7 +455,7 @@ export function minePage(options: {
       ? `<p class="ps-mine__said" role="status">${escape(said)}</p>`
       : "";
   const body = mine
-    ? `${
+    ? `<h2>My paperstages</h2>${
         mine.length > 0
           ? `<ul class="ps-mine__list">${mine
               .map(
@@ -475,11 +475,11 @@ export function minePage(options: {
   return document(
     "My paperstages",
     options.themeCSS,
-    `<style>${PAPER_CSS}${MINE_CSS}</style><div class="ps-paper ps-mine">${pageBar("My paperstages")}<main class="ps-mine__body">${mine ? notice : ""}${body}</main></div>`,
+    `<style>${PAPER_CSS}${MINE_CSS}</style><div class="ps-paper ps-mine">${siteBar("mine")}<main class="ps-mine__body">${mine ? notice : ""}${body}</main></div>`,
   );
 }
 
-/** A link that names no paperstage, or one whose time ran out. */
+/** A link that names no paperstage, or one whose time ran out: on the paper, under the site's bar. */
 export function missingPage(themeCSS: string, expired: boolean): string {
   const [title, text] = expired
     ? [
@@ -488,12 +488,12 @@ export function missingPage(themeCSS: string, expired: boolean): string {
       ]
     : [
         "No paperstage here",
-        "This link names no paperstage. It may have expired, as unclaimed paperstage do.",
+        "This link names no paperstage. It may have expired, as unclaimed paperstages do.",
       ];
   return document(
     title,
     themeCSS,
-    `<main style="max-width: 36rem; margin: 15vh auto; padding: 0 1.5rem; font-family: var(--font-sans, system-ui, sans-serif); color: var(--color-text, #1a1625)"><h1 style="font-family: var(--font-heading, Georgia, serif)">${title}</h1><p>${text}</p><p><a href="${EDITOR_PAGE_PATH}">Make a paperstage</a></p></main>`,
+    `<style>${PAPER_CSS}${MINE_CSS}</style><div class="ps-paper ps-mine">${siteBar()}<main class="ps-mine__body"><h2>${title}</h2><p>${text}</p><div class="ps-mine__foot"><a class="ps-paper__go" href="${EDITOR_PAGE_PATH}">Make a paperstage</a></div></main></div>`,
   );
 }
 

@@ -11,6 +11,7 @@ import {
 import { escapeHtml } from "@brains/utils/string-utils";
 import { directionsToggle } from "./directions";
 import { PASTE_PAGE_PATH } from "./state";
+import { siteNav } from "./paper";
 
 /**
  * Write and Stage: on a phone the editor is two modes on the same screen of
@@ -77,7 +78,7 @@ export const sheetClose = (): string =>
 
 /** The talk's name beside the mark, Play, and the ⋯ that opens the menu. */
 export function barExtras(play: string): string {
-  return `<span class="ps-editor__talk" data-talk></span>${play}<button type="button" class="ps-editor__more" data-menu-toggle aria-expanded="false" aria-controls="ps-editor-menu" aria-label="More">${ICONS.more}</button>`;
+  return `<span class="ps-editor__talk" data-talk></span>${siteNav(undefined, false)}${play}<button type="button" class="ps-editor__more" data-menu-toggle aria-expanded="false" aria-controls="ps-editor-menu" aria-label="More">${ICONS.more}</button>`;
 }
 
 /** Write's strip: the screen being written, and the stage directions hidden or shown. */
