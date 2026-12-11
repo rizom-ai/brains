@@ -16,7 +16,7 @@ const PNG = Uint8Array.from(Buffer.from(PNG_BASE64, "base64"));
 interface SentEdit {
   url: string;
   fields: Record<string, string>;
-  image: { type: string; size: number } | undefined;
+  image: { type: string; size: number; name: string } | undefined;
 }
 
 /** OpenAI's images API, answering every edit with one PNG and its usage. */
@@ -34,7 +34,7 @@ function openai(usage?: Record<string, unknown>): {
     let image: SentEdit["image"];
     form.forEach((value, key) => {
       if (typeof value === "string") fields[key] = value;
-      else image = { type: value.type, size: value.size };
+      else image = { type: value.type, size: value.size, name: value.name };
     });
     sent.push({ url: String(input), fields, image });
     return Response.json({
@@ -78,7 +78,12 @@ describe("editing an image", () => {
       size: "1024x1024",
       quality: "medium",
     });
-    expect(sent[0]?.image).toEqual({ type: "image/png", size: PNG.length });
+    // OpenAI refuses a file part without a name, which Bun sends for a Blob.
+    expect(sent[0]?.image).toEqual({
+      type: "image/png",
+      size: PNG.length,
+      name: "image.png",
+    });
   });
 
   it("measures the cost from the reported usage, the input picture at the image input rate", async () => {
