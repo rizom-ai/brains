@@ -2905,11 +2905,11 @@
         },
         "notification": {
           "type": "string",
-          "enum": ["pending", "sent", "failed"],
+          "enum": ["pending", "sent", "failed", "none"],
           "studioWidget": "provenance"
         }
       },
-      "required": ["email", "link", "receivedAt", "status", "notification"],
+      "required": ["link", "receivedAt", "status", "notification"],
       "additionalProperties": false
     },
     "opportunity": {

@@ -3,6 +3,7 @@ import { formDefinitionSchema, type FormHttpHandlers } from "@brains/forms";
 import { z } from "@brains/utils/zod";
 import {
   PASTE_FORM,
+  applyClaim,
   galleryActions,
   pastePageRoute,
   paperstageClaimTarget,
@@ -491,6 +492,71 @@ describe("editing a paperstage shown in the gallery", () => {
     const { version } = loaded.parse(await (await load(s, made)).json());
     return save(s, { ...made, version, markdown });
   }
+
+  /** Made, and shown by the owner in Studio without any claim. */
+  async function shownUnclaimed(
+    s: Setup,
+  ): Promise<{ key: string; secret: string }> {
+    const made = await make(s);
+    const paperstage = await stored(s, made.key);
+    if (!paperstage) throw new Error("No paperstage");
+    await entities(s).updateEntity({
+      entity: {
+        ...paperstage,
+        visibility: "public",
+        metadata: {
+          ...paperstage.metadata,
+          slug: "a-talk",
+          status: "published",
+        },
+      },
+    });
+    return made;
+  }
+
+  it("puts a to-do in the Inbox for a gallery paperstage no one claimed", async () => {
+    const s = await setup();
+    const made = await shownUnclaimed(s);
+    const saved = await edit(s, made, "# Swapped\n\n## Something else\n");
+    expect(await saved.json()).toEqual({ saved: 1, review: true });
+    expect((await stored(s, made.key))?.visibility).toBe("restricted");
+
+    const review = await onlyClaim(s);
+    expect(review.metadata.status).toBe("new");
+    expect(review.metadata.notification).toBe("none");
+    expect(paperstageClaimTarget.inbox.item(review)?.summary).toBe(
+      "A paperstage in the gallery was edited and needs review again.",
+    );
+    expect(paperstageClaimTarget.inbox.detail(review)).toContain(
+      "Email: none, not claimed",
+    );
+    expect(paperstageClaimTarget.inbox.detail(review)).toContain(
+      `/paperstage/${made.key}`,
+    );
+    expect(await gallery(s).take(review, "show-in-gallery")).toBe(true);
+    expect((await stored(s, made.key))?.visibility).toBe("public");
+    expect(paperstageClaimTarget.handled(await onlyClaim(s))).toBe(true);
+
+    // Edited again: the same to-do opens again, not a second one.
+    await edit(s, made, "# Swapped twice\n\n## Again\n");
+    expect((await onlyClaim(s)).metadata.status).toBe("new");
+  });
+
+  it("does not let the review to-do keep a paperstage or list it as anyone's", async () => {
+    const s = await setup();
+    const made = await shownUnclaimed(s);
+    await edit(s, made, "# Swapped\n\n## Something else\n");
+    const review = await onlyClaim(s);
+    const runtime = { entityReads: entities(s), entityWrites: entities(s) };
+    expect(await applyClaim(runtime, review.id)).toBe(false);
+    expect((await stored(s, made.key))?.metadata["expiresAt"]).toBeDefined();
+    const html = await (await open(s, "/paperstage/mine", SIGNED_IN)).text();
+    expect(html).not.toContain(`href="/paperstage/${made.key}"`);
+    // Edit stays the making browser's: the to-do is no claim.
+    expect(await (await open(s, `/paperstage/${made.key}`)).text()).toContain(
+      "data-edit-own hidden",
+    );
+  });
 
   it("takes it out of the gallery for review again, and the link shows the new version", async () => {
     const s = await setup();
