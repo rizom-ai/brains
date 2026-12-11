@@ -2889,6 +2889,10 @@
           "studioWidget": "provenance",
           "type": "boolean"
         },
+        "edited": {
+          "studioWidget": "provenance",
+          "type": "boolean"
+        },
         "receivedAt": {
           "type": "string",
           "format": "date-time",
