@@ -12,6 +12,8 @@ export const EDIT_PATH = "/paperstage/edit";
 export const SAVE_PATH = "/paperstage/save";
 /** My paperstages: where signing in starts and lands. */
 export const MINE_PATH = "/paperstage/mine";
+/** Where a signed-in browser keeps what it made with its email (POST). */
+export const MADE_PATH = "/paperstage/mine/made";
 /** How long an unclaimed paperstage lives. */
 export const PASTE_LIFETIME_DAYS = 30;
 /** The longest outline a visitor may paste, in characters. */

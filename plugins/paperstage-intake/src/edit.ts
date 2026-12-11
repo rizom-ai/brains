@@ -4,10 +4,16 @@ import { sha256Hex } from "@brains/utils/hash";
 import { z } from "@brains/utils/zod";
 import { headingTitle, pastedBody, pastedHeader } from "./paste";
 import type { PastedPaperstage } from "./paste";
-import { EDIT_PATH, PASTE_MAX_LENGTH, SAVE_PATH, idOf } from "./state";
+import {
+  EDIT_PATH,
+  MADE_PATH,
+  PASTE_MAX_LENGTH,
+  SAVE_PATH,
+  idOf,
+} from "./state";
 import { HourlyCount, answer, visitorNetwork } from "./visitors";
 
-export { EDIT_PATH, SAVE_PATH };
+export { EDIT_PATH, MADE_PATH, SAVE_PATH };
 /** How many saves one network may make in an hour. */
 export const SAVES_PER_HOUR = 120;
 
@@ -21,12 +27,17 @@ export interface EditRuntime {
   reviewAgain(id: string): Promise<void>;
   /** The ids of the paperstages claimed with an address, by its person key. */
   claimedBy(person: string): Promise<string[]>;
+  /** Who claimed a paperstage, by their addresses' person keys. */
+  claimantsOf(id: string): Promise<string[]>;
+  /** Claim a paperstage for an address, as the claim form does, without alerting the owner: it no longer expires. */
+  keep(id: string, email: string, receivedAt: string): Promise<void>;
   readonly state: Pick<IRuntimeStateNamespace, "scoped">;
 }
 
-/** Who a browser is signed in as, by their address's person key. */
+/** Who a browser is signed in as: their address's person key, and the address. */
 export interface Sessions {
   personOf(request: Request): Promise<string | undefined>;
+  emailOf(request: Request): Promise<string | undefined>;
 }
 
 /** The browser's proof: the form token it made the paperstage with, kept in that browser. */
@@ -35,6 +46,8 @@ const loadSchema = z.object({
   key: z.string(),
   secret: secretSchema.optional(),
 });
+/** The form tokens a browser made paperstages with, as it kept them. */
+const madeSchema = z.object({ secrets: z.array(secretSchema).max(100) });
 const saveSchema = loadSchema.extend({
   version: z.string().max(128),
   markdown: z
@@ -127,7 +140,7 @@ export class PaperstageEditing {
     );
   }
 
-  /** Its routes: loading an outline to edit, and saving it. */
+  /** Its routes: loading an outline to edit, saving it, and keeping what a browser made. */
   routes(): WebRouteDefinition[] {
     return [
       {
@@ -145,6 +158,14 @@ export class PaperstageEditing {
         preview: true,
         handler: (request, transport) =>
           this.save(request, transport?.remoteAddress),
+      },
+      {
+        path: MADE_PATH,
+        method: "POST",
+        public: true,
+        preview: true,
+        handler: (request, transport) =>
+          this.keepMade(request, transport?.remoteAddress),
       },
     ];
   }
@@ -187,6 +208,42 @@ export class PaperstageEditing {
     if (!review) return answer(200, { saved: 1 });
     await this.runtime.reviewAgain(found.id);
     return answer(200, { saved: 1, review: true });
+  }
+
+  /**
+   * `POST /paperstage/mine/made` `{secrets}`: a signed-in browser claims the
+   * paperstages it made for its email, each proved by the form's token it
+   * made it with, unless another address claimed it first. What it may stop
+   * sending comes back as settled: kept, another's, or gone.
+   */
+  async keepMade(
+    request: Request,
+    peer: string | undefined,
+  ): Promise<Response> {
+    const network = visitorNetwork(request, peer, MADE_PATH);
+    if (network instanceof Response) return network;
+    const asked = madeSchema.safeParse(await request.json().catch(() => null));
+    if (!asked.success) return answer(400, { error: "invalid" });
+    const person = await this.sessions.personOf(request);
+    const email = person ? await this.sessions.emailOf(request) : undefined;
+    if (!person || !email) return answer(401, { error: "sign-in" });
+    const outcomes = await Promise.all(
+      [...new Set(asked.data.secrets)].map(async (secret) => {
+        const key = sha256Hex(secret);
+        const id = idOf(key);
+        const paperstage = id ? await this.runtime.read(id) : null;
+        if (!id || !paperstage || this.expired(paperstage))
+          return { key, kept: false };
+        const claimants = await this.runtime.claimantsOf(id);
+        if (claimants.length > 0) return { key, kept: false };
+        await this.runtime.keep(id, email, new Date(this.now()).toISOString());
+        return { key, kept: true };
+      }),
+    );
+    return answer(200, {
+      kept: outcomes.filter((outcome) => outcome.kept).length,
+      settled: outcomes.map((outcome) => outcome.key),
+    });
   }
 
   /** Whether this browser is signed in with the email a paperstage is claimed with. */

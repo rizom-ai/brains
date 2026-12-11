@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { formDefinitionSchema, type FormHttpHandlers } from "@brains/forms";
+import { sha256Hex } from "@brains/utils/hash";
 import { z } from "@brains/utils/zod";
 import {
   PASTE_FORM,
@@ -13,6 +14,7 @@ import { personKey } from "../src/access";
 import { EDITOR_SCRIPT, renderEditor } from "../src/editor";
 import {
   EDIT_PATH,
+  MADE_PATH,
   PaperstageEditing,
   SAVE_PATH,
   SAVES_PER_HOUR,
@@ -63,6 +65,12 @@ async function setup(): Promise<Setup> {
       const cookie = request.headers.get("cookie");
       if (cookie === SIGNED_IN) return personKey(MAKER);
       if (cookie === OTHER) return personKey("other@example.com");
+      return undefined;
+    },
+    emailOf: async (request: Request): Promise<string | undefined> => {
+      const cookie = request.headers.get("cookie");
+      if (cookie === SIGNED_IN) return MAKER;
+      if (cookie === OTHER) return "other@example.com";
       return undefined;
     },
   };
@@ -145,6 +153,37 @@ async function load(
   options: { cookie?: string } = {},
 ): Promise<Response> {
   return s.editing.load(post(EDIT_PATH, body, options), peer);
+}
+
+async function keepMade(
+  s: Setup,
+  secrets: string[],
+  cookie?: string,
+): Promise<Response> {
+  return s.editing.keepMade(
+    post(MADE_PATH, { secrets }, cookie ? { cookie } : {}),
+    peer,
+  );
+}
+
+async function claims(
+  s: Setup,
+): Promise<{ content: string; metadata: Record<string, unknown> }[]> {
+  return s.harness.getEntityService().listEntities({
+    entityType: "paperstage-claim",
+    options: { filter: { visibilityScope: "restricted" } },
+  });
+}
+
+function storedPaste(
+  s: Setup,
+  key: string,
+): ReturnType<ReturnType<Harness["getEntityService"]>["getEntity"]> {
+  return s.harness.getEntityService().getEntity({
+    entityType: "paperstage",
+    id: `paperstage-paste-${key}`,
+    visibilityScope: "restricted",
+  });
 }
 
 async function save(
@@ -379,6 +418,121 @@ describe("My paperstages", () => {
       expect(html).toContain(`href="/write?edit=${key}"`);
     }
     expect(html).toContain('action="/paperstage/signout"');
+  });
+
+  it("claims for the signed-in email what this browser made: kept, listed, editable anywhere, no alert", async () => {
+    const s = await setup();
+    const made = await make(s);
+    const other = await make(s, "# Not sent\n\n## X\n");
+    const before = await (await open(s, "/paperstage/mine", SIGNED_IN)).text();
+    expect(before).not.toContain("Pasted with a title");
+
+    const kept = await keepMade(s, [made.secret, "f".repeat(64)], SIGNED_IN);
+    expect(kept.status).toBe(200);
+    expect(await kept.json()).toEqual({
+      kept: 1,
+      settled: [made.key, sha256Hex("f".repeat(64))],
+    });
+
+    const after = await (await open(s, "/paperstage/mine", SIGNED_IN)).text();
+    expect(after).toContain("Pasted with a title");
+    expect(after).toContain(`href="/write?edit=${made.key}"`);
+    expect(after).not.toContain(other.key);
+    // Kept as a claim keeps it: it no longer expires.
+    expect(
+      (await storedPaste(s, made.key))?.metadata["expiresAt"],
+    ).toBeUndefined();
+    expect(
+      (await storedPaste(s, other.key))?.metadata["expiresAt"],
+    ).toBeDefined();
+    // The same claim record a claim makes, with nothing to do and no alert.
+    const [claim, ...more] = await claims(s);
+    expect(more).toEqual([]);
+    expect(claim?.content).toContain(`paperstage-paste-${made.key}`);
+    expect(claim?.content).toContain(new Date(s.now.value).toISOString());
+    expect(claim?.metadata).toMatchObject({
+      status: "handled",
+      notification: "none",
+    });
+    expect(claim?.content).toContain(MAKER);
+    // Any browser signed in with that email may edit it now; no one else.
+    expect(
+      (await load(s, { key: made.key }, { cookie: SIGNED_IN })).status,
+    ).toBe(200);
+    expect((await load(s, { key: made.key }, { cookie: OTHER })).status).toBe(
+      401,
+    );
+  });
+
+  it("claims each once: again, or after a save, makes no second claim", async () => {
+    const s = await setup();
+    const made = await make(s);
+    await keepMade(s, [made.secret], SIGNED_IN);
+    const again = await keepMade(s, [made.secret, made.secret], SIGNED_IN);
+    expect(await again.json()).toEqual({ kept: 0, settled: [made.key] });
+    const opened = loaded.parse(
+      await (await load(s, { key: made.key }, { cookie: SIGNED_IN })).json(),
+    );
+    const saved = await save(
+      s,
+      {
+        key: made.key,
+        version: opened.version,
+        markdown: "# Changed\n\n## Y\n",
+      },
+      { cookie: SIGNED_IN },
+    );
+    expect(saved.status).toBe(200);
+    expect(await claims(s)).toHaveLength(1);
+  });
+
+  it("leaves a paperstage claimed with another email to that email", async () => {
+    const s = await setup();
+    const made = await make(s);
+    await claimIt(s, made.key, "other@example.com");
+    const kept = await keepMade(s, [made.secret], SIGNED_IN);
+    expect(await kept.json()).toEqual({ kept: 0, settled: [made.key] });
+    const html = await (await open(s, "/paperstage/mine", SIGNED_IN)).text();
+    expect(html).not.toContain(made.key);
+    expect(await claims(s)).toHaveLength(1);
+  });
+
+  it("claims nothing for a browser that is not signed in, or from another site", async () => {
+    const s = await setup();
+    const { secret } = await make(s);
+    expect((await keepMade(s, [secret])).status).toBe(401);
+    const forged = await s.editing.keepMade(
+      post(
+        MADE_PATH,
+        { secrets: [secret] },
+        { cookie: SIGNED_IN, from: "https://elsewhere.test" },
+      ),
+      peer,
+    );
+    expect(forged.status).toBe(403);
+    expect((await keepMade(s, ["nope"], SIGNED_IN)).status).toBe(400);
+    expect(await claims(s)).toEqual([]);
+  });
+
+  it("sends what this browser made from My paperstages and from a new paperstage, once", async () => {
+    const s = await setup();
+    const html = await (await open(s, "/paperstage/mine", SIGNED_IN)).text();
+    expect(html).toMatch(
+      /<script src="\/paperstage\/mine\.js\?v=[a-f0-9]+" defer>/,
+    );
+    const signedOut = await (await open(s, "/paperstage/mine")).text();
+    expect(signedOut).not.toContain("mine.js");
+    for (const script of ["/paperstage/mine.js", "/paperstage/note.js"]) {
+      const body = await (await open(s, script)).text();
+      expect(body).toContain("paperstage-made");
+      expect(body).toContain("paperstage-settled");
+      expect(body).toContain(MADE_PATH);
+    }
+    const note = await (await open(s, "/paperstage/note.js")).text();
+    expect(note).toContain('get("new") === "1"');
+    // Both load on My paperstages: neither may declare what the other does.
+    const mine = await (await open(s, "/paperstage/mine.js")).text();
+    expect(() => new Function(`${note}\n${mine}`)).not.toThrow();
   });
 
   it("says when the paperstage asked for is not kept with this email", async () => {

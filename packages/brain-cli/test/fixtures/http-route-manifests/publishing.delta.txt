@@ -68,6 +68,7 @@
 + paperstage-paste|handler|POST|/paperstage/draw/access|exact|true
 + paperstage-paste|handler|POST|/paperstage/draw|exact|true
 + paperstage-paste|handler|POST|/paperstage/edit|exact|true
++ paperstage-paste|handler|POST|/paperstage/mine/made|exact|true
 + paperstage-paste|handler|POST|/paperstage/redraw|exact|true
 + paperstage-paste|handler|POST|/paperstage/save|exact|true
 + paperstage-paste|handler|POST|/paperstage/signin|exact|true
