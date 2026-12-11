@@ -21,7 +21,7 @@ export const introContent: Intro = {
   heading: "About Paperstage",
   paragraphs: [
     "Paperstage turns a markdown outline into a presentation in layers: screens that slide in and keep their place, turn over, and open onto the detail behind them. Write one here, or in any editor, then present it, send its link, save it as a PDF or download it as one file that plays offline.",
-    "Paperstage is made by Rizom. A Rizom brain runs this site: it writes outlines with you, draws the cut-outs, and answers questions about your talk below.",
+    "Paperstage is made by Yeeha. paperstage.tech is powered by Rizom Brain: it writes outlines with you, draws the cut-outs, and answers questions about your talk below.",
     "The player is an open-source library, Apache-2.0, so a paperstage can play on any site.",
   ],
   links: [
