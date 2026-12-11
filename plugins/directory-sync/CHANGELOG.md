@@ -1,5 +1,18 @@
 # @brains/directory-sync
 
+## 0.2.0-alpha.968
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.968
+  - @brains/image@0.2.0-alpha.968
+  - @brains/document@0.2.0-alpha.968
+  - @brains/entity-placement@0.2.0-alpha.968
+  - @brains/content-formatters@0.2.0-alpha.968
+  - @brains/contracts@0.2.0-alpha.968
+  - @brains/utils@0.2.0-alpha.968
+
 ## 0.2.0-alpha.967
 
 ### Patch Changes
