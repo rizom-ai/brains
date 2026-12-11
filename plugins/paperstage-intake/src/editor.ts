@@ -44,6 +44,7 @@ import {
   stageInfo,
   whereStrip,
 } from "./modes";
+import { PLAY_CSS, PLAY_SCRIPT, playButton, playOverlay } from "./play";
 import { REDRAW_CSS, REDRAW_LOGIC, REDRAW_SCRIPT } from "./redraw-card";
 import { WRITE_PATH } from "./outline";
 import { ADD_CSS, ADD_SCRIPT, addSheet } from "./shelves";
@@ -157,6 +158,22 @@ ${REDRAW_LOGIC}
   let timer = 0;
   // What runs once the stage has played the outline again.
   const afterPlay = [];
+  // The outline as it plays, and the pictures it may show, each in the
+  // stage's family where it has a drawing in it.
+  const draft = () => {
+    const look = named();
+    const images = { ...Object.fromEntries(PIECES.map((id) => [id, url(look, id)])), ...own(look) };
+    const family = familyOf(look);
+    if (!ONE_INK.includes(look))
+      for (const id of Object.keys(images)) {
+        const drawing = families[id]?.drawings[family];
+        if (drawing) images[id] = drawing;
+      }
+    return {
+      text: text.value.replace(ACTOR, (actor) => (piece(actor) ? actor : "")),
+      options: { images, inked: ONE_INK.includes(look) },
+    };
+  };
   const play = () => {
     paint();
     const look = named();
@@ -169,15 +186,8 @@ ${REDRAW_LOGIC}
       if (img.getAttribute("src") !== next) img.setAttribute("src", next);
     });
     try {
-      const images = { ...Object.fromEntries(PIECES.map((id) => [id, url(look, id)])), ...own(look) };
-      // Off one ink, each picture in the stage's family, where it has a drawing in it.
-      const family = familyOf(look);
-      if (!ONE_INK.includes(look))
-        for (const id of Object.keys(images)) {
-          const drawing = families[id]?.drawings[family];
-          if (drawing) images[id] = drawing;
-        }
-      live.render(stage, text.value.replace(ACTOR, (actor) => (piece(actor) ? actor : "")), { images, inked: ONE_INK.includes(look) });
+      const drafted = draft();
+      live.render(stage, drafted.text, drafted.options);
       inkFlat(stage);
       form.classList.remove("is-broken");
       afterPlay.forEach((run) => run());
@@ -776,6 +786,7 @@ ${INSPECTOR_SCRIPT}
 ${ONSTAGE_SCRIPT}
 ${SCREEN_SCRIPT}
 ${MODES_SCRIPT}
+${PLAY_SCRIPT}
 ${PLACING_SCRIPT}
 ${DIRECTIONS_SCRIPT}
 ${REDRAW_SCRIPT}
@@ -926,7 +937,7 @@ html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
   .ps-editor__samples { --thumb: 168; gap: 0.9rem 0.7rem; grid-template-columns: repeat(2, calc(var(--thumb) * 1px)); justify-content: space-between; }
   .ps-editor__starter-own { margin: 1.4rem auto 0; }
 }
-${MODES_CSS}${ADD_CSS}${PLACING_CSS}`;
+${MODES_CSS}${PLAY_CSS}${ADD_CSS}${PLACING_CSS}`;
 
 /**
  * The starter over an empty outline: describe the talk and the brain writes
@@ -1045,10 +1056,10 @@ export function renderEditor(
     .join("");
   return `<div class="ps-editor" data-form="${escapeHtml(form.id)}"><style>${EDITOR_CSS}</style>
 <form class="ps-editor__frame" data-mode="write" method="post" action="${escapeHtml(form.path)}" accept-charset="UTF-8"${edit ? ` data-edit="${edit}"` : ""}>
-<header class="ps-editor__bar"><a class="ps-editor__home" href="/">Paperstage</a>${barExtras()}<div class="ps-editor__tools">${writerToggle()}${picturesToggle()}${effectsToggle()}${lookToggle()}</div><div class="ps-editor__looks" id="ps-editor-look" data-look>${stagePicker()}${paperPicker()}</div><button class="ps-editor__make" type="submit">${escapeHtml(submitLabel)}</button></header>
-${notice}<p class="ps-editor__notice" data-edit-notice role="alert" hidden></p>${text === "" && !edit ? starter() : ""}${writerDrawer()}${pictures()}${screenPanel()}${menuSheet(submitLabel, edit !== "")}<input type="hidden" name="token" value="${escapeHtml(options.token)}">
+<header class="ps-editor__bar"><a class="ps-editor__home" href="/">Paperstage</a>${barExtras(playButton())}<div class="ps-editor__tools">${writerToggle()}${picturesToggle()}${effectsToggle()}${lookToggle()}</div><div class="ps-editor__looks" id="ps-editor-look" data-look>${stagePicker()}${paperPicker()}</div><button class="ps-editor__make" type="submit">${escapeHtml(submitLabel)}</button></header>
+${notice}<p class="ps-editor__notice" data-edit-notice role="alert" hidden></p>${text === "" && !edit ? starter() : ""}${writerDrawer()}${pictures()}${screenPanel()}${menuSheet(submitLabel)}<input type="hidden" name="token" value="${escapeHtml(options.token)}">
 ${whereStrip()}${stageHead()}<label class="ps-editor__write"><span class="ps-editor__label">Your outline, in markdown<small class="ps-editor__how">: <code>##</code> starts a screen, <code>---</code> starts one without a heading, <code>###</code> puts detail behind it</small></span><div class="ps-editor__code"><pre class="ps-editor__mirror" data-mirror aria-hidden="true"></pre><textarea name="markdown" required maxlength="${PASTE_MAX_LENGTH}" spellcheck="true">${escapeHtml(text)}</textarea>${wordsPane()}<div class="ps-editor__hit" data-hit hidden></div></div></label>${inspectorPanel()}
 <section class="ps-editor__watch" aria-label="How it plays"><div class="ps-editor__stage" data-paperstage-preview></div>${placingHandles()}<p class="ps-editor__fallback">The stage plays here as you write.</p></section>${stageInfo(onStageStrip())}${modeSwitch()}
 <div class="ps-editor__trap" aria-hidden="true"><label>Leave this empty<input name="website" tabindex="-1" autocomplete="off" value=""></label></div>
-</form>${scripts}</div>`;
+</form>${playOverlay()}${scripts}</div>`;
 }

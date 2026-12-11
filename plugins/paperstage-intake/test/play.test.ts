@@ -1,0 +1,121 @@
+import { describe, expect, it } from "bun:test";
+import { formDefinitionSchema } from "@brains/forms";
+import { EDITOR_SCRIPT, renderEditor } from "../src/editor";
+import { PLAY_LOGIC, PLAY_SCRIPT } from "../src/play";
+import { PASTE_FORM } from "../src";
+
+interface Step {
+  s: number;
+  face: number;
+  beat: number;
+  recall?: number;
+}
+
+interface Logic {
+  playStart(steps: Step[], screen: number): number;
+  playEnd(steps: Step[], position: number): number;
+}
+
+// The logic as the page runs it: the same text, evaluated.
+const logic: Logic = new Function(
+  `${PLAY_LOGIC}; return { playStart, playEnd };`,
+)();
+
+// The opening, a screen of two presses that turns over, a recall of the
+// opening, and a last screen.
+const STEPS: Step[] = [
+  { s: 0, face: 0, beat: 0 },
+  { s: 1, face: 0, beat: 0 },
+  { s: 1, face: 0, beat: 1 },
+  { s: 1, face: 1, beat: 0 },
+  { s: 1, face: 1, beat: 0, recall: 2 },
+  { s: 3, face: 0, beat: 0 },
+];
+
+const editor = (markdown = "# A talk\n\n## One\n"): string =>
+  renderEditor(formDefinitionSchema.parse(PASTE_FORM.definition), {
+    token: "t",
+    draft: { markdown },
+  });
+
+describe("where Play starts", () => {
+  it("starts at the first press of the screen the editor is on", () => {
+    expect(logic.playStart(STEPS, 0)).toBe(0);
+    expect(logic.playStart(STEPS, 1)).toBe(1);
+    expect(logic.playStart(STEPS, 3)).toBe(5);
+  });
+
+  it("starts a recall where it plays", () => {
+    expect(logic.playStart(STEPS, 2)).toBe(4);
+  });
+
+  it("starts from the top when the screen does not play", () => {
+    expect(logic.playStart(STEPS, 9)).toBe(0);
+    expect(logic.playStart([], 1)).toBe(0);
+  });
+});
+
+describe("where the editor lands after Play", () => {
+  it("is the screen the stage ended on, whatever its press", () => {
+    expect(logic.playEnd(STEPS, 0)).toBe(0);
+    expect(logic.playEnd(STEPS, 2)).toBe(1);
+    expect(logic.playEnd(STEPS, 3)).toBe(1);
+    expect(logic.playEnd(STEPS, 5)).toBe(3);
+  });
+
+  it("is the recall's own screen when it ended on one", () => {
+    expect(logic.playEnd(STEPS, 4)).toBe(2);
+  });
+
+  it("is the opening when the stage stands nowhere", () => {
+    expect(logic.playEnd(STEPS, 42)).toBe(0);
+    expect(logic.playEnd([], 0)).toBe(0);
+  });
+});
+
+describe("Play in the editor", () => {
+  it("puts Play beside ⋯ in the bar, named for a screen reader", () => {
+    const bar = /<header class="ps-editor__bar">([\s\S]*?)<\/header>/.exec(
+      editor(),
+    )?.[1];
+    expect(bar).toBeDefined();
+    const play = bar?.indexOf("data-play-open") ?? -1;
+    const more = bar?.indexOf("data-menu-toggle") ?? -1;
+    expect(play).toBeGreaterThan(-1);
+    expect(play).toBeLessThan(more);
+    expect(bar).toMatch(/<button[^>]*data-play-open[^>]*aria-label="Play"/);
+  });
+
+  it("has a full-screen stage with a way out, hidden until Play", () => {
+    const html = editor();
+    expect(html).toMatch(/<div class="ps-play"[^>]*data-play[^>]*hidden/);
+    expect(html).toMatch(/<button[^>]*data-play-close[^>]*aria-label="Close"/);
+    expect(html).toContain("position: fixed");
+  });
+
+  it("plays the draft in its own stage, without sending anything", () => {
+    expect(EDITOR_SCRIPT).toContain(PLAY_SCRIPT);
+    for (const piece of [
+      "playStart(",
+      "playEnd(",
+      "live.render(playStage",
+      '"Escape"',
+      "overflow",
+    ])
+      expect(PLAY_SCRIPT).toContain(piece);
+    for (const sends of ["fetch(", "submit", "requestFullscreen"])
+      expect(PLAY_SCRIPT).not.toContain(sends);
+    expect(() => new Function(EDITOR_SCRIPT)).not.toThrow();
+  });
+
+  it("drops Present, which Play takes the place of", () => {
+    expect(editor()).not.toContain("data-present");
+  });
+});
+
+describe("the menu's Make", () => {
+  it("has no line under it", () => {
+    expect(editor()).not.toContain("ps-menu__fine");
+    expect(editor()).not.toContain("You get a link to present or send.");
+  });
+});
