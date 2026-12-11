@@ -1,11 +1,14 @@
 import type { JSX } from "react";
-import { sectionGroup } from "@rizom/site";
+import { defineSection, sectionGroup, z } from "@rizom/site";
+import { createElement, Fragment } from "react";
 import { askCSS, askDataSource, askSection } from "./ask";
+import { aboutCSS, introContent, introSection } from "./about";
 import favicon from "./favicon.svg" with { type: "text" };
 import type {
   NavigationItem,
   RouteDefinitionInput,
   SiteDefinition,
+  SiteLayoutCopy,
   SiteLayoutProps,
 } from "@rizom/site";
 
@@ -30,20 +33,46 @@ const routes: RouteDefinitionInput[] = [
     ],
   },
   {
-    // Asking the brain: the box with its Ask copy, then the published FAQs,
-    // which the faq plugin renders (see ./ask).
-    id: "ask",
-    path: "/ask",
-    title: "Ask — Paperstage",
-    description: "Ask how paperstage works, and read what others asked.",
+    // About paperstage: the box with the brain's Ask copy, then the published
+    // FAQs, which the faq plugin renders (see ./ask). Not at /ask, which the
+    // brain's chat holds.
+    id: "about",
+    path: "/about",
+    title: "About — Paperstage",
+    description:
+      "What paperstage is: ask how it works, and read what others asked.",
     layout: "default",
-    navigation: { show: true, slot: "primary", label: "Ask", priority: 30 },
+    navigation: { show: true, slot: "primary", label: "About", priority: 30 },
     sections: [
+      { id: "intro", template: "paperstage:intro", content: introContent },
       { id: "ask", template: "paperstage:ask" },
       { id: "asked", template: "faq:faq-section", dataQuery: {} },
     ],
   },
 ];
+
+/** The footer's own words, kept in the brain (`paperstage:words`). */
+const wordsSchema = z.object({
+  /** The credit that links to rizom.ai. */
+  credit: z.string(),
+});
+type Words = z.infer<typeof wordsSchema>;
+const WORDS: Words = { credit: "Made with a Rizom brain" };
+
+const wordsOf = (copy: unknown): Words => {
+  const kept = wordsSchema.safeParse(copy);
+  return kept.success ? kept.data : WORDS;
+};
+
+/** The layout's starting words, written to the brain once. */
+const layoutCopy: SiteLayoutCopy = {
+  template: "paperstage:words",
+  content: WORDS,
+};
+
+/* The brain's newsletter plugin offers its signup in this slot once it has a
+   provider, so an empty slot means no newsletter. */
+const SIGNUP_SLOT = "footer-top";
 
 /** A menu entry is current on its own page and its subpages. */
 function isCurrent(item: NavigationItem, path: string): boolean {
@@ -54,6 +83,8 @@ const PaperstageLayout = ({
   sections,
   path,
   siteInfo,
+  slots,
+  copy,
 }: SiteLayoutProps): JSX.Element => (
   <div className="paperstage-site" lang="en">
     <header className="paperstage-bar">
@@ -72,13 +103,23 @@ const PaperstageLayout = ({
               {item.label}
             </a>
           ))}
-        <a className="paperstage-try" href="/paperstage/new">
+        <a className="paperstage-try" href="/write">
           Write one
         </a>
       </nav>
     </header>
     <main className="paperstage-main">{sections}</main>
-    <footer className="paperstage-foot">{siteInfo.copyright}</footer>
+    <footer className="paperstage-foot">
+      {(slots?.getSlot(SIGNUP_SLOT) ?? []).map((entry) => (
+        <div className="paperstage-signup" key={entry.pluginId}>
+          {entry.render()}
+        </div>
+      ))}
+      <p className="paperstage-credit">
+        <span>{siteInfo.copyright}</span>
+        <a href="https://rizom.ai">{wordsOf(copy).credit}</a>
+      </p>
+    </footer>
   </div>
 );
 
@@ -92,6 +133,11 @@ const layoutCSS = `
 .paperstage-nav a[aria-current="page"] { color: var(--color-text); border-bottom: 1.5px solid var(--color-accent); }
 .paperstage-nav .paperstage-try { color: var(--color-accent); }
 .paperstage-main { flex: 1; width: 100%; max-width: 72rem; margin: 0 auto; padding: 0 clamp(1rem, 4vw, 3rem); box-sizing: border-box; }
+.paperstage-signup { margin-bottom: 1.5rem; }
+.paperstage-signup button { border-radius: 0; }
+.paperstage-credit { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 1.5rem; margin: 0; }
+.paperstage-credit a { color: var(--color-text-muted); text-decoration: underline; text-underline-offset: 3px; }
+.paperstage-credit a:hover { color: var(--color-text); }
 .paperstage-foot { font-family: var(--font-mono); font-size: var(--text-label-sm); color: var(--color-text-light); padding: 1.5rem clamp(1rem, 4vw, 3rem) 2rem; margin-top: 3rem; border-top: 1px solid var(--color-rule-strong); }
 /* The editor brings its own bar; on a phone, where it flows in the page, the site's would sit above it. */
 body:has(.ps-editor) .paperstage-bar { display: none; }
@@ -118,9 +164,18 @@ export const paperstageSite: SiteDefinition = {
     skill: { label: "Skill", navigation: { show: false } },
     summary: { label: "Summary", navigation: { show: false } },
   },
-  sections: sectionGroup("paperstage", { ask: askSection }),
+  sections: sectionGroup("paperstage", {
+    intro: introSection,
+    ask: askSection,
+    // Drawn by the layout, not on a page.
+    words: defineSection(wordsSchema, () => createElement(Fragment), {
+      title: "Footer",
+      description: "The footer's own words: the credit that links to rizom.ai.",
+    }),
+  }),
+  layoutCopy,
   dataSources: [askDataSource],
-  themeOverride: layoutCSS + askCSS,
+  themeOverride: layoutCSS + aboutCSS + askCSS,
   // Two cut sheets in the riso inks, the navy where they overprint: the
   // layers a paperstage is made of.
   staticAssets: { "/favicon.svg": favicon },
