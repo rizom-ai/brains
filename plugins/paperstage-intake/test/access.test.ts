@@ -503,6 +503,11 @@ describe("signing in by email, to edit", () => {
     expect(
       await s.access.personOf(new Request(ORIGIN, { headers: { cookie } })),
     ).toBe(personKey("maker@example.com"));
+    // The address itself, to claim what this browser makes with it.
+    expect(
+      await s.access.emailOf(new Request(ORIGIN, { headers: { cookie } })),
+    ).toBe("Maker@Example.com");
+    expect(await s.access.emailOf(new Request(ORIGIN))).toBeUndefined();
 
     const again = await s.access.verify(new Request(link), "sign-in");
     expect(again.headers.get("location")).toBe("/paperstage/mine?link=expired");
@@ -517,6 +522,26 @@ describe("signing in by email, to edit", () => {
       "sign-in",
     );
     expect(late.headers.get("location")).toBe("/paperstage/mine?link=expired");
+  });
+
+  it("marks the cookie Secure behind the brain's proxy, which forwards https as http", async () => {
+    const s = setup();
+    await s.access.requestSignIn(
+      signInAsk({ email: "maker@example.com" }),
+      PEER,
+    );
+    const link = new URL(s.mails[0]?.link ?? "");
+    link.protocol = "http:";
+    const landed = await s.access.verify(
+      new Request(link, { headers: { "x-forwarded-proto": "https" } }),
+      "sign-in",
+      "10.0.0.2",
+    );
+    const cookie = landed.headers.get("set-cookie") ?? "";
+    expect(cookie).toMatch(/^ps_drawer=/);
+    expect(cookie).toContain("; Secure");
+    expect(cookie).toContain("HttpOnly");
+    expect(cookie).toContain("SameSite=Lax");
   });
 
   it("lands on My paperstages when no paperstage was named", async () => {

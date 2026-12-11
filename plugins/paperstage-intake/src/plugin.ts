@@ -41,6 +41,7 @@ import {
   paperstageClaimTarget,
   claimEmail,
   reviewAgain,
+  keptClaim,
   unclaimedReview,
   type PaperstageClaim,
 } from "./claim";
@@ -55,6 +56,7 @@ import {
   LIVE_RESPONSE,
   SCRIPT_RESPONSE,
   THEME_RESPONSE,
+  MINE_RESPONSE,
   minePage,
   missingPage,
   openingPage,
@@ -159,9 +161,10 @@ export function pastePageRoute(
     method: "GET",
     public: true,
     preview: true,
-    handler: async (request: Request): Promise<Response> => {
+    handler: async (request, transport): Promise<Response> => {
       const url = new URL(request.url);
       const segment = url.pathname.slice(PASTE_PAGE_PATH.length + 1);
+      const peer = transport?.remoteAddress;
       // The editor moved to the top level; links to its old address follow it.
       if (segment === "new")
         return new Response(null, {
@@ -173,15 +176,17 @@ export function pastePageRoute(
       if (segment === "live.js") return LIVE_RESPONSE(request);
       if (segment === "editor.js") return EDITOR_RESPONSE(request);
       if (segment === "note.js") return NOTE_RESPONSE(request);
+      if (segment === "mine.js") return MINE_RESPONSE(request);
       if (segment === "flat.js") return FLAT_RESPONSE(request);
       if (segment === "card.jpg") return CARD_RESPONSE();
       if (segment === "examples.json") return examplesResponse(runtime);
       if (segment === "sets.json") return setsResponse(runtime);
       if (redrawing && segment === "drawings") return redrawing.lookup(request);
       if (access && segment === "draw/access") return access.status(request);
-      if (access && segment === "draw/verify") return access.verify(request);
+      if (access && segment === "draw/verify")
+        return access.verify(request, "draw", peer);
       if (access && segment === "signin/verify")
-        return access.verify(request, "sign-in");
+        return access.verify(request, "sign-in", peer);
       if (editing && segment === "mine")
         return new Response(
           minePage({
@@ -317,6 +322,32 @@ export function editRuntime(
         entity: { ...claim, ...reviewAgain(claim) },
         options: { expectedContentHash: claim.contentHash },
       });
+    },
+    claimantsOf: async (id): Promise<string[]> =>
+      (await allClaims(runtime, "a paperstage is kept by one address"))
+        .filter((claim) => claimedPaperstageId(claim) === id)
+        .flatMap((claim) => {
+          const email = claimEmail(claim);
+          return email === undefined ? [] : [personKey(email)];
+        }),
+    keep: async (id, email, receivedAt): Promise<void> => {
+      const key = keyOf(id);
+      if (!key) return;
+      const claimId = `${CLAIM_ID_PREFIX}-kept-${key}`;
+      try {
+        await runtime.entityWrites.createEntity({
+          entity: {
+            id: claimId,
+            entityType: "paperstage-claim",
+            visibility: "restricted",
+            ...keptClaim(email, id, `${PASTE_PAGE_PATH}/${key}`, receivedAt),
+          },
+          options: { conditionalWrite: { expectedRevision: null } },
+        });
+      } catch {
+        // Already kept: a second request from the same browser wrote it first.
+      }
+      await applyClaim(runtime, claimId);
     },
     claimedBy: async (person): Promise<string[]> =>
       (
