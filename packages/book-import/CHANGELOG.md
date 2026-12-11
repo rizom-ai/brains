@@ -1,5 +1,14 @@
 # @brains/book-import
 
+## 0.2.0-alpha.960
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/book@0.2.0-alpha.960
+  - @brains/utils@0.2.0-alpha.960
+  - @brains/plugins@0.2.0-alpha.960
+
 ## 0.2.0-alpha.959
 
 ### Patch Changes

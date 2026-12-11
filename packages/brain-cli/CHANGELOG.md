@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.960
+
+### Patch Changes
+
+- [#1378](https://github.com/rizom-ai/brains/pull/1378) [`117cbc5`](https://github.com/rizom-ai/brains/commit/117cbc5b4e5c32ee2dfa1bae71d123e17fbc36e9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain's site can be installable: with `plugins.site-builder.installable` set (optionally `shortName`, `themeColor` and `backgroundColor`), every build writes `/site.webmanifest` from the site's title, description and icon, and `/site-sw.js`, a service worker that keeps the pages and files a reader opens so they read again without a connection. Every page links the manifest and registers the worker. The worker asks the network first, keeps only what the brain marks as cacheable (never `no-store` or `private`, so signed-in surfaces are not kept), serves versioned files and other sites' fonts from its copy, and shows an offline notice for a page never opened.
+
 ## 0.2.0-alpha.959
 
 ### Patch Changes
