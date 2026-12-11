@@ -227,6 +227,10 @@ describe("pasting a paperstage", () => {
     expect(starter).toContain("Write it for me");
     expect(starter).toContain("data-starter-examples");
     expect(starter).toContain("data-starter-own");
+    // Over everything on a phone, so it leads home and to the site's pages.
+    expect(starter).toMatch(
+      /<nav[^>]*data-site-links[^>]*hidden[^>]*><a href="\/">Home<\/a><\/nav>/,
+    );
     // No dropdown of samples any more.
     expect(html).not.toContain("data-start-from");
     expect(html).not.toContain("Start from…");

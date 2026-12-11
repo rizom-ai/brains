@@ -168,6 +168,17 @@ describe("Write and Stage on a phone", () => {
     expect(menu).toMatch(/<button[^>]*type="submit"[^>]*>Make the paperstage</);
   });
 
+  it("leads out to the site's own pages from ⋯, with no back button needed", () => {
+    const html = editor();
+    const menu =
+      /<section class="ps-editor__menu"[^>]*data-menu[\s\S]*?<\/section>/.exec(
+        html,
+      )?.[0];
+    expect(menu).toMatch(/<nav[^>]*data-site-links[^>]*hidden/);
+    // The links are the page's primary navigation, read where it stands.
+    expect(EDITOR_SCRIPT).toContain('nav[aria-label="Primary"] a[href]');
+  });
+
   it("groups the stages by how their pictures are drawn, a row of pills per family", () => {
     const menu =
       /<section class="ps-editor__menu"[^>]*data-menu[\s\S]*?<\/section>/.exec(

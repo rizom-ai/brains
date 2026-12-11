@@ -785,6 +785,10 @@ html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
 .ps-editor__starter-sheet { width: min(100%, 54rem); padding: clamp(1.25rem, 4vw, 2.75rem);
   background: var(--color-bg, #f4ede0); border: 2px solid var(--color-text, #18132a);
   box-shadow: 10px 10px 0 var(--color-text, #18132a); }
+.ps-editor__starter-nav:not([hidden]) { display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem; margin: 0 0 1.2rem;
+  font-family: var(--font-mono, ui-monospace, monospace); font-size: 0.8rem; }
+.ps-editor__starter-nav a { color: var(--color-text-muted, #443c54); text-decoration: none; }
+.ps-editor__starter-nav a:hover { color: var(--color-text, #1d1a26); }
 .ps-editor__starter-title { margin: 0 0 1.1rem; font-family: var(--font-heading, Georgia, serif);
   font-size: clamp(1.9rem, 4.5vw, 3rem); line-height: 1.05; letter-spacing: -0.015em; }
 .ps-editor__starter-ask { display: flex; gap: 0.75rem; align-items: stretch; }
@@ -836,7 +840,7 @@ ${MODES_CSS}${ADD_CSS}${PLACING_CSS}`;
  * their opening), or start blank.
  */
 function starter(): string {
-  return `<section class="ps-editor__starter" data-starter role="dialog" aria-modal="true" aria-labelledby="ps-editor-starter-title"><div class="ps-editor__starter-sheet"><h2 class="ps-editor__starter-title" id="ps-editor-starter-title">What's your talk about?</h2><div class="ps-editor__starter-ask"><textarea data-starter-ask rows="2" maxlength="600" placeholder="A lesson on why the sky is dark" aria-label="Your talk in a sentence or two"></textarea><button type="button" class="ps-editor__starter-go" data-starter-write>Write it for me</button></div><p class="ps-editor__starter-said" data-starter-status aria-live="polite"></p><h3 class="ps-editor__starter-or">or start from one of these</h3><div class="ps-editor__samples" data-starter-examples></div><button type="button" class="ps-editor__starter-own" data-starter-own>or write your own →</button></div></section>`;
+  return `<section class="ps-editor__starter" data-starter role="dialog" aria-modal="true" aria-labelledby="ps-editor-starter-title"><div class="ps-editor__starter-sheet"><nav class="ps-editor__starter-nav" data-site-links hidden aria-label="Elsewhere on the site"><a href="/">Home</a></nav><h2 class="ps-editor__starter-title" id="ps-editor-starter-title">What's your talk about?</h2><div class="ps-editor__starter-ask"><textarea data-starter-ask rows="2" maxlength="600" placeholder="A lesson on why the sky is dark" aria-label="Your talk in a sentence or two"></textarea><button type="button" class="ps-editor__starter-go" data-starter-write>Write it for me</button></div><p class="ps-editor__starter-said" data-starter-status aria-live="polite"></p><h3 class="ps-editor__starter-or">or start from one of these</h3><div class="ps-editor__samples" data-starter-examples></div><button type="button" class="ps-editor__starter-own" data-starter-own>or write your own →</button></div></section>`;
 }
 
 /** The button that opens how it looks: a phone's last tool. */

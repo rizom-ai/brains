@@ -137,6 +137,7 @@ export function menuSheet(submitLabel: string): string {
 <p class="ps-sheet__label">Stage</p><div class="ps-menu__stages">${tiles}</div>${redrawCard()}
 <p class="ps-sheet__label">Paper color <em data-paper-name>The stage's own</em></p><div class="ps-menu__papers">${swatches}</div>
 <div class="ps-menu__rows">${row("data-menu-write", ICONS.sparkle, "Write it", "Rewrite the outline with AI")}${row("data-menu-present", ICONS.presenter, "Presenter view", "Your notes and what comes next")}${row("data-menu-pdf", ICONS.pdf, "Save as PDF", "One page per screen")}</div>
+<nav class="ps-menu__out" data-site-links hidden aria-label="Elsewhere on the site"></nav>
 <button class="ps-menu__make" type="submit">${escapeHtml(submitLabel)}</button><p class="ps-menu__fine">You get a link to present or send.</p>
 </section><div class="ps-editor__scrim" data-scrim></div>`;
 }
@@ -391,6 +392,10 @@ export const MODES_CSS: string = `
 .ps-menu__make { margin-top: 1.1rem; height: 3rem; border: 0; border-radius: 0.75rem; cursor: pointer;
   background: var(--color-accent, #b8410c); color: var(--color-on-accent, var(--color-bg, #fff)); font: 700 1.05rem/1 var(--font-sans, system-ui, sans-serif); }
 .ps-menu__fine { margin: 0.6rem 0 0; color: var(--ps-soft); font-size: 0.85rem; }
+.ps-menu__out:not([hidden]) { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; margin-top: 0.9rem; padding-top: 0.8rem;
+  border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent); }
+.ps-menu__out a { color: inherit; font-weight: 600; text-decoration: none; padding: 0.3rem 0; }
+.ps-menu__out a::after { content: " →"; color: var(--ps-soft); }
 
 /* Add a picture: the shelves as pills, the pieces in a grid, Draw it below. */
 .ps-editor__pictures .ps-sheet__head { order: -2; }
@@ -571,6 +576,22 @@ ${MODES_LOGIC}
   const menu = form.querySelector("[data-menu]");
   const menuToggle = form.querySelector("[data-menu-toggle]");
   const scrim = form.querySelector("[data-scrim]");
+  // The site's own pages, from its primary navigation, which the editor's
+  // page hides behind the editor's bar: without them an installed app,
+  // with no back button, would have no way out.
+  const siteLinks = [...document.querySelectorAll('nav[aria-label="Primary"] a[href]')]
+    .filter((a) => !form.contains(a) && new URL(a.href, location.href).pathname !== location.pathname)
+    .map((a) => [a.textContent.trim(), a.getAttribute("href")]);
+  for (const slot of form.querySelectorAll("[data-site-links]")) {
+    const own = [...slot.querySelectorAll("a")].length;
+    for (const [label, href] of siteLinks) {
+      const link = document.createElement("a");
+      link.href = href;
+      link.textContent = label;
+      slot.append(link);
+    }
+    slot.hidden = own + siteLinks.length === 0;
+  }
   const code = form.querySelector(".ps-editor__code");
   const KIND_NAMES = { claim: "Plain", context: "Sets the scene", counter: "Two sides" };
   const playIcon = stepGo?.innerHTML ?? "";
