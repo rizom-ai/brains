@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.974
+
+### Patch Changes
+
+- [#1402](https://github.com/rizom-ai/brains/pull/1402) [`f8b2b2a`](https://github.com/rizom-ai/brains/commit/f8b2b2a6a710b482d4e940f49c792ee06ea5e595) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A paperstage's ⋯ menu links to the list the site actually keeps it in, at the address and under the name the site gives that list, instead of a fixed /paperstages.
+
 ## 0.2.0-alpha.973
 
 ### Patch Changes
