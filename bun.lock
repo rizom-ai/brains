@@ -848,6 +848,7 @@
         "@modelcontextprotocol/client": "^2.3.1",
         "@modelcontextprotocol/server": "^2.3.1",
         "@neplex/vectorizer": "^0.1.0",
+        "@resvg/resvg-wasm": "^2.6.2",
         "@tailwindcss/postcss": "^4.3.1",
         "@tailwindcss/typography": "^0.5.20",
         "@types/react": "^19.2.17",
@@ -1464,7 +1465,7 @@
     },
     "plugins/linkedin-publishing": {
       "name": "@brains/linkedin-publishing",
-      "version": "0.2.0-alpha.928",
+      "version": "0.2.0-alpha.963",
       "dependencies": {
         "@brains/contracts": "workspace:*",
         "@brains/linkedin-oauth": "workspace:*",
@@ -1711,6 +1712,7 @@
         "@brains/site-composition": "workspace:*",
         "@brains/site-engine": "workspace:*",
         "@brains/utils": "workspace:*",
+        "@resvg/resvg-wasm": "^2.6.2",
         "@rizom/brain-ui": "workspace:*",
         "@tailwindcss/typography": "^0.5.20",
         "react": "^19.2.7",
@@ -2175,7 +2177,7 @@
     },
     "shared/linkedin-oauth": {
       "name": "@brains/linkedin-oauth",
-      "version": "0.2.0-alpha.928",
+      "version": "0.2.0-alpha.963",
       "dependencies": {
         "@brains/contracts": "workspace:*",
         "@brains/sdk": "workspace:*",
@@ -4022,6 +4024,8 @@
     "@redis/search": ["@redis/search@5.12.4", "", { "peerDependencies": { "@redis/client": "^5.12.4" } }, "sha512-cSurnSnCM5+q772/SxHfGSomQNu7Nv+j+IbuXd2RFY9WSfjOxDBAiPw3tVHTmDJVKBZVAZ6oA2IbtOjr1xvSyw=="],
 
     "@redis/time-series": ["@redis/time-series@5.12.4", "", { "peerDependencies": { "@redis/client": "^5.12.4" } }, "sha512-4n1p8Y9GPwNMOrVcmIekqOt18JJIC153qSzSfKGSTYBVmAxn2562Nedu14CCDsI6IfQQfcFYsM3eIT43np4XNA=="],
+
+    "@resvg/resvg-wasm": ["@resvg/resvg-wasm@2.6.2", "", {}, "sha512-FqALmHI8D4o6lk/LRWDnhw95z5eO+eAa6ORjVg09YRR7BkcM6oPHU9uyC0gtQG5vpFLvgpeU4+zEAz2H8APHNw=="],
 
     "@rizom/brain": ["@rizom/brain@workspace:packages/brain-cli"],
 
