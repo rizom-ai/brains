@@ -171,3 +171,25 @@ describe("about", () => {
     expect(html).toContain('<a href="https://example.com">Library</a>');
   });
 });
+
+describe("the top bar", () => {
+  test("is the name, the menu and Write one as a button; on a phone the menu moves to the footer", () => {
+    const html = page("/paperstages");
+    const bar = /<header class="paperstage-bar">[\s\S]*?<\/header>/.exec(
+      html,
+    )?.[0];
+    expect(bar).toMatch(
+      /<a class="paperstage-try" href="\/write">Write one<\/a>/,
+    );
+    expect(bar).toContain('<nav class="paperstage-nav" aria-label="Primary">');
+    // Write one stands apart from the menu, so a phone can keep it alone.
+    expect(bar).not.toMatch(/<nav[^>]*>[^]*paperstage-try[^]*<\/nav>/);
+    const footer = /<footer[\s\S]*?<\/footer>/.exec(html)?.[0];
+    expect(footer).toMatch(
+      /<nav class="paperstage-foot-nav" aria-label="Site">[\s\S]*href="\/paperstages"/,
+    );
+    expect(site.themeOverride).toMatch(
+      /@media \(max-width: 40rem\) \{[^}]*\.paperstage-bar \.paperstage-nav \{ display: none; \}/,
+    );
+  });
+});

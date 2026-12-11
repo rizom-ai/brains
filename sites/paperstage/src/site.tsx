@@ -79,6 +79,28 @@ function isCurrent(item: NavigationItem, path: string): boolean {
   return path === item.href || path.startsWith(`${item.href}/`);
 }
 
+/** The site's primary navigation, in order, the current page marked. */
+function MenuLinks({
+  siteInfo,
+  path,
+}: Pick<SiteLayoutProps, "siteInfo" | "path">): JSX.Element {
+  return (
+    <>
+      {[...siteInfo.navigation.primary]
+        .sort((a, b) => a.priority - b.priority)
+        .map((item) => (
+          <a
+            key={item.href}
+            href={item.href}
+            aria-current={isCurrent(item, path) ? "page" : undefined}
+          >
+            {item.label}
+          </a>
+        ))}
+    </>
+  );
+}
+
 const PaperstageLayout = ({
   sections,
   path,
@@ -92,21 +114,11 @@ const PaperstageLayout = ({
         {siteInfo.title}
       </a>
       <nav className="paperstage-nav" aria-label="Primary">
-        {[...siteInfo.navigation.primary]
-          .sort((a, b) => a.priority - b.priority)
-          .map((item) => (
-            <a
-              key={item.href}
-              href={item.href}
-              aria-current={isCurrent(item, path) ? "page" : undefined}
-            >
-              {item.label}
-            </a>
-          ))}
-        <a className="paperstage-try" href="/write">
-          Write one
-        </a>
+        <MenuLinks siteInfo={siteInfo} path={path} />
       </nav>
+      <a className="paperstage-try" href="/write">
+        Write one
+      </a>
     </header>
     <main className="paperstage-main">{sections}</main>
     <footer className="paperstage-foot">
@@ -115,6 +127,10 @@ const PaperstageLayout = ({
           {entry.render()}
         </div>
       ))}
+      {/* On a phone the bar keeps only the name and Write one: the menu is here. */}
+      <nav className="paperstage-foot-nav" aria-label="Site">
+        <MenuLinks siteInfo={siteInfo} path={path} />
+      </nav>
       <p className="paperstage-credit">
         <span>{siteInfo.copyright}</span>
         <a href="https://rizom.ai">{wordsOf(copy).credit}</a>
@@ -126,12 +142,16 @@ const PaperstageLayout = ({
 /** The frame around the pages that are not a paperstage, from the theme's tokens. */
 const layoutCSS = `
 .paperstage-site { min-height: 100vh; display: flex; flex-direction: column; background: var(--color-bg); color: var(--color-text); }
-.paperstage-bar { display: flex; align-items: baseline; justify-content: space-between; gap: 1.5rem; flex-wrap: wrap; width: 100%; max-width: 72rem; margin: 0 auto; padding: 1.5rem clamp(1rem, 4vw, 3rem) 0; box-sizing: border-box; }
-.paperstage-mark { font-family: var(--font-heading); font-size: 1.6rem; color: var(--color-heading); text-decoration: none; }
-.paperstage-nav { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem 1.5rem; font-family: var(--font-mono); font-size: var(--text-label-md); }
-.paperstage-nav a { color: var(--color-text-muted); text-decoration: none; padding-bottom: 3px; }
+.paperstage-bar { display: flex; align-items: center; gap: 1rem 2rem; width: 100%; max-width: 72rem; margin: 0 auto; padding: 1rem clamp(1rem, 4vw, 3rem); box-sizing: border-box; }
+.paperstage-mark { font-family: var(--font-heading); font-size: 1.5rem; line-height: 1; color: var(--color-heading); text-decoration: none; margin-right: auto; }
+.paperstage-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.5rem; font-family: var(--font-mono); font-size: var(--text-label-md); }
+.paperstage-nav a, .paperstage-foot-nav a { color: var(--color-text-muted); text-decoration: none; padding: 3px 0; }
+.paperstage-nav a:hover, .paperstage-foot-nav a:hover { color: var(--color-text); }
 .paperstage-nav a[aria-current="page"] { color: var(--color-text); border-bottom: 1.5px solid var(--color-accent); }
-.paperstage-nav .paperstage-try { color: var(--color-accent); }
+.paperstage-try { flex: none; font-family: var(--font-mono); font-size: var(--text-label-md); font-weight: 600; text-decoration: none; padding: 0.55rem 1rem; background: var(--color-accent); color: var(--color-bg); border: 1.5px solid var(--color-accent); }
+.paperstage-try:hover { background: transparent; color: var(--color-accent); }
+.paperstage-foot-nav { display: none; flex-wrap: wrap; gap: 0.75rem 1.5rem; margin-bottom: 1.25rem; }
+@media (max-width: 40rem) { .paperstage-bar .paperstage-nav { display: none; } .paperstage-foot-nav { display: flex; } .paperstage-mark { font-size: 1.3rem; } }
 .paperstage-main { flex: 1; width: 100%; max-width: 72rem; margin: 0 auto; padding: 0 clamp(1rem, 4vw, 3rem); box-sizing: border-box; }
 .paperstage-signup { margin-bottom: 1.5rem; }
 .paperstage-signup button { border-radius: 0; }
