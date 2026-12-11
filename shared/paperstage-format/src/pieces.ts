@@ -95,18 +95,41 @@ const GROUND =
 const STRIP_GROUND =
   "The strip spans the full width of the frame edge to edge, its bottom edge is perfectly straight and horizontal along the bottom of the frame, and everything above its cut top edge is a completely flat, uniform pure chroma-green background (#00FF00); no green anywhere on the scenery itself.";
 /**
- * How each drawn family's pieces are drawn: its material and its palette.
+ * The style a stage's pieces are drawn in: its family's, or Theatre's own.
+ * Theatre is cut paper like the rest of its family, drawn in its indigo
+ * palette so its pictures keep its colors.
+ */
+export const DRAW_STYLES = ["cut-paper", "theatre", "print", "flat"] as const;
+export type DrawStyle = (typeof DRAW_STYLES)[number];
+
+/** The stages drawn in a style of their own rather than their family's. */
+const STAGE_STYLES: ReadonlyMap<string, DrawStyle> = new Map([
+  ["theatre", "theatre"],
+]);
+
+/** A style's material and palette, as a prompt asks for them. */
+export interface DrawStyleText {
+  material: string;
+  palette: string;
+}
+
+/**
+ * How each style's pieces are drawn: its material and its palette.
  * Style is drawn, color is filtered: every stage in a family shares these
  * drawings and lays its own inks and texture on them.
  */
-const FAMILY_STYLES: Readonly<
-  Record<DrawnFamily, { material: string; palette: string }>
-> = {
+export const DRAW_STYLE_TEXTS: Readonly<Record<DrawStyle, DrawStyleText>> = {
   "cut-paper": {
     material:
       "cut from paper: flat matte shapes with crisp scissor-cut edges and a faint paper grain, layered paper giving slight depth, no outlines, no gradients, no text, no cast shadow.",
     palette:
       "Palette: deep umber ink #1D1611, umber #4A3A2C, lamp red #A8281E, ochre #C27A2C, cream #F1E3C6, and for plants only an olive #6D7A38.",
+  },
+  theatre: {
+    material:
+      "cut from paper for a toy paper theatre, in flat woodblock colors: matte shapes with crisp scissor-cut edges, each shape key-lined with a thin indigo edge, a faint paper grain, layered paper giving slight depth, no gradients, no text, no cast shadow.",
+    palette:
+      "Palette: indigo ink #1F1B3D, soft indigo #4D4770, vermilion #E2553A, deep vermilion #C4432B, marigold #E3A63A, cornflower blue #7E9BD1, pale sky blue #A9BEE3, warm paper #FFF8EA, and for plants only a deep green #1F6F5C.",
   },
   print: {
     material:
@@ -118,7 +141,7 @@ const FAMILY_STYLES: Readonly<
     material:
       "a flat vector illustration: three or four solid tones, crisp clean shapes, no texture, no gradients, no outlines, no text, no cast shadow.",
     palette:
-      "Only three or four of these tones: ink #18132A, burnt orange #B8410C, sand #E8D8BC, slate #5B556B.",
+      "Only three or four of these tones: ink #18132A, burnt orange #B8410C, sand #E8D8BC, lavender gray #8A84A0.",
   },
 };
 
@@ -131,8 +154,13 @@ export function drawFamily(stage: string): DrawnFamily {
   return family === "one-ink" ? "cut-paper" : family;
 }
 
-const styleOf = (stage: string): { material: string; palette: string } =>
-  FAMILY_STYLES[drawFamily(stage)];
+/** The style a stage's pieces are drawn in: its own where it has one, else its family's. */
+export function drawStyle(stage: string): DrawStyle {
+  return STAGE_STYLES.get(stage) ?? drawFamily(stage);
+}
+
+const styleOf = (stage: string): DrawStyleText =>
+  DRAW_STYLE_TEXTS[drawStyle(stage)];
 
 /**
  * The prompt a piece is drawn from: its stage family's material and palette,

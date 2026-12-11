@@ -2,8 +2,6 @@ import type { FormDefinition, FormRenderOptions } from "@brains/forms";
 import {
   CUTOUT_SETS,
   FLAT_INK_LOGIC,
-  INKED_PATH,
-  ONE_INK_STAGES,
   PAPERSTAGE_PAPERS,
   PAPERSTAGE_POSTER_CSS,
   PHONE_QUERY,
@@ -36,6 +34,7 @@ import {
   MODES_CSS,
   MODES_SCRIPT,
   STAGE_GROUPS,
+  stageLabel,
   barExtras,
   menuSheet,
   modeSwitch,
@@ -105,14 +104,11 @@ ${REDRAW_LOGIC}
     if (src !== null && DRAWN.test(src[1])) served[src[1]] = "${DRAWN_PATH}/" + src[1] + ".webp";
     return src !== null && (PIECES.includes(src[1]) || Object.hasOwn(served, src[1]));
   };
-  // A one-ink stage's pictures come already in its ink, from the brain.
-  const ONE_INK = ${JSON.stringify(ONE_INK_STAGES)};
   const inks = (look) => (familyOf(look) === "flat" ? "flat" : look === "riso" || look === "theatre" || ONE_INK.includes(look) ? look : "night");
-  const own = (look) =>
-    ONE_INK.includes(look)
-      ? Object.fromEntries(Object.keys(served).map((id) => [id, "${INKED_PATH}/" + look + "/" + id + ".webp"]))
-      : served;
   const url = (look, id) => "${PASTE_PAGE_PATH}/cutouts/" + inks(look) + "/" + id + ".svg";
+  const stageImages = (look) => picturesFor(look, PIECES, served, families, url);
+  // Each address on stage, by the picture it shows, for picking one there.
+  let shownIds = new Map();
   const drawer = form.querySelector("[data-pictures]");
   const toggle = form.querySelector("[data-pictures-toggle]");
   const pick = form.querySelector("[data-stage-pick]");
@@ -165,13 +161,7 @@ ${REDRAW_LOGIC}
   // stage's family where it has a drawing in it.
   const draft = () => {
     const look = named();
-    const images = { ...Object.fromEntries(PIECES.map((id) => [id, url(look, id)])), ...own(look) };
-    const family = familyOf(look);
-    if (!ONE_INK.includes(look))
-      for (const id of Object.keys(images)) {
-        const drawing = families[id]?.drawings[family];
-        if (drawing) images[id] = drawing;
-      }
+    const images = stageImages(look);
     return {
       text: text.value.replace(ACTOR, (actor) => (piece(actor) ? actor : "")),
       options: { images, inked: ONE_INK.includes(look) },
@@ -190,6 +180,7 @@ ${REDRAW_LOGIC}
     });
     try {
       const drafted = draft();
+      shownIds = new Map(Object.entries(drafted.options.images).map(([id, address]) => [address, id]));
       live.render(stage, drafted.text, drafted.options);
       inkFlat(stage);
       form.classList.remove("is-broken");
@@ -1076,8 +1067,7 @@ function stagePicker(): string {
     ({ family, stages }) =>
       `<optgroup label="${FAMILY_NAMES[family]}">${stages
         .map(
-          (stage) =>
-            `<option value="${stage}">${stage[0]?.toUpperCase()}${stage.slice(1)}</option>`,
+          (stage) => `<option value="${stage}">${stageLabel(stage)}</option>`,
         )
         .join("")}</optgroup>`,
   ).join("");

@@ -1173,6 +1173,19 @@ describe("an asset-backed type's file read back", () => {
     expect(read.content).toBe(TINY_PNG_DATA_URL);
   });
 
+  it("reads an SVG export wrote back as an SVG", async () => {
+    const svg =
+      '<svg viewBox="0 0 4 4" xmlns="http://www.w3.org/2000/svg"><path d="M0 0h4v4H0Z"/></svg>';
+    mkdirSync(join(testDir, "piece"), { recursive: true });
+    writeFileSync(join(testDir, "piece/drawn--flat.md"), svg);
+
+    const read = await fileOps.readEntity("piece/drawn--flat.md");
+
+    expect(read.content).toBe(
+      `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`,
+    );
+  });
+
   it("keeps a file that already holds a data URL as written", async () => {
     mkdirSync(join(testDir, "piece"), { recursive: true });
     writeFileSync(join(testDir, "piece/drawn.md"), `${TINY_PNG_DATA_URL}\n`);

@@ -44,7 +44,13 @@ export const ONSTAGE_SCRIPT: string = String.raw`
   const fillStrip = () => {
     if (!strip || !stripList) return;
     stripItems = standing(text.value, here());
-    const shown = JSON.stringify([stripItems, picked && picked.start]);
+    // Each shown as the stage shows it: a new stage, or a drawing come in,
+    // shows again, once the stage plays in it, as a flat one takes its colors.
+    const played = stage.querySelector(".paperstage");
+    const thumbs = stripItems.map((item) => thumbOf(item.src));
+    const look = played ? getComputedStyle(played) : null;
+    const tones = look ? [look.getPropertyValue("--ps-stage"), look.getPropertyValue("--ps-paper"), look.getPropertyValue("--ps-ink")] : [];
+    const shown = JSON.stringify([stripItems, picked && picked.start, thumbs, tones]);
     if (shown === stripShown) return;
     stripShown = shown;
     strip.hidden = stripItems.length === 0;
@@ -57,7 +63,7 @@ export const ONSTAGE_SCRIPT: string = String.raw`
         pick.type = "button";
         pick.className = "ps-onstage__pick";
         pick.dataset.onstagePick = String(index);
-        const address = thumbOf(item.src);
+        const address = thumbs[index];
         if (address) {
           const thumb = document.createElement("img");
           thumb.src = address;
@@ -90,6 +96,7 @@ export const ONSTAGE_SCRIPT: string = String.raw`
         return row;
       }),
     );
+    inkFlat(stripList, played);
   };
   afterInspect.push(fillStrip);
   stripList?.addEventListener("click", (event) => {

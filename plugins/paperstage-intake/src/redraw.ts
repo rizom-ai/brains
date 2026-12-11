@@ -2,6 +2,7 @@ import {
   DRAWN_PIECE_ID,
   IMAGE_ID,
   DRAWN_FAMILIES,
+  STAGE_NAME,
   familyDrawingFrom,
   familyDrawingId,
   familyDrawingUrl,
@@ -110,6 +111,8 @@ export function redrawRuntime(runtime: ServiceRuntime): RedrawRuntime {
 const startSchema = z.object({
   ids: z.array(z.string().max(120).regex(IMAGE_ID)).min(1).max(MAX_PIECES),
   family: z.enum(DRAWN_FAMILIES),
+  /** The stage asked from: a stage with a style of its own draws in it. */
+  stage: z.string().max(60).regex(STAGE_NAME).optional(),
 });
 
 /** A drawing a redraw ask names: drawn already, or on its way. */
@@ -247,7 +250,7 @@ export class PieceRedrawing {
   }
 
   /**
-   * `POST /paperstage/redraw` `{ids, family}`: queue a drawing in `family`
+   * `POST /paperstage/redraw` `{ids, family, stage?}`: queue a drawing in `family`
    * for each named piece the brain serves that is in another family and
    * has none yet; one drawn or on its way is reported, not drawn again.
    * Stops at the first limit, keeping what it queued.
@@ -263,7 +266,7 @@ export class PieceRedrawing {
       ? await this.access.drawerOf(request)
       : undefined;
     if (this.access && !person) return answer(401, { error: "email-needed" });
-    const { family } = parsed.data;
+    const { family, stage } = parsed.data;
     const pieces = await this.families(parsed.data.ids);
     const wanted = Object.entries(pieces).filter(
       ([, piece]) => piece.family !== family,
@@ -281,7 +284,7 @@ export class PieceRedrawing {
         asked.push({ from, id, status: "drawing" });
         continue;
       }
-      stopped = await this.queueOne(network, person, from, family);
+      stopped = await this.queueOne(network, person, from, family, stage);
       if (stopped) break;
       asked.push({ from, id, status: "drawing" });
     }
@@ -298,6 +301,7 @@ export class PieceRedrawing {
     person: string | undefined,
     from: string,
     family: DrawnFamily,
+    stage: string | undefined,
   ): Promise<string | undefined> {
     if (this.access && person && (await this.access.take(person)) !== "allowed")
       return "allowance";
@@ -310,7 +314,12 @@ export class PieceRedrawing {
       return admitted.status;
     }
     const jobId = await this.runtime
-      .queue({ from, family, spendLeaseId: admitted.leaseId })
+      .queue({
+        from,
+        family,
+        ...(stage !== undefined && { stage }),
+        spendLeaseId: admitted.leaseId,
+      })
       .catch(() => undefined);
     if (!jobId) {
       await this.ledger.settle(admitted.leaseId, 0);

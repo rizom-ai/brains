@@ -172,7 +172,10 @@ describe("pasting a paperstage", () => {
     expect(picker?.[0]).not.toContain("name=");
     for (const stage of ["paper", "night", "dusk", "theatre", "riso"])
       expect(picker?.[1]).toContain(`<option value="${stage}">`);
-    expect(picker?.[1]).not.toContain('value="site"');
+    // Site plays in the site's own colors, under Flat.
+    expect(picker?.[1]).toMatch(
+      /<optgroup label="Flat"><option value="flat">Flat<\/option><option value="site">/,
+    );
     expect(EDITOR_SCRIPT).toContain("data-stage-pick");
     expect(EDITOR_SCRIPT).toContain("fonts.googleapis.com");
   });

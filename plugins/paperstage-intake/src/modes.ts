@@ -20,9 +20,6 @@ import { PASTE_PAGE_PATH } from "./state";
  * popovers beside what opened them.
  */
 
-/** The stages a visitor picks from: the format's own, not the site's colours. */
-const PICKABLE_STAGES = PAPERSTAGE_STAGES.filter((stage) => stage !== "site");
-
 /** What each family is called where the stages are grouped. */
 export const FAMILY_NAMES: Readonly<Record<PaperstageFamily, string>> = {
   "cut-paper": "Cut paper",
@@ -37,7 +34,7 @@ export const STAGE_GROUPS: ReadonlyArray<{
   stages: string[];
 }> = PAPERSTAGE_FAMILIES.map((family) => ({
   family,
-  stages: PICKABLE_STAGES.filter((stage) => stageFamily(stage) === family),
+  stages: PAPERSTAGE_STAGES.filter((stage) => stageFamily(stage) === family),
 })).filter((group) => group.stages.length > 0);
 
 /** Each paper's own color, as the paperstage stylesheet paints it. */
@@ -53,6 +50,10 @@ const PAPER_COLORS: Readonly<
 
 const title = (word: string): string =>
   `${word[0]?.toUpperCase() ?? ""}${word.slice(1)}`;
+
+/** A stage's name where it is picked: Site plays in the site's own colors. */
+export const stageLabel = (stage: string): string =>
+  stage === "site" ? "Your site's colors" : title(stage);
 
 /** The icons the modes use, drawn in the text's color. */
 export const ICONS = {
@@ -115,7 +116,7 @@ export function menuSheet(submitLabel: string): string {
       `<span class="ps-menu__family">${FAMILY_NAMES[family]}</span><div class="ps-menu__pills">${stages
         .map(
           (stage) =>
-            `<button type="button" class="ps-menu__stage" data-stage-tile="${stage}" aria-pressed="false"><span class="ps-menu__swatch" hidden>${renderToStaticMarkup(PaperstagePoster({ title: "Aa", stage }))}</span><span>${title(stage)}</span></button>`,
+            `<button type="button" class="ps-menu__stage" data-stage-tile="${stage}" aria-pressed="false"><span class="ps-menu__swatch" hidden>${renderToStaticMarkup(PaperstagePoster({ title: "Aa", stage }))}</span><span>${stageLabel(stage)}</span></button>`,
         )
         .join("")}</div>`,
   ).join("");
