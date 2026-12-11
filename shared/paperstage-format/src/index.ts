@@ -53,10 +53,13 @@ export { PaperstageDetail } from "./paperstage-detail";
 export { PAPERSTAGE_SCRIPT_SRC, paperstageScript } from "./paperstage-script";
 export { paperstageLiveScript } from "./live-script";
 export {
+  PAPERSTAGE_SHELVES,
   paperstageSetMetadataSchema,
+  paperstageShelfSchema,
   servedPieceUrl,
   setPieces,
   type PaperstageSetMetadata,
+  type PaperstageShelf,
   type SetPiece,
 } from "./sets";
 export {

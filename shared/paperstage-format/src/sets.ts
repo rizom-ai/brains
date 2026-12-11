@@ -20,12 +20,34 @@ export type PaperstageSetMetadata = z.output<
   typeof paperstageSetMetadataSchema
 >;
 
+/**
+ * The shelves a visitor finds pieces on, named for what they hold. A piece
+ * is on one when its set line says so (`shelf=nature`); a piece that names
+ * none stays off them, for its own set's talks.
+ */
+export const PAPERSTAGE_SHELVES = [
+  "people",
+  "nature",
+  "city",
+  "work",
+  "objects",
+  "sky",
+] as const;
+
+export const paperstageShelfSchema: z.ZodEnum<{
+  [K in (typeof PAPERSTAGE_SHELVES)[number]]: K;
+}> = z.enum(PAPERSTAGE_SHELVES);
+
+export type PaperstageShelf = z.output<typeof paperstageShelfSchema>;
+
 /** A piece of a set: its image id, what it shows, and how it is put on a screen. */
 export interface SetPiece {
   id: string;
   alt: string;
   /** The actor comment that places it. */
   actor: string;
+  /** The shelf it is found on; none keeps it off the shelves. */
+  shelf?: PaperstageShelf;
 }
 
 const PIECE_LINE =
@@ -40,10 +62,17 @@ function placing(title: string | undefined): string {
     const found = PLACING_WORD.exec(word);
     if (!found) return [];
     const [, key, value] = found;
-    if (key === "src" || key === "alt") return [];
+    if (key === "src" || key === "alt" || key === "shelf") return [];
     return [value === undefined ? `${key}` : `${key}="${value}"`];
   });
   return words.length > 0 ? words.join(" ") : DEFAULT_PLACING;
+}
+
+/** The shelf the title names, when it is one of the shelves. */
+function shelfOf(title: string | undefined): PaperstageShelf | undefined {
+  const named = /(?:^|\s)shelf=([a-z]+)(?:\s|$)/.exec(title ?? "")?.[1];
+  const shelf = paperstageShelfSchema.safeParse(named);
+  return shelf.success ? shelf.data : undefined;
 }
 
 /** What an alt may say inside the actor comment. */
@@ -53,7 +82,8 @@ const plainAlt = (alt: string): string =>
 /**
  * The pieces a set's body names, in order, each once: every markdown image
  * of an image entity, `![alt](entity://image/<id> "placing")`. The title,
- * when given, places it (`place=bottom size=full keep`).
+ * when given, places it (`place=bottom size=full keep`) and may name its
+ * shelf (`shelf=nature`).
  */
 export function setPieces(content: string): SetPiece[] {
   const seen = new Set<string>();
@@ -62,11 +92,13 @@ export function setPieces(content: string): SetPiece[] {
     if (!IMAGE_ID.test(id) || seen.has(id)) return [];
     seen.add(id);
     const alt = plainAlt(rawAlt);
+    const shelf = shelfOf(title);
     return [
       {
         id,
         alt,
         actor: `<!-- .actor: src="${id}" alt="${alt}" ${placing(title)} -->`,
+        ...(shelf && { shelf }),
       },
     ];
   });

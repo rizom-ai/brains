@@ -364,13 +364,12 @@ export const MODES_CSS: string = `
   background: var(--color-accent, #b8410c); color: var(--color-on-accent, var(--color-bg, #fff)); font: 700 1.05rem/1 var(--font-sans, system-ui, sans-serif); }
 .ps-menu__fine { margin: 0.6rem 0 0; color: var(--ps-soft); font-size: 0.85rem; }
 
-/* Add a picture: the sets as pills, the pieces in a grid, Draw it below. */
+/* Add a picture: the shelves as pills, the pieces in a grid, Draw it below. */
 .ps-editor__pictures .ps-sheet__head { order: -2; }
 .ps-sets { display: flex; gap: 0.4rem; flex-wrap: wrap; margin: 0.9rem 0 0.75rem; }
 .ps-sets button { height: 2.3rem; padding: 0 0.9rem; border: 1px solid var(--ps-line-strong); border-radius: 1.15rem; background: none;
   color: inherit; cursor: pointer; font: 600 0.9rem/1 var(--font-sans, system-ui, sans-serif); }
 .ps-sets button[aria-pressed="true"] { background: var(--color-text, #18132a); color: var(--color-bg, #f4ede0); border-color: transparent; }
-.ps-editor__pictures [data-set-pick] { display: none; }
 .ps-editor__pictures .ps-editor__group { order: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; }
 .ps-editor__pictures .ps-editor__group[hidden] { display: none; }
 .ps-editor__pictures [data-drawn]:not([hidden]) { margin-bottom: 0.5rem; }
@@ -758,31 +757,6 @@ ${MODES_LOGIC}
     if (!leave) return;
     leavePills.querySelectorAll("[data-leave-pill]").forEach((pill) => pill.setAttribute("aria-pressed", String(pill.dataset.leavePill === leave.value)));
   });
-
-  // The sets as pills on a phone, each standing for an option of the picker.
-  const pills = drawer?.querySelector("[data-set-pills]");
-  const fillPills = () => {
-    if (!pills || !setPick) return;
-    pills.replaceChildren(
-      ...[...setPick.options].map((option) => {
-        const pill = document.createElement("button");
-        pill.type = "button";
-        pill.textContent = option.textContent;
-        pill.dataset.set = option.value;
-        pill.setAttribute("aria-pressed", String(option.value === setPick.value));
-        return pill;
-      }),
-    );
-  };
-  pills?.addEventListener("click", (event) => {
-    const pill = event.target.closest("button[data-set]");
-    if (!pill || !setPick) return;
-    setPick.value = pill.dataset.set;
-    setPick.dispatchEvent(new Event("change"));
-    fillPills();
-  });
-  if (setPick) new MutationObserver(fillPills).observe(setPick, { childList: true });
-  fillPills();
 
   // The Write strip and the Stage header name the screen both modes are on.
   const fillNames = () => {

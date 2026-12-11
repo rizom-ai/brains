@@ -261,10 +261,9 @@ describe("pasting a paperstage", () => {
     // The paper's color is not named like the stage called Paper.
     expect(html).toContain(">Paper color <select data-paper-pick>");
     expect(html).not.toContain(">Paper <select");
-    // Each piece has its name on its own line.
-    expect(html).toMatch(
-      /class="ps-editor__piece"[^>]*><img [^>]*><span class="ps-editor__name">[^<]+<\/span><\/button>/,
-    );
+    // Each picture is found by a search, not under a set's name.
+    expect(html).toContain("Find a picture");
+    expect(html).not.toContain("data-set-pick");
   });
 
   it("is an editor: the outline on one side, the stage playing it on the other", async () => {
@@ -374,7 +373,7 @@ describe("pasting a paperstage", () => {
     expect(EDITOR_SCRIPT).toContain("setScreenAttrs(text.value");
   });
 
-  it("has a drawer of drawn cut-outs to put on a screen", async () => {
+  it("has a drawer that shelves the drawn cut-outs to put on a screen", async () => {
     const { harness, now } = await brain();
     const { http } = handlers(harness, now, "paste");
     const html = await (
@@ -391,7 +390,7 @@ describe("pasting a paperstage", () => {
       "cloud",
       "star",
     ])
-      expect(html).toContain(`data-piece="landscape-${piece}"`);
+      expect(EDITOR_SCRIPT).toContain(`"id":"landscape-${piece}"`);
     expect(EDITOR_SCRIPT).toContain("/paperstage/cutouts/");
   });
 
@@ -1032,7 +1031,7 @@ describe("sets of pieces from the brain", () => {
         visibility: "public",
         content: [
           '![A lobster](entity://image/ag-lobster "place=bottom-right size=s")',
-          "![A kite](entity://image/ag-kite)",
+          '![A kite](entity://image/ag-kite "shelf=sky")',
           "![Gone](entity://image/ag-missing)",
         ].join("\n"),
         metadata: { title: "Agents", status: "published", stages: ["night"] },
@@ -1074,6 +1073,7 @@ describe("sets of pieces from the brain", () => {
               url: "/images/ag-kite.webp",
               actor:
                 '<!-- .actor: src="ag-kite" alt="A kite" size="m" enter="rise" -->',
+              shelf: "sky",
             },
           ],
         },
@@ -1118,9 +1118,10 @@ describe("sets of pieces from the brain", () => {
     );
   });
 
-  it("offers them in the editor, one set at a time", () => {
+  it("offers their shelved pieces in the editor, by shelf and by search", () => {
     expect(EDITOR_SCRIPT).toContain("/paperstage/sets.json");
-    expect(EDITOR_SCRIPT).toContain("data-set-pick");
+    expect(EDITOR_SCRIPT).toContain("data-shelf-pill");
+    expect(EDITOR_SCRIPT).toContain("findPieces(bySuit(shelved)");
   });
 
   it("lets a visitor describe a piece and draws it in the stage's style", () => {

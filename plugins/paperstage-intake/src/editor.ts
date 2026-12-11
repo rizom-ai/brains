@@ -12,7 +12,6 @@ import {
   type StripDepth,
 } from "@brains/paperstage-format";
 import { escapeHtml } from "@brains/utils/string-utils";
-import { cutoutUrl } from "./cutouts";
 import { ACCESS_PATH, CONSENT_NOTICE, DRAWS_PER_DAY } from "./access";
 import { DRAW_PATH, DRAWN_PATH } from "./draw";
 import {
@@ -42,6 +41,7 @@ import {
   whereStrip,
 } from "./modes";
 import { WRITE_PATH } from "./outline";
+import { ADD_CSS, ADD_SCRIPT, addSheet } from "./shelves";
 import { scriptSrc } from "./scripts";
 import { PASTE_MAX_LENGTH, PASTE_PAGE_PATH } from "./state";
 
@@ -252,59 +252,6 @@ ${HIGHLIGHT_SCRIPT}  const stage = form.querySelector("[data-paperstage-preview]
     const line = "\\n\\n" + block + (rest.startsWith("\\n") ? "" : "\\n");
     edit(end, end, line, end + 2 + block.length);
   };
-  // One set at a time: its pictures load when it is shown.
-  const setPick = form.querySelector("[data-set-pick]");
-  const showSet = (id) => {
-    drawer?.querySelectorAll("[data-set]").forEach((group) => {
-      group.hidden = group.dataset.set !== id;
-      if (group.hidden) return;
-      group.querySelectorAll("img[data-url]").forEach((img) => {
-        if (!img.getAttribute("src")) img.setAttribute("src", img.dataset.url);
-      });
-    });
-  };
-  setPick?.addEventListener("change", () => showSet(setPick.value));
-  // The brain's published sets: first in the drawer, those that suit the
-  // stage first.
-  fetch("${PASTE_PAGE_PATH}/sets.json")
-    .then((response) => (response.ok ? response.json() : { sets: [] }))
-    .then(({ sets }) => {
-      const look = named();
-      const suits = (set) => set.stages.length === 0 || set.stages.includes(look);
-      const ordered = [...sets].sort((a, b) => Number(suits(b)) - Number(suits(a)));
-      const first = setPick?.options[0] ?? null;
-      for (const set of ordered) {
-        const id = "brain:" + set.id;
-        const group = document.createElement("div");
-        group.className = "ps-editor__group";
-        group.dataset.set = id;
-        group.hidden = true;
-        for (const one of set.pieces) {
-          served[one.id] = one.url;
-          const button = document.createElement("button");
-          button.type = "button";
-          button.className = "ps-editor__piece";
-          button.dataset.actor = one.actor;
-          const img = document.createElement("img");
-          img.alt = "";
-          img.dataset.url = one.url;
-          const name = document.createElement("span");
-          name.className = "ps-editor__name";
-          name.textContent = one.alt;
-          button.title = one.alt;
-          button.append(img, name);
-          group.append(button);
-        }
-        drawer?.append(group);
-        setPick?.insertBefore(new Option(set.title, id), first);
-      }
-      if (setPick && ordered.length > 0) {
-        setPick.value = "brain:" + ordered[0].id;
-        showSet(setPick.value);
-      }
-      play();
-    })
-    .catch(() => {});
   // Drawing a piece: described, drawn in the stage's style, then put on the
   // screen being written and kept in the drawer for this visit.
   const draw = drawer?.querySelector("[data-draw]");
@@ -504,6 +451,7 @@ ${HIGHLIGHT_SCRIPT}  const stage = form.querySelector("[data-paperstage-preview]
     const button = event.target.closest("[data-actor]");
     if (button) insert(button.dataset.actor);
   });
+${ADD_SCRIPT}
   let edited = false;
   // Writing an outline: the talk described, the brain writes it, staged with
   // this stage's pieces. It goes in as one edit, so undo brings the visitor's
@@ -845,7 +793,7 @@ html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
   .ps-editor__samples { --thumb: 168; gap: 0.9rem 0.7rem; grid-template-columns: repeat(2, calc(var(--thumb) * 1px)); justify-content: space-between; }
   .ps-editor__starter-own { margin: 1.4rem auto 0; }
 }
-${MODES_CSS}`;
+${MODES_CSS}${ADD_CSS}`;
 
 /**
  * The starter over an empty outline: describe the talk and the brain writes
@@ -885,32 +833,14 @@ function picturesToggle(): string {
 }
 
 /**
- * The drawer: one set of pieces at a time, each piece putting itself on the
- * screen being written. The drawn sets are here; the script adds the
- * brain's own sets before them.
+ * The drawer: "Add a picture", with drawing a piece of one's own behind its
+ * Draw it card, and the ask for an email drawing needs.
  */
 function pictures(): string {
-  const options = CUTOUT_SETS.map(
-    (set) =>
-      `<option value="${escapeHtml(set.id)}">${escapeHtml(set.name)}</option>`,
-  ).join("");
-  const sets = CUTOUT_SETS.map(
-    (set, index) =>
-      `<div class="ps-editor__group" data-set="${escapeHtml(set.id)}"${index === 0 ? "" : " hidden"}>` +
-      set.pieces
-        .map(
-          (piece) =>
-            `<button class="ps-editor__piece" type="button" data-piece="${piece.id}" data-actor="${escapeHtml(piece.actor)}"><img src="${cutoutUrl(undefined, piece.id)}" data-src="${piece.id}" alt=""><span class="ps-editor__name">${escapeHtml(piece.name)}</span></button>`,
-        )
-        .join("") +
-      "</div>",
-  ).join("");
   const kinds = `<select class="ps-editor__start" data-draw-kind aria-label="What to draw"><option value="piece">A piece</option><optgroup label="A layer of scenery">${STRIP_DEPTHS.map((depth) => `<option value="strip ${depth}">Scenery, ${DEPTH_NAMES[depth]}</option>`).join("")}</optgroup></select>`;
-  const draw = `<span class="ps-editor__draw" data-draw><span class="ps-draw__title">Draw it <small>Free with your email</small></span>${kinds}<input type="text" maxlength="300" placeholder="Or describe one to draw" aria-label="Describe a piece to draw"><button type="button" class="ps-editor__toggle">Draw it</button><span class="ps-editor__said" data-draw-status aria-live="polite"></span></span>`;
+  const draw = `<span class="ps-editor__draw" data-draw hidden><span class="ps-draw__title">Draw it <small>Free with your email</small></span>${kinds}<input type="text" maxlength="300" placeholder="Describe what to draw" aria-label="Describe a piece to draw"><button type="button" class="ps-editor__toggle">Draw it</button><span class="ps-editor__said" data-draw-status aria-live="polite"></span></span>`;
   const access = `<div class="ps-editor__access" data-draw-access hidden><p class="ps-editor__access-title">Drawing is free with your email.</p><span class="ps-editor__access-ask"><input type="email" autocomplete="email" maxlength="254" placeholder="you@example.com" aria-label="Your email"><button type="button" class="ps-editor__toggle" data-access-send>Send me a link</button></span><p class="ps-editor__access-note">${escapeHtml(CONSENT_NOTICE.text)} <label><input type="checkbox" data-access-quiet> No news, thanks</label></p><p class="ps-editor__said" data-access-status aria-live="polite"></p></div>`;
-  const drawn = `<div class="ps-editor__group" data-drawn hidden></div>`;
-  const head = `<header class="ps-sheet__head ps-sheet__head--phone"><p><span class="ps-sheet__eyebrow" data-add-eyebrow>This screen</span><strong>Add a picture</strong></p>${sheetClose()}</header><div class="ps-sets" data-set-pills></div>`;
-  return `<div class="ps-editor__pictures" id="ps-editor-pictures" data-pictures hidden>${head}<select class="ps-editor__start" data-set-pick aria-label="Which set of pieces">${options}</select>${draw}${access}${drawn}${sets}</div>`;
+  return addSheet(draw, access);
 }
 
 /** How far back a drawn strip of scenery stands, as a visitor reads it. */
