@@ -1,5 +1,19 @@
 # @rizom/brain
 
+## 0.2.0-alpha.966
+
+### Patch Changes
+
+- [#1387](https://github.com/rizom-ai/brains/pull/1387) [`9e04ef2`](https://github.com/rizom-ai/brains/commit/9e04ef24bbda423ac81989eecb04ceb012757489) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The try-it page lets a visitor edit their paperstage. In the browser that made it, the paperstage's page shows **Edit**: the editor opens with its outline, and **Save** writes over the same link. On any other browser a claimed paperstage's **Edit**, and **My paperstages** (in the editor's ⋯ and its starter), ask for the email it was claimed with and send a sign-in link that works once, for 15 minutes, through the same mail and limits as drawing's link. Signed in, `/paperstage/mine` lists every paperstage claimed with that email, each with Open and Edit. A save that started from an older version is refused with "This paperstage changed elsewhere". An unclaimed paperstage can only be edited in the browser that made it.
+
+- [#1385](https://github.com/rizom-ai/brains/pull/1385) [`83d8889`](https://github.com/rizom-ai/brains/commit/83d88893b839379b42ee962c2b15a278da671cbe) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An installable site with an SVG icon gets PNG icons drawn from it at build time: `/apple-touch-icon.png` (180×180, opaque) linked on every page, so an iPhone's home screen shows the site's own icon, and `/icon-192.png` and `/icon-512.png` in the manifest. A site's own file under any of these paths is kept. `@rizom/brain` adds `@resvg/resvg-wasm` as a runtime dependency.
+
+## 0.2.0-alpha.965
+
+### Patch Changes
+
+- [#1384](https://github.com/rizom-ai/brains/pull/1384) [`1041c91`](https://github.com/rizom-ai/brains/commit/1041c911a0f96f0d0746c79afdb1c5f9e6c1d3d6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage editor: a picked picture is placed by hand on the stage. Drag it to move it, pull a corner or pinch to size it; it snaps to the nearest of the nine places and six sizes, and each gesture is one edit to undo. The "This picture" sheet is shorter: when it leaves (With this screen, On a press, Stays on), then More (how far back as Front, Middle, Back, Far; Fades, Grows or Slides in; on which press), Swap picture and Take it off. A new picture on a Plain screen leaves with that screen. Sheets no longer carry explanatory lines; the stage shows what each choice does.
+
 ## 0.2.0-alpha.964
 
 ### Patch Changes

@@ -93,6 +93,7 @@ export const preparedSiteEnvelopeSchema: z.ZodObject<{
   links: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
   staticAssets: z.ZodRecord<z.ZodString, z.ZodString>;
   publicAssets: z.ZodRecord<z.ZodString, z.ZodString>;
+  generatedAssets: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
   globalHeadScripts: z.ZodArray<z.ZodString>;
   siteUrl: z.ZodOptional<z.ZodString>;
 }> = z.object({
@@ -107,6 +108,8 @@ export const preparedSiteEnvelopeSchema: z.ZodObject<{
   staticAssets: z.record(z.string(), z.string()),
   /** App public files keyed by output path with base64-encoded contents. */
   publicAssets: z.record(z.string(), z.string()),
+  /** Files the build draws itself (such as PNG icons), keyed by output path with base64-encoded contents. */
+  generatedAssets: z.record(z.string(), z.string()).optional(),
   globalHeadScripts: z.array(z.string()),
   /** The environment's public URL, for absolute links between languages. */
   siteUrl: z.string().optional(),

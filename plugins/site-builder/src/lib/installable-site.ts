@@ -1,4 +1,5 @@
 import { z } from "@brains/utils/zod";
+import { drawIconPng } from "./site-icon-png";
 
 /**
  * An installable site: a web app manifest, so a browser offers to install
@@ -59,17 +60,31 @@ function pngSize(base64: string): string | undefined {
   return `${bytes.readUInt32BE(16)}x${bytes.readUInt32BE(20)}`;
 }
 
+export const TOUCH_ICON_PATH = "/apple-touch-icon.png";
+
+/** The PNGs drawn from a site's SVG icon: the iPhone's, then the manifest's. */
+const DRAWN_ICONS = [
+  { path: TOUCH_ICON_PATH, size: 180, opaque: true, listed: false },
+  { path: "/icon-192.png", size: 192, opaque: false, listed: true },
+  { path: "/icon-512.png", size: 512, opaque: false, listed: true },
+] as const;
+
 /** The site's icons, as a manifest names them. */
 function manifestIcons(
-  staticAssets: Record<string, string>,
+  assets: Set<string>,
   publicAssets: Record<string, string>,
+  drawn: Record<string, string>,
 ): ManifestIcon[] {
-  const assets = new Set(
-    [...Object.keys(staticAssets), ...Object.keys(publicAssets)].map(rooted),
-  );
   const icons: ManifestIcon[] = [];
   if (assets.has("/favicon.svg"))
     icons.push({ src: "/favicon.svg", sizes: "any", type: "image/svg+xml" });
+  for (const icon of DRAWN_ICONS)
+    if (icon.listed && drawn[icon.path])
+      icons.push({
+        src: icon.path,
+        sizes: `${icon.size}x${icon.size}`,
+        type: "image/png",
+      });
   if (assets.has("/favicon.png")) {
     const png =
       publicAssets["favicon.png"] ?? publicAssets["/favicon.png"] ?? undefined;
@@ -86,17 +101,53 @@ const escapeAttribute = (text: string): string =>
   text.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
 /**
- * What an installable site adds to a build: the manifest and the worker as
- * static files (a site's own file under either path is left alone), and the
- * tags that link the one and register the other on every page.
+ * PNGs drawn from the site's SVG icon, for each drawn path the site does not
+ * fill itself; base64 by path. The iPhone's is opaque, since iOS shows a
+ * transparent corner black: the background color, else the theme color,
+ * else white.
  */
-export function installableSite(options: {
+async function drawnIcons(
+  installable: Installable,
+  svg: string | undefined,
+  taken: Set<string>,
+): Promise<Record<string, string>> {
+  if (svg === undefined) return {};
+  const background =
+    installable.backgroundColor ?? installable.themeColor ?? "#ffffff";
+  const drawn = await Promise.all(
+    DRAWN_ICONS.filter((icon) => !taken.has(icon.path)).map(
+      async (icon): Promise<[string, string]> => [
+        icon.path,
+        await drawIconPng(svg, icon.size, icon.opaque ? background : undefined),
+      ],
+    ),
+  );
+  return Object.fromEntries(drawn);
+}
+
+/**
+ * What an installable site adds to a build: the manifest and the worker as
+ * static files, PNG icons drawn from its SVG icon as generated files (a
+ * site's own file under any of these paths is left alone), and the tags that
+ * link the manifest and the iPhone's icon and register the worker on every
+ * page.
+ */
+export async function installableSite(options: {
   installable: Installable;
   site: { title: string; description?: string | undefined };
   staticAssets: Record<string, string>;
   publicAssets: Record<string, string>;
-}): { staticAssets: Record<string, string>; headScripts: string[] } {
+}): Promise<{
+  staticAssets: Record<string, string>;
+  generatedAssets: Record<string, string>;
+  headScripts: string[];
+}> {
   const { installable, site, staticAssets, publicAssets } = options;
+  const taken = new Set(
+    [...Object.keys(staticAssets), ...Object.keys(publicAssets)].map(rooted),
+  );
+  const svg = staticAssets["/favicon.svg"] ?? staticAssets["favicon.svg"];
+  const generatedAssets = await drawnIcons(installable, svg, taken);
   const manifest = {
     name: site.title,
     short_name: installable.shortName ?? site.title,
@@ -108,20 +159,24 @@ export function installableSite(options: {
     ...(installable.backgroundColor && {
       background_color: installable.backgroundColor,
     }),
-    icons: manifestIcons(staticAssets, publicAssets),
+    icons: manifestIcons(taken, publicAssets, generatedAssets),
   };
-  const taken = new Set(
-    [...Object.keys(staticAssets), ...Object.keys(publicAssets)].map(rooted),
-  );
   const files: Record<string, string> = {};
   if (!taken.has(INSTALLABLE_MANIFEST_PATH))
     files[INSTALLABLE_MANIFEST_PATH] = `${JSON.stringify(manifest, null, 2)}\n`;
   if (!taken.has(INSTALLABLE_WORKER_PATH))
     files[INSTALLABLE_WORKER_PATH] = siteWorkerSource();
+  const touchIcon =
+    taken.has(TOUCH_ICON_PATH) ||
+    generatedAssets[TOUCH_ICON_PATH] !== undefined;
   return {
     staticAssets: files,
+    generatedAssets,
     headScripts: [
       `<link rel="manifest" href="${INSTALLABLE_MANIFEST_PATH}">`,
+      ...(touchIcon
+        ? [`<link rel="apple-touch-icon" href="${TOUCH_ICON_PATH}">`]
+        : []),
       ...(installable.themeColor
         ? [
             `<meta name="theme-color" content="${escapeAttribute(installable.themeColor)}">`,

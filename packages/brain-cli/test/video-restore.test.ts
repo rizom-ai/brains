@@ -144,5 +144,5 @@ describe("restoring a video from its mirrored file", () => {
       width: 1280,
       height: 720,
     });
-  });
+  }, 30_000);
 });

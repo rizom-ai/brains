@@ -546,9 +546,17 @@ describe("prepareSiteBuild", () => {
       name: "Fixture Site",
       theme_color: "#1b1b1b",
       // The lantern this build gets, since it brings no icon.
-      icons: [{ src: "/favicon.svg", sizes: "any" }],
+      icons: [
+        { src: "/favicon.svg", sizes: "any" },
+        { src: "/icon-192.png", sizes: "192x192" },
+        { src: "/icon-512.png", sizes: "512x512" },
+      ],
     });
     expect(staticAssets["/site-sw.js"]).toContain('addEventListener("fetch"');
+    // PNG icons drawn from the lantern, written as files beside the pages.
+    expect(
+      Object.keys(installed.preparedBuild.generatedAssets ?? {}).sort(),
+    ).toEqual(["/apple-touch-icon.png", "/icon-192.png", "/icon-512.png"]);
     expect(globalHeadScripts[0]).toBe('<script id="global"></script>');
     expect(globalHeadScripts.join("\n")).toContain(
       '<link rel="manifest" href="/site.webmanifest">',

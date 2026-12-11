@@ -10,6 +10,7 @@ import {
 } from "@brains/paperstage-format";
 import { escapeHtml } from "@brains/utils/string-utils";
 import { directionsToggle } from "./directions";
+import { PASTE_PAGE_PATH } from "./state";
 
 /**
  * Write and Stage: on a phone the editor is two modes on the same screen of
@@ -106,7 +107,7 @@ export function modeSwitch(): string {
 }
 
 /** What ⋯ opens: how it looks, Write it, presenting, PDF, and making it. */
-export function menuSheet(submitLabel: string): string {
+export function menuSheet(submitLabel: string, editing = false): string {
   // A row per family, its stages as pills. Each keeps its poster, hidden,
   // for the screens' miniatures.
   const tiles = STAGE_GROUPS.map(
@@ -136,8 +137,8 @@ export function menuSheet(submitLabel: string): string {
 <header class="ps-sheet__head"><p><span class="ps-sheet__eyebrow" data-talk-eyebrow></span><strong>Your paperstage</strong></p>${sheetClose()}</header>
 <p class="ps-sheet__label">Stage</p><div class="ps-menu__stages">${tiles}</div>${redrawCard()}
 <p class="ps-sheet__label">Paper color <em data-paper-name>The stage's own</em></p><div class="ps-menu__papers">${swatches}</div>
-<div class="ps-menu__rows">${row("data-menu-write", ICONS.sparkle, "Write it", "Rewrite the outline with AI")}${row("data-menu-present", ICONS.presenter, "Presenter view", "Your notes and what comes next")}${row("data-menu-pdf", ICONS.pdf, "Save as PDF", "One page per screen")}</div>
-<button class="ps-menu__make" type="submit">${escapeHtml(submitLabel)}</button><p class="ps-menu__fine">You get a link to present or send.</p>
+<div class="ps-menu__rows">${row("data-menu-write", ICONS.sparkle, "Write it", "Rewrite the outline with AI")}${row("data-menu-present", ICONS.presenter, "Presenter view", "Your notes and what comes next")}${row("data-menu-pdf", ICONS.pdf, "Save as PDF", "One page per screen")}<a class="ps-menu__row" href="${PASTE_PAGE_PATH}/mine"><span class="ps-menu__icon">${ICONS.write}</span><span><b>My paperstages</b><small>Open or edit yours</small></span></a></div>
+<button class="ps-menu__make" type="submit">${escapeHtml(submitLabel)}</button>${editing ? "" : `<p class="ps-menu__fine">You get a link to present or send.</p>`}
 </section><div class="ps-editor__scrim" data-scrim></div>`;
 }
 

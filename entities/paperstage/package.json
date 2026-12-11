@@ -1,7 +1,7 @@
 {
   "name": "@brains/paperstage",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.964",
+  "version": "0.2.0-alpha.966",
   "description": "Paperstage: presentations in layers, written as markdown outlines",
   "dependencies": {
     "@brains/contracts": "workspace:*",
