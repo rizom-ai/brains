@@ -1,5 +1,12 @@
 # @brains/console-theme
 
+## 0.2.0-alpha.961
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.961
+
 ## 0.2.0-alpha.960
 
 ### Patch Changes
