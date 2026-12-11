@@ -3,6 +3,7 @@ import { assetRefSchema } from "@brains/entity-service";
 import { createPluginHarness } from "@brains/plugins/test";
 import type { DeclaredEntityTypePlugin } from "@brains/plugins/test";
 import { createTempDir } from "@brains/test-utils";
+import { VIDEO_MAX_BYTES } from "../src";
 import { mp4 } from "./mp4-fixture";
 import { videoPlugin } from "./video-plugin";
 
@@ -116,6 +117,35 @@ describe("the video entity", () => {
       success: false,
       error:
         "A video must be 3 seconds to 10 minutes long; this one is 601 seconds",
+    });
+  });
+});
+
+describe("a video's mirrored file", () => {
+  it("comes back up to the size a video is kept at", async () => {
+    const harness = createPluginHarness<DeclaredEntityTypePlugin>();
+    await harness.installPlugin(videoPlugin());
+    expect(
+      harness.getEntityRegistry().getEntityTypeConfig("video").assetMaxBytes,
+    ).toBe(VIDEO_MAX_BYTES);
+  });
+
+  it("says what the video is from its bytes", async () => {
+    const harness = createPluginHarness<DeclaredEntityTypePlugin>();
+    await harness.installPlugin(videoPlugin());
+    const bytes = mp4({ durationSeconds: 12, width: 720, height: 1280 });
+    const decoded = harness
+      .getEntityRegistry()
+      .getAdapter("video")
+      .fromMarkdown(
+        `data:application/octet-stream;base64,${Buffer.from(bytes).toString("base64")}`,
+      );
+    expect(decoded.metadata).toEqual({
+      mimeType: "video/mp4",
+      sizeBytes: bytes.byteLength,
+      durationSeconds: 12,
+      width: 720,
+      height: 1280,
     });
   });
 });

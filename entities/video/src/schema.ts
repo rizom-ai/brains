@@ -10,8 +10,8 @@ export const VIDEO_MAX_SECONDS: number = 10 * 60;
 
 /** A video's record: what its file is, read from its bytes when it was kept. */
 export const videoMetadataSchema: z.ZodObject<{
-  title: z.ZodString;
-  filename: z.ZodString;
+  title: z.ZodOptional<z.ZodString>;
+  filename: z.ZodOptional<z.ZodString>;
   mimeType: z.ZodLiteral<"video/mp4">;
   sizeBytes: z.ZodNumber;
   durationSeconds: z.ZodNumber;
@@ -19,8 +19,10 @@ export const videoMetadataSchema: z.ZodObject<{
   height: z.ZodNumber;
   sourceUploadId: z.ZodOptional<z.ZodString>;
 }> = z.object({
-  title: z.string().min(1),
-  filename: z.string().min(1),
+  // A video restored from its mirrored file has neither: the file holds
+  // only its bytes, and it is named by its id.
+  title: z.string().min(1).optional(),
+  filename: z.string().min(1).optional(),
   mimeType: z.literal(VIDEO_MEDIA_TYPE),
   sizeBytes: z.number().int().positive(),
   durationSeconds: z.number().positive(),

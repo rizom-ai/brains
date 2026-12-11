@@ -121,10 +121,16 @@ async function importFile(
     }
     const placedPath = await placeContainedFile(deps, filePath, result);
     if (placedPath === undefined) return;
-    // Asset-backed types store raw bytes, so they carry their own limit.
-    const assetBacked =
-      deps.entityService.getEntityTypeConfig(admission.entityType)
-        .binaryStorage === "asset";
+    // Asset-backed types store raw bytes, so they carry their own limit:
+    // the importer's, or the type's own when it keeps larger files.
+    const typeConfig = deps.entityService.getEntityTypeConfig(
+      admission.entityType,
+    );
+    const assetBacked = typeConfig.binaryStorage === "asset";
+    const assetLimit = Math.max(
+      deps.maxAssetImportBytes,
+      typeConfig.assetMaxBytes ?? 0,
+    );
     if (assetBacked && isImageFile(placedPath)) {
       await importImageFile(deps, placedPath, admission, snapshot, result);
       return;
@@ -135,7 +141,7 @@ async function importFile(
     }
     const rawEntity = await deps.fileOperations.readEntity(
       placedPath,
-      assetBacked ? deps.maxAssetImportBytes : deps.maxImportFileBytes,
+      assetBacked ? assetLimit : deps.maxImportFileBytes,
     );
 
     if (
