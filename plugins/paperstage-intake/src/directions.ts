@@ -35,9 +35,11 @@ function stageChunks(text) {
       continue;
     }
     if (!/^\s*<!--\s*\.[A-Za-z][\w-]*/.test(line)) continue;
+    // One not closed before the next one opens is words still being typed.
+    const opens = (k) => k > n && /^\s*<!--/.test(lines[k]);
     let last = n;
-    while (last < lines.length && !lines[last].includes("-->")) last += 1;
-    if (last >= lines.length) continue;
+    while (last < lines.length && !opens(last) && !lines[last].includes("-->")) last += 1;
+    if (last >= lines.length || opens(last)) continue;
     if (lines[last].slice(lines[last].indexOf("-->") + 3).trim() !== "") continue;
     for (let k = n; k <= last; k += 1) hidden[k] = true;
     n = last;
@@ -46,12 +48,16 @@ function stageChunks(text) {
   for (let n = 0; n < lines.length; n += 1) {
     if (!hidden[n]) continue;
     let end = n;
-    while (end + 1 < lines.length && (hidden[end + 1] || lines[end + 1].trim() === "")) end += 1;
+    while (end + 1 < lines.length && (hidden[end + 1] || lines[end + 1] === "")) end += 1;
     const stop = end + 1 < lines.length ? starts[end + 1] : text.length;
     chunks.push({ start: starts[n], end: stop });
     n = end;
   }
   return chunks;
+}
+// Hidden unless this browser chose to see them.
+function directionsHidden(stored) {
+  return stored !== "shown";
 }
 // The words: the outline without its hidden stretches.
 function wordsOf(text) {
@@ -118,7 +124,15 @@ function editWords(text, after, caret) {
       out += typed;
       put = true;
     }
-    placed.push({ start: out.length, end: out.length + chunk.end - chunk.start });
+    // Hidden stretches with no words left between them move as one, any
+    // new lines left between them going before, so the words keep them.
+    const joined = placed[placed.length - 1];
+    const between = joined ? out.slice(joined.end) : "x";
+    if (/^\n*$/.test(between)) {
+      out = out.slice(0, joined.start) + between + out.slice(joined.start, joined.end);
+      joined.start += between.length;
+      joined.end = out.length + chunk.end - chunk.start;
+    } else placed.push({ start: out.length, end: out.length + chunk.end - chunk.start });
     out += text.slice(chunk.start, chunk.end);
     at = chunk.end;
   }
@@ -126,17 +140,26 @@ function editWords(text, after, caret) {
   if (!put) out += typed;
   // Each hidden stretch on lines of its own, from the last: one the words
   // now run on into stands before their line; one they now run on from
-  // ends in a blank line.
+  // ends in a blank line, as does a note a quoted line now follows, so that
+  // line is not taken into the note.
+  const apart = (stretch, next) => {
+    const whole = stretch.endsWith("\n") || next === "" ? stretch : stretch + "\n\n";
+    const last = whole.slice(whole.lastIndexOf("\n", whole.length - 2) + 1);
+    return next.startsWith(">") && last.startsWith(">") ? whole + "\n" : whole;
+  };
   for (const chunk of placed.reverse()) {
-    if (chunk.end < out.length && out[chunk.end - 1] !== "\n") {
-      out = out.slice(0, chunk.end) + "\n\n" + out.slice(chunk.end);
-      chunk.end += 2;
-    }
+    const stretch = out.slice(chunk.start, chunk.end);
+    const after = out.slice(chunk.end);
     if (chunk.start > 0 && out[chunk.start - 1] !== "\n") {
       const line = out.lastIndexOf("\n", chunk.start - 1) + 1;
-      const moved = out.slice(chunk.start, chunk.end);
-      const ends = moved.endsWith("\n") ? moved : moved + "\n\n";
-      out = out.slice(0, line) + ends + out.slice(line, chunk.start) + out.slice(chunk.end);
+      const words = out.slice(line, chunk.start) + after;
+      out = out.slice(0, line) + apart(stretch, words) + words;
+    } else {
+      // A blank line of the words' own straight after it would read as
+      // its own: it goes before it.
+      const lead = stretch.endsWith("\n") ? /^\n*/.exec(after)[0] : "";
+      const rest = after.slice(lead.length);
+      out = out.slice(0, chunk.start) + lead + apart(stretch, rest) + rest;
     }
   }
   return out;
@@ -226,7 +249,10 @@ export const DIRECTIONS_SCRIPT: string = String.raw`
   });
   // A form sent with no outline shows the outline's own field to fill.
   form.addEventListener("invalid", () => showWords(false), true);
+  // Hidden, unless this browser chose to see them.
+  let chosen = null;
   try {
-    showWords(localStorage.getItem(DIRECTIONS) === "hidden");
+    chosen = localStorage.getItem(DIRECTIONS);
   } catch {}
+  showWords(directionsHidden(chosen));
 `;
