@@ -720,6 +720,51 @@
       .open-q li {
         margin: 0.35rem 0;
       }
+
+      /* Three ways of drawing */
+      .fams {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 2rem;
+      }
+      .fam {
+        width: auto;
+      }
+      .fam-row {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 0.5rem;
+      }
+      .fam-st {
+        height: 170px;
+        border-radius: 10px;
+      }
+      .fam-st img {
+        left: 8%;
+        width: 84%;
+        height: 88%;
+        bottom: 4%;
+        object-fit: contain;
+      }
+      .stage.theatre {
+        background: radial-gradient(
+          ellipse at 50% 35%,
+          #f5ecdb 0%,
+          #d9cdb8 70%,
+          #8d86a3 100%
+        );
+      }
+      .stage.kraft {
+        background: #c49a6c
+          repeating-linear-gradient(
+            90deg,
+            rgb(0 0 0 / 0.04) 0 2px,
+            transparent 2px 7px
+          );
+      }
+      .t-grocer {
+        filter: url(#tint-grocer);
+      }
     </style>
   </head>
   <body>
@@ -766,6 +811,14 @@
             <feFuncB type="table" tableValues="0.05 0.95" />
           </feComponentTransfer>
         </filter>
+        <filter id="tint-grocer" color-interpolation-filters="sRGB">
+          <feColorMatrix type="saturate" values="0" />
+          <feComponentTransfer>
+            <feFuncR type="table" tableValues="0.12 0.75 0.95" />
+            <feFuncG type="table" tableValues="0.08 0.16 0.88" />
+            <feFuncB type="table" tableValues="0.06 0.12 0.76" />
+          </feComponentTransfer>
+        </filter>
       </defs>
     </svg>
 
@@ -786,8 +839,9 @@
           Objects, Sky), not for the talk a set was made for.
         </li>
         <li>
-          <b>Every piece takes the stage's inks.</b> The stage carries the
-          style; any piece fits any stage. "As drawn" stays one tap away.
+          <b>Style is drawn, color is filtered.</b> Stages come in three
+          families (cut paper, print, one ink). A piece is drawn once per
+          family, and each stage gives it its own inks.
         </li>
         <li>
           <b>Place it on the stage itself.</b> Drag to move, pinch or pull a
@@ -1223,22 +1277,26 @@
               <div class="title">Notes that grow</div>
               <div class="words">Every note is a seed.</div>
               <img
-                class="t-riso"
                 src="https://paperstage.tech/images/org-tree.png"
                 alt=""
                 style="
                   right: 18px;
-                  bottom: 14px;
-                  width: 104px;
-                  height: 104px;
+                  bottom: 40px;
+                  width: 96px;
+                  height: 96px;
                   object-fit: contain;
                 "
               />
               <img
-                class="t-riso"
-                src="https://paperstage.tech/images/org-meadow.png"
+                src="https://paperstage.tech/images/ag-person-left.png"
                 alt=""
-                style="left: 0; right: 0; width: 100%; bottom: -4px"
+                style="
+                  left: 16px;
+                  bottom: 40px;
+                  width: 60px;
+                  height: 110px;
+                  object-fit: contain;
+                "
               />
             </div>
             <div class="sheet over">
@@ -1250,175 +1308,130 @@
                 </div>
                 <span class="close">✕</span>
               </div>
-              <div class="looks">
-                <div class="look">
-                  <div class="mini stage">
-                    <img
-                      class="t-paper"
-                      src="https://paperstage.tech/images/org-tree.png"
-                      alt=""
-                    />
-                  </div>
-                  <span>Paper</span>
-                </div>
-                <div class="look">
-                  <div class="mini stage night">
-                    <img
-                      class="t-night"
-                      src="https://paperstage.tech/images/org-tree.png"
-                      alt=""
-                    />
-                  </div>
-                  <span>Night</span>
-                </div>
-                <div class="look on">
-                  <div class="mini stage riso">
-                    <img
-                      class="t-riso"
-                      src="https://paperstage.tech/images/org-tree.png"
-                      alt=""
-                    />
-                  </div>
-                  <span>Riso</span>
-                </div>
-                <div class="look">
-                  <div class="mini stage cyan">
-                    <img
-                      class="t-cyan"
-                      src="https://paperstage.tech/images/org-tree.png"
-                      alt=""
-                    />
-                  </div>
-                  <span>Cyanotype</span>
-                </div>
-                <div class="look">
-                  <div class="mini stage noir">
-                    <img
-                      class="t-noir"
-                      src="https://paperstage.tech/images/org-tree.png"
-                      alt=""
-                    />
-                  </div>
-                  <span>Noir</span>
-                </div>
-                <div class="look">
-                  <div class="mini stage" style="background: #f7efe3">
-                    <img
-                      src="https://paperstage.tech/images/org-tree.png"
-                      alt=""
-                    />
-                  </div>
-                  <span>As drawn</span>
-                </div>
+              <div class="label">Cut paper</div>
+              <div class="pills">
+                <span class="pill">Paper</span><span class="pill">Night</span
+                ><span class="pill">Dusk</span><span class="pill">Theatre</span>
               </div>
-              <div class="note">
-                Each tile shows your own screen in that stage. Every picture
-                follows, except ones you keep "As it is".
+              <div class="label">Print</div>
+              <div class="pills">
+                <span class="pill on">Riso</span
+                ><span class="pill">Grocer</span>
+              </div>
+              <div class="label">One ink</div>
+              <div class="pills">
+                <span class="pill">Noir</span
+                ><span class="pill">Cyanotype</span>
+              </div>
+              <div class="card" style="border-color: var(--accent)">
+                <b>Riso is drawn as a print</b>
+                <small
+                  >2 of your pictures are cut paper. Draw them as prints, or
+                  keep them as they are.</small
+                >
+                <div class="pills" style="margin-top: 0.5rem">
+                  <span class="pill on">Draw 2 as prints</span
+                  ><span class="pill">Keep them</span>
+                </div>
               </div>
             </div>
           </div>
           <figcaption>
             <b>6 · Change the stage, pictures follow</b>
-            The stage tiles under ⋯ preview your own screen, not a sample.
-            Switching re-inks every picture at once; a logo kept "As it is"
-            stays as it is.
+            Stages are grouped by how their pictures are drawn. Within a group,
+            switching is instant: only inks and texture change. Moving to
+            another group offers to draw your pictures in its style; shelf
+            pieces already have a drawing in every style.
           </figcaption>
         </figure>
+      </div>
 
-        <!-- Same piece, every stage -->
-        <figure style="width: 360px">
-          <div
-            style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem"
-          >
-            <div class="stage" style="height: 150px; border-radius: 10px">
+      <h2>Three ways of drawing</h2>
+      <p class="lede">
+        Style is drawn, color is filtered. A piece is drawn once per family;
+        every stage in the family shares those drawings and gives them its own
+        inks and texture. The pictures below are real pieces from the live sets.
+      </p>
+      <div class="fams">
+        <figure class="fam">
+          <div class="fam-row">
+            <div class="stage fam-st">
+              <img src="https://paperstage.tech/images/org-tree.png" alt="" />
+            </div>
+            <div class="stage night fam-st">
               <img
-                class="t-paper"
-                src="https://paperstage.tech/images/ag-robot.png"
+                src="https://paperstage.tech/images/ag-person-left.png"
                 alt=""
-                style="
-                  height: 120px;
-                  left: 50%;
-                  transform: translateX(-50%);
-                  bottom: 8px;
-                "
               />
             </div>
-            <div class="stage night" style="height: 150px; border-radius: 10px">
-              <img
-                class="t-night"
-                src="https://paperstage.tech/images/ag-robot.png"
-                alt=""
-                style="
-                  height: 120px;
-                  left: 50%;
-                  transform: translateX(-50%);
-                  bottom: 8px;
-                "
-              />
+            <div class="stage fam-st theatre">
+              <img src="https://paperstage.tech/images/les-window.png" alt="" />
             </div>
-            <div class="stage riso" style="height: 150px; border-radius: 10px">
-              <img
-                class="t-riso"
-                src="https://paperstage.tech/images/ag-robot.png"
-                alt=""
-                style="
-                  height: 120px;
-                  left: 50%;
-                  transform: translateX(-50%);
-                  bottom: 8px;
-                "
-              />
+          </div>
+          <figcaption>
+            <b>Cut paper · Paper, Night, Dusk, Theatre</b>
+            Layered paper, scissor edges, lamp-lit. The Victorian paper-theatre
+            look. Each stage keeps the drawing and lays its own light on it.
+          </figcaption>
+        </figure>
+        <figure class="fam">
+          <div class="fam-row">
+            <div class="stage riso fam-st">
+              <img src="https://paperstage.tech/images/pit-bin.png" alt="" />
             </div>
-            <div class="stage cyan" style="height: 150px; border-radius: 10px">
-              <img
-                class="t-cyan"
-                src="https://paperstage.tech/images/ag-robot.png"
-                alt=""
-                style="
-                  height: 120px;
-                  left: 50%;
-                  transform: translateX(-50%);
-                  bottom: 8px;
-                "
-              />
+            <div class="stage riso fam-st">
+              <img src="https://paperstage.tech/images/pit-hands.png" alt="" />
             </div>
-            <div class="stage noir" style="height: 150px; border-radius: 10px">
+            <div class="stage fam-st kraft">
               <img
-                class="t-noir"
-                src="https://paperstage.tech/images/ag-robot.png"
+                class="t-grocer"
+                src="https://paperstage.tech/images/pit-bin.png"
                 alt=""
-                style="
-                  height: 120px;
-                  left: 50%;
-                  transform: translateX(-50%);
-                  bottom: 8px;
-                "
-              />
-            </div>
-            <div
-              class="stage"
-              style="height: 150px; border-radius: 10px; background: #f7efe3"
-            >
-              <img
-                src="https://paperstage.tech/images/ag-robot.png"
-                alt=""
-                style="
-                  height: 120px;
-                  left: 50%;
-                  transform: translateX(-50%);
-                  bottom: 8px;
-                "
               />
             </div>
           </div>
           <figcaption>
-            <b>One piece, every stage</b>
-            The same robot in Paper, Night, Riso, Cyanotype and Noir inks, and
-            as drawn. This is what lets one shelf serve every stage, and what
-            keeps a talk from mixing styles.
+            <b>Print · Riso, Grocer</b>
+            Bold flat shapes, overprinted ink and halftone grain. The pop-art
+            look. Grocer prints the same drawings in red and black on kraft.
+          </figcaption>
+        </figure>
+        <figure class="fam">
+          <div class="fam-row">
+            <div class="stage noir fam-st">
+              <img
+                class="t-noir"
+                src="https://paperstage.tech/images/org-tree.png"
+                alt=""
+              />
+            </div>
+            <div class="stage cyan fam-st">
+              <img
+                class="t-cyan"
+                src="https://paperstage.tech/images/org-tree.png"
+                alt=""
+              />
+            </div>
+            <div class="stage cyan fam-st">
+              <img
+                class="t-cyan"
+                src="https://paperstage.tech/images/pit-bin.png"
+                alt=""
+              />
+            </div>
+          </div>
+          <figcaption>
+            <b>One ink · Noir, Cyanotype</b>
+            No drawings of their own: any piece, from either family, printed in
+            a single ink. This is how both stages already work today.
           </figcaption>
         </figure>
       </div>
+      <p class="lede" style="margin-top: 1.5rem">
+        So a shelf piece needs two drawings, cut paper and print, not eight.
+        "Draw it" draws in the family of the stage you're on; the other drawing
+        is made when a talk first moves to that family.
+      </p>
 
       <h2>On a desktop</h2>
       <p class="lede">
@@ -1546,7 +1559,8 @@
           talks.
         </li>
         <li>
-          Should "As drawn" be a stage of its own, or only a per-picture choice?
+          Are three families right? Dusk and Theatre could lean further from
+          Paper, and a fourth (ink line, for Noir) could come later.
         </li>
         <li>
           Uploaded pictures need storage and a size limit, and are per talk
