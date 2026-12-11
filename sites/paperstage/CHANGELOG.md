@@ -1,5 +1,11 @@
 # @rizom/site-storyfold
 
+## 0.2.0-alpha.10
+
+### Patch Changes
+
+- [#1406](https://github.com/rizom-ai/brains/pull/1406) [`077d21b`](https://github.com/rizom-ai/brains/commit/077d21b0a58196f6ca7e5d93cd16a7b976e00704) Thanks [@yeehaa123](https://github.com/yeehaa123)! - One top bar on every page around the editor: the Paperstage mark goes home, then Gallery, My paperstages (Mine on a phone) and Write one, the current page marked. It is drawn with the same rules as the paperstage pages' bar, and keeps all three on a phone. About and the rest of the menu live in the footer.
+
 ## 0.2.0-alpha.9
 
 ### Patch Changes
