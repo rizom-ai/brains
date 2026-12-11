@@ -41,6 +41,7 @@ import {
   paperstageClaimTarget,
   claimEmail,
   reviewAgain,
+  unclaimedReview,
   type PaperstageClaim,
 } from "./claim";
 import {
@@ -66,7 +67,7 @@ import {
   pastedPaperstageTarget,
   type PastedPaperstage,
 } from "./paste";
-import { PASTE_PAGE_PATH, idOf, keyOf } from "./state";
+import { CLAIM_ID_PREFIX, PASTE_PAGE_PATH, idOf, keyOf } from "./state";
 import { servedImages, servedSets } from "./sets";
 import { PieceDrawing, drawRuntime } from "./draw";
 import { PieceRedrawing, redrawRuntime } from "./redraw";
@@ -267,7 +268,9 @@ async function reviewedClaim(
  * the claims that name them with an address.
  */
 export function editRuntime(
-  runtime: IntakeWrites & Pick<ServiceRuntime, "classRuntimeState">,
+  runtime: IntakeWrites & {
+    entityWrites: Pick<ServiceRuntime["entityWrites"], "createEntity">;
+  } & Pick<ServiceRuntime, "classRuntimeState">,
 ): EditRuntime {
   return {
     read: (id) => readPasted(runtime, id),
@@ -280,7 +283,24 @@ export function editRuntime(
     },
     reviewAgain: async (id): Promise<void> => {
       const claim = await reviewedClaim(runtime, id);
-      if (!claim) return;
+      const key = keyOf(id);
+      if (!claim) {
+        // No one claimed it: a to-do of its own, opened again on later edits.
+        if (key)
+          await runtime.entityWrites.createEntity({
+            entity: {
+              id: `${CLAIM_ID_PREFIX}-review-${key}`,
+              entityType: "paperstage-claim",
+              visibility: "restricted",
+              ...unclaimedReview(
+                id,
+                `${PASTE_PAGE_PATH}/${key}`,
+                new Date().toISOString(),
+              ),
+            },
+          });
+        return;
+      }
       await runtime.entityWrites.updateEntity({
         entity: { ...claim, ...reviewAgain(claim) },
         options: { expectedContentHash: claim.contentHash },
@@ -290,7 +310,8 @@ export function editRuntime(
       (
         await allClaims(runtime, "a visitor's own claims are listed for them")
       ).flatMap((claim) => {
-        if (personKey(claimEmail(claim)) !== person) return [];
+        const email = claimEmail(claim);
+        if (email === undefined || personKey(email) !== person) return [];
         const id = claimedPaperstageId(claim);
         return id ? [id] : [];
       }),
@@ -339,6 +360,8 @@ export async function applyClaim(
   });
   const claim = paperstageClaimSchema.safeParse(entity);
   if (!claim.success) return false;
+  // A review to-do no one claimed keeps nothing.
+  if (claimEmail(claim.data) === undefined) return false;
   const paperstageId = claimedPaperstageId(claim.data);
   const paperstage = paperstageId
     ? await readPasted(runtime, paperstageId)
