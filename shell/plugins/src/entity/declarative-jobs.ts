@@ -553,6 +553,28 @@ export function contractJobHandler(
                     );
                   return { dataUrl, ...definedFields({ costMicroUsd }) };
                 },
+                canEdit: (): boolean => context.ai.canEditImages(),
+                edit: async (
+                  image: {
+                    readonly bytes: Uint8Array;
+                    readonly mediaType: string;
+                  },
+                  prompt: string,
+                  options?: {
+                    readonly size?:
+                      "1024x1024" | "1536x1024" | "1024x1536" | undefined;
+                  },
+                ): Promise<{
+                  readonly dataUrl: string;
+                  readonly costMicroUsd?: number | undefined;
+                }> => {
+                  const { dataUrl, costMicroUsd } = await context.ai.editImage(
+                    { bytes: image.bytes, mediaType: image.mediaType },
+                    prompt,
+                    definedFields({ size: options?.size }),
+                  );
+                  return { dataUrl, ...definedFields({ costMicroUsd }) };
+                },
                 canDescribe: (): boolean => context.ai.canDescribeImages(),
                 describe: (
                   image: {

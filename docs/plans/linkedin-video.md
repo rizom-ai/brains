@@ -1,0 +1,68 @@
+# Plan: Video in LinkedIn posts
+
+## Status
+
+Proposed 2026-12-11. Nothing built. Three questions for the owner (see Decisions).
+
+## Goal
+
+A social post can carry a short video, and the brain publishes it to LinkedIn with the post, as it already does with an image or a PDF carousel. The owner keeps one flow: the post, its media and its publishing all live in the brain.
+
+## Today
+
+- A social post (`entities/social-media`) carries a cover image (`coverImageId`) or PDF documents (`documents[]`). The publisher (`plugins/content-pipeline`, `preparePublishContent`) reads their bytes and hands them to the provider as `PublishImageData` or `PublishMediaData` (`shared/contracts/src/publish-types.ts`: `document` or `image`).
+- The LinkedIn client (`entities/social-media/src/lib/linkedin-client.ts`) uploads images through the v2 assets API and posts through UGC Posts; PDFs go through the versioned `/rest/documents` and `/rest/posts` APIs.
+- Files live in the brain as entities with their bytes in asset rows: `image` (raster only) and `document` (PDF, EPUB). Both cap a file at 25 MB.
+- An upload is recognized by its bytes (`shell/plugins/src/message-interface/upload-policy.ts`): PNG, JPEG, GIF, WebP and PDF. An MP4 is refused.
+
+So there is no place for a video, no way to upload one, and no way to publish one.
+
+## Design
+
+### A video entity
+
+A new entity type `video` (`entities/video`), shaped like `image`: the MP4's bytes in an asset row, with its title, filename, size, duration, and width and height beside them. A video is media to show, not a document to read, so it gets its own type rather than widening `document`. Search finds it by title and description, not by its bytes.
+
+- Format: MP4 only (LinkedIn's one format), recognized by its `ftyp` box.
+- Size: up to 100 MB, which holds several minutes of feed video. Above that, the upload is refused with the limit named.
+- Length: 3 seconds to 10 minutes, read from the file. Outside that range, the upload is refused, since LinkedIn refuses it anyway.
+
+### Getting a video in
+
+The same path as an image or a PDF: a file attached to a conversation (chat, Studio's chat, or MCP), saved with `system_create` and the `preserve` transform, which picks the entity type from the media type. The upload policy learns `video/mp4`, and the save handler maps it to `video`. Phase 1 checks that a 100 MB file gets through every upload path, and raises the limit where one does not.
+
+### The post carries it
+
+The social post gets `videoId`, beside `coverImageId` and `documents[]`. Only one kind of media goes out per post. When more than one is set, a video wins over documents, and documents over an image, and the post's editor says which one will go out. `PublishMediaData` gains `{ type: "video", mimeType: "video/mp4", data, filename }`.
+
+### Publishing to LinkedIn
+
+The client uses LinkedIn's Videos API and Posts API (`/rest`, the same `Linkedin-Version` as documents, scope `w_member_social`, which the brain already has):
+
+1. `POST /rest/videos?action=initializeUpload` with the owner and `fileSizeBytes`. LinkedIn returns the video URN, an upload token and one upload URL per 4 MB part.
+2. `PUT` each part to its URL, in order, keeping each response's `etag`.
+   - A part that fails is tried again up to twice; then publishing fails.
+3. `POST /rest/videos?action=finalizeUpload` with the video URN, the token and the ETags in order.
+4. Poll `GET /rest/videos/{urn}` every 5 seconds until `status` is `AVAILABLE`.
+   - `PROCESSING_FAILED`: publishing fails with LinkedIn's `processingFailureReason`.
+   - Not available after 5 minutes: publishing fails as timed out. The post stays unpublished, so the owner can publish again.
+5. `POST /rest/posts` with the commentary and `content.media.id` set to the video URN, and the video's title as `content.media.title`.
+
+The video is the post, so any failure fails the publish, with no text-only fallback, as for PDFs. A failed publish leaves at most an orphaned video in LinkedIn's media library, which no one sees.
+
+### Studio
+
+The Library shows a video with a player (the Library takes no uploads today; a video comes in through chat). The post's editor gets a video picker beside the cover image and documents, and its preview plays the video.
+
+## Phases
+
+1. **Walking skeleton.** The `video` entity, MP4 uploads over MCP and chat, `videoId` on a post, and LinkedIn video publishing. Unit tests cover the upload steps and each failure branch against a fake LinkedIn. The first real publish is the owner's own post, after a yes from the owner.
+2. **Studio.** A video in the Library with a player, the video picker and preview in the post editor.
+
+## Decisions
+
+Open, for the owner:
+
+1. **Its own type:** a new `video` entity, rather than letting `document` hold MP4s. Recommended: its own type.
+2. **Size limit:** 100 MB a video, stored in the brain's database like images and PDFs. Recommended: 100 MB.
+3. **Scope:** LinkedIn only for now; the site does not show videos. Recommended: LinkedIn only.

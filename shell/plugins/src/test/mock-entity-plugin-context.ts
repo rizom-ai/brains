@@ -58,6 +58,9 @@ export type MockEntityPluginContext = Omit<
  */
 export interface MockAIReturns {
   canGenerateImages?: boolean;
+  canEditImages?: boolean;
+  editImage?: { base64: string; dataUrl: string; costMicroUsd?: number };
+  editImageError?: Error;
   canDescribeImages?: boolean;
   describeImage?: string;
   generateImage?: { base64: string; dataUrl: string };
@@ -174,6 +177,17 @@ export function createMockEntityPluginContext(
             ),
       ),
       canGenerateImages: mock(() => ai?.canGenerateImages ?? false),
+      editImage: mock(() =>
+        ai?.editImageError
+          ? Promise.reject(ai.editImageError)
+          : Promise.resolve(
+              ai?.editImage ?? {
+                base64: "mock-base64",
+                dataUrl: "data:image/png;base64,mock-base64",
+              },
+            ),
+      ),
+      canEditImages: mock(() => ai?.canEditImages ?? false),
       describeImage: mock(() => Promise.resolve(ai?.describeImage)),
       canDescribeImages: mock(() => ai?.canDescribeImages ?? false),
     },

@@ -104,6 +104,19 @@ export interface IAIService {
    */
   canGenerateImages(): boolean;
 
+  /**
+   * Redraw an image following the prompt (an OpenAI GPT Image model); throws
+   * ImageEditUnavailableError when the image model cannot edit.
+   */
+  editImage?(
+    image: ImageBytes,
+    prompt: string,
+    options?: ImageEditOptions,
+  ): Promise<ImageGenerationResult>;
+
+  /** Whether the image model can redraw an image it is given. */
+  canEditImages?(): boolean;
+
   /** Whether a model can describe an image (see {@link describeImage}). */
   canDescribeImages?(): boolean;
 
@@ -148,4 +161,17 @@ export interface ImageGenerationResult {
   dataUrl: string;
   /** What the call cost in micro-USD, measured from the provider's usage; absent when unknown. */
   costMicroUsd?: number;
+}
+
+/** The sizes an edited image comes back at. */
+export type ImageEditSize = "1024x1024" | "1536x1024" | "1024x1536";
+
+/**
+ * Options for editing an image
+ */
+export interface ImageEditOptions {
+  /** The size the redrawn image comes back at (default: "1024x1024") */
+  size?: ImageEditSize;
+  /** Cancel the underlying provider request. */
+  signal?: AbortSignal;
 }

@@ -6,6 +6,8 @@ import {
 } from "@brains/sdk/entities";
 import { paperstageMarkdown } from "./lib/paperstage-markdown";
 import {
+  FLAT_INK_SCRIPT_SRC,
+  flatInkScript,
   PAPERSTAGE_SCRIPT_SRC,
   PaperstageDetail,
   paperstageMetadataSchema,
@@ -96,8 +98,15 @@ export const paperstage: EntityDefinition<
       dataSourceId: "entities",
       requiredPermission: "public",
       layout: { component: PaperstageDetail, fullscreen: true },
-      runtimeScripts: [{ src: PAPERSTAGE_SCRIPT_SRC, defer: true }],
-      staticAssets: { [PAPERSTAGE_SCRIPT_SRC]: paperstageScript },
+      runtimeScripts: [
+        { src: PAPERSTAGE_SCRIPT_SRC, defer: true },
+        // Colors flat drawings for the stage they stand on.
+        { src: FLAT_INK_SCRIPT_SRC, defer: true },
+      ],
+      staticAssets: {
+        [PAPERSTAGE_SCRIPT_SRC]: paperstageScript,
+        [FLAT_INK_SCRIPT_SRC]: flatInkScript,
+      },
     },
     "og-image": {
       name: "og-image",

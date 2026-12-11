@@ -86,7 +86,11 @@ describe("the paperstage package", () => {
     expect(detail?.layout?.fullscreen).toBe(true);
     expect(detail?.runtimeScripts).toEqual([
       { src: "/scripts/paperstage.js", defer: true },
+      { src: "/scripts/paperstage-flat.js", defer: true },
     ]);
+    expect(detail?.staticAssets?.["/scripts/paperstage-flat.js"]).toContain(
+      "inkFlat",
+    );
     expect(detail?.staticAssets?.["/scripts/paperstage.js"]).toContain(
       "class Paperstage",
     );

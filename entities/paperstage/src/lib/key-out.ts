@@ -122,17 +122,26 @@ export function encodePng({ width, height, data }: Pixels): Uint8Array {
  * the piece. Throws when nothing but ground was drawn.
  */
 export function keyOutGreen(drawn: Uint8Array): Uint8Array {
-  const { width, height, data: clear } = keyGreen(drawn);
+  return encodePng(trimToInk(keyGreen(drawn)));
+}
+
+/**
+ * Keyed pixels trimmed to what shows. Throws when nothing but ground was
+ * drawn.
+ */
+export function trimToInk({ width, height, data: clear }: Pixels): Pixels {
   const box = inkBox(clear, width, height);
   if (!box) throw new Error("The picture came back empty: nothing was drawn");
-  return encodePng({
+  return {
     width: box.w,
     height: box.h,
-    data: Buffer.concat(
-      Array.from({ length: box.h }, (_, row) => {
-        const start = ((box.y + row) * width + box.x) * 4;
-        return Buffer.from(clear.subarray(start, start + box.w * 4));
-      }),
+    data: new Uint8Array(
+      Buffer.concat(
+        Array.from({ length: box.h }, (_, row) => {
+          const start = ((box.y + row) * width + box.x) * 4;
+          return Buffer.from(clear.subarray(start, start + box.w * 4));
+        }),
+      ),
     ),
-  });
+  };
 }

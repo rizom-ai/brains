@@ -37,12 +37,18 @@ describe("how long a paid call's reservation is held", () => {
     });
     await paid.reserve("piece");
     await paid.reserve("strip");
+    await paid.reserve("redraw");
     await paid.reserve("outline");
     expect(asked).toMatchObject([
       { leaseMs: DRAW_LEASE_MS },
       { leaseMs: DRAW_LEASE_MS },
+      {
+        leaseMs: DRAW_LEASE_MS,
+        feature: { id: "paperstage-draw" },
+        quoteMicroUsd: 63_000,
+      },
       {},
     ]);
-    expect(asked[2]).not.toHaveProperty("leaseMs");
+    expect(asked[3]).not.toHaveProperty("leaseMs");
   });
 });

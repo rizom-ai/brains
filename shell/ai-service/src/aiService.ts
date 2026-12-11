@@ -10,6 +10,7 @@ import type {
   AIModelConfigUpdate,
   IAIService,
   ImageBytes,
+  ImageEditOptions,
   ImageGenerationOptions,
   ImageGenerationResult,
   JudgeInput,
@@ -25,6 +26,7 @@ import {
   type ProviderClients,
 } from "./provider-clients";
 import { generateImageResult } from "./image-generation";
+import { canEditImages, editImageResult } from "./image-edit";
 import {
   getTextGenerationOptions,
   toTokenUsage,
@@ -303,6 +305,27 @@ export class AIService implements IAIService {
       prompt,
       this.config.imageModel,
       options,
+      this.providers,
+      this.logger,
+    );
+  }
+
+  /** Whether the image model can redraw an image it is given. */
+  public canEditImages(): boolean {
+    return canEditImages(this.providers, this.config.imageModel);
+  }
+
+  /** Redraw an image following the prompt. */
+  public async editImage(
+    image: ImageBytes,
+    prompt: string,
+    options?: ImageEditOptions,
+  ): Promise<ImageGenerationResult> {
+    return editImageResult(
+      image,
+      prompt,
+      this.config.imageModel,
+      options ?? {},
       this.providers,
       this.logger,
     );

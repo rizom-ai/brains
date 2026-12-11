@@ -1,6 +1,6 @@
 import { defineJobContract, type JobContract } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
-import { DEPTHS, STAGE_NAME, stageFamily } from "paperstage";
+import { DEPTHS, IMAGE_ID, STAGE_NAME, stageFamily } from "paperstage";
 
 type Depth = (typeof DEPTHS)[number];
 
@@ -30,6 +30,7 @@ export const paperstagePieceMetadataSchema: z.ZodObject<{
   family: z.ZodOptional<
     z.ZodEnum<{ "cut-paper": "cut-paper"; print: "print"; flat: "flat" }>
   >;
+  from: z.ZodOptional<z.ZodString>;
   kind: z.ZodOptional<z.ZodEnum<{ piece: "piece"; strip: "strip" }>>;
   depth: z.ZodOptional<z.ZodEnum<{ [D in Depth]: D }>>;
   mediaType: z.ZodString;
@@ -41,6 +42,8 @@ export const paperstagePieceMetadataSchema: z.ZodObject<{
   stage: z.string().regex(STAGE_NAME).optional(),
   /** The family it was drawn in, which every stage of that family shows. */
   family: z.enum(DRAWN_FAMILIES).optional(),
+  /** The piece it is a drawing of, in another family, when it is one. */
+  from: z.string().regex(IMAGE_ID).optional(),
   kind: z.enum(DRAWN_KINDS).optional(),
   depth: z.enum(STRIP_DEPTHS).optional(),
   mediaType: z.string(),

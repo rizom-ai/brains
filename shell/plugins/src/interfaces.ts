@@ -71,6 +71,7 @@ import type {
 import type {
   AIGenerationSchema,
   ImageBytes,
+  ImageEditOptions,
   ImageGenerationOptions,
   ImageGenerationResult,
 } from "@brains/ai-service";
@@ -290,6 +291,13 @@ export interface IShell {
     options?: ImageGenerationOptions,
   ): Promise<ImageGenerationResult>;
   canGenerateImages(): boolean;
+  // Image editing: redraw a picture following a prompt (an OpenAI GPT Image model)
+  editImage(
+    image: ImageBytes,
+    prompt: string,
+    options?: ImageEditOptions,
+  ): Promise<ImageGenerationResult>;
+  canEditImages(): boolean;
   // Image description (the vision model, or a cloud model that reads images)
   canDescribeImages(): boolean;
   describeImage(

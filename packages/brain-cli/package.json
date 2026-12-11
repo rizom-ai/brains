@@ -22,6 +22,7 @@
     "@matrix-org/matrix-sdk-crypto-wasm": "^18.9.2",
     "@modelcontextprotocol/client": "^2.3.1",
     "@modelcontextprotocol/server": "^2.3.1",
+    "@neplex/vectorizer": "^0.1.0",
     "@tailwindcss/postcss": "^4.3.1",
     "@tailwindcss/typography": "^0.5.20",
     "@types/react": "^19.2.17",

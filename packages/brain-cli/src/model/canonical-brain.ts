@@ -53,6 +53,7 @@ import {
   PAPERSTAGE_PASTE_DEPENDENCIES,
   paperstageAnswerPackage,
   paperstageClaimPackage,
+  paperstageDrawingsPackage,
   paperstagePastePackage,
 } from "@brains/paperstage-intake";
 import directorySyncPackage from "@brains/directory-sync";
@@ -395,6 +396,13 @@ export const canonicalBrain: BrainDefinition = defineBrain({
               pluginId: "paperstage-claims",
               dependencies: PAPERSTAGE_CLAIM_DEPENDENCIES,
             },
+          ),
+          // The owner's tools for drawing the shelves in every family.
+          ...instantiatePluginPackageDefinition(
+            paperstageDrawingsPackage,
+            {},
+            { name: "@brains/paperstage-intake", version: packageJson.version },
+            { pluginId: "paperstage-drawings", dependencies: ["paperstage"] },
           ),
         ];
       },

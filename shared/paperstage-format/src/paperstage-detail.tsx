@@ -1,10 +1,6 @@
 import type { JSX } from "react";
-import {
-  CUTOUT_SETS,
-  STAGE_FONTS,
-  cutoutArt,
-  renderPaperstage,
-} from "paperstage";
+import { CUTOUT_SETS, STAGE_FONTS, renderPaperstage } from "paperstage";
+import { pieceArt, piecePalette } from "./piece-art";
 
 /** The stage a paperstage states, if it states one. */
 function stageOf(props: unknown): string | undefined {
@@ -21,7 +17,7 @@ function pieceImages(stage: string | undefined): Record<string, string> {
   return Object.fromEntries(
     CUTOUT_SETS.flatMap((set) => set.pieces).map((piece) => [
       piece.id,
-      `data:image/svg+xml;charset=utf-8,${encodeURIComponent(cutoutArt(piece.id, stage) ?? "")}`,
+      `data:image/svg+xml;charset=utf-8,${encodeURIComponent(pieceArt(piece.id, piecePalette(stage)) ?? "")}`,
     ]),
   );
 }

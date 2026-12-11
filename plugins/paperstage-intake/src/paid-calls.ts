@@ -17,6 +17,10 @@ import type { ServiceRuntime } from "@brains/sdk/internal/service-runtime";
  *   prompt tokens.
  * - strip: gpt-image-2, 1536x1024, medium: 1,372 image output tokens
  *   ($0.041) plus ~210 prompt tokens.
+ * - redraw: gpt-image-2 image edit, 1024x1024, medium, with the piece as
+ *   its picture: 1,024 image input tokens at $8 per 1M, ~205 text tokens
+ *   and 1,756 image output tokens: $0.062, measured on 10 calls
+ *   2026-12-11.
  *   (https://developers.openai.com/api/docs/guides/image-generation, read
  *   2026-12-10.)
  * - outline: gpt-6-luna, ~1,800 input and ~3,400 output tokens (2,100 of
@@ -30,6 +34,7 @@ import type { ServiceRuntime } from "@brains/sdk/internal/service-runtime";
 export const PAID_CALL_COST_MICRO_USD = {
   piece: 55_000,
   strip: 45_000,
+  redraw: 63_000,
   outline: 5_000,
   answer: 1_000,
 } as const;
@@ -46,6 +51,7 @@ export const DRAW_LEASE_MS: number = 30 * 60_000;
 export const PAID_CALL_FEATURES: Readonly<Record<PaidCall, SpendFeature>> = {
   piece: { id: "paperstage-draw", label: "Paperstage drawing" },
   strip: { id: "paperstage-draw", label: "Paperstage drawing" },
+  redraw: { id: "paperstage-draw", label: "Paperstage drawing" },
   outline: { id: "paperstage-write", label: "Paperstage writing" },
   answer: { id: "paperstage-answer", label: "Paperstage answers" },
 };
@@ -75,7 +81,7 @@ export function busPaidCalls(
       const reserved = await messaging.request(spendReserveContract, {
         feature: PAID_CALL_FEATURES[call],
         quoteMicroUsd: PAID_CALL_COST_MICRO_USD[call],
-        ...((call === "piece" || call === "strip") && {
+        ...((call === "piece" || call === "strip" || call === "redraw") && {
           leaseMs: DRAW_LEASE_MS,
         }),
       });
