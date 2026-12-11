@@ -83,7 +83,7 @@ function ledger(
   const admission = new GuestAdmission(
     createMemoryRuntimeStateNamespace(),
     policy,
-    { now: (): number => clock.now, requireAuthorization: true, spend },
+    { now: (): number => clock.now, spend },
   );
   return { admission, policy, spend, clock };
 }
@@ -114,14 +114,8 @@ describe("guest chat on the brain's one budget", () => {
       expect(webChatConfigSchema.safeParse({ guest }).success).toBe(false);
   });
 
-  it("admits nothing until switched on, then holds one answer's cap on the brain's budget", async () => {
+  it("is open with the brain's budget alone, holding one answer's cap on it", async () => {
     const { admission, policy, spend, clock } = ledger();
-    expect(await ask(admission, policy, clock.now)).toEqual({
-      kind: "denied",
-      reason: "unavailable",
-    });
-    expect(spend.leases.size).toBe(0);
-    expect(await admission.authorize()).toBe(true);
     const admitted = await ask(admission, policy, clock.now);
     if (admitted.kind !== "reserved") throw new Error("Expected admission");
     expect(admitted.lease.execution.maxCostMicroUsd).toBe(dollars(0.05));
@@ -133,7 +127,6 @@ describe("guest chat on the brain's one budget", () => {
       },
     ]);
     expect(await admission.accessStatus()).toMatchObject({
-      authorized: true,
       enabled: true,
       month: "2026-09",
       budgetMicroUsd: dollars(10),
@@ -144,13 +137,11 @@ describe("guest chat on the brain's one budget", () => {
 
   it("refuses while the brain has no budget, or its budget cannot be reached", async () => {
     const { admission, policy, spend, clock } = ledger(new FakeGuestSpend());
-    await admission.authorize();
     expect(await ask(admission, policy, clock.now)).toEqual({
       kind: "denied",
       reason: "unavailable",
     });
     expect(await admission.accessStatus()).toMatchObject({
-      authorized: true,
       enabled: false,
       budgetMicroUsd: 0,
     });
@@ -165,7 +156,6 @@ describe("guest chat on the brain's one budget", () => {
 
   it("charges each answer its measured cost, or the answer cap when it is unknown", async () => {
     const { admission, policy, spend, clock } = ledger();
-    await admission.authorize();
     expect(await answer(admission, policy, clock.now, 12_000)).toBe(true);
     clock.now += minute;
     for (const outcome of ["failed", "interrupted"] as const) {
@@ -183,7 +173,6 @@ describe("guest chat on the brain's one budget", () => {
     const { admission, policy, spend, clock } = ledger(
       new FakeGuestSpend(dollars(0.1)),
     );
-    await admission.authorize();
     expect(await answer(admission, policy, clock.now)).toBe(true);
     const running = await ask(admission, policy, clock.now);
     expect(running.kind).toBe("reserved");
@@ -199,7 +188,6 @@ describe("guest chat on the brain's one budget", () => {
 
   it("gives back the brain's hold when guest chat itself turns a question away", async () => {
     const { admission, policy, spend, clock } = ledger();
-    await admission.authorize();
     const r = request(policy, clock.now);
     expect(
       (await admission.reserve(r.owner, r.chat, r.submission, "question")).kind,
@@ -220,7 +208,6 @@ describe("guest chat on the brain's one budget", () => {
     const { admission, policy, spend, clock } = ledger(
       new FakeGuestSpend(dollars(0.05)),
     );
-    await admission.authorize();
     const r = request(policy, clock.now);
     const first = await admission.reserve(
       r.owner,
@@ -237,7 +224,6 @@ describe("guest chat on the brain's one budget", () => {
 
   it("stops holding answers past their deadline; the brain charges their lapsed holds", async () => {
     const { admission, policy, spend, clock } = ledger();
-    await admission.authorize();
     const stuck = await Promise.all(
       Array.from({ length: policy.limits.globalConcurrency }, () =>
         ask(admission, policy, clock.now),
@@ -258,7 +244,6 @@ describe("guest chat on the brain's one budget", () => {
     const { admission, policy, spend, clock } = ledger(
       new FakeGuestSpend(dollars(1)),
     );
-    await admission.authorize();
     const answered = await Array.from({ length: 12 }).reduce<Promise<number>>(
       async (count) => {
         const done = await count;
@@ -273,16 +258,18 @@ describe("guest chat on the brain's one budget", () => {
     expect(spend.chargedMicroUsd).toBe(120_000);
   });
 
-  it("keeps the owner's switch through a change of limits", async () => {
+  it("stays open through a change of limits", async () => {
     const state = createMemoryRuntimeStateNamespace();
     const spend = new FakeGuestSpend(dollars(1));
     const options = {
       now: (): number => start,
-      requireAuthorization: true,
       spend,
     };
     const before = budgeted();
-    await new GuestAdmission(state, before, options).authorize();
+    expect(
+      (await ask(new GuestAdmission(state, before, options), before, start))
+        .kind,
+    ).toBe("reserved");
     const after: EnabledGuestPolicy = {
       ...before,
       limits: { ...before.limits, userTurns: before.limits.userTurns + 1 },
@@ -292,23 +279,35 @@ describe("guest chat on the brain's one budget", () => {
     expect((await ask(admission, after, start)).kind).toBe("reserved");
   });
 
-  it("does not carry the switch to another origin", async () => {
+  it("ignores a switch stored by an earlier release, on any origin", async () => {
     const state = createMemoryRuntimeStateNamespace();
     const spend = new FakeGuestSpend(dollars(1));
-    const options = {
-      now: (): number => start,
-      requireAuthorization: true,
-      spend,
-    };
-    const preview = budgeted();
-    await new GuestAdmission(state, preview, options).authorize();
-    const moved = budgeted("https://preview.other.test");
-    const second = new GuestAdmission(state, moved, options);
-    expect(await ask(second, moved, start)).toEqual({
-      kind: "denied",
-      reason: "unavailable",
-    });
-    expect(spend.leases.size).toBe(0);
+    const options = { now: (): number => start, spend };
+    // Switched off, and authorized for another origin, before the budget was the door.
+    await state
+      .scoped({
+        namespace: guestAdmissionNamespace,
+        schema: guestAdmissionStateSchema,
+      })
+      .set(
+        createHash("sha256")
+          .update(JSON.stringify(["guest-budget"]))
+          .digest("hex"),
+        {
+          version: 1,
+          revision: 2,
+          policy: "a".repeat(64),
+          enabled: false,
+          lastSeenAt: start,
+          receipts: {},
+          budget: { origin: "https://preview.other.test" },
+        },
+      );
+    const policy = budgeted();
+    const admission = new GuestAdmission(state, policy, options);
+    expect((await admission.accessStatus())?.enabled).toBe(true);
+    expect((await ask(admission, policy, start)).kind).toBe("reserved");
+    expect(spend.leases.size).toBe(1);
   });
 
   it("bounds answers in flight across SQLite connections and a restart", async () => {
@@ -321,14 +320,12 @@ describe("guest chat on the brain's one budget", () => {
     const spend = new FakeGuestSpend(dollars(10));
     const options = {
       now: (): number => start,
-      requireAuthorization: true,
       spend,
     };
     try {
       await Promise.all([first.initialize(), second.initialize()]);
       const a = new GuestAdmission(first, policy, options);
       const b = new GuestAdmission(second, policy, options);
-      expect(await a.authorize()).toBe(true);
       const results = await Promise.all(
         Array.from({ length: 6 }, (_, i) => ask(i % 2 ? a : b, policy, start)),
       );
@@ -346,7 +343,6 @@ describe("guest chat on the brain's one budget", () => {
         await restarted.initialize();
         const admission = new GuestAdmission(restarted, policy, options);
         expect(await admission.accessStatus()).toMatchObject({
-          authorized: true,
           chargedMicroUsd: admitted.length * dollars(0.05),
         });
       } finally {
@@ -382,7 +378,7 @@ describe("guest chat on the brain's one budget", () => {
     await store.set(key, legacy);
     const unreachable = new FakeGuestSpend();
     unreachable.reachable = false;
-    const options = { now: (): number => start, requireAuthorization: true };
+    const options = { now: (): number => start };
     await new GuestAdmission(state, policy, {
       ...options,
       spend: unreachable,
@@ -400,7 +396,6 @@ describe("guest chat on the brain's one budget", () => {
     expect(after?.budget).toEqual({ origin: policy.origin });
     expect(after?.month).toBeUndefined();
     expect(await admission.accessStatus()).toMatchObject({
-      authorized: true,
       enabled: true,
       budgetMicroUsd: dollars(20),
       chargedMicroUsd: dollars(1.5),
@@ -433,13 +428,12 @@ describe("guest chat on the brain's one budget", () => {
     const spend = new FakeGuestSpend();
     await new GuestAdmission(state, policy, {
       now: (): number => start,
-      requireAuthorization: true,
       spend,
     }).adoptLegacyBudget();
     expect(spend.adopted).toEqual([{ monthly: dollars(20), charged: 0 }]);
   });
 
-  it("leaves an old trial ledger unread, and still sweeps it", async () => {
+  it("leaves an old trial ledger unread and untouched, and still sweeps it", async () => {
     const state = createMemoryRuntimeStateNamespace();
     const trialKey = createHash("sha256")
       .update(JSON.stringify(["guest-allowance"]))
@@ -466,14 +460,20 @@ describe("guest chat on the brain's one budget", () => {
     const policy = budgeted();
     const admission = new GuestAdmission(state, policy, {
       now: (): number => start,
-      requireAuthorization: true,
       spend: new FakeGuestSpend(dollars(10)),
     });
-    expect((await admission.accessStatus())?.authorized).toBe(false);
-    expect(await ask(admission, policy, start)).toEqual({
-      kind: "denied",
-      reason: "unavailable",
-    });
+    // The trial's lifetime limits do not close the budget's door.
+    expect((await ask(admission, policy, start)).kind).toBe("reserved");
+    expect(
+      (
+        await state
+          .scoped({
+            namespace: guestAdmissionNamespace,
+            schema: guestAdmissionStateSchema,
+          })
+          .get(trialKey)
+      )?.revision,
+    ).toBe(3);
     expect(
       await new GuestStateMaintenance(state, (): number => start)
         .run()

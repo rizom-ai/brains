@@ -35,8 +35,8 @@ const providerNames: Readonly<Record<string, string>> = {
 };
 
 /**
- * Shared execution defaults. A hosted policy still needs explicit authorization,
- * and its owner's budget is the ceiling: these counts only stop floods, sized
+ * Shared execution defaults. A hosted policy opens only on the brain's budget,
+ * which is the ceiling: these counts only stop floods, sized
  * well above what one site's visitors ask.
  */
 export function createDefaultGuestPolicy(

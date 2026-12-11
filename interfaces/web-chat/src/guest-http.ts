@@ -88,8 +88,6 @@ export interface GuestHttpOptions {
    */
   ready?: () => boolean;
   now?: () => number;
-  /** Runtime-owned activation gate; never browser or deployment configuration. */
-  requireAuthorization?: boolean;
   /** The brain's one budget, which a budgeted policy spends from. */
   spend?: GuestSpend;
 }
@@ -159,7 +157,6 @@ export class GuestHttpHandlers {
   private readonly now: () => number;
   private readonly ready: () => boolean;
   private readonly services: Services;
-  private readonly requireAuthorization: boolean;
   private readonly presentation: GuestHttpOptions["presentation"];
   private readonly name: GuestHttpOptions["name"];
   private readonly subjects: GuestHttpOptions["subjects"];
@@ -172,7 +169,6 @@ export class GuestHttpHandlers {
     this.presentation = options.presentation;
     this.name = options.name;
     this.subjects = options.subjects;
-    this.requireAuthorization = options.requireAuthorization === true;
     this.policy = guestPolicySchema.parse(policy);
     this.now = options.now ?? Date.now;
     this.ready = options.ready ?? ((): boolean => false);
@@ -185,7 +181,6 @@ export class GuestHttpHandlers {
       ? new GuestAdmission(services.runtimeState, this.policy, {
           now: this.now,
           isEnabled: this.ready,
-          requireAuthorization: this.requireAuthorization,
           ...(options.spend ? { spend: options.spend } : {}),
         })
       : undefined;
@@ -331,7 +326,9 @@ export class GuestHttpHandlers {
       throw new GuestHttpError(400, "Invalid guest session request");
     const canSend =
       this.ready() &&
-      (!this.requireAuthorization ||
+      // A budgeted door opens a session only while the brain's budget has
+      // money left.
+      (!policy.budgeted ||
         (await this.admission?.accessStatus())?.enabled === true);
     let visitor = await this.visitors.resolve(request);
     let cookie: string | undefined;

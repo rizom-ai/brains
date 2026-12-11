@@ -36,8 +36,6 @@ const defaultRoutes = [
   "POST /api/chat/guest public=true preview=true role=",
   "GET /api/chat/guest/messages public=true preview=true role=",
   "DELETE /api/chat/guest/sessions public=true preview=true role=",
-  "GET /api/chat/guest/access public=true preview=false role=",
-  "POST /api/chat/guest/access public=true preview=false role=",
 ];
 
 /**
@@ -86,7 +84,7 @@ describe("the web chat interface's registered surface", () => {
     });
     expect(shell.getChannelRegistry().listDescriptors()).toEqual([]);
     expect(shell.listEndpoints()).toEqual([]);
-    // Only the public Ask door, off until guest chat is switched on.
+    // Only the public Ask door, open on the brain's $10 budget.
     expect(
       shell.listInteractions().map(({ id, href, status, visibility }) => ({
         id,
@@ -98,7 +96,7 @@ describe("the web chat interface's registered surface", () => {
       {
         id: "public-ask",
         href: "/ask",
-        status: "disabled",
+        status: "available",
         visibility: "public",
       },
     ]);

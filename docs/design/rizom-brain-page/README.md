@@ -1,6 +1,6 @@
 # Brain page — agent-first design evidence
 
-The production implementation has shipped; see [implementation.md](implementation.md). Guest chat is off until the owner switches it on in Studio.
+The production implementation has shipped; see [implementation.md](implementation.md). Guest chat is open while the brain's budget, set in Studio under Brain → Spending, has money left.
 
 Open [index.html](index.html) locally to review the original design proposal. It links the stylesheet from `../rizom-living-memory-page/styles/main.css`, so keep both folders together. The mockup is historical evidence, not the current runtime or authoritative copy.
 

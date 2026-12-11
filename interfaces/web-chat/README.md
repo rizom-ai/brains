@@ -20,26 +20,26 @@ re-exported from `@rizom/brain`.
 ## Audience boundary
 
 - Studio Chat is limited to Trusted and Admin actors;
-- anonymous visitors chat only through guest Ask, and only while the owner has it switched on;
+- anonymous visitors chat only through guest Ask, and only while the brain's budget has money left;
 - when guest policy does not apply, `/ask` redirects to Studio Chat (or returns `404` without Studio).
 
-## Owner-switched guest chat
+## Budget-managed guest chat
 
 With guest configuration omitted, the runtime derives its origins from deployment
-context: the site itself and, when it has its own host, its preview. One switch,
-one set of limits cover both. Guest chat spends from the brain's one budget for
-calls made for other people, kept by `@brains/public-spend` and set in Studio
-under Brain → Spending. It stays off until the owner switches it on in Studio,
-which it refuses while no budget is set. Existing `guest: false`
-blocks this; `guest: local-test` remains a separate loopback-only test convention.
+context: the site itself and, when it has its own host, its preview. One set of
+limits covers both. Guest chat spends from the brain's one budget for calls
+made for other people, kept by `@brains/public-spend` and set in Studio under
+Brain → Spending. It is open exactly while that budget is set and has money
+left, and the guest profile is ready; there is no separate switch. Existing
+`guest: false` blocks this; `guest: local-test` remains a separate
+loopback-only test convention.
 
-On the authenticated site origin, `GET /api/chat/guest/access` reports the
-switch, the brain's budget and this month's charges without invoking a model. `POST` accepts
-only `{"enabled":true}` or `{"enabled":false}`, requires an Admin browser session
-and a same-origin JSON request, and cannot override the origins, limits or
-accounting. With no budget set, switching on answers `409`. Either switch, in
-Studio or here, asks the site builder to build every built site again, so the
-homepage Ask box appears or goes with it.
+`/ask` and the guest assets are served once a budget is set; with none, `/ask`
+redirects to Studio Chat. The Ask box record and the public Ask door follow the
+budget: the guest-maintenance daemon checks it every minute and, when the door
+opened or closed, rewrites the record and asks the site builder to build every
+built site again, so the homepage Ask box appears or goes with it. A budget that
+cannot be read changes nothing.
 
 Each answer holds its cap on the brain's budget while it runs and is charged what
 it measurably cost, or the cap when that cannot be measured. A budget set for

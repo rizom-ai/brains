@@ -11,7 +11,7 @@ export const webChatConfigSchema: WebChatConfigSchema = z.object({
   routePath: z.string().default("/ask"),
   apiPath: z.string().default("/api/chat"),
   /**
-   * Guest chat. Unset, it is off and the owner may switch it on at runtime;
+   * Guest chat. Unset, it is open while the brain's budget has money left;
    * set, even to false, the configuration decides.
    */
   guest: guestPresetSchema.optional(),

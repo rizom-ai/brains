@@ -69,9 +69,10 @@ const authorizationSchema: Strict<{
 });
 
 /**
- * The owner switched guest chat on for one origin. It spends from the
+ * Guest chat's budget record from earlier releases. It spends from the
  * brain's one budget; a monthly amount here is one set before that budget
- * existed, handed over to it once and then dropped.
+ * existed, handed over to it once and then dropped. Its origin, once the
+ * owner's switch, is no longer read.
  */
 const budgetSchema: Strict<{
   origin: z.ZodString;
