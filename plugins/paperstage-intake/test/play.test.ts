@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { formDefinitionSchema } from "@brains/forms";
 import { EDITOR_SCRIPT, renderEditor } from "../src/editor";
-import { PLAY_LOGIC, PLAY_SCRIPT } from "../src/play";
+import { PLAY_CSS, PLAY_LOGIC, PLAY_SCRIPT } from "../src/play";
 import { PASTE_FORM } from "../src";
 
 interface Step {
@@ -106,6 +106,16 @@ describe("Play in the editor", () => {
     for (const sends of ["fetch(", "submit", "requestFullscreen"])
       expect(PLAY_SCRIPT).not.toContain(sends);
     expect(() => new Function(EDITOR_SCRIPT)).not.toThrow();
+  });
+
+  it("hides the stage's own Present inside Play, keeping its other controls", () => {
+    // The library's Present is the bar's one button without a class.
+    expect(PLAY_CSS).toContain(
+      ".ps-play .ps-controls .ps-meta > button:not([class]) { display: none; }",
+    );
+    expect(PLAY_CSS).not.toMatch(
+      /\.ps-play[^{]*\.ps-(nav|more|dots|dot)\b[^{]*\{[^}]*display: none/,
+    );
   });
 
   it("drops Present, which Play takes the place of", () => {

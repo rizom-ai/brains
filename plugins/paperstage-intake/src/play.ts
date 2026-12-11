@@ -51,6 +51,8 @@ export const PLAY_CSS = `
 .ps-play { position: fixed; inset: 0; z-index: 1000; overscroll-behavior: none; background: var(--color-bg, #f4ede0); }
 .ps-play[hidden] { display: none; }
 .ps-play:focus { outline: none; }
+/* The stage's own Present: Play is already the whole window. Its bar's one button without a class. */
+.ps-play .ps-controls .ps-meta > button:not([class]) { display: none; }
 .ps-play__close { position: fixed; z-index: 1001; top: max(0.6rem, env(safe-area-inset-top)); right: max(0.6rem, env(safe-area-inset-right));
   display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; border-radius: 50%; cursor: pointer;
   background: rgb(5 4 15 / 0.55); color: #fff; }
