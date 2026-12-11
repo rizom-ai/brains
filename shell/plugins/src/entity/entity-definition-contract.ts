@@ -1245,6 +1245,12 @@ export interface EntityJobDeclaration<
   TInputSchema extends z.ZodType = z.ZodType,
 > {
   readonly input: TInputSchema;
+  /**
+   * Runs in slots of its own, at most this many at once, beside the brain's
+   * shared slots: for a job that mostly waits on another service. The
+   * brain's `jobQueue.slots` overrides it.
+   */
+  readonly slots?: number | undefined;
   handle(
     context: EntityJobHandleContext<z.output<TInputSchema>>,
   ): Promise<unknown>;

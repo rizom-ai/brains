@@ -46,6 +46,7 @@ import {
 } from "./modes";
 import { REDRAW_CSS, REDRAW_LOGIC, REDRAW_SCRIPT } from "./redraw-card";
 import { WRITE_PATH } from "./outline";
+import { WAIT_LOGIC } from "./waiting";
 import { ADD_CSS, ADD_SCRIPT, addSheet } from "./shelves";
 import { scriptSrc } from "./scripts";
 import { PASTE_MAX_LENGTH, PASTE_PAGE_PATH } from "./state";
@@ -60,6 +61,7 @@ export const EDITOR_SCRIPT: string = `(() => {
   const live = window.PaperstageLive;
   if (!form || !live) return;
 ${OUTLINE_LOGIC}
+${WAIT_LOGIC}
 ${DIRECTIONS_LOGIC}
 ${HIGHLIGHT_LOGIC}
   const text = form.querySelector('textarea[name="markdown"]');
@@ -373,7 +375,9 @@ ${REDRAW_LOGIC}
     if (drawGo) drawGo.disabled = busy;
     if (drawSay) drawSay.textContent = say;
   };
-  const keep = (id, alt, depth) => {
+  // Put on the screen being written, unless it came after a reload: then
+  // it waits in the drawer.
+  const keep = (id, alt, depth, put = true) => {
     const url = "${DRAWN_PATH}/" + id + ".webp";
     served[id] = url;
     const button = document.createElement("button");
@@ -391,19 +395,46 @@ ${REDRAW_LOGIC}
     button.append(img, name);
     drawn?.append(button);
     if (drawn) drawn.hidden = false;
-    insert(button.dataset.actor);
+    if (put) insert(button.dataset.actor);
   };
-  const wait = (id, alt, depth, tries) =>
+  // Drawings on their way, remembered in this browser: a reload, or a tab
+  // closed and opened again, still gets them.
+  const coming = () => {
+    try {
+      return stillComing(JSON.parse(localStorage.getItem(PENDING_DRAWINGS) ?? "[]"), Date.now());
+    } catch {
+      return [];
+    }
+  };
+  const setComing = (list) => {
+    try {
+      localStorage.setItem(PENDING_DRAWINGS, JSON.stringify(list));
+    } catch {}
+  };
+  const landed = (id) => setComing(coming().filter((other) => other.id !== id));
+  // Asks every few seconds while the job is alive: waiting for a turn, then
+  // drawing, with the time it has taken since it began.
+  const wait = (item, put, started) =>
     new Promise((resolve) => setTimeout(resolve, 3000))
-      .then(() => fetch("${DRAW_PATH}/" + id))
-      .then((response) => (response.ok ? response.json() : { status: "failed" }))
+      .then(() => fetch("${DRAW_PATH}/" + item.id, { cache: "no-store" }))
+      .then(
+        (response) => (response.ok ? response.json() : { status: "failed" }),
+        () => ({ status: "offline" }),
+      )
       .then((answer) => {
         if (answer.status === "drawn") {
-          drawing(false, "");
-          if (drawPrompt?.value.trim() === alt) drawPrompt.value = "";
-          keep(id, alt, depth);
-        } else if (answer.status === "failed" || tries <= 1) drawing(false, DRAW_SAYS.failed);
-        else return wait(id, alt, depth, tries - 1);
+          landed(item.id);
+          if (drawPrompt?.value.trim() === item.alt) drawPrompt.value = "";
+          drawing(false, put ? "" : "Your drawing came: it is in Pictures.");
+          return keep(item.id, item.alt, item.depth, put);
+        }
+        if (answer.status === "failed" || Date.now() - item.at > WAIT_LIMIT_MS) {
+          landed(item.id);
+          return drawing(false, DRAW_SAYS.failed);
+        }
+        const begun = answer.status === "drawing" ? (started ?? Date.now()) : started;
+        if (answer.status !== "offline") drawing(true, waitSay(answer, "Drawing", begun ?? Date.now(), Date.now()));
+        return wait(item, put, begun);
       });
   const ask = () => {
     const prompt = drawPrompt?.value.trim() ?? "";
@@ -422,11 +453,18 @@ ${REDRAW_LOGIC}
           return askEmail();
         }
         if (!ok) return drawing(false, DRAW_SAYS[answer.error] ?? DRAW_SAYS.failed);
-        return wait(answer.id, prompt, depth, 60);
+        const item = { id: answer.id, alt: prompt, ...(depth ? { depth } : {}), at: Date.now() };
+        setComing([...coming(), item]);
+        return wait(item, true);
       })
       .catch(() => drawing(false, DRAW_SAYS.failed));
   };
   drawGo?.addEventListener("click", ask);
+  // Drawings asked for before a reload: they land in the drawer.
+  coming().forEach((item) => {
+    drawing(true, "Your drawing is still on its way.");
+    wait(item, false);
+  });
   // Back from the link: the outline as it was left, and the drawer open.
   const arrived = new URLSearchParams(location.search).get("drawing");
   if (arrived === "ready" || arrived === "expired") {
@@ -527,14 +565,21 @@ ${ADD_SCRIPT}
     writeUndo.hidden = true;
     writing(false, "");
   });
-  const waitWritten = (id, tries) =>
+  // Asks every few seconds while the job is alive, as drawing does.
+  const waitWritten = (id, since, started) =>
     new Promise((resolve) => setTimeout(resolve, 3000))
-      .then(() => fetch("${WRITE_PATH}/" + id))
-      .then((response) => (response.ok ? response.json() : { status: "failed" }))
+      .then(() => fetch("${WRITE_PATH}/" + id, { cache: "no-store" }))
+      .then(
+        (response) => (response.ok ? response.json() : { status: "failed" }),
+        () => ({ status: "offline" }),
+      )
       .then((answer) => {
-        if (answer.status === "written" && typeof answer.outline === "string") written(answer.outline);
-        else if (answer.status !== "writing" || tries <= 1) writing(false, WRITE_SAYS.failed);
-        else return waitWritten(id, tries - 1);
+        if (answer.status === "written" && typeof answer.outline === "string") return written(answer.outline);
+        if (answer.status === "failed" || answer.status === "written" || Date.now() - since > WAIT_LIMIT_MS)
+          return writing(false, WRITE_SAYS.failed);
+        const begun = answer.status === "writing" ? (started ?? Date.now()) : started;
+        if (answer.status !== "offline") writing(true, waitSay(answer, "Writing", begun ?? Date.now(), Date.now()));
+        return waitWritten(id, since, begun);
       });
   const askWrite = () => {
     const prompt = writeAsk?.value.trim() ?? "";
@@ -548,7 +593,7 @@ ${ADD_SCRIPT}
       .then((response) => response.json().then((answer) => ({ ok: response.ok, answer })))
       .then(({ ok, answer }) => {
         if (!ok) return writing(false, WRITE_SAYS[answer.error] ?? WRITE_SAYS.failed);
-        return waitWritten(answer.id, 60);
+        return waitWritten(answer.id, Date.now());
       })
       .catch(() => writing(false, WRITE_SAYS.failed));
   };

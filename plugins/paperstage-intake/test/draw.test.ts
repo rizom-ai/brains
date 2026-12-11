@@ -4,6 +4,7 @@ import type { DrawPieceInput } from "@brains/paperstage-format";
 import { z } from "@brains/utils/zod";
 import { DRAW_LIMITS, PieceDrawing, type DrawRuntime } from "../src/draw";
 import { PAID_CALL_COST_MICRO_USD } from "../src/paid-calls";
+import type { JobPlace } from "../src/job-place";
 import { fakeBudget, type FakeBudget } from "./paid";
 
 const ORIGIN = "https://paperstage.test";
@@ -32,7 +33,16 @@ function setup(): Setup {
       jobs.set(id, "pending");
       return id;
     },
-    jobStatus: async (id): Promise<string | null> => jobs.get(id) ?? null,
+    jobPlace: async (id): Promise<JobPlace | null> => {
+      const status = jobs.get(id);
+      if (status === undefined) return null;
+      // Ahead: the jobs queued before it that still wait.
+      const before = [...jobs].slice(0, [...jobs.keys()].indexOf(id));
+      return {
+        status,
+        ahead: before.filter(([, other]) => other === "pending").length,
+      };
+    },
     storedPiece: async (id): Promise<string | null> => pieces.get(id) ?? null,
     readAsset: async (): Promise<Uint8Array> =>
       new Uint8Array([82, 73, 70, 70]),
@@ -54,6 +64,7 @@ function setup(): Setup {
 const progressSchema = z.object({
   id: z.string(),
   status: z.string(),
+  ahead: z.number().optional(),
   url: z.string().optional(),
 });
 const read = async (
@@ -71,8 +82,8 @@ const ask = (body: unknown, origin = ORIGIN): Request =>
 const ASK = { prompt: "a lighthouse in a storm", stage: "riso" };
 
 describe("drawing a piece on request", () => {
-  it("queues a draw under a fresh id and reports it drawing, then drawn", async () => {
-    const { drawing, queued, pieces } = setup();
+  it("queues a draw under a fresh id and reports it waiting, drawing, then drawn", async () => {
+    const { drawing, queued, pieces, jobs } = setup();
     const started = await drawing.start(ask(ASK), "203.0.113.9");
     expect(started.status).toBe(202);
     const { id } = await read(started);
@@ -84,7 +95,13 @@ describe("drawing a piece on request", () => {
     const polled = await drawing.progress(
       new Request(`${ORIGIN}/paperstage/draw/${id}`),
     );
-    expect(await read(polled)).toEqual({ id, status: "drawing" });
+    expect(await read(polled)).toEqual({ id, status: "waiting", ahead: 0 });
+
+    jobs.set("job-1", "processing");
+    const started2 = await drawing.progress(
+      new Request(`${ORIGIN}/paperstage/draw/${id}`),
+    );
+    expect(await read(started2)).toEqual({ id, status: "drawing" });
 
     pieces.set(id, REF);
     const done = await drawing.progress(
@@ -100,6 +117,18 @@ describe("drawing a piece on request", () => {
     );
     expect(file.headers.get("content-type")).toBe("image/webp");
     expect(file.headers.get("cache-control")).toContain("immutable");
+  });
+
+  it("says how many drawings wait ahead of a queued one", async () => {
+    const { drawing } = setup();
+    await drawing.start(ask(ASK), "203.0.113.1");
+    await drawing.start(ask(ASK), "203.0.113.2");
+    const { id } = await read(await drawing.start(ask(ASK), "203.0.113.3"));
+
+    const polled = await drawing.progress(
+      new Request(`${ORIGIN}/paperstage/draw/${id}`),
+    );
+    expect(await read(polled)).toEqual({ id, status: "waiting", ahead: 2 });
   });
 
   it("says a draw failed when its job did", async () => {
@@ -269,7 +298,10 @@ describe("drawing against the brain's budget for calls made for others", () => {
         queued.push(input);
         return `job-${queued.length}`;
       }),
-    jobStatus: async (): Promise<string | null> => "pending",
+    jobPlace: async (): Promise<JobPlace | null> => ({
+      status: "pending",
+      ahead: 0,
+    }),
     storedPiece: async (): Promise<string | null> => null,
     readAsset: async (): Promise<Uint8Array> => new Uint8Array(),
     state: createMemoryRuntimeStateNamespace(),

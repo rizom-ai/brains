@@ -84,6 +84,7 @@ describe("JobProgressMonitor", () => {
     mockJobQueueService = {
       enqueue: mock(() => Promise.resolve("job-id")),
       dequeue: mock(() => Promise.resolve(null)),
+      getSlottedTypes: mock(() => []),
       startWorkerSession: mock(() => Promise.resolve()),
       heartbeatWorkerSession: mock(() => Promise.resolve(true)),
       endWorkerSession: mock(() => Promise.resolve(true)),

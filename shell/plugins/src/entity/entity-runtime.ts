@@ -607,12 +607,18 @@ function isOrdinaryCreateDocument(
 export function contractJob<TInputSchema extends z.ZodType>(
   contract: JobContract<TInputSchema>,
   declaration: {
+    /** Slots of its own, beside the shared ones; see EntityJobDeclaration. */
+    readonly slots?: number | undefined;
     handle(
       context: EntityJobHandleContext<z.output<TInputSchema>>,
     ): Promise<unknown>;
   },
 ): EntityJobDeclaration<TInputSchema> {
-  const job = { input: contract.input, handle: declaration.handle };
+  const job = {
+    input: contract.input,
+    ...(declaration.slots !== undefined && { slots: declaration.slots }),
+    handle: declaration.handle,
+  };
   Object.defineProperty(job, contractJobKey, {
     value: Object.freeze({ type: contract.type }),
     enumerable: false,
