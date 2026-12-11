@@ -289,15 +289,20 @@ export async function loadDrawnPieces(
   entities: EntityReader,
   hidden: Pick<HiddenStore, "list">,
 ): Promise<DrawnPiecesData> {
-  const [pieces, sets, talks, hiddenRecords] = await Promise.all([
+  const [listed, sets, talks, hiddenRecords] = await Promise.all([
+    // A piece's drawings in the other families are kept as pieces too (at
+    // most three each): they are left out, so read enough to fill the page.
     entities.list(paperstagePiece, {
-      limit: MAX_PIECES,
+      limit: MAX_PIECES * 4,
       sort: [{ field: "created", direction: "desc" }],
     }),
     entities.list(paperstageSet),
     entities.list(paperstage),
     hidden.list(),
   ]);
+  const pieces = listed
+    .filter((piece) => DRAWN_PIECE_ID.test(piece.id))
+    .slice(0, MAX_PIECES);
   const hiddenIds = new Set(hiddenRecords.map((record) => record.key));
   const shelves = sets
     .flatMap((set) => {

@@ -331,9 +331,13 @@ export class PieceRedrawing {
     const ids = Object.keys(shelf).sort();
     const pieces = await this.families(ids);
     const all = ids.flatMap((from) =>
-      REDRAWN_FAMILIES.filter((family) => family !== shelf[from]).map(
-        (family) => ({ from, family, drawn: !!pieces[from]?.drawings[family] }),
-      ),
+      REDRAWN_FAMILIES.filter(
+        (family) => family !== (pieces[from]?.family ?? shelf[from]),
+      ).map((family) => ({
+        from,
+        family,
+        drawn: !!pieces[from]?.drawings[family],
+      })),
     );
     const missing = all
       .filter((one) => !one.drawn)

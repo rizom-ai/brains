@@ -22,6 +22,7 @@ interface Setup {
   drawing: PieceDrawing;
   queued: RedrawPieceInput[];
   records: Map<string, Record<string, unknown>>;
+  shelf: Record<string, RedrawnFamily>;
   jobs: Map<string, string>;
   budget: FakeBudget;
   taken: string[];
@@ -88,6 +89,7 @@ function setup(
     drawing: new PieceDrawing(drawRuntime, () => 1_000_000),
     queued,
     records,
+    shelf,
     jobs,
     budget,
     taken,
@@ -311,6 +313,18 @@ describe("drawing every shelf piece in the other families", () => {
       ],
       estimatedMicroUsd: 3 * 63_000,
     });
+  });
+
+  it("takes a drawn piece on a shelf in the family it was drawn in", async () => {
+    const { redrawing, records, shelf } = setup();
+    records.set(DRAWN, { stage: "riso", mediaType: "image/webp" });
+    shelf[DRAWN] = "cut-paper";
+
+    const plan = await redrawing.shelfPlan();
+    expect(plan.missing.filter((one) => one.from === DRAWN)).toEqual([
+      { from: DRAWN, family: "cut-paper" },
+      { from: DRAWN, family: "flat" },
+    ]);
   });
 
   it("queues the planned drawings, with no lease: the owner pays, not the visitors' budget", async () => {
