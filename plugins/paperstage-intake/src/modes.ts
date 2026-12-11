@@ -364,12 +364,12 @@ export const MODES_CSS: string = `
   letter-spacing: 0.09em; text-transform: uppercase; color: var(--ps-soft); }
 .ps-sheet__label em { font-style: normal; text-transform: none; letter-spacing: 0; font-size: 0.9rem; font-weight: 500; color: var(--color-text, #18132a); }
 /* ⋯: how it looks, then what to do with it. */
-.ps-menu__stages { display: grid; grid-template-columns: auto 1fr; gap: 0.5rem 0.75rem; align-items: center; }
-.ps-menu__family { font: 600 0.72rem/1.2 var(--font-sans, system-ui, sans-serif); letter-spacing: 0.09em; text-transform: uppercase;
+.ps-menu__stages { display: grid; grid-template-columns: auto 1fr; gap: 0.45rem 0.6rem; align-items: center; }
+.ps-menu__family { font: 600 0.72rem/1.2 var(--font-sans, system-ui, sans-serif); letter-spacing: 0.06em; text-transform: uppercase;
   color: var(--ps-soft); white-space: nowrap; }
-.ps-menu__pills { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-.ps-menu__stage { min-height: 2.25rem; padding: 0.3rem 0.8rem; border: 1px solid var(--ps-line-strong); border-radius: 999px;
-  background: none; color: inherit; cursor: pointer; white-space: nowrap; font: 500 0.9rem/1.2 var(--font-sans, system-ui, sans-serif); }
+.ps-menu__pills { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.ps-menu__stage { min-height: 2rem; padding: 0.2rem 0.6rem; border: 1px solid var(--ps-line-strong); border-radius: 999px;
+  background: none; color: inherit; cursor: pointer; white-space: nowrap; font: 500 0.84rem/1.2 var(--font-sans, system-ui, sans-serif); }
 .ps-menu__stage[aria-pressed="true"] { border-color: var(--color-text, #18132a); background: var(--color-text, #18132a); color: var(--color-bg, #fff); }
 .ps-menu__swatch[hidden] { display: none; }
 .ps-menu__papers { display: flex; gap: 0.6rem; flex-wrap: wrap; }
@@ -536,6 +536,7 @@ export const MODES_CSS: string = `
     background: var(--ps-sheet); border: 1px solid var(--ps-line-strong); border-radius: 1rem; box-shadow: 0 30px 60px -12px rgb(0 0 0 / 0.75);
     animation: ps-pop 0.18s ease-out; }
   .ps-editor__frame .ps-editor__pictures[data-pictures] { width: 27rem; }
+  .ps-editor__frame .ps-editor__menu[data-menu] { width: 25rem; }
   .ps-editor__frame .ps-editor__inspector { gap: 0.8rem; }
   .ps-editor__frame :is(.ps-editor__pictures, .ps-editor__menu, .ps-editor__inspector)[hidden] { display: none; }
   .ps-editor__frame :is(${SHEET_PANELS}) > * { flex: none; min-width: 0; }
