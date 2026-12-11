@@ -1,5 +1,14 @@
 # @brains/opportunity
 
+## 0.2.0-alpha.977
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.977
+  - @brains/opportunity-pipeline@0.2.0-alpha.977
+  - @brains/utils@0.2.0-alpha.977
+
 ## 0.2.0-alpha.976
 
 ### Patch Changes
