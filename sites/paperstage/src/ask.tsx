@@ -147,27 +147,26 @@ export const askSection: SectionDefinition = defineSection(
 /** The Ask page's styles: paper on the theme's tokens. */
 export const askCSS = `
 .ps-ask { padding: clamp(2rem, 6vw, 4.5rem) 0 1rem; }
-.ps-ask__sheet { position: relative; max-width: 44rem; margin: 0 auto; padding: clamp(1.5rem, 4vw, 2.75rem); background: var(--color-bg-subtle, var(--color-bg)); border: 1.5px solid var(--color-text); box-shadow: 0.45rem 0.45rem 0 var(--color-accent); rotate: -0.4deg; }
+.ps-ask__sheet { position: relative; max-width: 44rem; margin: 0 auto; padding: clamp(1.5rem, 4vw, 2.75rem); background: var(--color-bg-subtle, var(--color-bg)); border: 1px solid color-mix(in srgb, var(--color-text) 14%, transparent); border-radius: 14px; }
 .ps-ask__title { font-family: var(--font-heading); font-size: clamp(2rem, 5vw, 3.2rem); line-height: 1.05; margin: 0 0 0.75rem; color: var(--color-heading); }
 .ps-ask__intro { font-size: 1.1rem; line-height: 1.5; margin: 0 0 1.5rem; color: var(--color-text-muted); max-width: 36rem; }
-.ps-ask__ask { --ask-radius: 2px; }
-.ps-ask__composer { display: flex; gap: 0.5rem; align-items: flex-end; border: 1.5px solid var(--color-text); background: var(--color-bg); padding: 0.5rem 0.5rem 0.5rem 0.85rem; }
+.ps-ask__ask { --ask-radius: 10px; }
+.ps-ask__composer { display: flex; gap: 0.5rem; align-items: flex-end; border: 1px solid color-mix(in srgb, var(--color-text) 24%, transparent); border-radius: 10px; background: var(--color-bg); padding: 0.4rem 0.4rem 0.4rem 0.85rem; }
+.ps-ask__composer:focus-within { border-color: var(--color-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 16%, transparent); }
 .ps-ask__composer textarea { flex: 1; border: 0; background: transparent; color: inherit; font: inherit; font-size: 1rem; resize: none; padding: 0.35rem 0; outline: none; }
-.ps-ask__send { display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border: 0; background: var(--color-accent); color: var(--color-bg); cursor: pointer; }
+.ps-ask__send { display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border: 0; border-radius: 8px; background: var(--color-accent); color: var(--color-bg); cursor: pointer; }
 .ps-ask__send svg { width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .ps-ask__send:disabled { opacity: 0.45; cursor: default; }
-.ps-ask__ask-status { margin: 0 0 0.5rem; font-family: var(--font-mono); font-size: var(--text-label-sm); color: var(--color-text-muted); }
+.ps-ask__ask-status { margin: 0 0 0.5rem; font-family: var(--font-sans); font-size: 0.85rem; color: var(--color-text-muted); }
 .ps-ask__ask-status:empty { display: none; }
 .ps-ask__questions { list-style: none; display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 1.25rem 0 0; padding: 0; }
-.ps-ask__questions button { font: inherit; font-size: 0.95rem; text-align: left; color: var(--color-text); background: var(--color-bg); border: 1.5px solid var(--color-text); padding: 0.45rem 0.75rem; cursor: pointer; box-shadow: 0.18rem 0.18rem 0 var(--color-text); transition: translate 120ms ease, box-shadow 120ms ease; }
-.ps-ask__questions li:nth-child(odd) button { rotate: 0.6deg; }
-.ps-ask__questions li:nth-child(even) button { rotate: -0.7deg; }
-.ps-ask__questions button:hover, .ps-ask__questions button:focus-visible { translate: -1px -1px; box-shadow: 0.28rem 0.28rem 0 var(--color-accent); }
+.ps-ask__questions button { font: inherit; font-size: 0.95rem; text-align: left; color: var(--color-text); background: var(--color-bg); border: 1px solid color-mix(in srgb, var(--color-text) 24%, transparent); border-radius: 10px; padding: 0.45rem 0.8rem; cursor: pointer; transition: border-color 120ms ease, box-shadow 120ms ease; }
+.ps-ask__questions button:hover, .ps-ask__questions button:focus-visible { border-color: var(--color-accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 16%, transparent); outline: none; }
 /* The questions fill the box, so they wait until it is live. */
 .ps-ask__sheet:not(:has([data-ask-ready])) .ps-ask__questions { display: none; }
 .ps-ask__asked { max-width: 44rem; margin: clamp(2.5rem, 6vw, 4rem) auto 0; font-family: var(--font-heading); font-size: 1.6rem; color: var(--color-heading); }
 .paperstage-main .faq-section { max-width: 44rem; margin: 0 auto; }
-.faq-section details { border-top: 1.5px solid var(--color-rule-strong); padding: 1rem 0; }
+.faq-section details { border-top: 1px solid var(--color-rule-strong); padding: 1rem 0; }
 .faq-section summary { cursor: pointer; font-weight: 600; }
-@media (prefers-reduced-motion: reduce) { .ps-ask__sheet, .ps-ask__questions button { rotate: none; transition: none; } }
+@media (prefers-reduced-motion: reduce) { .ps-ask__questions button { transition: none; } }
 `;

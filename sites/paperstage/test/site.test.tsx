@@ -211,3 +211,30 @@ describe("the footer's menu", () => {
     );
   });
 });
+
+describe("one look on the site's pages", () => {
+  test("About's links and the footer are not mono", async () => {
+    const { aboutCSS } = await import("../src/about");
+    const { layoutCSS } = await import("../src/site");
+    expect(aboutCSS).not.toContain("--font-mono");
+    expect(layoutCSS).not.toContain("--font-mono");
+  });
+
+  test("the footer's signup has the control corner", async () => {
+    const { layoutCSS } = await import("../src/site");
+    expect(layoutCSS).toContain(
+      ".paperstage-signup :is(button, input) { border-radius: 10px; }",
+    );
+  });
+
+  test("Stagehand's box is a card with the one field: no offset shadow, no tilt", async () => {
+    const { askCSS } = await import("../src/ask");
+    expect(askCSS).not.toMatch(/box-shadow: [0-9.]+rem [0-9.]+rem 0/);
+    expect(askCSS).not.toContain("rotate:");
+    expect(askCSS).toMatch(/\.ps-ask__sheet \{[^}]*border-radius: 14px;/);
+    expect(askCSS).toMatch(/\.ps-ask__composer \{[^}]*border-radius: 10px;/);
+    expect(askCSS).toMatch(
+      /\.ps-ask__composer:focus-within \{[^}]*border-color: var\(--color-accent\)/,
+    );
+  });
+});

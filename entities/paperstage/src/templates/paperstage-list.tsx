@@ -57,26 +57,29 @@ const GALLERY_SCRIPT = `(() => {
 
 const GALLERY_CSS = `${PAPERSTAGE_POSTER_CSS}
 .ps-gallery { box-sizing: border-box; width: 100%; max-width: 1240px; margin: 0 auto; padding: 4rem 1.5rem; color: var(--color-text, inherit); }
-.ps-gallery h1, .ps-gallery__title { color: var(--color-heading, var(--color-text, inherit)); }
+.ps-gallery h1 { color: var(--color-heading, var(--color-text, inherit)); }
 .ps-gallery__heading { margin: 0 0 2.5rem; font-family: var(--font-heading, inherit); font-size: clamp(2rem, 4vw, 3rem); line-height: 1.1; text-align: center; }
 .ps-gallery__grid { display: grid; gap: 2.5rem 2rem; justify-content: center;
   grid-template-columns: repeat(auto-fill, ${CARD_WIDTH}px); }
-.ps-gallery__card { display: block; width: ${CARD_WIDTH}px; color: inherit; text-decoration: none; }
-.ps-gallery__preview { position: relative; overflow: hidden; border-radius: 6px;
-  width: ${CARD_WIDTH}px; height: ${SCREEN.height * SCALE}px;
-  background: var(--color-bg-muted, #ebe2cb); box-shadow: 0 1px 0 rgb(0 0 0 / 0.08), 0 8px 24px -12px rgb(0 0 0 / 0.35);
-  transition: transform 160ms ease, box-shadow 160ms ease; }
+.ps-gallery__card { display: block; box-sizing: border-box; width: ${CARD_WIDTH + 2}px; border: 1px solid color-mix(in srgb, var(--color-text, #18132a) 14%, transparent);
+  border-radius: 14px; overflow: hidden; background: var(--color-bg-subtle, var(--color-bg, #fff)); color: inherit; text-decoration: none;
+  transition: border-color 160ms ease, box-shadow 160ms ease; }
+.ps-gallery__preview { position: relative; overflow: hidden; width: ${CARD_WIDTH}px; height: ${SCREEN.height * SCALE}px;
+  background: var(--color-bg-muted, #ebe2cb); }
 .ps-gallery__preview iframe { position: absolute; inset: 0 auto auto 0; border: 0;
   width: ${SCREEN.width}px; height: ${SCREEN.height}px;
   transform: scale(${SCALE}); transform-origin: 0 0; pointer-events: none; }
-.ps-gallery__card:hover .ps-gallery__preview, .ps-gallery__card:focus-visible .ps-gallery__preview {
-  transform: translateY(-3px); box-shadow: 0 1px 0 rgb(0 0 0 / 0.08), 0 14px 30px -12px rgb(0 0 0 / 0.45); }
-.ps-gallery__title { margin: 0.9rem 0 0.25rem; font-size: 1.15rem; line-height: 1.3; }
-.ps-gallery__description { margin: 0; font-size: 0.95rem; line-height: 1.45; color: var(--color-text-muted, inherit); }
-.ps-gallery__meta { margin: 0.35rem 0 0; font-size: 0.8rem; color: var(--color-text-muted, inherit); opacity: 0.8; }
+a.ps-gallery__card:hover, a.ps-gallery__card:focus-visible { border-color: var(--color-accent, #b8410c);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent, #b8410c) 16%, transparent); outline: none; }
+.ps-gallery__cap { padding: 0.7rem 0.9rem 0.85rem; font-family: var(--font-sans, system-ui, sans-serif); }
+.ps-gallery__title { margin: 0 0 0.2rem; font-family: var(--font-sans, system-ui, sans-serif); font-size: 1rem; font-weight: 600; line-height: 1.3;
+  color: var(--color-text, inherit); }
+.ps-gallery__description { margin: 0; font-size: 0.9rem; line-height: 1.45; color: var(--color-text-muted, inherit); }
+.ps-gallery__meta { margin: 0.3rem 0 0; font-size: 0.8rem; color: var(--color-text-muted, inherit); opacity: 0.8; }
 @media (max-width: ${CARD_WIDTH + 48}px) {
   .ps-gallery__grid { grid-template-columns: 1fr; }
   .ps-gallery__card { width: 100%; }
+  .ps-gallery__preview { width: 100%; }
 }
 `;
 
@@ -124,13 +127,15 @@ export function PaperstageList(props: unknown): JSX.Element {
             const body = (
               <>
                 <Preview item={item} />
-                <h2 className="ps-gallery__title">{item.metadata.title}</h2>
-                {item.metadata.description !== null && (
-                  <p className="ps-gallery__description">
-                    {item.metadata.description}
-                  </p>
-                )}
-                <p className="ps-gallery__meta">{meta}</p>
+                <div className="ps-gallery__cap">
+                  <h2 className="ps-gallery__title">{item.metadata.title}</h2>
+                  {item.metadata.description !== null && (
+                    <p className="ps-gallery__description">
+                      {item.metadata.description}
+                    </p>
+                  )}
+                  <p className="ps-gallery__meta">{meta}</p>
+                </div>
               </>
             );
             return item.url !== undefined ? (

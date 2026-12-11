@@ -76,3 +76,26 @@ describe("the gallery of paperstages", () => {
     expect(html).toContain('class="ps-poster"');
   });
 });
+
+describe("the gallery's cards", () => {
+  const html = (): string =>
+    renderToStaticMarkup(
+      PaperstageList({ paperstage: [item("a-lesson", "A lesson")] }),
+    );
+
+  it("are cards: the poster over a caption, inside one hairline frame with the 14px corner", () => {
+    expect(html()).toMatch(
+      /<a class="ps-gallery__card" href="\/paperstages\/a-lesson"><div class="ps-gallery__preview"[^>]*>.*<\/div><div class="ps-gallery__cap"><h2 class="ps-gallery__title">A lesson<\/h2>/,
+    );
+    expect(html()).toMatch(
+      /\.ps-gallery__card \{[^}]*border: 1px solid [^}]*border-radius: 14px;[^}]*overflow: hidden;/,
+    );
+  });
+
+  it("caption in sans, without the poster's shadow", () => {
+    expect(html()).toMatch(
+      /\.ps-gallery__title \{[^}]*font-family: var\(--font-sans/,
+    );
+    expect(html()).not.toMatch(/\.ps-gallery__preview \{[^}]*box-shadow/);
+  });
+});
