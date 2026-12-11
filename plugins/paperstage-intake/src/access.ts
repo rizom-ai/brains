@@ -14,7 +14,7 @@ import {
 } from "@brains/utils/mail-frame";
 import { escapeHtml } from "@brains/utils/string-utils";
 import { z } from "@brains/utils/zod";
-import { MINE_PATH, PASTE_PAGE_PATH } from "./state";
+import { EDITOR_PAGE_PATH, MINE_PATH, PASTE_PAGE_PATH } from "./state";
 import { HourlyCount, answer, visitorNetwork, visitorUrl } from "./visitors";
 
 /** Where a visitor asks for a link (POST), and asks whether they may draw (GET). */
@@ -22,7 +22,7 @@ export const ACCESS_PATH: string = `${PASTE_PAGE_PATH}/draw/access`;
 /** Where the link in the mail leads. */
 export const VERIFY_PATH: string = `${PASTE_PAGE_PATH}/draw/verify`;
 /** Where the visitor lands after the link: the editor, saying how it went. */
-const EDITOR_PATH = `${PASTE_PAGE_PATH}/new`;
+const EDITOR_PATH = EDITOR_PAGE_PATH;
 /** Where a visitor asks for a link to sign in with (a form's POST). */
 export const SIGN_IN_PATH: string = `${PASTE_PAGE_PATH}/signin`;
 /** Where a sign-in link leads. */
