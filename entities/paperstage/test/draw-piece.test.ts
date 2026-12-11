@@ -161,7 +161,7 @@ const INPUT = {
 };
 
 describe("drawing a piece", () => {
-  it("draws in the stage's style and saves the cut-out, public, as WebP", async () => {
+  it("draws in the stage's family and saves the cut-out, public, as WebP", async () => {
     const draw = await drawing({});
     await draw.run(INPUT);
     expect(draw.prompts[0]).toContain("risograph");
@@ -171,6 +171,7 @@ describe("drawing a piece", () => {
     expect(stored?.metadata).toMatchObject({
       prompt: "a lighthouse in a storm",
       stage: "riso",
+      family: "print",
       mediaType: "image/webp",
       format: "webp",
       width: 6,
@@ -238,6 +239,7 @@ describe("drawing a layer of scenery", () => {
     expect(draw.prompts[0]).toContain("full width");
     const stored = await draw.stored(INPUT.id);
     expect(stored?.metadata).toMatchObject({
+      family: "cut-paper",
       kind: "strip",
       depth: "far",
       width: 64,

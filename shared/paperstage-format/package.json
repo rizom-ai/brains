@@ -6,12 +6,14 @@
   "dependencies": {
     "@brains/contracts": "workspace:*",
     "@brains/utils": "workspace:*",
-    "paperstage": "^0.8.1",
+    "paperstage": "^0.9.0",
+    "pngjs": "^7.0.0",
     "react": "^19.2.7"
   },
   "devDependencies": {
     "@brains/eslint-config": "workspace:*",
     "@brains/typescript-config": "workspace:*",
+    "@types/pngjs": "^6.0.5",
     "@types/react": "^19.2.17",
     "bun-types": "^1.4.0",
     "eslint": "^10.5.0",

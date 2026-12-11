@@ -1,8 +1,11 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import {
+  PAPERSTAGE_FAMILIES,
   PAPERSTAGE_PAPERS,
   PAPERSTAGE_STAGES,
   PaperstagePoster,
+  stageFamily,
+  type PaperstageFamily,
 } from "@brains/paperstage-format";
 import { escapeHtml } from "@brains/utils/string-utils";
 import { directionsToggle } from "./directions";
@@ -17,6 +20,23 @@ import { directionsToggle } from "./directions";
 
 /** The stages a visitor picks from: the format's own, not the site's colours. */
 const PICKABLE_STAGES = PAPERSTAGE_STAGES.filter((stage) => stage !== "site");
+
+/** What each family is called where the stages are grouped. */
+export const FAMILY_NAMES: Readonly<Record<PaperstageFamily, string>> = {
+  "cut-paper": "Cut paper",
+  print: "Print",
+  "one-ink": "One ink",
+  flat: "Flat",
+};
+
+/** The pickable stages by family, in the format's order. */
+export const STAGE_GROUPS: ReadonlyArray<{
+  family: PaperstageFamily;
+  stages: string[];
+}> = PAPERSTAGE_FAMILIES.map((family) => ({
+  family,
+  stages: PICKABLE_STAGES.filter((stage) => stageFamily(stage) === family),
+})).filter((group) => group.stages.length > 0);
 
 /** Each paper's own color, as the paperstage stylesheet paints it. */
 const PAPER_COLORS: Readonly<
@@ -86,9 +106,16 @@ export function modeSwitch(): string {
 
 /** What ⋯ opens: how it looks, Write it, presenting, PDF, and making it. */
 export function menuSheet(submitLabel: string): string {
-  const tiles = PICKABLE_STAGES.map(
-    (stage) =>
-      `<button type="button" class="ps-menu__stage" data-stage-tile="${stage}" aria-pressed="false"><span class="ps-menu__swatch">${renderToStaticMarkup(PaperstagePoster({ title: "Aa", stage }))}</span><span>${title(stage)}</span></button>`,
+  // A row per family, its stages as pills. Each keeps its poster, hidden,
+  // for the screens' miniatures.
+  const tiles = STAGE_GROUPS.map(
+    ({ family, stages }) =>
+      `<span class="ps-menu__family">${FAMILY_NAMES[family]}</span><div class="ps-menu__pills">${stages
+        .map(
+          (stage) =>
+            `<button type="button" class="ps-menu__stage" data-stage-tile="${stage}" aria-pressed="false"><span class="ps-menu__swatch" hidden>${renderToStaticMarkup(PaperstagePoster({ title: "Aa", stage }))}</span><span>${title(stage)}</span></button>`,
+        )
+        .join("")}</div>`,
   ).join("");
   const swatches = [
     `<button type="button" class="ps-menu__paper is-own" data-paper-swatch="" aria-pressed="false" title="The stage's own" aria-label="The stage's own"></button>`,
@@ -341,14 +368,14 @@ export const MODES_CSS: string = `
   letter-spacing: 0.09em; text-transform: uppercase; color: var(--ps-soft); }
 .ps-sheet__label em { font-style: normal; text-transform: none; letter-spacing: 0; font-size: 0.9rem; font-weight: 500; color: var(--color-text, #18132a); }
 /* ⋯: how it looks, then what to do with it. */
-.ps-menu__stages { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; }
-.ps-menu__stage { display: grid; gap: 0.35rem; padding: 0.4rem 0.4rem 0.5rem; border: 1px solid var(--ps-line); border-radius: 0.75rem;
-  background: none; color: inherit; cursor: pointer; font: 600 0.88rem/1.2 var(--font-sans, system-ui, sans-serif); }
-.ps-menu__stage[aria-pressed="true"] { border-color: var(--color-accent, #b8410c); background: var(--ps-accent-soft); }
-.ps-menu__swatch { position: relative; display: block; height: 2.6rem; overflow: hidden; border-radius: 0.5rem; }
-.ps-menu__swatch .ps-poster { padding: 0; gap: 0; }
-.ps-menu__swatch .ps-poster__title { font-size: 1.1rem; font-weight: 700; }
-.ps-menu__swatch .ps-poster__rule { display: none; }
+.ps-menu__stages { display: grid; grid-template-columns: auto 1fr; gap: 0.45rem 0.6rem; align-items: center; }
+.ps-menu__family { font: 600 0.72rem/1.2 var(--font-sans, system-ui, sans-serif); letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--ps-soft); white-space: nowrap; }
+.ps-menu__pills { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.ps-menu__stage { min-height: 2rem; padding: 0.2rem 0.6rem; border: 1px solid var(--ps-line-strong); border-radius: 999px;
+  background: none; color: inherit; cursor: pointer; white-space: nowrap; font: 500 0.84rem/1.2 var(--font-sans, system-ui, sans-serif); }
+.ps-menu__stage[aria-pressed="true"] { border-color: var(--color-text, #18132a); background: var(--color-text, #18132a); color: var(--color-bg, #fff); }
+.ps-menu__swatch[hidden] { display: none; }
 .ps-menu__papers { display: flex; gap: 0.6rem; flex-wrap: wrap; }
 .ps-menu__paper { width: 2.6rem; height: 2.6rem; border-radius: 50%; border: 3px solid var(--ps-line-strong); cursor: pointer;
   background: var(--swatch, linear-gradient(90deg, #e0cda6 50%, #f6ecd6 50%)); }
@@ -512,6 +539,7 @@ export const MODES_CSS: string = `
     background: var(--ps-sheet); border: 1px solid var(--ps-line-strong); border-radius: 1rem; box-shadow: 0 30px 60px -12px rgb(0 0 0 / 0.75);
     animation: ps-pop 0.18s ease-out; }
   .ps-editor__frame .ps-editor__pictures[data-pictures] { width: 27rem; }
+  .ps-editor__frame .ps-editor__menu[data-menu] { width: 25rem; }
   .ps-editor__frame .ps-editor__inspector { gap: 0.8rem; }
   .ps-editor__frame :is(.ps-editor__pictures, .ps-editor__menu, .ps-editor__inspector)[hidden] { display: none; }
   .ps-editor__frame :is(${SHEET_PANELS}) > * { flex: none; min-width: 0; }
