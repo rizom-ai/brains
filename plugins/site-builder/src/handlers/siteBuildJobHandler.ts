@@ -1,3 +1,4 @@
+import type { Installable } from "../lib/installable-site";
 import {
   firstPartyJobHandler,
   type FirstPartyJobHandler,
@@ -56,6 +57,8 @@ export interface SiteBuildJobHandlerConfig {
   getPages?: (() => Promise<RouteDefinition[]>) | undefined;
   /** Inline static assets supplied by the SitePackage (e.g. canvas scripts) */
   staticAssets?: Record<string, string> | undefined;
+  /** An installable site: its manifest's settings. */
+  installable?: Installable | undefined;
   /** The site's languages, the first its default. */
   languages?: string[] | undefined;
   /** The layout's own words, read from the brain per language. */
@@ -175,6 +178,7 @@ export class SiteBuild {
           ...(this.cfg.staticAssets && {
             staticAssets: this.cfg.staticAssets,
           }),
+          ...(this.cfg.installable && { installable: this.cfg.installable }),
           ...(this.cfg.languages && { languages: this.cfg.languages }),
           ...(this.cfg.layoutCopy && { layoutCopy: this.cfg.layoutCopy }),
           publishUnchanged,
