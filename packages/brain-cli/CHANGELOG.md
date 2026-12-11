@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.972
+
+### Patch Changes
+
+- [#1399](https://github.com/rizom-ai/brains/pull/1399) [`0c24c98`](https://github.com/rizom-ai/brains/commit/0c24c987a883d820288c0a2469ee9a3d98f825eb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - My paperstages (`/paperstage/mine`) sits on the editor's paper under the editor's bar: the Paperstage mark, which goes back to the editor, and "My paperstages" beside it. The email form, "Check your inbox" and the signed-in list with Open, Edit and Sign out use the editor's fields and buttons in a centered column. The editor and the page share the bar, surface, field and button styles from one place.
+
 ## 0.2.0-alpha.971
 
 ### Patch Changes
