@@ -1,5 +1,15 @@
 # @brains/ask-content
 
+## 0.2.0-alpha.973
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.973
+  - @brains/content-formatters@0.2.0-alpha.973
+  - @brains/contracts@0.2.0-alpha.973
+  - @brains/utils@0.2.0-alpha.973
+
 ## 0.2.0-alpha.972
 
 ### Patch Changes
