@@ -15,7 +15,7 @@ import {
   contractJob,
   entityRuntime,
 } from "@brains/sdk/internal/entity-runtime";
-import { imageShape } from "../lib/cutouts";
+import { imageShape } from "../lib/image-shape";
 import { keyGreen, keyOutGreen, trimToInk } from "../lib/key-out";
 import { onGreen } from "../lib/on-green";
 import { traceFlat } from "../lib/flat-trace";
