@@ -1,4 +1,5 @@
 import {
+  drawnPieceUrl,
   paperstageSetMetadataSchema,
   servedPieceUrl,
   setPieces,
@@ -31,8 +32,9 @@ export interface ServedSet {
 
 /**
  * The published, public sets of pieces, in title order, each with the pieces
- * whose image the brain has publicly: the site build serves exactly those,
- * because the set names them. A set with no such piece is left out.
+ * the brain has publicly: an image the site build serves because the set
+ * names it, or a drawn piece this plugin serves. A set with no such piece is
+ * left out.
  */
 export async function servedSets(runtime: SetReads): Promise<ServedSet[]> {
   const sets = await runtime.entityReads.listEntities({
@@ -46,15 +48,23 @@ export async function servedSets(runtime: SetReads): Promise<ServedSet[]> {
         return undefined;
       const pieces = await Promise.all(
         setPieces(set.content).map(
-          async (piece): Promise<ServedPiece | undefined> => {
-            const image = await runtime.entityReads.getEntity({
-              entityType: "image",
+          async ({
+            entityType,
+            ...piece
+          }): Promise<ServedPiece | undefined> => {
+            const found = await runtime.entityReads.getEntity({
+              entityType,
               id: piece.id,
               visibilityScope: "public",
             });
-            return image
-              ? { ...piece, url: servedPieceUrl(piece.id, image.metadata) }
-              : undefined;
+            if (!found) return undefined;
+            return {
+              ...piece,
+              url:
+                entityType === "paperstage-piece"
+                  ? drawnPieceUrl(piece.id)
+                  : servedPieceUrl(piece.id, found.metadata),
+            };
           },
         ),
       );

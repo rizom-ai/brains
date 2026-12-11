@@ -773,6 +773,8 @@ export interface OperatorListItem<
   readonly actions?: readonly OperatorActionControl<TAction>[] | undefined;
   /** Trigger copy for a grouped row-action menu. */
   readonly actionsLabel?: string | undefined;
+  /** A picture the brain serves, by its path (`/…`), that leads the item. */
+  readonly picture?: { readonly src: string; readonly alt: string } | undefined;
 }
 
 export interface OperatorListFilterOption {
@@ -804,6 +806,7 @@ export interface OperatorListBlock<
     | "log"
     | "ranked"
     | "chips"
+    | "gallery"
     | undefined;
   /** What each count counts, written after it, such as "%". */
   readonly unit?: string | undefined;
@@ -1169,7 +1172,7 @@ export interface DashboardOperatorLinksBlock extends Omit<
 
 export interface DashboardOperatorListItem extends Omit<
   OperatorListItem<never>,
-  "actions" | "actionsLabel" | "link" | "links"
+  "actions" | "actionsLabel" | "link" | "links" | "picture"
 > {
   readonly link?: DashboardOperatorLinkTarget | undefined;
   readonly links?: readonly DashboardOperatorLinkItem[] | undefined;
