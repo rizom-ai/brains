@@ -67,8 +67,12 @@
 + paperstage-paste|handler|POST|/_forms/paperstage-paste|claim|true
 + paperstage-paste|handler|POST|/paperstage/draw/access|exact|true
 + paperstage-paste|handler|POST|/paperstage/draw|exact|true
++ paperstage-paste|handler|POST|/paperstage/edit|exact|true
 + paperstage-paste|handler|POST|/paperstage/new|exact|true
 + paperstage-paste|handler|POST|/paperstage/redraw|exact|true
++ paperstage-paste|handler|POST|/paperstage/save|exact|true
++ paperstage-paste|handler|POST|/paperstage/signin|exact|true
++ paperstage-paste|handler|POST|/paperstage/signout|exact|true
 + paperstage-paste|handler|POST|/paperstage/write|exact|true
 + studio|handler|DELETE|/studio/api/entities|exact|true
 + studio|handler|GET|/chat|exact|true
