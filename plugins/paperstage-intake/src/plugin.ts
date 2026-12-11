@@ -65,7 +65,7 @@ import {
   pastedPaperstageTarget,
   type PastedPaperstage,
 } from "./paste";
-import { PASTE_PAGE_PATH, idOf, keyOf } from "./state";
+import { EDITOR_PAGE_PATH, PASTE_PAGE_PATH, idOf, keyOf } from "./state";
 import { servedImages, servedSets } from "./sets";
 import { PieceDrawing, drawRuntime } from "./draw";
 import { PieceRedrawing, redrawRuntime } from "./redraw";
@@ -154,6 +154,12 @@ export function pastePageRoute(
     handler: async (request: Request): Promise<Response> => {
       const url = new URL(request.url);
       const segment = url.pathname.slice(PASTE_PAGE_PATH.length + 1);
+      // The editor moved to the top level; links to its old address follow it.
+      if (segment === "new")
+        return new Response(null, {
+          status: 301,
+          headers: { Location: `${EDITOR_PAGE_PATH}${url.search}` },
+        });
       if (segment === "paperstage.js") return SCRIPT_RESPONSE(request);
       if (segment === "theme.js") return THEME_RESPONSE(request);
       if (segment === "live.js") return LIVE_RESPONSE(request);

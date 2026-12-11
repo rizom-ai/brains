@@ -22,6 +22,7 @@ import {
   PASTE_ADMISSION,
   PASTE_LIFETIME_DAYS,
   PASTE_MAX_LENGTH,
+  EDITOR_PAGE_PATH,
   PASTE_PAGE_PATH,
   PASTE_SLOTS,
   idOf,
@@ -179,7 +180,7 @@ export const PASTE_FORM: BuiltInForm = {
   definition: {
     id: "paperstage-paste",
     target: "paperstage",
-    path: `${PASTE_PAGE_PATH}/new`,
+    path: EDITOR_PAGE_PATH,
     title: "Make a paperstage",
     pageTitle: "Make a paperstage",
     intro: `Paste a markdown outline and get a link to present or send. Each \`##\` heading is a screen; a \`###\` under it is detail behind it. \`<!-- .screen: role="context" -->\` keeps a screen on stage, \`role="counter"\` turns it over at \`<!-- .back -->\`. The paperstage is kept for ${PASTE_LIFETIME_DAYS} days unless you claim it.`,
@@ -215,6 +216,6 @@ export const PASTE_FORM: BuiltInForm = {
   // Straight to the new paperstage, which shows its link.
   saved: (id: string): string => {
     const key = keyOf(id);
-    return key ? `${PASTE_PAGE_PATH}/${key}?new=1` : `${PASTE_PAGE_PATH}/new`;
+    return key ? `${PASTE_PAGE_PATH}/${key}?new=1` : EDITOR_PAGE_PATH;
   },
 };

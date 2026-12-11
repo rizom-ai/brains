@@ -81,7 +81,7 @@ async function make(
   s: Setup,
   markdown = OUTLINE,
 ): Promise<{ key: string; secret: string }> {
-  const page = await s.paste.handle(new Request(`${origin}/paperstage/new`), {
+  const page = await s.paste.handle(new Request(`${origin}/write`), {
     remoteAddress: peer,
   });
   const secret = /name="token" value="([a-f0-9]{64})"/.exec(
@@ -89,7 +89,7 @@ async function make(
   )?.[1];
   if (!secret) throw new Error("No form token");
   const made = await s.paste.handle(
-    new Request(`${origin}/paperstage/new`, {
+    new Request(`${origin}/write`, {
       method: "POST",
       body: new URLSearchParams({
         token: secret,
@@ -368,7 +368,7 @@ describe("My paperstages", () => {
     expect(html).not.toContain("Theirs");
     for (const key of [first.key, second.key]) {
       expect(html).toContain(`href="/paperstage/${key}"`);
-      expect(html).toContain(`href="/paperstage/new?edit=${key}"`);
+      expect(html).toContain(`href="/write?edit=${key}"`);
     }
     expect(html).toContain('action="/paperstage/signout"');
   });
@@ -388,7 +388,7 @@ describe("Edit, where it shows", () => {
     const s = await setup();
     const { key } = await make(s);
     await claimIt(s, key);
-    const edit = `<a class="ps-paste-edit" href="/paperstage/new?edit=${key}">Edit</a>`;
+    const edit = `<a class="ps-paste-edit" href="/write?edit=${key}">Edit</a>`;
     expect(
       await (await open(s, `/paperstage/${key}`, SIGNED_IN)).text(),
     ).toContain(edit);
@@ -400,7 +400,7 @@ describe("Edit, where it shows", () => {
     const { key } = await make(s);
     const html = await (await open(s, `/paperstage/${key}`)).text();
     expect(html).toContain(
-      `<a class="ps-paste-edit" href="/paperstage/new?edit=${key}" data-edit-own hidden>Edit</a>`,
+      `<a class="ps-paste-edit" href="/write?edit=${key}" data-edit-own hidden>Edit</a>`,
     );
     const note = await (await open(s, "/paperstage/note.js")).text();
     expect(note).toContain("paperstage-made");
@@ -409,13 +409,11 @@ describe("Edit, where it shows", () => {
 
   it("opens the editor on the paperstage, saving instead of making", () => {
     const key = "d".repeat(64);
-    const draft = PASTE_FORM.prefill?.(
-      new URL(`${origin}/paperstage/new?edit=${key}`),
-    );
+    const draft = PASTE_FORM.prefill?.(new URL(`${origin}/write?edit=${key}`));
     expect(draft).toEqual({ edit: key });
-    expect(
-      PASTE_FORM.prefill?.(new URL(`${origin}/paperstage/new?edit=nope`)),
-    ).toEqual({});
+    expect(PASTE_FORM.prefill?.(new URL(`${origin}/write?edit=nope`))).toEqual(
+      {},
+    );
     const html = renderEditor(
       formDefinitionSchema.parse(PASTE_FORM.definition),
       {
