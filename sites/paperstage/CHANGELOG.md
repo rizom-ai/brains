@@ -1,5 +1,11 @@
 # @rizom/site-storyfold
 
+## 0.2.0-alpha.11
+
+### Patch Changes
+
+- [#1409](https://github.com/rizom-ai/brains/pull/1409) [`96fa563`](https://github.com/rizom-ai/brains/commit/96fa5632da7c4b0e778a8b752497eb12acbb2fb7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The site draws Paperstage's one top bar from the brain's paperstage plugin instead of a copy of its own, marking the gallery or My paperstages where it is on them, and draws none where a talk plays full screen or in the editor. The footer names the gallery Gallery, beside About.
+
 ## 0.2.0-alpha.10
 
 ### Patch Changes
