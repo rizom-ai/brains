@@ -721,11 +721,12 @@
         margin: 0.35rem 0;
       }
 
-      /* Three ways of drawing */
+      /* Four ways of drawing */
       .fams {
         display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 2rem;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 2.5rem 3rem;
+        max-width: 1200px;
       }
       .fam {
         width: auto;
@@ -764,6 +765,19 @@
       }
       .t-grocer {
         filter: url(#tint-grocer);
+      }
+      .stage.site-rizom {
+        background: radial-gradient(
+          ellipse at 50% 30%,
+          #2a1f4d 0%,
+          #120d26 80%
+        );
+      }
+      .stage.site-other {
+        background: #f4f1e8;
+      }
+      .t-site {
+        filter: url(#tint-site);
       }
     </style>
   </head>
@@ -811,6 +825,14 @@
             <feFuncB type="table" tableValues="0.05 0.95" />
           </feComponentTransfer>
         </filter>
+        <filter id="tint-site" color-interpolation-filters="sRGB">
+          <feColorMatrix type="saturate" values="0" />
+          <feComponentTransfer>
+            <feFuncR type="table" tableValues="0.1 0.89 0.96" />
+            <feFuncG type="table" tableValues="0.36 0.42 0.95" />
+            <feFuncB type="table" tableValues="0.27 0.24 0.91" />
+          </feComponentTransfer>
+        </filter>
         <filter id="tint-grocer" color-interpolation-filters="sRGB">
           <feColorMatrix type="saturate" values="0" />
           <feComponentTransfer>
@@ -839,9 +861,9 @@
           Objects, Sky), not for the talk a set was made for.
         </li>
         <li>
-          <b>Style is drawn, color is filtered.</b> Stages come in three
-          families (cut paper, print, one ink). A piece is drawn once per
-          family, and each stage gives it its own inks.
+          <b>Style is drawn, color is filtered.</b> Stages come in four families
+          (cut paper, print, one ink, flat). A piece is drawn once per family,
+          and each stage gives it its own inks.
         </li>
         <li>
           <b>Place it on the stage itself.</b> Drag to move, pinch or pull a
@@ -1323,6 +1345,10 @@
                 <span class="pill">Noir</span
                 ><span class="pill">Cyanotype</span>
               </div>
+              <div class="label">Flat</div>
+              <div class="pills">
+                <span class="pill">Your site's colors</span>
+              </div>
               <div class="card" style="border-color: var(--accent)">
                 <b>Riso is drawn as a print</b>
                 <small
@@ -1346,7 +1372,7 @@
         </figure>
       </div>
 
-      <h2>Three ways of drawing</h2>
+      <h2>Four ways of drawing</h2>
       <p class="lede">
         Style is drawn, color is filtered. A piece is drawn once per family;
         every stage in the family shares those drawings and gives them its own
@@ -1422,15 +1448,42 @@
           </div>
           <figcaption>
             <b>One ink · Noir, Cyanotype</b>
-            No drawings of their own: any piece, from either family, printed in
-            a single ink. This is how both stages already work today.
+            No drawings of their own: any piece, from any family, printed in a
+            single ink. This is how both stages already work today.
+          </figcaption>
+        </figure>
+        <figure class="fam">
+          <div class="fam-row">
+            <div class="stage fam-st site-rizom">
+              <img src="https://paperstage.tech/images/brain-tree.png" alt="" />
+            </div>
+            <div class="stage fam-st site-rizom">
+              <img
+                src="https://paperstage.tech/images/brain-rhizome.png"
+                alt=""
+              />
+            </div>
+            <div class="stage fam-st site-other">
+              <img
+                class="t-site"
+                src="https://paperstage.tech/images/brain-tree.png"
+                alt=""
+              />
+            </div>
+          </div>
+          <figcaption>
+            <b>Flat · Site</b>
+            Clean vector shapes in a website's own colors, for an organization's
+            branded talks. The pieces from "How a brain works" are this look: in
+            Rizom's purple and gold, and on the right the same tree in another
+            site's colors.
           </figcaption>
         </figure>
       </div>
       <p class="lede" style="margin-top: 1.5rem">
-        So a shelf piece needs two drawings, cut paper and print, not eight.
-        "Draw it" draws in the family of the stage you're on; the other drawing
-        is made when a talk first moves to that family.
+        So a shelf piece needs three drawings, cut paper, print and flat, not
+        nine. "Draw it" draws in the family of the stage you're on; another
+        family's drawing is made when a talk first moves to it.
       </p>
 
       <h2>On a desktop</h2>
@@ -1559,8 +1612,9 @@
           talks.
         </li>
         <li>
-          Are three families right? Dusk and Theatre could lean further from
-          Paper, and a fourth (ink line, for Noir) could come later.
+          Are four families right? Dusk and Theatre could lean further from
+          Paper, and a fifth (ink line, for Noir) could come later. Should Flat
+          stay reserved for Site, or be a stage anyone can pick?
         </li>
         <li>
           Uploaded pictures need storage and a size limit, and are per talk
