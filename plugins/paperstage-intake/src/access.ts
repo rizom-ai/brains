@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomInt } from "node:crypto";
 import type {
   IRuntimeStateNamespace,
   IRuntimeStateStore,
@@ -27,6 +27,10 @@ const EDITOR_PATH = EDITOR_PAGE_PATH;
 export const SIGN_IN_PATH: string = `${PASTE_PAGE_PATH}/signin`;
 /** Where a sign-in link leads. */
 export const SIGN_IN_VERIFY_PATH: string = `${PASTE_PAGE_PATH}/signin/verify`;
+/** Where a browser that asked for a sign-in link signs in with the code from the mail (a form's POST). */
+export const SIGN_IN_CODE_PATH: string = `${PASTE_PAGE_PATH}/signin/code`;
+/** Where the editor that asked for a drawing link verifies with the code from the mail (POST). */
+export const DRAW_CODE_PATH: string = `${PASTE_PAGE_PATH}/draw/code`;
 /** Where a browser signs out (a form's POST). */
 export const SIGN_OUT_PATH: string = `${PASTE_PAGE_PATH}/signout`;
 
@@ -45,6 +49,12 @@ const LINK_LIFE_MS: Readonly<Record<LinkPurpose, number>> = {
   draw: 30 * 60_000,
   "sign-in": 15 * 60_000,
 };
+/** How many wrong codes void a link. */
+export const CODE_TRIES = 5;
+/** How many codes one network may try in an hour. */
+export const CODE_TRIES_PER_HOUR = 20;
+const CODE = /^\d{6}$/;
+const PENDING = "ps_pending";
 const KEY = /^[a-f0-9]{64}$/;
 const DRAWER_LIFE_S = 90 * 86_400;
 const COOKIE = "ps_drawer";
@@ -69,7 +79,13 @@ const linkSchema = z.object({
   purpose: z.enum(["draw", "sign-in"]).default("draw"),
   /** The paperstage to edit once signed in, by its key. */
   edit: z.string().regex(KEY).optional(),
+  /** The mailed code, hashed with the link's key; and the wrong ones tried. */
+  codeHash: z.string().optional(),
+  tries: z.number().int().default(0),
 });
+/** The link a browser that asked for one waits on, by its pending cookie's hash. */
+const pendingSchema = z.object({ link: z.string() });
+type Link = z.output<typeof linkSchema>;
 /** A signed-in browser: whose address, the address itself (to claim with), and until when. */
 const drawerSchema = z.object({
   person: z.string(),
@@ -111,11 +127,12 @@ export interface ListChange {
 /** What drawing by email takes: state, the brain's mail, and its newsletter. */
 export interface AccessRuntime {
   readonly state: Pick<IRuntimeStateNamespace, "scoped">;
-  /** Mail the visitor their link: sent, or not sendable from this brain. */
+  /** Mail the visitor their link and its code: sent, or not sendable from this brain. */
   sendLink(
     email: string,
     link: string,
     purpose: LinkPurpose,
+    code: string,
   ): Promise<"sent" | "unavailable">;
   /** Change the newsletter's list: done, refused, or no list on this brain. */
   changeList(change: ListChange): Promise<"done" | "failed" | "unavailable">;
@@ -138,7 +155,9 @@ export const personKey = (email: string): string =>
 export class DrawAccess {
   private readonly runtime: AccessRuntime;
   private readonly now: () => number;
-  private readonly links: IRuntimeStateStore<z.output<typeof linkSchema>>;
+  private readonly links: IRuntimeStateStore<Link>;
+  private readonly pending: IRuntimeStateStore<z.output<typeof pendingSchema>>;
+  private readonly codeTries: HourlyCount;
   private readonly drawers: IRuntimeStateStore<z.output<typeof drawerSchema>>;
   private readonly people: IRuntimeStateStore<Person>;
   private readonly networks: HourlyCount;
@@ -153,6 +172,16 @@ export class DrawAccess {
       namespace: "paperstage-draw-links",
       schema: linkSchema,
     });
+    this.pending = state.scoped({
+      namespace: "paperstage-link-pending",
+      schema: pendingSchema,
+    });
+    this.codeTries = new HourlyCount(
+      state,
+      "paperstage-code-tries",
+      { perAskerPerHour: CODE_TRIES_PER_HOUR },
+      now,
+    );
     this.drawers = state.scoped({
       namespace: "paperstage-drawers",
       schema: drawerSchema,
@@ -194,9 +223,29 @@ export class DrawAccess {
     };
   }
 
-  /** Asking for a link to sign in, and signing out: both a plain form's POST. */
+  /** `POST /paperstage/draw/code` `{code}`: the drawing link's code, from the editor that asked. */
+  codeRoute(): WebRouteDefinition {
+    return {
+      path: DRAW_CODE_PATH,
+      method: "POST",
+      public: true,
+      preview: true,
+      handler: (request, transport) =>
+        this.useCode(request, transport?.remoteAddress, "draw"),
+    };
+  }
+
+  /** Asking for a link to sign in, signing in with its code, and signing out: each a plain form's POST. */
   signInRoutes(): WebRouteDefinition[] {
     return [
+      {
+        path: SIGN_IN_CODE_PATH,
+        method: "POST",
+        public: true,
+        preview: true,
+        handler: (request, transport) =>
+          this.useCode(request, transport?.remoteAddress, "sign-in"),
+      },
       {
         path: SIGN_IN_PATH,
         method: "POST",
@@ -235,7 +284,9 @@ export class DrawAccess {
     });
     if (sent === "rate-limited") return answer(429, { error: "rate-limited" });
     if (sent === "unavailable") return answer(503, { error: "unavailable" });
-    return answer(202, { status: "sent" });
+    const accepted = answer(202, { status: "sent" });
+    accepted.headers.set("Set-Cookie", sent.cookie);
+    return accepted;
   }
 
   /**
@@ -268,7 +319,8 @@ export class DrawAccess {
       purpose: "sign-in",
       ...(edit !== undefined && { edit }),
     });
-    if (sent === "sent") return see(`${MINE_PATH}?sent=1`);
+    if (typeof sent === "object")
+      return see(`${MINE_PATH}?sent=1`, { "Set-Cookie": sent.cookie });
     return mine(`error=${sent}`);
   }
 
@@ -285,7 +337,11 @@ export class DrawAccess {
     });
   }
 
-  /** Mail a link, if the hour's limits allow: per network, per address and for the brain. */
+  /**
+   * Mail a link and its code, if the hour's limits allow: per network, per
+   * address and for the brain. Sent, it comes with the cookie that lets the
+   * browser that asked use the code instead of the link.
+   */
   private async mailLink(
     request: Request,
     peer: string | undefined,
@@ -296,7 +352,7 @@ export class DrawAccess {
       purpose: LinkPurpose;
       edit?: string;
     },
-  ): Promise<"sent" | "rate-limited" | "unavailable"> {
+  ): Promise<{ cookie: string } | "rate-limited" | "unavailable"> {
     if (
       (await this.networks.count(network)) !== "allowed" ||
       (await this.addresses.count(personKey(link.email))) !== "allowed" ||
@@ -305,18 +361,34 @@ export class DrawAccess {
       return "rate-limited";
     const token = randomBytes(24).toString("base64url");
     const key = sha256Hex(token);
+    const code = randomInt(0, 1_000_000).toString().padStart(6, "0");
+    const life = LINK_LIFE_MS[link.purpose];
     await this.links.set(key, {
       ...link,
-      expiresAt: this.now() + LINK_LIFE_MS[link.purpose],
+      expiresAt: this.now() + life,
+      codeHash: codeHash(key, code),
+      tries: 0,
     });
-    const origin = visitorUrl(request, peer).origin;
+    const url = visitorUrl(request, peer);
     const path = link.purpose === "draw" ? VERIFY_PATH : SIGN_IN_VERIFY_PATH;
     const sent = await this.runtime
-      .sendLink(link.email, `${origin}${path}?t=${token}`, link.purpose)
+      .sendLink(
+        link.email,
+        `${url.origin}${path}?t=${token}`,
+        link.purpose,
+        code,
+      )
       .catch(() => "unavailable" as const);
-    if (sent === "sent") return "sent";
-    await this.links.delete(key);
-    return "unavailable";
+    if (sent !== "sent") {
+      await this.links.delete(key);
+      return "unavailable";
+    }
+    const waiting = randomBytes(24).toString("base64url");
+    await this.pending.set(sha256Hex(waiting), { link: key });
+    const secure = url.protocol === "https:" ? "; Secure" : "";
+    return {
+      cookie: `${PENDING}=${waiting}; Path=${PASTE_PAGE_PATH}; Max-Age=${life / 1000}; HttpOnly${secure}; SameSite=Lax`,
+    };
   }
 
   /**
@@ -341,6 +413,64 @@ export class DrawAccess {
       return opened === "draw"
         ? back("expired")
         : see(`${MINE_PATH}?link=expired`);
+    const cookie = await this.signIn(link, url.protocol === "https:");
+    if (link.purpose === "sign-in") return see(landing(link), cookie);
+    return back("ready", cookie);
+  }
+
+  /**
+   * `POST /paperstage/signin/code` `code` or `/paperstage/draw/code`
+   * `{code}`: the code from the mail, in the browser that asked for it. It
+   * does what the link does, and either uses up both. Five wrong codes void
+   * the link; an unknown and a wrong code get the same answer.
+   */
+  async useCode(
+    request: Request,
+    peer: string | undefined,
+    purpose: LinkPurpose,
+  ): Promise<Response> {
+    const path = purpose === "draw" ? DRAW_CODE_PATH : SIGN_IN_CODE_PATH;
+    const network = visitorNetwork(request, peer, path);
+    if (network instanceof Response) return network;
+    const wrong = (): Response =>
+      purpose === "draw"
+        ? answer(400, { error: "wrong-code" })
+        : see(`${MINE_PATH}?sent=1&code=wrong`);
+    const code = await codeIn(request, purpose);
+    if ((await this.codeTries.count(network)) !== "allowed")
+      return purpose === "draw"
+        ? answer(429, { error: "rate-limited" })
+        : see(`${MINE_PATH}?sent=1&code=rate-limited`);
+    const waiting = cookieOf(request, PENDING);
+    const pending = waiting ? await this.pending.get(sha256Hex(waiting)) : null;
+    const link = pending ? await this.links.get(pending.link) : null;
+    if (!pending || link?.purpose !== purpose || link.expiresAt <= this.now())
+      return wrong();
+    if (!code || codeHash(pending.link, code) !== link.codeHash) {
+      const tries = link.tries + 1;
+      if (tries >= CODE_TRIES) await this.links.delete(pending.link);
+      else
+        await this.links.compareAndSet(pending.link, link, { ...link, tries });
+      return wrong();
+    }
+    // Single use, as the link: whoever deletes it first has it.
+    if (!(await this.links.delete(pending.link))) return wrong();
+    await this.pending.delete(sha256Hex(waiting ?? ""));
+    const cookie = await this.signIn(
+      link,
+      visitorUrl(request, peer).protocol === "https:",
+    );
+    if (purpose === "sign-in") return see(landing(link), cookie);
+    const ready = answer(200, { status: "ready" });
+    ready.headers.set("Set-Cookie", cookie["Set-Cookie"]);
+    return ready;
+  }
+
+  /** A used link's session: this browser signed in as its address, and a drawing link's choice kept. */
+  private async signIn(
+    link: Link,
+    secure: boolean,
+  ): Promise<{ "Set-Cookie": string }> {
     const person = personKey(link.email);
     if (link.purpose === "draw")
       await this.remember(person, link.email, link.news);
@@ -350,17 +480,10 @@ export class DrawAccess {
       email: link.email,
       expiresAt: this.now() + DRAWER_LIFE_S * 1000,
     });
-    const secure = url.protocol === "https:" ? "; Secure" : "";
-    const cookie = {
-      "Set-Cookie": `${COOKIE}=${drawer}; Path=${PASTE_PAGE_PATH}; Max-Age=${DRAWER_LIFE_S}; HttpOnly${secure}; SameSite=Lax`,
+    if (link.purpose === "draw") await this.syncOne(person);
+    return {
+      "Set-Cookie": `${COOKIE}=${drawer}; Path=${PASTE_PAGE_PATH}; Max-Age=${DRAWER_LIFE_S}; HttpOnly${secure ? "; Secure" : ""}; SameSite=Lax`,
     };
-    if (link.purpose === "sign-in")
-      return see(
-        link.edit ? `${EDITOR_PATH}?edit=${link.edit}` : MINE_PATH,
-        cookie,
-      );
-    await this.syncOne(person);
-    return back("ready", cookie);
   }
 
   /** `GET /paperstage/draw/access`: may this browser draw, and how many are left today. */
@@ -521,14 +644,47 @@ export class DrawAccess {
   }
 }
 
-/** The session cookie this browser sent, if any. */
-function cookieOf(request: Request): string | undefined {
+/** A cookie this browser sent, the session's unless named, if any. */
+function cookieOf(request: Request, name: string = COOKIE): string | undefined {
   const value = (request.headers.get("cookie") ?? "")
     .split(";")
     .map((part) => part.trim())
-    .find((part) => part.startsWith(`${COOKIE}=`))
-    ?.slice(COOKIE.length + 1);
+    .find((part) => part.startsWith(`${name}=`))
+    ?.slice(name.length + 1);
   return value === "" ? undefined : value;
+}
+
+/** A code as kept: hashed with its link's key, so it is never stored or compared plain. */
+function codeHash(key: string, code: string): string {
+  return sha256Hex(`${key}:${code}`);
+}
+
+/** Where a sign-in lands: the paperstage it names, in the editor, or My paperstages. */
+function landing(link: Link): string {
+  return link.edit ? `${EDITOR_PATH}?edit=${link.edit}` : MINE_PATH;
+}
+
+/** The six-digit code a request carries: a form's field, or the editor's JSON. */
+async function codeIn(
+  request: Request,
+  purpose: LinkPurpose,
+): Promise<string | undefined> {
+  const text = (await request.text().catch(() => "")).slice(0, 512);
+  const raw =
+    purpose === "draw"
+      ? z.object({ code: z.string() }).safeParse(
+          ((): unknown => {
+            try {
+              return JSON.parse(text);
+            } catch {
+              // Not JSON: no code.
+              return null;
+            }
+          })(),
+        ).data?.code
+      : new URLSearchParams(text).get("code");
+  const code = raw?.replace(/\s/g, "");
+  return code && CODE.test(code) ? code : undefined;
 }
 
 /** On to another page of the site, kept by no cache. */
@@ -565,13 +721,13 @@ const MAIL_WORDS: Readonly<
     title: "Your link to draw on Paperstage",
     open: "Open this link to draw pieces and scenery for your paperstage",
     button: "Start drawing",
-    fine: "It works once, for half an hour, in the browser you open it in. Afterwards that browser can draw five a day.",
+    fine: "The link or the code works once, for half an hour. Afterwards that browser can draw five a day.",
   },
   "sign-in": {
     title: "Your link to sign in to Paperstage",
     open: "Open this link to edit your paperstages",
     button: "Sign in",
-    fine: "It works once, for 15 minutes, in the browser you open it in.",
+    fine: "The link or the code works once, for 15 minutes.",
   },
 };
 
@@ -580,6 +736,7 @@ export function linkMail(
   link: string,
   brainName: string,
   purpose: LinkPurpose = "draw",
+  code?: string,
 ): { title: string; body: string; html: string } {
   const words = MAIL_WORDS[purpose];
   const title = words.title;
@@ -588,6 +745,7 @@ export function linkMail(
     "",
     link,
     "",
+    ...(code ? [`Or enter this code where you asked: ${code}`, ""] : []),
     words.fine,
     "",
     "Didn't ask for this? Ignore it; nothing happens.",
@@ -599,7 +757,12 @@ export function linkMail(
       mailHeaderRow({ eyebrow: brainName, heading: title }),
       `<tr><td style="padding:8px 32px 0;font-family:${MAIL_FONT};color:${MAIL_INK};font-size:15px;line-height:1.5;">
 <p style="margin:0 0 16px;">${escapeHtml(words.open)}.</p>
-<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="background:${MAIL_INK};border-radius:6px;"><a href="${safe}" style="display:inline-block;padding:10px 18px;font-size:14px;font-weight:600;color:#ffffff;text-decoration:none;">${escapeHtml(words.button)}</a></td></tr></table>
+<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="background:${MAIL_INK};border-radius:6px;"><a href="${safe}" style="display:inline-block;padding:10px 18px;font-size:14px;font-weight:600;color:#ffffff;text-decoration:none;">${escapeHtml(words.button)}</a></td></tr></table>${
+        code
+          ? `<p style="margin:20px 0 4px;font-size:13px;color:${MAIL_MUTED};">Or enter this code where you asked:</p>
+<p style="margin:0;font-size:32px;font-weight:700;letter-spacing:6px;color:${MAIL_INK};">${escapeHtml(code)}</p>`
+          : ""
+      }
 <p style="margin:16px 0 0;font-size:13px;color:${MAIL_MUTED};">${escapeHtml(words.fine)} Didn't ask for this? Ignore it; nothing happens.</p>
 </td></tr>`,
     ],

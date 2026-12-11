@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { formDefinitionSchema } from "@brains/forms";
-import { renderEditor } from "../src/editor";
+import { EDITOR_SCRIPT, renderEditor } from "../src/editor";
 import { minePage, missingPage } from "../src/page";
 import { PAPER_CSS, siteBar } from "../src/paper";
 import { PASTE_FORM } from "../src";
@@ -32,10 +32,15 @@ describe("My paperstages, on the editor's paper", () => {
     expect(html).toContain('<button class="ps-paper__go" type="submit">');
   });
 
-  it("says only to check the inbox once a link is sent", () => {
+  it("says only to check the inbox once a link is sent, or to enter its code here", () => {
     const html = page("sent=1");
     expect(html).toContain("Check your inbox");
     expect(html).not.toContain('type="email"');
+    expect(html).toContain('action="/paperstage/signin/code"');
+    expect(html).toContain("Or enter the code from the email");
+    expect(html).toContain('autocomplete="one-time-code"');
+    expect(page("sent=1&code=wrong")).toContain("That code didn't work.");
+    expect(page("sent=1&code=rate-limited")).toContain("Too many tries.");
   });
 
   it("lists each paperstage with Open and Edit, and a way to sign out", () => {
@@ -78,6 +83,21 @@ describe("The site's bar, on the pages around the editor", () => {
         query: new URLSearchParams(),
       }),
     ).toContain("<h2>My paperstages</h2>");
+  });
+});
+
+describe("The editor's email for drawing", () => {
+  it("takes the code from the email too, once a link is sent", () => {
+    const html = renderEditor(
+      formDefinitionSchema.parse(PASTE_FORM.definition),
+      { token: "t" },
+    );
+    expect(html).toContain("data-access-code");
+    expect(html).toContain("Or enter the code from the email");
+    expect(EDITOR_SCRIPT).toContain('"/paperstage/draw/code"');
+    // The served script keeps its patterns whole.
+    expect(EDITOR_SCRIPT).toContain(String.raw`/^\d{6}$/.test(code)`);
+    expect(EDITOR_SCRIPT).toContain(String.raw`replace(/\s/g, "")`);
   });
 });
 

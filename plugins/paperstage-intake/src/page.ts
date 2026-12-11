@@ -22,6 +22,7 @@ import type { PaperstageModel } from "@brains/paperstage-format";
 import type { PastedPaperstage } from "./paste";
 import { PAPER_CSS, siteBar } from "./paper";
 import { scriptResponse, scriptSrc } from "./scripts";
+import { SIGN_IN_CODE_PATH } from "./access";
 import { EDITOR_PAGE_PATH, MADE_PATH, PASTE_PAGE_PATH } from "./state";
 
 /**
@@ -396,6 +397,12 @@ const MINE_SAYS: Readonly<Record<string, string>> = {
   "not-yours": "That paperstage isn't kept with this email.",
 };
 
+/** What the code's form says after a try. */
+const CODE_SAYS: Readonly<Record<string, string>> = {
+  wrong: "That code didn't work.",
+  "rate-limited": "Too many tries. Try again in an hour.",
+};
+
 const MINE_CSS = `
 .ps-mine { box-sizing: border-box; min-height: 100vh; min-height: 100dvh; }
 .ps-mine * { box-sizing: border-box; }
@@ -405,6 +412,7 @@ const MINE_CSS = `
 .ps-mine p { margin: 0 0 1rem; }
 .ps-mine__said { padding: 0.7rem 0.9rem; border: 1px solid var(--ps-line-strong); border-radius: 0.75rem; background: var(--ps-sheet); }
 .ps-mine__ask { display: grid; gap: 0.6rem; }
+.ps-mine__code-label { display: block; margin: 1.5rem 0 0.5rem; color: var(--ps-soft); font-weight: 500; }
 @media (min-width: 701px) { .ps-mine__ask { grid-template-columns: minmax(0, 1fr) auto; } }
 .ps-mine__ask .ps-paper__go { padding: 0 1.3rem; cursor: pointer; }
 .ps-mine__list { list-style: none; margin: 0 0 1.5rem; padding: 0; border-top: 1px solid var(--ps-line); }
@@ -458,7 +466,11 @@ export function minePage(options: {
           : "<p>No paperstages yet.</p>"
       }<script src="${scriptSrc("mine.js", MINE_SCRIPT)}" defer></script><div class="ps-mine__foot"><a class="ps-paper__go" href="${EDITOR_PAGE_PATH}">Make a paperstage</a><form class="ps-mine__out" method="post" action="${PASTE_PAGE_PATH}/signout"><button type="submit">Sign out</button></form></div>`
     : sent
-      ? `<h2>Check your inbox</h2><p>We sent you a link to sign in.</p>`
+      ? `<h2>Check your inbox</h2><p>We sent you a link to sign in.</p>${
+          CODE_SAYS[query.get("code") ?? ""]
+            ? `<p class="ps-mine__said" role="status">${escape(CODE_SAYS[query.get("code") ?? ""] ?? "")}</p>`
+            : ""
+        }<label class="ps-mine__code-label" for="ps-mine-code">Or enter the code from the email</label><form class="ps-mine__ask" method="post" action="${SIGN_IN_CODE_PATH}"><input class="ps-paper__field" id="ps-mine-code" type="text" name="code" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="123456"><button class="ps-paper__go" type="submit">Sign in</button></form>`
       : `<h2>Sign in</h2>${notice}<form class="ps-mine__ask" method="post" action="${PASTE_PAGE_PATH}/signin"><input class="ps-paper__field" type="email" name="email" required maxlength="254" autocomplete="email" placeholder="you@example.com" aria-label="Your email">${edit ? `<input type="hidden" name="edit" value="${edit}">` : ""}<button class="ps-paper__go" type="submit">Send me a link</button></form>`;
   return document(
     "My paperstages",
