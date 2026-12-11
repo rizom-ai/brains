@@ -1,5 +1,11 @@
 # @rizom/site-storyfold
 
+## 0.2.0-alpha.8
+
+### Patch Changes
+
+- [#1395](https://github.com/rizom-ai/brains/pull/1395) [`1359171`](https://github.com/rizom-ai/brains/commit/13591718d9263476b9dc51370463566e99ee58d6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Ask page is now About, at `/about`, opening with what Paperstage is, who makes it and a link to its library on GitHub, in words the brain keeps (`paperstage:intro`); `/ask` belongs to the brain's chat, which sent visitors to a sign-in. The footer holds the brain's newsletter signup when it offers one, and credits the Rizom brain the site is made with, linking to rizom.ai, in words the brain keeps (`paperstage:words`). "Write one" leads to `/write`.
+
 ## 0.2.0-alpha.7
 
 ### Patch Changes
