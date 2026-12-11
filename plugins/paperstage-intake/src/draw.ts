@@ -4,6 +4,8 @@ import {
   DRAWN_PIECE_ID,
   DRAWN_PIECE_PATH,
   drawPieceInputSchema,
+  familyDrawingFrom,
+  familyDrawingUrl,
   drawPieceJobContract,
   type DrawPieceInput,
 } from "@brains/paperstage-format";
@@ -32,7 +34,16 @@ export const DRAWN_PATH: string = DRAWN_PIECE_PATH;
 /** How many pieces one network may have drawn in an hour; the brain draws as many as its budget pays for. */
 export const DRAW_LIMITS: VisitorLimits = { perAskerPerHour: 6 };
 
-const drawSchema = z.object({
+/** Where queued draws and redraws are kept, by the id they will be saved as. */
+export const DRAWS_NAMESPACE: string = "paperstage-draws";
+
+/** A queued draw or redraw: its job, when, and whose day it was counted against. */
+export const drawRecordSchema: z.ZodObject<{
+  jobId: z.ZodString;
+  at: z.ZodNumber;
+  person: z.ZodOptional<z.ZodString>;
+  refunded: z.ZodOptional<z.ZodBoolean>;
+}> = z.object({
   jobId: z.string(),
   at: z.number(),
   /** Whose day it was counted against, and whether it was given back. */
@@ -92,7 +103,7 @@ export function drawRuntime(runtime: ServiceRuntime): DrawRuntime {
  */
 export class PieceDrawing {
   private readonly ledger: VisitorLedger;
-  private readonly draws: IRuntimeStateStore<z.output<typeof drawSchema>>;
+  private readonly draws: IRuntimeStateStore<z.output<typeof drawRecordSchema>>;
 
   private readonly runtime: DrawRuntime;
   private readonly now: () => number;
@@ -114,8 +125,8 @@ export class PieceDrawing {
       runtime.paid,
     );
     this.draws = runtime.state.scoped({
-      namespace: "paperstage-draws",
-      schema: drawSchema,
+      namespace: DRAWS_NAMESPACE,
+      schema: drawRecordSchema,
     });
   }
 
@@ -182,14 +193,14 @@ export class PieceDrawing {
   /** `GET /paperstage/draw/<id>`: drawing, drawn (with its URL), or failed. */
   async progress(request: Request): Promise<Response> {
     const id = new URL(request.url).pathname.slice(DRAW_PATH.length + 1);
-    if (!DRAWN_PIECE_ID.test(id)) return answer(404, { error: "not-found" });
+    if (!servedUrl(id)) return answer(404, { error: "not-found" });
     const draw = await this.draws.get(id);
     if (!draw) return answer(404, { error: "not-found" });
     if (await this.runtime.storedPiece(id))
       return answer(200, {
         id,
         status: "drawn",
-        url: `${DRAWN_PATH}/${id}.webp`,
+        url: servedUrl(id),
       });
     const job = await this.runtime.jobStatus(draw.jobId);
     const failed = job === null || job === "failed";
@@ -204,21 +215,42 @@ export class PieceDrawing {
     return answer(200, { id, status: failed ? "failed" : "drawing" });
   }
 
-  /** `GET /paperstage/drawn/<id>.webp`: a drawn piece's bytes. */
+  /**
+   * `GET /paperstage/drawn/<id>.webp`: a drawn piece's bytes, or a drawing
+   * of a piece in another family's, a flat one as `<id>.svg`.
+   */
   async piece(request: Request): Promise<Response> {
     const file = new URL(request.url).pathname.slice(DRAWN_PATH.length + 1);
-    const id = /^(.+)\.webp$/.exec(file)?.[1];
+    const id = /^(.+)\.(?:webp|svg)$/.exec(file)?.[1];
+    const served = id ? servedUrl(id) : undefined;
     const record =
-      id && DRAWN_PIECE_ID.test(id) ? await this.runtime.storedPiece(id) : null;
+      id && served === `${DRAWN_PATH}/${file}`
+        ? await this.runtime.storedPiece(id)
+        : null;
     const ref = assetRefSchema.safeParse(record?.trim());
     if (!ref.success) return new Response("Not found", { status: 404 });
     const bytes = await this.runtime.readAsset(ref.data);
+    const svg = file.endsWith(".svg");
     return new Response(Buffer.from(bytes), {
       headers: {
-        "Content-Type": "image/webp",
+        "Content-Type": svg ? "image/svg+xml" : "image/webp",
+        // A traced drawing is shapes only: nothing in it may run or load.
+        ...(svg && {
+          "Content-Security-Policy":
+            "default-src 'none'; style-src 'unsafe-inline'; script-src 'none'",
+        }),
         "Cache-Control": "public, max-age=31536000, immutable",
         "X-Content-Type-Options": "nosniff",
       },
     });
   }
+}
+
+/**
+ * Where a drawn piece, or a piece's drawing in another family, is served;
+ * undefined for any other id.
+ */
+function servedUrl(id: string): string | undefined {
+  if (DRAWN_PIECE_ID.test(id)) return `${DRAWN_PATH}/${id}.webp`;
+  return familyDrawingFrom(id) ? familyDrawingUrl(id) : undefined;
 }

@@ -51,7 +51,7 @@ export async function generateImageResult(
     const base64 = result.image.base64;
     const dataUrl = `data:image/png;base64,${base64}`;
     const costMicroUsd =
-      provider === "openai" ? measuredCost(imageModel, result) : undefined;
+      provider === "openai" ? measuredImageCost(imageModel, result) : undefined;
 
     logger.debug("Image generated successfully", {
       provider,
@@ -81,8 +81,8 @@ const ASPECT_RATIO_TO_OPENAI_SIZE: Record<
   "3:4": "1024x1536",
 };
 
-/** One generated image's cost from what the provider reported, if it reported enough. */
-function measuredCost(
+/** One generated or edited image's cost from what the provider reported, if it reported enough. */
+export function measuredImageCost(
   imageModel: string | undefined,
   result: Awaited<ReturnType<typeof generateImage>>,
 ): number | undefined {

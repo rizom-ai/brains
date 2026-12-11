@@ -174,6 +174,21 @@ async function studio(): Promise<{
       },
       "2026-12-11T10:00:00.000Z",
     ),
+    // A drawing of the lighthouse in another family: not a piece of its own.
+    record(
+      "paperstage-piece",
+      `${LIGHTHOUSE}--print`,
+      `asset://sha256/${"c".repeat(64)}`,
+      {
+        family: "print",
+        from: LIGHTHOUSE,
+        mediaType: "image/webp",
+        format: "webp",
+        width: 1024,
+        height: 1024,
+      },
+      "2026-12-11T11:00:00.000Z",
+    ),
     record(
       "paperstage-set",
       "people",

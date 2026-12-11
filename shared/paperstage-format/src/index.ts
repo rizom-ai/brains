@@ -57,6 +57,12 @@ export {
 } from "./metadata";
 export { PaperstageDetail } from "./paperstage-detail";
 export { PAPERSTAGE_SCRIPT_SRC, paperstageScript } from "./paperstage-script";
+export {
+  FLAT_INK_LOGIC,
+  FLAT_INK_SCRIPT_SRC,
+  flatInkScript,
+  inkFlatSvg,
+} from "./flat-ink";
 export { paperstageLiveScript } from "./live-script";
 export {
   PAPERSTAGE_SHELVES,
@@ -72,6 +78,18 @@ export {
   type SetPiece,
   type SetPieceType,
 } from "./sets";
+export {
+  familyDrawingFrom,
+  familyDrawingId,
+  familyDrawingUrl,
+  pictureFamily,
+  redrawPieceInputSchema,
+  redrawPieceJobContract,
+  redrawPrompt,
+  resolveFamilyImages,
+  type FamilyDrawings,
+  type RedrawPieceInput,
+} from "./drawings";
 export {
   DRAWN_PIECE_ID,
   DRAWN_PIECE_PATH,
@@ -101,3 +119,11 @@ export {
 } from "./outlines";
 export { PAPERSTAGE_POSTER_CSS, PHONE_QUERY, PaperstagePoster } from "./poster";
 export { INKED_PATH, inkedImage, inkedImageUrl, isOneInk } from "./ink";
+export {
+  FLAT_TONES,
+  flatFill,
+  nearestFlatTone,
+  pieceArt,
+  piecePalette,
+  type FlatTone,
+} from "./piece-art";

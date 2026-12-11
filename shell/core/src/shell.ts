@@ -77,10 +77,12 @@ import type {
   IAgentService,
   AIGenerationSchema,
   ImageBytes,
+  ImageEditOptions,
   ImageGenerationOptions,
   ImageGenerationResult,
   JudgeInput,
 } from "@brains/ai-service";
+import { ImageEditUnavailableError } from "@brains/ai-service";
 import type { Daemon, ISealingNamespace } from "@brains/plugins";
 import { createSealing } from "@brains/plugins/internal/sealing";
 import type { IJobsNamespace, IJobQueueService } from "@brains/job-queue";
@@ -547,6 +549,20 @@ export class Shell implements IShell {
 
   public canGenerateImages(): boolean {
     return this.services.aiService.canGenerateImages();
+  }
+
+  public editImage(
+    image: ImageBytes,
+    prompt: string,
+    options?: ImageEditOptions,
+  ): Promise<ImageGenerationResult> {
+    const ai = this.services.aiService;
+    if (!ai.editImage) throw new ImageEditUnavailableError("this brain's AI");
+    return ai.editImage(image, prompt, options);
+  }
+
+  public canEditImages(): boolean {
+    return this.services.aiService.canEditImages?.() ?? false;
   }
 
   public canDescribeImages(): boolean {

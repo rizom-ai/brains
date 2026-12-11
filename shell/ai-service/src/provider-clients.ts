@@ -52,6 +52,31 @@ type ProviderFactory = (access: ProviderAccess) => RegistryProvider | undefined;
 const withFetch = (access: ProviderAccess): { fetch?: typeof fetch } =>
   access.fetch ? { fetch: access.fetch } : {};
 
+/** A file part's name from its field and type: `image[]` of image/png is `image.png`. */
+const partName = (field: string, type: string): string =>
+  `${field.replace(/\[\]$/, "")}.${type.split("/")[1]?.split(";")[0] ?? "bin"}`;
+
+/**
+ * OpenAI's multipart endpoints (image edits) refuse a file part without a
+ * filename, and Bun sends a Blob with an empty one; the AI SDK sends Blobs.
+ * Each unnamed file part goes out named after its field and type.
+ */
+function namingFileParts(fetchImpl: typeof fetch): typeof fetch {
+  const named = (
+    input: Parameters<typeof fetch>[0],
+    init?: RequestInit,
+  ): Promise<Response> => {
+    if (!(init?.body instanceof FormData)) return fetchImpl(input, init);
+    const body = new FormData();
+    init.body.forEach((value, field) => {
+      if (typeof value === "string") body.append(field, value);
+      else body.append(field, value, value.name || partName(field, value.type));
+    });
+    return fetchImpl(input, { ...init, body });
+  };
+  return Object.assign(named, { preconnect: fetchImpl.preconnect });
+}
+
 /** Each provider's client, built only from its own key. */
 const PROVIDER_FACTORIES: Readonly<Record<ProviderId, ProviderFactory>> = {
   anthropic: (access) => {
@@ -62,7 +87,12 @@ const PROVIDER_FACTORIES: Readonly<Record<ProviderId, ProviderFactory>> = {
   },
   openai: (access) => {
     const apiKey = access.providerKeys?.openai;
-    return apiKey ? createOpenAI({ apiKey, ...withFetch(access) }) : undefined;
+    return apiKey
+      ? createOpenAI({
+          apiKey,
+          fetch: namingFileParts(access.fetch ?? globalThis.fetch),
+        })
+      : undefined;
   },
   google: (access) => {
     const apiKey = access.providerKeys?.google;

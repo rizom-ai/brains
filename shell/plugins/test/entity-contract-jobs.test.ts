@@ -104,6 +104,10 @@ const render: EntityDefinition<"render", typeof renderMetadata> = defineEntity({
           canGenerate: runtime.images.canGenerate(),
           drawnCost: (await runtime.images.generate("a lighthouse"))
             .costMicroUsd,
+          redrawn: await runtime.images.edit(
+            { bytes: new Uint8Array([1, 2, 3]), mediaType: "image/png" },
+            "as a print",
+          ),
           printable: printable?.filename ?? null,
           upload: upload?.filename ?? null,
           restrictedPost: (await runtime.anyEntities.getEntity({
@@ -495,6 +499,7 @@ describe("a contract job", () => {
     expect(seen).toEqual({
       canGenerate: expect.any(Boolean),
       drawnCost: 53_530,
+      redrawn: { dataUrl: "data:image/png;base64,AQID", costMicroUsd: 61_180 },
       printable: "public-post.pdf",
       upload: "scan.png",
       restrictedPost: "hidden",

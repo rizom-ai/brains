@@ -1,9 +1,5 @@
-import {
-  defineEntity,
-  z,
-  type EntityDefinition,
-  type EntityReader,
-} from "@brains/sdk/entities";
+import type { EntityReader } from "@brains/sdk/entities";
+import { imageShape } from "./image-shape";
 import {
   DRAWN_PIECE_ID,
   drawnPieceUrl,
@@ -18,20 +14,6 @@ import {
 } from "@brains/paperstage-format";
 import { paperstagePiece } from "../paperstage-piece";
 import { paperstageSet } from "../paperstage-set";
-
-/**
- * The image type as a paperstage reads it: by id, for its bytes. The type is the
- * image package's; a paperstage reads it by this shape and never installs it.
- */
-export const imageShape: EntityDefinition<
-  "image",
-  z.ZodObject<Record<string, never>, z.core.$loose>
-> = defineEntity({
-  type: "image",
-  purpose: "An image a paperstage shows as a cut-out.",
-  metadata: z.looseObject({}),
-  config: { binaryStorage: "asset" },
-});
 
 function base64(bytes: Uint8Array): string {
   let binary = "";

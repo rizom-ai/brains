@@ -13,7 +13,8 @@ import {
   contractJob,
   entityRuntime,
 } from "@brains/sdk/internal/entity-runtime";
-import { cutoutIds, imageShape } from "../lib/cutouts";
+import { cutoutIds } from "../lib/cutouts";
+import { imageShape } from "../lib/image-shape";
 import { paperstageSet } from "../paperstage-set";
 
 /** A piece the model may stage: its id, what it shows, and how its set places it. */

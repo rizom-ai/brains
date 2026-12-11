@@ -11,7 +11,7 @@ import {
   slugify,
   type paperstageMetadataSchema,
 } from "@brains/paperstage-format";
-import { imageShape } from "./cutouts";
+import { imageShape } from "./image-shape";
 
 /** What the model writes: a paperstage's outline, its title and its description. */
 export const generatedPaperstageSchema: z.ZodObject<{

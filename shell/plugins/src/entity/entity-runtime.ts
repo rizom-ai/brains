@@ -256,6 +256,24 @@ export interface EntityRuntimeImages {
     /** What the call cost in micro-USD, as the provider reported it; absent when unknown. */
     readonly costMicroUsd?: number | undefined;
   }>;
+  /** Whether the image model can redraw a picture it is given. */
+  canEdit(): boolean;
+  /**
+   * The picture redrawn following the prompt, at the size asked for (square
+   * by default), with what the call cost; throws when the image model
+   * cannot edit (see {@link canEdit}).
+   */
+  edit(
+    image: { readonly bytes: Uint8Array; readonly mediaType: string },
+    prompt: string,
+    options?: {
+      readonly size?: "1024x1024" | "1536x1024" | "1024x1536" | undefined;
+    },
+  ): Promise<{
+    readonly dataUrl: string;
+    /** What the call cost in micro-USD, as the provider reported it; absent when unknown. */
+    readonly costMicroUsd?: number | undefined;
+  }>;
   /** Whether the brain has a model that reads images. */
   canDescribe(): boolean;
   /** What that model sees in the image, following the instruction. */
@@ -679,6 +697,8 @@ function unavailableJob(where: string): ContractJobRuntimeBinding {
     images: Object.freeze({
       canGenerate: unavailable("images", where),
       generate: unavailable("images", where),
+      canEdit: unavailable("images", where),
+      edit: unavailable("images", where),
       canDescribe: unavailable("images", where),
       describe: unavailable("images", where),
     }),

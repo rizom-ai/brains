@@ -4,6 +4,7 @@ import type { IShell, PluginRegistrationContext } from "../interfaces";
 import type { ContentGenerationConfig } from "../contracts/generation";
 import type { AIGenerationSchema, IEntityAINamespace } from "./ai-types";
 import type {
+  ImageEditOptions,
   ImageGenerationOptions,
   ImageGenerationResult,
 } from "@brains/ai-service";
@@ -71,6 +72,9 @@ export function createAINamespace(shell: IShell): IEntityAINamespace {
     canGenerateImages: (): boolean => {
       return shell.canGenerateImages();
     },
+    editImage: (image, prompt, options?: ImageEditOptions) =>
+      shell.editImage(image, prompt, options),
+    canEditImages: (): boolean => shell.canEditImages(),
     describeImage: (image, instruction) =>
       shell.describeImage(image, instruction),
     canDescribeImages: (): boolean => shell.canDescribeImages(),

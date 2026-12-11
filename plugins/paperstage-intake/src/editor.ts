@@ -1,6 +1,7 @@
 import type { FormDefinition, FormRenderOptions } from "@brains/forms";
 import {
   CUTOUT_SETS,
+  FLAT_INK_LOGIC,
   INKED_PATH,
   ONE_INK_STAGES,
   PAPERSTAGE_PAPERS,
@@ -43,6 +44,7 @@ import {
   stageInfo,
   whereStrip,
 } from "./modes";
+import { REDRAW_CSS, REDRAW_LOGIC, REDRAW_SCRIPT } from "./redraw-card";
 import { WRITE_PATH } from "./outline";
 import { ADD_CSS, ADD_SCRIPT, addSheet } from "./shelves";
 import { scriptSrc } from "./scripts";
@@ -72,6 +74,13 @@ ${HIGHLIGHT_SCRIPT}  const stage = form.querySelector("[data-paperstage-preview]
   const PIECES = ${JSON.stringify(CUTOUT_SETS.flatMap((set) => set.pieces.map((piece) => piece.id)))};
   // The brain's own pieces, by image id, once its sets are read.
   const served = {};
+  // Which family each picture is in and its drawings in the others, by image id.
+  const families = {};
+  // What runs once this browser may draw; a redraw that waited for it.
+  const onVerified = [];
+  let pendingRedraw = null;
+${FLAT_INK_LOGIC}
+${REDRAW_LOGIC}
   const DRAWN = /^drawn-[a-f0-9]{12,32}$/;
   const piece = (actor) => {
     const src = /\\bsrc="([^"]+)"/.exec(actor);
@@ -80,7 +89,7 @@ ${HIGHLIGHT_SCRIPT}  const stage = form.querySelector("[data-paperstage-preview]
   };
   // A one-ink stage's pictures come already in its ink, from the brain.
   const ONE_INK = ${JSON.stringify(ONE_INK_STAGES)};
-  const inks = (look) => (look === "riso" || look === "theatre" || ONE_INK.includes(look) ? look : "night");
+  const inks = (look) => (familyOf(look) === "flat" ? "flat" : look === "riso" || look === "theatre" || ONE_INK.includes(look) ? look : "night");
   const own = (look) =>
     ONE_INK.includes(look)
       ? Object.fromEntries(Object.keys(served).map((id) => [id, "${INKED_PATH}/" + look + "/" + id + ".webp"]))
@@ -147,7 +156,15 @@ ${HIGHLIGHT_SCRIPT}  const stage = form.querySelector("[data-paperstage-preview]
     });
     try {
       const images = { ...Object.fromEntries(PIECES.map((id) => [id, url(look, id)])), ...own(look) };
+      // Off one ink, each picture in the stage's family, where it has a drawing in it.
+      const family = familyOf(look);
+      if (!ONE_INK.includes(look))
+        for (const id of Object.keys(images)) {
+          const drawing = families[id]?.drawings[family];
+          if (drawing) images[id] = drawing;
+        }
       live.render(stage, text.value.replace(ACTOR, (actor) => (piece(actor) ? actor : "")), { images, inked: ONE_INK.includes(look) });
+      inkFlat(stage);
       form.classList.remove("is-broken");
       afterPlay.forEach((run) => run());
     } catch (error) {
@@ -305,6 +322,7 @@ ${HIGHLIGHT_SCRIPT}  const stage = form.querySelector("[data-paperstage-preview]
     try {
       localStorage.removeItem(DRAFT);
     } catch {}
+    onVerified.forEach((run) => run());
   };
   // While the link is on its way: drawing resumes here once it is opened.
   const watchAccess = (tries) =>
@@ -655,12 +673,13 @@ ${ONSTAGE_SCRIPT}
 ${SCREEN_SCRIPT}
 ${MODES_SCRIPT}
 ${DIRECTIONS_SCRIPT}
+${REDRAW_SCRIPT}
   form.classList.add("is-live");
   play();
 })();
 `;
 
-const EDITOR_CSS = `${PAPERSTAGE_POSTER_CSS}${INSPECTOR_CSS}${ONSTAGE_CSS}${SCREEN_CSS}${HIGHLIGHT_CSS}${DIRECTIONS_CSS}
+const EDITOR_CSS = `${PAPERSTAGE_POSTER_CSS}${INSPECTOR_CSS}${ONSTAGE_CSS}${SCREEN_CSS}${HIGHLIGHT_CSS}${DIRECTIONS_CSS}${REDRAW_CSS}
 .ps-editor { position: fixed; inset: 0; z-index: 100; display: block;
   background: var(--color-bg, #f4ede0); color: var(--color-text, #18132a);
   font-family: var(--font-sans, system-ui, sans-serif); }
