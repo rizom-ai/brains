@@ -63,6 +63,6 @@ The Library shows a video with a player (the Library takes no uploads today; a v
 
 Open, for the owner:
 
-1. **Its own type:** a new `video` entity, rather than letting `document` hold MP4s. Recommended: its own type.
+1. **Its own type:** a new `video` entity, rather than letting `document` hold MP4s. Settled 2026-12-11: its own type.
 2. **Size limit:** 50 MB a video, stored in the brain's database and mirrored to its content repo like images and PDFs. Settled 2026-12-11: 50 MB, with the upload to LinkedIn streamed in parts.
 3. **Scope:** LinkedIn only for now; the site does not show videos. Recommended: LinkedIn only.
