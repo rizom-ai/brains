@@ -79,6 +79,9 @@ function isCurrent(item: NavigationItem, path: string): boolean {
   return path === item.href || path.startsWith(`${item.href}/`);
 }
 
+/** The gallery is called Gallery wherever it is named; its menu entry takes its name from the entity type. */
+const LABELS: Readonly<Record<string, string>> = { "/paperstages": "Gallery" };
+
 /** The site's primary navigation, in order, the current page marked. */
 function MenuLinks({
   siteInfo,
@@ -94,56 +97,37 @@ function MenuLinks({
             href={item.href}
             aria-current={isCurrent(item, path) ? "page" : undefined}
           >
-            {item.label}
+            {LABELS[item.href] ?? item.label}
           </a>
         ))}
     </>
   );
 }
 
-/** Where the bar leads: the gallery, My paperstages, and the editor. */
 const GALLERY = "/paperstages";
-const MINE = "/paperstage/mine";
-const WRITE = "/write";
-
-const current = (path: string, href: string): "page" | undefined =>
-  path === href || path.startsWith(`${href}/`) ? "page" : undefined;
 
 /**
- * The site's one bar, as the paperstage pages around the editor draw it
- * (`siteBar` in @brains/paperstage-intake): the mark home, the gallery, My
- * paperstages (Mine on a phone) and Write one.
+ * The slot the one bar comes from on a page, the page it marks named in it:
+ * the bar is the paperstage plugin's, drawn the same on its own pages and in
+ * the editor. None where a talk plays full screen (home, a talk in the
+ * gallery) or in the editor, which wears the bar itself.
  */
+export function barSlot(path: string): string | undefined {
+  if (path === "/" || path.startsWith(`${GALLERY}/`)) return undefined;
+  if (path === "/write" || path.startsWith("/write/")) return undefined;
+  if (path === GALLERY) return "paperstage-bar:gallery";
+  if (path === "/paperstage/mine") return "paperstage-bar:mine";
+  return "paperstage-bar";
+}
+
+/** The one bar, as the brain's paperstage plugin offers it for this page. */
 function SiteBar({
-  title,
   path,
-}: {
-  title: string;
-  path: string;
-}): JSX.Element {
-  return (
-    <header className="ps-editor__bar">
-      <a className="ps-editor__home" href="/">
-        {title}
-      </a>
-      <nav className="ps-editor__nav" aria-label="Paperstage">
-        <a href={GALLERY} aria-current={current(path, GALLERY)}>
-          Gallery
-        </a>
-        <a href={MINE} aria-current={current(path, MINE)}>
-          <span className="ps-editor__long">My paperstages</span>
-          <span className="ps-editor__short">Mine</span>
-        </a>
-        <a
-          className="ps-editor__try"
-          href={WRITE}
-          aria-current={current(path, WRITE)}
-        >
-          Write one
-        </a>
-      </nav>
-    </header>
-  );
+  slots,
+}: Pick<SiteLayoutProps, "path" | "slots">): JSX.Element | null {
+  const name = barSlot(path);
+  const [bar] = name ? (slots?.getSlot(name) ?? []) : [];
+  return bar ? bar.render() : null;
 }
 
 const PaperstageLayout = ({
@@ -154,7 +138,7 @@ const PaperstageLayout = ({
   copy,
 }: SiteLayoutProps): JSX.Element => (
   <div className="paperstage-site" lang="en">
-    <SiteBar title={siteInfo.title} path={path} />
+    <SiteBar path={path} slots={slots} />
     <main className="paperstage-main">{sections}</main>
     <footer className="paperstage-foot">
       {(slots?.getSlot(SIGNUP_SLOT) ?? []).map((entry) => (
@@ -176,26 +160,6 @@ const PaperstageLayout = ({
 /** The frame around the pages that are not a paperstage, from the theme's tokens. */
 const layoutCSS = `
 .paperstage-site { min-height: 100vh; display: flex; flex-direction: column; background: var(--color-bg); color: var(--color-text); }
-/* The site's one bar, the same rules as the paperstage pages' (PAPER_CSS in @brains/paperstage-intake). */
-.ps-editor__bar { display: flex; align-items: center; gap: 0.7rem; min-width: 0; height: 3.25rem; box-sizing: border-box;
-  padding: 0 0.4rem 0 1.1rem; border-bottom: 1px solid var(--color-border, rgb(127 127 127 / 0.25)); }
-.ps-editor__home { flex: none; margin: 0; padding: 0; font-family: var(--font-heading, Georgia, serif); font-size: 1.2rem;
-  font-weight: 800; color: inherit; text-decoration: none; letter-spacing: -0.01em; }
-.ps-editor__nav { display: flex; align-items: center; gap: 0.15rem; margin-left: auto; font: 500 0.95rem/1 var(--font-sans, system-ui, sans-serif); }
-.ps-editor__nav a { display: inline-grid; place-items: center; height: 2.5rem; padding: 0 0.6rem; border-radius: 0.6rem;
-  color: var(--color-text-muted, #443c54); text-decoration: none; white-space: nowrap; }
-.ps-editor__nav a:hover { color: inherit; background: var(--color-bg-subtle, #faf4e6); }
-.ps-editor__nav a[aria-current="page"] { color: inherit; box-shadow: inset 0 -2px var(--color-accent, #b8410c); border-radius: 0; }
-.ps-editor__nav .ps-editor__try { margin-left: 0.4rem; padding: 0 1rem; border-radius: 0.6rem; background: var(--color-accent, #b8410c);
-  color: var(--color-on-accent, var(--color-bg, #fff)); font-weight: 700; box-shadow: none; }
-.ps-editor__nav .ps-editor__try:hover { background: var(--color-accent, #b8410c); color: var(--color-on-accent, var(--color-bg, #fff)); }
-.ps-editor__long { display: none; }
-@media (min-width: 701px) {
-  .ps-editor__bar { gap: 0.6rem; height: 3.75rem; padding: 0 0.9rem 0 1.6rem; }
-  .ps-editor__home { font-size: 1.35rem; }
-  .ps-editor__long { display: inline; }
-  .ps-editor__short { display: none; }
-}
 .paperstage-foot-nav { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; margin-bottom: 1.25rem; }
 .paperstage-foot-nav a { color: var(--color-text-muted); text-decoration: none; padding: 3px 0; }
 .paperstage-foot-nav a:hover { color: var(--color-text); }
@@ -206,8 +170,6 @@ const layoutCSS = `
 .paperstage-credit a { color: var(--color-text-muted); text-decoration: underline; text-underline-offset: 3px; }
 .paperstage-credit a:hover { color: var(--color-text); }
 .paperstage-foot { font-family: var(--font-mono); font-size: var(--text-label-sm); color: var(--color-text-light); padding: 1.5rem clamp(1rem, 4vw, 3rem) 2rem; margin-top: 3rem; border-top: 1px solid var(--color-rule-strong); }
-/* The editor brings its own bar; on a phone, where it flows in the page, the site's would sit above it. */
-body:has(.ps-editor) .paperstage-site > .ps-editor__bar { display: none; }
 `;
 
 export const paperstageSite: SiteDefinition = {

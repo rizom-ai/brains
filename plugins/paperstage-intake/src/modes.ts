@@ -10,8 +10,8 @@ import {
 } from "@brains/paperstage-format";
 import { escapeHtml } from "@brains/utils/string-utils";
 import { directionsToggle } from "./directions";
-import { PASTE_PAGE_PATH } from "./state";
-import { siteNav } from "./paper";
+import { MINE_PATH } from "./state";
+import { GALLERY_PATH } from "./paper";
 
 /**
  * Write and Stage: on a phone the editor is two modes on the same screen of
@@ -76,9 +76,9 @@ export const ICONS = {
 export const sheetClose = (): string =>
   `<button type="button" class="ps-sheet__close" data-sheet-close aria-label="Close">${ICONS.close}</button>`;
 
-/** The talk's name beside the mark, Play, and the ⋯ that opens the menu. */
+/** The editor's own actions in the bar: Play, and the ⋯ that opens the menu. */
 export function barExtras(play: string): string {
-  return `<span class="ps-editor__talk" data-talk></span>${siteNav(undefined, false)}${play}<button type="button" class="ps-editor__more" data-menu-toggle aria-expanded="false" aria-controls="ps-editor-menu" aria-label="More">${ICONS.more}</button>`;
+  return `${play}<button type="button" class="ps-icon ps-editor__more" data-menu-toggle aria-expanded="false" aria-controls="ps-editor-menu" aria-label="More">${ICONS.more}</button>`;
 }
 
 /** Write's strip: the screen being written, and the stage directions hidden or shown. */
@@ -108,7 +108,11 @@ export function modeSwitch(): string {
   return `<nav class="ps-modes" aria-label="Write or stage"><div class="ps-modes__track"><button type="button" data-mode-to="write" aria-pressed="true">${ICONS.write}<span>Write</span></button><button type="button" data-mode-to="stage" aria-pressed="false">${ICONS.stage}<span>Stage</span></button></div></nav>`;
 }
 
-/** What ⋯ opens: how it looks, Write it, presenting, PDF, and making it. */
+/**
+ * What ⋯ opens: on a phone Gallery and My paperstages first, as the bar has
+ * them on a wide screen; then how the talk looks, Write it, presenting and
+ * PDF; and on a phone Make it last, the one primary, where the bar has it.
+ */
 export function menuSheet(submitLabel: string): string {
   // A row per family, its stages as pills. Each keeps its poster, hidden,
   // for the screens' miniatures.
@@ -137,11 +141,11 @@ export function menuSheet(submitLabel: string): string {
     `<button type="button" class="ps-menu__row" ${attr}><span class="ps-menu__icon">${icon}</span><span><b>${name}</b><small>${words}</small></span></button>`;
   return `<section class="ps-editor__menu" id="ps-editor-menu" data-menu hidden aria-label="Your paperstage">
 <header class="ps-sheet__head"><p><span class="ps-sheet__eyebrow" data-talk-eyebrow></span><strong>Your paperstage</strong></p>${sheetClose()}</header>
+<nav class="ps-menu__site" aria-label="Paperstage"><a href="${GALLERY_PATH}">Gallery</a><a href="${MINE_PATH}">My paperstages</a></nav>
 <p class="ps-sheet__label">Stage</p><div class="ps-menu__stages">${tiles}</div>${redrawCard()}
 <p class="ps-sheet__label">Paper color <em data-paper-name>The stage's own</em></p><div class="ps-menu__papers">${swatches}</div>
-<div class="ps-menu__rows">${row("data-menu-write", ICONS.sparkle, "Write it", "Rewrite the outline with AI")}${row("data-menu-present", ICONS.presenter, "Presenter view", "Your notes and what comes next")}${row("data-menu-pdf", ICONS.pdf, "Save as PDF", "One page per screen")}<a class="ps-menu__row" href="${PASTE_PAGE_PATH}/mine"><span class="ps-menu__icon">${ICONS.write}</span><span><b>My paperstages</b><small>Open or edit yours</small></span></a></div>
-<nav class="ps-menu__out" data-site-links hidden aria-label="Elsewhere on the site"></nav>
-<button class="ps-menu__make" type="submit">${escapeHtml(submitLabel)}</button>
+<div class="ps-menu__rows">${row("data-menu-write", ICONS.sparkle, "Write it", "Rewrite the outline with AI")}${row("data-menu-present", ICONS.presenter, "Presenter view", "Your notes and what comes next")}${row("data-menu-pdf", ICONS.pdf, "Save as PDF", "One page per screen")}</div>
+<button class="ps-btn ps-btn--primary ps-btn--big ps-menu__make" type="submit">${escapeHtml(submitLabel)}</button>
 </section><div class="ps-editor__scrim" data-scrim></div>`;
 }
 
@@ -203,7 +207,7 @@ const SHEET_PANELS =
   ".ps-editor__pictures, .ps-editor__menu, .ps-editor__inspector";
 
 export const MODES_CSS: string = `
-.ps-editor__more, .ps-where, .ps-stagehead, .ps-modes, .ps-editor__menu, .ps-editor__scrim,
+.ps-where, .ps-stagehead, .ps-modes, .ps-editor__menu, .ps-editor__scrim,
 .ps-sheet__close, .ps-sheet__head--phone, .ps-sets, .ps-draw__title, .ps-step, .ps-stage__part, .ps-editor__hit,
 .ps-screen__pic, .ps-onstage__when { display: none; }
 .ps-editor__info { display: contents; }
@@ -221,15 +225,16 @@ export const MODES_CSS: string = `
   .ps-editor__frame[data-mode="write"] :is(.ps-stagehead, .ps-editor__info, .ps-editor__inspector),
   .ps-editor__frame[data-mode="stage"] :is(.ps-where, .ps-editor__write) { display: none; }
 
-  /* The bar: the mark, the talk's name, and ⋯. */
-  .ps-editor__bar .ps-editor__tools, .ps-editor__bar .ps-editor__make, .ps-editor__looks, .ps-editor__looks.is-open { display: none; }
+  /* The bar: the mark, the talk's name, Play and ⋯; Gallery, Mine and Make it wait in ⋯. */
+  .ps-editor__frame > .ps-bar :is(.ps-editor__tools, .ps-bar__nav, .ps-bar__primary), .ps-editor__looks, .ps-editor__looks.is-open { display: none; }
+  .ps-editor__frame > .ps-bar { gap: 0.25rem; padding-right: 0.4rem; }
 
   /* Write: the screen being written, then the outline. */
   .ps-editor__write { border-right: 0; }
   .ps-editor__write textarea, .ps-editor__mirror { font-size: 0.95rem; line-height: 1.75; padding: 0.75rem 1.1rem 2.5rem; }
   /* Typing: the keyboard is up, so only the outline shows above it. */
   .ps-editor__frame.is-typing { grid-template: "write" minmax(0, 1fr) / minmax(0, 1fr); }
-  .ps-editor__frame.is-typing :is(.ps-editor__bar, .ps-editor__notice, .ps-where, .ps-modes) { display: none; }
+  .ps-editor__frame.is-typing :is(.ps-editor__frame > .ps-bar, .ps-editor__notice, .ps-where, .ps-modes) { display: none; }
 
   /* Stage: the screen large, its name above, what it holds below. */
   /* The stage is a miniature of its 16:9 self, played at a fixed size and scaled to the width. */
@@ -272,10 +277,6 @@ export const MODES_CSS: string = `
   .ps-editor__frame.is-watching .ps-editor__effects { max-height: calc(100% - var(--ps-stage-bottom, 6.5rem)); }
 }
 .ps-editor__frame.has-sheet.is-watching .ps-editor__scrim { background: none; }
-.ps-editor__more { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; border: 0; border-radius: 0.75rem;
-  background: none; color: inherit; cursor: pointer; }
-.ps-editor__more svg { width: 1.4rem; height: 1.4rem; }
-.ps-editor__more[aria-expanded="true"] { background: var(--color-bg-muted, #ebe2cb); }
 .ps-num { flex: none; font: 600 0.8rem/1 var(--font-mono, ui-monospace, monospace); color: var(--color-accent, #b8410c); }
 .ps-where { grid-area: where; display: flex; align-items: center; gap: 0.55rem; width: 100%; height: 2.6rem; padding: 0 0.4rem 0 1.1rem;
   border: 0; border-bottom: 1px solid var(--ps-line); background: var(--ps-sheet); color: inherit; text-align: left;
@@ -383,12 +384,10 @@ export const MODES_CSS: string = `
 .ps-menu__row small { display: block; color: var(--ps-soft); font-size: 0.88rem; }
 .ps-menu__icon { display: grid; place-items: center; flex: none; width: 2.6rem; height: 2.6rem; border-radius: 0.6rem; background: var(--color-bg-muted, #ebe2cb); }
 .ps-menu__icon svg { width: 1.25rem; height: 1.25rem; }
-.ps-menu__make { margin-top: 1.1rem; height: 3rem; border: 0; border-radius: 0.75rem; cursor: pointer;
-  background: var(--color-accent, #b8410c); color: var(--color-on-accent, var(--color-bg, #fff)); font: 700 1.05rem/1 var(--font-sans, system-ui, sans-serif); }
-.ps-menu__out:not([hidden]) { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; margin-top: 0.9rem; padding-top: 0.8rem;
-  border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent); }
-.ps-menu__out a { color: inherit; font-weight: 600; text-decoration: none; padding: 0.3rem 0; }
-.ps-menu__out a::after { content: " →"; color: var(--ps-soft); }
+.ps-menu__make { margin-top: 1.1rem; }
+.ps-menu__site { display: grid; margin: 0.2rem 0 0.4rem; }
+.ps-menu__site a { display: flex; align-items: center; min-height: 2.9rem; border-bottom: 1px solid var(--ps-line); color: inherit;
+  text-decoration: none; font: 500 1.02rem/1.2 var(--font-sans, system-ui, sans-serif); }
 
 /* Add a picture: the shelves as pills, the pieces in a grid, Draw it below. */
 .ps-editor__pictures .ps-sheet__head { order: -2; }
@@ -476,8 +475,9 @@ export const MODES_CSS: string = `
   .ps-editor__frame, .ps-editor__frame[data-mode] { position: relative;
     grid-template: "bar bar" auto "notice notice" auto "where head" auto "write watch" auto "write info" minmax(0, 1fr)
       / minmax(18rem, min(36rem, 38%)) minmax(0, 1fr); }
-  .ps-editor__bar .ps-editor__tools, .ps-editor__looks, .ps-editor__looks.is-open, .ps-editor__look-toggle { display: none; }
-  .ps-editor__bar .ps-editor__make { height: 2.5rem; padding: 0 1.1rem; border-radius: 0.6rem; }
+  .ps-editor__frame > .ps-bar .ps-editor__tools, .ps-editor__looks, .ps-editor__looks.is-open, .ps-editor__look-toggle { display: none; }
+  /* The bar has Gallery, Mine and Make it here; ⋯ keeps the talk's own settings. */
+  .ps-editor__menu :is(.ps-menu__site, .ps-menu__make) { display: none; }
 
   /* The outline: the screen being written above it. */
   .ps-where { height: 100%; min-height: 2.75rem; padding: 0 0.9rem 0 1.6rem; border-right: 1px solid var(--ps-line); }
@@ -559,26 +559,6 @@ ${MODES_LOGIC}
   const menu = form.querySelector("[data-menu]");
   const menuToggle = form.querySelector("[data-menu-toggle]");
   const scrim = form.querySelector("[data-scrim]");
-  // The site's own pages, the shortcuts an installable site lists in its
-  // manifest (its primary navigation): this page stands outside the site's
-  // layout, and an installed app has no back button to leave it by.
-  fetch("/site.webmanifest")
-    .then((response) => (response.ok ? response.json() : {}))
-    .catch(() => ({}))
-    .then((manifest) => {
-      const siteLinks = (Array.isArray(manifest.shortcuts) ? manifest.shortcuts : [])
-        .filter((s) => s && typeof s.name === "string" && typeof s.url === "string")
-        .filter((s) => new URL(s.url, location.href).pathname !== location.pathname);
-      for (const slot of form.querySelectorAll("[data-site-links]")) {
-        for (const { name, url } of siteLinks) {
-          const link = document.createElement("a");
-          link.href = url;
-          link.textContent = name;
-          slot.append(link);
-        }
-        slot.hidden = slot.querySelector("a") === null;
-      }
-    });
   const code = form.querySelector(".ps-editor__code");
   const KIND_NAMES = { claim: "Plain", context: "Sets the scene", counter: "Two sides" };
   const playIcon = stepGo?.innerHTML ?? "";

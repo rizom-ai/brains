@@ -2,6 +2,7 @@
 import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup as render } from "react-dom/server";
 import site, { SHOWCASE_ID } from "../src";
+import { barSlot } from "../src/site";
 import { introSection } from "../src/about";
 import type { SiteLayoutProps } from "@rizom/site";
 
@@ -69,34 +70,48 @@ describe("@rizom/site-paperstage", () => {
       });
   });
 
-  test("frames every other page with the site's one bar: home, the gallery, My paperstages and Write one", () => {
-    const html = page("/paperstages");
-    expect(html).toContain(
-      '<header class="ps-editor__bar"><a class="ps-editor__home" href="/">Paperstage</a><nav class="ps-editor__nav" aria-label="Paperstage"><a href="/paperstages" aria-current="page">Gallery</a><a href="/paperstage/mine"><span class="ps-editor__long">My paperstages</span><span class="ps-editor__short">Mine</span></a><a class="ps-editor__try" href="/write">Write one</a></nav></header>',
+  test("draws the one bar the brain's paperstage plugin offers, from the slot for the page it marks", () => {
+    const asked: string[] = [];
+    const slots: SiteLayoutProps["slots"] = {
+      getSlot: (name) => {
+        asked.push(name);
+        return name.startsWith("paperstage-bar")
+          ? [
+              {
+                pluginId: "paperstage-paste",
+                render: () => <header className="ps-bar">{name}</header>,
+              },
+            ]
+          : [];
+      },
+      hasSlot: (name) => name.startsWith("paperstage-bar"),
+    };
+    expect(page("/paperstages", { slots })).toContain(
+      '<header class="ps-bar">paperstage-bar:gallery</header>',
     );
-    expect(html).toContain("<p>The page.</p>");
-    // About stays in the footer's menu.
-    const about = page("/about");
-    expect(about).not.toContain('aria-current="page">Gallery');
-    expect(about).toMatch(/<footer[\s\S]*href="\/paperstages"/);
+    expect(page("/paperstage/mine", { slots })).toContain(
+      "paperstage-bar:mine</header>",
+    );
+    expect(page("/about", { slots })).toContain(
+      '<header class="ps-bar">paperstage-bar</header>',
+    );
+    expect(page("/paperstages", { slots })).toContain("<p>The page.</p>");
+    // No second bar of the site's own.
+    expect(site.themeOverride).not.toContain("ps-editor__bar");
   });
 
-  test("draws the bar as the paperstage pages do, from the theme's tokens", () => {
-    for (const rule of [
-      ".ps-editor__bar {",
-      ".ps-editor__home {",
-      ".ps-editor__nav {",
-      ".ps-editor__nav .ps-editor__try {",
-    ])
-      expect(site.themeOverride).toContain(rule);
+  test("draws no bar where a talk plays full screen, or in the editor, which wears its own", () => {
+    expect(barSlot("/")).toBeUndefined();
+    expect(barSlot("/paperstages/a-talk")).toBeUndefined();
+    expect(barSlot("/write")).toBeUndefined();
+    expect(barSlot("/about")).toBe("paperstage-bar");
+    expect(barSlot("/paperstages")).toBe("paperstage-bar:gallery");
   });
-});
 
-describe("the editor on a phone", () => {
-  test("hides the site's bar, so the editor's own bar is the only one", () => {
-    expect(site.themeOverride).toContain(
-      "body:has(.ps-editor) .paperstage-site > .ps-editor__bar { display: none; }",
-    );
+  test("names the gallery Gallery in the footer, beside About", () => {
+    const footer = /<footer[\s\S]*?<\/footer>/.exec(page("/about"))?.[0];
+    expect(footer).toContain('<a href="/paperstages">Gallery</a>');
+    expect(footer).not.toContain(">Paperstages<");
   });
 });
 

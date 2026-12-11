@@ -78,7 +78,7 @@ describe("pasting a paperstage", () => {
       remoteAddress: peer,
     });
     const html = await page.text();
-    expect(html).toContain("Make a paperstage");
+    expect(html).toContain("Write one");
     expect(html).toContain('maxlength="60000"');
     // The outline starts empty; the starter stands over it.
     expect(html).toMatch(/<textarea name="markdown"[^>]*><\/textarea>/);
@@ -91,10 +91,8 @@ describe("pasting a paperstage", () => {
     expect(starter).toContain("Write it for me");
     expect(starter).toContain("data-starter-examples");
     expect(starter).toContain("data-starter-own");
-    // Over everything on a phone, so it leads home and to the site's pages.
-    expect(starter).toMatch(
-      /<nav[^>]*data-site-links[^>]*hidden[^>]*><a href="\/">Home<\/a><\/nav>/,
-    );
+    // Over everything, so it wears the site's bar.
+    expect(starter).toContain('<header class="ps-bar">');
     // No dropdown of samples any more.
     expect(html).not.toContain("data-start-from");
     expect(html).not.toContain("Start from…");
