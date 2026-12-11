@@ -19,10 +19,22 @@ const waitSay = (answer, doing, since, now) => {
   if (answer.status === "waiting") {
     const ahead = typeof answer.ahead === "number" ? answer.ahead : 0;
     return ahead > 0
-      ? "Waiting for a turn: " + ahead + " ahead of yours."
+      ? "Waiting for a turn: " + ahead + " ahead of yours; several are done at once."
       : "Waiting for a turn: yours is next.";
   }
   return doing + "… " + clockOf(now - since) + ". This takes about a minute.";
+};
+// One drawing on its way says how it stands; several say how many of each.
+const comingSay = (states, now) => {
+  if (states.length === 0) return "";
+  if (states.length === 1) return waitSay(states[0], "Drawing", states[0].since, now);
+  const running = states.filter((state) => state.status !== "waiting").length;
+  const waiting = states.length - running;
+  const parts = [
+    ...(running > 0 ? [running + " drawing"] : []),
+    ...(waiting > 0 ? [waiting + " waiting for a turn"] : []),
+  ];
+  return states.length + " on their way: " + parts.join(", ") + ".";
 };
 const stillComing = (stored, now) =>
   Array.isArray(stored)

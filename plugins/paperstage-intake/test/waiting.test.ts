@@ -16,22 +16,26 @@ interface Logic {
     now: number,
   ): string;
   stillComing(stored: unknown, now: number): Pending[];
+  comingSay(
+    states: { status: string; ahead?: number; since: number }[],
+    now: number,
+  ): string;
   WAIT_LIMIT_MS: number;
 }
 
 // The logic as the page runs it: the same text, evaluated.
 const logic: Logic = new Function(
-  `${WAIT_LOGIC}; return { waitSay, stillComing, WAIT_LIMIT_MS };`,
+  `${WAIT_LOGIC}; return { waitSay, stillComing, comingSay, WAIT_LIMIT_MS };`,
 )();
 
 describe("what the page says while a drawing or an outline is on its way", () => {
   it("says how many wait ahead while it waits for a turn", () => {
     expect(
       logic.waitSay({ status: "waiting", ahead: 3 }, "Drawing", 0, 0),
-    ).toBe("Waiting for a turn: 3 ahead of yours.");
+    ).toBe("Waiting for a turn: 3 ahead of yours; several are done at once.");
     expect(
       logic.waitSay({ status: "waiting", ahead: 1 }, "Drawing", 0, 0),
-    ).toBe("Waiting for a turn: 1 ahead of yours.");
+    ).toBe("Waiting for a turn: 1 ahead of yours; several are done at once.");
     expect(
       logic.waitSay({ status: "waiting", ahead: 0 }, "Writing", 0, 0),
     ).toBe("Waiting for a turn: yours is next.");
@@ -44,6 +48,34 @@ describe("what the page says while a drawing or an outline is on its way", () =>
     expect(logic.waitSay({ status: "writing" }, "Writing", 1_000, 83_000)).toBe(
       "Writing… 1:22. This takes about a minute.",
     );
+  });
+});
+
+describe("several drawings on their way", () => {
+  it("says the one as it is, and several as a count", () => {
+    expect(logic.comingSay([{ status: "drawing", since: 0 }], 12_000)).toBe(
+      "Drawing… 0:12. This takes about a minute.",
+    );
+    expect(
+      logic.comingSay(
+        [
+          { status: "drawing", since: 0 },
+          { status: "drawing", since: 5_000 },
+          { status: "waiting", ahead: 2, since: 0 },
+        ],
+        12_000,
+      ),
+    ).toBe("3 on their way: 2 drawing, 1 waiting for a turn.");
+    expect(
+      logic.comingSay(
+        [
+          { status: "waiting", ahead: 0, since: 0 },
+          { status: "waiting", ahead: 1, since: 0 },
+        ],
+        0,
+      ),
+    ).toBe("2 on their way: 2 waiting for a turn.");
+    expect(logic.comingSay([], 0)).toBe("");
   });
 });
 
@@ -78,5 +110,11 @@ describe("the editor's waiting", () => {
     expect(EDITOR_SCRIPT).toContain("waitSay(");
     expect(EDITOR_SCRIPT).toContain("stillComing(");
     expect(EDITOR_SCRIPT).not.toContain("tries <= 1");
+    expect(EDITOR_SCRIPT).toContain("comingSay(");
+  });
+
+  it("never claims a draw it stopped waiting for went uncounted", () => {
+    expect(EDITOR_SCRIPT).toContain("stalled:");
+    expect(EDITOR_SCRIPT).not.toContain("Drawing is paused for now.");
   });
 });
