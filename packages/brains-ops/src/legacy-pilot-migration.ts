@@ -63,6 +63,7 @@ const defaultRemovals = [
   "portfolio",
   "content-pipeline",
   "social-media",
+  "video",
   "newsletter",
   "stock-photo",
 ];

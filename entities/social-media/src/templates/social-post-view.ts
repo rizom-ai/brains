@@ -29,6 +29,7 @@ const frontmatterSchema: z.ZodObject<{
   platform: typeof platformSchema;
   status: typeof socialPostStatusSchema;
   coverImageId: typeof nullableString;
+  videoId: typeof nullableString;
   documents: z.ZodDefault<
     z.ZodNullable<z.ZodArray<typeof documentAttachmentSchema>>
   >;
@@ -41,6 +42,7 @@ const frontmatterSchema: z.ZodObject<{
   platform: platformSchema,
   status: socialPostStatusSchema,
   coverImageId: nullableString,
+  videoId: nullableString,
   documents: z.array(documentAttachmentSchema).nullable().default(null),
   publishedAt: nullableString,
   platformPostId: nullableString,
@@ -52,6 +54,7 @@ const metadataSchema: z.ZodObject<{
   platform: typeof platformSchema;
   status: typeof socialPostStatusSchema;
   coverImageId: typeof nullableString;
+  videoId: typeof nullableString;
   documents: z.ZodDefault<
     z.ZodNullable<z.ZodArray<typeof documentAttachmentSchema>>
   >;
@@ -67,6 +70,7 @@ const metadataSchema: z.ZodObject<{
   platform: platformSchema,
   status: socialPostStatusSchema,
   coverImageId: nullableString,
+  videoId: nullableString,
   documents: z.array(documentAttachmentSchema).nullable().default(null),
   publishedAt: nullableString,
   platformPostId: nullableString,

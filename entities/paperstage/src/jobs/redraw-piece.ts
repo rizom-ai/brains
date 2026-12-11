@@ -1,3 +1,4 @@
+import { AI_JOB_SLOTS } from "./slots";
 import { spendSettledChannel } from "@brains/contracts";
 import {
   DRAWN_PIECE_ID,
@@ -93,6 +94,7 @@ export function redrawPieceJob(
   piece: () => PieceDefinition,
 ): EntityJobDeclaration<typeof redrawPieceJobContract.input> {
   return contractJob(redrawPieceJobContract, {
+    slots: AI_JOB_SLOTS,
     handle: async (context): Promise<{ id: string }> => {
       const { from, family, stage, spendLeaseId } = context.input;
       const runtime = entityRuntime(context);

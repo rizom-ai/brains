@@ -75,9 +75,9 @@ export const ICONS = {
 export const sheetClose = (): string =>
   `<button type="button" class="ps-sheet__close" data-sheet-close aria-label="Close">${ICONS.close}</button>`;
 
-/** The talk's name beside the mark, Present on a wide screen, and the ⋯ that opens the menu. */
-export function barExtras(): string {
-  return `<span class="ps-editor__talk" data-talk></span><button type="button" class="ps-editor__present" data-present>${ICONS.play}<span>Present</span></button><button type="button" class="ps-editor__more" data-menu-toggle aria-expanded="false" aria-controls="ps-editor-menu" aria-label="More">${ICONS.more}</button>`;
+/** The talk's name beside the mark, Play, and the ⋯ that opens the menu. */
+export function barExtras(play: string): string {
+  return `<span class="ps-editor__talk" data-talk></span>${play}<button type="button" class="ps-editor__more" data-menu-toggle aria-expanded="false" aria-controls="ps-editor-menu" aria-label="More">${ICONS.more}</button>`;
 }
 
 /** Write's strip: the screen being written, and the stage directions hidden or shown. */
@@ -108,7 +108,7 @@ export function modeSwitch(): string {
 }
 
 /** What ⋯ opens: how it looks, Write it, presenting, PDF, and making it. */
-export function menuSheet(submitLabel: string, editing = false): string {
+export function menuSheet(submitLabel: string): string {
   // A row per family, its stages as pills. Each keeps its poster, hidden,
   // for the screens' miniatures.
   const tiles = STAGE_GROUPS.map(
@@ -140,7 +140,7 @@ export function menuSheet(submitLabel: string, editing = false): string {
 <p class="ps-sheet__label">Paper color <em data-paper-name>The stage's own</em></p><div class="ps-menu__papers">${swatches}</div>
 <div class="ps-menu__rows">${row("data-menu-write", ICONS.sparkle, "Write it", "Rewrite the outline with AI")}${row("data-menu-present", ICONS.presenter, "Presenter view", "Your notes and what comes next")}${row("data-menu-pdf", ICONS.pdf, "Save as PDF", "One page per screen")}<a class="ps-menu__row" href="${PASTE_PAGE_PATH}/mine"><span class="ps-menu__icon">${ICONS.write}</span><span><b>My paperstages</b><small>Open or edit yours</small></span></a></div>
 <nav class="ps-menu__out" data-site-links hidden aria-label="Elsewhere on the site"></nav>
-<button class="ps-menu__make" type="submit">${escapeHtml(submitLabel)}</button>${editing ? "" : `<p class="ps-menu__fine">You get a link to present or send.</p>`}
+<button class="ps-menu__make" type="submit">${escapeHtml(submitLabel)}</button>
 </section><div class="ps-editor__scrim" data-scrim></div>`;
 }
 
@@ -202,7 +202,7 @@ const SHEET_PANELS =
   ".ps-editor__pictures, .ps-editor__menu, .ps-editor__inspector";
 
 export const MODES_CSS: string = `
-.ps-editor__talk, .ps-editor__present, .ps-editor__more, .ps-where, .ps-stagehead, .ps-modes, .ps-editor__menu, .ps-editor__scrim,
+.ps-editor__talk, .ps-editor__more, .ps-where, .ps-stagehead, .ps-modes, .ps-editor__menu, .ps-editor__scrim,
 .ps-sheet__close, .ps-sheet__head--phone, .ps-sets, .ps-draw__title, .ps-step, .ps-stage__part, .ps-editor__hit,
 .ps-screen__pic, .ps-onstage__when { display: none; }
 .ps-editor__info { display: contents; }
@@ -393,7 +393,6 @@ export const MODES_CSS: string = `
 .ps-menu__icon svg { width: 1.25rem; height: 1.25rem; }
 .ps-menu__make { margin-top: 1.1rem; height: 3rem; border: 0; border-radius: 0.75rem; cursor: pointer;
   background: var(--color-accent, #b8410c); color: var(--color-on-accent, var(--color-bg, #fff)); font: 700 1.05rem/1 var(--font-sans, system-ui, sans-serif); }
-.ps-menu__fine { margin: 0.6rem 0 0; color: var(--ps-soft); font-size: 0.85rem; }
 .ps-menu__out:not([hidden]) { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; margin-top: 0.9rem; padding-top: 0.8rem;
   border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent); }
 .ps-menu__out a { color: inherit; font-weight: 600; text-decoration: none; padding: 0.3rem 0; }
@@ -494,10 +493,6 @@ export const MODES_CSS: string = `
   .ps-editor__bar { gap: 0.6rem; height: 3.75rem; padding: 0 0.9rem 0 1.6rem; border-bottom: 1px solid var(--ps-line); }
   .ps-editor__home { margin: 0; }
   .ps-editor__bar .ps-editor__tools, .ps-editor__looks, .ps-editor__looks.is-open, .ps-editor__look-toggle { display: none; }
-  .ps-editor__present { display: flex; align-items: center; gap: 0.45rem; height: 2.5rem; padding: 0 0.9rem; border: 1px solid var(--ps-line-strong);
-    border-radius: 0.6rem; background: none; color: inherit; cursor: pointer; font: 600 0.95rem/1 var(--font-sans, system-ui, sans-serif); }
-  .ps-editor__present:hover { background: var(--ps-sheet); }
-  .ps-editor__present svg { width: 0.85rem; height: 0.85rem; }
   .ps-editor__bar .ps-editor__make { height: 2.5rem; padding: 0 1.1rem; border-radius: 0.6rem; }
 
   /* The outline: the screen being written above it. */
@@ -555,7 +550,9 @@ ${MODES_LOGIC}
   const mode = () => form.dataset.mode;
   // A wide screen shows the stage beside the outline; a phone, in Stage.
   const stageShown = () => !onPhone() || mode() === "stage";
-  const player = () => window.paperstage;
+  // While Play has the window, its player is not the editor's to move.
+  let playing = false;
+  const player = () => (playing ? null : window.paperstage);
   const talk = form.querySelector("[data-talk]");
   const talkEyebrow = form.querySelector("[data-talk-eyebrow]");
   const where = form.querySelector("[data-where]");
@@ -1209,14 +1206,6 @@ ${MODES_LOGIC}
   form.addEventListener("invalid", () => {
     if (mode() === "stage") toWrite(null, false);
   }, true);
-  // Present: the stage takes the whole screen, and plays from where it is.
-  const present = form.querySelector("[data-present]");
-  present?.addEventListener("click", () => {
-    closeSheets();
-    closePicture();
-    if (!watch?.requestFullscreen) return player()?.setMode?.("present");
-    watch.requestFullscreen().then(() => player()?.setMode?.("present")).catch(() => {});
-  });
   // The stage's own keys, and presenting, move it without the editor: the
   // editor then takes up the screen and step the stage stands at.
   const followPlayer = () => {

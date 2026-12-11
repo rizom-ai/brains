@@ -141,6 +141,7 @@ export function createMockJobQueueService(
       return Promise.resolve(id);
     }),
     dequeue: mock(() => Promise.resolve(returns.dequeue ?? null)),
+    getSlottedTypes: mock(() => []),
     startWorkerSession: mock(() => Promise.resolve()),
     heartbeatWorkerSession: mock(() => Promise.resolve(true)),
     endWorkerSession: mock(() => Promise.resolve(true)),

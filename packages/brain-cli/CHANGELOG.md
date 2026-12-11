@@ -1,5 +1,21 @@
 # @rizom/brain
 
+## 0.2.0-alpha.969
+
+### Patch Changes
+
+- [#1397](https://github.com/rizom-ai/brains/pull/1397) [`f063b2a`](https://github.com/rizom-ai/brains/commit/f063b2af426310d4b52396617f2de7f7ba268058) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Paperstage editor has a **Play** button beside ⋯, on a phone and a wide screen. It plays the draft over the whole window as the made paperstage plays, from the screen being written: tap, click, swipe or the arrow keys move it on. × or Escape closes it, and the editor stays on the screen it ended on. Nothing is made, saved or sent. Play takes the place of Present on a wide screen. The line "You get a link to present or send." under Make in the ⋯ menu is gone.
+
+## 0.2.0-alpha.968
+
+### Patch Changes
+
+- [#1390](https://github.com/rizom-ai/brains/pull/1390) [`b4ab387`](https://github.com/rizom-ai/brains/commit/b4ab3878d5847ed051638c1a74632505a46d7bd1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A job type can now run in slots of its own, beside the brain's shared ones, so jobs that mostly wait on another service no longer queue behind the brain's own work or hold it up. `brain.yaml` sets both: `jobQueue.workerConcurrency` for the shared slots (default 4) and `jobQueue.slots` per job type. Paperstage's drawing, redrawing and outline writing get 12 slots each by default.
+
+  On paperstage.tech, a visitor waiting for a drawing or an outline now sees how many wait ahead of theirs, then a running clock once it starts. The editor keeps waiting while the job is alive, instead of reporting a failure after three minutes while the drawing was still coming. Visitors can ask for the next drawing while one is on its way; one line says how many are drawing and how many wait. A drawing asked for before a reload still arrives in Pictures, and a spent budget says so instead of "paused for now".
+
+- [#1394](https://github.com/rizom-ai/brains/pull/1394) [`64e4100`](https://github.com/rizom-ai/brains/commit/64e41002b4de378c0b2af42a3176dfd7434c40fa) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The paperstage editor is at `/write`, a short address to share. `/paperstage/new` redirects there, keeping its query (`?edit=…`), so existing links still work.
+
 ## 0.2.0-alpha.967
 
 ### Patch Changes

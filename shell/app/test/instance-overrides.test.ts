@@ -708,6 +708,38 @@ describe("resolve with instance overrides", () => {
     expect(config.shellConfig?.embedding?.enabled).toBe(false);
   });
 
+  test("sets the job queue's shared slots and each type's own", () => {
+    const def = defineBrain({
+      name: "test",
+      version: "1.0.0",
+      capabilities: [],
+      interfaces: [],
+    });
+
+    const config = resolve(
+      def,
+      {},
+      {
+        jobQueue: {
+          workerConcurrency: 6,
+          slots: { "paperstage:draw-piece": 12 },
+        },
+      },
+    );
+    expect(config.shellConfig?.jobQueue).toEqual({
+      workerConcurrency: 6,
+      slots: { "paperstage:draw-piece": 12 },
+    });
+  });
+
+  test("refuses a job type with no slots", () => {
+    expect(() =>
+      parseInstanceOverrides(
+        "jobQueue:\n  slots:\n    paperstage:draw-piece: 0\n",
+      ),
+    ).toThrow(/slots/);
+  });
+
   test("should override domain in deployment", () => {
     const def = defineBrain({
       name: "test",

@@ -121,7 +121,7 @@ export class PublishExecutor implements PublishEntityExecutor {
     const { entity } = resolution;
     const { entityType } = input;
     const provider = this.deps.providerRegistry.get(entityType);
-    const { bodyContent, imageData, documentData } =
+    const { bodyContent, imageData, documentData, videoData } =
       await preparePublishContent(this.deps.context, entity);
 
     const result = await provider.publish(
@@ -129,6 +129,7 @@ export class PublishExecutor implements PublishEntityExecutor {
       entity.metadata,
       imageData,
       documentData,
+      videoData,
     );
     const publishResultIdField =
       this.deps.providerRegistry.getPublishResultIdField(entityType);

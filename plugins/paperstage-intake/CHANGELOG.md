@@ -1,5 +1,35 @@
 # @brains/storyfold-intake
 
+## 0.2.0-alpha.969
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.969
+  - @rizom/brain-ui@0.2.0-alpha.969
+  - @brains/assets@0.2.0-alpha.969
+  - @brains/contracts@0.2.0-alpha.969
+  - @brains/forms@0.2.0-alpha.969
+  - @brains/paperstage-format@0.2.0-alpha.969
+  - @brains/utils@0.2.0-alpha.969
+
+## 0.2.0-alpha.968
+
+### Patch Changes
+
+- [#1390](https://github.com/rizom-ai/brains/pull/1390) [`b4ab387`](https://github.com/rizom-ai/brains/commit/b4ab3878d5847ed051638c1a74632505a46d7bd1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A job type can now run in slots of its own, beside the brain's shared ones, so jobs that mostly wait on another service no longer queue behind the brain's own work or hold it up. `brain.yaml` sets both: `jobQueue.workerConcurrency` for the shared slots (default 4) and `jobQueue.slots` per job type. Paperstage's drawing, redrawing and outline writing get 12 slots each by default.
+
+  On paperstage.tech, a visitor waiting for a drawing or an outline now sees how many wait ahead of theirs, then a running clock once it starts. The editor keeps waiting while the job is alive, instead of reporting a failure after three minutes while the drawing was still coming. Visitors can ask for the next drawing while one is on its way; one line says how many are drawing and how many wait. A drawing asked for before a reload still arrives in Pictures, and a spent budget says so instead of "paused for now".
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.968
+  - @brains/forms@0.2.0-alpha.968
+  - @rizom/brain-ui@0.2.0-alpha.968
+  - @brains/assets@0.2.0-alpha.968
+  - @brains/contracts@0.2.0-alpha.968
+  - @brains/paperstage-format@0.2.0-alpha.968
+  - @brains/utils@0.2.0-alpha.968
+
 ## 0.2.0-alpha.967
 
 ### Patch Changes

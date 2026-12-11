@@ -12,6 +12,7 @@ import {
   type IJobQueueService,
   type JobHandler,
   type JobInfo,
+  type JobLane,
   type JobQueueWorkerConfig,
   type JobQueueWorkerStats,
 } from "./types";
@@ -94,6 +95,13 @@ interface WorkerTransition {
   reject: (error: unknown) => void;
 }
 
+/** A lane with free slots: the shared slots (no lane), or one type's own. */
+interface FreeLane {
+  readonly key: string | null;
+  readonly lane?: JobLane;
+  readonly free: number;
+}
+
 /**
  * Generic job queue worker that processes jobs from the queue
  * Supports configurable concurrency and polling intervals
@@ -105,7 +113,9 @@ export class JobQueueWorker {
   private config: Required<JobQueueWorkerConfig>;
   private isRunning: boolean = false;
   private shouldStop: boolean = false;
-  private activeJobs: Set<string> = new Set();
+  /** Each running job and the lane it runs in: null for the shared slots,
+   * else the type whose own slots it fills. */
+  private activeJobs: Map<string, string | null> = new Map();
   /** Each running job's cancellation, for interrupting it at shutdown. */
   private readonly jobControllers = new Map<string, AbortController>();
   private stats: JobQueueWorkerStats;
@@ -339,7 +349,7 @@ export class JobQueueWorker {
 
     this.logger.warn(
       `${this.activeJobs.size} job(s) ignored the interruption; they are reclaimed once this worker's session lapses`,
-      { jobIds: [...this.activeJobs] },
+      { jobIds: [...this.activeJobs.keys()] },
     );
     return false;
   }
@@ -379,9 +389,9 @@ export class JobQueueWorker {
     }
 
     try {
-      // Check if we have capacity for more jobs
-      let availableSlots = this.config.concurrency - this.activeJobs.size;
-      if (availableSlots <= 0) {
+      const lanes = this.freeLanes();
+      let available = lanes.reduce((sum, lane) => sum + lane.free, 0);
+      if (available <= 0) {
         return;
       }
 
@@ -403,7 +413,7 @@ export class JobQueueWorker {
           return;
         }
 
-        availableSlots = Math.min(availableSlots, remainingJobs);
+        available = Math.min(available, remainingJobs);
       }
 
       // Establish supervision before acquiring any durable attempt ownership.
@@ -412,39 +422,77 @@ export class JobQueueWorker {
         throw new Error("Worker job fiber scope is not available");
       }
 
-      // Hand off each claim before requesting another. A later dequeue can
-      // fail or stall; it must not strand an earlier claim without a heartbeat.
-      for (let i = 0; i < availableSlots; i++) {
-        // Re-check on every iteration — stop() may have been requested
-        // while awaiting a previous dequeue
-        if (this.isStopRequested()) {
-          break;
-        }
-        const workerSessionId = this.workerSessionId;
-        if (!workerSessionId) {
-          throw new Error("Worker session is not available");
-        }
-        const job = await this.jobQueueService.dequeue({
-          workerSlotId: this.config.workerSlotId,
-          workerSessionId,
-          leaseDurationMs: this.config.leaseDurationMs,
-          onTerminalReclaim: (failed) => this.emitTerminalReclaim(failed),
-        });
-        if (!job) break;
-
-        this.activeJobs.add(job.id);
-        await Effect.runPromise(
-          FiberMap.run(
-            jobFibers,
-            job.id,
-            Effect.promise(() => this.processJobWrapper(job)),
-          ),
+      await lanes.reduce(async (left, lane) => {
+        const remaining = await left;
+        const claimed = await this.claimInto(
+          lane,
+          Math.min(lane.free, remaining),
+          jobFibers,
         );
-      }
+        return remaining - claimed;
+      }, Promise.resolve(available));
     } catch (error) {
       this.logger.error("Error processing available jobs", { error });
       this.stats.lastError = getErrorMessage(error);
     }
+  }
+
+  /**
+   * The lanes with room: the shared slots, and each type with slots of its
+   * own, filled only by its own jobs.
+   */
+  private freeLanes(): FreeLane[] {
+    const running = (key: string | null): number =>
+      [...this.activeJobs.values()].filter((lane) => lane === key).length;
+    const lanes: FreeLane[] = [
+      { key: null, free: this.config.concurrency - running(null) },
+      ...this.jobQueueService.getSlottedTypes().map(({ type, slots }) => ({
+        key: type,
+        lane: { types: [type] },
+        free: slots - running(type),
+      })),
+    ];
+    return lanes.filter((lane) => lane.free > 0);
+  }
+
+  /**
+   * Claim up to `count` jobs into a lane; how many were claimed. Each claim
+   * is handed off before the next is requested: a later dequeue can fail or
+   * stall, and must not strand an earlier claim without a heartbeat.
+   */
+  private async claimInto(
+    lane: FreeLane,
+    count: number,
+    jobFibers: FiberMap.FiberMap<string, void, never>,
+  ): Promise<number> {
+    // Re-checked before every claim: stop() may have been requested while
+    // awaiting a previous dequeue.
+    if (count <= 0 || this.isStopRequested()) return 0;
+    const workerSessionId = this.workerSessionId;
+    if (!workerSessionId) {
+      throw new Error("Worker session is not available");
+    }
+    const claim = {
+      workerSlotId: this.config.workerSlotId,
+      workerSessionId,
+      leaseDurationMs: this.config.leaseDurationMs,
+      onTerminalReclaim: (failed: JobInfo): Promise<void> =>
+        this.emitTerminalReclaim(failed),
+    };
+    const job = lane.lane
+      ? await this.jobQueueService.dequeue(claim, lane.lane)
+      : await this.jobQueueService.dequeue(claim);
+    if (!job) return 0;
+
+    this.activeJobs.set(job.id, lane.key);
+    await Effect.runPromise(
+      FiberMap.run(
+        jobFibers,
+        job.id,
+        Effect.promise(() => this.processJobWrapper(job)),
+      ),
+    );
+    return 1 + (await this.claimInto(lane, count - 1, jobFibers));
   }
 
   /**

@@ -29,12 +29,13 @@ const FAQS = {
 };
 
 describe("the Ask page", () => {
-  test("stands at /ask in the menu: the box with its words, then the published FAQs", () => {
-    const route = site.routes.find((candidate) => candidate.id === "ask");
+  test("stands at /about in the menu, apart from the brain's chat at /ask: the box with its words, then the published FAQs", () => {
+    const route = site.routes.find((candidate) => candidate.id === "about");
     expect(route).toMatchObject({
-      path: "/ask",
-      navigation: { show: true, slot: "primary", label: "Ask" },
+      path: "/about",
+      navigation: { show: true, slot: "primary", label: "About" },
       sections: [
+        { id: "intro", template: "paperstage:intro" },
         { id: "ask", template: "paperstage:ask" },
         { id: "asked", template: "faq:faq-section", dataQuery: {} },
       ],

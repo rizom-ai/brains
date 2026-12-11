@@ -75,7 +75,10 @@ function setup(
   };
   const drawRuntime: DrawRuntime = {
     queue: async () => "job-draw",
-    jobStatus: async (id) => jobs.get(id) ?? null,
+    jobPlace: async (id) => {
+      const status = jobs.get(id);
+      return status === undefined ? null : { status, ahead: 0 };
+    },
     storedPiece: async (id) => {
       const content = records.get(id)?.["content"];
       return typeof content === "string"
@@ -291,14 +294,18 @@ describe("drawing a talk's pictures in another family", () => {
 });
 
 describe("a redraw's progress and file", () => {
-  it("reports drawing, then drawn with the drawing's own URL, and serves a flat one as SVG", async () => {
+  it("reports waiting, then drawn with the drawing's own URL, and serves a flat one as SVG", async () => {
     const { redrawing, drawing, records } = setup({ person: "p1" });
     await redrawing.start(ask({ ids: [DRAWN], family: "flat" }), "203.0.113.9");
     const id = `${DRAWN}--flat`;
     const poll = (): Promise<Response> =>
       drawing.progress(new Request(`${ORIGIN}/paperstage/draw/${id}`));
 
-    expect(await (await poll()).json()).toEqual({ id, status: "drawing" });
+    expect(await (await poll()).json()).toEqual({
+      id,
+      status: "waiting",
+      ahead: 0,
+    });
     records.set(id, { family: "flat", from: DRAWN });
     expect(await (await poll()).json()).toEqual({
       id,

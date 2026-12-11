@@ -9,6 +9,7 @@ import { brainAnchorConfigKindSchema } from "./brain-definition";
 import { reasoningEffortSchema } from "@brains/contracts";
 import {
   httpSettingsSchema,
+  jobSlotsSchema,
   logLevelSchema,
 } from "@brains/core/config-schemas";
 
@@ -83,6 +84,15 @@ type InstanceOverridesSchema = z.ZodObject<
     database: z.ZodOptional<z.ZodString>;
     embedding: z.ZodOptional<
       z.ZodObject<{ enabled: z.ZodOptional<z.ZodBoolean> }, z.core.$strict>
+    >;
+    jobQueue: z.ZodOptional<
+      z.ZodObject<
+        {
+          workerConcurrency: z.ZodOptional<z.ZodNumber>;
+          slots: z.ZodOptional<typeof jobSlotsSchema>;
+        },
+        z.core.$strict
+      >
     >;
     model: z.ZodOptional<z.ZodString>;
     embeddingModel: z.ZodOptional<z.ZodString>;
@@ -189,6 +199,18 @@ const instanceOverridesSchema: InstanceOverridesSchema = z.strictObject({
   embedding: z
     .strictObject({
       enabled: z.boolean().optional(),
+    })
+    .optional(),
+
+  /**
+   * Background jobs: `workerConcurrency`, how many run at once in the shared
+   * slots; `slots`, job types that run in slots of their own beside them, and
+   * how many at once (e.g. jobs that mostly wait on an AI provider).
+   */
+  jobQueue: z
+    .strictObject({
+      workerConcurrency: z.number().int().min(1).max(32).optional(),
+      slots: jobSlotsSchema.optional(),
     })
     .optional(),
 

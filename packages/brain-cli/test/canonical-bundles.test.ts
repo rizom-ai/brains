@@ -143,6 +143,7 @@ const expectedMembers: Record<TargetRecipeName, string[]> = {
     "portfolio",
     "content-pipeline",
     "social-media",
+    "video",
     "newsletter",
     "stock-photo",
     "atproto",

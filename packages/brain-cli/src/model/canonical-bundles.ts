@@ -139,6 +139,8 @@ export const publishingBundle: CapabilityBundleDefinition = defineBundle({
     "decks",
     "content-pipeline",
     "social-media",
+    // Videos are kept for the social posts that go out with them.
+    "video",
     "newsletter",
     "stock-photo",
   ],

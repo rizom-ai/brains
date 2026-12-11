@@ -1,5 +1,25 @@
 # @brains/image-plugin
 
+## 0.2.0-alpha.969
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.969
+  - @brains/contracts@0.2.0-alpha.969
+  - @brains/image@0.2.0-alpha.969
+  - @brains/utils@0.2.0-alpha.969
+
+## 0.2.0-alpha.968
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.968
+  - @brains/image@0.2.0-alpha.968
+  - @brains/contracts@0.2.0-alpha.968
+  - @brains/utils@0.2.0-alpha.968
+
 ## 0.2.0-alpha.967
 
 ### Patch Changes

@@ -3,3 +3,4 @@
 // the runtime behind them.
 export { httpSettingsSchema } from "./config/http-config";
 export { logLevelSchema } from "./config/log-level";
+export { jobSlotsSchema } from "./config/job-slots";

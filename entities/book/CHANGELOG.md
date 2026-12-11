@@ -1,5 +1,31 @@
 # @brains/book
 
+## 0.2.0-alpha.969
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.969
+  - @rizom/brain-ui@0.2.0-alpha.969
+  - @brains/atproto-contracts@0.2.0-alpha.969
+  - @brains/contracts@0.2.0-alpha.969
+  - @brains/media-page-composer@0.2.0-alpha.969
+  - @brains/site-atlas@0.2.0-alpha.969
+  - @brains/utils@0.2.0-alpha.969
+
+## 0.2.0-alpha.968
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.968
+  - @brains/media-page-composer@0.2.0-alpha.968
+  - @brains/site-atlas@0.2.0-alpha.968
+  - @brains/atproto-contracts@0.2.0-alpha.968
+  - @rizom/brain-ui@0.2.0-alpha.968
+  - @brains/contracts@0.2.0-alpha.968
+  - @brains/utils@0.2.0-alpha.968
+
 ## 0.2.0-alpha.967
 
 ### Patch Changes

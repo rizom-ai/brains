@@ -10,6 +10,7 @@ import {
 import { reasoningEffortSchema } from "@brains/contracts";
 import { dbConfigSchema } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
+import { jobSlotsSchema } from "./job-slots";
 import { definedFields } from "@brains/utils/strip-undefined";
 import type {
   Plugin,
@@ -79,7 +80,10 @@ export const shellConfigSchema: z.ZodObject<{
   database: typeof dbConfigSchema;
   jobQueueDatabase: typeof dbConfigSchema;
   jobQueue: z.ZodPrefault<
-    z.ZodObject<{ workerConcurrency: z.ZodDefault<z.ZodNumber> }>
+    z.ZodObject<{
+      workerConcurrency: z.ZodDefault<z.ZodNumber>;
+      slots: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodNumber>>;
+    }>
   >;
   conversationDatabase: typeof dbConfigSchema;
   runtimeStateDatabase: typeof dbConfigSchema;
@@ -130,7 +134,12 @@ export const shellConfigSchema: z.ZodObject<{
   jobQueueDatabase: dbConfigSchema,
   jobQueue: z
     .object({
+      /** The shared slots: how many jobs run at once, of every type without
+       * slots of its own. */
       workerConcurrency: z.number().int().min(1).max(32).default(4),
+      /** Job types that run in slots of their own, beside the shared ones,
+       * and how many: over a type's declared slots. */
+      slots: jobSlotsSchema.default({}),
     })
     .prefault({}),
   conversationDatabase: dbConfigSchema,

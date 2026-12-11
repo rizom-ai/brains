@@ -17,6 +17,7 @@ import {
   type ListChange,
 } from "../src/access";
 import { PieceDrawing, type DrawRuntime } from "../src/draw";
+import type { JobPlace } from "../src/job-place";
 import { fakeBudget } from "./paid";
 
 const ORIGIN = "https://paperstage.test";
@@ -64,7 +65,10 @@ function setup(budgetUsd = 5): Setup {
       jobs.set(id, "pending");
       return id;
     },
-    jobStatus: async (id): Promise<string | null> => jobs.get(id) ?? null,
+    jobPlace: async (id): Promise<JobPlace | null> => {
+      const status = jobs.get(id);
+      return status === undefined ? null : { status, ahead: 0 };
+    },
     storedPiece: async (): Promise<string | null> => null,
     readAsset: async (): Promise<Uint8Array> => new Uint8Array(),
     state,

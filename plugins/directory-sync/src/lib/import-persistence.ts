@@ -435,8 +435,9 @@ const DATA_URL_PAYLOAD = /^data:[^;,]+;base64,([\s\S]*)$/;
  * Asset-backed types store the file's bytes as a staged asset and keep only
  * the reference, with the facts a reader needs without loading bytes. A
  * markdown image file holds its data URL as text: it is decoded and staged
- * the same way. Content that is not a supported raster image stays as it
- * was stored before assets. The old placeholder of an image awaiting its
+ * the same way. An image that is not a supported raster image stays as it
+ * was stored before assets; any other asset-backed type's bytes are staged
+ * as they are, up to its own limit when it keeps larger files. The old placeholder of an image awaiting its
  * bytes is never staged.
  */
 async function stageAssetContent(
@@ -446,19 +447,15 @@ async function stageAssetContent(
 ): Promise<
   { entity: BaseEntity; stagedAsset?: StagedAsset } | { placeholder: true }
 > {
-  if (
-    deps.entityService.getEntityTypeConfig(entity.entityType).binaryStorage !==
-    "asset"
-  ) {
-    return { entity };
-  }
+  const typeConfig = deps.entityService.getEntityTypeConfig(entity.entityType);
+  if (typeConfig.binaryStorage !== "asset") return { entity };
   // Text-form image files may wrap or end their payload with whitespace,
   // and a non-public one may declare its tier above it.
   const body = readMarkdownFrontmatter(entity.content).content.trim();
   const payload = DATA_URL_PAYLOAD.exec(body)?.[1]?.replace(/\s/g, "");
   if (!payload) return { entity };
   const described = await describeImage(base64ImageReader(payload));
-  if (!described) return { entity };
+  if (!described && entity.entityType === "image") return { entity };
   const status =
     recordedStatus(existing?.metadata) ?? recordedStatus(entity.metadata);
   if (
@@ -469,7 +466,12 @@ async function stageAssetContent(
   }
   const stagedAsset = await deps.entityService.stageAsset(
     base64AssetSource(payload),
-    { maxBytes: deps.maxAssetImportBytes },
+    {
+      maxBytes: Math.max(
+        deps.maxAssetImportBytes,
+        typeConfig.assetMaxBytes ?? 0,
+      ),
+    },
   );
   return {
     stagedAsset,

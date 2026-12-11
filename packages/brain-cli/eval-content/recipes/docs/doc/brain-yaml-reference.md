@@ -257,6 +257,19 @@ embedding:
 
 Semantic-only operations fail clearly while indexing is disabled.
 
+### `jobQueue`
+
+How many background jobs the brain's worker runs at once. `workerConcurrency` sets the shared slots, 1 to 32, default 4: every job type without slots of its own takes turns in them. `slots` gives a job type slots of its own beside the shared ones, 1 to 64, so its jobs never wait behind the brain's own work and never hold it up. Use it for jobs that mostly wait on another service, such as drawing with an AI image model.
+
+```yaml
+jobQueue:
+  workerConcurrency: 6
+  slots:
+    paperstage-piece:draw: 20
+```
+
+A package can give its own job types slots of their own; `slots` here overrides them. Paperstage's drawing, redrawing and outline writing (`paperstage-piece:draw`, `paperstage-piece:redraw`, `paperstage:write-outline`) have 12 each.
+
 ### `mode`
 
 `mode: eval` disables definition-owned side-effect members for evaluation runs.
