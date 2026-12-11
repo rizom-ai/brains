@@ -1,58 +1,31 @@
 import { describe, expect, it } from "bun:test";
-import {
-  FormAdmission,
-  FormHttpHandlers,
-  FormIntake,
-  formDefinitionSchema,
-  type FormAdmissionPolicy,
-  type FormDefinition,
-} from "@brains/forms";
+import { formDefinitionSchema } from "@brains/forms";
 import {
   PHONE_QUERY,
-  paperstageMetadataSchema,
   paperstageSetMetadataSchema,
 } from "@brains/paperstage-format";
 import { z } from "@brains/utils/zod";
 import { defineEntity, defineEntityPackage } from "@brains/sdk/entities";
 import { instantiatePluginPackageDefinition } from "@brains/plugins";
-import { createPluginHarness } from "@brains/plugins/test";
-import { createSilentLogger } from "@brains/test-utils";
 import {
-  CLAIM_FORM,
   PASTE_FORM,
-  applyClaim,
   galleryActions,
-  createPaperstageClaimPackage,
   paperstageClaimTarget,
   pastePageRoute,
-  pastedPaperstageTarget,
   removeExpired,
 } from "../src";
-import {
-  CLAIM_ADMISSION,
-  CLAIM_SLOTS,
-  PASTE_ADMISSION,
-  PASTE_SLOTS,
-} from "../src/state";
 import { EDITOR_SCRIPT, renderEditor } from "../src/editor";
 import type { PaperstageClaim } from "../src/claim";
-
-const origin = "https://brain.test";
-const peer = "192.0.2.1";
-const start = Date.parse("2026-12-04T10:00:00.000Z");
-const DAY = 86_400_000;
-const policy: FormAdmissionPolicy = {
-  windowSeconds: 60,
-  globalRequests: 100,
-  networkRequests: 50,
-  globalForms: 10,
-  networkForms: 5,
-  globalSubmissions: 8,
-  networkSubmissions: 4,
-  tokenTtlSeconds: 30,
-  receiptTtlSeconds: 120,
-  maxEntries: 20,
-};
+import {
+  DAY,
+  brain,
+  handlers,
+  origin,
+  peer,
+  start,
+  submit,
+  type Harness,
+} from "./brain";
 
 const OUTLINE = `---
 title: Pasted with a title
@@ -75,122 +48,6 @@ Plain text. <script>alert("x")</script>
 
 Markdown.
 `;
-
-type Harness = ReturnType<typeof createPluginHarness>;
-
-/** The paperstage type, as the paperstage package installs it; its frontmatter is its metadata. */
-const paperstagePackage = defineEntityPackage({
-  id: "paperstage",
-  entities: [
-    defineEntity({
-      type: "paperstage",
-      purpose: "A presentation in layers.",
-      metadata: paperstageMetadataSchema,
-    }),
-  ],
-});
-
-async function brain(): Promise<{ harness: Harness; now: { value: number } }> {
-  const harness = createPluginHarness({
-    logger: createSilentLogger("paperstage-intake"),
-  });
-  const [paperstagePlugin] = instantiatePluginPackageDefinition(
-    paperstagePackage,
-    {},
-    { name: "@brains/paperstage", version: "0.0.0-test" },
-    { pluginId: "paperstage" },
-  );
-  const [claimPlugin] = instantiatePluginPackageDefinition(
-    createPaperstageClaimPackage(),
-    {},
-    { name: "@brains/paperstage-intake", version: "0.0.0-test" },
-    { pluginId: "paperstage-claims" },
-  );
-  if (!paperstagePlugin || !claimPlugin) throw new Error("No plugins");
-  await harness.installPlugin(paperstagePlugin);
-  await harness.installPlugin(claimPlugin);
-  return { harness, now: { value: start } };
-}
-
-function handlers(
-  harness: Harness,
-  now: { value: number },
-  which: "paste" | "claim",
-): { http: FormHttpHandlers; admission: FormAdmission } {
-  const state = harness.getMockShell().getRuntimeState();
-  const form = which === "paste" ? PASTE_FORM : CLAIM_FORM;
-  const definition: FormDefinition = formDefinitionSchema.parse(
-    form.definition,
-  );
-  const admission = new FormAdmission(
-    state,
-    policy,
-    which === "paste" ? PASTE_ADMISSION : CLAIM_ADMISSION,
-    () => now.value,
-  );
-  const entities = harness.getEntityService();
-  const common = {
-    form: definition,
-    admission,
-    entities,
-    state,
-    enqueueNotification: async (): Promise<void> => {},
-    now: (): number => now.value,
-  };
-  const intake =
-    which === "paste"
-      ? new FormIntake({
-          ...common,
-          target: pastedPaperstageTarget,
-          slots: PASTE_SLOTS,
-        })
-      : new FormIntake({
-          ...common,
-          target: paperstageClaimTarget,
-          slots: CLAIM_SLOTS,
-          afterStored: async (id): Promise<void> => {
-            await applyClaim(
-              { entityReads: entities, entityWrites: entities },
-              id,
-            );
-          },
-        });
-  const http = new FormHttpHandlers(
-    definition,
-    admission,
-    intake,
-    { origin, maxBodyBytes: 262144, readTimeoutMs: 10000 },
-    {
-      copy: form.copy,
-      prefill: form.prefill,
-      saved: form.saved,
-      render: form.render,
-    },
-  );
-  return { http, admission };
-}
-
-async function submit(
-  http: FormHttpHandlers,
-  path: string,
-  values: Record<string, string>,
-): Promise<Response> {
-  const page = await http.handle(new Request(`${origin}${path}`), {
-    remoteAddress: peer,
-  });
-  const token = /name="token" value="([a-f0-9]{64})"/.exec(
-    await page.text(),
-  )?.[1];
-  if (!token) throw new Error("No form token");
-  return http.handle(
-    new Request(`${origin}${path}`, {
-      method: "POST",
-      body: new URLSearchParams({ token, ...values, website: "" }).toString(),
-      headers: { origin, "content-type": "application/x-www-form-urlencoded" },
-    }),
-    { remoteAddress: peer },
-  );
-}
 
 function pageRoute(harness: Harness): ReturnType<typeof pastePageRoute> {
   return pastePageRoute({

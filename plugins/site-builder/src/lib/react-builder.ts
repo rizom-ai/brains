@@ -93,6 +93,8 @@ export class ReactBuilder implements StaticSiteBuilder {
     // Write app public files captured during build preparation.
     reportProgress("Copying static assets");
     await this.writePublicAssets(preparedBuild.publicAssets, signal);
+    // Files the build drew itself, such as an installable site's PNG icons.
+    await this.writePublicAssets(preparedBuild.generatedAssets ?? {}, signal);
 
     // Write inline static assets: files declared by templates in use on the
     // built routes (e.g. the file behind a runtimeScripts src), merged with

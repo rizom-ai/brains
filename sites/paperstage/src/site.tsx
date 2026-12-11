@@ -1,6 +1,7 @@
 import type { JSX } from "react";
 import { sectionGroup } from "@rizom/site";
 import { askCSS, askDataSource, askSection } from "./ask";
+import favicon from "./favicon.svg" with { type: "text" };
 import type {
   NavigationItem,
   RouteDefinitionInput,
@@ -120,6 +121,9 @@ export const paperstageSite: SiteDefinition = {
   sections: sectionGroup("paperstage", { ask: askSection }),
   dataSources: [askDataSource],
   themeOverride: layoutCSS + askCSS,
+  // Two cut sheets in the riso inks, the navy where they overprint: the
+  // layers a paperstage is made of.
+  staticAssets: { "/favicon.svg": favicon },
 };
 
 export default paperstageSite;

@@ -355,3 +355,8 @@ export const CLAIM_FORM: BuiltInForm = {
     storage: CLAIM_SLOTS.namespace,
   },
 };
+
+/** The address a claim was made with. */
+export function claimEmail(claim: PaperstageClaim): string {
+  return header(claim.content).email;
+}
