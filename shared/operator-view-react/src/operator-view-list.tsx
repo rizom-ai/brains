@@ -31,6 +31,7 @@ import { OperatorLink } from "./operator-view-links";
 import { Actions } from "./operator-view-actions";
 import { LogList } from "./operator-log";
 import { ChipList, RankedList } from "./operator-ranked";
+import { GalleryList } from "./operator-gallery";
 
 export type RuntimeListItem = Extract<
   RuntimeStudioOperatorPanelBlock,
@@ -39,10 +40,10 @@ export type RuntimeListItem = Extract<
 
 export function ListItems(props: {
   items: readonly RuntimeListItem[];
-  /** Ranked and chip lists draw their own rows. */
+  /** Ranked, chip and gallery lists draw their own rows. */
   presentation?: Exclude<
     Extract<RuntimeStudioOperatorPanelBlock, { type: "list" }>["presentation"],
-    "ranked" | "chips"
+    "ranked" | "chips" | "gallery"
   >;
   onAction: (action: RuntimeOperatorActionControl) => Promise<unknown>;
   onOpenEntity: (entityType: string, id: string) => void;
@@ -271,6 +272,13 @@ export function ListBlock(props: {
         <ChipList
           items={items}
           unit={props.block.unit}
+          onOpenEntity={props.onOpenEntity}
+          onLaunch={props.onLaunch}
+        />
+      ) : props.block.presentation === "gallery" ? (
+        <GalleryList
+          items={items}
+          onAction={props.onAction}
           onOpenEntity={props.onOpenEntity}
           onLaunch={props.onLaunch}
         />

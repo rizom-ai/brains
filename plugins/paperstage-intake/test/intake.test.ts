@@ -994,6 +994,18 @@ describe("sets of pieces from the brain", () => {
     ],
   });
 
+  const pieceType = defineEntityPackage({
+    id: "paperstage-piece",
+    entities: [
+      defineEntity({
+        type: "paperstage-piece",
+        purpose: "A drawn piece.",
+        metadata: z.object({ format: z.string().optional() }),
+      }),
+    ],
+  });
+  const drawnId = "drawn-a1b2c3d4e5f6a1b2c3d4";
+
   async function withSets(): Promise<{
     harness: Harness;
     now: { value: number };
@@ -1002,6 +1014,7 @@ describe("sets of pieces from the brain", () => {
     for (const [definition, pluginId] of [
       [imageType, "image"],
       [setType, "paperstage-set"],
+      [pieceType, "paperstage-piece"],
     ] as const) {
       const [plugin] = instantiatePluginPackageDefinition(
         definition,
@@ -1026,6 +1039,15 @@ describe("sets of pieces from the brain", () => {
     }
     await entities.createEntity({
       entity: {
+        id: drawnId,
+        entityType: "paperstage-piece",
+        visibility: "public",
+        content: "bytes",
+        metadata: { format: "webp" },
+      },
+    });
+    await entities.createEntity({
+      entity: {
         id: "agents",
         entityType: "paperstage-set",
         visibility: "public",
@@ -1033,6 +1055,8 @@ describe("sets of pieces from the brain", () => {
           '![A lobster](entity://image/ag-lobster "place=bottom-right size=s")',
           '![A kite](entity://image/ag-kite "shelf=sky")',
           "![Gone](entity://image/ag-missing)",
+          `![A lighthouse](entity://paperstage-piece/${drawnId})`,
+          "![Never drawn](entity://paperstage-piece/drawn-ffffffffffffffffffff)",
         ].join("\n"),
         metadata: { title: "Agents", status: "published", stages: ["night"] },
       },
@@ -1074,6 +1098,12 @@ describe("sets of pieces from the brain", () => {
               actor:
                 '<!-- .actor: src="ag-kite" alt="A kite" size="m" enter="rise" -->',
               shelf: "sky",
+            },
+            {
+              id: drawnId,
+              alt: "A lighthouse",
+              url: `/paperstage/drawn/${drawnId}.webp`,
+              actor: `<!-- .actor: src="${drawnId}" alt="A lighthouse" size="m" enter="rise" -->`,
             },
           ],
         },
