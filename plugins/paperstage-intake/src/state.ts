@@ -4,6 +4,8 @@ import type { FormAdmissionOptions, FormStorageOptions } from "@brains/forms";
 export const PASTE_ID_PREFIX = "paperstage-paste";
 /** Where a pasted paperstage is shown: `/paperstage/<key>`. */
 export const PASTE_PAGE_PATH = "/paperstage";
+/** The editor, where a paperstage is written: top level, to be easy to share. */
+export const EDITOR_PAGE_PATH = "/write";
 /** Where the editor asks for a paperstage's outline to edit (POST). */
 export const EDIT_PATH = "/paperstage/edit";
 /** Where the editor saves an edited outline over its paperstage (POST). */

@@ -1,5 +1,15 @@
 # @rizom/brain
 
+## 0.2.0-alpha.967
+
+### Patch Changes
+
+- [#1391](https://github.com/rizom-ai/brains/pull/1391) [`455901a`](https://github.com/rizom-ai/brains/commit/455901a3ac814a18f745a783315330dd14cdad47) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A visitor's edit to a paperstage shown in the gallery takes it out of the gallery until the owner looks at it again. The link shows the new version at once. Its claim comes back to the Inbox as "A paperstage in the gallery was edited and needs review again.", and **Show in the gallery** shows the new version. After saving, the maker sees "Saved. It's back in the gallery once it's been looked at again." Edits to paperstages not in the gallery are unchanged.
+
+- [#1392](https://github.com/rizom-ai/brains/pull/1392) [`7af1adf`](https://github.com/rizom-ai/brains/commit/7af1adf3284531868bfcf4f7305ee482044a2c9a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage leaves no dead ends in an installed app, where there is no back button. Presenting on a touch screen keeps a ✕ that leads back to reading. A paperstage's page lists all paperstages and home under ⋯. ⋯ also offers to install the site where the browser can ("Install app"), or says how on an iPhone. The editor's ⋯ and its starter lead to the site's pages. An installable site lists its primary navigation as its manifest's `shortcuts`, which the editor reads. paperstage 0.11.1.
+
+- [#1393](https://github.com/rizom-ai/brains/pull/1393) [`cdff784`](https://github.com/rizom-ai/brains/commit/cdff78404b85d98aa06a5801e6919848e23d11e2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On a phone, Studio's bottom tab bar is now solid in every theme. With the Rizom themes it was nearly see-through, so a page scrolling under it showed through and its text collided with the tab labels.
+
 ## 0.2.0-alpha.966
 
 ### Patch Changes

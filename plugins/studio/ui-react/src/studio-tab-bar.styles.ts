@@ -35,7 +35,11 @@ export const tabBarStyles: Record<
     borderTopWidth: 1,
     borderTopStyle: "solid",
     borderTopColor: "var(--console-rule)",
-    backgroundColor: "var(--console-card-soft)",
+    // Opaque: the soft tint is translucent in some themes, and content
+    // scrolls under this bar. The tint is layered over the page color.
+    backgroundColor: "var(--console-bg)",
+    backgroundImage:
+      "linear-gradient(var(--console-card-soft), var(--console-card-soft))",
     fontFamily: "var(--console-ui)",
   },
   tab: {

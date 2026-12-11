@@ -137,6 +137,8 @@ export async function installableSite(options: {
   site: { title: string; description?: string | undefined };
   staticAssets: Record<string, string>;
   publicAssets: Record<string, string>;
+  /** The site's primary navigation: the app's shortcuts, and its pages' ways out. */
+  navigation?: readonly { label: string; href: string }[];
 }): Promise<{
   staticAssets: Record<string, string>;
   generatedAssets: Record<string, string>;
@@ -160,6 +162,12 @@ export async function installableSite(options: {
       background_color: installable.backgroundColor,
     }),
     icons: manifestIcons(taken, publicAssets, generatedAssets),
+    ...(options.navigation?.length && {
+      shortcuts: options.navigation.map(({ label, href }) => ({
+        name: label,
+        url: href,
+      })),
+    }),
   };
   const files: Record<string, string> = {};
   if (!taken.has(INSTALLABLE_MANIFEST_PATH))

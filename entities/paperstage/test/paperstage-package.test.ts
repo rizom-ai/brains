@@ -141,10 +141,16 @@ describe("the paperstage package", () => {
           screens: z.array(z.object({ id: z.string() })),
           path: z.array(z.unknown()),
         }),
+        links: z.array(z.object({ label: z.string(), href: z.string() })),
       }),
       context,
     );
     expect(page.title).toBe("How a brain works");
+    // Its ways out, for a reader in an app with no back button.
+    expect(page.links).toEqual([
+      { label: "All paperstages", href: "/paperstages" },
+      { label: "Home", href: "/" },
+    ]);
     expect(page.model.screens.map((s) => s.id)).toEqual(["curtain", "files"]);
   });
 });
