@@ -4,6 +4,7 @@ import {
   createPaperstageClaimPackage,
   createPaperstagePastePackage,
 } from "./plugin";
+import { createPaperstageDrawingsPackage } from "./shelf-tools";
 
 export {
   createPaperstageAnswerPackage,
@@ -17,6 +18,7 @@ export {
 export type { IntakeReads, IntakeWrites, PageRuntime } from "./plugin";
 export { PASTE_FORM, pastedPaperstageTarget, pastedBody } from "./paste";
 export type { PastedPaperstage } from "./paste";
+export { createPaperstageDrawingsPackage } from "./shelf-tools";
 export { PAID_CALL_COST_MICRO_USD, busPaidCalls } from "./paid-calls";
 export type { PaidCall, PaidCalls, PaidReservation } from "./paid-calls";
 export {
@@ -51,6 +53,11 @@ export const PAPERSTAGE_PASTE_DEPENDENCIES: readonly string[] = Object.freeze(
 export const PAPERSTAGE_CLAIM_DEPENDENCIES: readonly string[] = Object.freeze(
   formPackageDependencies("paperstage-claim"),
 );
+
+/** The owner's tools for drawing the shelves in every family. */
+export const paperstageDrawingsPackage: ReturnType<
+  typeof createPaperstageDrawingsPackage
+> = createPaperstageDrawingsPackage();
 
 /** Answering on stage, for signed-in presenters. */
 export const paperstageAnswerPackage: ReturnType<

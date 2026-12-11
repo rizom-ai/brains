@@ -1,0 +1,323 @@
+import { describe, expect, it } from "bun:test";
+import { createMemoryRuntimeStateNamespace } from "@brains/plugins/test";
+import type {
+  RedrawPieceInput,
+  RedrawnFamily,
+} from "@brains/paperstage-format";
+import { z } from "@brains/utils/zod";
+import { PieceDrawing, type DrawRuntime } from "../src/draw";
+import {
+  PieceRedrawing,
+  type RedrawAccess,
+  type RedrawRuntime,
+} from "../src/redraw";
+import { fakeBudget, type FakeBudget } from "./paid";
+
+const ORIGIN = "https://paperstage.test";
+const REF = `asset://sha256/${"a".repeat(64)}`;
+const DRAWN = "drawn-a1b2c3d4e5f6";
+
+interface Setup {
+  redrawing: PieceRedrawing;
+  drawing: PieceDrawing;
+  queued: RedrawPieceInput[];
+  records: Map<string, Record<string, unknown>>;
+  jobs: Map<string, string>;
+  budget: FakeBudget;
+  taken: string[];
+  refunded: string[];
+}
+
+/** The brain: one drawn piece in cut paper, a shelf with a cut-paper tree and a print bin. */
+function setup(
+  options: { person?: string; left?: number; budgetUsd?: number } = {},
+): Setup {
+  const queued: RedrawPieceInput[] = [];
+  const records = new Map<string, Record<string, unknown>>([
+    [DRAWN, { stage: "paper", mediaType: "image/webp" }],
+  ]);
+  const jobs = new Map<string, string>();
+  const state = createMemoryRuntimeStateNamespace();
+  const budget = fakeBudget(options.budgetUsd ?? 10);
+  const shelf: Record<string, RedrawnFamily> = {
+    "org-tree": "cut-paper",
+    "pit-bin": "print",
+  };
+  const runtime: RedrawRuntime = {
+    queue: async (input): Promise<string> => {
+      queued.push(input);
+      const id = `job-${queued.length}`;
+      jobs.set(id, "pending");
+      return id;
+    },
+    jobStatus: async (id): Promise<string | null> => jobs.get(id) ?? null,
+    piece: async (id) => {
+      const metadata = records.get(id);
+      return metadata ? { metadata } : null;
+    },
+    shelf: async () => shelf,
+    state,
+    paid: budget,
+  };
+  const taken: string[] = [];
+  const refunded: string[] = [];
+  let left = options.left ?? 5;
+  const access: RedrawAccess = {
+    drawerOf: async () => options.person,
+    take: async (person) => {
+      if (left === 0) return "used-up";
+      left -= 1;
+      taken.push(person);
+      return "allowed";
+    },
+    refund: async (person) => {
+      left += 1;
+      refunded.push(person);
+    },
+  };
+  const drawRuntime: DrawRuntime = {
+    queue: async () => "job-draw",
+    jobStatus: async (id) => jobs.get(id) ?? null,
+    storedPiece: async (id) => (records.has(id) ? REF : null),
+    readAsset: async () => new TextEncoder().encode("<svg></svg>"),
+    state,
+    paid: budget,
+  };
+  return {
+    redrawing: new PieceRedrawing(runtime, () => 1_000_000, access),
+    drawing: new PieceDrawing(drawRuntime, () => 1_000_000),
+    queued,
+    records,
+    jobs,
+    budget,
+    taken,
+    refunded,
+  };
+}
+
+const ask = (body: unknown): Request =>
+  new Request(`${ORIGIN}/paperstage/redraw`, {
+    method: "POST",
+    headers: { origin: ORIGIN, "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+
+const startedSchema = z.object({
+  family: z.string(),
+  drawings: z.array(
+    z.object({
+      from: z.string(),
+      id: z.string(),
+      status: z.string(),
+      url: z.string().optional(),
+    }),
+  ),
+  stopped: z.string().optional(),
+});
+
+describe("the families a talk's pictures are in", () => {
+  it("names each served piece's own family and the drawings it has; leaves out any other", async () => {
+    const { redrawing, records } = setup();
+    records.set("org-tree--print", { family: "print", from: "org-tree" });
+    records.set(`${DRAWN}--flat`, { family: "flat", from: DRAWN });
+
+    expect(
+      await redrawing.families([DRAWN, "org-tree", "pit-bin", "private-photo"]),
+    ).toEqual({
+      [DRAWN]: {
+        family: "cut-paper",
+        drawings: { flat: `/paperstage/drawn/${DRAWN}--flat.svg` },
+      },
+      "org-tree": {
+        family: "cut-paper",
+        drawings: { print: "/paperstage/drawn/org-tree--print.webp" },
+      },
+      "pit-bin": { family: "print", drawings: {} },
+    });
+  });
+
+  it("serves them as JSON for the editor", async () => {
+    const { redrawing } = setup();
+    const response = await redrawing.lookup(
+      new Request(`${ORIGIN}/paperstage/drawings?ids=org-tree,${DRAWN}`),
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      pieces: {
+        "org-tree": { family: "cut-paper", drawings: {} },
+        [DRAWN]: { family: "cut-paper", drawings: {} },
+      },
+    });
+  });
+});
+
+describe("drawing a talk's pictures in another family", () => {
+  it("asks for an email first, as drawing does", async () => {
+    const { redrawing, queued } = setup();
+    const response = await redrawing.start(
+      ask({ ids: ["org-tree"], family: "print" }),
+      "203.0.113.9",
+    );
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({ error: "email-needed" });
+    expect(queued).toEqual([]);
+  });
+
+  it("queues each piece that has no drawing in the family yet, each counted and reserved", async () => {
+    const { redrawing, queued, records, taken, budget } = setup({
+      person: "p1",
+    });
+    records.set("org-tree--print", { family: "print", from: "org-tree" });
+
+    const response = await redrawing.start(
+      ask({
+        ids: ["org-tree", DRAWN, "pit-bin", "private-photo"],
+        family: "print",
+      }),
+      "203.0.113.9",
+    );
+
+    expect(response.status).toBe(202);
+    expect(startedSchema.parse(await response.json())).toEqual({
+      family: "print",
+      drawings: [
+        {
+          from: "org-tree",
+          id: "org-tree--print",
+          status: "drawn",
+          url: "/paperstage/drawn/org-tree--print.webp",
+        },
+        { from: DRAWN, id: `${DRAWN}--print`, status: "drawing" },
+      ],
+    });
+    // The bin is a print already; a picture the brain does not serve is never drawn.
+    expect(queued).toEqual([
+      { from: DRAWN, family: "print", spendLeaseId: "lease-1" },
+    ]);
+    expect(taken).toEqual(["p1"]);
+    expect(budget.open()).toBe(1);
+  });
+
+  it("does not queue a drawing already on its way", async () => {
+    const { redrawing, queued } = setup({ person: "p1" });
+    const body = { ids: [DRAWN], family: "flat" };
+    await redrawing.start(ask(body), "203.0.113.9");
+    const again = startedSchema.parse(
+      await (await redrawing.start(ask(body), "203.0.113.9")).json(),
+    );
+    expect(again.drawings).toEqual([
+      { from: DRAWN, id: `${DRAWN}--flat`, status: "drawing" },
+    ]);
+    expect(queued).toHaveLength(1);
+  });
+
+  it("stops at the address's day, keeping what it queued", async () => {
+    const { redrawing, queued } = setup({ person: "p1", left: 1 });
+    const started = startedSchema.parse(
+      await (
+        await redrawing.start(
+          ask({ ids: [DRAWN, "org-tree"], family: "flat" }),
+          "203.0.113.9",
+        )
+      ).json(),
+    );
+    expect(queued).toHaveLength(1);
+    expect(started.drawings).toHaveLength(1);
+    expect(started.stopped).toBe("allowance");
+  });
+
+  it("stops when the brain's budget has no room, and gives the day back", async () => {
+    const { redrawing, queued, refunded } = setup({
+      person: "p1",
+      budgetUsd: 0,
+    });
+    const started = startedSchema.parse(
+      await (
+        await redrawing.start(
+          ask({ ids: [DRAWN], family: "flat" }),
+          "203.0.113.9",
+        )
+      ).json(),
+    );
+    expect(queued).toEqual([]);
+    expect(started.stopped).toBe("spent");
+    expect(refunded).toEqual(["p1"]);
+  });
+
+  it("refuses a family with no drawings of its own, or no pieces", async () => {
+    const { redrawing } = setup({ person: "p1" });
+    expect(
+      (
+        await redrawing.start(
+          ask({ ids: [DRAWN], family: "one-ink" }),
+          "203.0.113.9",
+        )
+      ).status,
+    ).toBe(400);
+    expect(
+      (await redrawing.start(ask({ ids: [], family: "print" }), "203.0.113.9"))
+        .status,
+    ).toBe(400);
+  });
+});
+
+describe("a redraw's progress and file", () => {
+  it("reports drawing, then drawn with the drawing's own URL, and serves a flat one as SVG", async () => {
+    const { redrawing, drawing, records } = setup({ person: "p1" });
+    await redrawing.start(ask({ ids: [DRAWN], family: "flat" }), "203.0.113.9");
+    const id = `${DRAWN}--flat`;
+    const poll = (): Promise<Response> =>
+      drawing.progress(new Request(`${ORIGIN}/paperstage/draw/${id}`));
+
+    expect(await (await poll()).json()).toEqual({ id, status: "drawing" });
+    records.set(id, { family: "flat", from: DRAWN });
+    expect(await (await poll()).json()).toEqual({
+      id,
+      status: "drawn",
+      url: `/paperstage/drawn/${id}.svg`,
+    });
+
+    const file = await drawing.piece(
+      new Request(`${ORIGIN}/paperstage/drawn/${id}.svg`),
+    );
+    expect(file.status).toBe(200);
+    expect(file.headers.get("content-type")).toBe("image/svg+xml");
+    expect(file.headers.get("content-security-policy")).toContain(
+      "script-src 'none'",
+    );
+    // A flat drawing is never served as WebP, nor a raster one as SVG.
+    expect(
+      (
+        await drawing.piece(
+          new Request(`${ORIGIN}/paperstage/drawn/${id}.webp`),
+        )
+      ).status,
+    ).toBe(404);
+  });
+});
+
+describe("drawing every shelf piece in the other families", () => {
+  it("plans the drawings the shelves lack, with what they will cost", async () => {
+    const { redrawing, records } = setup();
+    records.set("org-tree--print", { family: "print", from: "org-tree" });
+
+    expect(await redrawing.shelfPlan()).toEqual({
+      pieces: 2,
+      existing: 1,
+      missing: [
+        { from: "org-tree", family: "flat" },
+        { from: "pit-bin", family: "cut-paper" },
+        { from: "pit-bin", family: "flat" },
+      ],
+      estimatedMicroUsd: 3 * 63_000,
+    });
+  });
+
+  it("queues the planned drawings, with no lease: the owner pays, not the visitors' budget", async () => {
+    const { redrawing, queued } = setup();
+    const plan = await redrawing.shelfPlan();
+    expect(plan.missing).toHaveLength(4);
+    expect(await redrawing.queueShelf(plan)).toBe(4);
+    expect(queued).toEqual(plan.missing);
+  });
+});

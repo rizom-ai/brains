@@ -1,6 +1,7 @@
 import type { FormDefinition, FormRenderOptions } from "@brains/forms";
 import {
   CUTOUT_SETS,
+  FLAT_INK_LOGIC,
   PAPERSTAGE_PAPERS,
   PAPERSTAGE_POSTER_CSS,
   PHONE_QUERY,
@@ -35,6 +36,7 @@ import {
   stageInfo,
   whereStrip,
 } from "./modes";
+import { REDRAW_CSS, REDRAW_LOGIC, REDRAW_SCRIPT } from "./redraw-card";
 import { WRITE_PATH } from "./outline";
 import { scriptSrc } from "./scripts";
 import { PASTE_MAX_LENGTH, PASTE_PAGE_PATH } from "./state";
@@ -59,6 +61,13 @@ ${HIGHLIGHT_SCRIPT}  const stage = form.querySelector("[data-paperstage-preview]
   const PIECES = ${JSON.stringify(CUTOUT_SETS.flatMap((set) => set.pieces.map((piece) => piece.id)))};
   // The brain's own pieces, by image id, once its sets are read.
   const served = {};
+  // Which family each picture is in and its drawings in the others, by image id.
+  const families = {};
+  // What runs once this browser may draw; a redraw that waited for it.
+  const onVerified = [];
+  let pendingRedraw = null;
+${FLAT_INK_LOGIC}
+${REDRAW_LOGIC}
   const DRAWN = /^drawn-[a-f0-9]{12,32}$/;
   const piece = (actor) => {
     const src = /\\bsrc="([^"]+)"/.exec(actor);
@@ -128,7 +137,14 @@ ${HIGHLIGHT_SCRIPT}  const stage = form.querySelector("[data-paperstage-preview]
     });
     try {
       const images = { ...Object.fromEntries(PIECES.map((id) => [id, url(look, id)])), ...served };
+      // Each picture in the stage's family, where it has a drawing in it.
+      const family = familyOf(look);
+      for (const id of Object.keys(images)) {
+        const drawing = families[id]?.drawings[family];
+        if (drawing) images[id] = drawing;
+      }
       live.render(stage, text.value.replace(ACTOR, (actor) => (piece(actor) ? actor : "")), { images });
+      inkFlat(stage);
       form.classList.remove("is-broken");
       afterPlay.forEach((run) => run());
     } catch (error) {
@@ -332,6 +348,7 @@ ${HIGHLIGHT_SCRIPT}  const stage = form.querySelector("[data-paperstage-preview]
     try {
       localStorage.removeItem(DRAFT);
     } catch {}
+    onVerified.forEach((run) => run());
   };
   // While the link is on its way: drawing resumes here once it is opened.
   const watchAccess = (tries) =>
@@ -677,12 +694,13 @@ ${INSPECTOR_SCRIPT}
 ${ONSTAGE_SCRIPT}
 ${SCREEN_SCRIPT}
 ${MODES_SCRIPT}
+${REDRAW_SCRIPT}
   form.classList.add("is-live");
   play();
 })();
 `;
 
-const EDITOR_CSS = `${PAPERSTAGE_POSTER_CSS}${INSPECTOR_CSS}${ONSTAGE_CSS}${SCREEN_CSS}${HIGHLIGHT_CSS}
+const EDITOR_CSS = `${PAPERSTAGE_POSTER_CSS}${INSPECTOR_CSS}${ONSTAGE_CSS}${SCREEN_CSS}${HIGHLIGHT_CSS}${REDRAW_CSS}
 .ps-editor { position: fixed; inset: 0; z-index: 100; display: block;
   background: var(--color-bg, #f4ede0); color: var(--color-text, #18132a);
   font-family: var(--font-sans, system-ui, sans-serif); }

@@ -6,8 +6,11 @@ import {
   cutoutArt,
   cutoutPalette,
   paperstageLiveScript,
+  flatInkScript,
   paperstageScript,
   parsePaperstage,
+  resolveFamilyImages,
+  type FamilyDrawings,
 } from "@brains/paperstage-format";
 import { PAPERSTAGE_CARD } from "./card";
 import { cutoutUrl } from "./cutouts";
@@ -189,6 +192,7 @@ ${previewTags(preview)}
 <style>html, body { margin: 0; } ${NOTE_CSS}</style>
 <script src="${scriptSrc("paperstage.js", paperstageScript)}" defer></script>
 <script src="${scriptSrc("note.js", NOTE_SCRIPT)}" defer></script>
+<script src="${scriptSrc("flat.js", flatInkScript)}" defer></script>
 </head>
 <body>
 ${body}
@@ -206,14 +210,20 @@ function played(options: {
   stage: string | undefined;
   paper: string | undefined;
   served: Readonly<Record<string, string>> | undefined;
+  /** Each piece's drawings in other families: the stage's family's is shown. */
+  drawings?: FamilyDrawings | undefined;
 }): string {
   const stage = options.stage ?? "paper";
   const parsed = parsePaperstage(options.content);
-  const images = {
-    ...cutoutImages((id) => cutoutUrl(stage, id)),
-    ...options.served,
-    ...drawnImages(parsed),
-  };
+  const images = resolveFamilyImages(
+    {
+      ...cutoutImages((id) => cutoutUrl(stage, id)),
+      ...options.served,
+      ...drawnImages(parsed),
+    },
+    options.drawings ?? {},
+    stage,
+  );
   return renderToStaticMarkup(
     PaperstageDetail({
       title: options.title,
@@ -236,6 +246,7 @@ export function openingPage(options: {
   paper: string | undefined;
   themeCSS: string;
   served?: Readonly<Record<string, string>>;
+  drawings?: FamilyDrawings;
 }): string {
   const first = /^## /m.exec(options.content);
   const opening = first
@@ -257,6 +268,8 @@ export function pastedPage(options: {
   isNew: boolean;
   /** The pieces of the brain's published sets, by image id. */
   served?: Readonly<Record<string, string>>;
+  /** Each piece's drawings in other families. */
+  drawings?: FamilyDrawings;
 }): string {
   const { paperstage, key, origin, themeCSS, isNew } = options;
   const markup = played({
@@ -265,6 +278,7 @@ export function pastedPage(options: {
     stage: paperstage.metadata.stage,
     paper: paperstage.metadata.paper,
     served: options.served,
+    drawings: options.drawings,
   });
   return document(
     paperstage.metadata.title,
@@ -327,6 +341,9 @@ export const LIVE_RESPONSE = (request?: Request): Response =>
 /** The note's script, which copies the link. */
 export const NOTE_RESPONSE = (request?: Request): Response =>
   scriptResponse(NOTE_SCRIPT, request);
+/** The script that colors flat drawings for the stage they stand on. */
+export const FLAT_RESPONSE = (request?: Request): Response =>
+  scriptResponse(flatInkScript, request);
 /** The social card a shared link previews with. */
 export const CARD_RESPONSE = (): Response =>
   new Response(PAPERSTAGE_CARD, {

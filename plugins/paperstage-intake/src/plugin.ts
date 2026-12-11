@@ -14,6 +14,7 @@ import type { ContentVisibility } from "@brains/sdk/internal/service-runtime";
 import {
   PaperstagePoster,
   paperstageMetadataSchema,
+  type FamilyDrawings,
 } from "@brains/paperstage-format";
 import { renderToStaticMarkup } from "react-dom/server";
 import { z } from "@brains/utils/zod";
@@ -46,6 +47,7 @@ import {
   CARD_RESPONSE,
   EDITOR_RESPONSE,
   NOTE_RESPONSE,
+  FLAT_RESPONSE,
   cutoutResponse,
   LIVE_RESPONSE,
   SCRIPT_RESPONSE,
@@ -63,6 +65,7 @@ import {
 import { PASTE_PAGE_PATH, idOf, keyOf } from "./state";
 import { servedImages, servedSets } from "./sets";
 import { PieceDrawing, drawRuntime } from "./draw";
+import { PieceRedrawing, redrawRuntime } from "./redraw";
 import { DrawAccess, linkMail, type AccessRuntime } from "./access";
 import {
   newsletterSubscribersContract,
@@ -128,6 +131,7 @@ export function pastePageRoute(
   drawing?: PieceDrawing,
   writing?: OutlineWriting,
   access?: DrawAccess,
+  redrawing?: PieceRedrawing,
 ): WebRouteDefinition {
   return {
     path: PASTE_PAGE_PATH,
@@ -143,9 +147,11 @@ export function pastePageRoute(
       if (segment === "live.js") return LIVE_RESPONSE(request);
       if (segment === "editor.js") return EDITOR_RESPONSE(request);
       if (segment === "note.js") return NOTE_RESPONSE(request);
+      if (segment === "flat.js") return FLAT_RESPONSE(request);
       if (segment === "card.jpg") return CARD_RESPONSE();
       if (segment === "examples.json") return examplesResponse(runtime);
       if (segment === "sets.json") return setsResponse(runtime);
+      if (redrawing && segment === "drawings") return redrawing.lookup(request);
       if (access && segment === "draw/access") return access.status(request);
       if (access && segment === "draw/verify") return access.verify(request);
       if (drawing && segment.startsWith("draw/"))
@@ -157,7 +163,7 @@ export function pastePageRoute(
       if (segment.startsWith("source/"))
         return sourceResponse(runtime, segment);
       if (segment.startsWith("opening/"))
-        return openingResponse(runtime, segment);
+        return openingResponse(runtime, segment, redrawing);
       if (segment.startsWith("cutouts/"))
         return (
           cutoutResponse(segment) ?? new Response("Not found", { status: 404 })
@@ -184,6 +190,7 @@ export function pastePageRoute(
           themeCSS: runtime.themeCSS,
           isNew: url.searchParams.get("new") === "1",
           served: servedImages(await servedSets(runtime)),
+          drawings: await drawingsOf(redrawing, paperstage.content),
         }),
         { headers: PAGE_HEADERS },
       );
@@ -364,11 +371,17 @@ export function createPaperstagePastePackage(): ServicePackageDefinition<
     extend: (runtime) => {
       const access = new DrawAccess(accessRuntime(runtime));
       const drawing = new PieceDrawing(drawRuntime(runtime), Date.now, access);
+      const redrawing = new PieceRedrawing(
+        redrawRuntime(runtime),
+        Date.now,
+        access,
+      );
       const writing = new OutlineWriting(outlineRuntime(runtime), Date.now);
       return {
         routes: [
-          pastePageRoute(runtime, drawing, writing, access),
+          pastePageRoute(runtime, drawing, writing, access, redrawing),
           drawing.startRoute(),
+          redrawing.startRoute(),
           access.requestRoute(),
           writing.startRoute(),
         ],
@@ -612,6 +625,7 @@ async function setsResponse(runtime: IntakeReads): Promise<Response> {
 async function openingResponse(
   runtime: PageRuntime,
   segment: string,
+  redrawing?: PieceRedrawing,
 ): Promise<Response> {
   const slug = /^opening\/([a-z0-9-]+)$/.exec(segment)?.[1];
   const found = slug
@@ -630,6 +644,7 @@ async function openingResponse(
       paper: found.paper,
       themeCSS: runtime.themeCSS,
       served: servedImages(await servedSets(runtime)),
+      drawings: await drawingsOf(redrawing, found.body),
     }),
     { headers: OPENING_HEADERS },
   );
@@ -651,4 +666,12 @@ async function sourceResponse(
       ...PUBLIC_HEADERS,
     },
   });
+}
+
+/** The drawings in other families of the pictures an outline names. */
+async function drawingsOf(
+  redrawing: PieceRedrawing | undefined,
+  content: string,
+): Promise<FamilyDrawings> {
+  return redrawing ? redrawing.drawingsIn(content) : {};
 }

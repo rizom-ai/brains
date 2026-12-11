@@ -55,9 +55,12 @@ export type {
   JudgeInput,
   AspectRatio,
   ImageBytes,
+  ImageEditOptions,
+  ImageEditSize,
   ImageGenerationOptions,
   ImageGenerationResult,
 } from "./types";
+export { ImageEditUnavailableError } from "./image-edit";
 
 // Agent service (merged from @brains/agent-service)
 export { AgentService } from "./agent-service";

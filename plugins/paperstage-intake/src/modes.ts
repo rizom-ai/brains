@@ -1,4 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
+import { redrawCard } from "./redraw-card";
 import {
   PAPERSTAGE_PAPERS,
   PAPERSTAGE_STAGES,
@@ -105,7 +106,7 @@ export function menuSheet(submitLabel: string): string {
     `<button type="button" class="ps-menu__row" ${attr}><span class="ps-menu__icon">${icon}</span><span><b>${name}</b><small>${words}</small></span></button>`;
   return `<section class="ps-editor__menu" id="ps-editor-menu" data-menu hidden aria-label="Your paperstage">
 <header class="ps-sheet__head"><p><span class="ps-sheet__eyebrow" data-talk-eyebrow></span><strong>Your paperstage</strong></p>${sheetClose()}</header>
-<p class="ps-sheet__label">Stage</p><div class="ps-menu__stages">${tiles}</div>
+<p class="ps-sheet__label">Stage</p><div class="ps-menu__stages">${tiles}</div>${redrawCard()}
 <p class="ps-sheet__label">Paper color <em data-paper-name>The stage's own</em></p><div class="ps-menu__papers">${swatches}</div>
 <div class="ps-menu__rows">${row("data-menu-write", ICONS.sparkle, "Write it", "Rewrite the outline with AI")}${row("data-menu-present", ICONS.presenter, "Presenter view", "Your notes and what comes next")}${row("data-menu-pdf", ICONS.pdf, "Save as PDF", "One page per screen")}</div>
 <button class="ps-menu__make" type="submit">${escapeHtml(submitLabel)}</button><p class="ps-menu__fine">You get a link to present or send.</p>

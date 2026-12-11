@@ -7,6 +7,7 @@ import { paperstage } from "./paperstage";
 import { paperstagePiece } from "./paperstage-piece";
 import { paperstageSet } from "./paperstage-set";
 import { readCutouts } from "./lib/cutouts";
+import { drawingsIn, inStageFamily } from "./lib/family-drawings";
 import { parsePaperstage } from "@brains/paperstage-format";
 
 /**
@@ -57,7 +58,12 @@ export const paperstagePackage: EntityPackageDefinition<
         return {
           title: item.metadata.title,
           model,
-          images: await readCutouts(model, entities),
+          // Each picture in the stage's family, where it has a drawing in it.
+          images: await inStageFamily(
+            await readCutouts(model, entities),
+            drawingsIn(entities),
+            stage,
+          ),
           stage,
           // The paper it names, or none: it then plays on its stage's own.
           paper: item.metadata.paper ?? null,

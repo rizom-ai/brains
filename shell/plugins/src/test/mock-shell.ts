@@ -84,6 +84,7 @@ import type {
   ImageGenerationResult,
   JudgeInput,
   AIGenerationSchema,
+  ImageBytes,
 } from "@brains/ai-service";
 import { createSilentLogger } from "@brains/test-utils";
 
@@ -603,6 +604,16 @@ export function createMockShell(options: MockShellOptions = {}): MockShell {
       };
     },
     canGenerateImages: () => false,
+    // Image editing: the picture comes back as it went in, at a redraw's cost.
+    editImage: async (image: ImageBytes): Promise<ImageGenerationResult> => {
+      const base64 = Buffer.from(image.bytes).toString("base64");
+      return {
+        base64,
+        dataUrl: `data:${image.mediaType};base64,${base64}`,
+        costMicroUsd: 61_180,
+      };
+    },
+    canEditImages: () => false,
     canDescribeImages: () => false,
     describeImage: async () => undefined,
 

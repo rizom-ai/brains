@@ -51,6 +51,12 @@ export {
 } from "./metadata";
 export { PaperstageDetail } from "./paperstage-detail";
 export { PAPERSTAGE_SCRIPT_SRC, paperstageScript } from "./paperstage-script";
+export {
+  FLAT_INK_LOGIC,
+  FLAT_INK_SCRIPT_SRC,
+  flatInkScript,
+  inkFlatSvg,
+} from "./flat-ink";
 export { paperstageLiveScript } from "./live-script";
 export {
   paperstageSetMetadataSchema,
@@ -59,6 +65,21 @@ export {
   type PaperstageSetMetadata,
   type SetPiece,
 } from "./sets";
+export {
+  REDRAWN_FAMILIES,
+  familyDrawingFrom,
+  familyDrawingId,
+  familyDrawingUrl,
+  pictureFamily,
+  STAGE_PICTURES,
+  redrawPieceInputSchema,
+  redrawPieceJobContract,
+  redrawPrompt,
+  resolveFamilyImages,
+  type FamilyDrawings,
+  type RedrawPieceInput,
+  type RedrawnFamily,
+} from "./drawings";
 export {
   DRAWN_PIECE_ID,
   DRAWN_PIECE_PATH,

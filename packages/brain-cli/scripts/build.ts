@@ -143,6 +143,8 @@ const sharedExternals = [
   "@libsql/client",
   // Loads its WebAssembly from beside its own module, so it cannot be bundled.
   "@matrix-org/matrix-sdk-crypto-wasm",
+  // Paperstage traces flat drawings with a native module: it cannot be bundled.
+  "@neplex/vectorizer",
   "libsql",
   "lightningcss",
   "@tailwindcss/oxide",

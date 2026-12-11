@@ -846,6 +846,49 @@ describe("AIService", () => {
       });
     });
 
+    describe("canEditImages", () => {
+      it("can edit with OpenAI's image model, and not with Google's", () => {
+        expect(
+          AIService.createFresh(
+            { providerKeys: OPENAI_KEYS },
+            logger,
+          ).canEditImages(),
+        ).toBe(true);
+        expect(
+          AIService.createFresh(
+            {
+              providerKeys: GOOGLE_KEYS,
+              imageModel: "gemini-3-pro-image-preview",
+            },
+            logger,
+          ).canEditImages(),
+        ).toBe(false);
+      });
+
+      it("redraws a picture with the configured model, measured like a drawing", async () => {
+        const service = AIService.createFresh(
+          { providerKeys: OPENAI_KEYS },
+          logger,
+        );
+
+        const result = await service.editImage(
+          {
+            bytes: Uint8Array.from(Buffer.from(VALID_PNG_BASE64, "base64")),
+            mediaType: "image/png",
+          },
+          "Redraw as a print",
+        );
+
+        expect(result.base64).toBe(VALID_PNG_BASE64);
+        const call = generateImageSpy.mock.calls.at(-1)?.[0];
+        expect(call?.prompt).toEqual({
+          text: "Redraw as a print",
+          images: [expect.any(Uint8Array)],
+        });
+        expect(call?.size).toBe("1024x1024");
+      });
+    });
+
     describe("generateImage with OpenAI", () => {
       it("should generate image with default options", async () => {
         const service = AIService.createFresh(
