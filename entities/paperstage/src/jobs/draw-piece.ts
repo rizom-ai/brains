@@ -1,5 +1,6 @@
 import { spendSettledChannel } from "@brains/contracts";
 import {
+  drawFamily,
   drawPieceJobContract,
   drawPrompt,
   drawStripPrompt,
@@ -32,7 +33,7 @@ function dataUrlBytes(dataUrl: string): Uint8Array {
 }
 
 /**
- * Draw a piece in its stage's style on chroma green, key the green out, and
+ * Draw a piece in its stage family's style on chroma green, key the green out, and
  * keep it as a small WebP. A strip of scenery is drawn wide and cut to a
  * shallow full-width layer for its depth instead. Nothing is saved unless it all succeeds, so a
  * piece that exists is always a whole one; a failed draw is the job's.
@@ -89,6 +90,7 @@ export function drawPieceJob(
           metadata: {
             prompt,
             stage,
+            family: drawFamily(stage),
             kind,
             ...(strip ? { depth: strip } : {}),
             mediaType: "image/webp",

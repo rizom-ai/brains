@@ -1,46 +1,35 @@
 import { defineJobContract, type JobContract } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 import { IMAGE_ID } from "paperstage";
-import { DRAWN_PIECE_PATH } from "./pieces";
+import {
+  DRAWN_FAMILIES,
+  DRAWN_PIECE_PATH,
+  drawFamily,
+  type DrawnFamily,
+} from "./pieces";
 
 /**
- * The families a piece has drawings of its own in. Style is drawn, color is
- * filtered: every stage of a family shows its drawing; one ink has none and
- * recolors the cut-paper drawing.
+ * The family a stage's pictures are drawn in. A one-ink stage, and no stage
+ * at all, show cut paper.
  */
-export const REDRAWN_FAMILIES = ["cut-paper", "print", "flat"] as const;
-export type RedrawnFamily = (typeof REDRAWN_FAMILIES)[number];
-
-/** The family of the stages the format ships whose pictures are not cut paper. */
-export const STAGE_PICTURES: Readonly<Record<string, RedrawnFamily>> = {
-  riso: "print",
-  grocer: "print",
-  flat: "flat",
-  site: "flat",
-};
-
-/**
- * The family a stage's pictures are drawn in. A one-ink stage, a site's own
- * stage, and no stage at all show cut paper.
- */
-export function pictureFamily(stage: string | null | undefined): RedrawnFamily {
-  return (stage ? STAGE_PICTURES[stage] : undefined) ?? "cut-paper";
+export function pictureFamily(stage: string | null | undefined): DrawnFamily {
+  return stage ? drawFamily(stage) : "cut-paper";
 }
 
-const FAMILY_SUFFIX = new RegExp(`^(.+)--(${REDRAWN_FAMILIES.join("|")})$`);
+const FAMILY_SUFFIX = new RegExp(`^(.+)--(${DRAWN_FAMILIES.join("|")})$`);
 
 /** The id of a piece's drawing in a family: the piece's id and the family. */
-export function familyDrawingId(from: string, family: RedrawnFamily): string {
+export function familyDrawingId(from: string, family: DrawnFamily): string {
   return `${from}--${family}`;
 }
 
 /** The piece and family a drawing's id names, if it names one. */
 export function familyDrawingFrom(
   id: string,
-): { from: string; family: RedrawnFamily } | undefined {
+): { from: string; family: DrawnFamily } | undefined {
   const match = FAMILY_SUFFIX.exec(id);
   const from = match?.[1];
-  const family = REDRAWN_FAMILIES.find((one) => one === match?.[2]);
+  const family = DRAWN_FAMILIES.find((one) => one === match?.[2]);
   return from && family && IMAGE_ID.test(from) ? { from, family } : undefined;
 }
 
@@ -68,7 +57,7 @@ type RedrawPieceInputSchema = z.ZodObject<{
 /** A redraw: which piece, in which family, and the reservation it settles. */
 export const redrawPieceInputSchema: RedrawPieceInputSchema = z.object({
   from: fromSchema,
-  family: z.enum(REDRAWN_FAMILIES),
+  family: z.enum(DRAWN_FAMILIES),
   /** The reservation in the brain's budget the redraw settles once drawn. */
   spendLeaseId: z.string().min(1).max(100).optional(),
 });
@@ -86,7 +75,7 @@ const GROUND =
   "The piece stands alone, centered, whole and uncropped, on a completely flat, uniform pure chroma-green background (#00FF00) that fills the whole frame; no green anywhere on the piece itself.";
 
 /** Each family's technique, as a redraw asks for it: material, ground, palette. */
-const REDRAW_STYLES: Readonly<Record<RedrawnFamily, string>> = {
+const REDRAW_STYLES: Readonly<Record<DrawnFamily, string>> = {
   "cut-paper": `cut from paper: flat matte shapes with crisp scissor-cut edges and a faint paper grain, layered paper giving slight depth, no outlines, no gradients, no text, no cast shadow. ${GROUND} Palette: deep umber ink #1D1611, umber #4A3A2C, lamp red #A8281E, ochre #C27A2C, cream #F1E3C6, and for plants only an olive #6D7A38.`,
   print: `printed by risograph and cut out: flat overprinted spot colors with slight misregistration and a fine halftone grain, crisp cut edges, no outlines, no text, no cast shadow. Only these inks: fluorescent pink #FF48B0, yellow #FFE800, blue #0078BF, navy #23356B, and white paper #F4F0E6. ${GROUND}`,
   // Exactly the four tones a flat drawing is traced in.
@@ -98,13 +87,13 @@ const REDRAW_STYLES: Readonly<Record<RedrawnFamily, string>> = {
  * keep everything it shows, change only the technique. Without the picture
  * the model draws a different piece.
  */
-export function redrawPrompt(family: RedrawnFamily): string {
+export function redrawPrompt(family: DrawnFamily): string {
   return `Redraw this exact piece in a different technique. Keep the subject, its pose, proportions, silhouette and composition identical — same parts in the same places, same framing — and change only the technique and colors. The new technique: a single stage piece for a paper theatre, ${REDRAW_STYLES[family]}`;
 }
 
 /** Each piece's drawings by family, as served. */
 export type FamilyDrawings = Readonly<
-  Record<string, Partial<Record<RedrawnFamily, string>>>
+  Record<string, Partial<Record<DrawnFamily, string>>>
 >;
 
 /**

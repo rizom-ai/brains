@@ -3,8 +3,10 @@ import {
   DRAWN_PIECE_ID,
   PaperstageDetail,
   cutoutImages,
-  cutoutArt,
-  cutoutPalette,
+  pieceArt,
+  piecePalette,
+  inkedImageUrl,
+  isOneInk,
   paperstageLiveScript,
   flatInkScript,
   paperstageScript,
@@ -215,15 +217,18 @@ function played(options: {
 }): string {
   const stage = options.stage ?? "paper";
   const parsed = parsePaperstage(options.content);
-  const images = resolveFamilyImages(
-    {
-      ...cutoutImages((id) => cutoutUrl(stage, id)),
-      ...options.served,
-      ...drawnImages(parsed),
-    },
-    options.drawings ?? {},
-    stage,
-  );
+  const pictures = { ...options.served, ...drawnImages(parsed) };
+  // A one-ink stage's pictures come already in its ink: no live filter.
+  const inked = isOneInk(stage);
+  // Any other shows each picture in its family, where it has a drawing in it.
+  const images = {
+    ...cutoutImages((id) => cutoutUrl(stage, id)),
+    ...(inked
+      ? Object.fromEntries(
+          Object.keys(pictures).map((id) => [id, inkedImageUrl(stage, id)]),
+        )
+      : resolveFamilyImages(pictures, options.drawings ?? {}, stage)),
+  };
   return renderToStaticMarkup(
     PaperstageDetail({
       title: options.title,
@@ -231,6 +236,7 @@ function played(options: {
       images,
       stage,
       paper: options.paper ?? null,
+      inked,
     }),
   );
 }
@@ -365,8 +371,8 @@ export function cutoutResponse(segment: string): Response | null {
   const found = /^cutouts\/([a-z]+)\/([a-z0-9-]+)\.svg$/.exec(segment);
   if (!found) return null;
   const [, palette, id] = found;
-  if (!palette || !id || cutoutPalette(palette) !== palette) return null;
-  const art = cutoutArt(id, palette);
+  if (!palette || !id || piecePalette(palette) !== palette) return null;
+  const art = pieceArt(id, palette);
   if (art === undefined) return null;
   return new Response(art, {
     headers: {

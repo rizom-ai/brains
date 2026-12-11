@@ -1,12 +1,11 @@
-import { STAGE_PICTURES } from "@brains/paperstage-format";
+import { PAPERSTAGE_STAGES, drawFamily } from "@brains/paperstage-format";
 import { DRAW_PATH } from "./draw";
 import { DRAWINGS_PATH, REDRAW_PATH } from "./redraw";
 
 /** The family each stage's pictures are drawn in, for the editor's script; any other is cut paper. */
-const PICTURE_FAMILIES: Readonly<Record<string, string>> = STAGE_PICTURES;
-
-/** The stages that print any picture in their one ink: their pictures are never redrawn. */
-const ONE_INK = ["noir", "cyanotype"];
+const PICTURE_FAMILIES: Readonly<Record<string, string>> = Object.fromEntries(
+  PAPERSTAGE_STAGES.map((stage) => [stage, drawFamily(stage)]),
+);
 
 /**
  * The card under the stages in How it looks: shown when the talk's pictures
@@ -40,7 +39,6 @@ export const REDRAW_CSS: string = `
 /** The family of each stage's pictures, early in the editor's script: it plays before the rest is set up. */
 export const REDRAW_LOGIC: string = `
   const PICTURE_FAMILIES = ${JSON.stringify(PICTURE_FAMILIES)};
-  const ONE_INK = ${JSON.stringify(ONE_INK)};
   const familyOf = (look) => PICTURE_FAMILIES[look] ?? "cut-paper";
 `;
 

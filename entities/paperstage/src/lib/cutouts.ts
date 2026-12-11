@@ -4,6 +4,9 @@ import {
   DRAWN_PIECE_ID,
   drawnPieceUrl,
   IMAGE_ID,
+  inkedImage,
+  inkedImageUrl,
+  isOneInk,
   paperstageSetMetadataSchema,
   servedPieceUrl,
   setPieces,
@@ -55,11 +58,13 @@ async function servedPieceIds(entities: EntityReader): Promise<Set<string>> {
  * Each cut-out the reader can see, keyed by its id: a piece a published set
  * names by the file the site serves for it, any other as a data URL. A
  * cut-out that is not visible, or holds no bytes yet, is left out and not
- * shown.
+ * shown. On a one-ink stage every picture comes already in its ink: a drawn
+ * piece from the intake plugin, any other inked here as a data URL.
  */
 export async function readCutouts(
   model: PaperstageModel,
   entities: EntityReader,
+  stage?: string | null,
 ): Promise<Record<string, string>> {
   const served = await servedPieceIds(entities);
   const images: Record<string, string> = {};
@@ -67,7 +72,20 @@ export async function readCutouts(
     // A piece drawn for a visitor is served by the intake plugin.
     if (DRAWN_PIECE_ID.test(id)) {
       if (await entities.get(paperstagePiece, id))
-        images[id] = drawnPieceUrl(id);
+        images[id] =
+          stage && isOneInk(stage)
+            ? inkedImageUrl(stage, id)
+            : drawnPieceUrl(id);
+      continue;
+    }
+    if (stage && isOneInk(stage)) {
+      const image = await entities.readBytes(imageShape, id);
+      // A picture that cannot be read as one is shown as it is.
+      if (image)
+        images[id] = await inkedImage(image.bytes, stage).then(
+          (inked) => `data:image/webp;base64,${base64(inked)}`,
+          () => `data:${image.mediaType};base64,${base64(image.bytes)}`,
+        );
       continue;
     }
     if (served.has(id)) {

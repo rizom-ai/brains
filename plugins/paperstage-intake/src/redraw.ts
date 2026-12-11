@@ -1,7 +1,7 @@
 import {
   DRAWN_PIECE_ID,
   IMAGE_ID,
-  REDRAWN_FAMILIES,
+  DRAWN_FAMILIES,
   familyDrawingFrom,
   familyDrawingId,
   familyDrawingUrl,
@@ -9,7 +9,7 @@ import {
   redrawPieceJobContract,
   type FamilyDrawings,
   type RedrawPieceInput,
-  type RedrawnFamily,
+  type DrawnFamily,
 } from "@brains/paperstage-format";
 import type {
   IRuntimeStateNamespace,
@@ -42,8 +42,8 @@ const MAX_PIECES = 40;
 
 /** A piece's own family, and its drawings in the others, by family. */
 export interface PieceFamily {
-  family: RedrawnFamily;
-  drawings: Partial<Record<RedrawnFamily, string>>;
+  family: DrawnFamily;
+  drawings: Partial<Record<DrawnFamily, string>>;
 }
 
 /** What redrawing takes: a queue for the job, the pieces it reads, the shelves, and a ledger. */
@@ -55,7 +55,7 @@ export interface RedrawRuntime {
   /** A drawn piece or a drawing, read at public scope, if it is there. */
   piece(id: string): Promise<{ metadata: Record<string, unknown> } | null>;
   /** The family of every piece on the brain's published shelves, by image id. */
-  shelf(): Promise<Readonly<Record<string, RedrawnFamily>>>;
+  shelf(): Promise<Readonly<Record<string, DrawnFamily>>>;
   readonly state: IRuntimeStateNamespace;
   /** The brain's budget for calls made for other people. */
   readonly paid: PaidCalls;
@@ -65,7 +65,7 @@ export interface RedrawRuntime {
 export type RedrawAccess = Pick<DrawAccess, "drawerOf" | "take" | "refund">;
 
 /** The family a shelf's pieces are in: the one its stages share, else cut paper. */
-export function shelfFamily(stages: readonly string[]): RedrawnFamily {
+export function shelfFamily(stages: readonly string[]): DrawnFamily {
   const families = new Set(stages.map(pictureFamily));
   const [only] = families;
   return families.size === 1 && only ? only : "cut-paper";
@@ -96,7 +96,7 @@ export function redrawRuntime(runtime: ServiceRuntime): RedrawRuntime {
       });
       return found ? { metadata: found.metadata } : null;
     },
-    shelf: async (): Promise<Readonly<Record<string, RedrawnFamily>>> =>
+    shelf: async (): Promise<Readonly<Record<string, DrawnFamily>>> =>
       Object.fromEntries(
         (await servedSets(runtime)).flatMap((set) =>
           set.pieces.map((piece) => [piece.id, shelfFamily(set.stages)]),
@@ -109,7 +109,7 @@ export function redrawRuntime(runtime: ServiceRuntime): RedrawRuntime {
 
 const startSchema = z.object({
   ids: z.array(z.string().max(120).regex(IMAGE_ID)).min(1).max(MAX_PIECES),
-  family: z.enum(REDRAWN_FAMILIES),
+  family: z.enum(DRAWN_FAMILIES),
 });
 
 /** A drawing a redraw ask names: drawn already, or on its way. */
@@ -124,7 +124,7 @@ interface Asked {
 export interface ShelfPlan {
   pieces: number;
   existing: number;
-  missing: { from: string; family: RedrawnFamily }[];
+  missing: { from: string; family: DrawnFamily }[];
   estimatedMicroUsd: number;
 }
 
@@ -187,7 +187,7 @@ export class PieceRedrawing {
       [...new Set(ids)].map(async (id): Promise<[string, PieceFamily][]> => {
         const family = await this.familyOf(id, shelf);
         if (!family) return [];
-        const others = REDRAWN_FAMILIES.filter((one) => one !== family);
+        const others = DRAWN_FAMILIES.filter((one) => one !== family);
         const drawn = await Promise.all(
           others.map(async (other) => {
             const drawing = familyDrawingId(id, other);
@@ -205,13 +205,13 @@ export class PieceRedrawing {
   /** A served piece's own family; undefined for one the brain does not serve. */
   private async familyOf(
     id: string,
-    shelf: Readonly<Record<string, RedrawnFamily>>,
-  ): Promise<RedrawnFamily | undefined> {
+    shelf: Readonly<Record<string, DrawnFamily>>,
+  ): Promise<DrawnFamily | undefined> {
     if (familyDrawingFrom(id)) return undefined;
     if (DRAWN_PIECE_ID.test(id)) {
       const metadata = (await this.runtime.piece(id))?.metadata;
       if (!metadata) return undefined;
-      const family = REDRAWN_FAMILIES.find((one) => one === metadata["family"]);
+      const family = DRAWN_FAMILIES.find((one) => one === metadata["family"]);
       const stage = metadata["stage"];
       return family ?? pictureFamily(typeof stage === "string" ? stage : null);
     }
@@ -297,7 +297,7 @@ export class PieceRedrawing {
     network: string,
     person: string | undefined,
     from: string,
-    family: RedrawnFamily,
+    family: DrawnFamily,
   ): Promise<string | undefined> {
     if (this.access && person && (await this.access.take(person)) !== "allowed")
       return "allowance";
@@ -331,7 +331,7 @@ export class PieceRedrawing {
     const ids = Object.keys(shelf).sort();
     const pieces = await this.families(ids);
     const all = ids.flatMap((from) =>
-      REDRAWN_FAMILIES.filter(
+      DRAWN_FAMILIES.filter(
         (family) => family !== (pieces[from]?.family ?? shelf[from]),
       ).map((family) => ({
         from,

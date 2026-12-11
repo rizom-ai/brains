@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.961
+
+### Patch Changes
+
+- [#1380](https://github.com/rizom-ai/brains/pull/1380) [`03f8dd1`](https://github.com/rizom-ai/brains/commit/03f8dd1b3da7286ef9ffe19e0975b457e069be4d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio has a Drawn pieces page under Library: the pieces visitors had the brain draw, newest first, each with its picture, what was asked, its stage, its shelves and the talks that use it. Add to shelf puts a piece on a set, as an edit of the set the owner confirms; Hide keeps it out of the list until shown again. A shelf can now hold drawn pieces, which the editor offers like any other.
+
 ## 0.2.0-alpha.960
 
 ### Patch Changes

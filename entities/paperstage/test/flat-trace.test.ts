@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
-import { FLAT_TONES, snapToFlatTones, traceFlat } from "../src/lib/flat-trace";
+import { FLAT_TONES } from "@brains/paperstage-format";
+import { snapToFlatTones, traceFlat } from "../src/lib/flat-trace";
 
 const DARK: [number, number, number] = [0x18, 0x13, 0x2a];
 const ACCENT: [number, number, number] = [0xb8, 0x41, 0x0c];

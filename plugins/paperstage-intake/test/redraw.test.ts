@@ -1,9 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { createMemoryRuntimeStateNamespace } from "@brains/plugins/test";
-import type {
-  RedrawPieceInput,
-  RedrawnFamily,
-} from "@brains/paperstage-format";
+import type { RedrawPieceInput, DrawnFamily } from "@brains/paperstage-format";
 import { z } from "@brains/utils/zod";
 import { PieceDrawing, type DrawRuntime } from "../src/draw";
 import {
@@ -22,7 +19,7 @@ interface Setup {
   drawing: PieceDrawing;
   queued: RedrawPieceInput[];
   records: Map<string, Record<string, unknown>>;
-  shelf: Record<string, RedrawnFamily>;
+  shelf: Record<string, DrawnFamily>;
   jobs: Map<string, string>;
   budget: FakeBudget;
   taken: string[];
@@ -40,7 +37,7 @@ function setup(
   const jobs = new Map<string, string>();
   const state = createMemoryRuntimeStateNamespace();
   const budget = fakeBudget(options.budgetUsd ?? 10);
-  const shelf: Record<string, RedrawnFamily> = {
+  const shelf: Record<string, DrawnFamily> = {
     "org-tree": "cut-paper",
     "pit-bin": "print",
   };

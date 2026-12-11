@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { PNG } from "pngjs";
 import { createTestEntity } from "@brains/entity-service/test";
 import {
   generateMarkdownWithFrontmatter,
@@ -307,6 +308,86 @@ describe("the paperstage page's drawn pieces", () => {
       "drawn-a1b2c3d4e5f6a1b2c3d4":
         "/paperstage/drawn/drawn-a1b2c3d4e5f6a1b2c3d4.webp",
     });
+  });
+});
+
+describe("a one-ink paperstage's pictures", () => {
+  it("comes with its pictures already in its ink, so the page filters nothing live", async () => {
+    const harness = await installed();
+    const [piecePlugin] = instantiatePluginPackageDefinition(
+      paperstagePiecePackage,
+      {},
+      { name: "@brains/paperstage", version: "0.0.0-test" },
+      { pluginId: "paperstage-piece" },
+    );
+    if (!piecePlugin) throw new Error("No piece plugin");
+    await harness.installPlugin(piecePlugin);
+    const shell = harness.getMockShell();
+    const entityService = shell.getEntityService();
+    const red = new PNG({ width: 2, height: 2 });
+    red.data.fill(255);
+    red.data.set([220, 30, 30, 255], 0);
+    const now = new Date().toISOString();
+    shell.addEntities([
+      storedPaperstage(
+        "noir",
+        { title: "Noir", slug: "noir", status: "published", stage: "noir" },
+        '## One\n\n<!-- .actor: src="drawn-a1b2c3d4e5f6a1b2c3d4" -->\n<!-- .actor: src="red" -->\n',
+      ),
+      {
+        id: "drawn-a1b2c3d4e5f6a1b2c3d4",
+        entityType: "paperstage-piece",
+        content: (await entityService.stageAsset(Buffer.from("webp"))).ref,
+        visibility: "public",
+        metadata: {
+          mediaType: "image/webp",
+          format: "webp",
+          width: 10,
+          height: 10,
+        },
+        created: now,
+        updated: now,
+        contentHash: "drawn-hash",
+      },
+      {
+        id: "red",
+        entityType: "image",
+        content: (await entityService.stageAsset(PNG.sync.write(red))).ref,
+        visibility: "public",
+        metadata: { title: "red", format: "png", mediaType: "image/png" },
+        created: now,
+        updated: now,
+        contentHash: "red-hash",
+      },
+    ]);
+    const source = harness.getDataSources().get("paperstage:entities");
+    if (!source?.fetch) throw new Error("No paperstage data source");
+    const page = await source.fetch(
+      { entityType: "paperstage", query: { id: "noir" } },
+      z.object({
+        images: z.record(z.string(), z.string()),
+        inked: z.boolean(),
+      }),
+      { entityService },
+    );
+    expect(page.inked).toBe(true);
+    expect(page.images["drawn-a1b2c3d4e5f6a1b2c3d4"]).toBe(
+      "/paperstage/inked/noir/drawn-a1b2c3d4e5f6a1b2c3d4.webp",
+    );
+    const inline = page.images["red"] ?? "";
+    expect(inline).toStartWith("data:image/webp;base64,");
+    const decoded = PNG.sync.read(
+      Buffer.from(
+        await new Bun.Image(
+          Buffer.from(inline.slice(inline.indexOf(",") + 1), "base64"),
+        )
+          .png()
+          .bytes(),
+      ),
+    );
+    const [r, g, b] = decoded.data.subarray(0, 3);
+    expect(r).toBe(g ?? -1);
+    expect(g).toBe(b ?? -1);
   });
 });
 

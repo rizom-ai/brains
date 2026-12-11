@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
+import { DRAWN_FAMILIES } from "../src/pieces";
 import {
-  REDRAWN_FAMILIES,
   familyDrawingFrom,
   familyDrawingId,
   familyDrawingUrl,
@@ -53,7 +53,7 @@ describe("a piece's drawing in another family", () => {
         family: "flat",
       }).success,
     ).toBe(false);
-    expect(REDRAWN_FAMILIES).toEqual(["cut-paper", "print", "flat"]);
+    expect(DRAWN_FAMILIES).toEqual(["cut-paper", "print", "flat"]);
   });
 });
 

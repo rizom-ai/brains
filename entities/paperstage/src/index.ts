@@ -8,7 +8,7 @@ import { paperstagePiece } from "./paperstage-piece";
 import { paperstageSet } from "./paperstage-set";
 import { readCutouts } from "./lib/cutouts";
 import { drawingsIn, inStageFamily } from "./lib/family-drawings";
-import { parsePaperstage } from "@brains/paperstage-format";
+import { isOneInk, parsePaperstage } from "@brains/paperstage-format";
 
 /**
  * Paperstage: one entity, a presentation in layers, read by its list and detail
@@ -58,12 +58,17 @@ export const paperstagePackage: EntityPackageDefinition<
         return {
           title: item.metadata.title,
           model,
-          // Each picture in the stage's family, where it has a drawing in it.
-          images: await inStageFamily(
-            await readCutouts(model, entities),
-            drawingsIn(entities),
-            stage,
-          ),
+          // A one-ink stage inks its pictures; any other shows each in its
+          // family, where it has a drawing in it.
+          images: isOneInk(stage)
+            ? await readCutouts(model, entities, stage)
+            : await inStageFamily(
+                await readCutouts(model, entities, stage),
+                drawingsIn(entities),
+                stage,
+              ),
+          // Its pictures come already in a one-ink stage's ink.
+          inked: isOneInk(stage),
           stage,
           // The paper it names, or none: it then plays on its stage's own.
           paper: item.metadata.paper ?? null,

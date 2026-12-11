@@ -15,6 +15,12 @@ export {
   STAGE_NAME,
   PAPERSTAGE_PAPERS,
   PAPERSTAGE_STAGES,
+  PAPERSTAGE_FAMILIES,
+  STAGE_FAMILIES,
+  ONE_INK_STAGES,
+  stageFamily,
+  inkPixel,
+  type PaperstageFamily,
   STAGE_FONTS,
   CUTOUT_SETS,
   cutoutArt,
@@ -70,19 +76,16 @@ export {
   type SetPieceType,
 } from "./sets";
 export {
-  REDRAWN_FAMILIES,
   familyDrawingFrom,
   familyDrawingId,
   familyDrawingUrl,
   pictureFamily,
-  STAGE_PICTURES,
   redrawPieceInputSchema,
   redrawPieceJobContract,
   redrawPrompt,
   resolveFamilyImages,
   type FamilyDrawings,
   type RedrawPieceInput,
-  type RedrawnFamily,
 } from "./drawings";
 export {
   DRAWN_PIECE_ID,
@@ -93,7 +96,10 @@ export {
   drawPrompt,
   drawStripPrompt,
   DRAWN_KINDS,
+  DRAWN_FAMILIES,
+  drawFamily,
   STRIP_DEPTHS,
+  type DrawnFamily,
   type DrawnKind,
   type StripDepth,
   paperstagePieceMetadataSchema,
@@ -109,3 +115,12 @@ export {
   type WrittenOutline,
 } from "./outlines";
 export { PAPERSTAGE_POSTER_CSS, PHONE_QUERY, PaperstagePoster } from "./poster";
+export { INKED_PATH, inkedImage, inkedImageUrl, isOneInk } from "./ink";
+export {
+  FLAT_TONES,
+  flatFill,
+  nearestFlatTone,
+  pieceArt,
+  piecePalette,
+  type FlatTone,
+} from "./piece-art";
