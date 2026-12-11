@@ -65,13 +65,16 @@ export {
 } from "./flat-ink";
 export { paperstageLiveScript } from "./live-script";
 export {
+  PAPERSTAGE_SHELVES,
   drawnPieceLine,
   paperstageSetMetadataSchema,
+  paperstageShelfSchema,
   servedPieceUrl,
   setPieces,
   withPieceLine,
   type DrawnPieceOnSet,
   type PaperstageSetMetadata,
+  type PaperstageShelf,
   type SetPiece,
   type SetPieceType,
 } from "./sets";

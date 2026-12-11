@@ -1,7 +1,9 @@
 import { describe, expect, it } from "bun:test";
 import {
+  PAPERSTAGE_SHELVES,
   drawnPieceLine,
   paperstageSetMetadataSchema,
+  paperstageShelfSchema,
   servedPieceUrl,
   setPieces,
   withPieceLine,
@@ -48,6 +50,39 @@ describe("a set of pieces", () => {
     expect(piece?.actor).toBe(
       '<!-- .actor: src="x" alt="A quoted  end" place="bottom" -->',
     );
+  });
+
+  it("puts a piece on the shelf its title names, and keeps the shelf out of its actor", () => {
+    const [tree, comet, moon] = setPieces(
+      [
+        '![A tree](entity://image/tree "place=bottom-left size=m shelf=nature")',
+        '![A comet](entity://image/comet "shelf=space size=s")',
+        "![Moon](entity://image/moon)",
+      ].join("\n"),
+    );
+    expect(tree?.shelf).toBe("nature");
+    expect(tree?.actor).toBe(
+      '<!-- .actor: src="tree" alt="A tree" place="bottom-left" size="m" -->',
+    );
+    // A shelf that is not one of the shelves is no shelf: the piece stays off them.
+    expect(comet && Object.hasOwn(comet, "shelf")).toBe(false);
+    expect(comet?.actor).toBe(
+      '<!-- .actor: src="comet" alt="A comet" size="s" -->',
+    );
+    expect(moon && Object.hasOwn(moon, "shelf")).toBe(false);
+  });
+
+  it("has six shelves, named for what they hold", () => {
+    expect([...PAPERSTAGE_SHELVES]).toEqual([
+      "people",
+      "nature",
+      "city",
+      "work",
+      "objects",
+      "sky",
+    ]);
+    expect(paperstageShelfSchema.safeParse("sky").success).toBe(true);
+    expect(paperstageShelfSchema.safeParse("space").success).toBe(false);
   });
 
   it("names each piece once", () => {

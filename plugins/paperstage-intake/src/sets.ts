@@ -1,5 +1,6 @@
 import {
   drawnPieceUrl,
+  type PaperstageShelf,
   paperstageSetMetadataSchema,
   servedPieceUrl,
   setPieces,
@@ -14,12 +15,17 @@ export interface SetReads {
   >;
 }
 
-/** A piece a visitor can use: the file the site serves for it, and how it goes on a screen. */
+/**
+ * A piece a visitor can use: the file the site serves for it, how it goes on
+ * a screen, and the shelf it is found on. One on no shelf is served for the
+ * talks that use it, and not offered.
+ */
 export interface ServedPiece {
   id: string;
   alt: string;
   url: string;
   actor: string;
+  shelf?: PaperstageShelf;
 }
 
 /** A published set, with the pieces of it the site serves. */
