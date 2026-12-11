@@ -1,7 +1,7 @@
 {
   "name": "@brains/opportunity-board",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.979",
+  "version": "0.2.0-alpha.980",
   "description": "The opportunity board: open opportunities by status in Studio, with the moves each status allows",
   "dependencies": {
     "@brains/opportunity-pipeline": "workspace:*",

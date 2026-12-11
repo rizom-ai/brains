@@ -1,6 +1,6 @@
 {
   "name": "@brains/app",
-  "version": "0.2.0-alpha.979",
+  "version": "0.2.0-alpha.980",
   "description": "High-level factory for creating Brain applications",
   "keywords": [
     "brain",
