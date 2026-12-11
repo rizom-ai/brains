@@ -130,7 +130,7 @@ export async function prepareSiteBuild(
 
   // An installable site adds its manifest and worker, and their tags.
   const installable = options.buildOptions.installable
-    ? installableSite({
+    ? await installableSite({
         installable: options.buildOptions.installable,
         site: options.siteMetadata,
         staticAssets: siteAssets,
@@ -171,6 +171,7 @@ export async function prepareSiteBuild(
     links: { ...options.buildOptions.entryLinks, ...siteLinks(options.routes) },
     staticAssets,
     publicAssets,
+    ...(installable && { generatedAssets: installable.generatedAssets }),
     globalHeadScripts: [
       ...(options.buildOptions.headScripts ?? []),
       ...(installable?.headScripts ?? []),

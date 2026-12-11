@@ -10,6 +10,7 @@
     "@brains/site-composition": "workspace:*",
     "@brains/site-engine": "workspace:*",
     "@brains/utils": "workspace:*",
+    "@resvg/resvg-wasm": "^2.6.2",
     "@rizom/brain-ui": "workspace:*",
     "@tailwindcss/typography": "^0.5.20",
     "react": "^19.2.7",
