@@ -1,5 +1,15 @@
 # @rizom/brain
 
+## 0.2.0-alpha.979
+
+### Patch Changes
+
+- [#1407](https://github.com/rizom-ai/brains/pull/1407) [`1370e8c`](https://github.com/rizom-ai/brains/commit/1370e8cf310be681b19c2241311b21c4efbc0930) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage's editor now opens in Write with the stage directions hidden. A visitor who shows them is remembered in this browser, and the editor opens with them shown on the next visit.
+
+  Hidden directions stay whole while the words around them change. Deleting or pasting over a stretch that runs across one keeps it on its own lines. A quoted line typed right after a note no longer joins the note, and an empty line typed right after a hidden direction stays in sight. A `<!--` that hasn't been closed yet no longer hides the words between it and the next direction.
+
+- [#1406](https://github.com/rizom-ai/brains/pull/1406) [`077d21b`](https://github.com/rizom-ai/brains/commit/077d21b0a58196f6ca7e5d93cd16a7b976e00704) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage's pages around the editor share the site's one bar: My paperstages and the missing and expired pages show the Paperstage mark (home, not the editor), Gallery, My paperstages and Write one. The missing and expired pages sit on the editor's paper with a Make a paperstage button, and the signed-in list is headed My paperstages. The editor's own bar reaches the gallery and My paperstages where there is room.
+
 ## 0.2.0-alpha.978
 
 ### Patch Changes

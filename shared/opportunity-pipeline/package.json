@@ -1,7 +1,7 @@
 {
   "name": "@brains/opportunity-pipeline",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.978",
+  "version": "0.2.0-alpha.979",
   "description": "The opportunity record's schema and rules, and the pipeline's date views, shared by the opportunity type and its board",
   "dependencies": {
     "@brains/utils": "workspace:*"

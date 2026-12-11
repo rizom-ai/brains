@@ -1,5 +1,12 @@
 # @brains/db
 
+## 0.2.0-alpha.979
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.979
+
 ## 0.2.0-alpha.978
 
 ### Patch Changes

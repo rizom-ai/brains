@@ -1,5 +1,22 @@
 # @brains/storyfold-intake
 
+## 0.2.0-alpha.979
+
+### Patch Changes
+
+- [#1407](https://github.com/rizom-ai/brains/pull/1407) [`1370e8c`](https://github.com/rizom-ai/brains/commit/1370e8cf310be681b19c2241311b21c4efbc0930) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage's editor now opens in Write with the stage directions hidden. A visitor who shows them is remembered in this browser, and the editor opens with them shown on the next visit.
+
+  Hidden directions stay whole while the words around them change. Deleting or pasting over a stretch that runs across one keeps it on its own lines. A quoted line typed right after a note no longer joins the note, and an empty line typed right after a hidden direction stays in sight. A `<!--` that hasn't been closed yet no longer hides the words between it and the next direction.
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.979
+  - @rizom/brain-ui@0.2.0-alpha.979
+  - @brains/assets@0.2.0-alpha.979
+  - @brains/contracts@0.2.0-alpha.979
+  - @brains/forms@0.2.0-alpha.979
+  - @brains/paperstage-format@0.2.0-alpha.979
+  - @brains/utils@0.2.0-alpha.979
+
 ## 0.2.0-alpha.978
 
 ### Patch Changes
