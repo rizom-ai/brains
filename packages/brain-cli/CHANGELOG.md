@@ -1,5 +1,15 @@
 # @rizom/brain
 
+## 0.2.0-alpha.962
+
+### Patch Changes
+
+- [#1383](https://github.com/rizom-ai/brains/pull/1383) [`a3ec5c9`](https://github.com/rizom-ai/brains/commit/a3ec5c95f028c5169a94c676148b816eca99ed56) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage 0.10.0: "Download" under a paperstage's ⋯ saves it as one `.html` file that plays in any browser without a connection, with its pictures and the fonts it shows inside.
+
+- [#1379](https://github.com/rizom-ai/brains/pull/1379) [`505c7a6`](https://github.com/rizom-ai/brains/commit/505c7a6b671a9888850a69e3c468cf3c3ea1a3a3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage stages come in four families by how their pictures are drawn: cut paper, print, one ink and flat. A new Flat stage is clean and modern in Paperstage's own colors. Drawing a piece now uses one style per family (cut paper, risograph print, or flat solid tones), so every stage gets a style, and the family is recorded on the drawn piece. The editor's stage picker groups stages by family. Noir and Cyanotype pictures are now recolored once on the brain and cached instead of filtered live in the browser, which keeps phones smooth.
+
+- [#1381](https://github.com/rizom-ai/brains/pull/1381) [`97aa2da`](https://github.com/rizom-ai/brains/commit/97aa2daeff7ef4d8eef882800d5e4e2ee4db1525) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage editor: Add a picture starts with a search ("Find a picture: tree, person, phone…") across every shelf, with a count and Draw "…" when nothing fits. Under it, four pictures the screen's own words call for, then the shelves (People, Nature, City, Work, Objects, Sky) and Draw it; on a wide screen the same as a popover beside the +. A paperstage set puts a piece on a shelf with `shelf=<name>` in its line; a piece on no shelf is still served for the talks that use it, but not offered.
+
 ## 0.2.0-alpha.961
 
 ### Patch Changes
