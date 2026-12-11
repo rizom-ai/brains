@@ -95,6 +95,7 @@
     "@brains/onboarding": "workspace:*",
     "@brains/operation-context": "workspace:*",
     "@brains/opportunity": "workspace:*",
+    "@brains/opportunity-board": "workspace:*",
     "@brains/paperstage": "workspace:*",
     "@brains/paperstage-intake": "workspace:*",
     "@brains/playbooks": "workspace:*",

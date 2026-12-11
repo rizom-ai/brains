@@ -6,7 +6,7 @@ import {
 import {
   opportunityKindSchema,
   opportunityStatusSchema,
-} from "../schemas/opportunity";
+} from "@brains/opportunity-pipeline";
 
 type PipelineWidgetDataSchema = z.ZodObject<{
   items: z.ZodArray<

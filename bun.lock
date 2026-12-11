@@ -405,6 +405,7 @@
       "name": "@brains/opportunity",
       "version": "0.2.0-alpha.963",
       "dependencies": {
+        "@brains/opportunity-pipeline": "workspace:*",
         "@brains/sdk": "workspace:*",
         "@brains/utils": "workspace:*",
       },
@@ -920,6 +921,7 @@
         "@brains/onboarding": "workspace:*",
         "@brains/operation-context": "workspace:*",
         "@brains/opportunity": "workspace:*",
+        "@brains/opportunity-board": "workspace:*",
         "@brains/paperstage": "workspace:*",
         "@brains/paperstage-intake": "workspace:*",
         "@brains/playbooks": "workspace:*",
@@ -1464,7 +1466,7 @@
     },
     "plugins/linkedin-publishing": {
       "name": "@brains/linkedin-publishing",
-      "version": "0.2.0-alpha.928",
+      "version": "0.2.0-alpha.963",
       "dependencies": {
         "@brains/contracts": "workspace:*",
         "@brains/linkedin-oauth": "workspace:*",
@@ -1579,6 +1581,26 @@
         "@brains/test-utils": "workspace:*",
         "@brains/typescript-config": "workspace:*",
         "@brains/utils": "workspace:*",
+        "@types/bun": "^1.4.0",
+        "bun-types": "^1.4.0",
+        "eslint": "^10.5.0",
+        "typescript": "^7.0.2",
+      },
+    },
+    "plugins/opportunity-board": {
+      "name": "@brains/opportunity-board",
+      "version": "0.2.0-alpha.963",
+      "dependencies": {
+        "@brains/opportunity-pipeline": "workspace:*",
+        "@brains/sdk": "workspace:*",
+        "@brains/utils": "workspace:*",
+      },
+      "devDependencies": {
+        "@brains/entity-service": "workspace:*",
+        "@brains/eslint-config": "workspace:*",
+        "@brains/plugins": "workspace:*",
+        "@brains/test-utils": "workspace:*",
+        "@brains/typescript-config": "workspace:*",
         "@types/bun": "^1.4.0",
         "bun-types": "^1.4.0",
         "eslint": "^10.5.0",
@@ -2175,7 +2197,7 @@
     },
     "shared/linkedin-oauth": {
       "name": "@brains/linkedin-oauth",
-      "version": "0.2.0-alpha.928",
+      "version": "0.2.0-alpha.963",
       "dependencies": {
         "@brains/contracts": "workspace:*",
         "@brains/sdk": "workspace:*",
@@ -2265,6 +2287,21 @@
         "eslint": "^10.5.0",
         "happy-dom": "^20.10.6",
         "react-dom": "^19.2.7",
+        "typescript": "^7.0.2",
+      },
+    },
+    "shared/opportunity-pipeline": {
+      "name": "@brains/opportunity-pipeline",
+      "version": "0.2.0-alpha.963",
+      "dependencies": {
+        "@brains/utils": "workspace:*",
+      },
+      "devDependencies": {
+        "@brains/eslint-config": "workspace:*",
+        "@brains/typescript-config": "workspace:*",
+        "@types/bun": "^1.4.0",
+        "bun-types": "^1.4.0",
+        "eslint": "^10.5.0",
         "typescript": "^7.0.2",
       },
     },
@@ -3420,6 +3457,10 @@
     "@brains/operator-view-react": ["@brains/operator-view-react@workspace:shared/operator-view-react"],
 
     "@brains/opportunity": ["@brains/opportunity@workspace:entities/opportunity"],
+
+    "@brains/opportunity-board": ["@brains/opportunity-board@workspace:plugins/opportunity-board"],
+
+    "@brains/opportunity-pipeline": ["@brains/opportunity-pipeline@workspace:shared/opportunity-pipeline"],
 
     "@brains/paperstage": ["@brains/paperstage@workspace:entities/paperstage"],
 

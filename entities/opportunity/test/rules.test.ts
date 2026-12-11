@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
-import { opportunity, opportunityMetadataSchema } from "../src";
+import { opportunityMetadataSchema } from "@brains/opportunity-pipeline";
+import { opportunity } from "../src";
 
 const base = {
   title: "Basis Fellowship",

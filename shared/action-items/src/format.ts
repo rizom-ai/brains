@@ -1,26 +1,6 @@
 import { capitalize } from "@brains/utils/string-utils";
 
-const SHORT_MONTHS = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-];
-
-/** A day as "28 Nov", day first as Studio writes every date. */
-export function formatShortDate(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return `${d.getUTCDate()} ${SHORT_MONTHS[d.getUTCMonth()]}`;
-}
+export { formatShortDate } from "@brains/utils/date";
 
 export function formatAge(iso: string, now: Date = new Date()): string {
   const then = new Date(iso);

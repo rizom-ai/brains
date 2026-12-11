@@ -1,5 +1,8 @@
-import { z } from "@brains/sdk/entities";
+import { z } from "@brains/utils/zod";
 import { parseEntryAddress } from "@brains/utils/entry-address";
+
+/** The type an opportunity is stored as. */
+export const OPPORTUNITY_ENTITY_TYPE = "opportunity";
 
 /** What an opportunity is. */
 export const opportunityKindSchema: z.ZodEnum<{

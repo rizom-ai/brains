@@ -46,3 +46,28 @@ export function getDaysAgo(days: number): Date {
 export function nowSeconds(): number {
   return Math.floor(Date.now() / 1000);
 }
+
+const SHORT_MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+/**
+ * A day as "28 Nov", day first as Studio writes every date, read in UTC.
+ * Text that is no date is returned as written.
+ */
+export function formatShortDate(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return `${d.getUTCDate()} ${SHORT_MONTHS[d.getUTCMonth()]}`;
+}

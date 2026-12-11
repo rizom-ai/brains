@@ -272,6 +272,22 @@ describe("canonical brain core", () => {
     expect(resolvedIds).not.toContain("notifications");
   });
 
+  test("brings the opportunity board with the opportunity type", () => {
+    const ids = (
+      resolve(
+        canonicalBrain,
+        {},
+        { bundleContract, bundles: ["core"], add: ["opportunity"] },
+      ).plugins ?? []
+    ).map((plugin) => plugin.id);
+    expect(ids).toEqual(
+      expect.arrayContaining(["opportunity", "opportunity-board"]),
+    );
+    expect(ids.indexOf("opportunity-board")).toBe(
+      ids.indexOf("opportunity") + 1,
+    );
+  });
+
   test("serves the drive with the web bundle, which signs people in", () => {
     const ids = (bundles: string[]): string[] =>
       (
