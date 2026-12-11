@@ -2,7 +2,7 @@
 
 ## Status
 
-**Partial: Part A built, waiting on the first real mailbox.** This is phase 4 of
+**Partial: Part A built, waiting on the first real mailbox.** This is phase 5 of
 [opportunity-pipeline.md](./opportunity-pipeline.md); the `opportunity` entity it writes
 runs on the board, team and yeehaa brains. Part A hardened email triage
 (`interfaces/email` + `@brains/email-workflows`), which reading its code (2026-12-10)
@@ -119,9 +119,10 @@ by copying into a second entity.
 12. **Qualification is a status change.** Pursuing is `watch → in`; declining is
     `watch → passed` with a reason. Both are operator decisions through the entity's
     confirmation; neither is ever taken by this service's model calls.
-13. **The operator surface is the pipeline's Studio list.** Mail-sourced `watch`
-    records appear there with source-item links; this service adds the merge, split,
-    and reassign actions. No separate lead tool or workspace.
+13. **The operator surface is the opportunity board.** Mail-sourced `watch` records
+    land in its Watch column, a row naming the mail it came from (or how many, once
+    several attach); this service adds the merge, split, and reassign actions to the
+    open record and its Move dialog. No separate lead tool or workspace.
 14. **No duplicate attention item.** Email Triage's mail item remains the unified-inbox
     source. Lead management does not register the same arrival again.
 15. **No automatic push or external action.** Creating and consolidating restricted
@@ -228,7 +229,7 @@ Starts when a brain runs Part A's triage on its real mailbox.
   creates separately; model failure retries; `status`, `applicant`, `passedReason`,
   `submittedAt`, and `nextStep` survive every service write; source content never
   enters persistence or logs.
-- **Phase 3 — Correction.** Typed merge/split/reassign on the pipeline's Studio list.
+- **Phase 3 — Correction.** Typed merge/split/reassign on the opportunity board.
   _Tests first:_ permissions; confirmation boundaries; merge source union and status
   preservation; split/reassign membership consistency; affected summaries regenerate;
   no raw mailbox data appears in responses.

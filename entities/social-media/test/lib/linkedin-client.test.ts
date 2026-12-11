@@ -482,6 +482,51 @@ describe("LinkedInClient", () => {
     });
   });
 
+  describe("token at publish time", () => {
+    it("reads its token at each publish, so a new connection applies without a restart", async () => {
+      const tokens = ["first-token", "second-token"];
+      const { fetch, calls } = recordFetch(() =>
+        Response.json(
+          { sub: "user123" },
+          { headers: { "X-RestLi-Id": "urn:li:share:1" } },
+        ),
+      );
+      const client = new LinkedInClient({}, logger, {
+        fetch,
+        token: async (): Promise<string> => tokens.shift() ?? "none",
+      });
+
+      await client.publish("One", {});
+      await client.publish("Two", {});
+
+      const authorizations = calls.map(({ init }) =>
+        new Headers(init.headers).get("Authorization"),
+      );
+      expect(authorizations).toEqual([
+        "Bearer first-token",
+        "Bearer first-token",
+        "Bearer second-token",
+        "Bearer second-token",
+      ]);
+    });
+
+    it("fails a publish with the resolver's reason, before calling LinkedIn", async () => {
+      const { fetch, calls } = recordFetch(() => userinfo());
+      const client = new LinkedInClient({}, logger, {
+        fetch,
+        token: async (): Promise<string> => {
+          throw new Error("LinkedIn is not connected");
+        },
+      });
+
+      await expectRejectsWith(
+        client.publish("Hello", {}),
+        /LinkedIn is not connected/,
+      );
+      expect(calls).toHaveLength(0);
+    });
+  });
+
   describe("validateCredentials", () => {
     it("should return true when token is valid", async () => {
       const { fetch } = recordFetch(() => userinfo());

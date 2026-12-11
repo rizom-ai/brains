@@ -10,5 +10,5 @@ bundles: [publishing]
 docs: [docs/publishing-integrations]
 maturity: Shipped
 note: LinkedIn only; publishing needs a connected account
-checkedAt: 0.2.0-alpha.914
+checkedAt: 0.2.0-alpha.963
 ---

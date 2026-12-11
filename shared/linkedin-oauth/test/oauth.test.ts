@@ -1,14 +1,17 @@
 import { describe, expect, it } from "bun:test";
-import type { LinkedInFetch } from "../src/lib/linkedin-client";
 import {
   LinkedInOAuthClient,
+  PORTABILITY_SCOPES,
+  PUBLISHING_SCOPES,
   createOAuthStates,
-} from "../src/lib/linkedin-oauth";
+  type LinkedInFetch,
+} from "../src";
 
 const config = {
   clientId: "client-1",
   clientSecret: "secret-1",
   redirectUri: "https://brain.example/linkedin/oauth/callback",
+  scopes: PORTABILITY_SCOPES,
 };
 
 function tokenEndpoint(response: Response): {
@@ -71,18 +74,52 @@ describe("LinkedInOAuthClient", () => {
     });
   });
 
-  it("refuses a token granted without the portability scope", () => {
+  it("asks for every scope it is given, separated by spaces", () => {
+    const url = new LinkedInOAuthClient({
+      ...config,
+      scopes: PUBLISHING_SCOPES,
+    }).authorizationUrl("state-1");
+
+    expect(url.searchParams.get("scope")).toBe(
+      "openid profile w_member_social",
+    );
+  });
+
+  it("refuses a token granted without a requested scope, naming it", () => {
     const { fetch } = tokenEndpoint(
       Response.json({
         access_token: "member-token",
         expires_in: 3600,
-        scope: "r_liteprofile",
+        scope: "openid,profile",
       }),
     );
 
     expect(
-      new LinkedInOAuthClient(config, fetch).exchange("code-1", 0),
-    ).rejects.toThrow("portability scope");
+      new LinkedInOAuthClient(
+        { ...config, scopes: PUBLISHING_SCOPES },
+        fetch,
+      ).exchange("code-1", 0),
+    ).rejects.toThrow("LinkedIn granted a token without w_member_social");
+  });
+
+  it("accepts the requested scopes whether LinkedIn separates them with commas or spaces", async () => {
+    for (const scope of [
+      "openid,profile,w_member_social",
+      "openid profile w_member_social email",
+    ]) {
+      const { fetch } = tokenEndpoint(
+        Response.json({
+          access_token: "member-token",
+          expires_in: 3600,
+          scope,
+        }),
+      );
+      const token = await new LinkedInOAuthClient(
+        { ...config, scopes: PUBLISHING_SCOPES },
+        fetch,
+      ).exchange("code-1", 0);
+      expect(token.accessToken).toBe("member-token");
+    }
   });
 
   it("reports LinkedIn's refusal without the client secret", () => {
