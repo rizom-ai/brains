@@ -69,20 +69,33 @@ describe("@rizom/site-paperstage", () => {
       });
   });
 
-  test("frames every other page with the name, the menu and a way to try it", () => {
+  test("frames every other page with the site's one bar: home, the gallery, My paperstages and Write one", () => {
     const html = page("/paperstages");
-    expect(html).toContain('href="/"');
-    expect(html).toContain("Paperstage");
-    expect(html).toContain('href="/paperstages" aria-current="page"');
-    expect(html).toContain('href="/write"');
+    expect(html).toContain(
+      '<header class="ps-editor__bar"><a class="ps-editor__home" href="/">Paperstage</a><nav class="ps-editor__nav" aria-label="Paperstage"><a href="/paperstages" aria-current="page">Gallery</a><a href="/paperstage/mine"><span class="ps-editor__long">My paperstages</span><span class="ps-editor__short">Mine</span></a><a class="ps-editor__try" href="/write">Write one</a></nav></header>',
+    );
     expect(html).toContain("<p>The page.</p>");
+    // About stays in the footer's menu.
+    const about = page("/about");
+    expect(about).not.toContain('aria-current="page">Gallery');
+    expect(about).toMatch(/<footer[\s\S]*href="\/paperstages"/);
+  });
+
+  test("draws the bar as the paperstage pages do, from the theme's tokens", () => {
+    for (const rule of [
+      ".ps-editor__bar {",
+      ".ps-editor__home {",
+      ".ps-editor__nav {",
+      ".ps-editor__nav .ps-editor__try {",
+    ])
+      expect(site.themeOverride).toContain(rule);
   });
 });
 
 describe("the editor on a phone", () => {
   test("hides the site's bar, so the editor's own bar is the only one", () => {
     expect(site.themeOverride).toContain(
-      "body:has(.ps-editor) .paperstage-bar { display: none; }",
+      "body:has(.ps-editor) .paperstage-site > .ps-editor__bar { display: none; }",
     );
   });
 });
@@ -172,24 +185,14 @@ describe("about", () => {
   });
 });
 
-describe("the top bar", () => {
-  test("is the name, the menu and Write one as a button; on a phone the menu moves to the footer", () => {
-    const html = page("/paperstages");
-    const bar = /<header class="paperstage-bar">[\s\S]*?<\/header>/.exec(
-      html,
-    )?.[0];
-    expect(bar).toMatch(
-      /<a class="paperstage-try" href="\/write">Write one<\/a>/,
-    );
-    expect(bar).toContain('<nav class="paperstage-nav" aria-label="Primary">');
-    // Write one stands apart from the menu, so a phone can keep it alone.
-    expect(bar).not.toMatch(/<nav[^>]*>[^]*paperstage-try[^]*<\/nav>/);
-    const footer = /<footer[\s\S]*?<\/footer>/.exec(html)?.[0];
+describe("the footer's menu", () => {
+  test("keeps the site's menu, About included, on every size", () => {
+    const footer = /<footer[\s\S]*?<\/footer>/.exec(page("/paperstages"))?.[0];
     expect(footer).toMatch(
       /<nav class="paperstage-foot-nav" aria-label="Site">[\s\S]*href="\/paperstages"/,
     );
-    expect(site.themeOverride).toMatch(
-      /@media \(max-width: 40rem\) \{[^}]*\.paperstage-bar \.paperstage-nav \{ display: none; \}/,
+    expect(site.themeOverride).toContain(
+      ".paperstage-foot-nav { display: flex;",
     );
   });
 });
