@@ -6,10 +6,10 @@ import { defineSharedState, type SharedState } from "./shared-state";
 /**
  * Where Web Chat records, in shared runtime state, whether this deployment
  * serves the box boot publicly and on preview: on both, for a configured guest
- * policy or once the owner has switched guest chat on.
+ * policy, or while the brain's budget has money left for managed guest chat.
  * Site builds may run in a separate worker, where interfaces are not
  * registered and Web Chat's routes are absent; they read this record instead.
- * The serving process writes it on every start and activation change.
+ * The serving process writes it on every start and whenever the door changes.
  */
 export const ASK_BOX_STATE_KEY = "availability";
 const askBoxAvailabilitySchema: z.ZodObject<{

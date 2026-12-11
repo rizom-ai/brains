@@ -510,20 +510,6 @@
     "body": "Forbidden"
   },
   {
-    "request": "GET localhost/api/chat/guest/access",
-    "status": 401,
-    "headers": {
-      "cache-control": "no-store",
-      "content-length": "<length>",
-      "content-type": "application/json;charset=utf-8",
-      "date": "<date>",
-      "vary": "Cookie"
-    },
-    "body": {
-      "error": "Authentication required"
-    }
-  },
-  {
     "request": "GET localhost/api/console/jump",
     "status": 401,
     "headers": {

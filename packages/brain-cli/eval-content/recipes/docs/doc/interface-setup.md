@@ -169,7 +169,7 @@ brain --remote http://localhost:8080 --token "$MCP_AUTH_TOKEN" status
 
 The `web-chat` interface serves guest chat at `/ask`: site visitors ask questions and the brain answers from its public content. People with an account chat in Studio Chat at `/chat` instead, which is limited to Trusted and Admin users.
 
-Guest chat is off until the owner switches it on in Studio. It spends from the brain's budget, set under **Brain → Spending**. While it is off, `/ask` redirects to Studio Chat, or returns `404` when Studio is not installed.
+Guest chat is open while the brain's budget, set under **Brain → Spending**, has money left; there is no separate switch. Until a budget is set, `/ask` redirects to Studio Chat, or returns `404` when Studio is not installed.
 
 ### Switching guest chat on
 
@@ -566,7 +566,7 @@ The chat REPL is useful for quick local testing because it runs against the same
 | MCP HTTP unauthorized        | For OAuth clients, clear stale client auth and repeat the browser/passkey flow. For local-only static-token mode, pass `MCP_AUTH_TOKEN` as a bearer token. |
 | Discord bot does not respond | Check all three Discord credentials, Message Content Intent, bot permissions, `requireMention`, and `allowedChannels`.                                     |
 | Slack app does not respond   | Check bot/app or signing-secret credentials, installed scopes, Socket Mode/webhook setup, `requireMention`, and `allowedChannels`.                         |
-| `/ask` redirects to `/chat`  | Guest chat is off. Switch it on in Studio under **Chat → Guest chat**, and check that `plugins.web-chat.guest` is not `false`.                             |
+| `/ask` redirects to `/chat`  | Guest chat is off. Set a budget in Studio under **Brain → Spending**, and check that `plugins.web-chat.guest` is not `false`.                              |
 | No email is sent             | Check `MAIL_API_KEY` and `MAIL_FROM`; without them the brain logs a warning and the setup link.                                                            |
 | Inbound mail does not appear | Check the `imap` block and credentials, and that `email-workflows` is added; unhandled mail waits in the mailbox.                                          |
 | A2A card missing             | Ensure `a2a` is enabled and the brain serves HTTP, on its domain or locally.                                                                               |

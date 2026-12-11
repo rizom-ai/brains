@@ -236,7 +236,6 @@ const runtimeRequests: SurfaceRequest[] = [
   { path: "/chat" },
   { path: "/ask" },
   { path: "/api/chat/sessions", read: "json" },
-  { path: "/api/chat/guest/access", read: "json" },
   { path: "/api/console/jump" },
   { path: "/favicon.svg", read: "hash" },
   { path: "/.site-build-manifest.json", read: "hash" },

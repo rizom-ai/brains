@@ -123,7 +123,6 @@
 + web-chat|handler|GET|/api/chat/attachments/document|exact|true
 + web-chat|handler|GET|/api/chat/attachments/image|exact|true
 + web-chat|handler|GET|/api/chat/attachments/video|exact|true
-+ web-chat|handler|GET|/api/chat/guest/access|exact|true
 + web-chat|handler|GET|/api/chat/guest/messages|exact|true
 + web-chat|handler|GET|/api/chat/jobs/status|exact|true
 + web-chat|handler|GET|/api/chat/messages|exact|true
@@ -134,7 +133,6 @@
 + web-chat|handler|POST|/api/agent/chat|exact|true
 + web-chat|handler|POST|/api/chat/actions|exact|true
 + web-chat|handler|POST|/api/chat/context-sessions|exact|true
-+ web-chat|handler|POST|/api/chat/guest/access|exact|true
 + web-chat|handler|POST|/api/chat/guest/session|exact|true
 + web-chat|handler|POST|/api/chat/guest|exact|true
 + web-chat|handler|POST|/api/chat/uploads|exact|true

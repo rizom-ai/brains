@@ -46,6 +46,7 @@ import { join } from "path";
 
 /** Where Web Chat records whether this deployment serves the Ask box. */
 interface AskBoxAvailabilityStore {
+  get(key: string): Promise<AskBoxAvailability | null>;
   set(key: string, value: AskBoxAvailability): Promise<void>;
 }
 import { createScheduledMaintenanceDaemon } from "@brains/sdk/internal/interface-runtime";
@@ -242,7 +243,6 @@ class WebChatHost {
         previewUrl: context.previewUrl,
         spend,
       },
-      (request) => this.resolveBrowserAccess(request),
       () => context.agent.guestReady === true,
       this.runtimeGuestActivationAllowed,
       model,
@@ -263,7 +263,6 @@ class WebChatHost {
           loadAskContent(context.entityReads),
         name: (): string => context.identity.get().name,
         subjects: (): Promise<string[]> => loadSiteSubjects(context),
-        requireAuthorization: managedPolicy !== undefined,
         ready:
           this.guestHttpOptions.ready ??
           ((): boolean =>
@@ -286,7 +285,7 @@ class WebChatHost {
     }
     // Site builds may run in a separate worker, where interfaces are not
     // registered: record where this deployment serves the Ask box boot.
-    await this.recordAskBoxAvailability();
+    await this.recordAskBoxAvailability((await this.askBoxServed()) === true);
   }
 
   /**
@@ -305,6 +304,7 @@ class WebChatHost {
         const results = await Promise.allSettled([
           maintenance.run(),
           this.guestHttp?.maintainUsage(),
+          this.followGuestDoor(),
         ]);
         if (results.some((result) => result.status === "rejected"))
           throw new Error("Guest maintenance unavailable");
@@ -313,18 +313,25 @@ class WebChatHost {
   }
 
   /**
-   * Where the Ask box is offered: on the site and its preview, whether guest
-   * chat is configured or the owner has it switched on.
-   * Written at startup, before the guest profile is ready, so it follows the
-   * switch; the box itself says when chat cannot answer yet.
-   * The public Ask door follows the same switch: open while the box is
-   * served, off otherwise. Registering it again replaces it.
+   * Whether the Ask box is offered: always for a configured guest policy;
+   * for managed guest chat, while the brain's budget has money left.
+   * Undefined while that budget cannot be read.
    */
-  private async recordAskBoxAvailability(): Promise<void> {
-    const served =
-      this.guestPolicy.enabled ||
-      (this.guestControl?.policy !== undefined &&
-        (await this.guestControl.isSwitchedOn()));
+  private async askBoxServed(): Promise<boolean | undefined> {
+    if (this.guestPolicy.enabled) return true;
+    if (!this.guestControl?.policy) return false;
+    return this.guestControl.isFunded();
+  }
+
+  /**
+   * Where the Ask box is offered: on the site and its preview, or nowhere.
+   * Written at startup, before the guest profile is ready, so it follows the
+   * budget alone; the box itself says when chat cannot answer yet.
+   * The public Ask door follows it: open while the box is served, off
+   * otherwise. Registering it again replaces it. Returns whether the shared
+   * record changed.
+   */
+  private async recordAskBoxAvailability(served: boolean): Promise<boolean> {
     this.runtime.interaction({
       id: PUBLIC_ASK_INTERACTION_ID,
       label: "Ask",
@@ -335,17 +342,46 @@ class WebChatHost {
       visibility: "public",
       status: served ? "available" : "disabled",
     });
+    const recorded = await this.askBoxAvailability?.get(ASK_BOX_STATE_KEY);
+    if (recorded?.public === served && recorded.preview === served)
+      return false;
     await this.askBoxAvailability?.set(ASK_BOX_STATE_KEY, {
       public: served,
       preview: served,
     });
+    return true;
   }
 
-  /** The owner's Studio view of guest chat: what it did, and the switch. */
+  /**
+   * The budget is set in Brain → Spending, and used up or renewed with the
+   * month: each maintenance cycle and once every plugin answers, the Ask box
+   * record follows the door, and a change asks for a site build, which
+   * renders the box from it. A budget that cannot be read changes nothing.
+   */
+  private async followGuestDoor(): Promise<void> {
+    const served = await this.askBoxServed();
+    if (served === undefined) return;
+    try {
+      if (!(await this.recordAskBoxAvailability(served))) return;
+      await this.runtime.command(siteBuildRequestContract, {
+        reason: served ? "guest chat opened" : "guest chat closed",
+      });
+    } catch (error) {
+      // The next cycle or start rewrites the record, and the atlas keeps the
+      // box out of sight until its boot is live.
+      this.runtime.logger.warn("Could not record Ask box availability", {
+        error,
+      });
+    }
+  }
+
+  /** The owner's Studio view of guest chat: what it did, and what it spent. */
   async onReady(): Promise<void> {
     const context = this.runtime;
-    // Once every plugin answers: a budget set before the brain's moves over.
+    // Once every plugin answers: a budget set before the brain's moves over,
+    // and the Ask box follows a budget that could not be read at startup.
     await this.guestControl?.adoptLegacyBudget();
+    await this.followGuestDoor();
     const usage = this.guestHttp?.usageRecord;
     if (!usage) return;
     await registerGuestMonitor(context, {
@@ -355,24 +391,7 @@ class WebChatHost {
       control: this.guestControl?.policy ? this.guestControl : undefined,
       configuredOpen: (): boolean =>
         this.guestPolicy.enabled && context.agent.guestReady === true,
-      afterSwitch: (): Promise<void> => this.recordAfterActivation(),
     });
-  }
-
-  private async recordAfterActivation(): Promise<void> {
-    try {
-      await this.recordAskBoxAvailability();
-      // The site renders the box from that record when it builds.
-      await this.runtime.command(siteBuildRequestContract, {
-        reason: "guest chat was switched",
-      });
-    } catch (error) {
-      // The activation itself succeeded; the next start rewrites the record,
-      // and the atlas keeps the box out of sight until its boot is live.
-      this.runtime.logger.warn("Could not record Ask box availability", {
-        error,
-      });
-    }
   }
 
   /** Guest chat is configured or managed: its pages and assets are declared (each request is still authorized). */
@@ -565,23 +584,7 @@ class WebChatHost {
         },
       );
     }
-    return [
-      ...routes,
-      ...(this.guestHttp?.routes(this.config.apiPath) ?? []),
-      ...(this.guestControl?.routes(this.config.apiPath) ?? []).map(
-        (route): WebRouteDefinition =>
-          route.method === "POST"
-            ? {
-                ...route,
-                handler: async (request, transport): Promise<Response> => {
-                  const response = await route.handler(request, transport);
-                  if (response.ok) await this.recordAfterActivation();
-                  return response;
-                },
-              }
-            : route,
-      ),
-    ];
+    return [...routes, ...(this.guestHttp?.routes(this.config.apiPath) ?? [])];
   }
 
   /** How the runtime's message coordination writes to an open chat stream. */
@@ -684,14 +687,14 @@ class WebChatHost {
     const managed = this.guestControl?.policy;
     return managed
       ? matchesGuestOrigin(request, managed) &&
-          (await this.guestControl?.isAuthorized()) === true
+          (await this.guestControl?.hasBudget()) === true
       : this.guestPolicy.enabled;
   }
 
   private async handleChatPage(request: Request): Promise<Response> {
     const managed = this.guestControl?.policy;
     const policy =
-      managed && (await this.guestControl?.isAuthorized())
+      managed && (await this.guestControl?.hasBudget())
         ? managed
         : this.guestPolicy;
     if (policy.enabled) {
@@ -1440,7 +1443,7 @@ export function createWebChatInterface(
         context.runtimeState(askBoxAvailabilityState),
       );
       await host.register();
-      // The owner's Studio view of guest chat: what it did, and the switch.
+      // The owner's Studio view of guest chat: what it did.
       runtime.ready(() => host.onReady());
       return host;
     },

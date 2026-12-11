@@ -1,5 +1,6 @@
-import { toSdkError } from "@brains/contracts";
-import { afterEach, describe, expect, it, spyOn } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
+import { BunSchedulerBackend } from "@brains/scheduler";
+import { TestSchedulerBackend } from "@brains/scheduler/test";
 import {
   createPluginHarness,
   type PluginTestHarness,
@@ -12,7 +13,6 @@ import {
   type InteractionInfo,
   type StudioWorkspaceRegistration,
 } from "@brains/plugins";
-import { z } from "@brains/utils/zod";
 import {
   ASK_BOX_STATE_KEY,
   askBoxAvailabilityState,
@@ -33,8 +33,21 @@ import {
 } from "../src/guest-admission-state";
 
 const harnesses: PluginTestHarness<WebChatPlugin>[] = [];
+/** Every fixture's guest-maintenance daemon runs on this clock. */
+let scheduler = new TestSchedulerBackend();
+let scheduled: ReturnType<typeof spyOn> | undefined;
+beforeEach(() => {
+  scheduler = new TestSchedulerBackend();
+  scheduled = spyOn(
+    BunSchedulerBackend.prototype,
+    "scheduleInterval",
+  ).mockImplementation((interval, callback) =>
+    scheduler.scheduleInterval(interval, callback),
+  );
+});
 afterEach(async () => {
   for (const harness of harnesses.splice(0)) await harness.reset();
+  scheduled?.mockRestore();
 });
 
 interface Fixture {
@@ -54,10 +67,10 @@ interface Fixture {
   state: IRuntimeStateNamespace;
   /** The brain's budget, which the owner sets under Brain → Spending. */
   spend: FakeGuestSpend;
-  /** The owner sets the brain's budget, then opens guest chat in Studio. */
+  /** The owner sets the brain's budget under Brain → Spending; a maintenance cycle follows. */
   budget(monthlyUsd: number): Promise<void>;
-  /** A Studio action request on the guest chat monitor, as the owner. */
-  studio(request: Record<string, unknown>): Promise<unknown>;
+  /** One guest-maintenance cycle, as each minute brings. */
+  cycle(): Promise<void>;
   /** The public Ask door Web Chat advertises, as the brain lists it. */
   askDoor(): InteractionInfo | undefined;
 }
@@ -155,23 +168,8 @@ async function fixture(
     ]);
   }
   await plugin.ready();
-  const studio = async (request: Record<string, unknown>): Promise<unknown> => {
-    const monitor = workspaces.find((w) => w.id.endsWith(":guest-chat"));
-    if (!monitor?.actionHandler)
-      throw new Error("Guest chat monitor was not registered");
-    return monitor.actionHandler(
-      request,
-      {
-        interfaceType: "studio",
-        userId: "owner",
-        actor: { kind: "user", userId: "owner" },
-        userPermissionLevel: "admin",
-        visibilityScope: "restricted",
-        isAnchor: true,
-      },
-      new AbortController().signal,
-    );
-  };
+  await harness.getMockShell().getDaemonRegistry().startPlugin("web-chat");
+  const cycle = (): Promise<void> => scheduler.advanceBy(60_000);
   const ledger = harness.getMockShell().getRuntimeState().scoped({
     namespace: guestAdmissionNamespace,
     schema: guestAdmissionStateSchema,
@@ -204,17 +202,13 @@ async function fixture(
   return {
     send,
     ledger,
-    studio,
+    cycle,
     calls: (): number => calls,
     state: harness.getMockShell().getRuntimeState(),
     spend,
     budget: async (monthlyUsd): Promise<void> => {
       spend.monthlyMicroUsd = monthlyUsd * 1_000_000;
-      const input = {};
-      const { token } = z
-        .object({ token: z.string() })
-        .parse(await studio({ actionId: "switch-on", input, mode: "prepare" }));
-      await studio({ actionId: "switch-on", input, confirmationToken: token });
+      await cycle();
     },
     askBox,
     askDoor: (): InteractionInfo | undefined =>
@@ -235,40 +229,50 @@ async function fixture(
   };
 }
 
-const access = "/api/chat/guest/access";
 describe("Ask box availability for site builds in any process", () => {
-  it("records nothing served until the owner activates managed guest chat", async () => {
+  it("records nothing served while the brain has no budget", async () => {
     const f = await fixture();
     expect(f.previewPaths).toContain("GET /ask/assets/box.js");
     expect(await f.askBox()).toEqual({ public: false, preview: false });
   });
 
-  it("records the box served on the site and its preview once activated, and not after deactivation", async () => {
+  it("records the box served on the site and its preview with the brain's budget, and not once it is used up", async () => {
     const f = await fixture();
     await f.budget(10);
     expect(await f.askBox()).toEqual({ public: true, preview: true });
-    expect((await f.send(access, { enabled: false })).status).toBe(200);
+    f.spend.chargedMicroUsd = 10_000_000;
+    await f.cycle();
     expect(await f.askBox()).toEqual({ public: false, preview: false });
   });
 
-  it("asks for a site build after each switch, once the box record follows it", async () => {
+  it("asks for a site build only when the door changes, once the box record follows it", async () => {
     const f = await fixture();
+    await f.cycle();
     expect(f.buildRequests).toEqual([]);
     await f.budget(10);
+    await f.cycle();
     expect(f.buildRequests).toEqual([{ public: true, preview: true }]);
-    expect((await f.send(access, { enabled: false })).status).toBe(200);
+    f.spend.chargedMicroUsd = 10_000_000;
+    await f.cycle();
     expect(f.buildRequests).toEqual([
       { public: true, preview: true },
       { public: false, preview: false },
     ]);
   });
 
-  it("switches and records the box in a brain without a site builder", async () => {
+  it("changes nothing while the brain's budget cannot be read", async () => {
+    const f = await fixture();
+    await f.budget(10);
+    f.spend.reachable = false;
+    await f.cycle();
+    expect(await f.askBox()).toEqual({ public: true, preview: true });
+    expect(f.buildRequests).toHaveLength(1);
+  });
+
+  it("records the box in a brain without a site builder", async () => {
     const f = await fixture("admin", "rizom.ai", { siteBuilder: false });
     await f.budget(10);
     expect(await f.askBox()).toEqual({ public: true, preview: true });
-    expect((await f.send(access, { enabled: false })).status).toBe(200);
-    expect(await f.askBox()).toEqual({ public: false, preview: false });
   });
 
   it("keeps the box served across a restart that begins before the guest profile is ready", async () => {
@@ -291,12 +295,13 @@ describe("Ask box availability for site builds in any process", () => {
   it("records that it does not while guest chat is off", async () => {
     const f = await fixture("admin", "rizom.ai", { disabled: true });
     expect(f.previewPaths).not.toContain("GET /ask/assets/box.js");
+    await f.budget(10);
     expect(await f.askBox()).toEqual({ public: false, preview: false });
   });
 });
 
 describe("the public Ask door", () => {
-  it("is advertised, off, until the owner switches guest chat on", async () => {
+  it("is advertised, off, while the brain has no budget", async () => {
     const f = await fixture();
     expect(f.askDoor()).toMatchObject({
       label: "Ask",
@@ -307,19 +312,18 @@ describe("the public Ask door", () => {
     });
   });
 
-  it("opens with the budget form and closes with the switch, once each", async () => {
+  it("opens with the brain's budget, closes when it is used up, and reopens when it is raised", async () => {
     const f = await fixture();
     await f.budget(10);
     expect(f.askDoor()?.status).toBe("available");
-    expect((await f.send(access, { enabled: false })).status).toBe(200);
+    f.spend.chargedMicroUsd = 10_000_000;
+    await f.cycle();
     expect(f.askDoor()?.status).toBe("disabled");
-    expect((await f.send(access, { enabled: true })).status).toBe(200);
+    await f.budget(20);
     expect(f.askDoor()?.status).toBe("available");
-    await f.studio({ actionId: "switch-off", input: {} });
-    expect(f.askDoor()?.status).toBe("disabled");
   });
 
-  it("stays open across a restart, as the owner left it", async () => {
+  it("stays open across a restart while the budget lasts", async () => {
     const running = await fixture();
     await running.budget(10);
     const restarted = await fixture("admin", "rizom.ai", {
@@ -340,7 +344,7 @@ describe("the public Ask door", () => {
   });
 });
 
-describe("admin guest activation using deployment conventions", () => {
+describe("managed guest chat using deployment conventions", () => {
   for (const studio of [false, true]) {
     it(`keeps managed guest Ask separate from the operator redirect (studio=${studio})`, async () => {
       const f = await fixture("admin", "rizom.ai", { studio });
@@ -378,6 +382,19 @@ describe("admin guest activation using deployment conventions", () => {
     });
   }
 
+  it("redirects /ask to Studio while the brain has no budget, and serves it once one is set", async () => {
+    const f = await fixture("public", "rizom.ai", { studio: true });
+    const closed = await f.send("/ask");
+    expect(closed.status).toBe(303);
+    expect(closed.headers.get("Location")).toBe("/chat");
+    f.spend.monthlyMicroUsd = 10_000_000;
+    // The page follows the budget at once; the box record follows within a cycle.
+    expect(await f.send("/ask")).toBeInstanceOf(SitePageResponse);
+    // A used-up budget keeps the page, which says it cannot answer.
+    f.spend.chargedMicroUsd = 10_000_000;
+    expect(await f.send("/ask")).toBeInstanceOf(SitePageResponse);
+  });
+
   it("declares only the guest presentation and API routes for preview", async () => {
     const f = await fixture();
     expect(f.previewPaths).toEqual(
@@ -402,6 +419,17 @@ describe("admin guest activation using deployment conventions", () => {
       ].sort(),
     );
   });
+
+  it("has no activation endpoint: the brain's budget is the only switch", async () => {
+    const f = await fixture();
+    expect((await f.send("/api/chat/guest/access")).status).toBe(404);
+    expect(
+      (await f.send("/api/chat/guest/access", { enabled: true })).status,
+    ).toBe(404);
+    expect(await f.ledger.list({ limit: 10 })).toHaveLength(0);
+    expect(f.calls()).toBe(0);
+  });
+
   it("serves scoped Ask styles without replacing the site chrome", async () => {
     const f = await fixture();
     await f.budget(10);
@@ -425,76 +453,7 @@ describe("admin guest activation using deployment conventions", () => {
     expect(f.calls()).toBe(0);
   });
 
-  it("derives the site origin and shared limits without activating or allocating on read", async () => {
-    const f = await fixture();
-    const response = await f.send(access);
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({
-      authorized: false,
-      enabled: false,
-      origin: "https://rizom.ai",
-      budgetMicroUsd: 0,
-      chargedMicroUsd: 0,
-      answerCapMicroUsd: 50_000,
-    });
-    expect(await f.ledger.list({ limit: 10 })).toHaveLength(0);
-    expect(f.calls()).toBe(0);
-  });
-
-  it.each(["public", "trusted"] as const)(
-    "rejects activation by %s callers before writing any authorization",
-    async (role) => {
-      const f = await fixture(role);
-      const response = await f.send(access, { enabled: true });
-      expect(response.status).toBe(role === "public" ? 401 : 403);
-      expect(await f.ledger.list({ limit: 10 })).toHaveLength(0);
-      expect(f.calls()).toBe(0);
-    },
-  );
-
-  it("rejects cross-origin activation even for an authenticated admin", async () => {
-    const f = await fixture();
-    const response = await f.send(
-      access,
-      { enabled: true },
-      {
-        Origin: "https://attacker.test",
-        "Sec-Fetch-Site": "cross-site",
-      },
-    );
-    expect(response.status).toBe(403);
-    expect(await f.ledger.list({ limit: 10 })).toHaveLength(0);
-  });
-
-  it("reopens only with the owner's budget, ignoring forwarding claims when deriving its target", async () => {
-    const f = await fixture();
-    expect((await f.send(access, { enabled: true })).status).toBe(409);
-    expect(await f.ledger.list({ limit: 10 })).toHaveLength(0);
-    await f.budget(10);
-    expect((await f.send(access, { enabled: false })).status).toBe(200);
-    const response = await f.send(
-      access,
-      { enabled: true },
-      {
-        "X-Forwarded-Host": "attacker.test",
-        Forwarded: "host=attacker.test;proto=https",
-      },
-    );
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({
-      enabled: true,
-      origin: "https://rizom.ai",
-    });
-    const records = await f.ledger.list({ limit: 10 });
-    expect(records).toHaveLength(1);
-    expect(records[0]?.value).toMatchObject({
-      enabled: true,
-      budget: { origin: "https://rizom.ai" },
-    });
-    expect(f.calls()).toBe(0);
-  });
-
-  it("adopts changed session limits when the owner switches guest chat on", async () => {
+  it("opens sessions under changed session limits once the brain has a budget", async () => {
     const f = await fixture();
     // A deployment whose session ledger was written under earlier limits.
     await f.state
@@ -511,22 +470,20 @@ describe("admin guest activation using deployment conventions", () => {
         attempts: [],
         slots: {},
       });
-    const session = (): Promise<Response> =>
-      f.send(
-        "/api/chat/guest/session",
-        {},
-        { Origin: "https://preview.rizom.ai" },
-        "https://preview.rizom.ai",
-      );
     await f.budget(10);
-    expect((await session()).status).toBe(200);
-    // Reopening through the endpoint adopts them too.
-    expect((await f.send(access, { enabled: false })).status).toBe(200);
-    expect((await f.send(access, { enabled: true })).status).toBe(200);
-    expect((await session()).status).toBe(200);
+    expect(
+      (
+        await f.send(
+          "/api/chat/guest/session",
+          {},
+          { Origin: "https://preview.rizom.ai" },
+          "https://preview.rizom.ai",
+        )
+      ).status,
+    ).toBe(200);
   });
 
-  it("brings the session ledger to the limits the owner approved when it restarts", async () => {
+  it("brings the session ledger to the current limits when it restarts", async () => {
     const running = await fixture();
     await running.budget(10);
     const sessions = running.state.scoped({
@@ -562,57 +519,81 @@ describe("admin guest activation using deployment conventions", () => {
     ).toBe(200);
   });
 
-  it("never returns the brain's charge when toggled or retried", async () => {
+  it("opens with the brain's budget even where an earlier release stored the switch off", async () => {
+    const running = await fixture();
+    // Switched off, for this origin, before the budget was the door.
+    await running.ledger.set(
+      new Bun.CryptoHasher("sha256")
+        .update(JSON.stringify(["guest-budget"]))
+        .digest("hex"),
+      {
+        version: 1,
+        revision: 3,
+        policy: "a".repeat(64),
+        enabled: false,
+        lastSeenAt: Date.now() - 60_000,
+        receipts: {},
+        budget: { origin: "https://rizom.ai" },
+      },
+    );
+    await running.budget(10);
+    expect(running.askDoor()?.status).toBe("available");
+    expect(
+      (
+        await running.send(
+          "/api/chat/guest/session",
+          {},
+          { Origin: "https://rizom.ai" },
+        )
+      ).status,
+    ).toBe(200);
+  });
+
+  it("never returns the brain's charge when its budget is used up", async () => {
     const f = await fixture();
     await f.budget(1);
-    // The brain's month is spent: guest chat stays switched on, but closed.
     f.spend.chargedMicroUsd = 1_000_000;
-    for (const enabled of [false, true, true]) {
-      const response = await f.send(access, { enabled });
-      expect(response.status).toBe(200);
-      expect(await response.json()).toMatchObject({
-        enabled: false,
-        budgetMicroUsd: 1_000_000,
-        chargedMicroUsd: 1_000_000,
-      });
-    }
+    await f.cycle();
+    await f.cycle();
     expect(f.spend.chargedMicroUsd).toBe(1_000_000);
     expect(await f.askBox()).toEqual({ public: false, preview: false });
+    expect(
+      (
+        await f.send(
+          "/api/chat/guest/session",
+          {},
+          { Origin: "https://rizom.ai" },
+        )
+      ).status,
+    ).toBe(503);
     expect(f.calls()).toBe(0);
   });
 
-  it("does not accept hostname, budget or reset overrides through activation", async () => {
-    const f = await fixture();
-    for (const extra of [
-      { origin: "https://attacker.test" },
-      { allowance: { requests: 99, usd: 100 } },
-      { monthlyUsd: 100 },
-      { reset: true },
-    ]) {
-      expect((await f.send(access, { enabled: true, ...extra })).status).toBe(
-        400,
-      );
-    }
-    expect(await f.ledger.list({ limit: 10 })).toHaveLength(0);
-  });
-
   it.each([{ profileAvailable: false }, { disabled: true }])(
-    "cannot activate an unavailable or explicitly disabled runtime: %j",
+    "opens no guest session without a guest profile or with guest chat disabled, even with a budget: %j",
     async (options) => {
       const f = await fixture("admin", "rizom.ai", options);
-      expect((await f.send(access, { enabled: true })).status).toBe(503);
-      expect(await f.ledger.list({ limit: 10 })).toHaveLength(0);
+      await f.budget(10);
+      expect(
+        (
+          await f.send(
+            "/api/chat/guest/session",
+            {},
+            { Origin: "https://rizom.ai" },
+          )
+        ).status,
+      ).not.toBe(200);
       expect(f.calls()).toBe(0);
     },
   );
 
-  it("opens guest sessions on the site and its preview with one switch", async () => {
+  it("opens guest sessions on the site and its preview with the brain's budget", async () => {
     const f = await fixture();
     const session = (host: string, origin: string): Promise<Response> =>
       f.send("/api/chat/guest/session", {}, { Origin: origin }, host);
     const site = "https://rizom.ai";
     const preview = "https://preview.rizom.ai";
-    // Closed until the owner switches guest chat on.
+    // Closed while the brain has no budget.
     expect((await session(site, site)).status).toBe(503);
     await f.budget(10);
     expect((await session(site, site)).status).toBe(200);
@@ -626,37 +607,10 @@ describe("admin guest activation using deployment conventions", () => {
     expect(f.calls()).toBe(0);
   });
 
-  it("tells the owner why guest chat cannot open, by the code Studio answers with", async () => {
-    const f = await fixture("admin", "rizom.ai", { profileAvailable: false });
-    const input = {};
-    // Without the brain's budget, it does not even offer the confirmation.
-    expect(
-      await f.studio({ actionId: "switch-on", input, mode: "prepare" }).then(
-        () => "prepared",
-        (error: unknown) => toSdkError(error).toJSON(),
-      ),
-    ).toEqual({
-      code: "conflict",
-      message: "Set a budget in Brain → Spending first",
-    });
-    f.spend.monthlyMicroUsd = 5_000_000;
-    const { token } = z
-      .object({ token: z.string() })
-      .parse(await f.studio({ actionId: "switch-on", input, mode: "prepare" }));
-
-    expect(
-      await f
-        .studio({ actionId: "switch-on", input, confirmationToken: token })
-        .then(
-          () => "opened",
-          (error: unknown) => toSdkError(error).toJSON(),
-        ),
-    ).toEqual({ code: "conflict", message: "Guest profile unavailable" });
-  });
-
   it("fails closed when the deployment has no site origin", async () => {
     const f = await fixture("admin", null);
-    expect((await f.send(access, { enabled: true })).status).toBe(503);
-    expect(await f.ledger.list({ limit: 10 })).toHaveLength(0);
+    await f.budget(10);
+    expect(await f.askBox()).toEqual({ public: false, preview: false });
+    expect(f.askDoor()?.status).toBe("disabled");
   });
 });

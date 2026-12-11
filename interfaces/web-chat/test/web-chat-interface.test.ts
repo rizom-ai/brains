@@ -795,11 +795,7 @@ describe("WebChatPlugin", () => {
 
     const routes = plugin.getWebRoutes();
 
-    expect(routes).toHaveLength(23);
-    expect(routes.slice(-2)).toMatchObject([
-      { path: "/api/chat/guest/access", method: "GET", public: true },
-      { path: "/api/chat/guest/access", method: "POST", public: true },
-    ]);
+    expect(routes).toHaveLength(21);
     expect(routes[0]).toMatchObject({
       path: "/ask",
       method: "GET",

@@ -41,8 +41,7 @@ function monthOf(now: number): string {
 
 /** The owner's view of guest chat on the brain's budget. */
 export interface GuestBudgetStatus {
-  authorized: boolean;
-  /** Switched on, and the brain's budget is set and not used up. */
+  /** The brain's budget is set and not used up. */
   enabled: boolean;
   month: string;
   /** The brain's monthly budget; 0 while none is set. */
@@ -80,8 +79,9 @@ interface Transition<T> {
  * quote. Never settle merely because an SSE client left.
  *
  * A budgeted policy spends from the brain's one budget: each answer holds its
- * cap there before it runs and settles its measured cost after. A configured
- * one is limited by its own daily budget.
+ * cap there before it runs and settles its measured cost after, and it is open
+ * exactly while that budget has money left. A configured one is limited by its
+ * own daily budget and switch.
  */
 export class GuestAdmission {
   private readonly store: ClassRuntimeStateStore<GuestAdmissionState>;
@@ -92,7 +92,6 @@ export class GuestAdmission {
   private readonly isEnabled: () => boolean;
   private readonly turnCost: number;
   private readonly dailyBudget: number;
-  private readonly requireAuthorization: boolean;
   private readonly spend: GuestSpend | undefined;
 
   constructor(
@@ -101,7 +100,6 @@ export class GuestAdmission {
     options: {
       now?: () => number;
       isEnabled?: () => boolean;
-      requireAuthorization?: boolean;
       /** The brain's budget. Without it a budgeted policy admits nothing. */
       spend?: GuestSpend;
     } = {},
@@ -109,9 +107,6 @@ export class GuestAdmission {
     const parsed = guestPolicySchema.parse(policy);
     if (!parsed.enabled) throw new Error("Guest admission unavailable");
     this.policy = parsed;
-    this.requireAuthorization = options.requireAuthorization === true;
-    if (this.requireAuthorization && !parsed.budgeted)
-      throw new Error("Guest authorization requires an owner-set budget");
     this.store = runtimeState.scoped({
       namespace: guestAdmissionNamespace,
       schema: guestAdmissionStateSchema,
@@ -203,9 +198,9 @@ export class GuestAdmission {
     };
 
     if (!this.policy.budgeted) return this.admit(question);
-    // Touch the brain's budget only for a door the owner has opened.
+    // The brain's budget is the door: its hold refuses when none is left.
     const door = await this.door(key);
-    if (!this.spend || door === "closed") return denied("unavailable");
+    if (!this.spend || door === "unreadable") return denied("unavailable");
     // A retried submission answers from its receipt, never a new hold.
     if (door === "known") return this.admit(question);
     const hold = await this.spend.reserve(
@@ -225,19 +220,16 @@ export class GuestAdmission {
   }
 
   /**
-   * Whether the owner opened the door for this origin, and whether this
-   * submission already has a receipt. Read only, never a grant.
+   * Whether this submission already has a receipt. Read only, never a grant.
    */
-  private async door(key: string): Promise<"closed" | "open" | "known"> {
+  private async door(key: string): Promise<"unreadable" | "new" | "known"> {
     // Unreadable state is a closed door, never a grant.
-    const state = await this.store.get(this.key).catch(() => null);
-    if (
-      state === null ||
-      !state.enabled ||
-      (this.requireAuthorization && !this.authorizationMatches(state))
-    )
-      return "closed";
-    return state.receipts[key] ? "known" : "open";
+    const state = await this.store.get(this.key).then(
+      (stored) => stored ?? undefined,
+      () => null,
+    );
+    if (state === null) return "unreadable";
+    return state?.receipts[key] ? "known" : "new";
   }
 
   private admit(
@@ -257,11 +249,11 @@ export class GuestAdmission {
       const state = this.expireOverdue(stored, now);
       if (
         !this.isEnabled() ||
-        !state.enabled ||
-        // A configured policy is adopted explicitly; a budgeted one follows the
-        // owner's budget, whatever its current limits.
-        (!this.policy.budgeted && state.policy !== this.policyFingerprint) ||
-        (this.requireAuthorization && !this.authorizationMatches(state))
+        // A configured policy is switched and adopted explicitly; a budgeted
+        // one follows the brain's budget, whatever its current limits. A
+        // switch stored by earlier releases is ignored.
+        (!this.policy.budgeted &&
+          (!state.enabled || state.policy !== this.policyFingerprint))
       )
         return { result: denied("unavailable") };
       if (
@@ -407,7 +399,7 @@ export class GuestAdmission {
 
   /**
    * Read-only control state of a budgeted ledger, with the brain's budget.
-   * Missing authorization or an unreachable budget is closed, never a grant.
+   * An unreachable budget is closed, never a grant.
    */
   async accessStatus(): Promise<GuestBudgetStatus | null> {
     if (!this.policy.budgeted || !this.spend) return null;
@@ -424,14 +416,8 @@ export class GuestAdmission {
         (state && now < state.lastSeenAt)
       )
         return null;
-      const authorized = state !== null && this.authorizationMatches(state);
       return {
-        authorized,
-        enabled:
-          authorized &&
-          state.enabled &&
-          spend.budget !== undefined &&
-          spend.refusing === undefined,
+        enabled: spend.budget !== undefined && spend.refusing === undefined,
         month: spend.month.key,
         budgetMicroUsd: spend.budget?.monthlyMicroUsd ?? 0,
         chargedMicroUsd: spend.month.chargedMicroUsd,
@@ -441,27 +427,6 @@ export class GuestAdmission {
       // Control reads must not reveal storage/accounting details or imply credit.
       return null;
     }
-  }
-
-  /**
-   * Authenticated operator action: open guest chat for this origin. What it
-   * may spend is the brain's budget, set in Studio, not here.
-   */
-  async authorize(): Promise<boolean> {
-    if (!this.requireAuthorization || !this.policy.budgeted) return false;
-    return this.transact<boolean>(
-      (state) => ({
-        result: true,
-        next: {
-          ...state,
-          enabled: true,
-          policy: this.policyFingerprint,
-          // A budget set before the brain's is kept until it is handed over.
-          budget: { ...state.budget, origin: this.policy.origin },
-        },
-      }),
-      false,
-    );
   }
 
   /**
@@ -505,11 +470,7 @@ export class GuestAdmission {
     );
   }
 
-  private authorizationMatches(state: GuestAdmissionState): boolean {
-    return state.budget?.origin === this.policy.origin;
-  }
-
-  /** Operator-only action: adopt this policy and shared switch without resetting usage.
+  /** Operator-only action for a configured policy: adopt it and its switch without resetting usage.
    * Never call automatically on restart or expose it through guest admission.
    */
   async applyPolicy(enabled: boolean): Promise<boolean> {
@@ -627,7 +588,7 @@ export class GuestAdmission {
             version: 1,
             revision: 0,
             policy: this.policyFingerprint,
-            enabled: !this.requireAuthorization,
+            enabled: true,
             lastSeenAt: now,
             receipts: {},
           };

@@ -423,25 +423,13 @@ async function studioAct(
   return handler(request, studioActor("admin"), new AbortController().signal);
 }
 
-/** The owner opens managed guest chat in Studio with a monthly budget. */
-/** The owner sets the brain's budget, then opens guest chat in Studio. */
-async function openWithBudget(state: Fixture, monthlyUsd = 10): Promise<void> {
+/** The owner sets the brain's budget under Brain → Spending: guest chat opens. */
+function openWithBudget(state: Fixture, monthlyUsd = 10): void {
   state.spend.monthlyMicroUsd = Math.round(monthlyUsd * 1_000_000);
-  const input = {};
-  const prepared = z
-    .object({ token: z.string() })
-    .parse(
-      await studioAct(state, { actionId: "switch-on", input, mode: "prepare" }),
-    );
-  await studioAct(state, {
-    actionId: "switch-on",
-    input,
-    confirmationToken: prepared.token,
-  });
 }
 
 describe("guest HTTP Chat integration (mocked agent)", () => {
-  it("opens the default preview flow with the owner's budget, and reopening never adds money", async () => {
+  it("opens the default preview flow with the brain's budget, and closes once it is spent", async () => {
     const state = await setup({
       managed: true,
       origin: "https://preview.brain.test",
@@ -449,15 +437,6 @@ describe("guest HTTP Chat integration (mocked agent)", () => {
       readiness: false,
     });
     const browser = state.browser();
-    const control = (enabled: boolean): Promise<Response> =>
-      browser.fetch("https://brain.test/api/chat/guest/access", {
-        method: "POST",
-        headers: {
-          Origin: "https://brain.test",
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ enabled }),
-      });
     const sessionRequest = {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -472,9 +451,7 @@ describe("guest HTTP Chat integration (mocked agent)", () => {
     ).toBe(404);
     expect(state.calls).toHaveLength(0);
 
-    // The activation endpoint takes no budget: it reopens with the one set in Studio.
-    expect((await control(true)).status).toBe(409);
-    await openWithBudget(state, 0.1);
+    openWithBudget(state, 0.1);
     expect((await browser.client.openGuestSession()).canSend).toBe(true);
     expect(
       (await browser.fetch("/ask/assets/guest.js", { method: "GET" })).status,
@@ -510,24 +487,19 @@ describe("guest HTTP Chat integration (mocked agent)", () => {
     expect(first.status).toBe(200);
     const id = conversationId(first);
     await events(first);
-    expect((await control(false)).status).toBe(200);
-    expect((await browser.client.openGuestSession()).canSend).toBe(false);
-    expect(
-      (await browser.client.getGuestHistory(id, submission)).messages,
-    ).toHaveLength(2);
-    expect(
-      (await state.browser().fetch(`${base}/session`, sessionRequest)).status,
-    ).toBe(503);
-
-    expect((await control(true)).status).toBe(200);
     const second = await post(browser, message("Follow-up", id));
     expect(second.status).toBe(200);
     await events(second);
     // Two answers of unknown cost are charged $0.05 each: the $0.10 is spent.
     expect((await browser.client.openGuestSession()).canSend).toBe(false);
-    expect((await control(true)).status).toBe(200);
+    expect(
+      (await browser.client.getGuestHistory(id, submission)).messages,
+    ).toHaveLength(4);
+    expect(
+      (await state.browser().fetch(`${base}/session`, sessionRequest)).status,
+    ).toBe(503);
     expect((await post(browser, message("Third", id))).status).toBe(429);
-    // The site itself serves guest chat under the same switch and budget.
+    // The site itself serves guest chat under the same budget.
     expect(
       (
         await browser.fetch(`https://brain.test${base}/session`, {
@@ -571,12 +543,7 @@ describe("guest HTTP Chat integration (mocked agent)", () => {
         profileAvailable,
         peerAddress: "192.0.2.10",
       });
-      if (profileAvailable) await openWithBudget(state);
-      else
-        // Studio reports only that the switch failed; the guest profile is why.
-        expect(openWithBudget(state)).rejects.toThrow(
-          'action "switch-on" failed',
-        );
+      openWithBudget(state);
       const response = await state.browser().fetch(`${base}/session`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -599,7 +566,7 @@ describe("guest HTTP Chat integration (mocked agent)", () => {
       profileAvailable: true,
       peerAddress: "172.18.0.2",
     });
-    await openWithBudget(state);
+    openWithBudget(state);
     const browser = state.browser();
     for (const url of [
       "https://brain.test",
@@ -652,7 +619,7 @@ describe("guest HTTP Chat integration (mocked agent)", () => {
       readiness: false,
       profileAvailable: true,
     });
-    await openWithBudget(state, 0.1);
+    openWithBudget(state, 0.1);
     const browser = state.browser();
     const session = await browser.client.openGuestSession();
     expect(session.canSend).toBe(true);
@@ -1810,55 +1777,38 @@ describe("guest chat monitor in Studio", () => {
     expect(await monitor.accessHandler(studioActor("admin"))).toBe(true);
   });
 
-  it("tells the truth about an empty record and a closed door", async () => {
+  it("tells the truth about an empty record and a door with no budget", async () => {
     const state = await setup(managed);
     const shown = await view(state);
-    expect(shown).toContain("Guest chat is off");
+    expect(shown).toContain("Off: no budget set under Brain → Spending");
     expect(shown).toContain("No guest questions yet.");
     expect(shown).toContain("No refusals recorded.");
-    expect(shown).toContain("switch-on");
-    expect(shown).toContain("Set a budget in Brain → Spending first");
-    expect(shown).not.toContain("switch-off");
-  });
-
-  it("reads money, sizes and the door in plain terms", async () => {
-    const shown = await view(await setup(managed));
-    expect(shown).toContain("Turn on guest chat");
-    expect(shown).not.toContain("Open guest chat");
-    expect(shown).toContain("$0.00");
-    expect(shown).not.toContain("$0.0000");
     expect(shown).toMatch(/0 bytes of [0-9.]+ (KB|MB)/);
     expect(shown).toContain("Recording guest questions");
   });
 
-  it("opens on the brain's budget only after a prepared confirmation, and closes at once", async () => {
+  it("has no switch: the door follows the brain's budget, and the tab says why", async () => {
     const state = await setup(managed);
-    state.spend.monthlyMicroUsd = 10_000_000;
-    const input = {};
-    expect(act(state, { actionId: "switch-on", input })).rejects.toThrow(
-      "prepared confirmation is invalid or stale",
-    );
-    const prepared = z
-      .object({ summary: z.string() })
-      .parse(
-        await act(state, { actionId: "switch-on", input, mode: "prepare" }),
-      );
-    expect(prepared.summary).toContain("the brain's budget of $10.00 a month");
-    expect(prepared.summary).toContain("or $0.05 when that cannot be measured");
-    await openWithBudget(state);
+    for (const actionId of ["switch-on", "switch-off"])
+      expect(act(state, { actionId, input: {} })).rejects.toThrow();
+    openWithBudget(state, 0.05);
     const browser = state.browser();
     expect((await browser.client.openGuestSession()).canSend).toBe(true);
-    expect(await view(state)).toContain("switch-off");
-
-    await act(state, { actionId: "switch-off", input: {} });
-    expect((await post(browser, message())).status).toBe(503);
-    expect(state.calls).toHaveLength(0);
-    expect(await view(state)).toContain("Guest chat is off");
+    const open = await view(state);
+    expect(open).toContain(
+      "Guest chat is on — it spends from the brain's budget",
+    );
+    expect(open).toContain("guest-budget-note");
+    expect(open).toContain("Brain → Spending");
+    await events(await browser.client.streamMessages(message()));
+    // The one unknown-cost answer took the whole budget.
+    expect(await view(state)).toContain("Off: the brain's budget is used up");
+    expect((await post(browser, message("Again?"))).status).toBe(429);
   });
 
-  it("shows measured and unknown cost and refusals, against the brain's budget", async () => {
+  it("shows each question's cost, leaving totals to Brain → Spending", async () => {
     const state = await setup(managed);
-    await openWithBudget(state, 0.1);
+    openWithBudget(state, 0.1);
     const browser = state.browser();
     await browser.client.openGuestSession();
     state.settlement = {
@@ -1886,19 +1836,16 @@ describe("guest chat monitor in Studio", () => {
     expect(shown).toContain("$0.0019");
     expect(shown).toContain("What is public?");
     expect(shown).toContain("And then?");
-    expect(shown).toContain("Measured from provider usage");
-    expect(shown).toContain("when that cannot be measured");
-    expect(shown).toMatch(/"label":"Cost unknown","value":1/);
-    // $0.0019 measured plus $0.05 for the unknown answer: no room for a third cap.
-    expect(shown).toMatch(
-      /"label":"Brain budget, this month","value":0\.051896,"max":0\.1/,
-    );
+    expect(shown).toContain("Unknown");
+    expect(shown).not.toContain("Measured cost today");
+    expect(shown).not.toContain("Cost unknown");
+    expect(shown).not.toContain("Brain budget, this month");
     expect(shown).toContain("guest-denials");
   });
 
   it("counts screened-out questions by why, and answers given unscreened", async () => {
     const state = await setup(managed);
-    await openWithBudget(state);
+    openWithBudget(state);
     const browser = state.browser();
     await browser.client.openGuestSession();
     state.screening = { outcome: "refused", category: "injection" };
@@ -1919,7 +1866,7 @@ describe("guest chat monitor in Studio", () => {
 
   it("saves a recorded question as a note only after a prepared confirmation", async () => {
     const state = await setup({ ...managed, notes: true });
-    await openWithBudget(state);
+    openWithBudget(state);
     const browser = state.browser();
     await browser.client.openGuestSession();
     await events(
