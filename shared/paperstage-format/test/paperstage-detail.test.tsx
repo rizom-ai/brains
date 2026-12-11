@@ -24,10 +24,33 @@ describe("the paperstage page in a brain", () => {
     };
     const html = renderToStaticMarkup(PaperstageDetail(props));
     expect(html).toBe(
-      `<div style="display:contents">${renderPaperstage(props)}</div>`,
+      `<div style="display:contents">${renderPaperstage({ ...props, links: [{ label: "Home", href: "/" }] })}</div>`,
     );
     expect(html).toContain('data-stage="rizom"');
     expect(html).toContain('data-keep="" data-name="files"');
+  });
+
+  it("leads to its list, where the site lists paperstages, and home", () => {
+    const html = renderToStaticMarkup(
+      PaperstageDetail({
+        title: "T",
+        model: parsePaperstage(BODY),
+        entry: { listUrl: "/talks", listLabel: "Talks" },
+      }),
+    );
+    const links = /data-links="([^"]*)"/.exec(html)?.[1] ?? "";
+    expect(
+      JSON.parse(links.replace(/&quot;/g, '"').replace(/&amp;/g, "&")),
+    ).toEqual([
+      { label: "All talks", href: "/talks" },
+      { label: "Home", href: "/" },
+    ]);
+    // No list known, no list link.
+    const bare = renderToStaticMarkup(
+      PaperstageDetail({ title: "T", model: parsePaperstage(BODY) }),
+    );
+    expect(/data-links="([^"]*)"/.exec(bare)?.[1]).toContain("Home");
+    expect(bare).not.toContain("All ");
   });
 
   it("loads the typefaces of a stage that names them", () => {

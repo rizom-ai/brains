@@ -35,6 +35,31 @@ function withPieces(props: unknown, stage: string | undefined): unknown {
 }
 
 /**
+ * Ways out under the player's ⋯, for a reader in an app with no back
+ * button: the list the site keeps this paperstage in, as the site builder
+ * addressed its entry, and home.
+ */
+function withWaysOut(props: unknown): unknown {
+  if (typeof props !== "object" || props === null) return props;
+  const { entry, ...rest }: { entry?: unknown } = props;
+  const list =
+    typeof entry === "object" &&
+    entry !== null &&
+    "listUrl" in entry &&
+    "listLabel" in entry &&
+    typeof entry.listUrl === "string" &&
+    typeof entry.listLabel === "string"
+      ? [
+          {
+            label: `All ${entry.listLabel.toLowerCase()}`,
+            href: entry.listUrl,
+          },
+        ]
+      : [];
+  return { ...rest, links: [...list, { label: "Home", href: "/" }] };
+}
+
+/**
  * The paperstage page as a brain template: the paperstage library's outline,
  * which the paperstage script turns into the live presentation, with the
  * typefaces its stage is set in. The wrapper takes no box of its own, so the
@@ -49,7 +74,7 @@ export function PaperstageDetail(props: unknown): JSX.Element {
       <div
         style={{ display: "contents" }}
         dangerouslySetInnerHTML={{
-          __html: renderPaperstage(withPieces(props, stage)),
+          __html: renderPaperstage(withPieces(withWaysOut(props), stage)),
         }}
       />
     </>
