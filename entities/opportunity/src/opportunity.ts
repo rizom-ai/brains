@@ -6,17 +6,17 @@ import {
   type EntityDefinition,
 } from "@brains/sdk/entities";
 import { OPPORTUNITY_INSTRUCTIONS } from "./instructions";
-import { dueSoon, waitingOn, type DatedRow } from "./lib/views";
-import { opportunityMetadataSchema } from "./schemas/opportunity";
+import {
+  dueSoon,
+  opportunityMetadataSchema,
+  today,
+  waitingOn,
+  type DatedRow,
+} from "@brains/opportunity-pipeline";
 import {
   opportunitiesDueWidget,
   opportunitiesWaitingWidget,
 } from "./widgets/pipeline";
-
-/** Today, as the calendar date the views compare against. */
-function today(): string {
-  return new Date().toISOString().slice(0, 10);
-}
 
 function widgetItems(rows: readonly DatedRow[]): {
   items: DatedRow[];

@@ -36,7 +36,12 @@ function inDays(days: number): string {
 
 // The Dashboard shows what is due and what we wait on, to admins, who see restricted records.
 describe("the pipeline widgets", () => {
-  it("show due and submitted opportunities to an admin", async () => {
+  async function installed(
+    records: readonly ({ id: string } & Record<string, string>)[],
+  ): Promise<{
+    load: (id: string) => Promise<unknown>;
+    reset: () => Promise<void>;
+  }> {
     const harness = createPluginHarness({
       dataDir: "/tmp/test-opportunity-widgets",
     });
@@ -50,15 +55,6 @@ describe("the pipeline widgets", () => {
       });
     await harness.installPlugin(opportunityPlugin());
     await harness.sendMessage(SYSTEM_CHANNELS.pluginsRegistered, {});
-    const records = [
-      { id: "due-call", status: "in", deadline: inDays(5) },
-      {
-        id: "sent-grant",
-        status: "submitted",
-        submittedAt: inDays(-20),
-        decisionBy: inDays(40),
-      },
-    ];
     for (const { id, ...dates } of records) {
       await harness.getEntityService().createEntity({
         entity: {
@@ -85,6 +81,20 @@ describe("the pipeline widgets", () => {
         signal: new AbortController().signal,
       });
 
+    return { load, reset: () => harness.reset() };
+  }
+
+  it("show due and submitted opportunities to an admin", async () => {
+    const { load, reset } = await installed([
+      { id: "due-call", status: "in", deadline: inDays(5) },
+      {
+        id: "sent-grant",
+        status: "submitted",
+        submittedAt: inDays(-20),
+        decisionBy: inDays(40),
+      },
+    ]);
+
     expect(await load("opportunities-due")).toMatchObject({
       view: {
         blocks: [{ items: [expect.objectContaining({ id: "due-call" })] }],
@@ -95,6 +105,54 @@ describe("the pipeline widgets", () => {
         blocks: [{ items: [expect.objectContaining({ id: "sent-grant" })] }],
       },
     });
-    await harness.reset();
+    await reset();
+  });
+
+  // Home's Needs you counts what a widget says waits on the person.
+  it("count a missed deadline and an overdue decision as needing attention", async () => {
+    const { load, reset } = await installed([
+      { id: "missed-call", status: "drafting", deadline: inDays(-3) },
+      { id: "due-call", status: "in", deadline: inDays(5) },
+      {
+        id: "late-grant",
+        status: "submitted",
+        submittedAt: inDays(-40),
+        decisionBy: inDays(-10),
+      },
+      {
+        id: "sent-grant",
+        status: "submitted",
+        submittedAt: inDays(-20),
+        decisionBy: inDays(40),
+      },
+    ]);
+
+    expect(await load("opportunities-due")).toMatchObject({
+      digest: {
+        items: expect.arrayContaining([
+          { label: "Deadlines missed", value: "1", tone: "warn" },
+        ]),
+        attention: 1,
+      },
+    });
+    expect(await load("opportunities-waiting")).toMatchObject({
+      digest: {
+        items: expect.arrayContaining([
+          { label: "Decisions overdue", value: "1", tone: "warn" },
+        ]),
+        attention: 1,
+      },
+    });
+    await reset();
+  });
+
+  it("need nothing when every date is ahead", async () => {
+    const { load, reset } = await installed([
+      { id: "due-call", status: "in", deadline: inDays(5) },
+    ]);
+    expect(await load("opportunities-due")).toMatchObject({
+      digest: { attention: 0 },
+    });
+    await reset();
   });
 });

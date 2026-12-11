@@ -31,6 +31,8 @@ export function OperatorRecordRow(props: {
   selected?: boolean | undefined;
   interactive?: boolean | undefined;
   master?: boolean | undefined;
+  /** A matrix card, its foot under its copy. */
+  card?: boolean | undefined;
   stacked?: boolean | undefined;
   /** A rail in the row's tone marks it as waiting on the operator. */
   railed?: boolean | undefined;
@@ -54,6 +56,7 @@ export function OperatorRecordRow(props: {
         props.selected && selection.current,
       )}
       data-row-id={props.rowId}
+      data-record-card={props.card ? "true" : undefined}
       data-tone={props.tone ?? "neutral"}
       aria-current={props.selected ? "true" : undefined}
     >

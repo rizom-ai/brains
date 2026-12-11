@@ -776,7 +776,7 @@ Key fields:
 
 ### `opportunity`
 
-An opportunity is one grant, fellowship, programme, call, competition, client, partnership, investment or job, and where it stands. The pipeline is the list of these records. It is always `restricted` and stays out of projections. A create request must carry a body: it then gets the brain's `defaultApplicant` when it names none, `watch` when it names no status, and the existing record when its title is already held.
+An opportunity is one grant, fellowship, programme, call, competition, client, partnership, investment or job, and where it stands. The pipeline is the list of these records. It is always `restricted` and stays out of projections. A create request must carry a body: it then gets the brain's `defaultApplicant` when it names none, `watch` when it names no status, and the existing record when its title is already held. Admins work the open ones on the **Opportunities** board in Studio, under Home.
 
 Key fields:
 

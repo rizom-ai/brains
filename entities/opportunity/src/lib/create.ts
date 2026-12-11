@@ -8,7 +8,7 @@ import type { opportunity } from "../opportunity";
 import {
   opportunityKindSchema,
   opportunityMetadataSchema,
-} from "../schemas/opportunity";
+} from "@brains/opportunity-pipeline";
 
 type OpportunityDefinition = typeof opportunity;
 type Resolution = EntityCreateResolution<OpportunityDefinition["metadata"]>;

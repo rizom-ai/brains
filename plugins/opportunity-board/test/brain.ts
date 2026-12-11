@@ -1,0 +1,155 @@
+import { EntityRegistry, EntityService } from "@brains/entity-service";
+import { migrateEntities } from "@brains/entity-service/migrate";
+import {
+  createRefusingEmbeddingService,
+  createTestEntityAdapter,
+} from "@brains/entity-service/test";
+import { baseEntitySchema } from "@brains/entity-service";
+import {
+  type StudioWorkspaceActor,
+  type StudioWorkspaceRegistration,
+} from "@brains/plugins";
+import {
+  createMockShell,
+  createServicePluginContext,
+} from "@brains/plugins/test";
+import { createSilentLogger, createTestDirectory } from "@brains/test-utils";
+import {
+  OPPORTUNITY_ENTITY_TYPE,
+  opportunityMetadataSchema,
+  type OpportunityMetadataInput,
+} from "@brains/opportunity-pipeline";
+import { registerOpportunityBoard } from "../src/board-workspace";
+import { boardContextFor } from "./board-plugins";
+
+export const NOW: Date = new Date("2026-12-11T12:00:00.000Z");
+
+/** An admin in Studio: the only people who see restricted records. */
+export const ada: StudioWorkspaceActor = {
+  interfaceType: "studio",
+  userId: "u-ada",
+  displayName: "Ada Lind",
+  actor: { kind: "user", userId: "u-ada" },
+  userPermissionLevel: "admin",
+  visibilityScope: "restricted",
+  isAnchor: false,
+};
+
+export const sam: StudioWorkspaceActor = {
+  ...ada,
+  userId: "u-sam",
+  displayName: "Sam Rivera",
+  actor: { kind: "user", userId: "u-sam" },
+  userPermissionLevel: "trusted",
+  visibilityScope: "shared",
+};
+
+export interface Record_ {
+  id: string;
+  body?: string;
+  metadata: Omit<OpportunityMetadataInput, "applicant" | "kind"> &
+    Partial<Pick<OpportunityMetadataInput, "applicant" | "kind">>;
+}
+
+export interface Mail {
+  id: string;
+  title: string;
+}
+
+export interface Brain {
+  service: EntityService;
+  registration: StudioWorkspaceRegistration;
+  close(): Promise<void>;
+}
+
+/** A real entity database with the opportunity type, so the record rules run on every write. */
+export async function brain(
+  records: Record_[],
+  mails: Mail[] = [],
+): Promise<Brain> {
+  const directory = await createTestDirectory();
+  const logger = createSilentLogger();
+  const registry = EntityRegistry.createFresh(logger);
+  const shell = createMockShell();
+  const dbConfig = { url: `file:${directory.dir}/entities.db` };
+  await migrateEntities(dbConfig, logger);
+  const service = EntityService.createFresh({
+    dbConfig,
+    embeddingDbConfig: { url: `file:${directory.dir}/embeddings.db` },
+    entityRegistry: registry,
+    logger,
+    jobQueueService: shell.getJobQueueService(),
+    embeddingsEnabled: false,
+    embeddingService: createRefusingEmbeddingService(),
+  });
+  shell.getEntityService = (): EntityService => service;
+  shell.getEntityRegistry = (): EntityRegistry => registry;
+  // The opportunity type as its own package registers it: its metadata
+  // schema, rules included, checks every write.
+  registry.registerEntityType(
+    OPPORTUNITY_ENTITY_TYPE,
+    baseEntitySchema.extend({ metadata: opportunityMetadataSchema }),
+    createTestEntityAdapter(OPPORTUNITY_ENTITY_TYPE),
+  );
+  for (const type of ["mail-item", "note"]) {
+    registry.registerEntityType(
+      type,
+      baseEntitySchema,
+      createTestEntityAdapter(type),
+    );
+  }
+  await service.initialize();
+  for (const mail of mails) {
+    await service.createEntity({
+      entity: {
+        id: mail.id,
+        entityType: "mail-item",
+        visibility: "restricted",
+        content: mail.title,
+        metadata: { title: mail.title },
+      },
+    });
+  }
+  for (const record of records) {
+    await service.createEntity({
+      entity: {
+        id: record.id,
+        entityType: "opportunity",
+        visibility: "restricted",
+        content: record.body ?? "",
+        metadata: {
+          kind: "grant",
+          applicant: "foundation",
+          ...record.metadata,
+        },
+      },
+    });
+  }
+
+  let registration: StudioWorkspaceRegistration | undefined;
+  const context = createServicePluginContext(shell, "opportunity-board");
+  context.messaging.subscribe<
+    StudioWorkspaceRegistration,
+    { workspaceUrl: string }
+  >("studio:register-workspace", async (message) => {
+    registration = message.payload;
+    return {
+      success: true,
+      data: {
+        workspaceUrl: "/studio/workspaces/opportunity-board%3Aopportunities",
+      },
+    };
+  });
+  await registerOpportunityBoard(boardContextFor(context), {
+    now: () => NOW,
+  });
+  if (!registration) throw new Error("The board was not registered");
+  return {
+    service,
+    registration,
+    close: async (): Promise<void> => {
+      service.close();
+      await directory.cleanup();
+    },
+  };
+}

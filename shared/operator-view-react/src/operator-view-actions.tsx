@@ -105,6 +105,11 @@ export function OperatorActionButton(props: {
   components?: OperatorViewComponents | undefined;
   /** Its form open from the start: the page was reached to fill it in. */
   opened?: boolean | undefined;
+  /**
+   * One of a menu's actions: a form opens in place under its button, so the
+   * menu keeps its title and every action stays a row alike.
+   */
+  inMenu?: boolean | undefined;
 }): ReactElement {
   const host = useContext(OperatorRendererHostContext);
   const components = props.components ?? host.components;
@@ -120,6 +125,8 @@ export function OperatorActionButton(props: {
   // Bumped when a form succeeds with nothing to report: the form remounts
   // empty, and a disclosure closes, so the change itself is the feedback.
   const [completions, setCompletions] = useState(0);
+  // A menu's form, open under its button.
+  const [expanded, setExpanded] = useState(false);
 
   useEffect(() => {
     mounted.current = true;
@@ -158,6 +165,7 @@ export function OperatorActionButton(props: {
           setMessage("Completed.");
         } else {
           setCompletions((count) => count + 1);
+          setExpanded(false);
         }
       } else if (presented) {
         host.onDetachedActionResult?.(presented);
@@ -250,7 +258,14 @@ export function OperatorActionButton(props: {
       </Button>
       {message && (
         <small
-          className={failed ? "status status-error" : "status"}
+          className={[
+            failed ? "status status-error" : "status",
+            stylex.props(rendererLayout.message, failed && rendererLayout.error)
+              .className,
+          ]
+            .filter(Boolean)
+            .join(" ")}
+          data-tone={failed ? "error" : undefined}
           aria-live="polite"
         >
           {message}
@@ -269,7 +284,20 @@ export function OperatorActionButton(props: {
           data-control-engine={components.engine}
         >
           {props.action.form ? (
-            props.action.form.presentation === "disclosure" ? (
+            props.action.form.presentation === "disclosure" && props.inMenu ? (
+              <>
+                <Button
+                  type="button"
+                  variant={actionVariant(props.action, false, false)}
+                  aria-expanded={expanded}
+                  disabled={props.action.disabled === true}
+                  onClick={() => setExpanded((open) => !open)}
+                >
+                  {props.action.label}
+                </Button>
+                {expanded && actionForm}
+              </>
+            ) : props.action.form.presentation === "disclosure" ? (
               <Disclosure
                 key={`${actionKey}:${completions}`}
                 className="declarative-action-disclosure"
@@ -353,6 +381,7 @@ export function Actions(props: {
           action={action}
           onAction={props.onAction}
           subordinate={props.subordinate === true && !grouped}
+          inMenu={grouped}
         />
       ))}
     </div>

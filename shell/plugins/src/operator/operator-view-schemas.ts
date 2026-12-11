@@ -525,6 +525,8 @@ const actionFormFieldSchema = z
     label: labelSchema,
     control: operatorFieldControlSchema,
     hint: textSchema.optional(),
+    // A form may require what its schema leaves optional, never the reverse.
+    required: z.literal(true).optional(),
     secret: z.boolean().optional(),
     options: z.array(actionFormOptionSchema).min(1).max(100).optional(),
     labelBy: z

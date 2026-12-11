@@ -107,6 +107,7 @@ import { actionBoardPackage } from "@brains/action-board";
 import webChatInterface from "@brains/web-chat";
 import wishlistPackage from "@brains/wishlist";
 import opportunityPackage from "@brains/opportunity";
+import { opportunityBoardPackage } from "@brains/opportunity-board";
 import { CANONICAL_CHAT_MODEL } from "./canonical-model";
 import packageJson from "../../package.json" with { type: "json" };
 import {
@@ -300,14 +301,26 @@ export const canonicalBrain: BrainDefinition = defineBrain({
     packageCapability("wishlist", "@brains/wishlist", wishlistPackage, {
       pluginId: "wishlist",
     }),
-    packageCapability(
+    // The opportunity records and the Studio board over them: the board
+    // comes and goes with the type it shows.
+    [
       "opportunity",
-      "@brains/opportunity",
-      opportunityPackage,
-      {
-        pluginId: "opportunity",
-      },
-    ),
+      (config): Plugin[] => [
+        ...instantiatePluginPackageDefinition(
+          opportunityPackage,
+          config,
+          { name: "@brains/opportunity", version: packageJson.version },
+          { pluginId: "opportunity" },
+        ),
+        ...instantiatePluginPackageDefinition(
+          opportunityBoardPackage,
+          {},
+          { name: "@brains/opportunity-board", version: packageJson.version },
+          { pluginId: "opportunity-board" },
+        ),
+      ],
+      undefined,
+    ],
     // The knowledge map draws its territories from topics, so it comes and
     // goes with them, as it did while it lived in the topics package.
     [

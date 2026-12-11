@@ -34,27 +34,9 @@ export default opportunityPackage;
 export { opportunity } from "./opportunity";
 export { OPPORTUNITY_INSTRUCTIONS } from "./instructions";
 export {
-  dueSoon,
-  waitingOn,
-  DUE_WINDOW_DAYS,
-  type OpportunityRow,
-  type DatedRow,
-} from "./lib/views";
-export {
   opportunitiesDueWidget,
   opportunitiesWaitingWidget,
 } from "./widgets/pipeline";
-export {
-  opportunityKindSchema,
-  opportunityStatusSchema,
-  opportunityMetadataSchema,
-  opportunityRuleViolations,
-  OPEN_STATUSES,
-  type OpportunityKind,
-  type OpportunityStatus,
-  type OpportunityMetadata,
-  type OpportunityMetadataInput,
-} from "./schemas/opportunity";
 export {
   opportunityConfigSchema,
   type OpportunityConfig,

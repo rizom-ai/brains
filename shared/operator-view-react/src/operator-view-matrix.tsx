@@ -93,6 +93,7 @@ export function MatrixBlock(props: {
               ) : (
                 <ListItems
                   items={cell.items}
+                  card
                   onAction={props.onAction}
                   onOpenEntity={props.onOpenEntity}
                   onLaunch={props.onLaunch}
