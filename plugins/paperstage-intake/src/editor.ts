@@ -55,6 +55,7 @@ import {
   PLACING_SCRIPT,
   placingHandles,
 } from "./placing";
+import { PAPER_CSS, homeMark } from "./paper";
 import { scriptSrc } from "./scripts";
 import {
   EDIT_PATH,
@@ -872,18 +873,11 @@ ${REDRAW_SCRIPT}
 `;
 
 const EDITOR_CSS = `${PAPERSTAGE_POSTER_CSS}${INSPECTOR_CSS}${ONSTAGE_CSS}${SCREEN_CSS}${HIGHLIGHT_CSS}${DIRECTIONS_CSS}${REDRAW_CSS}
-.ps-editor { position: fixed; inset: 0; z-index: 100; display: block;
-  background: var(--color-bg, #f4ede0); color: var(--color-text, #18132a);
-  font-family: var(--font-sans, system-ui, sans-serif); }
+.ps-editor { position: fixed; inset: 0; z-index: 100; display: block; }
 html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
 .ps-editor * { box-sizing: border-box; }
 .ps-editor__frame { height: 100%; display: grid; margin: 0;
   grid-template: "bar bar" auto "notice notice" auto "pictures pictures" auto "write watch" 1fr "write layers" auto / minmax(18rem, 2fr) 3fr; }
-.ps-editor__bar { grid-area: bar; display: flex; align-items: center; gap: 1.25rem;
-  padding: 0.7rem clamp(1rem, 2.5vw, 1.75rem); border-bottom: 2px solid var(--color-text, #18132a); }
-.ps-editor__home { font-family: var(--font-heading, Georgia, serif); font-size: 1.35rem;
-  font-weight: 800; color: inherit; text-decoration: none; letter-spacing: -0.01em; }
-.ps-editor__home { margin-right: auto; }
 .ps-editor__how { font-size: inherit; font-weight: 500; letter-spacing: 0; text-transform: none; }
 .ps-editor__how code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 0.8rem;
   padding: 0.05rem 0.3rem; background: var(--color-bg-muted, #ebe2cb); }
@@ -1017,7 +1011,7 @@ html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
   .ps-editor__samples { --thumb: 168; gap: 0.9rem 0.7rem; grid-template-columns: repeat(2, calc(var(--thumb) * 1px)); justify-content: space-between; }
   .ps-editor__starter-own { margin: 1.4rem auto 0; }
 }
-${MODES_CSS}${PLAY_CSS}${ADD_CSS}${PLACING_CSS}`;
+${MODES_CSS}${PLAY_CSS}${ADD_CSS}${PLACING_CSS}${PAPER_CSS}`;
 
 /**
  * The starter over an empty outline: describe the talk and the brain writes
@@ -1136,7 +1130,7 @@ export function renderEditor(
     .join("");
   return `<div class="ps-editor" data-form="${escapeHtml(form.id)}"><style>${EDITOR_CSS}</style>
 <form class="ps-editor__frame" data-mode="write" method="post" action="${escapeHtml(form.path)}" accept-charset="UTF-8"${edit ? ` data-edit="${edit}"` : ""}>
-<header class="ps-editor__bar"><a class="ps-editor__home" href="/">Paperstage</a>${barExtras(playButton())}<div class="ps-editor__tools">${writerToggle()}${picturesToggle()}${effectsToggle()}${lookToggle()}</div><div class="ps-editor__looks" id="ps-editor-look" data-look>${stagePicker()}${paperPicker()}</div><button class="ps-editor__make" type="submit">${escapeHtml(submitLabel)}</button></header>
+<header class="ps-editor__bar">${homeMark("/")}${barExtras(playButton())}<div class="ps-editor__tools">${writerToggle()}${picturesToggle()}${effectsToggle()}${lookToggle()}</div><div class="ps-editor__looks" id="ps-editor-look" data-look>${stagePicker()}${paperPicker()}</div><button class="ps-editor__make" type="submit">${escapeHtml(submitLabel)}</button></header>
 ${notice}<p class="ps-editor__notice" data-edit-notice role="alert" hidden></p>${text === "" && !edit ? starter() : ""}${writerDrawer()}${pictures()}${screenPanel()}${menuSheet(submitLabel)}<input type="hidden" name="token" value="${escapeHtml(options.token)}">
 ${whereStrip()}${stageHead()}<label class="ps-editor__write"><span class="ps-editor__label">Your outline, in markdown<small class="ps-editor__how">: <code>##</code> starts a screen, <code>---</code> starts one without a heading, <code>###</code> puts detail behind it</small></span><div class="ps-editor__code"><pre class="ps-editor__mirror" data-mirror aria-hidden="true"></pre><textarea name="markdown" required maxlength="${PASTE_MAX_LENGTH}" spellcheck="true">${escapeHtml(text)}</textarea>${wordsPane()}<div class="ps-editor__hit" data-hit hidden></div></div></label>${inspectorPanel()}
 <section class="ps-editor__watch" aria-label="How it plays"><div class="ps-editor__stage" data-paperstage-preview></div>${placingHandles()}<p class="ps-editor__fallback">The stage plays here as you write.</p></section>${stageInfo(onStageStrip())}${modeSwitch()}
