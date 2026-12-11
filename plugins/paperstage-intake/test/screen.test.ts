@@ -74,6 +74,17 @@ describe("the caret's screen, as its settings say", () => {
     expect(logic.screenSettings(OUTLINE, at("Title")).screen).toBe(0);
   });
 
+  it("reads the opening as a screen named by its title", () => {
+    const text =
+      '---\nstage: paper\n---\n\n# My talk\n\n<!-- .screen: role="context" view="up" -->\n\nWhat it is.\n\n## One\n\n<!-- .screen: clear -->\n';
+    expect(logic.screenSettings(text, at("What it is", text))).toEqual({
+      screen: 0,
+      label: "My talk",
+      attrs: { role: "context", view: "up" },
+      details: 0,
+    });
+  });
+
   it("names a screen begun by --- after its first words", () => {
     const text =
       "# T\n\n## One\n\nWords.\n\n---\n\n<!-- .screen: clear -->\n\n**Its** first words.\n";
@@ -115,10 +126,40 @@ describe("setting the caret's screen", () => {
     expect(done?.text.slice(done.caret)).toStartWith("Words two.");
   });
 
-  it("leaves the title alone", () => {
-    expect(logic.setScreenAttrs(OUTLINE, at("Title"), { clear: true })).toBe(
-      null,
+  it("writes the opening's settings under its title", () => {
+    const done = logic.setScreenAttrs(OUTLINE, at("Title"), {
+      role: "context",
+    });
+    expect(done?.text).toStartWith(
+      '# Title\n\n<!-- .screen: role="context" -->\n\n## One',
     );
+    const again = logic.setScreenAttrs(done?.text ?? "", 0, { view: "up" });
+    expect(again?.text).toStartWith(
+      '# Title\n\n<!-- .screen: role="context" view="up" -->\n\n## One',
+    );
+    expect(again?.text.match(/\.screen:/g)?.length).toBe(2);
+  });
+
+  it("writes them at the opening's top when it has no title, after the front matter", () => {
+    const text = "---\nstage: paper\n---\n\nA line to open on.\n\n## One\n";
+    const done = logic.setScreenAttrs(text, at("open on", text), {
+      view: "down",
+    });
+    expect(done?.text).toBe(
+      '---\nstage: paper\n---\n\n<!-- .screen: view="down" -->\n\nA line to open on.\n\n## One\n',
+    );
+    expect(done?.text.slice(done.caret)).toStartWith("open on");
+  });
+
+  it("keeps the caret off a picture's line as settings come and go", () => {
+    const text = '# T\n\n## One\n\n<!-- .actor: src="tree" -->\n\nWords.\n';
+    const home = text.indexOf("## One") + "## One".length;
+    const on = logic.setScreenAttrs(text, home, { role: "context" });
+    expect(on?.caret).toBe(home);
+    const end = (on?.text ?? "").indexOf("-->") + 3;
+    const off = logic.setScreenAttrs(on?.text ?? "", end, { role: null });
+    expect(off?.text).toBe(text);
+    expect(text.slice(off?.caret ?? 0)).not.toStartWith("<!--");
   });
 
   it("puts a new detail after the screen's last one", () => {
@@ -148,6 +189,36 @@ describe("the Screen panel", () => {
     expect(panel).not.toContain("Arrives by");
     expect(panel).not.toContain("Keep in view");
     expect(panel).toContain("data-screen-name");
+  });
+
+  it("says what a tap shows, and when a look has nothing to move", () => {
+    const panel = screenPanel();
+    expect(panel).toContain("data-screen-say");
+    expect(panel).toContain("data-screen-look-note");
+  });
+
+  it("shows each setting on the stage as it is tapped", () => {
+    for (const piece of [
+      "screenSet.push(",
+      "On to the next screen",
+      "No screen after this one yet",
+      "Turning it over",
+      "setView(was, false)",
+      "--ps-flats",
+    ])
+      expect(EDITOR_SCRIPT).toContain(piece);
+  });
+
+  it("gives the opening only what it can do", () => {
+    expect(EDITOR_SCRIPT).toContain(
+      'button.hidden = opening && (kind === "counter"',
+    );
+  });
+
+  it("plays a change once, so nothing cuts what the stage shows short", () => {
+    expect(EDITOR_SCRIPT).toMatch(
+      /edited = true;\s+\/\/[^\n]*\n\s+clearTimeout\(timer\);\s+play\(\);/,
+    );
   });
 
   it("is run by the editor's script", () => {

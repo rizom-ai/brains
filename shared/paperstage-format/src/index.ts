@@ -59,11 +59,15 @@ export {
 } from "./flat-ink";
 export { paperstageLiveScript } from "./live-script";
 export {
+  drawnPieceLine,
   paperstageSetMetadataSchema,
   servedPieceUrl,
   setPieces,
+  withPieceLine,
+  type DrawnPieceOnSet,
   type PaperstageSetMetadata,
   type SetPiece,
+  type SetPieceType,
 } from "./sets";
 export {
   REDRAWN_FAMILIES,

@@ -77,6 +77,7 @@ export function normalizeStudioListItem(
       ...(item.links ? { links: item.links } : {}),
       ...(item.tone ? { tone: item.tone } : {}),
       ...(item.link ? { link: item.link } : {}),
+      ...(item.picture ? { picture: item.picture } : {}),
       ...(actions.controls.length > 0
         ? {
             actions: actions.controls,

@@ -1,3 +1,4 @@
+import { installableSite } from "./installable-site";
 import type { SectionDefinition, SiteMetadata } from "@brains/site-composition";
 import {
   collectRouteAssets,
@@ -45,7 +46,7 @@ export interface PrepareSiteBuildOptions {
   >;
   buildOptions: Pick<
     SiteBuilderOptions,
-    "headScripts" | "staticAssets" | "entryLinks"
+    "headScripts" | "staticAssets" | "entryLinks" | "installable"
   >;
   pipelineContext: BuildPipelineContext;
   imageBuildService: SiteImageLookup & { getMap(): SiteImageMap };
@@ -119,13 +120,24 @@ export async function prepareSiteBuild(
   }
 
   // Every brain is a light: a build that brings no icon gets the lantern.
-  const staticAssets = withDefaultIcon(
+  const siteAssets = withDefaultIcon(
     {
       ...collectRouteAssets(options.routes, { getViewTemplate }),
       ...options.buildOptions.staticAssets,
     },
     Object.keys(publicAssets),
   );
+
+  // An installable site adds its manifest and worker, and their tags.
+  const installable = options.buildOptions.installable
+    ? installableSite({
+        installable: options.buildOptions.installable,
+        site: options.siteMetadata,
+        staticAssets: siteAssets,
+        publicAssets,
+      })
+    : undefined;
+  const staticAssets = { ...siteAssets, ...installable?.staticAssets };
 
   const site = buildSiteLayoutInfo(
     options.siteMetadata,
@@ -159,7 +171,10 @@ export async function prepareSiteBuild(
     links: { ...options.buildOptions.entryLinks, ...siteLinks(options.routes) },
     staticAssets,
     publicAssets,
-    globalHeadScripts: options.buildOptions.headScripts ?? [],
+    globalHeadScripts: [
+      ...(options.buildOptions.headScripts ?? []),
+      ...(installable?.headScripts ?? []),
+    ],
     ...(options.siteUrl !== undefined && { siteUrl: options.siteUrl }),
   });
 

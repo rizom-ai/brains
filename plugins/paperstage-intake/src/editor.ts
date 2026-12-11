@@ -23,6 +23,12 @@ import {
   inspectorPanel,
 } from "./inspector";
 import { HIGHLIGHT_CSS, HIGHLIGHT_LOGIC, HIGHLIGHT_SCRIPT } from "./highlight";
+import {
+  DIRECTIONS_CSS,
+  DIRECTIONS_LOGIC,
+  DIRECTIONS_SCRIPT,
+  wordsPane,
+} from "./directions";
 import { ONSTAGE_CSS, ONSTAGE_SCRIPT, onStageStrip } from "./onstage";
 import { SCREEN_CSS, SCREEN_SCRIPT, screenPanel } from "./screen";
 import {
@@ -54,8 +60,15 @@ export const EDITOR_SCRIPT: string = `(() => {
   const live = window.PaperstageLive;
   if (!form || !live) return;
 ${OUTLINE_LOGIC}
+${DIRECTIONS_LOGIC}
 ${HIGHLIGHT_LOGIC}
   const text = form.querySelector('textarea[name="markdown"]');
+  // The words alone, in a field of their own while the stage directions
+  // are hidden; the outline's field keeps all of it.
+  const wordsField = form.querySelector("[data-words]");
+  const wordsMirror = form.querySelector("[data-words-mirror]");
+  let wordsOn = false;
+  const typingIn = () => document.activeElement === text || (wordsOn && document.activeElement === wordsField);
 ${HIGHLIGHT_SCRIPT}  const stage = form.querySelector("[data-paperstage-preview]");
   const ACTOR = /<!--\\s*\\.actor\\b[\\s\\S]*?-->/g;
   const PIECES = ${JSON.stringify(CUTOUT_SETS.flatMap((set) => set.pieces.map((piece) => piece.id)))};
@@ -210,19 +223,24 @@ ${REDRAW_LOGIC}
   // Where the writer is in the outline. A touch screen's browser may move an
   // unfocused field's caret on its own, so the editor keeps it as well.
   let caretKept = 0;
-  const here = () => (document.activeElement === text ? text.selectionStart : caretKept);
+  const here = () =>
+    document.activeElement === text ? text.selectionStart
+      : wordsOn && document.activeElement === wordsField ? toFull(text.value, wordsField.selectionStart)
+      : caretKept;
   const placeCaret = (at) => {
     text.selectionStart = text.selectionEnd = at;
     caretKept = at;
+    if (wordsOn) wordsField.selectionStart = wordsField.selectionEnd = toWords(text.value, at);
   };
   document.addEventListener("selectionchange", () => {
     if (document.activeElement === text) caretKept = text.selectionStart;
+    else if (wordsOn && document.activeElement === wordsField) caretKept = toFull(text.value, wordsField.selectionStart);
   });
   const edit = (start, end, value, caret) => {
     const top = text.scrollTop;
     const expected = text.value.slice(0, start) + value + text.value.slice(end);
     let done = false;
-    if (!coarse && typeof document.execCommand === "function") {
+    if (!coarse && !wordsOn && typeof document.execCommand === "function") {
       text.focus({ preventScroll: true });
       text.setSelectionRange(start, end);
       if (value === "") document.execCommand("delete");
@@ -233,6 +251,8 @@ ${REDRAW_LOGIC}
     placeCaret(caret);
     text.scrollTop = top;
     edited = true;
+    // Typed in, the change asked to play again soon: it plays now, once.
+    clearTimeout(timer);
     play();
   };
   // Writes the outline as a whole, changing only what differs.
@@ -523,9 +543,12 @@ ${REDRAW_LOGIC}
   };
   // The whole outline replaced as one edit the browser can undo.
   const replaceAll = (outline) => {
-    text.focus({ preventScroll: true });
-    text.select();
-    const typed = document.execCommand?.("insertText", false, outline);
+    let typed = false;
+    if (!wordsOn) {
+      text.focus({ preventScroll: true });
+      text.select();
+      typed = document.execCommand?.("insertText", false, outline);
+    }
     if (!typed || text.value !== outline) text.setRangeText(outline, 0, text.value.length, "start");
     placeCaret(0);
     text.scrollTop = 0;
@@ -694,13 +717,14 @@ ${INSPECTOR_SCRIPT}
 ${ONSTAGE_SCRIPT}
 ${SCREEN_SCRIPT}
 ${MODES_SCRIPT}
+${DIRECTIONS_SCRIPT}
 ${REDRAW_SCRIPT}
   form.classList.add("is-live");
   play();
 })();
 `;
 
-const EDITOR_CSS = `${PAPERSTAGE_POSTER_CSS}${INSPECTOR_CSS}${ONSTAGE_CSS}${SCREEN_CSS}${HIGHLIGHT_CSS}${REDRAW_CSS}
+const EDITOR_CSS = `${PAPERSTAGE_POSTER_CSS}${INSPECTOR_CSS}${ONSTAGE_CSS}${SCREEN_CSS}${HIGHLIGHT_CSS}${DIRECTIONS_CSS}${REDRAW_CSS}
 .ps-editor { position: fixed; inset: 0; z-index: 100; display: block;
   background: var(--color-bg, #f4ede0); color: var(--color-text, #18132a);
   font-family: var(--font-sans, system-ui, sans-serif); }
@@ -968,7 +992,7 @@ export function renderEditor(
 <form class="ps-editor__frame" data-mode="write" method="post" action="${escapeHtml(form.path)}" accept-charset="UTF-8">
 <header class="ps-editor__bar"><a class="ps-editor__home" href="/">Paperstage</a>${barExtras()}<div class="ps-editor__tools">${writerToggle()}${picturesToggle()}${effectsToggle()}${lookToggle()}</div><div class="ps-editor__looks" id="ps-editor-look" data-look>${stagePicker()}${paperPicker()}</div><button class="ps-editor__make" type="submit">${escapeHtml(form.submitLabel)}</button></header>
 ${notice}${text === "" ? starter() : ""}${writerDrawer()}${pictures()}${screenPanel()}${menuSheet(form.submitLabel)}<input type="hidden" name="token" value="${escapeHtml(options.token)}">
-${whereStrip()}${stageHead()}<label class="ps-editor__write"><span class="ps-editor__label">Your outline, in markdown<small class="ps-editor__how">: <code>##</code> starts a screen, <code>---</code> starts one without a heading, <code>###</code> puts detail behind it</small></span><div class="ps-editor__code"><pre class="ps-editor__mirror" data-mirror aria-hidden="true"></pre><textarea name="markdown" required maxlength="${PASTE_MAX_LENGTH}" spellcheck="true">${escapeHtml(text)}</textarea><div class="ps-editor__hit" data-hit hidden></div></div></label>${inspectorPanel()}
+${whereStrip()}${stageHead()}<label class="ps-editor__write"><span class="ps-editor__label">Your outline, in markdown<small class="ps-editor__how">: <code>##</code> starts a screen, <code>---</code> starts one without a heading, <code>###</code> puts detail behind it</small></span><div class="ps-editor__code"><pre class="ps-editor__mirror" data-mirror aria-hidden="true"></pre><textarea name="markdown" required maxlength="${PASTE_MAX_LENGTH}" spellcheck="true">${escapeHtml(text)}</textarea>${wordsPane()}<div class="ps-editor__hit" data-hit hidden></div></div></label>${inspectorPanel()}
 <section class="ps-editor__watch" aria-label="How it plays"><div class="ps-editor__stage" data-paperstage-preview></div><p class="ps-editor__fallback">The stage plays here as you write.</p></section>${stageInfo(onStageStrip())}${modeSwitch()}
 <div class="ps-editor__trap" aria-hidden="true"><label>Leave this empty<input name="website" tabindex="-1" autocomplete="off" value=""></label></div>
 </form>${scripts}</div>`;

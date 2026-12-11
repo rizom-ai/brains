@@ -1,6 +1,7 @@
 import { z } from "@brains/utils/zod";
 import { IMAGE_ID, STAGE_NAME } from "paperstage";
 import { paperstageStatusSchema } from "./metadata";
+import { DRAWN_PIECE_ID, type DrawnKind, type StripDepth } from "./pieces";
 
 /**
  * A set of pieces: a title, whether visitors are offered it, and the stages
@@ -20,16 +21,20 @@ export type PaperstageSetMetadata = z.output<
   typeof paperstageSetMetadataSchema
 >;
 
-/** A piece of a set: its image id, what it shows, and how it is put on a screen. */
+/** The types a set's body names its pieces by: an image, or a piece the brain drew. */
+export type SetPieceType = "image" | "paperstage-piece";
+
+/** A piece of a set: its id and type, what it shows, and how it is put on a screen. */
 export interface SetPiece {
   id: string;
+  entityType: SetPieceType;
   alt: string;
   /** The actor comment that places it. */
   actor: string;
 }
 
 const PIECE_LINE =
-  /!\[([^\]\n]*)\]\(entity:\/\/image\/([^)\s]+)(?:\s+"((?:[^"\\\n]|\\.)*)")?\)/g;
+  /!\[([^\]\n]*)\]\(entity:\/\/(image|paperstage-piece)\/([^)\s]+)(?:\s+"((?:[^"\\\n]|\\.)*)")?\)/g;
 const PLACING_WORD = /^([a-z]+)(?:=([a-z0-9-]+))?$/;
 const DEFAULT_PLACING = 'size="m" enter="rise"';
 
@@ -52,19 +57,27 @@ const plainAlt = (alt: string): string =>
 
 /**
  * The pieces a set's body names, in order, each once: every markdown image
- * of an image entity, `![alt](entity://image/<id> "placing")`. The title,
- * when given, places it (`place=bottom size=full keep`).
+ * of an image entity, `![alt](entity://image/<id> "placing")`, or of a
+ * piece the brain drew, `entity://paperstage-piece/<id>`. The title, when
+ * given, places it (`place=bottom size=full keep`).
  */
 export function setPieces(content: string): SetPiece[] {
   const seen = new Set<string>();
   return [...content.matchAll(PIECE_LINE)].flatMap((match) => {
-    const [, rawAlt = "", id = "", title] = match;
-    if (!IMAGE_ID.test(id) || seen.has(id)) return [];
+    const [, rawAlt = "", type, id = "", title] = match;
+    const entityType: SetPieceType =
+      type === "paperstage-piece" ? "paperstage-piece" : "image";
+    const valid =
+      entityType === "paperstage-piece"
+        ? DRAWN_PIECE_ID.test(id)
+        : IMAGE_ID.test(id);
+    if (!valid || seen.has(id)) return [];
     seen.add(id);
     const alt = plainAlt(rawAlt);
     return [
       {
         id,
+        entityType,
         alt,
         actor: `<!-- .actor: src="${id}" alt="${alt}" ${placing(title)} -->`,
       },
@@ -83,4 +96,38 @@ export function servedPieceUrl(
 ): string {
   const format = metadata["format"];
   return `/images/${id}.${typeof format === "string" && /^[a-z0-9]+$/.test(format) ? format : "png"}`;
+}
+
+/** A drawn piece as a set's body names it. */
+export interface DrawnPieceOnSet {
+  id: string;
+  prompt?: string | undefined;
+  kind?: DrawnKind | undefined;
+  depth?: StripDepth | undefined;
+}
+
+/**
+ * The line that puts a drawn piece on a set, its prompt as its alt: a piece
+ * rises at a middle size, as any piece does that says nothing; a strip of
+ * scenery lies along the bottom at its depth and stays, as the editor puts it.
+ */
+export function drawnPieceLine(piece: DrawnPieceOnSet): string {
+  const alt = (piece.prompt ?? "A drawn piece")
+    .replace(/[[\]\n\r]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const placing =
+    piece.kind === "strip" && piece.depth
+      ? ` "place=bottom size=full depth=${piece.depth} enter=rise keep"`
+      : "";
+  return `![${alt}](entity://paperstage-piece/${piece.id}${placing})`;
+}
+
+/** A set's body with a piece's line at its end, unless it names the piece already. */
+export function withPieceLine(content: string, line: string): string {
+  const [piece] = setPieces(line);
+  if (piece && setPieces(content).some((named) => named.id === piece.id))
+    return content;
+  const body = content.replace(/\s+$/, "");
+  return body ? `${body}\n${line}\n` : `${line}\n`;
 }

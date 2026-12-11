@@ -44,6 +44,7 @@ import faqPackage from "@brains/faq";
 import dashboardPackage from "@brains/dashboard";
 import decksPackage from "@brains/decks";
 import paperstagePackage, {
+  paperstageDrawnPiecesPackage,
   paperstagePiecePackage,
   paperstageSetPackage,
 } from "@brains/paperstage";
@@ -330,8 +331,8 @@ export const canonicalBrain: BrainDefinition = defineBrain({
     packageCapability("decks", "@brains/decks", decksPackage, {
       pluginId: "decks",
     }),
-    // The paperstage type, the sets of pieces visitors can use, and the
-    // pieces the brain draws for them.
+    // The paperstage type, the sets of pieces visitors can use, the pieces
+    // the brain draws for them, and the owner's review of those in Studio.
     [
       "paperstage",
       (config): Plugin[] => [
@@ -352,6 +353,15 @@ export const canonicalBrain: BrainDefinition = defineBrain({
           {},
           { name: "@brains/paperstage", version: packageJson.version },
           { pluginId: "paperstage-piece" },
+        ),
+        ...instantiatePluginPackageDefinition(
+          paperstageDrawnPiecesPackage,
+          {},
+          { name: "@brains/paperstage", version: packageJson.version },
+          {
+            pluginId: "paperstage-drawn-pieces",
+            dependencies: ["paperstage", "paperstage-set", "paperstage-piece"],
+          },
         ),
       ],
       undefined,
