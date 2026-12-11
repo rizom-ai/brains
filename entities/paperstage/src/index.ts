@@ -99,3 +99,8 @@ export const paperstagePiecePackage: EntityPackageDefinition<
   id: "paperstage-piece",
   entities: [paperstagePiece],
 });
+
+export {
+  paperstageDrawnPiecesPackage,
+  drawnPiecesWorkspace,
+} from "./drawn-pieces";
