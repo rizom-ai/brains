@@ -119,8 +119,8 @@ by copying into a second entity.
 12. **Qualification is a status change.** Pursuing is `watch → in`; declining is
     `watch → passed` with a reason. Both are operator decisions through the entity's
     confirmation; neither is ever taken by this service's model calls.
-13. **The operator surface is the opportunity board.** Mail-sourced `watch` records
-    land in its Watch column, a row naming the mail it came from (or how many, once
+13. **The operator surface is the opportunity agenda.** Mail-sourced `watch` records
+    land in its Decide section, a row naming the mail it came from (or how many, once
     several attach); this service adds the merge, split, and reassign actions to the
     open record and its Move dialog. No separate lead tool or workspace.
 14. **No duplicate attention item.** Email Triage's mail item remains the unified-inbox
@@ -229,7 +229,7 @@ Starts when a brain runs Part A's triage on its real mailbox.
   creates separately; model failure retries; `status`, `applicant`, `passedReason`,
   `submittedAt`, and `nextStep` survive every service write; source content never
   enters persistence or logs.
-- **Phase 3 — Correction.** Typed merge/split/reassign on the opportunity board.
+- **Phase 3 — Correction.** Typed merge/split/reassign on the opportunity agenda.
   _Tests first:_ permissions; confirmation boundaries; merge source union and status
   preservation; split/reassign membership consistency; affected summaries regenerate;
   no raw mailbox data appears in responses.
