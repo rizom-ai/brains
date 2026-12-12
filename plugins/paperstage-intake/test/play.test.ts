@@ -118,6 +118,25 @@ describe("Play in the editor", () => {
     );
   });
 
+  it("offers Save as video under ⋯, after Save as PDF, recording the draft as Play plays it", () => {
+    const rows = /<div class="ps-menu__rows">([\s\S]*?)<\/div>/.exec(
+      editor(),
+    )?.[1];
+    expect(rows).toBeDefined();
+    const pdf = rows?.indexOf("data-menu-pdf") ?? -1;
+    const video = rows?.indexOf("data-menu-video") ?? -1;
+    expect(pdf).toBeGreaterThan(-1);
+    expect(video).toBeGreaterThan(pdf);
+    expect(rows).toContain("Save as video");
+    expect(EDITOR_SCRIPT).toContain("recordPlay()");
+    for (const piece of ["openPlay();", "saveVideo()", "closePlay();"])
+      expect(PLAY_SCRIPT).toContain(piece);
+  });
+
+  it("leaves Escape to the stage while a video's panel or recording is open", () => {
+    expect(PLAY_SCRIPT).toContain("p?.recording || p?.video");
+  });
+
   it("drops Present, which Play takes the place of", () => {
     expect(editor()).not.toContain("data-present");
   });

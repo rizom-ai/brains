@@ -70,6 +70,7 @@ export const ICONS = {
   sparkle: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" fill="none"/></svg>`,
   presenter: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 16v4M8 20h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`,
   pdf: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z" stroke="currentColor" stroke-width="2" stroke-linejoin="round" fill="none"/><path d="M9 12h6M9 16h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`,
+  video: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2" stroke="currentColor" stroke-width="2" fill="none"/><path d="M16 10l5-3v10l-5-3z" stroke="currentColor" stroke-width="2" stroke-linejoin="round" fill="none"/></svg>`,
 } as const;
 
 /** A sheet's close button: on a phone each panel is a sheet that closes. */
@@ -144,7 +145,7 @@ export function menuSheet(submitLabel: string): string {
 <nav class="ps-menu__site" aria-label="Paperstage"><a href="${GALLERY_PATH}">Gallery</a><a href="${MINE_PATH}">My paperstages</a></nav>
 <p class="ps-sheet__label">Stage</p><div class="ps-menu__stages">${tiles}</div>${redrawCard()}
 <p class="ps-sheet__label">Paper color <em data-paper-name>The stage's own</em></p><div class="ps-menu__papers">${swatches}</div>
-<div class="ps-menu__rows">${row("data-menu-write", ICONS.sparkle, "Write it", "Rewrite the outline with AI")}${row("data-menu-present", ICONS.presenter, "Presenter view", "Your notes and what comes next")}${row("data-menu-pdf", ICONS.pdf, "Save as PDF", "One page per screen")}</div>
+<div class="ps-menu__rows">${row("data-menu-write", ICONS.sparkle, "Write it", "Rewrite the outline with AI")}${row("data-menu-present", ICONS.presenter, "Presenter view", "Your notes and what comes next")}${row("data-menu-pdf", ICONS.pdf, "Save as PDF", "One page per screen")}${row("data-menu-video", ICONS.video, "Save as video", "The talk played and recorded")}</div>
 <button class="ps-btn ps-btn--primary ps-btn--big ps-menu__make" type="submit">${escapeHtml(submitLabel)}</button>
 </section><div class="ps-editor__scrim" data-scrim></div>`;
 }
@@ -768,6 +769,9 @@ ${MODES_LOGIC}
     } else if (event.target.closest("[data-menu-pdf]")) {
       closeSheets();
       player()?.savePdf?.();
+    } else if (event.target.closest("[data-menu-video]")) {
+      closeSheets();
+      recordPlay();
     } else return;
     fillLooks();
   });
