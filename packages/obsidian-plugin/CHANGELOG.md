@@ -1,5 +1,13 @@
 # @brains/obsidian-plugin
 
+## 0.2.0-alpha.984
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/vault-sync@0.2.0-alpha.984
+  - @brains/utils@0.2.0-alpha.984
+
 ## 0.2.0-alpha.983
 
 ### Patch Changes

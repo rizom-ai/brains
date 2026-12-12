@@ -1,5 +1,17 @@
 # @brains/job-queue
 
+## 0.2.0-alpha.984
+
+### Patch Changes
+
+- [#1413](https://github.com/rizom-ai/brains/pull/1413) [`1ff557c`](https://github.com/rizom-ai/brains/commit/1ff557cc5b244ee0a1ab6bfe926b3ca7827952a5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep batches in progress until every requested operation settles. Concurrent app starts now share one boot, and failed startup releases peer subscriptions. Shutdown drains projection and startup-content work before closing its dependencies and runs all plugin cleanup callbacks even if one fails.
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.984
+  - @brains/db@0.2.0-alpha.984
+  - @brains/operation-context@0.2.0-alpha.984
+  - @brains/utils@0.2.0-alpha.984
+  - @brains/mcp-service@0.2.0-alpha.984
+
 ## 0.2.0-alpha.983
 
 ### Patch Changes
