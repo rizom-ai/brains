@@ -1,7 +1,7 @@
 {
   "name": "@brains/video",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.981",
+  "version": "0.2.0-alpha.982",
   "description": "Video entity type: uploaded MP4s that social posts go out with",
   "dependencies": {
     "@brains/sdk": "workspace:*",

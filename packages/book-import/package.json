@@ -1,7 +1,7 @@
 {
   "name": "@brains/book-import",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.981",
+  "version": "0.2.0-alpha.982",
   "description": "Imports published books into book entities",
   "dependencies": {
     "@brains/book": "workspace:*",
