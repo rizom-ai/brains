@@ -56,7 +56,7 @@ function studio(shell: MockShell): {
 }
 
 describe("the opportunity agenda's registered surface", () => {
-  it("is one service with no tools, types, routes, jobs or templates", async () => {
+  it("is one service with no tools, types, routes or templates, and its two background jobs", async () => {
     const { shell, plugins, capabilities } = await installed();
     expect(
       plugins.map(({ id, type, packageName }) => [id, type, packageName]),
@@ -69,7 +69,10 @@ describe("the opportunity agenda's registered surface", () => {
       expect(plugin.getWebRoutes?.() ?? []).toEqual([]);
       expect(plugin.getApiRoutes?.() ?? []).toEqual([]);
     }
-    expect(shell.getJobQueueService().getRegisteredTypes()).toEqual([]);
+    expect(shell.getJobQueueService().getRegisteredTypes().sort()).toEqual([
+      "opportunity-agenda:assign-pass-theme",
+      "opportunity-agenda:prepare-suggestion",
+    ]);
     expect([...shell.getTemplates().keys()]).toEqual([]);
     expect(shell.getEntityRegistry().getAllEntityTypes()).toEqual([]);
   });
@@ -93,6 +96,52 @@ describe("the opportunity agenda's registered surface", () => {
         pluginId: "opportunity-agenda",
         workspaceId: "opportunity-agenda:opportunities",
       },
+    ]);
+  });
+
+  it("queues a suggestion when a watch record is added, and a theme when one is passed", async () => {
+    const { shell } = await installed();
+    const record = (
+      id: string,
+      metadata: Record<string, unknown>,
+    ): Record<string, unknown> => ({
+      id,
+      entityType: "opportunity",
+      content: "Why it may fit.",
+      created: "2026-12-11T12:00:00.000Z",
+      updated: "2026-12-11T12:00:00.000Z",
+      visibility: "restricted",
+      contentHash: "hash",
+      metadata: {
+        title: id,
+        kind: "grant",
+        applicant: "foundation",
+        ...metadata,
+      },
+    });
+    const bus = shell.getMessageBus();
+    await bus.send({
+      type: "entity:created",
+      payload: {
+        entityType: "opportunity",
+        entityId: "okf",
+        entity: record("okf", { status: "watch" }),
+      },
+      sender: "test",
+    });
+    await bus.send({
+      type: "entity:updated",
+      payload: {
+        entityType: "opportunity",
+        entityId: "old",
+        entity: record("old", { status: "passed", passedReason: "Too small" }),
+      },
+      sender: "test",
+    });
+    const jobs = await shell.getJobQueueService().getActiveJobs();
+    expect(jobs.map((job) => [job.type, JSON.parse(job.data)]).sort()).toEqual([
+      ["opportunity-agenda:assign-pass-theme", { opportunityId: "old" }],
+      ["opportunity-agenda:prepare-suggestion", { opportunityId: "okf" }],
     ]);
   });
 

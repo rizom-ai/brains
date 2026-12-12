@@ -17,7 +17,7 @@ import {
 } from "@brains/contracts";
 import { getErrorMessage } from "@brains/utils/error";
 import { z } from "@brains/utils/zod";
-import { isRawEntityType } from "./config";
+import { isRawEntityType, zodFieldToStudioWidget } from "./config";
 import { STUDIO_THUMBNAIL_WIDTH } from "./studio-thumbnail";
 import {
   studioMutationOptions,
@@ -571,6 +571,25 @@ export async function handleGetEntityHierarchy(
   }
 }
 
+/**
+ * The stored values of the fields Studio's form hides, which a save from it
+ * leaves out: a value the save carries wins.
+ */
+function storedUnpresentedFields(
+  schema: z.ZodObject<z.ZodRawShape>,
+  stored: Record<string, unknown>,
+  saved: Record<string, unknown>,
+): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(stored).filter(
+      ([key]) =>
+        !Object.hasOwn(saved, key) &&
+        Object.hasOwn(schema.shape, key) &&
+        zodFieldToStudioWidget(key, schema.shape[key]).widget === "hidden",
+    ),
+  );
+}
+
 export async function handleUpdateEntity(
   context: StudioContext,
   request: Request,
@@ -632,20 +651,27 @@ export async function handleUpdateEntity(
     bodyKeys,
   );
 
+  const source = splitEntityContent(entityType, existing.content, context);
+  // Fields the form never presents are the brain's bookkeeping, such as a
+  // prepared suggestion: a save does not carry them, so they keep what the
+  // stored record holds.
+  const unpresented = raw
+    ? {}
+    : storedUnpresentedFields(schema, source.frontmatter, headerFrontmatter);
+
   // Validate before anything is written — field-level errors go back to
   // the form, the entity service is never called with invalid frontmatter.
   const frontmatter = raw
     ? z.object({}).safeParse({})
     : // `visibility` is a system field in the editor projection. It is
       // resolved above and must not reach a strict domain schema.
-      schema.safeParse(headerFrontmatter);
+      schema.safeParse({ ...unpresented, ...headerFrontmatter });
   if (!frontmatter.success)
     return frontmatterIssueResponse(frontmatter.error, domainFrontmatter);
   const bodyValues = bodyFields?.schema.safeParse(bodyFrontmatter);
   if (bodyValues && !bodyValues.success)
     return frontmatterIssueResponse(bodyValues.error, domainFrontmatter);
 
-  const source = splitEntityContent(entityType, existing.content, context);
   // The type writes the fields it keeps in its body into the stored file;
   // one a save leaves out goes, as a cleared header field does. A site
   // text's template refuses what it would not read back.

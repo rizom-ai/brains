@@ -2,7 +2,7 @@
 id: A58
 theme: Shared team memory
 title: Keep an opportunity pipeline
-canDo: Keep one record per grant, fellowship, programme, call, client or partnership, with its status, deadline, decision date and who applies; see on the Dashboard what is due in the next 30 days and what is waiting on a decision, and work them from a Studio agenda that orders them by what to act on now, the next steps, what to decide and what waits on others, beside an overview of the pipeline
+canDo: Keep one record per grant, fellowship, programme, call, client or partnership, with its status, deadline, decision date and who applies; see on the Dashboard what is due in the next 30 days and what is waiting on a decision, and work them from a Studio agenda that orders them by what to act on now, the next steps, what to decide and what waits on others, beside an overview of the pipeline; the brain prepares a suggested call for each record to decide and groups pass reasons under themes, and never decides
 feature: "`@brains/opportunity` with its Studio agenda, `@brains/opportunity-agenda`"
 packages:
   - "@brains/opportunity"

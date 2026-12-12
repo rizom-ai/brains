@@ -2,7 +2,36 @@ import { afterEach, describe, expect, it } from "bun:test";
 import type { StudioWorkspaceRegistration } from "@brains/plugins";
 import { opportunityMetadataSchema } from "@brains/opportunity-pipeline";
 import { z } from "@brains/utils/zod";
+import { suggestionBasis } from "../src/suggestion-basis";
 import { ada, brain, sam, type Brain, type Mail, type Record_ } from "./brain";
+
+/** A record with a suggestion prepared from what it says now. */
+function suggested(
+  record: Record_,
+  call: "go" | "pass",
+  reason: string,
+  fit: string,
+): Record_ {
+  const basis = suggestionBasis({
+    content: record.body ?? "",
+    metadata: opportunityMetadataSchema.parse({
+      kind: "grant",
+      applicant: "foundation",
+      ...record.metadata,
+    }),
+  });
+  return {
+    ...record,
+    metadata: {
+      ...record.metadata,
+      suggestedCall: call,
+      suggestedReason: reason,
+      suggestedFit: fit,
+      suggestionBasis: basis,
+      suggestionPreparedAt: "2026-12-10T10:00:00.000Z",
+    },
+  };
+}
 
 // Today is 2026-12-11 (NOW in ./brain).
 const ACT_NOW: Record_[] = [
@@ -172,27 +201,37 @@ const DECIDE: Record_[] = [
       sources: ["mail-item/m2"],
     },
   },
-  {
-    id: "climate",
-    created: "2026-12-05T09:00:00.000Z",
-    metadata: {
-      title: "Climate tech accelerator, spring batch",
-      status: "watch",
-      kind: "programme",
-      organization: "Greenhouse Labs",
-      amount: "€20k + 6% equity",
+  suggested(
+    {
+      id: "climate",
+      created: "2026-12-05T09:00:00.000Z",
+      metadata: {
+        title: "Climate tech accelerator, spring batch",
+        status: "watch",
+        kind: "programme",
+        organization: "Greenhouse Labs",
+        amount: "€20k + 6% equity",
+      },
     },
-  },
-  {
-    id: "us-grant",
-    created: "2026-12-01T09:00:00.000Z",
-    metadata: {
-      title: "US digital public goods grant",
-      status: "watch",
-      kind: "grant",
-      amount: "$75k",
+    "go",
+    "Matches the commons work; the deadline leaves time.",
+    "The programme funds open climate data tools.",
+  ),
+  suggested(
+    {
+      id: "us-grant",
+      created: "2026-12-01T09:00:00.000Z",
+      metadata: {
+        title: "US digital public goods grant",
+        status: "watch",
+        kind: "grant",
+        amount: "$75k",
+      },
     },
-  },
+    "pass",
+    "US entities only.",
+    "It funds public goods, but only for US entities.",
+  ),
 ];
 
 const WAITING: Record_[] = [
@@ -235,6 +274,7 @@ const passed = (
   reason: string,
   created: string,
   kind: Record_["metadata"]["kind"] = "grant",
+  theme?: string,
 ): Record_ => ({
   id,
   created,
@@ -243,8 +283,13 @@ const passed = (
     status: "passed",
     kind,
     passedReason: reason,
+    ...(theme ? { passedTheme: theme } : {}),
   },
 });
+
+const ELIGIBILITY = "Eligibility or geography";
+const TIMING = "Timing: closed or missed";
+const MISMATCH = "Programme or thesis mismatch";
 
 const CLOSED: Record_[] = [
   {
@@ -258,13 +303,31 @@ const CLOSED: Record_[] = [
     },
   },
   { id: "old-loss", metadata: { title: "Old loss", status: "lost" } },
-  passed("p1", "US entities only", "2026-11-01T09:00:00.000Z"),
-  passed("p2", "Deadline missed", "2026-11-02T09:00:00.000Z"),
-  passed("p3", "US entities only", "2026-11-03T09:00:00.000Z"),
-  passed("p4", "Thesis mismatch", "2026-11-04T09:00:00.000Z", "investment"),
+  passed(
+    "p1",
+    "US entities only",
+    "2026-11-01T09:00:00.000Z",
+    "grant",
+    ELIGIBILITY,
+  ),
+  passed("p2", "Deadline missed", "2026-11-02T09:00:00.000Z", "grant", TIMING),
+  passed(
+    "p3",
+    "US entities only",
+    "2026-11-03T09:00:00.000Z",
+    "grant",
+    ELIGIBILITY,
+  ),
+  passed(
+    "p4",
+    "Thesis mismatch",
+    "2026-11-04T09:00:00.000Z",
+    "investment",
+    MISMATCH,
+  ),
   passed("p5", "Equity terms", "2026-11-05T09:00:00.000Z"),
   passed("p6", "Too small", "2026-11-06T09:00:00.000Z"),
-  passed("p7", "Not before 2027", "2026-11-07T09:00:00.000Z"),
+  passed("p7", "Not before 2027", "2026-11-07T09:00:00.000Z", "grant", TIMING),
 ];
 
 const RECORDS: Record_[] = [
@@ -332,6 +395,7 @@ const itemSchema = z.looseObject({
   description: z.string().optional(),
   metadata: z.array(z.string()).optional(),
   tone: z.string().optional(),
+  count: z.number().optional(),
   badges: z
     .array(z.object({ label: z.string(), tone: z.string().optional() }))
     .optional(),
@@ -417,6 +481,7 @@ function inner<T>(owner: Card, type: string, schema: z.ZodType<T>): T {
 
 const listSchema = z.looseObject({
   type: z.literal("list"),
+  presentation: z.string().optional(),
   empty: z.string(),
   items: z.array(itemSchema),
 });
@@ -795,6 +860,70 @@ describe("the opportunity agenda", () => {
       );
     });
 
+    it("shows the suggested call and its reason under a row, and a row without one as it was", async () => {
+      const { registration } = await opened();
+      const decide = rows(await section(registration, "decide"));
+      const climate = row(decide, "climate");
+      expect(climate.badges).toEqual([
+        { label: "Suggested: go for it", tone: "good" },
+      ]);
+      expect(climate.badgePlacement).toBe("copy");
+      expect(climate.description).toBe(
+        "Matches the commons work; the deadline leaves time.",
+      );
+      const usGrant = row(decide, "us-grant");
+      expect(usGrant.badges).toEqual([
+        { label: "Suggested: pass", tone: "error" },
+      ]);
+      expect(usGrant.description).toBe("US entities only.");
+      const okf = row(decide, "okf");
+      expect(okf.badges).toEqual([{ label: "deadline 18 Jan" }]);
+      expect(okf.description).toBeUndefined();
+    });
+
+    it("shows no suggestion prepared from what a record no longer says", async () => {
+      const [, climate] = DECIDE;
+      if (!climate) throw new Error("No climate record");
+      const { registration } = await opened([
+        { ...climate, body: "Edited since the suggestion." },
+      ]);
+      const row_ = row(rows(await section(registration, "decide")), "climate");
+      expect(row_.badges).toBeUndefined();
+      expect(row_.description).toBeUndefined();
+    });
+
+    it("shows suggestions only on what is to decide", async () => {
+      const [, climate] = DECIDE;
+      if (!climate) throw new Error("No climate record");
+      const { registration } = await opened([
+        {
+          ...climate,
+          metadata: { ...climate.metadata, status: "in", nextStep: "Apply" },
+        },
+      ]);
+      const text = JSON.stringify(await view(registration));
+      expect(text).not.toContain("Suggested");
+      expect(text).not.toContain("Matches the commons work");
+      // A watch record due soon is acted on now; its call shows in Decide's walk.
+      const asterSeed = ACT_NOW.find((each) => each.id === "aster-seed");
+      if (!asterSeed) throw new Error("No aster-seed record");
+      const due = await opened([
+        suggested(asterSeed, "go", "Due soon and fits.", "It fits."),
+      ]);
+      const actNow = row(
+        rows(await section(due.registration, "act-now")),
+        "aster-seed",
+      );
+      expect(JSON.stringify(actNow)).not.toContain("Suggested");
+      expect(actNow.description).toBeUndefined();
+      const walk = await section(due.registration, "triage", {
+        triage: "aster-seed",
+      });
+      expect(JSON.stringify(walk.blocks)).toContain(
+        "Suggested call: go for it",
+      );
+    });
+
     it("starts triage at the newest watch record, late ones included", async () => {
       const { registration } = await opened();
       expect(links(await section(registration, "decide"))).toEqual([
@@ -846,6 +975,45 @@ describe("the opportunity agenda", () => {
           },
         ]),
       );
+    });
+
+    it("shows why it may fit and the suggested call with its reason, when one is prepared", async () => {
+      const { registration } = await opened();
+      const focus = await section(registration, "triage", {
+        triage: "climate",
+      });
+      const fit = focus.blocks.find((block) => block.id === "triage-body");
+      expect(fit).toMatchObject({
+        type: "text",
+        label: "Why it may fit",
+        text: "The programme funds open climate data tools.",
+      });
+      const call = focus.blocks.find(
+        (block) => block.id === "triage-suggestion",
+      );
+      expect(call).toMatchObject({
+        type: "notice",
+        title: "Suggested call: go for it",
+        text: "Matches the commons work; the deadline leaves time.",
+        tone: "good",
+      });
+      const pass = await section(registration, "triage", {
+        triage: "us-grant",
+      });
+      expect(
+        pass.blocks.find((block) => block.id === "triage-suggestion"),
+      ).toMatchObject({ title: "Suggested call: pass", tone: "error" });
+      // Without a suggestion, the body says why it may fit, and no call shows.
+      const okf = await section(registration, "triage", { triage: "okf" });
+      expect(
+        okf.blocks.find((block) => block.id === "triage-body"),
+      ).toMatchObject({
+        label: "Why it may fit",
+        text: "A year's funding for one person building open tools.",
+      });
+      expect(
+        okf.blocks.find((block) => block.id === "triage-suggestion"),
+      ).toBeUndefined();
     });
 
     it("goes on to the next record once one is decided", async () => {
@@ -1034,16 +1202,16 @@ describe("the opportunity agenda", () => {
       ]);
     });
 
-    it("gives the last five pass reasons and opens the passed records", async () => {
+    it("groups the pass reasons by theme with counts, largest first, and opens the passed records", async () => {
       const { registration } = await opened();
       const reasons = await overview(registration, "pass-reasons");
       expect(reasons.label).toBe("Why we passed");
-      expect(rows(reasons).map((item) => item.title)).toEqual([
-        "Not before 2027",
-        "Too small",
-        "Equity terms",
-        "Thesis mismatch",
-        "US entities only",
+      expect(inner(reasons, "list", listSchema).presentation).toBe("ranked");
+      expect(rows(reasons).map((item) => [item.title, item.count])).toEqual([
+        [ELIGIBILITY, 2],
+        [TIMING, 2],
+        [MISMATCH, 1],
+        ["Not grouped yet", 2],
       ]);
       expect(links(reasons)).toEqual([
         {
@@ -1101,7 +1269,7 @@ describe("the opportunity agenda", () => {
       );
       expect(
         rows(card(body.aside, "pass-reasons")).map((item) => item.title),
-      ).toEqual(["Thesis mismatch"]);
+      ).toEqual([MISMATCH]);
       // Moves and links keep the lens: Show all and triage write their own keys only.
       expect(
         ids(rows(await section(registration, "decide", { lens: "grants" }))),
@@ -1129,7 +1297,7 @@ describe("the opportunity agenda", () => {
   });
 
   describe("moves", () => {
-    it("asks why on Pass…, offering the five most recent distinct reasons", async () => {
+    it("asks why on Pass…, offering the themes, most used first", async () => {
       const { registration } = await opened();
       const pass = action(
         row(rows(await section(registration, "decide")), "okf"),
@@ -1143,19 +1311,13 @@ describe("the opportunity agenda", () => {
           field.required,
         ]),
       ).toEqual([
-        ["recentReason", "select", false],
+        ["theme", "select", false],
         ["reason", "textarea", false],
       ]);
       expect(
         pass.form?.fields[0]?.options?.map((option) => option.value),
-      ).toEqual([
-        "Not before 2027",
-        "Too small",
-        "Equity terms",
-        "Thesis mismatch",
-        "US entities only",
-      ]);
-      // With no reason given before, the free text is all there is: required.
+      ).toEqual([ELIGIBILITY, TIMING, MISMATCH]);
+      // With no theme yet, the free text is all there is: required.
       const first = await opened(DECIDE);
       const fresh = action(
         row(rows(await section(first.registration, "decide")), "okf"),
@@ -1170,23 +1332,33 @@ describe("the opportunity agenda", () => {
       ).toEqual([["reason", "textarea", true]]);
     });
 
-    it("passes with a reason picked from before, or the reason written, which wins", async () => {
+    it("passes with a theme picked, kept as the theme and the reason, or both when a reason is written", async () => {
       const { registration, service } = await opened();
       await act(registration, "pass", {
         ...record("okf"),
         from: "watch",
-        recentReason: "Too small",
+        theme: ELIGIBILITY,
       });
-      expect((await stored(service, "okf"))?.passedReason).toBe("Too small");
+      const okf = await stored(service, "okf");
+      expect(okf?.passedTheme).toBe(ELIGIBILITY);
+      expect(okf?.passedReason).toBe(ELIGIBILITY);
       await act(registration, "pass", {
         ...record("climate"),
         from: "watch",
-        recentReason: "Too small",
+        theme: "Commercial model",
         reason: "They take equity.",
       });
-      expect((await stored(service, "climate"))?.passedReason).toBe(
-        "They take equity.",
-      );
+      const climate = await stored(service, "climate");
+      expect(climate?.passedTheme).toBe("Commercial model");
+      expect(climate?.passedReason).toBe("They take equity.");
+      await act(registration, "pass", {
+        ...record("us-grant"),
+        from: "watch",
+        reason: "US only.",
+      });
+      const usGrant = await stored(service, "us-grant");
+      expect(usGrant?.passedReason).toBe("US only.");
+      expect(usGrant?.passedTheme).toBeUndefined();
     });
 
     it("refuses to pass without a reason as a failure, saying why, and leaves the record", async () => {

@@ -293,9 +293,17 @@ describe("durable batch membership", () => {
     }
   });
 
-  it.each(["combined", "durable-reader"] as const)(
-    "routes one deduplicated job to each visible batch in %s mode",
-    async (mode) => {
+  it.each([
+    ["combined", "visible", "completed"],
+    ["combined", "silent", "completed"],
+    ["combined", "silent", "failed"],
+    ["durable-reader", "visible", "completed"],
+    ["durable-reader", "silent", "completed"],
+    ["durable-reader", "silent", "failed"],
+  ] as const)(
+    "%s routes a shared job to each visible batch (%s first, %s)",
+    async (mode, first, status) => {
+      const silentFirst = first === "silent";
       const db = await createTestJobQueueDatabase();
       const queue = db.track(open(db.url));
       const manager = BatchJobManager.createFresh(queue, logger);
@@ -314,22 +322,30 @@ describe("durable batch membership", () => {
           deduplication: "skip" as const,
           deduplicationKey: "note",
         };
+        const enqueueSilent = (): Promise<string> =>
+          manager.enqueueBatch(
+            [operation],
+            { ...dedup, metadata: { ...metadata, silent: true } },
+            "silent",
+          );
+        if (silentFirst) await enqueueSilent();
         await manager.enqueueBatch([operation, operation], dedup, "batch");
         await manager.enqueueBatch(
           [operation],
           { ...dedup, metadata: { ...metadata, interfaceId: "matrix-b" } },
           "also",
         );
-        await manager.enqueueBatch(
-          [operation],
-          { ...dedup, metadata: { ...metadata, silent: true } },
-          "silent",
-        );
-        const job = await claim(queue);
+        if (!silentFirst) await enqueueSilent();
+        const job = await queue.dequeue();
+        if (!job?.attemptId) throw new Error("Expected a shared import job");
+        expect(job.metadata.silent === true).toBe(silentFirst);
         expect(await queue.dequeue()).toBeNull();
-        await queue.complete(job.id, {}, job.attemptId);
+        if (status === "completed")
+          await queue.complete(job.id, {}, job.attemptId);
+        else
+          await queue.fail(job.id, new Error("import failed"), job.attemptId);
         if (mode === "combined")
-          await monitor.handleJobStatusChange(job.id, "completed", metadata);
+          await monitor.handleJobStatusChange(job.id, status, job.metadata);
         else await monitor.pollDurableUpdates();
         expect(sent).toHaveBeenCalledTimes(2);
         for (const [id, interfaceId, count] of [
@@ -341,21 +357,22 @@ describe("durable batch membership", () => {
               payload: expect.objectContaining({
                 id,
                 type: "batch",
-                status: "completed",
+                status,
                 metadata: expect.objectContaining({
                   interfaceId,
                   progressToken: 14,
                 }),
                 batchDetails: expect.objectContaining({
                   totalOperations: count,
-                  completedOperations: count,
+                  completedOperations: status === "completed" ? count : 0,
+                  failedOperations: status === "failed" ? count : 0,
                 }),
               }),
             }),
           );
         }
         expect(await manager.getBatchStatus("silent")).toMatchObject({
-          status: "completed",
+          status,
         });
       } finally {
         await monitor.stop();
