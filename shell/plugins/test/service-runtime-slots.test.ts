@@ -76,7 +76,7 @@ function reaching(
 }
 
 describe("a first-party service's runtime, from its slots", () => {
-  it("is reached from its setup and every slot that builds what it serves", async () => {
+  it("binds each slot in registration order before mounting operator definitions", async () => {
     const shell = hosted();
     const reached: string[] = [];
     const [plugin] = instantiatePluginPackageDefinition(
@@ -89,14 +89,14 @@ describe("a first-party service's runtime, from its slots", () => {
     await plugin.register(shell);
     await plugin.finalizeRegistration?.();
 
-    expect(reached.sort()).toEqual([
-      "dashboardWidgets",
-      "jobs",
-      "routes",
+    expect(reached).toEqual([
       "setup",
-      "studioWorkspaces",
+      "jobs",
       "subscriptions",
+      "routes",
       "tools",
+      "dashboardWidgets",
+      "studioWorkspaces",
     ]);
   });
 
