@@ -169,6 +169,13 @@ interface EntityUpdatePlan extends EntityWriteGuard {
 type PreparedEntityUpdate =
   { stale: true; entityId: string } | { stale: false; plan: EntityUpdatePlan };
 
+/** A purged type still has a stored row, but no adapter for the event payload. */
+interface EntityDeletePlan extends DeleteEntityRequest {
+  stored: EntityData;
+  prior: BaseEntity | undefined;
+  expectedContentHash: string | undefined;
+}
+
 /** What a lifecycle event reports about one changed entity. */
 interface EntityChange {
   entityType: string;
@@ -1076,12 +1083,34 @@ export class EntityMutations {
     }, Promise.resolve());
   }
 
-  /**
-   * Delete an entity by type and ID
-   */
   public async deleteEntity(request: DeleteEntityRequest): Promise<boolean> {
-    const { entityType, id, options } = request;
+    const plan = await this.prepareDelete(request);
+    if (!plan) return false;
+    const { entityType, id, options } = plan;
 
+    // Dependents go first: a failure part way leaves their container in place.
+    await this.deleteContents(entityType, id, options?.persistenceOrigin);
+    await this.deleteVersions(entityType, id, options?.persistenceOrigin);
+    // Embeddings are in a separate database and recoverable by backfill.
+    await this.embeddingIndex.deleteEmbedding(entityType, id);
+    if (!(await this.commitDelete(plan))) return false;
+
+    await this.notifyProjectionScheduler();
+    await this.emitEntityEvent(entityDeletedChannel, {
+      entityType,
+      entityId: id,
+      entity: plan.prior,
+      eventContext: options?.eventContext,
+    });
+    return true;
+  }
+
+  /** Check admission and the caller's hash before deleting any dependents. */
+  private async prepareDelete({
+    entityType,
+    id,
+    options,
+  }: DeleteEntityRequest): Promise<EntityDeletePlan | undefined> {
     // Fetch prior entity so subscribers can gate on its metadata (e.g. the
     // `series` group that drives the series projection). Without this,
     // every delete forces subscribers into a full resync because they can't
@@ -1094,50 +1123,43 @@ export class EntityMutations {
       id,
       internalFullScope("delete prior-state lookup, internal mutation"),
     );
-    // A purged type is no longer registered: its rows have no adapter to parse.
-    const prior =
-      priorData && this.entityRegistry.hasEntityType(entityType)
-        ? ((await this.entitySerializer.convertToEntity(priorData)) ??
-          undefined)
-        : undefined;
-
-    if (priorData) {
-      await this.mutationAdmission?.assertMutationAdmission({
-        operation: "delete",
-        entityType,
-        entityId: id,
-      });
-    }
-
-    if (!priorData) return false;
-    // A conditional delete of a version that is no longer stored deletes
-    // nothing, its contents included.
+    if (!priorData) return undefined;
+    const prior = this.entityRegistry.hasEntityType(entityType)
+      ? ((await this.entitySerializer.convertToEntity(priorData)) ?? undefined)
+      : undefined;
+    await this.mutationAdmission?.assertMutationAdmission({
+      operation: "delete",
+      entityType,
+      entityId: id,
+    });
     const expectedContentHash = options?.expectedContentHash;
     if (
       expectedContentHash !== undefined &&
       priorData.contentHash !== expectedContentHash
     ) {
-      return false;
+      return undefined;
     }
-    // A container goes with its contents, which go first: a failure part way
-    // leaves the container, never contents without one.
-    await this.deleteContents(entityType, id, options?.persistenceOrigin);
-    // Its language versions go with it, first, for the same reason.
-    await this.deleteVersions(entityType, id, options?.persistenceOrigin);
+    return {
+      entityType,
+      id,
+      options,
+      stored: priorData,
+      prior,
+      expectedContentHash,
+    };
+  }
 
-    // Embeddings live in another database and are recoverable by backfill; the
-    // entity row, FTS row, and scheduler journal share one atomic transaction.
-    await this.embeddingIndex.deleteEmbedding(entityType, id);
+  /** Delete the row and FTS entry and journal the change in one transaction. */
+  private async commitDelete({
+    entityType,
+    id,
+    options,
+    stored,
+    expectedContentHash,
+  }: EntityDeletePlan): Promise<boolean> {
     try {
       await this.projectionStore.withDirtyInput(
-        this.dirtyDelete(
-          { entityType, entityId: id },
-          entityRevision({
-            contentHash: priorData.contentHash,
-            metadata: priorData.metadata,
-            visibility: priorData.visibility,
-          }),
-        ),
+        this.dirtyDelete({ entityType, entityId: id }, entityRevision(stored)),
         async (transaction) => {
           const deleteResult = await transaction
             .delete(entities)
@@ -1172,15 +1194,6 @@ export class EntityMutations {
       );
       return false;
     }
-    await this.notifyProjectionScheduler();
-
-    await this.emitEntityEvent(entityDeletedChannel, {
-      entityType,
-      entityId: id,
-      entity: prior,
-      eventContext: options?.eventContext,
-    });
-
     return true;
   }
 

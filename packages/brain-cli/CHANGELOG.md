@@ -1,5 +1,15 @@
 # @rizom/brain
 
+## 0.2.0-alpha.985
+
+### Patch Changes
+
+- [#1415](https://github.com/rizom-ai/brains/pull/1415) [`1e2c9bc`](https://github.com/rizom-ai/brains/commit/1e2c9bcac911ea8fe9fc5e155f75be3c9be00973) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep new batch status and routing information in the queue database across restarts and web/worker processes. Directory sync can resume following an import after restart. Progress updates use persisted counts instead of rereading every child.
+
+  The migration leaves existing jobs running. Batches started by the old code still lose their in-memory tracking on restart.
+
+- [#1416](https://github.com/rizom-ai/brains/pull/1416) [`3837341`](https://github.com/rizom-ai/brains/commit/3837341a56e3c87998c487c1c17cfb12cd84d920) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A site can have its own page for addresses it has no page for: a route at `/404` is written as `404.html`, which the brain's web server answers unknown paths with, and it stays out of the sitemap. Paperstage's fields and secondary buttons show a clear edge on light paper again: the paper's strong line is the ink at 24% instead of the theme's white border. The newsletter signup's email field has the id `newsletter-email`, so a site's own label can name it.
+
 ## 0.2.0-alpha.984
 
 ### Patch Changes

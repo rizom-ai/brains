@@ -1,5 +1,20 @@
 # @brains/job-queue
 
+## 0.2.0-alpha.985
+
+### Patch Changes
+
+- [#1415](https://github.com/rizom-ai/brains/pull/1415) [`1e2c9bc`](https://github.com/rizom-ai/brains/commit/1e2c9bcac911ea8fe9fc5e155f75be3c9be00973) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep new batch status and routing information in the queue database across restarts and web/worker processes. Directory sync can resume following an import after restart. Progress updates use persisted counts instead of rereading every child.
+
+  The migration leaves existing jobs running. Batches started by the old code still lose their in-memory tracking on restart.
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.985
+  - @brains/db@0.2.0-alpha.985
+  - @brains/operation-context@0.2.0-alpha.985
+  - @brains/utils@0.2.0-alpha.985
+  - @brains/mcp-service@0.2.0-alpha.985
+
 ## 0.2.0-alpha.984
 
 ### Patch Changes
