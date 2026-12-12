@@ -89,6 +89,7 @@ import { busPaidCalls } from "./paid-calls";
 import { OutlineWriting, outlineRuntime } from "./outline";
 import { siteBuilderSlotsContract } from "@brains/site-composition";
 import { barSlots } from "./bar-slots";
+import { PaidWaitlist } from "./waitlist";
 
 /** What reading pasted paperstage and claims takes. */
 export interface IntakeReads {
@@ -149,6 +150,7 @@ export interface PageServices {
   inked?: InkedPictures;
   redrawing?: PieceRedrawing;
   editing?: PaperstageEditing;
+  waitlist?: PaidWaitlist;
 }
 
 /** `/paperstage/<key>`: a pasted paperstage, read at request time; and its script. */
@@ -156,7 +158,8 @@ export function pastePageRoute(
   runtime: PageRuntime,
   services: PageServices = {},
 ): WebRouteDefinition {
-  const { drawing, writing, access, inked, redrawing, editing } = services;
+  const { drawing, writing, access, inked, redrawing, editing, waitlist } =
+    services;
   return {
     path: PASTE_PAGE_PATH,
     match: "prefix",
@@ -185,6 +188,7 @@ export function pastePageRoute(
       if (segment === "sets.json") return setsResponse(runtime);
       if (redrawing && segment === "drawings") return redrawing.lookup(request);
       if (access && segment === "draw/access") return access.status(request);
+      if (waitlist && segment === "waitlist") return waitlist.notice();
       if (access && segment === "draw/verify")
         return access.verify(request, "draw", peer);
       if (access && segment === "signin/verify")
@@ -554,6 +558,7 @@ export function createPaperstagePastePackage(): ServicePackageDefinition<
       const writing = new OutlineWriting(outlineRuntime(runtime), Date.now);
       const inked = new InkedPictures(inkedRuntime(runtime));
       const editing = new PaperstageEditing(editRuntime(runtime), access);
+      const waitlist = new PaidWaitlist(accessRuntime(runtime));
       return {
         routes: [
           pastePageRoute(runtime, {
@@ -563,6 +568,7 @@ export function createPaperstagePastePackage(): ServicePackageDefinition<
             inked,
             redrawing,
             editing,
+            waitlist,
           }),
           drawing.startRoute(),
           redrawing.startRoute(),
@@ -571,11 +577,14 @@ export function createPaperstagePastePackage(): ServicePackageDefinition<
           ...access.signInRoutes(),
           ...editing.routes(),
           writing.startRoute(),
+          waitlist.joinRoute(),
         ],
         maintain: async (signal): Promise<void> => {
           await removeExpired(runtime, signal);
           // Additions to the newsletter that waited for one to be set up.
           await access.syncList();
+          // And the paid waitlist's.
+          await waitlist.syncList();
         },
       };
     },

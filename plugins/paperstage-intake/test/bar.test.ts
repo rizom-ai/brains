@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { renderEditor } from "../src/editor";
 import { minePage, missingPage } from "../src/page";
 import { PAPER_CSS, barCrumb, barSlotName, paperBar } from "../src/paper";
-import { barSlots } from "../src/bar-slots";
+import { PRICING_BAR_SLOT, barSlots } from "../src/bar-slots";
 import { PASTE_FORM } from "../src";
 
 /** The words and links of a bar, in order, as a visitor meets them. */
@@ -82,6 +82,7 @@ describe("The one bar", () => {
       barSlotName(),
       barSlotName("gallery"),
       barSlotName("mine"),
+      PRICING_BAR_SLOT,
     ]);
     const gallery = slots.find(
       (slot) => slot.slotName === barSlotName("gallery"),
@@ -91,6 +92,20 @@ describe("The one bar", () => {
     const html = renderToStaticMarkup(element);
     expect(html).toContain(paperBar({ current: "gallery" }));
     expect(html).toContain(".ps-bar {");
+  });
+
+  it("leaves the Pricing page its own one primary: the bar there has none", () => {
+    const pricing = barSlots("paperstage-paste").find(
+      (slot) => slot.slotName === PRICING_BAR_SLOT,
+    );
+    const element = pricing?.render();
+    if (!element) throw new Error("no pricing bar");
+    expect(barOrder(renderToStaticMarkup(element))).toEqual([
+      "mark",
+      "Gallery",
+      "Mine",
+    ]);
+    expect(PRICING_BAR_SLOT).toBe("paperstage-bar:pricing");
   });
 });
 

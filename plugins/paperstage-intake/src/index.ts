@@ -5,6 +5,7 @@ import {
   createPaperstagePastePackage,
 } from "./plugin";
 import { createPaperstageDrawingsPackage } from "./shelf-tools";
+import { createPaperstageWaitlistPackage } from "./waitlist-studio";
 
 export {
   createPaperstageAnswerPackage,
@@ -69,3 +70,15 @@ export {
   PaperstageAnswers,
   type AnswerDeps,
 } from "./answer";
+
+/** The paid waitlist's count in Studio; the try-it page keeps the list. */
+export const paperstageWaitlistPackage: ReturnType<
+  typeof createPaperstageWaitlistPackage
+> = createPaperstageWaitlistPackage();
+export {
+  PaidWaitlist,
+  WAITLIST_LIMITS,
+  WAITLIST_NOTICE,
+  WAITLIST_PATH,
+  countWaitlist,
+} from "./waitlist";

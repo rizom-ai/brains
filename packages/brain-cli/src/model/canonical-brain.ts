@@ -55,6 +55,7 @@ import {
   paperstageClaimPackage,
   paperstageDrawingsPackage,
   paperstagePastePackage,
+  paperstageWaitlistPackage,
 } from "@brains/paperstage-intake";
 import directorySyncPackage from "@brains/directory-sync";
 import docsPackage from "@brains/doc";
@@ -418,6 +419,13 @@ export const canonicalBrain: BrainDefinition = defineBrain({
             {},
             { name: "@brains/paperstage-intake", version: packageJson.version },
             { pluginId: "paperstage-drawings", dependencies: ["paperstage"] },
+          ),
+          // The paid waitlist's count, for the owner in Studio.
+          ...instantiatePluginPackageDefinition(
+            paperstageWaitlistPackage,
+            {},
+            { name: "@brains/paperstage-intake", version: packageJson.version },
+            { pluginId: "paperstage-waitlist" },
           ),
         ];
       },
