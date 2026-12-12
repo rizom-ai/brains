@@ -1,5 +1,11 @@
 # @rizom/site-storyfold
 
+## 0.2.0-alpha.13
+
+### Patch Changes
+
+- [#1412](https://github.com/rizom-ai/brains/pull/1412) [`3112170`](https://github.com/rizom-ai/brains/commit/311217017717338d19959d2092de10795d77f4e4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A Pricing page at `/pricing`, linked in the footer after About and from About's text: Free and Paid as two cards, a paragraph on Paperstage being open source with links to the library and Rizom, and the waitlist's field with "Tell me when it opens". Its words are the brain's, written once as starting copy.
+
 ## 0.2.0-alpha.12
 
 ### Patch Changes
