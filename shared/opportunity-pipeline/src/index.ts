@@ -4,11 +4,16 @@ export {
   opportunityStatusSchema,
   opportunityMetadataSchema,
   opportunityRuleViolations,
+  opportunitySuggestionSchema,
+  suggestionOf,
+  suggestedCallSchema,
   OPEN_STATUSES,
   type OpportunityKind,
   type OpportunityStatus,
   type OpportunityMetadata,
   type OpportunityMetadataInput,
+  type OpportunitySuggestion,
+  type SuggestedCall,
 } from "./schema";
 export {
   dueSoon,

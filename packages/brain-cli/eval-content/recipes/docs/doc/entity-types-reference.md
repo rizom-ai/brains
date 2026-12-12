@@ -792,6 +792,8 @@ Key fields:
 - `organization`, `url`, and `amount`, as the funder writes it
 - `deadline`, `decisionBy`, and `submittedAt`, as `YYYY-MM-DD`; a `submitted` record needs `submittedAt`
 - `passedReason`: required when `passed`
+- `passedTheme`: a short label grouping pass reasons; the brain assigns one when a record is passed without it
+- `suggestedCall`, `suggestedReason`, `suggestedFit`, `suggestionBasis`, `suggestionPreparedAt`: the brain's prepared go or pass for a `watch` record, hidden in Studio and written only by the brain
 - `nextStep`: one line
 - `applications` and `sources`: entry addresses, such as `note/x` or `@brain/note/x`
 

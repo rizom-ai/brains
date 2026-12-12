@@ -18,6 +18,8 @@ import {
   opportunityMetadataSchema,
   opportunityStatusSchema,
   statusDate,
+  suggestedCallSchema,
+  suggestionOf,
   today,
   type OpportunityKind,
   type OpportunityMetadata,
@@ -31,6 +33,8 @@ import { capitalize } from "@brains/utils/string-utils";
 import { z } from "@brains/utils/zod";
 import type { AgendaContext } from "./agenda-context";
 import { formatAmount, parseAmount, sumAmounts } from "./amount";
+import { passThemes } from "./pass-themes";
+import { suggestionBasis } from "./suggestion-basis";
 
 const OPPORTUNITY = OPPORTUNITY_ENTITY_TYPE;
 const MAIL_ITEM = "mail-item";
@@ -39,10 +43,8 @@ const MAIL_ITEM = "mail-item";
 const SECTION_LIMIT = 8;
 /** The most records of one status the agenda reads. */
 const STATUS_LIMIT = 500;
-/** The overview gives this many pass reasons; Pass… offers as many. */
-const RECENT_REASONS = 5;
-/** A reason longer than this is no quick pick. */
-const PICKABLE_REASON_LENGTH = 160;
+/** Pass… offers this many themes, most used first. */
+const PICKABLE_THEMES = 12;
 /** Catalog links accept entity ids up to this length. */
 const LINKABLE_ID_LENGTH = 120;
 
@@ -160,6 +162,10 @@ const rowSchema = z.object({
   when: z.object({ label: z.string(), tone: toneSchema.optional() }).optional(),
   /** The mail it came from. */
   from: linkSchema.optional(),
+  /** The brain's prepared call, while it is to decide and still current. */
+  suggestion: z
+    .object({ call: suggestedCallSchema, reason: z.string() })
+    .optional(),
 });
 type AgendaRow = z.output<typeof rowSchema>;
 
@@ -177,8 +183,12 @@ const factSchema = z.object({
 const focusSchema = z.object({
   id: z.string(),
   title: z.string(),
-  /** Why it fits: the record's body. */
+  /** Why it may fit: the prepared one, else the record's body. */
   body: z.string().optional(),
+  /** The brain's prepared call and its reason. */
+  suggestion: z
+    .object({ call: suggestedCallSchema, reason: z.string() })
+    .optional(),
   facts: z.array(factSchema),
   linked: z.array(linkSchema),
   /** Entries on other brains, or of types this brain does not hold. */
@@ -240,12 +250,12 @@ const dataSchema = z.object({
     unclear: z.number(),
     pursued: z.number(),
     undatedPursued: z.number(),
-    reasons: z.array(
-      z.object({ id: z.string(), reason: z.string(), title: z.string() }),
-    ),
+    /** The passed records' themes, most used first, and how many have none yet. */
+    themes: z.array(z.object({ theme: z.string(), count: z.number() })),
+    ungrouped: z.number(),
   }),
-  /** The most recent distinct pass reasons, offered on Pass…. */
-  recentReasons: z.array(z.string()),
+  /** The themes Pass… offers, most used first. */
+  themes: z.array(z.string()),
 });
 type AgendaData = z.output<typeof dataSchema>;
 
@@ -317,8 +327,8 @@ const passAction = defineWorkspaceAction({
   label: "Pass…",
   input: stepInput.extend({
     reason: z.string().max(2_000).optional(),
-    /** A reason given before, picked instead of written. */
-    recentReason: z.string().max(2_000).optional(),
+    /** A theme passed for before, picked as the reason or beside it. */
+    theme: z.string().max(200).optional(),
   }),
   output: moveResultSchema,
 });
@@ -368,44 +378,44 @@ function stepOf(
   return { entityType: OPPORTUNITY, entityId: id, from: status };
 }
 
-/** Pass…: why, with the reasons given before as quick picks when there are any. */
+/** Pass…: why, with the themes passed for before as quick picks when there are any. */
 function passMove(
   id: string,
   status: OpportunityStatus,
   label: string,
-  recentReasons: readonly string[],
+  themes: readonly string[],
 ): Move {
   return {
     action: passAction,
     label,
     destructive: true,
-    // With no reason to pick, the field has none to offer.
+    // With no theme to pick, the field has none to offer.
     input: {
       ...stepOf(id, status),
-      ...(recentReasons.length > 0 ? {} : { recentReason: "" }),
+      ...(themes.length > 0 ? {} : { theme: "" }),
     },
     form: {
       presentation: "disclosure",
       submitLabel: "Pass",
       fields: {
-        ...(recentReasons.length > 0
+        ...(themes.length > 0
           ? {
-              recentReason: {
-                label: "A reason given before",
+              theme: {
+                label: "A reason passed for before",
                 control: "select" as const,
-                options: recentReasons.map((reason) => ({
-                  value: reason,
-                  label: reason,
+                options: themes.map((theme) => ({
+                  value: theme,
+                  label: theme,
                 })),
               },
             }
           : {}),
         reason: {
-          label: recentReasons.length > 0 ? "Or say why" : "Why pass?",
+          label: themes.length > 0 ? "Or say why" : "Why pass?",
           control: "textarea",
           hint: "A later search finds this reason before anyone adds the opportunity again.",
           // With nothing to pick, the reason must be written.
-          ...(recentReasons.length > 0 ? {} : { required: true as const }),
+          ...(themes.length > 0 ? {} : { required: true as const }),
         },
       },
     },
@@ -417,7 +427,7 @@ function lifecycleMoves(
   id: string,
   status: OpportunityStatus,
   day: string,
-  recentReasons: readonly string[],
+  themes: readonly string[],
 ): Move[] {
   const input = stepOf(id, status);
   return lifecycleStepsFrom(OPPORTUNITY_LIFECYCLE, status).flatMap(
@@ -444,7 +454,7 @@ function lifecycleMoves(
             },
           ];
         case passAction.name:
-          return [passMove(id, status, label, recentReasons)];
+          return [passMove(id, status, label, themes)];
         case pursueAction.name:
           return [{ action: pursueAction, label, input }];
         case draftAction.name:
@@ -506,7 +516,7 @@ function decideByMove(id: string): Move {
 function primaryMove(
   row: AgendaRow,
   day: string,
-  recentReasons: readonly string[],
+  themes: readonly string[],
 ): Move | undefined {
   switch (row.status) {
     case "in":
@@ -515,7 +525,7 @@ function primaryMove(
       return decideByMove(row.id);
     case "watch":
     case "drafting":
-      return lifecycleMoves(row.id, row.status, day, recentReasons)[0];
+      return lifecycleMoves(row.id, row.status, day, themes)[0];
   }
 }
 
@@ -561,25 +571,43 @@ function rowMetadata(row: AgendaRow, led: boolean): string[] {
   ].filter((segment) => segment.length > 0);
 }
 
+/** "Suggested: go for it", toned as the call it makes. */
+function suggestionBadge(suggestion: NonNullable<AgendaRow["suggestion"]>): {
+  label: string;
+  tone: "good" | "error";
+} {
+  return suggestion.call === "go"
+    ? { label: "Suggested: go for it", tone: "good" }
+    : { label: "Suggested: pass", tone: "error" };
+}
+
 /** A row led by its next step, or its title without one. */
 function rowItem(
   row: AgendaRow,
   options: { leadBy: "next-step" | "title"; moves: Move[]; lead: number },
 ): ListItem {
   const led = options.leadBy === "next-step" && row.nextStep !== undefined;
+  const badges = [
+    ...(row.when
+      ? [
+          {
+            label: row.when.label,
+            ...(row.when.tone ? { tone: row.when.tone } : {}),
+          },
+        ]
+      : []),
+    ...(row.suggestion ? [suggestionBadge(row.suggestion)] : []),
+  ];
   return {
     id: row.id,
     title: led && row.nextStep ? row.nextStep : row.title,
     metadata: rowMetadata(row, led),
-    ...(row.when
+    ...(row.suggestion ? { description: row.suggestion.reason } : {}),
+    ...(badges.length > 0
       ? {
-          badges: [
-            {
-              label: row.when.label,
-              ...(row.when.tone ? { tone: row.when.tone } : {}),
-            },
-          ],
-          // The date is the row's fact: under its copy, not beside its moves.
+          badges,
+          // The date and the call are the row's facts: under its copy, not
+          // beside its moves.
           badgePlacement: "copy" as const,
         }
       : {}),
@@ -650,7 +678,7 @@ function moreLinks(
 }
 
 function sections(data: AgendaData): AgendaBlock[] {
-  const reasons = data.recentReasons;
+  const reasons = data.themes;
   const actNow = sectionCard({
     id: "act-now",
     label: "Act now",
@@ -830,12 +858,23 @@ function triageCard(triage: Triage, data: AgendaData): AgendaBlock {
             {
               type: "text" as const,
               id: "triage-body",
-              label: "Why it fits",
+              label: "Why it may fit",
               text: record.body,
             },
           ]
         : []),
       { type: "key-values", id: "triage-facts", items: record.facts },
+      ...(record.suggestion
+        ? [
+            {
+              type: "notice" as const,
+              id: "triage-suggestion",
+              title: `Suggested call: ${record.suggestion.call === "go" ? "go for it" : "pass"}`,
+              text: record.suggestion.reason,
+              tone: suggestionBadge(record.suggestion).tone,
+            },
+          ]
+        : []),
       ...(linked.length > 0
         ? [{ type: "links" as const, id: "triage-linked", items: linked }]
         : []),
@@ -852,12 +891,7 @@ function triageCard(triage: Triage, data: AgendaData): AgendaBlock {
       {
         type: "actions",
         id: "triage-call",
-        items: lifecycleMoves(
-          record.id,
-          "watch",
-          data.today,
-          data.recentReasons,
-        ),
+        items: lifecycleMoves(record.id, "watch", data.today, data.themes),
       },
       {
         type: "links",
@@ -933,12 +967,24 @@ function overviewBlocks(data: AgendaData): AgendaBlock[] {
         {
           type: "list",
           id: "pass-reasons-rows",
+          presentation: "ranked",
           empty: "Nothing passed yet.",
-          items: overview.reasons.map((reason) => ({
-            id: reason.id,
-            title: reason.reason,
-            metadata: [reason.title],
-          })),
+          items: [
+            ...overview.themes.map(({ theme, count: n }, index) => ({
+              id: `theme-${index + 1}`,
+              title: theme,
+              count: n,
+            })),
+            ...(overview.ungrouped > 0
+              ? [
+                  {
+                    id: "not-grouped",
+                    title: "Not grouped yet",
+                    count: overview.ungrouped,
+                  },
+                ]
+              : []),
+          ],
         },
         ...(overview.passed > 0 && data.show !== "passed"
           ? [
@@ -1172,6 +1218,37 @@ function sumsOf(amounts: readonly (string | undefined)[]): string {
   return sums.length > 0 ? sums.map(formatAmount).join(" + ") : "none";
 }
 
+/** A record's prepared call, when it was prepared from what the record says now. */
+function currentSuggestion(record: Record_): {
+  suggestion?: { call: "go" | "pass"; reason: string; fit: string };
+} {
+  const suggestion = suggestionOf(record.metadata);
+  if (!suggestion) return {};
+  const basis = suggestionBasis({
+    content: record.content,
+    metadata: record.metadata,
+  });
+  return suggestion.suggestionBasis === basis
+    ? {
+        suggestion: {
+          call: suggestion.suggestedCall,
+          reason: suggestion.suggestedReason,
+          fit: suggestion.suggestedFit,
+        },
+      }
+    : {};
+}
+
+/** The call and reason a row shows, when its suggestion is current. */
+function rowSuggestion(record: Record_): {
+  suggestion?: { call: "go" | "pass"; reason: string };
+} {
+  const { suggestion } = currentSuggestion(record);
+  return suggestion
+    ? { suggestion: { call: suggestion.call, reason: suggestion.reason } }
+    : {};
+}
+
 /** Registers the opportunity agenda; a no-op where Studio does not run. */
 export async function registerOpportunityAgenda(
   context: AgendaContext,
@@ -1291,10 +1368,15 @@ export async function registerOpportunityAgenda(
         : [{ label: "Deadline", value: "none written" }]),
       ...(metadata.url ? [{ label: "URL", value: metadata.url }] : []),
     ];
+    const { suggestion } = currentSuggestion(record);
+    const why = suggestion?.fit ?? body;
     return {
       id: record.id,
       title: metadata.title,
-      ...(body.length > 0 ? { body } : {}),
+      ...(why.length > 0 ? { body: why } : {}),
+      ...(suggestion
+        ? { suggestion: { call: suggestion.call, reason: suggestion.reason } }
+        : {}),
       facts,
       linked,
       elsewhere: addresses.filter((written) => !localEntry(written, types)),
@@ -1418,17 +1500,12 @@ export async function registerOpportunityAgenda(
     const amounts = sumAmounts(
       open.map((entry) => entry.record.metadata.amount),
     );
-    const recentReasons = all
-      .filter((record) => record.metadata.status === "passed")
-      .sort((a, b) => b.updated.localeCompare(a.updated))
-      .map((record) => record.metadata.passedReason?.trim() ?? "")
-      .filter(
-        (reason, index, reasons) =>
-          reason.length > 0 &&
-          reason.length <= PICKABLE_REASON_LENGTH &&
-          reasons.indexOf(reason) === index,
-      )
-      .slice(0, RECENT_REASONS);
+    const themes = passThemes(
+      all.filter((record) => record.metadata.status === "passed"),
+    )
+      .themes.slice(0, PICKABLE_THEMES)
+      .map(({ theme }) => theme);
+    const shownThemes = passThemes(passedRecords);
     const watch = all
       .filter(
         (record) =>
@@ -1454,7 +1531,13 @@ export async function registerOpportunityAgenda(
       next: { total: next.length, rows: await rows(limited(next, "next")) },
       decide: {
         total: decide.length,
-        rows: await rows(limited(decide, "decide")),
+        // Only Decide shows the prepared call; the walk shows it in full.
+        rows: await Promise.all(
+          limited(decide, "decide").map(async (entry) => ({
+            ...(await row(entry, types, visibilityScope)),
+            ...rowSuggestion(entry.record),
+          })),
+        ),
         ...(watch[0] ? { walkStart: watch[0].id } : {}),
       },
       waiting: {
@@ -1506,13 +1589,10 @@ export async function registerOpportunityAgenda(
         pursued: pursued.length,
         undatedPursued: pursued.filter((entry) => entry.date.date === undefined)
           .length,
-        reasons: passedRecords.slice(0, RECENT_REASONS).map((record) => ({
-          id: record.id,
-          reason: record.metadata.passedReason ?? "",
-          title: record.metadata.title,
-        })),
+        themes: [...shownThemes.themes],
+        ungrouped: shownThemes.ungrouped,
       },
-      recentReasons,
+      themes,
     };
   };
 
@@ -1589,7 +1669,7 @@ export async function registerOpportunityAgenda(
       entityId: string;
       from?: OpportunityStatus | undefined;
       reason?: string | undefined;
-      recentReason?: string | undefined;
+      theme?: string | undefined;
       submittedAt?: string | undefined;
     },
   ): Promise<Record<string, never>> => {
@@ -1602,8 +1682,9 @@ export async function registerOpportunityAgenda(
         publicMessage: `This opportunity is ${statusLabel(status)}; that move is not open to it.`,
       });
     }
-    // A reason written wins over one picked.
-    const reason = [input.reason, input.recentReason]
+    // A theme picked is the reason too, unless one is written: then both stay.
+    const theme = input.theme?.trim() ?? "";
+    const reason = [input.reason, theme]
       .map((given) => given?.trim() ?? "")
       .find((given) => given.length > 0);
     const sent = input.submittedAt?.trim();
@@ -1614,6 +1695,9 @@ export async function registerOpportunityAgenda(
         status: to,
         ...(actionName === passAction.name && reason
           ? { passedReason: reason }
+          : {}),
+        ...(actionName === passAction.name && theme.length > 0
+          ? { passedTheme: theme }
           : {}),
         ...(actionName === submitAction.name
           ? { submittedAt: sent && sent.length > 0 ? sent : today(now()) }

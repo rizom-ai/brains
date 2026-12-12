@@ -3,12 +3,33 @@ import {
   z,
   type ServicePackageDefinition,
 } from "@brains/sdk/services";
-import { serviceRuntime } from "@brains/sdk/internal/service-runtime";
+import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
+import {
+  SYSTEM_CHANNELS,
+  entityCreatedChannel,
+  entityUpdatedChannel,
+  internalFullScope,
+  serviceRuntime,
+  withJobHandlers,
+  type ServiceRuntime,
+} from "@brains/sdk/internal/service-runtime";
+import { OPPORTUNITY_ENTITY_TYPE } from "@brains/opportunity-pipeline";
 import { agendaContextOf, type AgendaContext } from "./agenda-context";
 import {
   OPPORTUNITY_AGENDA_WORKSPACE_ID,
   registerOpportunityAgenda,
 } from "./agenda-workspace";
+import {
+  ASSIGN_PASS_THEME_JOB,
+  PREPARE_SUGGESTION_JOB,
+  suggestionJobs,
+  type SuggestionJobDeps,
+} from "./suggestion-jobs";
+import {
+  handleOpportunityChange,
+  queueSuggestionBackfill,
+  type SuggestionListenerDeps,
+} from "./suggestion-listener";
 
 /** What the agenda holds once set up. */
 export interface OpportunityAgendaState {
@@ -18,33 +39,156 @@ export interface OpportunityAgendaState {
 const opportunityAgendaConfigSchema: z.ZodObject<Record<never, never>> =
   z.object({});
 
+/** The service the suggestions are written and queued as. */
+const SERVICE = { kind: "service" as const, serviceId: "opportunity-agenda" };
+
+/** Every opportunity is restricted; the background work reads them all. */
+const everyOpportunity = internalFullScope(
+  "opportunity suggestions and pass themes read every record",
+);
+
+/** The records' reads, as stored, over the package's runtime. */
+function reads(
+  runtime: ServiceRuntime,
+): Pick<SuggestionListenerDeps, "readStored" | "listByStatus"> {
+  return {
+    readStored: (id): Promise<BaseEntity | null> =>
+      runtime.entityReads.getEntity({
+        entityType: OPPORTUNITY_ENTITY_TYPE,
+        id,
+        visibilityScope: everyOpportunity,
+      }),
+    listByStatus: (status): Promise<BaseEntity[]> =>
+      runtime.entityReads.listEntities({
+        entityType: OPPORTUNITY_ENTITY_TYPE,
+        options: {
+          filter: { metadata: { status }, visibilityScope: everyOpportunity },
+          sortFields: [{ field: "updated", direction: "desc" }],
+          limit: 500,
+        },
+      }),
+  };
+}
+
+/** Queue one of the package's jobs for a record; one waits per record and job. */
+function enqueuer(
+  runtime: ServiceRuntime,
+  type: string,
+): (id: string) => Promise<unknown> {
+  return (opportunityId) =>
+    runtime.retries.run(
+      () =>
+        runtime.jobs.enqueue({
+          type,
+          data: { opportunityId },
+          toolContext: { interfaceType: "job", actor: SERVICE },
+          options: {
+            source: "opportunity-agenda",
+            metadata: { operationType: "data_processing", silent: true },
+            deduplication: "skip",
+            deduplicationKey: `${type}:${opportunityId}`,
+            // A failed answer is logged and left; the next change asks again.
+            maxRetries: 0,
+            detached: true,
+          },
+        }),
+      `queue ${type}`,
+      `${type}:${opportunityId}`,
+    );
+}
+
+function listenerDeps(runtime: ServiceRuntime): SuggestionListenerDeps {
+  return {
+    ...reads(runtime),
+    enqueuePrepare: enqueuer(runtime, PREPARE_SUGGESTION_JOB),
+    enqueueTheme: enqueuer(runtime, ASSIGN_PASS_THEME_JOB),
+  };
+}
+
+/** Who the brain is and what it does, as its identity says. */
+function about(runtime: ServiceRuntime): string {
+  const character = runtime.identity.get();
+  const profile = runtime.identity.getProfile();
+  return [
+    `${character.name}: ${character.role}. ${character.purpose}`,
+    character.values.length > 0
+      ? `Values: ${character.values.join(", ")}.`
+      : "",
+    `On behalf of ${profile.name}${profile.organization ? ` (${profile.organization})` : ""}${profile.description ? `: ${profile.description}` : "."}`,
+  ]
+    .filter((part) => part.length > 0)
+    .join("\n");
+}
+
+function jobDeps(runtime: ServiceRuntime): SuggestionJobDeps {
+  return {
+    ...reads(runtime),
+    // Signed as the service and refused when the record moved on.
+    update: async (
+      entity,
+      expectedContentHash,
+    ): Promise<"written" | "changed"> => {
+      const result = await runtime.entityWrites.updateEntity({
+        entity,
+        options: {
+          expectedContentHash,
+          eventContext: { actor: SERVICE, interfaceType: "job" },
+        },
+      });
+      return result.skipReason === "content-conflict" ? "changed" : "written";
+    },
+    generateObject: (prompt, schema) =>
+      runtime.ai.generateObject(prompt, schema),
+    about: () => about(runtime),
+    now: () => new Date(),
+    logger: runtime.logger,
+  };
+}
+
 /**
  * The opportunity agenda: the brain's opportunities in Studio in the order
  * of acting — what is late or due, the next steps, what to decide, and what
- * waits on others — with an overview beside them. It comes with the
- * opportunity type, which owns the records and their rules.
+ * waits on others — with an overview beside them. In the background it
+ * prepares a suggested call for each watch record when it is added or
+ * changes, and groups pass reasons under themes; it never moves a record.
+ * It comes with the opportunity type, which owns the records and their rules.
  */
 export const opportunityAgendaPackage: ServicePackageDefinition<
   typeof opportunityAgendaConfigSchema
-> = defineServicePlugin<
-  typeof opportunityAgendaConfigSchema,
-  OpportunityAgendaState
->({
-  id: "opportunity-agenda",
-  config: opportunityAgendaConfigSchema,
-  setup: (context): OpportunityAgendaState => {
-    const runtime = serviceRuntime(context);
-    const agenda = agendaContextOf(runtime);
-    let agendaUrl: string | undefined;
-    // Studio runs in the web process, which alone has a ready phase.
-    runtime.ready(async () => {
-      agendaUrl = await registerOpportunityAgenda(agenda, {});
-    });
-    context.lifecycle.onCleanup(async () => {
-      if (agendaUrl === undefined) return;
-      agendaUrl = undefined;
-      await agenda.studio.unregister(OPPORTUNITY_AGENDA_WORKSPACE_ID);
-    });
-    return { agenda };
-  },
-});
+> = withJobHandlers(
+  defineServicePlugin<
+    typeof opportunityAgendaConfigSchema,
+    OpportunityAgendaState
+  >({
+    id: "opportunity-agenda",
+    config: opportunityAgendaConfigSchema,
+    setup: (context): OpportunityAgendaState => {
+      const runtime = serviceRuntime(context);
+      const agenda = agendaContextOf(runtime);
+      const suggestions = listenerDeps(runtime);
+      for (const channel of [entityCreatedChannel, entityUpdatedChannel]) {
+        // Execution listeners run once, in the process that made the change.
+        runtime.listen(
+          channel,
+          async ({ payload }) => handleOpportunityChange(suggestions, payload),
+          { mode: "execution" },
+        );
+      }
+      runtime.listen(SYSTEM_CHANNELS.startupContentSettled, async () =>
+        queueSuggestionBackfill(suggestions),
+      );
+      let agendaUrl: string | undefined;
+      // Studio runs in the web process, which alone has a ready phase.
+      runtime.ready(async () => {
+        agendaUrl = await registerOpportunityAgenda(agenda, {});
+      });
+      context.lifecycle.onCleanup(async () => {
+        if (agendaUrl === undefined) return;
+        agendaUrl = undefined;
+        await agenda.studio.unregister(OPPORTUNITY_AGENDA_WORKSPACE_ID);
+      });
+      return { agenda };
+    },
+  }),
+  (slotContext) => suggestionJobs(jobDeps(serviceRuntime(slotContext))),
+);

@@ -81,6 +81,51 @@ const entryAddress: EntryAddressFieldSchema = z
     message: "Expected an entry address such as note/x or @brain/note/x",
   });
 
+/** The call a prepared suggestion makes on a `watch` record. */
+export const suggestedCallSchema: z.ZodEnum<{ go: "go"; pass: "pass" }> =
+  z.enum(["go", "pass"]);
+
+export type SuggestedCall = z.output<typeof suggestedCallSchema>;
+
+type OpportunitySuggestionSchema = z.ZodObject<{
+  suggestedCall: typeof suggestedCallSchema;
+  suggestedReason: z.ZodString;
+  suggestedFit: z.ZodString;
+  suggestionBasis: z.ZodString;
+  suggestionPreparedAt: z.ZodISODateTime;
+}>;
+
+/**
+ * A call the brain prepared on a `watch` record, for the person who decides:
+ * go or pass, with a one-line reason and a sentence or two on why it may fit.
+ * `suggestionBasis` is a hash of what it was prepared from, so a record that
+ * has not changed is not prepared again. It never moves the record. Kept as
+ * plain header fields, since a markdown header holds no nested object.
+ */
+export const opportunitySuggestionSchema: OpportunitySuggestionSchema =
+  z.object({
+    suggestedCall: suggestedCallSchema,
+    suggestedReason: z.string().min(1),
+    suggestedFit: z.string().min(1),
+    suggestionBasis: z.string().min(1),
+    suggestionPreparedAt: z.iso.datetime(),
+  });
+
+export type OpportunitySuggestion = z.output<
+  typeof opportunitySuggestionSchema
+>;
+
+/** The suggestion a record holds, when it holds a whole one. */
+export function suggestionOf(
+  metadata: Readonly<Record<string, unknown>>,
+): OpportunitySuggestion | undefined {
+  const parsed = opportunitySuggestionSchema.safeParse(metadata);
+  return parsed.success ? parsed.data : undefined;
+}
+
+/** Bookkeeping Studio's editor leaves out: the agenda shows it. */
+const hiddenInStudio = { studioWidget: "hidden" } as const;
+
 type OpportunityMetadataSchema = z.ZodObject<{
   title: z.ZodString;
   kind: typeof opportunityKindSchema;
@@ -93,7 +138,13 @@ type OpportunityMetadataSchema = z.ZodObject<{
   decisionBy: z.ZodOptional<CalendarDateSchema>;
   submittedAt: z.ZodOptional<CalendarDateSchema>;
   passedReason: z.ZodOptional<z.ZodString>;
+  passedTheme: z.ZodOptional<z.ZodString>;
   nextStep: z.ZodOptional<z.ZodString>;
+  suggestedCall: z.ZodOptional<typeof suggestedCallSchema>;
+  suggestedReason: z.ZodOptional<z.ZodString>;
+  suggestedFit: z.ZodOptional<z.ZodString>;
+  suggestionBasis: z.ZodOptional<z.ZodString>;
+  suggestionPreparedAt: z.ZodOptional<z.ZodISODateTime>;
   applications: z.ZodDefault<z.ZodArray<EntryAddressFieldSchema>>;
   sources: z.ZodDefault<z.ZodArray<EntryAddressFieldSchema>>;
 }>;
@@ -119,7 +170,29 @@ export const opportunityMetadataSchema: OpportunityMetadataSchema = z
     decisionBy: calendarDate.optional(),
     submittedAt: calendarDate.optional(),
     passedReason: z.string().optional(),
+    /**
+     * What kind of reason it was, such as "Eligibility or geography": picked
+     * on Pass…, or assigned in the background from the reason. Groups the
+     * reasons in the agenda's overview and its Pass… picks.
+     */
+    passedTheme: z.string().min(1).optional(),
     nextStep: z.string().optional(),
+    // The brain's prepared call while the record is watched; never a status.
+    suggestedCall: opportunitySuggestionSchema.shape.suggestedCall
+      .optional()
+      .meta(hiddenInStudio),
+    suggestedReason: opportunitySuggestionSchema.shape.suggestedReason
+      .optional()
+      .meta(hiddenInStudio),
+    suggestedFit: opportunitySuggestionSchema.shape.suggestedFit
+      .optional()
+      .meta(hiddenInStudio),
+    suggestionBasis: opportunitySuggestionSchema.shape.suggestionBasis
+      .optional()
+      .meta(hiddenInStudio),
+    suggestionPreparedAt: opportunitySuggestionSchema.shape.suggestionPreparedAt
+      .optional()
+      .meta(hiddenInStudio),
     applications: z.array(entryAddress).default([]),
     sources: z.array(entryAddress).default([]),
   })
