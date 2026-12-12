@@ -8,9 +8,8 @@ runs on the board (`foundation`), team (`bv`) and yeehaa (`personal`) brains fro
 `bv-funding-pipeline` and the sales pipeline, 48 from `grants-pipeline`. The board
 note was cut to its intro; the three larger notes open with a pointer to the records
 and keep their rows as a frozen record of the pipeline when it moved. Sweeps now look
-up and update records and keep no separate dead-ends log. Phase 4, the board, is
-merged (#1388, 2026-12-11) and ships with the next release; the three brains get it
-when the fleet moves to that release, with no configuration change. Phase 5's first part, hardening email triage
+up and update records and keep no separate dead-ends log. Phase 4, the board (#1388),
+runs on all three brains from 0.2.0-alpha.981 (2026-12-12). Phase 5's first part, hardening email triage
 ([lead-management.md](./lead-management.md), Part A), is built and waits on the first
 real mailbox.
 
