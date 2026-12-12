@@ -189,37 +189,37 @@ Entity packages live in `entities/`. Most packages define one entity type; a few
 
 Service plugins live in `plugins/` and provide tools, handlers, routes, orchestration, or external integrations.
 
-| Package                      | Purpose                                                                                                    |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `plugins/action-board`       | The team's Board over action items, blocked items in the Inbox, and moves from chat                        |
-| `plugins/admin`              | Headless source owner for Admin-gated Studio workspaces                                                    |
-| `plugins/analytics`          | Analytics integration and reports                                                                          |
-| `plugins/atproto`            | AT Protocol identity, publishing, discovery, feeds                                                         |
-| `plugins/atproto-registry`   | Canonical Rizom AT Protocol lexicon registry                                                               |
-| `plugins/content-pipeline`   | Publishing queue, scheduling, retries                                                                      |
-| `plugins/contact`            | The contact form on the forms engine, its restricted `contact-request` records and Inbox source            |
-| `plugins/dashboard`          | Dashboard widgets and UI slots                                                                             |
-| `plugins/directory-sync`     | File sync + git operations                                                                                 |
-| `plugins/email-workflows`    | Restricted mail triage, Inbox detail, and a dormant tested reply backend                                   |
-| `plugins/linkedin-import`    | Anchor-only Studio import of the owner's LinkedIn profile into `anchor-profile`, through `profile`         |
-| `plugins/matrix-server`      | A Matrix homeserver at the brain's domain: forwarding, discovery, the bot account, sign-in with the brain  |
-| `plugins/newsletter`         | Compound newsletter entity with selectable Buttondown or Resend delivery                                   |
-| `plugins/notifications`      | Notification routing for transactional and administrative messages                                         |
-| `plugins/public-spend`       | One budget for the model calls a brain makes for other people (public Ask, Paperstage), set in Studio      |
-| `plugins/oauth-broker`       | Managed OAuth broker: one central callback per provider, one-time grants for instance brains               |
-| `plugins/opportunity-agenda` | The Opportunities agenda in Studio over `opportunity` records: what to act on, next steps, decide, waiting |
-| `plugins/knowledge-map`      | The corpus in semantic space with topic territories: a site section and a Dashboard widget                 |
-| `plugins/onboarding`         | Canonical onboarding playbook bundle and its activation                                                    |
-| `plugins/playbooks`          | Runtime orchestration for chat-native playbook runs                                                        |
-| `plugins/profile`            | Anchor-profile extensions and the context-generated starter identity                                       |
-| `plugins/quiz`               | Quizzes on the forms engine: a restricted `quiz-result` each, with its report when asked                   |
-| `plugins/site-builder`       | Static site build orchestration                                                                            |
-| `plugins/site-content`       | Site route/section discovery over the shell's generic content generation                                   |
-| `plugins/site-info`          | The `site-info` singleton and the site metadata it answers for                                             |
-| `plugins/stock-photo`        | Stock-photo search and selection                                                                           |
-| `plugins/unified-inbox`      | Live inbox projection, source facets, resolved launches, registered Studio triage, summary, digest         |
-| `plugins/studio`             | Browser authoring routes + Studio config                                                                   |
-| `plugins/webdav`             | The brain as a network drive: entities as files over WebDAV on `/dav`, signed in with an app password      |
+| Package                      | Purpose                                                                                                                                                                |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `plugins/action-board`       | The team's Board over action items, blocked items in the Inbox, and moves from chat                                                                                    |
+| `plugins/admin`              | Headless source owner for Admin-gated Studio workspaces                                                                                                                |
+| `plugins/analytics`          | Analytics integration and reports                                                                                                                                      |
+| `plugins/atproto`            | AT Protocol identity, publishing, discovery, feeds                                                                                                                     |
+| `plugins/atproto-registry`   | Canonical Rizom AT Protocol lexicon registry                                                                                                                           |
+| `plugins/content-pipeline`   | Publishing queue, scheduling, retries                                                                                                                                  |
+| `plugins/contact`            | The contact form on the forms engine, its restricted `contact-request` records and Inbox source                                                                        |
+| `plugins/dashboard`          | Dashboard widgets and UI slots                                                                                                                                         |
+| `plugins/directory-sync`     | File sync + git operations                                                                                                                                             |
+| `plugins/email-workflows`    | Restricted mail triage, Inbox detail, and a dormant tested reply backend                                                                                               |
+| `plugins/linkedin-import`    | Anchor-only Studio import of the owner's LinkedIn profile into `anchor-profile`, through `profile`                                                                     |
+| `plugins/matrix-server`      | A Matrix homeserver at the brain's domain: forwarding, discovery, the bot account, sign-in with the brain                                                              |
+| `plugins/newsletter`         | Compound newsletter entity with selectable Buttondown or Resend delivery                                                                                               |
+| `plugins/notifications`      | Notification routing for transactional and administrative messages                                                                                                     |
+| `plugins/public-spend`       | One budget for the model calls a brain makes for other people (public Ask, Paperstage), set in Studio                                                                  |
+| `plugins/oauth-broker`       | Managed OAuth broker: one central callback per provider, one-time grants for instance brains                                                                           |
+| `plugins/opportunity-agenda` | The Opportunities agenda in Studio over `opportunity` records: what to act on, next steps, decide, waiting; prepares suggested calls and pass themes in the background |
+| `plugins/knowledge-map`      | The corpus in semantic space with topic territories: a site section and a Dashboard widget                                                                             |
+| `plugins/onboarding`         | Canonical onboarding playbook bundle and its activation                                                                                                                |
+| `plugins/playbooks`          | Runtime orchestration for chat-native playbook runs                                                                                                                    |
+| `plugins/profile`            | Anchor-profile extensions and the context-generated starter identity                                                                                                   |
+| `plugins/quiz`               | Quizzes on the forms engine: a restricted `quiz-result` each, with its report when asked                                                                               |
+| `plugins/site-builder`       | Static site build orchestration                                                                                                                                        |
+| `plugins/site-content`       | Site route/section discovery over the shell's generic content generation                                                                                               |
+| `plugins/site-info`          | The `site-info` singleton and the site metadata it answers for                                                                                                         |
+| `plugins/stock-photo`        | Stock-photo search and selection                                                                                                                                       |
+| `plugins/unified-inbox`      | Live inbox projection, source facets, resolved launches, registered Studio triage, summary, digest                                                                     |
+| `plugins/studio`             | Browser authoring routes + Studio config                                                                                                                               |
+| `plugins/webdav`             | The brain as a network drive: entities as files over WebDAV on `/dav`, signed in with an app password                                                                  |
 
 ### Interface plugins
 

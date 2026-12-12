@@ -60,7 +60,22 @@ const noteFrontmatterSchema = z.object({
 // frontmatter, so any stray key is a hard rejection rather than a silent strip.
 const briefFrontmatterSchema = z.strictObject({ title: z.string() });
 
+// Mirrors the opportunity header: the brain's prepared call is bookkeeping
+// Studio leaves out of the form; the pass theme is an ordinary field.
+const brainOwned = { studioWidget: "hidden" } as const;
+const opportunityFrontmatterSchema = z.object({
+  title: z.string(),
+  status: z.string(),
+  passedTheme: z.string().optional(),
+  suggestedCall: z.enum(["go", "pass"]).optional().meta(brainOwned),
+  suggestedReason: z.string().optional().meta(brainOwned),
+  suggestedFit: z.string().optional().meta(brainOwned),
+  suggestionBasis: z.string().optional().meta(brainOwned),
+  suggestionPreparedAt: z.string().optional().meta(brainOwned),
+});
+
 const frontmatterSchemas: Record<string, z.ZodObject<z.ZodRawShape>> = {
+  opportunity: opportunityFrontmatterSchema,
   post: postFrontmatterSchema,
   "site-info": siteInfoFrontmatterSchema,
   note: noteFrontmatterSchema,
@@ -187,6 +202,16 @@ function createEditorTestShell(): MockShell {
     new TestAdapter({
       entityType: "brief",
       frontmatterSchema: briefFrontmatterSchema,
+      isSingleton: false,
+      hasBody: true,
+    }),
+  );
+  registry.registerEntityType(
+    "opportunity",
+    baseEntitySchema,
+    new TestAdapter({
+      entityType: "opportunity",
+      frontmatterSchema: opportunityFrontmatterSchema,
       isSingleton: false,
       hasBody: true,
     }),
@@ -1664,6 +1689,96 @@ describe("studio editor api", () => {
     });
     expect(stored?.content).toBe(newBody);
     expect(stored?.visibility).toBe("restricted");
+  });
+
+  it("keeps the fields the form leaves out when only the title and body are edited", async () => {
+    const shell = createEditorTestShell();
+    const cookie = await createSessionCookie(shell);
+    const header = [
+      "title: Open Knowledge Fellowship",
+      "status: watch",
+      "passedTheme: Eligibility or geography",
+      "suggestedCall: go",
+      "suggestedReason: Fits the commons work.",
+      "suggestedFit: It funds open tools.",
+      "suggestionBasis: a1b2c3d4e5f60718",
+      "suggestionPreparedAt: '2026-12-11T12:00:00.000Z'",
+    ];
+    await shell.getEntityService().createEntity({
+      entity: {
+        id: "okf",
+        entityType: "opportunity",
+        content: `---\n${header.join("\n")}\n---\n\nWhy it fits.\n`,
+        metadata: {},
+        visibility: "restricted",
+        created: "2026-07-01T00:00:00.000Z",
+        updated: "2026-07-01T00:00:00.000Z",
+      },
+    });
+    const plugin = await registerPlugin(shell);
+
+    // The form the editor presents, and the values it loaded into it.
+    const schema = z
+      .object({ fields: z.array(z.object({ name: z.string() })) })
+      .parse(
+        await (
+          await findRoute(plugin, "/studio/api/schema").handler(
+            apiRequest("/studio/api/schema?type=opportunity", { cookie }),
+          )
+        ).json(),
+      );
+    const presented = schema.fields.map((field) => field.name);
+    expect(presented).toContain("passedTheme");
+    expect(presented).not.toContain("suggestedCall");
+    const loaded = entityPayloadSchema.parse(
+      await (
+        await findRoute(plugin, "/studio/api/entities").handler(
+          apiRequest("/studio/api/entities?type=opportunity&id=okf", {
+            cookie,
+          }),
+        )
+      ).json(),
+    ).entity;
+    // Saved as the editor saves: only the fields it presents.
+    const frontmatter = Object.fromEntries(
+      presented.flatMap((name) =>
+        Object.hasOwn(loaded.frontmatter, name)
+          ? [[name, loaded.frontmatter[name]]]
+          : [],
+      ),
+    );
+
+    const update = await findRoute(
+      plugin,
+      "/studio/api/entities",
+      "PUT",
+    ).handler(
+      apiRequest("/studio/api/entities", {
+        cookie,
+        method: "PUT",
+        body: {
+          entityType: "opportunity",
+          id: "okf",
+          baseContentHash: await versionOf(shell, "opportunity", "okf"),
+          frontmatter: {
+            ...frontmatter,
+            title: "Open Knowledge Fellowship 2027",
+          },
+          body: "Why it fits, rewritten.\n",
+        },
+      }),
+    );
+    expect(update.status).toBe(200);
+
+    const stored = await shell.getEntityService().getEntity({
+      entityType: "opportunity",
+      id: "okf",
+      visibilityScope: "restricted",
+    });
+    const content = stored?.content ?? "";
+    expect(content).toContain("title: Open Knowledge Fellowship 2027");
+    expect(content).toContain("Why it fits, rewritten.");
+    for (const kept of header.slice(1)) expect(content).toContain(kept);
   });
 
   it("projects authoritative visibility into the editor and keeps it after reload", async () => {
