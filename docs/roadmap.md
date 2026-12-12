@@ -137,7 +137,6 @@ These reduce drag or preserve future options.
 
 Active cleanup and infrastructure plans:
 
-- [shell-reliability.md](./plans/shell-reliability.md) — make batch progress correct across restarts, drain work on shutdown and simplify shell internals.
 - [parallel-eval-workers.md](./plans/parallel-eval-workers.md) — parallelize multi-model eval subprocesses.
 - [http-route-registry-hardening.md](./plans/http-route-registry-hardening.md) — continue security, matching, advertising, and cleanup beyond the shipped normalized registry.
 - [turso-salvage.md](./plans/turso-salvage.md) — carry the engine-independent parts of the frozen Turso branch onto libSQL; the first three phases are built, and `0.3` stays on libSQL.
