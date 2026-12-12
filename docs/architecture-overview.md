@@ -45,6 +45,17 @@ explicitly marked as execution dependencies. Worker progress and terminal
 status cross the process boundary through the shared indexed queue database,
 not through a second message bus or deployment unit.
 
+`job_batches` records the expected operation count and routing context before
+admission. Each enqueue or deduplication transaction adds an ordered slot to
+`job_batch_members`. Several slots can name one job. Descendants sharing its
+root do not count. The last slot seals admission; if the producer fails or
+its renewable lease expires, unfilled slots fail and admitted work can finish.
+Queue writes settle each slot once, so both processes read the same counts
+without scanning every child. The web process reads affected batches once per
+progress page. Explicit status reads and terminal events include ordered errors.
+Job cleanup preserves active members. Terminal summaries survive child cleanup
+and remain available for 24 hours.
+
 ## Effect runtime boundary
 
 The shell uses Effect for internal control-plane concerns where ownership and structured concurrency matter: transactional shell and plugin startup rollback, scoped resource finalization, daemon lifecycle, background monitors, worker and agent-turn fibers, cancellation, and concurrent lifecycle barriers.
@@ -77,7 +88,7 @@ Conversation actor registries close terminally: queued operations receive the li
 
 Effect `Layer` is adopted only for complete vertical slices. Shell services carry no process-global state to wrap: `getInstance`/`resetInstance` are gone from every shell-owned service, and a repo-wide source grep in `service-ownership.test.ts` keeps them gone. Only two deliberate ambient registries keep a singleton accessor — `Logger` and `EvalHandlerRegistry` — and they are allow-listed there by file. Entity URLs and citability are a plain value built from the one entity display the shell resolves.
 
-The first layer-owned slice is the job-service stack. The private `@brains/job-queue/effect` subpath owns its `Context.Tag` contracts and scoped queue/runtime layers; core composes those layers across the package boundary instead of rebuilding job-queue lifecycle ownership locally. Separate runtime and database scopes preserve shutdown order: workers and cleanup fibers stop before plugin teardown, while the queue database remains available until dependent shell resources have closed. Existing Promise interfaces and dependency-injected test implementations remain unchanged, and Effect types do not cross the public authoring boundary.
+The first layer-owned slice is the job-service stack. The private `@brains/job-queue/effect` subpath owns its `Context.Tag` contracts and scoped queue/runtime layers; core composes those layers across the package boundary instead of rebuilding job-queue lifecycle ownership locally. Separate runtime and database scopes preserve shutdown order: workers and cleanup fibers stop before plugin teardown, while the queue database remains available until dependent shell resources have closed. Plugin-facing job APIs remain Promise-based, and Effect types do not cross the public authoring boundary.
 
 Core also composes package-owned scoped layers for runtime state, conversations, and entities through each package's private `/effect` subpath. These layers own fresh or injected services and their database connections for exactly one shell lifetime, replacing manual core finalizers while preserving Promise service contracts. Pure registries, adapters, schemas, and configuration remain normal TypeScript services rather than Layer dependencies.
 

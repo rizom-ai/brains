@@ -35,7 +35,7 @@ export interface MockBatchJobManagerReturns {
  *   mockLogger,
  * );
  *
- * expect(mockBatchJobManager.getBatchStatus).toHaveBeenCalledWith("batch-123");
+ * expect(mockBatchJobManager.getBatchProgress).toHaveBeenCalledWith(["job-123"]);
  * ```
  */
 export function createMockBatchJobManager(
@@ -46,7 +46,8 @@ export function createMockBatchJobManager(
   const mockManager: IBatchJobManager = {
     start: mock(() => {}),
     stop: mock(() => {}),
-    registerBatch: mock(() => {}),
+    registerBatch: mock(async () => {}),
+    getBatchProgress: mock(async () => []),
     enqueueBatch: mock(() =>
       Promise.resolve(returns.enqueueBatch ?? "batch-id"),
     ),

@@ -253,9 +253,8 @@ export class DirectorySyncOperationStatusService {
   }
 
   /**
-   * Settle what a previous process left. An execution-only process does not
-   * own the active run: the serving process started it and holds its batch
-   * metadata, so reconciling it here would record a running sync as lost.
+   * Only the serving process owns sync reconciliation. A worker can see
+   * durable batch status too, but must not settle another process's run.
    */
   async initialize(options?: {
     executionOnly?: boolean;

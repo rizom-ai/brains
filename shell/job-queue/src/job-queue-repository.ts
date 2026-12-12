@@ -15,6 +15,7 @@ import {
   type SQL,
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
+import { appendBatchSlot, type BatchSlot } from "./batch-store";
 import { jobQueue, jobWorkerSessions } from "./schema/job-queue";
 import type { InsertJobQueue, JobQueue } from "./schema/job-queue";
 import { getErrorMessage } from "@brains/utils/error";
@@ -98,6 +99,7 @@ export interface AtomicJobData {
 
 export interface AtomicEnqueueRequest {
   jobData: AtomicJobData;
+  batchSlot?: BatchSlot | undefined;
   strategy?: DeduplicationStrategy | undefined;
   deduplicationKey?: string | undefined;
   beforeInsert?: (() => Promise<void>) | undefined;
@@ -205,6 +207,14 @@ export class JobQueueRepository {
       const decision = await this.decideEnqueue(transaction, request, () => {
         insertPreparation.prepared = true;
       });
+      if (request.batchSlot) {
+        await appendBatchSlot(
+          transaction,
+          request.batchSlot,
+          decision.jobId,
+          request.jobData.type,
+        );
+      }
       commitStarted = true;
       await transaction.commit();
       return { retry: false, decision };
@@ -525,7 +535,7 @@ export class JobQueueRepository {
   }
 
   /** Retry only the rejected database statement, never a handler or its callbacks. */
-  private write<T>(name: string, operation: () => Promise<T>): Promise<T> {
+  public write<T>(name: string, operation: () => Promise<T>): Promise<T> {
     // These writes can contend with enqueue transactions on another connection
     // even through the same client. Async backoff lets that transaction finish;
     // joining its serial turn could deadlock an enqueue preparation callback.
@@ -1110,6 +1120,7 @@ export class JobQueueRepository {
               eq(jobQueue.status, JOB_STATUS.FAILED),
             ),
             lte(jobQueue.completedAt, cutoff),
+            sql`NOT EXISTS (SELECT 1 FROM job_batch_members m JOIN job_batches b ON b.id = m.batchId WHERE m.jobId = ${jobQueue.id} AND b.terminalAt IS NULL)`,
           ),
         ),
     );

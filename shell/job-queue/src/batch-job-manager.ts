@@ -1,6 +1,6 @@
 import type { IJobQueueService, JobContext, JobOptions } from "./types";
 import type { BatchOperation, BatchJobStatus, Batch } from "./batch-schemas";
-import { JOB_STATUS } from "./schemas";
+import { ADMISSION_LEASE_MS, type BatchStore } from "./batch-store";
 import type { Logger } from "@brains/utils/logger";
 import {
   Effect,
@@ -46,29 +46,17 @@ interface BatchManagerTransition {
 export class BatchJobManager {
   private jobQueue: IJobQueueService;
   private logger: Logger;
-  // In-memory tracking of batch metadata
-  // In production, this could be stored in a database table
-  private batches = new Map<
-    string,
-    {
-      jobIds: string[];
-      operations: BatchOperation[];
-      source: string;
-      startedAt: string;
-      metadata: JobContext;
-      // First Date.now() at which this batch was observed terminal via
-      // getBatchStatus. Lets cleanup() decide on a batch without re-fetching
-      // every job's status. Stays unset for batches nobody has observed.
-      terminalAt?: number;
-    }
-  >();
+  private get store(): BatchStore {
+    if (!this.jobQueue.batchStore)
+      throw new Error("Batch tracking requires a database-backed queue");
+    return this.jobQueue.batchStore;
+  }
 
-  // Fiber that sweeps terminal batches older than the retention window. Runs
-  // independently of enqueue activity so the map stays bounded even when no
-  // new batches are arriving.
+  // Sweep terminal batches even when no new batches are arriving.
   private cleanupFiber: Fiber.Fiber<void, never> | null = null;
   private cleanupSupervisor: CleanupSupervisor | null = null;
   private readonly inFlightCleanups = new Set<Promise<number>>();
+  private readonly admissions = new Set<Promise<string>>();
   private activeTransition: BatchManagerTransition | null = null;
   private readonly transitionQueue: BatchManagerTransition[] = [];
   private acceptingCleanup = true;
@@ -130,6 +118,9 @@ export class BatchJobManager {
       await Effect.runPromise(Fiber.interrupt(cleanupFiber));
     }
 
+    // Admission owns a lease-renewal timer and may still be writing through
+    // the queue connection. Join it before the runtime releases that connection.
+    await Promise.allSettled(this.admissions);
     const cleanupSupervisor = this.cleanupSupervisor;
     if (cleanupSupervisor) {
       await Effect.runPromise(FiberSet.awaitEmpty(cleanupSupervisor.fibers));
@@ -259,28 +250,48 @@ export class BatchJobManager {
       throw new Error("Cannot enqueue empty batch");
     }
 
-    this.validateOperations(operations);
+    const requested = operations.slice();
+    this.validateOperations(requested);
+    const admission = this.admit(requested, options, batchId);
+    this.admissions.add(admission);
+    try {
+      return await admission;
+    } finally {
+      this.admissions.delete(admission);
+    }
+  }
 
-    const jobIds: string[] = [];
-
-    // Register before enqueueing so a fast child completing mid-enqueue can
-    // resolve its batch. jobIds is shared with the entry and fills as jobs
-    // are enqueued; getBatchStatus counts not-yet-enqueued operations as
-    // active so the batch can't look terminal early.
-    this.batches.set(batchId, {
-      jobIds,
-      operations,
-      source: options.source,
-      startedAt: new Date().toISOString(),
-      metadata: {
+  private async admit(
+    operations: BatchOperation[],
+    options: JobOptions,
+    batchId: string,
+  ): Promise<string> {
+    const admissionId = await this.store.begin(
+      batchId,
+      operations.length,
+      options.source,
+      {
         ...options.metadata,
         rootJobId: batchId,
       },
-    });
-
+    );
+    let renewal: Promise<void> | undefined;
+    const heartbeat = setInterval(() => {
+      renewal ??= this.store
+        .renew(batchId, admissionId)
+        .catch((error: unknown) => {
+          this.logger.warn("Failed to renew batch admission", {
+            batchId,
+            error,
+          });
+        })
+        .finally(() => {
+          renewal = undefined;
+        });
+    }, ADMISSION_LEASE_MS / 3);
+    heartbeat.unref();
     try {
-      // Enqueue each operation as an individual job
-      for (const operation of operations) {
+      for (const [ordinal, operation] of operations.entries()) {
         // Build job options for each individual job
         // Set rootJobId to batchId so CLI progress tracking works through inheritance
         const jobOptions: JobOptions = {
@@ -292,249 +303,68 @@ export class BatchJobManager {
           },
         };
 
-        const jobId = await this.jobQueue.enqueue({
+        await this.jobQueue.enqueue({
           type: operation.type,
           data: operation.data,
           options: jobOptions,
+          batchSlot: { batchId, ordinal, admissionId },
         });
-        jobIds.push(jobId);
       }
-
-      this.logger.debug("Enqueued batch operations", {
-        batchId,
-        operationCount: operations.length,
-        jobIds,
-        rootJobId: batchId,
-      });
-
       this.scheduleTerminalBatchCleanup();
-
       return batchId;
     } catch (error) {
-      this.batches.delete(batchId);
-      this.logger.error("Failed to enqueue batch operations", {
-        error,
-        operationCount: operations.length,
-        enqueuedJobs: jobIds.length,
-      });
+      await this.store
+        .interrupt({ batchId, admissionId })
+        .catch((reason: unknown) => {
+          this.logger.error("Batch admission will expire by lease", {
+            batchId,
+            reason,
+          });
+        });
       throw error;
+    } finally {
+      clearInterval(heartbeat);
+      await renewal;
     }
   }
 
-  /**
-   * Get batch status by aggregating individual job statuses
-   */
-  async getBatchStatus(batchId: string): Promise<BatchJobStatus | null> {
-    const batch = this.batches.get(batchId);
-    if (!batch) {
-      return null;
-    }
-
-    try {
-      // Admission can continue during the reads. Operations outside this
-      // snapshot are still active, even if their IDs arrive before we return.
-      const jobIds = batch.jobIds.slice();
-      const jobStatuses = await Promise.all(
-        jobIds.map((jobId) => this.jobQueue.getStatus(jobId)),
-      );
-
-      let completedOperations = 0;
-      let failedOperations = 0;
-      let activeOperations = batch.operations.length - jobIds.length;
-      const errors: string[] = [];
-
-      for (const [index, job] of jobStatuses.entries()) {
-        if (!job) {
-          failedOperations++;
-          const operation = batch.operations[index];
-          const jobId = jobIds[index] ?? "unknown";
-          errors.push(
-            `Missing job ${jobId}${operation ? ` for ${operation.type}` : ""}`,
-          );
-          continue;
-        }
-
-        switch (job.status) {
-          case "completed":
-            completedOperations++;
-            break;
-          case "failed":
-            failedOperations++;
-            if (job.lastError) {
-              errors.push(job.lastError);
-            }
-            break;
-          case "processing":
-          case "pending":
-            activeOperations++;
-            break;
-        }
-      }
-
-      let status: (typeof JOB_STATUS)[keyof typeof JOB_STATUS];
-      if (activeOperations > 0) {
-        status = JOB_STATUS.PROCESSING;
-      } else if (failedOperations > 0) {
-        status = JOB_STATUS.FAILED;
-      } else {
-        status = JOB_STATUS.COMPLETED;
-      }
-
-      if (
-        batch.terminalAt === undefined &&
-        (status === JOB_STATUS.COMPLETED || status === JOB_STATUS.FAILED)
-      ) {
-        batch.terminalAt = Date.now();
-      }
-
-      // Find current operation (first non-completed job)
-      let currentOperation: string | undefined;
-      for (let i = 0; i < jobStatuses.length; i++) {
-        const job = jobStatuses[i];
-        if (job && job.status !== "completed" && job.status !== "failed") {
-          const operation = batch.operations[i];
-          if (operation) {
-            currentOperation = `Processing ${operation.type}`;
-          }
-          break;
-        }
-      }
-
-      return {
-        batchId,
-        totalOperations: batch.operations.length,
-        completedOperations,
-        failedOperations,
-        errors,
-        status,
-        currentOperation,
-        // Include original batch metadata for routing context
-        metadata: batch.metadata,
-      };
-    } catch (error) {
-      this.logger.error("Failed to get batch status", { batchId, error });
-      throw error;
-    }
+  getBatchStatus(batchId: string): Promise<BatchJobStatus | null> {
+    return this.store.status(batchId);
   }
 
-  /**
-   * Clean up old batch metadata.
-   *
-   * Fast path: batches whose terminal status was already observed via
-   * `getBatchStatus` carry a `terminalAt` timestamp; we drop them as soon as
-   * that timestamp is older than the cutoff, with no DB reads.
-   *
-   * Slow path: batches that nobody has ever observed fall back to fetching
-   * status once they are at least cutoff-old, matching the pre-memoization
-   * behavior. This keeps un-observed terminal batches from leaking forever.
-   */
-  /**
-   * Retention bookkeeping for one batch, or undefined once it has been swept.
-   *
-   * terminalAt and an entry's presence are internal to cleanup(), and no other
-   * public method reports either, so a test asserting on the retention window
-   * had to reach into the map. A read-only view keeps that check possible
-   * without exposing the entry itself.
-   */
-  inspectRetention(
-    batchId: string,
-  ): { readonly terminalAt: number | undefined } | undefined {
-    const entry = this.batches.get(batchId);
-    return entry ? { terminalAt: entry.terminalAt } : undefined;
+  getBatchProgress(jobIds: string[]): Promise<BatchJobStatus[]> {
+    return this.store.progress(jobIds);
   }
 
-  async cleanup(olderThanMs: number): Promise<number> {
-    const cutoffTime = Date.now() - olderThanMs;
-    let cleaned = 0;
-
-    for (const [batchId, batch] of this.batches.entries()) {
-      if (batch.terminalAt !== undefined) {
-        if (batch.terminalAt <= cutoffTime) {
-          this.batches.delete(batchId);
-          cleaned++;
-        }
-        continue;
-      }
-
-      const batchTime = new Date(batch.startedAt).getTime();
-      if (batchTime <= cutoffTime) {
-        const status = await this.getBatchStatus(batchId);
-        if (
-          status &&
-          (status.status === JOB_STATUS.COMPLETED ||
-            status.status === JOB_STATUS.FAILED)
-        ) {
-          this.batches.delete(batchId);
-          cleaned++;
-        }
-      }
-    }
-
-    this.logger.debug("Cleaned up batch metadata", { cleaned });
-    return cleaned;
+  cleanup(olderThanMs: number): Promise<number> {
+    return this.store.cleanup(olderThanMs);
   }
 
   /**
    * Register batch metadata for tracking (used when jobs are enqueued separately)
    */
-  public registerBatch(
+  public async registerBatch(
     batchId: string,
     jobIds: string[],
     operations: BatchOperation[],
     source: string,
     metadata: JobContext,
-  ): void {
-    this.batches.set(batchId, {
-      jobIds,
-      operations,
-      source,
-      startedAt: new Date().toISOString(),
-      metadata,
+  ): Promise<void> {
+    if (!operations.length || operations.length !== jobIds.length) {
+      throw new Error("Batch registration requires one job ID per operation");
+    }
+    const members = operations.map(({ type }, index) => {
+      const jobId = jobIds[index];
+      if (!jobId) throw new Error("Missing job ID for batch registration");
+      return { type, jobId };
     });
-
-    this.logger.debug("Registered batch metadata", {
-      batchId,
-      operationCount: operations.length,
-      jobIds,
-    });
+    await this.store.register(batchId, members, source, metadata);
   }
 
   /**
    * Get all active batches (pending or processing)
    */
-  async getActiveBatches(): Promise<Batch[]> {
-    const activeBatches: Batch[] = [];
-
-    try {
-      // Check each batch's status
-      for (const [batchId, metadata] of this.batches) {
-        const status = await this.getBatchStatus(batchId);
-
-        if (
-          status &&
-          (status.status === "pending" || status.status === "processing")
-        ) {
-          activeBatches.push({
-            batchId,
-            status,
-            metadata: {
-              operations: metadata.operations,
-              source: metadata.source,
-              startedAt: metadata.startedAt,
-              metadata: metadata.metadata,
-            },
-          });
-        }
-      }
-
-      this.logger.debug("Retrieved active batches", {
-        count: activeBatches.length,
-      });
-
-      return activeBatches;
-    } catch (error) {
-      this.logger.error("Failed to get active batches", { error });
-      throw error;
-    }
+  getActiveBatches(): Promise<Batch[]> {
+    return this.store.active();
   }
 }

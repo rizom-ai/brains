@@ -2,7 +2,7 @@
 
 ## Status
 
-**In progress.** Changes 1–3 are implemented, not yet merged. Changes 4 and 5 will add durable batch tracking and bound progress-reporting cost. No public API redesign or new workspace is proposed.
+**In progress.** Changes 1–3 merged in #1413. Changes 4 and 5 are implemented together in #1415. The remaining work is to review the two open extractions in change 6. No public API redesign or new workspace is proposed.
 
 ## What must be true
 
@@ -54,13 +54,13 @@ A status read used to start with one child ID, await its result, then count the 
 
 The queue already indexes `rootJobId`, but a root also groups descendant jobs and content-generation work. Counting all rows under a root cannot tell whether admission finished or which jobs were requested directly.
 
-- [ ] Add a batch table for the batch ID, expected operation count, admission state, source, routing metadata and timestamps. Store ordered membership in a new table keyed by batch ID and operation index, with a job ID for each operation. Leave `job_queue` columns and payloads unchanged. Define how deduplication maps multiple operations to the same job and how interrupted admission is recognized without mistaking a live producer for a dead one.
-- [ ] Persist the batch before enqueue. Record each membership atomically with enqueue or deduplication, then seal admission. On partial failure keep admitted jobs observable and never report success. Cover both `enqueueBatch` and `registerBatch`.
-- [ ] Read status and active batches from durable state. Keep existing response shapes and error visibility. Coordinate retention with queue cleanup so active batches never lose a child and terminal summaries remain available for the retention window.
-- [ ] Use two queue clients against one temporary SQLite database. Enqueue in one, read in the other, close and reopen, then complete or fail work. Test interrupted admission, duplicate job IDs, unrelated descendants, missing children and retention. Verify directory-sync reconciliation no longer marks a live batch created by the upgraded code missing after restart.
-- [ ] Test the additive migration on empty and populated queues. Pending and processing jobs must not block boot. Verify that their rows and leases are unchanged and that the jobs can still finish. Reopen with the old code to check rollback.
+- [x] Add `job_batches` for the batch ID, expected operation count, admission state, source, routing metadata and timestamps. Store ordered membership in `job_batch_members`, keyed by batch ID and operation index. Several slots can reference the same job ID. Leave `job_queue` columns and payloads unchanged.
+- [x] Persist the batch before enqueue. Record each membership atomically with enqueue or deduplication. Seal admission with the final slot. Renew a 60-second admission lease every 20 seconds. On failure or expiry, fence late writes, fail unfilled slots and keep admitted jobs observable. Cover both `enqueueBatch` and `registerBatch`.
+- [x] Read status and active batches from durable state. Keep existing response shapes and error visibility. Coordinate retention with queue cleanup so active batches never lose a child and terminal summaries remain available for the retention window.
+- [x] Use two queue clients against one temporary SQLite database. Enqueue in one, read in the other, close and reopen, then complete or fail work. Test interrupted admission, duplicate job IDs, unrelated descendants, missing children and retention. Verify directory-sync reconciliation no longer marks a live batch created by the upgraded code missing after restart.
+- [x] Test the additive migration on empty and populated queues. Pending and processing jobs must not block boot. Verify that their rows and leases are unchanged and that the jobs can still finish. Reopen with the old code to check rollback.
 
-**Upgrade:** `BatchJobManager.createFresh` currently tracks membership in process memory. A batch started by the old code loses that tracking on restart, just as it does today. Its jobs still run. Do not infer membership from `rootJobId`. For an unrecoverable pre-upgrade batch, directory-sync keeps its existing failure: “The active sync batch could not be recovered after restart”.
+**Upgrade:** Before migration, `BatchJobManager.createFresh` tracked membership in process memory. A batch started by the old code loses that tracking on restart, just as it does today. Its jobs still run. Do not infer membership from `rootJobId`. For an unrecoverable pre-upgrade batch, directory-sync keeps its existing failure: “The active sync batch could not be recovered after restart”.
 
 **Rollback:** Roll back the code and leave the new tables in place. The old version ignores them, reads the same `job_queue` rows and tracks its own batches in memory. Existing worker version rules still apply: older workers cannot claim jobs queued by a newer version.
 
@@ -68,13 +68,13 @@ The queue already indexes `rootJobId`, but a root also groups descendant jobs an
 
 ### 5. Bound progress-reporting cost
 
-**Owners:** `shell/job-queue/src/job-progress-monitor.ts` and `job-queue-repository.ts`.
+**Owners:** `shell/job-queue/src/job-progress-monitor.ts`, `batch-store.ts` and `job-queue-repository.ts`.
 
 The review probe counted 10,100 `getStatus` calls for 100 child completions. Replacing those calls with a full batch scan per child would still repeat the work.
 
-- [ ] Use the job snapshot already available to durable polling. Coalesce progress reads by affected batch per page. For combined mode, avoid a full recount per event; update durable counts once per terminal transition or use an equivalently bounded design.
-- [ ] Ensure retries, duplicate notifications and stale attempts cannot double-count. Check silent jobs, routing metadata and terminal delivery in both combined and split modes.
-- [ ] Measure 10, 100 and 1,000 child runs. Assert linear growth in status work, counting both queries and rows processed. Verify final counts against a direct database recount. Keep wall-clock timing diagnostic, not a flaky test threshold.
+- [x] Use the job snapshot already available to durable polling. Coalesce progress reads by affected batch per page. Update durable counts only on a member’s first terminal transition. Read ordered errors on explicit status requests and on the page containing the settling job, not on every progress update.
+- [x] Ensure retries, duplicate notifications and stale attempts cannot double-count. Check silent jobs, routing metadata and terminal delivery in both combined and split modes.
+- [x] Measure 10, 100 and 1,000 child runs in `batch-progress-cost.test.ts`. Combined mode read 10, 100 and 1,000 headers respectively. A durable reader catching up on the same terminal batch used 1, 1 and 10 batch queries respectively and returned one terminal summary per run. Neither mode called `getStatus`. Check indexed query plans and compare final counts with a direct recount, not a wall-clock threshold.
 
 **Exit:** No per-child fan-out of status reads, and progress agrees with durable status after restart.
 
@@ -90,4 +90,4 @@ The review probe counted 10,100 `getStatus` calls for 100 child completions. Rep
 
 Use deterministic gates rather than sleeps for races. Run the relevant test files first, then `bun run test`, `bun run typecheck` and `bun run lint` in changed workspaces. Run `bun run arch:check` for import changes after verifying workspace links and installed dependencies. For cross-package changes, exercise both role profiles against shared storage; a mock queue alone is not a restart test.
 
-Record durable batch semantics and shutdown order in the architecture documentation once implemented. Remove this plan and its roadmap entry once the remaining decisions and validation are complete.
+The architecture overview records durable batch semantics and shutdown order. Remove this plan and its roadmap entry once the remaining decisions and validation are complete.

@@ -99,7 +99,7 @@ export class JobProgressMonitor implements IJobProgressMonitor {
 
   /** Flush one bounded durable update page; concurrent callers join its drain. */
   public pollDurableUpdates(): Promise<void> {
-    if (this.stopped) return Promise.resolve();
+    if (this.stopped || !this.publishesEvents) return Promise.resolve();
     if (this.activePoll) return this.activePoll;
     // Attach ownership before invoking an injected queue, which may re-enter
     // stop() synchronously while beginning its read.
@@ -118,6 +118,17 @@ export class JobProgressMonitor implements IJobProgressMonitor {
         this.pollCursor,
         100,
       );
+      // Resolve membership before advancing the cursor. A transient read
+      // failure must not drop the page containing a terminal batch event.
+      const ids = updates.flatMap(({ job }) =>
+        !job.metadata.silent &&
+        (job.status === "completed" || job.status === "failed")
+          ? [job.id]
+          : [],
+      );
+      const batches = ids.length
+        ? await this.batchJobManager.getBatchProgress(ids)
+        : [];
       for (const update of updates) {
         this.pollCursor = update.cursor;
         if (update.job.status === "processing" && update.job.progress) {
@@ -126,13 +137,14 @@ export class JobProgressMonitor implements IJobProgressMonitor {
           update.job.status === "completed" ||
           update.job.status === "failed"
         ) {
-          await this.handleJobStatusChange(
+          await this.emitJobStatusEvent(
             update.job.id,
             update.job.status,
-            update.job.metadata,
+            update.job,
           );
         }
       }
+      await this.publishBatches(batches);
     } catch (error) {
       this.logger.error("Failed to poll durable job progress", { error });
     }
@@ -301,10 +313,11 @@ export class JobProgressMonitor implements IJobProgressMonitor {
   private async emitJobStatusEvent(
     jobId: string,
     status: "completed" | "failed",
+    snapshot?: JobInfo,
   ): Promise<void> {
     if (!this.publishesEvents) return;
     try {
-      const job = await this.jobQueueService.getStatus(jobId);
+      const job = snapshot ?? (await this.jobQueueService.getStatus(jobId));
       if (!job) {
         this.logger.warn(`Cannot emit ${status} for unknown job`, { jobId });
         return;
@@ -374,6 +387,14 @@ export class JobProgressMonitor implements IJobProgressMonitor {
     return undefined;
   }
 
+  private async publishBatches(batches: BatchJobStatus[]): Promise<void> {
+    for (const batch of batches) {
+      if (batch.metadata && !batch.metadata.silent) {
+        await this.emitBatchProgress(batch.batchId, batch, batch.metadata);
+      }
+    }
+  }
+
   /**
    * Get monitoring statistics
    */
@@ -409,25 +430,14 @@ export class JobProgressMonitor implements IJobProgressMonitor {
     }
 
     try {
-      await this.emitJobStatusEvent(jobId, status);
-
-      if (jobMetadata && this.isBatchChild(jobId, jobMetadata.rootJobId)) {
-        try {
-          const rootJobId = jobMetadata.rootJobId;
-          const batchStatus =
-            await this.batchJobManager.getBatchStatus(rootJobId);
-          if (batchStatus) {
-            const batchMetadata = batchStatus.metadata ?? jobMetadata;
-            await this.emitBatchProgress(rootJobId, batchStatus, batchMetadata);
-          }
-        } catch (error) {
-          this.logger.warn("Failed to emit batch progress", {
-            jobId,
-            rootJobId: jobMetadata.rootJobId,
-            error,
-          });
-        }
+      if (!this.isBatchChild(jobId, jobMetadata?.rootJobId)) {
+        await this.emitJobStatusEvent(jobId, status);
       }
+      // Deduplication may attach a standalone job to several batches. Its
+      // original root does not tell us which batches changed or how to route them.
+      await this.publishBatches(
+        await this.batchJobManager.getBatchProgress([jobId]),
+      );
     } catch (error) {
       this.logger.error("Failed to handle job status change", {
         jobId,
