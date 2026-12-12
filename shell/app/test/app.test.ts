@@ -214,7 +214,125 @@ describe("App", () => {
     });
   });
 
+  describe("shared initialization", () => {
+    it("migrates, constructs, registers the CLI and boots only once", async () => {
+      const app = App.create({});
+      const migration = deferred();
+      const entered = deferred();
+      const migrate = spyOn(app, "migrate").mockImplementation(() => {
+        entered.resolve();
+        return migration.promise;
+      });
+      const shell = createMockShell();
+      const create = spyOn(Shell, "createFresh").mockReturnValue(shell);
+      try {
+        const first = app.initialize(undefined, { cli: true });
+        await entered.promise;
+        const second = app.initialize({}, { cli: true });
+        migration.resolve();
+        await Promise.all([first, second]);
+        await app.initialize(undefined, { cli: true });
+        expect(migrate).toHaveBeenCalledTimes(1);
+        expect(create).toHaveBeenCalledTimes(1);
+        expect(shell.getPluginManager().registerPlugin).toHaveBeenCalledTimes(
+          1,
+        );
+        expect(shell.initialize).toHaveBeenCalledTimes(1);
+      } finally {
+        migration.resolve();
+        create.mockRestore();
+        await app.stop();
+      }
+      expect(shell.shutdown).toHaveBeenCalledTimes(1);
+    });
+
+    it("rejects conflicting modes and roles without disturbing the owner", async () => {
+      const shell = createMockShell();
+      const app = App.create({}, shell);
+      const owner = app.initialize(undefined, { processRole: "web" });
+      expect(
+        app.initialize({ mode: "startup-check" }, { processRole: "web" }),
+      ).rejects.toThrow("mode");
+      expect(
+        app.initialize(undefined, { processRole: "worker" }),
+      ).rejects.toThrow("role");
+      await owner;
+      expect(shell.initialize).toHaveBeenCalledTimes(1);
+      await app.stop();
+    });
+
+    it.each(["CLI registration", "boot"])(
+      "reports one %s failure to both callers and shuts down once",
+      async (phase) => {
+        const shell = createMockShell();
+        const error = new Error(`${phase} failed`);
+        if (phase === "boot") {
+          shell.initialize = mock(async () => {
+            throw error;
+          });
+        } else {
+          spyOn(shell.getPluginManager(), "registerPlugin").mockImplementation(
+            () => {
+              throw error;
+            },
+          );
+        }
+        const app = App.create({}, shell);
+        const results = await Promise.allSettled([
+          app.initialize(undefined, { cli: true }),
+          app.initialize(undefined, { cli: true }),
+        ]);
+        expect(results).toEqual([
+          { status: "rejected", reason: error },
+          { status: "rejected", reason: error },
+        ]);
+        expect(shell.initialize).toHaveBeenCalledTimes(
+          phase === "boot" ? 1 : 0,
+        );
+        expect(shell.shutdown).toHaveBeenCalledTimes(1);
+        await app.stop();
+        expect(shell.shutdown).toHaveBeenCalledTimes(1);
+      },
+    );
+  });
+
   describe("stop during boot", () => {
+    it("starts shutdown during boot and joins teardown before returning", async () => {
+      const shell = createMockShell();
+      const booting = deferred();
+      const boot = deferred();
+      const closing = deferred();
+      const draining = deferred();
+      const release = deferred();
+      const order: string[] = [];
+      shell.initialize = mock(() => {
+        booting.resolve();
+        return boot.promise;
+      });
+      shell.shutdown = mock(async () => {
+        closing.resolve();
+        await boot.promise;
+        draining.resolve();
+        await release.promise;
+        order.push("closed");
+      });
+      const app = App.create({}, shell);
+      const first = app.initialize().then(() => {
+        order.push("returned");
+      });
+      const second = app.initialize();
+      await booting.promise;
+      const stopping = app.stop();
+      await closing.promise;
+      boot.resolve();
+      await draining.promise;
+      release.resolve();
+      await Promise.all([first, second, stopping]);
+      expect(order).toEqual(["closed", "returned"]);
+      expect(shell.initialize).toHaveBeenCalledTimes(1);
+      expect(shell.shutdown).toHaveBeenCalledTimes(1);
+    });
+
     it("handles SIGTERM while the shell boots, and reports no readiness", async () => {
       const boot = deferred();
       const mockShell = createMockShell();
@@ -257,26 +375,32 @@ describe("App", () => {
 
     it("waits out a migration it was stopped during and starts no shell", async () => {
       const migration = deferred();
+      const entered = deferred();
       const migrationSpy = spyOn(
         MigrationManager.prototype,
         "runAllMigrations",
-      ).mockImplementation(() => migration.promise);
+      ).mockImplementation(() => {
+        entered.resolve();
+        return migration.promise;
+      });
       const createFreshSpy = spyOn(Shell, "createFresh");
 
       try {
         const app = App.create({});
         const initializing = app.initialize();
-        await Bun.sleep(0);
+        await entered.promise;
+        const joined = app.initialize();
         let stopped = false;
         const stopping = app.stop().then(() => {
           stopped = true;
         });
-        await Bun.sleep(0);
+        await Promise.resolve();
         expect(stopped).toBe(false);
 
         migration.resolve();
-        await Promise.all([initializing, stopping]);
+        await Promise.all([initializing, joined, stopping]);
 
+        expect(migrationSpy).toHaveBeenCalledTimes(1);
         expect(createFreshSpy).not.toHaveBeenCalled();
       } finally {
         createFreshSpy.mockRestore();

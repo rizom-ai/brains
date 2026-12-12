@@ -33,20 +33,40 @@ export function relayPeerEvents(
   channel: PeerChannel,
   logger: Logger,
 ): () => void {
-  const outbound = RELAYED_CHANNELS.map((type) =>
-    messageBus.subscribe(type, (message) => {
-      channel.send({ type, payload: message.payload });
-      return { success: true };
-    }),
-  );
-  const inbound = channel.onEvent((event) => {
-    if (!RELAYED_CHANNELS.includes(event.type)) return;
-    void messageBus.deliverPeer(event.type, event.payload).catch((error) => {
-      logger.warn(`Failed to deliver peer event ${event.type}`, { error });
-    });
-  });
-  return () => {
-    for (const unsubscribe of outbound) unsubscribe();
-    inbound();
+  const subscriptions: Array<() => void> = [];
+  const dispose = (): void => {
+    for (const unsubscribe of subscriptions.splice(0)) {
+      try {
+        unsubscribe();
+      } catch (error) {
+        logger.warn("Failed to detach peer subscription", { error });
+      }
+    }
   };
+  try {
+    for (const type of RELAYED_CHANNELS) {
+      subscriptions.push(
+        messageBus.subscribe(type, (message) => {
+          channel.send({ type, payload: message.payload });
+          return { success: true };
+        }),
+      );
+    }
+    subscriptions.push(
+      channel.onEvent((event) => {
+        if (!RELAYED_CHANNELS.includes(event.type)) return;
+        void messageBus
+          .deliverPeer(event.type, event.payload)
+          .catch((error) => {
+            logger.warn(`Failed to deliver peer event ${event.type}`, {
+              error,
+            });
+          });
+      }),
+    );
+    return dispose;
+  } catch (error) {
+    dispose();
+    throw error;
+  }
 }

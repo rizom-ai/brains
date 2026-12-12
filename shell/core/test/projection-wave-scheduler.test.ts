@@ -1,4 +1,5 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, spyOn } from "bun:test";
+import { deferred } from "@brains/utils/deferred";
 import type {
   ClaimProjectionWaveInput,
   ProjectionDirtyInput,
@@ -382,6 +383,49 @@ describe("ProjectionWaveScheduler", () => {
     expect(queue.requests.map(({ data }) => data)).toEqual([
       { waveId: "wave-1", ruleId: "topics" },
     ]);
+  });
+
+  it("drains a delayed wakeup and its queued successor without rearming", async () => {
+    const store = new MemoryProjectionStore(documentInputs(1));
+    store.latestMarkedAt = 100;
+    const queue = new MemoryProjectionQueue();
+    const scheduled: Array<() => Promise<void>> = [];
+    const scheduler = new ProjectionWaveScheduler({
+      store,
+      queue,
+      graph,
+      rules: [delayedTopicRule, skillRule],
+      createWaveId: (): string => "unused",
+      now: (): number => 100,
+      scheduleWakeup: (_delay, wakeup) => {
+        scheduled.push(wakeup);
+        return (): void => {};
+      },
+    });
+    await scheduler.startNextWave();
+    const entered = deferred();
+    const release = deferred();
+    const read = store.listPendingInputs.bind(store);
+    const reads = spyOn(store, "listPendingInputs").mockImplementationOnce(
+      async () => {
+        entered.resolve();
+        await release.promise;
+        return read();
+      },
+    );
+    const waking = scheduled[0]?.();
+    await entered.promise;
+    const queued = scheduler.startNextWave();
+    const closing = scheduler.dispose();
+    expect(scheduler.dispose()).toBe(closing);
+    release.resolve();
+    await closing;
+    expect(reads).toHaveBeenCalledTimes(2);
+    await Promise.all([waking, queued]);
+    await scheduled[0]?.();
+    expect(scheduled).toHaveLength(1);
+    expect(reads).toHaveBeenCalledTimes(2);
+    expect(queue.requests).toEqual([]);
   });
 
   it("advances topological levels and completes after the final outcome", async () => {
