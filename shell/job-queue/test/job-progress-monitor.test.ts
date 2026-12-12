@@ -414,7 +414,7 @@ describe("JobProgressMonitor", () => {
         expect(getRuntimeUpdatesMock.mock.calls[1]).toEqual(
           getRuntimeUpdatesMock.mock.calls[0],
         );
-        expect(progress).toHaveBeenCalledWith([job.id]);
+        expect(progress).toHaveBeenCalledWith([job.id, silent.id]);
         expect(getStatusMock).not.toHaveBeenCalled();
         expect(messageBusSendMock).toHaveBeenCalledTimes(1);
         expect(messageBusSendMock).toHaveBeenCalledWith(
@@ -759,7 +759,7 @@ describe("JobProgressMonitor", () => {
       expect(messageBusSendMock).not.toHaveBeenCalled();
     });
 
-    it("handleJobStatusChange performs no lookups and emits nothing", async () => {
+    it("checks batch membership without fetching or publishing the silent job", async () => {
       getStatusMock.mockResolvedValue(
         createMockJob({
           status: "completed",
@@ -767,7 +767,7 @@ describe("JobProgressMonitor", () => {
           metadata: silentMetadata,
         }),
       );
-      const getBatchStatusSpy = spyOn(mockBatchJobManager, "getBatchStatus");
+      const progress = spyOn(mockBatchJobManager, "getBatchProgress");
 
       await monitor.handleJobStatusChange(
         "job-123",
@@ -776,7 +776,7 @@ describe("JobProgressMonitor", () => {
       );
 
       expect(messageBusSendMock).not.toHaveBeenCalled();
-      expect(getBatchStatusSpy).not.toHaveBeenCalled();
+      expect(progress).toHaveBeenCalledWith(["job-123"]);
       expect(getStatusMock).not.toHaveBeenCalled();
     });
   });

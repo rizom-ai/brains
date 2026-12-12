@@ -554,10 +554,10 @@ export interface IJobQueueWorker {
  * Interface for batch job manager
  */
 export interface IBatchJobManager {
-  /** Start periodic cleanup of terminal batch metadata. Idempotent. */
+  /** Start periodic cleanup and reopen batch admission after a stop. */
   start(intervalMs?: number): void | Promise<void>;
 
-  /** Stop periodic cleanup and drain in-flight metadata cleanup. */
+  /** Close admission immediately and drain enqueues, registrations and cleanup. */
   stop(): void | Promise<void>;
 
   /** Register a batch for tracking */

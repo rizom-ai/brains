@@ -687,6 +687,66 @@ describe("BatchJobManager", () => {
       expect(await jobQueueService.getJobsByRootJobId(batchId)).toHaveLength(2);
     });
 
+    it("drains an admitted registration and refuses late writes until restarted", async () => {
+      const entered = deferred();
+      const release = deferred();
+      const store = jobQueueService.batchStore;
+      const register = store.register.bind(store);
+      store.register = async (...args): Promise<void> => {
+        entered.resolve();
+        await release.promise;
+        await register(...args);
+      };
+      const operations = [{ type: "embedding", data: { entityId: "test" } }];
+      const registerBatch = (id: string): Promise<void> =>
+        batchManager.registerBatch(
+          id,
+          ["existing"],
+          operations,
+          defaultBatchOptions.source,
+          { ...defaultBatchOptions.metadata, rootJobId: id },
+        );
+      const admitted = registerBatch("admitted");
+      await entered.promise;
+      const order: string[] = [];
+      const stopping = batchManager.stop().then(() => order.push("stop"));
+      try {
+        const rejected = await enqueueBatch(
+          operations,
+          defaultBatchOptions,
+          "late",
+        ).catch((error: unknown) => error);
+        expect(rejected).toMatchObject({ message: "Batch manager is stopped" });
+        expect(await batchManager.getBatchStatus("late")).toBeNull();
+      } finally {
+        release.resolve();
+        await admitted;
+        order.push("registered");
+        await stopping;
+      }
+      expect(order).toEqual(["registered", "stop"]);
+      const rejected = await registerBatch("after-stop").catch(
+        (error: unknown) => error,
+      );
+      expect(rejected).toMatchObject({ message: "Batch manager is stopped" });
+      expect(await batchManager.getBatchStatus("after-stop")).toBeNull();
+      await batchManager.start();
+      await registerBatch("after-restart");
+      expect(await batchManager.getBatchStatus("after-restart")).not.toBeNull();
+    });
+
+    it("closes admission immediately even when stop queues behind start", async () => {
+      const starting = batchManager.start();
+      const stopping = batchManager.stop();
+      const late = enqueueBatch([
+        { type: "embedding", data: { entityId: "late" } },
+      ]);
+      const result = await late.catch((error: unknown) => error);
+      await Promise.all([starting, stopping]);
+      expect(result).toMatchObject({ message: "Batch manager is stopped" });
+      expect(await jobQueueService.getActiveJobs()).toEqual([]);
+    });
+
     it("should drain enqueue-triggered cleanup before stopping", async () => {
       let signalCleanupStarted: () => void = () => {};
       const cleanupStarted = new Promise<void>((resolve) => {
@@ -747,15 +807,17 @@ describe("BatchJobManager", () => {
         stopSettled = true;
       });
       const restarting = batchManager.start(60_000);
-      await enqueueBatch([
-        { type: "embedding", data: { entityId: "entity-2" } },
-      ]);
-      await Promise.resolve();
-
-      expect(stopSettled).toBe(false);
-      expect(cleanupCalls).toBe(1);
-      releaseFirstCleanup?.();
-      await Promise.all([stopping, restarting]);
+      try {
+        const result = await enqueueBatch([
+          { type: "embedding", data: { entityId: "entity-2" } },
+        ]).catch((error: unknown) => error);
+        expect(result).toMatchObject({ message: "Batch manager is stopped" });
+        expect(stopSettled).toBe(false);
+        expect(cleanupCalls).toBe(1);
+      } finally {
+        releaseFirstCleanup?.();
+        await Promise.all([stopping, restarting]);
+      }
 
       await enqueueBatch([
         { type: "embedding", data: { entityId: "entity-3" } },
