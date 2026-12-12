@@ -120,11 +120,9 @@ export class JobProgressMonitor implements IJobProgressMonitor {
       );
       // Resolve membership before advancing the cursor. A transient read
       // failure must not drop the page containing a terminal batch event.
+      // A silent job may also satisfy a visible batch through deduplication.
       const ids = updates.flatMap(({ job }) =>
-        !job.metadata.silent &&
-        (job.status === "completed" || job.status === "failed")
-          ? [job.id]
-          : [],
+        job.status === "completed" || job.status === "failed" ? [job.id] : [],
       );
       const batches = ids.length
         ? await this.batchJobManager.getBatchProgress(ids)
@@ -425,16 +423,15 @@ export class JobProgressMonitor implements IJobProgressMonitor {
       ? parsedMetadata.data
       : undefined;
 
-    if (jobMetadata?.silent) {
-      return;
-    }
-
     try {
-      if (!this.isBatchChild(jobId, jobMetadata?.rootJobId)) {
+      if (
+        !jobMetadata?.silent &&
+        !this.isBatchChild(jobId, jobMetadata?.rootJobId)
+      ) {
         await this.emitJobStatusEvent(jobId, status);
       }
-      // Deduplication may attach a standalone job to several batches. Its
-      // original root does not tell us which batches changed or how to route them.
+      // Each batch owns its visibility and routing, regardless of which
+      // caller first enqueued the shared job.
       await this.publishBatches(
         await this.batchJobManager.getBatchProgress([jobId]),
       );

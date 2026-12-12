@@ -1,6 +1,7 @@
 import type { IJobQueueService, JobContext, JobOptions } from "./types";
 import type { BatchOperation, BatchJobStatus, Batch } from "./batch-schemas";
 import { ADMISSION_LEASE_MS, type BatchStore } from "./batch-store";
+import { deferred } from "@brains/utils/deferred";
 import type { Logger } from "@brains/utils/logger";
 import {
   Effect,
@@ -56,10 +57,10 @@ export class BatchJobManager {
   private cleanupFiber: Fiber.Fiber<void, never> | null = null;
   private cleanupSupervisor: CleanupSupervisor | null = null;
   private readonly inFlightCleanups = new Set<Promise<number>>();
-  private readonly admissions = new Set<Promise<string>>();
+  private readonly admissions = new Set<Promise<void>>();
   private activeTransition: BatchManagerTransition | null = null;
   private readonly transitionQueue: BatchManagerTransition[] = [];
-  private acceptingCleanup = true;
+  private acceptingWork = true;
   private readonly clock: Clock.Clock | undefined;
 
   public static createFresh(
@@ -86,11 +87,16 @@ export class BatchJobManager {
   }
 
   public stop(): Promise<void> {
+    // Close admission synchronously, even when a start is still settling.
+    this.acceptingWork = false;
     return this.requestTransition("stop", CLEANUP_INTERVAL_MS);
   }
 
   private async startCleanup(intervalMs: number): Promise<void> {
-    this.acceptingCleanup = true;
+    // A restart cannot reopen admission over a later stop request.
+    this.acceptingWork = !this.transitionQueue.some(
+      ({ kind }) => kind === "stop",
+    );
     if (this.cleanupFiber) return;
     this.cleanupFiber = Effect.runFork(this.runCleanupLoop(intervalMs));
   }
@@ -104,23 +110,21 @@ export class BatchJobManager {
   }
 
   private scheduleTerminalBatchCleanup(): void {
-    if (!this.acceptingCleanup) return;
+    if (!this.acceptingWork) return;
     this.cleanupSupervisor ??= this.createCleanupSupervisor();
     const fiber = Effect.runFork(this.cleanupTerminalBatchMetadata());
     FiberSet.addUnsafe(this.cleanupSupervisor.fibers, fiber);
   }
 
   private async stopCleanup(): Promise<void> {
-    this.acceptingCleanup = false;
     const cleanupFiber = this.cleanupFiber;
     this.cleanupFiber = null;
     if (cleanupFiber) {
       await Effect.runPromise(Fiber.interrupt(cleanupFiber));
     }
 
-    // Admission owns a lease-renewal timer and may still be writing through
-    // the queue connection. Join it before the runtime releases that connection.
-    await Promise.allSettled(this.admissions);
+    // Both enqueue and registration can still be using the queue connection.
+    await Promise.all(this.admissions);
     const cleanupSupervisor = this.cleanupSupervisor;
     if (cleanupSupervisor) {
       await Effect.runPromise(FiberSet.awaitEmpty(cleanupSupervisor.fibers));
@@ -237,28 +241,29 @@ export class BatchJobManager {
     }
   }
 
-  /**
-   * Enqueue a batch of operations as individual jobs
-   */
-  async enqueueBatch(
+  private async runAdmission<T>(run: () => Promise<T>): Promise<T> {
+    if (!this.acceptingWork) throw new Error("Batch manager is stopped");
+    // Own the drain before a validator or store callback can re-enter stop().
+    const done = deferred();
+    this.admissions.add(done.promise);
+    try {
+      return await run();
+    } finally {
+      this.admissions.delete(done.promise);
+      done.resolve();
+    }
+  }
+
+  /** Enqueue a batch of operations as individual jobs. */
+  enqueueBatch(
     operations: BatchOperation[],
     options: JobOptions,
     batchId: string,
     _pluginId?: string,
   ): Promise<string> {
-    if (operations.length === 0) {
-      throw new Error("Cannot enqueue empty batch");
-    }
-
-    const requested = operations.slice();
-    this.validateOperations(requested);
-    const admission = this.admit(requested, options, batchId);
-    this.admissions.add(admission);
-    try {
-      return await admission;
-    } finally {
-      this.admissions.delete(admission);
-    }
+    return this.runAdmission(() =>
+      this.admit(operations.slice(), options, batchId),
+    );
   }
 
   private async admit(
@@ -266,6 +271,10 @@ export class BatchJobManager {
     options: JobOptions,
     batchId: string,
   ): Promise<string> {
+    if (operations.length === 0) {
+      throw new Error("Cannot enqueue empty batch");
+    }
+    this.validateOperations(operations);
     const admissionId = await this.store.begin(
       batchId,
       operations.length,
@@ -343,22 +352,24 @@ export class BatchJobManager {
   /**
    * Register batch metadata for tracking (used when jobs are enqueued separately)
    */
-  public async registerBatch(
+  public registerBatch(
     batchId: string,
     jobIds: string[],
     operations: BatchOperation[],
     source: string,
     metadata: JobContext,
   ): Promise<void> {
-    if (!operations.length || operations.length !== jobIds.length) {
-      throw new Error("Batch registration requires one job ID per operation");
-    }
-    const members = operations.map(({ type }, index) => {
-      const jobId = jobIds[index];
-      if (!jobId) throw new Error("Missing job ID for batch registration");
-      return { type, jobId };
+    return this.runAdmission(() => {
+      if (!operations.length || operations.length !== jobIds.length) {
+        throw new Error("Batch registration requires one job ID per operation");
+      }
+      const members = operations.map(({ type }, index) => {
+        const jobId = jobIds[index];
+        if (!jobId) throw new Error("Missing job ID for batch registration");
+        return { type, jobId };
+      });
+      return this.store.register(batchId, members, source, metadata);
     });
-    await this.store.register(batchId, members, source, metadata);
   }
 
   /**
