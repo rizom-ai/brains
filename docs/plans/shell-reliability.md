@@ -2,7 +2,7 @@
 
 ## Status
 
-**In progress.** Changes 1–3 are implemented, not yet merged. Changes 4 and 5 are implemented together in a follow-up, also not yet merged. No public API redesign or new workspace is proposed.
+**In progress.** Changes 1–3 merged in #1413. Changes 4 and 5 are implemented together in #1415. The remaining work is to review the two open extractions in change 6. No public API redesign or new workspace is proposed.
 
 ## What must be true
 
@@ -90,4 +90,4 @@ The review probe counted 10,100 `getStatus` calls for 100 child completions. Rep
 
 Use deterministic gates rather than sleeps for races. Run the relevant test files first, then `bun run test`, `bun run typecheck` and `bun run lint` in changed workspaces. Run `bun run arch:check` for import changes after verifying workspace links and installed dependencies. For cross-package changes, exercise both role profiles against shared storage; a mock queue alone is not a restart test.
 
-Record durable batch semantics and shutdown order in the architecture documentation once implemented. Remove this plan and its roadmap entry once the remaining decisions and validation are complete.
+The architecture overview records durable batch semantics and shutdown order. Remove this plan and its roadmap entry once the remaining decisions and validation are complete.
