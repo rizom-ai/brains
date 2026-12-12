@@ -36,7 +36,11 @@ function page(
 
 describe("@rizom/site-paperstage", () => {
   test("opens by playing the showcase paperstage, full screen", () => {
-    expect(site.routes.map((route) => route.id)).toEqual(["home", "about"]);
+    expect(site.routes.map((route) => route.id)).toEqual([
+      "home",
+      "about",
+      "pricing",
+    ]);
     expect(site.routes[0]).toMatchObject({
       path: "/",
       navigation: { show: false },
