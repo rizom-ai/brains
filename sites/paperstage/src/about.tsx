@@ -22,7 +22,7 @@ export const introContent: Intro = {
   paragraphs: [
     "Paperstage turns a markdown outline into a presentation in layers: screens that slide in and keep their place, turn over, and open onto the detail behind them. Write one here, or in any editor, then present it, send its link, save it as a PDF or download it as one file that plays offline.",
     "Paperstage is made by [yeehaa](https://yeehaa.io). paperstage.tech is powered by [Rizom Brain](https://rizom.ai): it writes outlines with you, draws the cut-outs, and answers questions about your talk below.",
-    "The player is an open-source library, Apache-2.0, so a paperstage can play on any site.",
+    "The player is an open-source library, Apache-2.0, so a paperstage can play on any site. Making and giving a talk is free; [Pricing](/pricing) says what the paid plan adds, and how it keeps Paperstage maintained.",
   ],
   links: [
     {
@@ -36,7 +36,7 @@ export const introContent: Intro = {
 const LINK = /\[([^\]]+)\]\((https?:\/\/[^\s)]+|\/[^\s)]*)\)/g;
 
 /** A paragraph, its `[text](address)` links as links and the rest as text. */
-function Paragraph({ text }: { text: string }): JSX.Element {
+export function Paragraph({ text }: { text: string }): JSX.Element {
   const parts: (string | JSX.Element)[] = [];
   let last = 0;
   for (const match of text.matchAll(LINK)) {

@@ -3,6 +3,15 @@ import { defineSection, sectionGroup, z } from "@rizom/site";
 import { createElement, Fragment } from "react";
 import { askCSS, askDataSource, askSection } from "./ask";
 import { aboutCSS, introContent, introSection } from "./about";
+import {
+  openSourceContent,
+  openSourceSection,
+  plansContent,
+  plansSection,
+  pricingCSS,
+  waitlistContent,
+  waitlistSection,
+} from "./pricing";
 import favicon from "./favicon.svg" with { type: "text" };
 import type {
   NavigationItem,
@@ -47,6 +56,29 @@ const routes: RouteDefinitionInput[] = [
       { id: "intro", template: "paperstage:intro", content: introContent },
       { id: "ask", template: "paperstage:ask" },
       { id: "asked", template: "faq:faq-section", dataQuery: {} },
+    ],
+  },
+  {
+    // Free and Paid, why there is a paid plan, and the waitlist for it.
+    id: "pricing",
+    path: "/pricing",
+    title: "Pricing — Paperstage",
+    description:
+      "Paperstage is free to make and give a talk. The paid plan adds private paperstages, agent access, your brand and more drawings.",
+    layout: "default",
+    navigation: { show: true, slot: "primary", label: "Pricing", priority: 40 },
+    sections: [
+      { id: "plans", template: "paperstage:plans", content: plansContent },
+      {
+        id: "open-source",
+        template: "paperstage:open-source",
+        content: openSourceContent,
+      },
+      {
+        id: "waitlist",
+        template: "paperstage:waitlist",
+        content: waitlistContent,
+      },
     ],
   },
 ];
@@ -105,6 +137,7 @@ function MenuLinks({
 }
 
 const GALLERY = "/paperstages";
+const PRICING = "/pricing";
 
 /**
  * The slot the one bar comes from on a page, the page it marks named in it:
@@ -117,6 +150,8 @@ export function barSlot(path: string): string | undefined {
   if (path === "/write" || path.startsWith("/write/")) return undefined;
   if (path === GALLERY) return "paperstage-bar:gallery";
   if (path === "/paperstage/mine") return "paperstage-bar:mine";
+  // Pricing's one primary is its own: the bar there has none.
+  if (path === PRICING) return "paperstage-bar:pricing";
   return "paperstage-bar";
 }
 
@@ -198,6 +233,9 @@ export const paperstageSite: SiteDefinition = {
   sections: sectionGroup("paperstage", {
     intro: introSection,
     ask: askSection,
+    plans: plansSection,
+    "open-source": openSourceSection,
+    waitlist: waitlistSection,
     // Drawn by the layout, not on a page.
     words: defineSection(wordsSchema, () => createElement(Fragment), {
       title: "Footer",
@@ -206,7 +244,7 @@ export const paperstageSite: SiteDefinition = {
   }),
   layoutCopy,
   dataSources: [askDataSource],
-  themeOverride: layoutCSS + aboutCSS + askCSS,
+  themeOverride: layoutCSS + aboutCSS + askCSS + pricingCSS,
   // Two cut sheets in the riso inks, the navy where they overprint: the
   // layers a paperstage is made of.
   staticAssets: { "/favicon.svg": favicon },
