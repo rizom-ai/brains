@@ -27,6 +27,7 @@ import { promises as fs } from "fs";
 import {
   createHTMLShell,
   iconHeadPaths,
+  routeOutputFile,
   createSiteImageRenderer,
   createSiteLinkResolver,
   HeadCollector,
@@ -289,8 +290,7 @@ export class ReactBuilder implements StaticSiteBuilder {
     );
 
     // Determine output path
-    const outputPath =
-      route.path === "/" ? "index.html" : `${route.path.slice(1)}/index.html`;
+    const outputPath = routeOutputFile(route.path);
     const fullPath = resolveSafeOutputFile(this.outputDir, outputPath);
 
     // Ensure directory exists

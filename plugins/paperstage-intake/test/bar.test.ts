@@ -231,6 +231,22 @@ describe("The pages around the editor", () => {
   });
 });
 
+describe("The paper's lines", () => {
+  // The theme's light border is white, so fields and secondary buttons lost
+  // their edge on the light paper: the strong line is the ink at 24%, which
+  // reads on light paper and, from the light ink, on dark paper.
+  it("draws the strong line from the ink, never the theme's white border", () => {
+    const strong = /--ps-line-strong: ([^;]+);/.exec(PAPER_CSS)?.[1];
+    expect(strong).toBe(
+      "color-mix(in srgb, var(--color-text, #18132a) 24%, transparent)",
+    );
+    expect(PAPER_CSS).toMatch(/\.ps-field \{[^}]*var\(--ps-line-strong\)/);
+    expect(PAPER_CSS).toMatch(
+      /\.ps-btn--secondary \{[^}]*border-color: var\(--ps-line-strong\)/,
+    );
+  });
+});
+
 describe("Names", () => {
   it("writes one, makes it and saves it, nowhere the old names", () => {
     expect(PASTE_FORM.definition.submitLabel).toBe("Make it");

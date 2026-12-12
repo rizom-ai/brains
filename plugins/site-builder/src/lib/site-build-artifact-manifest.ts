@@ -1,4 +1,5 @@
 import {
+  routeOutputFile,
   siteBuildArtifactManifestSchema,
   type PreparedSiteBuild,
   type SiteBuildArtifactFile,
@@ -26,7 +27,7 @@ export async function createSiteBuildArtifactManifest(
   const routes = options.preparedBuild.routes.map((route) => ({
     routeId: route.id,
     urlPath: route.path,
-    outputFile: getRouteOutputFile(route.path),
+    outputFile: routeOutputFile(route.path),
   }));
   const routeFiles = new Set(routes.map((route) => route.outputFile));
   const staticAssets = Object.keys(options.preparedBuild.staticAssets)
@@ -107,12 +108,6 @@ export async function createSiteBuildArtifactManifest(
   );
 
   return manifest;
-}
-
-function getRouteOutputFile(routePath: string): string {
-  if (routePath === "/") return "index.html";
-  const routeDirectory = routePath.slice(1).replace(/\/$/, "");
-  return `${routeDirectory}/index.html`;
 }
 
 function normalizeAssetPath(path: string): string {

@@ -219,6 +219,13 @@ For `sectionGroup("home", { hero })`:
 A mismatch in authored content fails `defineSite()` validation instead of
 reaching the renderer.
 
+### A page for unknown addresses
+
+A route at `path: "/404"` is the site's not-found page. The build writes it as
+`404.html`, which the brain's web server answers every unknown path with (status
+404), and leaves it out of the sitemap. Give it `navigation: { show: false }`.
+Without one, unknown paths get a plain "Not Found".
+
 Site components use the React 19 JSX dialect: write `className` and `htmlFor`,
 pass `style` as an object, and camel-case SVG props such as `strokeWidth`.
 Server-rendered sites remain static and are not hydrated merely because they use

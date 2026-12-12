@@ -59,7 +59,7 @@ export function barSlotName(current?: BarPage): string {
 }
 
 export const PAPER_CSS: string = `
-:root { --ps-line: var(--color-border, rgb(127 127 127 / 0.22)); --ps-line-strong: var(--color-border-light, rgb(127 127 127 / 0.4));
+:root { --ps-line: var(--color-border, rgb(127 127 127 / 0.22)); --ps-line-strong: color-mix(in srgb, var(--color-text, #18132a) 24%, transparent);
   --ps-sheet: var(--color-bg-subtle, #faf4e6); --ps-field: var(--color-bg-subtle, #fbf6ec); --ps-soft: var(--color-text-muted, #4d4560);
   --ps-faint: var(--color-text-light, #7a7186); --ps-accent: var(--color-accent, #b8410c);
   --ps-on-accent: var(--color-on-accent, var(--color-bg, #fff));
