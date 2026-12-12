@@ -2,7 +2,7 @@
   "name": "@brains/opportunity-agenda",
   "license": "AGPL-3.0-only",
   "description": "The opportunity agenda: what to act on now, next steps, what to decide and what waits on others, over the opportunity records in Studio",
-  "version": "0.2.0-alpha.983",
+  "version": "0.2.0-alpha.984",
   "dependencies": {
     "@brains/opportunity-pipeline": "workspace:*",
     "@brains/sdk": "workspace:*",
