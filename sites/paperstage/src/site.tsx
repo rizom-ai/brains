@@ -19,6 +19,7 @@ import type {
   SiteDefinition,
   SiteLayoutCopy,
   SiteLayoutProps,
+  SiteSlotEntry,
 } from "@rizom/site";
 
 /** The paperstage the home page plays: the brain's own, edited in its content. */
@@ -87,9 +88,14 @@ const routes: RouteDefinitionInput[] = [
 const wordsSchema = z.object({
   /** The credit that links to rizom.ai. */
   credit: z.string(),
+  /** What the newsletter signup is called, above its field. */
+  signup: z.string().default("Paperstage news"),
 });
 type Words = z.infer<typeof wordsSchema>;
-const WORDS: Words = { credit: "Made with a Rizom brain" };
+const WORDS: Words = {
+  credit: "Made with a Rizom brain",
+  signup: "Paperstage news",
+};
 
 const wordsOf = (copy: unknown): Words => {
   const kept = wordsSchema.safeParse(copy);
@@ -105,6 +111,15 @@ const layoutCopy: SiteLayoutCopy = {
 /* The brain's newsletter plugin offers its signup in this slot once it has a
    provider, so an empty slot means no newsletter. */
 const SIGNUP_SLOT = "footer-top";
+
+/** The signup the brain offers for this page's footer: none on Pricing, whose waitlist is its one email field. */
+function signupEntries(
+  path: string,
+  slots: SiteLayoutProps["slots"],
+): SiteSlotEntry[] {
+  if (path === PRICING) return [];
+  return slots?.getSlot(SIGNUP_SLOT) ?? [];
+}
 
 /** A menu entry is current on its own page and its subpages. */
 function isCurrent(item: NavigationItem, path: string): boolean {
@@ -176,8 +191,11 @@ const PaperstageLayout = ({
     <SiteBar path={path} slots={slots} />
     <main className="paperstage-main">{sections}</main>
     <footer className="paperstage-foot">
-      {(slots?.getSlot(SIGNUP_SLOT) ?? []).map((entry) => (
+      {signupEntries(path, slots).map((entry) => (
         <div className="paperstage-signup" key={entry.pluginId}>
+          <p className="ps-label paperstage-signup__label">
+            {wordsOf(copy).signup}
+          </p>
           {entry.render()}
         </div>
       ))}
@@ -192,6 +210,25 @@ const PaperstageLayout = ({
   </div>
 );
 
+/**
+ * The newsletter plugin's form on the paper: the site's sans label in
+ * sentence case over the one field and a secondary button, so a page keeps
+ * its one primary. The rules are the paper's `.ps-field` and
+ * `.ps-btn--secondary`, on the plugin's own elements, from the tokens the
+ * paper sets (the theme's where a page has no bar).
+ */
+const SIGNUP_CSS = `
+.paperstage-signup .paperstage-signup__label { margin: 0 0 0.55rem; font-size: 0.9rem; letter-spacing: normal; text-transform: none; color: var(--color-text-muted); }
+.paperstage-signup .newsletter-signup-form > span { display: none; }
+.paperstage-signup .newsletter-signup { max-width: 26rem; }
+.paperstage-signup .newsletter-signup-form > div { gap: 0.5rem; }
+.paperstage-signup input[type="email"] { min-height: 2.9rem; padding: 0.7rem 0.9rem; border: 1px solid var(--ps-line-strong, var(--color-border-light)); border-radius: var(--ps-r-control, 10px); background: var(--ps-field, var(--color-bg-subtle)); color: var(--color-text); font: 500 1rem/1.35 var(--ps-sans, var(--font-sans)); }
+.paperstage-signup input[type="email"]::placeholder { color: var(--ps-faint, var(--color-text-light)); opacity: 1; }
+.paperstage-signup input[type="email"]:focus { outline: none; border-color: var(--ps-accent, var(--color-accent)); box-shadow: 0 0 0 3px var(--ps-accent-soft, transparent); }
+.paperstage-signup button[type="submit"] { align-self: stretch; height: auto; min-height: 2.9rem; padding: 0 1rem; border: 1px solid var(--ps-line-strong, var(--color-border-light)); border-radius: var(--ps-r-control, 10px); background: var(--ps-field, var(--color-bg-subtle)); color: var(--color-text); font: 600 0.95rem/1 var(--ps-sans, var(--font-sans)); letter-spacing: normal; text-transform: none; }
+.paperstage-signup button[type="submit"]:hover { border-color: var(--ps-soft, var(--color-text-muted)); background: var(--ps-field, var(--color-bg-subtle)); color: var(--color-text); }
+`;
+
 /** The frame around the pages that are not a paperstage, from the theme's tokens. */
 export const layoutCSS: string = `
 .paperstage-site { min-height: 100vh; display: flex; flex-direction: column; background: var(--color-bg); color: var(--color-text); }
@@ -200,8 +237,7 @@ export const layoutCSS: string = `
 .paperstage-foot-nav a:hover { color: var(--color-text); }
 .paperstage-main { flex: 1; width: 100%; max-width: 72rem; margin: 0 auto; padding: 0 clamp(1rem, 4vw, 3rem); box-sizing: border-box; }
 .paperstage-signup { margin-bottom: 1.5rem; }
-.paperstage-signup :is(button, input) { border-radius: 10px; }
-.paperstage-credit { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 1.5rem; margin: 0; }
+${SIGNUP_CSS}.paperstage-credit { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 1.5rem; margin: 0; }
 .paperstage-credit a { color: var(--color-text-muted); text-decoration: underline; text-underline-offset: 3px; }
 .paperstage-credit a:hover { color: var(--color-text); }
 .paperstage-foot { font-family: var(--font-sans); font-size: 0.875rem; color: var(--color-text-light); padding: 1.5rem clamp(1rem, 4vw, 3rem) 2rem; margin-top: 3rem; border-top: 1px solid var(--color-rule-strong); }

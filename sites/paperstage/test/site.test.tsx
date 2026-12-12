@@ -160,7 +160,51 @@ describe("the footer", () => {
       "paperstage-signup",
     );
   });
+
+  test("names the signup in the brain's words, a sans label in sentence case", () => {
+    expect(page("/about", { slots: signupSlots })).toContain(
+      '<p class="ps-label paperstage-signup__label">Paperstage news</p>',
+    );
+    expect(
+      page("/about", {
+        slots: signupSlots,
+        copy: { credit: "Made with a Rizom brain", signup: "Letters" },
+      }),
+    ).toContain(">Letters</p>");
+    expect(site.layoutCopy).toMatchObject({
+      content: { signup: "Paperstage news" },
+    });
+  });
+
+  test("keeps the credit the brain wrote before the signup had words", () => {
+    expect(page("/about", { copy: { credit: "Built on Rizom" } })).toContain(
+      ">Built on Rizom</a>",
+    );
+    expect(
+      page("/about", {
+        slots: signupSlots,
+        copy: { credit: "Built on Rizom" },
+      }),
+    ).toContain(">Paperstage news</p>");
+  });
+
+  test("leaves the signup off Pricing, whose waitlist is its one email field", () => {
+    expect(page("/about", { slots: signupSlots })).toContain(
+      "paperstage-signup",
+    );
+    expect(page("/pricing", { slots: signupSlots })).not.toContain(
+      "paperstage-signup",
+    );
+  });
 });
+
+const signupSlots: SiteLayoutProps["slots"] = {
+  getSlot: (name) =>
+    name === "footer-top"
+      ? [{ pluginId: "newsletter", render: () => <form>Subscribe</form> }]
+      : [],
+  hasSlot: (name) => name === "footer-top",
+};
 
 describe("about", () => {
   test("opens with what paperstage is, who makes it and where its library lives, in the brain's words", () => {
@@ -224,10 +268,26 @@ describe("one look on the site's pages", () => {
     expect(layoutCSS).not.toContain("--font-mono");
   });
 
-  test("the footer's signup has the control corner", async () => {
+  test("the footer's signup is the paper's field and a secondary button, in sans", async () => {
     const { layoutCSS } = await import("../src/site");
-    expect(layoutCSS).toContain(
-      ".paperstage-signup :is(button, input) { border-radius: 10px; }",
+    const rule = (selector: string): string =>
+      layoutCSS.match(
+        new RegExp(`${selector.replace(/[.[\]"()]/g, "\\$&")} \\{([^}]*)\\}`),
+      )?.[1] ?? "";
+    const field = rule('.paperstage-signup input[type="email"]');
+    const button = rule('.paperstage-signup button[type="submit"]');
+    expect(field).toContain("background: var(--ps-field");
+    expect(field).toContain("border-radius: var(--ps-r-control");
+    expect(field).toContain("font: 500 1rem/1.35 var(--ps-sans");
+    // Secondary, not a second primary: paper with a line, never the accent.
+    expect(button).toContain("background: var(--ps-field");
+    expect(button).toContain("border: 1px solid var(--ps-line-strong");
+    expect(button).toContain("text-transform: none");
+    expect(button).not.toContain("accent");
+    expect(button).toContain("font: 600 0.95rem/1 var(--ps-sans");
+    // The plugin's own mono, uppercase title gives way to the site's label.
+    expect(rule(".paperstage-signup .newsletter-signup-form > span")).toContain(
+      "display: none",
     );
   });
 
