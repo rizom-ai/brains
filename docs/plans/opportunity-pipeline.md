@@ -10,7 +10,8 @@ note was cut to its intro; the three larger notes open with a pointer to the rec
 and keep their rows as a frozen record of the pipeline when it moved. Sweeps now look
 up and update records and keep no separate dead-ends log. Phase 4's column board
 (#1388) ran on all three brains from 0.2.0-alpha.981 (2026-12-12); the agenda that
-replaces it (4a, #1414) is merged and waits on rollout, and 4b is next. Phase 5's first part, hardening email triage
+replaces it (4a, #1414) runs on all three from 0.2.0-alpha.983 (2026-12-12); 4b is
+next. Phase 5's first part, hardening email triage
 ([lead-management.md](./lead-management.md), Part A), is built and waits on the first
 real mailbox.
 
