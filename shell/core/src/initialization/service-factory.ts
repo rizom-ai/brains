@@ -124,7 +124,9 @@ export function createShellServices(options: {
     MessageBus.createFresh(logger, operationContext);
   // A supervised process tells the runtime's other processes what it changed.
   if (peerChannel) {
-    disposables.push(relayPeerEvents(messageBus, peerChannel, logger));
+    lifecycle.addSyncFinalizer(
+      relayPeerEvents(messageBus, peerChannel, logger),
+    );
   }
   const templateRegistry =
     dependencies?.templateRegistry ??

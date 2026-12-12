@@ -107,6 +107,7 @@ import {
   assertOwnedWriteAllowed,
   createOwnedEntityWriter,
 } from "../entity/owned-entity-writer-runtime";
+import { runPluginCleanups } from "../internal/plugin-cleanup";
 import { packageRuntimeState } from "../internal/state-namespace";
 import {
   classRuntimeStateOf,
@@ -779,13 +780,13 @@ class DeclarativeServicePlugin<
       unbindServiceJobRuntimeType(job, `${this.id}:${job.name}`);
     }
     this.registeredJobs.clear();
-    for (const release of this.answered.splice(0).reverse()) release();
     this.readyHandlers.splice(0);
     this.registeredHandlers.splice(0);
     this.initialSyncAnswered = false;
-    for (const cleanup of this.cleanups.splice(0).reverse()) {
-      await cleanup();
-    }
+    await runPluginCleanups([
+      ...this.answered.splice(0).reverse(),
+      ...this.cleanups.splice(0).reverse(),
+    ]);
   }
 
   /**

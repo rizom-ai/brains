@@ -1,4 +1,5 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, spyOn } from "bun:test";
+import { deferred } from "@brains/utils/deferred";
 import type {
   ApplyProjectionRuleResultInput,
   ClaimProjectionWaveInput,
@@ -387,7 +388,7 @@ describe("activateProjectionRuntime", () => {
       { waveId: "wave-swept", ruleId: "document-summary" },
     ]);
 
-    runtime.dispose();
+    await runtime.dispose();
     expect(sweepCancelled).toBe(true);
   });
 
@@ -425,31 +426,37 @@ describe("activateProjectionRuntime", () => {
     expect(requests.map(({ data }) => data)).toEqual([
       { waveId: "wave-replanned", ruleId: "document-summary" },
     ]);
-    runtime.dispose();
+    await runtime.dispose();
   });
 
-  it("does not overlap projection coordination sweeps", async () => {
+  it("joins outstanding wakeups and sweeps without admitting another sweep", async () => {
     const store = new MemoryRuntimeStore();
     store.setPending(false);
     let scheduledSweep: (() => Promise<void>) | undefined;
     let reconciliations = 0;
-    let releaseReconciliation = (): void => {};
-    const blockedReconciliation = new Promise<void>((resolve) => {
-      releaseReconciliation = resolve;
-    });
-    let markReconciliationStarted = (): void => {};
-    const reconciliationStarted = new Promise<void>((resolve) => {
-      markReconciliationStarted = resolve;
-    });
+    const reconciliationStarted = deferred();
+    const releaseReconciliation = deferred();
+    const batchCheck = deferred<boolean>();
+    const check = spyOn(store, "hasActiveProjectionBatch").mockReturnValue(
+      batchCheck.promise,
+    );
+    const reads = spyOn(store, "getActiveWave");
+    let wakeup: (() => Promise<void>) | undefined;
+    let unregistered = 0;
     const runtime = await activateProjectionRuntime({
       store,
       queue: {
         enqueue: async () => "unused",
         getStatus: async () => null,
         registerHandler: (): void => {},
-        unregisterHandler: (): void => {},
+        unregisterHandler: (): void => {
+          unregistered++;
+        },
       },
-      setWakeup: (): (() => void) => () => {},
+      setWakeup: (callback): (() => void) => {
+        wakeup = callback;
+        return () => {};
+      },
       graph,
       rules: [projectionRule],
       inputContext,
@@ -462,8 +469,8 @@ describe("activateProjectionRuntime", () => {
       reconcileBatches: async (): Promise<void> => {
         reconciliations++;
         if (reconciliations !== 2) return;
-        markReconciliationStarted();
-        await blockedReconciliation;
+        reconciliationStarted.resolve();
+        await releaseReconciliation.promise;
       },
       scheduleSweep: (_intervalMs, sweep): (() => void) => {
         scheduledSweep = sweep;
@@ -471,15 +478,26 @@ describe("activateProjectionRuntime", () => {
       },
     });
 
+    const checking = wakeup?.();
     const first = scheduledSweep?.();
-    await reconciliationStarted;
+    await reconciliationStarted.promise;
     const overlapping = scheduledSweep?.();
     await Promise.resolve();
     expect(reconciliations).toBe(2);
 
-    releaseReconciliation();
+    const closing = runtime.dispose();
+    expect(runtime.dispose()).toBe(closing);
+    releaseReconciliation.resolve();
     await Promise.all([first, overlapping]);
-    runtime.dispose();
+    expect(unregistered).toBe(0);
+    batchCheck.resolve(false);
+    await Promise.all([closing, checking]);
+    expect(unregistered).toBe(1);
+    await scheduledSweep?.();
+    await wakeup?.();
+    expect(check).toHaveBeenCalledTimes(1);
+    expect(reconciliations).toBe(2);
+    expect(reads).toHaveBeenCalledTimes(1);
   });
 
   it("does not deadlock when recovery awaits its own wakeup", async () => {
@@ -517,7 +535,7 @@ describe("activateProjectionRuntime", () => {
       Bun.sleep(50).then(() => null),
     ]);
     expect(runtime).not.toBeNull();
-    runtime?.dispose();
+    await runtime?.dispose();
   });
 
   it("defers 350 live-root wakeups and schedules one wave after final closure", async () => {
@@ -601,7 +619,7 @@ describe("activateProjectionRuntime", () => {
       claimAttempts: 1,
       queuedRules: 1,
     });
-    runtime.dispose();
+    await runtime.dispose();
   });
 
   it("registers the framework handler before recovering pending work", async () => {
@@ -658,7 +676,7 @@ describe("activateProjectionRuntime", () => {
       ruleId: "document-summary",
     });
 
-    runtime.dispose();
+    await runtime.dispose();
     expect(wakeup).toBeUndefined();
     expect(order.at(-1)).toBe(`unregister:${PROJECTION_RULE_JOB_TYPE}`);
   });

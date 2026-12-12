@@ -7,6 +7,7 @@ import type { JobOptions } from "../src/schema/types";
 import { JOB_STATUS } from "../src/schemas";
 import { createTestJobQueueDatabase } from "./helpers/test-job-queue-db";
 import { createSilentLogger } from "@brains/test-utils";
+import { deferred } from "@brains/utils/deferred";
 import { createId } from "@brains/utils/id";
 import { Effect } from "@brains/utils/effect";
 import { TestClock } from "@brains/utils/effect/test";
@@ -325,6 +326,68 @@ describe("BatchJobManager", () => {
 
       expect(status?.totalOperations).toBe(2);
       expect(status?.batchId).toBe(batchId);
+    });
+
+    it("keeps a batch active when a child is admitted during a status read", async () => {
+      const batchId = createId();
+      const secondEnqueue = deferred();
+      const admitSecond = deferred();
+      const enqueue = jobQueueService.enqueue.bind(jobQueueService);
+      let calls = 0;
+      jobQueueService.enqueue = async (request): ReturnType<typeof enqueue> => {
+        if (++calls === 2) {
+          secondEnqueue.resolve();
+          await admitSecond.promise;
+        }
+        return enqueue(request);
+      };
+
+      const admission = enqueueBatch(
+        [
+          { type: "embedding", data: { entityId: "entity-1" } },
+          { type: "embedding", data: { entityId: "entity-2" } },
+        ],
+        defaultBatchOptions,
+        batchId,
+      );
+      await secondEnqueue.promise;
+      const first = await jobQueueService.dequeue();
+      if (!first) throw new Error("expected the first child");
+      await jobQueueService.complete(
+        first.id,
+        {},
+        first.attemptId ?? undefined,
+      );
+
+      // Read only the first child, but return its status after both are admitted.
+      const getStatus = jobQueueService.getStatus.bind(jobQueueService);
+      jobQueueService.getStatus = async (id): ReturnType<typeof getStatus> => {
+        await admission;
+        return getStatus(id);
+      };
+      const reading = batchManager.getBatchStatus(batchId);
+      admitSecond.resolve();
+      expect(await reading).toMatchObject({
+        status: JOB_STATUS.PROCESSING,
+        totalOperations: 2,
+        completedOperations: 1,
+      });
+      expect(
+        batchManager.inspectRetention(batchId)?.terminalAt,
+      ).toBeUndefined();
+      expect(await batchManager.cleanup(0)).toBe(0);
+
+      const second = await jobQueueService.dequeue();
+      if (!second) throw new Error("expected the second child");
+      await jobQueueService.complete(
+        second.id,
+        {},
+        second.attemptId ?? undefined,
+      );
+      expect(await batchManager.getBatchStatus(batchId)).toMatchObject({
+        status: JOB_STATUS.COMPLETED,
+        completedOperations: 2,
+      });
     });
 
     it("should treat missing child jobs as failed operations", async () => {

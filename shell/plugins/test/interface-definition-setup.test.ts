@@ -290,6 +290,38 @@ describe("two-stage interface definitions", () => {
     expect(released).toEqual(["cache", "connection"]);
   });
 
+  it("attempts all cleanups before reporting failures in release order", async () => {
+    const first = new Error("connection failed");
+    const last = new Error("cache failed");
+    const released: string[] = [];
+    const definition = defineInterface({
+      id: "holder",
+      config: noConfig,
+      setup: ({ lifecycle }) => {
+        lifecycle.onCleanup(() => {
+          released.push("connection");
+          throw first;
+        });
+        lifecycle.onCleanup(() => {
+          released.push("listener");
+        });
+        lifecycle.onCleanup(async () => {
+          released.push("cache");
+          throw last;
+        });
+        return {};
+      },
+    });
+    const harness = createPluginHarness({ logger: createSilentLogger() });
+    const plugin = instantiate(definition, "@fixture/holder");
+    await harness.installPlugin(plugin);
+    const error = await plugin.shutdown?.().catch((reason: unknown) => reason);
+    expect(error).toBeInstanceOf(AggregateError);
+    expect(error).toMatchObject({ errors: [last, first] });
+    await plugin.shutdown?.();
+    expect(released).toEqual(["cache", "listener", "connection"]);
+  });
+
   it("refuses behavior written into the header", () => {
     expect(() =>
       defineInterface({

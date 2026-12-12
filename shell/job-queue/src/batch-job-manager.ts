@@ -331,22 +331,23 @@ export class BatchJobManager {
     }
 
     try {
-      // Get status of all jobs in the batch
+      // Admission can continue during the reads. Operations outside this
+      // snapshot are still active, even if their IDs arrive before we return.
+      const jobIds = batch.jobIds.slice();
       const jobStatuses = await Promise.all(
-        batch.jobIds.map((jobId) => this.jobQueue.getStatus(jobId)),
+        jobIds.map((jobId) => this.jobQueue.getStatus(jobId)),
       );
 
-      // Count statuses
       let completedOperations = 0;
       let failedOperations = 0;
-      let activeOperations = 0;
+      let activeOperations = batch.operations.length - jobIds.length;
       const errors: string[] = [];
 
       for (const [index, job] of jobStatuses.entries()) {
         if (!job) {
           failedOperations++;
           const operation = batch.operations[index];
-          const jobId = batch.jobIds[index] ?? "unknown";
+          const jobId = jobIds[index] ?? "unknown";
           errors.push(
             `Missing job ${jobId}${operation ? ` for ${operation.type}` : ""}`,
           );
@@ -370,10 +371,6 @@ export class BatchJobManager {
         }
       }
 
-      // Operations not yet enqueued (registration happens before enqueueing)
-      // count as active so a mid-enqueue batch can't look terminal
-      activeOperations += batch.operations.length - batch.jobIds.length;
-
       let status: (typeof JOB_STATUS)[keyof typeof JOB_STATUS];
       if (activeOperations > 0) {
         status = JOB_STATUS.PROCESSING;
@@ -392,7 +389,7 @@ export class BatchJobManager {
 
       // Find current operation (first non-completed job)
       let currentOperation: string | undefined;
-      for (let i = 0; i < batch.jobIds.length; i++) {
+      for (let i = 0; i < jobStatuses.length; i++) {
         const job = jobStatuses[i];
         if (job && job.status !== "completed" && job.status !== "failed") {
           const operation = batch.operations[i];

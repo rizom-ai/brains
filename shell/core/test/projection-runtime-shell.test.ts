@@ -1,5 +1,14 @@
 import { createMockJobQueueService } from "@brains/job-queue/test";
-import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  mock,
+  spyOn,
+} from "bun:test";
+import { deferred } from "@brains/utils/deferred";
 import { migrateConversations } from "@brains/conversation-service/migrate";
 import { migrateEntities } from "@brains/entity-service/migrate";
 import type {
@@ -170,6 +179,76 @@ describe("Shell projection runtime lifecycle", () => {
       `Projection target did not converge to ${JSON.stringify(expected)}; last content was ${JSON.stringify(lastContent)}`,
     );
   }
+
+  it.each(["shutdown", "boot rollback"])(
+    "drains a sweep before closing the handler, plugins and storage on %s",
+    async (path) => {
+      const entered = deferred();
+      const release = deferred();
+      const cancelled = deferred();
+      let sweep: (() => Promise<void>) | undefined;
+      let sweeping: Promise<void> | undefined;
+      const shell = Shell.createFresh(createTestShellConfig(testDir.dir), {
+        embeddingService,
+        logger: createSilentLogger(),
+        projectionRuntime: {
+          scheduleSweep: (_interval, callback) => {
+            sweep = callback;
+            if (path === "boot rollback") sweeping = callback();
+            return cancelled.resolve;
+          },
+        },
+      });
+      shells.push(shell);
+      const entities = shell.getEntityService();
+      const recover = entities.recoverProjectionBatches.bind(entities);
+      const recovery = spyOn(
+        entities,
+        "recoverProjectionBatches",
+      ).mockImplementation(async (readRoot) => {
+        if (sweep) {
+          entered.resolve();
+          await release.promise;
+        }
+        return recover(readRoot);
+      });
+      const plugins = spyOn(shell.getPluginManager(), "shutdownPlugins");
+      const queue = shell.getJobQueueService();
+      const close = spyOn(queue, "close");
+      const failure = new Error("registration failed");
+      let stopping: Promise<unknown>;
+      if (path === "boot rollback") {
+        spyOn(queue, "finalizeHandlerRegistrations").mockImplementation(() => {
+          throw failure;
+        });
+        stopping = shell.initialize().catch((error: unknown) => error);
+      } else {
+        await shell.initialize();
+        sweeping = sweep?.();
+        await entered.promise;
+        const shutdown = shell.shutdown();
+        stopping = shutdown;
+        expect(shell.shutdown()).toBe(shutdown);
+      }
+      try {
+        await Promise.all([entered.promise, cancelled.promise]);
+        expect(queue.getHandler(PROJECTION_RULE_JOB_TYPE)).toBeDefined();
+        expect(plugins).not.toHaveBeenCalled();
+        expect(close).not.toHaveBeenCalled();
+      } finally {
+        release.resolve();
+      }
+      expect(await stopping).toBe(
+        path === "boot rollback" ? failure : undefined,
+      );
+      await sweeping;
+      expect(queue.getHandler(PROJECTION_RULE_JOB_TYPE)).toBeUndefined();
+      expect(plugins).toHaveBeenCalledTimes(1);
+      expect(close).toHaveBeenCalledTimes(1);
+      await sweep?.();
+      expect(recovery).toHaveBeenCalledTimes(2);
+    },
+  );
 
   it("wakes the scheduler from a committed entity mutation", async () => {
     const requests: JobQueueEnqueueRequest[] = [];

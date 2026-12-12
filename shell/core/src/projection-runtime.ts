@@ -71,7 +71,7 @@ export interface ProjectionRuntimeOptions {
 
 export interface ActiveProjectionRuntime {
   scheduler: ProjectionWaveScheduler;
-  dispose(): void;
+  dispose(): Promise<void>;
 }
 
 /** Register the sole projection handler, attach durable-ingress wakeup, and recover. */
@@ -107,14 +107,35 @@ export async function activateProjectionRuntime(
   options.queue.registerHandler(PROJECTION_RULE_JOB_TYPE, handler, "shell");
   let removeWakeup = (): void => {};
   let removeSweep = (): void => {};
+  let activeSweep: Promise<void> | undefined;
+  const wakeups = new Set<Promise<void>>();
+  let closing: Promise<void> | undefined;
+  const dispose = (): Promise<void> => {
+    if (closing) return closing;
+    // A wakeup may still be checking the durable batch gate, before it has
+    // joined a sweep. Keep the handler installed until all three paths drain.
+    closing = Promise.allSettled([
+      ...wakeups,
+      activeSweep,
+      scheduler.dispose(),
+    ]).then(() => options.queue.unregisterHandler(PROJECTION_RULE_JOB_TYPE));
+    for (const remove of [removeSweep, removeWakeup]) {
+      try {
+        remove();
+      } catch (error) {
+        options.logger.warn("Failed to detach projection trigger", { error });
+      }
+    }
+    return closing;
+  };
   try {
     if (options.activationMode !== "executor") {
       const performSweep = async (recoverBatches: boolean): Promise<void> => {
         if (recoverBatches) await options.reconcileBatches?.();
-        await scheduler.startNextWave();
+        if (!closing) await scheduler.startNextWave();
       };
-      let activeSweep: Promise<void> | undefined;
       const sweep = (recoverBatches: boolean): Promise<void> => {
+        if (closing) return Promise.resolve();
         if (activeSweep) return activeSweep;
         const started = Promise.resolve().then(() =>
           performSweep(recoverBatches),
@@ -127,9 +148,18 @@ export async function activateProjectionRuntime(
         return started;
       };
       const wakeup = async (): Promise<void> => {
-        if (activeSweep) return;
-        if (await options.store.hasActiveProjectionBatch()) return;
-        await sweep(false);
+        if (closing || activeSweep) return;
+        const check = options.store
+          .hasActiveProjectionBatch()
+          .then(async (active) => {
+            if (!active) await sweep(false);
+          });
+        wakeups.add(check);
+        try {
+          await check;
+        } finally {
+          wakeups.delete(check);
+        }
       };
       removeWakeup = options.setWakeup(wakeup);
       await sweep(true);
@@ -145,9 +175,9 @@ export async function activateProjectionRuntime(
       );
     }
   } catch (error) {
-    removeSweep();
-    removeWakeup();
-    options.queue.unregisterHandler(PROJECTION_RULE_JOB_TYPE);
+    await dispose().catch((cleanupError: unknown) => {
+      options.logger.warn("Projection rollback failed", { cleanupError });
+    });
     throw error;
   }
 
@@ -155,18 +185,7 @@ export async function activateProjectionRuntime(
     rules: options.rules.length,
     mode: options.activationMode ?? "scheduler",
   });
-  let active = true;
-  return {
-    scheduler,
-    dispose: (): void => {
-      if (!active) return;
-      active = false;
-      removeSweep();
-      removeWakeup();
-      scheduler.dispose();
-      options.queue.unregisterHandler(PROJECTION_RULE_JOB_TYPE);
-    },
-  };
+  return { scheduler, dispose };
 }
 
 function scheduleIntervalSweep(

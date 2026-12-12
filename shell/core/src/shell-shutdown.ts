@@ -37,6 +37,9 @@ export function registerShellRuntimeFinalizers(
     }
   });
 
+  // Claimed jobs still need their handlers and scheduler. After the worker
+  // drains, finish projection work while plugins can still acknowledge waves.
+  lifecycle.addFinalizer(() => services.projectionRuntime?.dispose());
   lifecycle.addFinalizer(() => services.jobServicesLifecycle.closeRuntime());
 
   lifecycle.addFinalizer(() => services.agentService.shutdown?.());
@@ -50,6 +53,8 @@ export function registerShellRuntimeFinalizers(
   lifecycle.addFinalizer(() =>
     services.daemonRegistry.unregister("shell:recurring-checks"),
   );
+
+  lifecycle.addFinalizer(() => services.closeStartupContent?.());
 
   // Registered last, so it runs first: plugins hear the brain is stopping
   // while everything still runs, and let go of requests they hold open

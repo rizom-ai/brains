@@ -26,6 +26,7 @@ import type {
 import type { AnyServiceJobDefinition } from "../service/service-definition-contract";
 import { getServiceJobRuntimeType } from "../service/job-definition-runtime";
 import { emptyPluginState } from "../base/empty-state";
+import { runPluginCleanups } from "../internal/plugin-cleanup";
 import { packageRuntimeState } from "../internal/state-namespace";
 import { anonymousCaller } from "../service/job-authority";
 import type { WebRouteDefinition } from "../types/web-routes";
@@ -310,10 +311,10 @@ class InterfaceDeclaration<
     this.transport = undefined;
     this.readyHandlers.length = 0;
     this.tools = [];
-    for (const release of this.releases.splice(0)) release();
-    for (const cleanup of this.cleanups.splice(0).reverse()) {
-      await cleanup();
-    }
+    await runPluginCleanups([
+      ...this.releases.splice(0),
+      ...this.cleanups.splice(0).reverse(),
+    ]);
   }
 
   /** One runtime per plugin context: the registration's, or the worker's. */
@@ -752,9 +753,11 @@ class DeclarativeTransportInterfacePlugin<
   }
 
   protected override async onShutdown(): Promise<void> {
-    await this.declaration.shutdown();
-    // Interrupt delayed cleanup before the progress state is released.
-    await this.progress.close();
+    await runPluginCleanups([
+      (): Promise<void> => this.declaration.shutdown(),
+      // Interrupt delayed cleanup before the progress state is released.
+      (): Promise<void> => this.progress.close(),
+    ]);
   }
 
   private messages(): InterfaceMessages {

@@ -33,8 +33,12 @@ export class App {
   private signalScope: Scope.Closeable | null = null;
   private signalShutdownFiber: Fiber.Fiber<void, never> | null = null;
   private stopPromise: Promise<void> | null = null;
-  /** The migration initialize is running, which a stop waits out. */
-  private migrationPromise: Promise<void> | null = null;
+  private initialization: {
+    options: InitializeOptions;
+    runtime: AppRuntimeOptions;
+    prepared: Promise<void>;
+    result: Promise<void>;
+  } | null = null;
   private hasCLI = false;
 
   public static create(config?: AppConfigInput, shell?: Shell): App {
@@ -100,33 +104,71 @@ export class App {
     }
   }
 
-  public async initialize(
+  public initialize(
     options?: InitializeOptions,
     runtimeOptions?: AppRuntimeOptions,
   ): Promise<void> {
-    // A supervised child starts only after the parent has completed migrations.
-    // Injected shells remain migration-free for tests and embedding applications.
-    if (!this.shell) {
-      if (!runtimeOptions?.migrationsCompleted) {
-        this.migrationPromise = this.migrate();
-        try {
-          await this.migrationPromise;
-        } finally {
-          this.migrationPromise = null;
-        }
+    const owner = this.initialization;
+    if (owner) {
+      if (owner.options?.mode !== options?.mode) {
+        return Promise.reject(new Error("Conflicting app initialization mode"));
       }
-      // Stopped while migrating: there is nothing to start or to stop.
-      if (this.stopPromise) return;
-      this.createShell(options, runtimeOptions);
+      if (owner.runtime.processRole !== runtimeOptions?.processRole) {
+        return Promise.reject(new Error("Conflicting app process role"));
+      }
+      if (
+        owner.runtime.peerChannel !== runtimeOptions?.peerChannel ||
+        this.wantsCLI(owner.runtime) !== this.wantsCLI(runtimeOptions) ||
+        !!owner.runtime.migrationsCompleted !==
+          !!runtimeOptions?.migrationsCompleted
+      ) {
+        return Promise.reject(new Error("Conflicting app runtime options"));
+      }
+      return owner.result;
     }
+    if (this.stopPromise) return this.stopPromise;
 
-    await this.registerCLIInterface(runtimeOptions);
+    // Publish the owner before any migration or injected code can re-enter.
+    const boot = options && { ...options };
+    const runtime = { ...runtimeOptions };
+    const prepared = Promise.resolve().then(() =>
+      this.stopPromise ? undefined : this.prepareShell(boot, runtime),
+    );
+    const result = this.bootShell(prepared, boot);
+    this.initialization = { options: boot, runtime, prepared, result };
+    return result;
+  }
 
-    // A shell whose stop began before its boot never boots; one whose boot is
-    // under way is stopped by Shell.shutdown(), which waits the boot out and
-    // then closes whatever it started.
-    if (this.stopPromise) return;
-    await this.getShell().initialize(options);
+  private async prepareShell(
+    options: InitializeOptions,
+    runtime: AppRuntimeOptions,
+  ): Promise<void> {
+    if (!this.shell) {
+      if (!runtime.migrationsCompleted) await this.migrate();
+      if (this.stopPromise) return;
+      this.createShell(options, runtime);
+    }
+    await this.registerCLIInterface(runtime);
+  }
+
+  private async bootShell(
+    prepared: Promise<void>,
+    options: InitializeOptions,
+  ): Promise<void> {
+    try {
+      await prepared;
+      if (!this.stopPromise) await this.getShell().initialize(options);
+    } catch (error) {
+      // Registration can fail after construction, before Shell owns boot rollback.
+      await this.stop().catch((cleanupError: unknown) => {
+        ConsoleLogger.getInstance().error(
+          "Failed to stop app after startup failure",
+          cleanupError,
+        );
+      });
+      throw error;
+    }
+    if (this.stopPromise) await this.stopPromise;
   }
 
   public async start(): Promise<void> {
@@ -141,10 +183,10 @@ export class App {
 
   private async stopApp(): Promise<void> {
     await this.closeSignalScope();
-    if (this.migrationPromise) {
-      // A failed migration is initialize()'s to report; the stop only waits
-      // until nothing is writing.
-      await this.migrationPromise.catch(() => undefined);
+    // Wait for migration and CLI registration, not the app's result: it joins
+    // this stop. Shell.shutdown() itself closes admission and waits out boot.
+    if (this.initialization) {
+      await this.initialization.prepared.catch(() => undefined);
     }
     await this.shell?.shutdown();
   }

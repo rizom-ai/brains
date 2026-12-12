@@ -377,6 +377,58 @@ describe("Shell initialization order", () => {
       expect(record.withDefaults).toBe(true);
     });
 
+    it("stops listening without waiting for an import that never completes", async () => {
+      const config = createTestShellConfig(testDir.dir);
+      config.plugins = [initialSyncPlugin()];
+      shell = Shell.createFresh(config, deps);
+      const rewrite = spyOn(shell.getEntityService(), "rewriteStoredForms");
+      await shell.initialize();
+      await shell.shutdown();
+      await completeInitialSync(true);
+      expect(rewrite).not.toHaveBeenCalled();
+    });
+
+    it("drains settlement before releasing plugins without starting the index monitor", async () => {
+      const config = createTestShellConfig(testDir.dir);
+      const importer = initialSyncPlugin();
+      const order: string[] = [];
+      importer.shutdown = async (): Promise<void> => {
+        order.push("plugin closed");
+      };
+      config.plugins = [importer];
+      shell = Shell.createFresh(config, deps);
+      const entered = deferred();
+      const release = deferred();
+      const stopping = deferred();
+      const entities = shell.getEntityService();
+      const rewrite = entities.rewriteStoredForms.bind(entities);
+      spyOn(entities, "rewriteStoredForms").mockImplementation(async () => {
+        entered.resolve();
+        await release.promise;
+        return rewrite();
+      });
+      const monitor = spyOn(entities, "awaitIndexReady");
+      shell.getMessageBus().subscribe(SYSTEM_CHANNELS.shuttingDown, () => {
+        stopping.resolve();
+        return { success: true };
+      });
+      shell
+        .getMessageBus()
+        .subscribe(SYSTEM_CHANNELS.startupContentSettled, () => {
+          order.push("settled");
+          return { success: true };
+        });
+      await shell.initialize();
+      await completeInitialSync(true);
+      await entered.promise;
+      const shutdown = shell.shutdown();
+      await stopping.promise;
+      release.resolve();
+      await shutdown;
+      expect(order).toEqual(["settled", "plugin closed"]);
+      expect(monitor).not.toHaveBeenCalled();
+    });
+
     it("keeps the knowledge base gated until a pending initial sync completes", async () => {
       const config = createTestShellConfig(testDir.dir);
       config.plugins = [initialSyncPlugin()];

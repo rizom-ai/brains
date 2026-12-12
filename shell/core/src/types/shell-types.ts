@@ -44,7 +44,10 @@ import type { Logger } from "@brains/utils/logger";
 import type { IJobProgressMonitor } from "@brains/utils/progress";
 import type { ProjectionRuntimeSupervisor } from "../projection-runtime-supervisor";
 import type { OperationContext } from "@brains/operation-context";
-import type { ProjectionRuntimeControls } from "../projection-runtime";
+import type {
+  ActiveProjectionRuntime,
+  ProjectionRuntimeControls,
+} from "../projection-runtime";
 
 /**
  * The recurring-check surface the shell wires.
@@ -73,6 +76,8 @@ export interface ShellServices {
   logger: Logger;
   operationContext: OperationContext;
   projectionRuntimeSupervisor: ProjectionRuntimeSupervisor;
+  projectionRuntime?: ActiveProjectionRuntime;
+  closeStartupContent?: () => Promise<void>;
   disposables: Array<() => void>;
   entityRegistry: IEntityRegistry;
   messageBus: MessageBus;

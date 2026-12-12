@@ -106,6 +106,24 @@ describe("peer event relay", () => {
     expect(observed).toEqual([{}]);
   });
 
+  it("removes outbound subscriptions if the inbound listener cannot attach", async () => {
+    const bus = MessageBus.createFresh(logger);
+    const channel = fakeChannel();
+    channel.onEvent = (): never => {
+      throw new Error("channel closed");
+    };
+    expect(() => relayPeerEvents(bus, channel, logger)).toThrow(
+      "channel closed",
+    );
+    await bus.send({
+      type: ENTITY_CHANNELS.created,
+      payload: { entityType: "note", entityId: "local" },
+      sender: "entity-service",
+      broadcast: true,
+    });
+    expect(channel.sent).toEqual([]);
+  });
+
   it("stops relaying once disposed", async () => {
     const bus = MessageBus.createFresh(logger);
     const channel = fakeChannel();

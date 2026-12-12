@@ -1,6 +1,7 @@
 import { createMockJobQueueService } from "@brains/job-queue/test";
 import { createMockShell } from "@brains/plugins/test";
-import { describe, expect, it, spyOn } from "bun:test";
+import { describe, expect, it, mock, spyOn } from "bun:test";
+import { MessageBus } from "@brains/messaging-service";
 import type {
   IRuntimeStateStore,
   RuntimeStateRecordValue,
@@ -211,6 +212,51 @@ describe("Shell service construction", () => {
     }
     await changed();
     expect(sent).toHaveLength(1);
+  });
+
+  it("detaches both directions of the relay on early construction failure", async () => {
+    const testDir = await createTestDirectory();
+    const logger = createSilentLogger();
+    const messageBus = MessageBus.createFresh(logger);
+    const deliver = spyOn(messageBus, "deliverPeer");
+    const listeners = new Set<(event: PeerEvent) => void>();
+    const peerChannel: PeerChannel = {
+      send: mock(() => {}),
+      onEvent: mock((listener) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      }),
+    };
+    try {
+      expect(() =>
+        Shell.createFresh(
+          createTestConfig(testDir.dir),
+          {
+            logger,
+            messageBus,
+            get templateRegistry(): never {
+              throw new Error("template registry failed");
+            },
+          },
+          { peerChannel },
+        ),
+      ).toThrow("template registry failed");
+      expect(peerChannel.onEvent).toHaveBeenCalledTimes(1);
+      const event = {
+        type: ENTITY_CHANNELS.updated,
+        payload: { entityType: "note", entityId: "after-failure" },
+      };
+      for (const receive of listeners) receive(event);
+      await messageBus.send({
+        ...event,
+        sender: "entity-service",
+        broadcast: true,
+      });
+      expect(deliver).not.toHaveBeenCalled();
+      expect(peerChannel.send).not.toHaveBeenCalled();
+    } finally {
+      await testDir.cleanup();
+    }
   });
 
   it("closes acquired services when later construction fails", async () => {

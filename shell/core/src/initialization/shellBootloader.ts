@@ -151,7 +151,7 @@ export class ShellBootloader {
     );
 
     if (options?.mode === undefined) {
-      const projectionRuntime = await activateProjectionRuntime({
+      this.services.projectionRuntime = await activateProjectionRuntime({
         store: this.services.entityService.getProjectionStore(),
         queue: this.services.jobQueueService,
         setWakeup: (wakeup) =>
@@ -221,7 +221,6 @@ export class ShellBootloader {
           ),
         activationMode: this.role.projectionActivation,
       });
-      this.services.disposables.push(() => projectionRuntime.dispose());
     }
 
     this.services.jobQueueService.finalizeHandlerRegistrations();
@@ -258,6 +257,7 @@ export class ShellBootloader {
     // Settles once a pending initial import is in place; until then the
     // knowledge base stays gated, since an empty index reads as ready.
     let pendingStartupContent: Promise<void> | undefined;
+    let startupContentClosed = false;
     if (options?.mode !== "startup-check") {
       await this.startHttpHost();
 
@@ -289,19 +289,28 @@ export class ShellBootloader {
       // it: they must never be created before a content repo's own identity,
       // prompts and texts are imported. Subscribed first, so a completion
       // sent while plugins-registered is handled is not missed.
-      const initialSync = deferred<boolean>();
-      this.services.disposables.push(
-        this.services.messageBus.subscribe(
-          SYSTEM_CHANNELS.initialSyncCompleted,
-          async (message) => {
-            initialSync.resolve(
-              initialSyncOutcomeSchema.safeParse(message.payload).data
-                ?.success === true,
-            );
-            return { success: true };
-          },
-        ),
+      const initialSync = deferred<boolean | undefined>();
+      const unsubscribe = this.services.messageBus.subscribe(
+        SYSTEM_CHANNELS.initialSyncCompleted,
+        async (message) => {
+          initialSync.resolve(
+            initialSyncOutcomeSchema.safeParse(message.payload).data
+              ?.success === true,
+          );
+          return { success: true };
+        },
       );
+      this.services.closeStartupContent = async (): Promise<void> => {
+        startupContentClosed = true;
+        // Release a pending wait without starting settlement. If the event
+        // already won, its work must finish before plugin and database teardown.
+        initialSync.resolve(undefined);
+        try {
+          unsubscribe();
+        } finally {
+          await pendingStartupContent;
+        }
+      };
       await this.emitPluginsRegistered();
       const importers = this.startupImporters();
 
@@ -323,6 +332,7 @@ export class ShellBootloader {
       if (importers.length > 0) {
         pendingStartupContent = initialSync.promise
           .then(async (succeeded) => {
+            if (succeeded === undefined) return;
             // After a failed import, content it never imported may still be
             // on disk; a default would be exported over it. The next start
             // imports again.
@@ -353,8 +363,10 @@ export class ShellBootloader {
 
     await this.startRuntimeServices();
     if (pendingStartupContent) {
-      void pendingStartupContent
-        .then(() => this.startIndexReadinessMonitor())
+      pendingStartupContent = pendingStartupContent
+        .then(async () => {
+          if (!startupContentClosed) await this.startIndexReadinessMonitor();
+        })
         .catch((error: unknown) => {
           this.services.logger.warn(
             "Semantic index readiness monitor did not start",

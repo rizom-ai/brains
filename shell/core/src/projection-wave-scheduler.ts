@@ -15,6 +15,7 @@ import {
   type ProjectionRule,
   type RegisteredProjection,
 } from "@brains/plugins";
+import { runConcurrentPhase } from "@brains/utils/effect";
 import { SerialQueue } from "@brains/utils/serial-queue";
 
 export interface ProjectionWaveStore {
@@ -100,6 +101,7 @@ export class ProjectionWaveScheduler {
   private readonly onScheduledWakeupError: (error: unknown) => void;
   private readonly now: () => number;
   private readonly operationQueue = new SerialQueue();
+  private closing: Promise<void> | undefined;
   private scheduledWakeup: { readyAt: number; cancel: () => void } | undefined;
 
   constructor(options: ProjectionWaveSchedulerOptions) {
@@ -120,8 +122,15 @@ export class ProjectionWaveScheduler {
     this.now = options.now;
   }
 
-  public dispose(): void {
-    this.cancelScheduledWakeup();
+  public dispose(): Promise<void> {
+    if (this.closing) return this.closing;
+    this.closing = this.operationQueue.idle();
+    try {
+      this.cancelScheduledWakeup();
+    } catch (error) {
+      this.onScheduledWakeupError(error);
+    }
+    return this.closing;
   }
 
   public advanceActiveWave(waveId: string): Promise<ProjectionWave> {
@@ -231,11 +240,12 @@ export class ProjectionWaveScheduler {
   private async runExclusive<TResult>(
     operation: () => Promise<TResult>,
   ): Promise<TResult> {
+    if (this.closing) throw new Error("Projection scheduler is closing");
     return this.operationQueue.run(operation);
   }
 
   private schedulePendingWakeup(readyAt: number): void {
-    if (this.scheduledWakeup?.readyAt === readyAt) return;
+    if (this.closing || this.scheduledWakeup?.readyAt === readyAt) return;
     this.cancelScheduledWakeup();
     const scheduled = { readyAt, cancel: (): void => {} };
     scheduled.cancel = this.scheduleWakeup(
@@ -254,8 +264,9 @@ export class ProjectionWaveScheduler {
   }
 
   private cancelScheduledWakeup(): void {
-    this.scheduledWakeup?.cancel();
+    const scheduled = this.scheduledWakeup;
     this.scheduledWakeup = undefined;
+    scheduled?.cancel();
   }
 
   private async advanceWave(wave: ProjectionWave): Promise<ProjectionWave> {
@@ -311,8 +322,12 @@ export class ProjectionWaveScheduler {
     const pendingRules = rules.filter(
       (rule) => rule.level === incompleteLevel && rule.status === "pending",
     );
-    await Promise.all(
-      pendingRules.map((rule) => this.enqueueRule(wave.id, rule)),
+    // A failed enqueue must not release the serial slot while its siblings
+    // can still write to the queue or the projection store.
+    await runConcurrentPhase(
+      pendingRules.map(
+        (rule) => (): Promise<void> => this.enqueueRule(wave.id, rule),
+      ),
     );
     return wave;
   }
@@ -335,12 +350,8 @@ export class ProjectionWaveScheduler {
     wave: ProjectionWave,
     waveRules?: readonly ProjectionWaveRule[],
   ): Promise<ProjectionWave> {
-    const [inputs, rules] = await Promise.all([
-      this.store.listWaveInputs(wave.id),
-      waveRules
-        ? Promise.resolve(waveRules)
-        : this.store.listWaveRules(wave.id),
-    ]);
+    const inputs = await this.store.listWaveInputs(wave.id);
+    const rules = waveRules ?? (await this.store.listWaveRules(wave.id));
     await this.beforeWaveCompletion({
       waveId: wave.id,
       sourceTypes: [...new Set(inputs.map((input) => input.sourceType))].sort(),

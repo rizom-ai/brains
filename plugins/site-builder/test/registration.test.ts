@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it, spyOn } from "bun:test";
 import { waitUntil } from "@brains/test-utils";
 import {
   SYSTEM_CHANNELS,
@@ -19,6 +19,9 @@ import {
 import { projectionWaveReadyContract } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 import { createElement as h } from "react";
+import { RebuildManager } from "../src/lib/auto-rebuild";
+import { SiteBuilder } from "../src/lib/site-builder";
+import { SiteWorkspaceProvider } from "../src/lib/site-workspace";
 import { createSiteBuilderPlugin } from "./site-builder-plugin";
 import { TestLayout } from "./test-helpers";
 
@@ -340,6 +343,32 @@ describe("the site-builder package's registered surface", () => {
         },
       ),
     ).toMatchObject({ status: "answered", answers: [{}] });
+  });
+
+  it("disposes rebuilds and cancels builds even if workspace removal fails", async () => {
+    const { plugin } = await installed({ autoRebuild: true });
+    const failure = new Error("workspace removal failed");
+    const unregister = spyOn(
+      SiteWorkspaceProvider.prototype,
+      "unregisterStudioWorkspace",
+    ).mockRejectedValue(failure);
+    const dispose = spyOn(RebuildManager.prototype, "dispose");
+    const cancel = spyOn(SiteBuilder.prototype, "cancelActiveBuilds");
+    try {
+      const result = await plugin.shutdown?.().catch((error: unknown) => error);
+      expect(result).toBe(failure);
+      await plugin.shutdown?.();
+      expect(unregister).toHaveBeenCalledTimes(1);
+      expect(dispose).toHaveBeenCalledTimes(1);
+      expect(cancel).toHaveBeenCalledTimes(1);
+      expect(dispose.mock.invocationCallOrder[0]).toBeLessThan(
+        cancel.mock.invocationCallOrder[0] ?? 0,
+      );
+    } finally {
+      unregister.mockRestore();
+      dispose.mockRestore();
+      cancel.mockRestore();
+    }
   });
 
   it("unregisters its Studio workspace when it shuts down", async () => {
