@@ -11,6 +11,7 @@ import type {
 import { useState, type ReactElement } from "react";
 import {
   CSS_COMPONENTS,
+  ChangeQueryContext,
   OperatorRendererHostContext,
 } from "./operator-view-host";
 import type {
@@ -76,6 +77,20 @@ export function OperatorViewRenderer(
     components.density === "comfortable" && workspace.comfortableSections,
   );
   const { kicker, description, status, primaryAction } = props.data.view;
+  const { onQueryChange } = props;
+  const query = props.query ?? {};
+  // A query link sets its keys and takes out the ones it clears.
+  const changeQuery = onQueryChange
+    ? (changes: Readonly<Record<string, string | null>>): void =>
+        onQueryChange(
+          Object.fromEntries([
+            ...Object.entries(query).filter(([key]) => !(key in changes)),
+            ...Object.entries(changes).flatMap(([key, value]) =>
+              value === null ? [] : [[key, value]],
+            ),
+          ]),
+        )
+    : null;
   const hasHead =
     Boolean(title) ||
     Boolean(kicker) ||
@@ -96,89 +111,91 @@ export function OperatorViewRenderer(
         components,
       }}
     >
-      <main
-        {...frame}
-        data-operator-view=""
-        data-control-engine={components.engine}
-      >
-        {props.renderHead !== false && hasHead && (
-          <header {...stylex.props(rendererLayout.head)}>
-            <div {...stylex.props(rendererLayout.copy)}>
-              {kicker && (
-                <span {...stylex.props(rendererLayout.kicker)}>{kicker}</span>
-              )}
-              <h2 {...stylex.props(rendererLayout.title)}>{title}</h2>
-              {description && (
-                <p {...stylex.props(rendererLayout.description)}>
-                  {description}
-                </p>
-              )}
-            </div>
-            <div {...stylex.props(rendererLayout.standing)}>
-              {status && (
-                <strong
-                  {...stylex.props(rendererLayout.status)}
-                  data-tone={status.tone ?? "neutral"}
-                >
-                  {status.label}
-                  {status.detail && (
-                    <small {...stylex.props(rendererLayout.statusDetail)}>
-                      {status.detail}
-                    </small>
-                  )}
-                </strong>
-              )}
-              {totals && <StatsBlock block={totals} placement="head" />}
-              {primaryAction && (
-                <OperatorActionButton
-                  action={primaryAction}
-                  primary
-                  onAction={props.onAction}
-                />
-              )}
-            </div>
-          </header>
-        )}
-        <div {...sections} data-operator-blocks="">
-          {actionReceipt && (
-            <section
-              {...stylex.props(workspace.section, workspace.wide)}
-              data-block="action"
-              data-span="wide"
-            >
-              <ActionResult
-                result={actionReceipt}
-                onDismiss={() => setActionReceipt(null)}
-              />
-            </section>
+      <ChangeQueryContext.Provider value={changeQuery}>
+        <main
+          {...frame}
+          data-operator-view=""
+          data-control-engine={components.engine}
+        >
+          {props.renderHead !== false && hasHead && (
+            <header {...stylex.props(rendererLayout.head)}>
+              <div {...stylex.props(rendererLayout.copy)}>
+                {kicker && (
+                  <span {...stylex.props(rendererLayout.kicker)}>{kicker}</span>
+                )}
+                <h2 {...stylex.props(rendererLayout.title)}>{title}</h2>
+                {description && (
+                  <p {...stylex.props(rendererLayout.description)}>
+                    {description}
+                  </p>
+                )}
+              </div>
+              <div {...stylex.props(rendererLayout.standing)}>
+                {status && (
+                  <strong
+                    {...stylex.props(rendererLayout.status)}
+                    data-tone={status.tone ?? "neutral"}
+                  >
+                    {status.label}
+                    {status.detail && (
+                      <small {...stylex.props(rendererLayout.statusDetail)}>
+                        {status.detail}
+                      </small>
+                    )}
+                  </strong>
+                )}
+                {totals && <StatsBlock block={totals} placement="head" />}
+                {primaryAction && (
+                  <OperatorActionButton
+                    action={primaryAction}
+                    primary
+                    onAction={props.onAction}
+                  />
+                )}
+              </div>
+            </header>
           )}
-          {bodyBlocks.map((block, index) => (
-            <section
-              {...stylex.props(
-                workspace.section,
-                blockSpan(block.type) === "wide" && workspace.wide,
-                block.type === "query" && workspace.query,
-                itemOpen && !holdsItem(block) && workspace.besideOpenItem,
-              )}
-              key={block.id ?? `${block.type}:${index}`}
-              data-block={block.type}
-              {...(itemOpen && !holdsItem(block)
-                ? { "data-beside-open-item": "" }
-                : {})}
-              data-span={blockSpan(block.type)}
-            >
-              <ViewBlock
-                block={block}
-                onAction={props.onAction}
-                onOpenEntity={props.onOpenEntity}
-                onLaunch={props.onLaunch ?? ((): void => {})}
-                query={props.query ?? {}}
-                onQueryChange={props.onQueryChange ?? ((): void => {})}
-              />
-            </section>
-          ))}
-        </div>
-      </main>
+          <div {...sections} data-operator-blocks="">
+            {actionReceipt && (
+              <section
+                {...stylex.props(workspace.section, workspace.wide)}
+                data-block="action"
+                data-span="wide"
+              >
+                <ActionResult
+                  result={actionReceipt}
+                  onDismiss={() => setActionReceipt(null)}
+                />
+              </section>
+            )}
+            {bodyBlocks.map((block, index) => (
+              <section
+                {...stylex.props(
+                  workspace.section,
+                  blockSpan(block.type) === "wide" && workspace.wide,
+                  block.type === "query" && workspace.query,
+                  itemOpen && !holdsItem(block) && workspace.besideOpenItem,
+                )}
+                key={block.id ?? `${block.type}:${index}`}
+                data-block={block.type}
+                {...(itemOpen && !holdsItem(block)
+                  ? { "data-beside-open-item": "" }
+                  : {})}
+                data-span={blockSpan(block.type)}
+              >
+                <ViewBlock
+                  block={block}
+                  onAction={props.onAction}
+                  onOpenEntity={props.onOpenEntity}
+                  onLaunch={props.onLaunch ?? ((): void => {})}
+                  query={props.query ?? {}}
+                  onQueryChange={props.onQueryChange ?? ((): void => {})}
+                />
+              </section>
+            ))}
+          </div>
+        </main>
+      </ChangeQueryContext.Provider>
     </OperatorRendererHostContext.Provider>
   );
 }

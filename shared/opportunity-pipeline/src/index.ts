@@ -16,6 +16,7 @@ export {
   statusDate,
   today,
   DUE_WINDOW_DAYS,
+  ACT_NOW_DAYS,
   type OpportunityRow,
   type DatedRow,
   type StatusDate,

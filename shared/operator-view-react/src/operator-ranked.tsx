@@ -110,12 +110,13 @@ export function OperatorQuerySwitch(props: {
   const { control } = props;
   // The value the view was read with; none is the "all" choice.
   const current = control.value ?? "";
-  const choices = [
-    ...control.options,
-    ...(control.allLabel !== undefined
+  const all =
+    control.allLabel !== undefined
       ? [{ value: "", label: control.allLabel }]
-      : []),
-  ];
+      : [];
+  const choices = control.allFirst
+    ? [...all, ...control.options]
+    : [...control.options, ...all];
   const choose = (value: string): void => {
     const next: Record<string, string | number | undefined> = {
       ...props.query,
@@ -129,12 +130,14 @@ export function OperatorQuerySwitch(props: {
   return (
     <OperatorSegmentedGroup
       flush
+      scroll
       role="group"
       aria-label={control.label}
       data-query-switch={control.key}
     >
       {choices.map((choice) => (
         <OperatorSegmentedButton
+          scroll
           key={choice.value}
           aria-pressed={current === choice.value}
           onClick={() => choose(choice.value)}

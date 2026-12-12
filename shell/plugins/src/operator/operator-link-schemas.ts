@@ -164,6 +164,25 @@ function launchLinkTarget(input: {
   return { kind: "launch", launch: input.launch };
 }
 
+/**
+ * The workspace query a link sets: each key to its value, or out of the
+ * query when null. At least one key, so the link always changes something.
+ */
+const queryChangeSchema = z
+  .record(identifierSchema, rowIdentifierSchema.nullable())
+  .refine((query) => Object.keys(query).length > 0, {
+    message: "A query link must set or clear at least one key",
+  })
+  .refine((query) => Object.keys(query).length <= 10, {
+    message: "A query link changes at most ten keys",
+  });
+
+function queryLinkTarget(input: {
+  readonly query: Readonly<Record<string, string | null>>;
+}): RuntimeOperatorLinkTarget {
+  return { kind: "query", query: input.query };
+}
+
 function detailLinkTarget(input: {
   readonly detail: { readonly itemId: string };
 }): RuntimeOperatorLinkTarget {
@@ -196,6 +215,7 @@ export const linkTargetSchema: z.ZodType<RuntimeOperatorLinkTarget, unknown> =
       .object({ detail: z.object({ itemId: rowIdentifierSchema }).strict() })
       .strict()
       .transform(detailLinkTarget),
+    z.object({ query: queryChangeSchema }).strict().transform(queryLinkTarget),
     z
       .object({ kind: z.literal("external"), href: safeExternalUrlSchema })
       .strict(),
@@ -212,4 +232,5 @@ export const linkTargetSchema: z.ZodType<RuntimeOperatorLinkTarget, unknown> =
     z
       .object({ kind: z.literal("detail"), itemId: rowIdentifierSchema })
       .strict(),
+    z.object({ kind: z.literal("query"), query: queryChangeSchema }).strict(),
   ]);

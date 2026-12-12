@@ -89,6 +89,7 @@ const queryControlSchema = z
     label: labelSchema,
     value: labelSchema.optional(),
     allLabel: labelSchema.optional(),
+    allFirst: z.boolean().optional(),
     options: z.array(queryOptionSchema).max(100),
   })
   .strict();
@@ -588,6 +589,10 @@ const pictureSchema = z
 const studioListItemSchema = listItemSchema.extend({
   picture: pictureSchema.optional(),
   actionsLabel: labelSchema.optional(),
+  // How many actions show as buttons before the menu holds the rest.
+  leadActions: z.number().int().min(1).max(3).optional(),
+  // Badges under the copy, as the row’s facts, instead of beside its moves.
+  badgePlacement: z.enum(["trailing", "copy"]).optional(),
   actions: z.array(sourceActionControlSchema).max(20).optional(),
 });
 const studioListBlockSchema = listBlockObjectSchema

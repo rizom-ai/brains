@@ -21,7 +21,16 @@ export const recordStyles: Record<
   | "stretchedLink",
   stylex.StyleXStyles
 > = stylex.create({
-  copy: { minWidth: 0, flex: "1 1 0%" },
+  // On a phone the copy keeps a readable measure: trailing controls that
+  // leave less wrap under it rather than squeeze it to a word a line.
+  copy: {
+    minWidth: {
+      default: 0,
+      "@media (max-width: 640px)": "min(100%, 14rem)",
+      "@container operator (max-width: 640px)": "min(100%, 14rem)",
+    },
+    flex: "1 1 0%",
+  },
   title: {
     display: "block",
     fontFamily: "var(--console-ui)",

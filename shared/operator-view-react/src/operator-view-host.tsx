@@ -273,6 +273,17 @@ export const OperatorRendererHostContext: Context<OperatorRendererHost> =
 export const OpenDetailContext: Context<((itemId: string) => void) | null> =
   createContext<((itemId: string) => void) | null>(null);
 
+/**
+ * A query link changes the workspace's own query, which the renderer holds,
+ * so the handler comes from it rather than through every collection. Without
+ * a query to change the context is absent and the link renders inert.
+ */
+export const ChangeQueryContext: Context<
+  ((changes: Readonly<Record<string, string | null>>) => void) | null
+> = createContext<
+  ((changes: Readonly<Record<string, string | null>>) => void) | null
+>(null);
+
 export type OperatorJsonValue = RuntimeOperatorActionControl["input"];
 
 interface PresentedActionResultField {

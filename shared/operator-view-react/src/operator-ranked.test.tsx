@@ -135,3 +135,46 @@ test("the head switch offers each choice, the current one pressed", () => {
     ["All", "false"],
   ]);
 });
+
+test("a head switch can lead with its all choice, kept on one scrolling row", async () => {
+  const window = new Window({ width: 390 });
+  try {
+    const doc = window.document;
+    doc.head.innerHTML = `<style>${operatorViewStylexCSS}</style>`;
+    doc.body.innerHTML = renderToStaticMarkup(
+      <OperatorQuerySwitch
+        control={{
+          key: "lens",
+          label: "Lens",
+          allLabel: "All",
+          allFirst: true,
+          options: [
+            { value: "investments", label: "Investments" },
+            { value: "grants", label: "Grants & calls" },
+            { value: "partners", label: "Partners & clients" },
+          ],
+        }}
+        query={{}}
+        onQueryChange={() => undefined}
+      />,
+    );
+    const buttons = [...doc.querySelectorAll("button")];
+    expect(buttons.map((button) => button.textContent)).toEqual([
+      "All",
+      "Investments",
+      "Grants & calls",
+      "Partners & clients",
+    ]);
+    expect(buttons[0]?.getAttribute("aria-pressed")).toBe("true");
+    const group = doc.querySelector('[role="group"]');
+    if (!group) throw new Error("No switch");
+    // A phone keeps the choices on one row, scrolled sideways, never wrapped.
+    expect(window.getComputedStyle(group).flexWrap).toBe("nowrap");
+    expect(window.getComputedStyle(group).overflowX).toBe("auto");
+    const last = buttons.at(-1);
+    if (!last) throw new Error("No choices");
+    expect(window.getComputedStyle(last).whiteSpace).toBe("nowrap");
+  } finally {
+    await window.happyDOM.abort();
+  }
+});

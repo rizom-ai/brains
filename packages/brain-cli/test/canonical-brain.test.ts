@@ -273,7 +273,7 @@ describe("canonical brain core", () => {
     expect(resolvedIds).not.toContain("notifications");
   });
 
-  test("brings the opportunity board with the opportunity type", () => {
+  test("brings the opportunity agenda with the opportunity type", () => {
     const ids = (
       resolve(
         canonicalBrain,
@@ -282,9 +282,9 @@ describe("canonical brain core", () => {
       ).plugins ?? []
     ).map((plugin) => plugin.id);
     expect(ids).toEqual(
-      expect.arrayContaining(["opportunity", "opportunity-board"]),
+      expect.arrayContaining(["opportunity", "opportunity-agenda"]),
     );
-    expect(ids.indexOf("opportunity-board")).toBe(
+    expect(ids.indexOf("opportunity-agenda")).toBe(
       ids.indexOf("opportunity") + 1,
     );
   });

@@ -108,7 +108,7 @@ import { actionBoardPackage } from "@brains/action-board";
 import webChatInterface from "@brains/web-chat";
 import wishlistPackage from "@brains/wishlist";
 import opportunityPackage from "@brains/opportunity";
-import { opportunityBoardPackage } from "@brains/opportunity-board";
+import { opportunityAgendaPackage } from "@brains/opportunity-agenda";
 import { CANONICAL_CHAT_MODEL } from "./canonical-model";
 import packageJson from "../../package.json" with { type: "json" };
 import {
@@ -302,7 +302,7 @@ export const canonicalBrain: BrainDefinition = defineBrain({
     packageCapability("wishlist", "@brains/wishlist", wishlistPackage, {
       pluginId: "wishlist",
     }),
-    // The opportunity records and the Studio board over them: the board
+    // The opportunity records and the Studio agenda over them: the agenda
     // comes and goes with the type it shows.
     [
       "opportunity",
@@ -314,10 +314,10 @@ export const canonicalBrain: BrainDefinition = defineBrain({
           { pluginId: "opportunity" },
         ),
         ...instantiatePluginPackageDefinition(
-          opportunityBoardPackage,
+          opportunityAgendaPackage,
           {},
-          { name: "@brains/opportunity-board", version: packageJson.version },
-          { pluginId: "opportunity-board" },
+          { name: "@brains/opportunity-agenda", version: packageJson.version },
+          { pluginId: "opportunity-agenda" },
         ),
       ],
       undefined,
