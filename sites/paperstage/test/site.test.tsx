@@ -40,6 +40,7 @@ describe("@rizom/site-paperstage", () => {
       "home",
       "about",
       "pricing",
+      "not-found",
     ]);
     expect(site.routes[0]).toMatchObject({
       path: "/",
@@ -161,16 +162,19 @@ describe("the footer", () => {
     );
   });
 
-  test("names the signup in the brain's words, a sans label in sentence case", () => {
+  test("labels the signup's field in the brain's words", () => {
     expect(page("/about", { slots: signupSlots })).toContain(
-      '<p class="ps-label paperstage-signup__label">Paperstage news</p>',
+      '<label class="paperstage-foot__h" for="newsletter-email">Paperstage news</label>',
+    );
+    expect(page("/about", { slots: signupSlots })).toContain(
+      '<p class="paperstage-foot__line paperstage-foot__news-line">Now and then, when something new is on stage.</p>',
     );
     expect(
       page("/about", {
         slots: signupSlots,
         copy: { credit: "Made with a Rizom brain", signup: "Letters" },
       }),
-    ).toContain(">Letters</p>");
+    ).toContain(">Letters</label>");
     expect(site.layoutCopy).toMatchObject({
       content: { signup: "Paperstage news" },
     });
@@ -185,7 +189,82 @@ describe("the footer", () => {
         slots: signupSlots,
         copy: { credit: "Built on Rizom" },
       }),
-    ).toContain(">Paperstage news</p>");
+    ).toContain(">Paperstage news</label>");
+    // Every word the footer gained reaches a brain that wrote only the credit.
+    const footer = page("/about", { copy: { credit: "Built on Rizom" } });
+    for (const words of [
+      "Presentations in layers, written as markdown.",
+      ">Open source<",
+      ">The library on GitHub</a>",
+      "© 2026 Paperstage",
+    ])
+      expect(footer).toContain(words);
+  });
+
+  test("is the mark and its line, the site's pages, open source, and the news", () => {
+    const footer = /<footer[\s\S]*?<\/footer>/.exec(page("/about"))?.[0] ?? "";
+    expect(footer).toContain(
+      '<a class="paperstage-foot__mark" href="/">Paperstage</a><p class="paperstage-foot__line">Presentations in layers, written as markdown.</p>',
+    );
+    const links = [
+      ...footer.matchAll(/<a[^>]*href="([^"]+)"[^>]*>([^<]+)<\/a>/g),
+    ].map(([, href, text]) => `${text} ${href}`);
+    expect(links).toEqual([
+      "Paperstage /",
+      "Gallery /paperstages",
+      "Pricing /pricing",
+      "About /about",
+      "The library on GitHub https://github.com/yeehaa123/paperstage",
+      "Rizom https://rizom.ai",
+      "Made with a Rizom brain https://rizom.ai",
+    ]);
+    expect(footer).toContain('<a href="/about" aria-current="page">About</a>');
+  });
+
+  test("links the site's own pages, never the rest of the brain's menu", () => {
+    const busy = {
+      ...siteInfo,
+      navigation: {
+        primary: [
+          { label: "Decks", href: "/decks", priority: 10 },
+          { label: "Posts", href: "/posts", priority: 11 },
+        ],
+        secondary: [],
+      },
+    };
+    const Layout = site.layouts["default"];
+    if (!Layout) throw new Error("no default layout");
+    const html = render(
+      <Layout
+        sections={[]}
+        title=""
+        description=""
+        path="/about"
+        siteInfo={busy}
+      />,
+    );
+    expect(html).not.toContain("/decks");
+    expect(html).not.toContain("/posts");
+    expect(html).toContain('<a href="/pricing">Pricing</a>');
+  });
+
+  test("closes on the copyright and one credit, never the builder's Powered by", () => {
+    const html = page("/about");
+    expect(html).toContain(
+      '<div class="paperstage-foot__base"><span>© 2026 Paperstage</span><a href="https://rizom.ai">Made with a Rizom brain</a></div>',
+    );
+    const Layout = site.layouts["default"];
+    if (!Layout) throw new Error("no default layout");
+    const fallback = render(
+      <Layout
+        sections={[]}
+        title=""
+        description=""
+        path="/about"
+        siteInfo={{ ...siteInfo, copyright: "Powered by Rizom" }}
+      />,
+    );
+    expect(fallback).not.toContain("Powered by");
   });
 
   test("leaves the signup off Pricing, whose waitlist is its one email field", () => {
@@ -248,14 +327,36 @@ describe("about", () => {
   });
 });
 
-describe("the footer's menu", () => {
-  test("keeps the site's menu, About included, on every size", () => {
-    const footer = /<footer[\s\S]*?<\/footer>/.exec(page("/paperstages"))?.[0];
-    expect(footer).toMatch(
-      /<nav class="paperstage-foot-nav" aria-label="Site">[\s\S]*href="\/paperstages"/,
-    );
-    expect(site.themeOverride).toContain(
-      ".paperstage-foot-nav { display: flex;",
+describe("the missing page", () => {
+  test("answers unknown paths on the paper: Nothing here, and the gallery as the way on", () => {
+    const missing = site.routes.find((route) => route.path === "/404");
+    expect(missing?.navigation?.show).toBe(false);
+    expect(missing?.sections).toEqual([
+      {
+        id: "missing",
+        template: "paperstage:not-found",
+        content: {
+          heading: "Nothing here",
+          text: "This address names no page. The gallery has every paperstage.",
+          button: "Go to the gallery",
+        },
+      },
+    ]);
+    expect(barSlot("/404")).toBe("paperstage-bar");
+  });
+
+  test("draws a serif title, its line and a secondary button to the gallery", async () => {
+    const { NotFound } = await import("../src/missing");
+    expect(
+      render(
+        <NotFound
+          heading="Nothing here"
+          text="No page."
+          button="Go to the gallery"
+        />,
+      ),
+    ).toBe(
+      '<section class="ps-missing"><h1>Nothing here</h1><p>No page.</p><a class="ps-btn ps-btn--secondary" href="/paperstages">Go to the gallery</a></section>',
     );
   });
 });
@@ -275,6 +376,10 @@ describe("one look on the site's pages", () => {
         new RegExp(`${selector.replace(/[.[\]"()]/g, "\\$&")} \\{([^}]*)\\}`),
       )?.[1] ?? "";
     const field = rule('.paperstage-signup input[type="email"]');
+    // The strong line falls back to the ink at 24%, as the paper draws it.
+    expect(field).toContain(
+      "border: 1px solid var(--ps-line-strong, color-mix(in srgb, var(--color-text) 24%, transparent))",
+    );
     const button = rule('.paperstage-signup button[type="submit"]');
     expect(field).toContain("background: var(--ps-field");
     expect(field).toContain("border-radius: var(--ps-r-control");

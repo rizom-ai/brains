@@ -43,6 +43,12 @@ export interface NewsletterSignupProps extends NewsletterSignupVariantProps {
 }
 
 /**
+ * The inline form's email field: a site that names the form in its own words
+ * labels the field with `<label for="newsletter-email">`.
+ */
+export const NEWSLETTER_EMAIL_FIELD_ID = "newsletter-email";
+
+/**
  * NewsletterSignup component - a form for subscribing to the newsletter
  *
  * Variants:
@@ -157,6 +163,7 @@ export function NewsletterSignup({
           </span>
           <div className="flex w-full min-w-0">
             <input
+              id={NEWSLETTER_EMAIL_FIELD_ID}
               type="email"
               name="email"
               placeholder="your@email.com"

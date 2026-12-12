@@ -1,6 +1,9 @@
 import { describe, expect, it } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { NewsletterSignup } from "../src/NewsletterSignup";
+import {
+  NEWSLETTER_EMAIL_FIELD_ID,
+  NewsletterSignup,
+} from "../src/NewsletterSignup";
 
 describe("NewsletterSignup", () => {
   const markup = renderToStaticMarkup(
@@ -26,5 +29,11 @@ describe("NewsletterSignup", () => {
 
     expect(button).toContain("bg-brand text-on-accent");
     expect(button).not.toContain("text-theme-inverse");
+  });
+
+  // A site that names the form in its own words ties its label to the field.
+  it("gives the footer form's email field the id a site's label points at", () => {
+    expect(NEWSLETTER_EMAIL_FIELD_ID).toBe("newsletter-email");
+    expect(markup).toMatch(/<input id="newsletter-email" type="email"/);
   });
 });

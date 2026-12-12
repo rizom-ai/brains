@@ -760,6 +760,84 @@ describe("ReactBuilder", () => {
     expect(exists).toBe(true);
   });
 
+  it("writes the site's /404 page as 404.html, the page the server answers unknown paths with", async () => {
+    const builder = createReactBuilder({
+      logger,
+      outputDir,
+      workingDir,
+      cssProcessor: new MockCSSProcessor(),
+    });
+
+    const viewRegistry = {
+      getViewTemplate: (_name: string): SiteViewTemplate => ({
+        name: "test",
+        schema: z.object({ content: z.string() }),
+        pluginId: "test-plugin",
+        renderers: {
+          web: (props: Record<string, unknown>): ReactElement => {
+            const { content } = contentPropsSchema.parse(props);
+            return h("div", {}, content);
+          },
+        },
+      }),
+      registerRoute: (): void => {},
+      getRoute: (): undefined => undefined,
+      listRoutes: (): RouteDefinition[] => [],
+      registerViewTemplate: (): void => {},
+      listViewTemplates: (): SiteViewTemplate[] => [],
+      validateViewTemplate: (): boolean => true,
+      getRenderer: (): undefined => undefined,
+      hasRenderer: (): boolean => false,
+      listFormats: (): string[] => [],
+    };
+
+    const buildContext: BuildContext = {
+      routes: [
+        {
+          id: "not-found",
+          path: "/404",
+          title: "Team Page",
+          description: "About our team",
+          layout: "default",
+          sections: [
+            {
+              id: "content",
+              template: "test",
+              content: { content: "Team content" },
+            },
+          ],
+        },
+      ],
+      getViewTemplate: (name: string) => viewRegistry.getViewTemplate(name),
+      siteConfig: {
+        title: "Test Site",
+        description: "Test",
+      },
+      getContent: async (_route, section) => section.content ?? null,
+      layouts: { default: TestLayout },
+      getSiteLayoutInfo: async () => ({
+        title: "Test Site",
+        description: "Test Site Description",
+        navigation: {
+          primary: [],
+          secondary: [],
+        },
+        copyright: "© 2025 Test Site. All rights reserved.",
+      }),
+    };
+
+    await builder.build(buildContext, () => {});
+
+    expect(await fs.readFile(join(outputDir, "404.html"), "utf8")).toContain(
+      "Team content",
+    );
+    const directory = await fs
+      .access(join(outputDir, "404"))
+      .then(() => true)
+      .catch(() => false);
+    expect(directory).toBe(false);
+  });
+
   it("should handle missing templates gracefully", async () => {
     const builder = createReactBuilder({
       logger,

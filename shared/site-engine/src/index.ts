@@ -87,4 +87,5 @@ export type {
 } from "./route-scripts";
 export { generateRobotsTxt } from "./robots-generator";
 export { generateSitemap } from "./sitemap-generator";
+export { NOT_FOUND_ROUTE_PATH, routeOutputFile } from "./route-output-file";
 export type { SitemapRoute } from "./sitemap-generator";
