@@ -1,4 +1,5 @@
 import { JobContextSchema } from "./schema/types";
+import type { BatchSlot, BatchStore } from "./batch-store";
 import type {
   JobOptions,
   JobContext,
@@ -19,6 +20,8 @@ export type { JobOptions, JobContext, ProjectionJobContext, BatchOperation };
  * Request for enqueueing a job in the core job queue service.
  */
 export interface JobQueueEnqueueRequest {
+  /** Internal: record this operation in the same transaction as enqueue. */
+  readonly batchSlot?: BatchSlot;
   /** Job type to enqueue */
   type: string;
   /** Job payload passed to the registered handler */
@@ -267,6 +270,8 @@ export interface JobQueueIdleOptions {
  * Job queue service interface
  */
 export interface IJobQueueService {
+  /** Present on database-backed queues; not part of the plugin namespace. */
+  readonly batchStore?: BatchStore;
   /** Settle database readiness work before runtime services start. */
   initialize?(): Promise<void>;
 
@@ -562,7 +567,7 @@ export interface IBatchJobManager {
     operations: BatchOperation[],
     source: string,
     metadata: JobContext,
-  ): void;
+  ): Promise<void>;
 
   /** Enqueue a batch of operations */
   enqueueBatch(
@@ -574,6 +579,9 @@ export interface IBatchJobManager {
 
   /** Get status of a specific batch */
   getBatchStatus(batchId: string): Promise<BatchJobStatus | null>;
+
+  /** Queue-internal publication, coalesced by explicit membership. */
+  getBatchProgress(jobIds: string[]): Promise<BatchJobStatus[]>;
 
   /** Get all active batches */
   getActiveBatches(): Promise<Batch[]>;

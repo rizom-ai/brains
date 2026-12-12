@@ -26,6 +26,7 @@ import { applySqlitePragmas } from "@brains/db";
 import { createJobQueueDatabase } from "./db";
 import type { Client } from "@libsql/client";
 import { HandlerRegistry } from "./handler-registry";
+import { BatchStore } from "./batch-store";
 import {
   JobQueueRepository,
   type AtomicJobData,
@@ -69,6 +70,7 @@ export class JobQueueService implements IJobQueueService {
 
   private handlerRegistry: HandlerRegistry;
   private repository: JobQueueRepository;
+  public readonly batchStore: BatchStore;
   private walInitialization: Promise<void> | null = null;
   private walInitializationSettled = false;
   private closeRequested = false;
@@ -126,6 +128,10 @@ export class JobQueueService implements IJobQueueService {
       runtimeOptions?.slots,
     );
     this.repository = new JobQueueRepository(db, client, url, this.logger);
+    this.batchStore = new BatchStore(
+      client,
+      this.repository.write.bind(this.repository),
+    );
     this.directLeaseDurationMs = config.claimTimeoutMs ?? 300_000;
   }
 
@@ -301,6 +307,7 @@ export class JobQueueService implements IJobQueueService {
     try {
       const decision = await this.repository.enqueueAtomic({
         jobData,
+        batchSlot: request.batchSlot,
         strategy: options?.deduplication,
         deduplicationKey: options?.deduplicationKey,
         beforeInsert: async () => {

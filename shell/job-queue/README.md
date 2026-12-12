@@ -5,7 +5,7 @@ Background job processing system with progress tracking for Brain applications.
 ## Overview
 
 This package provides persistent background job queueing, handler registration,
-worker execution, retries, progress events, and in-process batch tracking.
+worker execution, retries, progress events, and durable batch tracking.
 
 ## Features
 
@@ -185,8 +185,20 @@ await worker.start();
 
 ## Batch Operations
 
-`BatchJobManager` tracks a logical batch as multiple child jobs. Batch metadata is
-currently in-memory; child jobs themselves remain persisted in the job queue.
+`BatchJobManager` stores batch totals and routing metadata in `job_batches`.
+`job_batch_members` maps each requested operation to its job in the enqueue
+transaction. Deduplicated operations count separately; a shared `rootJobId`
+alone does not make a descendant a member. Payloads stay in `job_queue`.
+
+Web and worker processes can read the same batch after restart. A producer
+renews a 60-second admission lease every 20 seconds. A failed or expired
+admission fails only the unfilled slots. Terminal summaries and errors remain
+available for 24 hours even if the underlying jobs have been cleaned up.
+
+The migration leaves existing jobs and worker sessions alone. Batches started
+by older code lose their in-memory tracking on restart as before; their jobs
+continue to run. Older code ignores the new tables on rollback. The worker
+version gate still applies.
 
 ```typescript
 const batchId = await batchJobManager.enqueueBatch(

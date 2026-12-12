@@ -3,6 +3,9 @@ import {
   createMockShell,
 } from "@brains/plugins/test";
 import { describe, expect, it, mock } from "bun:test";
+import { BatchJobManager, JobQueueService } from "@brains/job-queue";
+import { migrateJobQueue } from "@brains/job-queue/migrate";
+import { createTestDatabase } from "@brains/test-utils";
 import type {
   BatchJobStatus,
   JobInfo,
@@ -96,10 +99,88 @@ describe("DirectorySyncOperationStatusService", () => {
     expect(JSON.stringify(snapshot)).not.toContain("/srv/brain-data");
   });
 
+  it("follows a real queue batch across a serving process restart", async () => {
+    const context = createContext();
+    const db = await createTestDatabase({
+      prefix: "directory-sync-restart-",
+      filename: "jobs.db",
+      migrate: (url) => migrateJobQueue({ url }, context.logger),
+    });
+    const open = (
+      mode: "validation-only" | "execution-only",
+    ): JobQueueService => {
+      const queue = db.track(
+        JobQueueService.createFresh({ url: db.url }, context.logger, {
+          handlerRegistrationMode: mode,
+        }),
+      );
+      queue.registerHandler("sync:import", {
+        validateAndParse: (data) => data,
+        process: async () => {},
+      });
+      return queue;
+    };
+    const producer = open("validation-only");
+    const batches = BatchJobManager.createFresh(producer, context.logger);
+    try {
+      context.jobs.getBatchStatus = batches.getBatchStatus.bind(batches);
+      const serving = createService(context);
+      const runId = await serving.startRun("startup", "importing");
+      if (!runId) throw new Error("Expected an import run");
+      const batchId = await batches.enqueueBatch(
+        [{ type: "sync:import", data: { path: "note.md" } }],
+        {
+          source: "directory-sync",
+          metadata: { operationType: "file_operations" },
+        },
+        "import-batch",
+      );
+      await serving.attachBatch(runId, batchId);
+      await batches.stop();
+      producer.close();
+      const worker = open("execution-only");
+      const job = await worker.dequeue();
+      if (!job?.attemptId) throw new Error("Expected an import attempt");
+      const reader = BatchJobManager.createFresh(
+        open("validation-only"),
+        context.logger,
+      );
+      context.jobs.getBatchStatus = reader.getBatchStatus.bind(reader);
+      const restarted = createService(context);
+      await restarted.initialize();
+      expect((await restarted.getSnapshot()).activeRun).toMatchObject({
+        id: runId,
+        batchId,
+      });
+      await worker.complete(job.id, {}, job.attemptId);
+      const snapshot = await restarted.getSnapshot();
+      expect(snapshot.activeRun).toBeUndefined();
+      expect(snapshot.recentRuns[0]).toMatchObject({
+        id: runId,
+        summary: "1 sync operations completed",
+      });
+    } finally {
+      await batches.stop();
+      await db.cleanup();
+    }
+  });
+
+  it("keeps the existing failure for an unrecoverable pre-upgrade batch", async () => {
+    const context = createContext();
+    const serving = createService(context);
+    const runId = await serving.startRun("startup", "importing");
+    if (!runId) throw new Error("Expected an import run");
+    await serving.attachBatch(runId, "legacy");
+    context.jobs.getBatchStatus = mock(async () => null);
+    const restarted = createService(context);
+    await restarted.initialize();
+    expect((await restarted.getSnapshot()).recentRuns[0]).toMatchObject({
+      outcome: "failed",
+      summary: "The active sync batch could not be recovered after restart",
+    });
+  });
+
   it("leaves the serving process's run alone when a worker process starts", async () => {
-    // The worker boots while the web process follows its startup batch. Its
-    // batch metadata lives in the web process, so the worker used to find no
-    // batch and record the startup sync as failed, every boot.
     const context = createContext();
     const serving = createService(context);
     await serving.initialize();

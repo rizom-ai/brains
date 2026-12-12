@@ -85,6 +85,13 @@
       "when": 1794092900097,
       "tag": "0011_retire_series_generation",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1797062544493,
+      "tag": "0012_durable_batches",
+      "breakpoints": true
     }
   ]
 }

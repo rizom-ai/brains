@@ -1371,6 +1371,7 @@
       },
       "devDependencies": {
         "@brains/entity-service": "workspace:*",
+        "@brains/job-queue": "workspace:*",
         "@brains/mcp-service": "workspace:*",
         "@brains/plugins": "workspace:*",
         "@brains/test-utils": "workspace:*",

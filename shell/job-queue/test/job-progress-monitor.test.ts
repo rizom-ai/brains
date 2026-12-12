@@ -380,6 +380,57 @@ describe("JobProgressMonitor", () => {
       expect(messageBusSendMock).not.toHaveBeenCalled();
     });
 
+    it("retries the same page after a batch read failure and uses its terminal snapshots", async () => {
+      const reader = JobProgressMonitor.createFresh(
+        mockJobQueueService,
+        mockMessageBus,
+        mockBatchJobManager,
+        mockLogger,
+        "durable-reader",
+      );
+      const job = createMockJob({
+        status: "failed",
+        lastError: "worker failure",
+      });
+      const silent = createMockJob({
+        id: "hidden",
+        status: "completed",
+        metadata: { ...job.metadata, silent: true },
+      });
+      const page = [job, silent].map((entry, index) => ({
+        job: entry,
+        cursor: { updatedAt: 100 + index, jobId: entry.id },
+      }));
+      getRuntimeUpdatesMock
+        .mockResolvedValueOnce(page)
+        .mockResolvedValueOnce(page);
+      const progress = spyOn(mockBatchJobManager, "getBatchProgress")
+        .mockRejectedValueOnce(new Error("busy"))
+        .mockResolvedValueOnce([]);
+      try {
+        await reader.pollDurableUpdates();
+        expect(messageBusSendMock).not.toHaveBeenCalled();
+        await reader.pollDurableUpdates();
+        expect(getRuntimeUpdatesMock.mock.calls[1]).toEqual(
+          getRuntimeUpdatesMock.mock.calls[0],
+        );
+        expect(progress).toHaveBeenCalledWith([job.id]);
+        expect(getStatusMock).not.toHaveBeenCalled();
+        expect(messageBusSendMock).toHaveBeenCalledTimes(1);
+        expect(messageBusSendMock).toHaveBeenCalledWith(
+          expect.objectContaining({
+            payload: expect.objectContaining({
+              id: job.id,
+              status: "failed",
+              message: "worker failure",
+            }),
+          }),
+        );
+      } finally {
+        await reader.stop();
+      }
+    });
+
     it("publishes durable worker progress from the web process", async () => {
       const job = createMockJob({
         progress: { progress: 4, total: 10, message: "Durable" },
