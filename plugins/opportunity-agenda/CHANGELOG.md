@@ -1,4 +1,4 @@
-# @brains/opportunity-board
+# @brains/opportunity-agenda
 
 ## 0.2.0-alpha.981
 

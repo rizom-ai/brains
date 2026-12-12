@@ -19,8 +19,8 @@ import {
   opportunityMetadataSchema,
   type OpportunityMetadataInput,
 } from "@brains/opportunity-pipeline";
-import { registerOpportunityBoard } from "../src/board-workspace";
-import { boardContextFor } from "./board-plugins";
+import { registerOpportunityAgenda } from "../src/agenda-workspace";
+import { agendaContextFor } from "./agenda-plugins";
 
 export const NOW: Date = new Date("2026-12-11T12:00:00.000Z");
 
@@ -47,6 +47,8 @@ export const sam: StudioWorkspaceActor = {
 export interface Record_ {
   id: string;
   body?: string;
+  /** When it was added, which orders what to decide, newest first. */
+  created?: string;
   metadata: Omit<OpportunityMetadataInput, "applicant" | "kind"> &
     Partial<Pick<OpportunityMetadataInput, "applicant" | "kind">>;
 }
@@ -117,6 +119,9 @@ export async function brain(
         entityType: "opportunity",
         visibility: "restricted",
         content: record.body ?? "",
+        ...(record.created
+          ? { created: record.created, updated: record.created }
+          : {}),
         metadata: {
           kind: "grant",
           applicant: "foundation",
@@ -127,7 +132,7 @@ export async function brain(
   }
 
   let registration: StudioWorkspaceRegistration | undefined;
-  const context = createServicePluginContext(shell, "opportunity-board");
+  const context = createServicePluginContext(shell, "opportunity-agenda");
   context.messaging.subscribe<
     StudioWorkspaceRegistration,
     { workspaceUrl: string }
@@ -136,14 +141,14 @@ export async function brain(
     return {
       success: true,
       data: {
-        workspaceUrl: "/studio/workspaces/opportunity-board%3Aopportunities",
+        workspaceUrl: "/studio/workspaces/opportunity-agenda%3Aopportunities",
       },
     };
   });
-  await registerOpportunityBoard(boardContextFor(context), {
+  await registerOpportunityAgenda(agendaContextFor(context), {
     now: () => NOW,
   });
-  if (!registration) throw new Error("The board was not registered");
+  if (!registration) throw new Error("The agenda was not registered");
   return {
     service,
     registration,

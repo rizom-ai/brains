@@ -365,10 +365,16 @@ export function Actions(props: {
   label?: string;
   triggerLabel?: string | undefined;
   align?: "end";
+  /**
+   * Subordinate actions go in a menu once there are several; what follows a
+   * row's lead actions always does.
+   */
+  menu?: boolean | undefined;
 }): ReactElement | null {
   const { Disclosure } = useContext(OperatorRendererHostContext).components;
   if (props.actions.length === 0) return null;
-  const grouped = props.subordinate === true && props.actions.length > 1;
+  const grouped =
+    props.subordinate === true && (props.menu ?? props.actions.length > 1);
   const layout = stylex.props(
     grouped ? actionLayout.menu : actionLayout.group,
     props.align === "end" && actionLayout.end,

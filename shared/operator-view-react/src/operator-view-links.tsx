@@ -6,6 +6,7 @@ import type {
 } from "@brains/sdk/internal/service-runtime";
 import { useContext, type ReactElement, type ReactNode } from "react";
 import {
+  ChangeQueryContext,
   OperatorRendererHostContext,
   OpenDetailContext,
 } from "./operator-view-host";
@@ -20,6 +21,7 @@ export function OperatorLink(props: {
   onLaunch: (launch: RuntimeOperatorLaunchIntent) => void;
 }): ReactElement {
   const openDetail = useContext(OpenDetailContext);
+  const changeQuery = useContext(ChangeQueryContext);
   const host = useContext(OperatorRendererHostContext);
   const target = props.target;
   const resolvedHref = host.resolveLink?.(target);
@@ -40,6 +42,18 @@ export function OperatorLink(props: {
         onClick={() => openDetail(target.itemId)}
         emphasis={props.emphasis}
         stretch={props.stretch ?? props.emphasis === "title"}
+      >
+        {props.children}
+      </OperatorTextLink>
+    ) : (
+      <>{props.children}</>
+    );
+  if (target.kind === "query")
+    return changeQuery ? (
+      <OperatorTextLink
+        onClick={() => changeQuery(target.query)}
+        emphasis={props.emphasis}
+        stretch={props.stretch}
       >
         {props.children}
       </OperatorTextLink>

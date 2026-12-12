@@ -1881,6 +1881,168 @@ describe("provider-authored trigger labels", () => {
   });
 });
 
+describe("query links", () => {
+  // A link that changes the workspace's own query, such as "Show all" or the
+  // next record of a walk: the URL stays the source of truth.
+  it("normalizes an author query link into a host query target, wherever links go", () => {
+    const query = { triage: "fund-1", show: null };
+    const result = safeParseRuntimeStudioOperatorView(
+      {
+        blocks: [
+          {
+            type: "columns",
+            id: "body",
+            primary: [
+              {
+                type: "card",
+                id: "next",
+                label: "Next steps",
+                blocks: [
+                  {
+                    type: "links",
+                    id: "more",
+                    items: [{ label: "Show all", target: { query } }],
+                  },
+                  {
+                    type: "list",
+                    id: "rows",
+                    empty: "None.",
+                    items: [
+                      {
+                        id: "row",
+                        title: "Row",
+                        link: { query },
+                        links: [{ label: "Walk", target: { query } }],
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+            aside: [],
+          },
+        ],
+      },
+      { actions: [], permission: "trusted" },
+    );
+    const target = { kind: "query", query };
+    expect(result).toMatchObject({
+      success: true,
+      data: {
+        blocks: [
+          {
+            primary: [
+              {
+                blocks: [
+                  { items: [{ label: "Show all", target }] },
+                  {
+                    items: [
+                      { link: target, links: [{ label: "Walk", target }] },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    });
+  });
+
+  it("rejects a query link that changes nothing, or names a key or value out of bounds", () => {
+    for (const query of [
+      {},
+      { "": "x" },
+      { triage: "x".repeat(401) },
+      { triage: 3 },
+    ]) {
+      expect(
+        safeParseRuntimeStudioOperatorView(
+          {
+            blocks: [
+              {
+                type: "links",
+                id: "more",
+                items: [{ label: "Go", target: { query } }],
+              },
+            ],
+          },
+          { actions: [], permission: "trusted" },
+        ).success,
+      ).toBe(false);
+    }
+  });
+});
+
+describe("leading row actions", () => {
+  const view = (leadActions: unknown, actions: unknown[]): unknown => ({
+    blocks: [
+      {
+        type: "list",
+        id: "rows",
+        empty: "None.",
+        items: [
+          {
+            id: "row",
+            title: "Row",
+            actionsLabel: "More",
+            leadActions,
+            actions,
+          },
+        ],
+      },
+    ],
+  });
+  const two = [
+    { action: refresh, input: { id: "one" } },
+    { action: refresh, input: { id: "two" } },
+  ];
+
+  it("keeps how many of a row's actions lead as buttons before its menu", () => {
+    expect(
+      safeParseRuntimeStudioOperatorView(view(1, two), {
+        actions: [refresh],
+        permission: "trusted",
+      }),
+    ).toMatchObject({
+      success: true,
+      data: {
+        blocks: [
+          {
+            items: [
+              {
+                leadActions: 1,
+                actionsLabel: "More",
+                actions: two.map(() => ({})),
+              },
+            ],
+          },
+        ],
+      },
+    });
+  });
+
+  it("drops the count with the actions when permission removes every one", () => {
+    const result = safeParseRuntimeStudioOperatorView(view(1, two), {
+      actions: [refresh],
+      permission: "public",
+    });
+    expect(result.success).toBe(true);
+    expect(JSON.stringify(result)).not.toContain("leadActions");
+  });
+
+  it("rejects a count that is not a small whole number", () => {
+    for (const leadActions of [0, -1, 1.5, 4, "1"]) {
+      expect(
+        safeParseRuntimeStudioOperatorView(view(leadActions, two), {
+          actions: [refresh],
+          permission: "trusted",
+        }).success,
+      ).toBe(false);
+    }
+  });
+});
+
 describe("operator columns composition", () => {
   it("normalizes a top-level card from the public view-block union", () => {
     expect(
@@ -2240,5 +2402,48 @@ describe("lifecycle workspace registration", () => {
       publicMessage: "This step is not for this kind of entry",
     });
     await plugin.shutdown?.();
+  });
+});
+
+describe("badges placed in a row's copy", () => {
+  const view = (badgePlacement: unknown): unknown => ({
+    blocks: [
+      {
+        type: "list",
+        id: "rows",
+        empty: "None.",
+        items: [
+          {
+            id: "row",
+            title: "Row",
+            badges: [
+              { label: "deadline 30 Nov · 12 days late", tone: "error" },
+            ],
+            badgePlacement,
+          },
+        ],
+      },
+    ],
+  });
+
+  it("keeps a row's badges under its copy when the row asks for it", () => {
+    expect(
+      safeParseRuntimeStudioOperatorView(view("copy"), {
+        actions: [],
+        permission: "trusted",
+      }),
+    ).toMatchObject({
+      success: true,
+      data: { blocks: [{ items: [{ badgePlacement: "copy" }] }] },
+    });
+  });
+
+  it("rejects a placement it does not know", () => {
+    expect(
+      safeParseRuntimeStudioOperatorView(view("aside"), {
+        actions: [],
+        permission: "trusted",
+      }).success,
+    ).toBe(false);
   });
 });

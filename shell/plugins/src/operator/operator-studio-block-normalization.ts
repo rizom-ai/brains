@@ -73,6 +73,7 @@ export function normalizeStudioListItem(
       ...(item.tags ? { tags: item.tags } : {}),
       ...definedFields({ count: item.count }),
       ...(item.badges ? { badges: item.badges } : {}),
+      ...definedFields({ badgePlacement: item.badgePlacement }),
       ...(item.filterValues ? { filterValues: item.filterValues } : {}),
       ...(item.links ? { links: item.links } : {}),
       ...(item.tone ? { tone: item.tone } : {}),
@@ -81,7 +82,10 @@ export function normalizeStudioListItem(
       ...(actions.controls.length > 0
         ? {
             actions: actions.controls,
-            ...definedFields({ actionsLabel: item.actionsLabel }),
+            ...definedFields({
+              actionsLabel: item.actionsLabel,
+              leadActions: item.leadActions,
+            }),
           }
         : {}),
     },

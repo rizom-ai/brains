@@ -76,3 +76,9 @@ test("a selected row reads as the current choice, not as a warning", () => {
     "box-shadow:inset 2px 0 0 var(--console-accent)",
   );
 });
+
+// On a phone a row's copy keeps a readable measure: when its trailing
+// controls leave too little room, they wrap under it instead of squeezing it.
+test("a narrow row keeps its copy readable and wraps its controls below", () => {
+  expect(operatorViewStylexCSS).toContain("min-width:min(100%,14rem)");
+});

@@ -5,17 +5,32 @@ import { styledProps } from "./styled-props";
 
 /** Hosts own roles, selection, counts, and interactions; native ARIA drives paint. */
 export function OperatorSegmentedGroup(
-  props: ComponentProps<"div"> & { flush?: boolean | undefined },
+  props: ComponentProps<"div"> & {
+    flush?: boolean | undefined;
+    /** One row on any width, scrolled sideways instead of wrapped. */
+    scroll?: boolean | undefined;
+  },
 ): ReactElement {
-  const { flush, ...attributes } = props;
+  const { flush, scroll, ...attributes } = props;
   return (
-    <div {...styledProps(attributes, s.group, flush === true && s.flush)} />
+    <div
+      {...styledProps(
+        attributes,
+        s.group,
+        flush === true && s.flush,
+        scroll === true && s.scroll,
+      )}
+    />
   );
 }
 export function OperatorSegmentedButton(
-  props: ComponentProps<"button"> & { emphasis?: "attention" | undefined },
+  props: ComponentProps<"button"> & {
+    emphasis?: "attention" | undefined;
+    /** In a scrolling group: kept to one line at its own width. */
+    scroll?: boolean | undefined;
+  },
 ): ReactElement {
-  const { emphasis, ...attributes } = props;
+  const { emphasis, scroll, ...attributes } = props;
   return (
     <button
       type="button"
@@ -23,6 +38,7 @@ export function OperatorSegmentedButton(
         attributes,
         s.button,
         emphasis === "attention" && s.attention,
+        scroll === true && s.scrollButton,
       )}
     />
   );

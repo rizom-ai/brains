@@ -5,7 +5,7 @@ import {
   type MockShell,
   registerAll,
 } from "@brains/plugins/test";
-import { createOpportunityBoardPlugins } from "./board-plugins";
+import { createOpportunityAgendaPlugins } from "./agenda-plugins";
 
 interface Installed {
   shell: MockShell;
@@ -17,7 +17,7 @@ async function installed(
   options: { executionOnly?: boolean } = {},
 ): Promise<Installed> {
   const shell = createMockShell();
-  const plugins = createOpportunityBoardPlugins();
+  const plugins = createOpportunityAgendaPlugins();
   const capabilities = await registerAll(shell, plugins, options);
   return { shell, plugins, capabilities };
 }
@@ -43,7 +43,7 @@ function studio(shell: MockShell): {
       return {
         success: true,
         data: {
-          workspaceUrl: "/studio/workspaces/opportunity-board%3Aopportunities",
+          workspaceUrl: "/studio/workspaces/opportunity-agenda%3Aopportunities",
         },
       };
     },
@@ -55,12 +55,14 @@ function studio(shell: MockShell): {
   return { registered, unregistered };
 }
 
-describe("the opportunity board's registered surface", () => {
+describe("the opportunity agenda's registered surface", () => {
   it("is one service with no tools, types, routes, jobs or templates", async () => {
     const { shell, plugins, capabilities } = await installed();
     expect(
       plugins.map(({ id, type, packageName }) => [id, type, packageName]),
-    ).toEqual([["opportunity-board", "service", "@brains/opportunity-board"]]);
+    ).toEqual([
+      ["opportunity-agenda", "service", "@brains/opportunity-agenda"],
+    ]);
     expect(capabilities.flatMap(({ tools }) => tools)).toEqual([]);
     expect(capabilities.flatMap(({ resources }) => resources)).toEqual([]);
     for (const plugin of plugins) {
@@ -72,24 +74,24 @@ describe("the opportunity board's registered surface", () => {
     expect(shell.getEntityRegistry().getAllEntityTypes()).toEqual([]);
   });
 
-  it("opens the board in Studio once ready, for admins, and takes it off at shutdown", async () => {
+  it("opens the agenda in Studio once ready, for admins, and takes it off at shutdown", async () => {
     const { shell, plugins } = await installed();
     const { registered, unregistered } = studio(shell);
     for (const plugin of plugins) await plugin.ready?.();
     expect(registered).toEqual([
       {
-        id: "opportunity-board:opportunities",
+        id: "opportunity-agenda:opportunities",
         label: "Opportunities",
         permission: "admin",
         section: "home",
-        pluginId: "opportunity-board",
+        pluginId: "opportunity-agenda",
       },
     ]);
     for (const plugin of plugins) await plugin.shutdown?.();
     expect(unregistered).toEqual([
       {
-        pluginId: "opportunity-board",
-        workspaceId: "opportunity-board:opportunities",
+        pluginId: "opportunity-agenda",
+        workspaceId: "opportunity-agenda:opportunities",
       },
     ]);
   });

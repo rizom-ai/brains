@@ -43,7 +43,7 @@ Other pages in Home:
 
 - **Inbox** (Admin): see [The Inbox](#the-inbox).
 - **Board** (Trusted, with the `action-board` add-on): the team's action items from conversations, by where they stand.
-- **Opportunities** (Admin, with the `opportunity` add-on): the open opportunities in four columns, Watch, In, Drafting and Submitted, each row with the deadline or decision date that matters for its status (missed in red, within 14 days in amber) and the mail it came from. **Move** offers the moves its status allows; **Submitted…** asks the date it was sent and **Pass…** asks why. Won, lost and passed records are counted under Closed, which lists them by status.
+- **Opportunities** (Admin, with the `opportunity` add-on): an agenda of the open opportunities. **Act now** lists missed deadlines, deadlines within 14 days and overdue decisions, each led by its next step; **Next steps** lists what you are pursuing, soonest deadline first, and **Done…** asks what comes next; **Decide** lists the leads to judge, newest first, with **Go for it**, **Pass…** (which asks why) and **Start triage**, a walk through them one at a time; **Waiting on others** lists submissions, earliest decision first, flagging those with no decision date. A side overview counts records per status, sums what is in play per currency, notes records without an amount or deadline and lists the latest reasons for passing. A lens narrows it all to investments, grants and calls, or partners and clients.
 - **Memory** (Trusted, from `conversation-memory`): the decisions and insights picked up from chat, newest first, with who decided or stated each, where it came from, whether it still holds, and what it replaced. Entries recorded since a member last looked are marked New.
 
 ### Library

@@ -6,26 +6,26 @@ import {
   type ServiceStudio,
 } from "@brains/sdk/internal/service-runtime";
 
-/** The entity service the board reads and moves opportunities through, and the types the brain holds. */
-export type BoardEntityService = Pick<
+/** The entity service the agenda reads and moves opportunities through, and the types the brain holds. */
+export type AgendaEntityService = Pick<
   ServiceClassEntityService,
   "getEntity" | "listEntities" | "countEntities" | "updateEntity"
 > &
   Pick<ServiceEntityReads, "getEntityTypes">;
 
-/** What the board reaches. */
-export interface BoardContext {
-  readonly entityService: BoardEntityService;
+/** What the agenda reaches. */
+export interface AgendaContext {
+  readonly entityService: AgendaEntityService;
   readonly studio: ServiceStudio;
 }
 
-/** The board's context over the package's runtime. */
-export function boardContextOf(runtime: ServiceRuntime): BoardContext {
+/** The agenda's context over the package's runtime. */
+export function agendaContextOf(runtime: ServiceRuntime): AgendaContext {
   return Object.freeze({
     entityService: Object.freeze({
       ...classEntityServiceOf(runtime),
       getEntityTypes: () => runtime.entityReads.getEntityTypes(),
-    } satisfies BoardEntityService),
+    } satisfies AgendaEntityService),
     studio: runtime.studio,
   });
 }

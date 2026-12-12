@@ -29,6 +29,12 @@ export function today(now: Date = new Date()): string {
 /** How far ahead "due" looks, in days. */
 export const DUE_WINDOW_DAYS = 30;
 
+/**
+ * A deadline within this many days, or missed, is to act on now: the
+ * agenda's first section and the count Home's Needs you takes.
+ */
+export const ACT_NOW_DAYS = 14;
+
 function addDays(day: string, days: number): string {
   const date = new Date(`${day}T00:00:00Z`);
   date.setUTCDate(date.getUTCDate() + days);

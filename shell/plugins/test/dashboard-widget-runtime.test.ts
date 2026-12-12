@@ -567,6 +567,25 @@ describe("declarative dashboard widget runtime", () => {
         },
       ],
     });
+
+    // A widget has no query of its own to change.
+    const queryOnly = safeParseRuntimeDashboardOperatorView({
+      blocks: [
+        {
+          type: "links",
+          items: [{ label: "Show all", target: { query: { show: "all" } } }],
+        },
+      ],
+    });
+    expect(queryOnly).toMatchObject({
+      success: false,
+      issues: [
+        {
+          path: ["blocks", 0, "items", 0, "target"],
+          message: expect.stringContaining("only in Studio workspaces"),
+        },
+      ],
+    });
   });
 
   it("accepts complete list facets beyond the legacy 50-option boundary", () => {
