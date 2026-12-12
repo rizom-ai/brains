@@ -8,8 +8,9 @@ runs on the board (`foundation`), team (`bv`) and yeehaa (`personal`) brains fro
 `bv-funding-pipeline` and the sales pipeline, 48 from `grants-pipeline`. The board
 note was cut to its intro; the three larger notes open with a pointer to the records
 and keep their rows as a frozen record of the pipeline when it moved. Sweeps now look
-up and update records and keep no separate dead-ends log. Phase 4, the board (#1388),
-runs on all three brains from 0.2.0-alpha.981 (2026-12-12). Phase 5's first part, hardening email triage
+up and update records and keep no separate dead-ends log. Phase 4's column board
+(#1388) runs on all three brains from 0.2.0-alpha.981 (2026-12-12) and is being
+replaced by the agenda (4a, then 4b). Phase 5's first part, hardening email triage
 ([lead-management.md](./lead-management.md), Part A), is built and waits on the first
 real mailbox.
 
@@ -100,15 +101,23 @@ plugins:
   `decisionBy` first, an overdue decision flagged, undated last.
 - **Pipeline** — `system_list` of `opportunity`, filtered by `status`. The field is
   named `status` so the shared list filter works on it unchanged.
-- **Board** — a Studio workspace under Home, built like the action-item board: one
-  column per open status (`watch`, `in`, `drafting`, `submitted`), each row showing
-  kind, organization, amount and the date that matters for its status (deadline while
-  open, decision date once submitted; missed red, within 14 days amber) and the mail
-  it came from. `won`, `lost` and `passed` fold into a Closed strip with counts. A row
-  opens the record beside the columns; Move offers the moves its status allows, and
-  the two that the record rules require a value for ask for it: Submitted asks for
-  the date sent, Pass for the reason. Mockup:
-  [opportunity-board-mockup.html](./opportunity-board-mockup.html).
+- **Agenda** — a Studio workspace under Home that answers "what do I act on" in the
+  order of acting, replacing the column board (a second kanban gave no overview).
+  Mockup: [opportunity-agenda-mockup.html](./opportunity-agenda-mockup.html).
+  - _Act now_: open records whose deadline is missed or within 14 days, and submitted
+    records whose decision date has passed; each led by its next step, with one action.
+  - _Next steps_: every `in` and `drafting` record shown as its `nextStep`, soonest
+    deadline first, then largest amount; Done… asks for the next one.
+  - _Decide_: `watch` records, newest first, with Go for it and Pass…; Start triage
+    walks them one at a time. Email leads arrive here.
+  - _Waiting on others_: `submitted`, earliest decision first; one without a decision
+    date is flagged to chase, with Set date….
+  - _Overview_: how far records get (counts per status, lost and passed), what is in
+    play (amounts per stage where the amount reads as a sum, and how many records lack
+    an amount or a deadline), and why records were passed.
+  - A lens narrows everything to a group of kinds: investments; grants and calls
+    (grant, call, fellowship, programme, competition); partners and clients.
+  - Moves keep the record rules: Submitted asks for the date sent, Pass for the reason.
 - **Passed** — the type's instructions make the agent search `opportunity`, passed
   records included, before creating one; a title already held returns that record.
 
@@ -141,14 +150,22 @@ and only they apply the default applicant, the `watch` default and the duplicate
 3. **Sweep intake.** Saved-post and research sweeps look up existing records,
    including `passed`, before creating; a match is updated or linked, never duplicated.
    The separate dead-ends log goes away.
-4. **Board.** A service plugin `plugins/opportunity-board` (`@brains/opportunity-board`)
-   registers the board workspace (see Views), composed wherever the entity is. _Tests:_
-   column membership per status, the Closed counts, date and tone per status, the
-   moves each status offers, Submitted and Pass refusing without their value, admin-only
-   visibility.
+4. **Agenda.** The column board shipped first (#1388, alpha.981) and is replaced.
+   - _4a, the agenda:_ the service plugin is renamed `plugins/opportunity-agenda`
+     (`@brains/opportunity-agenda`) and registers the agenda workspace (see Views) in
+     place of the board, composed wherever the entity is. Pass offers free text plus
+     the most recent reasons. _Tests:_ section membership and order per status and date,
+     the lens groups, the overview counts and sums, Done… and Set date… writes, the
+     triage walk, Submitted and Pass refusing without their value, admin-only.
+   - _4b, prepared decisions:_ for each `watch` record the brain prepares a suggested
+     call (go or pass) with a one-line reason, stored on the record and refreshed only
+     when the record changes; Decide and the triage walk show it, and pass reasons are
+     grouped into themes for the overview and the Pass picker. The model never sets a
+     status. _Tests:_ preparation runs on create and update only, never on view; a
+     failed preparation leaves the record usable; status untouched.
 5. **Email intake.** [lead-management.md](./lead-management.md): first email triage holds
    up on a real mailbox (Part A), then qualifying mail items become or attach to `watch`
-   records (Part B), which land in the board's Watch column.
+   records (Part B), which land in the agenda's Decide section.
 6. **Combined view across brains.** Records shared through cross-brain pointers. Gated
    on per-note sharing, because there is no board↔team trust until that lands.
 7. **Later, on demand.** Reminders for stale records and scoring.

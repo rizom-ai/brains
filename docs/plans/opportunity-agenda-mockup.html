@@ -1,0 +1,1127 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Opportunities agenda — mockup</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400..700&family=Barlow:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      /* Frame, type and colors follow captures of live Studio (alpha.981).
+         Section sizes follow the team brain's open records on 2026-12-12:
+         59 open (29 watch, 25 in, 5 submitted), 13 with a deadline, every
+         "in" record with a next step, 21 of 59 investment leads. All records
+         shown are made up. */
+      :root {
+        --display: "Fraunces", Georgia, serif;
+        --ui: "Barlow", system-ui, sans-serif;
+        --mono: "JetBrains Mono", ui-monospace, monospace;
+        --page: #eae5dd;
+        --side: #ddd8d0;
+        --panel: #f0ece5;
+        --raised: #f6f3ee;
+        --ink: #1a1625;
+        --dim: rgba(26, 22, 37, 0.66);
+        --muted: rgba(26, 22, 37, 0.5);
+        --rule: rgba(26, 22, 37, 0.1);
+        --rule-strong: rgba(26, 22, 37, 0.18);
+        --accent: #ad4500;
+        --accent-dark: #8b3a05;
+        --accent-soft: rgba(173, 69, 0, 0.08);
+        --err: #8f2f2f;
+        --err-soft: rgba(143, 47, 47, 0.07);
+        --warn: #8a5a00;
+        --warn-soft: rgba(176, 120, 0, 0.1);
+        --ok: #2f6b47;
+        --ok-soft: rgba(47, 107, 71, 0.09);
+        --deck: #24201b;
+        --deck-deep: #151310;
+        --deck-ink: #f6efe3;
+        --deck-dim: rgba(246, 239, 227, 0.6);
+        --deck-rule: rgba(246, 239, 227, 0.15);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        background: var(--deck-deep);
+      }
+      [hidden] {
+        display: none !important;
+      }
+      body {
+        margin: 0;
+        color: var(--deck-ink);
+        font-family: var(--ui);
+        background:
+          radial-gradient(
+            circle at 17% 0%,
+            rgba(232, 93, 41, 0.13),
+            transparent 32rem
+          ),
+          linear-gradient(145deg, var(--deck), var(--deck-deep) 68%);
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+      }
+      a {
+        text-decoration: none;
+        color: inherit;
+      }
+
+      .deck {
+        max-width: 1500px;
+        margin: 0 auto;
+        padding: 52px 32px 80px;
+      }
+      .kicker {
+        font-family: var(--mono);
+        font-size: 11px;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        color: #e8875a;
+        margin: 0 0 10px;
+      }
+      .deck-title {
+        font-family: var(--display);
+        font-weight: 500;
+        font-size: 46px;
+        margin: 0 0 14px;
+      }
+      .lede {
+        max-width: 760px;
+        color: var(--deck-dim);
+        line-height: 1.6;
+        margin: 0 0 26px;
+        font-size: 16px;
+      }
+      .states {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding-top: 22px;
+        border-top: 1px solid var(--deck-rule);
+        margin-bottom: 20px;
+      }
+      .state {
+        text-align: left;
+        min-width: 170px;
+        padding: 10px 14px 11px;
+        border-radius: 10px;
+        border: 1px solid var(--deck-rule);
+        background: rgba(0, 0, 0, 0.18);
+      }
+      .state small {
+        display: block;
+        font-family: var(--mono);
+        font-size: 9.5px;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: #e8875a;
+        margin-bottom: 3px;
+      }
+      .state span {
+        font-size: 16px;
+      }
+      .state[aria-pressed="true"] {
+        border-color: #e8875a;
+        background: rgba(232, 135, 90, 0.13);
+      }
+      .note-title {
+        font-family: var(--mono);
+        font-size: 11px;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        margin: 0 0 6px;
+      }
+      .note {
+        max-width: 980px;
+        color: var(--deck-dim);
+        line-height: 1.6;
+        font-size: 15px;
+        margin: 0 0 22px;
+      }
+      .stage {
+        border: 1px solid var(--deck-rule);
+        border-radius: 22px;
+        padding: 26px;
+        background: rgba(0, 0, 0, 0.25);
+      }
+
+      /* Studio frame */
+      .studio {
+        display: grid;
+        grid-template-columns: 232px 1fr;
+        min-height: 960px;
+        color: var(--ink);
+        background: var(--page);
+        border-radius: 12px;
+        overflow: hidden;
+        box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
+        font-size: 14px;
+      }
+      .side {
+        background: var(--side);
+        border-right: 1px solid var(--rule-strong);
+      }
+      .brand {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        padding: 18px;
+        background: rgba(255, 255, 255, 0.18);
+      }
+      .logo {
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        border: 1.5px solid #c45a08;
+        display: grid;
+        place-items: center;
+        font-family: var(--display);
+        color: #c45a08;
+        font-size: 15px;
+        flex: none;
+      }
+      .brand b {
+        font-family: var(--display);
+        font-size: 17px;
+      }
+      .nav {
+        padding: 64px 10px 18px;
+        display: grid;
+        gap: 2px;
+      }
+      .nav > a {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 9px 10px;
+        border-radius: 6px;
+        color: var(--dim);
+      }
+      .nav > a.home {
+        background: var(--panel);
+        color: var(--ink);
+        border: 1px solid var(--rule);
+      }
+      .nav .n {
+        margin-left: auto;
+        font-family: var(--mono);
+        font-size: 10px;
+      }
+      .nav i {
+        font-style: normal;
+        width: 18px;
+        text-align: center;
+      }
+      .tree {
+        margin: 4px 0 14px 25px;
+        border-left: 1px solid var(--rule-strong);
+        display: grid;
+      }
+      .tree a {
+        padding: 8px 12px;
+        font-size: 12px;
+        color: var(--muted);
+        display: flex;
+      }
+      .tree a[aria-current] {
+        background: var(--panel);
+        color: var(--ink);
+        font-weight: 600;
+        box-shadow: inset 2px 0 0 var(--accent);
+        margin-left: -1px;
+      }
+      .top {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        padding: 12px 24px 12px 20px;
+      }
+      .top h3 {
+        font-family: var(--display);
+        font-size: 21px;
+        font-weight: 600;
+        margin: 0;
+      }
+      .search {
+        margin-left: auto;
+        width: 400px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 6px 6px 6px 16px;
+        border: 1px solid var(--rule-strong);
+        border-radius: 999px;
+        background: var(--panel);
+        color: var(--dim);
+        font-size: 13.5px;
+      }
+      .search .ask {
+        margin-left: auto;
+        background: var(--ink);
+        color: #fff;
+        border-radius: 999px;
+        padding: 6px 14px;
+        font-weight: 600;
+        font-size: 12.5px;
+      }
+      .avatar {
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        background: #6d34a8;
+        color: #fff;
+        display: grid;
+        place-items: center;
+        font-family: var(--display);
+      }
+
+      .main {
+        padding: 28px 36px 40px;
+      }
+      .head {
+        display: flex;
+        align-items: flex-end;
+        gap: 16px;
+        padding-bottom: 16px;
+        border-bottom: 2px solid var(--ink);
+      }
+      .head h1 {
+        font-family: var(--display);
+        font-weight: 600;
+        font-size: 40px;
+        margin: 0;
+        line-height: 1;
+      }
+      .head .line {
+        font-size: 15px;
+        color: var(--dim);
+        padding-bottom: 4px;
+      }
+      .head .line b {
+        color: var(--ink);
+        font-weight: 600;
+      }
+      .lens {
+        margin-left: auto;
+        display: flex;
+        gap: 2px;
+        padding: 3px;
+        border: 1px solid var(--rule-strong);
+        border-radius: 8px;
+        background: var(--raised);
+      }
+      .lens button {
+        border: 0;
+        background: none;
+        padding: 6px 12px;
+        border-radius: 6px;
+        font-size: 12.5px;
+        color: var(--dim);
+      }
+      .lens button[aria-pressed="true"] {
+        background: var(--ink);
+        color: #fff;
+      }
+
+      .layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 320px;
+        gap: 30px;
+        margin-top: 24px;
+        align-items: start;
+      }
+      .section {
+        margin-bottom: 26px;
+      }
+      .section > header {
+        display: flex;
+        align-items: baseline;
+        gap: 12px;
+        margin-bottom: 10px;
+      }
+      .section > header h2 {
+        font-family: var(--display);
+        font-weight: 600;
+        font-size: 22px;
+        margin: 0;
+      }
+      .section > header .count {
+        font-family: var(--mono);
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .section > header .why {
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .section > header .more {
+        margin-left: auto;
+        font-size: 12.5px;
+        color: var(--accent);
+      }
+      .list {
+        background: var(--panel);
+        border: 1px solid var(--rule-strong);
+        border-radius: 8px;
+      }
+      .item {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 6px 20px;
+        align-items: center;
+        padding: 14px 18px;
+        border-top: 1px solid var(--rule);
+      }
+      .item:first-child {
+        border-top: 0;
+      }
+      .item.late {
+        box-shadow: inset 3px 0 0 var(--err);
+      }
+      .item.soon {
+        box-shadow: inset 3px 0 0 #c98a12;
+      }
+      .item .what {
+        font-size: 16px;
+        font-weight: 500;
+        line-height: 1.3;
+      }
+      .item .what em {
+        font-style: normal;
+        color: var(--dim);
+        font-weight: 400;
+      }
+      .item .ctx {
+        font-family: var(--mono);
+        font-size: 11px;
+        color: var(--muted);
+        margin-top: 4px;
+      }
+      .item .ctx .amt {
+        color: var(--ink);
+      }
+      .item .flag {
+        font-family: var(--mono);
+        font-size: 11px;
+        margin-top: 4px;
+      }
+      .flag.late {
+        color: var(--err);
+      }
+      .flag.soon {
+        color: var(--warn);
+      }
+      .flag.plain {
+        color: var(--dim);
+      }
+      .acts {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      .btn {
+        padding: 7px 12px;
+        border-radius: 5px;
+        border: 1px solid var(--rule-strong);
+        background: #e6e1d9;
+        font-weight: 600;
+        font-size: 12.5px;
+        white-space: nowrap;
+      }
+      .btn.go {
+        background: var(--ink);
+        color: #fff;
+        border-color: var(--ink);
+      }
+      .btn.pass {
+        background: transparent;
+        color: var(--err);
+        border-color: rgba(143, 47, 47, 0.45);
+      }
+      .btn.ghost {
+        background: transparent;
+      }
+      .link {
+        font-size: 12.5px;
+        color: var(--accent);
+        white-space: nowrap;
+      }
+      .suggest {
+        grid-column: 1 / -1;
+        display: flex;
+        gap: 10px;
+        align-items: baseline;
+        font-size: 13px;
+        color: var(--dim);
+        padding: 8px 12px;
+        border-radius: 6px;
+        background: var(--raised);
+        border: 1px dashed var(--rule-strong);
+      }
+      .suggest b {
+        font-family: var(--mono);
+        font-size: 10px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        font-weight: 500;
+        white-space: nowrap;
+      }
+      .suggest b.go {
+        color: var(--ok);
+      }
+      .suggest b.pass {
+        color: var(--err);
+      }
+      .tag {
+        font-family: var(--mono);
+        font-size: 9.5px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        padding: 2px 6px;
+        border-radius: 4px;
+        background: var(--accent-soft);
+        color: var(--accent-dark);
+        margin-left: 6px;
+        vertical-align: 2px;
+      }
+
+      .rail {
+        display: grid;
+        gap: 16px;
+        position: sticky;
+        top: 16px;
+      }
+      .card {
+        background: var(--panel);
+        border: 1px solid var(--rule-strong);
+        border-radius: 8px;
+        padding: 16px 18px;
+      }
+      .card h4 {
+        margin: 0 0 12px;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--dim);
+        letter-spacing: 0.02em;
+      }
+      .funnel {
+        display: grid;
+        gap: 9px;
+      }
+      .funnel div {
+        display: grid;
+        grid-template-columns: 78px 1fr 34px;
+        gap: 10px;
+        align-items: center;
+        font-size: 13px;
+      }
+      .funnel .bar {
+        height: 10px;
+        border-radius: 3px;
+        background: var(--rule);
+        position: relative;
+        overflow: hidden;
+      }
+      .funnel .bar span {
+        position: absolute;
+        inset: 0 auto 0 0;
+        background: var(--accent);
+        opacity: 0.75;
+        border-radius: 3px;
+      }
+      .funnel .num {
+        font-family: var(--mono);
+        font-size: 12px;
+        text-align: right;
+      }
+      .stat {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        padding: 7px 0;
+        border-top: 1px solid var(--rule);
+        font-size: 13px;
+        color: var(--dim);
+      }
+      .stat:first-of-type {
+        border-top: 0;
+      }
+      .stat b {
+        font-family: var(--mono);
+        font-weight: 500;
+        color: var(--ink);
+        font-size: 13px;
+      }
+      .stat b.warn {
+        color: var(--warn);
+      }
+      .stat b.err {
+        color: var(--err);
+      }
+      .reasons {
+        display: grid;
+        gap: 7px;
+        font-size: 13px;
+      }
+      .reasons div {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        color: var(--dim);
+      }
+      .reasons b {
+        font-family: var(--mono);
+        font-weight: 500;
+        color: var(--ink);
+      }
+      .card .foot {
+        margin-top: 12px;
+        font-size: 12px;
+        color: var(--accent);
+        display: block;
+      }
+
+      /* Triage focus */
+      .focus {
+        background: var(--raised);
+        border: 1px solid var(--rule-strong);
+        border-radius: 10px;
+        padding: 26px 28px;
+      }
+      .focus .pos {
+        font-family: var(--mono);
+        font-size: 11px;
+        color: var(--muted);
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 14px;
+      }
+      .focus h2 {
+        font-family: var(--display);
+        font-weight: 500;
+        font-size: 30px;
+        margin: 0 0 6px;
+        line-height: 1.15;
+      }
+      .focus .ctx {
+        font-family: var(--mono);
+        font-size: 12px;
+        color: var(--muted);
+        margin-bottom: 18px;
+      }
+      .prep {
+        display: grid;
+        grid-template-columns: 140px 1fr;
+        gap: 10px 18px;
+        font-size: 14px;
+        line-height: 1.5;
+        padding: 18px 0;
+        border-top: 1px solid var(--rule);
+        border-bottom: 1px solid var(--rule);
+      }
+      .prep dt {
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .prep dd {
+        margin: 0;
+      }
+      .prep dd.call {
+        font-weight: 600;
+        color: var(--ok);
+      }
+      .reasoning {
+        font-size: 12px;
+        color: var(--muted);
+        margin-top: 3px;
+        font-weight: 400;
+      }
+      .decide {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        margin-top: 20px;
+      }
+      .decide .btn {
+        padding: 11px 18px;
+        font-size: 14px;
+      }
+      .decide .skip {
+        margin-left: auto;
+        color: var(--dim);
+        font-size: 13px;
+      }
+      .reason-pick {
+        margin-top: 14px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .reason-pick span {
+        font-size: 12px;
+        padding: 5px 10px;
+        border-radius: 999px;
+        border: 1px solid var(--rule-strong);
+        color: var(--dim);
+      }
+      .reason-pick small {
+        width: 100%;
+        font-size: 12px;
+        color: var(--muted);
+      }
+
+      /* Phone */
+      .phone-wrap {
+        display: flex;
+        justify-content: center;
+      }
+      .phone {
+        width: 390px;
+        height: 844px;
+        position: relative;
+        overflow: hidden;
+        color: var(--ink);
+        background: var(--page);
+        border-radius: 38px;
+        border: 10px solid #0d0b09;
+        font-size: 14px;
+      }
+      .phone .ptop {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 16px;
+      }
+      .phone .ptop h3 {
+        font-family: var(--display);
+        font-size: 19px;
+        margin: 0;
+      }
+      .phone .pmain {
+        padding: 4px 16px 100px;
+      }
+      .phone .head h1 {
+        font-size: 30px;
+      }
+      .phone .head {
+        flex-wrap: wrap;
+      }
+      .phone .item {
+        grid-template-columns: 1fr;
+        padding: 12px 14px;
+      }
+      .phone .section > header h2 {
+        font-size: 19px;
+      }
+      .tabs {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        padding: 10px 6px 22px;
+        background: var(--panel);
+        border-top: 1px solid var(--rule-strong);
+      }
+      .tabs span {
+        text-align: center;
+        font-size: 10.5px;
+        color: var(--dim);
+      }
+      .tabs span.on {
+        color: var(--accent);
+        font-weight: 600;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="deck">
+      <p class="kicker">Opportunities · redesign mockup</p>
+      <h1 class="deck-title">An agenda, not a board</h1>
+      <p class="lede">
+        Replaces the column board. The page answers one question first: what do
+        I act on now? Then what to decide, what to chase, and how the pipeline
+        as a whole is doing. Section sizes follow the team brain's real records;
+        every record shown is made up.
+      </p>
+      <nav class="states">
+        <button class="state" data-state="agenda">
+          <small>01</small><span>Agenda</span>
+        </button>
+        <button class="state" data-state="investors">
+          <small>02</small><span>Investors lens</span>
+        </button>
+        <button class="state" data-state="triage">
+          <small>03</small><span>Triage, one by one</span>
+        </button>
+        <button class="state" data-state="phone">
+          <small>04</small><span>Phone</span>
+        </button>
+      </nav>
+      <p class="note-title" id="note-title"></p>
+      <p class="note" id="note"></p>
+
+      <section class="stage">
+        <div class="studio" id="desktop">
+          <aside class="side">
+            <div class="brand">
+              <span class="logo">R</span><b>Rizom Team</b>
+            </div>
+            <nav class="nav">
+              <a class="home" href="#"><i>⌂</i>Home<span class="n">5</span></a>
+              <div class="tree">
+                <a href="#">Board</a>
+                <a href="#" aria-current="page">Opportunities</a>
+                <a href="#">Memory</a>
+                <a href="#">Inbox</a>
+              </div>
+              <a href="#"><i>▯</i>Library</a>
+              <a href="#"><i>⇪</i>Publish</a>
+              <a href="#"><i>▭</i>Chat</a>
+              <a href="#"><i>◐</i>Brain</a>
+            </nav>
+          </aside>
+          <section>
+            <div class="top">
+              <h3>Opportunities</h3>
+              <span class="search"
+                >⌕&nbsp; Search, open, or ask<span class="ask">Ask</span></span
+              >
+              <span class="avatar">J</span>
+            </div>
+            <div class="main" id="main"></div>
+          </section>
+        </div>
+
+        <div class="phone-wrap" id="phone" hidden>
+          <div class="phone">
+            <div class="ptop">
+              <span class="logo">R</span>
+              <h3>Opportunities</h3>
+            </div>
+            <div class="pmain" id="phone-main"></div>
+            <nav class="tabs">
+              <span class="on">⌂<br />Home</span><span>▯<br />Library</span
+              ><span>⇪<br />Publish</span><span>▭<br />Chat</span
+              ><span>◐<br />Brain</span>
+            </nav>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      const NOTES = {
+        agenda: [
+          "01 · Agenda",
+          "One page, top to bottom in the order you act. Act now holds only what is late or due within 14 days, which on the team brain is three records. Next steps is the real to-do: every record you chose to pursue, shown as its next step rather than as a card, soonest deadline first, then the largest amount. Decide lists the untriaged Watch records with the brain's prepared call, so judging them is a two-button pass. Waiting shows what is out, and flags answers with no expected date, which need chasing. The right rail is the overview: how far records get, what is in play, and the patterns in what you pass on.",
+        ],
+        investors: [
+          "02 · Investors lens",
+          "Investment leads are 21 of the team's 59 open records and behave differently: no deadlines, long relationships, many conversations. The lens at the top narrows every section to one kind of opportunity, so the investor pipeline reads on its own: who to follow up with next, which leads are still undecided, and what is in play.",
+        ],
+        triage: [
+          "03 · Triage, one by one",
+          "Start triage opens the Watch records one at a time, each prepared by the brain: what it is, why it may fit, the deadline, and a suggested call with its reasoning. You confirm or override; the brain never decides. Pass offers the reasons you used before, since five passes so far came down to eligibility or geography, so a pattern becomes one tap and stays searchable. Skip leaves it for later. Email leads will arrive here too.",
+        ],
+        phone: [
+          "04 · Phone",
+          "The same agenda, one column: Act now and Next steps first. The overview moves below the lists.",
+        ],
+      };
+
+      const ACT = [
+        {
+          what: "Submit the full application",
+          rec: "Commons Infrastructure Fund · grant",
+          amt: "€60k",
+          flag: "deadline 9 Dec · 3 days late",
+          tone: "late",
+          acts: ["Submitted…", "Pass…"],
+        },
+        {
+          what: "Ask whether a late entry is accepted",
+          rec: "Civic Data Challenge · call",
+          amt: "€25k",
+          flag: "deadline 1 Dec · 11 days late",
+          tone: "late",
+          acts: ["Done", "Pass…"],
+        },
+        {
+          what: "Send the pitch deck and budget",
+          rec: "Northwind Impact Ventures · investment",
+          amt: "€250k",
+          flag: "deadline 19 Dec · in 7 days",
+          tone: "soon",
+          acts: ["Done"],
+        },
+      ];
+      const NEXT = [
+        {
+          what: "Book an intro call with the partner",
+          rec: "Harbor Capital · investment",
+          amt: "€500k",
+          kind: "investment",
+        },
+        {
+          what: "Draft the one-page project summary",
+          rec: "Regional innovation call · call",
+          amt: "€120k",
+          flag: "deadline 15 Jan",
+          kind: "call",
+        },
+        {
+          what: "Follow up on last week's meeting",
+          rec: "Lumen Angels · investment",
+          amt: "€150k",
+          kind: "investment",
+        },
+        {
+          what: "Send the pilot proposal",
+          rec: "City library network · client",
+          amt: "€18k",
+          kind: "client",
+        },
+        {
+          what: "Confirm the consortium partner",
+          rec: "European heritage programme · programme",
+          amt: "€90k",
+          flag: "deadline 3 Feb",
+          kind: "programme",
+        },
+        {
+          what: "Share the data room link",
+          rec: "Meridian Seed Fund · investment",
+          amt: "€300k",
+          kind: "investment",
+        },
+      ];
+      const DECIDE = [
+        {
+          what: "Open Knowledge Fellowship 2027",
+          rec: "fellowship · Open Knowledge Institute",
+          amt: "€36k",
+          call: "go",
+          why: "fits the commons work; deadline 18 Jan",
+          mail: true,
+        },
+        {
+          what: "Climate tech accelerator, spring batch",
+          rec: "programme · Greenhouse Labs",
+          amt: "€20k + 6% equity",
+          call: "pass",
+          why: "equity terms; previous pass: commercial model",
+        },
+        {
+          what: "Aster Seed Partners",
+          rec: "investment · Aster",
+          amt: "€400k",
+          call: "go",
+          why: "thesis matches; warm intro via an advisor",
+        },
+        {
+          what: "US digital public goods grant",
+          rec: "grant · Public Goods Trust",
+          amt: "$75k",
+          call: "pass",
+          why: "US entities only; 5 earlier passes for eligibility",
+        },
+      ];
+      const WAIT = [
+        {
+          what: "EU open-source infrastructure call",
+          rec: "call",
+          amt: "€150k",
+          flag: "decision by 28 Feb",
+          tone: "plain",
+        },
+        {
+          what: "Stimulus fund, digital culture",
+          rec: "grant",
+          amt: "€25k",
+          flag: "no decision date: ask when they decide",
+          tone: "soon",
+          acts: ["Set date…"],
+        },
+        {
+          what: "Bluewater Innovation Prize",
+          rec: "competition",
+          amt: "€30k",
+          flag: "no decision date: ask when they decide",
+          tone: "soon",
+          acts: ["Set date…"],
+        },
+      ];
+
+      const item = (i, opts = {}) => `
+        <div class="item ${i.tone && i.tone !== "plain" ? i.tone : ""}">
+          <div>
+            <div class="what">${i.what}${i.mail ? '<span class="tag">from email</span>' : ""}</div>
+            <div class="ctx">${i.rec}${i.amt ? ` · <span class="amt">${i.amt}</span>` : ""}</div>
+            ${i.flag ? `<div class="flag ${i.tone || "plain"}">${i.flag}</div>` : ""}
+          </div>
+          <div class="acts">
+            ${opts.decide ? '<button class="btn go">Go for it</button><button class="btn pass">Pass…</button>' : ""}
+            ${(i.acts || (opts.next ? ["Done…"] : [])).map((a) => `<button class="btn ${a.startsWith("Pass") ? "pass" : ""}">${a}</button>`).join("")}
+            <a class="link" href="#">Open</a>
+          </div>
+          ${opts.decide ? `<div class="suggest"><b class="${i.call}">Suggested: ${i.call === "go" ? "go for it" : "pass"}</b><span>${i.why}</span></div>` : ""}
+        </div>`;
+
+      const section = (title, count, why, body, more) => `
+        <section class="section">
+          <header><h2>${title}</h2><span class="count">${count}</span><span class="why">${why}</span>${more ? `<a class="more" href="#">${more}</a>` : ""}</header>
+          <div class="list">${body}</div>
+        </section>`;
+
+      function rail(lens) {
+        const inv = lens === "investment";
+        const f = inv
+          ? [
+              ["Watch", 9],
+              ["In", 12],
+              ["Submitted", 0],
+              ["Won", 0],
+            ]
+          : [
+              ["Watch", 29],
+              ["In", 25],
+              ["Submitted", 5],
+              ["Won", 0],
+            ];
+        const max = Math.max(...f.map(([, n]) => n));
+        return `
+          <aside class="rail">
+            <div class="card"><h4>How far records get</h4>
+              <div class="funnel">${f.map(([l, n]) => `<div><span>${l}</span><span class="bar"><span style="width:${(n / max) * 100}%"></span></span><span class="num">${n}</span></div>`).join("")}</div>
+              <span class="foot" style="color:var(--muted)">${inv ? "0 lost · 2 passed" : "1 lost · 21 passed"}</span>
+            </div>
+            <div class="card"><h4>In play</h4>
+              <div class="stat">Pursuing (In) <b>${inv ? "€3.1M" : "€4.2M"}</b></div>
+              <div class="stat">Out for decision <b>${inv ? "€0" : "€305k"}</b></div>
+              <div class="stat">Without an amount <b>${inv ? "3" : "18"}</b></div>
+              <div class="stat">Without a deadline <b class="warn">${inv ? "12 of 12" : "19 of 25"}</b></div>
+            </div>
+            ${
+              inv
+                ? ""
+                : `<div class="card"><h4>Why we pass</h4>
+              <div class="reasons">
+                <div>Eligibility or geography <b>5</b></div>
+                <div>Timing: closed or missed <b>4</b></div>
+                <div>Programme or thesis mismatch <b>4</b></div>
+                <div>Strategic or optics <b>1</b></div>
+                <div>Commercial model <b>1</b></div>
+              </div>
+              <a class="foot" href="#">Open passed records →</a></div>`
+            }
+          </aside>`;
+      }
+
+      function head(lens) {
+        const inv = lens === "investment";
+        return `<div class="head">
+          <h1>Opportunities</h1>
+          <span class="line">${inv ? "<b>1</b> due this week · <b>3</b> follow-ups · <b>2</b> to decide" : "<b>3</b> to act on now · <b>25</b> next steps · <b>29</b> to decide"}</span>
+          <div class="lens">${["All", "Investments", "Grants & calls", "Partners & clients"].map((l) => `<button aria-pressed="${(inv ? "Investments" : "All") === l}">${l}</button>`).join("")}</div>
+        </div>`;
+      }
+
+      function agenda(lens) {
+        const inv = lens === "investment";
+        const act = inv ? ACT.filter((i) => i.rec.includes("investment")) : ACT;
+        const next = inv ? NEXT.filter((i) => i.kind === "investment") : NEXT;
+        const dec = inv
+          ? DECIDE.filter((i) => i.rec.startsWith("investment"))
+          : DECIDE;
+        return `${head(lens)}
+          <div class="layout">
+            <div>
+              ${section("Act now", act.length, "late, or due within 14 days", act.map((i) => item(i)).join(""))}
+              ${section("Next steps", inv ? 12 : 25, "what you said you'd do, soonest deadline first, then largest", next.map((i) => item(i, { next: true })).join(""), `Show all ${inv ? 12 : 25} →`)}
+              ${section("Decide", inv ? 9 : 29, "untriaged, with the brain's suggested call", dec.map((i) => item(i, { decide: true })).join(""), "Start triage →")}
+              ${inv ? "" : section("Waiting on others", 5, "submitted; 3 have no decision date", WAIT.map((i) => item(i)).join(""), "Show all 5 →")}
+            </div>
+            ${rail(lens)}
+          </div>`;
+      }
+
+      function triage() {
+        return `${head("all")}
+          <div class="layout">
+            <div>
+              <div class="focus">
+                <div class="pos"><span>DECIDE · 1 OF 29</span><span>Skip · Esc to leave</span></div>
+                <h2>Open Knowledge Fellowship 2027 <span class="tag">from email</span></h2>
+                <div class="ctx">fellowship · Open Knowledge Institute · €36k over 12 months</div>
+                <dl class="prep">
+                  <dt>What it is</dt><dd>A year's funding for one person building open tools for institutional memory.</dd>
+                  <dt>Why it may fit</dt><dd>The foundation's commons work; the fellow could lead the library pilot already in In.</dd>
+                  <dt>Deadline</dt><dd>18 Jan 2027 · 37 days</dd>
+                  <dt>Came from</dt><dd><a class="link" href="#">Invitation to apply · email, 2 Dec</a></dd>
+                  <dt>Suggested call</dt><dd class="call">Go for it<div class="reasoning">Matches two pursued records; no eligibility limits found; deadline leaves time to draft.</div></dd>
+                </dl>
+                <div class="decide">
+                  <button class="btn go">Go for it</button>
+                  <button class="btn pass">Pass…</button>
+                  <a class="skip" href="#">Skip for now →</a>
+                </div>
+                <div class="reason-pick">
+                  <small>Pass… offers the reasons you've used before:</small>
+                  <span>Eligibility or geography</span><span>Timing: closed or missed</span><span>Programme or thesis mismatch</span><span>Something else…</span>
+                </div>
+              </div>
+            </div>
+            ${rail("all")}
+          </div>`;
+      }
+
+      function phone() {
+        return `<div class="head" style="flex-direction:column;align-items:flex-start;gap:6px"><h1>Opportunities</h1><span class="line"><b>3</b> now · <b>25</b> next · <b>29</b> to decide</span></div>
+          <div style="margin-top:18px">${section("Act now", 3, "", ACT.map((i) => item(i)).join(""))}
+          ${section(
+            "Next steps",
+            25,
+            "",
+            NEXT.slice(0, 2)
+              .map((i) => item(i, { next: true }))
+              .join(""),
+          )}</div>`;
+      }
+
+      function show(state) {
+        document
+          .querySelectorAll(".state")
+          .forEach((b) =>
+            b.setAttribute("aria-pressed", String(b.dataset.state === state)),
+          );
+        const [t, n] = NOTES[state];
+        document.getElementById("note-title").textContent = t;
+        document.getElementById("note").textContent = n;
+        document.getElementById("desktop").hidden = state === "phone";
+        document.getElementById("phone").hidden = state !== "phone";
+        document.getElementById("main").innerHTML =
+          state === "triage"
+            ? triage()
+            : agenda(state === "investors" ? "investment" : "all");
+        document.getElementById("phone-main").innerHTML = phone();
+      }
+      document
+        .querySelectorAll(".state")
+        .forEach((b) =>
+          b.addEventListener("click", () => show(b.dataset.state)),
+        );
+      show("agenda");
+    </script>
+  </body>
+</html>
