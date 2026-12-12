@@ -7,8 +7,10 @@ import {
 } from "@brains/sdk/entities";
 import { OPPORTUNITY_INSTRUCTIONS } from "./instructions";
 import {
+  ACT_NOW_DAYS,
   dueSoon,
   opportunityMetadataSchema,
+  statusDate,
   today,
   waitingOn,
   type DatedRow,
@@ -18,8 +20,11 @@ import {
   opportunitiesWaitingWidget,
 } from "./widgets/pipeline";
 
-function widgetItems(rows: readonly DatedRow[]): {
-  items: DatedRow[];
+function widgetItems(
+  rows: readonly DatedRow[],
+  day: string,
+): {
+  items: (DatedRow & { soon: boolean })[];
 } {
   return {
     items: rows.map((row) => ({
@@ -30,6 +35,7 @@ function widgetItems(rows: readonly DatedRow[]): {
       applicant: row.applicant,
       date: row.date,
       overdue: row.overdue,
+      soon: statusDate(row, day, ACT_NOW_DAYS)?.soon ?? false,
     })),
   };
 }
@@ -59,11 +65,13 @@ function pipelineWidgets(
   return [
     opportunitiesDueWidget.bind(context, async ({ entities, signal }) => {
       signal.throwIfAborted();
-      return widgetItems(dueSoon(await rows(entities), today()));
+      const day = today();
+      return widgetItems(dueSoon(await rows(entities), day), day);
     }),
     opportunitiesWaitingWidget.bind(context, async ({ entities, signal }) => {
       signal.throwIfAborted();
-      return widgetItems(waitingOn(await rows(entities), today()));
+      const day = today();
+      return widgetItems(waitingOn(await rows(entities), day), day);
     }),
   ];
 }

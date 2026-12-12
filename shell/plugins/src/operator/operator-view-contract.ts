@@ -476,6 +476,8 @@ export interface OperatorQuerySelectControl {
   readonly label: string;
   readonly value?: string | undefined;
   readonly allLabel?: string | undefined;
+  /** The all choice leads the options instead of closing them. */
+  readonly allFirst?: boolean | undefined;
   readonly options: readonly OperatorQueryOption[];
 }
 
@@ -605,12 +607,22 @@ export interface OperatorDetailLinkTarget {
   readonly detail: { readonly itemId: string };
 }
 
+/**
+ * Changes the workspace's own query: each key set to its value, or taken out
+ * when null, such as "Show all" or the next record of a walk. Studio only: a
+ * Dashboard widget has no query of its own.
+ */
+export interface OperatorQueryLinkTarget {
+  readonly query: Readonly<Record<string, string | null>>;
+}
+
 export type OperatorLinkTarget =
   | OperatorExternalLinkTarget
   | OperatorEntityLinkTarget
   | OperatorCatalogEntityLinkTarget
   | OperatorLaunchLinkTarget
-  | OperatorDetailLinkTarget;
+  | OperatorDetailLinkTarget
+  | OperatorQueryLinkTarget;
 
 export interface OperatorLinkItem {
   readonly label: string;
@@ -787,6 +799,16 @@ export interface OperatorListItem<
   readonly actions?: readonly OperatorActionControl<TAction>[] | undefined;
   /** Trigger copy for a grouped row-action menu. */
   readonly actionsLabel?: string | undefined;
+  /**
+   * How many of the actions show as buttons before the menu holds the rest,
+   * such as a row's one next move beside More.
+   */
+  readonly leadActions?: number | undefined;
+  /**
+   * Where the badges show: beside the moves (the default) or under the copy,
+   * where a toned date reads as the row’s fact.
+   */
+  readonly badgePlacement?: "trailing" | "copy" | undefined;
   /** A picture the brain serves, by its path (`/…`), that leads the item. */
   readonly picture?: { readonly src: string; readonly alt: string } | undefined;
 }
@@ -1168,7 +1190,9 @@ export type DashboardOperatorLaunchIntent = Exclude<
 export type DashboardOperatorLinkTarget =
   | Exclude<
       OperatorLinkTarget,
-      OperatorLaunchLinkTarget | OperatorDetailLinkTarget
+      | OperatorLaunchLinkTarget
+      | OperatorDetailLinkTarget
+      | OperatorQueryLinkTarget
     >
   | { readonly launch: DashboardOperatorLaunchIntent };
 

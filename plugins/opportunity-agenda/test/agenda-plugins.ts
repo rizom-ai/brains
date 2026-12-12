@@ -4,23 +4,23 @@ import {
   type Plugin,
 } from "@brains/plugins";
 import type { ServicePluginContext } from "@brains/plugins/test";
-import { opportunityBoardPackage, type BoardContext } from "../src";
+import { opportunityAgendaPackage, type AgendaContext } from "../src";
 import packageJson from "../package.json";
 
-/** The board's plugins, as the canonical brain installs them beside the opportunity type. */
-export function createOpportunityBoardPlugins(
+/** The agenda's plugins, as the canonical brain installs them beside the opportunity type. */
+export function createOpportunityAgendaPlugins(
   config: Record<string, unknown> = {},
 ): Plugin[] {
   return instantiatePluginPackageDefinition(
-    opportunityBoardPackage,
+    opportunityAgendaPackage,
     config,
     { name: packageJson.name, version: packageJson.version },
-    { pluginId: "opportunity-board" },
+    { pluginId: "opportunity-agenda" },
   );
 }
 
-/** The board's context over a test plugin context, as the runtime builds it. */
-export function boardContextFor(context: ServicePluginContext): BoardContext {
+/** The agenda's context over a test plugin context, as the runtime builds it. */
+export function agendaContextFor(context: ServicePluginContext): AgendaContext {
   return {
     entityService: context.entityService,
     studio: {

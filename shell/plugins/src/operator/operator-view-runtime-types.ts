@@ -99,6 +99,11 @@ export type RuntimeOperatorLinkTarget =
   | {
       readonly kind: "detail";
       readonly itemId: string;
+    }
+  /** Sets keys of the workspace's own query, or takes them out when null. */
+  | {
+      readonly kind: "query";
+      readonly query: Readonly<Record<string, string | null>>;
     };
 
 export type RuntimeOperatorStatItem = OperatorStatItem;
@@ -158,6 +163,7 @@ export interface RuntimeOperatorQueryControl {
   readonly label: string;
   readonly value?: string | undefined;
   readonly allLabel?: string | undefined;
+  readonly allFirst?: boolean | undefined;
   readonly options: readonly RuntimeOperatorQueryOption[];
 }
 
@@ -519,6 +525,10 @@ export interface RuntimeOperatorPicture {
 export interface RuntimeStudioOperatorListItem extends RuntimeOperatorListItem {
   readonly picture?: RuntimeOperatorPicture | undefined;
   readonly actionsLabel?: string | undefined;
+  /** How many actions show as buttons before the menu holds the rest. */
+  readonly leadActions?: number | undefined;
+  /** Where the badges show: beside the moves, or under the copy. */
+  readonly badgePlacement?: "trailing" | "copy" | undefined;
   readonly actions?: readonly RuntimeOperatorActionControl[] | undefined;
 }
 

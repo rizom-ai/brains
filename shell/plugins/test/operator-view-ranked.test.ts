@@ -65,3 +65,26 @@ describe("a view read as shares", () => {
     }
   });
 });
+
+describe("a head switch whose all choice leads", () => {
+  it("keeps all first when the view asks for it", () => {
+    const parsed = safeParseRuntimeStudioOperatorView(
+      {
+        title: "Opportunities",
+        headQuery: {
+          key: "lens",
+          label: "Lens",
+          allLabel: "All",
+          allFirst: true,
+          options: [{ value: "grants", label: "Grants" }],
+        },
+        blocks: [],
+      },
+      options,
+    );
+    expect(parsed).toMatchObject({
+      success: true,
+      data: { headQuery: { allLabel: "All", allFirst: true } },
+    });
+  });
+});

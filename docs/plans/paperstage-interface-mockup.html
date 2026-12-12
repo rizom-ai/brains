@@ -595,6 +595,66 @@
       .gallery .thumb {
         font-size: 1.15rem;
       }
+      .foot {
+        border-top: 1px solid var(--line);
+        background: var(--sheet);
+        padding: 28px 18px 18px;
+        font-size: 0.92rem;
+      }
+      .desk .foot {
+        padding: 40px 60px 22px;
+      }
+      .foot-grid {
+        display: grid;
+        grid-template-columns: 1.3fr 0.8fr 1fr 1.6fr;
+        gap: 32px;
+      }
+      .foot a {
+        display: block;
+        color: var(--ink);
+        text-decoration: none;
+        padding: 0.2rem 0;
+      }
+      .foot-h {
+        font: 600 0.72rem/1 var(--sans);
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--soft);
+        margin: 0.2rem 0 0.7rem;
+      }
+      .phone .foot-h {
+        margin-top: 1.2rem;
+      }
+      .foot-line {
+        color: var(--soft);
+        margin: 0.5rem 0 0.8rem;
+      }
+      .foot-two {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+      }
+      .foot-form {
+        display: flex;
+        gap: 8px;
+      }
+      .foot-form .field {
+        flex: 1;
+        padding: 0 0.8rem;
+        height: 36px;
+        display: flex;
+        align-items: center;
+        min-width: 0;
+      }
+      .foot-base {
+        display: flex;
+        justify-content: space-between;
+        border-top: 1px solid var(--line);
+        margin-top: 28px;
+        padding-top: 14px;
+        color: var(--faint);
+        font-size: 0.82rem;
+      }
     </style>
   </head>
   <body>
@@ -1038,6 +1098,69 @@
             its own actions between Mine and its primary. About, the library and
             Stagehand live in the footer and on About, which uses the same field
             and card as everywhere else.
+          </figcaption>
+        </figure>
+      </div>
+
+      <h2>The footer</h2>
+      <p class="lede">
+        One footer under every site page, in the same paper as the rest: the
+        mark and what Paperstage is, two short link groups, and the news signup
+        as a quiet secondary. The page's own primary stays the only orange
+        button. On Pricing, which has its own email form, the signup drops out.
+      </p>
+      <div class="row">
+        <figure>
+          <div class="desk" style="height: auto">
+            <div class="page" style="padding: 0; height: 120px; display: grid; place-items: center; color: var(--faint)">… the page …</div>
+            <footer class="foot">
+              <div class="foot-grid">
+                <div>
+                  <span class="mark">Paperstage</span>
+                  <p class="foot-line">Presentations in layers, written as markdown.</p>
+                </div>
+                <div>
+                  <div class="foot-h">Paperstage</div>
+                  <a>Gallery</a><a>Pricing</a><a>About</a>
+                </div>
+                <div>
+                  <div class="foot-h">Open source</div>
+                  <a>The library on GitHub</a><a>Rizom</a>
+                </div>
+                <div>
+                  <div class="foot-h">Paperstage news</div>
+                  <p class="foot-line">Now and then, when something new is on stage.</p>
+                  <div class="foot-form"><div class="field">you@example.com</div><span class="btn secondary">Subscribe</span></div>
+                </div>
+              </div>
+              <div class="foot-base"><span>© 2026 Paperstage</span><span>Made with a Rizom brain</span></div>
+            </footer>
+          </div>
+          <figcaption style="max-width: 1100px">
+            <b>11 · Footer on a desktop.</b> Four columns: what it is, the site,
+            open source, news. Labels in the eyebrow style (sans, small caps,
+            soft ink), links in plain sans, the signup button secondary. The
+            closing line is small and faint.
+          </figcaption>
+        </figure>
+        <figure>
+          <div class="phone" style="height: auto">
+            <div class="page" style="padding: 0; height: 90px; display: grid; place-items: center; color: var(--faint); flex: none">… the page …</div>
+            <footer class="foot">
+              <span class="mark">Paperstage</span>
+              <p class="foot-line">Presentations in layers, written as markdown.</p>
+              <div class="foot-two">
+                <div><div class="foot-h">Paperstage</div><a>Gallery</a><a>Pricing</a><a>About</a></div>
+                <div><div class="foot-h">Open source</div><a>The library on GitHub</a><a>Rizom</a></div>
+              </div>
+              <div class="foot-h">Paperstage news</div>
+              <div class="foot-form"><div class="field">you@example.com</div><span class="btn secondary">Subscribe</span></div>
+              <div class="foot-base"><span>© 2026 Paperstage</span><span>Made with a Rizom brain</span></div>
+            </footer>
+          </div>
+          <figcaption>
+            <b>12 · Footer on a phone.</b> The two link groups side by side, the
+            signup below them on one line.
           </figcaption>
         </figure>
       </div>

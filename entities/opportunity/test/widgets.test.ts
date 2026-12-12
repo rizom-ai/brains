@@ -108,11 +108,14 @@ describe("the pipeline widgets", () => {
     await reset();
   });
 
-  // Home's Needs you counts what a widget says waits on the person.
-  it("count a missed deadline and an overdue decision as needing attention", async () => {
+  // Home's Needs you counts what a widget says waits on the person: what the
+  // agenda puts under Act now, each record once.
+  it("count a missed deadline, one within 14 days and an overdue decision as needing attention", async () => {
     const { load, reset } = await installed([
       { id: "missed-call", status: "drafting", deadline: inDays(-3) },
       { id: "due-call", status: "in", deadline: inDays(5) },
+      { id: "edge-call", status: "watch", deadline: inDays(14) },
+      { id: "later-call", status: "in", deadline: inDays(15) },
       {
         id: "late-grant",
         status: "submitted",
@@ -131,8 +134,9 @@ describe("the pipeline widgets", () => {
       digest: {
         items: expect.arrayContaining([
           { label: "Deadlines missed", value: "1", tone: "warn" },
+          { label: "Due within 14 days", value: "2", tone: "warn" },
         ]),
-        attention: 1,
+        attention: 3,
       },
     });
     expect(await load("opportunities-waiting")).toMatchObject({
@@ -146,9 +150,9 @@ describe("the pipeline widgets", () => {
     await reset();
   });
 
-  it("need nothing when every date is ahead", async () => {
+  it("need nothing when every date is more than 14 days ahead", async () => {
     const { load, reset } = await installed([
-      { id: "due-call", status: "in", deadline: inDays(5) },
+      { id: "due-call", status: "in", deadline: inDays(20) },
     ]);
     expect(await load("opportunities-due")).toMatchObject({
       digest: { attention: 0 },

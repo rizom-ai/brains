@@ -4,6 +4,7 @@ import {
   type DashboardWidgetDefinition,
 } from "@brains/sdk/entities";
 import {
+  ACT_NOW_DAYS,
   opportunityKindSchema,
   opportunityStatusSchema,
 } from "@brains/opportunity-pipeline";
@@ -18,6 +19,7 @@ type PipelineWidgetDataSchema = z.ZodObject<{
       applicant: z.ZodString;
       date: z.ZodString;
       overdue: z.ZodBoolean;
+      soon: z.ZodBoolean;
     }>
   >;
 }>;
@@ -33,6 +35,8 @@ export const pipelineWidgetDataSchema: PipelineWidgetDataSchema = z.object({
       applicant: z.string(),
       date: z.string(),
       overdue: z.boolean(),
+      /** Not missed, and within the days the agenda acts on now. */
+      soon: z.boolean(),
     }),
   ),
 });
@@ -40,20 +44,34 @@ export const pipelineWidgetDataSchema: PipelineWidgetDataSchema = z.object({
 type PipelineWidgetData = z.output<typeof pipelineWidgetDataSchema>;
 
 /**
- * What waits on the person: the rows whose date has passed, as a digest line
- * and the count Home's Needs you takes.
+ * What waits on the person: the rows whose date has passed, and those due
+ * soon, as digest lines and the count Home's Needs you takes. It counts what
+ * the agenda puts under Act now, each record once.
  */
-function overdue(
+function needsYou(
   data: PipelineWidgetData,
-  label: string,
+  late: string,
+  soon?: string,
 ): {
   lines: { label: string; value: string; tone: "warn" }[];
   attention: number;
 } {
-  const count = data.items.filter((item) => item.overdue).length;
+  const counts = [
+    { label: late, count: data.items.filter((item) => item.overdue).length },
+    ...(soon
+      ? [
+          {
+            label: soon,
+            count: data.items.filter((item) => item.soon).length,
+          },
+        ]
+      : []),
+  ];
   return {
-    lines: count > 0 ? [{ label, value: String(count), tone: "warn" }] : [],
-    attention: count,
+    lines: counts.flatMap(({ label, count }) =>
+      count > 0 ? [{ label, value: String(count), tone: "warn" as const }] : [],
+    ),
+    attention: counts.reduce((total, { count }) => total + count, 0),
   };
 }
 
@@ -101,7 +119,11 @@ export const opportunitiesDueWidget: DashboardWidgetDefinition<
   data: pipelineWidgetDataSchema,
   digest: ({ data }) => {
     const first = data.items[0];
-    const missed = overdue(data, "Deadlines missed");
+    const missed = needsYou(
+      data,
+      "Deadlines missed",
+      `Due within ${ACT_NOW_DAYS} days`,
+    );
     return {
       items: [
         ...missed.lines,
@@ -129,7 +151,7 @@ export const opportunitiesWaitingWidget: DashboardWidgetDefinition<
   permission: "admin",
   data: pipelineWidgetDataSchema,
   digest: ({ data }) => {
-    const late = overdue(data, "Decisions overdue");
+    const late = needsYou(data, "Decisions overdue");
     return {
       items: [
         ...late.lines,

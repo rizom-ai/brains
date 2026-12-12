@@ -115,7 +115,7 @@ function resolveLink(
 ): string | undefined {
   if (target.kind === "external") return target.href;
   if (target.kind === "launch") return launchHref(target.launch, paths);
-  if (target.kind === "detail") return undefined;
+  if (target.kind === "detail" || target.kind === "query") return undefined;
   return paths.studioPath
     ? entityHref(paths.studioPath, target.entityType, target.id)
     : undefined;

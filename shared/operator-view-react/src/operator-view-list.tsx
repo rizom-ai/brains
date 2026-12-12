@@ -70,12 +70,14 @@ export function ListItems(props: {
       {props.items.map((item, index) => {
         const metadata = item.metadata ?? [];
         const card = props.card === true;
+        const badgesInCopy = item.badgePlacement === "copy";
         const links = item.links ?? [];
         const footLinks = card ? links.slice(0, 1) : links;
         const copyLinks = card ? links.slice(1) : [];
         const linkNav = (
           shown: typeof links,
           label: string,
+          quiet = false,
         ): ReactElement | null =>
           shown.length > 0 ? (
             <nav {...stylex.props(list.links)} aria-label={label}>
@@ -85,7 +87,11 @@ export function ListItems(props: {
                   target={link.target}
                   emphasis={
                     // Attention links are what to do next, offered as buttons.
-                    props.presentation === "attention" ? "action" : "normal"
+                    props.presentation === "attention"
+                      ? "action"
+                      : quiet
+                        ? "quiet"
+                        : "normal"
                   }
                   onOpenEntity={props.onOpenEntity}
                   onLaunch={props.onLaunch}
@@ -137,22 +143,35 @@ export function ListItems(props: {
             }
             trailing={
               item.count !== undefined ||
-              (!card && Boolean(item.badges?.length)) ||
+              (!card && !badgesInCopy && Boolean(item.badges?.length)) ||
               Boolean(item.actions?.length) ||
               footLinks.length > 0 ? (
+                // The row’s facts, then its moves, then where to go.
                 <>
-                  {linkNav(footLinks, `${item.title} links`)}
                   {item.count !== undefined && (
                     <span {...stylex.props(list.count)}>{item.count}</span>
                   )}
-                  {!card && badges}
+                  {!card && !badgesInCopy && badges}
+                  {/* Lead actions are the row's next move: buttons, not links. */}
                   <Actions
-                    actions={item.actions ?? []}
+                    actions={(item.actions ?? []).slice(0, lead(item))}
+                    onAction={props.onAction}
+                    label={item.title}
+                  />
+                  <Actions
+                    actions={(item.actions ?? []).slice(lead(item))}
                     onAction={props.onAction}
                     subordinate
+                    {...(lead(item) > 0 ? { menu: true } : {})}
                     label={item.title}
                     triggerLabel={item.actionsLabel}
                   />
+                  {/* Beside the moves, where to go recedes. */}
+                  {linkNav(
+                    footLinks,
+                    `${item.title} links`,
+                    Boolean(item.actions?.length),
+                  )}
                 </>
               ) : undefined
             }
@@ -211,7 +230,7 @@ export function ListItems(props: {
                 )
               }
             >
-              {card && badges && badges.length > 0 && (
+              {(card || badgesInCopy) && badges && badges.length > 0 && (
                 <span {...stylex.props(list.tags)}>{badges}</span>
               )}
               {linkNav(copyLinks, `${item.title} sources`)}
@@ -316,6 +335,11 @@ export function ListBlock(props: {
       )}
     </div>
   );
+}
+
+/** How many of the row's actions show as buttons before its menu. */
+function lead(item: { readonly leadActions?: number | undefined }): number {
+  return item.leadActions ?? 0;
 }
 
 /** The card's actions that run when it is dropped on another cell. */

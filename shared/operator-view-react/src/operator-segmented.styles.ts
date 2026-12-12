@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 
 export const segmentedStyles: Record<
-  "group" | "flush" | "button" | "attention",
+  "group" | "flush" | "scroll" | "scrollButton" | "button" | "attention",
   stylex.StyleXStyles
 > = stylex.create({
   group: {
@@ -22,6 +22,13 @@ export const segmentedStyles: Record<
   },
   // In a head, where the row sets the spacing.
   flush: { marginBottom: 0 },
+  // One row however narrow: choices past the edge scroll into view.
+  scroll: {
+    flexWrap: "nowrap",
+    overflowX: "auto",
+    scrollbarWidth: "thin",
+  },
+  scrollButton: { whiteSpace: "nowrap", flexShrink: 0 },
   attention: {
     color: {
       default: "var(--console-warn)",

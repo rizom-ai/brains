@@ -1228,6 +1228,7 @@ html {
 .x1q22t7g:not(#\\#):not(#\\#):not(#\\#){scroll-snap-align:none}
 .xosa0jh:not(#\\#):not(#\\#):not(#\\#){scrollbar-width:auto}
 .x1rohswg:not(#\\#):not(#\\#):not(#\\#){scrollbar-width:none}
+.x1597r2g:not(#\\#):not(#\\#):not(#\\#){scrollbar-width:thin}
 .xnq1ati:not(#\\#):not(#\\#):not(#\\#){stroke-dasharray:1}
 .xbw2l0c:not(#\\#):not(#\\#):not(#\\#){stroke-dasharray:2 2}
 .x1gjz8bi:not(#\\#):not(#\\#):not(#\\#){stroke-dasharray:2 7}
@@ -1790,6 +1791,7 @@ html {
 @media (max-width: 640px){.xdnb5l2.xdnb5l2:not(#\\#):not(#\\#):not(#\\#):not(#\\#){min-height:calc(58px + env(safe-area-inset-top))}}
 @media (max-width: 640px){.x126n28w.x126n28w:not(#\\#):not(#\\#):not(#\\#):not(#\\#){min-height:var(--console-touch)}}
 @media (max-width: 640px){.x1wkdlc4.x1wkdlc4:not(#\\#):not(#\\#):not(#\\#):not(#\\#){min-width:44px}}
+@media (max-width: 640px){.x1v3dzyi.x1v3dzyi:not(#\\#):not(#\\#):not(#\\#):not(#\\#){min-width:min(100%,14rem)}}
 @media (max-width: 640px){.x160ygfx.x160ygfx:not(#\\#):not(#\\#):not(#\\#):not(#\\#){min-width:var(--console-touch)}}
 @media (max-width: 720px){.xtrsdaw.xtrsdaw:not(#\\#):not(#\\#):not(#\\#):not(#\\#){overflow-x:auto}}
 @media (max-width: 900px){.xm9l3w6.xm9l3w6:not(#\\#):not(#\\#):not(#\\#):not(#\\#){overflow-x:auto}}
@@ -1828,6 +1830,7 @@ html {
 @container operator (max-width: 640px){.x1m2ds42.x1m2ds42:not(#\\#):not(#\\#):not(#\\#):not(#\\#){margin-left:0}}
 @container operator (max-width: 720px){.x1uikkot.x1uikkot:not(#\\#):not(#\\#):not(#\\#):not(#\\#){max-width:100%}}
 @container operator-cell (max-width: 420px){.xdq2x6k.xdq2x6k:not(#\\#):not(#\\#):not(#\\#):not(#\\#){max-width:100%}}
+@container operator (max-width: 640px){.xr6sjih.xr6sjih:not(#\\#):not(#\\#):not(#\\#):not(#\\#){min-width:min(100%,14rem)}}
 @container operator (max-width: 640px){.x10774h0.x10774h0:not(#\\#):not(#\\#):not(#\\#):not(#\\#){overflow-x:visible}}
 @container operator (max-width: 640px){.x1aciil0.x1aciil0:not(#\\#):not(#\\#):not(#\\#):not(#\\#){padding-bottom:0}}
 @container operator (max-width: 640px){.xm1vsfr.xm1vsfr:not(#\\#):not(#\\#):not(#\\#):not(#\\#){padding-bottom:8px}}
