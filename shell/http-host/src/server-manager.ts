@@ -9,6 +9,7 @@ import {
 } from "@brains/utils/drain-server";
 import { getErrorMessage } from "@brains/utils/error";
 import type { Logger } from "@brains/utils/logger";
+import { visitorAddress } from "@brains/utils/network";
 import type { RouteToolExecutor } from "./route-tool-executor";
 import type { PublicHealthInfo, RuntimeReadiness } from "@brains/plugins";
 import {
@@ -239,11 +240,16 @@ export class ServerManager {
               headers: { Connection: "close", "Retry-After": "5" },
             });
           }
-          // Capture Bun's socket peer before routing. Headers are not peer identity.
+          // Capture Bun's socket peer before routing. Headers are not peer
+          // identity; behind a private proxy they name the visitor.
           const remoteAddress = server?.requestIP(req)?.address;
+          const visitor = visitorAddress(remoteAddress, req.headers);
           this.transport.set(
             req,
-            Object.freeze({ ...(remoteAddress ? { remoteAddress } : {}) }),
+            Object.freeze({
+              ...(remoteAddress ? { remoteAddress } : {}),
+              ...(visitor ? { visitorAddress: visitor } : {}),
+            }),
           );
           const fastResponse = await this.serveImageFastPath(req);
           if (fastResponse) return fastResponse;

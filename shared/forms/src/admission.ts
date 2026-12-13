@@ -9,7 +9,7 @@ import {
   type FormAdmissionPolicy,
   type FormAdmissionState,
 } from "./admission-state";
-import { peerNetwork } from "./network";
+import { peerNetwork } from "@brains/utils/network";
 import { sha256Hex } from "@brains/utils/hash";
 
 export type FormDenialReason =

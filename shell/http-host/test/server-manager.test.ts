@@ -197,6 +197,49 @@ describe("ServerManager (in-process)", () => {
     expect(await absent.json()).toEqual({ remoteAddress: null });
   });
 
+  it("passes the visitor's address beside the peer, read from headers only behind a private proxy", async () => {
+    testDir = mkdtempSync(join(tmpdir(), "visitor-routing-"));
+    let dispatch: Parameters<ServeFn>[0]["fetch"] | undefined;
+    manager = new ServerManager({
+      logger: createSilentLogger("test"),
+      productionDistDir: testDir,
+      sharedImagesDir: testDir,
+      productionPort: 0,
+      getRoutes: (): RegisteredHttpRoute[] => [
+        handlerRoute("test", "/peer", (_request, transport) =>
+          Response.json({
+            remoteAddress: transport?.remoteAddress ?? null,
+            visitorAddress: transport?.visitorAddress ?? null,
+          }),
+        ),
+      ],
+      serve: (options): ReturnType<ServeFn> => {
+        dispatch = options.fetch;
+        return { port: 0, stop(): void {} };
+      },
+    });
+    await manager.start();
+    if (!dispatch) throw new Error("Fetch handler missing");
+    const request = (): Request =>
+      new Request("http://127.0.0.1/peer", {
+        headers: { "CF-Connecting-IP": "203.0.113.7" },
+      });
+    const proxied = await dispatch(request(), {
+      requestIP: () => ({ address: "172.18.0.2" }),
+    });
+    expect(await proxied.json()).toEqual({
+      remoteAddress: "172.18.0.2",
+      visitorAddress: "203.0.113.7",
+    });
+    const direct = await dispatch(request(), {
+      requestIP: () => ({ address: "198.51.100.1" }),
+    });
+    expect(await direct.json()).toEqual({
+      remoteAddress: "198.51.100.1",
+      visitorAddress: "198.51.100.1",
+    });
+  });
+
   it("passes the actual Bun socket peer through a running listener", async () => {
     testDir = mkdtempSync(join(tmpdir(), "peer-listener-"));
     manager = new ServerManager({

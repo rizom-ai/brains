@@ -1,4 +1,3 @@
-export { peerNetwork, isPrivatePeer } from "./network";
 export { FormHttpError, readForm } from "./http-body";
 export {
   formAdmissionPolicyShape,
