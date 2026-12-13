@@ -24,14 +24,6 @@ export type {
   SectionDefinition,
   SectionDefinitionInput,
   SiteContent,
-  SiteContentArrayFieldDefinition,
-  SiteContentDefinition,
-  SiteContentEnumFieldDefinition,
-  SiteContentFieldDefinition,
-  SiteContentNumberFieldDefinition,
-  SiteContentObjectFieldDefinition,
-  SiteContentSectionDefinition,
-  SiteContentStringFieldDefinition,
   SiteDefinition,
   SiteDefinitionOverrides,
   SiteLayoutInfo,
@@ -40,7 +32,6 @@ export type {
   SiteMetadataSection,
   UserPermissionLevel,
 } from "@rizom/site";
-export { NavigationSlots } from "@rizom/site";
 
 export interface RizomLink {
   href: string;

@@ -3,6 +3,7 @@ import {
   findInternalDeclarationImports,
   formatDeclarationLeakError,
   productionReactJsx,
+  workspaceSourceExports,
 } from "@brains/build-tools";
 import { readFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
@@ -22,6 +23,9 @@ const result = await Bun.build({
   sourcemap: "external",
   minify: false,
   jsx: productionReactJsx,
+  // Site composition still needs the SDK's workspace-only validators when
+  // the release lane has already prepared every publish manifest.
+  plugins: [workspaceSourceExports({ root: join(packageDir, "../..") })],
   external: [
     "react",
     "react/*",

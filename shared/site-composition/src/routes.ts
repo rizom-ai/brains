@@ -1,14 +1,16 @@
 import { defineBusContract, type BusContract } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
-import { languageTagSchema, routeTranslationSchema } from "@rizom/site";
+import {
+  languageTagSchema,
+  NavigationSlots,
+  routeTranslationSchema,
+} from "@rizom/site/internal";
+export { languageTagSchema, NavigationSlots, routeTranslationSchema };
 export {
   entityDisplaySchema,
-  languagePath,
-  languageTagSchema,
-  routeTranslationSchema,
   siteLayoutCopySchema,
-  type SiteLayoutCopy,
-} from "@rizom/site";
+} from "@rizom/site/internal";
+export { languagePath, type SiteLayoutCopy } from "@rizom/site";
 import type {
   NavigationItem,
   NavigationMetadata,
@@ -77,9 +79,6 @@ export const SectionDefinitionSchema: z.ZodObject<{
     .optional(),
   order: z.number().optional(),
 });
-
-/** Navigation slot types. */
-export const NavigationSlots = ["primary", "secondary"] as const;
 
 /** Navigation metadata schema for route definitions. */
 export const NavigationMetadataSchema: z.ZodOptional<

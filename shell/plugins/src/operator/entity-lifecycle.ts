@@ -81,6 +81,7 @@ export type EntityLifecycleSchema = z.ZodObject<
   z.core.$strip
 >;
 
+/** Parse a workspace's lifecycle declaration and apply its defaults. */
 export const entityLifecycleSchema: EntityLifecycleSchema = z.object({
   /** The metadata field holding the entry's state. */
   field: z.string().trim().min(1).default("status"),
@@ -97,7 +98,9 @@ export const entityLifecycleSchema: EntityLifecycleSchema = z.object({
   steps: z.array(entityLifecycleStepSchema).min(1).max(24),
 });
 
+/** Parsed lifecycle, including runtime defaults. */
 export type EntityLifecycle = z.output<typeof entityLifecycleSchema>;
+/** Lifecycle a Studio workspace declares. The state field defaults to `status`. */
 export type EntityLifecycleInput = z.input<typeof entityLifecycleSchema>;
 export type EntityLifecycleState = z.output<typeof entityLifecycleStateSchema>;
 export type EntityLifecycleStep = z.output<typeof entityLifecycleStepSchema>;

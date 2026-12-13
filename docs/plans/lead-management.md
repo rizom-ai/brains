@@ -2,7 +2,7 @@
 
 ## Status
 
-**Partial: Part A built, waiting on the first real mailbox.** This is phase 5 of
+**Partial: Part A built and running on the first real mailbox.** This is phase 5 of
 [opportunity-pipeline.md](./opportunity-pipeline.md); the `opportunity` entity it writes
 runs on the board, team and yeehaa brains. Part A hardened email triage
 (`interfaces/email` + `@brains/email-workflows`), which reading its code (2026-12-10)
@@ -14,8 +14,9 @@ low-priority bulk `opportunity`, a 2 MB HTML email was classified on about 3,200
 tokens, and the model dropped it as spam. One finding for Part B: a fellowship interview
 invitation was classified `recruiting`, not `opportunity`. Lead intake that reads only
 `opportunity` would miss it, so phase 1 of Part B must settle which categories feed lead
-candidates. Still open from A6: which brain and mailbox run triage first. Part B, the lead
-intake itself, starts once a brain runs the hardened triage on its real mailbox. A lead is not a separate entity: it is an `opportunity` with status
+candidates. The first real mailbox is the owner's, yeehaa@rizom.ai on the yeehaa brain (yeehaa-io
+#135, 2026-12-13); a test email arrived and was classified. Part B, the lead intake
+itself, starts once that triage has run on real mail long enough to judge it. A lead is not a separate entity: it is an `opportunity` with status
 `watch` whose sources include mail items. The lead service consumes only durable mail
 items; it never answers raw `email:inbound`, owns no mailbox cursor, and cannot block
 later mail.

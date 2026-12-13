@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import ledger from "./fixtures/public-authoring/export-ledger.json" with { type: "json" };
 import { runProcess } from "@brains/utils/run-process";
 import {
   existsSync,
@@ -89,6 +90,31 @@ describe("@rizom/brain public plugin API surface", () => {
         existsSync(join(pkgDir, "src", "types", `${subpath}.d.ts`)),
       ).toBeFalse();
     }
+  });
+
+  it("ships only stable names on the 0.2 authoring entries", () => {
+    for (const [name, entry] of Object.entries(ledger.entries)) {
+      expect(entry["advanced-with-consumer"], name).toEqual([]);
+    }
+  });
+
+  it("reads the available steps of a lifecycle through the built services entry", async () => {
+    const result = await runProcess(
+      [
+        "bun",
+        "-e",
+        `import { entityLifecycleSchema, lifecycleStepsFrom } from "./dist/services.js";
+        const lifecycle = entityLifecycleSchema.parse({
+          initial: "open",
+          states: [{ id: "open", label: "Open" }, { id: "done", label: "Done" }],
+          steps: [{ action: "finish", label: "Finish", from: ["open"], to: "done" }],
+        });
+        console.log(JSON.stringify([lifecycle.field, lifecycleStepsFrom(lifecycle, "open").map(s => s.action), lifecycleStepsFrom(lifecycle, "done")]));`,
+      ],
+      { cwd: pkgDir },
+    );
+    expect(result.exitCode).toBe(0);
+    expect(JSON.parse(result.stdout)).toEqual(["status", ["finish"], []]);
   });
 
   it("publishes bundle authoring from the root declaration", async () => {

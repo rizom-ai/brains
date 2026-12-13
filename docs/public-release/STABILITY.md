@@ -84,6 +84,7 @@ Stable external packages use generated declarative authoring subpaths:
 - `@rizom/brain/entities` for entity packages and projections;
 - `@rizom/brain/services` for services, tools, and durable jobs;
 - `@rizom/brain/interfaces` for routes, daemons, and message interfaces;
+- `@rizom/brain/chat` for the headless Chat client and protocol;
 - `@rizom/site` for site definitions and schema-first sections;
 - `@rizom/brain-ui` for the components a section renders entities with; and
 - `@rizom/brain/testing` for a package's own tests on the runtime.
@@ -92,7 +93,7 @@ Each extension package default-exports one definition returned by its family hel
 
 Class-first plugin APIs, lifecycle subclasses, tuple factories, positional tools, root `z`, and `PLUGIN_API_VERSION` are removed alpha contracts and are not stable compatibility surfaces.
 
-The exact patch-stable symbol list is [Public Authoring API `0.2`](./AUTHORING_API_0.2.md). Authors moving from an alpha package should follow the [authoring migration guide](./AUTHORING_0.2_MIGRATION.md).
+The exact patch-stable symbol list is [Public Authoring API `0.2`](./AUTHORING_API_0.2.md). Every export on the eight authoring entries is covered; runtime-only validators and content definitions are not public imports. Authors moving from an alpha package should follow the [authoring migration guide](./AUTHORING_0.2_MIGRATION.md).
 
 ### External package loading shape
 

@@ -8,6 +8,7 @@ on:
     branches: ["main"]
     paths:
       - "sites/books/**"
+      - "sites/docs/**"
       - "sites/rizom/**"
       - "sites/rizom-ai/**"
       - "sites/rizom-foundation/**"
@@ -37,6 +38,7 @@ on:
     types: [opened, synchronize]
     paths:
       - "sites/books/**"
+      - "sites/docs/**"
       - "sites/rizom/**"
       - "sites/rizom-ai/**"
       - "sites/rizom-foundation/**"

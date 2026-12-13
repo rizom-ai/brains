@@ -3,6 +3,8 @@ import {
   defineDashboardWidget,
   defineStudioWorkspace,
   defineWorkspaceAction,
+  entityLifecycleSchema,
+  lifecycleStepsFrom,
   z,
   type AccountSettingsDefinition,
   type AccountSettingsFieldDefinition,
@@ -10,6 +12,8 @@ import {
   type DashboardDigest,
   type DashboardOperatorView,
   type DashboardWidgetDefinition,
+  type EntityLifecycle,
+  type EntityLifecycleInput,
   type OperatorCaller,
   type OperatorQueryReader,
   type OperatorReading,
@@ -137,6 +141,30 @@ function archiveView(
   };
   return view;
 }
+
+// A workspace can omit the metadata field and use the default, "status".
+const lifecycle: EntityLifecycleInput = {
+  initial: "open",
+  states: [
+    { id: "open", label: "Open" },
+    { id: "archived", label: "Archived" },
+  ],
+  steps: [
+    {
+      action: "archive-reading",
+      label: "Archive",
+      from: ["open"],
+      to: "archived",
+    },
+  ],
+};
+const parsedLifecycle: EntityLifecycle = entityLifecycleSchema.parse(lifecycle);
+export const initialActions = lifecycleStepsFrom(
+  parsedLifecycle,
+  parsedLifecycle.initial,
+).map((step) => step.action);
+export const workspaceLifecycle: StudioWorkspaceDefinition["lifecycle"] =
+  lifecycle;
 
 export const archiveWorkspace: StudioWorkspaceDefinition =
   defineStudioWorkspace({

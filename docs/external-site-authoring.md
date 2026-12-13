@@ -5,6 +5,8 @@ Brains monorepo. `@rizom/site` is the sole structural authoring SDK, and
 `@rizom/brain-ui` holds the components a section renders entities with. Site,
 theme, and Brain versions are selected independently.
 
+Start with `brain package create site my-site`, then run `cd my-site && bun install && bun test && bun run build`. This checks a standalone definition and its initial content, not a running site's output. For a full preview, see [Build and review locally](#build-and-review-locally).
+
 For the complete checked implementation, read the
 [reading-site fixture](../packages/brain-cli/test/fixtures/public-authoring/site/src/index.tsx).
 It passes isolated package typechecking and a running-app preview rebuild that
@@ -212,7 +214,7 @@ export default defineSite({
 For `sectionGroup("home", { hero })`:
 
 - content lives at `content.home.hero`;
-- route placement uses `template: "home:hero"`, the `namespace:name` form every template has at runtime (a dotted `home.hero` is rejected);
+- route placement uses `template: "home:hero"`, the `namespace:name` form every template has at runtime. A typo like `home:herro` can pass TypeScript and `defineSite()` because plugins can supply templates too. Build preflight checks the name against the complete registry;
 - `id: "hero"` identifies this placement within the route;
 - the component props are inferred from the `hero` schema.
 

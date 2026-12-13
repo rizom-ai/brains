@@ -1,5 +1,14 @@
 # @brains/conflict
 
+## 0.2.0-alpha.988
+
+### Patch Changes
+
+- Updated dependencies [[`89375d2`](https://github.com/rizom-ai/brains/commit/89375d258ea637a3fffea3a60672d6abc8823c2d)]:
+  - @brains/sdk@0.2.0-alpha.988
+  - @brains/contracts@0.2.0-alpha.988
+  - @brains/utils@0.2.0-alpha.988
+
 ## 0.2.0-alpha.987
 
 ### Patch Changes
