@@ -57,6 +57,7 @@ import {
   IMPORT_SCRIPT,
   importOffer,
   importSheet,
+  tidySheet,
   importWayIn,
 } from "./import";
 import { WAIT_LOGIC } from "./waiting";
@@ -1192,7 +1193,7 @@ export function renderEditor(
   return `<div class="ps-editor" data-form="${escapeHtml(form.id)}"><style>${EDITOR_CSS}</style>
 <form class="ps-editor__frame" data-mode="write" method="post" action="${escapeHtml(form.path)}" accept-charset="UTF-8"${edit ? ` data-edit="${edit}"` : ""}>
 ${editorBar(submitLabel)}
-${notice}<p class="ps-editor__notice" data-edit-notice role="alert" hidden></p>${text === "" && !edit ? starter() + importSheet() : ""}${importOffer()}${writerDrawer()}${pictures()}${screenPanel()}${menuSheet(submitLabel)}<input type="hidden" name="token" value="${escapeHtml(options.token)}">
+${notice}<p class="ps-editor__notice" data-edit-notice role="alert" hidden></p>${text === "" && !edit ? starter() + importSheet() + tidySheet() : ""}${importOffer()}${writerDrawer()}${pictures()}${screenPanel()}${menuSheet(submitLabel)}<input type="hidden" name="token" value="${escapeHtml(options.token)}">
 ${whereStrip()}${stageHead()}<label class="ps-editor__write"><span class="ps-editor__label">Your outline, in markdown<small class="ps-editor__how">: <code>##</code> starts a screen, <code>---</code> starts one without a heading, <code>###</code> puts detail behind it</small></span><div class="ps-editor__code"><pre class="ps-editor__mirror" data-mirror aria-hidden="true"></pre><textarea name="markdown" required maxlength="${PASTE_MAX_LENGTH}" spellcheck="true">${escapeHtml(text)}</textarea>${wordsPane()}<div class="ps-editor__hit" data-hit hidden></div></div></label>${inspectorPanel()}
 <section class="ps-editor__watch" aria-label="How it plays"><div class="ps-editor__stage" data-paperstage-preview></div>${placingHandles()}<p class="ps-editor__fallback">The stage plays here as you write.</p></section>${stageInfo(onStageStrip())}${modeSwitch()}
 <div class="ps-editor__trap" aria-hidden="true"><label>Leave this empty<input name="website" tabindex="-1" autocomplete="off" value=""></label></div>

@@ -26,6 +26,9 @@ import type { ServiceRuntime } from "@brains/sdk/internal/service-runtime";
  * - outline: gpt-6-luna, ~1,800 input and ~3,400 output tokens (2,100 of
  *   them reasoning) at $0.10 / $0.125 cache write / $0.50 per 1M: $0.002 a
  *   call, written at most twice; counted with room for a full set list.
+ * - tidy: gpt-6-luna, an outline of up to 60,000 characters (~15,000
+ *   tokens) read and written back once, at most twice: $0.0015 input and
+ *   $0.0075 output a try; counted with room for the second.
  * - answer: gpt-6-luna, ~1,060 input and ~200 output tokens: $0.0002, plus
  *   the search.
  *   (https://developers.openai.com/api/docs/models/gpt-6-luna, as priced in
@@ -36,6 +39,7 @@ export const PAID_CALL_COST_MICRO_USD = {
   strip: 45_000,
   redraw: 63_000,
   outline: 5_000,
+  tidy: 20_000,
   answer: 1_000,
 } as const;
 export type PaidCall = keyof typeof PAID_CALL_COST_MICRO_USD;
@@ -53,6 +57,7 @@ export const PAID_CALL_FEATURES: Readonly<Record<PaidCall, SpendFeature>> = {
   strip: { id: "paperstage-draw", label: "Paperstage drawing" },
   redraw: { id: "paperstage-draw", label: "Paperstage drawing" },
   outline: { id: "paperstage-write", label: "Paperstage writing" },
+  tidy: { id: "paperstage-write", label: "Paperstage writing" },
   answer: { id: "paperstage-answer", label: "Paperstage answers" },
 };
 

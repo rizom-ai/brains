@@ -5,6 +5,7 @@ import {
 } from "@brains/paperstage-format/import-scripts";
 import { scriptResponse, scriptSrc } from "./scripts";
 import { PASTE_MAX_LENGTH } from "./state";
+import { TIDY_PATH } from "./tidy";
 
 /**
  * Importing a deck on the start screen: a PowerPoint file or a PDF read on
@@ -79,7 +80,28 @@ export function importSheet(): string {
 
 /** Over the outline once a deck is in: what came in, and what did not. */
 export function importOffer(): string {
-  return `<aside class="ps-import-offer" data-import-offer aria-live="polite" hidden><p><b data-import-count></b> <span data-import-left></span></p><div class="ps-import-offer__acts" data-import-acts><button type="button" class="ps-btn ps-btn--quiet" data-import-keep>Keep it as it is</button></div></aside>`;
+  return `<aside class="ps-import-offer" data-import-offer aria-live="polite" hidden><p><b data-import-count></b> <span data-import-left></span></p><div class="ps-import-offer__acts" data-import-acts><button type="button" class="ps-btn ps-btn--primary ps-import-offer__tidy" data-tidy-open>Tidy it into layers</button><button type="button" class="ps-btn ps-btn--quiet" data-import-keep>Keep it as it is</button></div></aside>`;
+}
+
+/** Why a tidying did not come back, in one sentence each. */
+export const TIDY_SAYS: Readonly<Record<string, string>> = {
+  "rate-limited":
+    "That is enough for now: tidying and writing share an hour's limit. Try again in an hour.",
+  spent: "Tidying is paused: this site's writing budget is used up for now.",
+  unavailable: "Tidying is not available here.",
+  invalid: "There is nothing to tidy yet.",
+  failed: "That one did not come out. Your outline is as it was.",
+  stalled: "That one is taking too long. Try again later.",
+};
+
+/** The Tidy it sheet: what it does, the one paid step, and the way back. */
+export function tidySheet(): string {
+  return `<section class="ps-import-sheet" data-tidy-sheet role="dialog" aria-modal="true" aria-labelledby="ps-tidy-title" hidden><div class="ps-import-sheet__grab" aria-hidden="true"></div><header class="ps-sheet__head"><p><span class="ps-sheet__eyebrow">Tidy it</span><strong id="ps-tidy-title">Tidy it into layers</strong></p><button type="button" class="ps-sheet__close" data-tidy-close aria-label="Close">×</button></header>
+<p class="ps-import-sheet__lede">Slides carry everything on one face. Tidying suggests what stays on screen, what turns over to its other side, and what waits behind as detail. Your words stay yours; it rearranges, it doesn't rewrite.</p>
+<button type="button" class="ps-btn ps-btn--primary ps-btn--big" data-tidy-go>Tidy it</button>
+<p class="ps-import-sheet__fine" data-tidy-said aria-live="polite">Sends this outline to be tidied. Put mine back undoes it.</p>
+<button type="button" class="ps-btn ps-btn--secondary ps-btn--big" data-tidy-undo hidden>Put mine back</button>
+</section>`;
 }
 
 export const IMPORT_CSS = `
@@ -131,6 +153,13 @@ export const IMPORT_CSS = `
 .ps-import-offer[hidden] { display: none; }
 .ps-import-offer p { margin: 0; }
 .ps-import-offer p span { color: var(--ps-soft, #4d4560); }
+.ps-import-sheet__lede { margin: 0.8rem 0 0.9rem; color: var(--ps-soft, #4d4560); font-size: 0.95rem; }
+[data-tidy-undo] { margin-top: 0.6rem; }
+[data-tidy-go]:disabled { opacity: 0.55; cursor: progress; }
+/* On a desktop Make it is the bar's one primary: Tidy it is secondary there. */
+@media (min-width: 701px) {
+  .ps-import-offer .ps-btn.ps-import-offer__tidy { background: var(--ps-field, #fbf6ec); color: var(--color-text, #18132a); border: 1px solid var(--ps-line-strong, rgb(24 19 42 / 0.24)); }
+}
 .ps-import-offer__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.9rem; margin-top: 0.55rem; }
 `;
 
@@ -270,6 +299,72 @@ export const IMPORT_SCRIPT: string = String.raw`
   importOffer?.querySelector("[data-import-keep]")?.addEventListener("click", () => {
     importOffer.hidden = true;
   });
+  // Tidy it into layers: the outline sent once, rearranged, and the visitor's
+  // own kept to put back.
+  const TIDY_SAYS = ${JSON.stringify(TIDY_SAYS)};
+  const tidySheet = document.querySelector("[data-tidy-sheet]");
+  const tidyGo = tidySheet?.querySelector("[data-tidy-go]");
+  const tidySaid = tidySheet?.querySelector("[data-tidy-said]");
+  const tidyUndo = tidySheet?.querySelector("[data-tidy-undo]");
+  let untidied = null;
+  const tidyShow = (open) => {
+    if (tidySheet) tidySheet.hidden = !open;
+    if (importScrim) importScrim.hidden = !open;
+  };
+  const tidying = (busy, say) => {
+    if (tidyGo) tidyGo.disabled = busy;
+    if (tidySaid) tidySaid.textContent = say;
+  };
+  const TIDY_FRONT = /^---\n[\s\S]*?\n---\n*/;
+  const tidied = (outline) => {
+    untidied = text.value;
+    const front = TIDY_FRONT.exec(text.value)?.[0] ?? "";
+    replaceAll(front + outline.trim() + "\n");
+    if (tidyUndo) tidyUndo.hidden = false;
+    if (importOffer) importOffer.hidden = true;
+    tidying(false, "Tidied. Change anything; Put mine back returns the deck as it came in.");
+  };
+  const waitTidied = (id, since, started) =>
+    new Promise((resolve) => setTimeout(resolve, 3000))
+      .then(() => fetch("${TIDY_PATH}/" + id, { cache: "no-store" }))
+      .then(
+        (response) => (response.ok ? response.json() : { status: "failed" }),
+        () => ({ status: "offline" }),
+      )
+      .then((answer) => {
+        if (answer.status === "tidied" && typeof answer.outline === "string") return tidied(answer.outline);
+        if (answer.status === "failed" || answer.status === "tidied") return tidying(false, TIDY_SAYS.failed);
+        if (Date.now() - since > WAIT_LIMIT_MS) return tidying(false, TIDY_SAYS.stalled);
+        const begun = answer.status === "tidying" ? (started ?? Date.now()) : started;
+        if (answer.status !== "offline") tidying(true, waitSay(answer, "Tidying", begun ?? Date.now(), Date.now()));
+        return waitTidied(id, since, begun);
+      });
+  tidyGo?.addEventListener("click", () => {
+    const outline = text.value.replace(TIDY_FRONT, "").trim();
+    if (!outline) return tidying(false, TIDY_SAYS.invalid);
+    tidying(true, "Tidying… this takes about a minute.");
+    fetch("${TIDY_PATH}", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ outline, stage: named() }),
+    })
+      .then((response) => response.json().then((answer) => ({ ok: response.ok, answer })))
+      .then(({ ok, answer }) => {
+        if (!ok) return tidying(false, TIDY_SAYS[answer.error] ?? TIDY_SAYS.failed);
+        return waitTidied(answer.id, Date.now());
+      })
+      .catch(() => tidying(false, TIDY_SAYS.failed));
+  });
+  tidyUndo?.addEventListener("click", () => {
+    if (untidied === null) return;
+    replaceAll(untidied);
+    untidied = null;
+    tidyUndo.hidden = true;
+    tidying(false, "Your deck is back as it came in.");
+  });
+  importOffer?.querySelector("[data-tidy-open]")?.addEventListener("click", () => tidyShow(true));
+  tidySheet?.querySelector("[data-tidy-close]")?.addEventListener("click", () => tidyShow(false));
+  importScrim?.addEventListener("click", () => tidyShow(false));
   const choose = () => importFile?.click();
   importFile?.addEventListener("change", () => {
     const file = importFile.files?.[0];

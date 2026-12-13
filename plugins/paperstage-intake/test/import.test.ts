@@ -79,3 +79,26 @@ describe("importing a deck", () => {
     ).toBeUndefined();
   });
 });
+
+describe("tidying an imported deck", () => {
+  it("is offered on the card over the outline, with a sheet that says it only rearranges", () => {
+    const html = editor();
+    const card = html.slice(html.indexOf("data-import-offer"));
+    expect(card.indexOf("data-tidy-open")).toBeGreaterThan(0);
+    expect(card.indexOf("data-tidy-open")).toBeLessThan(
+      card.indexOf("data-import-keep"),
+    );
+    expect(html).toContain("data-tidy-sheet");
+    expect(html).toContain("it rearranges, it doesn't rewrite");
+    expect(html).toContain("Put mine back");
+  });
+
+  it("sends the outline without its frontmatter, and puts the visitor's back", () => {
+    expect(EDITOR_SCRIPT).toContain('fetch("/paperstage/tidy"');
+    expect(EDITOR_SCRIPT).toContain(
+      "JSON.stringify({ outline, stage: named() })",
+    );
+    expect(EDITOR_SCRIPT).toContain("replaceAll(untidied)");
+    expect(() => new Function(EDITOR_SCRIPT)).not.toThrow();
+  });
+});
