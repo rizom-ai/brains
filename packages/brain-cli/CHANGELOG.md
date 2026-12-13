@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.994
+
+### Patch Changes
+
+- [#1433](https://github.com/rizom-ai/brains/pull/1433) [`0f127e6`](https://github.com/rizom-ai/brains/commit/0f127e6f7c08bd5b0a4f3d038a4433f8f9161f81) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A site's `entityDisplay` navigation `label` now reaches the site build. The brain's own config parsing kept only `show`, `slot` and `priority` and dropped `label`, so the generated list kept its plural name in the menu and in the installed app's shortcuts (Paperstage's "Paperstages" instead of "Gallery"). It now parses navigation with the site's own schema.
+
 ## 0.2.0-alpha.993
 
 ### Patch Changes
