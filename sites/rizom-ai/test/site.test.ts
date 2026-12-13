@@ -115,11 +115,12 @@ describe("@rizom/site-rizom-ai", () => {
 });
 
 describe("the site's icon", () => {
-  test("is the lantern, brass on night, served where every page's head points", () => {
+  test("is the shared open joint on a carbon tile, at the existing favicon URL", () => {
     const icon = rizomRuntimeStaticAssets["/favicon.svg"];
     expect(icon).toStartWith("<svg");
-    expect(icon).toContain('fill="#14132b"');
-    expect(icon).toContain("#d4af37");
+    expect(icon).toContain('fill="#20231f"');
+    expect(icon).toContain('stroke="#ef4627"');
+    expect(icon).toContain('stroke="#daed73"');
   });
 });
 

@@ -74,14 +74,26 @@ describe("the one bar", () => {
 });
 
 describe("the story shell", () => {
-  test("tells the homepage as the Brain story beside its drawing, with the reading thread", () => {
+  test("retains the live scroll-led story, reading thread and eight-stage drawing", () => {
     const html = renderChrome("/");
     expect(html).toContain('class="story"');
     expect(html).toContain('class="chapters"');
-    expect(html).toContain('class="figure brain-org" data-stage="0"');
+    expect(html).toContain(
+      'class="figure brain-org" data-stage="0" data-stages="8"',
+    );
     expect(html).toContain('class="rail"');
     expect(html).toContain('href="/styles/story.css"');
-    expect(html).not.toContain("living-org");
+    expect(html).not.toContain('class="platform"');
+    expect(html).not.toContain('src="/platform.js"');
+    expect(html).not.toContain('href="/styles/platform.css"');
+  });
+
+  test("the brand is a named link with decorative, self-contained SVG masters", () => {
+    const html = bar(renderChrome("/"));
+    expect(html).toContain('src="/brand/wordmark.svg"');
+    expect(html).toContain('src="/brand/wordmark-inverse.svg"');
+    expect(html.match(/alt=""/g)).toHaveLength(2);
+    expect(html).toContain('aria-label="rizom.ai"');
   });
 
   test("tells /ask as a story around the Ask room, with no figure of its own", () => {
@@ -101,6 +113,7 @@ describe("the story shell", () => {
     const html = renderChrome("/writing");
     expect(html).not.toContain('class="story"');
     expect(html).not.toContain('class="rail"');
+    expect(html).not.toContain('src="/platform.js"');
   });
 
   test("the footer has rizom.ai's two columns, the platform's and the Foundation's", () => {

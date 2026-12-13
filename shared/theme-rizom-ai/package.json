@@ -1,7 +1,7 @@
 {
   "name": "@rizom/theme-rizom-ai",
   "version": "0.2.0-alpha.243",
-  "description": "Consolidated rizom.ai theme — rev-5 design system: deep indigo ground, brass/ruby/moss room accents, warm off-white light mode, Fraunces + IBM Plex.",
+  "description": "Rizom — Independent by nature: shared carbon, chalk, vermilion and acid identity for sites and applications.",
   "license": "Apache-2.0",
   "author": "Yeehaa <yeehaa@rizom.ai> (https://rizom.ai)",
   "type": "module",
@@ -41,6 +41,7 @@
     "@rizom/brain": ">=0.2.0-alpha.217 <0.3.0"
   },
   "devDependencies": {
+    "@brains/brand-rizom": "workspace:*",
     "@brains/build-tools": "workspace:*",
     "@brains/eslint-config": "workspace:*",
     "@brains/typescript-config": "workspace:*",

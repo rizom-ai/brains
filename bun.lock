@@ -2028,6 +2028,20 @@
         "typescript": "^7.0.2",
       },
     },
+    "shared/brand-rizom": {
+      "name": "@brains/brand-rizom",
+      "version": "0.2.0-alpha.981",
+      "devDependencies": {
+        "@brains/console-theme": "workspace:*",
+        "@brains/eslint-config": "workspace:*",
+        "@brains/theme-base": "workspace:*",
+        "@brains/typescript-config": "workspace:*",
+        "bun-types": "^1.4.0",
+        "eslint": "^10.5.0",
+        "postcss": "^8.5.29",
+        "typescript": "^7.0.2",
+      },
+    },
     "shared/console-theme": {
       "name": "@brains/console-theme",
       "version": "0.2.0-alpha.990",
@@ -2491,6 +2505,7 @@
         "@rizom/theme-default": "0.2.0-alpha.237",
       },
       "devDependencies": {
+        "@brains/brand-rizom": "workspace:*",
         "@brains/build-tools": "workspace:*",
         "@brains/eslint-config": "workspace:*",
         "@brains/typescript-config": "workspace:*",
@@ -3018,6 +3033,7 @@
         "@rizom/site": "0.2.0-alpha.256",
       },
       "devDependencies": {
+        "@brains/brand-rizom": "workspace:*",
         "@brains/build-tools": "workspace:*",
         "@brains/eslint-config": "workspace:*",
         "@brains/site-composition": "workspace:*",
@@ -3151,6 +3167,7 @@
       "devDependencies": {
         "@brains/agent-discovery": "workspace:*",
         "@brains/atproto-contracts": "workspace:*",
+        "@brains/brand-rizom": "workspace:*",
         "@brains/build-tools": "workspace:*",
         "@brains/content-formatters": "workspace:*",
         "@brains/contracts": "workspace:*",
@@ -3381,6 +3398,8 @@
     "@brains/book": ["@brains/book@workspace:entities/book"],
 
     "@brains/book-import": ["@brains/book-import@workspace:packages/book-import"],
+
+    "@brains/brand-rizom": ["@brains/brand-rizom@workspace:shared/brand-rizom"],
 
     "@brains/build-tools": ["@brains/build-tools@workspace:packages/build-tools"],
 

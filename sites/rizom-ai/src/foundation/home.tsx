@@ -19,7 +19,7 @@ import { FOUNDATION_STYLESHEET_PATH } from "./styles";
 
 const doorSchema = z.object({ label: z.string(), href: z.string() });
 
-const ACCENT = "italic font-[400] text-accent";
+const ACCENT = "text-accent";
 
 /* ============ the opening ============ */
 

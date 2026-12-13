@@ -1,0 +1,67 @@
+/* StyleX owns the layout. The configured theme supplies optional roles;
+   Brains using other themes keep the console's own values. */
+[data-console-host="studio"] {
+  --studio-mark: var(--rizom-studio-mark);
+  --studio-mark-border: 0px;
+  --studio-mark-radius: 0px;
+  --studio-mark-initial: 0px;
+  --studio-selected: var(--rizom-highlight);
+  --studio-on-selected: var(--rizom-on-highlight);
+  --studio-panel-radius: var(--rizom-radius-control);
+  --studio-label: var(--font-label);
+  --studio-date: var(--color-accent-text);
+  --studio-heading-weight: var(--rizom-display-weight);
+  --studio-heading-tracking: -0.023em;
+  --studio-home-title: clamp(2.125rem, 3.3vw, 2.8rem);
+}
+/* Only the current destination has an acid field. The section being
+   browsed can differ from the current page. */
+.studio-navigation [aria-current="page"] {
+  --studio-current-ink: var(--studio-on-selected);
+  --studio-current-field: var(--studio-selected);
+}
+[data-studio-home] .studio-page-head > p,
+[data-studio-home] h2,
+[data-studio-editor] .studio-editor-head-save-status {
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+[data-studio-home] h1 {
+  text-wrap: balance;
+}
+/* Open corners identify the writing surface, never a validation state. */
+[data-studio-home] [data-home-composer] {
+  position: relative;
+}
+[data-home-composer]::before,
+[data-home-composer]::after {
+  content: "";
+  position: absolute;
+  width: 1.25rem;
+  height: 1.25rem;
+  pointer-events: none;
+}
+[data-home-composer]::before {
+  inset: -1px auto auto -1px;
+  border: solid var(--color-text);
+  border-width: 3px 0 0 3px;
+}
+[data-home-composer]::after {
+  inset: auto -1px -1px auto;
+  border: solid var(--color-accent);
+  border-width: 0 3px 3px 0;
+}
+[data-studio-home] [data-home-composer]:focus-within {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}
+[data-home-composer] textarea::placeholder {
+  font-style: normal;
+  color: var(--color-text-muted);
+}
+[data-studio-editor] [data-body-mode] {
+  border-inline-start: 3px solid var(--color-border);
+}
+[data-studio-editor] [data-body-mode="markdown"] {
+  border-inline-start-color: var(--color-accent);
+}

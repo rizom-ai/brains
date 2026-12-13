@@ -97,6 +97,121 @@ describe("the shipped story script", () => {
     expect(reading()).toEqual({ stage: "0", current: "c0" });
   });
 
+  test("mirrors only the selected Studio image without moving controls or the accessible original", () => {
+    page({ viewport: 900, stages: 1, chapters: 1 });
+    tops = [0];
+    const doc = window.document;
+    const chapter = doc.querySelector("#c0");
+    const figure = doc.querySelector(".figure");
+    if (!chapter || !figure) throw new Error("Missing story");
+    figure.innerHTML = '<div class="o-box"></div>';
+    chapter.innerHTML = `<fieldset class="studio-review">
+      <input type="radio" name="demo" id="a" aria-controls="first" checked><label for="a">First</label><div class="studio-view" id="first"><img src="/first.webp" alt="First"></div>
+      <input type="radio" name="demo" id="b" aria-controls="second"><label for="b">Second</label><div class="studio-view" id="second"><img src="/second.webp" alt="Second"></div>
+    </fieldset>`;
+    run();
+    const mirror = figure.querySelector(".studio-mirror");
+    expect(mirror?.querySelector("img")?.getAttribute("src")).toBe(
+      "/first.webp",
+    );
+    const next = chapter.querySelectorAll("input")[1];
+    if (!next) throw new Error("Missing second control");
+    next.click();
+    expect(mirror?.querySelector("img")?.getAttribute("src")).toBe(
+      "/second.webp",
+    );
+    expect(mirror?.getAttribute("data-view")).toBe("Second");
+    expect(mirror?.children).toHaveLength(1);
+    expect(chapter.querySelectorAll("img")).toHaveLength(2);
+    expect(figure.querySelector("input")).toBeNull();
+  });
+
+  test("a compact strip keeps the same chapter threshold when it gives space back to the reader", () => {
+    page({ viewport: 844, stages: 2, chapters: 2, strip: 200 });
+    tops = [0, 320];
+    const figure = window.document.querySelector(".figure");
+    if (!figure) throw new Error("Missing figure");
+    figure.setAttribute("style", "--strip: 1; margin-bottom: 130px");
+    run();
+    expect(reading()).toEqual({ stage: "1", current: "c1" });
+    scrollTo([0, 340]);
+    expect(reading()).toEqual({ stage: "0", current: "c0" });
+  });
+
+  test("keeps the drawing caption in sync with an open excerpt and its chapter", () => {
+    page({ viewport: 1000, stages: 2, chapters: 2 });
+    tops = [0, 800];
+    const figure = window.document.querySelector(".figure");
+    const box = window.document.createElement("div");
+    box.className = "o-box";
+    figure?.append(box);
+    const note = window.document.createElement("details");
+    note.className = "excerpt";
+    note.innerHTML = "<summary>Original &amp; revised</summary>Body";
+    window.document.querySelector("#c0")?.append(note);
+    let revealed = false;
+    Object.assign(note, {
+      scrollIntoView: () => {
+        revealed = true;
+      },
+    });
+    run();
+    expect(box.getAttribute("data-excerpt")).toBeNull();
+    note.open = true;
+    note.dispatchEvent(new window.Event("toggle"));
+    expect(revealed).toBe(true);
+    expect(box.getAttribute("data-excerpt")).toBe("Original & revised");
+    scrollTo([-700, 100]);
+    expect(box.getAttribute("data-excerpt")).toBeNull();
+    scrollTo([0, 800]);
+    expect(box.getAttribute("data-excerpt")).toBe("Original & revised");
+    note.open = false;
+    note.dispatchEvent(new window.Event("toggle"));
+    expect(box.getAttribute("data-excerpt")).toBeNull();
+  });
+
+  test("an initially open exchange does not steal scroll; opening behind the strip clears it", () => {
+    page({ viewport: 844, stages: 2, chapters: 2, strip: 340 });
+    tops = [0, 800];
+    const note = window.document.createElement("details");
+    note.className = "excerpt";
+    note.innerHTML = "<summary>Question</summary>";
+    note.open = true;
+    const scrolls: string[] = [];
+    Object.assign(note, {
+      getBoundingClientRect: () => ({ top: 312 }),
+      scrollIntoView: ({ block }: { block: string }) => scrolls.push(block),
+    });
+    window.document.querySelector("#c1")?.append(note);
+    run();
+    note.dispatchEvent(new window.Event("toggle"));
+    expect(scrolls).toEqual([]);
+    scrollTo([-500, 300]);
+    note.dispatchEvent(new window.Event("toggle"));
+    expect(scrolls).toEqual(["start"]);
+  });
+
+  test("labels the two illustrated pages from the authored summaries as plain text", () => {
+    page({ viewport: 1000, stages: 2, chapters: 2 });
+    tops = [0, 800];
+    const chapter = window.document.querySelector("#c1");
+    if (!chapter) throw new Error("Missing chapter");
+    chapter.id = "answers";
+    chapter.innerHTML = `
+      <details class="excerpt"><summary>First &amp; last</summary>Not the caption</details>
+      <details class="excerpt"><summary>&lt;second&gt;</summary></details>`;
+    const drawing = window.document.createElement("div");
+    drawing.className = "o-box";
+    drawing.innerHTML =
+      '<svg><text data-excerpt-label="0"></text><text data-excerpt-label="1"></text></svg>';
+    window.document.querySelector(".figure")?.append(drawing);
+    run();
+    expect(
+      [...drawing.querySelectorAll("text")].map((el) => el.textContent),
+    ).toEqual(["First & last", "<second>"]);
+    expect(drawing.querySelector("second")).toBeNull();
+  });
+
   test("holds the last stage when a page has more chapters than stages", () => {
     page({ viewport: 1000, stages: 2, chapters: 4 });
     tops = [0, 800, 1600, 2400];

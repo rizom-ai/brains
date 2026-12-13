@@ -16,9 +16,9 @@
  *    root, and every Brain stands on it. The board and the follow chapters
  *    keep this stage.
  */
+import { illustratedOrganism, nodeIcon } from "../story/glyph";
 import {
   gathered,
-  organism,
   placed,
   scatter,
   type Label,
@@ -65,7 +65,7 @@ const L = ids(scattered.length, "L");
 const memory: Point[] = scattered.flatMap(([x, y], i) =>
   [0, 1].map((k): Point => {
     const a = scatter(i * 2 + k + 3) * Math.PI * 2;
-    return [x + Math.cos(a) * 22, y + Math.sin(a) * 22];
+    return [x + Math.cos(a) * 34, y + Math.sin(a) * 34];
   }),
 );
 const holding = threads(
@@ -97,7 +97,7 @@ const neighbors = threads("nb", [
 const authors = [1, 4, 9, 12];
 const articleAt: Point[] = authors.map((a) => {
   const [x, y] = pointAt(scattered, a);
-  return [x + (x > C ? -34 : 34), y + 30];
+  return [x + (x > C ? -49 : 49), y + 43];
 });
 const D = ids(articleAt.length, "D");
 const authorship = threads(
@@ -221,8 +221,33 @@ const standing = threads(
 
 const rootPlaced = placed(rootAt, "R", 2.2, 0.8);
 
-export const foundationOrganism: Organism = organism({
+const commonsStyles = `
+.figure.commons-org :is([id^="commons-org-art-L"], [id^="commons-org-n-D"]) {
+  color: var(--rizom-on-highlight);
+  --signal: var(--rizom-artwork);
+  --paper: var(--rizom-highlight);
+}
+.commons-org[data-stage="3"] [id^="commons-org-art-L"] > g { scale: 0.67; }
+@media (max-width: 60rem) and (height > 30rem), (width < 38rem) {
+  .figure.commons-org :is([data-for="4"], [data-for="5"]) .o-name {
+    max-width: min(92vw, 165cqi);
+    transform: translate(-50%, 0);
+  }
+  .figure.commons-org [data-for="1"] .o-name { font-size: 0.69rem; }
+}
+`;
+
+export const foundationOrganism: Organism = illustratedOrganism({
   id: "commons-org",
+  styles: commonsStyles,
+  artwork: {
+    ...Object.fromEntries(L.map((id) => [id, nodeIcon("brain", 36)])),
+    ...Object.fromEntries(D.map((id) => [id, nodeIcon("file", 46)])),
+    SV: nodeIcon("site", 54),
+    CODE: nodeIcon("terminal", 39),
+    METHOD: nodeIcon("file", 39),
+    NAME: nodeIcon("brain", 39),
+  },
   kinds: {
     ...Object.fromEntries(L.map((l) => [l, "lantern"])),
     ...Object.fromEntries(D.map((d) => [d, "doc"])),
@@ -300,7 +325,7 @@ export const foundationOrganism: Organism = organism({
     [[C, C + 4, "no one in the middle"]],
     [
       [table[0], table[1] + 82, "a roundtable"],
-      [screen[0], screen[1] - 22, "the work, shown live"],
+      [screen[0], screen[1] - 52, "the work, shown live"],
       [program[0], program[1] + 92, "a public program"],
     ],
     [[C, 584, "the first year, started by founding supporters"]],

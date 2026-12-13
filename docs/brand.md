@@ -2,492 +2,146 @@
 
 # Rizom Brand Book
 
-Created by: Sam S.
-Revised: July 17, 2026 — updated to reflect the brain product, the three-faces structure, and the lights metaphor system now live at rizom.ai. Supersedes the October 2025 edition.
-Canonical copy: this file (`BRAND.md` in rizom-content). A mirror lives at `docs/brand.md` in the brains repo — update here first, then refresh the mirror.
+**Independent by nature. Connected by choice.**
 
-## What changed since the 2025 edition
+Edition 01 · Independent by nature · Original book by Sam S.
 
-The 2025 book described a collaboration platform we hadn't built yet — matching
-algorithms, facilitators, Cores, equity protocols — illustrated with fictional
-characters (Sarah, Marcus, Amazon's "Tributary") presented as evidence. Since
-then the product became real and concrete: **the brain**, an open-source AI
-agent grown from your own knowledge, and a network where those agents find each
-other by meaning. The brand now leads with what ships.
+A person can contribute an answer without giving away their notebook. A team can learn from another organisation without moving into its systems. That distinction is the basis of the product, the identity and the way we work.
 
-Three structural changes:
+This edition supersedes the July 2026 lights guidelines. Update `rizom-content/BRAND.md` first, then refresh `docs/brand.md` in the brains repository and keep the structured `style-guide/style-guide.md` in step. The master sheet is `docs/design/rizom-brand-system.html` and the implementation kit is `shared/brand-rizom` in the brains repository.
 
-1. **The product is the brain.** Everything starts with one professional's
-   knowledge, switched on. Teams and the network grow from there — you → team →
-   network, each layer making the others smarter.
-2. **One practice, three faces, two sites.** Rizom is one thing seen from
-   three sides: the tools (the open-source platform and its documentation)
-   and the source (the non-profit foundation that holds the IP and stewards
-   the methodology) share `rizom.ai`, which the Rizom Foundation publishes;
-   the service (Rizom Work's hub and team Brains) has `rizom.work`. One brain
-   per site, so each site speaks for one party.
-3. **The expressed metaphor is light.** The rhizome remains our name and our
-   root system — the underground network. What people _see_ is what grows from
-   it: lights in the dark. One light, then constellations, then a living map.
+## 01 / What we stand for
 
-Retired: Sarah/Marcus visiontype narratives, the Amazon "Tributary" story,
-invented statistics (48 hours, 73%, 40%), the four protocols, facilitator and
-Core terminology. None of these describe the shipped product; none may be used
-as evidence. Our proof is now real and verifiable — see Proof Points.
+**You should be able to take part without giving up control.**
 
----
+An independent professional wants their thinking to travel further than their notes. A team wants the reasons behind its decisions to survive a change of personnel. Both need a way to ask for help across boundaries. Neither should have to put everything in one place first.
 
-## Brand Essence
+**What we make.** Rizom Brain is an open-source AI agent for a person or a team. It works with files you control. You can ask it questions, edit what it produces, publish selected work and connect it to other Brains.
 
-**Create a culture and system where independent experts thrive together.**
+**What we’re working towards.** Collective intelligence without a central owner. Start with one person doing useful work. Let the team keep what that person chooses to contribute. Show what a second, independent source can add.
 
-Rizom is the living network where work becomes play with purpose. We build
-open-source tools that turn what a professional actually knows into an agent
-that works for them — answering, publishing, representing them in their own
-voice — and we grow the network where those agents find each other by
-substance, not titles.
+**Why the name.** A rhizome grows from many points. Keep that idea in the relationships we draw, rather than asking visitors to learn the botany. The earlier lights metaphor becomes a small, travelling signal: attention or a question moving between distinct owners.
 
----
+**The test.** Point to the owner, the contribution and the choice. If a picture or a sentence can’t tell us who chose to share what, it needs another pass.
 
-## Vision & Mission
+## 02 / One name, different responsibilities
 
-### Vision
+**Rizom** names the practice. Use the same wordmark everywhere. A domain suffix identifies a destination; it is not another logo.
 
-Prove that work can be restructured around human flourishing — where talent
-naturally aligns with opportunity, professionals own what they create, and
-distributed teams outperform traditional organizations. When we succeed,
-others will follow.
+| Name             | Responsibility                                                                                                                 | Useful next step                     |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------ |
+| Rizom Brain      | The open-source product for individuals and teams. Say “a Brain” after the first mention.                                      | Ask about a decision.                |
+| Studio           | The working interface of the visitor’s Brain. Keep the actual Brain’s name visible.                                            | Write, check or save a note.         |
+| Rizom Foundation | Publishes rizom.ai and stewards the commons. Make governance and research inspectable.                                         | Read the argument or examine a goal. |
+| Documentation    | Explains how to use and operate a Brain. A guide starts with a person’s task, a reference with a precise question.             | Try the next step.                   |
+| Rizom Work       | Commercial services provided by Rizom B.V. at rizom.work. Name the provider and distinguish service fees from software rights. | Discuss a team or hub.               |
 
-### Mission
+Do not imply that Foundation support buys commercial service, that paying for hosting is required to run the code, or that one organisation controls every Brain. Use the full legal names where responsibility, licensing or payment matters.
 
-Grow the network of living expertise: the tools (open-source brains people run
-on their own servers), the practice (the methodology, applied in live
-engagements), and the research behind it (stewarded independently by the
-foundation). It starts with one light. It scales to everyone.
+## 03 / How we sound
 
----
+**Write like the colleague who remembers why.** Start with the reader’s situation. Name a concrete object, an action and its consequence. Be curious about what is missing. Use “we” only when the speaker is clear.
 
-## The Core Problem We Solve
+| Avoid                                             | Use instead                                                                       |
+| ------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Unlock the power of your institutional knowledge. | Friday is their last day. What leaves with them?                                  |
+| Our agents collaborate seamlessly.                | Your team knows why Saturday matters. The supplier knows who answers the phone.   |
+| You always own everything.                        | Copy the note as Markdown. Ask whoever runs the server how the rest is backed up. |
+| AI has made the right choice.                     | The hours changed. Do they cover the Saturday rush?                               |
+| Experience the future.                            | Download the note.                                                                |
 
-The industrial model of work creates an impossible bind: you're too
-specialized for corporate generalism, but too isolated for independent
-success. AI sharpened the stakes rather than resolving them — it is not taking
-your job; it is exposing how much of your talent you've been wasting.
+**Voice by context.** The homepage asks a question. Studio says what just happened. Documentation gives a reproducible instruction. The Foundation makes a claim and tells readers how to challenge it. Work says who does what, what it costs and how to leave.
 
-The bind shows up as three concrete failures — the dark around the lights:
+Keep the line “Independent by nature. Connected by choice.” intact. Set the second sentence apart by colour or a line break. Use it once at an opening, not as a recurring sign-off, button or software notification.
 
-1. **Your best thinking never ships.** Notes, drafts, and ideas scattered
-   everywhere. Turning them into something the world can see takes so long
-   that most of it dies in your head.
-2. **Your team forgets what it knows.** People leave, context disappears, and
-   hard-won expertise gets buried in chat threads no one will ever search.
-3. **The right people never find each other.** Collaborators matched by job
-   titles and résumés, not by what they actually know. The perfect expert
-   might be one connection away.
+## 04 / What counts as proof
 
----
+**An example is most useful when a reader can see its limits.** Label fictional inputs before the payoff. Attribute quotes to the speaker. Keep a person’s next step outside quotation marks. Explain when a human carried the message.
 
-## Our Solution
+The handover is a worked example. The people, suppliers and documents are fictional. The Team Brain was given a note. The Board Brain played the supplier using a question and two sample notices. People relayed the messages. The two replies are alternatives, not a history of one supplier. Neither reply made a purchase decision.
 
-### It starts with one light — yours
+- **In use:** show the original. [Rizom’s writing index](https://rizom.ai/writing) can feature work that remains on its author’s Brain.
+- **Available:** explain the conditions. Configured Brains can exchange signed questions. The handover is not a recording of an autonomous exchange or a test of access controls.
+- **Research:** state what would count as evidence. Two groups independently retaining an agreement for six months is a research question, not a customer result.
+- **Ownership:** distinguish readable files, backups, hosting and model processing. Never promise that cloud requests stay on a local server.
 
-A **brain** turns your notes, essays, and judgment into an agent that answers,
-publishes, and represents you — open source, on your own server, in your own
-voice. That's the product. Three commands to start.
+Verify rights against the [public repository](https://github.com/rizom-ai/brains) and governance against the [Foundation](https://rizom.ai/foundation). Never cite private drafts as policy. Collapsed text, alt text, screenshots and their metadata are all public when shipped.
 
-### Lights find each other
+## 05 / The open joint
 
-You → team → network. Each layer makes the others smarter:
+**Two independent forms. Enough room to connect.** The opening is as important as the stroke. Keep the opposing square terminals, the offset and the air between them. Never close the gap to make a chain.
 
-- **You** — a professional brain. Capture what you know; your brain publishes in
-  your voice. _Production._
-- **Team** — brains connect into shared memory that outlasts any individual.
-  _Shipped; the shared team memory is a Pilot._
-- **Network** — distributed expertise; the network matches work to minds by
-  substance, not titles. _Pilot._
+- **Signature.** Use the outlined lowercase wordmark, not a typed approximation. The square dot and rounded counters are drawn into the master. Do not re-kern, stretch or add an outline.
+- **Symbol.** Use the two-ink mark for Studio and compact identifiers. Use the inverse on carbon. For a single ink, use the monochrome master. A standalone image does not inherit the page’s `currentColor`.
+- **Space.** Keep at least one symbol stroke of clear space outside the artwork. Keep the navigation mark upright. Crops and rotation belong to large editorial artwork, not the signature.
+- **Size.** Use the dedicated favicon at 16 and 32 pixels. Prefer the symbol when the wordmark would be illegible. Inspect the actual rendered size rather than scaling a screenshot.
+- **Access.** Name a linked logo once. A second appearance variant is decorative. In Studio the link identifies the active Brain, not just the software vendor.
 
-You, team and network are **scope**: who a capability is for. Production,
-Shipped, Pilot and Planned are **status**: how far along it is (proven in daily
-use; works, with limits; being validated; on the roadmap). We label both, and
-the capability catalog holds the status of every capability. Never present a
-Pilot or Planned layer as finished.
+Use the master sheet to check positive, inverse, mono, browser and social applications. Never export a screenshot of that sheet as the logo.
 
-### One practice, three faces
+## 06 / Colour is a job
 
-- **The tools** (`rizom.ai`) — open-source AI agents built from your own
-  knowledge. The platform, the code, the self-hosted product and its
-  documentation.
-- **The service** (`rizom.work`) — Rizom Work's hub and team Brains, applying
-  the methodology in live engagements. Every team Brain starts with the
-  Knowledge Audit.
-- **The source** (`rizom.ai/foundation`) — the non-profit that holds the IP and
-  stewards the methodology independently. Common Sense, members' writing and
-  gatherings.
+**Chalk is the page. Carbon is the writing. Vermilion carries the action. Acid marks what deserves a second look.**
 
-The three faces are one practice. Copy for any face should be legible from the
-other two, and each site links the other.
+| Pigment   | Value     | Use                                                                   |
+| --------- | --------- | --------------------------------------------------------------------- |
+| Chalk     | `#f5f3eb` | Light canvas, inverse lettering.                                      |
+| Carbon    | `#20231f` | Text, dark canvas and line work.                                      |
+| Vermilion | `#ef4627` | Illustration, movement and the second stroke.                         |
+| Acid      | `#daed73` | A selected passage, an active choice or a deliberate change of scale. |
 
----
+**Use readable inks.** The interface accent is `#b52f16` on light surfaces and `#ff896d` on dark ones. Set carbon on acid. If small text is unavoidable on a vermilion field, use graphic ink `#141711`, not ordinary carbon or white. Never use acid on chalk for text.
 
-## Brand Positioning
+**Use roles, not hex values, in products.** Choose `--color-accent-text` for a link, `--color-on-accent` for a button label and `--rizom-on-highlight` for a selection. Error, warning and success belong to the shared status system. A red line is not an error message.
 
-### One-Line Positioning
+Aim for 4.5:1 for ordinary text and 3:1 for large type and meaningful control boundaries. Check hover, keyboard focus, muted text and both themes. An active choice also needs a label, shape or explicit state.
 
-**Your knowledge, switched on — in a network where expertise is alive.**
+## 07 / Type and space
 
-### Expanded Positioning
+**Bricolage Grotesque** gives the question a human voice. Use 600 for headlines. In a story column, start around 1.02 line height and −0.023em tracking. The tighter display setting in the kit is for very short, large specimens. Never tighten body text to fit a layout.
 
-Rizom builds the infrastructure for living expertise. Your brain is yours:
-open source, running on your own server, speaking in your own voice, owned by
-you rather than rented from a platform. Brains connect into team memory and a
-network that matches people by what they actually know. We're not building a
-walled garden — we're growing a commons, with the methodology held by an
-independent foundation.
-
-### What We Are NOT
-
-- **Not a chatbot wrapper.** A brain is grown from one person's real knowledge
-  and represents them; it is not a general-purpose assistant with a skin.
-- **Not a data play.** Your brain runs on your server. We never hold your
-  knowledge hostage; the code is open source.
-- **Not a freelance marketplace.** The network matches by meaning and
-  substance, not by listing gigs against résumés.
-- **Not technology alone.** The tools ship with a practice — workshops,
-  methodology, research — and a culture of ownership.
-- **Not utopia.** The network layer is emerging, and we say so. We show real
-  numbers, even when they're small.
+**Source Sans 3** carries explanations, instructions and controls. Start at 18–19px with 1.5–1.75 line height for sustained reading. Keep a comfortable 60–70 characters to a line. Studio can be denser: preserve the document’s hierarchy and the room to edit it.
 
----
+**IBM Plex Mono** identifies a chapter, a source, a date or a command. Use 400–500. Short labels can be tracked; code never is. Avoid paragraphs of capitals. Let the browser scroll long commands inside a focusable region.
 
-## Target Audience
+**Composition.** Give the reader one strong entry point. Place an illustration beside the argument, not behind it. Align rules, text and controls to a small number of edges. Separate related entries with space and thin rules before reaching for a box. Controls use a small 3px radius and aim for a 44px target.
 
-### Primary: Independent experts who want their knowledge working
+Keep usable system fallbacks. Font loading is an explicit decision for each surface. A type choice does not grant permission for a third-party request.
 
-- 5–15+ years of professional experience: researchers, builders, operators,
-  consultants, boutique-firm founders
-- Caught in the bind: too specialized for corporate generalism, too isolated
-  for independent success
-- Sitting on years of notes, drafts, talks, and judgment that never ships
-- Technically comfortable enough to run (or have someone run) an open-source
-  product on a server — or motivated enough to learn
-- Think like owners: they want their agent to be _theirs_ — their voice, their
-  server, their equity in what they create
+## 08 / Drawing and movement
 
-**Their transformation:** from knowledge that dies in drafts → a brain that
-publishes and represents them; from invisible expertise → a light on the map.
+**Draw the relationship that changes.** A document unfolds into a passage. The passage appears in an answer. Two separate archives exchange a question. The joint returns to the files that remain with their owner.
 
-### Secondary: Teams and organizations
+The pictograms in `shared/brand-rizom/src/glyphs.ts` use a 24-unit square, 2.25-unit strokes, open forms, flat ends and two paths. Ink describes the object. Signal identifies its active part. Check the silhouette in one ink. Use the same geometry in a list, a network and a larger scene. A product logo is not a generic “AI” badge.
 
-Teams that lose what they know every time someone leaves; organizations that
-want expertise to be findable by substance. They arrive through the team
-bundle and the Knowledge Audit (`rizom.work`).
-
----
-
-## Brand Personality
-
-- **The Wise Cultivator** — creating conditions for growth, not forcing
-  outcomes. Patient gardening, not rapid extraction.
-- **The Balanced Integrator** — agency AND stewardship. Open source AND a
-  guided practice. Visionary AND shipping.
-- **The Honest Guide** — we show live numbers even when the map has two agents
-  on it. We label what is Production, Shipped, Pilot or Planned. We know this path
-  isn't always easy, and we say so.
-- **The Working Proof** — we run what we sell. The site is a brain, running
-  the platform it describes. Show, then tell.
-
----
-
-## Brand Voice
-
-### Tone Principles
+**Motion has a subject.** Move a known object between states. Reverse the same path for a reply. Close both boundaries when no connection is active. An unattended inbox and a person answering must look different without colour. Keep the Foundation out of the centre of its network.
 
-**Evocative yet concrete.** Every metaphor lands on something you can click,
-run, or read. "This site is a brain — talk to it."
+Use the 180ms interaction token for small changes. A story transition may take longer so the reader can track the object. Do not hijack scrolling, fade unread text or delay a control until animation ends. Reduced motion should show the same end state immediately, including direction and ownership.
 
-**Owner to owner.** We speak to professionals as peers who will own their
-tools, not as users to be onboarded into someone else's platform.
+On a phone, preserve reading space. Compress the editor strip when the actual note is inline. Keep chapter thresholds stable as the drawing changes height. The text must carry the argument with drawings hidden.
 
-**Honest about status.** Production / Shipped / Pilot / Planned, for every
-capability, kept current by the capability catalog. Real counts on the live map. No invented case studies, no fabricated statistics.
+## 09 / Applying the identity
 
-**Warm provocation.** We're allowed to sting — "AI is exposing how much of
-your talent you've been wasting" — when the next sentence opens a door.
+**Homepage.** Begin with a question in one person’s files. Follow the agreed note into the team and the question out to another Brain. The opening action begins the story; getting started goes straight to a usable worksheet. Offer setup as a choice.
 
-### Signature Phrases (live on the site)
+**Studio.** The work is more important than the brand. Reserve the symbol for the chrome, the open corners for the writing surface and acid for the current location or editor mode. Retain the Brain’s name, status, permissions and visible focus. Never style a draft as published or a suggestion as saved.
 
-- "The future of work is play."
-- "Your knowledge, switched on."
-- "It starts with one light — yours."
-- "This is what expertise looks like when it's alive."
-- "The dark around the lights."
-- "Lights find each other."
-- "Matched by substance, not titles."
-- "This site is a brain — running the platform it describes."
-- "Work becomes play with purpose." _(carried over — still true)_
+**Foundation.** Give the reader an argument, a source and a way to examine the claim. A group of equal marks tells the story of members; the shared foundation sits underneath. Use the body face for essays. Keep the ledger of goals readable without a diagram.
 
-### Language to Embrace
+**Documentation.** Treat the index like a handbook. Make the active page obvious, show code on a quiet ground, underline prose links and land anchors below the fixed bar. A command needs prerequisites and an observable result.
 
-- Light, lights, switched on, alive, constellation, map, glow
-- Brain, agent, voice, publish, represent, capture
-- Own, open source, your own server, in your own voice
-- Substance, meaning, what you actually know
-- Grow, cultivate, emerge, thrive (the rhizome speaks through these)
-- Grove, trunk, branches (many trunks, one root system — never a single tree)
-- Play with purpose
+**Work.** Start with the people carrying the load. Distinguish a team, a hub and a public body. Explain the engagement before asking for contact. The address, operator and commercial terms must be unambiguous.
 
-### Language to Avoid
+**Outside the site.** On a cover or social card, use one proposition, one signature and one relationship. On a workshop sheet, leave room for someone else’s writing. On a monochrome printout, the message must survive without the highlight.
 
-- Disrupt, revolutionize, 10x (we grow, we don't demolish)
-- Optimize, leverage, synergize (industrial extraction language)
-- Fabricated proof: invented clients, invented percentages, fictional
-  competitors — if it didn't happen, it isn't evidence
-- "AI-powered" as a selling point (everyone says it; we show it instead)
-- Platform-speak that implies we hold the user's data or identity
-- Promising the network as if it were finished
+## 10 / Release review
 
----
+**Before approval, ask a reader to do four things.** Explain what a Brain is. Point out what stayed private. Tell a demonstrated feature from a research goal. Take a useful next step without asking the presenter for help.
 
-## The Metaphor System
+1. **Editorial.** Check names, sources, rights, dates and claims. Remove private records from all rendered states. Verify screenshots against a built product with safe example data.
+2. **Visual.** Compare masters, themes, system fallbacks, phone and wide layouts. Review the letterforms for distinctiveness and complete trademark review before launch.
+3. **Interaction.** Try keyboard only, reduced motion, deep links, zoom and a slow connection. Read at 320px. Test downloads, form destinations and the non-scripted explanation. Do not submit a live form as a visual check.
+4. **Delivery.** Verify self-hosted fonts and network policy, check asset sizes, generate and inspect raster social previews where required. Test the actual running application, not just a layout study.
+5. **Authority.** The Brain owns copy and images. The site owns composition. Shared masters and semantic tokens live in the brand kit. Updating one does not publish the others. Approve content transfer, deployed preview and production independently.
 
-### Expressed metaphor: Lights in the dark
-
-This is what visitors see and what the copy speaks:
-
-- **One light** — a single professional's knowledge, switched on
-- **The dark around the lights** — what happens to expertise without a network
-- **Constellations** — teams; lights that found each other
-- **The living map** — the network section: every light is a working agent
-
-The metaphor is functional, not decorative: the proximity map literally renders
-agents as lights, placed by semantic distance. Never use the light imagery for
-something the product doesn't actually do.
-
-### Root metaphor: The rhizome
-
-The rhizome is our name and our substrate — the underground network the lights
-grow from. It explains _how_ the network grows: no center, no single point of
-failure, connections forming underground before they surface. Use it for
-depth (naming, foundation essays, methodology) rather than surface copy.
-Growth language — cultivate, emerge, thrive — is the rhizome speaking without
-being named.
-
-The rhizome doesn't stop at the surface: it reaches into the sky. Between the
-roots and the stars stands the grove. Rhizomatic plants — aspen, bamboo — send
-up many trunks from one shared root system: each looks like a separate tree
-but the grove is secretly one organism. That's the middle of our vertical
-axis. Each brain is a trunk — standing visibly alone, on its own server, in
-its own voice — while being one organism with the network underground.
-Branches are the work a brain puts out where others can reach it: essays,
-answers, published pages. What we reject is the _single_ trunk with everything
-branching from it — that's the org chart. A grove of many trunks from one
-rhizome is us.
-
-At the top, the constellation: rhizome structure projected into the sky —
-decentered nodes, connections without hierarchy. That's why the network
-visualization reads as a night sky: the proximity map draws the same pattern
-above the grove that the rhizome grows below it.
-
-**The relationship in one line:** the rhizome is the shared root system, each
-brain is a trunk in the grove, its work is the branches, and at night the
-grove becomes a constellation — the same network written in the sky.
-
-### The One-Metaphor Test
-
-Before publishing, ask: is light the primary image, with growth language in
-support? Mixing a third system (machines, factories, sports, music) dilutes
-both. One clear sky, one root system.
-
----
-
-## Value Propositions
-
-### 1. Your knowledge, working — and yours
-
-A brain answers, publishes, and represents you in your own voice. Open source,
-on your own server. You own the agent, the data, and the output.
-
-### 2. Thinking that ships
-
-Capture rough ideas; your brain turns them into publishable work and a
-queryable memory. The distance from note to shipped shrinks to nearly nothing.
-
-### 3. Memory that outlasts any individual
-
-Team brains hold context that survives departures and reorganizations —
-searchable by meaning, not buried in chat threads.
-
-### 4. Found for what you actually know
-
-On the network, agents are matched by semantic proximity — substance, not
-titles. The perfect collaborator stops being one missed connection away.
-
-### 5. A commons, not a cage
-
-The methodology is stewarded by an independent non-profit. The code is open
-source. The moat is the practice and the network, not lock-in.
-
----
-
-## Proof Points (all real, all verifiable)
-
-- **The site is a brain.** rizom.ai runs the open-source platform it
-  describes. Talk to it. Its agent card is at `/.well-known/agent-card.json`;
-  its lexicons are published under `ai.rizom.brain.*`.
-- **Open source, in the open.** The code is on GitHub; releases ship
-  continuously; anyone can run a brain with three commands.
-- **Live network numbers.** The map shows real agents and real counts — we
-  display them even while they're small, because honesty compounds.
-- **A working practice.** The workshops exist and run: one session, one map.
-- **An independent foundation.** The IP is held by a non-profit, with essays
-  and gatherings in public — including the founding essay, _The Future of
-  Work is Play_.
-
-When the numbers are small, smallness is the story: the network is growing in
-public, and you can watch a light come on.
-
----
-
-## Visual Identity
-
-The visual system is the metaphor made literal: **amber lights against a deep
-night sky**, with a warm paper daylight mode.
-
-### Color
-
-- **The light (brand/accent):** burnt amber `#b8410c`, glowing to `#ff8b3d`
-  in the dark theme. Used the way lights are used — sparingly, warmly, where
-  something is alive (CTAs, active agents, accents).
-- **The dark (night mode):** deep space ink `#0a0819`, with `#18132a` ink for
-  surfaces. This is the sky the lights live in.
-- **The paper (light mode):** warm parchment `#f4ede0` / `#faf4e6` — organic,
-  not sterile white.
-- **The undergrowth (secondary):** deep purple `#4b2a63` and its lighter
-  `#8c82c8` — the rhizome tones, supporting rather than leading.
-
-Both themes are first-class; the toggle is part of the brand (day and night
-over the same landscape).
-
-### Typography
-
-- **Display: Fraunces** — a warm, characterful serif with optical sizing;
-  confident but not corporate. Italics carry the accent phrases
-  (_switched on_, _yours_).
-- **Body: IBM Plex Sans** — humanist, highly readable, generous spacing.
-- **Mono: IBM Plex Mono** — for the working-proof layer: commands, agent
-  handles, lexicon names, map coordinates. The mono voice is how the product
-  shows through the prose.
-
-### Motifs
-
-- **The proximity map** — the hero visual: agents as lights placed by semantic
-  distance. Live data, never a decorative fake.
-- **Markers and legends** — `●` professional, `∴` team, `◌` collective,
-  `·` archived trace. Cartography, not dashboard.
-- **Numbered darkness** — problem statements as `01 / 02 / 03` against the
-  dark; light sections answer them.
-- **Section caps with asides** — "It starts with one light _— yours_";
-  "Lights find each other _— you → team → network_".
-
-### Motion
-
-Lights come on; they don't pop. Staggered reveals, gentle glow, breathing
-pulses on live elements. Nothing mechanical, nothing snapped. The map drifts
-like a night sky, not like a screensaver.
-
-### Imagery
-
-Prefer the product itself (the live map, real published pages, real terminal
-commands) over stock photography. When photography is needed: real working
-moments, never staged handshakes.
-
----
-
-## Brand Applications
-
-### Taglines
-
-- "Your knowledge, switched on."
-- "The future of work is play."
-- "It starts with one light."
-- "Where independent experts thrive together." _(carried over — still true)_
-
-### Sample Headlines
-
-- "This is what expertise looks like when it's alive."
-- "Your best thinking never ships. Let's fix that."
-- "Intelligence of your own, connected to everyone else's."
-- "Too specialized for corporations, too isolated for success? Switch on."
-- "The map is real. Talk to any light on it."
-
-### The Honest Invitation (long-form register)
-
-"You have years of notes, drafts, talks, and judgment — and almost none of it
-is working for you. It dies in folders. It leaves when colleagues leave. It's
-invisible to the person one connection away who needs exactly what you know.
-
-AI is not taking your job. It's exposing how much of your talent you've been
-wasting. When machines handle the busywork, what remains is the deeply human:
-taste, judgment, voice.
-
-A brain switches your knowledge on. It's open source. It runs on your server.
-It answers in your voice, publishes in your voice, and stands on the map as
-proof that you're here. Three commands to start.
-
-The network is small and growing — you can see every light on it, and you can
-watch new ones come on. One of them could be yours."
-
----
-
-## Implementation Principles
-
-### Always
-
-- **Show the working proof first** — the site is a brain; the map is live;
-  the code is public. Demonstrations beat claims.
-- **Lead with light, root with growth** — light is the expressed metaphor;
-  rhizome language supports underground.
-- **Label status and scope honestly** — status is Production, Shipped, Pilot
-  or Planned; scope is you, team or network.
-- **Keep ownership explicit** — your server, your voice, your agent, open
-  source. Every piece of copy should survive the question "who owns this?"
-- **Write from the three faces as one practice** — tools, service, source.
-- **Ground every metaphor in a feature** — if the light imagery describes
-  something the product doesn't do, cut one or build the other.
-
-### Never
-
-- **Invent evidence** — no fictional customers, statistics, or competitors.
-  Real numbers only, however small.
-- **Promise a Pilot or Planned capability as finished** — the network earns
-  its copy as it grows.
-- **Use extraction language** — optimize, leverage, synergize.
-- **Hide the smallness** — two agents on the map is a beginning, not an
-  embarrassment. Honesty is the differentiator AI marketing can't copy.
-- **Let the brand float free of the product** — every brand claim should be
-  one click from its proof.
-
----
-
-## Success Metrics for Brand Health
-
-**Clarity:**
-
-- A visitor can say what a brain is in one sentence: "an open-source agent
-  built from my own knowledge that answers and publishes as me."
-- The three faces are legible: tools / service / source.
-- "Lights" is understood as the network of working agents, not decoration.
-
-**Trust:**
-
-- Live, small numbers increase credibility rather than undermining it.
-- "Open source, your own server" is recalled as the ownership story.
-- The talk-to-the-site moment converts skeptics: the proof is interactive.
-
-**Resonance:**
-
-- "Your best thinking never ships" lands viscerally with the target audience.
-- "The future of work is play" is associated with Rizom and the founding
-  essay.
-- The night-sky visual system is recognized across the site, the map, and
-  materials.
+The measure of success is not how often the mark appears. It is whether someone can tell what is theirs, what they can share and what they can do next.

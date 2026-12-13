@@ -38,7 +38,7 @@ export const aiRoutes: RouteDefinitionInput[] = [
     path: "/",
     title: "Rizom",
     description:
-      "Intelligence of your own, connected to everyone else's: an open-source Brain that keeps what you know in files you own and shares only what you decide.",
+      "Independent by nature. Connected by choice. Rizom Brain is an open-source AI agent for you or your team. Ask other Brains for help without handing over your files.",
     layout: "default",
     navigation: { show: false },
     sections: [

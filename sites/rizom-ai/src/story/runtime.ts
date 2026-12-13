@@ -81,16 +81,76 @@ export const storyRuntimeScript: string =
         railNodes[i].style.top = (p.y / box.height) * rect.height + "px";
       });
     }
-    function stripBottom() {
-      if (!figure || !getComputedStyle(figure).getPropertyValue("--strip").trim()) return null;
-      return figure.getBoundingClientRect().bottom;
+    function stripBottom(forReading) {
+      if (!figure) return null;
+      var style = getComputedStyle(figure);
+      if (!style.getPropertyValue("--strip").trim()) return null;
+      // A compact drawing gives some of its track back as margin. The stage
+      // threshold stays put, but controls only have to clear the visible strip.
+      var reserved = forReading ? parseFloat(style.marginBottom) || 0 : 0;
+      return figure.getBoundingClientRect().bottom + reserved;
+    }
+    var drawing = figure && figure.querySelector(".o-box");
+    // The drawing is aria-hidden. Its two page labels repeat the actual
+    // disclosure titles, so edits to the evidence can't leave stale artwork.
+    if (drawing) {
+      var sources = story.querySelectorAll("#answers .excerpt > summary");
+      drawing.querySelectorAll("[data-excerpt-label]").forEach(function (label) {
+        var source = sources[Number(label.dataset.excerptLabel)];
+        if (!source) return;
+        var title = source.textContent.trim();
+        label.textContent = title.length > 14 ? title.slice(0, 13) + "…" : title;
+      });
+    }
+    // On wide screens only, repeat the selected capture inside the drawing.
+    // Keep the radios, captions and accessible original in the reading order.
+    var review = story.querySelector(".studio-review");
+    if (drawing && review) {
+      var mirror = document.createElement("div");
+      mirror.className = "studio-mirror";
+      drawing.appendChild(mirror);
+      var showView = function (control) {
+        var panel = control && document.getElementById(control.getAttribute("aria-controls"));
+        var image = panel && panel.querySelector("img");
+        if (!image) return;
+        mirror.dataset.view = control.labels[0]?.textContent.trim() || "";
+        mirror.replaceChildren(image.cloneNode(false));
+      };
+      showView(review.querySelector("input:checked"));
+      review.addEventListener("change", function (event) { showView(event.target); });
+      review.addEventListener("click", function (event) {
+        if (!event.target.matches("input")) return;
+        // A phone can fit the controls but leave the changed note entirely
+        // below the fold. Keep the selector above the image, even on a
+        // short screen where the caption itself still needs scrolling.
+        if (!mirror.firstElementChild?.offsetWidth && readingChapter.contains(review)) {
+          var rect = review.getBoundingClientRect();
+          var top = stripBottom() ?? (bar ? bar.getBoundingClientRect().bottom : 0);
+          if (rect.top < top || rect.bottom > innerHeight) {
+            review.scrollIntoView({ block: "start", behavior: "instant" });
+          }
+        } else if (!readingChapter.contains(review)) {
+          review.closest(".chapter").scrollIntoView({ block: "start", behavior: "instant" });
+        }
+      });
+    }
+    var readingChapter;
+    function caption() {
+      if (!drawing || !readingChapter) return;
+      var summary = readingChapter.querySelector("details.excerpt[open] > summary");
+      if (summary) drawing.dataset.excerpt = summary.textContent.trim();
+      else delete drawing.dataset.excerpt;
     }
     function read() {
-      var line = readingLine(innerHeight, stripBottom());
+      var line = readingLine(innerHeight, stripBottom(true));
       var tops = chapters.map(function (chapter) { return chapter.getBoundingClientRect().top; });
       var current = currentChapter(tops, line);
       var stage = currentChapter(tops, line, stageCount);
-      if (figure) figure.dataset.stage = String(stage);
+      if (figure && figure.dataset.stage !== String(stage)) figure.dataset.stage = String(stage);
+      if (readingChapter !== chapters[current]) {
+        readingChapter = chapters[current];
+        caption();
+      }
       chapters.forEach(function (chapter, i) { chapter.classList.toggle("is-current", i === current); });
       // A chapter that lights the network keeps the live drawing in view while it is read.
       story.classList.toggle("is-asked", !!(chapters[current] && chapters[current].hasAttribute("data-lights-network")));
@@ -103,14 +163,48 @@ export const storyRuntimeScript: string =
       railSpark.setAttribute("cy", tip.y);
       railNodes.forEach(function (node, i) {
         node.classList.toggle("is-passed", i < current);
-        node.classList.toggle("is-current", i === current);
+        if (node.classList.contains("is-current") !== (i === current)) {
+          node.classList.toggle("is-current", i === current);
+          if (i === current) node.firstElementChild.setAttribute("aria-current", "location");
+          else node.firstElementChild.removeAttribute("aria-current");
+        }
       });
     }
-    placeRail();
-    read();
+    // A wrapping navigation row changes both the sticky strip and the
+    // landing position of chapter links. Measure it before the first read.
+    var bar = document.querySelector(".bar");
+    function layout() {
+      if (bar) document.documentElement.style.setProperty("--bar-height", bar.getBoundingClientRect().height + "px");
+      placeRail();
+      read();
+    }
+    layout();
+    if (typeof ResizeObserver !== "undefined") {
+      var sizes = new ResizeObserver(layout);
+      if (bar) sizes.observe(bar);
+      // Opening evidence and changes to font metrics move later chapters.
+      var words = story.querySelector(".chapters");
+      if (words) sizes.observe(words);
+    }
+    // A sibling closing can lift the open note behind the sticky drawing.
+    // Only move if the excerpt no longer fits in the visible reading area.
+    story.addEventListener("toggle", function (event) {
+      var note = event.target;
+      if (!note.matches("details.excerpt")) return;
+      caption();
+      // A disclosure already open in the HTML also fires toggle on load.
+      // Don't pull a visitor away from the opening or a deep link.
+      if (note.open && readingChapter.contains(note)) {
+        var top = stripBottom() ?? (bar ? bar.getBoundingClientRect().bottom : 0);
+        // A summary behind sticky content is technically in the viewport,
+        // so the browser may do nothing with block:nearest. Honor its margin.
+        var obscured = note.getBoundingClientRect().top < top;
+        note.scrollIntoView({ block: obscured ? "start" : "nearest", behavior: "instant" });
+      }
+    }, true);
     addEventListener("scroll", read, { passive: true });
-    addEventListener("resize", function () { placeRail(); read(); });
-    addEventListener("load", function () { placeRail(); read(); });
+    addEventListener("resize", layout);
+    addEventListener("load", layout);
   }
   // The homepage's drawings listen to the Ask room: an answer's sources name
   // the brains whose published memory they came from (the room matches them

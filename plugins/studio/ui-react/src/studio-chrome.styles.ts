@@ -220,13 +220,18 @@ export const chromeStyles: Record<ChromeStyle, stylex.StyleXStyles> =
       width: "30px",
       height: "30px",
       placeItems: "center",
-      borderWidth: "1.5px",
+      // The theme can supply a mark instead of the initial. The link still
+      // names the active Brain, including when the sidebar is folded.
+      backgroundImage: "var(--studio-mark, none)",
+      backgroundSize: "contain",
+      backgroundRepeat: "no-repeat",
+      borderWidth: "var(--studio-mark-border, 1.5px)",
       borderStyle: "solid",
       borderColor: "var(--console-accent)",
-      borderRadius: "50%",
+      borderRadius: "var(--studio-mark-radius, 50%)",
       color: "var(--console-accent-text)",
       fontFamily: "var(--console-display)",
-      fontSize: "14px",
+      fontSize: "var(--studio-mark-initial, 14px)",
       fontWeight: 600,
     },
     location: {

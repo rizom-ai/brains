@@ -311,6 +311,9 @@ describe("the Foundation's drawing", () => {
     const svg = render(foundationOrganism.svg());
     expect(svg).not.toMatch(/B\.V\.|25%|license/);
     expect(svg).toContain("no one in the middle");
+    expect(svg.match(/id="commons-org-art-L\d+"/g)).toHaveLength(14);
+    expect(svg).toContain('data-glyph="file"');
+    expect(foundationOrganism.css()).not.toMatch(/work-org|brain-org/);
     expect(svg).toContain("the code, the method, the name, held in common");
   });
 });

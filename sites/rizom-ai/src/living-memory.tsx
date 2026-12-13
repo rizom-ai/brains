@@ -139,6 +139,7 @@ function GrowthSection({
 const arcSchema = z.object({
   cap: z.string(),
   claim: z.string(),
+  introduction: z.string().default(""),
   rows: z
     .array(
       z.object({
@@ -154,12 +155,14 @@ const arcSchema = z.object({
 function ArcSection({
   cap,
   claim,
+  introduction,
   rows,
 }: z.infer<typeof arcSchema>): JSX.Element {
   return (
     <section id="arc" className="chapter">
       <p className="eyebrow">{cap}</p>
       <h2>{emphasize(claim)}</h2>
+      {introduction && <p>{emphasize(introduction)}</p>}
       <dl className="parts">
         {rows.map((row) => (
           <div key={row.no}>

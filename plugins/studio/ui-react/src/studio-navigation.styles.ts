@@ -265,29 +265,31 @@ export const navigationStyles: Record<NavigationStyle, stylex.StyleXStyles> =
       textAlign: "left",
       ":hover": {
         borderColor: "var(--console-rule)",
-        color: "var(--console-text)",
+        color: "var(--studio-current-ink, var(--console-text))",
       },
       ":disabled": { cursor: "default", opacity: 0.38 },
       ":focus-visible": {
         outlineWidth: 2,
         outlineStyle: "solid",
-        outlineColor: "var(--console-accent)",
+        outlineColor: "var(--studio-current-ink, var(--console-accent))",
         outlineOffset: "-2px",
       },
     },
     areaActive: {
       borderColor: "var(--console-rule-strong)",
-      backgroundColor: "var(--console-card)",
-      color: "var(--console-text)",
+      backgroundColor: "var(--studio-selected, var(--console-card))",
+      color: "var(--studio-on-selected, var(--console-text))",
     },
     ordinal: {
-      color: "var(--console-text-muted)",
+      color: "var(--studio-current-ink, var(--console-text-muted))",
       fontFamily: "var(--console-mono)",
       fontSize: "9px",
       fontStyle: "normal",
       fontWeight: 600,
     },
-    ordinalActive: { color: "var(--console-accent-text)" },
+    ordinalActive: {
+      color: "var(--studio-current-ink, var(--console-accent-text))",
+    },
 
     // The open section's destinations, set in under its heading.
     leaf: {
@@ -350,26 +352,26 @@ export const navigationStyles: Record<NavigationStyle, stylex.StyleXStyles> =
       textDecoration: "none",
       cursor: "pointer",
       ":hover": {
-        backgroundColor: "var(--console-card)",
-        color: "var(--console-text)",
+        backgroundColor: "var(--studio-current-field, var(--console-card))",
+        color: "var(--studio-current-ink, var(--console-text))",
       },
       ":focus-visible": {
         outlineWidth: 2,
         outlineStyle: "solid",
-        outlineColor: "var(--console-accent)",
+        outlineColor: "var(--studio-current-ink, var(--console-accent))",
         outlineOffset: "-2px",
       },
     },
     leafActive: {
       borderLeftColor: "var(--console-accent)",
-      backgroundColor: "var(--console-card)",
-      color: "var(--console-text)",
+      backgroundColor: "var(--studio-selected, var(--console-card))",
+      color: "var(--studio-on-selected, var(--console-text))",
       fontWeight: 600,
     },
     count: {
       marginLeft: "auto",
       color:
-        "color-mix(in srgb, var(--console-text-muted) 70%, var(--console-text))",
+        "var(--studio-current-ink, color-mix(in srgb, var(--console-text-muted) 70%, var(--console-text)))",
       fontFamily: "var(--console-mono)",
       fontSize: "9px",
     },

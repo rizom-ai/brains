@@ -1,0 +1,740 @@
+/* The first screen doubles as the key to the drawing. */
+#brain-hero h1 {
+  font-size: clamp(3.1rem, min(5.65cqi, 9.6svh), 5.1rem);
+  line-height: 1.02;
+}
+#brain-hero h1 em {
+  display: block;
+}
+#brain-hero .doors-in {
+  align-items: center;
+  gap: 0.4rem 1.5rem;
+}
+#brain-hero .doors-in a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+#brain-hero .doors-in a:first-child {
+  padding: 0.6rem 1.1rem;
+  border-radius: var(--rizom-radius-control);
+  background: var(--color-text);
+  color: var(--color-bg);
+  text-decoration: none;
+}
+#brain-hero .doors-in a:first-child:hover {
+  background: var(--color-brand-hover);
+  color: var(--color-on-accent);
+}
+#answers > p:not(.eyebrow, .aside) {
+  color: var(--color-heading);
+  font-size: clamp(1.2rem, 1.7vw, 1.45rem);
+  line-height: 1.45;
+}
+#answers .aside,
+#collective .aside {
+  font: 500 0.8rem/1.6 var(--font-label);
+}
+#capabilities .aside {
+  font-size: 1rem;
+}
+.studio-review {
+  display: flex;
+  flex-wrap: wrap;
+  min-inline-size: 0;
+  border: none;
+  margin: 1.5rem 0 0;
+  padding: 0;
+  position: relative;
+  scroll-margin-block-start: calc(
+    var(--bar-height, 4.6rem) + var(--strip-h, 0px) + 0.8rem
+  );
+}
+.studio-review input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  scroll-margin-block-start: inherit;
+}
+.studio-review label {
+  cursor: pointer;
+  flex: 1 1 auto;
+  padding: 0.8rem 0.25rem;
+  color: var(--color-text);
+  font: 600 1rem/1.3 var(--font-body);
+  text-align: center;
+  border-block: 1px solid var(--color-border);
+}
+.studio-review input:checked + label {
+  background: var(--color-text);
+  color: var(--color-bg);
+  border-color: var(--color-text);
+}
+.studio-review input:focus-visible + label {
+  outline: 3px solid var(--color-accent-text);
+  outline-offset: 2px;
+  z-index: 1;
+}
+.studio-review label:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.studio-view {
+  display: none;
+  order: 1;
+  width: 100%;
+}
+.studio-review input:checked + label + .studio-view {
+  display: block;
+}
+.studio-view p {
+  margin: 1rem 0 0;
+  color: var(--color-heading);
+  font: 400 clamp(1.1rem, 1.5vw, 1.3rem)/1.4 var(--font-display);
+}
+.studio-view img,
+.studio-mirror img {
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--color-text);
+  display: block;
+}
+.studio-mirror {
+  display: none;
+}
+@media (width > 60rem) and (height > 40rem) {
+  /* On a large screen the actual capture fills the illustrated sheet. */
+  .story:has(.studio-mirror) .studio-view img {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+  .studio-view p {
+    min-height: 4.2em;
+  }
+  /* The two sides of the travelling joint open out around the editor.
+     Let the capture, not the surrounding channel icons, fill the frame. */
+  .brain-org[data-stage="3"] .o-box:has(.studio-mirror) :is(svg, .o-names) {
+    opacity: 0;
+  }
+  .brain-org[data-stage="3"] .studio-mirror {
+    display: grid;
+    position: absolute;
+    inset: 0;
+    align-items: center;
+    padding: 0 4%;
+    isolation: isolate;
+  }
+  .studio-mirror::before,
+  .studio-mirror::after {
+    content: "";
+    position: absolute;
+    width: 43%;
+    height: 64%;
+    border: solid currentColor;
+    border-width: 0.42rem 0 0.42rem 0.42rem;
+    border-radius: 1.5rem 0 0 1.5rem;
+    top: 3%;
+    left: 0;
+    z-index: -1;
+  }
+  .studio-mirror::after {
+    inset: auto 0 3% auto;
+    transform: rotate(180deg);
+    border-color: var(--signal);
+  }
+  .studio-mirror img {
+    box-shadow: 0.45rem 0.45rem var(--rizom-highlight);
+  }
+}
+.excerpt {
+  border-bottom: 1px solid var(--color-border);
+}
+.story:has(.brain-org) .chapter :is(a, .code, .excerpt, summary) {
+  scroll-margin-top: calc(
+    var(--bar-height, 4.6rem) + var(--strip-h, 0px) + 0.75rem
+  );
+  scroll-margin-bottom: 1rem;
+}
+.excerpt summary:focus-visible {
+  outline-offset: -2px;
+}
+.excerpt:first-of-type {
+  margin-top: 1.2rem;
+  border-top: 1px solid var(--color-border);
+}
+.excerpt summary {
+  cursor: pointer;
+  display: flex;
+  gap: 0.85rem;
+  align-items: center;
+  padding-block: 0.85rem;
+  font-weight: 600;
+  list-style: none;
+}
+.excerpt summary::-webkit-details-marker {
+  display: none;
+}
+.excerpt summary::after {
+  content: "";
+  flex: none;
+  width: 0.55rem;
+  height: 0.55rem;
+  margin: 0 0.5rem 0 auto;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.excerpt[open] summary::after {
+  transform: rotate(225deg);
+}
+.excerpt[open] summary,
+.excerpt summary:hover {
+  color: var(--color-accent-text);
+}
+.excerpt svg {
+  width: 1.45rem;
+  height: 1.45rem;
+  flex: none;
+}
+.excerpt p {
+  margin: 0.35rem 0 1.1rem 2.3rem;
+  font-size: 1.05rem;
+  line-height: 1.6;
+  color: var(--color-text-muted);
+}
+.excerpt a {
+  display: block;
+  width: fit-content;
+  margin-top: 0.45rem;
+  color: var(--color-accent-text);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+#collective .excerpt[data-turn="reply"] em {
+  display: block;
+  margin-top: 0.6rem;
+  color: var(--color-accent-text);
+  font: 600 1.05rem/1.45 var(--font-body);
+}
+#collective .excerpt[open] {
+  border-left: 3px solid var(--color-accent);
+  padding-left: 1rem;
+}
+#collective .excerpt[open] p {
+  margin: 0 1rem 1.15rem 0;
+  font: 400 clamp(1.15rem, 1.55vw, 1.4rem)/1.4 var(--font-display);
+  color: var(--color-heading);
+}
+.worksheet {
+  margin-top: 1.6rem;
+  padding: clamp(1.1rem, 2.2vw, 1.8rem);
+  background: var(--rizom-highlight);
+  color: var(--rizom-on-highlight);
+}
+.worksheet h3 {
+  display: flex;
+  gap: 0.7rem;
+  align-items: center;
+  margin: 0;
+  color: inherit;
+  font: 500 1.5rem/1.2 var(--font-display);
+}
+.worksheet h3 .glyph-signal {
+  stroke: var(--rizom-artwork);
+}
+.worksheet ol {
+  list-style: decimal;
+  margin: 1rem 0;
+  padding-left: 1.3rem;
+  line-height: 1.45;
+}
+.worksheet li {
+  padding: 0.25rem 0 0.25rem 0.3rem;
+}
+.worksheet a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 44px;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.24em;
+}
+.worksheet a:focus-visible {
+  outline-color: currentColor;
+}
+#quickstart .doors {
+  gap: 0;
+  margin-top: 1rem;
+}
+#quickstart .door {
+  padding: 1.2rem 0;
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  border-radius: 0;
+  background: none;
+  transform: none;
+}
+#quickstart .door:hover {
+  border-color: var(--color-accent);
+}
+#quickstart .door__go {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+#quickstart .door__room {
+  font-family: var(--font-label);
+}
+.setup summary {
+  margin-top: 1.2rem;
+  padding-block: 0.8rem;
+  cursor: pointer;
+  color: var(--color-accent-text);
+  font-weight: 600;
+}
+/* Monday opens with the new colleague’s question, not another section title. */
+#run h2 {
+  font-size: clamp(2.4rem, min(5.1cqi, 8.5svh), 4.6rem);
+  line-height: 1.02;
+}
+#run .parts {
+  gap: 1.6rem;
+}
+#run .parts dt {
+  font-size: 1.28rem;
+}
+#run .parts .status {
+  display: inline;
+  margin-left: 0.45rem;
+  font: 500 0.75rem/1.45 var(--font-label);
+}
+#run .parts div:nth-child(2) dd {
+  color: var(--color-heading);
+  font: 400 clamp(1.2rem, 1.7vw, 1.5rem)/1.35 var(--font-display);
+}
+#run .parts div {
+  position: relative;
+  padding-left: 3.4rem;
+  border: 0;
+}
+#run .chapter-icon {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.glyph-signal {
+  stroke: var(--color-accent);
+}
+
+/* The joint travels with the same lantern all the way through the story. */
+.brain-org {
+  --paper: var(--color-bg);
+  --ink: var(--color-text);
+  --signal: var(--color-accent);
+  color: var(--ink);
+  mask-image: none;
+}
+.brain-org::before,
+.brain-org .o-glow {
+  display: none;
+}
+.brain-org:is([data-stage="0"], [data-stage="5"]) {
+  --paper: var(--rizom-highlight);
+  --ink: var(--rizom-on-highlight);
+  --signal: var(--rizom-artwork);
+}
+.brain-org .o-box {
+  background: var(--paper);
+}
+.brain-org .glyph-ground {
+  fill: var(--paper);
+}
+.brain-org .glyph-signal,
+.brain-org .o-lantern {
+  stroke: var(--signal);
+}
+.brain-org .o-node {
+  fill: var(--ink);
+  stroke: var(--paper);
+}
+.brain-org:is([data-stage="0"], [data-stage="5"]) .o-lantern {
+  fill: var(--ink);
+  stroke: var(--ink);
+}
+
+@media (width > 60rem), (min-width: 38rem) and (max-height: 30rem) {
+  .figure.brain-org[data-stage="0"] .o-box {
+    container-type: inline-size;
+  }
+  .figure.brain-org[data-stage="0"] .o-name {
+    font-size: clamp(0.625rem, 3.3cqi, 0.75rem);
+    letter-spacing: 0.04em;
+  }
+}
+
+@media (min-width: 38rem) and (max-height: 30rem) {
+  .figure.brain-org[data-stage="0"] .o-box {
+    width: 100%;
+  }
+  .brain-org .o-name {
+    font-size: 0.625rem;
+    letter-spacing: 0;
+  }
+  #brain-hero h1 {
+    font-size: 5.45vw;
+  }
+  .story:has(.brain-org) .chapter {
+    padding-block: 1.5rem;
+  }
+}
+
+/* Open the right edge for the exchange without reflowing the chapters. */
+@media (width > 60rem) and (height > 40rem) {
+  .figure.brain-org[data-stage="5"] {
+    --reach: min(var(--edge), 6rem);
+    margin-right: calc(var(--edge) - var(--reach));
+    width: calc(
+      100% - 2 * var(--edge) - var(--words) - var(--words-gap) + var(--reach)
+    );
+  }
+  .figure.brain-org[data-stage="5"] .o-box[data-excerpt]::after {
+    top: 18%;
+    font: 500 clamp(1.2rem, 1.7vw, 1.6rem)/1.2 var(--font-display);
+  }
+}
+/* Caption the active turn above the two independently owned archives. */
+.brain-org[data-stage="5"] .o-box[data-excerpt]::after {
+  content: attr(data-excerpt);
+  position: absolute;
+  inset: 25% 0 auto;
+  transform: translateY(-50%);
+  font: 500 clamp(0.65rem, 1.15vw, 0.8rem)/1.25 var(--font-label);
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Two of the files unfold. A passage, rather than the entire archive,
+   is marked in each. The disclosure titles also work without motion. */
+.brain-org .source-page {
+  opacity: 0;
+  transform: scale(0.18);
+}
+.brain-org[data-stage="2"] .source-page {
+  opacity: 1;
+  transform: scale(1);
+}
+.brain-org[data-stage="2"] .brain-joint {
+  transform: scale(1.5);
+}
+.brain-org .archive-light {
+  fill: var(--rizom-highlight);
+  stroke: var(--ink);
+}
+.brain-org .archive-house {
+  stroke-linejoin: round;
+}
+.brain-org .roof-lines {
+  stroke: var(--ink);
+}
+.brain-org .file-pocket {
+  opacity: 0;
+  transform: scale(0.15);
+}
+.brain-org[data-stage="7"] .file-pocket {
+  opacity: 1;
+  transform: scale(1);
+}
+.brain-org .source-paper {
+  fill: var(--paper);
+  stroke: var(--ink);
+  stroke-width: 6;
+}
+.brain-org .source-fold {
+  fill: var(--signal);
+  stroke: var(--signal);
+  stroke-width: 6;
+}
+.brain-org .source-mark {
+  stroke: var(--rizom-highlight);
+  stroke-width: 20;
+}
+.brain-org .source-ink {
+  stroke: var(--rizom-on-highlight);
+}
+.brain-org .source-page text {
+  fill: var(--ink);
+  font: 550 19px var(--font-display);
+}
+.brain-org[data-stage="2"] .o-box {
+  container-type: inline-size;
+}
+@container (width < 355px) {
+  .brain-org .source-page text {
+    font-size: 32px;
+  }
+}
+/* The active excerpt and its path are paired even when motion is off. */
+.story:has(#answers .excerpt:first-of-type[open])
+  .brain-org[data-stage="2"]
+  :is(#brain-org-n-D5, #brain-org-f-d5, #brain-org-l-d5),
+.story:has(#answers .excerpt:nth-of-type(2)[open])
+  .brain-org[data-stage="2"]
+  :is(#brain-org-n-D2, #brain-org-f-d2, #brain-org-l-d2) {
+  opacity: 0.15;
+}
+.brain-org .archive-ring {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 3;
+  stroke-dasharray: 300 60;
+}
+.brain-org .shared-link circle {
+  fill: var(--ink);
+}
+.brain-org .shared-link path {
+  stroke: var(--paper);
+}
+.brain-org .kept-file {
+  opacity: 0;
+}
+.brain-org[data-stage="5"] #brain-org-n-P0 > g {
+  scale: 2.3;
+}
+.brain-org .supplier > :is(.staff, .inbox) {
+  display: none;
+}
+.story:has(#collective [data-illustration][open])
+  .brain-org[data-stage="5"]
+  .supplier
+  > g:first-child
+  [data-glyph] {
+  display: none;
+}
+.story:has(#collective [data-illustration="staff"][open])
+  .brain-org[data-stage="5"]
+  .supplier
+  > .staff,
+.story:has(#collective [data-illustration="inbox"][open])
+  .brain-org[data-stage="5"]
+  .supplier
+  > .inbox {
+  display: inline;
+}
+.brain-org[data-stage="5"] #brain-org-l-p0 {
+  stroke: var(--ink);
+  stroke-width: 4;
+  stroke-opacity: 1;
+}
+.brain-org[data-stage="5"] #brain-org-f-p0 {
+  stroke: var(--signal);
+  stroke-width: 11;
+  filter: none;
+}
+.story:has(#collective .excerpt[data-turn="reply"][open])
+  .brain-org[data-stage="5"] {
+  & .shared-link {
+    transform: rotate(180deg);
+  }
+  & #brain-org-f-p0 {
+    animation-direction: reverse;
+  }
+}
+.story:has(#collective .excerpt[data-turn="private"][open])
+  .brain-org[data-stage="5"] {
+  & .archive-ring {
+    stroke-dasharray: 360 0;
+  }
+  & :is(.o-thread, .o-flow, .shared-link) {
+    display: none;
+  }
+  & .kept-file {
+    opacity: 1;
+  }
+}
+.brain-org[data-stage="6"] [id^="brain-org-art-E"] {
+  color: var(--rizom-on-highlight);
+  & .glyph-ground {
+    fill: var(--rizom-highlight);
+  }
+  & .glyph-signal {
+    stroke: var(--rizom-artwork);
+  }
+}
+.brain-org .o-thread {
+  stroke-width: 2.25;
+  stroke-opacity: 0.82;
+}
+.brain-org .o-flow {
+  stroke-width: 4;
+}
+.brain-org .o-name {
+  font: 500 0.74rem/1 var(--font-label);
+  letter-spacing: 0.03em;
+  color: var(--ink);
+  text-shadow: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .brain-org .o-box:has(.studio-mirror) svg {
+    transition: opacity 0.35s;
+  }
+  .brain-org[data-stage="3"] .studio-mirror {
+    animation: open-sheet 0.4s 0.45s backwards;
+  }
+  @keyframes open-sheet {
+    from {
+      opacity: 0;
+    }
+  }
+  .brain-org .source-page,
+  .brain-org .file-pocket {
+    transition:
+      transform 0.6s ease,
+      opacity 0.3s;
+  }
+  .brain-org[data-stage="2"] .source-page,
+  .brain-org[data-stage="7"] .file-pocket {
+    transition-delay: 0.35s;
+  }
+  .brain-org .shared-link {
+    transition: transform 0.35s ease;
+  }
+  .brain-org #brain-org-n-P0 > g,
+  .brain-org [id^="brain-org-n-T"] > g {
+    transition: scale 0.9s ease;
+  }
+  .brain-org .archive-ring {
+    transition: stroke-dasharray 0.45s ease;
+  }
+  .brain-org .kept-file {
+    transition: opacity 0.25s;
+  }
+  .brain-org .brain-joint {
+    transition: transform 1.2s cubic-bezier(0.3, 0.7, 0.2, 1);
+  }
+}
+.brain-org[data-stage="0"] .brain-joint {
+  transform: scale(1.65);
+}
+.brain-org[data-stage="0"] .o-thread {
+  stroke: var(--ink);
+  stroke-width: 3;
+}
+.brain-org[data-stage="0"] .o-name {
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+}
+.brain-org:is([data-stage="1"], [data-stage="3"]) .brain-joint {
+  transform: scale(0.8);
+}
+.brain-org[data-stage="4"] [id^="brain-org-n-T"] > g {
+  scale: 2.15;
+}
+.brain-org[data-stage="4"] .brain-joint {
+  transform: scale(1.25);
+}
+.brain-org[data-stage="6"] .brain-joint {
+  transform: scale(0.68);
+}
+@media (max-width: 60rem) and (height > 30rem), (width < 38rem) {
+  /* The mobile drawing sits above the first chapter, not beside it. */
+  #brain-hero {
+    min-height: calc(100svh - var(--bar-height, 4.6rem) - var(--strip-h));
+    padding: 0.5rem 0 2.5rem;
+  }
+  #brain-hero h1 {
+    font-size: clamp(2.2rem, 10.6vw, 3.75rem);
+  }
+  #brain-hero .lede {
+    font-size: 1.125rem;
+    margin-top: 1rem;
+  }
+  #brain-hero .eyebrow {
+    margin-bottom: 0.8rem;
+  }
+  #brain-hero .doors-in {
+    gap: 0.25rem 1rem;
+    margin-top: 1rem;
+  }
+  #brain-hero .doors-in a {
+    font-size: 0.98rem;
+  }
+  .story:has(.brain-org) {
+    --strip-h: clamp(11rem, 29svh, 20rem);
+  }
+  .brain-org {
+    background: var(--paper);
+  }
+  .brain-org[data-stage="0"] .o-box {
+    width: min(96%, 27rem, 52svh);
+  }
+  .brain-org:not([data-stage="0"]) .o-box {
+    width: min(95%, var(--strip-h));
+    margin-bottom: 0.35rem;
+  }
+  /* Reserve the same grid track, but give the reader the space back when
+     the editor is inline. Only the pencil and selected view stay pinned. */
+  .story:has(.studio-mirror) {
+    --review-strip: clamp(5rem, 11svh, 7rem);
+  }
+  .story:has(.studio-mirror) #capabilities {
+    scroll-margin-top: calc(var(--bar-height, 4.6rem) + var(--review-strip));
+  }
+  .story:has(.studio-mirror) .studio-review {
+    scroll-margin-block-start: calc(
+      var(--bar-height, 4.6rem) + var(--review-strip) + 0.8rem
+    );
+  }
+  .figure.brain-org[data-stage="3"]:has(.studio-mirror) {
+    height: var(--review-strip);
+    margin-bottom: calc(var(--strip-h) - var(--review-strip));
+    border-bottom: 1px solid var(--color-border);
+    & .o-box {
+      width: min(96%, 21rem);
+      margin: 0;
+    }
+    & :is(svg, .o-names) {
+      visibility: hidden;
+    }
+    & .manuscript {
+      visibility: visible;
+      transform: translate(-176px, 14px) scale(0.42);
+    }
+    & .studio-mirror {
+      display: block;
+      position: absolute;
+      left: 39%;
+      right: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      font: 500 1.3rem/1.1 var(--font-display);
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+    & .studio-mirror::after {
+      content: attr(data-view);
+    }
+    & .studio-mirror img {
+      display: none;
+    }
+  }
+  /* The exchange is horizontal: use the width of the phone, not a
+     miniature square. Keep its labels inside the sticky strip. */
+  .figure.brain-org[data-stage="5"] .o-box {
+    width: min(96%, 48svh, 32rem);
+    margin: 0;
+  }
+  .brain-org .o-name {
+    font-size: clamp(0.66rem, 2.8vw, 0.75rem);
+    letter-spacing: 0;
+  }
+}

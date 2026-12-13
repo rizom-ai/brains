@@ -1,6 +1,6 @@
 import { createSiteLayout, ownColumns, type SiteLayout } from "./site-layout";
-import { chromeLayoutCopy, type ChromeWords } from "./chrome-words";
 import { brainOrganism } from "./story/brain-organism";
+import { chromeLayoutCopy, type ChromeWords } from "./chrome-words";
 import { foundationOrganism } from "./foundation/organism";
 
 /**
@@ -52,9 +52,9 @@ export const aiLayoutCopy: ReturnType<typeof chromeLayoutCopy> =
 /**
  * rizom.ai's chrome: the Rizom Foundation's own site, the platform it holds
  * among its pages. It has no strip naming rizom.work and links nowhere on
- * the company's site. Every page carries the same bar; the platform's pages
- * wear brass, the Foundation's own wear moss. The homepage is told beside
- * the Brain's drawing, the Foundation's home beside its own.
+ * the company's site. Every page carries the same bar and shared identity;
+ * room selection still chooses the appropriate call to action. The homepage
+ * and the Foundation retain their scroll-led stories and original drawings.
  */
 export const AiLayout: SiteLayout = createSiteLayout({
   site: "ai",

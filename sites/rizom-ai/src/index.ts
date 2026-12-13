@@ -8,6 +8,7 @@ export { readingSections } from "./foundation/reading";
 export { foundationOrganism } from "./foundation/organism";
 export { StoryPage, ReadingThread } from "./story/story-page";
 export type { StoryFigure } from "./story/story-page";
+export { nodeIcon, illustratedOrganism } from "./story/glyph";
 export { organism, placed, gathered, ring, scatter } from "./story/organism";
 export type {
   Label,

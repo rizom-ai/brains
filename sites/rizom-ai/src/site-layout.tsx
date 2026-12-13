@@ -222,13 +222,25 @@ function Wordmark({
   return (
     <a
       href="/"
-      className={`wordmark font-display font-semibold tracking-[-0.01em] [font-variation-settings:'SOFT'_100] ${className}`}
-      {...(home ? { "aria-label": site ? `rizom.${site}` : "Rizom home" } : {})}
+      className={`wordmark ${className}`}
+      aria-label={site ? `rizom.${site}` : home ? "Rizom home" : "Rizom"}
     >
-      <span className="text-theme">rizom</span>
-      <span className="text-accent">.</span>
+      <img
+        className="wordmark__image wordmark__image--positive"
+        src="/brand/wordmark.svg"
+        width={170}
+        height={48}
+        alt=""
+      />
+      <img
+        className="wordmark__image wordmark__image--inverse"
+        src="/brand/wordmark-inverse.svg"
+        width={170}
+        height={48}
+        alt=""
+      />
       {site && (
-        <span className="wordmark__suffix font-medium text-theme-light">
+        <span className="wordmark__suffix text-theme-light" aria-hidden="true">
           {site}
         </span>
       )}
@@ -290,7 +302,7 @@ function Bar({
         </button>
         <a
           href={cta.href}
-          className="button bar__cta self-center whitespace-nowrap rounded-[3px] bg-accent px-3.5 py-2 font-body text-[15px] font-medium text-theme-inverse transition-[filter,transform] hover:brightness-110 hover:-translate-y-px sm:px-[18px] sm:py-[9px] sm:text-[16px]"
+          className="button bar__cta self-center whitespace-nowrap rounded-[3px] bg-accent px-3.5 py-2 font-body text-[15px] font-medium text-on-accent transition-[filter,transform] hover:brightness-110 hover:-translate-y-px sm:px-[18px] sm:py-[9px] sm:text-[16px]"
         >
           {cta.short ? (
             <>

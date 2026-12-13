@@ -32,10 +32,8 @@
   justify-content: center;
   padding: 4rem 0;
   max-width: 34rem;
-  opacity: 0.32;
-  transition: opacity 0.6s ease;
-}
-.chapter.is-current {
+  /* Reading position drives the drawing and thread, not text contrast.
+     Chapters remain readable before and after the current one. */
   opacity: 1;
 }
 .chapter:first-child {
@@ -262,7 +260,8 @@
 }
 .aside a {
   color: var(--color-accent-text);
-  text-decoration: none;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
 }
 .steps {
   counter-reset: step;
@@ -481,7 +480,8 @@
     stroke-dashoffset 1.6s ease 0.25s,
     fill 0.9s ease;
 }
-.o-doc {
+.o-doc,
+.o-symbol {
   transition:
     transform 1.2s cubic-bezier(0.3, 0.7, 0.2, 1),
     opacity 0.9s ease;
@@ -600,8 +600,9 @@
   position: fixed;
   z-index: 50;
   left: max(-0.6rem, calc((100vw - 80rem) / 2 - 0.4rem));
-  top: var(--bar-height, 4.6rem);
-  bottom: 0;
+  /* Keep the first and last keyboard focus rings clear of the bar and footer. */
+  top: calc(var(--bar-height, 4.6rem) + 1.25rem);
+  bottom: 1.25rem;
   width: 70px;
   pointer-events: none;
 }
@@ -779,6 +780,47 @@ footer.site-footer {
     scroll-margin-top: calc(var(--bar-height, 4.6rem) + var(--strip-h));
   }
 }
+/* A fixed measure for every illustrated story, including short landscape
+   phones. The Ask room has its own layout and no figure. */
+.story:has(.figure) .chapters {
+  background: none;
+}
+.story:has(.figure) .chapter :is(h1, h2) {
+  letter-spacing: -0.023em;
+  overflow-wrap: anywhere;
+}
+@media (width > 60rem), (min-width: 38rem) and (max-height: 30rem) {
+  .story:has(.figure) {
+    --strip-h: 0px;
+    --words: min(34rem, 42cqi);
+    --edge: calc(max(0px, (100cqi - 80rem) / 2) + clamp(1rem, 5vw, 5rem));
+  }
+  .story:has(.figure) .chapters {
+    grid-area: 1/1;
+  }
+  .story:has(.figure) .chapter {
+    max-width: var(--words);
+    scroll-margin-top: var(--bar-height, 4.6rem);
+  }
+  .story:has(.figure) .chapter:last-child {
+    min-height: calc(100svh - var(--bar-height, 4.6rem));
+  }
+  .figure[data-stage] {
+    --strip: initial;
+    grid-area: 1/1;
+    justify-self: end;
+    justify-content: center;
+    width: calc(100% - 2 * var(--edge) - var(--words) - var(--words-gap));
+    margin-right: var(--edge);
+    padding: 0;
+    height: calc(100svh - var(--bar-height, 4.6rem));
+    background: none;
+  }
+  .figure[data-stage] .o-box {
+    width: min(100%, calc(100svh - var(--bar-height, 4.6rem) - 3rem));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .chapter,
   .figure,
@@ -789,6 +831,7 @@ footer.site-footer {
   .o-lantern,
   .o-glow,
   .o-doc,
+  .o-symbol,
   .o-names,
   .rail__dot,
   .rail__name {

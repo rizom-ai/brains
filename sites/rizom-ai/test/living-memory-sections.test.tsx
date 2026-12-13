@@ -135,9 +135,11 @@ describe("the homepage story", () => {
     const html = renderSection("arc", {
       cap: "Where this goes",
       claim: "Measure. Connect. *Coordinate.*",
+      introduction: "Two teams. *One question.*",
       rows,
     });
     expect(html).toMatch(/^<section id="arc" class="chapter">/);
+    expect(html).toContain("<p>Two teams. <em>One question.</em></p>");
     expect(html).toContain(
       '<dt>Title 01 <span class="status">In development</span></dt><dd>Explanation 01</dd>',
     );
