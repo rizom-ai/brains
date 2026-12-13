@@ -2,7 +2,7 @@
 
 A menu of things the Brain lets people _do_. Pick capabilities and combine them into a solution for a specific customer situation. Every capability is tagged by how mature it is and backed by a real technical feature with a source document.
 
-This directory is the canonical copy. `bun run capabilities:build` renders it into [the capabilities page](../capabilities.md) and [the solutions page](../solutions.md), published at rizom.ai/docs/capabilities and rizom.ai/docs/solutions; other brains hold references to those pages, never copies. One markdown file per entry; the frontmatter is the data, and `scripts/check-capabilities.ts` checks it against the code in every pull request (`bun run docs:check`).
+This directory is the canonical copy. `bun run capabilities:build` renders it into [the capabilities page](../capabilities.md) and [the solutions page](../solutions.md), published at docs.rizom.ai/docs/capabilities and docs.rizom.ai/docs/solutions; other brains hold references to those pages, never copies. One markdown file per entry; the frontmatter is the data, and `scripts/check-capabilities.ts` checks it against the code in every pull request (`bun run docs:check`).
 
 ## How to read this
 
@@ -38,7 +38,7 @@ None of the planned items is in the product today. Do not demo or promise; "on o
 - A capability's `packages` are the workspace packages behind it. `bundles` are the canonical bundles that switch it on (`packages/brain-cli/src/model/canonical-bundles.ts`), `add-on` when a package is in no bundle and is added by name, or `built-in` when only the shell provides it. A capability Rizom provides as a service names no packages; its `service` is where it is offered.
 - `maturity` is one tag, or one tag per part (such as Discord / Slack / Matrix). `note` is the short caveat.
 - `checkedAt` is the `@rizom/brain` version the capability was last confirmed against. A changeset that names one of its packages fails CI until the capability's file changes in the same pull request: re-confirm it and update `checkedAt`.
-- `docs` are `docs/<id>` and `guides/<id>` slugs from `docs/docs-manifest.yaml`, published at rizom.ai/docs/&lt;id&gt; and rizom.ai/guides/&lt;id&gt;.
+- `docs` are `docs/<id>` and `guides/<id>` slugs from `docs/docs-manifest.yaml`, published at docs.rizom.ai/docs/&lt;id&gt; and docs.rizom.ai/guides/&lt;id&gt;.
 
 ## Notes
 
