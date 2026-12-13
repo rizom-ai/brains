@@ -38,6 +38,22 @@ function nearestSize(size, factor) {
     if (Math.abs(Math.log(shares[name] / want)) < Math.abs(Math.log(shares[best] / want))) best = name;
   return best;
 }
+// The place an arrow key moves a picture to, among the nine; an edge holds it.
+function placeByKey(place, key) {
+  const rows = [["top-left", "top", "top-right"], ["left", "center", "right"], ["bottom-left", "bottom", "bottom-right"]];
+  const row = Math.max(0, rows.findIndex((one) => one.includes(place || "center")));
+  const column = Math.max(0, rows[row].indexOf(place || "center"));
+  const by = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] }[key] || [0, 0];
+  const clamp = (v) => Math.max(0, Math.min(2, v));
+  return rows[clamp(row + by[0])][clamp(column + by[1])];
+}
+// The size + makes a picture (= too, on its key) or − makes it, among the six.
+function sizeByKey(size, key) {
+  const sizes = Object.keys(${JSON.stringify(SIZE_SHARES)});
+  const at = Math.max(0, sizes.indexOf(size || "m"));
+  const by = key === "+" || key === "=" ? 1 : key === "-" || key === "−" ? -1 : 0;
+  return sizes[Math.max(0, Math.min(sizes.length - 1, at + by))];
+}
 // A picture put on the caret's screen leaves with it, unless the screen
 // sets the scene: whatever its set kept is let go.
 function newPicture(text, at, actor) {
@@ -55,12 +71,13 @@ export function placingHandles(): string {
         `<button type="button" class="ps-handles__corner" data-handle="${corner}" aria-label="Pull to size" tabindex="-1"></button>`,
     )
     .join("");
-  return `<div class="ps-handles" data-handles hidden>${corners}</div><p class="ps-handles__how" data-handles-how hidden>Drag to move · pull a corner to size</p>`;
+  return `<div class="ps-handles" data-handles tabindex="0" role="group" aria-label="The picture's place: arrow keys move it, + and − size it" hidden>${corners}</div><p class="ps-handles__how" data-handles-how hidden>Drag to move · pull a corner to size</p>`;
 }
 
 export const PLACING_CSS = `
 .ps-handles { position: absolute; z-index: 4; pointer-events: none; border: 2px solid var(--color-accent, #b8410c); border-radius: 2px; }
 .ps-handles[hidden], .ps-handles__how[hidden] { display: none; }
+.ps-handles:focus-visible { outline: 2px solid var(--color-accent, #b8410c); outline-offset: 3px; box-shadow: 0 0 0 5px var(--ps-accent-soft, transparent); }
 .ps-handles__corner { position: absolute; width: 1.5rem; height: 1.5rem; margin: -0.75rem; padding: 0; border: 0; background: none;
   pointer-events: auto; cursor: nwse-resize; touch-action: none; }
 .ps-handles__corner::after { content: ""; position: absolute; inset: 0.3rem; border-radius: 50%; background: #fff;
@@ -243,6 +260,27 @@ export const PLACING_SCRIPT: string = String.raw`
   form.addEventListener("click", (event) => {
     if (watch?.contains(event.target) && Date.now() - placedAt < 400) event.stopPropagation();
   }, true);
+  // Focused, the frame places by key: an arrow moves the picture a place, + and − size it.
+  handles?.addEventListener("keydown", (event) => {
+    if (!picked || event.metaKey || event.ctrlKey || event.altKey) return;
+    const attrs = readActor(picked.source);
+    const place = attrs.place || "center";
+    const size = typeof attrs.size === "string" ? attrs.size : "m";
+    const changes = {};
+    if (event.key.startsWith("Arrow")) {
+      const next = placeByKey(place, event.key);
+      if (next !== place) changes.place = next;
+    } else if (["+", "=", "-", "−"].includes(event.key)) {
+      const next = sizeByKey(size, event.key);
+      if (next !== size) changes.size = next;
+    } else return;
+    // The stage's own keys step the talk: not while the frame has them.
+    event.preventDefault();
+    event.stopPropagation();
+    placedOnce = true;
+    if (Object.keys(changes).length > 0) change(changes);
+    settleHandles();
+  });
   stage.addEventListener("dragstart", (event) => {
     if (event.target === pickedImage()) event.preventDefault();
   });
