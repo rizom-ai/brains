@@ -12,6 +12,7 @@ import {
 } from "@brains/sdk/internal/service-runtime";
 import type { ContentVisibility } from "@brains/sdk/internal/service-runtime";
 import {
+  EMBED_PATH,
   PaperstagePoster,
   paperstageMetadataSchema,
   type FamilyDrawings,
@@ -88,6 +89,15 @@ import {
 import { busPaidCalls } from "./paid-calls";
 import { OutlineWriting, outlineRuntime } from "./outline";
 import { siteBuilderSlotsContract } from "@brains/site-composition";
+import {
+  EMBED_MARKDOWN_HEADERS,
+  EMBED_PAGE_HEADERS,
+  embedMarkdown,
+  embedMissing,
+  embedPage,
+  type EmbeddedPaperstage,
+} from "./embed";
+import { GALLERY_PATH } from "./paper";
 import { barSlots } from "./bar-slots";
 import { PaidWaitlist } from "./waitlist";
 
@@ -246,6 +256,89 @@ export function pastePageRoute(
         }),
         { headers: PAGE_HEADERS },
       );
+    },
+  };
+}
+
+/** What `/embed/<name>` plays: an unlisted paperstage by its key, else a published one by its slug. */
+async function embedded(
+  runtime: IntakeReads,
+  name: string,
+): Promise<EmbeddedPaperstage | null> {
+  const id = idOf(name);
+  if (id) {
+    const paperstage = await readPasted(runtime, id);
+    if (!paperstage || expired(paperstage, Date.now())) return null;
+    return embeddedFrom(paperstage, `${PASTE_PAGE_PATH}/${name}`);
+  }
+  const [entity] = await runtime.entityReads.listEntities({
+    entityType: "paperstage",
+    options: {
+      limit: 1,
+      filter: {
+        visibilityScope: "public",
+        metadata: { slug: name, status: "published" },
+      },
+    },
+  });
+  const paperstage = pastedPaperstageSchema.safeParse(entity);
+  return paperstage.success && paperstage.data.metadata.slug === name
+    ? embeddedFrom(paperstage.data, `${GALLERY_PATH}/${name}`)
+    : null;
+}
+
+function embeddedFrom(
+  paperstage: PastedPaperstage,
+  page: string,
+): EmbeddedPaperstage {
+  const { title, stage, paper, author } = paperstage.metadata;
+  return {
+    title,
+    content: paperstage.content,
+    stage,
+    paper,
+    author,
+    served: undefined,
+    page,
+  };
+}
+
+/**
+ * `/embed/<slug or key>`: a published or unlisted paperstage alone, for a
+ * frame on any site; `/embed/<slug or key>.md`, its markdown for the
+ * library's embed script.
+ */
+export function embedRoute(
+  runtime: PageRuntime,
+  redrawing?: PieceRedrawing,
+): WebRouteDefinition {
+  return {
+    path: EMBED_PATH,
+    match: "prefix",
+    method: "GET",
+    public: true,
+    preview: true,
+    handler: async (request): Promise<Response> => {
+      const url = new URL(request.url);
+      const found = /^([a-z0-9-]+?)(\.md)?$/.exec(
+        url.pathname.slice(EMBED_PATH.length + 1),
+      );
+      const markdown = found?.[2] !== undefined;
+      const paperstage = found?.[1] ? await embedded(runtime, found[1]) : null;
+      if (!paperstage) return embedMissing(markdown);
+      const shown: EmbeddedPaperstage = {
+        ...paperstage,
+        served: servedImages(await servedSets(runtime)),
+        drawings: await drawingsOf(redrawing, paperstage.content),
+      };
+      const origin = siteOrigin(runtime, request);
+      return markdown
+        ? new Response(embedMarkdown(shown, origin), {
+            headers: EMBED_MARKDOWN_HEADERS,
+          })
+        : new Response(embedPage(shown, origin, runtime.themeCSS), {
+            headers: EMBED_PAGE_HEADERS,
+          });
     },
   };
 }
@@ -570,6 +663,7 @@ export function createPaperstagePastePackage(): ServicePackageDefinition<
             editing,
             waitlist,
           }),
+          embedRoute(runtime, redrawing),
           drawing.startRoute(),
           redrawing.startRoute(),
           access.requestRoute(),

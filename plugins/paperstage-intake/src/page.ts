@@ -3,6 +3,7 @@ import {
   DRAWN_PIECE_ID,
   PaperstageDetail,
   cutoutImages,
+  embedAddresses,
   pieceArt,
   piecePalette,
   inkedImageUrl,
@@ -133,7 +134,7 @@ function previewTags(preview: Preview | undefined): string {
 
 /** The visitor's light or dark choice on this site, as its own pages keep
  * it, else their system's; set before the page paints. */
-const THEME_SCRIPT = `(() => {
+export const THEME_SCRIPT = `(() => {
   let theme = null;
   try { theme = localStorage.getItem("theme"); } catch {}
   if (theme !== "light" && theme !== "dark")
@@ -285,26 +286,31 @@ ${body}
 </html>`;
 }
 
-/**
- * A paperstage as it plays here: the drawn cut-outs and the brain's
- * published pieces, and no other pictures.
- */
-function played(options: {
-  title: string;
+/** What decides the pictures a paperstage shows here. */
+export interface PicturesOptions {
   content: string;
   stage: string | undefined;
-  paper: string | undefined;
   served: Readonly<Record<string, string>> | undefined;
   /** Each piece's drawings in other families: the stage's family's is shown. */
   drawings?: FamilyDrawings | undefined;
-}): string {
+}
+
+/**
+ * The pictures a paperstage shows here, by image id: the drawn cut-outs and
+ * the brain's published pieces, and no others. With `inked`, a one-ink
+ * stage's come already in its ink; without, the stage inks them as it plays.
+ */
+export function servedPictures(
+  options: PicturesOptions,
+  inked: boolean,
+): Record<string, string> {
   const stage = options.stage ?? "paper";
-  const parsed = parsePaperstage(options.content);
-  const pictures = { ...options.served, ...drawnImages(parsed) };
-  // A one-ink stage's pictures come already in its ink: no live filter.
-  const inked = isOneInk(stage);
+  const pictures = {
+    ...options.served,
+    ...drawnImages(parsePaperstage(options.content)),
+  };
   // Any other shows each picture in its family, where it has a drawing in it.
-  const images = {
+  return {
     ...cutoutImages((id) => cutoutUrl(stage, id)),
     ...(inked
       ? Object.fromEntries(
@@ -312,6 +318,26 @@ function played(options: {
         )
       : resolveFamilyImages(pictures, options.drawings ?? {}, stage)),
   };
+}
+
+/**
+ * A paperstage as it plays here: the drawn cut-outs and the brain's
+ * published pieces, and no other pictures. `embed` offers it for other
+ * sites; `links`, when given, are its only ways out.
+ */
+export function played(
+  options: PicturesOptions & {
+    title: string;
+    paper: string | undefined;
+    embed?: { frame: string; source: string };
+    links?: { label: string; href: string }[];
+  },
+): string {
+  const stage = options.stage ?? "paper";
+  const parsed = parsePaperstage(options.content);
+  // A one-ink stage's pictures come already in its ink: no live filter.
+  const inked = isOneInk(stage);
+  const images = servedPictures(options, inked);
   return renderToStaticMarkup(
     PaperstageDetail({
       title: options.title,
@@ -320,6 +346,8 @@ function played(options: {
       stage,
       paper: options.paper ?? null,
       inked,
+      ...(options.embed && { embed: options.embed }),
+      ...(options.links && { links: options.links }),
     }),
   );
 }
@@ -370,6 +398,8 @@ export function pastedPage(options: {
     paper: paperstage.metadata.paper,
     served: options.served,
     drawings: options.drawings,
+    // Whoever holds its link may put it on their own site.
+    embed: embedAddresses(key),
   });
   return document(
     paperstage.metadata.title,
