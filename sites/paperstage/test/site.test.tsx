@@ -11,7 +11,7 @@ const siteInfo = {
   description: "Presentations in layers, written as markdown.",
   copyright: "Paperstage",
   navigation: {
-    primary: [{ label: "Paperstages", href: "/paperstages", priority: 20 }],
+    primary: [{ label: "Gallery", href: "/paperstages", priority: 20 }],
     secondary: [],
   },
 };
@@ -56,11 +56,11 @@ describe("@rizom/site-paperstage", () => {
     expect(SHOWCASE_ID).toBe("how-to-use-paperstage");
   });
 
-  test("lists the paperstages in the menu, and keeps everything else out of it", () => {
+  test("lists the paperstages in the menu as the Gallery, and keeps everything else out of it", () => {
     expect(site.entityDisplay["paperstage"]).toMatchObject({
       label: "Paperstage",
       pluralName: "paperstages",
-      navigation: { show: true, slot: "primary" },
+      navigation: { show: true, label: "Gallery", slot: "primary" },
     });
     for (const type of [
       "note",

@@ -52,6 +52,14 @@ const ROUTE_LISTING_PAGE_SIZE = 1000;
 
 export type DynamicRouteEntityDisplayMap = Record<string, EntityDisplayEntry>;
 
+/** A type's index in the menu: shown or not, its label, slot and place. */
+interface IndexNavigation {
+  show: boolean;
+  label: string;
+  slot: NavigationSlot;
+  priority: number;
+}
+
 /**
  * Generates dynamic routes for entity types that have matching templates
  */
@@ -231,12 +239,7 @@ export class DynamicRouteGenerator {
           pageLabel: label,
           description: `Browse all ${pluralName}`,
           ...(layout && { layout }),
-          navigation: {
-            show: navigation.show,
-            label,
-            slot: navigation.slot,
-            priority: navigation.priority,
-          },
+          navigation,
           sections: [
             {
               id: "list",
@@ -362,7 +365,7 @@ export class DynamicRouteGenerator {
     label: string,
     layout: string | undefined,
     pageSize: number,
-    navigation: { show: boolean; slot: NavigationSlot; priority: number },
+    navigation: IndexNavigation,
     logger: Logger,
   ): Promise<void> {
     const totalItems = await this.countVisibleEntities(entityType);
@@ -390,14 +393,7 @@ export class DynamicRouteGenerator {
         pageLabel: label,
         description: `Browse all ${pluralName}${isFirstPage ? "" : ` - Page ${page}`}`,
         ...(layout && { layout }),
-        navigation: isFirstPage
-          ? {
-              show: navigation.show,
-              label,
-              slot: navigation.slot,
-              priority: navigation.priority,
-            }
-          : undefined,
+        navigation: isFirstPage ? navigation : undefined,
         sections: [
           {
             id: "list",
@@ -505,11 +501,7 @@ export class DynamicRouteGenerator {
     layout?: string;
     paginate: boolean;
     pageSize: number;
-    navigation: {
-      show: boolean;
-      slot: NavigationSlot;
-      priority: number;
-    };
+    navigation: IndexNavigation;
   } {
     const config = this.entityDisplay?.[entityType];
     const DEFAULT_PAGE_SIZE = 10;
@@ -521,7 +513,8 @@ export class DynamicRouteGenerator {
     if (config) {
       // Use custom config
       // pluralName is for URL paths (uses explicit value or pluralized label)
-      // displayLabel is for navigation (always derived from label, properly pluralized)
+      // displayLabel titles the index, and names it in the menu unless the
+      // site's navigation label does
       const pluralName =
         config.pluralName ?? pluralize(config.label.toLowerCase());
       const displayLabel = this.capitalize(
@@ -535,6 +528,7 @@ export class DynamicRouteGenerator {
         pageSize: config.pageSize ?? DEFAULT_PAGE_SIZE,
         navigation: {
           show: config.navigation?.show ?? DEFAULT_NAV_SHOW,
+          label: config.navigation?.label ?? displayLabel,
           slot: config.navigation?.slot ?? DEFAULT_NAV_SLOT,
           priority: config.navigation?.priority ?? DEFAULT_NAV_PRIORITY,
         },
@@ -543,13 +537,15 @@ export class DynamicRouteGenerator {
 
     // Fall back to auto-generation with pagination enabled
     const pluralName = pluralize(entityType);
+    const label = this.capitalize(pluralName);
     return {
       pluralName,
-      label: this.capitalize(pluralName),
+      label,
       paginate: DEFAULT_PAGINATE,
       pageSize: DEFAULT_PAGE_SIZE,
       navigation: {
         show: DEFAULT_NAV_SHOW,
+        label,
         slot: DEFAULT_NAV_SLOT,
         priority: DEFAULT_NAV_PRIORITY,
       },

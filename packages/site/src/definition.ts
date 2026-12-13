@@ -580,15 +580,7 @@ export const entityDisplaySchema: Strict<{
   paginate: z.ZodOptional<z.ZodBoolean>;
   pageSize: z.ZodOptional<z.ZodNumber>;
   citable: z.ZodOptional<z.ZodBoolean>;
-  navigation: z.ZodOptional<
-    Strict<{
-      show: z.ZodOptional<z.ZodBoolean>;
-      slot: z.ZodOptional<
-        z.ZodEnum<{ primary: "primary"; secondary: "secondary" }>
-      >;
-      priority: z.ZodOptional<z.ZodNumber>;
-    }>
-  >;
+  navigation: z.ZodOptional<typeof navigationInputSchema>;
 }> = z.strictObject({
   label: z.string().min(1),
   pluralName: z.string().min(1).optional(),
@@ -610,13 +602,11 @@ export const entityDisplaySchema: Strict<{
    * This selects citations, not access permissions.
    */
   citable: z.boolean().optional(),
-  navigation: z
-    .strictObject({
-      show: z.boolean().optional(),
-      slot: z.enum(NavigationSlots).optional(),
-      priority: z.number().optional(),
-    })
-    .optional(),
+  /**
+   * The type's index in the site's menu, as a route's navigation: `label`
+   * names it there (default: the plural of `label`).
+   */
+  navigation: navigationInputSchema.optional(),
 });
 /** Display and behavior metadata for an entity type. */
 export type EntityDisplayEntry = z.output<typeof entityDisplaySchema>;
