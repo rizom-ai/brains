@@ -13,6 +13,7 @@ export const httpSettingsSchema: z.ZodObject<
     productionDistDir: z.ZodOptional<z.ZodString>;
     previewDistDir: z.ZodOptional<z.ZodString>;
     sharedImagesDir: z.ZodOptional<z.ZodString>;
+    edgeCacheSeconds: z.ZodOptional<z.ZodNumber>;
   },
   z.core.$strict
 > = z.strictObject({
@@ -51,6 +52,15 @@ export const httpSettingsSchema: z.ZodObject<
     .min(1)
     .optional()
     .describe("Directory of shared optimized images"),
+  edgeCacheSeconds: z
+    .number()
+    .int()
+    .min(1)
+    .max(86_400)
+    .optional()
+    .describe(
+      "Seconds a CDN edge may keep a production site page (CDN-Cache-Control, e.g. 300); pair with a purge provider. Absent: no edge directive",
+    ),
 });
 
 export type HttpSettings = z.output<typeof httpSettingsSchema>;
@@ -64,6 +74,7 @@ export const httpHostConfigSchema: z.ZodObject<
     productionDistDir: z.ZodOptional<z.ZodString>;
     previewDistDir: z.ZodOptional<z.ZodString>;
     sharedImagesDir: z.ZodOptional<z.ZodString>;
+    edgeCacheSeconds: z.ZodOptional<z.ZodNumber>;
     port: z.ZodDefault<z.ZodNumber>;
   },
   z.core.$strict

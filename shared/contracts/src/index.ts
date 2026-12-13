@@ -443,6 +443,7 @@ export {
   SITE_BUILD_MANIFEST_PATH,
   siteBuildRequestContract,
   siteBuildStagingContract,
+  siteEdgePurgeContract,
   type SiteBuildStagingPayload,
 } from "./site-build";
 export {

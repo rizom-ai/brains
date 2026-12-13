@@ -60,10 +60,18 @@ export interface ServerManagerOptions {
   shutdownDrainMs?: number;
   /** Override for `Bun.serve`, for tests. Defaults to `Bun.serve`. */
   serve?: ServeFn;
+  /**
+   * Seconds a CDN edge may keep a production site page
+   * (`CDN-Cache-Control`); browsers then keep it a minute. Absent: no edge
+   * directive. Only the site's own files carry it, never a route's response.
+   */
+  edgeCacheSeconds?: number;
 }
 
 const CACHE_IMMUTABLE = "public, max-age=31536000, immutable";
 const CACHE_PRODUCTION = "public, max-age=3600";
+/** Browsers recheck an edge-cached page within a minute of a purge. */
+const CACHE_PRODUCTION_BEHIND_EDGE = "public, max-age=60";
 
 /**
  * A file named by its bytes' hash, as the image optimizer names its resized
@@ -98,6 +106,8 @@ interface AppOptions {
   compress: boolean;
   /** Cache-Control for any response not named by its content's hash */
   defaultCache: string;
+  /** CDN-Cache-Control sent beside `defaultCache`, if any */
+  edgeCache?: string;
   /**
    * File extensions that must revalidate on every request (no-cache).
    * For assets at stable URLs whose content changes on rebuild (main.css,
@@ -213,7 +223,12 @@ export class ServerManager {
     const productionApp = this.createApp({
       distDir: this.options.productionDistDir,
       compress: true,
-      defaultCache: CACHE_PRODUCTION,
+      ...(this.options.edgeCacheSeconds
+        ? {
+            defaultCache: CACHE_PRODUCTION_BEHIND_EDGE,
+            edgeCache: `max-age=${this.options.edgeCacheSeconds}`,
+          }
+        : { defaultCache: CACHE_PRODUCTION }),
       revalidateExtensions: /\.(js|css)$/,
       healthEndpoint: true,
     });
@@ -421,6 +436,7 @@ export class ServerManager {
         c.header("Cache-Control", CACHE_IMMUTABLE);
       } else {
         c.header("Cache-Control", opts.defaultCache);
+        if (opts.edgeCache) c.header("CDN-Cache-Control", opts.edgeCache);
       }
     });
 

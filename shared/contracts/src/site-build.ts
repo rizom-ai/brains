@@ -110,3 +110,26 @@ export const siteBuildStagingContract: BusContract<
   response: z.void(),
   delivery: "command",
 });
+
+type SiteEdgePurgeSchema = z.ZodObject<{ siteUrl: z.ZodOptional<z.ZodString> }>;
+
+const siteEdgePurgeSchema: SiteEdgePurgeSchema = z.object({
+  siteUrl: z.string().optional(),
+});
+
+/**
+ * A production build has published: whoever fronts the site with a cache
+ * (a CDN) empties it, so visitors see the new pages before the edge's time
+ * runs out. Nobody answering is fine. Answer in every process
+ * (`everyProcess`): builds run in the worker.
+ */
+export const siteEdgePurgeContract: BusContract<
+  SiteEdgePurgeSchema,
+  z.ZodVoid,
+  "command"
+> = defineBusContract({
+  channel: "site:edge:purge",
+  request: siteEdgePurgeSchema,
+  response: z.void(),
+  delivery: "command",
+});
