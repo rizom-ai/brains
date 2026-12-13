@@ -801,6 +801,8 @@ export class TurnProcessor {
         ...(channelId ? { channelId } : {}),
         channelName,
         userPermissionLevel,
+        // The confirmed run acts for the same caller the request did.
+        isAnchor,
         ...(signal ? { signal } : {}),
       };
 

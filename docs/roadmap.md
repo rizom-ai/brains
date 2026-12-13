@@ -105,6 +105,7 @@ Discord, Slack, Matrix, standalone `/ask`, native Studio Chat, the WebDAV drive,
 
 Plans:
 
+- [workspace-agent-tools.md](./plans/workspace-agent-tools.md) — the agent reads and acts on every Studio workspace through `workspace_read` and `workspace_run`, under the workspace's own permissions, lifecycle and confirmations, with one confirmation per batch; the registry then moves into the shell so headless brains get it too.
 - [operator-console-pwa.md](./plans/operator-console-pwa.md) — optional network-first installable shell without an offline-authoring claim.
 - [email-reply-drafts.md](./plans/email-reply-drafts.md) — a reply the brain writes on request is saved into the mailbox's Drafts folder and sent from the mail program; the brain never sends a reply, and the dormant send backend is removed.
 - [matrix-identity.md](./plans/matrix-identity.md) — one Matrix account per person across brains, with encryption on and no key to manage: the hosting brain holds the keys and approves new devices.

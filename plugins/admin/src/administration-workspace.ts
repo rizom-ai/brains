@@ -122,6 +122,87 @@ async function runChildAction(
   return child.actionHandler(request, actor, signal);
 }
 
+/** A tab source's data for the brain's agent; none when it offers none. */
+async function agentChild(
+  child: ChildRegistration,
+  actor: StudioWorkspaceActor,
+  query: Record<string, string | number | undefined>,
+  signal: AbortSignal | undefined,
+): Promise<unknown> {
+  return child.agent?.dataProvider(actor, definedFields(query), signal);
+}
+
+/**
+ * Administration for the brain's agent, tab by tab as Studio shows it: the
+ * selected tab's sources read as each offers itself to the agent, and every
+ * tab's actions, which run through the tab that declares them.
+ */
+function administrationAgentSurface(children: {
+  readonly people: ChildRegistration;
+  readonly invitations: ChildRegistration;
+  readonly peers: ChildRegistration;
+  readonly audit: ChildRegistration;
+}): NonNullable<ChildRegistration["agent"]> {
+  const { $schema: _dialect, ...querySchema } = z.toJSONSchema(
+    administrationQuerySchema,
+    { io: "input", unrepresentable: "any" },
+  );
+  return {
+    querySchema,
+    actions: Object.values(children).flatMap(
+      (child) => child.agent?.actions ?? [],
+    ),
+    dataProvider: async (actor, rawQuery, signal): Promise<unknown> => {
+      const query = administrationQuerySchema.parse(rawQuery ?? {});
+      const peers = { peerId: query.peerId, displayName: query.displayName };
+      if (query.tab === "people") {
+        return {
+          tab: "people",
+          people: await agentChild(
+            children.people,
+            actor,
+            { selected: query.selected },
+            signal,
+          ),
+          peers: await agentChild(children.peers, actor, peers, signal),
+        };
+      }
+      if (query.tab === "invitations") {
+        return {
+          tab: "invitations",
+          invitations: await agentChild(
+            children.invitations,
+            actor,
+            {
+              state: query.state,
+              selected: query.selected,
+              offset: query.offset,
+              limit: query.limit,
+            },
+            signal,
+          ),
+          peers: await agentChild(children.peers, actor, peers, signal),
+        };
+      }
+      return {
+        tab: "audit",
+        audit: await agentChild(
+          children.audit,
+          actor,
+          {
+            actorUserId: query.actorUserId,
+            action: query.action,
+            selected: query.selected,
+            offset: query.offset,
+            limit: query.limit,
+          },
+          signal,
+        ),
+      };
+    },
+  };
+}
+
 function actionRoutes(
   sources: readonly AdminWorkspaceSource[],
 ): ReadonlyMap<string, ChildRegistration> {
@@ -376,6 +457,7 @@ export async function registerAdministrationWorkspace(
       }
       return runChildAction(source, request, actor, signal);
     },
+    agent: administrationAgentSurface({ people, invitations, peers, audit }),
     badgeProvider: async () => {
       const counts = administrationAttention(
         await requireAuthBackend(runtime).listAdminUsers(),

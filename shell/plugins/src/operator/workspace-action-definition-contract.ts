@@ -131,6 +131,12 @@ export interface WorkspaceActionDefinition<
   readonly destructive?: true | undefined;
   readonly catalog?: true | undefined;
   /**
+   * Kept from the brain's agent: set on an action whose output is a
+   * credential (a recovery key, a setup link) or that needs the operator's
+   * own browser session. Studio still offers it.
+   */
+  readonly agent?: false | undefined;
+  /**
    * Offered in Studio's ⌘K palette: run from any page when it needs no
    * input and asks for no confirmation; otherwise its page opens with its
    * form showing. An action that launches the browser cannot be.
@@ -297,6 +303,12 @@ interface WorkspaceActionDeclaration<
    */
   readonly destructive?: true | undefined;
   readonly catalog?: true | undefined;
+  /**
+   * Kept from the brain's agent: set on an action whose output is a
+   * credential (a recovery key, a setup link) or that needs the operator's
+   * own browser session. Studio still offers it.
+   */
+  readonly agent?: false | undefined;
   readonly palette?: true | undefined;
   readonly input: TInputSchema;
   readonly permission?: UserPermissionLevel | undefined;

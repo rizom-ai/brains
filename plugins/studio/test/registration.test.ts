@@ -66,7 +66,7 @@ async function installed(
  * source and its validators once every plugin has registered.
  */
 describe("the Studio package's registered surface", () => {
-  it("is the grouping-definitions type and the studio service, with no tools and the editor's routes", async () => {
+  it("is the grouping-definitions type and the studio service, with the workspace tools and the editor's routes", async () => {
     const { plugins, capabilities } = await installed();
     expect(
       plugins.map(({ id, type, packageName, dependencies }) => [
@@ -79,7 +79,19 @@ describe("the Studio package's registered surface", () => {
       ["grouping-definitions", "entity", "@brains/studio", []],
       ["studio", "service", "@brains/studio", []],
     ]);
-    expect(capabilities.flatMap(({ tools }) => tools)).toEqual([]);
+    // The agent reads and runs the same workspaces Studio draws.
+    expect(
+      capabilities
+        .flatMap(({ tools }) => tools)
+        .map(({ name, visibility, sideEffects }) => [
+          name,
+          visibility,
+          sideEffects,
+        ]),
+    ).toEqual([
+      ["workspace_read", "trusted", "none"],
+      ["workspace_run", "trusted", "writes"],
+    ]);
     expect(capabilities.flatMap(({ resources }) => resources)).toEqual([]);
     const routes = plugins.flatMap((plugin) => plugin.getWebRoutes?.() ?? []);
     expect(

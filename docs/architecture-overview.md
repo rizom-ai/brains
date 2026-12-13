@@ -218,7 +218,7 @@ Service plugins live in `plugins/` and provide tools, handlers, routes, orchestr
 | `plugins/site-info`          | The `site-info` singleton and the site metadata it answers for                                                                                                         |
 | `plugins/stock-photo`        | Stock-photo search and selection                                                                                                                                       |
 | `plugins/unified-inbox`      | Live inbox projection, source facets, resolved launches, registered Studio triage, summary, digest                                                                     |
-| `plugins/studio`             | Browser authoring routes + Studio config                                                                                                                               |
+| `plugins/studio`             | Browser authoring routes + Studio config; the workspace registry, read and run by the agent through `workspace_read` and `workspace_run`                               |
 | `plugins/webdav`             | The brain as a network drive: entities as files over WebDAV on `/dav`, signed in with an app password                                                                  |
 
 ### Interface plugins

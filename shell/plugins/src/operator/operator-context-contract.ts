@@ -38,12 +38,13 @@ export interface OperatorCaller {
 }
 
 /**
- * Why a workspace's data is read: for the page a person opened, or for the
+ * Why a workspace's data is read: for the page a person opened, for the
  * navigation, which counts the page's badge and lists what needs the person
- * without anyone having opened it. A loader that remembers a visit records
+ * without anyone having opened it, or for the brain's agent, reading it on
+ * someone's behalf in a conversation. A loader that remembers a visit records
  * one only for the page.
  */
-export type OperatorReading = "page" | "navigation";
+export type OperatorReading = "page" | "navigation" | "agent";
 
 export interface OperatorQueryReader {
   /** Read the host-validated query through the exact schema declared by the workspace. */

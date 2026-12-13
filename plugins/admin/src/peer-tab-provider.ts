@@ -50,6 +50,8 @@ const linkInputSchema = z.strictObject({
 const invitePeer = defineWorkspaceAction({
   name: "invite-external-peer-person",
   label: "Invite peer person",
+  // Its output is a setup link, a credential: shown in Studio, never to the agent.
+  agent: false,
   permission: "admin",
   confirmation: {
     kind: "static",

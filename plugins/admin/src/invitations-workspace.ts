@@ -79,6 +79,8 @@ const invitationMutationResultSchema = z.strictObject({
 const createInvitation = defineWorkspaceAction({
   name: "create-invitation",
   label: "Add a person",
+  // Its output is a setup link, a credential: shown in Studio, never to the agent.
+  agent: false,
   permission: "admin",
   input: createInvitationInputSchema,
   output: setupResultSchema,
@@ -87,6 +89,8 @@ const createInvitation = defineWorkspaceAction({
 const resendInvitation = defineWorkspaceAction({
   name: "resend-invitation",
   label: "Resend",
+  // Its output is a setup link, a credential: shown in Studio, never to the agent.
+  agent: false,
   permission: "admin",
   catalog: true,
   confirmation: {
