@@ -417,6 +417,7 @@ export {
   type AccountSettingsValue,
   type AnyServiceJobDefinition,
   type AnyServiceToolDefinition,
+  type ServiceToolDefinition,
   type StudioWorkspaceDefinition,
   type StudioWorkspaceView,
   type StudioWorkspaceViewBlock,
@@ -469,6 +470,11 @@ export {
   defineMessageInterfacePackage,
   defineRoute,
   protocol,
+  type AccountInterfaceDaemonDefinition,
+  type InterfaceDaemonDefinition,
+  type InterfaceRouteDefinition,
+  type ProtocolSecurityDefinition,
+  type ReturnToRouteDefinition,
 } from "./public/interface-definition";
 
 // ============================================================================

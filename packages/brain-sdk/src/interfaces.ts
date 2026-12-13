@@ -10,9 +10,14 @@ export {
   protocol,
 } from "@brains/plugins";
 export type {
+  AccountInterfaceDaemonDefinition,
   AccountSettingsDefinition,
   AccountSettingsFieldDefinition,
   AccountSettingsValue,
+  InterfaceDaemonDefinition,
+  InterfaceRouteDefinition,
+  ProtocolSecurityDefinition,
+  ReturnToRouteDefinition,
 } from "@brains/plugins";
 // A coded failure a route throws; it is answered in its public form with the
 // status its code names.

@@ -50,6 +50,7 @@ export type {
   AccountSettingsValue,
 } from "../operator/account-settings-definition-contract";
 
+export type { ReturnToRouteDefinition };
 export type {
   AccountInterfaceDaemonDefinition,
   AnyInterfaceDaemonDefinition,

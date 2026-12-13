@@ -38,19 +38,6 @@ const createMCPClient: RemoteToolClientFactory = async (url, token) => {
 };
 
 /**
- * Find a remote tool by CLI command name.
- * Matches tools whose name ends with `_<commandName>`.
- * E.g. "list" matches "system_list", "sync" matches "directory_sync".
- */
-function findToolByCliName(
-  tools: readonly RemoteTool[],
-  commandName: string,
-): RemoteTool | undefined {
-  const suffix = `_${commandName}`;
-  return tools.find((t) => t.name.endsWith(suffix));
-}
-
-/**
  * Map positional args to tool input using JSON Schema (remote equivalent of schema-map).
  *
  * Uses `properties` key order from the remote tool's inputSchema.
@@ -128,13 +115,20 @@ export async function operateRemote(
   try {
     await client.connect();
     const tools = await client.listTools();
-    const tool = findToolByCliName(tools, commandName);
+    // Prefer the same name as a local command, before matching MCP suffixes.
+    const { CLI_NAME_META_KEY, resolveCliToolFlags } =
+      await import("@brains/mcp-service");
+    const tool =
+      tools.find((t) => t._meta?.[CLI_NAME_META_KEY] === commandName) ??
+      tools.find((t) => t.name.endsWith(`_${commandName}`));
 
     if (!tool) {
       const available = tools
         .map((t) => {
-          const parts = t.name.split("_");
-          return parts[parts.length - 1];
+          const name = t._meta?.[CLI_NAME_META_KEY];
+          return typeof name === "string" && name
+            ? name
+            : t.name.split("_").at(-1);
         })
         .join(", ");
       return {
@@ -143,8 +137,6 @@ export async function operateRemote(
       };
     }
 
-    // Imported here, like the MCP client, to keep it off every other command.
-    const { resolveCliToolFlags } = await import("@brains/mcp-service");
     const resolved = resolveCliToolFlags(
       commandName,
       remoteToolFields(tool.inputSchema),

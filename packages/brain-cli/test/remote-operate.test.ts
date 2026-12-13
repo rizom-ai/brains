@@ -29,6 +29,7 @@ const REMOTE_TOOLS: RemoteTool[] = [
   {
     name: "site-builder_build-site",
     description: "Build the site",
+    _meta: { "rizom.ai/cliName": "build" },
     inputSchema: {
       type: "object",
       properties: {
@@ -106,7 +107,9 @@ describe("operateRemote", () => {
       remote.factory,
     );
     expect(result.success).toBe(false);
-    expect(result.message).toContain("Unknown command");
+    expect(result.message).toBe(
+      "Unknown command: foobar. Available: list, status, sync, build",
+    );
     expect(remote.close).toHaveBeenCalledTimes(1);
   });
 
@@ -132,6 +135,27 @@ describe("operateRemote", () => {
       remote.factory,
     );
     expect(remote.callTool).toHaveBeenCalledWith("directory_sync", {});
+  });
+
+  it("prefers the declared CLI name to a coincidental tool suffix", async () => {
+    const client = createFakeRemote({
+      listTools: async () => [
+        { name: "other_build", inputSchema: { type: "object" } },
+        ...REMOTE_TOOLS,
+      ],
+    });
+    const result = await operateRemote(
+      "https://rover.rizom.ai/mcp",
+      "build",
+      [],
+      { preview: true },
+      undefined,
+      client.factory,
+    );
+    expect(result.success).toBe(true);
+    expect(client.callTool).toHaveBeenCalledWith("site-builder_build-site", {
+      environment: "preview",
+    });
   });
 
   it("asks a tool with an environment for its preview on --preview", async () => {

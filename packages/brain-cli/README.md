@@ -27,6 +27,8 @@ bun pm pack # builds the JavaScript and declarations first
 
 Replace `service` with `entity`, `interface`, or `site` for a different starter. [Follow the walkthrough](https://github.com/rizom-ai/brains/blob/main/docs/package-quickstart.md) to add an entity and a durable job.
 
+Upgrading the CLI does not rewrite older starters. [Update the scripts, test configuration and peer versions](https://github.com/rizom-ai/brains/blob/main/docs/public-release/AUTHORING_0.2_MIGRATION.md#upgrading-a-generated-starter) before repacking.
+
 ## Canonical configuration
 
 ```yaml
