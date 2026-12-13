@@ -10,6 +10,8 @@
  * a block is given.
  */
 export const consoleBreakpoints = {
+  // Below this width an action beside a title leaves too little room for text.
+  narrowPhone: "@media (max-width: 380px)",
   smallPhone: "@media (max-width: 420px)",
   phone: "@media (max-width: 640px)",
   compact: "@media (max-width: 720px)",

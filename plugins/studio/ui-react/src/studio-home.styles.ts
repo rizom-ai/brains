@@ -145,7 +145,7 @@ export const homeStyles: Record<
     display: "grid",
     gridTemplateColumns: {
       default: "auto minmax(0, 1fr) auto",
-      "@media (max-width: 420px)": "auto minmax(0, 1fr)",
+      "@media (max-width: 380px)": "auto minmax(0, 1fr)",
     },
     columnGap: 12,
     rowGap: 8,
@@ -176,7 +176,7 @@ export const homeStyles: Record<
   },
   attentionAction: {
     alignSelf: "center",
-    "@media (max-width: 420px)": { gridColumn: "2" },
+    "@media (max-width: 380px)": { gridColumn: "2" },
   },
   allClear: {
     margin: 0,
