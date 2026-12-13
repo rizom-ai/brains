@@ -70,6 +70,25 @@
     ],
   };
 
+  // Markdown links use heading fragments, but the shared renderer strips IDs.
+  // Leave existing targets intact and number repeated headings in reading order.
+  function linkHeadings() {
+    document
+      .querySelectorAll(".docs-article__body :is(h2,h3,h4,h5,h6):not([id])")
+      .forEach(function (heading) {
+        var slug = heading.textContent
+          .trim()
+          .toLowerCase()
+          .replace(/[^\p{L}\p{N}\p{M}_\s-]/gu, "")
+          .replace(/\s+/g, "-");
+        if (!slug) return;
+        var id = slug;
+        var suffix = 0;
+        while (document.getElementById(id)) id = slug + "-" + ++suffix;
+        heading.id = id;
+      });
+  }
+
   function measureHandbook() {
     var bar = document.querySelector(".ds-bar");
     var site = document.querySelector(".ds-site");
@@ -98,6 +117,7 @@
   }
 
   function init() {
+    linkHeadings();
     measureHandbook();
     var brain = document.getElementById("docs-home-brain");
     if (!brain) return;

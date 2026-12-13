@@ -79,6 +79,8 @@ describe("@rizom/site-docs", () => {
       RIZOM_BRAND_ASSETS.favicon,
     );
     expect(site.themeOverride).toContain(".docs-opening");
+    expect(site.themeOverride).toContain(":not(pre) > code, th, td");
+    expect(site.themeOverride).toContain(".ds-main .agent-list");
     expect(site.themeOverride).toContain("--ds-bar-height");
     expect(site.themeOverride).toContain(
       "footer:has([data-theme-toggle]):not(:has(a))",
@@ -86,6 +88,32 @@ describe("@rizom/site-docs", () => {
     expect(site.staticAssets?.["/scripts/docs-home.js"]).toContain(
       ".docs-article__body pre:not([tabindex])",
     );
+  });
+
+  test("handbook fragments preserve authored targets and distinguish repeated headings", () => {
+    const script = site.staticAssets?.["/scripts/docs-home.js"];
+    if (!script) throw new Error("Missing docs script");
+    const headings = [
+      "Config/deploy.yml",
+      "Brain’s own",
+      "Brain’s own",
+      "Café",
+      "…",
+    ].map((textContent) => ({ textContent, id: "" }));
+    new Function("document", script)({
+      querySelector: () => null,
+      querySelectorAll: (selector: string) =>
+        selector.includes("h2") ? headings : [],
+      getElementById: (id: string) =>
+        id === "brains-own" || headings.find((h) => h.id === id),
+    });
+    expect(headings.map((h) => h.id)).toEqual([
+      "configdeployyml",
+      "brains-own-1",
+      "brains-own-2",
+      "café",
+      "",
+    ]);
   });
 
   test("serves the home's script as a file and loads it on every page", () => {

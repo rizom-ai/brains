@@ -50,8 +50,16 @@
   font-family: var(--font-label);
   border-radius: var(--rizom-radius-control);
 }
-.docs-handbook .docs-article__body :not(pre) > code {
+.docs-handbook .docs-article__body :is(:not(pre) > code, th, td) {
   overflow-wrap: anywhere;
+}
+/* Contain the dotted backdrop, not the network links below it. */
+.ds-main .agent-list {
+  overflow-x: clip;
+}
+.ds-main .agent-list .flex:has(> a[href^="/agents"]) {
+  flex-wrap: wrap;
+  row-gap: 1rem;
 }
 .docs-handbook .docs-article__body a {
   text-decoration: underline;
