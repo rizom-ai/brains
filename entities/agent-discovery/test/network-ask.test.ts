@@ -212,6 +212,10 @@ describe("network_ask", () => {
     const tool = networkAsk(await setup());
     expect(tool.visibility).toBe("public");
     expect(tool.sideEffects).toBe("none");
+    expect(tool.annotations).toMatchObject({
+      readOnlyHint: true,
+      openWorldHint: true,
+    });
   });
 
   it("is offered while the brain has an approved peer to ask", async () => {

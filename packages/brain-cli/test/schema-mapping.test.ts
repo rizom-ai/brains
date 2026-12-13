@@ -24,6 +24,35 @@ describe("mapArgsToInput", () => {
     expect(result).toEqual({ query: "deploy", limit: 10 });
   });
 
+  it("parses typed scopes, not text, and leaves the raw tool schema strict", () => {
+    const schema = {
+      query: z.string(),
+      scope: z.discriminatedUnion("kind", [
+        z.object({ kind: z.literal("all") }),
+        z.object({ kind: z.literal("type"), entityType: z.string() }),
+      ]),
+    };
+    expect(mapArgsToInput(schema, ["{}"], {}, "system_search")).toEqual({
+      query: "{}",
+      scope: { kind: "all" },
+    });
+    expect(
+      mapArgsToInput(
+        schema,
+        ["birds"],
+        { scope: '{"kind":"type","entityType":"note"}' },
+        "system_search",
+      ),
+    ).toEqual({ query: "birds", scope: { kind: "type", entityType: "note" } });
+    expect(
+      mapArgsToInput({ tags: z.array(z.string()) }, [], { tags: '["a","b"]' }),
+    ).toEqual({ tags: ["a", "b"] });
+    expect(() =>
+      mapArgsToInput(schema, ["birds"], { scope: "{" }, "system_search"),
+    ).toThrow("scope must be valid JSON");
+    expect(z.object(schema).safeParse({ query: "birds" }).success).toBe(false);
+  });
+
   it("should handle empty schema with no args", () => {
     const schema = {};
     const result = mapArgsToInput(schema, [], {});

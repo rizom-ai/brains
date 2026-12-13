@@ -19,7 +19,7 @@ describe("cliToolFields", () => {
     ).toEqual([
       { name: "environment", boolean: false },
       { name: "full", boolean: true },
-      { name: "limit", boolean: false },
+      { name: "limit", boolean: false, coerce: "number" },
     ]);
   });
 });

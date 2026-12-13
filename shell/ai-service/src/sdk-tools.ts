@@ -60,6 +60,7 @@ export interface ToolContextInfo {
 const INTERNAL_CONFIRMATION_FIELDS = new Set([
   "confirmed",
   "confirmationToken",
+  "_rizomConfirmationToken",
   "contentHash",
   "expiresAt",
 ]);

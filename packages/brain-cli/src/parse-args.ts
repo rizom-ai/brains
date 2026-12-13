@@ -42,7 +42,19 @@ export function parseArgs(argv: string[]): ParsedArgs {
     strict: false,
     commandHelp: true,
   });
-  if (parsed.flags["help"] === true || parsed.flags["version"] === true) {
+  if (parsed.flags["version"] === true) return parsed;
+  if (parsed.flags["help"] === true) {
+    // The shared help parser drops command flags. Remote discovery still
+    // needs the selected server, just like `brain --remote <url> help`.
+    for (const token of argTokens(argv)) {
+      if (
+        token.kind === "option" &&
+        (token.name === "remote" || token.name === "token") &&
+        token.value !== undefined
+      ) {
+        parsed.flags[token.name] = token.value;
+      }
+    }
     return parsed;
   }
 

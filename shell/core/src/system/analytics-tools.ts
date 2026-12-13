@@ -65,7 +65,13 @@ export function createAnalyticsTools(services: SystemServices): Tool[] {
         });
         return { success: true, data };
       },
-      { visibility: "public", sideEffects: "none" },
+      {
+        visibility: "public",
+        sideEffects: "none",
+        outputSchema: z
+          .record(z.string(), z.unknown())
+          .describe("Fields depend on the selected report"),
+      },
     ),
   ];
 }

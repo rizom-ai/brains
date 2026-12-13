@@ -5,7 +5,7 @@ import {
 } from "@brains/entity-service";
 import type { BaseEntity } from "@brains/entity-service";
 import type { Tool, ToolContext, ToolResponse } from "@brains/mcp-service";
-import type { z } from "@brains/utils/zod";
+import { z } from "@brains/utils/zod";
 import { getErrorMessage } from "@brains/utils/error";
 import { updateInputSchema, exactlyOneUpdateOperation } from "./schemas";
 import { uneditableFieldsError, updateModelInput } from "./field-changes";
@@ -302,7 +302,11 @@ export function createEntityUpdateTool(services: SystemServices): Tool {
         ? commitUpdate(input, entity, operation, context)
         : proposeUpdate(input, entity, normalized);
     },
-    { visibility: "trusted", sideEffects: "writes" },
+    {
+      visibility: "trusted",
+      sideEffects: "writes",
+      outputSchema: z.object({ updated: z.string() }),
+    },
   );
   // The model writes field changes as a list, which strict mode can hold.
   return {
