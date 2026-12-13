@@ -1,5 +1,17 @@
 # @brains/job-queue
 
+## 0.2.0-alpha.993
+
+### Patch Changes
+
+- [#1431](https://github.com/rizom-ai/brains/pull/1431) [`8743e07`](https://github.com/rizom-ai/brains/commit/8743e07d117a54ec3c028251510741c5cf1c4790) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Typecheck both source and tests with `bun run check` in new package starters. Explain where to configure a missing AI model before CLI boot, and stop quietly when a CLI command never started the job worker.
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.993
+  - @brains/db@0.2.0-alpha.993
+  - @brains/operation-context@0.2.0-alpha.993
+  - @brains/utils@0.2.0-alpha.993
+  - @brains/mcp-service@0.2.0-alpha.993
+
 ## 0.2.0-alpha.992
 
 ### Patch Changes
