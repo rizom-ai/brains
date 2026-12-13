@@ -360,7 +360,14 @@ export const paperstageSite: SiteDefinition = {
       pluralName: "paperstages",
       layout: "default",
       paginate: false,
-      navigation: { show: true, slot: "primary", priority: 20 },
+      // In the menu, and the installed app's shortcut, as the rest of the site
+      // names it.
+      navigation: {
+        show: true,
+        label: "Gallery",
+        slot: "primary",
+        priority: 20,
+      },
     },
     // What a brain keeps beside its paperstages has its pages and no place in
     // the menu.

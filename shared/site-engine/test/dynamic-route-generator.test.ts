@@ -776,6 +776,38 @@ describe("DynamicRouteGenerator", () => {
       expect(detailRoute).toBeDefined();
     });
 
+    test("names a type's index in the menu as its site says, keeping its title", async () => {
+      entityTypes.push("deck");
+      entities.set("deck", [createMockEntity("deck-1", "deck", "deck-1")]);
+      templates.push({
+        name: "decks:deck-list",
+        pluginId: "decks",
+        schema: z.object({}),
+        renderers: {},
+      });
+
+      for (const paginate of [true, false]) {
+        const configuredGenerator = new DynamicRouteGenerator(
+          services,
+          routeRegistry,
+          {
+            deck: {
+              label: "Presentation",
+              paginate,
+              navigation: { label: "Gallery", priority: 20 },
+            },
+          },
+        );
+        await configuredGenerator.generateEntityRoutes();
+
+        const indexRoute = routeRegistry.get("/presentations");
+        expect(indexRoute?.navigation?.label).toBe("Gallery");
+        expect(indexRoute?.navigation?.priority).toBe(20);
+        expect(indexRoute?.title).toBe("Presentations");
+        expect(indexRoute?.pageLabel).toBe("Presentations");
+      }
+    });
+
     test("should handle mixed configured and non-configured entity types", async () => {
       entityTypes.push("post", "topic");
       entities.set("post", [createMockEntity("post-1", "post", "post-1")]);
