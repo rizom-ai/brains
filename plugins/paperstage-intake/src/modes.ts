@@ -11,7 +11,7 @@ import {
 import { escapeHtml } from "@brains/utils/string-utils";
 import { directionsToggle } from "./directions";
 import { MINE_PATH } from "./state";
-import { GALLERY_PATH } from "./paper";
+import { GALLERY_PATH, TUTORIAL_PATH } from "./paper";
 
 /**
  * Write and Stage: on a phone the editor is two modes on the same screen of
@@ -58,6 +58,7 @@ export const stageLabel = (stage: string): string =>
 
 /** The icons the modes use, drawn in the text's color. */
 export const ICONS = {
+  help: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" fill="none"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/><circle cx="12" cy="17.2" r="1.1" fill="currentColor"/></svg>`,
   write: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>`,
   stage: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" stroke-width="2" fill="none"/><path d="M5 17l5-5 4 4 2-2 3 3" stroke="currentColor" stroke-width="2" stroke-linejoin="round" fill="none"/></svg>`,
   next: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>`,
@@ -145,7 +146,7 @@ export function menuSheet(submitLabel: string): string {
 <nav class="ps-menu__site" aria-label="Site"><a href="${GALLERY_PATH}">Gallery</a><a href="${MINE_PATH}">My paperstages</a></nav>
 <p class="ps-sheet__label">Stage</p><div class="ps-menu__stages">${tiles}</div>${redrawCard()}
 <p class="ps-sheet__label">Paper color <em data-paper-name>The stage's own</em></p><div class="ps-menu__papers">${swatches}</div>
-<div class="ps-menu__rows">${row("data-menu-write", ICONS.sparkle, "Write it", "Rewrite the outline with AI")}${row("data-menu-present", ICONS.presenter, "Presenter view", "Your notes and what comes next")}${row("data-menu-pdf", ICONS.pdf, "Save as PDF", "One page per screen")}${row("data-menu-video", ICONS.video, "Save as video", "The talk played and recorded")}</div>
+<div class="ps-menu__rows">${row("data-menu-write", ICONS.sparkle, "Write it", "Rewrite the outline with AI")}${row("data-menu-present", ICONS.presenter, "Presenter view", "Your notes and what comes next")}${row("data-menu-pdf", ICONS.pdf, "Save as PDF", "One page per screen")}${row("data-menu-video", ICONS.video, "Save as video", "The talk played and recorded")}<a class="ps-menu__row" href="${TUTORIAL_PATH}"><span class="ps-menu__icon">${ICONS.help}</span><span><b>How Paperstage works</b><small>The tutorial, played</small></span></a></div>
 <button class="ps-btn ps-btn--primary ps-btn--big ps-menu__make" type="submit">${escapeHtml(submitLabel)}</button>
 </section><div class="ps-editor__scrim" data-scrim></div>`;
 }
@@ -378,6 +379,7 @@ export const MODES_CSS: string = `
   background: var(--swatch, linear-gradient(90deg, #e0cda6 50%, #f6ecd6 50%)); }
 .ps-menu__paper[aria-pressed="true"] { border-color: var(--color-accent, #b8410c); box-shadow: inset 0 0 0 3px var(--ps-sheet); }
 .ps-menu__rows { display: grid; margin-top: 0.8rem; }
+a.ps-menu__row { color: inherit; text-decoration: none; }
 .ps-menu__row { display: flex; align-items: center; gap: 1rem; padding: 0.75rem 0; border: 0; border-bottom: 1px solid var(--ps-line);
   background: none; color: inherit; text-align: left; cursor: pointer; }
 .ps-menu__row b { display: block; font: 600 1.05rem/1.3 var(--font-sans, system-ui, sans-serif); }

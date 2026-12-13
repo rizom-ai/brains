@@ -9,7 +9,7 @@ describe("the brain can store every section's copy", () => {
         Object.entries(
           sectionGroupToTemplates(group, {
             // The Ask section reads the site's own source, as the build registers it.
-            dataSourceId: (id) => `paperstage:${id}`,
+            dataSourceId: (id) => `paperstage-site:${id}`,
           }),
         ).map(([id, template]) => [`${group.namespace}:${id}`, template]),
       ),
@@ -33,11 +33,11 @@ describe("the brain can store every section's copy", () => {
       }
     }
     expect(read).toEqual([
-      "paperstage:intro",
-      "paperstage:plans",
-      "paperstage:open-source",
-      "paperstage:waitlist",
-      "paperstage:not-found",
+      "paperstage-site:intro",
+      "paperstage-site:plans",
+      "paperstage-site:open-source",
+      "paperstage-site:waitlist",
+      "paperstage-site:not-found",
     ]);
   });
 });

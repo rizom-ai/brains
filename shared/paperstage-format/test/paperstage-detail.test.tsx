@@ -72,6 +72,33 @@ describe("the paperstage page in a brain", () => {
     expect(html).toContain("/embed/t.md");
   });
 
+  it("plays a page that names no action, as the data source gives it", () => {
+    const html = renderToStaticMarkup(
+      PaperstageDetail({
+        title: "T",
+        model: parsePaperstage(BODY),
+        action: null,
+      }),
+    );
+    expect(html).toContain("data-paperstage");
+    expect(html).not.toContain("could not be shown");
+    expect(html).not.toContain("data-action");
+  });
+
+  it("gives the player the action its page names", () => {
+    const html = renderToStaticMarkup(
+      PaperstageDetail({
+        title: "T",
+        model: parsePaperstage(BODY),
+        action: { label: "Make one", href: "/write" },
+      }),
+    );
+    const action = /data-action="([^"]*)"/.exec(html)?.[1] ?? "";
+    expect(
+      JSON.parse(action.replace(/&quot;/g, '"').replace(/&amp;/g, "&")),
+    ).toEqual({ label: "Make one", href: "/write" });
+  });
+
   it("loads the typefaces of a stage that names them", () => {
     const riso = renderToStaticMarkup(
       PaperstageDetail({

@@ -60,7 +60,7 @@ import {
   PLACING_SCRIPT,
   placingHandles,
 } from "./placing";
-import { PAPER_CSS, barCrumb, paperBar } from "./paper";
+import { PAPER_CSS, TUTORIAL_PATH, barCrumb, paperBar } from "./paper";
 import { scriptSrc } from "./scripts";
 import {
   EDITOR_PAGE_PATH,
@@ -843,6 +843,8 @@ ${ADD_SCRIPT}
           card.type = "button";
           card.className = "ps-card ps-editor__sample";
           card.dataset.slug = example.slug;
+          // Its poster shows its title; the name is said, not printed twice.
+          card.setAttribute("aria-label", example.title);
           const thumb = document.createElement("span");
           thumb.className = "ps-editor__thumb";
           // The card is named by its caption: the poster's title would say it twice.
@@ -857,10 +859,7 @@ ${ADD_SCRIPT}
             frame.setAttribute("aria-hidden", "true");
             thumb.append(frame);
           }
-          const name = document.createElement("span");
-          name.className = "ps-card__cap ps-editor__sample-name";
-          name.textContent = example.title;
-          card.append(thumb, name);
+          card.append(thumb);
           cards.append(card);
         }
         starter.classList.toggle("has-samples", list.length > 0);
@@ -1044,7 +1043,7 @@ html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
 .ps-editor__thumb iframe { position: absolute; inset: 0 auto auto 0; width: 1280px; height: 800px; border: 0;
   transform: scale(calc(var(--thumb) / 1280)); transform-origin: 0 0; pointer-events: none; }
 .ps-editor__sample .ps-card__cap { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.ps-editor__starter-foot { display: flex; justify-content: flex-end; margin-top: 1.4rem; }
+.ps-editor__starter-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.8rem 1.4rem; margin-top: 1.4rem; }
 @media (max-width: 700px) {
   .ps-editor__starter-ask { flex-direction: column; }
   .ps-editor__starter-ask textarea { font-size: 1rem; min-height: 5.25rem; }
@@ -1060,7 +1059,7 @@ ${MODES_CSS}${PLAY_CSS}${ADD_CSS}${PLACING_CSS}${PAPER_CSS}`;
  * their opening), or start blank.
  */
 function starter(): string {
-  return `<section class="ps-editor__starter" data-starter role="dialog" aria-modal="true" aria-labelledby="ps-editor-starter-title">${paperBar({ primary: false })}<div class="ps-editor__starter-sheet"><h2 class="ps-editor__starter-title" id="ps-editor-starter-title">What's your talk about?</h2><div class="ps-editor__starter-ask"><textarea class="ps-field" data-starter-ask rows="2" maxlength="600" placeholder="A lesson on why the sky is dark" aria-label="Your talk in a sentence or two"></textarea><button type="button" class="ps-btn ps-btn--primary ps-btn--big" data-starter-write>Write it for me</button></div><p class="ps-editor__starter-said" data-starter-status aria-live="polite"></p><h3 class="ps-label ps-editor__starter-or">Or start from one of these</h3><div class="ps-editor__samples" data-starter-examples></div><div class="ps-editor__starter-foot"><button type="button" class="ps-btn ps-btn--quiet ps-editor__starter-own" data-starter-own>Or write your own →</button></div></div></section>`;
+  return `<section class="ps-editor__starter" data-starter role="dialog" aria-modal="true" aria-labelledby="ps-editor-starter-title">${paperBar({ primary: false })}<div class="ps-editor__starter-sheet"><h2 class="ps-editor__starter-title" id="ps-editor-starter-title">What's your talk about?</h2><div class="ps-editor__starter-ask"><textarea class="ps-field" data-starter-ask rows="2" maxlength="600" placeholder="A lesson on why the sky is dark" aria-label="Your talk in a sentence or two"></textarea><button type="button" class="ps-btn ps-btn--primary ps-btn--big" data-starter-write>Write it for me</button></div><p class="ps-editor__starter-said" data-starter-status aria-live="polite"></p><h3 class="ps-label ps-editor__starter-or">Or start from one of these</h3><div class="ps-editor__samples" data-starter-examples></div><div class="ps-editor__starter-foot"><a class="ps-btn ps-btn--quiet ps-editor__starter-tutorial" href="${TUTORIAL_PATH}">New here? The tutorial</a><button type="button" class="ps-btn ps-btn--quiet ps-editor__starter-own" data-starter-own>Or write your own →</button></div></div></section>`;
 }
 
 /** The button that opens how it looks: a phone's last tool. */

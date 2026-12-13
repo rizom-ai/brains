@@ -726,8 +726,9 @@
         padding: 0.5rem 0.2rem;
       }
       .ctrl .make {
-        color: #ff8fc4;
         font-weight: 600;
+        box-shadow: inset 0 -2px #e0438f;
+        padding: 0.5rem 0.2rem;
       }
       .ctrl .count {
         color: #a49d93;
@@ -1361,33 +1362,32 @@
         Walked on paperstage.tech as a newcomer: the home tour asks 33 presses
         on a phone before its end offers "Write a paperstage", the only way in
         before that is on its first screen, and the first line says how
-        ("an outline in markdown") before it says what. The home keeps playing
-        the tour; it gains a line that says what Paperstage is, a way in that
-        stays on every screen, and a count on a phone.
+        ("an outline in markdown") before it says what. The tour splits in
+        two: the home plays a short intro (about five screens, one press
+        each) that says what Paperstage is and shows a screen that keeps its
+        place, one that turns over and detail behind; the full tutorial is
+        its own paperstage in the gallery. Make one stays in the controls
+        throughout, with a count on a phone.
       </p>
       <div class="row">
         <figure>
           <div class="phone">
             <div class="riso">
               <div>
-                <div class="t">How to use<br />Paperstage</div>
-                <div class="card-w">Talks that play like a paper theatre. Write it as plain text, or bring the slides you have.</div>
-                <div class="go">
-                  <span class="btn primary">Make one</span>
-                  <span class="btn secondary">Watch how it works</span>
-                </div>
+                <div class="t">Paperstage</div>
+                <div class="card-w">Talks that play like a paper theater. Write yours as plain text, or bring the slides you have.</div>
               </div>
             </div>
             <div class="ctrl">
               <span>←</span><span class="on">Next →</span><span class="grow"></span
-              ><span class="count">1/15</span><span>⋯</span>
+              ><span class="count">1/6</span><span class="make">Make one</span><span>⋯</span>
             </div>
           </div>
           <figcaption>
-            <b>13 · Home on a phone.</b> The first screen says what it is and for
-            whom, without "markdown". Two ways on: Make one (the start screen)
-            and Watch how it works (the next screen, the same as Next). On a
-            phone the controls show a count where the desktop shows dots.
+            <b>13 · The intro's first screen, on a phone.</b> It says what
+            Paperstage is, without "markdown". Make one is in the controls from
+            the first screen; a phone shows a count where the desktop shows
+            dots.
           </figcaption>
         </figure>
 
@@ -1395,20 +1395,48 @@
           <div class="phone">
             <div class="riso">
               <div>
-                <div class="t" style="font-size: 1.6rem">Every heading<br />is a screen</div>
-                <div class="card-w" style="font-size: 0.92rem">A <b>##</b> heading starts a screen, and what you write under it comes on as its layers.</div>
+                <div class="t" style="font-size: 1.6rem">What matters<br />stays</div>
+                <div class="card-w" style="font-size: 0.92rem">The hills and the moon kept their place. A picture you keep stays on stage while the next idea joins it.</div>
               </div>
             </div>
             <div class="ctrl">
               <span>←</span><span class="on">Next →</span><span class="grow"></span
-              ><span class="count">4/15</span><span class="make">Make one</span><span>⋯</span>
+              ><span class="count">3/6</span><span class="make">Make one</span><span>⋯</span>
             </div>
           </div>
           <figcaption>
-            <b>14 · Any tour screen.</b> Make one stays in the controls on every
-            screen of the home talk, so leaving the tour never means pressing to
-            its end. Only the home has it; a gallery talk or a made paperstage
-            keeps the controls as they are.
+            <b>14 · Any intro screen.</b> One press each. It shows a screen
+            that keeps its place, one that turns over and detail behind, and
+            explains no syntax. Make one stays in the controls, so leaving
+            never means pressing to the end. A talk that names no action keeps
+            the controls as they are.
+          </figcaption>
+        </figure>
+
+        <figure>
+          <div class="phone">
+            <div class="riso">
+              <div>
+                <div class="t" style="font-size: 1.6rem">Your turn</div>
+                <div class="card-w" style="font-size: 0.95rem">
+                  Describe your talk and Paperstage writes a first version,
+                  start from a sample, or bring your slides.
+                  <div style="margin-top: 0.7rem; font-weight: 700; color: #e0438f">Make one →</div>
+                  <div style="margin-top: 0.35rem; color: #e0438f">The full tutorial →</div>
+                </div>
+              </div>
+            </div>
+            <div class="ctrl">
+              <span>←</span><span class="on" style="opacity: 0.5">End →</span><span class="grow"></span
+              ><span class="count">6/6</span><span class="make">Make one</span><span>⋯</span>
+            </div>
+          </div>
+          <figcaption>
+            <b>25 · The intro's last screen.</b> Two ways on, written in the
+            talk as links on its card: Make one, in bold, first; The full
+            tutorial under it, which plays How to use Paperstage. The tutorial
+            is also linked from the start screen ("New here? The tutorial"),
+            the editor's ⋯ ("How Paperstage works") and About.
           </figcaption>
         </figure>
 
@@ -1416,23 +1444,20 @@
           <div class="desk" style="width: 760px; height: 470px">
             <div class="riso">
               <div>
-                <div class="t" style="font-size: 3rem">How to use Paperstage</div>
-                <div class="card-w" style="max-width: 460px">Talks that play like a paper theatre. Write it as plain text, or bring the slides you have.</div>
-                <div class="go">
-                  <span class="btn primary">Make one</span>
-                  <span class="btn secondary">Watch how it works</span>
-                </div>
+                <div class="t" style="font-size: 3rem">Paperstage</div>
+                <div class="card-w" style="max-width: 460px">Talks that play like a paper theater. Write yours as plain text, or bring the slides you have.</div>
               </div>
             </div>
             <div class="ctrl">
               <span>←</span><span class="on">Next: A stage of layers →</span><span class="grow"></span
-              ><span class="count">● ○ ○ ○ ○ ○ ○ ○ ○ ○ ○ ○ ○ ○ ○</span><span class="make">Make one</span><span>⋯</span><span>Present ▶</span>
+              ><span class="count">● ○ ○ ○ ○ ○</span><span class="make">Make one</span><span>⋯</span><span>Present ▶</span>
             </div>
           </div>
           <figcaption style="max-width: 760px">
             <b>15 · Home on a desktop.</b> The same first screen; the controls
-            keep their dots and add Make one before ⋯. "Bring the slides you
-            have" points at the import, the third way in on the start screen.
+            keep their dots and add Make one before ⋯, underlined in the
+            stage's accent like Next. "Bring the slides you have" points at the
+            import, the third way in on the start screen.
           </figcaption>
         </figure>
       </div>
