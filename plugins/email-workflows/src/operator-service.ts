@@ -161,6 +161,7 @@ export function assertMailTriageAdmin(actor: OperatorActor): void {
 function metadataFilter(filters: MailTriageFilter): Record<string, unknown> {
   return {
     bulk: filters.bulk,
+    automated: filters.automated,
     ...definedFields({
       category: filters.category,
       priority: filters.priority,

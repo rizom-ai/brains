@@ -16,7 +16,7 @@ export function createEmailTriageListTool(
   return createAdminListTool({
     name: "email_triage_list",
     description:
-      "List safe derived email-workflows items with combined category, priority, status, reply, and bulk filters; bulk mail (newsletters and other list mail) is listed only with bulk: true",
+      "List safe derived email-workflows items with combined category, priority, status, reply, bulk, and automated filters; bulk mail (newsletters and other list mail) is listed only with bulk: true, and automated mail (notices a machine sent) only with automated: true",
     inputSchema: mailTriageFilterShape,
     filterSchema: mailTriageFilterSchema,
     outputSchema: mailTriageListToolOutputSchema,

@@ -53,6 +53,7 @@ type InboundEmailSchema = z.ZodObject<
         listUnsubscribe: z.ZodOptional<z.ZodString>;
         listId: z.ZodOptional<z.ZodString>;
         autoSubmitted: z.ZodOptional<z.ZodString>;
+        autoResponseSuppress: z.ZodOptional<z.ZodString>;
         precedence: z.ZodOptional<z.ZodString>;
         inReplyTo: z.ZodOptional<z.ZodString>;
         references: z.ZodOptional<z.ZodArray<z.ZodString>>;
@@ -79,6 +80,7 @@ export const inboundEmailSchema: InboundEmailSchema = z.strictObject({
     listUnsubscribe: z.string().min(1).optional(),
     listId: z.string().min(1).optional(),
     autoSubmitted: z.string().min(1).optional(),
+    autoResponseSuppress: z.string().min(1).optional(),
     precedence: z.string().min(1).optional(),
     inReplyTo: z.string().min(1).optional(),
     references: z.array(z.string().min(1)).optional(),

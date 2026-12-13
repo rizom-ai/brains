@@ -6,7 +6,9 @@ import {
   type MailClassificationCause,
   type MailClassifier,
 } from "./lib/classifier";
+import { isAutomatedMail } from "./lib/automated-filter";
 import {
+  createAutomatedMailItemProjection,
   createMailItemProjection,
   createUnclassifiedMailItemProjection,
   mailItemIdForMessage,
@@ -36,6 +38,8 @@ export interface EmailTriageProcessorDependencies {
     ): Promise<void>;
   };
   classify: MailClassifier;
+  /** Senders whose mail is automated whatever its headers; see {@link isAutomatedMail}. */
+  automatedSenders?: readonly string[] | undefined;
   logger: Logger;
   /** Defaults to {@link CLASSIFICATION_TIME_LIMIT_MS}. */
   classificationTimeLimitMs?: number | undefined;
@@ -59,6 +63,7 @@ export class EmailTriageProcessor {
   private readonly repository: MailItemRepository;
   private readonly threadOrdinals: EmailTriageProcessorDependencies["threadOrdinals"];
   private readonly classify: MailClassifier;
+  private readonly automatedSenders: readonly string[];
   private readonly logger: Logger;
   private readonly timeLimitMs: number;
   private readonly sleep: (milliseconds: number) => Promise<void>;
@@ -67,6 +72,7 @@ export class EmailTriageProcessor {
     this.repository = dependencies.repository;
     this.threadOrdinals = dependencies.threadOrdinals;
     this.classify = dependencies.classify;
+    this.automatedSenders = dependencies.automatedSenders ?? [];
     this.logger = dependencies.logger;
     this.timeLimitMs =
       dependencies.classificationTimeLimitMs ?? CLASSIFICATION_TIME_LIMIT_MS;
@@ -91,6 +97,17 @@ export class EmailTriageProcessor {
       return this.persistenceFailure(itemId);
     }
     if (existing) return { success: true };
+
+    // Mail a machine sent is filed as it is, without a model call.
+    if (isAutomatedMail(email, this.automatedSenders)) {
+      let projection: MailItemProjection;
+      try {
+        projection = createAutomatedMailItemProjection(email);
+      } catch {
+        return this.persistenceFailure(itemId);
+      }
+      return this.persistProjection(projection, itemId);
+    }
 
     let outcome: Outcome;
     try {

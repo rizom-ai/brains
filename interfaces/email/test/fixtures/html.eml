@@ -8,5 +8,6 @@ Content-Type: text/html; charset=utf-8
 List-Unsubscribe: <mailto:unsubscribe@example.net>
 Precedence: bulk
 List-Id: Platform updates <updates.example.net>
+X-Auto-Response-Suppress: All
 
 <html><body><p>Hello from <strong>HTML</strong>.</p></body></html>

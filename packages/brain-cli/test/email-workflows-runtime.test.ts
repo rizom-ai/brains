@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import emailWorkflowsPackage, {
+  createAutomatedMailItemProjection,
   createMailItemProjection,
   emailReplyDraftAdapter,
   emailReplyDraftEntity,
@@ -310,6 +311,36 @@ describe("the declared mail item on the entity store", () => {
     expect(plain.read.metadata).toMatchObject({ bulk: false });
   });
 
+  test("states automated in the header of automated mail alone, and indexes it", async () => {
+    const opened = await store();
+    const automated = createAutomatedMailItemProjection({
+      ...email,
+      messageId: "<published@example.com>",
+      from: { name: "npm", address: "support@npmjs.com" },
+      subject: "Successfully published a package",
+    });
+    await opened.service.createEntity({ entity: automated });
+    const { stored, read } = await reads(opened, "mail-item", automated.id);
+    expect(stored.content).toContain(
+      "priority: low\nstatus: new\nneedsReply: false\nautomated: true\nreceivedAt:",
+    );
+    expect(read.metadata).toMatchObject({
+      category: "administrative",
+      priority: "low",
+      needsReply: false,
+      bulk: false,
+      automated: true,
+    });
+    expect(stored.content).not.toContain("support@npmjs.com");
+
+    // Mail a person wrote states nothing: no default is written.
+    const letter = createMailItemProjection(email, classification);
+    await opened.service.createEntity({ entity: letter });
+    const plain = await reads(opened, "mail-item", letter.id);
+    expect(plain.stored.content).not.toContain("automated");
+    expect(plain.read.metadata).toMatchObject({ automated: false });
+  });
+
   test("keeps the sender and source details out of metadata", async () => {
     const opened = await store();
     const projection = createMailItemProjection(email, classification);
@@ -317,6 +348,7 @@ describe("the declared mail item on the entity store", () => {
     const { read, stored } = await reads(opened, "mail-item", projection.id);
     for (const metadata of [read.metadata, JSON.parse(stored.metadata)]) {
       expect(Object.keys(metadata).sort()).toEqual([
+        "automated",
         "bulk",
         "category",
         "needsReply",

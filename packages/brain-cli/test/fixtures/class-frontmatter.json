@@ -1741,6 +1741,9 @@
         "bulk": {
           "type": "boolean"
         },
+        "automated": {
+          "type": "boolean"
+        },
         "receivedAt": {
           "type": "string",
           "format": "date-time",

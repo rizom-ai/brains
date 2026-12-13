@@ -13,10 +13,12 @@ const metadata = { name: "@brains/email-workflows", version: "0.0.0-test" };
  * it under its class's plugin id: the mail-item type's plugin, then the
  * email-workflows service.
  */
-export function createEmailWorkflowsPlugins(): Plugin[] {
+export function createEmailWorkflowsPlugins(
+  config: Record<string, unknown> = {},
+): Plugin[] {
   return instantiatePluginPackageDefinition(
     createEmailWorkflowsPackage(),
-    {},
+    config,
     metadata,
     { pluginId: "email-workflows" },
   );
@@ -30,8 +32,10 @@ export function createMailItemPlugin(): Plugin {
 }
 
 /** The email-workflows service alone, as the package installs it. */
-export function createEmailWorkflowsPlugin(): Plugin {
-  const [, plugin] = createEmailWorkflowsPlugins();
+export function createEmailWorkflowsPlugin(
+  config: Record<string, unknown> = {},
+): Plugin {
+  const [, plugin] = createEmailWorkflowsPlugins(config);
   if (!plugin) throw new Error("The package installs no service plugin");
   return plugin;
 }

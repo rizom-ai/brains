@@ -86,6 +86,7 @@ describe("the email-workflows package's registered surface", () => {
             "status",
             "needsReply",
             "bulk",
+            "automated",
             "limit",
           ],
         },
