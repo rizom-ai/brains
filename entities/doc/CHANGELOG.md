@@ -1,5 +1,16 @@
 # @brains/doc
 
+## 0.2.0-alpha.997
+
+### Patch Changes
+
+- Updated dependencies [[`20c0126`](https://github.com/rizom-ai/brains/commit/20c012601fb2161db2d272ffff544c889f207ea0)]:
+  - @brains/sdk@0.2.0-alpha.997
+  - @rizom/brain-ui@0.2.0-alpha.997
+  - @brains/atproto-contracts@0.2.0-alpha.997
+  - @brains/docs-chrome@0.2.0-alpha.997
+  - @brains/utils@0.2.0-alpha.997
+
 ## 0.2.0-alpha.996
 
 ### Patch Changes
