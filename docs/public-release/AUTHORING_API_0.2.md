@@ -4,6 +4,7 @@ This is the patch-stable public API ledger for the `0.2.x` line, covering
 external authoring and headless browser contracts. A symbol is stable only when
 it appears below. The machine-readable source is
 [`export-ledger.json`](../../packages/brain-cli/test/fixtures/public-authoring/export-ledger.json).
+For a first package, follow the [quickstart](../package-quickstart.md). To choose an import, use the [package family guide](../external-plugin-authoring.md#choose-the-narrowest-package-family).
 Authoring packages beside that ledger and the separate packed headless Chat
 consumer are the compatibility fixtures.
 
@@ -11,7 +12,7 @@ consumer are the compatibility fixtures.
 
 These hold in every family below. Each family's section adds what is particular to it.
 
-- **One definition per package.** A package default-exports the definition a family helper returns, and a brain composes it with `use(definition, config)`. `use()` takes the config schema's input; the package's callbacks are given its parsed output.
+- **One definition per package.** A package default-exports the definition a family helper returns, and a brain composes it with `use(definition, config)`. `use()` takes a partial config in the schema's input form. The brain checks the complete config at startup, after instance overrides and defaults. Callbacks receive parsed output.
 - **The runtime names the package.** A package's owner is the name in its installed `package.json`. Author source uses local names, and the runtime scopes them to the installed package: tools, jobs, templates and data sources. A package's runtime state and interface state are kept under its owner, and it answers only channels its owner names (`<package name>:<name>`). Author source never reads its own manifest.
 - **Two stages.** `defineServicePlugin`, `defineInterface` and `defineMessageInterface` take a header and a behavior. The header says what the package is: its `id`, its `config`, what it owns or declares, and `setup`. The behavior says what it does with that. `setup` runs once when the package registers, and what it returns is the `state` every behavior slot reads. A slot written in the wrong argument is refused.
 - **Capabilities by slot, data by call.** In a service or an interface, a behavior slot is given the package's capabilities once, and the handlers it returns are given only their call's data. An entity definition and an operator surface have no slot functions: each of their callbacks is handed its capabilities with its call, and an operator surface is declared at module scope and bound with `bind(context, …)`.
@@ -370,6 +371,7 @@ Types:
 - `BusContract`
 - `BusResult`
 - `Channel`
+- `EntityLifecycleInput`
 - `EntityReader`
 - `OwnedEntityWriter`
 - `SdkErrorCode`
@@ -475,6 +477,8 @@ A package that declares `accountSettings` writes its own settings through that d
 A declared route, a service's or an interface's, holds the body and the answer to their schemas. Its handler answers with the response schema's input; written inline, an answer keeps its literal types, with the same limitation for an array literal under a conditional as a tool's output, and an answer the schema does not accept is refused by the types. The route answers a failure in its public form, `{ error, code }`, with the HTTP status its code names: a protocol route nobody signed is `unauthenticated` (401); a body that is not JSON, or that its schema refuses, is `invalid_input` (400), the message naming each offending path within the 1024-character bound; a handler's `SdkError` keeps its code and public message; any other error is `handler_failed` (500); and an answer outside the response schema is `invalid_response` (500). The message a failure was thrown with stays in the declaring package's log.
 
 ### Operator surfaces
+
+`StudioWorkspaceDefinition.lifecycle` takes an `EntityLifecycleInput`: the initial state, states and steps a workspace declares. Its metadata field defaults to `status`. The runtime validator and helpers for inspecting a parsed lifecycle are experimental.
 
 A Dashboard widget, a Studio workspace and a workspace action are declared at module scope and bound with `bind(context, …)` in a service's `dashboardWidgets` or `studioWorkspaces` slot, or in an entity type's `dashboardWidgets`. Each callback (`load`, `authorize`, `listEntityTypes`, `prepare`, `execute`) is handed its capabilities with its call: `config`, `state`, `caller`, the caller's redacted `settings`, `entities`, `jobs`, `permissions` and `signal`, and an action's `input`.
 
@@ -609,21 +613,27 @@ Site, layout, route, and section types:
 - `RouteDefinition`
 - `RouteDefinitionInput`
 - `RouteSectionDefinition`
+- `RouteTranslation`
 - `RuntimeScript`
 - `SectionDefinition`
 - `SectionDefinitionInput`
 - `SectionGroup`
 - `SectionMeta`
+- `SiteAlternate`
 - `SiteContent`
 - `SiteDefinition`
+- `SiteLayoutCopy`
 - `SiteLayoutInfo`
 - `SiteLayoutProps`
+- `SiteLayoutSlots`
 - `SiteMetadata`
 - `SiteMetadataCTA`
 - `SiteMetadataSection`
 - `SiteMetadataTranslation`
 - `SiteSectionDefinition`
 - `SiteSectionGroup`
+- `SiteSlotEntry`
+- `SocialLinkPlatform`
 - `UserPermissionLevel`
 
 JSON content types:
@@ -684,7 +694,7 @@ Props and options:
 
 ## Exported but not stable
 
-The advanced names classified in `export-ledger.json` are alpha contracts outside the patch-stable commitment; pin an exact version when using them.
+Names classified as `advanced-with-consumer` in the ledger are marked `@experimental` in the SDK. Pin an exact version if you use them directly. A stable input or output shape remains covered even when its implementation derives it from an experimental validator. For example, `SiteLayoutCopy` is stable; calling `siteLayoutCopySchema` directly is not.
 
 Internal `@brains/*` packages, runtime classes, contexts, registries, queue types, package metadata, root `z`, `PLUGIN_API_VERSION`, tuple factories, positional tools, and the removed entry points (`@rizom/brain/site`, `@rizom/brain/plugins`, `@rizom/brain/templates` and `@rizom/site-sections`) are not public authoring contracts. The runtime has no plugin class bases: every package, first-party included, is a declarative definition.
 

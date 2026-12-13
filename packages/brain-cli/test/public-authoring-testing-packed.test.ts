@@ -21,6 +21,42 @@ const remindersFixture = join(
 const it = bunIt.skipIf(!packedCompatibilityEvidenceEnabled());
 
 describe("public authoring testing entry packed", () => {
+  it("builds, packs and tests all four standalone package starters", async () => {
+    const root = await mkdtemp(join(tmpdir(), "public-authoring-starters-"));
+    try {
+      const destination = join(root, "tarballs");
+      const tarballs = await packPackages(
+        [packageDirectory, join(packageDirectory, "../site")],
+        destination,
+      );
+      for (const family of ["service", "entity", "interface", "site"]) {
+        const id = `my-${family}`;
+        await runCommand(
+          [
+            "bun",
+            join(packageDirectory, "dist/brain.js"),
+            "package",
+            "create",
+            family,
+            id,
+          ],
+          root,
+        );
+        const staging = join(root, "build");
+        await buildAndPackFixturePackage(
+          join(root, id),
+          staging,
+          destination,
+          tarballs,
+        );
+        const result = await runCommand(["bun", "test"], join(staging, id));
+        expect(combinedOutput(result)).toContain(" 1 pass");
+      }
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  }, 300_000);
+
   it("runs the reminders package's own test on the packed testing entry", async () => {
     const temporaryDirectory = await mkdtemp(
       join(tmpdir(), "public-authoring-testing-"),
