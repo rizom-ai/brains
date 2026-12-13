@@ -15,6 +15,8 @@ export const consoleBreakpoints = {
   compact: "@media (max-width: 720px)",
   tablet: "@media (max-width: 900px)",
   abovePhone: "@media (min-width: 641px)",
+  // The two-column layout fits, but tall headers crowd out the editor.
+  shortLandscape: "@media (min-width: 641px) and (max-height: 520px)",
   tabletOnly: "@media (min-width: 641px) and (max-width: 900px)",
   desktop: "@media (min-width: 901px)",
   wide: "@media (min-width: 1200px)",
