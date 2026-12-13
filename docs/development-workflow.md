@@ -257,11 +257,25 @@ bun run eval --skip-llm-judge --max-parallel 1
 bun run eval --samples 5 --min-pass-rate 0.8
 ```
 
-`bun run eval` builds the brain first, so a run evaluates the current source rather than the last build. Each suite in `brain.eval.yaml` boots one composition and runs the cases tagged for it (`recipe-<suite>`): `headless`, `personal`, `professional`, `providers`, `network`, `team` and `docs`. `network` calls live third-party hosts, such as peer brains and the pages links are saved from, so the other suites never depend on them.
+`bun run eval` builds the brain first, so a run evaluates the current source rather than the last build. Each suite in `brain.eval.yaml` boots one composition and runs the cases tagged for it (`recipe-<suite>`): `headless`, `personal`, `professional`, `providers`, `network`, `team` and `docs`. `network` uses the eval process's simulated peer brains and saved pages. The model and judge still use their configured providers; `--skip-llm-judge` skips only the judge.
 
 ```bash
 bun run eval --suite network
 ```
+
+For MCP parity, run the same cases on fresh direct-agent and in-process basic MCP brains. From `packages/brain-cli`, with provider access approved:
+
+```bash
+compare_eval() {
+  bun run eval --suite "$1" --test "$2" &&
+    bun run eval --suite "$1" --test "$2" --mcp-basic
+}
+compare_eval headless job-status-recovery,tool-invocation-job-status-dispute,tool-invocation-system-job-status
+compare_eval personal confirmation-recovery,mcp-long-note-update,mcp-verbatim-create,mcp-verbatim-update
+compare_eval team team-tool-directory-sync-status,team-permission-public-save-note-denied
+```
+
+Compare case IDs, tool arguments, refusal and confirmation outcomes, and stored changes, not exact prose. An agent error fails its turn; it must not discard later turns. In-process MCP observes the brain's own turn events for tool assertions. A remote `--url` client cannot observe them. Do not use remote MCP for trace assertions or basic MCP for attachment cases.
 
 Cases tagged `requires-supervised-git` need the supervised Git broker, which an in-process eval brain does not run. They run against the publishing test app through its MCP endpoint, authenticated with a local development token:
 
