@@ -561,7 +561,10 @@ function writePackageJson(dir: string): void {
 }
 
 function writeSiteSource(dir: string): void {
-  const content = `import { defineSection, defineSite, sectionGroup, z } from "@rizom/site";
+  writeScaffoldFile(join(dir, "src", "site.tsx"), starterSite);
+}
+
+export const starterSite = `import { defineSection, defineSite, sectionGroup, z } from "@rizom/site";
 
 const hero = defineSection(
   z.object({
@@ -610,9 +613,6 @@ export default defineSite({
   },
 });
 `;
-
-  writeScaffoldFile(join(dir, "src", "site.tsx"), content);
-}
 
 function writeThemeCss(dir: string): void {
   const content = `/*

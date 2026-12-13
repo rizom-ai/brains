@@ -10,6 +10,7 @@ import {
   type DashboardDigest,
   type DashboardOperatorView,
   type DashboardWidgetDefinition,
+  type EntityLifecycleInput,
   type OperatorCaller,
   type OperatorQueryReader,
   type OperatorReading,
@@ -137,6 +138,25 @@ function archiveView(
   };
   return view;
 }
+
+// A workspace can omit the metadata field and use the default, "status".
+const lifecycle: EntityLifecycleInput = {
+  initial: "open",
+  states: [
+    { id: "open", label: "Open" },
+    { id: "archived", label: "Archived" },
+  ],
+  steps: [
+    {
+      action: "archive-reading",
+      label: "Archive",
+      from: ["open"],
+      to: "archived",
+    },
+  ],
+};
+export const workspaceLifecycle: StudioWorkspaceDefinition["lifecycle"] =
+  lifecycle;
 
 export const archiveWorkspace: StudioWorkspaceDefinition =
   defineStudioWorkspace({

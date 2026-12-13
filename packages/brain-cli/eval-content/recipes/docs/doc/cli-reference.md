@@ -18,6 +18,28 @@ bun add -g @rizom/brain
 
 ## Core commands
 
+### `brain package create <family> <name>`
+
+Create a standalone extension, not a brain instance. Choose one starter:
+
+```bash
+brain package create service @example/my-calendar
+brain package create entity bookmarks
+brain package create interface my-webhook
+brain package create site my-site
+```
+
+Use a lowercase name starting with a letter, with digits and hyphens allowed. An optional npm scope stays in `package.json`, so the first example writes `my-calendar/`. The directory must not already exist. The command writes source, a test, and build configuration without installing dependencies or contacting a brain.
+
+```bash
+cd my-calendar
+bun install
+bun test
+bun run build
+```
+
+The starter uses the invoking CLI's Brain version and, for sites, its matching Site SDK. No API key is needed. See the [package quickstart](/docs/package-quickstart) to add content, durable jobs, and configuration.
+
 ### `brain init <directory>`
 
 Scaffold a new brain instance.

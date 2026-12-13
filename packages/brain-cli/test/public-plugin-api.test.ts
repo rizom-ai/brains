@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import ledger from "./fixtures/public-authoring/export-ledger.json" with { type: "json" };
 import { runProcess } from "@brains/utils/run-process";
 import {
   existsSync,
@@ -88,6 +89,33 @@ describe("@rizom/brain public plugin API surface", () => {
       expect(
         existsSync(join(pkgDir, "src", "types", `${subpath}.d.ts`)),
       ).toBeFalse();
+    }
+  });
+
+  it("marks advanced exports in the declarations authors actually see", () => {
+    for (const [name, entry] of Object.entries(ledger.entries)) {
+      const advanced = entry["advanced-with-consumer"];
+      if (advanced.length === 0) continue;
+      const path =
+        name === "@rizom/site"
+          ? join(pkgDir, "..", "site", "src", "index.ts")
+          : join(pkgDir, "dist", `${name.split("/").at(-1)}.d.ts`);
+      const declarations = readFileSync(path, "utf8");
+      const marked = new Set<string>();
+      for (const match of declarations.matchAll(
+        /\/\*\*((?:[^*]|\*(?!\/))*)\*\/\s*(?:export |declare )*(?:interface|type|const|function) (\w+)/gu,
+      )) {
+        if (match[1]?.includes("@experimental") && match[2])
+          marked.add(match[2]);
+      }
+      expect(
+        advanced.filter((symbol) => !marked.has(symbol)),
+        name,
+      ).toEqual([]);
+      expect(
+        entry.stable.filter((symbol) => marked.has(symbol)),
+        name,
+      ).toEqual([]);
     }
   });
 

@@ -12,6 +12,20 @@ cd my-brain
 brain start
 ```
 
+## Write a package
+
+With the CLI installed, create and test a package without a running brain or an API key:
+
+```bash
+brain package create service my-calendar
+cd my-calendar
+bun install
+bun test
+bun run build
+```
+
+Replace `service` with `entity`, `interface`, or `site` for a different starter. [Follow the walkthrough](https://github.com/rizom-ai/brains/blob/main/docs/package-quickstart.md) to add an entity and a durable job.
+
 ## Canonical configuration
 
 ```yaml
@@ -52,22 +66,29 @@ Commands exposed by plugins are discovered from the running tool registry.
 ## Requirements
 
 - Bun 1.4.0+
-- a configured provider API key
+- a configured provider API key for AI features
 
 ## Public authoring surfaces
 
-- `@rizom/brain` — definition and bundle contracts
-- `@rizom/brain/model` — canonical definition
-- `@rizom/brain/entities`, `/services`, `/interfaces`, and `/testing` for a package's own tests
-- `@rizom/brain/chat` — headless Chat transport
-- `@rizom/site` and `@rizom/brain-ui` for site authoring; `@rizom/brain/deploy` for advanced consumers
+| Import                    | Start with                                       |
+| ------------------------- | ------------------------------------------------ |
+| `@rizom/brain`            | `use`, `defineBundle`, `defineBrain`             |
+| `@rizom/brain/entities`   | `defineEntity`, `defineEntityPackage`            |
+| `@rizom/brain/services`   | `defineServicePlugin`, `defineTool`, `defineJob` |
+| `@rizom/brain/interfaces` | `defineInterface`, `defineMessageInterface`      |
+| `@rizom/brain/testing`    | `startTestBrain`                                 |
+| `@rizom/brain/chat`       | `createChatClient`                               |
+| `@rizom/site`             | `defineSection`, `sectionGroup`, `defineSite`    |
+| `@rizom/brain-ui`         | `Card`, `MarkdownContent`                        |
+
+Import `z` from your authoring family, not the root. The [0.2 API reference](https://github.com/rizom-ai/brains/blob/main/docs/public-release/AUTHORING_API_0.2.md) lists patch-stable names. Pin exact versions for `@experimental` exports. The canonical definition (`@rizom/brain/model`) and deployment helpers (`@rizom/brain/deploy`) are separate from package authoring.
 
 ## Documentation
 
-- [Getting Started](./docs/getting-started.md)
-- [CLI Reference](./docs/cli-reference.md)
-- [brain.yaml Reference](./docs/brain-yaml-reference.md)
-- [External Plugin Authoring](../../docs/external-plugin-authoring.md)
+- [Getting Started](https://github.com/rizom-ai/brains/blob/main/packages/brain-cli/docs/getting-started.md)
+- [CLI Reference](https://github.com/rizom-ai/brains/blob/main/packages/brain-cli/docs/cli-reference.md)
+- [brain.yaml Reference](https://github.com/rizom-ai/brains/blob/main/packages/brain-cli/docs/brain-yaml-reference.md)
+- [External Plugin Authoring](https://github.com/rizom-ai/brains/blob/main/docs/external-plugin-authoring.md)
 
 ## License
 

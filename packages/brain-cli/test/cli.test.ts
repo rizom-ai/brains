@@ -152,6 +152,48 @@ describe("parseArgs", () => {
   });
 });
 
+describe("brain package create", () => {
+  let cwd: string;
+  beforeEach(() => {
+    cwd = mkdtempSync(join(tmpdir(), "brain-package-"));
+  });
+  afterEach(() => rmSync(cwd, { recursive: true, force: true }));
+
+  it("keeps the scope in the manifest and refuses to overwrite a project", async () => {
+    const command = parseArgs([
+      "package",
+      "create",
+      "service",
+      "@example/my-calendar",
+    ]);
+    expect((await runCommand(command, cwd)).success).toBeTrue();
+    const dir = join(cwd, "my-calendar");
+    expect(readFileSync(join(dir, "package.json"), "utf8")).toContain(
+      "@example/my-calendar",
+    );
+    const source = join(dir, "src/index.ts");
+    writeFileSync(source, "// my work");
+    expect((await runCommand(command, cwd)).success).toBeFalse();
+    expect(readFileSync(source, "utf8")).toBe("// my work");
+  });
+
+  it("rejects invalid families, paths and extra arguments", async () => {
+    for (const args of [
+      ["other", "foo"],
+      ["site", "../foo"],
+      ["service"],
+      ["entity", "foo", "bar"],
+    ]) {
+      const result = await runCommand(
+        parseArgs(["package", "create", ...args]),
+        cwd,
+      );
+      expect(result.success).toBeFalse();
+      expect(result.message).toContain("Usage: brain package create");
+    }
+  });
+});
+
 describe("brain auth recovery", () => {
   let testDir: string;
 

@@ -16,12 +16,18 @@ import {
   type RouteDefinition,
   type RouteDefinitionInput,
   type RouteSectionDefinition,
+  type RouteTranslation,
   type RuntimeScript,
   type SectionDefinition,
   type SectionDefinitionInput,
   type SectionGroup,
   type SectionMeta,
+  type SiteAlternate,
   type SiteContent,
+  type SiteLayoutCopy,
+  type SiteLayoutSlots,
+  type SiteSlotEntry,
+  type SocialLinkPlatform,
   type SiteDefinition,
   type SiteLayoutInfo,
   type SiteLayoutProps,
@@ -79,7 +85,9 @@ const placement: SectionDefinitionInput = {
 const routeSections: RouteSectionDefinition[] = [placement];
 const slot: NavigationSlot = "secondary";
 const navigation: NavigationMetadataInput = { show: true, slot, priority: 30 };
+const translated: RouteTranslation = { title: "Citaten" };
 const quotesRoute: RouteDefinitionInput = {
+  translations: { nl: translated },
   id: "quotes",
   path: "/quotes",
   title: "Quotes",
@@ -116,12 +124,19 @@ const menuItem: NavigationItem = {
   href: "/quotes",
   priority: 30,
 };
+const platform: SocialLinkPlatform = "website";
 export const layoutInfo: SiteLayoutInfo = {
   ...metadata,
+  socialLinks: [{ platform, url: "https://example.org" }],
   copyright: "Reader",
   navigation: { primary: [menuItem], secondary: [] },
 };
+function footer(slots: SiteLayoutSlots | undefined): SiteSlotEntry[] {
+  return slots?.getSlot("footer-top") ?? [];
+}
 const Layout: ComponentType<SiteLayoutProps> = ({
+  slots,
+  alternates,
   title,
   siteInfo,
   sections,
@@ -129,6 +144,9 @@ const Layout: ComponentType<SiteLayoutProps> = ({
   <html lang="en">
     <head>
       <title>{`${title} · ${siteInfo.title}`}</title>
+      {alternates?.map(({ language, path }: SiteAlternate) => (
+        <link key={language} rel="alternate" hrefLang={language} href={path} />
+      ))}
     </head>
     <body>
       <nav>
@@ -139,6 +157,7 @@ const Layout: ComponentType<SiteLayoutProps> = ({
         ))}
       </nav>
       <main>{sections}</main>
+      {footer(slots).map((entry) => entry.render())}
     </body>
   </html>
 );
@@ -150,7 +169,12 @@ const content: SiteContent = {
   quotes: { quote: { quote: "Read slowly.", author: "Reader" } },
 };
 
+const layoutCopy: SiteLayoutCopy = {
+  template: "quotes:quote",
+  content: { quote: "Read slowly.", author: "Reader" },
+};
 export const contractTypeCanary: SiteDefinition = defineSite({
+  layoutCopy,
   layouts: { default: Layout },
   routes: [quotesRoute],
   sections: groups,

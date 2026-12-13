@@ -12,6 +12,12 @@ export interface ConfiguredPluginDefinition<
   readonly config: Readonly<Partial<PluginPackageConfigInput<TDefinition>>>;
 }
 
+/**
+ * Configure a package for defineBrain(), defineBundle() or startTestBrain().
+ * Supply schema inputs here. Instance settings can fill missing fields; the
+ * brain validates the complete configuration at startup and passes parsed
+ * values to the package's callbacks.
+ */
 export function use<TDefinition extends PluginPackageDefinition>(
   definition: TDefinition,
   config: Partial<PluginPackageConfigInput<TDefinition>> = {},
