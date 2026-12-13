@@ -10,6 +10,6 @@ packages:
 bundles: [add-on]
 docs: [docs/index]
 maturity: Shipped
-note: runs rizom.ai/docs
+note: runs docs.rizom.ai
 checkedAt: 0.2.0-alpha.914
 ---

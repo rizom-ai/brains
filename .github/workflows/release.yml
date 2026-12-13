@@ -240,9 +240,9 @@ jobs:
         timeout-minutes: 40
         run: bun scripts/verify-published-core.ts
 
-      # rizom.ai's brain shows the docs at /docs and /guides from its content
-      # repo, which the brain itself also commits to: a push that loses that
-      # race is rebased once and pushed again.
+      # The docs brain at docs.rizom.ai shows the docs and guides from its
+      # content repo, which the brain itself also commits to: a push that
+      # loses that race is rebased once and pushed again.
       - name: Sync docs content repo
         if: env.DOCS_CONTENT_SYNC_TOKEN != ''
         env:
@@ -254,7 +254,7 @@ jobs:
           trap 'rm -rf "$workdir"' EXIT
 
           gh auth setup-git
-          gh repo clone rizom-ai/rizom-content "$workdir/content"
+          gh repo clone rizom-ai/doc-brain-content "$workdir/content"
           git -C "$workdir/content" config user.name "github-actions[bot]"
           git -C "$workdir/content" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
