@@ -41,6 +41,10 @@ const detailSchema = z.object({
   author: z.string().nullable().default(null),
   id: z.string().nullable().default(null),
   entry: ProjectionJsonObjectSchema.nullable().default(null),
+  embed: z
+    .object({ frame: z.string(), source: z.string() })
+    .nullable()
+    .default(null),
 });
 const listSchema = z.object({
   paperstage: z.array(ProjectionJsonObjectSchema),

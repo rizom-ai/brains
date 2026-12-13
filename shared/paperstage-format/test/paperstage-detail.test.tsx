@@ -53,6 +53,25 @@ describe("the paperstage page in a brain", () => {
     expect(bare).not.toContain("All ");
   });
 
+  it("gives the ways out its page names instead, none included", () => {
+    const html = renderToStaticMarkup(
+      PaperstageDetail({ title: "T", model: parsePaperstage(BODY), links: [] }),
+    );
+    expect(html).not.toContain("data-links");
+  });
+
+  it("offers Embed where its page says where it is embedded from", () => {
+    const html = renderToStaticMarkup(
+      PaperstageDetail({
+        title: "T",
+        model: parsePaperstage(BODY),
+        embed: { frame: "/embed/t", source: "/embed/t.md" },
+      }),
+    );
+    expect(html).toContain("data-embed=");
+    expect(html).toContain("/embed/t.md");
+  });
+
   it("loads the typefaces of a stage that names them", () => {
     const riso = renderToStaticMarkup(
       PaperstageDetail({

@@ -131,3 +131,4 @@ export {
   piecePalette,
   type FlatTone,
 } from "./piece-art";
+export { EMBED_PATH, embedAddresses, embeddableMarkdown } from "./embed";
