@@ -1,6 +1,6 @@
 import { z } from "@brains/utils/zod";
+import { siteDefinitionSchema } from "@rizom/site/internal";
 import {
-  siteDefinitionSchema,
   type RouteDefinitionInput,
   type SiteContent,
   type SiteDefinition,

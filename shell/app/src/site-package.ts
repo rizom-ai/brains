@@ -8,7 +8,7 @@ import {
   type SitePackageOverrides as BaseSitePackageOverrides,
 } from "@brains/site-composition";
 import type { SiteSectionGroup } from "@rizom/site";
-import { siteDefinitionOverridesSchema } from "@rizom/site";
+import { siteDefinitionOverridesSchema } from "@rizom/site/internal";
 import { isPlainRecord } from "@brains/utils/predicates";
 import { z } from "@brains/utils/zod";
 

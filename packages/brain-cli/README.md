@@ -81,7 +81,7 @@ Commands exposed by plugins are discovered from the running tool registry.
 | `@rizom/site`             | `defineSection`, `sectionGroup`, `defineSite`    |
 | `@rizom/brain-ui`         | `Card`, `MarkdownContent`                        |
 
-Import `z` from your authoring family, not the root. The [0.2 API reference](https://github.com/rizom-ai/brains/blob/main/docs/public-release/AUTHORING_API_0.2.md) lists patch-stable names. Pin exact versions for `@experimental` exports. The canonical definition (`@rizom/brain/model`) and deployment helpers (`@rizom/brain/deploy`) are separate from package authoring.
+Import `z` from your authoring family, not the root. The [0.2 API reference](https://github.com/rizom-ai/brains/blob/main/docs/public-release/AUTHORING_API_0.2.md) covers every export on these eight entries. The canonical definition (`@rizom/brain/model`) and deployment helpers (`@rizom/brain/deploy`) are separate from package authoring.
 
 ## Documentation
 

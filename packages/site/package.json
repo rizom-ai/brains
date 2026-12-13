@@ -1,15 +1,20 @@
 {
   "name": "@rizom/site",
-  "version": "0.2.0-alpha.256",
+  "version": "0.2.0-alpha.257",
   "description": "Public authoring SDK for Rizom site packages",
   "type": "module",
   "exports": {
+    ".": "./src/index.ts",
+    "./internal": "./src/definition.ts"
+  },
+  "publishExports": {
     ".": "./src/index.ts"
   },
   "files": [
     "src"
   ],
   "scripts": {
+    "prepack": "publish-manifest prepare",
     "typecheck": "tsc --noEmit",
     "test": "bun test",
     "lint": "eslint . --max-warnings 0",
@@ -23,6 +28,7 @@
     "react-dom": "^19.2.7"
   },
   "devDependencies": {
+    "@brains/build-tools": "workspace:*",
     "@brains/eslint-config": "workspace:*",
     "@brains/typescript-config": "workspace:*",
     "@types/bun": "^1.4.0",

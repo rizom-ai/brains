@@ -23,4 +23,4 @@ The starter pins the Site SDK separately from Brain. React and React DOM are pee
 
 The package build emits JavaScript and declarations, not HTML. [Preview on a running brain](https://github.com/rizom-ai/brains/blob/main/docs/external-site-authoring.md#build-and-review-locally) to check template names, theme and output. For reusable components see [@rizom/brain-ui](https://www.npmjs.com/package/@rizom/brain-ui).
 
-The [0.2 API reference](https://github.com/rizom-ai/brains/blob/main/docs/public-release/AUTHORING_API_0.2.md) lists stable exports. Pin an exact version when importing `@experimental` helpers directly.
+The [0.2 API reference](https://github.com/rizom-ai/brains/blob/main/docs/public-release/AUTHORING_API_0.2.md) covers all exports. Use `SiteDefinitionOverrides` for local overrides, `languagePath` for localized links and `SOCIAL_LINK_PLATFORM_LABELS` for default link labels. [Migrating from an alpha?](https://github.com/rizom-ai/brains/blob/main/docs/public-release/AUTHORING_0.2_MIGRATION.md#sites)
