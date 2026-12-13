@@ -1,5 +1,13 @@
 # @brains/ops
 
+## 0.2.0-alpha.1002
+
+### Patch Changes
+
+- [#1440](https://github.com/rizom-ai/brains/pull/1440) [`37e29c0`](https://github.com/rizom-ai/brains/commit/37e29c05c55367de9ef543d0284fc91a6af4c78d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Add `brains-ops bump <repo> <cohort|handle> (--brain <version> | --site <version>)`: moves a cohort to a brain release or a user to a site release from a fresh worktree of `origin/main`, checks the release (and `--contains`), locks runtime images with a fresh Bun cache, merges the PR, watches Build, Reconcile and Deploy, and reads each instance's readiness.
+
+- [#1445](https://github.com/rizom-ai/brains/pull/1445) [`c5770b3`](https://github.com/rizom-ai/brains/commit/c5770b3bff6e25b339849fbde2807ae72439ee56) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Provisioning now gives each brain's server a Hetzner firewall: SSH stays open, and ports 80 and 443 answer only Cloudflare's address ranges, refreshed on every deploy. A request can no longer skip the edge and name its own visitor address. The rover-pilot deploy workflow checks origin TLS through Cloudflare instead of at the server's address.
+
 ## 0.2.0-alpha.1001
 
 No changes in this release.
