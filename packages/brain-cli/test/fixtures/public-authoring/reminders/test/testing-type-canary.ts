@@ -1,4 +1,5 @@
 import { use } from "@rizom/brain";
+import { defineTool, z } from "@rizom/brain/services";
 import {
   startTestBrain,
   type TestBrain,
@@ -32,6 +33,23 @@ export async function testingTypeCanary(): Promise<string> {
   const added = describeAnswer(
     await brain.tool("reminders_add", { id: "a", content: "A", dueAt: past }),
   );
+
+  const echo = defineTool({
+    name: "echo",
+    description: "Echo the length of a message",
+    input: z.object({ message: z.string() }),
+    output: z.object({ size: z.number() }),
+    execute: ({ input }) => ({ size: input.message.length }),
+  });
+  const answer = await brain.tool(echo, { message: "Hi" });
+  if ("success" in answer && answer.success) {
+    const size: number = answer.data.size;
+    void size;
+    // @ts-expect-error A tool's output only contains its declared fields.
+    void answer.data.message;
+  }
+  // @ts-expect-error Definition-based calls check the tool's input.
+  await brain.tool(echo, { message: 1 });
 
   // A contract's answer is typed by the contract, and so is the request.
   const due = await brain.request(dueCount, { now: past });

@@ -655,6 +655,197 @@
         color: var(--faint);
         font-size: 0.82rem;
       }
+
+      /* ---------- first visit and deck import ---------- */
+      .riso {
+        flex: 1;
+        position: relative;
+        display: grid;
+        place-items: center;
+        text-align: center;
+        background:
+          radial-gradient(circle, #e0438f 0 2.6px, transparent 3px) 0 0 / 11px 11px,
+          #efe7d8;
+      }
+      .riso::before {
+        content: "";
+        position: absolute;
+        inset: 0 0 45% 0;
+        background:
+          radial-gradient(circle, #1d6fb8 0 2px, transparent 2.4px) 0 0 / 11px 11px,
+          #efe7d8;
+      }
+      .riso::after {
+        content: "";
+        position: absolute;
+        inset: auto 0 0 0;
+        height: 26%;
+        background: linear-gradient(transparent, #efe7d8 70%);
+      }
+      .riso > div {
+        position: relative;
+        z-index: 1;
+        padding: 0 22px;
+      }
+      .riso .t {
+        font: 800 2.1rem/1 var(--sans);
+        letter-spacing: -0.03em;
+        color: #1f2a5c;
+        -webkit-text-stroke: 1px #fff8ee;
+      }
+      .riso .card-w {
+        display: inline-block;
+        margin-top: 14px;
+        background: #f6f1e7;
+        box-shadow: 6px 6px 0 #8fb6cf;
+        padding: 0.7rem 1rem;
+        color: #2b3566;
+        font-size: 1.02rem;
+        max-width: 300px;
+      }
+      .riso .go {
+        display: inline-flex;
+        margin-top: 14px;
+        gap: 10px;
+        flex-wrap: wrap;
+        justify-content: center;
+      }
+      .ctrl {
+        flex: none;
+        height: 50px;
+        background: #1c1c1c;
+        color: #f2ede4;
+        display: flex;
+        align-items: center;
+        gap: 0.9rem;
+        padding: 0 14px;
+        font-size: 0.95rem;
+      }
+      .ctrl .on {
+        box-shadow: inset 0 -2px #e0438f;
+        padding: 0.5rem 0.2rem;
+      }
+      .ctrl .make {
+        color: #ff8fc4;
+        font-weight: 600;
+      }
+      .ctrl .count {
+        color: #a49d93;
+        font-family: var(--mono);
+        font-size: 0.8rem;
+      }
+      .ways {
+        display: grid;
+        gap: 8px;
+      }
+      .way {
+        display: flex;
+        align-items: center;
+        gap: 0.7rem;
+        background: var(--sheet);
+        border: 1px solid var(--line-strong);
+        border-radius: var(--r-control);
+        padding: 0.6rem 0.8rem;
+      }
+      .way .glyph {
+        width: 34px;
+        height: 34px;
+        border-radius: 8px;
+        background: #efe3cc;
+        display: grid;
+        place-items: center;
+        font-size: 1rem;
+        flex: none;
+      }
+      .way b {
+        display: block;
+        font-weight: 600;
+      }
+      .way small {
+        color: var(--faint);
+        font-size: 0.82rem;
+      }
+      .drop {
+        border: 1.5px dashed var(--line-strong);
+        border-radius: var(--r-card);
+        background: var(--field);
+        padding: 22px 14px;
+        text-align: center;
+        color: var(--soft);
+      }
+      .drop.over {
+        border-color: var(--accent);
+        background: #fbefe2;
+      }
+      .drop .big-glyph {
+        font-size: 1.6rem;
+        display: block;
+        margin-bottom: 6px;
+      }
+      .fine {
+        color: var(--faint);
+        font-size: 0.84rem;
+        margin: 0.5rem 0 0;
+      }
+      .meter {
+        height: 8px;
+        border-radius: 8px;
+        background: #eadfca;
+        overflow: hidden;
+        margin: 10px 0 6px;
+      }
+      .meter i {
+        display: block;
+        height: 100%;
+        width: 45%;
+        background: var(--accent);
+      }
+      .said {
+        border-left: 3px solid var(--accent);
+        background: #fbefe2;
+        padding: 0.6rem 0.75rem;
+        border-radius: 0 var(--r-control) var(--r-control) 0;
+        color: var(--ink);
+        font-size: 0.92rem;
+      }
+      .offer {
+        flex: none;
+        margin: 10px 12px 0;
+        background: var(--sheet);
+        border: 1px solid var(--accent);
+        box-shadow: 0 0 0 2px var(--accent-soft);
+        border-radius: var(--r-card);
+        padding: 0.7rem 0.8rem;
+        font-size: 0.9rem;
+      }
+      .offer b {
+        display: block;
+      }
+      .offer .acts {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        margin-top: 8px;
+      }
+      .fails {
+        border-collapse: collapse;
+        background: var(--sheet);
+        border-radius: var(--r-card);
+        overflow: hidden;
+        max-width: 560px;
+        font-size: 0.92rem;
+      }
+      .fails th,
+      .fails td {
+        text-align: left;
+        vertical-align: top;
+        padding: 0.55rem 0.8rem;
+        border-bottom: 1px solid var(--line);
+      }
+      .fails th {
+        width: 9rem;
+        font-weight: 600;
+      }
     </style>
   </head>
   <body>
@@ -1161,6 +1352,414 @@
           <figcaption>
             <b>12 · Footer on a phone.</b> The two link groups side by side, the
             signup below them on one line.
+          </figcaption>
+        </figure>
+      </div>
+
+      <h2>The first visit</h2>
+      <p class="lede">
+        Walked on paperstage.tech as a newcomer: the home tour asks 33 presses
+        on a phone before its end offers "Write a paperstage", the only way in
+        before that is on its first screen, and the first line says how
+        ("an outline in markdown") before it says what. The home keeps playing
+        the tour; it gains a line that says what Paperstage is, a way in that
+        stays on every screen, and a count on a phone.
+      </p>
+      <div class="row">
+        <figure>
+          <div class="phone">
+            <div class="riso">
+              <div>
+                <div class="t">How to use<br />Paperstage</div>
+                <div class="card-w">Talks that play like a paper theatre. Write it as plain text, or bring the slides you have.</div>
+                <div class="go">
+                  <span class="btn primary">Make one</span>
+                  <span class="btn secondary">Watch how it works</span>
+                </div>
+              </div>
+            </div>
+            <div class="ctrl">
+              <span>←</span><span class="on">Next →</span><span class="grow"></span
+              ><span class="count">1/15</span><span>⋯</span>
+            </div>
+          </div>
+          <figcaption>
+            <b>13 · Home on a phone.</b> The first screen says what it is and for
+            whom, without "markdown". Two ways on: Make one (the start screen)
+            and Watch how it works (the next screen, the same as Next). On a
+            phone the controls show a count where the desktop shows dots.
+          </figcaption>
+        </figure>
+
+        <figure>
+          <div class="phone">
+            <div class="riso">
+              <div>
+                <div class="t" style="font-size: 1.6rem">Every heading<br />is a screen</div>
+                <div class="card-w" style="font-size: 0.92rem">A <b>##</b> heading starts a screen, and what you write under it comes on as its layers.</div>
+              </div>
+            </div>
+            <div class="ctrl">
+              <span>←</span><span class="on">Next →</span><span class="grow"></span
+              ><span class="count">4/15</span><span class="make">Make one</span><span>⋯</span>
+            </div>
+          </div>
+          <figcaption>
+            <b>14 · Any tour screen.</b> Make one stays in the controls on every
+            screen of the home talk, so leaving the tour never means pressing to
+            its end. Only the home has it; a gallery talk or a made paperstage
+            keeps the controls as they are.
+          </figcaption>
+        </figure>
+
+        <figure>
+          <div class="desk" style="width: 760px; height: 470px">
+            <div class="riso">
+              <div>
+                <div class="t" style="font-size: 3rem">How to use Paperstage</div>
+                <div class="card-w" style="max-width: 460px">Talks that play like a paper theatre. Write it as plain text, or bring the slides you have.</div>
+                <div class="go">
+                  <span class="btn primary">Make one</span>
+                  <span class="btn secondary">Watch how it works</span>
+                </div>
+              </div>
+            </div>
+            <div class="ctrl">
+              <span>←</span><span class="on">Next: A stage of layers →</span><span class="grow"></span
+              ><span class="count">● ○ ○ ○ ○ ○ ○ ○ ○ ○ ○ ○ ○ ○ ○</span><span class="make">Make one</span><span>⋯</span><span>Present ▶</span>
+            </div>
+          </div>
+          <figcaption style="max-width: 760px">
+            <b>15 · Home on a desktop.</b> The same first screen; the controls
+            keep their dots and add Make one before ⋯. "Bring the slides you
+            have" points at the import, the third way in on the start screen.
+          </figcaption>
+        </figure>
+      </div>
+
+      <h2>Importing a deck</h2>
+      <p class="lede">
+        A third way in, beside Write it for me and the samples. A PowerPoint
+        file or a PDF is read in the browser: one slide becomes one screen, its
+        title the heading, its text the words, its speaker notes stage
+        directions (hidden, as now). Pictures stay behind in this first slice,
+        and the sheet says so. Nothing is uploaded; only the optional Tidy it
+        into layers sends the outline, as Write it for me sends a prompt, under
+        the same budget and limits.
+      </p>
+      <div class="row">
+        <figure>
+          <div class="phone">
+            <div class="bar">
+              <span class="mark">Paperstage</span><span class="grow"></span
+              ><span class="nav"><a>Gallery</a><a>Mine</a></span>
+            </div>
+            <div class="page">
+              <h3>What's your talk about?</h3>
+              <div class="field focus" style="height: 70px">A lesson on why the sky is dark</div>
+              <div style="height: 10px"></div>
+              <span class="btn primary big">Write it for me</span>
+              <div style="height: 12px"></div>
+              <div class="way">
+                <span class="glyph">⇪</span>
+                <div><b>Import a deck</b><small>PowerPoint or PDF, read on this device</small></div>
+                <span class="grow"></span><span>›</span>
+              </div>
+              <div class="label">Or start from one of these</div>
+              <div class="grid2">
+                <div class="card"><div class="thumb">A pitch in five screens</div><div class="cap">A pitch in five screens</div></div>
+                <div class="card"><div class="thumb night">Have Your Agent Call My Agent</div><div class="cap">Have your agent…</div></div>
+              </div>
+            </div>
+          </div>
+          <figcaption>
+            <b>16 · Start, three ways in.</b> Import a deck is a secondary row
+            under the one primary: someone with slides sees it before the
+            samples. How to use Paperstage leaves the samples; the home already
+            plays it.
+          </figcaption>
+        </figure>
+
+        <figure>
+          <div class="phone">
+            <div class="bar">
+              <span class="mark">Paperstage</span><span class="grow"></span
+              ><span class="nav"><a>Gallery</a><a>Mine</a></span>
+            </div>
+            <div class="page"><h3>What's your talk about?</h3></div>
+            <div class="scrim"></div>
+            <div class="sheet">
+              <div class="grab"></div>
+              <div class="sheethead">
+                <div><div class="eyebrow">Import</div><h4>Import a deck</h4></div>
+                <span class="x">×</span>
+              </div>
+              <div style="height: 10px"></div>
+              <div class="drop">
+                <span class="big-glyph">⇪</span>
+                <b style="color: var(--ink)">Choose a file</b><br />
+                <span style="font-size: 0.88rem">.pptx or .pdf</span>
+              </div>
+              <p class="fine">
+                From Keynote or Google Slides: export as PowerPoint or PDF
+                first.
+              </p>
+              <p class="fine">
+                Each slide becomes a screen; speaker notes become stage
+                directions. Pictures aren't brought in yet.
+              </p>
+              <p class="fine">The file is read on this device. Nothing is uploaded.</p>
+            </div>
+          </div>
+          <figcaption>
+            <b>17 · The import sheet.</b> The sheet head of every sheet. On a
+            phone the zone opens the file picker; there is no primary, since
+            choosing the file is the action.
+          </figcaption>
+        </figure>
+
+        <figure>
+          <div class="phone">
+            <div class="bar">
+              <span class="mark">Paperstage</span><span class="grow"></span
+              ><span class="nav"><a>Gallery</a><a>Mine</a></span>
+            </div>
+            <div class="page"><h3>What's your talk about?</h3></div>
+            <div class="scrim"></div>
+            <div class="sheet">
+              <div class="grab"></div>
+              <div class="sheethead">
+                <div><div class="eyebrow">Import</div><h4>Import a deck</h4></div>
+                <span class="x">×</span>
+              </div>
+              <div style="height: 14px"></div>
+              <b>quarterly-review.pptx</b>
+              <div class="meter"><i></i></div>
+              <div style="color: var(--soft); font-size: 0.9rem">Reading slide 18 of 40…</div>
+              <div style="height: 14px"></div>
+              <span class="btn secondary big">Stop</span>
+            </div>
+          </div>
+          <figcaption>
+            <b>18 · Reading.</b> The file's name, a meter and the slide it is
+            on; a PDF counts pages. Stop leaves the editor as it was. A small
+            deck goes by too fast to see this; the next frame follows.
+          </figcaption>
+        </figure>
+
+        <figure>
+          <div class="phone">
+            <div class="bar">
+              <span class="mark">Paperstage</span><span class="grow"></span
+              ><span class="nav"><a>Gallery</a><a>Mine</a></span>
+            </div>
+            <div class="page"><h3>What's your talk about?</h3></div>
+            <div class="scrim"></div>
+            <div class="sheet">
+              <div class="grab"></div>
+              <div class="sheethead">
+                <div><div class="eyebrow">Import</div><h4>Import a deck</h4></div>
+                <span class="x">×</span>
+              </div>
+              <div style="height: 12px"></div>
+              <div class="said">
+                This PDF has no words in it, only pictures of its pages. Export
+                the slides again as PDF or PowerPoint from the app you made them
+                in.
+              </div>
+              <div style="height: 12px"></div>
+              <div class="drop" style="padding: 14px">
+                <b style="color: var(--ink)">Choose another file</b>
+              </div>
+            </div>
+          </div>
+          <figcaption>
+            <b>19 · It can't be read.</b> One plain sentence in the said style,
+            and the zone again. The table beside lists every case.
+          </figcaption>
+        </figure>
+
+        <figure>
+          <table class="fails">
+            <tr><th>Locked</th><td>This file is locked with a password. Open it, save a copy without the password, and choose that.</td></tr>
+            <tr><th>Scanned PDF</th><td>This PDF has no words in it, only pictures of its pages. Export the slides again as PDF or PowerPoint from the app you made them in.</td></tr>
+            <tr><th>Too big</th><td>This file is over 100 MB. Save a copy without its videos, or export it as PDF.</td></tr>
+            <tr><th>Old PowerPoint</th><td>This is an older PowerPoint file (.ppt). Open it and save it as .pptx, then choose that.</td></tr>
+            <tr><th>Other formats</th><td>Paperstage reads .pptx and .pdf. From Keynote or Google Slides, export as PowerPoint or PDF first.</td></tr>
+            <tr><th>No words</th><td>These slides have no words to bring in: pictures aren't imported yet.</td></tr>
+            <tr><th>Damaged</th><td>This file couldn't be opened. It may be damaged; try exporting it again.</td></tr>
+          </table>
+          <figcaption style="max-width: 560px">
+            <b>20 · Every failure, one sentence.</b> Each says what happened and
+            what to do. None mentions parsing, XML or formats beyond the file's
+            own extension.
+          </figcaption>
+        </figure>
+
+        <figure>
+          <div class="phone">
+            <div class="bar">
+              <span class="mark">Paperstage</span><span class="crumb">Quarterly review</span
+              ><span class="grow"></span><span class="icon">▶</span><span class="icon">⋯</span>
+            </div>
+            <div class="offer">
+              <b>40 slides, 40 screens.</b>
+              <span style="color: var(--soft)">Speaker notes are stage directions, hidden. Pictures weren't brought in.</span>
+              <div class="acts">
+                <span class="btn primary sm">Tidy it into layers</span>
+                <span class="btn quiet" style="font-size: 0.85rem">Keep it as it is</span>
+              </div>
+            </div>
+            <div class="subbar" style="margin-top: 10px">
+              <span class="num">00</span><b>Quarterly review</b><span class="grow"></span
+              ><span class="btn quiet" style="font-size: 0.85rem">Show stage directions</span>
+            </div>
+            <div class="md">
+              <div><span class="h">#</span> Quarterly review</div>
+              <br />
+              <div>Where we stand, and what comes next.</div>
+              <br />
+              <div class="h">## Revenue grew 12%</div>
+              <br />
+              <div>- New customers in three regions</div>
+              <div>- Churn held under 2%</div>
+              <br />
+              <div class="h">## What slowed us down</div>
+            </div>
+            <div class="seg"><span class="on">Write</span><span>Stage</span></div>
+          </div>
+          <figcaption>
+            <b>21 · Imported, in the editor.</b> The deck lands as an outline
+            the person owns at once. A card above it says what came in and what
+            didn't, and offers the one paid step. Keep it as it is closes the
+            card. Opened over a draft, the import keeps it behind Put mine back,
+            as Write it for me does.
+          </figcaption>
+        </figure>
+
+        <figure>
+          <div class="phone">
+            <div class="bar">
+              <span class="mark">Paperstage</span><span class="crumb">Quarterly review</span
+              ><span class="grow"></span><span class="icon">▶</span><span class="icon">⋯</span>
+            </div>
+            <div class="md" style="flex: none; height: 200px"><div class="h">## Revenue grew 12%</div></div>
+            <div class="scrim"></div>
+            <div class="sheet">
+              <div class="grab"></div>
+              <div class="sheethead">
+                <div><div class="eyebrow">Tidy it</div><h4>Tidy it into layers</h4></div>
+                <span class="x">×</span>
+              </div>
+              <div style="height: 8px"></div>
+              <p style="margin: 0 0 0.6rem; color: var(--soft); font-size: 0.92rem">
+                Slides carry everything on one face. Tidying suggests what stays
+                on screen, what turns over to its other side, and what waits
+                behind as detail. Your words stay yours; it rearranges, it
+                doesn't rewrite.
+              </p>
+              <span class="btn primary big">Tidy it</span>
+              <p class="fine">Sends this outline to be tidied. Put mine back undoes it.</p>
+            </div>
+          </div>
+          <figcaption>
+            <b>22 · Tidy it into layers.</b> The writer's sheet, with a new
+            first line. While it works it says "Tidying… this takes about a
+            minute." and, when done, offers Put mine back. Refused by the
+            budget or the hour's limit, it says so the way Write it for me does.
+          </figcaption>
+        </figure>
+      </div>
+
+      <div class="row">
+        <figure>
+          <div class="desk" style="height: 600px">
+            <div class="bar">
+              <span class="mark">Paperstage</span><span class="grow"></span
+              ><span class="nav"><a>Gallery</a><a>Mine</a></span>
+            </div>
+            <div class="page" style="padding: 40px 0; display: grid; justify-items: center">
+              <div style="width: 680px">
+                <h3 style="font-size: 2.3rem">What's your talk about?</h3>
+                <div style="display: flex; gap: 12px">
+                  <div class="field focus" style="flex: 1; height: 76px">A lesson on why the sky is dark</div>
+                  <span class="btn primary" style="height: 76px; padding: 0 1.4rem">Write it for me</span>
+                </div>
+                <div style="height: 14px"></div>
+                <div class="drop over" style="display: flex; align-items: center; gap: 14px; text-align: left; padding: 14px 16px">
+                  <span class="big-glyph" style="margin: 0">⇪</span>
+                  <div>
+                    <b style="color: var(--ink)">Import a deck</b>: drop a .pptx or .pdf here, or
+                    <span class="btn quiet">choose a file</span>
+                    <div class="fine" style="margin: 2px 0 0">Read on this device. From Keynote or Google Slides, export as PowerPoint or PDF.</div>
+                  </div>
+                </div>
+                <div class="label">Or start from one of these</div>
+                <div class="gallery">
+                  <div class="card"><div class="thumb">A pitch in five screens</div><div class="cap">A pitch in five screens</div></div>
+                  <div class="card"><div class="thumb night">Have Your Agent Call My Agent</div><div class="cap">Have Your Agent Call My Agent</div></div>
+                  <div class="card"><div class="thumb">How a brain works</div><div class="cap">How a brain works</div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <figcaption style="max-width: 1100px">
+            <b>23 · Start on a desktop.</b> The import is a drop zone under the
+            field, shown here with a file dragged over it (orange). Dropping a
+            file anywhere on the start screen lands here too. It opens the same
+            reading, failure and result states as on a phone, in the editor's
+            side sheet.
+          </figcaption>
+        </figure>
+
+        <figure>
+          <div class="desk">
+            <div class="bar">
+              <span class="mark">Paperstage</span><span class="crumb">Quarterly review</span
+              ><span class="grow"></span
+              ><span class="nav"><a>Gallery</a><a>Mine</a></span
+              ><span class="btn secondary">▶ Play</span><span class="icon">⋯</span
+              ><span class="btn primary">Make it</span>
+            </div>
+            <div class="split">
+              <div>
+                <div class="offer" style="margin: 10px">
+                  <b>40 slides, 40 screens.</b>
+                  <span style="color: var(--soft)">Speaker notes are stage directions, hidden. Pictures weren't brought in.</span>
+                  <div class="acts">
+                    <span class="btn secondary sm">Tidy it into layers</span>
+                    <span class="btn quiet" style="font-size: 0.85rem">Keep it as it is</span>
+                  </div>
+                </div>
+                <div class="subbar">
+                  <span class="num">01</span><b>Revenue grew 12%</b><span class="grow"></span
+                  ><span class="btn quiet" style="font-size: 0.85rem">Show stage directions</span>
+                </div>
+                <div class="md">
+                  <div class="h">## Revenue grew 12%</div>
+                  <br />
+                  <div>- New customers in three regions</div>
+                  <div>- Churn held under 2%</div>
+                  <br />
+                  <div class="h">## What slowed us down</div>
+                </div>
+              </div>
+              <div>
+                <div class="picker" style="margin: 0 0 12px; width: 380px"><span class="num">01</span><b>Revenue grew 12%</b><span class="grow"></span>⌄</div>
+                <div class="dstage"><div><div class="t">Revenue grew 12%</div><div class="s" style="display: inline-block; margin-top: 0.6rem; background: #fdf7ea; padding: 0.3rem 0.7rem; font-size: 0.9rem">New customers in three regions · Churn held under 2%</div></div></div>
+                <div class="label" style="margin-top: 26px">Screens</div>
+                <div style="display: flex; gap: 10px">
+                  <div class="card" style="width: 130px"><div class="thumb" style="font-size: 0.8rem">Quarterly review</div><div class="cap" style="font-size: 0.78rem"><span class="num">00</span> Opening</div></div>
+                  <div class="card sel" style="width: 130px"><div class="thumb" style="font-size: 0.8rem">Revenue grew 12%</div><div class="cap" style="font-size: 0.78rem"><span class="num">01</span> Revenue…</div></div>
+                  <div class="card" style="width: 130px"><div class="thumb" style="font-size: 0.8rem">What slowed us down</div><div class="cap" style="font-size: 0.78rem"><span class="num">02</span> What slowed…</div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <figcaption style="max-width: 1100px">
+            <b>24 · Imported, on a desktop.</b> The card sits over the outline,
+            the stage already plays the deck's words. Make it stays the one
+            primary in the bar, so here Tidy it into layers is secondary.
           </figcaption>
         </figure>
       </div>

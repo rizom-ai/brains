@@ -8,6 +8,7 @@
     "isolatedDeclarations": true
   },
   "include": [
+    "markdown.d.ts",
     "src/**/*.ts",
     "test/**/*.ts",
     "test/**/*.tsx",

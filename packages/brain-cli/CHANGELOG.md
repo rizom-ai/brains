@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.991
+
+### Patch Changes
+
+- [#1426](https://github.com/rizom-ai/brains/pull/1426) [`a813f25`](https://github.com/rizom-ai/brains/commit/a813f253b0915bcd05b44d93fc95a4fb3ba09d53) Thanks [@yeehaa123](https://github.com/yeehaa123)! - "Write it for me" stages its outlines more cleanly. Words no longer land on top of a large picture that is still standing. When a stage's pictures make one landscape, the scene is no longer cleared only to raise that same landscape again. The writer is taught both rules. An outline that breaks one is written once more, told what went wrong.
+
 ## 0.2.0-alpha.990
 
 ### Patch Changes

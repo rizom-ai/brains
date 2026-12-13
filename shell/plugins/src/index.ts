@@ -279,6 +279,7 @@ export {
 // brain: definition-typed entity reads, and a job's status as a service reads it.
 export { createEntityReader } from "./entity/entity-reader";
 export { serviceJobStatus } from "./service/job-status";
+export { matchesToolDefinition } from "./internal/tool-definition";
 export {
   defineEntity,
   defineEntityAnalyticsReport,

@@ -520,13 +520,20 @@ export async function buildAndPackFixturePackage(
     timeoutMs: 120_000,
   });
   await writeFile(manifestPath, originalManifest);
-  await runCommand(
-    ["bun", "x", "tsc", "-p", "tsconfig.json"],
-    packageDirectory,
-    {
-      timeoutMs: 120_000,
-    },
-  );
+  // Exercise generated starters exactly as a developer packing a fresh checkout:
+  // their prepack must build the entry and declarations without an earlier tsc.
+  if (
+    !isRecord(parsedManifest["scripts"]) ||
+    !parsedManifest["scripts"]["prepack"]
+  ) {
+    await runCommand(
+      ["bun", "x", "tsc", "-p", "tsconfig.json"],
+      packageDirectory,
+      {
+        timeoutMs: 120_000,
+      },
+    );
+  }
   const packed = await packPackages([packageDirectory], destination);
   const tarball = packed.get(packageMetadata.name);
   if (!tarball) {

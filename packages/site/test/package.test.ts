@@ -19,7 +19,10 @@ describe("@rizom/site authoring SDK", () => {
 
   test("publishes only the authoring entry, never the workspace validators", async () => {
     const manifest = await publishManifestFor(join(import.meta.dir, ".."));
-    expect(manifest["exports"]).toEqual({ ".": "./src/index.ts" });
+    expect(manifest["exports"]).toEqual({
+      ".": { types: "./dist/index.d.ts", import: "./dist/index.js" },
+    });
+    expect(manifest["files"]).toEqual(["dist"]);
     expect(manifest).not.toHaveProperty("publishExports");
   });
 
