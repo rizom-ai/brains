@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.999
+
+### Patch Changes
+
+- [#1446](https://github.com/rizom-ai/brains/pull/1446) [`7ad95c7`](https://github.com/rizom-ai/brains/commit/7ad95c7a2ae56253886bf5811a816c64f2a54d2f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An imported deck keeps a `<` in its titles and words as written. A slide titled `Plans <b>` or a line with `a < b` no longer shows `&lt;` in the editor's outline and screen picker; only `<!--`, which could start a stage direction, is still neutralized. This comes with paperstage 0.15.1.
+
 ## 0.2.0-alpha.998
 
 ### Patch Changes
