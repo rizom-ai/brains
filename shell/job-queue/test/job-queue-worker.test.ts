@@ -185,6 +185,21 @@ describe("JobQueueWorker", () => {
       expect(worker.isWorkerRunning()).toBe(false);
     });
 
+    it("stops quietly when never started or already stopped", async () => {
+      const logger = createMockLogger();
+      worker = JobQueueWorker.createFresh(
+        mockService,
+        mockProgressMonitor,
+        logger,
+        { pollInterval: 50 },
+      );
+      await worker.stop();
+      await worker.start();
+      await worker.stop();
+      await worker.stop();
+      expect(logger.warn).not.toHaveBeenCalled();
+    });
+
     it("should handle multiple start/stop calls", async () => {
       await worker.start();
       await worker.start();

@@ -9,7 +9,7 @@ import { createCliOperatorContext } from "@brains/app";
 import { findRunner, resolveRunnerType } from "./start";
 import { parseBrainYaml } from "../lib/brain-yaml";
 import { getErrorMessage } from "@brains/utils/error";
-import { loadDefinition } from "../lib/definition-registry";
+import { loadDefinitionForBoot } from "../lib/definition-registry";
 
 /**
  * Run a CLI command via the brain's tool registry.
@@ -59,7 +59,7 @@ async function bootRegisterOnly(
   cwd: string,
 ): Promise<{ brain: BootedBrain } | { failure: CommandResult }> {
   const config = parseBrainYaml(cwd);
-  const definition = await loadDefinition(config.brain);
+  const { definition } = await loadDefinitionForBoot(config);
   const { bootBrain } = await import("../lib/boot");
   const brain = await bootBrain(cwd, definition, {
     chat: false,

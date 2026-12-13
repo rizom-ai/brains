@@ -20,6 +20,7 @@ Use `brain package create --help` for the available starters and `brain package 
 brain package create service my-calendar
 cd my-calendar
 bun install
+bun run check # typecheck source and tests
 bun test
 bun pm pack # builds the JavaScript and declarations first
 ```
