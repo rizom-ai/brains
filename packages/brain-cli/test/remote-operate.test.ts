@@ -61,7 +61,9 @@ function createFakeRemote(
     options.listTools ??
       ((): Promise<RemoteTool[]> => Promise.resolve(REMOTE_TOOLS)),
   );
-  const callTool = mock(() => Promise.resolve('{"entities":[]}'));
+  const callTool = mock<RemoteToolClient["callTool"]>(async () => ({
+    content: [{ type: "text", text: '{"entities":[]}' }],
+  }));
 
   const client = {
     connect,
@@ -111,6 +113,25 @@ describe("operateRemote", () => {
       "Unknown command: foobar. Available: list, status, sync, build",
     );
     expect(remote.close).toHaveBeenCalledTimes(1);
+  });
+
+  it("discovers advertised commands without invoking any tool", async () => {
+    const run = (args: string[]): ReturnType<typeof operateRemote> =>
+      operateRemote(
+        "http://localhost/mcp",
+        "help",
+        args,
+        {},
+        undefined,
+        remote.factory,
+      );
+    expect((await run([])).message).toBe(
+      "Remote commands: list, status, sync, build",
+    );
+    const help = await run(["build"]);
+    expect(help.message).toContain("site-builder_build-site");
+    expect(help.message).toContain("--environment");
+    expect(remote.callTool).not.toHaveBeenCalled();
   });
 
   it("should match system tool by suffix", async () => {
@@ -219,6 +240,104 @@ describe("operateRemote", () => {
     expect(remote.close).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    { isError: true, content: [{ type: "text", text: "Invalid argument" }] },
+    {
+      isError: true,
+      structuredContent: { success: false, error: "Invalid argument" },
+      content: [],
+    },
+    {
+      content: [
+        {
+          type: "text",
+          text: JSON.stringify({ success: false, error: "Invalid argument" }),
+        },
+      ],
+    },
+  ])(
+    "reports failed calls instead of succeeding with error text: %j",
+    async (answer) => {
+      remote.callTool.mockResolvedValueOnce(answer);
+      const result = await operateRemote(
+        "http://localhost/mcp",
+        "list",
+        [],
+        {},
+        undefined,
+        remote.factory,
+      );
+      expect(result).toEqual({ success: false, message: "Invalid argument" });
+      expect(remote.close).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("refuses ambiguous shortcuts and accepts either exact tool name", async () => {
+    const client = createFakeRemote({
+      listTools: async () => [
+        { name: "site-content_generate", inputSchema: { type: "object" } },
+        { name: "system_generate", inputSchema: { type: "object" } },
+      ],
+    });
+    const run = (command: string): ReturnType<typeof operateRemote> =>
+      operateRemote(
+        "http://localhost/mcp",
+        command,
+        [],
+        {},
+        undefined,
+        client.factory,
+      );
+    const result = await run("generate");
+    expect(result.success).toBe(false);
+    expect(result.message).toContain("site-content_generate, system_generate");
+    expect(client.callTool).not.toHaveBeenCalled();
+    await run("system_generate");
+    expect(client.callTool).toHaveBeenCalledWith("system_generate", {});
+  });
+
+  it("defaults search scope only at the CLI and maps typed JSON fields", async () => {
+    const client = createFakeRemote({
+      listTools: async () => [
+        {
+          name: "system_search",
+          inputSchema: {
+            type: "object",
+            properties: {
+              query: { type: "string" },
+              scope: { oneOf: [{ type: "object" }, { type: "object" }] },
+              limit: { type: "integer" },
+            },
+          },
+        },
+      ],
+    });
+    const run = (
+      flags: Record<string, unknown>,
+    ): ReturnType<typeof operateRemote> =>
+      operateRemote(
+        "http://localhost/mcp",
+        "search",
+        ["{}"],
+        flags,
+        undefined,
+        client.factory,
+      );
+    await run({});
+    expect(client.callTool).toHaveBeenCalledWith("system_search", {
+      query: "{}",
+      scope: { kind: "all" },
+    });
+    await run({ scope: '{"kind":"type","entityType":"note"}', limit: "3" });
+    expect(client.callTool).toHaveBeenCalledWith("system_search", {
+      query: "{}",
+      scope: { kind: "type", entityType: "note" },
+      limit: 3,
+    });
+    expect((await run({ scope: "{" })).success).toBe(false);
+    expect(client.callTool).toHaveBeenCalledTimes(2);
+  });
+
   it("should always close even on error", async () => {
     const failing = createFakeRemote({
       listTools: () => Promise.reject(new Error("Connection refused")),
@@ -243,7 +362,7 @@ describe("operateRemote", () => {
         connect: () => Promise.resolve(),
         close: () => Promise.resolve(),
         listTools: () => Promise.resolve(REMOTE_TOOLS),
-        callTool: () => Promise.resolve("{}"),
+        callTool: async () => ({ content: [{ type: "text", text: "{}" }] }),
       }),
     );
 

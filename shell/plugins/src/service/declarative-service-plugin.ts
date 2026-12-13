@@ -1888,7 +1888,12 @@ class DeclarativeServicePlugin<
       [toolDefinition]: definition,
       name,
       description: definition.description,
-      inputSchema: definition.input.shape,
+      inputSchema: definition.confirmation
+        ? {
+            ...definition.input.shape,
+            [confirmationTokenField]: z.string().optional(),
+          }
+        : definition.input.shape,
       outputSchema: definition.output,
       visibility: definition.permission ?? "admin",
       sideEffects:

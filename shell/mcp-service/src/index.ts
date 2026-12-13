@@ -39,6 +39,8 @@ export {
 } from "./tool-helpers";
 export {
   cliToolFields,
+  jsonToolFields,
+  mapCliFields,
   mapArgsToInput,
   resolveCliToolFlags,
   type CliToolField,

@@ -772,7 +772,7 @@ export async function runCommand(
   const resolved = resolveSubcommand(registry, parsed.command, parsed.args);
   const command = registry.get(resolved.name);
   const remote = getStringFlag(parsed.flags, "remote");
-  if (command) {
+  if (command && !(remote && parsed.command === "help")) {
     // Built-in commands run in this process. Ignoring --remote would boot a
     // second brain against the same data as the one the user meant to reach.
     if (remote) {

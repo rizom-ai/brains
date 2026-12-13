@@ -17,7 +17,7 @@ import { generateMarkdown } from "@brains/utils/markdown";
 import type { Tool, ToolResponse } from "@brains/mcp-service";
 import { slugify } from "@brains/utils/string-utils";
 import type { z } from "@brains/utils/zod";
-import { createInputSchema } from "./schemas";
+import { createInputSchema, createOutputSchema } from "./schemas";
 import { createModelInput, uneditableFieldsError } from "./field-changes";
 import { systemToolsNeverWrite } from "./entity-action-policy";
 import {
@@ -1274,7 +1274,11 @@ export function createEntityCreateTool(services: SystemServices): Tool {
           executePreparedCreate(services, prepared, toolContext, pending),
       });
     },
-    { visibility: "trusted", sideEffects: "writes" },
+    {
+      visibility: "trusted",
+      sideEffects: "writes",
+      outputSchema: createOutputSchema.loose(),
+    },
   );
   // The model writes field changes as a list, which strict mode can hold.
   return {

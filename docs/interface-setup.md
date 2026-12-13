@@ -111,7 +111,7 @@ MCP defaults to `basic` mode. In `basic`, clients see only:
 - `chat` for reads, commands, writes, and reasoning requests routed through the brain agent
 - `confirm` for approving or denying pending actions returned by `chat`
 
-Raw tools are not advertised in `basic`. After a write, `chat`/`confirm` responses may include `toolResults` and `readYourWrites` handles with entity IDs and job IDs; ask through `chat` to observe those results.
+Raw tools are not advertised in `basic`. Pass the opaque `data.conversationId` back to `chat` to continue. If `needsConfirmation` is true, show the summary and preview, then call `confirm` with `args.approvalId`, `args.conversationId` and the user's `confirmed` boolean. After a write, `data.readYourWrites` may contain entity IDs or job IDs. Ask through `chat` to observe the results; raw agent tool results stay internal.
 
 Use `debug` mode only for local/operator inspection when you intentionally need raw tool access such as `system_search`, `system_get`, `system_list`, or `system_job_status`. It requires `admin` permissions: the MCP interface refuses debug mode over HTTP that has neither OAuth nor a static token, and on stdio unless `mcp:stdio` is an Admin identity. Over OAuth, each signed-in caller sees only the raw tools their own permission level allows.
 
@@ -153,7 +153,10 @@ Stdio clients should run from the instance directory that contains `brain.yaml`.
 brain tool system_status
 brain tool system_search '{"query":"what content exists?","scope":{"kind":"all"}}'
 
-# Static-token mode, local development only; a production brain refuses it:
+# Discover the available remote commands, including in basic mode:
+brain --remote http://localhost:8080 help
+
+# Requires debug mode. Static tokens are for local development only:
 brain --remote http://localhost:8080 --token "$MCP_AUTH_TOKEN" status
 ```
 
@@ -570,7 +573,7 @@ The chat REPL is useful for quick local testing because it runs against the same
 | No email is sent             | Check `MAIL_API_KEY` and `MAIL_FROM`; without them the brain logs a warning and the setup link.                                                            |
 | Inbound mail does not appear | Check the `imap` block and credentials, and that `email-workflows` is added; unhandled mail waits in the mailbox.                                          |
 | A2A card missing             | Ensure `a2a` is enabled and the brain serves HTTP, on its domain or locally.                                                                               |
-| Remote CLI command fails     | Use `brain --remote <url> --token <token> ...` and verify `/mcp` is reachable.                                                                             |
+| Remote CLI command fails     | Run `brain --remote <url> help`. Basic mode offers only `chat` and `confirm`; check authorization and mode for raw commands.                               |
 
 ## Related docs
 

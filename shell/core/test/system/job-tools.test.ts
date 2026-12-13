@@ -39,6 +39,60 @@ describe("system_job_status tool", () => {
     expect(tool.sideEffects).toBe("none");
   });
 
+  it("looks up a job by its returned handle without exposing payloads or diagnostics", async () => {
+    const services = createMockSystemServices();
+    services.jobs.getStatus = async (
+      id,
+    ): ReturnType<typeof services.jobs.getStatus> =>
+      id === "job-1"
+        ? {
+            id,
+            type: "generate",
+            status: "failed",
+            data: "private",
+            result: "private",
+            priority: 1,
+            retryCount: 2,
+            maxRetries: 2,
+            lastError: "private",
+            lastErrorPublic: null,
+            createdAt: 1,
+            scheduledFor: 1,
+            startedAt: 2,
+            completedAt: 3,
+            source: null,
+            metadata: { rootJobId: id, operationType: "data_processing" },
+            progress: null,
+            attemptId: null,
+            workerSlotId: null,
+            workerSessionId: null,
+            leaseExpiresAt: null,
+            attemptHeartbeatAt: null,
+            runtimeUpdatedAt: null,
+          }
+        : null;
+    tools = createSystemTools(services);
+    const tool = findTool("system_job_status");
+    const context = {
+      interfaceType: "test",
+      actor: { kind: "user", userId: "reader" },
+    } as const;
+    expect(await tool.handler({ jobId: "job-1" }, context)).toEqual({
+      success: true,
+      data: { jobId: "job-1", status: "failed" },
+    });
+    expect(await tool.handler({ jobId: "missing" }, context)).toMatchObject({
+      success: false,
+      error: "No job found with ID: missing",
+    });
+    expect(
+      await tool.handler({ jobId: "job-1", batchId: "batch-1" }, context),
+    ).toMatchObject({ success: false });
+    expect(await tool.handler({ jobId: "" }, context)).toMatchObject({
+      success: false,
+    });
+  });
+
   describe("batch errors", () => {
     const rawError = "SQLITE_BUSY: database is locked at /data/brain.db";
     const batchStatus = {

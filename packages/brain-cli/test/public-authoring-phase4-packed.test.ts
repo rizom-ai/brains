@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { getErrorMessage } from "@brains/utils/error";
 import { z } from "@brains/utils/zod";
+import { checkMcpConsumer } from "./helpers/mcp-consumer";
 import {
   buildAndPackFixturePackage,
   combinedOutput,
@@ -185,6 +186,12 @@ describe("public authoring Phase 4 packed site contract", () => {
       await runtime.waitForOutput("Brain worker runtime ready", 60_000);
 
       await runtime.waitForOutput(publishedBuildMarker, 60_000);
+      await checkMcpConsumer(
+        consumerDirectory,
+        "http://127.0.0.1:8085",
+        remoteToken,
+        "debug",
+      );
       const settledBuilds = buildSettlementCount(runtime);
       let request: string;
       try {
@@ -194,7 +201,7 @@ describe("public authoring Phase 4 packed site contract", () => {
               "bun",
               "run",
               "brain",
-              "build-site",
+              "build",
               "--environment",
               "preview",
               "--remote",

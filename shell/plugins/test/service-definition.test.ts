@@ -355,7 +355,11 @@ describe("declarative service definitions", () => {
     if (!("needsConfirmation" in confirmation)) {
       throw new Error("Tool did not request confirmation");
     }
-    const result = await capabilities.tools[0]?.handler(confirmation.args, {
+    const tool = capabilities.tools[0];
+    if (!tool) throw new Error("Missing compile-digest tool");
+    // Debug MCP validates the approved arguments against the advertised shape.
+    const approved = z.strictObject(tool.inputSchema).parse(confirmation.args);
+    const result = await tool.handler(approved, {
       interfaceType: "test",
       actor: { kind: "service", serviceId: "test" },
       userPermissionLevel: "admin",

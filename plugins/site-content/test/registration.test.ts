@@ -76,7 +76,7 @@ describe("the site-content package's registered surface", () => {
       {
         name: "site-content_generate",
         visibility: "admin",
-        sideEffects: undefined,
+        sideEffects: "writes",
         input: ["dryRun", "force", "routeId", "sectionId"],
       },
     ]);

@@ -144,6 +144,7 @@ async function operateBuiltin(
       match.tool.inputSchema,
       args,
       resolved.flags,
+      match.tool.name,
     );
 
     const result = await match.tool.handler(

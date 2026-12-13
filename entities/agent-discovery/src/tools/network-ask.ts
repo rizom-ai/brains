@@ -138,6 +138,7 @@ export function createNetworkAskTool(
     inputSchema: networkAskInputSchema.shape,
     visibility: "public",
     sideEffects: "none",
+    annotations: { readOnlyHint: true, openWorldHint: true },
     isAvailable: () => hasApprovedPeer(context),
     handler: async (rawInput): Promise<ToolResponse> => {
       const parsed = networkAskInputSchema.safeParse(rawInput);
