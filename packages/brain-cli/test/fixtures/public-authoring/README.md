@@ -229,7 +229,8 @@ bun test packages/brain-cli/test/public-authoring-live-packed.test.ts
 ## Contract files
 
 - [`export-ledger.json`](./export-ledger.json) classifies every authoring export
-  as stable, advanced-with-consumer, or internal/removable. Every stable name
+  as stable, advanced-with-consumer, or internal/removable. The advanced list
+  must stay empty for `0.2`; only stable names are exported. Every stable name
   is imported by a fixture, a fixture's own test or canary, or one of the
   packed consumers, and the golden test checks it. The ledger lists as stable
   or advanced only names its entry exports; internal/removable names are not

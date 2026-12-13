@@ -419,7 +419,16 @@ export async function packPackages(
   await mkdir(destination, { recursive: true });
   const entries: Array<readonly [string, string]> = [];
   for (const directory of packageDirectories) {
-    const manifest = await readManifest(directory);
+    const manifest = await readManifestDocument(directory);
+    // Prepack rewrites these workspaces' exports. Pack a copy, never the
+    // live manifest that other builds use to resolve internal subpaths.
+    if (manifest["publishExports"] !== undefined) {
+      entries.push([
+        manifest.name,
+        await packPublishable(directory, destination),
+      ]);
+      continue;
+    }
     const sharedBrainTarball = packedBrainTarball(env);
     if (manifest.name === "@rizom/brain" && sharedBrainTarball !== undefined) {
       if (!existsSync(sharedBrainTarball)) {

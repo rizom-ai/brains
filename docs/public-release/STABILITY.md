@@ -93,7 +93,7 @@ Each extension package default-exports one definition returned by its family hel
 
 Class-first plugin APIs, lifecycle subclasses, tuple factories, positional tools, root `z`, and `PLUGIN_API_VERSION` are removed alpha contracts and are not stable compatibility surfaces.
 
-The exact patch-stable symbol list is [Public Authoring API `0.2`](./AUTHORING_API_0.2.md). An `@experimental` export is outside that promise, even when it appears in autocomplete alongside stable names. Authors moving from an alpha package should follow the [authoring migration guide](./AUTHORING_0.2_MIGRATION.md).
+The exact patch-stable symbol list is [Public Authoring API `0.2`](./AUTHORING_API_0.2.md). Every export on the eight authoring entries is covered; runtime-only validators and content definitions are not public imports. Authors moving from an alpha package should follow the [authoring migration guide](./AUTHORING_0.2_MIGRATION.md).
 
 ### External package loading shape
 

@@ -352,6 +352,8 @@ Definitions and schema vocabulary:
 - `defineBusContract`
 - `defineChannel`
 - `defineStudioWorkspace`
+- `entityLifecycleSchema`
+- `lifecycleStepsFrom`
 - `defineDashboardWidget`
 - `defineEntityCatalog`
 - `defineJob`
@@ -371,6 +373,7 @@ Types:
 - `BusContract`
 - `BusResult`
 - `Channel`
+- `EntityLifecycle`
 - `EntityLifecycleInput`
 - `EntityReader`
 - `OwnedEntityWriter`
@@ -478,7 +481,7 @@ A declared route, a service's or an interface's, holds the body and the answer t
 
 ### Operator surfaces
 
-`StudioWorkspaceDefinition.lifecycle` takes an `EntityLifecycleInput`: the initial state, states and steps a workspace declares. Its metadata field defaults to `status`. The runtime validator and helpers for inspecting a parsed lifecycle are experimental.
+`StudioWorkspaceDefinition.lifecycle` takes an `EntityLifecycleInput`: the initial state, states and steps a workspace declares. `entityLifecycleSchema.parse(input)` produces an `EntityLifecycle`, defaulting the metadata field to `status`. `lifecycleStepsFrom(lifecycle, state)` lists the steps available from that state in declaration order, or an empty list for an unknown state. This is for rendering choices; the host checks the action when it runs.
 
 A Dashboard widget, a Studio workspace and a workspace action are declared at module scope and bound with `bind(context, …)` in a service's `dashboardWidgets` or `studioWorkspaces` slot, or in an entity type's `dashboardWidgets`. Each callback (`load`, `authorize`, `listEntityTypes`, `prepare`, `execute`) is handed its capabilities with its call: `config`, `state`, `caller`, the caller's redacted `settings`, `entities`, `jobs`, `permissions` and `signal`, and an action's `input`.
 
@@ -599,6 +602,8 @@ Definitions and schema vocabulary:
 
 - `defineSection`
 - `defineSite`
+- `languagePath`
+- `SOCIAL_LINK_PLATFORM_LABELS`
 - `sectionGroup`
 - `z`
 
@@ -622,6 +627,7 @@ Site, layout, route, and section types:
 - `SiteAlternate`
 - `SiteContent`
 - `SiteDefinition`
+- `SiteDefinitionOverrides`
 - `SiteLayoutCopy`
 - `SiteLayoutInfo`
 - `SiteLayoutProps`
@@ -635,6 +641,8 @@ Site, layout, route, and section types:
 - `SiteSlotEntry`
 - `SocialLinkPlatform`
 - `UserPermissionLevel`
+
+Use `SiteDefinitionOverrides` for the partial structure a local `src/site.tsx` layers over its base site. `languagePath(language, defaultLanguage, path)` leaves the default language's path unchanged and prefixes other paths with the lowercased language tag (`/` becomes `/zh-tw` for `zh-TW`). `SOCIAL_LINK_PLATFORM_LABELS[platform]` supplies a default label when a social link has none.
 
 JSON content types:
 
@@ -692,9 +700,9 @@ Props and options:
 
 `MarkdownContent` renders markdown as sanitized prose. Inside a site build it resolves `entity://image/<id>` references to the build's optimized images through the brain's image renderer, from whichever copy of the library the package installs, on a brain at the same release as the library or later. `formatDate` formats in the `en-US` locale and the UTC time zone, so a build renders the same dates wherever it runs.
 
-## Exported but not stable
+## Outside the authoring contract
 
-Names classified as `advanced-with-consumer` in the ledger are marked `@experimental` in the SDK. Pin an exact version if you use them directly. A stable input or output shape remains covered even when its implementation derives it from an experimental validator. For example, `SiteLayoutCopy` is stable; calling `siteLayoutCopySchema` directly is not.
+All exports on the eight authoring entries above are patch-stable in `0.2.x`. The site runtime's validators and instance content field definitions are not SDK exports. See the [alpha migration guide](./AUTHORING_0.2_MIGRATION.md#sites) for replacements.
 
 Internal `@brains/*` packages, runtime classes, contexts, registries, queue types, package metadata, root `z`, `PLUGIN_API_VERSION`, tuple factories, positional tools, and the removed entry points (`@rizom/brain/site`, `@rizom/brain/plugins`, `@rizom/brain/templates` and `@rizom/site-sections`) are not public authoring contracts. The runtime has no plugin class bases: every package, first-party included, is a declarative definition.
 

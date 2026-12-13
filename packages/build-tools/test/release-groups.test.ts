@@ -301,6 +301,7 @@ test("each lane's publish prepares the manifests of its own publishable packages
 
   expect(names("core")).toEqual(["@rizom/brain-ui"]);
   expect(names("site")).toEqual([
+    "@rizom/site",
     "@rizom/site-books",
     "@rizom/site-paperstage",
     "@rizom/site-rizom-ai",

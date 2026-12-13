@@ -1,6 +1,8 @@
 import {
   defineSection,
   defineSite,
+  languagePath,
+  SOCIAL_LINK_PLATFORM_LABELS,
   sectionGroup,
   z,
   type ComponentType,
@@ -29,6 +31,7 @@ import {
   type SiteSlotEntry,
   type SocialLinkPlatform,
   type SiteDefinition,
+  type SiteDefinitionOverrides,
   type SiteLayoutInfo,
   type SiteLayoutProps,
   type SiteMetadata,
@@ -127,7 +130,13 @@ const menuItem: NavigationItem = {
 const platform: SocialLinkPlatform = "website";
 export const layoutInfo: SiteLayoutInfo = {
   ...metadata,
-  socialLinks: [{ platform, url: "https://example.org" }],
+  socialLinks: [
+    {
+      platform,
+      url: "https://example.org",
+      label: SOCIAL_LINK_PLATFORM_LABELS[platform],
+    },
+  ],
   copyright: "Reader",
   navigation: { primary: [menuItem], secondary: [] },
 };
@@ -173,7 +182,11 @@ const layoutCopy: SiteLayoutCopy = {
   template: "quotes:quote",
   content: { quote: "Read slowly.", author: "Reader" },
 };
+export const overrides = {
+  staticAssets: { "quotes.txt": languagePath("nl", "en", quotesRoute.path) },
+} satisfies SiteDefinitionOverrides;
 export const contractTypeCanary: SiteDefinition = defineSite({
+  ...overrides,
   layoutCopy,
   layouts: { default: Layout },
   routes: [quotesRoute],

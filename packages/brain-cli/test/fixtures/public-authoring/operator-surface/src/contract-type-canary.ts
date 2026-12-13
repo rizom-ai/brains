@@ -3,6 +3,8 @@ import {
   defineDashboardWidget,
   defineStudioWorkspace,
   defineWorkspaceAction,
+  entityLifecycleSchema,
+  lifecycleStepsFrom,
   z,
   type AccountSettingsDefinition,
   type AccountSettingsFieldDefinition,
@@ -10,6 +12,7 @@ import {
   type DashboardDigest,
   type DashboardOperatorView,
   type DashboardWidgetDefinition,
+  type EntityLifecycle,
   type EntityLifecycleInput,
   type OperatorCaller,
   type OperatorQueryReader,
@@ -155,6 +158,11 @@ const lifecycle: EntityLifecycleInput = {
     },
   ],
 };
+const parsedLifecycle: EntityLifecycle = entityLifecycleSchema.parse(lifecycle);
+export const initialActions = lifecycleStepsFrom(
+  parsedLifecycle,
+  parsedLifecycle.initial,
+).map((step) => step.action);
 export const workspaceLifecycle: StudioWorkspaceDefinition["lifecycle"] =
   lifecycle;
 

@@ -81,7 +81,7 @@ export type EntityLifecycleSchema = z.ZodObject<
   z.core.$strip
 >;
 
-/** @experimental Runtime validator. Declare workspaces with EntityLifecycleInput. */
+/** Parse a workspace's lifecycle declaration and apply its defaults. */
 export const entityLifecycleSchema: EntityLifecycleSchema = z.object({
   /** The metadata field holding the entry's state. */
   field: z.string().trim().min(1).default("status"),
@@ -98,7 +98,7 @@ export const entityLifecycleSchema: EntityLifecycleSchema = z.object({
   steps: z.array(entityLifecycleStepSchema).min(1).max(24),
 });
 
-/** @experimental Parsed lifecycle, including runtime defaults. */
+/** Parsed lifecycle, including runtime defaults. */
 export type EntityLifecycle = z.output<typeof entityLifecycleSchema>;
 /** Lifecycle a Studio workspace declares. The state field defaults to `status`. */
 export type EntityLifecycleInput = z.input<typeof entityLifecycleSchema>;
@@ -144,7 +144,7 @@ export function lifecycleStepAllowed(
     .can({ type: action });
 }
 
-/** @experimental The steps open to an entry in `state`, in their declared order. */
+/** The steps open to an entry in `state`, in their declared order. */
 export function lifecycleStepsFrom(
   lifecycle: EntityLifecycle,
   state: string,
