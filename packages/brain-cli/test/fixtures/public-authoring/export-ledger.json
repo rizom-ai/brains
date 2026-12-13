@@ -320,7 +320,10 @@
         "SdkErrorData",
         "sdkErrorCodeSchema",
         "sdkErrorSchema",
+        "EntityLifecycle",
         "EntityLifecycleInput",
+        "entityLifecycleSchema",
+        "lifecycleStepsFrom",
         "EntityReader",
         "OwnedEntityWriter",
         "defineBusContract",
@@ -331,11 +334,7 @@
         "defineRoute",
         "protocol"
       ],
-      "advanced-with-consumer": [
-        "EntityLifecycle",
-        "entityLifecycleSchema",
-        "lifecycleStepsFrom"
-      ],
+      "advanced-with-consumer": [],
       "internal/removable": [
         "BaseEntityDataSource",
         "BaseQuery",
@@ -437,6 +436,7 @@
         "JsonObjectOutputGuard",
         "JsonPrimitive",
         "JsonValue",
+        "languagePath",
         "NavigationItem",
         "NavigationMetadata",
         "NavigationMetadataInput",
@@ -454,6 +454,7 @@
         "SiteAlternate",
         "SiteContent",
         "SiteDefinition",
+        "SiteDefinitionOverrides",
         "SiteLayoutCopy",
         "SiteLayoutInfo",
         "SiteLayoutProps",
@@ -465,18 +466,18 @@
         "SiteSectionDefinition",
         "SiteSectionGroup",
         "SiteSlotEntry",
+        "SOCIAL_LINK_PLATFORM_LABELS",
         "SocialLinkPlatform",
         "UserPermissionLevel",
         "z"
       ],
-      "advanced-with-consumer": [
+      "advanced-with-consumer": [],
+      "internal/removable": [
         "entityDisplaySchema",
-        "languagePath",
         "languageTagSchema",
         "routeTranslationSchema",
         "siteLayoutCopySchema",
         "siteDefinitionOverridesSchema",
-        "SOCIAL_LINK_PLATFORM_LABELS",
         "SiteContentArrayFieldDefinition",
         "SiteContentDefinition",
         "SiteContentEnumFieldDefinition",
@@ -486,10 +487,7 @@
         "SiteContentSectionDefinition",
         "SiteContentStringFieldDefinition",
         "siteDefinitionSchema",
-        "SiteDefinitionOverrides",
-        "NavigationSlots"
-      ],
-      "internal/removable": [
+        "NavigationSlots",
         "RizomBrandSuffix",
         "RizomFooterTagline",
         "RizomLayoutProps",

@@ -2,12 +2,11 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "bun:test";
 import { createElement as h } from "react";
-import { NavigationSlots, type SiteDefinition } from "../src";
+import { publishManifestFor } from "@brains/build-tools";
+import { defineSite, type SiteDefinition } from "../src";
 
 describe("@rizom/site authoring SDK", () => {
   test("exposes canonical authoring primitives", () => {
-    expect(NavigationSlots).toEqual(["primary", "secondary"]);
-
     const site: SiteDefinition = {
       layouts: { default: () => h("main", null) },
       routes: [{ id: "home", path: "/", sections: [] }],
@@ -15,7 +14,13 @@ describe("@rizom/site authoring SDK", () => {
       themeOverride: ":root { --accent: currentColor; }",
     };
 
-    expect(site.routes[0]?.id).toBe("home");
+    expect(defineSite(site).routes[0]?.id).toBe("home");
+  });
+
+  test("publishes only the authoring entry, never the workspace validators", async () => {
+    const manifest = await publishManifestFor(join(import.meta.dir, ".."));
+    expect(manifest["exports"]).toEqual({ ".": "./src/index.ts" });
+    expect(manifest).not.toHaveProperty("publishExports");
   });
 
   test("keeps runtime framework dependencies out of the public SDK manifest", () => {

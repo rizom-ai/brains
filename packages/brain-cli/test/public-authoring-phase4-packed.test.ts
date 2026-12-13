@@ -248,6 +248,17 @@ describe("public authoring Phase 4 packed site contract", () => {
       // The components' utilities reach the build's stylesheet.
       expect(css).toContain(".prose-lg");
 
+      const installedSite = z
+        .looseObject({ exports: z.record(z.string(), z.unknown()) })
+        .parse(
+          JSON.parse(
+            await readFile(
+              join(consumerDirectory, "node_modules/@rizom/site/package.json"),
+              "utf8",
+            ),
+          ),
+        );
+      expect(Object.keys(installedSite.exports)).toEqual(["."]);
       const installedUi = z
         .looseObject({
           license: z.string(),

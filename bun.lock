@@ -1100,6 +1100,7 @@
         "zod": "^4.2.0",
       },
       "devDependencies": {
+        "@brains/build-tools": "workspace:*",
         "@brains/eslint-config": "workspace:*",
         "@brains/typescript-config": "workspace:*",
         "@types/bun": "^1.4.0",

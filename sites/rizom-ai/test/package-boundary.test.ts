@@ -78,6 +78,13 @@ describe("@rizom/site-rizom-ai package boundary", () => {
       try {
         const sdkTarball = await packPublishable(sdkPackageDir, tempDir);
         const siteTarball = await packPublishable(packageDir, tempDir);
+        const declarations = await readFile(
+          join(packageDir, "dist/index.d.ts"),
+          "utf8",
+        );
+        expect(declarations).not.toMatch(/\bSiteContent\w*Definition\b/u);
+        expect(declarations).not.toContain("@rizom/site/internal");
+        expect(declarations).toContain("SiteDefinitionOverrides");
         const brainPeerDir = join(tempDir, "brain-peer");
         await mkdir(brainPeerDir);
         await writeFile(
