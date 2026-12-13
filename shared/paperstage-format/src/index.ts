@@ -131,3 +131,10 @@ export {
   piecePalette,
   type FlatTone,
 } from "./piece-art";
+export {
+  BROWSER_USE_KINDS,
+  USE_BEACON_SCRIPT,
+  USE_BEACON_SRC,
+  USE_EVENTS_PATH,
+  type BrowserUseKind,
+} from "./use-beacon";

@@ -12,6 +12,8 @@ import {
   PaperstageDetail,
   paperstageMetadataSchema,
   paperstageScript,
+  USE_BEACON_SCRIPT,
+  USE_BEACON_SRC,
 } from "@brains/paperstage-format";
 import { paperstageCreate } from "./lib/create";
 import { writeOutlineEval, writeOutlineJob } from "./jobs/write-outline";
@@ -103,10 +105,13 @@ export const paperstage: EntityDefinition<
         { src: PAPERSTAGE_SCRIPT_SRC, defer: true },
         // Colors flat drawings for the stage they stand on.
         { src: FLAT_INK_SCRIPT_SRC, defer: true },
+        // Counts a play and each save, in counts only.
+        { src: USE_BEACON_SRC, defer: true },
       ],
       staticAssets: {
         [PAPERSTAGE_SCRIPT_SRC]: paperstageScript,
         [FLAT_INK_SCRIPT_SRC]: flatInkScript,
+        [USE_BEACON_SRC]: USE_BEACON_SCRIPT,
       },
     },
     "og-image": {

@@ -6,6 +6,7 @@ import {
 } from "./plugin";
 import { createPaperstageDrawingsPackage } from "./shelf-tools";
 import { createPaperstageWaitlistPackage } from "./waitlist-studio";
+import { createPaperstageUsePackage } from "./use-studio";
 
 export {
   createPaperstageAnswerPackage,
@@ -82,3 +83,9 @@ export {
   WAITLIST_PATH,
   countWaitlist,
 } from "./waitlist";
+
+/** Paperstage's use in Studio, in counts; the try-it page counts it. */
+export const paperstageUsePackage: ReturnType<
+  typeof createPaperstageUsePackage
+> = createPaperstageUsePackage();
+export { PaperstageUse, USE_LIMITS, loadUse } from "./use";

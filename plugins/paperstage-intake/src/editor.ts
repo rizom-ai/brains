@@ -9,6 +9,7 @@ import {
   paperstageLiveScript,
   paperstageScript,
   STRIP_DEPTHS,
+  USE_BEACON_SCRIPT,
   type StripDepth,
 } from "@brains/paperstage-format";
 import { escapeHtml } from "@brains/utils/string-utils";
@@ -1122,6 +1123,7 @@ function editorScripts(): [string, string][] {
     ["paperstage.js", paperstageScript],
     ["live.js", paperstageLiveScript],
     ["editor.js", EDITOR_SCRIPT],
+    ["use.js", USE_BEACON_SCRIPT],
   ];
 }
 

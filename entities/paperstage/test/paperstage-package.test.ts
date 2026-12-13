@@ -87,7 +87,12 @@ describe("the paperstage package", () => {
     expect(detail?.runtimeScripts).toEqual([
       { src: "/scripts/paperstage.js", defer: true },
       { src: "/scripts/paperstage-flat.js", defer: true },
+      // Counts a play and each save, in counts only.
+      { src: "/scripts/paperstage-use.js", defer: true },
     ]);
+    expect(detail?.staticAssets?.["/scripts/paperstage-use.js"]).toContain(
+      "/paperstage/events",
+    );
     expect(detail?.staticAssets?.["/scripts/paperstage-flat.js"]).toContain(
       "inkFlat",
     );

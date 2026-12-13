@@ -32,6 +32,9 @@ export const WRITE_LIMITS: VisitorLimits = { perAskerPerHour: 6 };
 /** An outline's id: `outline-` and a random tail, never one a visitor picks. */
 const OUTLINE_ID = /^outline-[a-f0-9]{20}$/;
 
+/** Where each "Write it for me" run is kept, by the id the editor polls. */
+export const OUTLINES_NAMESPACE = "paperstage-outlines";
+
 const askedSchema = z.object({
   jobId: z.string(),
   stage: z.string(),
@@ -109,7 +112,7 @@ export class OutlineWriting {
       runtime.paid,
     );
     this.asked = runtime.state.scoped({
-      namespace: "paperstage-outlines",
+      namespace: OUTLINES_NAMESPACE,
       schema: askedSchema,
     });
   }
