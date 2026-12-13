@@ -66,7 +66,7 @@ See [Content Management](./content-management.md) and the [Entity Types Referenc
 - outbound-capable A2A and agent-card construction;
 - saved and discovered agents and skills.
 
-A core-only brain is headless and private. It can call approved peers, but it serves no HTTP routes. Recurring-check failures stay open in its Inbox even without a notification channel, and its agent reads them through `workspace_read`.
+A core-only brain is headless and private. It can call approved peers, but it serves no HTTP routes. Recurring-check failures stay open in its Inbox even without a notification channel, and its agent reads them through `workspace_read`, or an Admin MCP client over stdio through `inbox_list`.
 
 ## Media and automation
 
@@ -179,21 +179,22 @@ See [Seminars](./seminars.md) for `seminar`, [Interface Setup](./interface-setup
 
 ## Shared system tools
 
-| Tool                   | Purpose                                                                 |
-| ---------------------- | ----------------------------------------------------------------------- |
-| `system_search`        | Semantic search across selected content types                           |
-| `system_get`           | Retrieve one item by ID, slug, or title                                 |
-| `system_list`          | List a known content type with filters                                  |
-| `system_create`        | Save text, a URL, an upload, or a prior response                        |
-| `system_generate`      | Generate content or media artifacts                                     |
-| `system_update`        | Change fields, visibility, status, or content                           |
-| `system_delete`        | Delete an item when the caller has permission                           |
-| `system_analytics`     | Return aggregate content or plugin reports                              |
-| `system_job_status`    | Check background-job progress and results                               |
-| `system_status`        | Report brain and service status                                         |
-| `system_convert-links` | Write links to entries in the one full form, report first (admin)       |
-| `workspace_read`       | List the workspaces the caller may open, or read one's data and actions |
-| `workspace_run`        | Run one workspace action on up to 50 items, after one confirmation      |
+| Tool                   | Purpose                                                                   |
+| ---------------------- | ------------------------------------------------------------------------- |
+| `system_search`        | Semantic search across selected content types                             |
+| `system_get`           | Retrieve one item by ID, slug, or title                                   |
+| `system_list`          | List a known content type with filters                                    |
+| `system_create`        | Save text, a URL, an upload, or a prior response                          |
+| `system_generate`      | Generate content or media artifacts                                       |
+| `system_update`        | Change fields, visibility, status, or content                             |
+| `system_delete`        | Delete an item when the caller has permission                             |
+| `system_analytics`     | Return aggregate content or plugin reports                                |
+| `system_job_status`    | Check background-job progress and results                                 |
+| `system_status`        | Report brain and service status                                           |
+| `system_convert-links` | Write links to entries in the one full form, report first (admin)         |
+| `inbox_list`           | Read the live operator-attention projection, for a caller with no account |
+| `workspace_read`       | List the workspaces the caller may open, or read one's data and actions   |
+| `workspace_run`        | Run one workspace action on up to 50 items, after one confirmation        |
 
 State-changing actions use confirmation and permission checks. Reads and writes are visibility-aware.
 

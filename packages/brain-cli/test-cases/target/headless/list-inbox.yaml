@@ -15,7 +15,7 @@ turns:
 
 successCriteria:
   expectedTools:
-    - toolName: workspace_read
+    - toolName: inbox_list
       shouldBeCalled: true
   responseNotContains:
     - "web server required"

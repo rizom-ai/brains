@@ -1,5 +1,6 @@
 import type { InboxItem } from "@brains/sdk/entities";
 import {
+  createListToolOutputSchema,
   inboxContactSchema,
   inboxFacetsSchema,
   inboxIdSchema,
@@ -12,6 +13,7 @@ import {
   resolvedInboxFollowUpSchema,
   type InboxFacets,
   type InboxSource,
+  type ListToolOutputSchema,
 } from "@brains/sdk/internal/service-runtime";
 import { queryInteger } from "@brains/utils/query";
 import { z } from "@brains/utils/zod";
@@ -521,6 +523,9 @@ export interface InboxDigestAlert {
   body: string;
 }
 
+export const inboxListToolOutputSchema: ListToolOutputSchema<InboxListResultSchema> =
+  createListToolOutputSchema(inboxListResultSchema);
+
 function normalizeDeclaredFacets(
   input: Record<string, unknown>,
   source: Pick<InboxSource, "facets">,
@@ -577,3 +582,4 @@ export type InboxActionRequest = z.output<typeof inboxActionRequestSchema>;
 export type InboxDetailRequest = z.output<typeof inboxDetailRequestSchema>;
 export type InboxDetailOutcome = z.output<typeof inboxDetailOutcomeSchema>;
 export type InboxActionOutcome = z.output<typeof inboxActionOutcomeSchema>;
+export type InboxListToolOutput = z.output<typeof inboxListToolOutputSchema>;

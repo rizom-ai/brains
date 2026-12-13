@@ -138,7 +138,7 @@ Sources include:
 | Quiz results     | Quiz results whose taker left an email (with `quiz`).                                                                                                                                    | **Done**                                            |
 | Recurring checks | Alerts from the brain's scheduled checks. Each stays open until an Admin resolves it.                                                                                                    | Resolve                                             |
 
-Other plugins add their own, such as mail (`email-workflows`) and FAQs. From an item you can also open its source entry, capture it as a note, or **Discuss in chat**. A daily digest lists open items by title. In chat, the brain reads and works the Inbox like any other workspace; see [Workspaces in chat](#workspaces-in-chat).
+Other plugins add their own, such as mail (`email-workflows`) and FAQs. From an item you can also open its source entry, capture it as a note, or **Discuss in chat**. A daily digest lists open items by title. In chat, the brain reads and works the Inbox like any other workspace; see [Workspaces in chat](#workspaces-in-chat). Admin MCP clients that act for no signed-in person, such as stdio on a headless brain, read the Inbox with `inbox_list` in debug mode.
 
 ## Workspaces in chat
 

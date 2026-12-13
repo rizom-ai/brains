@@ -174,12 +174,13 @@ workspace registry and no `workspace_read`. Done on `workspace-registry-shell`:
   Studio is mounted. Studio reads the registry through `runtime.workspaceRegistry()`, which
   any other package is refused.
 - `workspace_read` and `workspace_run` are shell system tools.
-- `inbox_list` is removed. `packages/brain-cli/test/core-workspace-read.test.ts` boots a
-  core-only brain and reads its Inbox through `workspace_read`.
+- `packages/brain-cli/test/core-workspace-read.test.ts` boots a core-only brain and reads
+  its Inbox through `workspace_read`.
+- `inbox_list` stays. The tools serve a signed-in person only, and an MCP stdio client acts
+  for no account, so on a headless brain it is still the stdio operator's Inbox reader.
 
-Open: the tools serve a signed-in person only. An MCP stdio client is an external actor,
-as is a chat speaker with no bound account, so neither can read workspaces. On a headless
-brain, the stdio operator lost its Inbox reader with `inbox_list`.
+Open: whether a caller with no account, such as the stdio operator, may read and run
+workspaces, and as whom. `inbox_list` goes once that is settled.
 
 ### Phase 3: retire per-plugin copies
 

@@ -11,9 +11,11 @@
   "devDependencies": {
     "@brains/contracts": "workspace:*",
     "@brains/eslint-config": "workspace:*",
+    "@brains/mcp-service": "workspace:*",
     "@brains/plugins": "workspace:*",
     "@brains/test-utils": "workspace:*",
     "@brains/typescript-config": "workspace:*",
+    "@modelcontextprotocol/client": "^2.3.1",
     "@types/bun": "^1.4.0",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.0.3",
