@@ -89,6 +89,9 @@ describe("mail-item entity", () => {
       status: "new",
       needsReply: true,
       bulk: false,
+      // A header written before automated mail was told apart states
+      // neither flag, and still reads.
+      automated: false,
       receivedAt: email.receivedAt,
       threadKey:
         "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",

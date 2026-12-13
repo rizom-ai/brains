@@ -60,6 +60,7 @@ const routing = storedDocumentCodec({
     needsReply: header.needsReply,
     receivedAt: header.receivedAt,
     bulk: header.bulk ?? false,
+    automated: header.automated ?? false,
     ...(header.source.threadKey ? { threadKey: header.source.threadKey } : {}),
     ...(header.source.threadOrdinal !== undefined
       ? { threadOrdinal: header.source.threadOrdinal }

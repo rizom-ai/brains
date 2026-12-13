@@ -305,6 +305,7 @@ describe("inbound email intake", () => {
       listUnsubscribe: "<mailto:unsubscribe@example.net>",
       listId: "Platform updates <updates.example.net>",
       precedence: "bulk",
+      autoResponseSuppress: "All",
     });
 
     expect(multipart).toMatchObject({

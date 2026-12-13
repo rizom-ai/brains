@@ -34,6 +34,7 @@ export {
   type MailItemEntity,
 } from "./entity/schemas/mail-item";
 export {
+  createAutomatedMailItemProjection,
   createMailItemProjection,
   createUnclassifiedMailItemProjection,
   withMailThreadOrdinal,
@@ -63,6 +64,12 @@ export {
   type ThreadOrdinalState,
 } from "./thread-ordinal-coordinator";
 export { isBulkMail } from "./lib/bulk-filter";
+export { isAutomatedMail } from "./lib/automated-filter";
+export {
+  emailWorkflowsConfigSchema,
+  type EmailWorkflowsConfig,
+  type EmailWorkflowsConfigInput,
+} from "./schemas/config";
 export {
   COPIED_WORD_RUN_LENGTH,
   assertClassificationIsDerived,
