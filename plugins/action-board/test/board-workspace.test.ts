@@ -548,6 +548,27 @@ describe("the Board workspace", () => {
     });
   });
 
+  it("tells the brain's agent which member its caller is, so a card can be theirs", async () => {
+    const registration = await registered(await brain([]));
+    const agent = registration.agent;
+    if (!agent) throw new Error("The Board has no agent surface");
+
+    expect(
+      await agent.dataProvider(
+        {
+          ...niels,
+          interfaceType: "agent",
+          userId: "u-alex",
+          actor: { kind: "user", userId: "u-alex" },
+        },
+        {},
+      ),
+    ).toMatchObject({ you: "u-alex" });
+    expect(
+      await agent.dataProvider({ ...niels, interfaceType: "agent" }, {}),
+    ).not.toHaveProperty("you");
+  });
+
   it("refuses a due date that is not a calendar date", async () => {
     const registration = await registered(await brain([]));
     if (!registration.actionHandler) throw new Error("Board has no actions");

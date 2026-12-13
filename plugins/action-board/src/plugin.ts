@@ -87,8 +87,8 @@ export const actionBoardPackage: ServicePackageDefinition<
           members,
         });
       });
+      // Registered with or without Studio, so withdrawn either way.
       context.lifecycle.onCleanup(async () => {
-        if (boardUrl === undefined) return;
         boardUrl = undefined;
         await board.studio.unregister(BOARD_WORKSPACE_ID);
       });

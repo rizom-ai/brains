@@ -21,7 +21,14 @@ export function entityActionRefusal(
     return undefined;
   } catch (error) {
     if (error instanceof Error) {
-      return { success: false, error: error.message };
+      // What the system tools never write, a workspace's own action may.
+      const elsewhere = systemToolsNeverWrite(services.permissionService)(
+        entityType,
+        action,
+      )
+        ? " A workspace that owns it may: find its actions with workspace_read, then use workspace_run."
+        : "";
+      return { success: false, error: `${error.message}${elsewhere}` };
     }
     throw error;
   }

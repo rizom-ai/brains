@@ -268,6 +268,17 @@ async function proposeRun(
       };
     }
   }
+  // One item of an action Studio runs in one click runs as it does there; a
+  // batch, or an action that confirms in Studio, asks first.
+  const [only] = checks;
+  if (
+    inputs.length === 1 &&
+    only?.prepared !== true &&
+    target.action.confirmation === "none" &&
+    target.action.destructive !== true
+  ) {
+    return runConfirmed(target, inputs, checks);
+  }
   const { action, workspaceLabel } = target;
   const count = `${inputs.length} ${inputs.length === 1 ? "item" : "items"}`;
   return {
@@ -390,6 +401,23 @@ function agentActorOf(context: ToolContext): StudioWorkspaceActor | undefined {
     userPermissionLevel: permission,
     visibilityScope: permissionToVisibilityScope(permission),
     isAnchor: context.isAnchor ?? false,
+    ...conversationOf(context),
+  };
+}
+
+/** The conversation the agent was asked in, when the call carries one. */
+function conversationOf(
+  context: ToolContext,
+): Pick<StudioWorkspaceActor, "conversation"> {
+  const { conversationId, channelId, channelName, interfaceType } = context;
+  if (!conversationId || !channelId) return {};
+  return {
+    conversation: {
+      conversationId,
+      interfaceType,
+      channelId,
+      ...(channelName ? { channelName } : {}),
+    },
   };
 }
 

@@ -182,18 +182,28 @@ workspace registry and no `workspace_read`. Done on `workspace-registry-shell`:
 Open: whether a caller with no account, such as the stdio operator, may read and run
 workspaces, and as whom. `inbox_list` goes once that is settled.
 
-### Phase 3: retire per-plugin copies
+### Phase 3: the board through its workspace
 
 The action board's `action_item_create` and `action_item_update` repeat its workspace
-actions. Replacing them changes behavior:
+actions. Done on `retire-board-tools`, so the workspace covers what the tools do:
 
-- runs need a confirmation;
-- the board's `create` records `origin: board`, while the tool records the conversation.
+- the Board's New card takes a due date (a new `date` form control, in Studio too);
+- a card the agent adds in a conversation records that conversation as its origin: the
+  operator caller carries the conversation the agent acts in;
+- the Board's data names the caller's own member id (`you`), so a card can be theirs;
+- `workspace_run` runs one item of an action Studio runs in one click at once, as Studio
+  does; a batch, or an action that confirms in Studio, still asks first;
+- a system tool's refusal of an action its policy never allows points to the workspace
+  tools, and the system instructions name them;
+- evals can check a list item's argument (`inputs.0.dueDate`).
+
+The two tools stay. Removed, the agent did go to the Board, but the workspace tools refused
+the eval caller, who has no account: the same open question as `inbox_list`, and it
+matters more here, since any trusted chat speaker adds cards today. They go once callers
+with no account have a way into workspaces.
 
 `email_triage_list` lists mail items with filters the Inbox does not have (bulk and
 automated mail), so it is not a copy and stays.
-
-Each replacement is a separate change.
 
 ## Non-goals
 

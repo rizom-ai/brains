@@ -504,3 +504,39 @@ describe("argsNotBeforeToday", () => {
     );
   });
 });
+
+// A batch tool takes its items as a list, so a path names an item by index.
+describe("argsContain over a list of items", () => {
+  const run = (dueDate: string): ReturnType<typeof evaluateCriteria> =>
+    evaluateCriteria(
+      {
+        expectedTools: [
+          {
+            toolName: "workspace_run",
+            shouldBeCalled: true,
+            argsContain: { action: "create", "inputs.0.dueDate": "2026-10-30" },
+          },
+        ],
+      },
+      { text: "" },
+      [
+        {
+          toolName: "workspace_run",
+          args: { action: "create", inputs: [{ dueDate }] },
+          result: {},
+        },
+      ],
+    );
+
+  it("reaches an item by its index", () => {
+    expect(run("2026-10-30")).toEqual([
+      expect.objectContaining({ criterion: "expectedTool", passed: true }),
+    ]);
+  });
+
+  it("fails when that item holds something else", () => {
+    expect(run("2026-10-31")).toContainEqual(
+      expect.objectContaining({ passed: false }),
+    );
+  });
+});

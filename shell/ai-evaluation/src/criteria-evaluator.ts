@@ -793,16 +793,14 @@ function resolveDottedPath(
   obj: Record<string, unknown>,
   path: string,
 ): unknown {
-  const parts = path.split(".");
-  let current: unknown = obj;
-
-  for (const part of parts) {
+  // A part that is a number names a list's item by its index.
+  return path.split(".").reduce<unknown>((current, part) => {
+    if (Array.isArray(current)) {
+      return /^\d+$/.test(part) ? current[Number(part)] : undefined;
+    }
     const parsed = recordSchema.safeParse(current);
-    if (!parsed.success) return undefined;
-    current = parsed.data[part];
-  }
-
-  return current;
+    return parsed.success ? parsed.data[part] : undefined;
+  }, obj);
 }
 
 function hasNonEmptyValue(value: unknown): boolean {

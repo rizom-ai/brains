@@ -306,12 +306,12 @@ describe("workspace_run", () => {
     const response = await run({
       workspace: "fixture:tasks",
       action: "finish",
-      inputs: [{ id: "one" }],
+      inputs: [{ id: "one" }, { id: "two" }],
     });
 
     expect(response).toMatchObject({
-      summary: "Finish — 1 item in Tasks?",
-      preview: '1. Finish: {"id":"one"}',
+      summary: "Finish — 2 items in Tasks?",
+      preview: '1. Finish: {"id":"one"}\n2. Finish: {"id":"two"}',
     });
   });
 
@@ -409,17 +409,71 @@ describe("workspace_run", () => {
     const asked = await run({
       workspace: "fixture:tasks",
       action: "finish",
-      inputs: [{ id: "one" }],
+      inputs: [{ id: "one" }, { id: "two" }],
     });
     if (!("needsConfirmation" in asked)) throw new Error("Expected a request");
     seen.requests.length = 0;
 
     const response = await run({
       ...z.record(z.string(), z.unknown()).parse(asked.args),
-      inputs: [{ id: "other" }],
+      inputs: [{ id: "other" }, { id: "two" }],
     });
 
     expect(response).toMatchObject({ success: false });
     expect(seen.requests).toEqual([]);
+  });
+});
+
+describe("workspace_run on one item", () => {
+  it("runs an action Studio runs in one click at once, as Studio does", async () => {
+    const seen = fresh();
+    const { run } = setup(seen);
+
+    const response = await run({
+      workspace: "fixture:tasks",
+      action: "finish",
+      inputs: [{ id: "one" }],
+    });
+
+    expect(dataOf(response)).toMatchObject({ done: 1, skipped: 0, failed: 0 });
+    expect(seen.requests.map((request) => request.mode)).toEqual([
+      "check",
+      "execute",
+    ]);
+  });
+
+  it("still asks before an action that confirms in Studio", async () => {
+    const { run } = setup(fresh());
+
+    const response = await run({
+      workspace: "fixture:tasks",
+      action: "publish",
+      inputs: [{ id: "one" }],
+    });
+
+    expect(response).toMatchObject({ needsConfirmation: true });
+  });
+
+  it("acts in the conversation it was asked in", async () => {
+    const seen = fresh();
+    const { run } = setup(seen);
+
+    await run(
+      { workspace: "fixture:tasks", action: "finish", inputs: [{ id: "one" }] },
+      {
+        ...context(),
+        conversationId: "matrix:!room",
+        channelId: "!room",
+        channelName: "Team",
+        interfaceType: "matrix",
+      },
+    );
+
+    expect(seen.actors.at(-1)?.conversation).toEqual({
+      conversationId: "matrix:!room",
+      interfaceType: "matrix",
+      channelId: "!room",
+      channelName: "Team",
+    });
   });
 });

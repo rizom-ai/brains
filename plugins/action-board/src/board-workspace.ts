@@ -192,6 +192,8 @@ const dataSchema = z.object({
   cards: z.array(cardSchema),
   /** Who a card can be assigned to: the brain's members. */
   members: z.array(memberSchema),
+  /** The caller's own member id, when they are a member, for a card that is theirs. */
+  you: z.string().optional(),
   open: openCardSchema.optional(),
   track: trackSchema.optional(),
   /** Present when the brain defines a project grouping over action items. */
@@ -973,8 +975,12 @@ export async function registerBoardWorkspace(
                   actionItemSchema,
                 )
               : null;
+            const everyone = await members();
             return {
-              members: await members(),
+              members: everyone,
+              ...(everyone.some((member) => member.id === caller.actor.id)
+                ? { you: caller.actor.id }
+                : {}),
               cards: shown
                 .flatMap((cards) => cards.slice(0, COLUMN_LIMIT))
                 .map((entity) => toCard(entity, at)),

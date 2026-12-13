@@ -42,7 +42,7 @@ The brain's health is one line at the bottom, linking to History.
 Other pages in Home:
 
 - **Inbox** (Admin): see [The Inbox](#the-inbox).
-- **Board** (Trusted, with the `action-board` add-on): the team's action items from conversations, by where they stand.
+- **Board** (Trusted, with the `action-board` add-on): the team's action items from conversations, by where they stand. A new card can carry a due date.
 - **Opportunities** (Admin, with the `opportunity` add-on): an agenda of the open opportunities. **Act now** lists missed deadlines, deadlines within 14 days and overdue decisions, each led by its next step; **Next steps** lists what you are pursuing, soonest deadline first, and **Done…** asks what comes next; **Decide** lists the leads to judge, newest first, with **Go for it**, **Pass…** (which asks why) and **Start triage**, a walk through them one at a time; **Waiting on others** lists submissions, earliest decision first, flagging those with no decision date. A side overview counts records per status, sums what is in play per currency, notes records without an amount or deadline and lists the latest reasons for passing. A lens narrows it all to investments, grants and calls, or partners and clients.
 - **Memory** (Trusted, from `conversation-memory`): the decisions and insights picked up from chat, newest first, with who decided or stated each, where it came from, whether it still holds, and what it replaced. Entries recorded since a member last looked are marked New.
 
@@ -147,7 +147,7 @@ The brain's agent reads and works the same workspaces Studio shows, for the pers
 - `workspace_read` lists the workspaces the person may open. For one workspace, it returns that workspace's data, the filters it takes and the actions the person may run on it.
 - `workspace_run` runs one action on up to 50 items, such as marking a batch of Inbox items done or moving several cards on the Board.
 
-Every run asks once for the whole batch, listing each item, even when Studio would run the action in one click. An action that confirms in Studio is checked again just before it runs, and an item that changed in the meantime is skipped and reported. One item that fails does not stop the rest. Runs go through the workspace's own actions, so its permissions, steps and confirmations hold as they do in Studio.
+A batch asks once, listing each item, and so does an action that confirms in Studio. A single item of an action Studio runs in one click runs straight away, as it does there. An action that confirms is checked again just before it runs, and an item that changed in the meantime is skipped and reported. One item that fails does not stop the rest. Runs go through the workspace's own actions, so its permissions, steps and confirmations hold as they do in Studio.
 
 The agent never sees an item's original text in the Inbox, only what the list shows. It is never offered an action whose result is a credential, such as a passkey setup link or the Matrix recovery key. MCP clients reach both tools through `chat`, or directly in debug mode.
 
