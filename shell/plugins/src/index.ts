@@ -426,6 +426,7 @@ export {
   type DashboardOperatorViewBlock,
   type DashboardWidgetDefinition,
   type OperatorCaller,
+  type OperatorConversation,
   type OperatorCapabilityDefinition,
   type OperatorEntityCatalogDefinition,
   type OperatorQueryReader,

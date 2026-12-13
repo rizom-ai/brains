@@ -149,6 +149,9 @@ function operatorCaller(actor: StudioWorkspaceActor): OperatorCaller {
     }),
     permission: actor.userPermissionLevel,
     isAnchor: actor.isAnchor,
+    ...(actor.conversation
+      ? { conversation: Object.freeze({ ...actor.conversation }) }
+      : {}),
   });
 }
 

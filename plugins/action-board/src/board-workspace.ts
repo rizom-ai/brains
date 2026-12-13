@@ -312,6 +312,8 @@ const createAction = defineWorkspaceAction({
     text: z.string().max(4_000).optional(),
     /** The member who should do it. */
     assigneeId: z.string().max(200).optional(),
+    /** When it is due, as a calendar date (YYYY-MM-DD). */
+    dueDate: z.iso.date().optional(),
   }),
   output: moveResultSchema,
 });
@@ -494,6 +496,7 @@ const boardWorkspace = defineStudioWorkspace({
           title: { label: "Title", control: "text" as const },
           text: { label: "Details", control: "textarea" as const },
           ...assigneeField(data.members),
+          dueDate: { label: "Due", control: "date" as const },
         },
       },
       result: createResult,
@@ -1063,9 +1066,14 @@ export async function registerBoardWorkspace(
                   title: input.title,
                   text: input.text ?? "",
                   assignee,
+                  dueDate: input.dueDate,
                   actor: { kind: "user", userId: caller.actor.id },
                   actorName: caller.actor.displayName,
-                  origin: { kind: "board" },
+                  // Asked for in a conversation, the card names it, as one
+                  // the brain found there does.
+                  origin: caller.conversation
+                    ? { kind: "conversation", ...caller.conversation }
+                    : { kind: "board" },
                 },
               );
               return {};

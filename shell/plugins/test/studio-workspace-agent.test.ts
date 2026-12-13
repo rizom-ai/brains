@@ -76,6 +76,7 @@ const agentActor: StudioWorkspaceActor = {
 interface Recorded {
   readings: string[];
   executed: string[];
+  conversations: unknown[];
 }
 
 async function registered(
@@ -95,8 +96,9 @@ async function registered(
               return { status, rows: [{ id: "one" }] };
             },
             actions: [
-              finish.bind(context, ({ input }) => {
+              finish.bind(context, ({ input, caller }) => {
                 recorded.executed.push(`finish:${input.id}`);
+                recorded.conversations.push(caller?.conversation);
                 return { finished: input.id };
               }),
               publish.bind(
@@ -132,7 +134,7 @@ async function registered(
 }
 
 function fresh(): Recorded {
-  return { readings: [], executed: [] };
+  return { readings: [], executed: [], conversations: [] };
 }
 
 describe("a workspace's agent surface", () => {
@@ -254,5 +256,29 @@ describe("an action kept from the agent", () => {
     );
 
     expect(output).toEqual({ key: "secret" });
+  });
+});
+
+describe("an action run by the brain's agent", () => {
+  it("knows the conversation it was asked in", async () => {
+    const recorded = fresh();
+    const workspace = await registered(recorded);
+    const conversation = {
+      conversationId: "conv-1",
+      interfaceType: "matrix",
+      channelId: "!room:brain.test",
+      channelName: "Team",
+    };
+
+    await workspace.actionHandler?.(
+      { actionId: "finish", input: { id: "one" } },
+      { ...agentActor, conversation },
+    );
+    await workspace.actionHandler?.(
+      { actionId: "finish", input: { id: "two" } },
+      studioActor,
+    );
+
+    expect(recorded.conversations).toEqual([conversation, undefined]);
   });
 });

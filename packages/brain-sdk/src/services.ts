@@ -29,6 +29,7 @@ export type {
   DashboardOperatorViewBlock,
   DashboardWidgetDefinition,
   OperatorCaller,
+  OperatorConversation,
   OperatorCapabilityDefinition,
   OperatorCardBlock,
   OperatorColumnsBlock,

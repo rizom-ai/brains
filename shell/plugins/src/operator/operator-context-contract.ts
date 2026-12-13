@@ -31,10 +31,24 @@ export interface OperatorActor {
   readonly displayName?: string | undefined;
 }
 
+/** The conversation the brain's agent was asked in, when it acts in one. */
+export interface OperatorConversation {
+  readonly conversationId: string;
+  /** The interface the conversation runs on, such as `matrix`. */
+  readonly interfaceType: string;
+  readonly channelId: string;
+  readonly channelName?: string | undefined;
+}
+
 export interface OperatorCaller {
   readonly actor: OperatorActor;
   readonly permission: UserPermissionLevel;
   readonly isAnchor: boolean;
+  /**
+   * Where the brain's agent was asked to act, so what it writes can say so;
+   * none for a person in Studio.
+   */
+  readonly conversation?: OperatorConversation | undefined;
 }
 
 /**

@@ -26,6 +26,12 @@
                 "label": "Details",
                 "control": "textarea",
                 "required": false
+              },
+              {
+                "name": "dueDate",
+                "label": "Due",
+                "control": "date",
+                "required": false
               }
             ]
           },
@@ -641,6 +647,12 @@
                 "label": "Details",
                 "control": "textarea",
                 "required": false
+              },
+              {
+                "name": "dueDate",
+                "label": "Due",
+                "control": "date",
+                "required": false
               }
             ]
           },
@@ -980,6 +992,12 @@
                 "name": "text",
                 "label": "Details",
                 "control": "textarea",
+                "required": false
+              },
+              {
+                "name": "dueDate",
+                "label": "Due",
+                "control": "date",
                 "required": false
               }
             ]
@@ -1643,6 +1661,12 @@
                 "name": "text",
                 "label": "Details",
                 "control": "textarea",
+                "required": false
+              },
+              {
+                "name": "dueDate",
+                "label": "Due",
+                "control": "date",
                 "required": false
               }
             ]
@@ -2468,6 +2492,12 @@
                 "name": "text",
                 "label": "Details",
                 "control": "textarea",
+                "required": false
+              },
+              {
+                "name": "dueDate",
+                "label": "Due",
+                "control": "date",
                 "required": false
               }
             ]
