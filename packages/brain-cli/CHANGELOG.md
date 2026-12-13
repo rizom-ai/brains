@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.992
+
+### Patch Changes
+
+- [#1427](https://github.com/rizom-ai/brains/pull/1427) [`ffd7c90`](https://github.com/rizom-ai/brains/commit/ffd7c90945c1ab9ed22b1d0f4149b3950746f517) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Build starter packages on pack, search the offline authoring reference with `brain package api`, and show focused command help. Test tools by definition with inferred input and output. Omit source maps from the installed Brain and Studio bundles.
+
+- [#1428](https://github.com/rizom-ai/brains/pull/1428) [`d20bfe2`](https://github.com/rizom-ai/brains/commit/d20bfe2c9f79400fb9d8c669c9bad753224d8ad9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Email triage now files automated notices without asking the AI and keeps them out of your Inbox. A message counts as automated when its headers say a machine sent it (`Auto-Submitted` other than `no`, or `X-Auto-Response-Suppress`), when it comes from an address such as `noreply@`, `no-reply@`, `notifications@` or `mailer-daemon@`, or when its sender is on a new `automatedSenders` list in the `email-workflows` config, which takes full addresses or domains (a domain also covers its subdomains), for example `automatedSenders: [npmjs.com]` for package release notices. Such mail is still kept as a mail item, filed as administrative at low priority with no reply needed and titled by its sender, so you can find it in Mail Items in Studio or by asking the triage list for automated mail, but it no longer costs a classification or crowds out real messages. Newsletters and other list mail are still read by the AI, so an open call sent by newsletter keeps its category.
+
 ## 0.2.0-alpha.991
 
 ### Patch Changes

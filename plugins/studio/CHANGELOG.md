@@ -1,5 +1,19 @@
 # @brains/studio
 
+## 0.2.0-alpha.992
+
+### Patch Changes
+
+- [#1427](https://github.com/rizom-ai/brains/pull/1427) [`ffd7c90`](https://github.com/rizom-ai/brains/commit/ffd7c90945c1ab9ed22b1d0f4149b3950746f517) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Build starter packages on pack, search the offline authoring reference with `brain package api`, and show focused command help. Test tools by definition with inferred input and output. Omit source maps from the installed Brain and Studio bundles.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.992
+  - @brains/operator-view-react@0.2.0-alpha.992
+  - @brains/app-ui-react@0.2.0-alpha.992
+  - @brains/console-theme@0.2.0-alpha.992
+  - @brains/contracts@0.2.0-alpha.992
+  - @brains/document@0.2.0-alpha.992
+  - @brains/utils@0.2.0-alpha.992
+
 ## 0.2.0-alpha.991
 
 ### Patch Changes
