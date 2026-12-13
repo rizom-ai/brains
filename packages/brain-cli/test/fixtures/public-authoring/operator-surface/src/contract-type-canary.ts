@@ -15,6 +15,7 @@ import {
   type EntityLifecycle,
   type EntityLifecycleInput,
   type OperatorCaller,
+  type OperatorConversation,
   type OperatorQueryReader,
   type OperatorReading,
   type OperatorView,
@@ -111,6 +112,13 @@ export function prepareArchive(
     summary: `${caller.actor.displayName ?? caller.actor.id} archives a reading`,
     revision: caller.permission,
   };
+}
+
+/** Where the brain's agent was asked to archive, when it was asked in chat. */
+export function archiveAskedIn(
+  caller: OperatorCaller,
+): OperatorConversation | undefined {
+  return caller.conversation;
 }
 
 /** Whether a read of the archive is a person's visit to it. */
