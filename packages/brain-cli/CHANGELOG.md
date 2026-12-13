@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.988
+
+### Patch Changes
+
+- [#1421](https://github.com/rizom-ai/brains/pull/1421) [`89375d2`](https://github.com/rizom-ai/brains/commit/89375d258ea637a3fffea3a60672d6abc8823c2d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Create a standalone service, entity, interface or site with `brain package create <family> <name>`. Each starter includes a build and a test. Studio's `EntityLifecycleInput` is patch-stable; advanced lifecycle helpers are marked `@experimental` in editor hints.
+
+- [#1418](https://github.com/rizom-ai/brains/pull/1418) [`9220d87`](https://github.com/rizom-ai/brains/commit/9220d87aa54ef81c0acd94c226e7b78228ff562f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage can save a talk as a video, free and in the visitor's own browser: "Save as video" in the player's ⋯ and in the editor's ⋯ plays the talk from the start at the seconds per press the visitor picks, records the tab, and downloads an MP4 (WebM where the browser has no MP4) that closes on a "Made with Paperstage · paperstage.tech" card. The editor plays the draft for it as Play does. On a phone or a tablet, Save as PDF now gives 16:9 pages instead of A4: the PDF is made in the browser, each page drawn as the stage shows it.
+
 ## 0.2.0-alpha.987
 
 ### Patch Changes

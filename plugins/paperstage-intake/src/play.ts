@@ -108,12 +108,24 @@ ${PLAY_LOGIC}
     }
     playBox.focus({ preventScroll: true });
   };
+  // Save as video, from ⋯: the draft plays as Play plays it, and the
+  // stage's own Save as video records it from the top; Play closes after.
+  const recordPlay = async () => {
+    openPlay();
+    const p = window.paperstage;
+    if (!playing) return;
+    if (!p?.saveVideo) return closePlay();
+    await p.saveVideo();
+    closePlay();
+  };
   playOpen?.addEventListener("click", openPlay);
   playBox?.querySelector("[data-play-close]")?.addEventListener("click", closePlay);
-  // Escape closes Play, once the stage has closed a detail it had open.
+  // Escape closes Play, once the stage has closed a detail it had open, a
+  // video's panel or a recording, which the stage stops itself.
   document.addEventListener("keydown", (event) => {
     if (!playing || event.key !== "Escape") return;
-    if ((window.paperstage?.detail ?? null) !== null) return;
+    const p = window.paperstage;
+    if ((p?.detail ?? null) !== null || p?.recording || p?.video) return;
     event.preventDefault();
     closePlay();
   });

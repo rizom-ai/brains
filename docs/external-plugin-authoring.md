@@ -47,14 +47,19 @@ The runtime owns:
 | Compose packages into one Brain              | `@rizom/brain`            | [`defineBrain()`](../packages/brain-cli/test/fixtures/public-authoring/brain-definition/src/index.ts)             |
 | Test a package on the runtime                | `@rizom/brain/testing`    | [`startTestBrain()`](../packages/brain-cli/test/fixtures/public-authoring/reminders/test/reminders.exercise.ts)   |
 
+### Which definition do I export?
+
+- `defineEntity()` describes one type. Export it by name for typed reads. A standalone content package default-exports `defineEntityPackage({ id, entities: [entry] })`, even for one type. A service that owns the type can instead list it in its header.
+- `defineServicePlugin()` already returns a package. Default-export it directly, as you would `defineInterface()` for routes or `defineMessageInterface()` for one transport.
+- Use `defineMessageInterfacePackage()` only to select several message interfaces from one config.
+
 Use one family for one concern. A transport that needs durable work imports a
 service job definition and enqueues it; it does not become a service/queue
 hybrid. Backend behavior for a site is a separately composed plugin package.
 
 ## Ten-minute service package
 
-This small package is the minimum complete authoring loop: schema, tool,
-default export, build, and Brain composition.
+Run `brain package create service @example/calendar` to get a working service and test, or follow the manual steps below. If replacing the starter with this example, change the test to call `calendar_timezone` with `{}` and expect `{ timezone: "UTC" }` in `data`.
 
 ### 1. Create the standalone package
 
@@ -139,7 +144,7 @@ export default defineServicePlugin(
   {
     tools: ({ config }) => [
       defineTool({
-        name: "calendar-timezone",
+        name: "timezone",
         description: "Return the configured calendar timezone.",
         input: z.object({}),
         output: z.object({ timezone: z.string() }),
@@ -158,8 +163,7 @@ Important details:
   when it holds state); the second says what it does;
 - `config` is authored once and inferred in every callback;
 - the callback returns plain schema-valid data, not a framework wrapper;
-- `calendar` and `calendar-timezone` are local domain names; the runtime scopes
-  them to the installed package;
+- tools are called as `<service id>_<tool name>`. Use `timezone`, not `calendar-timezone`, to get `calendar_timezone`; the npm scope is not part of the tool name;
 - the package default is the definition object, not a constructor or factory.
 
 Build the package with ordinary tooling:
@@ -197,8 +201,10 @@ export default defineBrain({
 });
 ```
 
-`use()` accepts the schema input (so defaults and transforms work) while plugin
-callbacks receive the parsed schema output. Keep secrets in instance
+`use()` accepts a partial schema input: `brain.yaml` can supply the rest.
+TypeScript checks the keys and values you provide. The runtime checks required
+fields after merging configuration at startup, so test the assembled package
+with `startTestBrain()`. Callbacks receive the parsed schema output. Keep secrets in instance
 configuration/environment interpolation, not in package defaults.
 
 ## How the complete reference fits together
@@ -553,17 +559,17 @@ Before publishing an external package:
 
 ## Common mistakes
 
-| Symptom                                               | Correction                                                                                  |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| Config is typed as optional after declaring a default | Use callback `config`; it is inferred as parsed `z.output`, while `use()` accepts `z.input` |
-| Tool/job/entity names include a package prefix        | Use local domain names; runtime scoping adds the installed package identity                 |
-| An interface manually constructs permission facts     | Return the authenticated transport identity and use the runtime-supplied `caller`           |
-| A listener never shuts down                           | Subscribe cleanup to the supplied `AbortSignal`                                             |
-| Durable work runs inside an HTTP handler              | Import a `defineJob()` contract and enqueue it                                              |
-| A widget or workspace returns JSX, HTML, or a URL     | Return a closed semantic view and typed host launch intent                                  |
-| Studio filters are parsed manually                    | Declare a query schema and read it with `query.get(schema)`                                 |
-| A site needs backend behavior                         | Compose a separate focused plugin package; do not put `plugin` in `defineSite()`            |
-| Types leak `@brains/*` in generated declarations      | Replace private types with public family contracts before publishing                        |
+| Symptom                                               | Correction                                                                                          |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Config is typed as optional after declaring a default | Use callback `config`; it is inferred as parsed `z.output`, while `use()` accepts partial `z.input` |
+| Tool/job/entity names include a package prefix        | Use local domain names; runtime scoping adds the installed package identity                         |
+| An interface manually constructs permission facts     | Return the authenticated transport identity and use the runtime-supplied `caller`                   |
+| A listener never shuts down                           | Subscribe cleanup to the supplied `AbortSignal`                                                     |
+| Durable work runs inside an HTTP handler              | Import a `defineJob()` contract and enqueue it                                                      |
+| A widget or workspace returns JSX, HTML, or a URL     | Return a closed semantic view and typed host launch intent                                          |
+| Studio filters are parsed manually                    | Declare a query schema and read it with `query.get(schema)`                                         |
+| A site needs backend behavior                         | Compose a separate focused plugin package; do not put `plugin` in `defineSite()`                    |
+| Types leak `@brains/*` in generated declarations      | Replace private types with public family contracts before publishing                                |
 
 ## Removed alpha shapes
 

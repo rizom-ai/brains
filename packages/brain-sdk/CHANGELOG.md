@@ -1,5 +1,18 @@
 # @brains/sdk
 
+## 0.2.0-alpha.988
+
+### Patch Changes
+
+- [#1421](https://github.com/rizom-ai/brains/pull/1421) [`89375d2`](https://github.com/rizom-ai/brains/commit/89375d258ea637a3fffea3a60672d6abc8823c2d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Create a standalone service, entity, interface or site with `brain package create <family> <name>`. Each starter includes a build and a test. Studio's `EntityLifecycleInput` is patch-stable; advanced lifecycle helpers are marked `@experimental` in editor hints.
+- Updated dependencies [[`89375d2`](https://github.com/rizom-ai/brains/commit/89375d258ea637a3fffea3a60672d6abc8823c2d)]:
+  - @brains/plugins@0.2.0-alpha.988
+  - @brains/contracts@0.2.0-alpha.988
+  - @brains/utils@0.2.0-alpha.988
+  - @brains/entity-service@0.2.0-alpha.988
+  - @brains/scheduler@0.2.0-alpha.988
+  - @brains/templates@0.2.0-alpha.988
+
 ## 0.2.0-alpha.987
 
 ### Patch Changes

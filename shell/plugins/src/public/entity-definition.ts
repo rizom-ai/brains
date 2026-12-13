@@ -474,6 +474,7 @@ function boundSlots(
   return bound;
 }
 
+/** Default-export a package of entity definitions and their projections. */
 export function defineEntityPackage<
   const TEntities extends readonly AnyEntityDefinition[],
   const TProjections extends readonly ProjectionDefinition[],
@@ -490,6 +491,10 @@ export function defineEntityPackage<
       }) => EntityPackageConfiguration<TEntities>)
     | undefined;
 }): EntityPackageDefinition<TEntities, TProjections, TConfigSchema>;
+/**
+ * Default-export this package, even for a single entity. Export each
+ * defineEntity() result by name for packages that read that type.
+ */
 export function defineEntityPackage<
   const TEntities extends readonly AnyEntityDefinition[],
   TConfigSchema extends EntityPackageConfigSchema = typeof entityPackageConfig,

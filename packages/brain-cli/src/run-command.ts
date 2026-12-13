@@ -204,6 +204,14 @@ const initCommand: BrainCommand = defineCommand({
   },
 });
 
+const packageCreate: BrainCommand = defineCommand({
+  name: "package:create",
+  usage: "<service|entity|interface|site> <name>",
+  description: "Create a standalone TypeScript package with a test",
+  run: async ({ args }, cwd) =>
+    (await import("./commands/package-create")).createPackage(args, cwd),
+});
+
 const startCommand: BrainCommand = defineCommand({
   name: "start",
   description: "Start the brain (all daemons)",
@@ -665,6 +673,7 @@ export const brainCommandFlags: FlagDefinitions = {
 
 export const commands: readonly CommandDefinition<string, CommandResult>[] = [
   initCommand,
+  packageCreate,
   startCommand,
   chatCommand,
   evalCommand,

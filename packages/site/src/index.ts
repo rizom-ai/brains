@@ -77,6 +77,7 @@ export type ComponentType<P = unknown> = {
 /** Navigation slot types exposed to authored routes and generated entity routes. */
 export type NavigationSlot = "primary" | "secondary";
 
+/** @experimental Use NavigationSlot for authored navigation. */
 export const NavigationSlots: readonly NavigationSlot[] = [
   "primary",
   "secondary",
@@ -173,18 +174,21 @@ export interface RouteDefinition {
   languages?: string[] | undefined;
 }
 
+/** @experimental Prefer a section schema with z.string(). */
 export interface SiteContentStringFieldDefinition {
   type: "string";
   label: string;
   optional?: boolean;
 }
 
+/** @experimental Prefer a section schema with z.number(). */
 export interface SiteContentNumberFieldDefinition {
   type: "number";
   label: string;
   optional?: boolean;
 }
 
+/** @experimental Prefer a section schema with z.enum(). */
 export interface SiteContentEnumFieldDefinition {
   type: "enum";
   label: string;
@@ -192,6 +196,7 @@ export interface SiteContentEnumFieldDefinition {
   optional?: boolean;
 }
 
+/** @experimental Prefer a section schema with z.object(). */
 export interface SiteContentObjectFieldDefinition {
   type: "object";
   label: string;
@@ -199,6 +204,7 @@ export interface SiteContentObjectFieldDefinition {
   optional?: boolean;
 }
 
+/** @experimental Prefer a section schema with z.array(). */
 export interface SiteContentArrayFieldDefinition {
   type: "array";
   label: string;
@@ -212,6 +218,7 @@ export interface SiteContentArrayFieldDefinition {
   optional?: boolean;
 }
 
+/** @experimental Prefer the schema passed to defineSection(). */
 export type SiteContentFieldDefinition =
   | SiteContentStringFieldDefinition
   | SiteContentNumberFieldDefinition
@@ -219,6 +226,7 @@ export type SiteContentFieldDefinition =
   | SiteContentObjectFieldDefinition
   | SiteContentArrayFieldDefinition;
 
+/** @experimental Use defineSection() for new sections. */
 export interface SiteContentSectionDefinition {
   description: string;
   title: string;
@@ -229,6 +237,7 @@ export interface SiteContentSectionDefinition {
   runtimeScripts?: RuntimeScript[];
 }
 
+/** @experimental Use sectionGroup() for new section groups. */
 export interface SiteContentDefinition {
   namespace: string;
   sections: Record<string, SiteContentSectionDefinition>;
@@ -358,7 +367,7 @@ export interface NavigationItem {
 export type SocialLinkPlatform =
   "github" | "instagram" | "linkedin" | "podcast" | "email" | "website";
 
-/** How a link names its platform when it carries no label of its own. */
+/** @experimental How a link names its platform when it carries no label of its own. */
 export const SOCIAL_LINK_PLATFORM_LABELS: Record<SocialLinkPlatform, string> = {
   github: "GitHub",
   instagram: "Instagram",
@@ -491,6 +500,7 @@ export interface SiteDefinition {
   dataSources?: readonly SiteDataSource[] | undefined;
 }
 
+/** @experimental Instance overrides, not a standalone site definition. */
 export type SiteDefinitionOverrides = {
   [K in keyof SiteDefinition]?: SiteDefinition[K] | undefined;
 };
@@ -548,7 +558,7 @@ const routeSectionSchema: Strict<{
   order: z.number().optional(),
 });
 
-/** A language tag such as `en` or `zh-TW`. */
+/** @experimental A language tag such as `en` or `zh-TW`. */
 export const languageTagSchema: z.ZodString = z
   .string()
   .regex(/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/, {
@@ -559,6 +569,7 @@ export const languageTagSchema: z.ZodString = z
  * The layout's own words, such as its menu's and footer's: one text in the
  * brain per language, written in a section template of the site's, started
  * once from these defaults like a page's section.
+ * @experimental Use SiteLayoutCopy for the stable input shape.
  */
 export const siteLayoutCopySchema: Strict<{
   template: z.ZodString;
@@ -582,7 +593,7 @@ export const siteLayoutCopySchema: Strict<{
 
 export type SiteLayoutCopy = z.output<typeof siteLayoutCopySchema>;
 
-/** A route's page head and navigation label in another language. */
+/** @experimental Use RouteTranslation for a translated head and navigation label. */
 export const routeTranslationSchema: Strict<{
   title: z.ZodOptional<z.ZodString>;
   description: z.ZodOptional<z.ZodString>;
@@ -634,6 +645,7 @@ const routeInputSchema: Strict<{
 /**
  * Display and behavior metadata for an entity type, as a site declares it.
  * The one definition: the site-builder takes it as it is.
+ * @experimental Use EntityDisplayEntry for the stable input shape.
  */
 export const entityDisplaySchema: Strict<{
   label: z.ZodString;
@@ -762,7 +774,7 @@ const siteContentSchema: z.ZodRecord<
  * validated as a partial of the same shape rather than asserted into it.
  */
 /**
- * Where a page of a site in more than one language lives: the default
+ * @experimental Where a page of a site in more than one language lives: the default
  * language keeps the route's own path, every other language puts its
  * lowercased tag in front (`/` → `/zh-tw`, `/about` → `/zh-tw/about`).
  */
@@ -824,6 +836,7 @@ type SiteDefinitionShape = typeof siteDefinitionShape;
  * exports to extend a base package. Whole-definition invariants (route/layout
  * cross-checks) are deliberately not applied here: they can only be judged
  * once the override has been merged over its base.
+ * @experimental For instance overrides only.
  */
 export const siteDefinitionOverridesSchema: Strict<{
   [K in keyof SiteDefinitionShape]: z.ZodOptional<SiteDefinitionShape[K]>;
@@ -836,7 +849,7 @@ function expectSiteDefinitionOverrides(
 }
 void expectSiteDefinitionOverrides;
 
-/** Canonical runtime validator for structural site definitions. */
+/** @experimental Runtime validator. Author sites with defineSite(). */
 export const siteDefinitionSchema: Strict<SiteDefinitionShape> = z
   .strictObject(siteDefinitionShape)
   .superRefine((site, context) => {
