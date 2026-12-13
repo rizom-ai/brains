@@ -6,6 +6,7 @@ import {
   spendSettleContract,
   spendSettledChannel,
   spendStatusContract,
+  capacityReportContract,
 } from "@brains/contracts";
 import { createPluginHarness } from "@brains/plugins/test";
 import publicSpendPackage, { SpendLedger } from "../src";
@@ -20,6 +21,24 @@ describe("public spend", () => {
       family: "service",
       id: "public-spend",
     });
+  });
+
+  it("reports its budget for the capacity report in the web process only", async () => {
+    const harness = createPluginHarness();
+    await harness.installPlugin(publicSpendPlugin());
+    expect(await harness.sendMessage(capacityReportContract.name, {})).toEqual([
+      expect.objectContaining({ limit: "monthly budget", value: 0, used: 0 }),
+    ]);
+    const worker = createPluginHarness();
+    await publicSpendPlugin().register(worker.getMockShell(), {
+      executionOnly: true,
+    });
+    expect(
+      worker
+        .getMockShell()
+        .getMessageBus()
+        .getHandlerCount(capacityReportContract.name),
+    ).toBe(0);
   });
 
   it("refuses over the bus while no budget is set", async () => {

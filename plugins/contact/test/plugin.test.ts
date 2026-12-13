@@ -13,7 +13,8 @@ import {
 } from "@brains/plugins";
 import { parseFormMarkdown } from "@brains/forms";
 import { CallbackProgressReporter } from "@brains/utils/progress";
-import { MessageBus } from "@brains/messaging-service";
+import { collectContract, MessageBus } from "@brains/messaging-service";
+import { capacityReportContract } from "@brains/contracts";
 import { createSilentLogger } from "@brains/test-utils";
 import notificationsPackage from "@brains/notifications";
 import { instantiatePluginPackageDefinition } from "@brains/plugins";
@@ -182,6 +183,32 @@ async function submit(plugin: ContactService): Promise<Response> {
 }
 
 describe("contact runtime", () => {
+  it("reports its form's admission limits and use for the capacity report, in the main process only", async () => {
+    const main = await setup(false, undefined, undefined, { realBus: true });
+    const report = await collectContract(
+      main.shell.getMessageBus(),
+      capacityReportContract,
+      {},
+      "test",
+    );
+    if (report.status !== "answered") throw new Error("No capacity answer");
+    const limits = report.answers.flat();
+    expect(limits).toContainEqual(
+      expect.objectContaining({
+        limit: "submissions per window, all visitors",
+        value: admissionPolicy.globalSubmissions,
+        used: 0,
+        setIn: "brain.yaml plugins.contact.intake.admission.globalSubmissions",
+      }),
+    );
+    expect(limits.every((limit) => limit.area.startsWith("form "))).toBe(true);
+
+    const worker = await setup(true, main.h, undefined, { realBus: true });
+    expect(
+      worker.shell.getMessageBus().getHandlerCount(capacityReportContract.name),
+    ).toBe(0);
+  });
+
   it("serves nothing before it registers, and needs no configuration once it has", async () => {
     expect(createContactPlugin().getWebRoutes()).toEqual([]);
     const h = createPluginHarness({ domain: "brain.test" });

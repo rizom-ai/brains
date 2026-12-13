@@ -1,5 +1,7 @@
+import { formCapacity } from "./capacity";
 import {
   entityStartersContract,
+  capacityReportContract,
   formTrialContract,
   notificationsSendContract,
   type WebRouteRole,
@@ -182,6 +184,7 @@ type MaintenanceStatus = z.output<typeof maintenanceStatusSchema>;
  * intake, delivery and pages. */
 interface RunningForm {
   definition: FormDefinition;
+  admission: FormAdmission;
   slots: FormStorageSlots;
   intake: FormIntake;
   delivery: FormDelivery;
@@ -301,6 +304,23 @@ export class FormService<E extends BaseEntity = BaseEntity> {
       },
       { everyProcess: true },
     );
+    // Each form's admission limits and this window's use, for the
+    // operator's capacity report.
+    if (!runtime.executionOnly)
+      runtime.answer(capacityReportContract, async () =>
+        (
+          await Promise.all(
+            [...this.forms.values()].map(async ({ definition, admission }) =>
+              formCapacity({
+                formId: definition.id,
+                pluginId,
+                policy: admission.admissionPolicy,
+                usage: await admission.usage(),
+              }),
+            ),
+          )
+        ).flat(),
+      );
     // A draft of a form scored as the site would score it, for Studio's
     // trial: by the package whose target the form's submissions go to.
     runtime.answer(formTrialContract, ({ request }) =>
@@ -755,6 +775,7 @@ export class FormService<E extends BaseEntity = BaseEntity> {
     const written = serve(definition, copy);
     return {
       definition,
+      admission,
       slots: new FormStorageSlots(runtime.classRuntimeState, slots, Date.now),
       intake: written.intake,
       delivery,

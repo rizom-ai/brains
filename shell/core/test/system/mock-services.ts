@@ -637,6 +637,7 @@ export function createMockSystemServices(
       values: ["test"],
     }),
     getProfile: () => ({ name: "Test Owner" }),
+    getCapacity: async () => ({ limits: [], unanswered: 0 }),
     getAppInfo: async () => ({
       model: "test",
       version: "1.0.0",

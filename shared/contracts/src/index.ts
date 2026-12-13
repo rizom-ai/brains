@@ -419,6 +419,11 @@ export {
 } from "./style-guide";
 export { siteHeadScriptsContract } from "./site-head-scripts";
 export {
+  capacityLimitSchema,
+  capacityReportContract,
+  type CapacityLimit,
+} from "./capacity";
+export {
   siteEntryLinksContract,
   siteEntryLinksResponseSchema,
 } from "./site-entry-links";
