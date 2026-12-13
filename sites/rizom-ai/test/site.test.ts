@@ -9,7 +9,6 @@ describe("@rizom/site-rizom-ai", () => {
       "brain",
       "public-ask",
       "writing",
-      "docs",
       "foundation",
       "common-sense",
       "support",

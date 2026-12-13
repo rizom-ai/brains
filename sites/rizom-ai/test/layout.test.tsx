@@ -39,7 +39,7 @@ describe("the one bar", () => {
         .map((m) => `${m[2]} ${m[1]}`)
         .slice(0, 5),
     ).toEqual([
-      "Docs /docs",
+      "Docs https://docs.rizom.ai",
       "Ask /ask",
       "Writing /writing",
       "Events /events",
@@ -56,9 +56,9 @@ describe("the one bar", () => {
   });
 
   test("marks the current page and no other", () => {
-    const docs = bar(renderChrome("/docs/install"));
-    expect(docs).toMatch(/href="\/docs"[^>]*aria-current="page"/);
-    expect(docs.match(/aria-current="page"/g)).toHaveLength(1);
+    const writing = bar(renderChrome("/writing/an-essay"));
+    expect(writing).toMatch(/href="\/writing"[^>]*aria-current="page"/);
+    expect(writing.match(/aria-current="page"/g)).toHaveLength(1);
     expect(bar(renderChrome("/"))).not.toContain('aria-current="page"');
   });
 
@@ -112,11 +112,12 @@ describe("the story shell", () => {
     expect(footer).not.toContain(">rizom.work</div>");
     expect(footer).not.toContain("rizom.foundation");
     expect(footer).toMatch(/<a href="\/"[^>]*>The Brain<\/a>/);
-    expect(footer).toMatch(/<a href="\/docs"[^>]*>Documentation<\/a>/);
+    expect(footer).toMatch(
+      /<a href="https:\/\/docs\.rizom\.ai"[^>]*>Documentation<\/a>/,
+    );
     expect(footer).toMatch(
       /<a href="https:\/\/github\.com\/rizom-ai"[^>]*>GitHub ↗<\/a>/,
     );
-    expect(footer).not.toContain("docs.rizom.ai");
   });
 
   test("the footer names the Rizom Foundation as the publisher, holding the open-source code", () => {
@@ -165,7 +166,7 @@ describe("the Foundation, on rizom.ai", () => {
 // rizom.ai is the Foundation's site: it sends no one to the company.
 describe("Rizom Work, not on rizom.ai", () => {
   test("no page's chrome links rizom.work, or a room for it here", () => {
-    for (const path of ["/", "/docs", "/writing", "/foundation", "/support"]) {
+    for (const path of ["/", "/writing", "/foundation", "/support"]) {
       const html = renderChrome(path);
       expect(html).not.toContain("rizom.work");
       expect(html).not.toMatch(/href="\/work/);

@@ -254,7 +254,7 @@ describe("the Foundation's pages in rizom.ai's chrome", () => {
   });
 
   test("the bar links the Foundation from every page", () => {
-    for (const path of ["/", "/docs", ...FOUNDATION_PAGES]) {
+    for (const path of ["/", ...FOUNDATION_PAGES]) {
       const bar = page(path).slice(
         page(path).indexOf("<header"),
         page(path).indexOf("</header>"),
@@ -275,9 +275,9 @@ describe("the Foundation's pages in rizom.ai's chrome", () => {
         (m) => `${m[2]} ${m[1]}`,
       );
     };
-    for (const path of ["/", "/docs", "/ask", ...FOUNDATION_PAGES]) {
+    for (const path of ["/", "/ask", ...FOUNDATION_PAGES]) {
       expect(barLinks(path).slice(0, 5)).toEqual([
-        "Docs /docs",
+        "Docs https://docs.rizom.ai",
         "Ask /ask",
         "Writing /writing",
         "Events /events",
