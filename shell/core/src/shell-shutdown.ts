@@ -29,13 +29,16 @@ export function registerShellRuntimeFinalizers(
 
   lifecycle.addFinalizer(() => services.pluginManager.shutdownPlugins());
 
+  // Serving daemons aren't registered in execution-only workers.
+  const unregisterDaemon = async (name: string): Promise<void> => {
+    if (services.daemonRegistry.has(name)) {
+      await services.daemonRegistry.unregister(name);
+    }
+  };
+
   // The host stops admitting requests before the plugins whose routes it
   // serves shut down.
-  lifecycle.addFinalizer(async () => {
-    if (services.daemonRegistry.has(HTTP_HOST_DAEMON)) {
-      await services.daemonRegistry.unregister(HTTP_HOST_DAEMON);
-    }
-  });
+  lifecycle.addFinalizer(() => unregisterDaemon(HTTP_HOST_DAEMON));
 
   // Claimed jobs still need their handlers and scheduler. After the worker
   // drains, finish projection work while plugins can still acknowledge waves.
@@ -44,15 +47,11 @@ export function registerShellRuntimeFinalizers(
 
   lifecycle.addFinalizer(() => services.agentService.shutdown?.());
 
-  lifecycle.addFinalizer(() =>
-    services.daemonRegistry.unregister("shell:guest-retention"),
-  );
+  lifecycle.addFinalizer(() => unregisterDaemon("shell:guest-retention"));
 
   // Abort cancellation-aware checks before active turns and the worker drain.
   // Their durable jobs remain retryable instead of holding remote I/O open.
-  lifecycle.addFinalizer(() =>
-    services.daemonRegistry.unregister("shell:recurring-checks"),
-  );
+  lifecycle.addFinalizer(() => unregisterDaemon("shell:recurring-checks"));
 
   lifecycle.addFinalizer(() => services.closeStartupContent?.());
 

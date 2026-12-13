@@ -25,15 +25,15 @@ describe("pricing", () => {
       about?.navigation?.priority ?? Infinity,
     );
     expect(pricing?.sections).toEqual([
-      { id: "plans", template: "paperstage:plans", content: plansContent },
+      { id: "plans", template: "paperstage-site:plans", content: plansContent },
       {
         id: "open-source",
-        template: "paperstage:open-source",
+        template: "paperstage-site:open-source",
         content: openSourceContent,
       },
       {
         id: "waitlist",
-        template: "paperstage:waitlist",
+        template: "paperstage-site:waitlist",
         content: waitlistContent,
       },
     ]);

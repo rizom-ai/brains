@@ -1,5 +1,72 @@
 # @brains/plugins
 
+## 0.2.0-alpha.997
+
+### Patch Changes
+
+- [#1436](https://github.com/rizom-ai/brains/pull/1436) [`20c0126`](https://github.com/rizom-ai/brains/commit/20c012601fb2161db2d272ffff544c889f207ea0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Export inferred tool, route, protocol and daemon definitions from TypeScript packages without declaration errors. Use the registered CLI command name remotely, including `build --preview`. Report tool errors once, skip unregistered serving daemons on worker shutdown, and document how to upgrade older starters.
+- Updated dependencies [[`20c0126`](https://github.com/rizom-ai/brains/commit/20c012601fb2161db2d272ffff544c889f207ea0)]:
+  - @brains/mcp-service@0.2.0-alpha.997
+  - @brains/ai-service@0.2.0-alpha.997
+  - @brains/job-queue@0.2.0-alpha.997
+  - @brains/content-service@0.2.0-alpha.997
+  - @brains/entity-service@0.2.0-alpha.997
+  - @brains/recurring-checks@0.2.0-alpha.997
+  - @brains/atproto-contracts@0.2.0-alpha.997
+  - @brains/identity-service@0.2.0-alpha.997
+  - @brains/content-formatters@0.2.0-alpha.997
+  - @brains/contracts@0.2.0-alpha.997
+  - @brains/site-composition@0.2.0-alpha.997
+  - @brains/utils@0.2.0-alpha.997
+  - @brains/conversation-service@0.2.0-alpha.997
+  - @brains/messaging-service@0.2.0-alpha.997
+  - @brains/runtime-state@0.2.0-alpha.997
+  - @brains/templates@0.2.0-alpha.997
+
+## 0.2.0-alpha.996
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.996
+  - @brains/content-formatters@0.2.0-alpha.996
+  - @brains/contracts@0.2.0-alpha.996
+  - @brains/site-composition@0.2.0-alpha.996
+  - @brains/utils@0.2.0-alpha.996
+  - @brains/ai-service@0.2.0-alpha.996
+  - @brains/content-service@0.2.0-alpha.996
+  - @brains/conversation-service@0.2.0-alpha.996
+  - @brains/entity-service@0.2.0-alpha.996
+  - @brains/identity-service@0.2.0-alpha.996
+  - @brains/job-queue@0.2.0-alpha.996
+  - @brains/mcp-service@0.2.0-alpha.996
+  - @brains/messaging-service@0.2.0-alpha.996
+  - @brains/recurring-checks@0.2.0-alpha.996
+  - @brains/runtime-state@0.2.0-alpha.996
+  - @brains/templates@0.2.0-alpha.996
+
+## 0.2.0-alpha.995
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.995
+  - @brains/content-formatters@0.2.0-alpha.995
+  - @brains/contracts@0.2.0-alpha.995
+  - @brains/site-composition@0.2.0-alpha.995
+  - @brains/utils@0.2.0-alpha.995
+  - @brains/ai-service@0.2.0-alpha.995
+  - @brains/content-service@0.2.0-alpha.995
+  - @brains/conversation-service@0.2.0-alpha.995
+  - @brains/entity-service@0.2.0-alpha.995
+  - @brains/identity-service@0.2.0-alpha.995
+  - @brains/job-queue@0.2.0-alpha.995
+  - @brains/mcp-service@0.2.0-alpha.995
+  - @brains/messaging-service@0.2.0-alpha.995
+  - @brains/recurring-checks@0.2.0-alpha.995
+  - @brains/runtime-state@0.2.0-alpha.995
+  - @brains/templates@0.2.0-alpha.995
+
 ## 0.2.0-alpha.994
 
 ### Patch Changes

@@ -52,6 +52,7 @@ export type {
   ServiceJobStatus,
   ServicePackageDefinition,
   ServiceTemplateGenerationDefinition,
+  ServiceToolDefinition,
   SharedState,
   WorkspaceActionConfirmation,
   WorkspaceActionDefinition,
@@ -85,4 +86,9 @@ export { defineBusContract } from "@brains/plugins";
 export { defineChannel } from "@brains/plugins";
 // The HTTP routes a service serves, declared as an interface declares them.
 export { defineRoute, protocol } from "@brains/plugins";
+export type {
+  InterfaceRouteDefinition,
+  ProtocolSecurityDefinition,
+  ReturnToRouteDefinition,
+} from "@brains/plugins";
 export type { BusContract, BusResult, Channel } from "@brains/contracts";

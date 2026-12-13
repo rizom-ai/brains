@@ -9,6 +9,7 @@ import {
   paperstageLiveScript,
   paperstageScript,
   STRIP_DEPTHS,
+  USE_BEACON_SCRIPT,
   type StripDepth,
 } from "@brains/paperstage-format";
 import { escapeHtml } from "@brains/utils/string-utils";
@@ -59,7 +60,7 @@ import {
   PLACING_SCRIPT,
   placingHandles,
 } from "./placing";
-import { PAPER_CSS, barCrumb, paperBar } from "./paper";
+import { PAPER_CSS, TUTORIAL_PATH, barCrumb, paperBar } from "./paper";
 import { scriptSrc } from "./scripts";
 import {
   EDITOR_PAGE_PATH,
@@ -92,6 +93,18 @@ ${HIGHLIGHT_LOGIC}
   const wordsMirror = form.querySelector("[data-words-mirror]");
   let wordsOn = false;
   const typingIn = () => document.activeElement === text || (wordsOn && document.activeElement === wordsField);
+  // What stands behind something over the whole page, out of the keys' and
+  // a screen reader's reach while it is open; the function lets it back.
+  const inertAround = (over) => {
+    const made = [];
+    for (let node = over; node && node.parentElement && node !== document.body; node = node.parentElement)
+      for (const other of node.parentElement.children)
+        if (other !== node && !other.inert && !/^(SCRIPT|STYLE|LINK)$/.test(other.tagName)) {
+          other.inert = true;
+          made.push(other);
+        }
+    return () => made.forEach((other) => (other.inert = false));
+  };
 ${HIGHLIGHT_SCRIPT}  const stage = form.querySelector("[data-paperstage-preview]");
   const ACTOR = /<!--\\s*\\.actor\\b[\\s\\S]*?-->/g;
   const PIECES = ${JSON.stringify(CUTOUT_SETS.flatMap((set) => set.pieces.map((piece) => piece.id)))};
@@ -808,11 +821,14 @@ ${ADD_SCRIPT}
     const cards = starter.querySelector("[data-starter-examples]");
     const ask = starter.querySelector("[data-starter-ask]");
     const say = starter.querySelector("[data-starter-status]");
+    let letBack = () => {};
     const close = () => {
       starter.hidden = true;
       form.classList.remove("is-starting");
+      letBack();
     };
     form.classList.add("is-starting");
+    letBack = inertAround(starter);
     // Shown once the editor is live, at the end of this script: focused then.
     requestAnimationFrame(() => ask?.focus({ preventScroll: true }));
     // Each sample is pictured by its poster; a wide screen with a pointer
@@ -827,8 +843,12 @@ ${ADD_SCRIPT}
           card.type = "button";
           card.className = "ps-card ps-editor__sample";
           card.dataset.slug = example.slug;
+          // Its poster shows its title; the name is said, not printed twice.
+          card.setAttribute("aria-label", example.title);
           const thumb = document.createElement("span");
           thumb.className = "ps-editor__thumb";
+          // The card is named by its caption: the poster's title would say it twice.
+          thumb.setAttribute("aria-hidden", "true");
           thumb.innerHTML = typeof example.poster === "string" ? example.poster : "";
           if (!phone) {
             const frame = document.createElement("iframe");
@@ -839,10 +859,7 @@ ${ADD_SCRIPT}
             frame.setAttribute("aria-hidden", "true");
             thumb.append(frame);
           }
-          const name = document.createElement("span");
-          name.className = "ps-card__cap ps-editor__sample-name";
-          name.textContent = example.title;
-          card.append(thumb, name);
+          card.append(thumb);
           cards.append(card);
         }
         starter.classList.toggle("has-samples", list.length > 0);
@@ -860,6 +877,7 @@ ${ADD_SCRIPT}
           edited = false;
           text.scrollTop = 0;
           play();
+          (wordsOn ? wordsField : text).focus({ preventScroll: true });
         })
         .catch(() => {
           card.disabled = false;
@@ -873,6 +891,8 @@ ${ADD_SCRIPT}
       text.setSelectionRange(2, 2 + title.length);
       text.scrollTop = 0;
       play();
+      // With the stage directions hidden the words' own field is the one to type in.
+      if (wordsOn) wordsField.focus();
     };
     starter.querySelector("[data-starter-own]")?.addEventListener("click", own);
     const write = () => {
@@ -886,6 +906,8 @@ ${ADD_SCRIPT}
       if (writeAsk) writeAsk.value = prompt;
       if (writer?.hidden) writerToggle?.click();
       askWrite();
+      // The focus goes with the words, to the drawer that says how the writing goes.
+      writeAsk?.focus({ preventScroll: true });
     };
     starter.querySelector("[data-starter-write]")?.addEventListener("click", write);
     ask?.addEventListener("keydown", (event) => {
@@ -1021,7 +1043,7 @@ html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
 .ps-editor__thumb iframe { position: absolute; inset: 0 auto auto 0; width: 1280px; height: 800px; border: 0;
   transform: scale(calc(var(--thumb) / 1280)); transform-origin: 0 0; pointer-events: none; }
 .ps-editor__sample .ps-card__cap { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.ps-editor__starter-foot { display: flex; justify-content: flex-end; margin-top: 1.4rem; }
+.ps-editor__starter-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.8rem 1.4rem; margin-top: 1.4rem; }
 @media (max-width: 700px) {
   .ps-editor__starter-ask { flex-direction: column; }
   .ps-editor__starter-ask textarea { font-size: 1rem; min-height: 5.25rem; }
@@ -1037,7 +1059,7 @@ ${MODES_CSS}${PLAY_CSS}${ADD_CSS}${PLACING_CSS}${PAPER_CSS}`;
  * their opening), or start blank.
  */
 function starter(): string {
-  return `<section class="ps-editor__starter" data-starter role="dialog" aria-modal="true" aria-labelledby="ps-editor-starter-title">${paperBar({ primary: false })}<div class="ps-editor__starter-sheet"><h2 class="ps-editor__starter-title" id="ps-editor-starter-title">What's your talk about?</h2><div class="ps-editor__starter-ask"><textarea class="ps-field" data-starter-ask rows="2" maxlength="600" placeholder="A lesson on why the sky is dark" aria-label="Your talk in a sentence or two"></textarea><button type="button" class="ps-btn ps-btn--primary ps-btn--big" data-starter-write>Write it for me</button></div><p class="ps-editor__starter-said" data-starter-status aria-live="polite"></p><h3 class="ps-label ps-editor__starter-or">Or start from one of these</h3><div class="ps-editor__samples" data-starter-examples></div><div class="ps-editor__starter-foot"><button type="button" class="ps-btn ps-btn--quiet ps-editor__starter-own" data-starter-own>Or write your own →</button></div></div></section>`;
+  return `<section class="ps-editor__starter" data-starter role="dialog" aria-modal="true" aria-labelledby="ps-editor-starter-title">${paperBar({ primary: false })}<div class="ps-editor__starter-sheet"><h2 class="ps-editor__starter-title" id="ps-editor-starter-title">What's your talk about?</h2><div class="ps-editor__starter-ask"><textarea class="ps-field" data-starter-ask rows="2" maxlength="600" placeholder="A lesson on why the sky is dark" aria-label="Your talk in a sentence or two"></textarea><button type="button" class="ps-btn ps-btn--primary ps-btn--big" data-starter-write>Write it for me</button></div><p class="ps-editor__starter-said" data-starter-status aria-live="polite"></p><h3 class="ps-label ps-editor__starter-or">Or start from one of these</h3><div class="ps-editor__samples" data-starter-examples></div><div class="ps-editor__starter-foot"><a class="ps-btn ps-btn--quiet ps-editor__starter-tutorial" href="${TUTORIAL_PATH}">New here? The tutorial</a><button type="button" class="ps-btn ps-btn--quiet ps-editor__starter-own" data-starter-own>Or write your own →</button></div></div></section>`;
 }
 
 /** The button that opens how it looks: a phone's last tool. */
@@ -1122,6 +1144,7 @@ function editorScripts(): [string, string][] {
     ["paperstage.js", paperstageScript],
     ["live.js", paperstageLiveScript],
     ["editor.js", EDITOR_SCRIPT],
+    ["use.js", USE_BEACON_SCRIPT],
   ];
 }
 

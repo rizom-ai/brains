@@ -19,6 +19,8 @@ This creates a greeting tool and a test that calls `memos_greet`. You need neith
 
 For a different starting point, choose `entity`, `interface`, or `site` instead of `service`. See [which package family to use](./external-plugin-authoring.md#choose-the-narrowest-package-family).
 
+Already have a starter? [Upgrade its scripts, TypeScript settings and peer versions](./public-release/AUTHORING_0.2_MIGRATION.md#upgrading-a-generated-starter) without replacing your code.
+
 ### Run the starter in a local brain
 
 Try this before replacing the greeting example. `brain package api defineTool` searches the bundled reference. `bun pm pack` builds your package and includes its `dist` files, so you can try the actual tarball without publishing anything.

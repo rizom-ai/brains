@@ -2,6 +2,7 @@ import {
   defineDataSource,
   defineEntityPackage,
   type EntityPackageDefinition,
+  type EntityReader,
 } from "@brains/sdk/entities";
 import { paperstage } from "./paperstage";
 import { paperstagePiece } from "./paperstage-piece";
@@ -11,8 +12,96 @@ import { drawingsIn, inStageFamily } from "./lib/family-drawings";
 import {
   embedAddresses,
   isOneInk,
+  paperstageAction,
   parsePaperstage,
+  type PaperstageAction,
 } from "@brains/paperstage-format";
+
+/** A paperstage as its page reads it: stored, or as the list source gives it. */
+interface PageSource {
+  readonly id: string;
+  readonly entityType: string;
+  readonly content: string;
+  readonly metadata: {
+    readonly title: string;
+    readonly slug: string;
+    readonly status: string;
+    readonly stage?: string | null | undefined;
+    readonly paper?: string | null | undefined;
+    readonly author?: string | null | undefined;
+    readonly actionLabel?: string | null | undefined;
+    readonly actionHref?: string | null | undefined;
+  };
+}
+
+/** What a paperstage's page is drawn from: its outline parsed, its pictures read. */
+/** A paperstage's page, as its templates take it. */
+interface PaperstagePage {
+  readonly title: string;
+  readonly model: ReturnType<typeof parsePaperstage>;
+  readonly images: Record<string, string>;
+  readonly inked: boolean;
+  readonly stage: string | null;
+  readonly paper: string | null;
+  readonly author: string | null;
+  readonly action: PaperstageAction | null;
+  readonly id: string;
+  readonly embed: ReturnType<typeof embedAddresses> | null;
+  readonly entry: {
+    readonly id: string;
+    readonly entityType: string;
+    readonly content: string;
+    readonly metadata: { readonly slug: string };
+  };
+}
+
+async function pageOf(
+  item: PageSource,
+  entities: EntityReader,
+): Promise<PaperstagePage> {
+  const model = parsePaperstage(item.content);
+  // The stage it states, or none: the site's theme then has the say.
+  const stage = item.metadata.stage ?? null;
+  return {
+    title: item.metadata.title,
+    model,
+    // A one-ink stage inks its pictures; any other shows each in its
+    // family, where it has a drawing in it.
+    images: isOneInk(stage)
+      ? await readCutouts(model, entities, stage)
+      : await inStageFamily(
+          await readCutouts(model, entities, stage),
+          drawingsIn(entities),
+          stage,
+        ),
+    // Its pictures come already in a one-ink stage's ink.
+    inked: isOneInk(stage),
+    stage,
+    // The paper it names, or none: it then plays on its stage's own.
+    paper: item.metadata.paper ?? null,
+    author: item.metadata.author ?? null,
+    // What its page keeps in the player's bar, if it names something.
+    action: paperstageAction(item.metadata),
+    id: item.id,
+    // Published, other sites may play it: as a frame, or from its markdown.
+    embed:
+      item.metadata.status === "published"
+        ? embedAddresses(item.metadata.slug)
+        : null,
+    // The entry as the site builder knows it, which it gives the address of
+    // the site's list of paperstages: the page offers that, and home, as ways
+    // out for a reader in an app with no back button.
+    entry: {
+      id: item.id,
+      entityType: item.entityType,
+      content: "",
+      metadata: { slug: item.metadata.slug },
+    },
+  };
+}
+
+/** How many paperstages the home page looks through for the one marked home. */
+const HOME_SEARCH = 500;
 
 /**
  * Paperstage: one entity, a presentation in layers, read by its list and detail
@@ -52,47 +141,30 @@ export const paperstagePackage: EntityPackageDefinition<
           author: entry.metadata.author ?? null,
           stage: entry.metadata.stage ?? null,
           paper: entry.metadata.paper ?? null,
+          actionLabel: entry.metadata.actionLabel ?? null,
+          actionHref: entry.metadata.actionHref ?? null,
         },
       }),
       list: (items) => ({ paperstage: [...items] }),
-      detail: async ({ item, entities }) => {
-        const model = parsePaperstage(item.content);
-        // The stage it states, or none: the site's theme then has the say.
-        const stage = item.metadata.stage ?? null;
-        return {
-          title: item.metadata.title,
-          model,
-          // A one-ink stage inks its pictures; any other shows each in its
-          // family, where it has a drawing in it.
-          images: isOneInk(stage)
-            ? await readCutouts(model, entities, stage)
-            : await inStageFamily(
-                await readCutouts(model, entities, stage),
-                drawingsIn(entities),
-                stage,
-              ),
-          // Its pictures come already in a one-ink stage's ink.
-          inked: isOneInk(stage),
-          stage,
-          // The paper it names, or none: it then plays on its stage's own.
-          paper: item.metadata.paper ?? null,
-          author: item.metadata.author ?? null,
-          id: item.id,
-          // Published, other sites may play it: as a frame, or from its markdown.
-          embed:
-            item.metadata.status === "published"
-              ? embedAddresses(item.metadata.slug)
-              : null,
-          // The entry as the site builder knows it, which it gives the
-          // address of the site's list of paperstages: the page offers that,
-          // and home, as ways out for a reader in an app with no back button.
-          entry: {
-            id: item.id,
-            entityType: item.entityType,
-            content: "",
-            metadata: { slug: item.metadata.slug },
-          },
-        };
+      detail: async ({ item, entities }) => pageOf(item, entities),
+    }),
+    // The home page's paperstage: the published one its frontmatter marks
+    // `home: true`, so a brain picks its home page in its content.
+    defineDataSource({
+      id: "home",
+      name: "Paperstage home",
+      description: "The published paperstage marked as the home page's",
+      fetch: async (_query, entities) => {
+        const all = await entities.list(paperstage, { limit: HOME_SEARCH });
+        const home = all.find(
+          (item) =>
+            item.metadata.home === true && item.metadata.status === "published",
+        );
+        if (!home)
+          throw new Error(
+            "No published paperstage is marked home: true, so the home page has none to play",
+          );
+        return pageOf(home, entities);
       },
     }),
   ],

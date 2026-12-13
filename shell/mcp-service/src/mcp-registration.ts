@@ -24,6 +24,9 @@ import type {
 } from "./types";
 import { normalizeToolExecutionMessageResponse } from "./tool-response-validation";
 
+/** The declared CLI command may differ from the scoped MCP tool's suffix. */
+export const CLI_NAME_META_KEY = "rizom.ai/cliName";
+
 const MCP_SERVER_INFO = {
   name: "brain-mcp",
   version: "1.0.0",
@@ -207,6 +210,7 @@ export function registerToolOnServer(
       description: tool.description,
       inputSchema: z.strictObject(tool.inputSchema),
       annotations: getToolAnnotations(tool) ?? {},
+      ...(tool.cli && { _meta: { [CLI_NAME_META_KEY]: tool.cli.name } }),
     },
     async (params, ctx) => {
       const interfaceType = ctx.mcpReq._meta?.["interfaceType"] ?? "mcp";
