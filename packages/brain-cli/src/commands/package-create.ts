@@ -117,6 +117,7 @@ function manifest(name: string, isSite: boolean): object {
     files: ["dist"],
     exports: { ".": { types: "./dist/index.d.ts", import: "./dist/index.js" } },
     scripts: {
+      check: "tsc --noEmit -p tsconfig.json && tsc -p tsconfig.test.json",
       build: "tsc -p tsconfig.json",
       test: "bun test",
       prepack: "bun run build",
@@ -195,6 +196,15 @@ export function createPackage(
         include: ["src"],
       }),
     );
+    // Bun's test globals must not leak into the published source contract.
+    writeFileSync(
+      join(dir, "tsconfig.test.json"),
+      json({
+        extends: "./tsconfig.json",
+        compilerOptions: { rootDir: ".", noEmit: true, types: ["bun"] },
+        include: ["src", "test"],
+      }),
+    );
     writeFileSync(
       join(dir, isSite ? "src/index.tsx" : "src/index.ts"),
       source(parsed.data, id),
@@ -208,6 +218,6 @@ export function createPackage(
   }
   return {
     success: true,
-    message: `Created ${name}. Run:\n  cd ${id} && bun install && bun test && bun run build`,
+    message: `Created ${name}. Run:\n  cd ${id} && bun install && bun run check && bun test && bun run build`,
   };
 }

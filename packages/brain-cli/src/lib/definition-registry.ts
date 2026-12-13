@@ -1,5 +1,6 @@
 import type { BrainDefinition } from "@brains/app";
 import type { BrainDefinition as DeclarativeBrainDefinition } from "@brains/sdk";
+import type { BrainYamlConfig } from "./brain-yaml";
 
 /** A definition `brain.yaml` can name: the bundled one or a scoped package's. */
 export type LoadableBrainDefinition =
@@ -79,6 +80,21 @@ export async function loadDefinition(
   return isDeclarativeBrainDefinition(definition)
     ? withRuntimeOwnedInterfaceHost(definition)
     : definition;
+}
+
+/** Only boot needs a model. Offline commands can still inspect a definition without one. */
+export async function loadDefinitionForBoot(config: BrainYamlConfig): Promise<{
+  definition: LoadableBrainDefinition;
+  model: string;
+}> {
+  const definition = await loadDefinition(config.brain);
+  const model = config.model ?? definition.model;
+  if (!model?.trim()) {
+    throw new Error(
+      'No AI model configured. Set "model" in defineBrain() or brain.yaml.',
+    );
+  }
+  return { definition, model };
 }
 
 export function resetCanonicalDefinition(): void {

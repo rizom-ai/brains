@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.993
+
+### Patch Changes
+
+- [#1431](https://github.com/rizom-ai/brains/pull/1431) [`8743e07`](https://github.com/rizom-ai/brains/commit/8743e07d117a54ec3c028251510741c5cf1c4790) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Typecheck both source and tests with `bun run check` in new package starters. Explain where to configure a missing AI model before CLI boot, and stop quietly when a CLI command never started the job worker.
+
+- [#1429](https://github.com/rizom-ai/brains/pull/1429) [`ac5ace0`](https://github.com/rizom-ai/brains/commit/ac5ace0065a380cfc8dc279580dcb9eece86f334) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A published or unlisted paperstage can be put on any website. Embed, under the player's ⋯ next to Download, opens a sheet with the HTML to paste, a Copy button and a live 16:9 preview. The first choice is an iframe of `/embed/<slug or key>`, which plays the stage alone with its own controls and a small "Made with Paperstage" link back. Any site may frame it, it sets no cookies and it keeps at the edge. The second is the paperstage library's script from a CDN, with a `<div data-paperstage-src>` naming `/embed/<slug or key>.md`. That address serves the talk's markdown to any site, with each picture at its whole address. Paperstage 0.13.0.
+
 ## 0.2.0-alpha.992
 
 ### Patch Changes

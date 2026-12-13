@@ -38,11 +38,12 @@ Use a lowercase name starting with a letter, with digits and hyphens allowed. An
 ```bash
 cd my-calendar
 bun install
+bun run check
 bun test
 bun run build
 ```
 
-`bun pm pack` builds the starter automatically before creating the tarball. The starter uses the invoking CLI's Brain version and, for sites, its matching Site SDK. No API key is needed. See the [package quickstart](../../../docs/package-quickstart.md) to add content, durable jobs, and configuration.
+`bun run check` typechecks source and tests without emitting files. `bun test` runs the tests. `bun pm pack` builds the starter automatically before creating the tarball. The starter uses the invoking CLI's Brain version and, for sites, its matching Site SDK. No API key is needed. See the [package quickstart](../../../docs/package-quickstart.md) to add content, durable jobs, and configuration.
 
 ### `brain init <directory>`
 

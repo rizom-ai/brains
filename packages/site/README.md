@@ -11,6 +11,7 @@ bun add -g @rizom/brain
 brain package create site my-site
 cd my-site
 bun install
+bun run check
 bun test
 bun run build
 ```

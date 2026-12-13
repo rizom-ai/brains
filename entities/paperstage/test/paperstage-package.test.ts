@@ -142,10 +142,16 @@ describe("the paperstage package", () => {
           path: z.array(z.unknown()),
         }),
         entry: z.looseObject({}),
+        embed: z.unknown(),
       }),
       context,
     );
     expect(page.title).toBe("How a brain works");
+    // Published: other sites may embed it, by its slug.
+    expect(page.embed).toEqual({
+      frame: "/embed/how-a-brain-works",
+      source: "/embed/how-a-brain-works.md",
+    });
     // The entry the site builder gives the list's address, which the page
     // offers as a way out.
     expect(page.entry).toEqual({
@@ -492,5 +498,27 @@ describe("the paperstage document", () => {
         backdrop: expect.anything(),
       }),
     );
+  });
+});
+
+describe("embedding a paperstage's page", () => {
+  it("offers no embed for a draft, which no other site may play", async () => {
+    const harness = await installed();
+    const shell = harness.getMockShell();
+    shell.addEntities([
+      storedPaperstage(
+        "not-yet",
+        { title: "Not yet", slug: "not-yet", status: "draft" },
+        "# Not yet\n\n## Files\n\nPlain text.\n",
+      ),
+    ]);
+    const source = harness.getDataSources().get("paperstage:entities");
+    if (!source?.fetch) throw new Error("No paperstage data source");
+    const page = await source.fetch(
+      { entityType: "paperstage", query: { id: "not-yet" } },
+      z.object({ embed: z.unknown() }),
+      { entityService: shell.getEntityService() },
+    );
+    expect(page.embed).toBeNull();
   });
 });

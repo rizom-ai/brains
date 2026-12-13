@@ -61,6 +61,7 @@
 + paperstage-claims|handler|POST|/_forms/paperstage-claims|claim|true
 + paperstage-claims|handler|POST|/paperstage/claim|exact|true
 + paperstage-paste|handler|GET|/_forms/paperstage-paste|claim|true
++ paperstage-paste|handler|GET|/embed|prefix|true
 + paperstage-paste|handler|GET|/paperstage|prefix|true
 + paperstage-paste|handler|GET|/write/thanks|exact|true
 + paperstage-paste|handler|GET|/write|exact|true

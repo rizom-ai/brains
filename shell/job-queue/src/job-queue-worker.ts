@@ -262,10 +262,8 @@ export class JobQueueWorker {
   private async stopWorker(options: {
     awaitInFlightPoll: boolean;
   }): Promise<void> {
-    if (!this.isRunning) {
-      this.logger.warn("Worker is not running");
-      return;
-    }
+    // Register-only CLI boots also run shutdown, without starting a worker.
+    if (!this.isRunning) return;
 
     this.logger.debug("Stopping JobQueueWorker");
     this.shouldStop = true;
