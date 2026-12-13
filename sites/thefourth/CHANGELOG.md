@@ -1,5 +1,12 @@
 # @rizom/site-thefourth
 
+## 0.2.0-alpha.29
+
+### Patch Changes
+
+- Updated dependencies [[`042f4db`](https://github.com/rizom-ai/brains/commit/042f4db6864da928b83e6937aca9390789d1edbe)]:
+  - @rizom/site@0.2.0-alpha.258
+
 ## 0.2.0-alpha.28
 
 ### Patch Changes

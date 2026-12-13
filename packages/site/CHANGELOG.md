@@ -1,5 +1,11 @@
 # @rizom/site
 
+## 0.2.0-alpha.258
+
+### Patch Changes
+
+- [#1424](https://github.com/rizom-ai/brains/pull/1424) [`042f4db`](https://github.com/rizom-ai/brains/commit/042f4db6864da928b83e6937aca9390789d1edbe) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Make `languagePath`, `SOCIAL_LINK_PLATFORM_LABELS` and `SiteDefinitionOverrides` stable. Remove the experimental validators, `NavigationSlots` and `SiteContent*Definition` types from site authoring exports. Migrate site packages to `defineSite`, `defineSection` and `sectionGroup`; existing instance `src/site-content.ts` files continue to load.
+
 ## 0.2.0-alpha.257
 
 ### Patch Changes
