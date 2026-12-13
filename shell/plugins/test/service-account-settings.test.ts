@@ -13,7 +13,6 @@ import {
   defineTool,
   defineWorkspaceAction,
   instantiatePluginPackageDefinition,
-  studioWorkspaceRegisterContract,
   type Plugin,
   type PluginCapabilities,
   type StudioWorkspaceActor,
@@ -21,6 +20,7 @@ import {
   type ToolContext,
   type WebRouteDefinition,
 } from "../src";
+import { recordStudioWorkspaces } from "../src/test/record-studio-workspaces";
 
 const SECRET = "tok-very-secret-value";
 
@@ -175,16 +175,9 @@ async function install(): Promise<Installed> {
     setUseStderr: (): void => {},
   };
   const shell = createMockShell({ logger });
-  const workspaces: StudioWorkspaceRegistration[] = [];
-  shell
-    .getMessageBus()
-    .subscribe<StudioWorkspaceRegistration>(
-      studioWorkspaceRegisterContract.name,
-      (message) => {
-        workspaces.push(message.payload);
-        return { success: true, data: { workspaceUrl: "/studio/connection" } };
-      },
-    );
+  const { registered: workspaces } = recordStudioWorkspaces(shell, {
+    host: () => "/studio/connection",
+  });
   const backend = new MemoryAccountSettingsBackend();
   shell.getAccountSettingsRegistry().bindBackend(backend);
   shell.getAuthRegistry().bindBackend(

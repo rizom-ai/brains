@@ -1,9 +1,6 @@
 import { createMockShell } from "@brains/plugins/test";
 import { describe, expect, it } from "bun:test";
-import {
-  studioWorkspaceRegisterContract,
-  type StudioWorkspaceRegistration,
-} from "@brains/plugins";
+import { type StudioWorkspaceRegistration } from "@brains/plugins";
 
 import { studioPlugin } from "./studio-plugins";
 import {
@@ -51,15 +48,8 @@ describe("Studio Account workspace declaration", () => {
       dataProvider: async () => ({}),
     };
 
-    const response = await shell.getMessageBus().send({
-      type: studioWorkspaceRegisterContract.name,
-      sender: "external",
-      payload: registration,
-    });
-
-    expect(response).toMatchObject({
-      success: false,
-      error: expect.stringContaining("reserved by the host"),
-    });
+    expect(() =>
+      shell.getStudioWorkspaceRegistry().register(registration),
+    ).toThrow("reserved by the host");
   });
 });

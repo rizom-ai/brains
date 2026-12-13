@@ -4,12 +4,12 @@ import {
   createMockAuthBackend,
   createPluginHarness,
   createTestEntityAdapter,
+  recordStudioWorkspaces,
   type PluginTestHarness,
 } from "@brains/plugins/test";
 import profilePackage from "@brains/profile";
 import {
   instantiatePluginPackageDefinition,
-  studioWorkspaceRegisterContract,
   internalFullScope,
   type AccountSettingsBackend,
   type AccountSettingsStorageIdentity,
@@ -255,16 +255,9 @@ async function fixture(
   );
   if (!profile) throw new Error("Profile installs no plugin");
   await profile.register(shell);
-  const workspaces: StudioWorkspaceRegistration[] = [];
-  shell
-    .getMessageBus()
-    .subscribe<StudioWorkspaceRegistration>(
-      studioWorkspaceRegisterContract.name,
-      (message) => {
-        workspaces.push(message.payload);
-        return { success: true, data: { workspaceUrl: "/studio/linkedin" } };
-      },
-    );
+  const { registered: workspaces } = recordStudioWorkspaces(shell, {
+    host: () => "/studio/linkedin",
+  });
   const calls: LinkedInCalls = {
     authorizations: [],
     exchanges: 0,

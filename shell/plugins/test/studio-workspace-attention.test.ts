@@ -6,10 +6,10 @@ import {
   defineStudioWorkspace,
   instantiatePluginPackageDefinition,
   studioAttentionItemSchema,
-  studioWorkspaceRegisterContract,
   type StudioWorkspaceActor,
   type StudioWorkspaceRegistration,
 } from "../src";
+import { recordStudioWorkspaces } from "../src/test/record-studio-workspaces";
 
 // Home's "Needs you" lists what a workspace says needs the person: each item
 // with the verb that clears it, which opens the workspace that holds it.
@@ -45,16 +45,9 @@ const anchor: StudioWorkspaceActor = {
 
 async function registered(open: number): Promise<StudioWorkspaceRegistration> {
   const shell = createMockShell();
-  const workspaces: StudioWorkspaceRegistration[] = [];
-  shell
-    .getMessageBus()
-    .subscribe<StudioWorkspaceRegistration>(
-      studioWorkspaceRegisterContract.name,
-      (message) => {
-        workspaces.push(message.payload);
-        return { success: true, data: { workspaceUrl: "/studio/inbox" } };
-      },
-    );
+  const { registered: workspaces } = recordStudioWorkspaces(shell, {
+    host: () => "/studio/inbox",
+  });
   const [service] = instantiatePluginPackageDefinition(
     defineServicePlugin(
       { id: "fixture-inbox", config: z.object({}) },

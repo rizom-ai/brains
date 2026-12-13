@@ -1,10 +1,9 @@
-import { createMockShell } from "@brains/plugins/test";
+import { createMockShell, recordStudioWorkspaces } from "@brains/plugins/test";
 import {
   createBuiltInStudioWorkspaceRegistration,
   createServicePluginContext,
   type ServicePluginContext,
   type StudioWorkspaceActor,
-  type StudioWorkspaceRegistration,
 } from "@brains/plugins";
 import {
   actionItemAdapter,
@@ -76,7 +75,11 @@ function boardContextFor(context: ServicePluginContext): BoardContext {
 export async function createBoardFixture(
   now: number,
 ): Promise<(query: Record<string, string>) => Promise<unknown>> {
-  const context = createServicePluginContext(createMockShell(), "action-board");
+  const shell = createMockShell();
+  const { registered } = recordStudioWorkspaces(shell, {
+    host: () => `/studio/workspaces/${BOARD_WORKSPACE_ID}`,
+  });
+  const context = createServicePluginContext(shell, "action-board");
   const adapter = actionItemAdapter;
   context.entities.register("action-item", actionItemSchema, adapter);
   for (const card of CARDS) {
@@ -103,22 +106,11 @@ export async function createBoardFixture(
       },
     });
   }
-  let registration: StudioWorkspaceRegistration | undefined;
-  context.messaging.subscribe<
-    StudioWorkspaceRegistration,
-    { workspaceUrl: string }
-  >("studio:register-workspace", async (message) => {
-    registration = message.payload;
-    return {
-      success: true,
-      data: { workspaceUrl: `/studio/workspaces/${BOARD_WORKSPACE_ID}` },
-    };
-  });
   await registerBoardWorkspace(boardContextFor(context), {
     now: () => new Date(now),
     visibility: "shared",
   });
-  const workspace = registration;
+  const workspace = registered.find(({ id }) => id === BOARD_WORKSPACE_ID);
   if (!workspace) throw new Error("Board fixture did not register");
   const actor: StudioWorkspaceActor = {
     interfaceType: "studio",

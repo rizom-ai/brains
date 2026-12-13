@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { StudioWorkspaceActor } from "@brains/plugins";
-import { StudioWorkspaceRegistry } from "../src/workspace-registry";
+import { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
 
 function actor(
   permission: "public" | "trusted" | "admin",

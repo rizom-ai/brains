@@ -6,9 +6,9 @@ import {
   defineStudioWorkspace,
   defineWorkspaceAction,
   instantiatePluginPackageDefinition,
-  studioWorkspaceRegisterContract,
   type StudioWorkspaceRegistration,
 } from "../src";
+import { recordStudioWorkspaces } from "../src/test/record-studio-workspaces";
 
 // ⌘K runs an action a workspace offers there, from any page: one that
 // needs nothing filled in and nothing confirmed.
@@ -48,16 +48,9 @@ const site = defineStudioWorkspace({
 
 async function registered(): Promise<StudioWorkspaceRegistration> {
   const shell = createMockShell();
-  const workspaces: StudioWorkspaceRegistration[] = [];
-  shell
-    .getMessageBus()
-    .subscribe<StudioWorkspaceRegistration>(
-      studioWorkspaceRegisterContract.name,
-      (message) => {
-        workspaces.push(message.payload);
-        return { success: true, data: { workspaceUrl: "/studio/site" } };
-      },
-    );
+  const { registered: workspaces } = recordStudioWorkspaces(shell, {
+    host: () => "/studio/site",
+  });
   const [service] = instantiatePluginPackageDefinition(
     defineServicePlugin(
       { id: "fixture-site", config: z.object({}) },

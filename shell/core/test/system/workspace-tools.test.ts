@@ -1,13 +1,12 @@
 import { describe, expect, it } from "bun:test";
-import type {
-  StudioWorkspaceActor,
-  StudioWorkspaceRegistration,
-  ToolContext,
-  ToolResponse,
-} from "@brains/sdk/internal/service-runtime";
+import type { ToolContext, ToolResponse } from "@brains/mcp-service";
+import {
+  StudioWorkspaceRegistry,
+  type StudioWorkspaceActor,
+  type StudioWorkspaceRegistration,
+} from "@brains/plugins";
 import { z } from "@brains/utils/zod";
-import { StudioWorkspaceRegistry } from "../src/workspace-registry";
-import { createWorkspaceAgentTools } from "../src/workspace-agent-tools";
+import { createWorkspaceAgentTools } from "../../src/system/workspace-tools";
 
 // The agent reads and runs a workspace as its caller, through the
 // workspace's own handlers: the tools add a catalog, a batch and one

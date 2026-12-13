@@ -9,6 +9,7 @@ import {
   InboxRegistry,
   OperationalHealthRegistry,
   RuntimeUploadRegistry,
+  StudioWorkspaceRegistry,
   createAttachmentsNamespace,
   createRuntimeUploadsNamespace,
 } from "../index";
@@ -288,6 +289,7 @@ export function createMockShell(options: MockShellOptions = {}): MockShell {
   const inboxFollowUpRegistry = new InboxFollowUpRegistry();
   const operationalHealthRegistry = new OperationalHealthRegistry();
   const accountSettingsRegistry = new AccountSettingsRegistry();
+  const studioWorkspaceRegistry = new StudioWorkspaceRegistry();
   const authRegistry = new AuthRegistry();
   const atprotoProjectionRegistry = new AtprotoProjectionRegistry();
 
@@ -445,6 +447,7 @@ export function createMockShell(options: MockShellOptions = {}): MockShell {
     getInboxFollowUpRegistry: () => inboxFollowUpRegistry,
     getOperationalHealthRegistry: () => operationalHealthRegistry,
     getAccountSettingsRegistry: () => accountSettingsRegistry,
+    getStudioWorkspaceRegistry: () => studioWorkspaceRegistry,
     getAuthRegistry: () => authRegistry,
     getAtprotoProjectionRegistry: () => atprotoProjectionRegistry,
     getDomain: (): string | undefined => options.domain,

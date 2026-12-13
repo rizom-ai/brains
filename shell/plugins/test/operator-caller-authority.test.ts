@@ -13,7 +13,6 @@ import {
   defineStudioWorkspace,
   defineWorkspaceAction,
   instantiatePluginPackageDefinition,
-  studioWorkspaceRegisterContract,
   type DashboardWidgetRegistration,
   type EntityReader,
   type OwnedEntityWriter,
@@ -21,6 +20,7 @@ import {
   type StudioWorkspaceActor,
   type StudioWorkspaceRegistration,
 } from "../src";
+import { recordStudioWorkspaces } from "../src/test/record-studio-workspaces";
 
 const memo = defineEntity({
   type: "memo",
@@ -118,16 +118,11 @@ async function install(): Promise<Installed> {
   // Creating a memo needs admin; a trusted operator may only read.
   shell.getPermissionService = (): PermissionService =>
     new PermissionService({ entityActions: { memo: { create: "admin" } } });
-  const workspaces: StudioWorkspaceRegistration[] = [];
   const widgets: DashboardWidgetRegistration[] = [];
   const bus = shell.getMessageBus();
-  bus.subscribe<StudioWorkspaceRegistration>(
-    studioWorkspaceRegisterContract.name,
-    (message) => {
-      workspaces.push(message.payload);
-      return { success: true, data: { workspaceUrl: "/studio/memos" } };
-    },
-  );
+  const { registered: workspaces } = recordStudioWorkspaces(shell, {
+    host: () => "/studio/memos",
+  });
   bus.subscribe<DashboardWidgetRegistration>(
     dashboardWidgetRegisterContract.name,
     (message) => {

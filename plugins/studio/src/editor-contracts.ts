@@ -8,7 +8,7 @@ import type { ContentVisibility } from "@brains/sdk/internal/service-runtime";
 import type { EntityTypeClassification } from "@brains/sdk/entities";
 import type { StudioEntityDisplayMap, StudioTypeHierarchy } from "./config";
 import type { GroupingDefinitionsSnapshot } from "./grouping-definitions-contract";
-import type { StudioWorkspaceRegistry } from "./workspace-registry";
+import type { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
 import type { StudioContext } from "./studio-context";
 import type { StudioHome } from "./home-contract";
 

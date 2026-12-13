@@ -10,7 +10,7 @@ import { z } from "@brains/utils/zod";
 import { entityDisplayTitle } from "../src/editor-entities";
 import { studioActivityDescriber } from "../src/overview-workspace";
 import { createEditorRoutes } from "../src/editor-routes";
-import { StudioWorkspaceRegistry } from "../src/workspace-registry";
+import { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
 import type { StudioContext } from "../src/studio-context";
 import { studioContextOn } from "./studio-plugins";
 

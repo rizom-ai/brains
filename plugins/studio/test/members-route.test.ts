@@ -3,7 +3,7 @@ import { describe, expect, it } from "bun:test";
 import type { WebRouteDefinition } from "@brains/plugins";
 import { createMockShell } from "@brains/plugins/test";
 import { createEditorRoutes } from "../src/editor-routes";
-import { StudioWorkspaceRegistry } from "../src/workspace-registry";
+import { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
 import { studioContextOn } from "./studio-plugins";
 
 function principal(level: "trusted" | "public"): AuthPrincipal {

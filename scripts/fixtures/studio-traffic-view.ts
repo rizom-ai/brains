@@ -1,8 +1,7 @@
-import { createMockShell } from "@brains/plugins/test";
+import { createMockShell, recordStudioWorkspaces } from "@brains/plugins/test";
 import {
   createServicePluginContext,
   type StudioWorkspaceActor,
-  type StudioWorkspaceRegistration,
 } from "@brains/plugins";
 import { addDays } from "../../plugins/analytics/src/lib/iso-week";
 import { createTrafficReports } from "../../plugins/analytics/src/reports/traffic-reports";
@@ -52,19 +51,9 @@ export async function createTrafficViewFixture(): Promise<
     visibilityScope: "restricted",
     isAnchor: true,
   };
-  let registration: StudioWorkspaceRegistration | undefined;
-  shell
-    .getMessageBus()
-    .subscribe<StudioWorkspaceRegistration, { workspaceUrl: string }>(
-      "studio:register-workspace",
-      async (message) => {
-        registration = message.payload;
-        return {
-          success: true,
-          data: { workspaceUrl: `/studio/workspaces/${message.payload.id}` },
-        };
-      },
-    );
+  const { registered } = recordStudioWorkspaces(shell, {
+    host: (id) => `/studio/workspaces/${id}`,
+  });
   const context = createServicePluginContext(shell, "analytics");
   const today = (): string => TODAY;
   const real = createTrafficReports({ today });
@@ -171,7 +160,7 @@ export async function createTrafficViewFixture(): Promise<
       },
     },
   );
-  if (!registration) throw new Error("Traffic was not registered");
-  const traffic = registration;
+  const [traffic] = registered;
+  if (!traffic) throw new Error("Traffic was not registered");
   return (query) => traffic.dataProvider(actor, query);
 }

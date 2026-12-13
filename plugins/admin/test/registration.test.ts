@@ -2,11 +2,14 @@ import { describe, expect, it } from "bun:test";
 import { authServicePlugin } from "@brains/auth-service";
 import {
   dashboardWidgetRegisterContract,
-  studioWorkspaceRegisterContract,
   type DashboardWidgetRegistration as WidgetRegistration,
   type StudioWorkspaceRegistration,
 } from "@brains/plugins";
-import { createMockShell, type MockShell } from "@brains/plugins/test";
+import {
+  createMockShell,
+  type MockShell,
+  recordStudioWorkspaces,
+} from "@brains/plugins/test";
 import { createTempDir } from "@brains/test-utils";
 import { createAdminPlugin } from "./admin-plugin";
 import { adminActor } from "./studio-workspace-test-helpers";
@@ -32,24 +35,11 @@ async function installed(
       storageDir: await createTempDir("brains-admin-registration-"),
     }).register(shell);
   }
-  const workspaces: StudioWorkspaceRegistration[] = [];
+  const { registered: workspaces } = recordStudioWorkspaces(
+    shell,
+    options.studio === false ? { host: false } : {},
+  );
   const widgets: DashboardWidgetRegistration[] = [];
-  if (options.studio !== false) {
-    shell
-      .getMessageBus()
-      .subscribe<StudioWorkspaceRegistration, { workspaceUrl: string }>(
-        studioWorkspaceRegisterContract.name,
-        async (message) => {
-          workspaces.push(message.payload);
-          return {
-            success: true,
-            data: {
-              workspaceUrl: `/studio/workspaces/${encodeURIComponent(message.payload.id)}`,
-            },
-          };
-        },
-      );
-  }
   if (options.dashboard !== false) {
     shell
       .getMessageBus()
@@ -154,23 +144,23 @@ describe("the admin package's registered surface", () => {
     ]);
   });
 
-  it("registers nothing for a host that is absent", async () => {
-    const { workspaces, widgets } = await installed({
+  it("registers its workspace for the agent without Studio, and no widget without a Dashboard", async () => {
+    const { shell, workspaces, widgets } = await installed({
       studio: false,
       dashboard: false,
     });
-    expect(workspaces).toEqual([]);
+    expect(workspaces.map((workspace) => workspace.id)).toEqual([
+      "admin:administration",
+    ]);
+    expect(
+      shell.getStudioWorkspaceRegistry().workspaceUrlOf("admin:administration"),
+    ).toBeUndefined();
     expect(widgets).toEqual([]);
   });
 
   it("refuses to register its workspace without auth-service", async () => {
     const shell = createMockShell({ domain: "brain.test" });
-    shell
-      .getMessageBus()
-      .subscribe(studioWorkspaceRegisterContract.name, async () => ({
-        success: true,
-        data: { workspaceUrl: "/studio/workspaces/x" },
-      }));
+    recordStudioWorkspaces(shell);
     const plugin = createAdminPlugin();
     await plugin.register(shell);
     const finalize = plugin.finalizeRegistration;

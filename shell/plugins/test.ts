@@ -17,6 +17,11 @@ export {
   type ProbeServiceOptions,
 } from "./src/test/probe-service-runtime";
 export { firstPartyJobHandlerFor } from "./src/test/first-party-job-handler";
+export {
+  recordStudioWorkspaces,
+  type RecordStudioWorkspacesOptions,
+  type RecordedStudioWorkspaces,
+} from "./src/test/record-studio-workspaces";
 export { MemoryAccountSettingsBackend } from "./src/test/memory-account-settings-backend";
 export { createMockAuthBackend } from "./src/test/mock-auth-backend";
 export {

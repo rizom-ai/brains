@@ -1,12 +1,12 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "@brains/utils/zod";
 import { createMockShell } from "../src/test/mock-shell";
+import { recordStudioWorkspaces } from "../src/test/record-studio-workspaces";
 import {
   defineServicePlugin,
   defineStudioWorkspace,
   defineWorkspaceAction,
   instantiatePluginPackageDefinition,
-  studioWorkspaceRegisterContract,
   type StudioWorkspaceActor,
   type StudioWorkspaceRegistration,
 } from "../src";
@@ -82,16 +82,7 @@ async function registered(
   recorded: Recorded,
 ): Promise<StudioWorkspaceRegistration> {
   const shell = createMockShell();
-  const workspaces: StudioWorkspaceRegistration[] = [];
-  shell
-    .getMessageBus()
-    .subscribe<StudioWorkspaceRegistration>(
-      studioWorkspaceRegisterContract.name,
-      (message) => {
-        workspaces.push(message.payload);
-        return { success: true, data: { workspaceUrl: "/studio/tasks" } };
-      },
-    );
+  const { registered: workspaces } = recordStudioWorkspaces(shell);
   const [service] = instantiatePluginPackageDefinition(
     defineServicePlugin(
       { id: "fixture-tasks", config: z.object({}) },

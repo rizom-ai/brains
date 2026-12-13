@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "@brains/utils/zod";
 import { createMockShell, type MockShell } from "../src/test/mock-shell";
+import { recordStudioWorkspaces } from "../src/test/record-studio-workspaces";
 import {
   defineServicePlugin,
   instantiatePluginPackageDefinition,
@@ -20,10 +21,7 @@ const metadata = { name: "@brains/probe", version: "0.1.0" };
 /** A shell with a Studio and a Dashboard host, so the operator slots run. */
 function hosted(): MockShell {
   const shell = createMockShell();
-  shell.getMessageBus().subscribe("studio:register-workspace", () => ({
-    success: true,
-    data: { workspaceUrl: "/studio/workspaces/x" },
-  }));
+  recordStudioWorkspaces(shell, { host: () => "/studio/workspaces/x" });
   shell
     .getMessageBus()
     .subscribe("dashboard:register-widget", () => ({ success: true }));

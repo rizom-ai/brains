@@ -44,7 +44,7 @@ import {
   listBuiltInStudioChatWorkspaces,
   STUDIO_CHAT_ROUTE_PATH,
 } from "./chat-workspace";
-import type { StudioWorkspaceRegistry } from "./workspace-registry";
+import type { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
 import { jsonResponse } from "./editor-response";
 import { handleFormFile } from "./form-file";
 import { handleFormTrial } from "./form-trial";

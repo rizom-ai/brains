@@ -1093,18 +1093,24 @@ export function createBuiltInStudioWorkspaceRegistration<
  * source, and a composed one registered once, never from a worker.
  */
 export interface FirstPartyStudio {
-  /** Whether a Studio hosts workspaces in this process: never in a worker. */
+  /**
+   * Whether workspaces register in this process: in every serving process,
+   * Studio or not, and never in a worker.
+   */
   isAvailable(): boolean;
   source<TDefinition extends AnyStudioWorkspaceDefinition>(
     input: BuiltInStudioWorkspaceSource<TDefinition>,
   ): Omit<StudioWorkspaceRegistration, "pluginId">;
-  /** The URL Studio serves it at, or none without a Studio or in a worker. */
+  /**
+   * Register it for Studio and the agent: the URL a mounted Studio serves it
+   * at, or none without a Studio or in a worker.
+   */
   register(
     registration: Omit<StudioWorkspaceRegistration, "pluginId">,
   ): Promise<string | undefined>;
   /**
-   * Take a workspace this plugin registered off Studio, as a class did when
-   * it shut down: whether Studio took it off, false without a Studio.
+   * Withdraw a workspace this plugin registered, as a class did when it shut
+   * down: whether it was registered.
    */
   unregister(workspaceId: string): Promise<boolean>;
 }
@@ -1119,9 +1125,6 @@ export function firstPartyStudioOf(
     source: (input) =>
       createBuiltInStudioWorkspaceRegistration({ ...input, context }),
     register: async (registration): Promise<string | undefined> => {
-      if (context.executionOnly || !context.studio.isAvailable()) {
-        return undefined;
-      }
       const result = await context.studio.registerWorkspace(registration);
       return result === false ? undefined : result.workspaceUrl;
     },

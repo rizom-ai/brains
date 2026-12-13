@@ -2,8 +2,8 @@ import type {
   Plugin,
   PluginCapabilities,
   StudioWorkspaceActor,
-  StudioWorkspaceRegistration,
 } from "@brains/plugins";
+import { recordStudioWorkspaces } from "@brains/plugins/test";
 import { z } from "@brains/utils/zod";
 import type { DeclaredEntityStore } from "./declared-entity-store";
 
@@ -95,23 +95,13 @@ export async function runActionBoardScenario(
   plugins: Plugin[],
 ): Promise<ActionBoardScenario> {
   const { shell } = opened;
-  let registration: StudioWorkspaceRegistration | undefined;
-  const bus = shell.getMessageBus();
-  bus.subscribe<StudioWorkspaceRegistration, { workspaceUrl: string }>(
-    "studio:register-workspace",
-    async ({ payload }) => {
-      registration = payload;
-      return {
-        success: true,
-        data: { workspaceUrl: "/studio/workspaces/action-board%3Aboard" },
-      };
-    },
-  );
+  const { registered } = recordStudioWorkspaces(shell);
   const capabilities: PluginCapabilities[] = [];
   for (const plugin of plugins) capabilities.push(await plugin.register(shell));
   shell.getInboxRegistry().finalize();
   shell.getInboxFollowUpRegistry().finalize();
   for (const plugin of plugins) await plugin.ready?.();
+  const registration = registered.at(-1);
   if (!registration?.actionHandler) throw new Error("No Board");
   const board = registration;
   const act = registration.actionHandler;

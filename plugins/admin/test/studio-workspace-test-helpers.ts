@@ -1,6 +1,5 @@
-import { type MockShell } from "@brains/plugins/test";
+import { type MockShell, recordStudioWorkspaces } from "@brains/plugins/test";
 import {
-  studioWorkspaceRegisterContract,
   type StudioWorkspaceActor,
   type StudioWorkspaceRegistration,
 } from "@brains/plugins";
@@ -28,21 +27,7 @@ export const trustedActor: StudioWorkspaceActor = {
 export async function captureAdminWorkspaces(
   shell: MockShell,
 ): Promise<StudioWorkspaceRegistration[]> {
-  const registrations: StudioWorkspaceRegistration[] = [];
-  shell
-    .getMessageBus()
-    .subscribe<StudioWorkspaceRegistration, { workspaceUrl: string }>(
-      studioWorkspaceRegisterContract.name,
-      async (message) => {
-        registrations.push(message.payload);
-        return {
-          success: true,
-          data: {
-            workspaceUrl: `/studio/workspaces/${encodeURIComponent(message.payload.id)}`,
-          },
-        };
-      },
-    );
+  const { registered: registrations } = recordStudioWorkspaces(shell);
   const plugin = createAdminPlugin();
   await plugin.register(shell);
   await plugin.finalizeRegistration?.();

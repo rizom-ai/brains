@@ -4,6 +4,7 @@ import {
   createMockShell,
   createTestEntityAdapter,
   type MockShell,
+  recordStudioWorkspaces,
 } from "@brains/plugins/test";
 import type {
   StudioWorkspaceActor,
@@ -120,19 +121,7 @@ async function registered({
   shell,
   runtime,
 }: Brain): Promise<StudioWorkspaceRegistration> {
-  let registration: StudioWorkspaceRegistration | undefined;
-  shell
-    .getMessageBus()
-    .subscribe<StudioWorkspaceRegistration, { workspaceUrl: string }>(
-      "studio:register-workspace",
-      async (message) => {
-        registration = message.payload;
-        return {
-          success: true,
-          data: { workspaceUrl: "/studio/workspaces/analytics%3Atraffic" },
-        };
-      },
-    );
+  const { registered: workspaces } = recordStudioWorkspaces(shell);
   const deps = { today: (): string => TODAY };
   const { overview, series } = createTrafficReports(deps);
   await registerTrafficWorkspace(runtime, {
@@ -144,6 +133,7 @@ async function registered({
       entityDisplay: { post: { label: "Essay" } },
     }),
   });
+  const [registration] = workspaces;
   if (!registration) throw new Error("Workspace was not registered");
   return registration;
 }

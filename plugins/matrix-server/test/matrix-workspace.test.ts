@@ -3,10 +3,10 @@ import {
   createMockAuthBackend,
   createPluginHarness,
   type PluginTestHarness,
+  recordStudioWorkspaces,
 } from "@brains/plugins/test";
 import {
   instantiatePluginPackageDefinition,
-  studioWorkspaceRegisterContract,
   type Plugin,
   type StudioWorkspaceActor,
   type StudioWorkspaceRegistration,
@@ -113,16 +113,9 @@ async function fixture(
   for (const [userId, value] of Object.entries(state)) {
     await store.set(userId, value);
   }
-  const workspaces: StudioWorkspaceRegistration[] = [];
-  shell
-    .getMessageBus()
-    .subscribe<StudioWorkspaceRegistration>(
-      studioWorkspaceRegisterContract.name,
-      (message) => {
-        workspaces.push(message.payload);
-        return { success: true, data: { workspaceUrl: "/studio/matrix" } };
-      },
-    );
+  const { registered: workspaces } = recordStudioWorkspaces(shell, {
+    host: () => "/studio/matrix",
+  });
   const plugins = instantiatePluginPackageDefinition(
     createMatrixServerPackage({
       fetch: async (input, init): Promise<Response> => {

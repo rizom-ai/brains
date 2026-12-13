@@ -9,7 +9,7 @@ import {
   TRANSLATION_TYPE,
   type EntityDisplayLabel,
 } from "./config";
-import type { StudioWorkspaceRegistry } from "./workspace-registry";
+import type { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
 import type { StudioContext } from "./studio-context";
 
 const RANK: Record<SurfacePermissionLevel, number> = {

@@ -11,7 +11,6 @@ import {
 import { inboxWidget, loadInboxWidget } from "./dashboard-widget";
 import { InboxDataSource } from "./inbox-datasource";
 import { registerUnifiedInboxDigest } from "./digest";
-import { inboxListTool } from "./inbox-tool";
 import {
   inboxWorkspace,
   loadInboxWorkspace,
@@ -92,10 +91,6 @@ const unifiedInboxPackage: ServicePackageDefinition<
         });
       });
       return [];
-    },
-    tools: (context) => {
-      const runtime = serviceRuntime(context);
-      return [inboxListTool(context.state.services(runtime).operator, runtime)];
     },
     dashboardWidgets: (context) => {
       const { operator } = context.state.services(serviceRuntime(context));

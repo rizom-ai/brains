@@ -13,12 +13,12 @@ import {
   defineWorkspaceAction,
   instantiatePluginPackageDefinition,
   protocol,
-  studioWorkspaceRegisterContract,
   type Plugin,
   type StudioWorkspaceActor,
   type StudioWorkspaceRegistration,
   type WebRouteDefinition,
 } from "../src";
+import { recordStudioWorkspaces } from "../src/test/record-studio-workspaces";
 
 const CONSENT = "https://provider.example";
 
@@ -142,23 +142,9 @@ async function install(
   options: { readonly studio?: boolean } = {},
 ): Promise<Installed> {
   const shell = createMockShell();
-  const workspaces: StudioWorkspaceRegistration[] = [];
-  if (options.studio !== false) {
-    shell
-      .getMessageBus()
-      .subscribe<StudioWorkspaceRegistration>(
-        studioWorkspaceRegisterContract.name,
-        (message) => {
-          workspaces.push(message.payload);
-          return {
-            success: true,
-            data: {
-              workspaceUrl: `/studio/workspaces/${encodeURIComponent(message.payload.id)}`,
-            },
-          };
-        },
-      );
-  }
+  const { registered: workspaces } = recordStudioWorkspaces(shell, {
+    host: options.studio !== false,
+  });
   const backend = new MemoryAccountSettingsBackend();
   shell.getAccountSettingsRegistry().bindBackend(backend);
   shell.getAuthRegistry().bindBackend(

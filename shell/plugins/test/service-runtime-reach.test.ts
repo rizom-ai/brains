@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "@brains/utils/zod";
 import { createMockShell, type MockShell } from "../src/test/mock-shell";
+import { recordStudioWorkspaces } from "../src/test/record-studio-workspaces";
 import {
   defineServicePlugin,
   defineStudioWorkspace,
@@ -85,12 +86,7 @@ async function install(
 }
 
 function withStudio(shell: MockShell): MockShell {
-  shell.getMessageBus().subscribe("studio:register-workspace", (message) => ({
-    success: true,
-    data: {
-      workspaceUrl: `/studio/workspaces/${encodeURIComponent(String(Reflect.get(Object(message.payload), "id")))}`,
-    },
-  }));
+  recordStudioWorkspaces(shell);
   return shell;
 }
 

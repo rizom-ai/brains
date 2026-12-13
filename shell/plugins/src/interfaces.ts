@@ -47,6 +47,7 @@ import type { IInboxRegistry } from "./inbox-registry";
 import type { IInboxFollowUpRegistry } from "./inbox-follow-up-registry";
 import type { IOperationalHealthRegistry } from "./operational-health-registry";
 import type { AccountSettingsRegistry } from "./operator/account-settings-registry";
+import type { StudioWorkspaceRegistry } from "./operator/studio-workspace-registry";
 import type { AuthRegistry } from "./auth-registry";
 import type { AtprotoProjectionRegistry } from "@brains/atproto-contracts";
 import type {
@@ -237,6 +238,8 @@ export interface IShell {
   getInboxFollowUpRegistry(): IInboxFollowUpRegistry;
   getOperationalHealthRegistry(): IOperationalHealthRegistry;
   getAccountSettingsRegistry(): AccountSettingsRegistry;
+  /** The brain's Studio workspaces, Studio or not. */
+  getStudioWorkspaceRegistry(): StudioWorkspaceRegistry;
   getAuthRegistry(): AuthRegistry;
   getAtprotoProjectionRegistry(): AtprotoProjectionRegistry;
 

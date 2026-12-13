@@ -4,14 +4,13 @@ import { TestSchedulerBackend } from "@brains/scheduler/test";
 import {
   createPluginHarness,
   type PluginTestHarness,
+  recordStudioWorkspaces,
 } from "@brains/plugins/test";
 import {
   SitePageResponse,
-  studioWorkspaceRegisterContract,
   type IRuntimeStateNamespace,
   type IRuntimeStateStore,
   type InteractionInfo,
-  type StudioWorkspaceRegistration,
 } from "@brains/plugins";
 import {
   ASK_BOX_STATE_KEY,
@@ -122,17 +121,7 @@ async function fixture(
       guestHttp: { spend },
     },
   );
-  const workspaces: StudioWorkspaceRegistration[] = [];
-  harness
-    .getMockShell()
-    .getMessageBus()
-    .subscribe<StudioWorkspaceRegistration>(
-      studioWorkspaceRegisterContract.name,
-      (registration) => {
-        workspaces.push(registration.payload);
-        return { success: true, data: { workspaceUrl: "/studio" } };
-      },
-    );
+  recordStudioWorkspaces(harness.getMockShell(), { host: () => "/studio" });
   const askBox = (): Promise<AskBoxAvailability | null> =>
     harness
       .getMockShell()

@@ -8,8 +8,6 @@ import {
   conversationMessageAddedChannel,
   dashboardWidgetRegisterContract,
   jobProgressChannel,
-  studioWorkspaceRegisterContract,
-  studioWorkspaceUnregisterContract,
   type Plugin,
   type PluginCapabilities,
 } from "@brains/plugins";
@@ -18,6 +16,7 @@ import {
   type MockShell,
   registerAll,
   isDeclaredEntityType,
+  recordStudioWorkspaces,
 } from "@brains/plugins/test";
 import { createConversationMemoryPlugins } from "./conversation-memory-plugins";
 
@@ -262,15 +261,7 @@ describe("notices a channel never got", () => {
 
   it("can be opened in Memory once Studio has the page", async () => {
     const shell = createMockShell();
-    shell
-      .getMessageBus()
-      .subscribe<{ id: string }, { workspaceUrl: string }>(
-        studioWorkspaceRegisterContract.name,
-        async () => ({
-          success: true,
-          data: { workspaceUrl: "/studio/workspaces/memory" },
-        }),
-      );
+    recordStudioWorkspaces(shell, { host: () => "/studio/workspaces/memory" });
     const plugins = createConversationMemoryPlugins();
     await registerAll(shell, plugins);
     const followUps = shell.getInboxFollowUpRegistry();
@@ -315,24 +306,18 @@ describe("the Memory page in Studio", () => {
   }> {
     const shell = createMockShell();
     const events: string[] = [];
-    const bus = shell.getMessageBus();
-    bus.subscribe<{ id: string }, { workspaceUrl: string }>(
-      studioWorkspaceRegisterContract.name,
-      async (message) => {
-        events.push(`workspace ${message.payload.id}`);
-        return {
-          success: true,
-          data: { workspaceUrl: `/studio/workspaces/${message.payload.id}` },
-        };
-      },
-    );
-    bus.subscribe<{ workspaceId: string }>(
-      studioWorkspaceUnregisterContract.name,
-      async (message) => {
-        events.push(`unregister ${message.payload.workspaceId}`);
-        return { success: true };
-      },
-    );
+    recordStudioWorkspaces(shell);
+    const registry = shell.getStudioWorkspaceRegistry();
+    const register = registry.register.bind(registry);
+    const withdraw = registry.withdraw.bind(registry);
+    registry.register = (input): ReturnType<typeof register> => {
+      events.push(`workspace ${input.id}`);
+      return register(input);
+    };
+    registry.withdraw = (pluginId, workspaceId): boolean => {
+      events.push(`unregister ${workspaceId}`);
+      return withdraw(pluginId, workspaceId);
+    };
     const plugins = createConversationMemoryPlugins();
     await registerAll(shell, plugins, options);
     return { plugins, events };

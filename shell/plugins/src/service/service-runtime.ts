@@ -77,6 +77,7 @@ import type { RuntimeInterfacePrincipalState } from "@brains/contracts";
 import type { ConfiguredPrincipalSeeds } from "@brains/templates";
 import type { AssignableMember } from "@brains/contracts";
 import type { FirstPartyStudio } from "../operator/studio-workspace-runtime";
+import type { StudioWorkspaceRegistry } from "../operator/studio-workspace-registry";
 import type {
   AccountSettingsValue,
   AnyAccountSettingsDefinition,
@@ -160,7 +161,7 @@ export function isBareNamedTool(tool: object): boolean {
  * (`atproto-registry_check_contracts`). The public `defineTool` keeps its
  * kebab-case rule. With `bareName`, the tool is registered under its name
  * as written, as a class that named its tool in full registered it
- * (`playbook_manage`, `inbox_list`), not prefixed with its service's id.
+ * (`playbook_manage`), not prefixed with its service's id.
  */
 export function firstPartyTool<
   const TName extends string,
@@ -452,6 +453,12 @@ export interface ServiceRuntime {
    * registered, where the class registered its workspaces.
    */
   readonly studio: ServiceStudio;
+  /**
+   * The brain's workspace registry as its host reaches it: mounted, read in
+   * full and holding the host's own workspaces. Studio owns it; any other
+   * package is refused and registers through `studio`.
+   */
+  workspaceRegistry(): StudioWorkspaceRegistry;
   /**
    * The Inbox sources other plugins registered, as the class read them
    * through `context.inbox`; a reader registers none.

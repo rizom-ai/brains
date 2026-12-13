@@ -1219,8 +1219,6 @@ export {
   studioAttentionItemSchema,
   studioPaletteActionSchema,
   studioWorkspaceRegistrationSchema,
-  studioWorkspaceRegisterContract,
-  studioWorkspaceUnregisterContract,
   type StudioWorkspaceAgentAction,
   type StudioWorkspaceAgentConfirmation,
   type StudioWorkspaceAgentSurface,
@@ -1236,6 +1234,13 @@ export {
   type IDashboardNamespace,
 } from "./base/dashboard-namespace";
 export { createBuiltInStudioWorkspaceRegistration } from "./operator/studio-workspace-runtime";
+export {
+  StudioWorkspaceRegistry,
+  type StoredStudioWorkspace,
+  type StudioPaletteWorkspaceAction,
+  type StudioWorkspaceAttention,
+  type StudioWorkspaceHost,
+} from "./operator/studio-workspace-registry";
 export { registerBuiltInDashboardWidget } from "./operator/dashboard-widget-runtime";
 export {
   safeParseRuntimeStudioOperatorView,

@@ -4,7 +4,10 @@ import {
   createSiteBuilderPlugin,
   type SiteBuilderTestPlugin,
 } from "../site-builder-plugin";
-import { createPluginHarness } from "@brains/plugins/test";
+import {
+  createPluginHarness,
+  recordStudioWorkspaces,
+} from "@brains/plugins/test";
 import type { PluginCapabilities } from "@brains/plugins/test";
 import {
   DECLARATIVE_DASHBOARD_WIDGET_RENDERER,
@@ -14,7 +17,6 @@ import {
   type AnchorProfile,
   type DashboardWidgetProviderContext,
   type StudioWorkspaceActor,
-  type StudioWorkspaceRegistration,
 } from "@brains/plugins";
 import { siteBuilderRoutesContract } from "@brains/site-composition";
 import { z } from "@brains/utils/zod";
@@ -248,7 +250,6 @@ describe("SiteBuilderTestPlugin", () => {
   });
 
   it("registers the optional Studio Site workspace and Dashboard health", async () => {
-    let registration: StudioWorkspaceRegistration | undefined;
     let dashboardWidget: DashboardWidgetRegistration | undefined;
     harness.subscribe<DashboardWidgetRegistration, { success: boolean }>(
       "dashboard:register-widget",
@@ -257,16 +258,9 @@ describe("SiteBuilderTestPlugin", () => {
         return { success: true };
       },
     );
-    harness.subscribe<StudioWorkspaceRegistration, { workspaceUrl: string }>(
-      "studio:register-workspace",
-      async (message) => {
-        registration = message.payload;
-        return {
-          success: true,
-          data: { workspaceUrl: "/studio/workspaces/site" },
-        };
-      },
-    );
+    const studio = recordStudioWorkspaces(harness.getMockShell(), {
+      host: () => "/studio/workspaces/site",
+    });
 
     plugin = createSiteBuilderPlugin(
       createTestConfig({
@@ -286,6 +280,7 @@ describe("SiteBuilderTestPlugin", () => {
     // As the brain boots: every plugin has registered, then each is ready.
     await harness.sendMessage(SYSTEM_CHANNELS.pluginsRegistered, {}, "shell");
     await plugin.ready();
+    const registration = studio.registered.at(-1);
 
     expect(registration).toMatchObject({
       id: "site-builder:site",
@@ -453,17 +448,9 @@ describe("SiteBuilderTestPlugin", () => {
   });
 
   it("admits policy-enabled Trusted preview without granting production", async () => {
-    let registration: StudioWorkspaceRegistration | undefined;
-    harness.subscribe<StudioWorkspaceRegistration, { workspaceUrl: string }>(
-      "studio:register-workspace",
-      async (message) => {
-        registration = message.payload;
-        return {
-          success: true,
-          data: { workspaceUrl: "/studio/workspaces/site" },
-        };
-      },
-    );
+    const studio = recordStudioWorkspaces(harness.getMockShell(), {
+      host: () => "/studio/workspaces/site",
+    });
     const permissionService = harness.getMockShell().getPermissionService();
     const originalAssert =
       permissionService.assertEntityActionAllowed.bind(permissionService);
@@ -500,6 +487,7 @@ describe("SiteBuilderTestPlugin", () => {
     );
     await harness.installPlugin(plugin);
     await plugin.ready();
+    const registration = studio.registered.at(-1);
     if (!registration?.actionHandler) {
       throw new Error("Expected Studio workspace actions");
     }

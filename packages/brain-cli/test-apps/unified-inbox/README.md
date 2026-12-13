@@ -43,7 +43,7 @@ state. Open **Capture as note** and verify the unsaved note contains the safe su
 readable source link. Confirm that Inbox and Studio expose no reply-draft follow-up, workspace,
 or entity collection. Dashboard should expose only a five-entry read-only summary whose **Open Inbox**
 link returns to that workspace;
-`inbox_list` remains the chat read surface. If digest delivery is configured, verify its
+chat reads the Inbox through `workspace_read`. If digest delivery is configured, verify its
 link resolves to the same workspace. Only restricted derived titles and content-safe
 summaries should appear, source-owned actions should remove resolved items from the live
 projection, and restarting must not create duplicates.

@@ -3,6 +3,7 @@ import type { Plugin, PluginCapabilities } from "@brains/plugins";
 import {
   createMockShell,
   type MockShell,
+  recordStudioWorkspaces,
   registerAll,
 } from "@brains/plugins/test";
 import { z } from "@brains/utils/zod";
@@ -21,36 +22,6 @@ async function installed(
   const plugins = createActionBoardPlugins(options.config);
   const capabilities = await registerAll(shell, plugins, options);
   return { shell, plugins, capabilities };
-}
-
-/** Studio, as the shell answers a workspace registration over the bus. */
-function studio(shell: MockShell): {
-  registered: unknown[];
-  unregistered: unknown[];
-} {
-  const registered: unknown[] = [];
-  const unregistered: unknown[] = [];
-  const bus = shell.getMessageBus();
-  bus.subscribe<Record<string, unknown>, { workspaceUrl: string }>(
-    "studio:register-workspace",
-    async ({ payload }) => {
-      registered.push({
-        id: payload["id"],
-        label: payload["label"],
-        permission: payload["permission"],
-        pluginId: payload["pluginId"],
-      });
-      return {
-        success: true,
-        data: { workspaceUrl: "/studio/workspaces/action-board%3Aboard" },
-      };
-    },
-  );
-  bus.subscribe("studio:unregister-workspace", async ({ payload }) => {
-    unregistered.push(payload);
-    return { success: true };
-  });
-  return { registered, unregistered };
 }
 
 const toolSchema = z.object({
@@ -159,9 +130,16 @@ describe("the action board's registered surface", () => {
 
   it("opens the Board in Studio once ready and takes it off at shutdown", async () => {
     const { shell, plugins } = await installed();
-    const { registered, unregistered } = studio(shell);
+    const { registered, withdrawn } = recordStudioWorkspaces(shell);
     for (const plugin of plugins) await plugin.ready?.();
-    expect(registered).toEqual([
+    expect(
+      registered.map(({ id, label, permission, pluginId }) => ({
+        id,
+        label,
+        permission,
+        pluginId,
+      })),
+    ).toEqual([
       {
         id: "action-board:board",
         label: "Board",
@@ -170,7 +148,7 @@ describe("the action board's registered surface", () => {
       },
     ]);
     for (const plugin of plugins) await plugin.shutdown?.();
-    expect(unregistered).toEqual([
+    expect(withdrawn).toEqual([
       { pluginId: "action-board", workspaceId: "action-board:board" },
     ]);
   });

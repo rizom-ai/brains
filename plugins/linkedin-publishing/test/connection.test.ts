@@ -2,11 +2,11 @@ import { afterEach, describe, expect, it } from "bun:test";
 import {
   createMockAuthBackend,
   createPluginHarness,
+  recordStudioWorkspaces,
   type PluginTestHarness,
 } from "@brains/plugins/test";
 import {
   instantiatePluginPackageDefinition,
-  studioWorkspaceRegisterContract,
   type AccountSettingsBackend,
   type AccountSettingsStorageIdentity,
   type AuthBackend,
@@ -133,19 +133,9 @@ async function fixture(config: Record<string, unknown>): Promise<Fixture> {
       listUsers: async () => [{ ...owner, isAnchor: ownerIsAnchor }],
     }),
   );
-  const workspaces: StudioWorkspaceRegistration[] = [];
-  shell
-    .getMessageBus()
-    .subscribe<StudioWorkspaceRegistration>(
-      studioWorkspaceRegisterContract.name,
-      (message) => {
-        workspaces.push(message.payload);
-        return {
-          success: true,
-          data: { workspaceUrl: "/studio/linkedin-publishing" },
-        };
-      },
-    );
+  const { registered: workspaces } = recordStudioWorkspaces(shell, {
+    host: () => "/studio/linkedin-publishing",
+  });
   const clock = { now: Date.parse("2026-12-10T00:00:00.000Z") };
   const plugins = instantiatePluginPackageDefinition(
     createLinkedInPublishingPackage({

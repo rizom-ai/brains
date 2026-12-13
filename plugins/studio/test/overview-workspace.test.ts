@@ -7,8 +7,6 @@ import {
   createServicePluginContext,
   studioOverviewContributionRegisterContract,
   studioOverviewContributionUnregisterContract,
-  studioWorkspaceRegisterContract,
-  studioWorkspaceUnregisterContract,
   type DashboardWidgetProviderContext,
   type JobProgressEvent,
   type RuntimeStudioOperatorCardBlock,
@@ -818,11 +816,8 @@ describe("Studio Overview workspace", () => {
       }),
     ).toMatchObject({ success: true });
 
-    await shell.getMessageBus().send({
-      type: studioWorkspaceUnregisterContract.name,
-      sender: "external",
-      payload: { pluginId: "studio" },
-    });
+    // Nobody withdraws the host's own workspaces.
+    expect(shell.getStudioWorkspaceRegistry().withdraw("studio")).toBe(false);
     const navigation = await findRoute(plugin, "/studio/api/types").handler(
       request("/studio/api/types", cookie),
     );
@@ -844,16 +839,9 @@ describe("Studio Overview workspace", () => {
       accessHandler: () => true,
       dataProvider: async () => ({}),
     };
-    expect(
-      await shell.getMessageBus().send({
-        type: studioWorkspaceRegisterContract.name,
-        sender: "external",
-        payload: external,
-      }),
-    ).toMatchObject({
-      success: false,
-      error: expect.stringContaining("reserved by the host"),
-    });
+    expect(() => shell.getStudioWorkspaceRegistry().register(external)).toThrow(
+      "reserved by the host",
+    );
   });
 });
 

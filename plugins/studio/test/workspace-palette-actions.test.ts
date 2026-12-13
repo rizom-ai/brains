@@ -3,7 +3,7 @@ import type {
   StudioWorkspaceActor,
   StudioWorkspaceRegistration,
 } from "@brains/sdk/internal/service-runtime";
-import { StudioWorkspaceRegistry } from "../src/workspace-registry";
+import { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
 
 function actor(
   level: StudioWorkspaceActor["userPermissionLevel"],

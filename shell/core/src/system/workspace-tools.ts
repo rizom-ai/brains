@@ -1,21 +1,21 @@
 import { toSdkError } from "@brains/contracts";
+import { permissionToVisibilityScope } from "@brains/entity-service";
 import {
   createConfirmationGate,
-  permissionToVisibilityScope,
   type ConfirmationGate,
-  type StudioWorkspaceActor,
-  type StudioWorkspaceAgentAction,
-  type StudioWorkspaceAgentSurface,
   type Tool,
   type ToolContext,
   type ToolResponse,
-} from "@brains/sdk/internal/service-runtime";
-import type { UserPermissionLevel } from "@brains/sdk/interfaces";
-import { z } from "@brains/utils/zod";
+} from "@brains/mcp-service";
 import type {
   StoredStudioWorkspace,
+  StudioWorkspaceActor,
+  StudioWorkspaceAgentAction,
+  StudioWorkspaceAgentSurface,
   StudioWorkspaceRegistry,
-} from "./workspace-registry";
+} from "@brains/plugins";
+import type { UserPermissionLevel } from "@brains/templates";
+import { z } from "@brains/utils/zod";
 
 /** The most data one read hands the agent, as JSON text. */
 const MAX_READ_CHARACTERS = 100_000;

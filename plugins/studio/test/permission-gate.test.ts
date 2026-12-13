@@ -583,27 +583,23 @@ describe("Studio active-session gate inversion", () => {
       assistCalls += 1;
       return { object: schema.parse({ suggestion: "Never reached" }) };
     };
-    await shell.getMessageBus().send({
-      type: "studio:register-workspace",
-      sender: "test-workspace",
-      payload: {
-        id: "test-workspace",
-        pluginId: "test-workspace",
-        label: "Test workspace",
-        rendererName: "DeclarativeOperatorWorkspace",
-        priority: 1,
-        accessHandler: () => {
-          workspaceAccessChecks += 1;
-          return true;
-        },
-        dataProvider: async () => {
-          workspaceReads += 1;
-          return {};
-        },
-        actionHandler: async () => {
-          workspaceActions += 1;
-          return {};
-        },
+    shell.getStudioWorkspaceRegistry().register({
+      id: "test-workspace",
+      pluginId: "test-workspace",
+      label: "Test workspace",
+      rendererName: "DeclarativeOperatorWorkspace",
+      priority: 1,
+      accessHandler: () => {
+        workspaceAccessChecks += 1;
+        return true;
+      },
+      dataProvider: async () => {
+        workspaceReads += 1;
+        return {};
+      },
+      actionHandler: async () => {
+        workspaceActions += 1;
+        return {};
       },
     });
 
