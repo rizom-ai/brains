@@ -1,5 +1,28 @@
 # @brains/plugins
 
+## 0.2.0-alpha.1003
+
+### Patch Changes
+
+- [#1435](https://github.com/rizom-ai/brains/pull/1435) [`5efb898`](https://github.com/rizom-ai/brains/commit/5efb898864de78b70f194505b2c14475d4e3dbb2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Tell visitors apart behind the brain's own proxy. Routes now get `visitorAddress` beside the socket peer: behind a private proxy it is the address Cloudflare saw, else the address the proxy forwarded. Form limits count per visitor instead of treating everyone behind the proxy as one network, and OAuth client registration no longer trusts address headers from anyone who sends them.
+- Updated dependencies [[`5efb898`](https://github.com/rizom-ai/brains/commit/5efb898864de78b70f194505b2c14475d4e3dbb2)]:
+  - @brains/utils@0.2.0-alpha.1003
+  - @brains/atproto-contracts@0.2.0-alpha.1003
+  - @brains/content-formatters@0.2.0-alpha.1003
+  - @brains/contracts@0.2.0-alpha.1003
+  - @brains/site-composition@0.2.0-alpha.1003
+  - @brains/ai-service@0.2.0-alpha.1003
+  - @brains/content-service@0.2.0-alpha.1003
+  - @brains/conversation-service@0.2.0-alpha.1003
+  - @brains/entity-service@0.2.0-alpha.1003
+  - @brains/identity-service@0.2.0-alpha.1003
+  - @brains/job-queue@0.2.0-alpha.1003
+  - @brains/mcp-service@0.2.0-alpha.1003
+  - @brains/messaging-service@0.2.0-alpha.1003
+  - @brains/recurring-checks@0.2.0-alpha.1003
+  - @brains/runtime-state@0.2.0-alpha.1003
+  - @brains/templates@0.2.0-alpha.1003
+
 ## 0.2.0-alpha.1002
 
 ### Patch Changes
