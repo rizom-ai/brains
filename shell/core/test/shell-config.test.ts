@@ -29,6 +29,27 @@ describe("shell config", () => {
     expect(config.spaces).toEqual(["discord:project-*"]);
   });
 
+  it("keeps a site's entity display whole, its menu label included", () => {
+    const paperstage = {
+      label: "Paperstage",
+      pluralName: "paperstages",
+      detailTemplate: "paperstage:paperstage-detail",
+      citable: true,
+      navigation: {
+        show: true,
+        label: "Gallery",
+        slot: "primary" as const,
+        priority: 20,
+      },
+    };
+    const config = createShellConfig({
+      ai: { providerKeys: { openai: "test-key" }, model: "gpt-4o-mini" },
+      entityDisplay: { paperstage },
+    });
+
+    expect(config.entityDisplay?.["paperstage"]).toEqual(paperstage);
+  });
+
   it("preserves configured reasoning effort", () => {
     const config = createShellConfig({
       ai: {

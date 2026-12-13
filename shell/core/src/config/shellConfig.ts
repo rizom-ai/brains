@@ -10,6 +10,7 @@ import {
 import { reasoningEffortSchema } from "@brains/contracts";
 import { dbConfigSchema } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
+import { entityDisplaySchema } from "@brains/site-composition";
 import { jobSlotsSchema } from "./job-slots";
 import { definedFields } from "@brains/utils/strip-undefined";
 import type {
@@ -39,15 +40,7 @@ const entityDisplayEntrySchema: z.ZodObject<
     layout: z.ZodOptional<z.ZodString>;
     paginate: z.ZodOptional<z.ZodBoolean>;
     pageSize: z.ZodOptional<z.ZodNumber>;
-    navigation: z.ZodOptional<
-      z.ZodObject<{
-        show: z.ZodOptional<z.ZodBoolean>;
-        slot: z.ZodOptional<
-          z.ZodEnum<{ primary: "primary"; secondary: "secondary" }>
-        >;
-        priority: z.ZodOptional<z.ZodNumber>;
-      }>
-    >;
+    navigation: (typeof entityDisplaySchema)["shape"]["navigation"];
   },
   z.core.$loose
 > = z.looseObject({
@@ -56,13 +49,9 @@ const entityDisplayEntrySchema: z.ZodObject<
   layout: z.string().optional(),
   paginate: z.boolean().optional(),
   pageSize: z.number().optional(),
-  navigation: z
-    .object({
-      show: z.boolean().optional(),
-      slot: z.enum(["primary", "secondary"]).optional(),
-      priority: z.number().optional(),
-    })
-    .optional(),
+  // The site's own navigation shape, so what a site sets (its menu label
+  // included) reaches the route generator whole.
+  navigation: entityDisplaySchema.shape.navigation,
 });
 
 export function getStandardConfig(): StandardConfig {
