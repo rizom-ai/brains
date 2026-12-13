@@ -1,5 +1,17 @@
 # @brains/site-content
 
+## 0.2.0-alpha.1000
+
+### Patch Changes
+
+- [#1449](https://github.com/rizom-ai/brains/pull/1449) [`4f0f3b7`](https://github.com/rizom-ai/brains/commit/4f0f3b7060e61a703552b9d5a10052251e24b7e8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Expose MCP output schemas and structured results alongside JSON text. Report failed calls to MCP and remote CLI clients, support declared tool approvals, and poll individual jobs by ID. Discover remote commands with `help`, resolve ambiguous names explicitly, and pass structured CLI fields as JSON. Basic MCP still exposes only `chat` and `confirm`.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1000
+  - @brains/content-formatters@0.2.0-alpha.1000
+  - @brains/contracts@0.2.0-alpha.1000
+  - @brains/site-composition@0.2.0-alpha.1000
+  - @brains/utils@0.2.0-alpha.1000
+
 ## 0.2.0-alpha.999
 
 ### Patch Changes
