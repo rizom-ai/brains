@@ -136,6 +136,8 @@ export interface AccessRuntime {
   ): Promise<"sent" | "unavailable">;
   /** Change the newsletter's list: done, refused, or no list on this brain. */
   changeList(change: ListChange): Promise<"done" | "failed" | "unavailable">;
+  /** A browser was signed in, by the link or by the code: counted, nothing more. */
+  signedIn?(how: "link" | "code"): Promise<void>;
 }
 
 /** Who drew or signed in, by their address, as the brain keeps them: never logged. */
@@ -414,6 +416,7 @@ export class DrawAccess {
         ? back("expired")
         : see(`${MINE_PATH}?link=expired`);
     const cookie = await this.signIn(link, url.protocol === "https:");
+    await this.runtime.signedIn?.("link");
     if (link.purpose === "sign-in") return see(landing(link), cookie);
     return back("ready", cookie);
   }
@@ -460,6 +463,7 @@ export class DrawAccess {
       link,
       visitorUrl(request, peer).protocol === "https:",
     );
+    await this.runtime.signedIn?.("code");
     if (purpose === "sign-in") return see(landing(link), cookie);
     const ready = answer(200, { status: "ready" });
     ready.headers.set("Set-Cookie", cookie["Set-Cookie"]);

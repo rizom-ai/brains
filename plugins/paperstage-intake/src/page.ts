@@ -13,6 +13,7 @@ import {
   paperstageScript,
   parsePaperstage,
   resolveFamilyImages,
+  USE_BEACON_SCRIPT,
   type FamilyDrawings,
 } from "@brains/paperstage-format";
 import { PAPERSTAGE_CARD } from "./card";
@@ -404,7 +405,7 @@ export function pastedPage(options: {
   return document(
     paperstage.metadata.title,
     themeCSS,
-    `${note(paperstage, key, origin, isNew, options.reviewing === true)}${markup}`,
+    `${note(paperstage, key, origin, isNew, options.reviewing === true)}${markup}<script src="${scriptSrc("use.js", USE_BEACON_SCRIPT)}" defer></script>`,
     {
       title: paperstage.metadata.title,
       url: `${origin}${PASTE_PAGE_PATH}/${key}`,
@@ -558,6 +559,11 @@ export const NOTE_RESPONSE = (request?: Request): Response =>
 /** The script that colors flat drawings for the stage they stand on. */
 export const FLAT_RESPONSE = (request?: Request): Response =>
   scriptResponse(flatInkScript, request);
+
+/** The beacon that counts a talk played and saved, in counts only. */
+export const USE_RESPONSE = (request?: Request): Response =>
+  scriptResponse(USE_BEACON_SCRIPT, request);
+
 /** The social card a shared link previews with. */
 export const CARD_RESPONSE = (): Response =>
   new Response(PAPERSTAGE_CARD, {

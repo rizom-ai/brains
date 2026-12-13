@@ -90,6 +90,13 @@ export async function countWaitlist(
   };
 }
 
+/** When each on the list joined, and nothing else about them: read only. */
+export async function waitlistJoins(
+  state: Pick<IRuntimeStateNamespace, "scoped">,
+): Promise<string[]> {
+  return (await waitlistStore(state).list()).map(({ value }) => value.joinedAt);
+}
+
 /** What the list takes: state, and the newsletter's list to add to. */
 export type WaitlistRuntime = Pick<AccessRuntime, "state" | "changeList">;
 
