@@ -1,5 +1,15 @@
 # @brains/linkedin-import
 
+## 0.2.0-alpha.1001
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1001
+  - @brains/contracts@0.2.0-alpha.1001
+  - @brains/linkedin-oauth@0.2.0-alpha.1001
+  - @brains/utils@0.2.0-alpha.1001
+
 ## 0.2.0-alpha.1000
 
 ### Patch Changes

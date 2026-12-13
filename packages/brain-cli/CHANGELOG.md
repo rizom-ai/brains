@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1001
+
+### Patch Changes
+
+- [#1451](https://github.com/rizom-ai/brains/pull/1451) [`2076139`](https://github.com/rizom-ai/brains/commit/2076139d37deae4ad7a65c700c73d7b293abef61) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Score structured MCP chat and confirmation failures as failed turns instead of aborting the case. Keep protocol errors distinct. Exercise job lookup and cancellation followed by a replacement approval in the canonical eval suites.
+
 ## 0.2.0-alpha.1000
 
 ### Patch Changes
