@@ -38,7 +38,7 @@ const result = await Bun.build({
   format: "esm",
   minify: true,
   splitting: true,
-  sourcemap: "external",
+  sourcemap: "none",
   naming: {
     entry: STUDIO_ENTRY_NAMING,
     chunk: "studio-chunks/[name]-[hash].js",

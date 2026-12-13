@@ -6,7 +6,7 @@ export {
   sectionGroup,
   SOCIAL_LINK_PLATFORM_LABELS,
   z,
-} from "./definition";
+} from "./definition.js";
 export type {
   ComponentType,
   EntityDisplayEntry,
@@ -45,7 +45,7 @@ export type {
   SiteSlotEntry,
   SocialLinkPlatform,
   UserPermissionLevel,
-} from "./definition";
+} from "./definition.js";
 export {
   ASK_BOX_ATTRIBUTE,
   ASK_BOX_SCRIPT_PATH,
@@ -58,5 +58,5 @@ export {
   ASK_STYLED_ATTRIBUTE,
   AskBox,
   AskQuestions,
-} from "./ask-box";
-export type { AskBoxProps, AskQuestionsProps } from "./ask-box";
+} from "./ask-box.js";
+export type { AskBoxProps, AskQuestionsProps } from "./ask-box.js";

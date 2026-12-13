@@ -1,5 +1,13 @@
 # @brains/video
 
+## 0.2.0-alpha.991
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.991
+  - @brains/utils@0.2.0-alpha.991
+
 ## 0.2.0-alpha.990
 
 ### Patch Changes

@@ -10,6 +10,18 @@ bun add -g @rizom/brain
 
 ## Core commands
 
+Use `brain help <command>` or append `--help` to see one command's usage and flags, for example `brain package create --help`.
+
+### `brain package api [query]`
+
+Search the offline authoring contract bundled with this CLI. With no query it lists public entry points. Search by symbol (case-insensitive), read a full entry, or find a phrase:
+
+```bash
+brain package api defineTool
+brain package api @rizom/site
+brain package api durable jobs
+```
+
 ### `brain package create <family> <name>`
 
 Create a standalone extension, not a brain instance. Choose one starter:
@@ -30,7 +42,7 @@ bun test
 bun run build
 ```
 
-The starter uses the invoking CLI's Brain version and, for sites, its matching Site SDK. No API key is needed. See the [package quickstart](../../../docs/package-quickstart.md) to add content, durable jobs, and configuration.
+`bun pm pack` builds the starter automatically before creating the tarball. The starter uses the invoking CLI's Brain version and, for sites, its matching Site SDK. No API key is needed. See the [package quickstart](../../../docs/package-quickstart.md) to add content, durable jobs, and configuration.
 
 ### `brain init <directory>`
 

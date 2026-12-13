@@ -10,7 +10,9 @@ import {
 import { join } from "path";
 import { tmpdir } from "os";
 import { parseArgs } from "../src/parse-args";
-import { runCommand } from "../src/run-command";
+import { runCommand, type CommandResult } from "../src/run-command";
+import { authoringReference } from "../src/commands/package-api";
+import ledger from "./fixtures/public-authoring/export-ledger.json" with { type: "json" };
 
 describe("parseArgs", () => {
   it("should parse 'init' with directory as first arg", () => {
@@ -152,6 +154,29 @@ describe("parseArgs", () => {
   });
 });
 
+describe("brain package api", () => {
+  it("indexes every stable name and no private names", () => {
+    const index = authoringReference();
+    expect([...index.keys()]).toEqual(Object.keys(ledger.entries));
+    for (const [name, entry] of Object.entries(ledger.entries)) {
+      expect(index.get(name)?.names.sort()).toEqual([...entry.stable].sort());
+    }
+  });
+
+  it("searches symbols, entries and prose without a brain", async () => {
+    const lookup = (...query: string[]): Promise<CommandResult> =>
+      runCommand(parseArgs(["package", "api", ...query]), tmpdir());
+    expect((await lookup("definetool")).message).toContain(
+      "@rizom/brain/services: defineTool",
+    );
+    expect((await lookup("@rizom/site")).message).toContain("defineSite");
+    const phrase = await lookup("durable", "jobs");
+    expect(phrase.success).toBeTrue();
+    expect(phrase.message).toContain("declares durable jobs");
+    expect((await lookup("nonexistent-symbol")).success).toBeFalse();
+  });
+});
+
 describe("brain package create", () => {
   let cwd: string;
   beforeEach(() => {
@@ -171,6 +196,10 @@ describe("brain package create", () => {
     expect(readFileSync(join(dir, "package.json"), "utf8")).toContain(
       "@example/my-calendar",
     );
+    expect(
+      JSON.parse(readFileSync(join(dir, "package.json"), "utf8")).scripts
+        .prepack,
+    ).toBe("bun run build");
     const source = join(dir, "src/index.ts");
     writeFileSync(source, "// my work");
     expect((await runCommand(command, cwd)).success).toBeFalse();
@@ -715,6 +744,21 @@ describe("secrets push (end-to-end)", () => {
 });
 
 describe("help output", () => {
+  it("uses only the requested command's usage and flags", async () => {
+    const help = async (...args: string[]): Promise<string | undefined> =>
+      (await runCommand(parseArgs(args), tmpdir())).message;
+    const create = await help("package", "create", "--help");
+    expect(create).toContain(
+      "Usage: brain package create <service|entity|interface|site> <name>",
+    );
+    expect(create).toBe(await help("package:create", "-h"));
+    expect(create).toBe(await help("help", "package", "create"));
+    expect(create).not.toContain("--recipe");
+    expect(await help("init", "--help")).toContain("--recipe");
+    expect(await help("package", "--help")).toContain("package:api");
+    expect(await help("start", "--help")).not.toContain("--child");
+  });
+
   it("says brain commands are unavailable when the brain will not start", async () => {
     // Previously the failure was swallowed and help simply printed no brain
     // commands, indistinguishable from a brain that declares none.

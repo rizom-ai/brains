@@ -40,6 +40,7 @@ export function parseArgs(argv: string[]): ParsedArgs {
     commands,
     globalFlags: parsedFlags,
     strict: false,
+    commandHelp: true,
   });
   if (parsed.flags["help"] === true || parsed.flags["version"] === true) {
     return parsed;

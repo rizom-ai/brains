@@ -43,12 +43,38 @@ describe("public authoring testing entry packed", () => {
           root,
         );
         const staging = join(root, "build");
-        await buildAndPackFixturePackage(
+        const [, tarball] = await buildAndPackFixturePackage(
           join(root, id),
           staging,
           destination,
           tarballs,
         );
+        const files = combinedOutput(
+          await runCommand(["tar", "-tzf", tarball], root),
+        );
+        expect(files).toContain("package/dist/index.d.ts");
+        expect(files).toContain("package/dist/index.js");
+        if (family === "site") {
+          // A non-React brain can import site types with no JSX setting.
+          await runCommand(
+            [
+              "bun",
+              "run",
+              "tsc",
+              "--ignoreConfig",
+              "--noEmit",
+              "--strict",
+              "--types",
+              "",
+              "--module",
+              "nodenext",
+              "--target",
+              "es2022",
+              "dist/index.d.ts",
+            ],
+            join(staging, id),
+          );
+        }
         const result = await runCommand(["bun", "test"], join(staging, id));
         expect(combinedOutput(result)).toContain(" 1 pass");
       }

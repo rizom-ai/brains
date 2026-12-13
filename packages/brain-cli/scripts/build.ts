@@ -258,7 +258,7 @@ async function bundleLibraries(): Promise<void> {
     format: "esm",
     minify: true,
     splitting: true,
-    sourcemap: "linked",
+    sourcemap: "none",
     jsx: productionReactJsx,
     external: sharedExternals,
     plugins: sourcePlugins,
@@ -284,7 +284,7 @@ async function bundleLibraries(): Promise<void> {
     format: "esm",
     minify: true,
     splitting: false,
-    sourcemap: "linked",
+    sourcemap: "none",
     external: sharedExternals,
     plugins: sourcePlugins,
     naming: "[name].js",
@@ -440,7 +440,14 @@ rmSync(join(bundledWebChatUiDir, "studio-chunks"), {
   recursive: true,
   force: true,
 });
-cpSync(studioUiDirectory, bundledWebChatUiDir, { recursive: true });
+cpSync(studioUiDirectory, bundledWebChatUiDir, {
+  recursive: true,
+  filter: (path) => !path.endsWith(".map"),
+});
+// An incremental build may still have maps from an older library or UI build.
+for (const map of new Bun.Glob("**/*.js.map").scanSync(outdir)) {
+  rmSync(join(outdir, map));
+}
 
 // ─── Copy migrations ──────────────────────────────────────────────────────
 
