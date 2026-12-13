@@ -197,7 +197,7 @@ function operatorJobCaller(
 ): Caller {
   return caller
     ? {
-        actor: { kind: "user", userId: caller.actor.id },
+        actor: caller.ref,
         permissionLevel: caller.permission,
       }
     : anonymousCaller(pluginId);

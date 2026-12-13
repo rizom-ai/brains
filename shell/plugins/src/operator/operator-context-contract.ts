@@ -1,4 +1,4 @@
-import type { SdkErrorCode } from "@brains/contracts";
+import type { ActorRef, SdkErrorCode } from "@brains/contracts";
 import type { UserPermissionLevel } from "@brains/templates";
 import type { z } from "@brains/utils/zod";
 import type {
@@ -42,6 +42,13 @@ export interface OperatorConversation {
 
 export interface OperatorCaller {
   readonly actor: OperatorActor;
+  /**
+   * The caller as the brain knows them: a person's account, or for the
+   * brain's agent acting for a caller with none, such as a chat speaker or a
+   * local operator, that caller. What an action records as done by its caller
+   * names this.
+   */
+  readonly ref: ActorRef;
   readonly permission: UserPermissionLevel;
   readonly isAnchor: boolean;
   /**

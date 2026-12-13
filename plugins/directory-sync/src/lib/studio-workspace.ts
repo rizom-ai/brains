@@ -507,7 +507,7 @@ export class DirectorySyncWorkspaceProvider {
               }
               const toolContext: ToolContext = {
                 interfaceType: "studio",
-                actor: { kind: "user", userId: caller.actor.id },
+                actor: caller.ref,
                 userPermissionLevel: caller.permission,
               };
               const result = await requestDirectorySync({

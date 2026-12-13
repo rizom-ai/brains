@@ -77,6 +77,7 @@ interface Recorded {
   readings: string[];
   executed: string[];
   conversations: unknown[];
+  refs: unknown[];
 }
 
 async function registered(
@@ -99,6 +100,7 @@ async function registered(
               finish.bind(context, ({ input, caller }) => {
                 recorded.executed.push(`finish:${input.id}`);
                 recorded.conversations.push(caller?.conversation);
+                recorded.refs.push(caller?.ref);
                 return { finished: input.id };
               }),
               publish.bind(
@@ -134,7 +136,7 @@ async function registered(
 }
 
 function fresh(): Recorded {
-  return { readings: [], executed: [], conversations: [] };
+  return { readings: [], executed: [], conversations: [], refs: [] };
 }
 
 describe("a workspace's agent surface", () => {
@@ -280,5 +282,26 @@ describe("an action run by the brain's agent", () => {
     );
 
     expect(recorded.conversations).toEqual([conversation, undefined]);
+  });
+});
+
+describe("an action run for a caller with no account", () => {
+  it("knows the caller as the brain does", async () => {
+    const recorded = fresh();
+    const workspace = await registered(recorded);
+    const speaker = { kind: "external" as const, externalActorId: "ext_abc" };
+
+    await workspace.actionHandler?.(
+      { actionId: "finish", input: { id: "one" } },
+      {
+        ...agentActor,
+        userId: "external:ext_abc",
+        actor: speaker,
+        userPermissionLevel: "trusted",
+        isAnchor: false,
+      },
+    );
+
+    expect(recorded.refs).toEqual([speaker]);
   });
 });

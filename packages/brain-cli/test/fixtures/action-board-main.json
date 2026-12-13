@@ -523,25 +523,11 @@
         ]
       }
     ],
-    "createFromChat": {
-      "success": true,
-      "data": {
-        "id": "print-the-posters-<new>"
-      },
-      "message": "Added \"Print the posters\", due 2026-04-17."
-    },
+    "createFromChat": {},
     "createStranger": {
-      "success": false,
-      "error": "Grace is not a member of this brain."
+      "status": "That person is not a member of this brain."
     },
-    "updateFromChat": {
-      "success": true,
-      "data": {
-        "id": "book-the-venue",
-        "status": "doing"
-      },
-      "message": "Action item moved to doing and noted."
-    },
+    "updateFromChat": [{}, {}],
     "createOnBoard": {},
     "moveOnBoard": {},
     "staleMove": {

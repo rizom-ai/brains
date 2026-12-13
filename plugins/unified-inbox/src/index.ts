@@ -1,7 +1,6 @@
 export { default } from "./plugin";
 export { InboxDataSource } from "./inbox-datasource";
 export { InboxOperatorService } from "./operator-service";
-export { inboxListTool } from "./inbox-tool";
 export { createUnifiedInboxDigest, registerUnifiedInboxDigest } from "./digest";
 export { inboxWidget, loadInboxWidget } from "./dashboard-widget";
 export {
@@ -28,7 +27,6 @@ export {
   inboxActionOutcomeSchema,
   inboxDetailRequestSchema,
   inboxDetailOutcomeSchema,
-  inboxListToolOutputSchema,
   type InboxProjection,
   type InboxProjectionEntry,
   type InboxSourceError,
@@ -44,6 +42,5 @@ export {
   type InboxActionOutcome,
   type InboxDetailRequest,
   type InboxDetailOutcome,
-  type InboxListToolOutput,
   type InboxDigestAlert,
 } from "./schemas";

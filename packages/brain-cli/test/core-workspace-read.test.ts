@@ -85,6 +85,7 @@ describe("a core-only brain", () => {
       .map(({ tool }) => tool.name);
     expect(tools).toContain("workspace_read");
     expect(tools).toContain("workspace_run");
+    expect(tools).not.toContain("inbox_list");
 
     const { data } = listed.parse(await callTool(shell, "workspace_read", {}));
     expect(data.workspaces.map(({ id }) => id)).toContain(

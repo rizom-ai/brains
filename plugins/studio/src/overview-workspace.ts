@@ -573,6 +573,7 @@ export class StudioOverviewRegistry {
           const rawData = await contribution.dataProvider({
             caller: {
               actor: { id: actor.userId },
+              ref: actor.actor,
               permission: actor.userPermissionLevel,
               isAnchor: actor.isAnchor,
             },

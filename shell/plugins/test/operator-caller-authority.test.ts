@@ -285,6 +285,7 @@ describe("an operator surface acts as its caller", () => {
     await installed.widget.dataProvider({
       caller: {
         actor: { id: "usr_viewer" },
+        ref: { kind: "user", userId: "usr_viewer" },
         permission: "admin",
         isAnchor: false,
       },

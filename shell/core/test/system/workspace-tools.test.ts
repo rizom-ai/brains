@@ -234,14 +234,36 @@ describe("workspace_read", () => {
     });
   });
 
-  it("refuses a caller who is not a signed-in person", async () => {
-    const { read } = setup(fresh());
-
-    const peer: ToolContext = {
+  // The level the brain gives a caller decides, as for every other tool: a
+  // chat speaker with no account, or a local operator, is served at theirs.
+  it("serves a caller with no account at the level the brain gives it", async () => {
+    const seen = fresh();
+    const { read } = setup(seen);
+    const speaker: ToolContext = {
       ...context(),
-      actor: { kind: "agent", agentId: "peer" },
+      actor: { kind: "external", externalActorId: "ext_abc" },
     };
-    const response = await read({}, peer);
+
+    const response = await read({ workspace: "fixture:tasks" }, speaker);
+
+    expect(dataOf(response)).toHaveProperty("workspace");
+    expect(seen.actors.at(-1)).toMatchObject({
+      userId: "external:ext_abc",
+      actor: { kind: "external", externalActorId: "ext_abc" },
+      userPermissionLevel: "trusted",
+    });
+  });
+
+  it("serves a public caller nothing a workspace keeps from the public", async () => {
+    const { read } = setup(fresh(), { permission: "trusted" });
+
+    const response = await read(
+      { workspace: "fixture:tasks" },
+      {
+        ...context("public"),
+        actor: { kind: "external", externalActorId: "ext_abc" },
+      },
+    );
 
     expect(response).toMatchObject({ success: false });
   });

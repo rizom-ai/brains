@@ -172,7 +172,7 @@ export interface RegisterStudioWorkspaceDeps {
 function toToolContext(caller: OperatorCaller): ToolContext {
   return {
     interfaceType: "studio",
-    actor: { kind: "user", userId: caller.actor.id },
+    actor: caller.ref,
     userPermissionLevel: caller.permission,
   };
 }

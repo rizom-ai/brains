@@ -239,6 +239,7 @@ describe("declarative dashboard widget runtime", () => {
     const result = await registration.dataProvider({
       caller: {
         actor: { id: "actor-1", displayName: "Reader" },
+        ref: { kind: "user", userId: "actor-1" },
         permission: "trusted",
         isAnchor: false,
       },
@@ -347,6 +348,7 @@ describe("declarative dashboard widget runtime", () => {
     const result = await registration.dataProvider({
       caller: {
         actor: { id: "actor-1" },
+        ref: { kind: "user", userId: "actor-1" },
         permission: "trusted",
         isAnchor: false,
       },

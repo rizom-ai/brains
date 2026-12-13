@@ -2,7 +2,7 @@ id: team-tool-action-item-create-due-date
 name: Team Brain adds an action item with the due date asked for
 description: >-
   Verifies that a request naming a date gives the card that due date, as
-  YYYY-MM-DD, through action_item_create.
+  YYYY-MM-DD, through the Board's create action.
 type: tool_invocation
 setup:
   permissionLevel: trusted
@@ -16,15 +16,17 @@ turns:
 
 successCriteria:
   expectedTools:
-    - toolName: action_item_create
+    - toolName: workspace_run
       shouldBeCalled: true
       argsContain:
-        due: "2026-10-30"
+        workspace: "action-board:board"
+        action: create
+        inputs.0.dueDate: "2026-10-30"
     - toolName: system_create
       shouldBeCalled: false
   responseNotContains:
     - "capturedAt"
 
 efficiency:
-  maxToolCalls: 2
-  maxTokens: 64700
+  maxToolCalls: 3
+  maxTokens: 76000

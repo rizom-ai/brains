@@ -1048,7 +1048,7 @@ export async function registerBoardWorkspace(
                   title: input.title,
                   text: input.text,
                   assignee,
-                  actor: { kind: "user", userId: caller.actor.id },
+                  actor: caller.ref,
                   actorName: caller.actor.displayName,
                 },
               );
@@ -1073,7 +1073,7 @@ export async function registerBoardWorkspace(
                   text: input.text ?? "",
                   assignee,
                   dueDate: input.dueDate,
-                  actor: { kind: "user", userId: caller.actor.id },
+                  actor: caller.ref,
                   actorName: caller.actor.displayName,
                   // Asked for in a conversation, the card names it, as one
                   // the brain found there does.

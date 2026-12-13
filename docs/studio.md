@@ -138,11 +138,11 @@ Sources include:
 | Quiz results     | Quiz results whose taker left an email (with `quiz`).                                                                                                                                    | **Done**                                            |
 | Recurring checks | Alerts from the brain's scheduled checks. Each stays open until an Admin resolves it.                                                                                                    | Resolve                                             |
 
-Other plugins add their own, such as mail (`email-workflows`) and FAQs. From an item you can also open its source entry, capture it as a note, or **Discuss in chat**. A daily digest lists open items by title. In chat, the brain reads and works the Inbox like any other workspace; see [Workspaces in chat](#workspaces-in-chat). Admin MCP clients that act for no signed-in person, such as stdio on a headless brain, read the Inbox with `inbox_list` in debug mode.
+Other plugins add their own, such as mail (`email-workflows`) and FAQs. From an item you can also open its source entry, capture it as a note, or **Discuss in chat**. A daily digest lists open items by title. In chat, the brain reads and works the Inbox like any other workspace; see [Workspaces in chat](#workspaces-in-chat).
 
 ## Workspaces in chat
 
-The brain's agent reads and works the same workspaces Studio shows, for the person it is talking to and at their role, through two tools. They belong to the brain, not to Studio, so a brain without Studio, such as a core-only one, has them too:
+The brain's agent reads and works the same workspaces Studio shows, for whoever it is talking to and at the level the brain gives them, through two tools. That includes a chat speaker who has not linked an account and a local client over MCP stdio, as with every other tool; an action records them as its doer. They belong to the brain, not to Studio, so a brain without Studio, such as a core-only one, has them too:
 
 - `workspace_read` lists the workspaces the person may open. For one workspace, it returns that workspace's data, the filters it takes and the actions the person may run on it.
 - `workspace_run` runs one action on up to 50 items, such as marking a batch of Inbox items done or moving several cards on the Board.

@@ -4,10 +4,7 @@ import {
 } from "@brains/sdk/services";
 import { entityGroupingSchema } from "@brains/sdk/internal/entity-runtime";
 import { contentVisibilitySchema } from "@brains/sdk/internal/presentation";
-import {
-  serviceRuntime,
-  withTools,
-} from "@brains/sdk/internal/service-runtime";
+import { serviceRuntime } from "@brains/sdk/internal/service-runtime";
 import { z } from "@brains/utils/zod";
 import { boardContextOf, type BoardContext } from "./board-context";
 import {
@@ -16,8 +13,6 @@ import {
   trackHref,
 } from "./board-workspace";
 import { ActionItemInboxSource } from "./inbox-source";
-import { createActionItemCreateTool } from "./tools/action-item-create";
-import { createActionItemUpdateTool } from "./tools/action-item-update";
 
 export const actionBoardConfigSchema: z.ZodObject<{
   cardVisibility: z.ZodDefault<typeof contentVisibilitySchema>;
@@ -39,15 +34,22 @@ export interface ActionBoardState {
   readonly members: () => Promise<readonly { id: string; name: string }[]>;
 }
 
+/** Where the agent adds and moves cards: the Board's own actions. */
+const BOARD_INSTRUCTIONS = [
+  'Action items (board cards) are added and moved on the Board, workspace "action-board:board": read it with workspace_read for its cards, their ids and its members, then use workspace_run with its actions, not system_create or system_update.',
+  "create adds a card: title, and text, dueDate (YYYY-MM-DD) and assigneeId when asked; the Board's `you` is the caller's own member id; with no `you`, the caller is not a member, so add their card unassigned and say so rather than ask. start, block, finish and reopen move a card; note adds a note to one.",
+].join(" ");
+
 /**
  * The team's working surfaces over action items: the Studio Board, blocked
- * items in the Inbox, tracking Inbox items as cards, and moves from chat. The
- * action-item entity itself belongs to conversation memory.
+ * items in the Inbox, and tracking Inbox items as cards. Chat works the Board
+ * through its workspace. The action-item entity itself belongs to conversation
+ * memory.
  */
 export const actionBoardPackage: ServicePackageDefinition<
   typeof actionBoardConfigSchema
-> = withTools<typeof actionBoardConfigSchema, ActionBoardState>(
-  defineServicePlugin({
+> = defineServicePlugin(
+  {
     id: "action-board",
     config: actionBoardConfigSchema,
     setup: (context): ActionBoardState => {
@@ -94,12 +96,6 @@ export const actionBoardPackage: ServicePackageDefinition<
       });
       return { board, members };
     },
-  }),
-  ({ config, state }) => [
-    createActionItemCreateTool(state.board, {
-      visibility: config.cardVisibility,
-      members: state.members,
-    }),
-    createActionItemUpdateTool(state.board),
-  ],
+  },
+  { instructions: () => BOARD_INSTRUCTIONS },
 );

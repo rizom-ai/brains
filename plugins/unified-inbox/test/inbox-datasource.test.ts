@@ -230,6 +230,7 @@ describe("InboxDataSource", () => {
     const dashboardData = await widget.dataProvider({
       caller: {
         actor: { id: "user:admin" },
+        ref: { kind: "user", userId: "admin" },
         permission: "admin",
         isAnchor: true,
       },
@@ -303,6 +304,7 @@ describe("InboxDataSource", () => {
     const dashboardData = await widget.dataProvider({
       caller: {
         actor: { id: "user:admin" },
+        ref: { kind: "user", userId: "admin" },
         permission: "admin",
         isAnchor: true,
       },
@@ -310,45 +312,5 @@ describe("InboxDataSource", () => {
     });
     expect(JSON.stringify(dashboardData)).not.toContain("evil.test");
     expect(dashboardData).not.toHaveProperty("managementUrl");
-  });
-
-  it("answers the headless tool without HTTP, Studio, or Dashboard plugins", async () => {
-    const harness = createPluginHarness({
-      logContext: "unified-inbox-test",
-    });
-    harness
-      .getMockShell()
-      .getInboxRegistry()
-      .registerSource("mail-plugin", {
-        sourceId: "mail-items",
-        displayName: "Email Triage",
-        list: async () => [
-          item("mail-high", "high", "2026-08-04T10:00:00.000Z"),
-        ],
-        act: async () => undefined,
-      });
-    const plugin = createUnifiedInboxPlugin();
-    const capabilities = await harness.installPlugin(plugin);
-    await harness.finalizeRegistration();
-    await plugin.ready?.();
-
-    expect(
-      harness.getMockShell().getDataSourceRegistry().has("unified-inbox:inbox"),
-    ).toBe(false);
-    expect(harness.getMockShell().servesHttp()).toBe(false);
-    expect(harness.getMockShell().hasPlugin("studio")).toBe(false);
-    expect(harness.getMockShell().hasPlugin("dashboard")).toBe(false);
-    expect(
-      (await harness.getMockShell().getAppInfo()).interactions,
-    ).not.toContainEqual(expect.objectContaining({ id: "unified-inbox" }));
-    expect(capabilities.tools.map((tool) => tool.name)).toEqual(["inbox_list"]);
-    expect(await harness.executeTool("inbox_list", {})).toMatchObject({
-      success: true,
-      data: {
-        total: 1,
-        entries: [{ item: { title: "Attention mail-high" } }],
-      },
-    });
-    expect(plugin.getWebRoutes?.()).toEqual([]);
   });
 });

@@ -89,6 +89,11 @@ async function installed(
 }
 
 describe("the unified inbox package's registered surface", () => {
+  it("registers no tools: the agent reads the Inbox through its workspace", async () => {
+    const { tools } = await installed();
+    expect(tools).toEqual([]);
+  });
+
   it("registers the Inbox workspace, its widget, its digest and its way in", async () => {
     const { harness, workspaces, widgets, checks } = await installed();
     expect(
@@ -216,24 +221,5 @@ describe("the unified inbox package's registered surface", () => {
     expect(checks.map(({ id }) => id)).toEqual(["daily-digest"]);
     expect(workspaces).toEqual([]);
     expect(widgets).toEqual([]);
-  });
-
-  it("registers inbox_list for admins", async () => {
-    const { tools } = await installed();
-    expect(
-      tools.map((tool) => ({
-        name: tool.name,
-        visibility: tool.visibility,
-        sideEffects: tool.sideEffects,
-        input: Object.keys(tool.inputSchema).sort(),
-      })),
-    ).toEqual([
-      {
-        name: "inbox_list",
-        visibility: "admin",
-        sideEffects: "none",
-        input: ["facets", "limit", "sourceId", "urgency"],
-      },
-    ]);
   });
 });

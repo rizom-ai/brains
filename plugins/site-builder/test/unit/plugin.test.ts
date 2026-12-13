@@ -413,6 +413,7 @@ describe("SiteBuilderTestPlugin", () => {
     const dashboardData = await dashboardWidget?.dataProvider({
       caller: {
         actor: { id: "operator" },
+        ref: { kind: "user", userId: "operator" },
         permission: "admin",
         isAnchor: true,
       },
