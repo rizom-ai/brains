@@ -62,7 +62,11 @@ expectedOutput:
       equals: true
     - path: clean
       equals: true
-    - path: layered
+    - path: noNewWords
+      equals: true
+    - path: screensKept
+      equals: true
+    - path: hasLayers
       equals: true
   qualityCriteria:
     minRelevanceScore: 4
@@ -70,7 +74,8 @@ expectedOutput:
     minQualityScore: 4
     evaluationPrompt: |
       Judge the tidied outline as what a visitor gets after importing this deck and pressing "Tidy it into layers":
-      - Every line of the deck is still there, word for word. The only additions allowed are "###" detail labels and the format's directives (HTML comments such as <!-- .screen: role="counter" --> and <!-- .back -->); a screen's heading may become a bold line on the back of the screen before it.
+      - Every line of the deck is still there, word for word, on its own screen. The only additions allowed are the format's directives (HTML comments such as <!-- .screen: role="counter" --> and <!-- .back -->) and "###" detail headings made of the screen's own words (a line moved up, the first words of what moves behind, a table's header, or the screen's heading).
+      - Every slide is still its own "##" screen, under its own heading, in the same order: none merged, none split.
       - Each screen keeps on its face the lines that carry its idea (a short list of two or three points may stay); figures and long lists wait behind it as "###" detail, and no face is left empty.
-      - Where one slide answers the one before (revenue grew, but hiring lagged), the two become one screen that turns over, front and back.
+      - Speaker notes ("> note:") stay with their screen, after the lines on its face: that is where they belong, not a move. A screen whose words are one short list, or one table and nothing else, may stay as it is, since moving it behind would leave the screen empty.
       - It reads as a talk a room follows one idea at a time, not as the slides again.
