@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.990
+
+### Patch Changes
+
+- [#1425](https://github.com/rizom-ai/brains/pull/1425) [`d4323db`](https://github.com/rizom-ai/brains/commit/d4323db8c986e4cb71fa3842dd0401bf3aee9c6b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage 0.12.3: the Save as video and Ask panels' buttons get room around their words, the stage's type and a focus ring that stands clear of them, and on the night and dusk stages the panels read in the bar's ink. A site's `entityDisplay` navigation `label` now names a type's list in the menu and in the installed app's shortcuts.
+
 ## 0.2.0-alpha.989
 
 ### Patch Changes
