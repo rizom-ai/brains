@@ -52,6 +52,13 @@ import {
 import { PLAY_CSS, PLAY_SCRIPT, playButton, playOverlay } from "./play";
 import { REDRAW_CSS, REDRAW_LOGIC, REDRAW_SCRIPT } from "./redraw-card";
 import { WRITE_PATH } from "./outline";
+import {
+  IMPORT_CSS,
+  IMPORT_SCRIPT,
+  importOffer,
+  importSheet,
+  importWayIn,
+} from "./import";
 import { WAIT_LOGIC } from "./waiting";
 import { ADD_CSS, ADD_SCRIPT, addSheet } from "./shelves";
 import {
@@ -895,6 +902,7 @@ ${ADD_SCRIPT}
       if (wordsOn) wordsField.focus();
     };
     starter.querySelector("[data-starter-own]")?.addEventListener("click", own);
+${IMPORT_SCRIPT}
     const write = () => {
       const prompt = ask?.value.trim() ?? "";
       if (prompt.length < 10) {
@@ -951,7 +959,7 @@ ${REDRAW_SCRIPT}
 })();
 `;
 
-const EDITOR_CSS = `${PAPERSTAGE_POSTER_CSS}${INSPECTOR_CSS}${ONSTAGE_CSS}${SCREEN_CSS}${HIGHLIGHT_CSS}${DIRECTIONS_CSS}${REDRAW_CSS}
+const EDITOR_CSS = `${PAPERSTAGE_POSTER_CSS}${IMPORT_CSS}${INSPECTOR_CSS}${ONSTAGE_CSS}${SCREEN_CSS}${HIGHLIGHT_CSS}${DIRECTIONS_CSS}${REDRAW_CSS}
 .ps-editor { position: fixed; inset: 0; z-index: 100; display: block; }
 html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
 .ps-editor * { box-sizing: border-box; }
@@ -1059,7 +1067,7 @@ ${MODES_CSS}${PLAY_CSS}${ADD_CSS}${PLACING_CSS}${PAPER_CSS}`;
  * their opening), or start blank.
  */
 function starter(): string {
-  return `<section class="ps-editor__starter" data-starter role="dialog" aria-modal="true" aria-labelledby="ps-editor-starter-title">${paperBar({ primary: false })}<div class="ps-editor__starter-sheet"><h2 class="ps-editor__starter-title" id="ps-editor-starter-title">What's your talk about?</h2><div class="ps-editor__starter-ask"><textarea class="ps-field" data-starter-ask rows="2" maxlength="600" placeholder="A lesson on why the sky is dark" aria-label="Your talk in a sentence or two"></textarea><button type="button" class="ps-btn ps-btn--primary ps-btn--big" data-starter-write>Write it for me</button></div><p class="ps-editor__starter-said" data-starter-status aria-live="polite"></p><h3 class="ps-label ps-editor__starter-or">Or start from one of these</h3><div class="ps-editor__samples" data-starter-examples></div><div class="ps-editor__starter-foot"><a class="ps-btn ps-btn--quiet ps-editor__starter-tutorial" href="${TUTORIAL_PATH}">New here? The tutorial</a><button type="button" class="ps-btn ps-btn--quiet ps-editor__starter-own" data-starter-own>Or write your own →</button></div></div></section>`;
+  return `<section class="ps-editor__starter" data-starter role="dialog" aria-modal="true" aria-labelledby="ps-editor-starter-title">${paperBar({ primary: false })}<div class="ps-editor__starter-sheet"><h2 class="ps-editor__starter-title" id="ps-editor-starter-title">What's your talk about?</h2><div class="ps-editor__starter-ask"><textarea class="ps-field" data-starter-ask rows="2" maxlength="600" placeholder="A lesson on why the sky is dark" aria-label="Your talk in a sentence or two"></textarea><button type="button" class="ps-btn ps-btn--primary ps-btn--big" data-starter-write>Write it for me</button></div>${importWayIn()}<p class="ps-editor__starter-said" data-starter-status aria-live="polite"></p><h3 class="ps-label ps-editor__starter-or">Or start from one of these</h3><div class="ps-editor__samples" data-starter-examples></div><div class="ps-editor__starter-foot"><a class="ps-btn ps-btn--quiet ps-editor__starter-tutorial" href="${TUTORIAL_PATH}">New here? The tutorial</a><button type="button" class="ps-btn ps-btn--quiet ps-editor__starter-own" data-starter-own>Or write your own →</button></div></div></section>`;
 }
 
 /** The button that opens how it looks: a phone's last tool. */
@@ -1184,7 +1192,7 @@ export function renderEditor(
   return `<div class="ps-editor" data-form="${escapeHtml(form.id)}"><style>${EDITOR_CSS}</style>
 <form class="ps-editor__frame" data-mode="write" method="post" action="${escapeHtml(form.path)}" accept-charset="UTF-8"${edit ? ` data-edit="${edit}"` : ""}>
 ${editorBar(submitLabel)}
-${notice}<p class="ps-editor__notice" data-edit-notice role="alert" hidden></p>${text === "" && !edit ? starter() : ""}${writerDrawer()}${pictures()}${screenPanel()}${menuSheet(submitLabel)}<input type="hidden" name="token" value="${escapeHtml(options.token)}">
+${notice}<p class="ps-editor__notice" data-edit-notice role="alert" hidden></p>${text === "" && !edit ? starter() + importSheet() : ""}${importOffer()}${writerDrawer()}${pictures()}${screenPanel()}${menuSheet(submitLabel)}<input type="hidden" name="token" value="${escapeHtml(options.token)}">
 ${whereStrip()}${stageHead()}<label class="ps-editor__write"><span class="ps-editor__label">Your outline, in markdown<small class="ps-editor__how">: <code>##</code> starts a screen, <code>---</code> starts one without a heading, <code>###</code> puts detail behind it</small></span><div class="ps-editor__code"><pre class="ps-editor__mirror" data-mirror aria-hidden="true"></pre><textarea name="markdown" required maxlength="${PASTE_MAX_LENGTH}" spellcheck="true">${escapeHtml(text)}</textarea>${wordsPane()}<div class="ps-editor__hit" data-hit hidden></div></div></label>${inspectorPanel()}
 <section class="ps-editor__watch" aria-label="How it plays"><div class="ps-editor__stage" data-paperstage-preview></div>${placingHandles()}<p class="ps-editor__fallback">The stage plays here as you write.</p></section>${stageInfo(onStageStrip())}${modeSwitch()}
 <div class="ps-editor__trap" aria-hidden="true"><label>Leave this empty<input name="website" tabindex="-1" autocomplete="off" value=""></label></div>

@@ -99,6 +99,7 @@ import {
   type EmbeddedPaperstage,
 } from "./embed";
 import { GALLERY_PATH } from "./paper";
+import { importScriptResponse } from "./import";
 import { barSlots } from "./bar-slots";
 import { PaidWaitlist } from "./waitlist";
 import { PaperstageUse } from "./use";
@@ -191,6 +192,8 @@ export function pastePageRoute(
       if (segment === "paperstage.js") return SCRIPT_RESPONSE(request);
       if (segment === "theme.js") return THEME_RESPONSE(request);
       if (segment === "live.js") return LIVE_RESPONSE(request);
+      const importing = importScriptResponse(segment, request);
+      if (importing) return importing;
       if (segment === "editor.js") return EDITOR_RESPONSE(request);
       if (segment === "note.js") return NOTE_RESPONSE(request);
       if (segment === "mine.js") return MINE_RESPONSE(request);
