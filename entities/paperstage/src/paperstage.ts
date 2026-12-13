@@ -56,6 +56,25 @@ const listSchema = z.object({
   paperstage: z.array(ProjectionJsonObjectSchema),
 });
 
+/** A paperstage played full screen, as its own page and as the home page. */
+const FULL_SCREEN_PAGE = {
+  schema: detailSchema,
+  requiredPermission: "public" as const,
+  layout: { component: PaperstageDetail, fullscreen: true },
+  runtimeScripts: [
+    { src: PAPERSTAGE_SCRIPT_SRC, defer: true },
+    // Colors flat drawings for the stage they stand on.
+    { src: FLAT_INK_SCRIPT_SRC, defer: true },
+    // Counts a play and each save, in counts only.
+    { src: USE_BEACON_SRC, defer: true },
+  ],
+  staticAssets: {
+    [PAPERSTAGE_SCRIPT_SRC]: paperstageScript,
+    [FLAT_INK_SCRIPT_SRC]: flatInkScript,
+    [USE_BEACON_SRC]: USE_BEACON_SCRIPT,
+  },
+};
+
 /**
  * A paperstage: a presentation in layers, written as a markdown outline whose
  * screens keep their place, turn over and hold detail behind them, with
@@ -105,39 +124,15 @@ export const paperstage: EntityDefinition<
     "paperstage-detail": {
       name: "paperstage-detail",
       description: "A paperstage, presented full screen",
-      schema: detailSchema,
       dataSourceId: "entities",
-      requiredPermission: "public",
-      layout: { component: PaperstageDetail, fullscreen: true },
-      runtimeScripts: [
-        { src: PAPERSTAGE_SCRIPT_SRC, defer: true },
-        // Colors flat drawings for the stage they stand on.
-        { src: FLAT_INK_SCRIPT_SRC, defer: true },
-        // Counts a play and each save, in counts only.
-        { src: USE_BEACON_SRC, defer: true },
-      ],
-      staticAssets: {
-        [PAPERSTAGE_SCRIPT_SRC]: paperstageScript,
-        [FLAT_INK_SCRIPT_SRC]: flatInkScript,
-        [USE_BEACON_SRC]: USE_BEACON_SCRIPT,
-      },
+      ...FULL_SCREEN_PAGE,
     },
     // The home page: the same full-screen paperstage, the one marked home.
     "paperstage-home": {
       name: "paperstage-home",
       description: "The paperstage marked home: true, presented full screen",
-      schema: detailSchema,
       dataSourceId: "home",
-      requiredPermission: "public",
-      layout: { component: PaperstageDetail, fullscreen: true },
-      runtimeScripts: [
-        { src: PAPERSTAGE_SCRIPT_SRC, defer: true },
-        { src: FLAT_INK_SCRIPT_SRC, defer: true },
-      ],
-      staticAssets: {
-        [PAPERSTAGE_SCRIPT_SRC]: paperstageScript,
-        [FLAT_INK_SCRIPT_SRC]: flatInkScript,
-      },
+      ...FULL_SCREEN_PAGE,
     },
     "og-image": {
       name: "og-image",
