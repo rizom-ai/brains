@@ -849,12 +849,14 @@ describe("dynamic client registration", () => {
 
   it("rate-limits each caller without exhausting another caller's budget", async () => {
     const service = await makeService();
-    const registrationRequest = (index: number, source: string): Request =>
+    const registrationRequest = (index: number, forged: string): Request =>
       new Request(`${ISSUER}/register`, {
         method: "POST",
         headers: {
           "content-type": "application/json",
-          "x-forwarded-for": source,
+          // The host resolves the visitor; a header never picks the bucket.
+          "x-forwarded-for": forged,
+          "cf-connecting-ip": forged,
         },
         body: JSON.stringify({
           redirect_uris: [`https://client-${index}.example/callback`],
@@ -863,13 +865,15 @@ describe("dynamic client registration", () => {
 
     for (let index = 0; index < 30; index += 1) {
       const response = await service.handleRequest(
-        registrationRequest(index, "198.51.100.10"),
+        registrationRequest(index, `192.0.2.${index}`),
+        "198.51.100.10",
       );
       expect(response.status).toBe(201);
     }
 
     const limited = await service.handleRequest(
-      registrationRequest(31, "198.51.100.10"),
+      registrationRequest(31, "192.0.2.200"),
+      "198.51.100.10",
     );
     expect(limited.status).toBe(429);
     expect(limited.headers.get("retry-after")).toBe("60");
@@ -878,7 +882,8 @@ describe("dynamic client registration", () => {
     });
 
     const otherCaller = await service.handleRequest(
-      registrationRequest(32, "203.0.113.20"),
+      registrationRequest(32, "192.0.2.201"),
+      "203.0.113.20",
     );
     expect(otherCaller.status).toBe(201);
   });

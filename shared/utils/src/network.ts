@@ -3,7 +3,7 @@ import { z } from "@brains/utils/zod";
 const ipv4 = z.ipv4();
 const ipv6 = z.ipv6();
 
-/** Caller supplies host-owned socket metadata, never a forwarding header or cookie.
+/** Caller supplies an address the host resolved, never a raw header or cookie.
  * /24 and /64 buckets intentionally limit address rotation within one network.
  */
 export function peerNetwork(peer: string | undefined): string | undefined {
@@ -59,4 +59,24 @@ export function isPrivatePeer(peer: string | undefined): boolean {
   // Unique local IPv6 addresses (fc00::/7).
   const first = Number.parseInt(network.slice(3).split(":")[0] ?? "", 16);
   return (first & 0xfe00) === 0xfc00;
+}
+
+const isAddress = (value: string | undefined): value is string =>
+  value !== undefined &&
+  (ipv4.safeParse(value).success ||
+    (ipv6.safeParse(value).success && !value.includes("%")));
+
+/** The visitor's own address. Behind the brain's proxy (a private peer) it is
+ * the address Cloudflare saw, else the last forwarded address, which that
+ * proxy added; earlier forwarded entries are the client's to forge. A public
+ * peer's headers are never read. */
+export function visitorAddress(
+  peer: string | undefined,
+  headers: Headers,
+): string | undefined {
+  if (!peer || !isPrivatePeer(peer)) return peer;
+  const cloudflare = headers.get("cf-connecting-ip")?.trim();
+  if (isAddress(cloudflare)) return cloudflare;
+  const forwarded = headers.get("x-forwarded-for")?.split(",").at(-1)?.trim();
+  return isAddress(forwarded) ? forwarded : peer;
 }

@@ -22,9 +22,15 @@ export const WebRouteMethods = [
 ] as const;
 export type WebRouteMethod = (typeof WebRouteMethods)[number];
 
-/** Host-supplied socket metadata. Never derive this from HTTP/forwarding headers. */
+/** Host-supplied transport metadata. */
 export interface WebRouteTransportContext {
+  /** The socket peer. Never derived from HTTP or forwarding headers; behind
+   * the brain's proxy it is the proxy. */
   readonly remoteAddress?: string;
+  /** The visitor's own address: the peer, or, behind the brain's own proxy
+   * (a private peer), the address that proxy forwards. Use it to tell
+   * visitors apart, never to trust one. */
+  readonly visitorAddress?: string;
 }
 
 export type WebRouteHandler = (

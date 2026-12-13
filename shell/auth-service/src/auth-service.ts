@@ -964,7 +964,12 @@ export class AuthService implements AuthBackend {
     });
   }
 
-  async handleRequest(request: Request): Promise<Response> {
+  /** `visitorAddress` is the host-resolved visitor (transport context),
+   * never read from headers here. */
+  async handleRequest(
+    request: Request,
+    visitorAddress?: string,
+  ): Promise<Response> {
     return this.operations.run(async () => {
       await this.initialize();
 
@@ -977,7 +982,7 @@ export class AuthService implements AuthBackend {
         });
         return new Response("Untrusted OAuth issuer", { status: 400 });
       }
-      return this.requestRouter.handle(request, requestIssuer);
+      return this.requestRouter.handle(request, requestIssuer, visitorAddress);
     });
   }
 

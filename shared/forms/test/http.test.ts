@@ -347,3 +347,25 @@ describe("a form that issues its token at the save", () => {
     expect(asked.status).toBe(404);
   });
 });
+
+describe("visitors behind the brain's proxy", () => {
+  it("each get their network's own allowance, not the proxy's", async () => {
+    const http = await handlers();
+    const open = (visitor: string): Promise<Response> =>
+      http.handle(new Request(`${origin}/quiz`), {
+        remoteAddress: "172.18.0.2",
+        visitorAddress: visitor,
+      });
+    // One after another: this is about whose allowance, not contention.
+    const first = await Array.from(
+      { length: 5 },
+      () => (): Promise<Response> => open("203.0.113.7"),
+    ).reduce<Promise<Response[]>>(
+      async (done, next) => [...(await done), await next()],
+      Promise.resolve([]),
+    );
+    expect(first.map((page) => page.status)).toEqual(Array(5).fill(200));
+    expect((await open("203.0.113.7")).status).toBe(429);
+    expect((await open("198.51.100.9")).status).toBe(200);
+  });
+});
