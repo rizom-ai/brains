@@ -1,5 +1,11 @@
 # @rizom/site
 
+## 0.2.0-alpha.257
+
+### Patch Changes
+
+- [#1421](https://github.com/rizom-ai/brains/pull/1421) [`89375d2`](https://github.com/rizom-ai/brains/commit/89375d258ea637a3fffea3a60672d6abc8823c2d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Document the site starter and mark advanced exports `@experimental`. The layout slot, copy, social platform, alternate page and route translation types exposed by stable definitions are now covered by the 0.2 patch guarantee.
+
 ## 0.2.0-alpha.256
 
 ### Patch Changes
