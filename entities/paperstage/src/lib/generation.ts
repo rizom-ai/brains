@@ -9,6 +9,7 @@ import {
   STAGE_NAME,
   parsePaperstage,
   slugify,
+  type Face,
   type paperstageMetadataSchema,
 } from "@brains/paperstage-format";
 import { imageShape } from "./image-shape";
@@ -233,15 +234,47 @@ export const paperstageGeneration: EntityGenerationDeclaration<
   },
 };
 
-/** What an eval case can require of a written outline, as plain checks. */
-export function evalReport(
-  written: GeneratedPaperstage,
-): Record<string, unknown> {
-  const model = parsePaperstage(written.content);
+/** The most words a screen's face may show and still read on stage. */
+export const STAGE_WORDS = 40;
+
+/** Words a face shows: its text layers, its heading aside. */
+function faceWords(face: Face): number {
+  return face.parts.reduce(
+    (n, part) =>
+      part.kind === "block" && !part.heading
+        ? n +
+          (part.markdown.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu)?.length ?? 0)
+        : n,
+    0,
+  );
+}
+
+export interface OutlineChecks {
+  clean: boolean;
+  hasCurtain: boolean;
+  usesLayers: boolean;
+  hasDetail: boolean;
+  hasCounter: boolean;
+  usesThreads: boolean;
+  screensShort: boolean;
+  hasNotes: boolean;
+  screens: number;
+  details: number;
+  keptLayers: number;
+  removals: number;
+  counters: number;
+  threads: number;
+  longestScreenWords: number;
+  warnings: string[];
+}
+
+/** Plain checks on an outline as the parser reads it, for evals. */
+export function outlineChecks(content: string): OutlineChecks {
+  const model = parsePaperstage(content);
+  const main = model.screens.filter((screen) => screen.title);
   const parts = model.screens.flatMap((screen) =>
     screen.faces.flatMap((face) => face.parts),
   );
-  const screens = model.screens.filter((screen) => screen.title).length;
   const keptLayers = parts.filter((part) => part.keep).length;
   const removals = model.screens.reduce(
     (n, screen) =>
@@ -256,22 +289,39 @@ export function evalReport(
     (screen) => screen.role === "counter" && screen.faces.length > 1,
   ).length;
   const threads = parts.filter((part) => part.kind === "thread").length;
+  const longestScreenWords = Math.max(
+    0,
+    ...main.flatMap((screen) => screen.faces.map(faceWords)),
+  );
   return {
-    ...written,
     clean: model.warnings.length === 0,
-    screensInRange: screens >= 5 && screens <= 14,
     hasCurtain: !model.screens[0]?.title,
     usesLayers: keptLayers > 0 && removals > 0,
     hasDetail: details > 0,
     hasCounter: counters > 0,
     usesThreads: threads > 0,
-    screens,
+    screensShort: longestScreenWords <= STAGE_WORDS,
+    hasNotes: main.some((screen) => screen.notes.length > 0),
+    screens: main.length,
     details,
     keptLayers,
     removals,
     counters,
     threads,
-    warnings: model.warnings.length,
+    longestScreenWords,
+    warnings: model.warnings,
+  };
+}
+
+/** What an eval case can require of a written outline, as plain checks. */
+export function evalReport(
+  written: GeneratedPaperstage,
+): Record<string, unknown> {
+  const checks = outlineChecks(written.content);
+  return {
+    ...written,
+    ...checks,
+    screensInRange: checks.screens >= 5 && checks.screens <= 14,
   };
 }
 

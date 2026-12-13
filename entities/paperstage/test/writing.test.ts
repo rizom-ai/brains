@@ -181,6 +181,20 @@ describe("generating a paperstage", () => {
     });
   });
 
+  it("flags a screen too long to read on stage", () => {
+    const wall = `# Wall\n\n## Too much\n\n<!-- .place: left -->\n\n${"word ".repeat(60)}\n\n> note: Say less.\n`;
+    expect(
+      evalReport({ title: "Wall", description: "", content: wall }),
+    ).toMatchObject({
+      longestScreenWords: 60,
+      screensShort: false,
+      hasNotes: true,
+    });
+    expect(
+      evalReport({ title: "Owned", description: "", content: GOOD }),
+    ).toMatchObject({ screensShort: true });
+  });
+
   it("counts the threads that join named layers", () => {
     const joined = `# Joined
 
