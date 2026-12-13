@@ -17,6 +17,7 @@ import {
 } from "@brains/paperstage-format";
 import { paperstageCreate } from "./lib/create";
 import { writeOutlineEval, writeOutlineJob } from "./jobs/write-outline";
+import { tidyOutlineEval, tidyOutlineJob } from "./jobs/tidy-outline";
 import {
   PAPERSTAGE_GENERATION_PROMPT,
   paperstageEvals,
@@ -100,9 +101,17 @@ export const paperstage: EntityDefinition<
   }),
   create: paperstageCreate,
   generation: paperstageGeneration,
-  evals: { ...paperstageEvals, writeOutline: writeOutlineEval },
+  evals: {
+    ...paperstageEvals,
+    writeOutline: writeOutlineEval,
+    tidyOutline: tidyOutlineEval,
+  },
   // A visitor's outline, written from what they say their talk is.
-  jobs: { "write-outline": writeOutlineJob() },
+  jobs: {
+    "write-outline": writeOutlineJob(),
+    // A visitor's imported outline, tidied into layers.
+    "tidy-outline": tidyOutlineJob(),
+  },
   // Its social card, rendered from the curtain.
   attachments: [
     {

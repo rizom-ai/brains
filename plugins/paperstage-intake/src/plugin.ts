@@ -89,6 +89,7 @@ import {
 } from "@brains/contracts";
 import { busPaidCalls } from "./paid-calls";
 import { OutlineWriting, outlineRuntime } from "./outline";
+import { OutlineTidying, tidyRuntime } from "./tidy";
 import { siteBuilderSlotsContract } from "@brains/site-composition";
 import {
   EMBED_MARKDOWN_HEADERS,
@@ -159,6 +160,7 @@ function siteOrigin(
 export interface PageServices {
   drawing?: PieceDrawing;
   writing?: OutlineWriting;
+  tidying?: OutlineTidying;
   access?: DrawAccess;
   inked?: InkedPictures;
   redrawing?: PieceRedrawing;
@@ -171,8 +173,16 @@ export function pastePageRoute(
   runtime: PageRuntime,
   services: PageServices = {},
 ): WebRouteDefinition {
-  const { drawing, writing, access, inked, redrawing, editing, waitlist } =
-    services;
+  const {
+    drawing,
+    writing,
+    tidying,
+    access,
+    inked,
+    redrawing,
+    editing,
+    waitlist,
+  } = services;
   return {
     path: PASTE_PAGE_PATH,
     match: "prefix",
@@ -226,6 +236,8 @@ export function pastePageRoute(
       if (inked && segment.startsWith("inked/")) return inked.serve(request);
       if (writing && segment.startsWith("write/"))
         return writing.progress(request);
+      if (tidying && segment.startsWith("tidy/"))
+        return tidying.progress(request);
       if (segment.startsWith("source/"))
         return sourceResponse(runtime, segment);
       if (segment.startsWith("opening/"))
@@ -696,6 +708,7 @@ export function createPaperstagePastePackage(): ServicePackageDefinition<
         access,
       );
       const writing = new OutlineWriting(outlineRuntime(runtime), Date.now);
+      const tidying = new OutlineTidying(tidyRuntime(runtime), Date.now);
       const inked = new InkedPictures(inkedRuntime(runtime));
       const editing = new PaperstageEditing(editRuntime(runtime, use), access);
       const waitlist = new PaidWaitlist(accessRuntime(runtime));
@@ -704,6 +717,7 @@ export function createPaperstagePastePackage(): ServicePackageDefinition<
           pastePageRoute(runtime, {
             drawing,
             writing,
+            tidying,
             access,
             inked,
             redrawing,
@@ -718,6 +732,7 @@ export function createPaperstagePastePackage(): ServicePackageDefinition<
           ...access.signInRoutes(),
           ...editing.routes(),
           writing.startRoute(),
+          tidying.startRoute(),
           waitlist.joinRoute(),
           use.eventsRoute(),
         ],

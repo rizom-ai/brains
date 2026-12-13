@@ -124,6 +124,15 @@ export {
   type WriteOutlineInput,
   type WrittenOutline,
 } from "./outlines";
+export {
+  outlineHeadings,
+  outlineWords,
+  tidiedOutlineSchema,
+  tidyOutlineInputSchema,
+  tidyOutlineJobContract,
+  type TidiedOutline,
+  type TidyOutlineInput,
+} from "./tidy";
 export { PAPERSTAGE_POSTER_CSS, PHONE_QUERY, PaperstagePoster } from "./poster";
 export { INKED_PATH, inkedImage, inkedImageUrl, isOneInk } from "./ink";
 export {
