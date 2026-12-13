@@ -88,7 +88,6 @@ function printToolResult(
   }
 
   if (!result.success) {
-    console.error(`❌ ${result.error}`);
     return { success: false, message: result.error };
   }
 

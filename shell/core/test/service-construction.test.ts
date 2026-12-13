@@ -164,7 +164,7 @@ describe("Shell service construction", () => {
     }
   });
 
-  it("does not register the host retention daemon in an execution-only worker", async () => {
+  it("neither registers nor unregisters serving daemons in a worker", async () => {
     const testDir = await createTestDirectory();
     const logger = createSilentLogger();
     const registry = DaemonRegistry.createFresh(logger);
@@ -173,8 +173,13 @@ describe("Shell service construction", () => {
       { logger, daemonRegistry: registry },
       { processRole: "worker" },
     );
+    const unregister = spyOn(registry, "unregister");
     try {
       expect(registry.has("shell:guest-retention")).toBe(false);
+      expect(registry.has("shell:recurring-checks")).toBe(false);
+      await shell.shutdown();
+      expect(unregister).not.toHaveBeenCalledWith("shell:guest-retention");
+      expect(unregister).not.toHaveBeenCalledWith("shell:recurring-checks");
     } finally {
       await shell.shutdown();
       await testDir.cleanup();

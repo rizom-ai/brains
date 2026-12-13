@@ -1134,6 +1134,7 @@ describe("MCPService", () => {
       mcpService.registerTool("test", {
         name: "typed_update",
         description: "Typed update",
+        cli: { name: "edit" },
         visibility: "public",
         directMcpExposure: "basic",
         inputSchema: {
@@ -1160,6 +1161,7 @@ describe("MCPService", () => {
       await client.connect(clientTransport);
       try {
         const listed = await client.listTools();
+        expect(listed.tools[0]?._meta?.["rizom.ai/cliName"]).toBe("edit");
         expect(listed.tools[0]?.inputSchema).toMatchObject({
           additionalProperties: false,
           properties: {

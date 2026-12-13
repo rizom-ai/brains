@@ -53,6 +53,8 @@ bun run build
 
 `bun run check` typechecks source and tests without emitting files. `bun test` runs the tests. `bun pm pack` builds the starter automatically before creating the tarball. The starter uses the invoking CLI's Brain version and, for sites, its matching Site SDK. No API key is needed. See the [package quickstart](/docs/package-quickstart) to add content, durable jobs, and configuration.
 
+Existing projects are not rewritten. See [upgrading a generated starter](https://github.com/rizom-ai/brains/blob/main/docs/public-release/AUTHORING_0.2_MIGRATION.md#upgrading-a-generated-starter) for the test config, scripts and version changes.
+
 ### `brain init <directory>`
 
 Scaffold a new brain instance.
@@ -376,6 +378,7 @@ Use `--remote` to run brain-specific commands against a deployed brain over MCP 
 
 ```bash
 brain --remote https://mybrain.example.com status
+brain --remote https://mybrain.example.com build --preview
 brain --remote https://mybrain.example.com search "topics"
 brain --remote https://mybrain.example.com --token $TOKEN sync
 ```
@@ -384,6 +387,8 @@ brain --remote https://mybrain.example.com --token $TOKEN sync
 | ----------------- | ----------------------------------------------------------------------------------- |
 | `--remote <url>`  | Remote brain: a bare domain or URL; `/mcp` is appended when missing                 |
 | `--token <token>` | Auth token for remote MCP HTTP; falls back to the `BRAIN_REMOTE_TOKEN` env variable |
+
+Remote mode uses the CLI names advertised by the running brain, such as `build` for `site-builder_build-site`. If an older brain does not advertise them, use the tool suffix (`build-site --preview`).
 
 Remote mode applies only to brain-specific commands. Built-in commands such as `brain init`, `brain start`, and `brain tool` run in the local process and refuse `--remote` rather than boot a second brain against the same data.
 

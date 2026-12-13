@@ -292,6 +292,7 @@
         "ServiceJobStatus",
         "ServicePackageDefinition",
         "ServiceTemplateGenerationDefinition",
+        "ServiceToolDefinition",
         "SharedState",
         "WorkspaceActionConfirmation",
         "WorkspaceActionDefinition",
@@ -332,7 +333,10 @@
         "Channel",
         "defineChannel",
         "defineRoute",
-        "protocol"
+        "protocol",
+        "InterfaceRouteDefinition",
+        "ProtocolSecurityDefinition",
+        "ReturnToRouteDefinition"
       ],
       "advanced-with-consumer": [],
       "internal/removable": [
@@ -351,6 +355,11 @@
         "AccountSettingsDefinition",
         "AccountSettingsFieldDefinition",
         "AccountSettingsValue",
+        "AccountInterfaceDaemonDefinition",
+        "InterfaceDaemonDefinition",
+        "InterfaceRouteDefinition",
+        "ProtocolSecurityDefinition",
+        "ReturnToRouteDefinition",
         "SdkError",
         "UserPermissionLevel",
         "UserPermissionLevelSchema",
