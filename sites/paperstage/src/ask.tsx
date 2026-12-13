@@ -169,4 +169,5 @@ export const askCSS = `
 .faq-section details { border-top: 1px solid var(--color-rule-strong); padding: 1rem 0; }
 .faq-section summary { cursor: pointer; font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .ps-ask__questions button { transition: none; } }
+@media (pointer: coarse) { .ps-ask__send { width: 2.75rem; height: 2.75rem; } .ps-ask__questions button { min-height: 2.75rem; } }
 `;

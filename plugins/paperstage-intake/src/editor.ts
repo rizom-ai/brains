@@ -93,6 +93,18 @@ ${HIGHLIGHT_LOGIC}
   const wordsMirror = form.querySelector("[data-words-mirror]");
   let wordsOn = false;
   const typingIn = () => document.activeElement === text || (wordsOn && document.activeElement === wordsField);
+  // What stands behind something over the whole page, out of the keys' and
+  // a screen reader's reach while it is open; the function lets it back.
+  const inertAround = (over) => {
+    const made = [];
+    for (let node = over; node && node.parentElement && node !== document.body; node = node.parentElement)
+      for (const other of node.parentElement.children)
+        if (other !== node && !other.inert && !/^(SCRIPT|STYLE|LINK)$/.test(other.tagName)) {
+          other.inert = true;
+          made.push(other);
+        }
+    return () => made.forEach((other) => (other.inert = false));
+  };
 ${HIGHLIGHT_SCRIPT}  const stage = form.querySelector("[data-paperstage-preview]");
   const ACTOR = /<!--\\s*\\.actor\\b[\\s\\S]*?-->/g;
   const PIECES = ${JSON.stringify(CUTOUT_SETS.flatMap((set) => set.pieces.map((piece) => piece.id)))};
@@ -809,11 +821,14 @@ ${ADD_SCRIPT}
     const cards = starter.querySelector("[data-starter-examples]");
     const ask = starter.querySelector("[data-starter-ask]");
     const say = starter.querySelector("[data-starter-status]");
+    let letBack = () => {};
     const close = () => {
       starter.hidden = true;
       form.classList.remove("is-starting");
+      letBack();
     };
     form.classList.add("is-starting");
+    letBack = inertAround(starter);
     // Shown once the editor is live, at the end of this script: focused then.
     requestAnimationFrame(() => ask?.focus({ preventScroll: true }));
     // Each sample is pictured by its poster; a wide screen with a pointer
@@ -830,6 +845,8 @@ ${ADD_SCRIPT}
           card.dataset.slug = example.slug;
           const thumb = document.createElement("span");
           thumb.className = "ps-editor__thumb";
+          // The card is named by its caption: the poster's title would say it twice.
+          thumb.setAttribute("aria-hidden", "true");
           thumb.innerHTML = typeof example.poster === "string" ? example.poster : "";
           if (!phone) {
             const frame = document.createElement("iframe");
@@ -861,6 +878,7 @@ ${ADD_SCRIPT}
           edited = false;
           text.scrollTop = 0;
           play();
+          (wordsOn ? wordsField : text).focus({ preventScroll: true });
         })
         .catch(() => {
           card.disabled = false;
@@ -874,6 +892,8 @@ ${ADD_SCRIPT}
       text.setSelectionRange(2, 2 + title.length);
       text.scrollTop = 0;
       play();
+      // With the stage directions hidden the words' own field is the one to type in.
+      if (wordsOn) wordsField.focus();
     };
     starter.querySelector("[data-starter-own]")?.addEventListener("click", own);
     const write = () => {
@@ -887,6 +907,8 @@ ${ADD_SCRIPT}
       if (writeAsk) writeAsk.value = prompt;
       if (writer?.hidden) writerToggle?.click();
       askWrite();
+      // The focus goes with the words, to the drawer that says how the writing goes.
+      writeAsk?.focus({ preventScroll: true });
     };
     starter.querySelector("[data-starter-write]")?.addEventListener("click", write);
     ask?.addEventListener("keydown", (event) => {

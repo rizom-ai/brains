@@ -106,12 +106,29 @@ describe("a screen's place in the outline", () => {
 describe("Write and Stage on a phone", () => {
   it("switches between the two modes at the bottom", () => {
     const html = editor();
-    const nav = /<nav class="ps-modes"[^>]*>([\s\S]*?)<\/nav>/.exec(html)?.[1];
+    const nav = /<div class="ps-modes"[^>]*>([\s\S]*?)<\/div><\/div>/.exec(
+      html,
+    )?.[1];
     expect(nav).toContain('data-mode-to="write"');
     expect(nav).toContain('data-mode-to="stage"');
     expect(nav).toContain(">Write<");
     expect(nav).toContain(">Stage<");
     expect(html).toContain('data-mode="write"');
+  });
+
+  it("is one choice of two to a screen reader, moved along with the arrow keys", () => {
+    const html = editor();
+    expect(html).toMatch(
+      /<div class="ps-modes__track" role="radiogroup" aria-label="Write or stage">/,
+    );
+    expect(html).toMatch(
+      /<button type="button" role="radio" data-mode-to="write" aria-checked="true" tabindex="0">/,
+    );
+    expect(html).toMatch(
+      /<button type="button" role="radio" data-mode-to="stage" aria-checked="false" tabindex="-1">/,
+    );
+    expect(html).not.toMatch(/data-mode-to="[a-z]+" aria-pressed/);
+    expect(EDITOR_SCRIPT).toMatch(/ArrowRight[\s\S]*data-mode-to/);
   });
 
   it("names the screen being written, with its stage directions to hide", () => {
@@ -143,7 +160,7 @@ describe("Write and Stage on a phone", () => {
     const html = editor();
     const info = html.slice(
       html.indexOf('<section class="ps-editor__info"'),
-      html.indexOf('<nav class="ps-modes"'),
+      html.indexOf('<div class="ps-modes"'),
     );
     expect(info).toContain("data-onstage");
     expect(info).toContain("data-stage-note");

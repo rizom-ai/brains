@@ -41,7 +41,7 @@ export function barContents(options: BarOptions = {}): string {
     options.current === page ? ' aria-current="page"' : "";
   const primary =
     options.primary === false ? "" : (options.primary ?? WRITE_ONE);
-  return `<a class="ps-bar__mark" href="/">Paperstage</a>${options.crumb ?? ""}<span class="ps-bar__grow"></span><nav class="ps-bar__nav" aria-label="Paperstage"><a href="${GALLERY_PATH}"${mark("gallery")}>Gallery</a><a href="${MINE_PATH}"${mark("mine")}>Mine</a></nav>${options.actions ?? ""}${primary}`;
+  return `<a class="ps-bar__mark" href="/">Paperstage</a>${options.crumb ?? ""}<span class="ps-bar__grow"></span><nav class="ps-bar__nav" aria-label="Main"><a href="${GALLERY_PATH}"${mark("gallery")}>Gallery</a><a href="${MINE_PATH}"${mark("mine")}>Mine</a></nav>${options.actions ?? ""}${primary}`;
 }
 
 /**
@@ -138,4 +138,16 @@ export const PAPER_CSS: string = `
 /* Words above things. */
 .ps-eyebrow { font: 600 0.72rem/1.3 var(--ps-sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ps-accent); }
 .ps-label { font: 600 0.72rem/1.3 var(--ps-sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ps-soft); }
+
+/* On a touch screen every control takes a finger: 44px. */
+@media (pointer: coarse) {
+  .ps-btn, .ps-btn--sm, .ps-pill { height: 2.75rem; }
+  .ps-btn--quiet { height: auto; min-height: 2.75rem; }
+  .ps-icon { width: 2.75rem; height: 2.75rem; }
+  .ps-bar__mark { display: inline-flex; align-items: center; min-height: 2.75rem; }
+}
+/* A window this narrow, or a page zoomed this far: the bar wraps rather than run off its edge. */
+@media (max-width: 380px) {
+  .ps-bar { flex-wrap: wrap; height: auto; min-height: 3.25rem; padding-block: 0.35rem; row-gap: 0.25rem; }
+}
 `;

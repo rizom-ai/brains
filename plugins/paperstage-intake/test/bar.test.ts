@@ -52,6 +52,10 @@ describe("The one bar", () => {
     expect(paperBar()).toContain('href="/write">Write one</a>');
   });
 
+  it("names its links apart from the footer's Paperstage ones", () => {
+    expect(paperBar()).toContain('<nav class="ps-bar__nav" aria-label="Main">');
+  });
+
   it("marks the page it is on, and no other", () => {
     expect(paperBar({ current: "gallery" })).toContain(
       '<a href="/paperstages" aria-current="page">Gallery</a>',
@@ -193,6 +197,27 @@ describe("The starter", () => {
 });
 
 describe("The pages around the editor", () => {
+  it("each have one top heading, the missing and expired links' too", () => {
+    for (const html of [
+      minePage({
+        themeCSS: "",
+        mine: undefined,
+        query: new URLSearchParams(""),
+      }),
+      minePage({
+        themeCSS: "",
+        mine: undefined,
+        query: new URLSearchParams("sent=1"),
+      }),
+      minePage({ themeCSS: "", mine: [], query: new URLSearchParams("") }),
+      missingPage("", false),
+      missingPage("", true),
+    ]) {
+      expect(html.match(/<h1[ >]/g)?.length).toBe(1);
+      expect(html).not.toContain("<h2");
+    }
+  });
+
   const mine = (query = "", list?: { key: string; title: string }[]): string =>
     minePage({ themeCSS: "", mine: list, query: new URLSearchParams(query) });
 
@@ -204,7 +229,7 @@ describe("The pages around the editor", () => {
   it("title My paperstages, with Open and Edit as secondaries, Sign out quiet, and no second Write", () => {
     const key = "b".repeat(64);
     const html = mine("", [{ key, title: "A talk" }]);
-    expect(html).toContain("<h2>My paperstages</h2>");
+    expect(html).toContain("<h1>My paperstages</h1>");
     expect(html).toContain(
       `<a class="ps-btn ps-btn--secondary ps-btn--sm" href="/paperstage/${key}">Open</a>`,
     );
