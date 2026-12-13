@@ -6,6 +6,7 @@ import {
   IMPORT_SAYS,
   IMPORT_SCRIPT_PATH,
   PDF_SCRIPT_PATH,
+  TIDY_MARKS,
   PDF_WORKER_PATH,
   importScriptResponse,
 } from "../src/import";
@@ -100,5 +101,85 @@ describe("tidying an imported deck", () => {
     );
     expect(EDITOR_SCRIPT).toContain("replaceAll(untidied)");
     expect(() => new Function(EDITOR_SCRIPT)).not.toThrow();
+  });
+});
+
+/** A stand-in for an element: what the marks set, and its classes. */
+interface Mark {
+  hidden: boolean;
+  textContent: string;
+  classes: Set<string>;
+  classList: { toggle(name: string, on: boolean): void };
+}
+
+function mark(...classes: string[]): Mark {
+  const set = new Set(classes);
+  return {
+    hidden: false,
+    textContent: "",
+    classes: set,
+    classList: {
+      toggle: (name, on) => (on ? set.add(name) : set.delete(name)),
+    },
+  };
+}
+
+type Parts = Record<"line" | "done" | "open" | "go" | "undo", Mark>;
+type Marks = (parts: Parts, done: boolean) => void;
+
+describe("the card and the sheet once a deck is tidied", () => {
+  const tidyMarks: Marks = new Function(`${TIDY_MARKS}; return tidyMarks;`)();
+  const parts = (): Parts => ({
+    line: mark(),
+    done: Object.assign(mark(), { hidden: true }),
+    open: mark("ps-btn", "ps-btn--primary", "ps-import-offer__tidy"),
+    go: mark("ps-btn", "ps-btn--primary", "ps-btn--big"),
+    undo: Object.assign(mark("ps-btn", "ps-btn--secondary"), { hidden: true }),
+  });
+
+  it("says Tidied on the card, with Put mine back, and Tidy it no longer the primary anywhere", () => {
+    const tidied = parts();
+    tidyMarks(tidied, true);
+    expect(tidied.line.hidden).toBe(true);
+    expect(tidied.done.hidden).toBe(false);
+    expect(tidied.open.classes.has("ps-btn--primary")).toBe(false);
+    expect(tidied.open.classes.has("ps-import-offer__tidy")).toBe(false);
+    expect(tidied.open.classes.has("ps-btn--quiet")).toBe(true);
+    expect(tidied.go.classes.has("ps-btn--primary")).toBe(false);
+    expect(tidied.go.classes.has("ps-btn--secondary")).toBe(true);
+    expect(tidied.undo.hidden).toBe(false);
+  });
+
+  it("offers Tidy it again as the primary once the deck is put back", () => {
+    const back = parts();
+    tidyMarks(back, true);
+    tidyMarks(back, false);
+    expect(back.line.hidden).toBe(false);
+    expect(back.done.hidden).toBe(true);
+    expect(back.open.classes.has("ps-btn--primary")).toBe(true);
+    expect(back.go.classes.has("ps-btn--primary")).toBe(true);
+    expect(back.undo.hidden).toBe(true);
+  });
+
+  it("has a Tidied line on the card with its own Put mine back, hidden until then", () => {
+    const html = editor();
+    const card = html.slice(
+      html.indexOf("data-import-offer"),
+      html.indexOf("</aside>", html.indexOf("data-import-offer")),
+    );
+    expect(card).toMatch(
+      /<p [^>]*data-tidy-done hidden><b>Tidied\.<\/b> <button[^>]*data-tidy-back[^>]*>Put mine back<\/button><\/p>/,
+    );
+  });
+
+  it("closes the sheet when the tidied outline is in, and shows the card", () => {
+    const done = EDITOR_SCRIPT.slice(
+      EDITOR_SCRIPT.indexOf("const tidied = (outline) =>"),
+      EDITOR_SCRIPT.indexOf("const waitTidied"),
+    );
+    expect(done).toContain("tidyShow(false)");
+    expect(done).toContain("tidyMark(true)");
+    expect(done).toContain("importOffer.hidden = false");
+    expect(done).not.toContain("importOffer.hidden = true");
   });
 });

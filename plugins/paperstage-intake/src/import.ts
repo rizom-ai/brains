@@ -80,7 +80,7 @@ export function importSheet(): string {
 
 /** Over the outline once a deck is in: what came in, and what did not. */
 export function importOffer(): string {
-  return `<aside class="ps-import-offer" data-import-offer aria-live="polite" hidden><p><b data-import-count></b> <span data-import-left></span></p><div class="ps-import-offer__acts" data-import-acts><button type="button" class="ps-btn ps-btn--primary ps-import-offer__tidy" data-tidy-open>Tidy it into layers</button><button type="button" class="ps-btn ps-btn--quiet" data-import-keep>Keep it as it is</button></div></aside>`;
+  return `<aside class="ps-import-offer" data-import-offer aria-live="polite" hidden><p data-import-line><b data-import-count></b> <span data-import-left></span></p><p class="ps-import-offer__done" data-tidy-done hidden><b>Tidied.</b> <button type="button" class="ps-btn ps-btn--quiet" data-tidy-back>Put mine back</button></p><div class="ps-import-offer__acts" data-import-acts><button type="button" class="ps-btn ps-btn--primary ps-import-offer__tidy" data-tidy-open>Tidy it into layers</button><button type="button" class="ps-btn ps-btn--quiet" data-import-keep>Keep it as it is</button></div></aside>`;
 }
 
 /** Why a tidying did not come back, in one sentence each. */
@@ -93,6 +93,24 @@ export const TIDY_SAYS: Readonly<Record<string, string>> = {
   failed: "That one did not come out. Your outline is as it was.",
   stalled: "That one is taking too long. Try again later.",
 };
+
+/**
+ * What tidying changes on the card and the sheet, as the editor's script
+ * runs it: once tidied, the card says so with Put mine back beside it, and
+ * Tidy it is no longer the primary on either; put back, both are as before.
+ */
+export const TIDY_MARKS: string = String.raw`
+  const tidyMarks = (parts, done) => {
+    if (parts.line) parts.line.hidden = done;
+    if (parts.done) parts.done.hidden = !done;
+    parts.open?.classList.toggle("ps-btn--primary", !done);
+    parts.open?.classList.toggle("ps-import-offer__tidy", !done);
+    parts.open?.classList.toggle("ps-btn--quiet", done);
+    parts.go?.classList.toggle("ps-btn--primary", !done);
+    parts.go?.classList.toggle("ps-btn--secondary", done);
+    if (parts.undo) parts.undo.hidden = !done;
+  };
+`;
 
 /** The Tidy it sheet: what it does, the one paid step, and the way back. */
 export function tidySheet(): string {
@@ -153,6 +171,8 @@ export const IMPORT_CSS = `
 .ps-import-offer[hidden] { display: none; }
 .ps-import-offer p { margin: 0; }
 .ps-import-offer p span { color: var(--ps-soft, #4d4560); }
+.ps-import-offer__done { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.6rem; }
+.ps-import-offer__done[hidden], .ps-import-offer p[hidden] { display: none; }
 .ps-import-sheet__lede { margin: 0.8rem 0 0.9rem; color: var(--ps-soft, #4d4560); font-size: 0.95rem; }
 [data-tidy-undo] { margin-top: 0.6rem; }
 [data-tidy-go]:disabled { opacity: 0.55; cursor: progress; }
@@ -295,6 +315,10 @@ export const IMPORT_SCRIPT: string = String.raw`
     if (left) left.textContent = said.join(" ");
     importOffer.hidden = false;
     importOffer.dataset.slides = String(deck.slides);
+    // A new deck is not tidied yet, whatever the last one was.
+    untidied = null;
+    tidyMark(false);
+    tidying(false, "Sends this outline to be tidied. Put mine back undoes it.");
   };
   importOffer?.querySelector("[data-import-keep]")?.addEventListener("click", () => {
     importOffer.hidden = true;
@@ -306,7 +330,20 @@ export const IMPORT_SCRIPT: string = String.raw`
   const tidyGo = tidySheet?.querySelector("[data-tidy-go]");
   const tidySaid = tidySheet?.querySelector("[data-tidy-said]");
   const tidyUndo = tidySheet?.querySelector("[data-tidy-undo]");
+  const tidyBack = importOffer?.querySelector("[data-tidy-back]");
   let untidied = null;
+  ${TIDY_MARKS}
+  const tidyMark = (done) =>
+    tidyMarks(
+      {
+        line: importOffer?.querySelector("[data-import-line]"),
+        done: importOffer?.querySelector("[data-tidy-done]"),
+        open: importOffer?.querySelector("[data-tidy-open]"),
+        go: tidyGo,
+        undo: tidyUndo,
+      },
+      done,
+    );
   const tidyShow = (open) => {
     if (tidySheet) tidySheet.hidden = !open;
     if (importScrim) importScrim.hidden = !open;
@@ -320,9 +357,11 @@ export const IMPORT_SCRIPT: string = String.raw`
     untidied = text.value;
     const front = TIDY_FRONT.exec(text.value)?.[0] ?? "";
     replaceAll(front + outline.trim() + "\n");
-    if (tidyUndo) tidyUndo.hidden = false;
-    if (importOffer) importOffer.hidden = true;
+    tidyMark(true);
     tidying(false, "Tidied. Change anything; Put mine back returns the deck as it came in.");
+    // The result, at once: the sheet closes and the card says it is tidied.
+    tidyShow(false);
+    if (importOffer) importOffer.hidden = false;
   };
   const waitTidied = (id, since, started) =>
     new Promise((resolve) => setTimeout(resolve, 3000))
@@ -355,13 +394,15 @@ export const IMPORT_SCRIPT: string = String.raw`
       })
       .catch(() => tidying(false, TIDY_SAYS.failed));
   });
-  tidyUndo?.addEventListener("click", () => {
+  const putBack = () => {
     if (untidied === null) return;
     replaceAll(untidied);
     untidied = null;
-    tidyUndo.hidden = true;
+    tidyMark(false);
     tidying(false, "Your deck is back as it came in.");
-  });
+  };
+  tidyUndo?.addEventListener("click", putBack);
+  tidyBack?.addEventListener("click", putBack);
   importOffer?.querySelector("[data-tidy-open]")?.addEventListener("click", () => tidyShow(true));
   tidySheet?.querySelector("[data-tidy-close]")?.addEventListener("click", () => tidyShow(false));
   importScrim?.addEventListener("click", () => tidyShow(false));
