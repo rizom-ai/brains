@@ -41,9 +41,13 @@ function withPieces(props: unknown, stage: string | undefined): unknown {
  */
 function withWaysOut(props: unknown): unknown {
   if (typeof props !== "object" || props === null) return props;
-  const { entry, ...rest }: { entry?: unknown } = props;
+  const { entry, action, ...rest }: { entry?: unknown; action?: unknown } =
+    props;
+  // The player takes an action or none: a page without one leaves it out.
+  const acting = action !== null && action !== undefined ? { action } : {};
   // A page that names its ways out, a frame on another site naming none.
-  if ("links" in rest && Array.isArray(rest.links)) return rest;
+  if ("links" in rest && Array.isArray(rest.links))
+    return { ...rest, ...acting };
   const list =
     typeof entry === "object" &&
     entry !== null &&
@@ -58,7 +62,11 @@ function withWaysOut(props: unknown): unknown {
           },
         ]
       : [];
-  return { ...rest, links: [...list, { label: "Home", href: "/" }] };
+  return {
+    ...rest,
+    ...acting,
+    links: [...list, { label: "Home", href: "/" }],
+  };
 }
 
 /**

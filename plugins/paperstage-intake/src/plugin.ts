@@ -198,6 +198,7 @@ export function pastePageRoute(
       if (segment === "use.js") return USE_RESPONSE(request);
       if (segment === "card.jpg") return CARD_RESPONSE();
       if (segment === "examples.json") return examplesResponse(runtime);
+      if (segment === "tutorial") return tutorialResponse(runtime);
       if (segment === "sets.json") return setsResponse(runtime);
       if (redrawing && segment === "drawings") return redrawing.lookup(request);
       if (access && segment === "draw/access") return access.status(request);
@@ -925,6 +926,8 @@ async function examples(runtime: IntakeReads): Promise<Example[]> {
     if (keyOf(entity.id)) return [];
     const metadata = paperstageMetadataSchema.safeParse(entity.metadata);
     if (!metadata.success || metadata.data.status !== "published") return [];
+    // The site's own talks, the home page's and the tutorial, are no samples.
+    if (metadata.data.home || metadata.data.tutorial) return [];
     return [
       {
         slug: metadata.data.slug,
@@ -965,6 +968,33 @@ async function examplesResponse(runtime: IntakeReads): Promise<Response> {
     headers: {
       "Content-Type": "application/json; charset=utf-8",
       ...PUBLIC_HEADERS,
+    },
+  });
+}
+
+/**
+ * `tutorial`: to the published paperstage marked `tutorial: true`, or to
+ * the gallery while there is none, so every link to it can name one address.
+ */
+async function tutorialResponse(runtime: IntakeReads): Promise<Response> {
+  const entities = await runtime.entityReads.listEntities({
+    entityType: "paperstage",
+    options: { limit: 200, filter: { visibilityScope: "public" } },
+  });
+  const tutorial = entities
+    .map((entity) => paperstageMetadataSchema.safeParse(entity.metadata))
+    .find(
+      (metadata) =>
+        metadata.success &&
+        metadata.data.tutorial === true &&
+        metadata.data.status === "published",
+    );
+  const slug = tutorial?.success ? tutorial.data.slug : undefined;
+  return new Response(null, {
+    status: 302,
+    headers: {
+      Location: slug ? `${GALLERY_PATH}/${slug}` : GALLERY_PATH,
+      "Cache-Control": "no-cache",
     },
   });
 }

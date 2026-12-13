@@ -647,6 +647,54 @@ stage: riso
     expect(list[0].poster).not.toContain("<iframe");
   });
 
+  async function withSiteTalks(): Promise<Harness> {
+    const harness = await withExamples();
+    const entities = harness.getEntityService();
+    for (const [id, marker] of [
+      ["the-intro", "home"],
+      ["the-tutorial", "tutorial"],
+    ] as const) {
+      await entities.createEntity({
+        entity: {
+          id,
+          entityType: "paperstage",
+          visibility: "public",
+          content: `---\ntitle: ${id}\nslug: ${id}\nstatus: published\n${marker}: true\n---\n\n# ${id}\n`,
+          metadata: {
+            title: id,
+            slug: id,
+            status: "published",
+            [marker]: true,
+          },
+        },
+      });
+    }
+    return harness;
+  }
+
+  it("leaves the home page's talk and the tutorial out of the samples", async () => {
+    const harness = await withSiteTalks();
+    const list = await (
+      await open(harness, "/paperstage/examples.json")
+    ).json();
+    expect(list.map((example: { slug: string }) => example.slug)).toEqual([
+      "a-pitch",
+    ]);
+  });
+
+  it("leads to the tutorial from one address, or to the gallery without one", async () => {
+    const withTutorial = await open(
+      await withSiteTalks(),
+      "/paperstage/tutorial",
+    );
+    expect(withTutorial.status).toBe(302);
+    expect(withTutorial.headers.get("location")).toBe(
+      "/paperstages/the-tutorial",
+    );
+    const without = await open(await withExamples(), "/paperstage/tutorial");
+    expect(without.headers.get("location")).toBe("/paperstages");
+  });
+
   it("serves a published paperstage's outline to start from, and nothing else", async () => {
     const harness = await withExamples();
     const response = await open(harness, "/paperstage/source/a-pitch.md");

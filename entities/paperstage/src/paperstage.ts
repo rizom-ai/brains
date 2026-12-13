@@ -41,6 +41,10 @@ const detailSchema = z.object({
   inked: z.boolean().default(false),
   paper: z.string().nullable().default(null),
   author: z.string().nullable().default(null),
+  action: z
+    .object({ label: z.string(), href: z.string() })
+    .nullable()
+    .default(null),
   id: z.string().nullable().default(null),
   entry: ProjectionJsonObjectSchema.nullable().default(null),
   embed: z
@@ -116,6 +120,23 @@ export const paperstage: EntityDefinition<
         [PAPERSTAGE_SCRIPT_SRC]: paperstageScript,
         [FLAT_INK_SCRIPT_SRC]: flatInkScript,
         [USE_BEACON_SRC]: USE_BEACON_SCRIPT,
+      },
+    },
+    // The home page: the same full-screen paperstage, the one marked home.
+    "paperstage-home": {
+      name: "paperstage-home",
+      description: "The paperstage marked home: true, presented full screen",
+      schema: detailSchema,
+      dataSourceId: "home",
+      requiredPermission: "public",
+      layout: { component: PaperstageDetail, fullscreen: true },
+      runtimeScripts: [
+        { src: PAPERSTAGE_SCRIPT_SRC, defer: true },
+        { src: FLAT_INK_SCRIPT_SRC, defer: true },
+      ],
+      staticAssets: {
+        [PAPERSTAGE_SCRIPT_SRC]: paperstageScript,
+        [FLAT_INK_SCRIPT_SRC]: flatInkScript,
       },
     },
     "og-image": {

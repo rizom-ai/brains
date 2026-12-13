@@ -216,6 +216,11 @@ const NOTE_CSS = `
 .ps-paste-note summary { cursor: pointer; }
 .ps-paste-note { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 1rem; }
 .ps-paste-note details { flex: 1 1 auto; }
+/* A phone: the talk's title and words stand at the top, so the note waits at
+   the bottom, over the player's bar, and leaves them in view. */
+@media (max-width: 700px) {
+  .ps-paste-note { top: auto; left: 0.6rem; right: 0.6rem; bottom: calc(3.6rem + env(safe-area-inset-bottom, 0px)); }
+}
 .ps-paste-note .ps-paste-edit { margin-left: auto; }
 .ps-paste-note .ps-paste-edit[hidden] { display: none; }
 @media print { .ps-paste-note { display: none; } }

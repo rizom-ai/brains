@@ -1,8 +1,11 @@
 import { escapeHtml } from "@brains/utils/string-utils";
-import { EDITOR_PAGE_PATH, MINE_PATH } from "./state";
+import { EDITOR_PAGE_PATH, MINE_PATH, PASTE_PAGE_PATH } from "./state";
 
 /** Where the gallery of paperstages is: the site's own page. */
 export const GALLERY_PATH = "/paperstages";
+
+/** One address for the tutorial, which leads to the paperstage marked `tutorial: true`. */
+export const TUTORIAL_PATH: string = `${PASTE_PAGE_PATH}/tutorial`;
 
 /**
  * Paperstage's paper: the one bar every page around a talk wears, and the

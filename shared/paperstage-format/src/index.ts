@@ -50,8 +50,11 @@ export {
   type PaperstageModel,
 } from "paperstage";
 export {
+  paperstageAction,
+  paperstageActionSchema,
   paperstageMetadataSchema,
   paperstageStatusSchema,
+  type PaperstageAction,
   type PaperstageMetadata,
   type PaperstageStage,
 } from "./metadata";
