@@ -117,6 +117,20 @@ describe("defineSite", () => {
     ).toThrow(/library\.hero.*is written.*library:hero/);
   });
 
+  test("checks placement against local groups and lists the available names", () => {
+    const place = (template: string): void => {
+      defineSite({
+        ...readingSite(),
+        routes: [
+          { id: "home", path: "/", sections: [{ id: "hero", template }] },
+        ],
+      });
+    };
+    expect(() => place("library:herro")).toThrow(/library:herro.*library:hero/);
+    expect(() => place("library:toString")).toThrow(/Unknown section template/);
+    expect(() => place("hero")).toThrow(/namespace:name/);
+  });
+
   test("places plugin templates as they are, with no content of their own", () => {
     const site = defineSite({
       ...readingSite(),

@@ -551,7 +551,9 @@ Account settings types:
 
 Failures:
 
-- `SdkError`, which a route handler throws to answer with a code, as a service's does
+- `SdkError`
+
+A route handler throws `SdkError` to answer with a code, as a service's does.
 
 Permission contract:
 
@@ -588,6 +590,7 @@ Types:
 
 A `TestBrain` drives the packages through the brain's own surfaces:
 
+- `tool(definition, input)` calls the exact `defineTool()` object returned from the service's `tools` slot. Input and successful `data` are inferred from the schemas. An unregistered definition is refused, even if its name matches. If multiple services register the same object, use a scoped name instead.
 - `tool(name, input)` calls a tool by the name the brain gives it, as `brain tool` does: as the brain's operator, an admin. It answers a `TestToolResult`: `{ success: true, data }`, a failure in its public form `{ success: false, code, error }`, or `{ needsConfirmation: true, summary }` for a tool that waits for approval. A name no tool has is refused.
 - `request(contract, request)` asks a request contract's owner, as the brain itself asks, and answers its `BusResult`.
 - `fetch(request)` serves a `Request` as the brain's web server serves the routes its packages declare. A path no package serves answers 404.
@@ -597,6 +600,8 @@ A `TestBrain` drives the packages through the brain's own surfaces:
 A test brain does not yet cover three things. It calls every tool as the operator, an admin, so a tool's refusal of a lesser caller is not exercised. It asks every contract as the brain itself, with the sender `shell`, so a steward's decision by another package's sender is not exercised. It has no AI provider, so generation and agent turns are refused rather than run. A tool that waits for approval answers with its summary and cannot be approved through it.
 
 ## `@rizom/site`
+
+`defineSite()` validates route templates in the site's section group namespaces and lists available names on a mismatch. Other namespaces are resolved at build preflight, when the brain knows which plugins are installed. A type-only import does not require JSX settings.
 
 Definitions and schema vocabulary:
 

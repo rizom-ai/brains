@@ -104,7 +104,8 @@ runs on:
   },
   "scripts": {
     "check": "tsc --noEmit -p tsconfig.json",
-    "build": "tsc -p tsconfig.json"
+    "build": "tsc -p tsconfig.json",
+    "prepack": "bun run build"
   },
   "dependencies": {
     "@rizom/brain-ui": "0.2.0",
@@ -214,7 +215,7 @@ export default defineSite({
 For `sectionGroup("home", { hero })`:
 
 - content lives at `content.home.hero`;
-- route placement uses `template: "home:hero"`, the `namespace:name` form every template has at runtime. A typo like `home:herro` can pass TypeScript and `defineSite()` because plugins can supply templates too. Build preflight checks the name against the complete registry;
+- route placement uses `template: "home:hero"`, the `namespace:name` form every template has at runtime. For a declared `home` group, `defineSite()` rejects `home:herro` and lists the valid names. Templates in other namespaces may come from plugins, so build preflight checks those against the complete registry;
 - `id: "hero"` identifies this placement within the route;
 - the component props are inferred from the `hero` schema.
 
@@ -227,6 +228,8 @@ A route at `path: "/404"` is the site's not-found page. The build writes it as
 `404.html`, which the brain's web server answers every unknown path with (status
 404), and leaves it out of the sitemap. Give it `navigation: { show: false }`.
 Without one, unknown paths get a plain "Not Found".
+
+The SDK ships compiled JavaScript and declarations. Importing `SiteDefinitionOverrides` from plain TypeScript does not require a JSX setting. For your own `.tsx` files, set `"jsx": "react-jsx"` in `compilerOptions` as the starter does.
 
 Site components use the React 19 JSX dialect: write `className` and `htmlFor`,
 pass `style` as an object, and camel-case SVG props such as `strokeWidth`.

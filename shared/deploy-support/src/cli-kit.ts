@@ -139,6 +139,8 @@ export interface ParseCliOptions {
   /** Reject unknown flags. Defaults to true; pass false for CLIs that
    * forward arbitrary flags to dynamic commands. */
   strict?: boolean | undefined;
+  /** Forward positionals to help so it can describe the requested command. */
+  commandHelp?: boolean | undefined;
 }
 
 function isParseArgsUsageError(error: unknown): error is Error {
@@ -183,7 +185,11 @@ export function parseCliArgs(
   }
 
   if ("help" in definitions && values["help"] === true) {
-    return { command: "help", args: [], flags: { help: true } };
+    return {
+      command: "help",
+      args: options.commandHelp ? positionals : [],
+      flags: { help: true },
+    };
   }
 
   if ("version" in definitions && values["version"] === true) {

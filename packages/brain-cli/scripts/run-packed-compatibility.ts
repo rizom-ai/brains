@@ -71,6 +71,8 @@ async function run(
  * source manifests fails here rather than at release.
  */
 async function packBrain(destination: string): Promise<string> {
+  // The compatibility matrix also packs the Site SDK before the site release build.
+  await run(["bun", "run", "build"], join(repositoryRoot, "packages/site"));
   const { packages } = await getPackages(repositoryRoot);
   const before = new Set(await readdir(destination));
   await runWithPreparedPublishManifests(

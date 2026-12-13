@@ -784,6 +784,14 @@ export const siteDefinitionSchema: Strict<SiteDefinitionShape> = z
       .slice(1)
       .map((language) => `/${language.toLowerCase()}`);
 
+    const groups = Array.isArray(site.sections)
+      ? site.sections
+      : site.sections
+        ? [site.sections]
+        : [];
+    const groupsByNamespace = new Map(
+      groups.map((group) => [group.namespace, group] as const),
+    );
     const routeIds = new Set<string>();
     for (const [index, route] of site.routes.entries()) {
       if (routeIds.has(route.id)) {
@@ -822,24 +830,33 @@ export const siteDefinitionSchema: Strict<SiteDefinitionShape> = z
       // rendering nothing.
       for (const [sectionIndex, section] of (route.sections ?? []).entries()) {
         const dotted = /^([^:.\s]+)\.([^:.\s]+)$/.exec(section.template);
-        if (dotted) {
+        const path = ["routes", index, "sections", sectionIndex, "template"];
+        const { namespace, sectionId } = templateParts(section.template);
+        if (!namespace || !sectionId) {
           context.addIssue({
             code: "custom",
-            path: ["routes", index, "sections", sectionIndex, "template"],
-            message: `Section template "${section.template}" is written "${dotted[1]}:${dotted[2]}"`,
+            path,
+            message: dotted
+              ? `Section template "${section.template}" is written "${dotted[1]}:${dotted[2]}"`
+              : `Expected a namespace:name section template, got "${section.template}"`,
+          });
+          continue;
+        }
+        // Only the builder knows the templates supplied by other packages.
+        const group = groupsByNamespace.get(namespace);
+        if (group && !Object.hasOwn(group.sections, sectionId)) {
+          const available = Object.keys(group.sections).map(
+            (id) => `${namespace}:${id}`,
+          );
+          context.addIssue({
+            code: "custom",
+            path,
+            message: `Unknown section template "${section.template}". Available: ${available.join(", ")}`,
           });
         }
       }
     }
 
-    const groups = Array.isArray(site.sections)
-      ? site.sections
-      : site.sections
-        ? [site.sections]
-        : [];
-    const groupsByNamespace = new Map(
-      groups.map((group) => [group.namespace, group] as const),
-    );
     if (groupsByNamespace.size !== groups.length) {
       context.addIssue({
         code: "custom",

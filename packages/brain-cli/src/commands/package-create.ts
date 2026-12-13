@@ -116,7 +116,11 @@ function manifest(name: string, isSite: boolean): object {
     type: "module",
     files: ["dist"],
     exports: { ".": { types: "./dist/index.d.ts", import: "./dist/index.js" } },
-    scripts: { build: "tsc -p tsconfig.json", test: "bun test" },
+    scripts: {
+      build: "tsc -p tsconfig.json",
+      test: "bun test",
+      prepack: "bun run build",
+    },
     ...(isSite && { dependencies: { "@rizom/site": site.version } }),
     peerDependencies: {
       "@rizom/brain": version.includes("-") ? version : `^${version}`,

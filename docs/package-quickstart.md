@@ -18,6 +18,66 @@ This creates a greeting tool and a test that calls `memos_greet`. You need neith
 
 For a different starting point, choose `entity`, `interface`, or `site` instead of `service`. See [which package family to use](./external-plugin-authoring.md#choose-the-narrowest-package-family).
 
+### Run the starter in a local brain
+
+Try this before replacing the greeting example. `brain package api defineTool` searches the bundled reference. `bun pm pack` builds your package and includes its `dist` files, so you can try the actual tarball without publishing anything.
+
+From `memos/`, create a sibling `demo/` directory with a local brain definition. Use the exact Brain version from the generated package in both manifests:
+
+```bash
+bun pm pack
+version=$(bun -p 'require("./package.json").devDependencies["@rizom/brain"]')
+mkdir -p ../demo/definition
+cd ../demo
+cat > package.json <<EOF
+{
+  "private": true,
+  "workspaces": ["definition"],
+  "dependencies": {
+    "@rizom/brain": "$version",
+    "@example/memo-brain": "workspace:*"
+  }
+}
+EOF
+cat > definition/package.json <<EOF
+{
+  "name": "@example/memo-brain",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": "./index.ts",
+  "peerDependencies": { "@rizom/brain": "$version" },
+  "dependencies": { "@example/memos": "file:../../memos/example-memos-0.1.0.tgz" }
+}
+EOF
+```
+
+The definition imports the installed package. The instance selects the definition by its scoped name and enables the bundle. Specify a model here or in `brain.yaml`; unlike the canonical brain, this definition has no default model.
+
+```bash
+cat > definition/index.ts <<'EOF'
+import { defineBrain, defineBundle, use } from "@rizom/brain";
+import memos from "@example/memos";
+
+const service = use(memos, { greeting: "Welcome" });
+export default defineBrain({
+  name: "memo-brain",
+  model: "gpt-6-luna",
+  plugins: [service],
+  bundles: [defineBundle({ id: "core", members: [service] })],
+});
+EOF
+cat > brain.yaml <<'EOF'
+brain: "@example/memo-brain"
+bundles: [core]
+database: "file:./brain.db"
+embedding: { enabled: false }
+EOF
+bun install
+OPENAI_API_KEY=local-test bun run brain tool memos_greet '{"name":"Ada"}'
+```
+
+Expect `{ "message": "Welcome, Ada" }`. The local CLI checks for a provider key at boot; the example uses a placeholder because this tool makes no model calls. `demo/brain.db` is local to this exercise. Return to `../memos` for the rest of the walkthrough.
+
 ## 1. The package
 
 ```text
@@ -46,6 +106,7 @@ memos/
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
+    "prepack": "bun run build",
     "test": "bun test"
   },
   "peerDependencies": {

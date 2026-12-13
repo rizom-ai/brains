@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { toolDefinition } from "../internal/tool-definition";
 import { unscopeTemplateName } from "@brains/content-service";
 import {
   bindServiceSlot,
@@ -1873,7 +1874,9 @@ class DeclarativeServicePlugin<
     };
   }
 
-  private runtimeTool(definition: AnyServiceToolDefinition): Tool {
+  private runtimeTool(
+    definition: AnyServiceToolDefinition,
+  ): Tool & { [toolDefinition]: AnyServiceToolDefinition } {
     const name = isBareNamedTool(definition)
       ? definition.name
       : `${this.publicId}_${definition.name}`;
@@ -1882,6 +1885,7 @@ class DeclarativeServicePlugin<
       requestNoun: "the operation",
     });
     return {
+      [toolDefinition]: definition,
       name,
       description: definition.description,
       inputSchema: definition.input.shape,

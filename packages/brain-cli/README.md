@@ -14,14 +14,14 @@ brain start
 
 ## Write a package
 
-With the CLI installed, create and test a package without a running brain or an API key:
+Use `brain package create --help` for the available starters and `brain package api defineTool` to search the offline API reference. Create, test and pack a package without a running brain or an API key:
 
 ```bash
 brain package create service my-calendar
 cd my-calendar
 bun install
 bun test
-bun run build
+bun pm pack # builds the JavaScript and declarations first
 ```
 
 Replace `service` with `entity`, `interface`, or `site` for a different starter. [Follow the walkthrough](https://github.com/rizom-ai/brains/blob/main/docs/package-quickstart.md) to add an entity and a durable job.
