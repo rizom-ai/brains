@@ -87,7 +87,8 @@ calendar-plugin/
   },
   "scripts": {
     "check": "tsc --noEmit -p tsconfig.json",
-    "build": "tsc -p tsconfig.json"
+    "build": "tsc -p tsconfig.json",
+    "prepack": "bun run build"
   },
   "peerDependencies": {
     "@rizom/brain": ">=0.2.0 <0.3.0"
@@ -542,6 +543,8 @@ shows a complete test, and the
 drives a tool, a contract, a route and a job together.
 
 ## Packaging checklist
+
+For a tool declared at module scope, return that object from `tools: () => [greet]` and call `await brain.tool(greet, { name: "Ada" })`. The test gets input checking and inferred `data` after narrowing to a successful answer. Pass the same object, not a copy. For closures built inside `tools`, deliberately invalid input, or a definition shared by two services, use the scoped string name instead.
 
 Before publishing an external package:
 

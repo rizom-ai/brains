@@ -8,12 +8,16 @@
     "./internal": "./src/definition.ts"
   },
   "publishExports": {
-    ".": "./src/index.ts"
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
   },
   "files": [
-    "src"
+    "dist"
   ],
   "scripts": {
+    "build": "tsc -p tsconfig.build.json",
     "prepack": "publish-manifest prepare",
     "typecheck": "tsc --noEmit",
     "test": "bun test",

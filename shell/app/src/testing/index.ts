@@ -28,7 +28,9 @@ import { requestContract } from "@brains/messaging-service";
 import {
   createEntityReader,
   instantiatePluginPackageDefinition,
+  matchesToolDefinition,
   serviceJobStatus,
+  type AnyServiceToolDefinition,
   type EntityReader,
   type Plugin,
   type ServiceJobDefinition,
@@ -73,12 +75,13 @@ export interface TestBrainOptions {
  * What a tool answered, as the brain's command line is told it: its output,
  * its failure in public form, or the approval it waits for.
  */
-export type TestToolResult =
-  | {
+export type TestToolResult<T = unknown> =
+  | ({
       readonly success: true;
-      readonly data?: unknown;
       readonly message?: string | undefined;
-    }
+    } & (unknown extends T
+      ? { readonly data?: unknown }
+      : { readonly data: T }))
   | {
       readonly success: false;
       readonly error: string;
@@ -89,6 +92,13 @@ export type TestToolResult =
       readonly summary: string;
     };
 
+// Only the schemas and identity cross the test boundary. A handler or
+// confirmation callback accepts its own specific input, not arbitrary records.
+type TestToolReference = Pick<
+  AnyServiceToolDefinition,
+  "kind" | "name" | "input" | "output"
+>;
+
 /** A brain a test runs in its own process, on the runtime's own services. */
 export interface TestBrain {
   /**
@@ -96,6 +106,11 @@ export interface TestBrain {
    * brain's operator, an admin. A name no package declares is refused.
    */
   tool(name: string, input: unknown): Promise<TestToolResult>;
+  /** Call the exact definition registered by one service, with typed input and output. */
+  tool<T extends TestToolReference>(
+    definition: T,
+    input: z.input<T["input"]>,
+  ): Promise<TestToolResult<z.output<T["output"]>>>;
   /** Ask a request contract's owner, as the brain itself asks. */
   request<TRequest extends z.ZodType, TResponse extends z.ZodType>(
     contract: BusContract<TRequest, TResponse, "request">,
@@ -255,19 +270,40 @@ export async function startTestBrain(
     }
   };
 
-  return Object.freeze({
-    async tool(name: string, input: unknown): Promise<TestToolResult> {
-      const tools = shell.getMCPService().listTools();
-      const match = tools.find(({ tool }) => tool.name === name);
-      if (!match) {
-        throw new Error(
-          `No tool "${name}"; this brain has ${tools.map(({ tool }) => tool.name).join(", ")}`,
-        );
-      }
-      return toTestToolResult(
-        await match.tool.handler(input, createCliOperatorContext()),
+  function tool(name: string, input: unknown): Promise<TestToolResult>;
+  function tool<T extends TestToolReference>(
+    definition: T,
+    input: z.input<T["input"]>,
+  ): Promise<TestToolResult<z.output<T["output"]>>>;
+  async function tool(
+    reference: string | TestToolReference,
+    input: unknown,
+  ): Promise<TestToolResult> {
+    const tools = shell.getMCPService().listTools();
+    const matches = tools.filter(({ tool }) =>
+      typeof reference === "string"
+        ? tool.name === reference
+        : matchesToolDefinition(tool, reference),
+    );
+    const match = matches[0];
+    if (!match) {
+      const name = typeof reference === "string" ? reference : reference.name;
+      throw new Error(
+        `No tool "${name}"; this brain has ${tools.map(({ tool }) => tool.name).join(", ")}`,
       );
-    },
+    }
+    if (matches.length > 1) {
+      throw new Error(
+        `Multiple tools share this definition. Call one by name: ${matches.map(({ tool }) => tool.name).join(", ")}`,
+      );
+    }
+    return toTestToolResult(
+      await match.tool.handler(input, createCliOperatorContext()),
+    );
+  }
+
+  return Object.freeze({
+    tool,
     request: <TRequest extends z.ZodType, TResponse extends z.ZodType>(
       contract: BusContract<TRequest, TResponse, "request">,
       request: z.input<TRequest>,

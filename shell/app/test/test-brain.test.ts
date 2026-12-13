@@ -41,6 +41,14 @@ const archive = defineJob({
   output: z.object({ archived: z.string() }),
 });
 
+const echo = defineTool({
+  name: "echo",
+  description: "Echo a note length",
+  input: z.object({ text: z.string().default("abc") }),
+  output: z.object({ size: z.number() }),
+  execute: ({ input }) => ({ size: input.text.length }),
+});
+
 const notes = defineServicePlugin(
   {
     id: "notes",
@@ -49,6 +57,7 @@ const notes = defineServicePlugin(
   },
   {
     tools: ({ config, entities, jobs }) => [
+      echo,
       defineTool({
         name: "keep",
         description: "Keep a note",
@@ -222,6 +231,46 @@ describe("a test brain", () => {
       needsConfirmation: true,
       summary: "Forget milk?",
     });
+  });
+
+  it("calls a registered definition, not another object with the same name", async () => {
+    const brain = await start();
+    expect(await brain.tool(echo, {})).toEqual({
+      success: true,
+      data: { size: 3 },
+    });
+    const other = defineTool({
+      name: echo.name,
+      description: "Not registered",
+      input: echo.input,
+      output: echo.output,
+      execute: echo.execute,
+    });
+    expect(await refusal(brain.tool(other, {}))).toContain('No tool "echo"');
+    expect(await brain.tool("notes_echo", { text: 1 })).toMatchObject({
+      success: false,
+      code: "invalid_input",
+    });
+  });
+
+  it("requires a scoped name if two services register the same definition", async () => {
+    const other = defineServicePlugin(
+      { id: "other", config: z.object({}) },
+      { tools: () => [echo] },
+    );
+    const brain = await startTestBrain(
+      { plugins: [use(notes), use(other)] },
+      {
+        directory: packageDirectory(),
+        brainVersion,
+        temporaryRoot: temporaryRoot(),
+      },
+    );
+    brains.push(brain);
+    const error = await refusal(brain.tool(echo, {}));
+    expect(error).toContain("notes_echo");
+    expect(error).toContain("other_echo");
+    expect(await brain.tool("other_echo", {})).toMatchObject({ success: true });
   });
 
   it("refuses a tool no package declares, naming the tools it has", async () => {

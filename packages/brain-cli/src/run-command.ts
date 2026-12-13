@@ -9,6 +9,7 @@ import {
   renderCommandFlagSections,
   renderCommandList,
   renderFlagList,
+  renderUsage,
   resolveSubcommand,
   type CliFlags,
   type CommandDefinition,
@@ -202,6 +203,14 @@ const initCommand: BrainCommand = defineCommand({
       message: `Brain instance ready in ${dir}`,
     };
   },
+});
+
+const packageApi: BrainCommand = defineCommand({
+  name: "package:api",
+  usage: "[symbol, entry point or phrase]",
+  description: "Search the bundled authoring API reference offline",
+  run: async ({ args }) =>
+    (await import("./commands/package-api")).packageApi(args),
 });
 
 const packageCreate: BrainCommand = defineCommand({
@@ -631,8 +640,9 @@ const vaultCommand: BrainCommand = defineCommand({
 
 const helpCommand: BrainCommand = defineCommand({
   name: "help",
-  description: "Show this help message",
-  run: (_invocation, dir): Promise<CommandResult> => runHelp(dir),
+  usage: "[command]",
+  description: "Show all commands or help for one command",
+  run: ({ args }, dir) => runHelp(dir, args),
 });
 
 const versionCommand: BrainCommand = defineCommand({
@@ -674,6 +684,7 @@ export const brainCommandFlags: FlagDefinitions = {
 export const commands: readonly CommandDefinition<string, CommandResult>[] = [
   initCommand,
   packageCreate,
+  packageApi,
   startCommand,
   chatCommand,
   evalCommand,
@@ -819,7 +830,37 @@ function providerKeyFlagDefinitions(): FlagDefinitions {
   );
 }
 
-async function runHelp(cwd?: string): Promise<CommandResult> {
+async function runHelp(dir: string, args: string[]): Promise<CommandResult> {
+  const [name, ...rest] = args;
+  if (name && name !== "help") {
+    const command = registry.get(resolveSubcommand(registry, name, rest).name);
+    if (command) {
+      const flags = command.flags ?? {};
+      const lines = [
+        renderUsage("brain", {
+          ...command,
+          name: command.name.replaceAll(":", " "),
+        }),
+        command.description,
+      ];
+      if (Object.keys(flags).length)
+        lines.push("", "Options:", ...renderFlagList(flags));
+      return { success: true, message: lines.join("\n") };
+    }
+    const group = commands.filter((command) =>
+      command.name.startsWith(`${name}:`),
+    );
+    if (group.length)
+      return { success: true, message: renderCommandList(group).join("\n") };
+    return {
+      success: true,
+      message: [
+        `Usage: brain ${name} [--field value ...]`,
+        "Brain command inputs depend on the installed tools. Run brain help in your brain directory to list them.",
+        ...renderFlagList({ ...brainCommandFlags, ...globalFlags }),
+      ].join("\n"),
+    };
+  }
   const lines = [
     "brain — CLI for managing brain instances",
     "",
@@ -830,7 +871,6 @@ async function runHelp(cwd?: string): Promise<CommandResult> {
   ];
 
   // If brain.yaml exists, discover CLI-enabled tools
-  const dir = cwd ?? process.cwd();
   const hasBrainYaml = existsSync(join(dir, "brain.yaml"));
 
   if (hasBrainYaml) {

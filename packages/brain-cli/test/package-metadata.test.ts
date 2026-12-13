@@ -148,12 +148,18 @@ describe("@rizom/brain package metadata", () => {
     ])
       expect(buildScript).toContain(`"${asset}"`);
     expect(buildScript).toContain(
-      "cpSync(studioUiDirectory, bundledWebChatUiDir, { recursive: true })",
+      "cpSync(studioUiDirectory, bundledWebChatUiDir",
     );
     expect(buildScript).toContain("studio-asset-manifest.json");
     expect(buildScript).not.toContain("Building bundled Admin console UI");
     expect(buildScript).not.toContain("adminUiAssetPath");
     expect(buildScript).not.toContain("accountUiAssetPath");
+  });
+
+  it("does not ship source maps in the runtime or Studio assets", () => {
+    expect([
+      ...new Bun.Glob("**/*.js.map").scanSync(join(packageDir, "dist")),
+    ]).toEqual([]);
   });
 
   it("packages guest chat bundles without retired operator assets", () => {
