@@ -107,7 +107,7 @@ export function stageInfo(onStage: string): string {
 
 /** The switch at the bottom of a phone. */
 export function modeSwitch(): string {
-  return `<nav class="ps-modes" aria-label="Write or stage"><div class="ps-modes__track"><button type="button" data-mode-to="write" aria-pressed="true">${ICONS.write}<span>Write</span></button><button type="button" data-mode-to="stage" aria-pressed="false">${ICONS.stage}<span>Stage</span></button></div></nav>`;
+  return `<div class="ps-modes"><div class="ps-modes__track" role="radiogroup" aria-label="Write or stage"><button type="button" role="radio" data-mode-to="write" aria-checked="true" tabindex="0">${ICONS.write}<span>Write</span></button><button type="button" role="radio" data-mode-to="stage" aria-checked="false" tabindex="-1">${ICONS.stage}<span>Stage</span></button></div></div>`;
 }
 
 /**
@@ -143,7 +143,7 @@ export function menuSheet(submitLabel: string): string {
     `<button type="button" class="ps-menu__row" ${attr}><span class="ps-menu__icon">${icon}</span><span><b>${name}</b><small>${words}</small></span></button>`;
   return `<section class="ps-editor__menu" id="ps-editor-menu" data-menu hidden aria-label="Your paperstage">
 <header class="ps-sheet__head"><p><span class="ps-sheet__eyebrow" data-talk-eyebrow></span><strong>Your paperstage</strong></p>${sheetClose()}</header>
-<nav class="ps-menu__site" aria-label="Paperstage"><a href="${GALLERY_PATH}">Gallery</a><a href="${MINE_PATH}">My paperstages</a></nav>
+<nav class="ps-menu__site" aria-label="Site"><a href="${GALLERY_PATH}">Gallery</a><a href="${MINE_PATH}">My paperstages</a></nav>
 <p class="ps-sheet__label">Stage</p><div class="ps-menu__stages">${tiles}</div>${redrawCard()}
 <p class="ps-sheet__label">Paper color <em data-paper-name>The stage's own</em></p><div class="ps-menu__papers">${swatches}</div>
 <div class="ps-menu__rows">${row("data-menu-write", ICONS.sparkle, "Write it", "Rewrite the outline with AI")}${row("data-menu-present", ICONS.presenter, "Presenter view", "Your notes and what comes next")}${row("data-menu-pdf", ICONS.pdf, "Save as PDF", "One page per screen")}${row("data-menu-video", ICONS.video, "Save as video", "The talk played and recorded")}<a class="ps-menu__row" href="${TUTORIAL_PATH}"><span class="ps-menu__icon">${ICONS.help}</span><span><b>How Paperstage works</b><small>The tutorial, played</small></span></a></div>
@@ -209,6 +209,8 @@ const SHEET_PANELS =
   ".ps-editor__pictures, .ps-editor__menu, .ps-editor__inspector";
 
 export const MODES_CSS: string = `
+/* A sheet holds the focus as a whole when it opens: its own edge, not a ring, shows it. */
+[data-sheet-focus]:focus { outline: none; }
 .ps-where, .ps-stagehead, .ps-modes, .ps-editor__menu, .ps-editor__scrim,
 .ps-sheet__close, .ps-sheet__head--phone, .ps-sets, .ps-draw__title, .ps-step, .ps-stage__part, .ps-editor__hit,
 .ps-screen__pic, .ps-onstage__when { display: none; }
@@ -253,7 +255,7 @@ export const MODES_CSS: string = `
   .ps-modes button { display: flex; align-items: center; justify-content: center; gap: 0.45rem; height: 2.6rem; border: 0;
     border-radius: 7px; background: none; color: var(--ps-soft); cursor: pointer; font: 600 1rem/1 var(--font-sans, system-ui, sans-serif);
     transition: color 0.2s, background-color 0.2s, box-shadow 0.2s; }
-  .ps-modes button[aria-pressed="true"] { background: var(--color-bg, #f4ede0); color: var(--color-text, #18132a);
+  .ps-modes button[aria-checked="true"] { background: var(--color-bg, #f4ede0); color: var(--color-text, #18132a);
     box-shadow: inset 0 -2px var(--ps-accent), 0 1px 3px rgb(0 0 0 / 0.1); }
   .ps-modes svg { width: 1.15rem; height: 1.15rem; }
 
@@ -511,6 +513,20 @@ a.ps-menu__row { color: inherit; text-decoration: none; }
   .ps-editor__frame.has-sheet .ps-editor__scrim { display: block; }
 }
 .ps-editor__frame .ps-editor__writer { gap: 0.7rem; }
+/* Asked for less motion, a sheet is simply there: it neither rises nor grows. */
+@media (prefers-reduced-motion: reduce) {
+  .ps-editor__frame :is(${SHEET_PANELS}) { animation: none; }
+  .ps-modes button { transition: none; }
+}
+/* On a touch screen every control takes a finger: 44px. */
+@media (pointer: coarse) {
+  .ps-editor :is(.ps-step__go, .ps-step__add) { width: 2.75rem; height: 2.75rem; }
+  .ps-editor .ps-modes button { height: 2.75rem; }
+  .ps-editor :is(.ps-screen__card, .ps-menu__stage, .ps-insp__choice button, .ps-sets button, .ps-where__toggle, .ps-onstage__off, .ps-stepper) { min-height: 2.75rem; }
+  .ps-editor .ps-menu__paper { width: 2.75rem; height: 2.75rem; }
+  .ps-editor .ps-stepper { min-width: 2.75rem; }
+  .ps-editor__frame .ps-editor__play { width: 2.75rem; }
+}
 `;
 
 /**
@@ -655,17 +671,37 @@ ${MODES_LOGIC}
     }
     syncSheets();
   };
+  // A sheet opened takes the focus, unless something in it has it already;
+  // closed by hand, it gives the focus back to what opened it.
+  let sheetFrom = null;
+  const focusSheet = (panel) => {
+    if (!panel || panel.contains(document.activeElement)) return;
+    if (!panel.hasAttribute("tabindex")) panel.tabIndex = -1;
+    panel.dataset.sheetFocus = "";
+    panel.focus({ preventScroll: true });
+  };
+  const inSheet = (node) => [...panels, inspector].some((panel) => panel && panel.contains(node));
+  const giveFocusBack = () => {
+    const from = sheetFrom;
+    sheetFrom = null;
+    const active = document.activeElement;
+    if (active && active !== document.body && !inSheet(active) && active.getClientRects().length > 0) return;
+    const back = from && from.isConnected && from.getClientRects().length > 0 ? from : null;
+    (back ?? (mode() === "stage" ? stageScreen : fieldNow()))?.focus({ preventScroll: true });
+  };
   const openSheet = (panel) => {
     if (!panel) return;
     const open = isOpen(panel);
     closeSheets();
-    if (open) return;
+    if (open) return giveFocusBack();
     closePicture();
     if (panel === menu) menu.hidden = false;
     else show(panel, true);
     if (panel === effects) fillScreen();
     panel.scrollTop = 0;
     syncSheets();
+    sheetFrom = toggles.get(panel) ?? anchorOf(panel);
+    requestAnimationFrame(() => focusSheet(panel));
   };
   for (const [button] of drawers) button.addEventListener("click", syncSheets);
   menuToggle?.addEventListener("click", () => openSheet(menu));
@@ -674,11 +710,33 @@ ${MODES_LOGIC}
   scrim?.addEventListener("click", () => {
     closeSheets();
     closePicture();
+    giveFocusBack();
   });
   form.addEventListener("click", (event) => {
     const close = event.target.closest && event.target.closest("[data-sheet-close]");
     if (!close) return;
     closeSheets();
+    giveFocusBack();
+  });
+  // On a phone a sheet stands over the editor: Tab goes round inside it.
+  const FOCUSABLE = "a[href], button:not([disabled]), input:not([type=hidden]):not([disabled]), select, textarea, [tabindex]:not([tabindex='-1'])";
+  form.addEventListener("keydown", (event) => {
+    if (event.key !== "Tab" || !onPhone()) return;
+    const panel = panels.find(isOpen) ?? (picked && inspector && !inspector.hidden ? inspector : null);
+    if (!panel) return;
+    const items = [...panel.querySelectorAll(FOCUSABLE)].filter((one) => one.getClientRects().length > 0);
+    // A picture's sheet goes round by its frame on the stage too, to place it by key.
+    const frame = panel === inspector ? form.querySelector("[data-handles]") : null;
+    if (frame && !frame.hidden) items.push(frame);
+    const inside = (node) => panel.contains(node) || node === frame;
+    if (items.length === 0) return;
+    const first = items[0];
+    const last = items[items.length - 1];
+    const active = document.activeElement;
+    if (!inside(active) || (event.shiftKey ? active === first || active === panel : active === last)) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    }
   });
   // The stage stays in sight above a picture's sheet.
   const measureStage = () => {
@@ -689,11 +747,25 @@ ${MODES_LOGIC}
   afterInspect.push(() => {
     if (onPhone() && mode() === "stage" && picked) measureStage();
     syncSheets();
+    // A picture picked where the focus had nowhere to stay, once what picked
+    // it has closed: its sheet takes it.
+    const lost = () => {
+      const active = document.activeElement;
+      return !active || active === document.body || active.getClientRects().length === 0;
+    };
+    const take = () => {
+      if (!picked || !inspector || inspector.hidden || !lost()) return;
+      sheetFrom = sheetFrom ?? addPicture;
+      focusSheet(inspector);
+    };
+    take();
+    requestAnimationFrame(take);
   });
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || !(form.classList.contains("has-sheet") || picked)) return;
     closeSheets();
     closePicture();
+    giveFocusBack();
   });
   // A closed picture leaves the caret on its screen, so it does not open again.
   inspector?.addEventListener("click", (event) => {
@@ -1059,9 +1131,10 @@ ${MODES_LOGIC}
 
   const setMode = (next) => {
     form.dataset.mode = next;
-    form.querySelectorAll(".ps-modes [data-mode-to]").forEach((button) =>
-      button.setAttribute("aria-pressed", String(button.dataset.modeTo === next)),
-    );
+    form.querySelectorAll(".ps-modes [data-mode-to]").forEach((button) => {
+      button.setAttribute("aria-checked", String(button.dataset.modeTo === next));
+      button.tabIndex = button.dataset.modeTo === next ? 0 : -1;
+    });
   };
   const toStage = () => {
     if (mode() === "stage") return;
@@ -1099,6 +1172,15 @@ ${MODES_LOGIC}
     if (!button) return;
     if (button.dataset.modeTo === "stage") toStage();
     else if (mode() !== "write") toWrite(null, false);
+  });
+  // The switch is one choice of two: an arrow key picks the other, and the focus goes with it.
+  form.querySelector(".ps-modes")?.addEventListener("keydown", (event) => {
+    if (!["ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp"].includes(event.key)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const other = form.querySelector('.ps-modes [data-mode-to="' + (mode() === "stage" ? "write" : "stage") + '"]');
+    other?.click();
+    other?.focus();
   });
 
   // On the stage a swipe goes to the next or previous screen; a tap on its

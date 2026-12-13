@@ -334,6 +334,9 @@ const FOOTER_CSS = `
   .paperstage-foot__h { margin-top: 0.2rem; }
   .paperstage-foot__news-line { display: block; }
 }
+@media (pointer: coarse) {
+  .paperstage-foot__links a, .paperstage-foot__base a, .paperstage-foot__mark { display: flex; align-items: center; min-height: 2.75rem; padding-block: 0; }
+}
 `;
 
 /** The frame around the pages that are not a paperstage, from the theme's tokens. */

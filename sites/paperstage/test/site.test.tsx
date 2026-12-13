@@ -356,6 +356,16 @@ describe("the missing page", () => {
 });
 
 describe("one look on the site's pages", () => {
+  test("on a touch screen the footer's links take a finger: 44px", async () => {
+    const { layoutCSS } = await import("../src/site");
+    const coarse =
+      /@media \(pointer: coarse\) \{([\s\S]*?)\n\}/.exec(layoutCSS)?.[1] ?? "";
+    expect(coarse).toContain(
+      ".paperstage-foot__links a, .paperstage-foot__base a, .paperstage-foot__mark",
+    );
+    expect(coarse).toContain("min-height: 2.75rem");
+  });
+
   test("About's links and the footer are not mono", async () => {
     const { aboutCSS } = await import("../src/about");
     const { layoutCSS } = await import("../src/site");

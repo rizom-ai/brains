@@ -69,6 +69,8 @@ ${PLAY_LOGIC}
   // The screen Play started from, and the page's scroll as it was.
   let playFrom = 0;
   let playScroll = ["", ""];
+  // The page behind Play, let back once it closes.
+  let playBehind = () => {};
   const closePlay = () => {
     if (!playing) return;
     const p = window.paperstage;
@@ -78,6 +80,7 @@ ${PLAY_LOGIC}
     playBox.hidden = true;
     [document.documentElement.style.overflow, document.body.style.overflow] = playScroll;
     playing = false;
+    playBehind();
     play();
     goTo(ended);
     fillNames();
@@ -97,6 +100,7 @@ ${PLAY_LOGIC}
     document.body.style.overflow = "hidden";
     if (playBox.parentElement !== document.body) document.body.append(playBox);
     playBox.hidden = false;
+    playBehind = inertAround(playBox);
     try {
       live.render(playStage, drafted.text, drafted.options);
       inkFlat(playStage);
