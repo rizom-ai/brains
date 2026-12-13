@@ -40,6 +40,7 @@ const starterFilePaths = [
   "deploy/scripts/helpers.ts",
   "deploy/scripts/create-predeploy-backup.ts",
   "deploy/scripts/install-health-watchdog.ts",
+  "deploy/scripts/origin-firewall.ts",
   "deploy/scripts/provision-server.ts",
   "deploy/scripts/pull-local-models.ts",
   "deploy/scripts/reload-homeserver.ts",

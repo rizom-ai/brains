@@ -263,16 +263,24 @@ __PREDEPLOY_BACKUP_SKIP_CONDITION__
 
       - name: Verify origin TLS
         env:
-          SERVER_IP: ${{ steps.provision.outputs.server_ip }}
           BRAIN_DOMAIN: ${{ steps.user_config.outputs.brain_domain }}
           WWW_DOMAIN: ${{ steps.user_config.outputs.www_domain }}
           PREVIEW_DOMAIN: ${{ steps.user_config.outputs.preview_domain }}
+        # Through Cloudflare: the server's web ports answer Cloudflare only.
+        # Cloudflare reports an unreachable origin or a bad origin
+        # certificate as 52x.
         run: |
-          curl -I -k --max-time 20 --resolve "$BRAIN_DOMAIN:443:$SERVER_IP" "https://$BRAIN_DOMAIN/health/live"
+          check() {
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$1")
+            case "$code" in
+              000|52?) echo "Origin check failed for $1 (HTTP $code)" >&2; exit 1 ;;
+            esac
+          }
+          check "https://$BRAIN_DOMAIN/health/live"
           if [ -n "$WWW_DOMAIN" ]; then
-            curl -I -k --max-time 20 --resolve "$WWW_DOMAIN:443:$SERVER_IP" "https://$WWW_DOMAIN/"
+            check "https://$WWW_DOMAIN/"
           fi
-          curl -I -k --max-time 20 --resolve "$PREVIEW_DOMAIN:443:$SERVER_IP" "https://$PREVIEW_DOMAIN/"
+          check "https://$PREVIEW_DOMAIN/"
 
       - name: Verify operational health
         run: bunx brains-ops verify-user "$GITHUB_WORKSPACE" "$HANDLE"
