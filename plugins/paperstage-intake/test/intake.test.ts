@@ -402,6 +402,10 @@ describe("a pasted paperstage's page", () => {
       '<meta name="twitter:card" content="summary_large_image">',
     );
     expect(html).toContain("data-copy-link");
+    // Copy is inked as the theme inks on its accent: white fails on a dark theme's light orange.
+    expect(html).toMatch(
+      /\.ps-paste-note button \{[^}]*color: var\(--color-on-accent, var\(--color-bg, #fff\)\)/,
+    );
     expect(html).not.toContain("ps-ridge");
   });
 

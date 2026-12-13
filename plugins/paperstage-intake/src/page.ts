@@ -211,7 +211,7 @@ const NOTE_CSS = `
 .ps-paste-note .ps-paste-link { display: flex; gap: 0.4rem; margin-top: 0.3rem; }
 .ps-paste-note input { flex: 1; min-width: 0; font: inherit; padding: 0.2rem 0.3rem; }
 .ps-paste-note button { flex: none; cursor: pointer; font: 600 0.85rem/1 var(--font-sans, system-ui, sans-serif);
-  padding: 0.3rem 0.7rem; border: 0; background: var(--color-brand, #c45a08); color: #fff; }
+  padding: 0.3rem 0.7rem; border: 0; background: var(--color-brand, #c45a08); color: var(--color-on-accent, var(--color-bg, #fff)); }
 .ps-paste-note a { color: var(--color-brand, #c45a08); font-weight: 600; }
 .ps-paste-note summary { cursor: pointer; }
 .ps-paste-note { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 1rem; }
@@ -438,7 +438,7 @@ const MINE_CSS = `
 .ps-mine { box-sizing: border-box; min-height: 100vh; min-height: 100dvh; }
 .ps-mine * { box-sizing: border-box; }
 .ps-mine__body { width: 100%; max-width: 38rem; margin: 0 auto; padding: clamp(2rem, 9vh, 5rem) 1.1rem 3rem; }
-.ps-mine h2 { margin: 0 0 1rem; font-family: var(--ps-serif); font-weight: 700; font-size: clamp(1.6rem, 5vw, 2.2rem);
+.ps-mine h1 { margin: 0 0 1rem; font-family: var(--ps-serif); font-weight: 700; font-size: clamp(1.6rem, 5vw, 2.2rem);
   line-height: 1.1; letter-spacing: -0.015em; }
 .ps-mine p { margin: 0 0 1rem; }
 .ps-mine__said { padding: 0.7rem 0.9rem; border: 1px solid var(--ps-line-strong); border-radius: var(--ps-r-control); background: var(--ps-sheet); }
@@ -480,7 +480,7 @@ export function minePage(options: {
       ? `<p class="ps-mine__said" role="status">${escape(said)}</p>`
       : "";
   const body = mine
-    ? `<h2>My paperstages</h2>${
+    ? `<h1>My paperstages</h1>${
         mine.length > 0
           ? `<ul class="ps-mine__list">${mine
               .map(
@@ -491,12 +491,12 @@ export function minePage(options: {
           : "<p>No paperstages yet.</p>"
       }<script src="${scriptSrc("mine.js", MINE_SCRIPT)}" defer></script><form class="ps-mine__out" method="post" action="${PASTE_PAGE_PATH}/signout"><button class="ps-btn ps-btn--quiet" type="submit">Sign out</button></form>`
     : sent
-      ? `<h2>Check your inbox</h2><p>We sent you a link to sign in.</p>${
+      ? `<h1>Check your inbox</h1><p>We sent you a link to sign in.</p>${
           CODE_SAYS[query.get("code") ?? ""]
             ? `<p class="ps-mine__said" role="status">${escape(CODE_SAYS[query.get("code") ?? ""] ?? "")}</p>`
             : ""
         }<label class="ps-mine__code-label" for="ps-mine-code">Or enter the code from the email</label><form class="ps-mine__ask" method="post" action="${SIGN_IN_CODE_PATH}"><input class="ps-field" id="ps-mine-code" type="text" name="code" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="123456"><button class="ps-btn ps-btn--secondary" type="submit">Sign in</button></form>`
-      : `<h2>Sign in</h2>${notice}<form class="ps-mine__ask" method="post" action="${PASTE_PAGE_PATH}/signin"><input class="ps-field" type="email" name="email" required maxlength="254" autocomplete="email" placeholder="you@example.com" aria-label="Your email">${edit ? `<input type="hidden" name="edit" value="${edit}">` : ""}<button class="ps-btn ps-btn--secondary" type="submit">Send me a link</button></form>`;
+      : `<h1>Sign in</h1>${notice}<form class="ps-mine__ask" method="post" action="${PASTE_PAGE_PATH}/signin"><input class="ps-field" type="email" name="email" required maxlength="254" autocomplete="email" placeholder="you@example.com" aria-label="Your email">${edit ? `<input type="hidden" name="edit" value="${edit}">` : ""}<button class="ps-btn ps-btn--secondary" type="submit">Send me a link</button></form>`;
   return document(
     "My paperstages",
     options.themeCSS,
@@ -518,7 +518,7 @@ export function missingPage(themeCSS: string, expired: boolean): string {
   return document(
     title,
     themeCSS,
-    `<style>${PAPER_CSS}${MINE_CSS}</style><div class="ps-paper ps-mine">${paperBar()}<main class="ps-mine__body"><h2>${title}</h2><p>${text}</p><a class="ps-btn ps-btn--secondary" href="${GALLERY_PATH}">Go to the gallery</a></main></div>`,
+    `<style>${PAPER_CSS}${MINE_CSS}</style><div class="ps-paper ps-mine">${paperBar()}<main class="ps-mine__body"><h1>${title}</h1><p>${text}</p><a class="ps-btn ps-btn--secondary" href="${GALLERY_PATH}">Go to the gallery</a></main></div>`,
   );
 }
 

@@ -1,5 +1,29 @@
 # @brains/contact
 
+## 0.2.0-alpha.996
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.996
+  - @brains/console-theme@0.2.0-alpha.996
+  - @brains/contracts@0.2.0-alpha.996
+  - @brains/forms@0.2.0-alpha.996
+  - @brains/site-composition@0.2.0-alpha.996
+  - @brains/utils@0.2.0-alpha.996
+
+## 0.2.0-alpha.995
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.995
+  - @brains/console-theme@0.2.0-alpha.995
+  - @brains/contracts@0.2.0-alpha.995
+  - @brains/forms@0.2.0-alpha.995
+  - @brains/site-composition@0.2.0-alpha.995
+  - @brains/utils@0.2.0-alpha.995
+
 ## 0.2.0-alpha.994
 
 ### Patch Changes
