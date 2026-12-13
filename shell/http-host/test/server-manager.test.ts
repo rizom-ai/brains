@@ -125,6 +125,7 @@ describe("ServerManager (in-process)", () => {
     getRoutes?: ServerManagerOptions["getRoutes"];
     getOperationalInfo?: ServerManagerOptions["getOperationalInfo"];
     getReadinessData?: () => Promise<RuntimeReadiness>;
+    edgeCacheSeconds?: number;
   }): ServerManager {
     testDir = mkdtempSync(join(tmpdir(), "webserver-test-"));
     const prodDir = join(testDir, "dist", "production");
@@ -144,6 +145,9 @@ describe("ServerManager (in-process)", () => {
       }),
       ...(options?.getReadinessData && {
         getReadinessData: options.getReadinessData,
+      }),
+      ...(options?.edgeCacheSeconds && {
+        edgeCacheSeconds: options.edgeCacheSeconds,
       }),
     };
 
@@ -344,6 +348,41 @@ describe("ServerManager (in-process)", () => {
     // A site file at a stable URL is rebuilt in place too.
     const img = await fetch(`${url}/logo.png`);
     expect(img.headers.get("cache-control")).toBe("public, max-age=3600");
+  });
+
+  it("tells only the edge to keep the site's pages, when edge caching is on", async () => {
+    const m = setup({
+      edgeCacheSeconds: 300,
+      getRoutes: (): RegisteredHttpRoute[] => [
+        handlerRoute("test", "/form", () => new Response("form")),
+      ],
+    });
+    const prodDir = join(testDir, "dist", "production");
+    writeFileSync(join(prodDir, "boot.js"), ";");
+    await m.start();
+    const url = m.getStatus().productionUrl;
+    if (!url) throw new Error("Listener missing");
+
+    const page = await fetch(`${url}/`);
+    expect(page.headers.get("cache-control")).toBe("public, max-age=60");
+    expect(page.headers.get("cdn-cache-control")).toBe("max-age=300");
+    // A brain's own routes decide for themselves; nothing marks them for the edge.
+    const route = await fetch(`${url}/form`);
+    expect(route.headers.get("cdn-cache-control")).toBeNull();
+    for (const path of ["/boot.js", "/missing"]) {
+      const res = await fetch(`${url}${path}`);
+      expect(res.headers.get("cdn-cache-control")).toBeNull();
+    }
+  });
+
+  it("sends no edge directive when edge caching is off", async () => {
+    const m = setup();
+    await m.start();
+    const url = m.getStatus().productionUrl;
+    if (!url) throw new Error("Listener missing");
+    const page = await fetch(`${url}/`);
+    expect(page.headers.get("cache-control")).toBe("public, max-age=3600");
+    expect(page.headers.get("cdn-cache-control")).toBeNull();
   });
 
   it("keeps an image for good only when its name holds its content's hash", async () => {

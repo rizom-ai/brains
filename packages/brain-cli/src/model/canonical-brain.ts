@@ -23,6 +23,7 @@ import {
   skillPackage,
 } from "@brains/agent-discovery";
 import analyticsPackage from "@brains/analytics";
+import cloudflareCachePackage from "@brains/cloudflare-cache";
 import {
   assessmentConfigSchema,
   derivedSwotPackage,
@@ -594,6 +595,12 @@ export const canonicalBrain: BrainDefinition = defineBrain({
       // itself.
       pluginId: "analytics",
     }),
+    packageCapability(
+      "cloudflare-cache",
+      "@brains/cloudflare-cache",
+      cloudflareCachePackage,
+      { pluginId: "cloudflare-cache" },
+    ),
 
     packageCapability("blog", "@brains/blog", blogPackage, {
       pluginId: "blog",
