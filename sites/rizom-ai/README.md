@@ -1,11 +1,12 @@
 # @rizom/site-rizom-ai
 
-The site of `rizom.ai`: the Rizom Foundation and the platform it holds. The homepage tells the Brain story; the documentation is at `/docs` and `/guides`; the Foundation's home is `/foundation`, beside `/common-sense`, `/support`, `/writing` and `/events`. Every page carries one bar (Docs, Ask, Writing, Events, Foundation), and the footer names the Foundation as publisher. `@rizom/site-rizom-work` builds `rizom.work`, the site of Rizom Work, on this package's `createRizomSite` and shared chrome.
+The site of `rizom.ai`: the Rizom Foundation and the platform it holds. The homepage tells the Brain story; the documentation is the docs brain's, at `docs.rizom.ai`; the Foundation's home is `/foundation`, beside `/common-sense`, `/support`, `/writing` and `/events`. Every page carries one bar (Docs, Ask, Writing, Events, Foundation), and the footer names the Foundation as publisher. `@rizom/site-rizom-work` builds `rizom.work`, the site of Rizom Work, on this package's `createRizomSite` and shared chrome.
 
 ## Decisions
 
-- **Two sites, two parties.** `rizom.ai` speaks for the Foundation and holds the platform, its subdomains, the brain card and the lexicon authority; `rizom.work` speaks for Rizom Work. `rizom.foundation` and `docs.rizom.ai` are redirect domains only. `rizom.ai` stays the home, not `rizom.foundation`: the SIDN Pioneers project names it as a demonstration source and the home of the lexicon register, and the main brain's identity is `did:web:rizom.ai`.
-- **One brain per domain.** The deploy path serves one apex (plus `www` and `preview`) per brain; serving several domains from one brain would need host-based routing and multi-host proxy and TLS work, and is not pursued. Content repos: `rizom-content` for `rizom.ai`, including the Foundation's copy and the docs the release workflow syncs in, and `rizom-ai/rizom-work-content` for `rizom.work`.
+- **Two sites, two parties.** `rizom.ai` speaks for the Foundation and holds the platform, its subdomains, the brain card and the lexicon authority; `rizom.work` speaks for Rizom Work. `rizom.foundation` is a redirect domain only. `rizom.ai` stays the home, not `rizom.foundation`: the SIDN Pioneers project names it as a demonstration source and the home of the lexicon register, and the main brain's identity is `did:web:rizom.ai`.
+- **The docs are their own brain.** `docs.rizom.ai` runs a docs brain on `@rizom/site-docs`, from `rizom-ai/doc-brain-content`, which the release workflow syncs: a technical agent apart from the Foundation's, which asks it over A2A. `rizom.ai` links there and builds no docs pages.
+- **One brain per domain.** The deploy path serves one apex (plus `www` and `preview`) per brain; serving several domains from one brain would need host-based routing and multi-host proxy and TLS work, and is not pursued. Content repos: `rizom-content` for `rizom.ai`, including the Foundation's copy, and `rizom-ai/rizom-work-content` for `rizom.work`.
 - **One theme, rooms by accent.** Both sites use `@rizom/theme-rizom-ai` with a fixed accent per page (`data-room`): brass on `rizom.ai`, moss on the Foundation's pages, ruby-soft on `rizom.work`. `rizom.work` carries a strip naming both sites and a footer column for each party; `rizom.ai` has neither, so the Foundation's site sends no one to the company.
 - **The brain speaks as the Foundation.** Its organization profile is "Rizom Foundation" with website `https://rizom.ai`, on its network card, its agent card and the site's metadata. Its monthly newsletter and its ATProto account `did:plc:oehciuqunzskplljt3qnnncw` are the Foundation's; there is no separate Foundation account or newsletter.
 - **One calendar, curated writing.** Events live at `/events`, and `rizom.work` links there. `/writing` shows the Foundation's essays beside members' writing it selects: every piece stays on its author's own brain, and the site reads the brain's references to it through `src/writing-datasource.ts`, never a copy.
@@ -15,12 +16,11 @@ The site of `rizom.ai`: the Rizom Foundation and the platform it holds. The home
 
 Neither the site builder nor `brains-ops` redirects, so each row is a Cloudflare redirect rule on the zone of the "from" domain; `rizom.foundation`, its `www` and `preview` stay on proxied placeholder records so the rules keep working.
 
-| From                                | To                                        |
-| ----------------------------------- | ----------------------------------------- |
-| `rizom.ai/work*`                    | `rizom.work` (`#audit` to the team offer) |
-| `docs.rizom.ai/docs/*`, `/guides/*` | `rizom.ai/docs/*`, `/guides/*`            |
-| `docs.rizom.ai/`                    | `rizom.ai/docs`                           |
-| `rizom.ai/brain`                    | `rizom.ai/`                               |
-| `rizom.foundation/common-sense`     | `rizom.ai/common-sense`                   |
-| `rizom.foundation/support`          | `rizom.ai/support`                        |
-| `rizom.foundation/*`                | `rizom.ai/foundation`                     |
+| From                                 | To                                        |
+| ------------------------------------ | ----------------------------------------- |
+| `rizom.ai/work*`                     | `rizom.work` (`#audit` to the team offer) |
+| `rizom.ai/docs*`, `rizom.ai/guides*` | `docs.rizom.ai/docs*`, `/guides*`         |
+| `rizom.ai/brain`                     | `rizom.ai/`                               |
+| `rizom.foundation/common-sense`      | `rizom.ai/common-sense`                   |
+| `rizom.foundation/support`           | `rizom.ai/support`                        |
+| `rizom.foundation/*`                 | `rizom.ai/foundation`                     |

@@ -25,7 +25,7 @@ const isFoundationPage = (path: string): boolean => FOUNDATION_PAGES.has(path);
  */
 const AI_WORDS: ChromeWords = {
   bar: [
-    { label: "Docs", href: "/docs" },
+    { label: "Docs", href: "https://docs.rizom.ai" },
     { label: "Ask", href: "/ask" },
     { label: "Writing", href: "/writing" },
     { label: "Events", href: "/events" },

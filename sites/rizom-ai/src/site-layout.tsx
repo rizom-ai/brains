@@ -123,7 +123,7 @@ const COLUMNS: {
     site: "ai",
     links: [
       { label: "The Brain", href: "/" },
-      { label: "Documentation", href: "/docs" },
+      { label: "Documentation", href: "https://docs.rizom.ai" },
       { label: "Ask the network", href: "/ask" },
       { label: "GitHub ↗", href: "https://github.com/rizom-ai" },
     ],

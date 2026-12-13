@@ -124,7 +124,7 @@ describe("one of the two sites", () => {
 });
 
 describe("the footer's columns", () => {
-  test("on rizom.ai, the Foundation's site, only the platform's and the Foundation's links, all on rizom.ai", () => {
+  test("on rizom.ai, the Foundation's site, only the platform's and the Foundation's links, on rizom.ai or its docs", () => {
     const columns = rizomFooter("ai");
     expect(columns.map((column) => column.heading)).toEqual([
       "rizom.ai",
@@ -135,7 +135,8 @@ describe("the footer's columns", () => {
         column.links.every(
           (link) =>
             link.href.startsWith("/") ||
-            link.href.startsWith("https://github.com"),
+            link.href.startsWith("https://github.com") ||
+            link.href === "https://docs.rizom.ai",
         ),
       ).toBe(true);
     }
@@ -153,7 +154,7 @@ describe("the footer's columns", () => {
     const [ai, foundation] = rizomFooter("work");
     expect(ai?.links.map((link) => link.href)).toEqual([
       "https://rizom.ai",
-      "https://rizom.ai/docs",
+      "https://docs.rizom.ai",
       "https://rizom.ai/ask",
       "https://github.com/rizom-ai",
     ]);
