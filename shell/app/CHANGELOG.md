@@ -1,5 +1,27 @@
 # @brains/app
 
+## 0.2.0-alpha.989
+
+### Patch Changes
+
+- [#1424](https://github.com/rizom-ai/brains/pull/1424) [`042f4db`](https://github.com/rizom-ai/brains/commit/042f4db6864da928b83e6937aca9390789d1edbe) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Make `EntityLifecycle`, `entityLifecycleSchema` and `lifecycleStepsFrom` patch-stable on `@rizom/brain/services`. Keep instance content definitions and validation in the runtime without exposing them in the site SDK.
+- Updated dependencies [[`042f4db`](https://github.com/rizom-ai/brains/commit/042f4db6864da928b83e6937aca9390789d1edbe)]:
+  - @brains/plugins@0.2.0-alpha.989
+  - @brains/site-composition@0.2.0-alpha.989
+  - @brains/chat-repl@0.2.0-alpha.989
+  - @brains/sdk@0.2.0-alpha.989
+  - @brains/core@0.2.0-alpha.989
+  - @brains/contracts@0.2.0-alpha.989
+  - @brains/theme-base@0.2.0-alpha.989
+  - @brains/utils@0.2.0-alpha.989
+  - @brains/conversation-service@0.2.0-alpha.989
+  - @brains/entity-service@0.2.0-alpha.989
+  - @brains/job-queue@0.2.0-alpha.989
+  - @brains/mcp-service@0.2.0-alpha.989
+  - @brains/messaging-service@0.2.0-alpha.989
+  - @brains/runtime-state@0.2.0-alpha.989
+  - @brains/templates@0.2.0-alpha.989
+
 ## 0.2.0-alpha.988
 
 ### Patch Changes
