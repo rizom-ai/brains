@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.987
+
+### Patch Changes
+
+- [#1420](https://github.com/rizom-ai/brains/pull/1420) [`98c0e60`](https://github.com/rizom-ai/brains/commit/98c0e6062f0ab8a6c87b40c2788f970e9be8f62b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Reject new batches during shutdown and finish admitted enqueues and registrations before closing the queue. Deliver completion and failure events to visible batches even when a silent job was queued first and reused.
+
 ## 0.2.0-alpha.986
 
 ### Patch Changes
