@@ -1,4 +1,8 @@
 import {
+  createStudioCapacityWorkspace,
+  STUDIO_CAPACITY_WORKSPACE_ID,
+} from "./capacity-workspace";
+import {
   CHAT_INTERACTION_ID,
   STUDIO_INTERACTION_ID,
   SdkError,
@@ -251,6 +255,7 @@ const studioService = defineServicePlugin({
     };
     workspaceRegistry.register(createStudioHomeWorkspace(homeSources));
     workspaceRegistry.register(createStudioHistoryWorkspace(homeSources));
+    workspaceRegistry.register(createStudioCapacityWorkspace(context));
     registerStudioOverviewActivity(
       context,
       runtime.listen,
@@ -339,7 +344,8 @@ const studioService = defineServicePlugin({
           registration.id === STUDIO_ACCOUNT_WORKSPACE_ID ||
           registration.id === STUDIO_CHAT_WORKSPACE_ID ||
           registration.id === STUDIO_OVERVIEW_WORKSPACE_ID ||
-          registration.id === STUDIO_HISTORY_WORKSPACE_ID
+          registration.id === STUDIO_HISTORY_WORKSPACE_ID ||
+          registration.id === STUDIO_CAPACITY_WORKSPACE_ID
         ) {
           throw new SdkError("invalid_input", {
             publicMessage: `Studio workspace id is reserved by the host: ${registration.id}`,

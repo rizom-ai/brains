@@ -1,13 +1,13 @@
-import { capacityReportContract, type CapacityLimit } from "@brains/contracts";
+import {
+  capacityReportContract,
+  type CapacityLimit,
+  type CapacityReport,
+} from "@brains/contracts";
 import { WEBSERVER_IDLE_TIMEOUT_SECONDS } from "@brains/http-host";
 import type { IJobQueueService } from "@brains/job-queue";
 import { collectContract, type IMessageBus } from "@brains/messaging-service";
 
-export interface CapacityReport {
-  limits: CapacityLimit[];
-  /** Plugins whose answer failed or fell outside the contract */
-  unanswered: number;
-}
+export type { CapacityReport };
 
 export interface CapacityReportOptions {
   workerConcurrency: number;
