@@ -71,7 +71,7 @@ export const homeStyles: Record<
   },
   composer: {
     boxSizing: "border-box",
-    maxWidth: 820,
+    maxWidth: "var(--studio-composer-width, 820px)",
     padding: 16,
     borderWidth: 1,
     borderStyle: "solid",
@@ -103,8 +103,8 @@ export const homeStyles: Record<
   },
   composerHint: {
     marginLeft: "auto",
-    fontSize: 11,
-    color: "var(--console-text-dim)",
+    fontSize: 12,
+    color: "var(--console-text-muted)",
     // Keyboard hints mean nothing where there is no keyboard to hand.
     display: {
       default: "inline",
@@ -143,7 +143,10 @@ export const homeStyles: Record<
   bandCount: { fontWeight: 400, color: "var(--console-text-muted)" },
   attention: {
     display: "grid",
-    gridTemplateColumns: "auto minmax(0, 1fr) auto",
+    gridTemplateColumns: {
+      default: "auto minmax(0, 1fr) auto",
+      "@media (max-width: 380px)": "auto minmax(0, 1fr)",
+    },
     columnGap: 12,
     rowGap: 8,
     alignItems: "start",
@@ -171,7 +174,10 @@ export const homeStyles: Record<
     lineHeight: 1.45,
     color: "var(--console-text-muted)",
   },
-  attentionAction: { alignSelf: "center" },
+  attentionAction: {
+    alignSelf: "center",
+    "@media (max-width: 380px)": { gridColumn: "2" },
+  },
   allClear: {
     margin: 0,
     paddingBlock: 14,
@@ -180,13 +186,13 @@ export const homeStyles: Record<
   },
   card: {
     display: "block",
-    marginTop: 12,
-    padding: 16,
-    borderWidth: 1,
+    marginTop: "var(--studio-resume-gap, 12px)",
+    padding: "var(--studio-resume-padding, 16px)",
+    borderWidth: "var(--studio-resume-border, 1px)",
     borderStyle: "solid",
     borderColor: "var(--console-rule-strong)",
-    borderRadius: "var(--studio-panel-radius, 12px)",
-    backgroundColor: "var(--console-card)",
+    borderRadius: "var(--studio-resume-radius, 12px)",
+    backgroundColor: "var(--studio-resume-background, var(--console-card))",
     color: "inherit",
     textDecoration: "none",
 
@@ -214,6 +220,7 @@ export const homeStyles: Record<
     fontSize: 11,
   },
   cardTitle: {
+    overflowWrap: "anywhere",
     margin: 0,
     marginTop: 6,
     fontFamily: DISPLAY,

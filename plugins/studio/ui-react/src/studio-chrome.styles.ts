@@ -94,7 +94,8 @@ export const chromeStyles: Record<ChromeStyle, stylex.StyleXStyles> =
       gridTemplateColumns: {
         default: "232px minmax(0, 1fr) minmax(260px, 420px) auto",
         // Media queries outrank the fold, so a narrow screen keeps its own.
-        [FOLDED]: "68px minmax(0, 1fr) minmax(260px, 420px) auto",
+        [FOLDED]:
+          "68px minmax(0, 1fr) minmax(240px, var(--studio-editor-search, 420px)) auto",
         "@media (max-width: 900px)":
           "auto minmax(0, 1fr) minmax(200px, 320px) auto",
       },

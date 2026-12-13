@@ -81,7 +81,7 @@ exports[`ReactBuilder behavioral baseline characterizes representative routes, m
               "attributes": [
                 [
                   "href",
-                  "/styles/main.css",
+                  "/styles/main.css?v=72d8aff7bbcb",
                 ],
                 [
                   "rel",
@@ -776,7 +776,7 @@ exports[`ReactBuilder behavioral baseline characterizes representative routes, m
               "attributes": [
                 [
                   "href",
-                  "/styles/main.css",
+                  "/styles/main.css?v=72d8aff7bbcb",
                 ],
                 [
                   "rel",
@@ -1471,7 +1471,7 @@ exports[`ReactBuilder behavioral baseline characterizes representative routes, m
               "attributes": [
                 [
                   "href",
-                  "/styles/main.css",
+                  "/styles/main.css?v=72d8aff7bbcb",
                 ],
                 [
                   "rel",
@@ -2189,7 +2189,7 @@ exports[`ReactBuilder behavioral baseline characterizes representative routes, m
               "attributes": [
                 [
                   "href",
-                  "/styles/main.css",
+                  "/styles/main.css?v=72d8aff7bbcb",
                 ],
                 [
                   "rel",
@@ -2907,7 +2907,7 @@ exports[`ReactBuilder behavioral baseline characterizes representative routes, m
               "attributes": [
                 [
                   "href",
-                  "/styles/main.css",
+                  "/styles/main.css?v=72d8aff7bbcb",
                 ],
                 [
                   "rel",
@@ -3640,7 +3640,7 @@ exports[`ReactBuilder behavioral baseline characterizes representative routes, m
               "attributes": [
                 [
                   "href",
-                  "/styles/main.css",
+                  "/styles/main.css?v=72d8aff7bbcb",
                 ],
                 [
                   "rel",
