@@ -82,6 +82,46 @@ export function withMailThreadOrdinal(
   return { ...projection, content, metadata };
 }
 
+/**
+ * The item for mail a machine sent, built without a model: administrative,
+ * low priority, no reply needed and marked automated, titled and
+ * summarized by its sender alone.
+ */
+export function createAutomatedMailItemProjection(
+  input: InboundEmail,
+): MailItemProjection {
+  const email = inboundEmailSchema.parse(input);
+  const sender = senderLabelForEmail(email);
+  return buildProjection(
+    email,
+    {
+      // The subject is never stored: the title says only who sent it.
+      title: sender.senderLabel
+        ? [...`Automated email from ${sender.senderLabel}`]
+            .slice(0, 160)
+            .join("")
+            .trim()
+        : "Automated email",
+      category: "administrative",
+      priority: "low",
+      status: "new",
+      needsReply: false,
+      automated: true,
+      receivedAt: email.receivedAt,
+      source: {
+        ref: email.sourceRef,
+        ...(email.threadId ? { threadKey: sha256Hex(email.threadId) } : {}),
+        ...(email.sender?.personId ? { personId: email.sender.personId } : {}),
+      },
+      ...sender,
+      requestedActions: [],
+    },
+    sender.senderLabel
+      ? `Automated message from ${sender.senderLabel}.`
+      : "Automated message.",
+  );
+}
+
 export function createUnclassifiedMailItemProjection(
   input: InboundEmail,
 ): MailItemProjection {

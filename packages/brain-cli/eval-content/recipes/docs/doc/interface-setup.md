@@ -480,6 +480,14 @@ add: [email-workflows, unified-inbox]
 
 It classifies every message into a `restricted` `mail-item` entity: a title, a short derived summary, a category (`opportunity`, `recruiting`, `work`, `administrative`, `personal`), a priority, and whether it needs a reply. Only spam is dropped. Newsletters and other list mail are kept at low priority with no reply needed and stay out of the Inbox; they remain in the **Mail Items** collection. Other items appear in the Inbox, where **Done** marks one handled and **Dismiss** archives it, and in the **Mail Items** collection in Studio. The message itself stays in the mailbox: the brain stores no body, exact subject, or addresses, and reads the original from the mailbox on demand when you open an item.
 
+Automated notices (an `Auto-Submitted` or `X-Auto-Response-Suppress` header, or a sender such as `noreply@` or `notifications@`) are filed the same way as `administrative`, without a model call, titled by their sender. A notifier that sends neither signal can be named in `automatedSenders`, by address or by domain:
+
+```yaml
+plugins:
+  email-workflows:
+    automatedSenders: [npmjs.com]
+```
+
 The brain does not reply to mail. Reply drafting is not part of the shipped capability; see the [email-workflows README](https://github.com/rizom-ai/brains/blob/main/plugins/email-workflows/README.md).
 
 ## A2A

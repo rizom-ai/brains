@@ -10,6 +10,7 @@ import { createPluginHarness } from "@brains/plugins/test";
 
 import {
   MailTriageOperatorService,
+  createAutomatedMailItemProjection,
   createMailItemProjection,
   mailTriageFilterSchema,
   mailTriageListResultSchema,
@@ -106,6 +107,7 @@ describe("mail triage operator service", () => {
   it("keeps filters bounded and status mutations action-specific", () => {
     expect(mailTriageFilterSchema.parse({})).toEqual({
       bulk: false,
+      automated: false,
       limit: 50,
     });
     expect(
@@ -300,6 +302,59 @@ describe("mail triage operator service", () => {
         )
       ).items.map((item) => item.title),
     ).toEqual(["Open call by newsletter"]);
+  });
+
+  it("leaves automated mail out of the default list and the Inbox, and lists it on request", async () => {
+    const harness = createOperatorHarness();
+    await harness.installPlugin(createMailItemPlugin());
+    await persistItem(harness, {
+      id: "letter",
+      title: "Client letter",
+      category: "work",
+      priority: "low",
+      needsReply: false,
+      receivedAt: "2026-08-03T10:00:00.000Z",
+    });
+    const notice = {
+      ...inbound("published", "2026-08-03T11:00:00.000Z"),
+      from: { name: "npm", address: "support@npmjs.com" },
+      subject: "Successfully published a package",
+    };
+    const projection = createAutomatedMailItemProjection(notice);
+    await harness.getEntityService().createEntity({
+      entity: {
+        ...projection,
+        created: notice.receivedAt,
+        updated: notice.receivedAt,
+      },
+    });
+    const operator = new MailTriageOperatorService(
+      harness.getServiceContext("email-workflows"),
+    );
+
+    const byDefault = await operator.list(mailTriageFilterSchema.parse({}));
+    expect(byDefault.items.map((item) => item.title)).toEqual([
+      "Client letter",
+    ]);
+    expect(byDefault.total).toBe(1);
+    // Mail the model rated low stays in the Inbox.
+    expect((await operator.listInboxItems()).map((item) => item.title)).toEqual(
+      ["Client letter"],
+    );
+
+    const automated = await operator.list(
+      mailTriageFilterSchema.parse({ automated: true }),
+    );
+    expect(automated.total).toBe(1);
+    expect(automated.items).toEqual([
+      expect.objectContaining({
+        title: "Automated email from npm · npmjs.com",
+        category: "administrative",
+        priority: "low",
+        needsReply: false,
+        summary: "Automated message from npm · npmjs.com.",
+      }),
+    ]);
   });
 
   it("enforces Admin status actions and updates through one typed path", async () => {

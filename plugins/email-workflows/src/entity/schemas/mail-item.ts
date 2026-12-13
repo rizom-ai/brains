@@ -88,6 +88,7 @@ type MailItemFrontmatterSchema = z.ZodObject<{
   status: typeof mailStatusSchema;
   needsReply: z.ZodBoolean;
   bulk: z.ZodOptional<z.ZodBoolean>;
+  automated: z.ZodOptional<z.ZodBoolean>;
   receivedAt: z.ZodISODateTime;
   source: typeof mailItemSourceSchema;
   senderLabel: z.ZodOptional<typeof mailSenderLabelSchema>;
@@ -104,6 +105,8 @@ export const mailItemFrontmatterSchema: MailItemFrontmatterSchema =
     needsReply: z.boolean(),
     // Stated only on bulk mail: absent, the mail was not sent to a list.
     bulk: z.boolean().optional(),
+    // Stated only on automated mail: absent, a person wrote it.
+    automated: z.boolean().optional(),
     receivedAt: z.iso.datetime().meta({ studioWidget: "provenance" }),
     source: mailItemSourceSchema.meta({ studioWidget: "provenance" }),
     senderLabel: mailSenderLabelSchema
@@ -198,6 +201,7 @@ type MailItemMetadataSchema = z.ZodObject<
     "title" | "category" | "priority" | "status" | "needsReply" | "receivedAt"
   > & {
     bulk: z.ZodBoolean;
+    automated: z.ZodBoolean;
     threadKey: z.ZodOptional<typeof mailThreadKeySchema>;
     threadOrdinal: z.ZodOptional<typeof mailThreadOrdinalSchema>;
   }
@@ -216,6 +220,8 @@ export const mailItemMetadataSchema: MailItemMetadataSchema =
     .extend({
       // Always stated, so the default Inbox view can leave bulk mail out.
       bulk: z.boolean(),
+      // Always stated, so the default Inbox view can leave automated mail out.
+      automated: z.boolean(),
       threadKey: mailThreadKeySchema.optional(),
       threadOrdinal: mailThreadOrdinalSchema.optional(),
     });
