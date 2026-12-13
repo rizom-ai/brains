@@ -4,6 +4,7 @@ import {
   writeGitHubOutput,
   writeGitHubEnv,
 } from "./helpers";
+import { ensureOriginFirewall } from "./origin-firewall";
 
 const token = requireEnv("HCLOUD_TOKEN");
 const instanceName = requireEnv("INSTANCE_NAME");
@@ -135,5 +136,7 @@ const serverIp = server.public_net.ipv4.ip;
 if (!serverIp) {
   throw new Error(`Server ${server.id} running but has no IPv4 address`);
 }
+// Web ports answer Cloudflare only; DNS for every brain is proxied.
+await ensureOriginFirewall({ token, instanceName, serverId: server.id });
 writeGitHubOutput("server_ip", serverIp);
 writeGitHubEnv("SERVER_IP", serverIp);
