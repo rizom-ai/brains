@@ -164,6 +164,12 @@ export function extendSite(
     ...(baseSite.dataSources ?? []),
     ...(overrides.dataSources ?? []),
   ];
+  const externalTemplates = [
+    ...new Set([
+      ...(baseSite.externalTemplates ?? []),
+      ...(overrides.externalTemplates ?? []),
+    ]),
+  ];
 
   const extended: SitePackage = {
     layouts,
@@ -176,6 +182,7 @@ export function extendSite(
     ...(languages ? { languages } : {}),
     ...(layoutCopy ? { layoutCopy } : {}),
     ...(dataSources.length > 0 ? { dataSources } : {}),
+    ...(externalTemplates.length > 0 ? { externalTemplates } : {}),
     ...(staticAssets && Object.keys(staticAssets).length > 0
       ? { staticAssets }
       : {}),

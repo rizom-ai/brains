@@ -131,6 +131,49 @@ describe("defineSite", () => {
     expect(() => place("hero")).toThrow(/namespace:name/);
   });
 
+  test("accepts a plugin template in its own namespace once declared", () => {
+    const place = (
+      template: string,
+      externalTemplates?: string[],
+    ): ReturnType<typeof defineSite> =>
+      defineSite({
+        ...readingSite(),
+        ...(externalTemplates ? { externalTemplates } : {}),
+        routes: [
+          {
+            id: "home",
+            path: "/",
+            sections: [{ id: "shelf", template, dataQuery: {} }],
+          },
+        ],
+      });
+
+    // The library plugin's own template shares the site's namespace.
+    expect(
+      place("library:library-detail", ["library:library-detail"]).routes[0]
+        ?.sections?.[0]?.template,
+    ).toBe("library:library-detail");
+    // Undeclared, it reads as a misspelled local section.
+    expect(() => place("library:library-detail")).toThrow(
+      /Unknown section template \\"library:library-detail\\"/,
+    );
+    // A declaration covers exactly what it names, so a typo still fails.
+    expect(() =>
+      place("library:library-detial", ["library:library-detail"]),
+    ).toThrow(/Unknown section template \\"library:library-detial\\"/);
+  });
+
+  test("rejects an external template that is not namespace:name or is the site's own", () => {
+    const declare = (externalTemplates: string[]): void => {
+      defineSite({ ...readingSite(), externalTemplates });
+    };
+
+    expect(() => declare(["library-detail"])).toThrow(/namespace:name/);
+    expect(() => declare(["library:hero"])).toThrow(
+      /library:hero\\" is one of the site's own sections/,
+    );
+  });
+
   test("places plugin templates as they are, with no content of their own", () => {
     const site = defineSite({
       ...readingSite(),

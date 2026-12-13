@@ -425,6 +425,13 @@ export interface SiteDefinition {
    * named by a section's `dataSource`.
    */
   dataSources?: readonly SiteDataSource[] | undefined;
+  /**
+   * Templates from other packages that the site's routes place in one of its
+   * own section namespaces, as `namespace:name`: the paperstage plugin's
+   * `paperstage:paperstage-detail` on a site whose sections are also
+   * `paperstage:`. Every other unknown name there is a typo and fails.
+   */
+  externalTemplates?: readonly string[] | undefined;
 }
 
 /** Partial site definition for a local `src/site.tsx`, merged over its base site. */
@@ -724,6 +731,7 @@ const siteDefinitionShape: {
   dataSources: z.ZodOptional<
     z.ZodReadonly<z.ZodArray<typeof siteDataSourceSchema>>
   >;
+  externalTemplates: z.ZodOptional<z.ZodReadonly<z.ZodArray<z.ZodString>>>;
 } = {
   layouts: z
     .record(z.string(), componentSchema)
@@ -742,6 +750,7 @@ const siteDefinitionShape: {
   languages: z.array(languageTagSchema).min(1).optional(),
   layoutCopy: siteLayoutCopySchema.optional(),
   dataSources: z.array(siteDataSourceSchema).readonly().optional(),
+  externalTemplates: z.array(z.string()).readonly().optional(),
 };
 
 type SiteDefinitionShape = typeof siteDefinitionShape;
@@ -792,6 +801,29 @@ export const siteDefinitionSchema: Strict<SiteDefinitionShape> = z
     const groupsByNamespace = new Map(
       groups.map((group) => [group.namespace, group] as const),
     );
+    const externalTemplates = new Set(site.externalTemplates ?? []);
+    for (const [index, template] of (site.externalTemplates ?? []).entries()) {
+      const { namespace, sectionId } = templateParts(template);
+      const path = ["externalTemplates", index];
+      if (!namespace || !sectionId) {
+        context.addIssue({
+          code: "custom",
+          path,
+          message: `Expected a namespace:name external template, got "${template}"`,
+        });
+      } else if (
+        Object.hasOwn(
+          groupsByNamespace.get(namespace)?.sections ?? {},
+          sectionId,
+        )
+      ) {
+        context.addIssue({
+          code: "custom",
+          path,
+          message: `External template "${template}" is one of the site's own sections`,
+        });
+      }
+    }
     const routeIds = new Set<string>();
     for (const [index, route] of site.routes.entries()) {
       if (routeIds.has(route.id)) {
@@ -842,9 +874,14 @@ export const siteDefinitionSchema: Strict<SiteDefinitionShape> = z
           });
           continue;
         }
-        // Only the builder knows the templates supplied by other packages.
+        // Only the builder knows the templates supplied by other packages;
+        // in the site's own namespaces they must be declared.
         const group = groupsByNamespace.get(namespace);
-        if (group && !Object.hasOwn(group.sections, sectionId)) {
+        if (
+          group &&
+          !Object.hasOwn(group.sections, sectionId) &&
+          !externalTemplates.has(section.template)
+        ) {
           const available = Object.keys(group.sections).map(
             (id) => `${namespace}:${id}`,
           );

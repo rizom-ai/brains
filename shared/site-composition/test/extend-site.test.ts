@@ -147,3 +147,22 @@ describe("extendSite layoutCopy", () => {
     ).toEqual(copy);
   });
 });
+
+describe("extendSite externalTemplates", () => {
+  test("a site extending one keeps the base's declared templates and adds its own", () => {
+    const base = {
+      ...makeBase(),
+      externalTemplates: ["paperstage:paperstage-detail"],
+    };
+    const kept = extendSite(base, { routes: [{ id: "home", path: "/" }] });
+    const added = extendSite(base, {
+      externalTemplates: ["paperstage:paperstage-detail", "library:shelf"],
+    });
+
+    expect(kept.externalTemplates).toEqual(["paperstage:paperstage-detail"]);
+    expect(added.externalTemplates).toEqual([
+      "paperstage:paperstage-detail",
+      "library:shelf",
+    ]);
+  });
+});

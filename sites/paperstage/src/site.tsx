@@ -396,6 +396,9 @@ export const paperstageSite: SiteDefinition = {
   }),
   layoutCopy,
   dataSources: [askDataSource],
+  // The home page plays a paperstage with the paperstage plugin's template,
+  // which shares the namespace of the site's own sections.
+  externalTemplates: ["paperstage:paperstage-detail"],
   themeOverride: layoutCSS + aboutCSS + askCSS + pricingCSS + notFoundCSS,
   // Two cut sheets in the riso inks, the navy where they overprint: the
   // layers a paperstage is made of.

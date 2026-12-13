@@ -215,7 +215,7 @@ export default defineSite({
 For `sectionGroup("home", { hero })`:
 
 - content lives at `content.home.hero`;
-- route placement uses `template: "home:hero"`, the `namespace:name` form every template has at runtime. For a declared `home` group, `defineSite()` rejects `home:herro` and lists the valid names. Templates in other namespaces may come from plugins, so build preflight checks those against the complete registry;
+- route placement uses `template: "home:hero"`, the `namespace:name` form every template has at runtime. For a declared `home` group, `defineSite()` rejects `home:herro` and lists the valid names. Templates in other namespaces may come from plugins, so build preflight checks those against the complete registry. A plugin template in one of the site's own namespaces, such as the paperstage plugin's `paperstage:paperstage-detail` on a site with a `paperstage` group, is listed in `externalTemplates`; any other unknown name there is still rejected;
 - `id: "hero"` identifies this placement within the route;
 - the component props are inferred from the `hero` schema.
 
@@ -291,18 +291,19 @@ renders its shelf section with these components.
 
 ## Stable structural fields
 
-| Field           | Purpose                                                                |
-| --------------- | ---------------------------------------------------------------------- |
-| `layouts`       | HTML page frames receiving title and rendered section output           |
-| `routes`        | Paths, titles, navigation metadata, and ordered section placements     |
-| `sections`      | Namespaced schema/component definitions                                |
-| `content`       | Schema-validated values keyed by section namespace and ID              |
-| `entityDisplay` | Labels and navigation hints for entity-backed pages                    |
-| `themeOverride` | Site-specific additive CSS applied over the selected independent theme |
-| `headScripts`   | Explicit trusted head markup such as JSON-LD                           |
-| `staticAssets`  | Text assets emitted at exact output paths                              |
-| `languages`     | Language tags the site is built in; the first keeps the route paths    |
-| `dataSources`   | Fetching sources from `defineDataSource` that sections name to draw on |
+| Field               | Purpose                                                                |
+| ------------------- | ---------------------------------------------------------------------- |
+| `layouts`           | HTML page frames receiving title and rendered section output           |
+| `routes`            | Paths, titles, navigation metadata, and ordered section placements     |
+| `sections`          | Namespaced schema/component definitions                                |
+| `content`           | Schema-validated values keyed by section namespace and ID              |
+| `entityDisplay`     | Labels and navigation hints for entity-backed pages                    |
+| `themeOverride`     | Site-specific additive CSS applied over the selected independent theme |
+| `headScripts`       | Explicit trusted head markup such as JSON-LD                           |
+| `staticAssets`      | Text assets emitted at exact output paths                              |
+| `languages`         | Language tags the site is built in; the first keeps the route paths    |
+| `dataSources`       | Fetching sources from `defineDataSource` that sections name to draw on |
+| `externalTemplates` | Plugin templates the routes place in one of the site's own namespaces  |
 
 `defineSite()` never accepts an embedded `plugin`. Compose backend behavior as
 a separate default package definition through `use()` in the Brain package.
