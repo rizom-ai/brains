@@ -10,7 +10,8 @@ packages:
   - "@brains/site-info"
   - "@rizom/site"
 bundles: [site]
-docs: [docs/customization-guide, docs/theming-guide]
+docs:
+  [docs/customization-guide, docs/theming-guide, docs/external-site-authoring]
 maturity: Production
 checkedAt: 0.2.0-alpha.988
 ---
