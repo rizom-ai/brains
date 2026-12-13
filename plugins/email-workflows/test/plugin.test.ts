@@ -148,6 +148,41 @@ Prioritize collaboration connected to Project Aurora.`,
     expect(items[0]?.visibility).toBe("restricted");
   });
 
+  it("files mail from a configured automated sender without asking the model", async () => {
+    const harness = createPluginHarness({ logger: createMockLogger() });
+    const prompts: string[] = [];
+    harness.getMockShell().generateObject = async <T>(
+      prompt: string,
+      schema: { parse(input: unknown): T },
+    ): Promise<{ object: T }> => {
+      prompts.push(prompt);
+      return { object: schema.parse(wireClassification) };
+    };
+    await harness.installPlugin(createMailItemPlugin());
+    await harness.installPlugin(
+      createEmailWorkflowsPlugin({ automatedSenders: ["npmjs.com"] }),
+    );
+
+    const response = await harness
+      .getServiceContext("email")
+      .messaging.request(inboundEmailContract, {
+        ...inbound,
+        messageId: "<npm-published@example.com>",
+        from: { address: "support@npmjs.com" },
+        subject: "Successfully published a package",
+      });
+    const items = await harness.getEntityService().listEntities({
+      entityType: "mail-item",
+      options: { filter: { visibilityScope: "restricted" } },
+    });
+
+    expect(response).toEqual({ status: "answered", data: {} });
+    expect(prompts).toHaveLength(0);
+    expect(items.map((item) => item.metadata)).toEqual([
+      expect.objectContaining({ automated: true, priority: "low" }),
+    ]);
+  });
+
   it("registers triage without reply drafting or a parallel workspace", async () => {
     const harness = createPluginHarness();
     const entityService = harness.getEntityService();

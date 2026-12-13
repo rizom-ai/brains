@@ -8,7 +8,11 @@ import { paperstagePiece } from "./paperstage-piece";
 import { paperstageSet } from "./paperstage-set";
 import { readCutouts } from "./lib/cutouts";
 import { drawingsIn, inStageFamily } from "./lib/family-drawings";
-import { isOneInk, parsePaperstage } from "@brains/paperstage-format";
+import {
+  embedAddresses,
+  isOneInk,
+  parsePaperstage,
+} from "@brains/paperstage-format";
 
 /**
  * Paperstage: one entity, a presentation in layers, read by its list and detail
@@ -74,6 +78,11 @@ export const paperstagePackage: EntityPackageDefinition<
           paper: item.metadata.paper ?? null,
           author: item.metadata.author ?? null,
           id: item.id,
+          // Published, other sites may play it: as a frame, or from its markdown.
+          embed:
+            item.metadata.status === "published"
+              ? embedAddresses(item.metadata.slug)
+              : null,
           // The entry as the site builder knows it, which it gives the
           // address of the site's list of paperstages: the page offers that,
           // and home, as ways out for a reader in an app with no back button.

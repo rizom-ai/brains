@@ -1,5 +1,15 @@
 # @brains/linkedin-publishing
 
+## 0.2.0-alpha.992
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.992
+  - @brains/linkedin-oauth@0.2.0-alpha.992
+  - @brains/contracts@0.2.0-alpha.992
+  - @brains/utils@0.2.0-alpha.992
+
 ## 0.2.0-alpha.991
 
 ### Patch Changes

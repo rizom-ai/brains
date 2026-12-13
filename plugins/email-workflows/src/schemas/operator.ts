@@ -18,6 +18,7 @@ type MailTriageFilterSchema = z.ZodObject<
     status: z.ZodOptional<typeof mailStatusSchema>;
     needsReply: z.ZodOptional<z.ZodBoolean>;
     bulk: z.ZodDefault<z.ZodBoolean>;
+    automated: z.ZodDefault<z.ZodBoolean>;
     limit: z.ZodDefault<z.ZodNumber>;
   },
   z.core.$strict
@@ -30,6 +31,8 @@ export const mailTriageFilterShape: MailTriageFilterSchema["shape"] = {
   needsReply: z.boolean().optional(),
   // Bulk mail is listed only when asked for; the default view leaves it out.
   bulk: z.boolean().default(false),
+  // So is automated mail: notices a machine sent.
+  automated: z.boolean().default(false),
   limit: z.number().int().min(1).max(100).default(50),
 };
 

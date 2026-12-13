@@ -138,3 +138,4 @@ export {
   USE_EVENTS_PATH,
   type BrowserUseKind,
 } from "./use-beacon";
+export { EMBED_PATH, embedAddresses, embeddableMarkdown } from "./embed";

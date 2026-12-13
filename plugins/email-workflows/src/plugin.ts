@@ -68,6 +68,7 @@ export function createEmailWorkflowsPackage(): ServicePackageDefinition<
         repository: new EntityMailItemRepository(email.entityService),
         threadOrdinals,
         classify: createMailClassifier(runtime.ai, classificationPrompt),
+        automatedSenders: context.config.automatedSenders,
         logger: runtime.logger,
       });
       // Only an acknowledgement advances the mailbox cursor; a failure
