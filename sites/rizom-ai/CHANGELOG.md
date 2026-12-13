@@ -1,5 +1,13 @@
 # @rizom/site-rizom-ai
 
+## 0.2.0-alpha.322
+
+### Patch Changes
+
+- [#1423](https://github.com/rizom-ai/brains/pull/1423) [`9dbc3bf`](https://github.com/rizom-ai/brains/commit/9dbc3bf0833b7002e18c39beae986fb26187240a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The documentation moves to its own brain at docs.rizom.ai. rizom.ai's bar ("Docs") and footer ("Documentation") link there, also from rizom.work's footer, and rizom.ai builds no `/docs` page and no doc or guide pages. Deploy it once docs.rizom.ai serves the docs, and drop the `docs` and `guides` plugins from rizom.ai's brain with it.
+- Updated dependencies [[`d4323db`](https://github.com/rizom-ai/brains/commit/d4323db8c986e4cb71fa3842dd0401bf3aee9c6b)]:
+  - @rizom/site@0.2.0-alpha.259
+
 ## 0.2.0-alpha.321
 
 ### Patch Changes

@@ -1,5 +1,13 @@
 # @rizom/site-storyfold
 
+## 0.2.0-alpha.17
+
+### Patch Changes
+
+- [#1425](https://github.com/rizom-ai/brains/pull/1425) [`d4323db`](https://github.com/rizom-ai/brains/commit/d4323db8c986e4cb71fa3842dd0401bf3aee9c6b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `entityDisplay` takes a navigation `label`, as a route's navigation does: the name of the type's list in the menu and the installed app's shortcuts. Paperstage names its gallery "Gallery" there, so the installed app's shortcut no longer says "Paperstages".
+- Updated dependencies [[`d4323db`](https://github.com/rizom-ai/brains/commit/d4323db8c986e4cb71fa3842dd0401bf3aee9c6b)]:
+  - @rizom/site@0.2.0-alpha.259
+
 ## 0.2.0-alpha.16
 
 ### Patch Changes
