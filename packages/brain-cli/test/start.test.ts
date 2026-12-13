@@ -18,6 +18,7 @@ import type {
 
 const definition = {
   name: "brain",
+  model: "gpt-6-luna",
   version: "1.0.0",
   capabilities: [],
   interfaces: [],
@@ -283,6 +284,27 @@ describe("builtin process supervision", () => {
 
     expect(await resultPromise).toEqual({ success: true });
     expect(spawnImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it("names both places to set a missing model before boot or migration", async () => {
+    const { model, ...withoutModel } = definition;
+    setCanonicalDefinition(withoutModel);
+    const boot = mock(async (): Promise<void> => {});
+    setBootFn(boot);
+    const result = await start(testDir, { chat: false, mode: "startup-check" });
+    expect(result.success).toBeFalse();
+    expect(result.message).toContain(
+      'No AI model configured. Set "model" in defineBrain() or brain.yaml.',
+    );
+    expect(boot).not.toHaveBeenCalled();
+
+    writeFileSync(join(testDir, "brain.yaml"), `model: ${model}\n`, {
+      flag: "a",
+    });
+    expect(
+      (await start(testDir, { chat: false, mode: "startup-check" })).success,
+    ).toBeTrue();
+    expect(boot).toHaveBeenCalledTimes(1);
   });
 
   it("runs the migrations as the migrate child, and exits", async () => {

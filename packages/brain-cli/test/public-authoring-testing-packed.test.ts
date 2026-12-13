@@ -1,5 +1,5 @@
 import { describe, expect, it as bunIt } from "bun:test";
-import { cp, mkdtemp, rm } from "node:fs/promises";
+import { cp, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -75,8 +75,20 @@ describe("public authoring testing entry packed", () => {
             join(staging, id),
           );
         }
-        const result = await runCommand(["bun", "test"], join(staging, id));
+        const project = join(staging, id);
+        await runCommand(["bun", "run", "check"], project);
+        const result = await runCommand(["bun", "test"], project);
         expect(combinedOutput(result)).toContain(" 1 pass");
+        expect(files).not.toContain("dist/test/");
+        if (family === "service") {
+          await writeFile(
+            join(project, "test", "invalid.ts"),
+            "export const name: string = 42;\n",
+          );
+          expect(runCommand(["bun", "run", "check"], project)).rejects.toThrow(
+            /test\/invalid\.ts.*TS2322/,
+          );
+        }
       }
     } finally {
       await rm(root, { recursive: true, force: true });

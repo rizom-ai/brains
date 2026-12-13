@@ -108,6 +108,7 @@ describe("a supervised child's log lines carry its role", () => {
     process.env["OPENAI_API_KEY"] = "test-key";
     setCanonicalDefinition({
       name: "brain",
+      model: "gpt-6-luna",
       version: "1.0.0",
       capabilities: [],
       interfaces: [],

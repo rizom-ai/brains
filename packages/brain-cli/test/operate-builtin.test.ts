@@ -16,6 +16,7 @@ import {
 
 const definition = {
   name: "brain",
+  model: "gpt-6-luna",
   version: "1.0.0",
   capabilities: [],
   interfaces: [],
@@ -45,6 +46,18 @@ describe("operate with the builtin canonical definition", () => {
   it("detects builtin mode when the definition is registered", () => {
     setCanonicalDefinition(definition);
     expect(resolveRunnerType(testDir)).toBe("builtin");
+  });
+
+  it("explains how to supply a missing model for a CLI tool call", async () => {
+    setCanonicalDefinition({ ...definition, model: "  " });
+    const result = await runCommand(
+      parseArgs(["tool", "notes_greet", "{}"]),
+      testDir,
+    );
+    expect(result.success).toBeFalse();
+    expect(result.message).toContain(
+      'No AI model configured. Set "model" in defineBrain() or brain.yaml.',
+    );
   });
 
   it("has no builtin mode without a registered definition", () => {

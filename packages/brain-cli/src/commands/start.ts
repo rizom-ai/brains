@@ -5,7 +5,7 @@ import type { CommandResult } from "../lib/command-result";
 import { parseBrainYaml } from "../lib/brain-yaml";
 import {
   hasCanonicalDefinition,
-  loadDefinition,
+  loadDefinitionForBoot,
 } from "../lib/definition-registry";
 import { sourceRunner } from "../lib/runner-type";
 import { formatBootError } from "../lib/boot-errors";
@@ -139,14 +139,14 @@ export async function start(
         });
       }
 
-      const definition = await loadDefinition(config.brain);
+      const { definition, model } = await loadDefinitionForBoot(config);
 
       if (flags.mode !== "startup-check") {
         // The providers' key tables load every AI SDK: only a process that
         // boots the brain reads them.
         const { checkModelKeys } = await import("../lib/preflight");
         const keyCheck = checkModelKeys(process.env, {
-          model: config.model ?? definition.model,
+          model,
           embeddingModel: config.embeddingModel,
           answerModel: config.answerModel,
           visionModel: config.visionModel,
