@@ -1,5 +1,14 @@
 # @brains/atproto-registry
 
+## 0.2.0-alpha.998
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.998
+  - @brains/atproto-contracts@0.2.0-alpha.998
+  - @brains/utils@0.2.0-alpha.998
+
 ## 0.2.0-alpha.997
 
 ### Patch Changes

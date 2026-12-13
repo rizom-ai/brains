@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.998
+
+### Patch Changes
+
+- [#1442](https://github.com/rizom-ai/brains/pull/1442) [`978715f`](https://github.com/rizom-ai/brains/commit/978715f307f4e31bd3c71c169fd6dc16059c97e2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage's start screen imports a deck. "Import a deck" (a row on a phone, a drop zone on a desktop) reads a PowerPoint file or a PDF on the visitor's own device, with the paperstage library's importer (0.15): one slide a screen, its title the heading, speaker notes as stage directions, pictures left behind. Nothing is uploaded. pdf.js is served by the brain and loaded only when a PDF is chosen. A sheet shows the reading, with Stop, and one plain sentence for a locked file, a scanned PDF, a file over 100 MB, an old .ppt, another format, a deck with no words, a damaged file or one too long for a paperstage. Over the outline, a card says what came in and what did not.
+
+- [#1444](https://github.com/rizom-ai/brains/pull/1444) [`1a59cf3`](https://github.com/rizom-ai/brains/commit/1a59cf3fab0438bf7eb511b8afea7e411cf4f031) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An imported deck can be tidied into layers. "Tidy it into layers", on the card over an imported outline, asks the brain to rearrange it: what stays on screen, what turns over, what waits behind as detail. It changes no words; an answer that drops or adds one is asked for again and then refused, and the visitor's own is kept behind Put mine back. It is counted with Write it for me, against one hour's limit per network and the brain's writing budget, and carries an eval run on gpt-6-luna.
+
 ## 0.2.0-alpha.997
 
 ### Patch Changes
