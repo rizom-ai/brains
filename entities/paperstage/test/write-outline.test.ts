@@ -11,6 +11,11 @@ import {
 import { createSilentLogger } from "@brains/test-utils";
 import { CallbackProgressReporter } from "@brains/utils/progress";
 import paperstagePackage, { paperstageSetPackage } from "../src";
+import {
+  outlineFaults,
+  outlinePrompt,
+  type OutlinePiece,
+} from "../src/jobs/write-outline";
 
 const OUTLINE = `<!-- .actor: id="hills" src="les-hills" alt="Green hills" place="bottom" size="full" depth="back" enter="rise" keep -->
 
@@ -54,6 +59,7 @@ const WRITTEN = {
 interface Writing {
   run: (data: unknown) => Promise<unknown>;
   prompts: string[];
+  evals: Map<string, (input: unknown) => Promise<unknown>>;
 }
 
 /** The paperstage packages, with a published set for theatre and one for night. */
@@ -61,6 +67,14 @@ async function writing(
   answers: Array<Record<string, unknown>>,
 ): Promise<Writing> {
   const harness = createPluginHarness({ logger: createSilentLogger("write") });
+  const evals = new Map<string, (input: unknown) => Promise<unknown>>();
+  harness.getMockShell().registerEvalHandler = (
+    _pluginId,
+    id,
+    handler,
+  ): void => {
+    evals.set(id, handler);
+  };
   const install = async (
     definition: typeof paperstagePackage | typeof paperstageSetPackage,
     pluginId: string,
@@ -127,6 +141,7 @@ async function writing(
   if (!reporter) throw new Error("No reporter");
   return {
     prompts,
+    evals,
     async run(data): Promise<unknown> {
       const job = shell
         .getJobQueueService()
@@ -189,5 +204,188 @@ describe("writing an outline for a visitor", () => {
     const thin = { ...WRITTEN, outline: "# Only a curtain\n\nNothing more.\n" };
     const write = await writing([thin, thin]);
     expect(write.run(INPUT)).rejects.toThrow("could not be written");
+  });
+});
+
+describe("the write-it-for-me eval", () => {
+  it("writes as a visitor's outline is written and reports plain checks", async () => {
+    const write = await writing([WRITTEN]);
+    const report = await write.evals.get("writeOutline")?.(INPUT);
+    expect(report).toMatchObject({
+      written: true,
+      title: WRITTEN.title,
+      outline: OUTLINE,
+      clean: true,
+      hasCurtain: true,
+      staged: true,
+      screens: 4,
+      screensInRange: false,
+      screensShort: true,
+      hasNotes: false,
+      attempts: 1,
+      firstDraftFaults: [],
+    });
+    expect(write.prompts[0]).toContain('src="les-hills"');
+  });
+
+  it("reports an outline that could not be written instead of throwing", async () => {
+    const thin = { ...WRITTEN, outline: "# Only a curtain\n\nNothing more.\n" };
+    const write = await writing([thin, thin]);
+    expect(await write.evals.get("writeOutline")?.(INPUT)).toMatchObject({
+      written: false,
+      attempts: 2,
+      clean: false,
+    });
+  });
+});
+
+const STRIPS: OutlinePiece[] = [
+  {
+    id: "town-far",
+    alt: "A far skyline",
+    actor:
+      '<!-- .actor: src="town-far" alt="A far skyline" place="bottom" size="full" depth="far" -->',
+  },
+  {
+    id: "town-near",
+    alt: "A brick wall",
+    actor:
+      '<!-- .actor: src="town-near" alt="A brick wall" place="bottom" size="full" depth="near" -->',
+  },
+];
+
+const WOOD: OutlinePiece = {
+  id: "wood-far",
+  alt: "Wooded hills",
+  actor:
+    '<!-- .actor: src="wood-far" alt="Wooded hills" place="bottom" size="full" depth="back" -->',
+};
+
+const RERAISED = `<!-- .actor: id="far" src="town-far" alt="A far skyline" place="bottom" size="full" depth="far" keep -->
+
+<!-- .place: left -->
+
+# A town
+
+One line.
+
+## First
+
+<!-- .place: left -->
+
+A point.
+
+## Second
+
+<!-- .place: left -->
+
+Another point.
+
+## Third
+
+<!-- .place: left -->
+
+A third.
+
+## Again
+
+<!-- .screen: clear -->
+
+<!-- .actor: id="far-again" src="town-far" alt="A far skyline" place="bottom" size="full" depth="far" keep -->
+
+<!-- .place: left -->
+
+The same town, raised again.
+`;
+
+describe("changing scene in a visitor's outline", () => {
+  it("finds fault with a clear that raises the same strips again", () => {
+    expect(outlineFaults(RERAISED, STRIPS)).toEqual([
+      'The screen "Again" clears the scene only to raise the same strips again: keep them standing, and change the scene by taking a strip off or raising another.',
+    ]);
+  });
+
+  it("lets a clear raise another landscape", () => {
+    const changed = RERAISED.replace(
+      /id="far-again" src="town-far"/,
+      'id="wood" src="wood-far"',
+    );
+    expect(outlineFaults(changed, [...STRIPS, WOOD])).toEqual([]);
+  });
+
+  it("tells the model never to clear when its strips make one landscape", () => {
+    const input = { prompt: "A talk about towns", stage: "paper" };
+    expect(outlinePrompt(input, STRIPS)).toContain(
+      "The strips listed make one landscape",
+    );
+    expect(outlinePrompt(input, [...STRIPS, WOOD])).not.toContain(
+      "The strips listed make one landscape",
+    );
+  });
+});
+
+const PINES: OutlinePiece = {
+  id: "pines",
+  alt: "A stand of pines",
+  actor:
+    '<!-- .actor: src="pines" alt="A stand of pines" place="bottom-left" size="l" depth="front" -->',
+};
+
+const COVERED = `<!-- .actor: id="far" src="town-far" alt="A far skyline" place="bottom" size="full" depth="far" keep -->
+
+<!-- .place: right -->
+
+# Pines
+
+One line.
+
+## The pines arrive
+
+<!-- .actor: id="pines" src="pines" alt="A stand of pines" place="bottom-left" size="l" depth="front" keep -->
+
+<!-- .place: top-right -->
+
+Beside the pines.
+
+## Still standing
+
+<!-- .place: left -->
+
+Words over the pines.
+
+## Gone
+
+<!-- .remove: pines -->
+
+<!-- .place: left -->
+
+The left is free again.
+
+## Last
+
+<!-- .place: right -->
+
+The end.
+`;
+
+describe("words and large pictures in a visitor's outline", () => {
+  it("finds fault with words placed over a large picture that still stands", () => {
+    expect(outlineFaults(COVERED, [...STRIPS, PINES])).toEqual([
+      'On "Still standing", the words at left stand over the large picture "pines": put them on the other side, or take the picture off first.',
+    ]);
+  });
+
+  it("names a screen once, though both its sides place words there", () => {
+    const turned = COVERED.replace(
+      "## Still standing\n\n<!-- .place: left -->\n\nWords over the pines.\n",
+      '## Still standing\n\n<!-- .screen: role="counter" -->\n\n<!-- .place: left -->\n\nFront.\n\n<!-- .back -->\n\n<!-- .place: left -->\n\nBack.\n',
+    );
+    expect(outlineFaults(turned, [...STRIPS, PINES])).toHaveLength(1);
+  });
+
+  it("teaches the model to keep words off a large picture's side", () => {
+    expect(
+      outlinePrompt({ prompt: "A talk", stage: "paper" }, [PINES]),
+    ).toContain("takes its side of the stage for as long as it stands");
   });
 });

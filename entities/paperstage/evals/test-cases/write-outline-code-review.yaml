@@ -1,0 +1,41 @@
+id: paperstage-write-code-review
+name: "Write it for me: why our team should adopt code review"
+description: A visitor's one-line topic becomes a staged outline that parses cleanly, reads on stage and uses its layers
+type: plugin
+tags:
+  - paperstage
+  - write-outline
+plugin: paperstage
+handler: writeOutline
+
+input:
+  prompt: "why our team should adopt code review"
+  stage: paper
+
+expectedOutput:
+  validateEach:
+    - path: written
+      equals: true
+    - path: clean
+      equals: true
+    - path: screensInRange
+      equals: true
+    - path: hasCurtain
+      equals: true
+    - path: staged
+      equals: true
+    - path: screensShort
+      equals: true
+    - path: hasDetail
+      equals: true
+    - path: hasNotes
+      equals: true
+  qualityCriteria:
+    minRelevanceScore: 4
+    minAccuracyScore: 4
+    minQualityScore: 4
+    evaluationPrompt: |
+      Judge the outline as what a visitor gets when they type this one line and press "Write it for me":
+      - It builds an argument or story for the stated audience, opening with a tension, question or claim, with no agenda and no "Thank you" or "Questions?" screen.
+      - Each "##" screen holds one idea in one to three short lines a speaker could show on stage; depth sits in "###" detail screens.
+      - Layers carry the talk: pictures kept as scenery, things brought on and taken off with .remove when their part is done, a scene change or a turned-over screen where the argument turns. Decoration that never changes counts against it.
