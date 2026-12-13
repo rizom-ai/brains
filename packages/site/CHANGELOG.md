@@ -1,5 +1,11 @@
 # @rizom/site
 
+## 0.2.0-alpha.260
+
+### Patch Changes
+
+- [#1427](https://github.com/rizom-ai/brains/pull/1427) [`ffd7c90`](https://github.com/rizom-ai/brains/commit/ffd7c90945c1ab9ed22b1d0f4149b3950746f517) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Publish compiled JavaScript and declarations so plain TypeScript can import site types without JSX settings. Reject misspelled local section templates in `defineSite()` and list the available names.
+
 ## 0.2.0-alpha.259
 
 ### Patch Changes
