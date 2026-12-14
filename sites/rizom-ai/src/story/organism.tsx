@@ -33,12 +33,19 @@ export interface OrganismSpec {
   flowing: ReadonlyArray<readonly string[]>;
   labels: ReadonlyArray<readonly Label[]>;
   kinds?: Readonly<Record<string, NodeKind>>;
+  /** Optional artwork centred on a node. It travels with the same stage coordinates. */
+  artwork?: Readonly<Record<string, JSX.Element>>;
 }
 
-export interface Organism {
-  svg(): JSX.Element;
+/** A story can illustrate its chapters inline instead of sharing one drawing. */
+export interface StorySequence {
   css(): string;
   stageCount: number;
+  svg?(): JSX.Element;
+}
+
+export interface Organism extends StorySequence {
+  svg(): JSX.Element;
 }
 
 const SIZE = 600;
@@ -94,6 +101,7 @@ export function organism(spec: OrganismSpec): Organism {
         {nodes.map((node) => {
           const [x, y, r] = place(0, node);
           const kind = kinds[node] ?? "";
+          const art = spec.artwork?.[node];
           if (kind === "lantern") {
             return (
               <g key={node}>
@@ -111,16 +119,29 @@ export function organism(spec: OrganismSpec): Organism {
                   cy={y}
                   r={r}
                 />
+                {art && (
+                  <g id={`${P}-art-${node}`} className="o-symbol">
+                    {art}
+                  </g>
+                )}
               </g>
             );
           }
-          if (kind === "doc") {
+          if (kind === "doc" || art) {
             return (
-              <g key={node} id={`${P}-n-${node}`} className="o-doc">
-                <rect x={-11} y={-14} width={22} height={28} rx={2} />
-                <line x1={-6} y1={-6} x2={6} y2={-6} />
-                <line x1={-6} y1={-1} x2={4} y2={-1} />
-                <line x1={-6} y1={4} x2={2} y2={4} />
+              <g
+                key={node}
+                id={`${P}-n-${node}`}
+                className={kind === "doc" ? "o-doc" : "o-symbol"}
+              >
+                {art ?? (
+                  <>
+                    <rect x={-11} y={-14} width={22} height={28} rx={2} />
+                    <line x1={-6} y1={-6} x2={6} y2={-6} />
+                    <line x1={-6} y1={-1} x2={4} y2={-1} />
+                    <line x1={-6} y1={4} x2={2} y2={4} />
+                  </>
+                )}
               </g>
             );
           }
@@ -162,10 +183,12 @@ export function organism(spec: OrganismSpec): Organism {
         const nodeRules = nodes.map((node) => {
           const [x, y, r, o] = place(stage, node);
           const kind = kinds[node] ?? "";
-          if (kind === "doc") {
-            return `${sel} #${P}-n-${node} { --x: ${r1(x)}px; --y: ${r1(y)}px; opacity: ${o}; transform: translate(var(--x), var(--y)) scale(${o ? 1 : 0.6}); }`;
-          }
-          const base = `${sel} #${P}-n-${node} { cx: ${r1(x)}px; cy: ${r1(y)}px; r: ${r1(r)}px; opacity: ${o}; }`;
+          const translate = (part: string): string =>
+            `${sel} #${P}-${part}-${node} { --x: ${r1(x)}px; --y: ${r1(y)}px; opacity: ${o}; transform: translate(var(--x), var(--y)) scale(${o ? 1 : 0.6}); }`;
+          const art = spec.artwork?.[node];
+          if (kind === "doc" || (art && kind !== "lantern"))
+            return translate("n");
+          const base = `${sel} #${P}-n-${node} { cx: ${r1(x)}px; cy: ${r1(y)}px; r: ${r1(r)}px; opacity: ${o}; }${art ? `\n${translate("art")}` : ""}`;
           return kind === "lantern"
             ? `${base}\n${sel} #${P}-g-${node} { cx: ${r1(x)}px; cy: ${r1(y)}px; r: ${r1(r * 5)}px; opacity: ${o ? 0.18 : 0}; }`
             : base;

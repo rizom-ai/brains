@@ -237,8 +237,9 @@ function Composer(props: {
       });
       return { title: note.title, entityId: result.entityId };
     },
-    onSuccess: ({ title, entityId }) => {
-      setText("");
+    onSuccess: ({ title, entityId }, submitted) => {
+      // A slow save must not erase the next thought being typed.
+      setText((current) => (current.trim() === submitted ? "" : current));
       setSaved({
         title,
         href: studioEntityPath(getStudioRouterBasePath(), "note", entityId),
@@ -251,27 +252,30 @@ function Composer(props: {
     props.onAsk(trimmed);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
-    if (event.key !== "Enter") return;
+    if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
     if (event.metaKey || event.ctrlKey) {
       event.preventDefault();
       ask();
     } else if (event.shiftKey && trimmed && !save.isPending) {
       event.preventDefault();
-      save.mutate(trimmed);
+      if (!event.repeat) save.mutate(trimmed);
     }
   };
+  const prompt = props.canAsk
+    ? "Write something down, or ask your brain"
+    : "Write something down";
   return (
     <div data-home-composer="" className={cx(styles.composer)}>
       <textarea
-        aria-label="Write something down, or ask your brain"
+        aria-label={prompt}
         rows={2}
         value={text}
-        placeholder="Write something down, or ask your brain…"
+        placeholder={`${prompt}…`}
         className={cx(styles.composerInput)}
         onChange={(event) => {
           setText(event.target.value);
           setSaved(null);
-          save.reset();
+          if (!save.isPending) save.reset();
         }}
         onKeyDown={onKeyDown}
       />
@@ -291,9 +295,10 @@ function Composer(props: {
         </NativeSelect>
         <Button
           type="button"
-          variant="secondary"
+          variant={trimmed ? "default" : "secondary"}
           size="sm"
           disabled={!trimmed || save.isPending}
+          aria-keyshortcuts="Shift+Enter"
           onClick={() => save.mutate(trimmed)}
         >
           {save.isPending ? "Saving…" : "Save as note"}
@@ -304,13 +309,15 @@ function Composer(props: {
             variant="secondary"
             size="sm"
             disabled={!trimmed}
+            aria-keyshortcuts="Control+Enter Meta+Enter"
+            title="Open in Chat to review before sending"
             onClick={ask}
           >
             Ask
           </Button>
         )}
         <span className={cx(styles.composerHint)}>
-          {props.canAsk ? "⌘↵ asks · ⇧↵ saves" : "⇧↵ saves"}
+          Shift+Enter saves{props.canAsk && " · Ctrl/⌘+Enter opens Chat"}
         </span>
       </div>
       {(saved ?? save.error) && (
@@ -323,7 +330,7 @@ function Composer(props: {
                 onNavigate={props.onNavigate}
                 className={cx(styles.link)}
               >
-                Open it
+                Open {saved.title}
               </HomeLink>
             </>
           ) : (

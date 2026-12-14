@@ -18,6 +18,10 @@ const topLevelRule = (selector: string): string | undefined => {
 };
 
 describe("the page's texture behind the chapters", () => {
+  test("keeps chapter text at full contrast regardless of reading position", () => {
+    expect(topLevelRule(".chapter")).toContain("opacity: 1;");
+    expect(topLevelRule(".chapter")).not.toContain("opacity: 0.");
+  });
   test("on the full grid the chapters column paints no backing over the page's texture", () => {
     const chapters = topLevelRule(".chapters");
     expect(chapters).toBeDefined();

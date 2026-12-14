@@ -157,7 +157,7 @@ describe("the Foundation's pages on rizom.ai", () => {
     const events = renderRoute("events");
     expect(events).toContain('<ol class="thread-list">');
     expect(events).toContain(
-      '<a href="https://luma.com/user/rizom"><small>Taipei, Rotterdam, Amsterdam</small><b>Fatality!</b>',
+      '<a href="https://luma.com/user/rizom"><div class="piece__source">Taipei, Rotterdam, Amsterdam</div><div class="piece__copy"><h2>Fatality!</h2>',
     );
     expect(events).toContain('href="/styles/writing.css"');
   });
@@ -194,6 +194,7 @@ describe("the Foundation's pages on rizom.ai", () => {
     expect(html).toContain("<h1>Common Sense</h1>");
     expect(html.match(/<li>/g)).toHaveLength(5);
     expect(html).toContain('<ol class="reading__assumptions">');
+    expect(html.match(/<h2 id="goals">/g)).toHaveLength(1);
     expect(html).toContain('<dl class="reading__goals">');
     expect(html).toContain('href="/support"');
   });
@@ -276,12 +277,11 @@ describe("the Foundation's pages in rizom.ai's chrome", () => {
       );
     };
     for (const path of ["/", "/ask", ...FOUNDATION_PAGES]) {
-      expect(barLinks(path).slice(0, 5)).toEqual([
-        "Docs https://docs.rizom.ai",
-        "Ask /ask",
-        "Writing /writing",
-        "Events /events",
+      expect(barLinks(path).slice(0, 4)).toEqual([
+        "The Brain /",
         "Foundation /foundation",
+        "Writing /writing",
+        "Docs https://docs.rizom.ai",
       ]);
     }
   });
@@ -307,10 +307,36 @@ describe("the Foundation's pages in rizom.ai's chrome", () => {
 });
 
 describe("the Foundation's drawing", () => {
+  test("the closing ring has the same fourteen peers as the mission and no more traffic", () => {
+    const css = foundationOrganism.css();
+    for (const stage of [2, 5]) {
+      const rules = css
+        .split("\n")
+        .filter((line) =>
+          line.startsWith(`.commons-org[data-stage="${stage}"] #commons-org-`),
+        );
+      expect(
+        rules.filter(
+          (line) => line.includes("-l-ar") && line.includes("opacity: 1;"),
+        ),
+      ).toHaveLength(14);
+      if (stage === 5) {
+        expect(
+          rules.some(
+            (line) => line.includes("-f-") && line.includes("opacity: 1;"),
+          ),
+        ).toBe(false);
+      }
+    }
+  });
+
   test("names no company and puts no one in the middle", () => {
     const svg = render(foundationOrganism.svg());
     expect(svg).not.toMatch(/B\.V\.|25%|license/);
     expect(svg).toContain("no one in the middle");
+    expect(svg.match(/id="commons-org-art-L\d+"/g)).toHaveLength(14);
+    expect(svg).toContain('data-glyph="file"');
+    expect(foundationOrganism.css()).not.toMatch(/work-org|brain-org/);
     expect(svg).toContain("the code, the method, the name, held in common");
   });
 });

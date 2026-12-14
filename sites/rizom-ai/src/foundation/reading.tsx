@@ -170,7 +170,7 @@ function Goals({
 }: z.infer<typeof goalsSchema>): JSX.Element {
   return (
     <Part>
-      <h2>{heading}</h2>
+      <h2 id="goals">{heading}</h2>
       {lede && <p>{inline(lede)}</p>}
       <dl className="reading__goals">
         {items.flatMap((item) => [

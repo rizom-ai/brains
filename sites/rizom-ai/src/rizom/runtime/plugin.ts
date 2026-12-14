@@ -3,8 +3,8 @@ import bootScript from "./boot/boot.boot.js" with { type: "text" };
 import storyStyles from "../../story.css" with { type: "text" };
 import writingStyles from "../../writing.css" with { type: "text" };
 import signupStyles from "../../signup.css" with { type: "text" };
-import favicon from "../../favicon.svg" with { type: "text" };
-import type { Organism } from "../../story/organism";
+import { RIZOM_BRAND_ASSETS } from "@brains/brand-rizom";
+import type { StorySequence } from "../../story/organism";
 import { storyRuntimeScript } from "../../story/runtime";
 import { ASK_ROOM_STYLES } from "@brains/site-atlas";
 
@@ -29,7 +29,9 @@ export const rizomAtprotoLexiconStaticAssets: Record<string, string> =
 export const STORY_STYLESHEET_PATH = "/styles/story.css";
 
 /** The story pages' stylesheet: the page shape, the reading thread and the given drawings. */
-export function storyStylesheet(organisms: readonly Organism[] = []): string {
+export function storyStylesheet(
+  organisms: readonly StorySequence[] = [],
+): string {
   return (
     storyStyles +
     ASK_ROOM_STYLES +
@@ -43,8 +45,11 @@ export function storyStylesheet(organisms: readonly Organism[] = []): string {
  * alone, as their authority.
  */
 export const rizomRuntimeStaticAssets: Record<string, string> = {
-  // The site's icon: the lantern the drawings use for a brain.
-  "/favicon.svg": favicon,
+  "/favicon.svg": RIZOM_BRAND_ASSETS.favicon,
+  "/brand/mark.svg": RIZOM_BRAND_ASSETS.mark,
+  "/brand/mark-inverse.svg": RIZOM_BRAND_ASSETS.markInverse,
+  "/brand/wordmark.svg": RIZOM_BRAND_ASSETS.wordmark,
+  "/brand/wordmark-inverse.svg": RIZOM_BRAND_ASSETS.wordmarkInverse,
   "/boot.js": bootScript,
   "/story.js": storyRuntimeScript,
   // The story pages: the page shape and the reading thread.

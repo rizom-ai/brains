@@ -169,3 +169,23 @@ describe("the drawn cut-outs on a brain's paperstage page", () => {
     expect(html).toContain('src="/images/my-pines.webp"');
   });
 });
+
+describe("the pictures' order of loading", () => {
+  it("asks for the opening screen's pictures first and the rest after", () => {
+    const html = renderToStaticMarkup(
+      PaperstageDetail({
+        title: "T",
+        model: parsePaperstage(
+          '# T\n\n<!-- .actor: src="sky" -->\n\nOpening.\n\n## Later\n\n<!-- .actor: src="moon" -->\n\nWords.\n',
+        ),
+        images: { sky: "/images/a-1280w.webp", moon: "/images/b-859w.webp" },
+      }),
+    );
+    expect(html).toContain(
+      '<img src="/images/a-1280w.webp" fetchpriority="high"',
+    );
+    expect(html).toContain(
+      '<img src="/images/b-859w.webp" fetchpriority="low"',
+    );
+  });
+});

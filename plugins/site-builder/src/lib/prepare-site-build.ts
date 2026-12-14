@@ -384,6 +384,7 @@ async function prepareSection(
         pipelineContext: options.pipelineContext,
         imageBuildService: options.imageBuildService,
         siteUrl: options.siteUrl,
+        signal: options.signal,
       },
     );
     options.signal.throwIfAborted();

@@ -243,7 +243,7 @@ describe("the paperstage package", () => {
 });
 
 describe("the paperstage page's cut-outs", () => {
-  it("reads an actor's image entity for its bytes, and leaves out one it cannot see", async () => {
+  it("names an actor's image for the site build to serve, and leaves out one it cannot see", async () => {
     const harness = await installed();
     const shell = harness.getMockShell();
     const entityService = shell.getEntityService();
@@ -281,14 +281,15 @@ describe("the paperstage page's cut-outs", () => {
       z.object({ images: z.record(z.string(), z.string()) }),
       { entityService },
     );
+    // The site build serves it as a file, so no picture is inlined.
     expect(page.images).toEqual({
-      "foot-cutout": `data:image/svg+xml;base64,${svg.toString("base64")}`,
+      "foot-cutout": "entity://image/foot-cutout",
     });
   });
 });
 
 describe("the paperstage page's pieces from a set", () => {
-  it("names a piece of a published set by the file the site serves, and inlines the rest", async () => {
+  it("names every picture for the site build to serve, in a published set or not", async () => {
     const harness = await installed();
     const [setPlugin] = instantiatePluginPackageDefinition(
       paperstageSetPackage,
@@ -346,8 +347,8 @@ describe("the paperstage page's pieces from a set", () => {
     );
     expect(page.paper).toBe("kraft");
     expect(page.images).toEqual({
-      "in-published": "/images/in-published.png",
-      "in-draft": `data:image/png;base64,${png.toString("base64")}`,
+      "in-published": "entity://image/in-published",
+      "in-draft": "entity://image/in-draft",
     });
   });
 });
@@ -405,7 +406,7 @@ describe("the paperstage page's drawn pieces", () => {
 });
 
 describe("a one-ink paperstage's pictures", () => {
-  it("comes with its pictures already in its ink, so the page filters nothing live", async () => {
+  it("names its pictures in its ink, as the intake plugin serves them, so none is inlined", async () => {
     const harness = await installed();
     const [piecePlugin] = instantiatePluginPackageDefinition(
       paperstagePiecePackage,
@@ -467,20 +468,7 @@ describe("a one-ink paperstage's pictures", () => {
     expect(page.images["drawn-a1b2c3d4e5f6a1b2c3d4"]).toBe(
       "/paperstage/inked/noir/drawn-a1b2c3d4e5f6a1b2c3d4.webp",
     );
-    const inline = page.images["red"] ?? "";
-    expect(inline).toStartWith("data:image/webp;base64,");
-    const decoded = PNG.sync.read(
-      Buffer.from(
-        await new Bun.Image(
-          Buffer.from(inline.slice(inline.indexOf(",") + 1), "base64"),
-        )
-          .png()
-          .bytes(),
-      ),
-    );
-    const [r, g, b] = decoded.data.subarray(0, 3);
-    expect(r).toBe(g ?? -1);
-    expect(g).toBe(b ?? -1);
+    expect(page.images["red"]).toBe("/paperstage/inked/noir/red.webp");
   });
 });
 

@@ -1,5 +1,11 @@
 # @rizom/site-storyfold
 
+## 0.2.0-alpha.22
+
+### Patch Changes
+
+- [#1464](https://github.com/rizom-ai/brains/pull/1464) [`ce8b0e9`](https://github.com/rizom-ai/brains/commit/ce8b0e9e6979f82d0b7d9f8db21034008c86a007) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Add a privacy page at /privacy, its words kept in the brain, linked in the footer beside Pricing and in the small print under the footer's newsletter signup and the paid waitlist.
+
 ## 0.2.0-alpha.21
 
 ### Patch Changes

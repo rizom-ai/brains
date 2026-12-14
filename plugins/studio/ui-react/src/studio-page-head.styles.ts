@@ -54,6 +54,12 @@ export const headStyles: Record<
   documentInset: {
     marginTop: WIDE_INSET,
     marginInline: WIDE_INSET,
+    "@media (min-width: 641px) and (max-height: 520px)": {
+      marginTop: 4,
+      marginInline: 16,
+      paddingBottom: 4,
+      rowGap: 0,
+    },
     "@media (max-width: 640px)": {
       marginTop: PHONE_TOP_INSET,
       marginInline: PHONE_INLINE_INSET,
@@ -164,6 +170,7 @@ export const headStyles: Record<
     color: "var(--console-text)",
     fontFamily: "var(--console-display)",
     fontSize: 36,
+    "@media (min-width: 641px) and (max-height: 520px)": { fontSize: 24 },
     fontVariationSettings: '"SOFT" 70,"opsz" 60',
     fontWeight: 600,
     letterSpacing: "-0.025em",

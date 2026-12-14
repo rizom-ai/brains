@@ -3,7 +3,7 @@ id: A43
 theme: Capture and retain what people know
 title: Refine notes
 canDo: Pick several rough notes and have the brain write one worked-out note that replaces them, with links to the old notes pointing at the new one
-feature: '`refined-note` entity, Studio "Refine" and chat'
+feature: "`refined-note` entity, Studio Library → select notes → Refine, or chat"
 packages:
   - "@brains/refined-note"
   - "@brains/studio"

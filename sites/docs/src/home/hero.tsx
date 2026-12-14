@@ -153,15 +153,15 @@ export const DocsHomeHero = (content: DocsHomeHeroContent): JSX.Element => (
           <h2>{content.bringHeading}</h2>
           <ul className="dh-ends">
             {sources.map((item) => (
-              <li
-                key={item.key}
-                data-story={item.story}
-                tabIndex={0}
-                role="button"
-                aria-pressed="false"
-              >
-                <span className="dh-dot" data-node={item.node} />
-                <span>{content.sources[item.key]}</span>
+              <li key={item.key}>
+                <button
+                  type="button"
+                  data-story={item.story}
+                  aria-pressed={item.story === "draft"}
+                >
+                  <span className="dh-dot" data-node={item.node} />
+                  <span>{content.sources[item.key]}</span>
+                </button>
               </li>
             ))}
           </ul>
@@ -174,20 +174,19 @@ export const DocsHomeHero = (content: DocsHomeHeroContent): JSX.Element => (
           </div>
           <ul className="dh-files" aria-label={content.brainLabel}>
             {files.map((item) => (
-              <li
-                key={item.key}
-                className={item.above ? "above" : undefined}
-                style={{ left: item.left, top: item.top }}
-                data-story={item.story}
-                tabIndex={0}
-                role="button"
-                aria-pressed="false"
-              >
-                <span className="dh-dot" data-node={item.node} />
-                <span>
-                  {content.files[item.key]}{" "}
-                  <span className="dh-type">{item.type}</span>
-                </span>
+              <li key={item.key} style={{ left: item.left, top: item.top }}>
+                <button
+                  type="button"
+                  className={item.above ? "above" : undefined}
+                  data-story={item.story}
+                  aria-pressed={item.story === "draft"}
+                >
+                  <span className="dh-dot" data-node={item.node} />
+                  <span>
+                    {content.files[item.key]}{" "}
+                    <span className="dh-type">{item.type}</span>
+                  </span>
+                </button>
               </li>
             ))}
           </ul>
@@ -197,15 +196,15 @@ export const DocsHomeHero = (content: DocsHomeHeroContent): JSX.Element => (
           <h2>{content.showsUpHeading}</h2>
           <ul className="dh-ends">
             {destinations.map((item) => (
-              <li
-                key={item.key}
-                data-story={item.story}
-                tabIndex={0}
-                role="button"
-                aria-pressed="false"
-              >
-                <span className="dh-dot" data-node={item.node} />
-                <span>{content.destinations[item.key]}</span>
+              <li key={item.key}>
+                <button
+                  type="button"
+                  data-story={item.story}
+                  aria-pressed="false"
+                >
+                  <span className="dh-dot" data-node={item.node} />
+                  <span>{content.destinations[item.key]}</span>
+                </button>
               </li>
             ))}
           </ul>

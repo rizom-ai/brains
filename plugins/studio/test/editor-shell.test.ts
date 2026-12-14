@@ -97,6 +97,14 @@ describe("renderEditorShellHtml", () => {
     );
   });
 
+  it("omits third-party links and preconnects when the theme embeds its ramp", () => {
+    const html = renderEditorShellHtml({
+      ...SHELL_OPTIONS,
+      themeCSS: ":root { --font-source: embedded; }",
+    });
+    expect(html).not.toMatch(/fonts\.(googleapis|gstatic)\.com/);
+  });
+
   it("loads the shared ramp plus the Studio editorial mono face", () => {
     const html = renderEditorShellHtml(SHELL_OPTIONS);
 

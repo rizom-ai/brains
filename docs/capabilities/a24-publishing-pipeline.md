@@ -3,7 +3,7 @@ id: A24
 theme: Publishing and external presence
 title: Publishing pipeline
 canDo: Queue, schedule and retry publication from one board
-feature: "`@brains/content-pipeline`, Studio Publish board (Drafts / Queued / Published / Failed)"
+feature: "`@brains/content-pipeline`, Studio: Publish board (Drafts → Queued → Published; Failed)"
 packages:
   - "@brains/content-pipeline"
   - "@brains/studio"

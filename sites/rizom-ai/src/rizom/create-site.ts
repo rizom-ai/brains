@@ -20,7 +20,7 @@ import {
   STORY_STYLESHEET_PATH,
   storyStylesheet,
 } from "./runtime/plugin";
-import type { Organism } from "../story/organism";
+import type { StorySequence } from "../story/organism";
 
 /**
  * The bar's call to action on paper. Light mode's brass is too light for the
@@ -72,8 +72,8 @@ export interface CreateRizomSiteOptions {
    * surface plugin lists — e.g. `post`→"Essay", `deck`→"Talk" — set it here.
    */
   entityDisplay?: Record<string, EntityDisplayEntry>;
-  /** The drawings the site's story pages scroll beside; their styles join the story stylesheet. */
-  organisms?: readonly Organism[];
+  /** Each story contributes its illustration styles to the story stylesheet. */
+  organisms?: readonly StorySequence[];
   /** The site's own static files, served beside the base's. */
   staticAssets?: Record<string, string>;
   /** Advanced runtime hooks for in-repo sites that need custom template/data-source wiring. */

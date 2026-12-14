@@ -1,0 +1,130 @@
+/* StyleX owns the layout. The configured theme supplies optional roles;
+   Brains using other themes keep the console's own values. */
+[data-console-host="studio"] {
+  --studio-mark: var(--rizom-studio-mark);
+  --studio-mark-border: 0px;
+  --studio-mark-radius: 0px;
+  --studio-mark-initial: 0px;
+  --studio-selected: var(--rizom-highlight);
+  --studio-on-selected: var(--rizom-on-highlight);
+  --studio-panel-radius: var(--rizom-radius-control);
+  --studio-label: var(--font-label);
+  --studio-date: var(--color-accent-text);
+  --studio-heading-weight: var(--rizom-display-weight);
+  --studio-heading-tracking: -0.023em;
+  --studio-home-title: clamp(2.125rem, 3.3vw, 2.8rem);
+  --studio-composer-width: 100%;
+  --studio-editor-search: min(36vw, 420px);
+  --studio-resume-gap: 0px;
+  --studio-resume-padding: 0.9rem 0;
+  --studio-resume-border: 0 0 1px;
+  --studio-resume-radius: 0px;
+  --studio-resume-background: transparent;
+  --studio-word-count: 0.75rem;
+  --studio-mode-icon: none;
+  --studio-mode-name: inline;
+  --studio-tools-inset: 0.6rem 1.5rem;
+  --studio-tools-mobile-inset: 0 1rem;
+}
+/* Only the current destination has an acid field. The section being
+   browsed can differ from the current page. */
+.studio-navigation [aria-current="page"] {
+  --studio-current-ink: var(--studio-on-selected);
+  --studio-current-field: var(--studio-selected);
+}
+[data-studio-home] .studio-page-head > p,
+[data-studio-home] h2,
+[data-studio-editor] .studio-editor-head-save-status {
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+[data-studio-home] h1 {
+  text-wrap: balance;
+}
+/* Keep the capture area and the two reading columns on one measure. */
+[data-studio-home] [data-home-composer] textarea {
+  field-sizing: content;
+  min-height: 3.2em;
+  max-height: 30dvh;
+}
+[data-home-composer] [role="status"] {
+  overflow-wrap: anywhere;
+}
+/* A running list, not a stack of equally heavy panels. */
+[data-studio-home]
+  [aria-labelledby="home-continue"]
+  > a:is(:hover, :focus-visible)
+  p {
+  color: var(--color-accent-text);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+/* Open corners identify the writing surface, never a validation state. */
+[data-studio-home] [data-home-composer] {
+  position: relative;
+}
+[data-home-composer]::before,
+[data-home-composer]::after {
+  content: "";
+  position: absolute;
+  width: 1.25rem;
+  height: 1.25rem;
+  pointer-events: none;
+}
+[data-home-composer]::before {
+  inset: -1px auto auto -1px;
+  border: solid var(--color-text);
+  border-width: 3px 0 0 3px;
+}
+[data-home-composer]::after {
+  inset: auto -1px -1px auto;
+  border: solid var(--color-accent);
+  border-width: 0 3px 3px 0;
+}
+[data-studio-home] [data-home-composer]:focus-within {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}
+[data-home-composer] textarea::placeholder {
+  font-style: normal;
+  color: var(--color-text-muted);
+}
+[data-studio-editor] [data-body-mode] {
+  border-inline-start: 3px solid var(--color-border);
+}
+[data-studio-editor] [data-body-mode="markdown"] {
+  border-inline-start-color: var(--color-accent);
+}
+/* Keep the source switch readable; use the compact icon beside a full
+   formatting bar only when the inspector narrows the writing column. */
+@media (min-width: 641px) {
+  @container (max-width: 660px) {
+    [data-body-mode] {
+      --studio-mode-icon: inline;
+      --studio-mode-name: none;
+      --studio-tools-inset: 0.375rem 0.75rem;
+      --studio-format-measure: calc(100% - 7.25rem);
+    }
+  }
+}
+[data-studio-editor] [data-body-mode] > header {
+  box-shadow: inset 0 1px var(--color-border);
+}
+@media (max-height: 520px) {
+  [data-studio-editor] [data-editor="codemirror6"] .cm-content {
+    padding-block-start: 0.5rem;
+  }
+}
+[data-studio-editor] [data-editor="codemirror6"] .cm-editor.cm-focused {
+  box-shadow: inset 3px 0 var(--color-accent-text);
+}
+[data-studio-editor] [data-body-mode="markdown"] .cm-scroller {
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  line-height: 1.6;
+}
+[data-studio-editor] .studio-inspector-toggle[aria-pressed="true"] {
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+  text-decoration-color: var(--color-accent-text);
+}

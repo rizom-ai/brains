@@ -8,9 +8,8 @@ import { z } from "@rizom/site";
 
 /**
  * The /writing archive: the Rizom Foundation's essays and presentations and
- * its members' writing on one thread, newest first. Essays and members'
- * pieces are lanterns with their excerpt, presentations plain nodes, with a
- * filter that needs no script. The data comes from the blog, decks and
+ * its members' writing on one thread, newest first. Only offer filters
+ * that have a result, without scripting. The data comes from the blog, decks and
  * references datasources through the site's own (see ./writing-datasource).
  * Each post and deck keeps the entity fields the site builder links it by
  * (id, entityType, content and metadata.slug), and gets its url from that
@@ -174,54 +173,69 @@ export function pieceKicker(piece: Piece): string {
 function PieceBody({ piece }: { piece: Piece }): JSX.Element {
   return (
     <>
-      <small>{pieceKicker(piece)}</small>
-      <b>{piece.title}</b>
-      {piece.text && <span>{piece.text}</span>}
+      <div className="piece__source">
+        <span>{piece.label}</span>
+        <time dateTime={piece.date}>{day.format(new Date(piece.date))}</time>
+      </div>
+      <div className="piece__copy">
+        <h2>{piece.title}</h2>
+        {piece.text && <p>{piece.text}</p>}
+      </div>
+      {piece.url && (
+        <span aria-hidden="true" className="piece__arrow">
+          {piece.kind === "member" ? "↗" : "→"}
+        </span>
+      )}
     </>
   );
 }
 
 export function WritingArchive(data: WritingData): JSX.Element {
   const thread = writingPieces(data);
+  const filters = FILTERS.map(({ value, label }) => ({
+    value,
+    label,
+    count:
+      value === "all"
+        ? thread.length
+        : thread.filter((piece) => piece.kind === value).length,
+  })).filter(({ count }) => count > 0);
   return (
     <section id="writing" className="archive">
       <link rel="stylesheet" href="/styles/writing.css" precedence="page" />
       <header className="archive__head">
-        <p className="eyebrow">Writing</p>
-        <h1>Essays, presentations and members' writing.</h1>
+        <h1>Writing</h1>
         <p className="lede">
           The Rizom Foundation's own essays and presentations, and a selection
           from the people in the network. A member's piece stays published on
           its author's own Brain; this page points to it there.
         </p>
-        <fieldset className="archive__filter">
-          <legend>Show</legend>
-          {FILTERS.map((filter) => (
-            <label key={filter.value}>
-              <input
-                type="radio"
-                name="show"
-                value={filter.value}
-                defaultChecked={filter.value === "all"}
-              />
-              {filter.label}
-            </label>
-          ))}
-        </fieldset>
+        {filters.length > 2 && (
+          <fieldset className="archive__filter">
+            <legend>Show</legend>
+            {filters.map(({ value, label, count }) => (
+              <label key={value}>
+                <input
+                  type="radio"
+                  name="show"
+                  value={value}
+                  defaultChecked={value === "all"}
+                />
+                {label} <span>{count}</span>
+              </label>
+            ))}
+          </fieldset>
+        )}
       </header>
       {thread.length === 0 ? (
         <p className="archive__empty">Nothing published yet.</p>
       ) : (
         <ol className="thread-list">
-          {thread.map((piece, i) => (
+          {thread.map((piece) => (
             <li
               key={`${piece.kind}-${piece.id}`}
               className={`piece piece--${piece.kind}`}
-              style={{
-                animationDelay: `${Math.round((0.4 + Math.min(i, 8) * 0.15) * 100) / 100}s`,
-              }}
             >
-              <span className="piece__mark" aria-hidden="true" />
               {piece.url ? (
                 <a href={piece.url}>
                   <PieceBody piece={piece} />

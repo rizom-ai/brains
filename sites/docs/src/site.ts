@@ -12,6 +12,8 @@ import {
 } from "./home";
 import { DocsSiteLayout } from "./layout";
 import layoutCss from "./layout.css" with { type: "text" };
+import handbookCss from "./handbook.css" with { type: "text" };
+import favicon from "./favicon.svg" with { type: "text" };
 
 const docsQuery = { entityType: "doc", query: { limit: 100 } };
 
@@ -45,12 +47,7 @@ const docsRoutes: RouteDefinitionInput[] = [
     title: "Documentation",
     description: "Brains documentation",
     layout: "default",
-    navigation: {
-      show: true,
-      label: "Docs",
-      slot: "primary",
-      priority: 10,
-    },
+    navigation: { show: false },
     sections: homeSections,
   },
   {
@@ -59,6 +56,12 @@ const docsRoutes: RouteDefinitionInput[] = [
     title: "Documentation",
     description: "Brains documentation",
     layout: "default",
+    navigation: {
+      show: true,
+      label: "Docs",
+      slot: "primary",
+      priority: 10,
+    },
     sections: docsSections,
   },
 ];
@@ -77,9 +80,12 @@ export const docsSite: SiteDefinition = defineSite({
       doors: docsHomeContent.doors,
     },
   },
-  themeOverride: layoutCss + docsHomeCss,
+  themeOverride: layoutCss + docsHomeCss + handbookCss,
   headScripts: [`<script src="${DOCS_HOME_SCRIPT_SRC}" defer></script>`],
-  staticAssets: { [DOCS_HOME_SCRIPT_SRC]: docsHomeScript },
+  staticAssets: {
+    [DOCS_HOME_SCRIPT_SRC]: docsHomeScript,
+    "/favicon.svg": favicon,
+  },
   entityDisplay: {
     doc: {
       label: "Doc",
