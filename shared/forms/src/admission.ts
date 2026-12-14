@@ -1,4 +1,5 @@
 import { createHmac, randomBytes } from "node:crypto";
+import type { FormAdmissionUsage } from "./capacity";
 import type {
   IRuntimeStateNamespace,
   IRuntimeStateStore,
@@ -83,6 +84,21 @@ export class FormAdmission {
     } catch {
       throw new Error("Form admission unavailable");
     }
+  }
+
+  /** The policy this form admits under. */
+  get admissionPolicy(): FormAdmissionPolicy {
+    return this.policy;
+  }
+
+  /** This window's use across all visitors, read without writing: a window
+   * that has ended counts as empty, as the next write would make it. */
+  async usage(): Promise<FormAdmissionUsage> {
+    const stored = await this.store.get("ledger");
+    if (!stored || this.now() >= stored.windowEnd)
+      return { requests: 0, forms: 0, submissions: 0 };
+    const { requests, forms, submissions } = stored.global;
+    return { requests, forms, submissions };
   }
 
   /** Call before reading any intake request, including malformed POSTs. */

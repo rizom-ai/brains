@@ -1,3 +1,4 @@
+import type { CapacityReport } from "./capacity";
 import {
   createEnqueueBatchFn,
   createEnqueueJobFn,
@@ -25,6 +26,7 @@ export interface ShellSystemCapabilityOptions {
     context?: QueryContext,
   ) => Promise<DefaultQueryResponse>;
   getAppInfo: () => Promise<RuntimeAppInfo>;
+  getCapacity: () => Promise<CapacityReport>;
   /** An entry's page on the brain's site, when it has one. */
   pageUrlOf: (entry: BaseEntity) => string | undefined;
 }
@@ -32,7 +34,15 @@ export interface ShellSystemCapabilityOptions {
 export function registerShellSystemCapabilities(
   options: ShellSystemCapabilityOptions,
 ): void {
-  const { services, jobs, analytics, query, getAppInfo, pageUrlOf } = options;
+  const {
+    services,
+    jobs,
+    analytics,
+    query,
+    getAppInfo,
+    getCapacity,
+    pageUrlOf,
+  } = options;
   const jobQueueService = services.jobQueueService;
   const systemLogger = services.logger.child("system");
 
@@ -55,6 +65,7 @@ export function registerShellSystemCapabilities(
       getIdentity: () => services.identityService.getCharacter(),
       getProfile: () => services.profileService.getProfile(),
       getAppInfo,
+      getCapacity,
       searchBudget: searchBudgetFor(services.aiService.getConfig().model),
       analytics,
       permissionService: services.permissionService,

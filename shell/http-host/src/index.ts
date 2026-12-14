@@ -5,7 +5,10 @@
  * images and the built site's production and preview output on one port.
  */
 
-export { ServerManager } from "./server-manager";
+export {
+  ServerManager,
+  WEBSERVER_IDLE_TIMEOUT_SECONDS,
+} from "./server-manager";
 export type {
   ServerManagerOptions,
   RunningServer,
