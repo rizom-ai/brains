@@ -105,6 +105,50 @@ describe("the paperstage package", () => {
     );
   });
 
+  it("leads with featured examples without changing publication order within each group", async () => {
+    const harness = await installed();
+    const shell = harness.getMockShell();
+    shell.addEntities([
+      ...[
+        ["recent", "2026-12-13", false],
+        ["lesson", "2026-12-09", true],
+        ["pitch", "2026-12-08", true],
+        ["older", "2026-12-01", false],
+      ].map(([id, date, featured]) => ({
+        ...storedPaperstage(
+          String(id),
+          {
+            title: String(id),
+            slug: String(id),
+            status: "published",
+            publishedAt: String(date),
+          },
+          `# ${id}\n`,
+        ),
+        metadata: {
+          title: String(id),
+          slug: String(id),
+          status: "published",
+          publishedAt: String(date),
+          ...(featured === true && { featured: true }),
+        },
+      })),
+    ]);
+    const source = harness.getDataSources().get("paperstage:entities");
+    if (!source?.fetch) throw new Error("No paperstage data source");
+    const list = await source.fetch(
+      { entityType: "paperstage" },
+      z.object({ paperstage: z.array(z.object({ id: z.string() })) }),
+      { entityService: shell.getEntityService() },
+    );
+    expect(list.paperstage.map((item) => item.id)).toEqual([
+      "lesson",
+      "pitch",
+      "recent",
+      "older",
+    ]);
+  });
+
   it("lists paperstage by their frontmatter and parses one for its page", async () => {
     const harness = await installed();
     const shell = harness.getMockShell();
@@ -611,6 +655,35 @@ describe("the home page's paperstage", () => {
     expect(homeOf([talk("tutorial", {})])).rejects.toThrow(
       "No published paperstage is marked home: true",
     );
+  });
+});
+
+describe("featured examples", () => {
+  it("round-trips a true marker and ignores other values", () => {
+    const decoded = paperstageMarkdown.decode({
+      content: "# A lesson",
+      frontmatter: { featured: true },
+    });
+    expect(decoded.metadata.featured).toBe(true);
+    expect(
+      paperstageMarkdown.encode?.({
+        content: decoded.content,
+        metadata: {
+          title: "A lesson",
+          slug: "lesson",
+          status: "published",
+          featured: true,
+        },
+      }).frontmatter["featured"],
+    ).toBe(true);
+    for (const featured of [false, "true", 1]) {
+      expect(
+        paperstageMarkdown.decode({
+          content: "# A lesson",
+          frontmatter: { featured },
+        }).metadata,
+      ).not.toHaveProperty("featured");
+    }
   });
 });
 

@@ -61,6 +61,7 @@ export const paperstageMarkdown: EntityMarkdownCodec<
       ...(paper !== undefined && { paper }),
       ...(frontmatter["home"] === true && { home: true }),
       ...(frontmatter["tutorial"] === true && { tutorial: true }),
+      ...(frontmatter["featured"] === true && { featured: true }),
       // An action is its label and where it leads: one without the other is none.
       ...(actionLabel !== undefined &&
         actionHref !== undefined && { actionLabel, actionHref }),
@@ -80,6 +81,7 @@ export const paperstageMarkdown: EntityMarkdownCodec<
       ...(metadata.paper !== undefined && { paper: metadata.paper }),
       ...(metadata.home === true && { home: true }),
       ...(metadata.tutorial === true && { tutorial: true }),
+      ...(metadata.featured === true && { featured: true }),
       ...(metadata.actionLabel !== undefined &&
         metadata.actionHref !== undefined && {
           actionLabel: metadata.actionLabel,

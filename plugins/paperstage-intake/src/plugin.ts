@@ -935,36 +935,48 @@ interface Example {
   paper: string | undefined;
 }
 
-async function examples(runtime: IntakeReads): Promise<Example[]> {
+async function examples(
+  runtime: IntakeReads,
+  includeSiteTalks = false,
+): Promise<Example[]> {
   const entities = await runtime.entityReads.listEntities({
     entityType: "paperstage",
     options: { limit: 200, filter: { visibilityScope: "public" } },
   });
-  return entities.flatMap((entity) => {
-    if (keyOf(entity.id)) return [];
-    const metadata = paperstageMetadataSchema.safeParse(entity.metadata);
-    if (!metadata.success || metadata.data.status !== "published") return [];
-    // The site's own talks, the home page's and the tutorial, are no samples.
-    if (metadata.data.home || metadata.data.tutorial) return [];
-    return [
-      {
-        slug: metadata.data.slug,
-        title: metadata.data.title,
-        body: entity.content,
-        stage: metadata.data.stage,
-        paper: metadata.data.paper,
-        outline: [
-          "---",
-          `title: ${JSON.stringify(metadata.data.title)}`,
-          ...(metadata.data.stage ? [`stage: ${metadata.data.stage}`] : []),
-          "---",
-          "",
-          entity.content.trim(),
-          "",
-        ].join("\n"),
-      },
-    ];
-  });
+  return [...entities]
+    .sort(
+      (a, b) =>
+        Number(b.metadata["featured"] === true) -
+        Number(a.metadata["featured"] === true),
+    )
+    .flatMap((entity) => {
+      if (keyOf(entity.id)) return [];
+      const metadata = paperstageMetadataSchema.safeParse(entity.metadata);
+      if (!metadata.success || metadata.data.status !== "published") return [];
+      // Keep the site's own talks off the sample shelf, but allow their
+      // published source to be copied by an explicit "Edit this" link.
+      if (!includeSiteTalks && (metadata.data.home || metadata.data.tutorial))
+        return [];
+      return [
+        {
+          slug: metadata.data.slug,
+          title: metadata.data.title,
+          body: entity.content,
+          stage: metadata.data.stage,
+          paper: metadata.data.paper,
+          outline: [
+            "---",
+            `title: ${JSON.stringify(metadata.data.title)}`,
+            ...(metadata.data.stage ? [`stage: ${metadata.data.stage}`] : []),
+            ...(metadata.data.paper ? [`paper: ${metadata.data.paper}`] : []),
+            "---",
+            "",
+            entity.content.trim(),
+            "",
+          ].join("\n"),
+        },
+      ];
+    });
 }
 
 const PUBLIC_HEADERS = {
@@ -1063,7 +1075,7 @@ async function sourceResponse(
 ): Promise<Response> {
   const slug = /^source\/([a-z0-9-]+)\.md$/.exec(segment)?.[1];
   const found = slug
-    ? (await examples(runtime)).find((example) => example.slug === slug)
+    ? (await examples(runtime, true)).find((example) => example.slug === slug)
     : undefined;
   if (!found) return new Response("Not found", { status: 404 });
   return new Response(found.outline, {
