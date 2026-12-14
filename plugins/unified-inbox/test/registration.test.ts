@@ -89,9 +89,9 @@ async function installed(
 }
 
 describe("the unified inbox package's registered surface", () => {
-  it("registers no tools: the agent reads the Inbox through its workspace", async () => {
+  it("registers the Inbox read as its one tool", async () => {
     const { tools } = await installed();
-    expect(tools).toEqual([]);
+    expect(tools.map(({ name }) => name)).toEqual(["unified-inbox_list"]);
   });
 
   it("registers the Inbox workspace, its widget, its digest and its way in", async () => {

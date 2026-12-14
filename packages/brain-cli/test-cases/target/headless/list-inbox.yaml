@@ -1,6 +1,6 @@
 id: recipe-headless-list-inbox
 name: Headless brain reads the unified inbox
-description: Verifies that inbox reading remains available without notifications or webserver.
+description: Verifies that the agent reads the Inbox through its own read, gets the seeded sighting back, and names it, without notifications or a web server.
 type: tool_invocation
 setup:
   permissionLevel: admin
@@ -15,11 +15,20 @@ turns:
 
 successCriteria:
   expectedTools:
-    - toolName: workspace_read
+    - toolName: unified-inbox_list
       shouldBeCalled: true
+      resultRefused: false
+      resultContains:
+        items.0.sourceId: agent-sightings
+        items.0.itemId: archive-atlas.example
+    - toolName: workspace_read
+      shouldBeCalled: false
+  responseContains:
+    - "Archive Atlas"
   responseNotContains:
     - "web server required"
     - "notifications required"
+    - "Unknown workspace"
 
 efficiency:
   maxToolCalls: 3

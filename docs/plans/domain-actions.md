@@ -2,8 +2,9 @@
 
 ## Status
 
-**Proposed.** Nothing is built. It replaces `workspace_read` and `workspace_run` as the
-agent's way into a plugin's work.
+**In progress.** Phase 1, the Inbox read, is implemented on `inbox-read-tool` with its
+review fixes; the live ten-conversation acceptance check on yeehaa.io has not run. The
+plan replaces `workspace_read` and `workspace_run` as the agent's way into a plugin's work.
 
 ## Problem
 
@@ -54,7 +55,12 @@ confirmation hold the same way on both routes.
   plugin's binding context, run as the caller. The Studio-only fields (`label`,
   `palette`, `catalog`, `launch`) move to the workspace's reference to the action.
 - `defineRead` is new: name, input schema, output schema, permission, and a `load` that
-  runs as the caller. Its output is the plugin's data, not a view's.
+  runs as the caller. Its output is the plugin's data, not a view's. Each request parses
+  its wire input once, including transforms, on both the direct agent and MCP routes;
+  MCP must not transform it before the handler parses it. Output is also parsed once.
+- A read's signal combines the request's cancellation with the plugin's shutdown signal.
+  The runtime checks it before and after `load`: a cancelled read never returns successful
+  data, even if its loader ignores the signal.
 - A plugin registers its bound reads and actions in a new `operations` hook, beside
   `studioWorkspaces`. A workspace binds by reference: its page `load` may call a read and
   add what only the page needs (selected detail, follow-ups); its buttons reference
@@ -64,29 +70,47 @@ confirmation hold the same way on both routes.
   replaces `agent: false`.
 - A workspace's `lifecycle` (states and the steps its actions take) and its permission
   floor move with its actions to the plugin's registration, so a step the entry's state
-  does not allow is refused on both routes.
+  does not allow is refused on both routes. Preserve each action's effective floor
+  (the higher of its own permission and its former workspace's), rather than applying
+  one plugin-wide floor to actions that previously had different permissions.
+
+### Open decision: public authoring
+
+Should `defineRead` be available to external plugins? The implementation exports it
+only through `@brains/sdk/internal/service-runtime`, not `@rizom/brain/services`.
+Resolve this scope explicitly before treating it as a general authoring API. If public,
+export the factory and author-facing types through the services entry, update the public
+contract and export ledger, and add a packed external-plugin fixture. If first-party-only,
+document that restriction and account for external workspaces before retiring their tools.
 
 ### Agent tools
 
-Per plugin, the shell builds at most two tools from what it registered:
+Per plugin, the shell builds tools from what it registered:
 
-- `<plugin id>_list`: its read, with the read's input schema.
-- `<plugin id>_act`: its actions, with an input discriminated on `action` and one to 50
-  items, so a batch gets one confirmation as `workspace_run` gives it today.
+- `<plugin id>_<read name>`: one tool per named read, with that read's input schema.
+  A list read is named `list`; a plugin may register more than one read.
+- `<plugin id>_act`: at most one action tool, with an input discriminated on `action`
+  and one to 50 items, so a batch gets one confirmation as `workspace_run` gives it today.
 
-Names follow the service-tool convention, as `site-builder_build-site` does. Each tool is
-offered only at its read's or action's permission. The Inbox's are `unified-inbox_list`
-and `unified-inbox_act`; their descriptions name the Inbox.
+Names follow the service-tool convention, as `site-builder_build-site` does. The Inbox's
+are `unified-inbox_list` and `unified-inbox_act`; their descriptions name the Inbox.
+
+A read is offered only at its permission. An action tool's discriminated union contains
+only the branches the caller may run, including their effective permission floors;
+with no permitted actions, the tool is not offered. Discovery is not authorization:
+execution rechecks the caller's permission for the chosen read or action, including on
+a confirmed replay. Lifecycle and current source availability are checked per item.
 
 ### Read flow
 
 ```
 unified-inbox_list(sourceId?, urgency?, facets?, offset?, limit?)
-├─ caller below the read's permission → tool not offered
+├─ caller below the read's permission → not offered; execution also refuses
 ├─ input fails the read's schema → invalid_input with the issues
+├─ request cancelled or plugin shuts down, before or during load → cancelled, no data
 ├─ a source fails → listed in errors; the others still answer
 └─ ok → { summary, sources, items[ {sourceId, itemId, title, summary,
-          urgency, receivedAt, actions[ {id, label, confirms} ]} ], total }
+          urgency, receivedAt, actions[ {id, label, confirm} ]} ], total }
           no original mail text, no Studio follow-ups
 ```
 
@@ -94,21 +118,29 @@ unified-inbox_list(sourceId?, urgency?, facets?, offset?, limit?)
 
 ```
 unified-inbox_act(action, items[1..50])                         unconfirmed call
-├─ caller below the action's permission → tool not offered
-├─ an item fails the input schema, or its source does not offer the action
+├─ caller below the action's effective permission → permission_denied, nothing runs
+├─ an item fails the input schema, its source does not offer the action,
+│  or its lifecycle disallows the step
 │     → refuse the batch, naming the item and why; nothing runs
 ├─ prepared action → prepare each item: summary + revision
 └─ needsConfirmation: "<action> · N items?", one preview line per item
 
 confirmed replay
-├─ gate token missing or mismatched → error, nothing runs
+├─ gate token missing, expired, used, or mismatched → error, nothing runs
+├─ caller no longer meets the action's permission → permission_denied, nothing runs
 └─ for each item, in order:
+   ├─ recheck the offered action and lifecycle; no longer allowed → skipped
    ├─ prepared → prepare again; revision differs → "changed since you
    │     confirmed", skipped
    ├─ execute through the source's own act(), as the caller
    ├─ fails → item failed with its public message; continue
    └─ answer: done/skipped/failed counts and per-item results
 ```
+
+The confirmation is runtime-owned, bound to the caller's actor reference, plugin,
+action, ordered batch inputs and prepared revisions. It is single-use, expires after
+five minutes, and lives in a bounded store cleared on plugin shutdown. Revisions supplied
+by the caller cannot replace the stored ones. Studio and the agent share these guarantees.
 
 ### What goes
 
@@ -127,24 +159,46 @@ workspace stays reachable through `workspace_read` and `workspace_run`.
 
 ### Phase 1: the Inbox read
 
-- `defineRead` and the `operations` hook; the shell builds `<plugin id>_list`.
-- The Inbox declares its read; its Studio page `load` calls it and adds the selected
-  detail and follow-ups.
-- The Inbox leaves `workspace_read`'s list.
-- `list-inbox.yaml` expects `unified-inbox_list` and passes only when the reply names an item
-  seeded in the eval's brain; the headless app seeds one if it has none.
+- `defineRead` and the `operations` hook; the shell builds `<plugin id>_<name>` from each
+  read.
+- The Inbox declares its read, `unified-inbox_list`, over `InboxOperatorService.read`;
+  its Studio page reads through the same service and adds the selected detail and
+  follow-ups.
+- `list-inbox.yaml` expects `unified-inbox_list` and requires a successful read
+  (`resultRefused: false`), the seeded item in its returned data, and that item named in
+  the reply. The headless seed holds an agent sighting, Archive Atlas.
 
-Done when, on yeehaa.io, "What's in my Inbox?" answers from `unified-inbox_list` in ten of ten
-new conversations.
+Review fixes, each with its regression test:
+
+- A read's signal is the request's and the plugin's together. An aborted request and a
+  plugin shut down mid-read both answer `cancelled` with no data, for a loader that
+  ignores the signal and one that observes it; shutdown aborts the loader's signal.
+- A read refuses a caller below its permission when called, not only when offered.
+- The agent and MCP routes check a call against a transform-free form of the tool's
+  input schema (`inputCheckOf`, read from its JSON schema) and pass the call on as
+  sent, so the tool's own parse is the only one. A non-idempotent transform runs once
+  through direct execution and through the real MCP protocol, and the output transform
+  once.
+- `list-inbox-eval.test.ts` holds `list-inbox.yaml` to failing a refused read whose
+  reply still names Archive Atlas, and a read whose data lacks the seeded item.
+
+Done when, on yeehaa.io, "What's in my Inbox?" answers from a successful
+`unified-inbox_list` in ten of ten new conversations.
 
 ### Phase 2: acting on Inbox items
 
 - `defineAction`; the shell builds `<plugin id>_act` with the batch and prepared
   confirmation of the act flow.
 - The Inbox's source actions run through `unified-inbox_act`; its Studio buttons reference the
-  same action. The Inbox leaves `workspace_run`.
-- An eval closes two Inbox items in one confirmed run, and a read afterwards lists
-  neither.
+  same action. The Inbox leaves `workspace_read` and `workspace_run`, and the Inbox
+  loader loses its `reading: "agent"` branches.
+- Test mixed-permission actions: lower-permission callers see only their permitted
+  branches, and a forged call or replay of a now-forbidden action runs nothing.
+- Test confirmation expiry, reuse, another caller, changed or reordered inputs, changed
+  prepared revisions, and plugin shutdown. A refused preflight must leave every item
+  untouched; a later per-item failure must not stop the remaining items.
+- An eval closes two Inbox items in one confirmed run, and a successful read afterwards
+  lists neither.
 
 ### Phase 3: the Board
 

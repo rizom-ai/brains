@@ -146,7 +146,7 @@ Sources include:
 | Quiz results     | Quiz results whose taker left an email (with `quiz`).                                                                                                                                    | **Done**                                            |
 | Recurring checks | Alerts from the brain's scheduled checks. Each stays open until an Admin resolves it.                                                                                                    | Resolve                                             |
 
-Other plugins add their own, such as mail (`email-workflows`) and FAQs. From an item you can also open its source entry, capture it as a note, or **Discuss in chat**. A daily digest lists open items by title. In chat, the brain reads and works the Inbox like any other workspace; see [Workspaces in chat](#workspaces-in-chat).
+Other plugins add their own, such as mail (`email-workflows`) and FAQs. From an item you can also open its source entry, capture it as a note, or **Discuss in chat**. A daily digest lists open items by title. In chat, the brain reads the Inbox with `unified-inbox_list`, which gives each item's ids and the actions its source offers, and acts on items through the workspace; see [Workspaces in chat](#workspaces-in-chat).
 
 ## Workspaces in chat
 

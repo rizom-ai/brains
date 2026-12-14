@@ -6,7 +6,7 @@ import type {
 import type { InboxActor } from "@brains/sdk/entities";
 import { sourceMetadata, type InboxDataSource } from "./inbox-datasource";
 import {
-  normalizeInboxListFilter,
+  normalizeInboxReadInput,
   normalizeInboxWorkspaceQuery,
   splitInboxRowId,
   type InboxActionOutcome,
@@ -14,8 +14,8 @@ import {
   type InboxDashboardData,
   type InboxDetailOutcome,
   type InboxDetailRequest,
-  type InboxListFilter,
-  type InboxListResult,
+  type InboxRead,
+  type InboxReadInput,
   type InboxProjection,
   type InboxSourceAvailability,
   type InboxWorkspaceQuery,
@@ -49,17 +49,23 @@ export class InboxOperatorService {
     this.followUps = followUps;
   }
 
-  async list(filter: InboxListFilter): Promise<InboxListResult> {
+  /** The Inbox as the agent reads it: counts, sources, and a page of items. */
+  async read(input: InboxReadInput): Promise<InboxRead> {
     const projection = await this.dataSource.getInboxData();
-    const normalized = normalizeInboxListFilter(
-      filter,
-      this.registry.listSources(),
-    );
-    const matching = filterEntries(projection, normalized);
+    const counts = countBySource(projection.entries);
+    const query = normalizeInboxReadInput(input, this.registry.listSources());
+    const matching = filterEntries(projection, query);
     return {
-      entries: matching.slice(0, normalized.limit).map(toListEntry),
-      errors: filterErrors(projection, normalized.sourceId),
+      summary: summarizeProjection(projection, counts),
+      sources: this.sourceAvailability(projection, counts).map(
+        ({ source, ...availability }) => ({ ...source, ...availability }),
+      ),
+      items: matching
+        .slice(query.offset, query.offset + query.limit)
+        .map(toReadItem),
+      errors: filterErrors(projection, query.sourceId),
       total: matching.length,
+      offset: query.offset,
     };
   }
 
@@ -305,18 +311,21 @@ function filterEntries(
   );
 }
 
-function toListEntry(
+/** An item as the agent reads it; its follow-ups open Studio pages. */
+function toReadItem(
   entry: InboxProjection["entries"][number],
-): InboxListResult["entries"][number] {
+): InboxRead["items"][number] {
+  const { item } = entry;
   return {
-    source: entry.source,
-    item: {
-      title: entry.item.title,
-      ...(entry.item.summary ? { summary: entry.item.summary } : {}),
-      ...(entry.item.contact ? { contact: entry.item.contact } : {}),
-      receivedAt: entry.item.receivedAt,
-      urgency: entry.item.urgency,
-    },
+    sourceId: entry.source.sourceId,
+    itemId: item.id,
+    title: item.title,
+    ...(item.summary ? { summary: item.summary } : {}),
+    ...(item.contact ? { contact: item.contact } : {}),
+    receivedAt: item.receivedAt,
+    urgency: item.urgency,
+    ...(item.facets ? { facets: item.facets } : {}),
+    actions: item.actions,
   };
 }
 

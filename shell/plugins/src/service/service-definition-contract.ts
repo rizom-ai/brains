@@ -40,6 +40,10 @@ import type {
   BoundDashboardWidget,
 } from "../operator/operator-definition-contract";
 import type { OperatorBindingContext } from "../operator/operator-context-contract";
+import type {
+  AnyReadDefinition,
+  BoundRead,
+} from "../operator/read-definition-contract";
 import { assertIdentifier } from "../package-definition";
 import type { AnyDeclaredRouteDefinition } from "../interface/route-definition-contract";
 
@@ -698,6 +702,25 @@ export interface ServiceDefinitionBehavior<
         TState,
         TAccountSettings,
         TOwned
+      >[])
+    | undefined;
+  /**
+   * What the package lets its callers read, in its own terms. Each read is
+   * the agent's tool `<package id>_<name>`, run as the caller; a Studio page
+   * may read through the same service.
+   */
+  readonly operations?:
+    | ((
+        context: OperatorBindingContext<
+          z.output<TConfigSchema>,
+          TState,
+          TAccountSettings
+        >,
+      ) => readonly BoundRead<
+        AnyReadDefinition,
+        z.output<TConfigSchema>,
+        TState,
+        TAccountSettings
       >[])
     | undefined;
 }
