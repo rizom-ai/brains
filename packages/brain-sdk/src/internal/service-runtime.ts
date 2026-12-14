@@ -15,7 +15,6 @@
  */
 
 export {
-  defineRead,
   firstPartyTool,
   serviceRuntime,
   type ClaimedSystemType,

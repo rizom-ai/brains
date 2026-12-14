@@ -297,6 +297,8 @@ describe("public authoring 0.2 golden packages", () => {
       "accountSettings.read()",
       "accessToken.reveal()",
       "defineAccountSettings",
+      "defineRead",
+      "operations: (context) =>",
       "defineStudioWorkspace",
       "defineDashboardWidget",
       "defineServicePlugin",

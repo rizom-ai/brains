@@ -74,14 +74,12 @@ confirmation hold the same way on both routes.
   (the higher of its own permission and its former workspace's), rather than applying
   one plugin-wide floor to actions that previously had different permissions.
 
-### Open decision: public authoring
+### Public authoring
 
-Should `defineRead` be available to external plugins? The implementation exports it
-only through `@brains/sdk/internal/service-runtime`, not `@rizom/brain/services`.
-Resolve this scope explicitly before treating it as a general authoring API. If public,
-export the factory and author-facing types through the services entry, update the public
-contract and export ledger, and add a packed external-plugin fixture. If first-party-only,
-document that restriction and account for external workspaces before retiring their tools.
+`defineRead` is public: `@rizom/brain/services` exports it with `ReadDefinition`, the
+export ledger and `AUTHORING_API_0.2.md` list both, and the packed operator fixture
+declares a read. `defineAction` follows the same path in Phase 2, so external plugins
+have both before their workspaces leave `workspace_read` and `workspace_run`.
 
 ### Agent tools
 

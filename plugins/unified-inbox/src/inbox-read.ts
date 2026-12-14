@@ -1,4 +1,4 @@
-import { defineRead } from "@brains/sdk/internal/service-runtime";
+import { defineRead } from "@brains/sdk/services";
 import { inboxReadInputSchema, inboxReadSchema } from "./schemas";
 
 /**

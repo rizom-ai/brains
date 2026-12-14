@@ -11,7 +11,9 @@ capabilities. Definitions are validated and frozen at module scope; their
 loaders/actions bind once inside the typed service factories after setup:
 
 - principal-owned reading-provider settings, including one write-only secret;
-- an independently declared schema-validated Dashboard widget; and
+- an independently declared schema-validated Dashboard widget;
+- a read the agent calls as the tool `reading-operator_list`, declared once
+  with its input, output and permission and bound in `operations`; and
 - an independently declared schema-validated Studio workspace with typed query
   state, an entity catalog, a durable-job action, prepared confirmation, and a
   form action that writes the package's own `queued-reading` type as the

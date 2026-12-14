@@ -357,6 +357,7 @@ Definitions and schema vocabulary:
 - `defineDashboardWidget`
 - `defineEntityCatalog`
 - `defineJob`
+- `defineRead`
 - `defineRoute`
 - `defineServicePlugin`
 - `defineSharedState`
@@ -402,6 +403,7 @@ Types:
 - `OperatorView`
 - `OperatorViewBlock`
 - `OperatorViewStatus`
+- `ReadDefinition`
 - `ServiceContentGeneration`
 - `ServiceContentGenerationContext`
 - `ServiceContentGenerationItem`
@@ -434,7 +436,7 @@ Types:
 
 ### Definition, state and slots
 
-`defineServicePlugin(header, behavior)` takes two arguments. The header says what the package is: its `id`, its `config` schema, the `entities` it owns, its `accountSettings` when it declares any, and `setup`. The behavior says what it does with that: `instructions`, `resources`, `prompts`, `templates`, `jobs`, `tools`, `subscriptions`, `routes`, `dashboardWidgets` and `studioWorkspaces`. A package with no behavior passes the header alone, and a slot the behavior does not have is refused. `setup` runs once when the package registers, and what it returns is the `state` every behavior slot reads; because the header is checked first, the behavior slots may be written in any order. A behavior slot written into the header is refused.
+`defineServicePlugin(header, behavior)` takes two arguments. The header says what the package is: its `id`, its `config` schema, the `entities` it owns, its `accountSettings` when it declares any, and `setup`. The behavior says what it does with that: `instructions`, `resources`, `prompts`, `templates`, `jobs`, `tools`, `subscriptions`, `routes`, `operations`, `dashboardWidgets` and `studioWorkspaces`. A package with no behavior passes the header alone, and a slot the behavior does not have is refused. `setup` runs once when the package registers, and what it returns is the `state` every behavior slot reads; because the header is checked first, the behavior slots may be written in any order. A behavior slot written into the header is refused.
 
 Capabilities belong to the slot, and a call's data to its handler. A slot is given what the package can do (`entities`, `messaging`, `jobs`, `templates`, `content`, `answer`, as the slot has them), once, and the handlers it returns close over them; a handler is given only its own call's data: a tool's `input` and `signal`, a job's `input`, `progress` and `signal`, an answer's `request` and `sender`, a route's `request`, `body` and `caller`. A capability that depends on who is calling, such as `entities`, resolves the current call when it is used. A handler written outside its slot is handed the capabilities it uses.
 
@@ -463,6 +465,12 @@ You can export the result of `defineTool()` directly, for example to call `brain
 A tool declared with `defineTool` returns its output schema's input; written inline, a returned literal keeps its literal type, from an `execute` with parameters or without, so an enum value needs no cast. The same TypeScript limitation applies as to entity metadata: an array literal under a conditional (`tags: done ? [] : ["later"]`) widens, so choose between whole literals, return each from its own branch, or write `as const` on the array. Its `confirmation` is the same text every time, or a function of the parsed input when what is being approved depends on it. A tool's failure reaches its caller in its public form, as an `SdkError` publishes it: `{ success: false, code, error }`, where `error` is the error's `publicMessage` or else its code's standard message, never the message a failure was thrown with. Input the schema refuses is `invalid_input`, its message naming each offending path and why (the issues describe the caller's own call against the published schema), cut between whole issues to fit the 1024-character bound; any other error from `execute` is `handler_failed` unless it is an `SdkError`, an answer outside the output schema is `invalid_response`, and a call whose caller has already gone is `cancelled`.
 
 A durable job reports a failure by its code. `jobs.status(job, id)` gives a failed or retrying job's failure in its public form, as an `SdkError` publishes it: its `code` (`SdkErrorCode`) and, as `error`, its public message, which is the `publicMessage` the error was given or else the code's standard message. The message a failure was thrown with stays with the brain's diagnostics and never reaches a status reader. A handler that throws an `SdkError` keeps its code; any other error is `handler_failed`; an answer outside the job's output schema is `invalid_response`; a job whose requester's account is gone by the time it runs is `permission_denied`; a job no installed package handles is `no_handler`; and an attempt that outlives its lease is `deadline_exceeded`. A job's result is kept as its handler answered it and parsed by the output schema when it is read, so a transform runs once.
+
+### Reads
+
+A read is what the brain's agent asks a package about its work. `defineRead({ name, description, permission, input, output })` (`ReadDefinition`) is declared at module scope, its `input` a Zod object, and bound with `bind(context, load)` in the `operations` slot. The agent is offered it as the tool `<package id>_<name>`, a list read conventionally named `list`, with the read's `description` and its input schema, and only at or above its `permission`; a caller below it who calls the tool anyway is refused `permission_denied` and `load` does not run. Two reads, or a read and a tool, with the same name are refused when the package registers.
+
+`load` acts as its caller, as an operator callback does, and reads only: it is handed `config`, `state`, `caller`, the caller's redacted `settings` and a sealed read of them, `accountSettings`, `entities` at the caller's visibility, `jobs`, `permissions`, `signal` and the parsed `input`. The runtime parses the call's input once, including its transforms, whether the agent called it directly or over MCP, and the answer once against `output`. Its `signal` ends with the caller's request or with the package's shutdown, and either way the read answers `cancelled` with no data, even when `load` ignored the signal. Its failures reach the caller in their public form, as a tool's do: input the schema refuses is `invalid_input`, an answer outside `output` is `invalid_response`, and any other error is `handler_failed` unless it is an `SdkError`.
 
 ### Templates
 
