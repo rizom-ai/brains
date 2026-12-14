@@ -93,7 +93,7 @@ export const DocsHomeDoors = (content: DocsHomeDoorsContent): JSX.Element => (
       <p className="dh-doors__lede">{content.lede}</p>
       <div className="dh-doors__grid">
         {content.doors.map((door) => (
-          <div className="dh-door" key={door.title}>
+          <div className="dh dh-door" key={door.title}>
             <h3>{door.title}</h3>
             <p className="dh-door__who">{door.who}</p>
             <p className="dh-door__label">{content.firstStepLabel}</p>

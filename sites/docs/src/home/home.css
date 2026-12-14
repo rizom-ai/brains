@@ -62,8 +62,8 @@
   font-family: var(--dh-display);
   font-size: clamp(38px, 4.6vw, 60px);
   font-weight: var(--rizom-display-weight, 600);
-  line-height: 1.02;
-  letter-spacing: -0.023em;
+  line-height: 1.1;
+  letter-spacing: normal;
   color: var(--dh-text);
 }
 
@@ -344,6 +344,102 @@
   background: var(--dh-signal);
 }
 
+.dh-caption__measure {
+  display: none;
+}
+
+/* Without room for filaments, use a ruled list on either side of the
+   explanation. Each file repeats one of these eight routes. */
+@media (width < 1000px) {
+  .dh-hero__body {
+    padding-block: 48px 72px;
+  }
+  .dh-hero h1 {
+    font-size: clamp(1.9rem, 9vw, 2.65rem);
+  }
+  .dh-lede {
+    line-height: 1.55;
+    text-wrap: pretty;
+  }
+  .dh-brain {
+    margin-top: 44px;
+    gap: 32px;
+  }
+  .dh-brain h2 {
+    margin-bottom: 14px;
+    color: var(--dh-text);
+    font: 500 1.15rem/1.35 var(--dh-display);
+  }
+  .dh-ends {
+    gap: 0 24px;
+  }
+  @media (min-width: 32rem) {
+    .dh-ends {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .dh-ends button {
+    min-height: 52px;
+    height: 100%;
+    gap: 16px;
+    padding: 13px 4px;
+    border-top: 1px solid var(--dh-rule);
+    font-size: 1.0625rem;
+    text-wrap: pretty;
+  }
+  .dh-ends .dh-dot {
+    width: 7px;
+    height: 7px;
+  }
+  .dh-ends button[aria-pressed="true"] {
+    border-color: var(--dh-accent);
+  }
+  .dh-brain button:focus-visible {
+    outline-offset: 1px;
+  }
+  .dh-brain.is-interactive .dh-files {
+    display: none;
+  }
+  .dh-brain.is-interactive .dh-to {
+    grid-row: 4;
+  }
+  .dh-core__dot {
+    width: 28px;
+    height: 28px;
+  }
+  .dh-core__label {
+    font-size: 1.35rem;
+    font-weight: var(--rizom-display-weight);
+  }
+  .dh-caption {
+    display: grid;
+    margin: -20px 0 0 13px;
+    padding-inline-start: 27px;
+    border-inline-start-width: 2px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+  .dh-caption__story {
+    scroll-margin-block: calc(var(--ds-bar-height) + 12px) 12px;
+  }
+  .dh-caption__story::before {
+    display: none;
+  }
+  .dh-caption__story,
+  .dh-caption__measure {
+    grid-area: 2 / 1;
+  }
+  .dh-caption__measure {
+    display: block;
+    visibility: hidden;
+  }
+  .dh-caption__hint {
+    margin-bottom: 12px;
+    font-size: 0.95rem;
+    color: var(--dh-muted);
+  }
+}
+
 /* ---------- Doors: one route through three choices ---------- */
 
 .dh-doors__heading {
@@ -501,6 +597,49 @@
   margin-top: 8px;
   font-size: 14px;
   color: var(--dh-quiet);
+}
+
+@media (width < 1000px) {
+  .dh-doors__grid .dh-door:not(:first-child) {
+    margin-top: 24px;
+  }
+  .dh-doors__grid:empty {
+    padding: 0;
+  }
+  .ds-main .guide-sections__column {
+    padding-block: 40px;
+  }
+  .guide-sections__column > .dh-door {
+    padding-block: 0 32px;
+    border: 0;
+  }
+  .ds-main .guide-sections__name:has(+ .dh-door) {
+    margin-bottom: 0;
+    font-weight: var(--rizom-display-weight, 600);
+  }
+  .guide-sections__column > .dh-door h3::before {
+    display: none;
+  }
+  .ds-main .guide-sections__guides a {
+    padding-block: 18px;
+  }
+  .ds-main .guide-sections__summary {
+    margin-top: 6px;
+    font-size: 1rem;
+  }
+  .ds-main .guide-sections__persona {
+    font-style: normal;
+    font-weight: 500;
+  }
+  .dh-door .dh-door__label {
+    margin-top: 24px;
+  }
+  .ds-main .guide-sections__docs a,
+  .ds-main .guide-sections__more summary {
+    min-height: 52px;
+    padding-block: 14px;
+    font-size: 1rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

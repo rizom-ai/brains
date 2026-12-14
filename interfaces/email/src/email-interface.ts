@@ -12,7 +12,6 @@ import {
   withChannels,
   withDaemon,
   withWebRoutes,
-  OwnerConnection,
   type FirstPartySlotContext,
   type InterfaceRuntime,
   type ChannelDeliveryInput,
@@ -22,14 +21,18 @@ import {
 } from "@brains/sdk/internal/interface-runtime";
 import type { PluginPackageDefinition } from "@brains/sdk";
 import { defineInterface } from "@brains/sdk/interfaces";
-import { getErrorMessage } from "@brains/utils/error";
+import {
+  hasMailDelegation,
+  ownerManagesMail,
+  mailConnection,
+} from "./owner-mail";
+import { emailConfigSchema, type EmailConfig } from "./config";
 import { type FetchLike } from "@brains/utils/fetch-like";
 import { z } from "@brains/utils/zod";
 import {
   createInboundEmailClient,
   InboundEmailHold,
   intakeInboundEmail,
-  emailImapConfigSchema,
   type EmailImapConfig,
   type InboundEmailClientFactory,
   type InboundEmailCursor,
@@ -46,6 +49,7 @@ import {
 import { readEmailSource } from "./source-reader";
 import {
   createSmtpTransport,
+  smtpOptions,
   formatSender,
   senderOf,
   sendWithSmtp,
@@ -57,122 +61,6 @@ import {
  * itself unhealthy: past it, mail is stuck rather than briefly delayed.
  */
 export const INBOUND_EMAIL_HELD_THRESHOLD_MS: number = 30 * 60_000;
-
-// Unset env vars interpolate to empty strings in brain.yaml; an optional
-// outbound setting left empty means "absent", not invalid — inbound-only
-// postures must still boot.
-const optionalConfigString: z.ZodOptional<
-  z.ZodUnion<
-    [z.ZodPipe<z.ZodString, z.ZodTransform<undefined, string>>, z.ZodString]
-  >
-> = z
-  .string()
-  .max(0)
-  .transform((): undefined => undefined)
-  .or(z.string().min(1))
-  .optional();
-
-type SmtpConfigSchema = z.ZodObject<{
-  host: typeof optionalConfigString;
-  port: z.ZodDefault<z.ZodCoercedNumber<unknown>>;
-  user: typeof optionalConfigString;
-  password: typeof optionalConfigString;
-}>;
-/** The relay an SMTP transport hands mail to. Port 587 takes STARTTLS,
- * which is required; port 465 takes implicit TLS. */
-const smtpConfigSchema: SmtpConfigSchema = z.object({
-  host: optionalConfigString,
-  port: z.coerce.number().int().min(1).max(65_535).default(587),
-  user: optionalConfigString,
-  password: optionalConfigString,
-});
-
-export const emailConfigSchema: z.ZodObject<{
-  ownerResend: z.ZodOptional<z.ZodBoolean>;
-  transport: z.ZodDefault<z.ZodEnum<{ resend: "resend"; smtp: "smtp" }>>;
-  apiKey: typeof optionalConfigString;
-  from: typeof optionalConfigString;
-  smtp: z.ZodOptional<SmtpConfigSchema>;
-  imap: z.ZodOptional<typeof emailImapConfigSchema>;
-}> = z.object({
-  ownerResend: z.boolean().optional(),
-  transport: z.enum(["resend", "smtp"]).default("resend"),
-  apiKey: optionalConfigString,
-  /** The address mail is sent from; the brain's name goes before it. */
-  from: optionalConfigString,
-  smtp: smtpConfigSchema.optional(),
-  imap: emailImapConfigSchema.optional(),
-});
-
-export type EmailConfig = z.output<typeof emailConfigSchema>;
-export type EmailConfigInput = z.input<typeof emailConfigSchema>;
-
-const mailKey = z
-  .string()
-  .trim()
-  .regex(/^re_[\w-]+$/)
-  .max(512);
-const mail = z.strictObject({ apiKey: mailKey, from: z.email() });
-const mailInput = mail.extend({ apiKey: mailKey.optional() });
-function mailConnection(
-  runtime: InterfaceRuntime,
-  config: EmailConfig,
-  fetcher: FetchLike,
-): OwnerConnection<z.output<typeof mail>, z.output<typeof mailInput>> {
-  return new OwnerConnection(runtime, {
-    surface: {
-      kind: "connection",
-      id: "mail",
-      title: "Outgoing email",
-      group: "Email",
-      description: "Send invitations and notifications with Resend.",
-      guidance:
-        "Use a Resend key with domain read and sending access. Testing checks your domain without sending mail. Pausing stops new invitations and notifications by email.",
-      limit: 1,
-      fields: [
-        { kind: "secret", key: "apiKey", label: "Resend API key" },
-        { kind: "email", key: "from", label: "Sender address" },
-      ],
-    },
-    delegated: Boolean(
-      config.ownerResend &&
-      config.transport === "resend" &&
-      !config.smtp &&
-      !config.apiKey &&
-      !config.from,
-    ),
-    schema: mail,
-    input: mailInput,
-    describe: ({ from }) => ({ identity: from, values: { from } }),
-    prepare: async (
-      { apiKey, from },
-      previous,
-    ): Promise<z.output<typeof mail>> => {
-      const key = apiKey ?? previous?.apiKey;
-      if (!key) throw new Error("Missing mail key");
-      const response = await fetcher("https://api.resend.com/domains", {
-        headers: { Authorization: `Bearer ${key}` },
-        signal: AbortSignal.timeout(12000),
-        redirect: "error",
-      });
-      if (!response.ok) throw new Error("Domain check failed");
-      const { data } = z
-        .object({
-          data: z.array(z.object({ name: z.string(), status: z.string() })),
-        })
-        .parse(await response.json());
-      if (
-        !data.some(
-          (domain) =>
-            domain.status === "verified" &&
-            domain.name.toLowerCase() === from.split("@")[1]?.toLowerCase(),
-        )
-      )
-        throw new Error("Verify sender domain first");
-      return { apiKey: key, from };
-    },
-  });
-}
 
 const resendEmailResponseSchema: z.ZodObject<
   { id: z.ZodOptional<z.ZodString> },
@@ -393,11 +281,12 @@ export function createEmailInterface(
    * jobs can send email.
    */
   const managed = withWebRoutes(withListener, (context: EmailSlotContext) =>
-    context.config.ownerResend
+    hasMailDelegation(context.config)
       ? mailConnection(
           interfaceRuntime(context),
           context.config,
           fetchImpl,
+          smtpTransportFactory,
         ).routes()
       : [],
   );
@@ -419,15 +308,13 @@ export function createEmailInterface(
       smtpTransportFactory,
       retryDelayMs,
     });
-    if (
-      !transport &&
-      config.ownerResend &&
-      config.transport === "resend" &&
-      !config.smtp &&
-      !config.apiKey &&
-      !config.from
-    ) {
-      const connection = mailConnection(runtime, config, fetchImpl);
+    if (!transport && ownerManagesMail(config)) {
+      const connection = mailConnection(
+        runtime,
+        config,
+        fetchImpl,
+        smtpTransportFactory,
+      );
       return [
         {
           descriptor,
@@ -436,14 +323,21 @@ export function createEmailInterface(
             send: async (
               input: ChannelDeliveryInput,
             ): Promise<ChannelDeliveryResult> => {
-              const current = await connection.active();
+              const account = await connection.active();
+              const current =
+                account &&
+                transportOf(
+                  account,
+                  { fetchImpl, smtpTransportFactory, retryDelayMs },
+                  true,
+                );
               if (!current)
                 return {
                   status: "failed" as const,
                   failureCode: "mail:disabled",
                 };
               return deliver(
-                { kind: "resend", fetchImpl, ...current },
+                current,
                 senderOf(runtime.identity.getProfile().name, current.from),
                 runtime.logger,
                 input,
@@ -591,6 +485,7 @@ function transportOf(
     smtpTransportFactory: SmtpTransportFactory;
     retryDelayMs: number;
   },
+  delegated = false,
 ): OutboundTransport | undefined {
   if (!config.from) return undefined;
   if (config.transport === "resend")
@@ -604,13 +499,7 @@ function transportOf(
       : undefined;
   const smtp = config.smtp;
   if (!smtp?.host) return undefined;
-  const options = {
-    host: smtp.host,
-    port: smtp.port,
-    secure: smtp.port === 465,
-    ...(smtp.port === 465 ? {} : { requireTLS: true }),
-    auth: { user: smtp.user ?? "", pass: smtp.password ?? "" },
-  };
+  const options = smtpOptions({ ...smtp, host: smtp.host }, delegated);
   return {
     kind: "smtp",
     from: config.from,
@@ -692,14 +581,14 @@ async function deliver(
       },
     );
     return { status: "failed" as const, failureCode: result.code };
-  } catch (error) {
+  } catch {
+    // An SMTP or HTTP failure can include credentials even for ordinary mail.
     if (secret) {
       logger.warn("Email delivery failed for a secret message");
     } else {
       logger.warn("Email delivery failed", {
         to: input.recipient,
         subject: input.subject,
-        error: getErrorMessage(error),
       });
     }
     return {

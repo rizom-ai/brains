@@ -74,6 +74,16 @@ describe("DocsSiteLayout", () => {
     expect(html).toMatch(/href="https:\/\/rizom.ai"[^>]*>Get Brains</);
   });
 
+  test("keeps social links in the mobile footer without secondary navigation", () => {
+    const home = page("/", {
+      ...siteInfo,
+      navigation: { ...siteInfo.navigation, secondary: [] },
+    });
+    expect(home.slice(home.indexOf("<footer"))).toContain(
+      'href="https://github.com/rizom-ai/brains">GitHub</a>',
+    );
+  });
+
   test("lets the reader switch between light and dark", () => {
     expect(html).toContain("data-theme-toggle");
   });

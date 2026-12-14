@@ -37,6 +37,8 @@ interface ConnectionSpec<T, I> {
   input: z.ZodType<I>;
   prepare(input: I, saved: T | null): Promise<T>;
   describe(value: T): ConnectionDetails;
+  /** A saved account outside current deployment policy may only be forgotten. */
+  blocked?(value: T): string | undefined;
   /** Only listeners have an in-process lifecycle. Delivery reads durable state on every use. */
   listener?: { apply(value: T | null): Promise<void>; running(): boolean };
 }
@@ -181,7 +183,9 @@ export class OwnerConnection<T, I> {
   async active(): Promise<T | null> {
     try {
       const { value } = await this.snapshot();
-      return value && !value.paused ? value.config : null;
+      return value && !value.paused && !this.spec.blocked?.(value.config)
+        ? value.config
+        : null;
     } catch {
       // Undecryptable state disables delivery, not unrelated workers or site builds.
       // The admin route reads the snapshot directly and reports the failure.
@@ -210,13 +214,16 @@ export class OwnerConnection<T, I> {
   private async apply(row: OwnerSnapshot<Stored<T>>): Promise<void> {
     this.applied = undefined;
     await this.spec.listener?.apply(
-      row.value && !row.value.paused ? row.value.config : null,
+      row.value && !row.value.paused && !this.spec.blocked?.(row.value.config)
+        ? row.value.config
+        : null,
     );
     this.applied = row.revision;
   }
   private view(row: OwnerSnapshot<Stored<T>>, verified?: string): Response {
     const { spec, store } = this;
     const { value, revision } = row;
+    const blocked = value && spec.blocked?.(value.config);
     const body: ConnectionView = {
       revision,
       management: !spec.delegated
@@ -228,18 +235,21 @@ export class OwnerConnection<T, I> {
         ? [
             {
               ...spec.describe(value.config),
+              ...(blocked ? { values: {} } : {}),
               id: "primary",
-              state: value.paused
-                ? "paused"
-                : !spec.listener
-                  ? "saved"
-                  : this.applied === revision && spec.listener.running()
-                    ? "started"
-                    : "stopped",
+              state: blocked
+                ? "blocked"
+                : value.paused
+                  ? "paused"
+                  : !spec.listener
+                    ? "saved"
+                    : this.applied === revision && spec.listener.running()
+                      ? "started"
+                      : "stopped",
             },
           ]
         : [],
-      prerequisite: spec.prerequisite,
+      prerequisite: blocked ?? spec.prerequisite,
       verified,
     };
     return Response.json(body);
@@ -267,6 +277,12 @@ export class OwnerConnection<T, I> {
           input.instanceId !== (row.value ? "primary" : undefined)
         )
           return conflict();
+        if (
+          input.action !== "disconnect" &&
+          row.value &&
+          spec.blocked?.(row.value.config)
+        )
+          return error("Account outside deployment policy.", 403);
         let next: Stored<T> | null;
         if ("input" in input) {
           const parsed = spec.input.safeParse(input.input);
@@ -283,6 +299,8 @@ export class OwnerConnection<T, I> {
               422,
             );
           }
+          if (spec.blocked?.(config))
+            return error("Account outside deployment policy.", 403);
           if (input.action === "test")
             return this.view(row, spec.describe(config).identity);
           next = { config, paused: row.value?.paused ?? false };

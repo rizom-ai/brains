@@ -1,5 +1,32 @@
 # @brains/studio
 
+## 0.2.0-alpha.1019
+
+### Patch Changes
+
+- [#1483](https://github.com/rizom-ai/brains/pull/1483) [`69f451a`](https://github.com/rizom-ai/brains/commit/69f451abdf85faa4e62784b3d98be576de990dee) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Choose Lettermint, Resend or an operator-approved SMTP relay for outgoing email in Studio. Test authentication without sending mail. Existing deployments retain control of their senders and explicitly select any new provider options.
+- Updated dependencies [[`69f451a`](https://github.com/rizom-ai/brains/commit/69f451abdf85faa4e62784b3d98be576de990dee)]:
+  - @brains/contracts@0.2.0-alpha.1019
+  - @brains/sdk@0.2.0-alpha.1019
+  - @brains/operator-view-react@0.2.0-alpha.1019
+  - @brains/document@0.2.0-alpha.1019
+  - @brains/app-ui-react@0.2.0-alpha.1019
+  - @brains/console-theme@0.2.0-alpha.1019
+  - @brains/utils@0.2.0-alpha.1019
+
+## 0.2.0-alpha.1018
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1018
+  - @brains/app-ui-react@0.2.0-alpha.1018
+  - @brains/console-theme@0.2.0-alpha.1018
+  - @brains/contracts@0.2.0-alpha.1018
+  - @brains/document@0.2.0-alpha.1018
+  - @brains/operator-view-react@0.2.0-alpha.1018
+  - @brains/utils@0.2.0-alpha.1018
+
 ## 0.2.0-alpha.1017
 
 ### Patch Changes

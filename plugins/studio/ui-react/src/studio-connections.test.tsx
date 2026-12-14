@@ -223,6 +223,46 @@ it("targets the selected instance, blocks ambiguous retries and never renders ra
   await click("Test connection");
   expect(posts).toHaveLength(1);
 });
+it("only offers disconnect when a saved provider is outside current policy", async () => {
+  await show({
+    ...saved,
+    prerequisite: "Relay changed",
+    instances: [{ ...saved.instances[0], state: "blocked", values: {} }],
+  });
+  expect(document.body.textContent).toContain("Blocked by policy");
+  await click("Manage Work");
+  expect(document.body.textContent).toContain("Relay changed");
+  expect(document.querySelector("form")).toBeNull();
+  expect(document.body.textContent).not.toContain("Resume");
+  expect(document.body.textContent).not.toContain("Pause");
+  expect(document.body.textContent).toContain("Disconnect");
+});
+it("discards a previous provider's credential before rendering a different provider", async () => {
+  const options = ["one", "two"];
+  await show(empty, undefined, {
+    ...calendar,
+    limit: 1,
+    fields: [{ kind: "email", label: "Sender", key: "from" }],
+    variants: options.map((id) => ({
+      id,
+      title: id,
+      fields: [{ kind: "secret", key: "token", label: "Token" }],
+    })),
+  });
+  await click("+ Add connection");
+  await click("Add Calendar");
+  field("input[name=from]").value = "mail@example.org";
+  field("input[type=password]").value = "synthetic-only";
+  const select = document.querySelector("select");
+  if (!select) throw new Error("Missing provider picker");
+  await act(async () => {
+    select.value = "two";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(field("input[type=password]").value).toBe("");
+  expect(field("input[name=from]").value).toBe("mail@example.org");
+});
+
 it("keeps single-account providers in the catalog without offering a second setup", async () => {
   await show(saved, undefined, { ...calendar, limit: 1 });
   await click("+ Add connection");

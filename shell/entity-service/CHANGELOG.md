@@ -1,5 +1,31 @@
 # @brains/entity-service
 
+## 0.2.0-alpha.1019
+
+### Patch Changes
+
+- Updated dependencies [[`69f451a`](https://github.com/rizom-ai/brains/commit/69f451abdf85faa4e62784b3d98be576de990dee)]:
+  - @brains/contracts@0.2.0-alpha.1019
+  - @brains/content-formatters@0.2.0-alpha.1019
+  - @brains/job-queue@0.2.0-alpha.1019
+  - @brains/messaging-service@0.2.0-alpha.1019
+  - @brains/assets@0.2.0-alpha.1019
+  - @brains/db@0.2.0-alpha.1019
+  - @brains/utils@0.2.0-alpha.1019
+
+## 0.2.0-alpha.1018
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1018
+  - @brains/content-formatters@0.2.0-alpha.1018
+  - @brains/contracts@0.2.0-alpha.1018
+  - @brains/db@0.2.0-alpha.1018
+  - @brains/utils@0.2.0-alpha.1018
+  - @brains/job-queue@0.2.0-alpha.1018
+  - @brains/messaging-service@0.2.0-alpha.1018
+
 ## 0.2.0-alpha.1017
 
 ### Patch Changes

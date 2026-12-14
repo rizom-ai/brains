@@ -8,7 +8,38 @@ export interface SmtpOptions {
   /** Implicit TLS (port 465); otherwise STARTTLS, which is required. */
   readonly secure: boolean;
   readonly requireTLS?: boolean;
+  readonly forceAuth?: boolean;
+  readonly connectionTimeout?: number;
+  readonly greetingTimeout?: number;
+  readonly socketTimeout?: number;
   readonly auth: { readonly user: string; readonly pass: string };
+}
+
+export function smtpOptions(
+  relay: {
+    host: string;
+    port: number;
+    user?: string | undefined;
+    password?: string | undefined;
+  },
+  delegated = false,
+): SmtpOptions {
+  const { host, port, user, password } = relay;
+  return {
+    host,
+    port,
+    secure: port === 465,
+    ...(port === 465 ? {} : { requireTLS: true }),
+    auth: { user: user ?? "", pass: password ?? "" },
+    ...(delegated
+      ? {
+          forceAuth: true,
+          connectionTimeout: 12000,
+          greetingTimeout: 12000,
+          socketTimeout: 15000,
+        }
+      : {}),
+  };
 }
 
 /** One message as the relay is handed it. */
@@ -24,6 +55,7 @@ export interface SmtpMessage {
 
 /** A connection to the relay: what the brain uses of nodemailer's. */
 export interface SmtpTransport {
+  verify(): Promise<void>;
   sendMail(message: SmtpMessage): Promise<{ messageId?: string }>;
   close(): void;
 }
@@ -33,6 +65,9 @@ export type SmtpTransportFactory = (options: SmtpOptions) => SmtpTransport;
 export const createSmtpTransport: SmtpTransportFactory = (options) => {
   const transport = createTransport(options);
   return {
+    verify: async (): Promise<void> => {
+      await transport.verify();
+    },
     sendMail: async (message): Promise<{ messageId?: string }> => {
       const info: unknown = await transport.sendMail(message);
       const parsed = z.object({ messageId: z.string() }).safeParse(info);

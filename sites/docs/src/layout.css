@@ -9,7 +9,7 @@
   --ds-quiet: var(--color-text-light, rgb(250 248 243 / 0.46));
   --ds-rule: var(--color-border, rgb(250 248 243 / 0.14));
   --ds-accent: var(--color-accent-text, var(--color-accent));
-  --ds-bar-height: 7.5rem;
+  --ds-bar-height: 4.5rem;
   --ds-body: var(--font-body, "IBM Plex Sans", system-ui, sans-serif);
   display: flex;
   flex-direction: column;
@@ -80,17 +80,12 @@
   gap: 4px 22px;
   font-size: 15px;
   color: var(--ds-muted);
-  order: 3;
-  width: 100%;
 }
 
 @media (min-width: 760px) {
-  .ds-site {
-    --ds-bar-height: 4.5rem;
-  }
-  .ds-nav {
-    order: 0;
-    width: auto;
+  .ds-foot .ds-social,
+  .ds-foot__nav:not(:has(a:not(.ds-social))) {
+    display: none;
   }
 }
 
@@ -165,6 +160,58 @@
 .ds-mode:focus-visible {
   outline: 2px solid var(--ds-accent);
   outline-offset: 3px;
+}
+
+/* One reading bar. The mark keeps its accessible name and the external
+   links move to the footer, leaving the two handbook paths in reach. */
+@media (width < 760px) {
+  .ds-site {
+    --ds-bar-height: 3.75rem;
+  }
+  .ds-bar__inner {
+    padding: 7px clamp(10px, 4vw, 24px);
+    column-gap: clamp(8px, 3vw, 18px);
+  }
+  .ds-brand {
+    min-height: 44px;
+  }
+  .ds-nav {
+    gap: clamp(8px, 3.5vw, 20px);
+  }
+  .ds-nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-weight: 600;
+  }
+  .ds-nav .ds-social {
+    display: none;
+  }
+  .ds-foot__nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--ds-muted);
+  }
+}
+@media (width < 500px) {
+  .ds-brand span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+@media (width < 310px) {
+  .ds-bar__inner,
+  .ds-bar__end {
+    column-gap: 4px;
+  }
+  .ds-cta {
+    padding-inline: 5px;
+  }
 }
 
 /* ---------- Page and footer ---------- */

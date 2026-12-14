@@ -44,7 +44,7 @@ const connection = z
           fields: z.array(field).max(20),
         }),
       )
-      .min(2)
+      .min(1)
       .max(10)
       .optional(),
     afterChange: text.optional(),
@@ -112,7 +112,7 @@ const instance = z.strictObject({
   id: instanceId,
   name: text.optional(),
   identity: text,
-  state: z.enum(["paused", "saved", "started", "stopped"]),
+  state: z.enum(["paused", "saved", "started", "stopped", "blocked"]),
   values: z.record(
     key,
     z.union([z.string(), z.boolean(), z.array(z.string())]),
@@ -122,7 +122,7 @@ export interface ConnectionInstance {
   id: string;
   name?: string | undefined;
   identity: string;
-  state: "paused" | "saved" | "started" | "stopped";
+  state: "paused" | "saved" | "started" | "stopped" | "blocked";
   values: Record<string, string | boolean | string[]>;
 }
 export type ConnectionDetails = Pick<ConnectionInstance, "identity" | "values">;

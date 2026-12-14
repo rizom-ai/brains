@@ -21,11 +21,13 @@ export type {
 export { createInboundEmailSourceRef } from "./inbound-email";
 export type { InboundEmailSleep } from "./inbound-supervisor";
 export {
-  createEmailInterface,
   emailConfigSchema,
-  shouldRedactDelivery,
   type EmailConfig,
   type EmailConfigInput,
+} from "./config";
+export {
+  createEmailInterface,
+  shouldRedactDelivery,
   type EmailInterfaceDefinition,
   type EmailInterfaceDependencies,
   type EmailSendResult,

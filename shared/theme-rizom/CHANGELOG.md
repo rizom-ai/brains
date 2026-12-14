@@ -1,5 +1,12 @@
 # @brains/theme-rizom
 
+## 0.2.0-alpha.247
+
+### Patch Changes
+
+- Updated dependencies [[`90ac773`](https://github.com/rizom-ai/brains/commit/90ac773dcc8410a0096cafa6d6e1d76b4fa301b8)]:
+  - @rizom/theme-default@0.2.0-alpha.239
+
 ## 0.2.0-alpha.246
 
 ### Patch Changes

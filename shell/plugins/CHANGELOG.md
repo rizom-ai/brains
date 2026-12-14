@@ -1,5 +1,50 @@
 # @brains/plugins
 
+## 0.2.0-alpha.1019
+
+### Patch Changes
+
+- [#1483](https://github.com/rizom-ai/brains/pull/1483) [`69f451a`](https://github.com/rizom-ai/brains/commit/69f451abdf85faa4e62784b3d98be576de990dee) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Choose Lettermint, Resend or an operator-approved SMTP relay for outgoing email in Studio. Test authentication without sending mail. Existing deployments retain control of their senders and explicitly select any new provider options.
+- Updated dependencies [[`69f451a`](https://github.com/rizom-ai/brains/commit/69f451abdf85faa4e62784b3d98be576de990dee)]:
+  - @brains/contracts@0.2.0-alpha.1019
+  - @brains/atproto-contracts@0.2.0-alpha.1019
+  - @brains/content-formatters@0.2.0-alpha.1019
+  - @brains/site-composition@0.2.0-alpha.1019
+  - @brains/ai-service@0.2.0-alpha.1019
+  - @brains/content-service@0.2.0-alpha.1019
+  - @brains/conversation-service@0.2.0-alpha.1019
+  - @brains/entity-service@0.2.0-alpha.1019
+  - @brains/identity-service@0.2.0-alpha.1019
+  - @brains/job-queue@0.2.0-alpha.1019
+  - @brains/mcp-service@0.2.0-alpha.1019
+  - @brains/messaging-service@0.2.0-alpha.1019
+  - @brains/templates@0.2.0-alpha.1019
+  - @brains/recurring-checks@0.2.0-alpha.1019
+  - @brains/utils@0.2.0-alpha.1019
+  - @brains/runtime-state@0.2.0-alpha.1019
+
+## 0.2.0-alpha.1018
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1018
+  - @brains/content-formatters@0.2.0-alpha.1018
+  - @brains/contracts@0.2.0-alpha.1018
+  - @brains/site-composition@0.2.0-alpha.1018
+  - @brains/utils@0.2.0-alpha.1018
+  - @brains/ai-service@0.2.0-alpha.1018
+  - @brains/content-service@0.2.0-alpha.1018
+  - @brains/conversation-service@0.2.0-alpha.1018
+  - @brains/entity-service@0.2.0-alpha.1018
+  - @brains/identity-service@0.2.0-alpha.1018
+  - @brains/job-queue@0.2.0-alpha.1018
+  - @brains/mcp-service@0.2.0-alpha.1018
+  - @brains/messaging-service@0.2.0-alpha.1018
+  - @brains/recurring-checks@0.2.0-alpha.1018
+  - @brains/runtime-state@0.2.0-alpha.1018
+  - @brains/templates@0.2.0-alpha.1018
+
 ## 0.2.0-alpha.1017
 
 ### Patch Changes

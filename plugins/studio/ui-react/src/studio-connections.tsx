@@ -22,6 +22,7 @@ const statuses = {
   started: "Listener started",
   paused: "Paused",
   stopped: "Needs attention",
+  blocked: "Blocked by policy",
 };
 function restriction(
   view: ConnectionView | null | undefined,
