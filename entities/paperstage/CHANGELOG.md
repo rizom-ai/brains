@@ -1,5 +1,20 @@
 # @brains/storyfold
 
+## 0.2.0-alpha.1011
+
+### Patch Changes
+
+- [#1466](https://github.com/rizom-ai/brains/pull/1466) [`fa906e3`](https://github.com/rizom-ai/brains/commit/fa906e3317247c0d5fb5cf29533c1d24ef74f663) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Serve a Paperstage talk's pictures as optimized WebP files instead of PNG originals or inline base64. A section's data can name an image as `entity://image/<id>`; the site build prepares it as it prepares the page and puts its largest WebP in its place. The optimizer now keeps a variant at the source's own width, so the largest loses nothing. A one-ink stage's pictures come inked from the intake plugin's picture route, and a talk's page asks for its opening screen's pictures first.
+
+- [#1468](https://github.com/rizom-ai/brains/pull/1468) [`51e365c`](https://github.com/rizom-ai/brains/commit/51e365c80f8e7746d6cf8fc08a03c87c1c4d9426) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Play staged Markdown sets and per-beat changes, resolve alternate drawings under the same image policy, and offer a visual scene workshop with downloadable Markdown and art.
+- Updated dependencies [[`fa906e3`](https://github.com/rizom-ai/brains/commit/fa906e3317247c0d5fb5cf29533c1d24ef74f663), [`51e365c`](https://github.com/rizom-ai/brains/commit/51e365c80f8e7746d6cf8fc08a03c87c1c4d9426)]:
+  - @brains/paperstage-format@0.2.0-alpha.1011
+  - @brains/media-page-composer@0.2.0-alpha.1011
+  - @brains/sdk@0.2.0-alpha.1011
+  - @rizom/brain-ui@0.2.0-alpha.1011
+  - @brains/contracts@0.2.0-alpha.1011
+  - @brains/image@0.2.0-alpha.1011
+
 ## 0.2.0-alpha.1010
 
 ### Patch Changes

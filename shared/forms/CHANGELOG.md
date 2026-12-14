@@ -1,5 +1,17 @@
 # @brains/forms
 
+## 0.2.0-alpha.1011
+
+### Patch Changes
+
+- [#1464](https://github.com/rizom-ai/brains/pull/1464) [`ce8b0e9`](https://github.com/rizom-ai/brains/commit/ce8b0e9e6979f82d0b7d9f8db21034008c86a007) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A form can name the site's privacy page (`privacy: /privacy`), linked in the small print under it. Paperstage's claim form, the sign-in on My paperstages and the drawing sheet's email link the privacy page.
+- Updated dependencies [[`e98aa6c`](https://github.com/rizom-ai/brains/commit/e98aa6c6724196355561fb802abb6d4419844c7a)]:
+  - @brains/utils@0.2.0-alpha.1011
+  - @brains/console-theme@0.2.0-alpha.1011
+  - @brains/sdk@0.2.0-alpha.1011
+  - @brains/contracts@0.2.0-alpha.1011
+  - @brains/site-composition@0.2.0-alpha.1011
+
 ## 0.2.0-alpha.1010
 
 ### Patch Changes

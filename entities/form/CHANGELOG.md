@@ -1,5 +1,14 @@
 # @brains/form
 
+## 0.2.0-alpha.1011
+
+### Patch Changes
+
+- Updated dependencies [[`ce8b0e9`](https://github.com/rizom-ai/brains/commit/ce8b0e9e6979f82d0b7d9f8db21034008c86a007), [`e98aa6c`](https://github.com/rizom-ai/brains/commit/e98aa6c6724196355561fb802abb6d4419844c7a)]:
+  - @brains/forms@0.2.0-alpha.1011
+  - @brains/utils@0.2.0-alpha.1011
+  - @brains/sdk@0.2.0-alpha.1011
+
 ## 0.2.0-alpha.1010
 
 ### Patch Changes

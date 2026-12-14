@@ -1,5 +1,24 @@
 # @brains/storyfold-intake
 
+## 0.2.0-alpha.1011
+
+### Patch Changes
+
+- [#1467](https://github.com/rizom-ai/brains/pull/1467) [`b24008a`](https://github.com/rizom-ai/brains/commit/b24008a1acf884010a1fa03a2be270a2916ef59c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage's editor keeps the draft in this browser as it is written and brings it back after a reload, or after Back and Forward, with a line that says so and a way to start over; an edit's unsaved changes come back over the talk being edited. Leaving asks first only while the outline differs from what was made or opened. Make and Save go once: their buttons wait for the answer, so a double click makes one paperstage. A first draft asked for on the start screen that could not be written (rate-limited, budget spent, or failed) goes back to the start screen, saying why, with the topic still in its field.
+
+- [#1468](https://github.com/rizom-ai/brains/pull/1468) [`51e365c`](https://github.com/rizom-ai/brains/commit/51e365c80f8e7746d6cf8fc08a03c87c1c4d9426) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Play staged Markdown sets and per-beat changes, resolve alternate drawings under the same image policy, and offer a visual scene workshop with downloadable Markdown and art.
+
+- [#1464](https://github.com/rizom-ai/brains/pull/1464) [`ce8b0e9`](https://github.com/rizom-ai/brains/commit/ce8b0e9e6979f82d0b7d9f8db21034008c86a007) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A form can name the site's privacy page (`privacy: /privacy`), linked in the small print under it. Paperstage's claim form, the sign-in on My paperstages and the drawing sheet's email link the privacy page.
+- Updated dependencies [[`fa906e3`](https://github.com/rizom-ai/brains/commit/fa906e3317247c0d5fb5cf29533c1d24ef74f663), [`51e365c`](https://github.com/rizom-ai/brains/commit/51e365c80f8e7746d6cf8fc08a03c87c1c4d9426), [`ce8b0e9`](https://github.com/rizom-ai/brains/commit/ce8b0e9e6979f82d0b7d9f8db21034008c86a007), [`e98aa6c`](https://github.com/rizom-ai/brains/commit/e98aa6c6724196355561fb802abb6d4419844c7a)]:
+  - @brains/paperstage-format@0.2.0-alpha.1011
+  - @brains/forms@0.2.0-alpha.1011
+  - @brains/utils@0.2.0-alpha.1011
+  - @brains/sdk@0.2.0-alpha.1011
+  - @rizom/brain-ui@0.2.0-alpha.1011
+  - @brains/assets@0.2.0-alpha.1011
+  - @brains/contracts@0.2.0-alpha.1011
+  - @brains/site-composition@0.2.0-alpha.1011
+
 ## 0.2.0-alpha.1010
 
 ### Patch Changes

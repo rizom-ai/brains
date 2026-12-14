@@ -1,5 +1,24 @@
 # @brains/site-builder-plugin
 
+## 0.2.0-alpha.1011
+
+### Patch Changes
+
+- [#1466](https://github.com/rizom-ai/brains/pull/1466) [`fa906e3`](https://github.com/rizom-ai/brains/commit/fa906e3317247c0d5fb5cf29533c1d24ef74f663) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Serve a Paperstage talk's pictures as optimized WebP files instead of PNG originals or inline base64. A section's data can name an image as `entity://image/<id>`; the site build prepares it as it prepares the page and puts its largest WebP in its place. The optimizer now keeps a variant at the source's own width, so the largest loses nothing. A one-ink stage's pictures come inked from the intake plugin's picture route, and a talk's page asks for its opening screen's pictures first.
+
+- [#1434](https://github.com/rizom-ai/brains/pull/1434) [`e98aa6c`](https://github.com/rizom-ai/brains/commit/e98aa6c6724196355561fb802abb6d4419844c7a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Let themes that embed their fonts opt out of remote console font links. Studio can take its mark, selection and writing surface styles from the configured theme. Studio keeps new text typed during a save, makes Markdown easier to find and returns focus when the Details sheet closes. Improve list semantics in the docs index and guide navigation. Fingerprint the final stylesheet and site-provided scripts and styles so returning readers load the assets that match the page.
+
+  Accept spaces within source IDs in references and shared copies, preserving the author's exact ID instead of requiring a slug.
+
+- Updated dependencies [[`fa906e3`](https://github.com/rizom-ai/brains/commit/fa906e3317247c0d5fb5cf29533c1d24ef74f663), [`e98aa6c`](https://github.com/rizom-ai/brains/commit/e98aa6c6724196355561fb802abb6d4419844c7a)]:
+  - @brains/site-engine@0.2.0-alpha.1011
+  - @brains/utils@0.2.0-alpha.1011
+  - @brains/sdk@0.2.0-alpha.1011
+  - @rizom/brain-ui@0.2.0-alpha.1011
+  - @brains/contracts@0.2.0-alpha.1011
+  - @brains/image@0.2.0-alpha.1011
+  - @brains/site-composition@0.2.0-alpha.1011
+
 ## 0.2.0-alpha.1010
 
 ### Patch Changes
