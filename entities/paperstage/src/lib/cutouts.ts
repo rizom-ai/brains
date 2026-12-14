@@ -36,6 +36,9 @@ export function cutoutIds(model: PaperstageModel): string[] {
       for (const part of face.parts) {
         if (part.kind === "actor" && IMAGE_ID.test(part.src)) ids.add(part.src);
       }
+      for (const { src } of face.changes ?? []) {
+        if (src && IMAGE_ID.test(src)) ids.add(src);
+      }
     }
   }
   return [...ids];
