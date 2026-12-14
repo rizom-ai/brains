@@ -1,5 +1,28 @@
 # @brains/plugins
 
+## 0.2.0-alpha.1016
+
+### Patch Changes
+
+- [#1477](https://github.com/rizom-ai/brains/pull/1477) [`6bb1f13`](https://github.com/rizom-ai/brains/commit/6bb1f135db047e369057e4d1e77bf71e4bc1a866) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An entity type can declare `deletedHistory: "purged"`: a deleted record's file then leaves the content repo's history too, not only its last commit. Directory sync takes every deleted file of such a type out of every commit of the branch and force-pushes over the remote head it has merged, once one was deleted `historyPurgeDelay` hours ago (24 by default), so a day's deletions are one rewrite. The reconciliation checkpoint is carried onto the rewritten commits, and the checkout's unreachable objects are pruned. Paperstage talks, the pictures drawn for them and claims purge their deleted history, and a deleted talk takes the drawings no other talk or set shows.
+- Updated dependencies [[`6bb1f13`](https://github.com/rizom-ai/brains/commit/6bb1f135db047e369057e4d1e77bf71e4bc1a866)]:
+  - @brains/entity-service@0.2.0-alpha.1016
+  - @brains/atproto-contracts@0.2.0-alpha.1016
+  - @brains/ai-service@0.2.0-alpha.1016
+  - @brains/content-service@0.2.0-alpha.1016
+  - @brains/identity-service@0.2.0-alpha.1016
+  - @brains/content-formatters@0.2.0-alpha.1016
+  - @brains/contracts@0.2.0-alpha.1016
+  - @brains/site-composition@0.2.0-alpha.1016
+  - @brains/utils@0.2.0-alpha.1016
+  - @brains/conversation-service@0.2.0-alpha.1016
+  - @brains/job-queue@0.2.0-alpha.1016
+  - @brains/mcp-service@0.2.0-alpha.1016
+  - @brains/messaging-service@0.2.0-alpha.1016
+  - @brains/recurring-checks@0.2.0-alpha.1016
+  - @brains/runtime-state@0.2.0-alpha.1016
+  - @brains/templates@0.2.0-alpha.1016
+
 ## 0.2.0-alpha.1015
 
 ### Patch Changes
