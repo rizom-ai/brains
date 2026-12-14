@@ -8,7 +8,10 @@ import {
   type StudioWorkspaceActor,
   type StudioWorkspaceRegistration,
 } from "../types/studio-workspace";
-import { studioAttentionItemSchema } from "../contracts/studio-workspace-contracts";
+import {
+  studioAttentionItemSchema,
+  type StudioWorkspaceAgentAction,
+} from "../contracts/studio-workspace-contracts";
 import type {
   AnyAccountSettingsDefinition,
   ServiceAccountSettings,
@@ -74,7 +77,7 @@ const actionRequestSchema = z
   .object({
     actionId: z.string().trim().min(1).max(120),
     input: z.unknown(),
-    mode: z.enum(["prepare", "execute"]).default("execute"),
+    mode: z.enum(["check", "prepare", "execute"]).default("execute"),
     confirmationToken: z.string().uuid().optional(),
   })
   .strict();
@@ -391,9 +394,12 @@ export function createDeclarativeStudioWorkspaceRegistration<
           {
             caller: operatorCaller(actor),
             actor: actor.actor,
-            interfaceType: "studio",
-            // Studio resolves every request's caller from its browser session.
-            browserSession: true,
+            interfaceType: actor.interfaceType,
+            // Studio resolves every request's caller from its browser session;
+            // the agent acts in a conversation, with no session to bind.
+            ...(actor.interfaceType === "studio"
+              ? { browserSession: true as const }
+              : {}),
           },
           run,
         )
@@ -457,7 +463,7 @@ export function createDeclarativeStudioWorkspaceRegistration<
   type RuntimeContext = Awaited<ReturnType<typeof contextFor>>;
   interface ParsedActionRequest {
     readonly binding: (typeof input.binding.actions)[number];
-    readonly mode: "prepare" | "execute";
+    readonly mode: "check" | "prepare" | "execute";
     readonly confirmationToken: string | undefined;
     /** Parsed once, here: every callback is handed this value. */
     readonly input: z.output<TDefinition["actions"][number]["input"]>;
@@ -477,7 +483,11 @@ export function createDeclarativeStudioWorkspaceRegistration<
       );
     }
     const binding = input.binding.actions.find(
-      (candidate) => candidate.definition.name === request.data.actionId,
+      (candidate) =>
+        candidate.definition.name === request.data.actionId &&
+        // The agent sees only the actions offered to it.
+        (actor.interfaceType !== "agent" ||
+          offeredToAgent(candidate.definition)),
     );
     if (!binding) {
       throw runtimeError(
@@ -625,6 +635,29 @@ export function createDeclarativeStudioWorkspaceRegistration<
     if (current.revision !== redeemed.revision) throw stale();
   }
 
+  /**
+   * A request admitted, its input parsed and its step allowed, without
+   * running it: what confirming it means, in the summary its source
+   * prepares, and whether its run needs a prepared confirmation.
+   */
+  async function checkAction(
+    request: ParsedActionRequest,
+    runtimeContext: RuntimeContext,
+    needsPreparedConfirmation: boolean,
+  ): Promise<JsonValue> {
+    const prepares =
+      getWorkspaceActionExecutor(request.binding).prepare !== undefined;
+    const summary = prepares
+      ? (await prepareSummary(request, runtimeContext)).summary
+      : undefined;
+    runtimeContext.signal.throwIfAborted();
+    return {
+      kind: "checked",
+      ...(summary === undefined ? {} : { summary }),
+      ...(needsPreparedConfirmation ? { prepared: true } : {}),
+    };
+  }
+
   async function executeAction(
     request: ParsedActionRequest,
     runtimeContext: RuntimeContext,
@@ -744,6 +777,16 @@ export function createDeclarativeStudioWorkspaceRegistration<
       asOperator(actor, () =>
         reported(signal, () => handleAction(rawRequest, actor, signal)),
       ),
+    agent: {
+      ...(definition.query
+        ? { querySchema: agentJsonSchema(definition.query) }
+        : {}),
+      actions: definition.actions.filter(offeredToAgent).map(agentActionOf),
+      dataProvider: (actor, rawQuery, signal) =>
+        asOperator(actor, () =>
+          reported(signal, () => loadAgentData(actor, rawQuery, signal)),
+        ),
+    },
     ...(definition.badge
       ? {
           badgeProvider: (actor: StudioWorkspaceActor): Promise<number> =>
@@ -833,6 +876,46 @@ export function createDeclarativeStudioWorkspaceRegistration<
     });
   }
 
+  /**
+   * The workspace's data as the agent reads it: through its own loader with
+   * the agent's reading, parsed by its schema, never drawn into a view.
+   */
+  async function loadAgentData(
+    actor: StudioWorkspaceActor,
+    rawQuery: unknown,
+    signal: AbortSignal | undefined,
+  ): Promise<JsonValue> {
+    const combinedSignal = requestSignal(input.runtimeSignal, signal);
+    combinedSignal.throwIfAborted();
+    if (!(await admitted(actor, combinedSignal))) {
+      throw runtimeError(
+        identity,
+        "was read below its admission policy",
+        undefined,
+        { code: "permission_denied" },
+      );
+    }
+    const runtimeContext = await contextFor(actor, combinedSignal, rawQuery);
+    let rawData: unknown;
+    try {
+      rawData = await executor.load({ ...runtimeContext, reading: "agent" });
+    } catch (error) {
+      if (combinedSignal.aborted) {
+        throw combinedSignal.reason ?? error;
+      }
+      throw callbackFailure(identity, "data loader failed", error);
+    }
+    combinedSignal.throwIfAborted();
+    const data = parseOperatorData(definition.data, rawData, identity);
+    const json = jsonValueSchema.safeParse(data);
+    if (!json.success) {
+      throw runtimeError(identity, "data must be JSON-native", undefined, {
+        code: "invalid_response",
+      });
+    }
+    return json.data;
+  }
+
   async function handleAction(
     rawRequest: unknown,
     actor: StudioWorkspaceActor,
@@ -855,6 +938,9 @@ export function createDeclarativeStudioWorkspaceRegistration<
       request.binding.definition,
       request.input,
     );
+    if (request.mode === "check") {
+      return checkAction(request, runtimeContext, needsPreparedConfirmation);
+    }
     if (request.mode === "prepare") {
       if (!needsPreparedConfirmation) {
         throw runtimeError(
@@ -1042,6 +1128,47 @@ export function firstPartyStudioOf(
     unregister: (workspaceId): Promise<boolean> =>
       context.studio.unregisterWorkspace(workspaceId),
   });
+}
+
+/**
+ * Whether the brain's agent may run an action: not one that sends a browser
+ * away, and not one its package keeps from the agent.
+ */
+function offeredToAgent(action: AnyWorkspaceActionDefinition): boolean {
+  return action.agent !== false && action.launch === undefined;
+}
+
+/** An action as the agent reads it in a workspace's catalog. */
+function agentActionOf(
+  action: AnyWorkspaceActionDefinition,
+): StudioWorkspaceAgentAction {
+  return {
+    name: action.name,
+    label: action.label,
+    ...(action.permission ? { permission: action.permission } : {}),
+    confirmation: action.confirmation?.kind ?? "none",
+    ...(action.confirmation?.kind === "static"
+      ? { confirmationMessage: action.confirmation.message }
+      : {}),
+    ...(action.destructive ? { destructive: true as const } : {}),
+    inputSchema: agentJsonSchema(action.input),
+  };
+}
+
+/**
+ * A schema as the agent is told it: the JSON schema of what it accepts. A
+ * part JSON schema cannot say is left open, for the schema itself to judge.
+ */
+function agentJsonSchema(schema: OperatorSchema): Record<string, unknown> {
+  try {
+    const { $schema: _dialect, ...described } = z.toJSONSchema(schema, {
+      io: "input",
+      unrepresentable: "any",
+    });
+    return described;
+  } catch {
+    return {};
+  }
 }
 
 /** The actions a workspace offers in Studio's ⌘K palette, as Studio lists them. */

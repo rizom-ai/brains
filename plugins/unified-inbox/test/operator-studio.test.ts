@@ -64,6 +64,65 @@ it("keeps selected source content when filtering leaves no matching rows", async
   expect(result).not.toContain('"id":"inbox-empty"');
 });
 
+describe("the Inbox read by the brain's agent", () => {
+  const agent: StudioWorkspaceActor = { ...admin, interfaceType: "agent" };
+
+  it("lists each item with its id and the actions its source offers", async () => {
+    const { workspace } = await setup();
+
+    const data = JSON.stringify(await workspace.agent?.dataProvider(agent, {}));
+
+    expect(data).toContain('"id":"mail-1"');
+    expect(data).toContain('"label":"Archive"');
+  });
+
+  it("keeps the original message out, even with an item selected", async () => {
+    const { workspace } = await setup();
+
+    const data = JSON.stringify(
+      await workspace.agent?.dataProvider(agent, {
+        selected: "mail-items:mail-1",
+      }),
+    );
+
+    expect(data).not.toContain("Original request");
+  });
+
+  it("does not run an action its source confirms without that confirmation", async () => {
+    const { workspace, actors } = await setup();
+
+    // The archive action confirms; an input that leaves that out does not
+    // skip the source's confirmation.
+    const outcome = await workspace
+      .actionHandler?.(
+        {
+          actionId: "run-inbox-action",
+          input: {
+            sourceId: "mail-items",
+            itemId: "mail-1",
+            capability: { id: "archive", label: "Archive" },
+          },
+        },
+        agent,
+      )
+      .then(
+        () => "ran",
+        () => "refused",
+      );
+
+    expect(outcome).toBe("refused");
+    expect(actors).toEqual([]);
+  });
+
+  it("offers the agent the run of a source's action", async () => {
+    const { workspace } = await setup();
+
+    expect(workspace.agent?.actions.map((action) => action.name)).toEqual([
+      "run-inbox-action",
+    ]);
+  });
+});
+
 const preparedConfirmationSchema = z.object({
   kind: z.literal("prepared-confirmation"),
   token: z.string().uuid(),

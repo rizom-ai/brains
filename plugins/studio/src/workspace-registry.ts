@@ -5,6 +5,7 @@ import {
   studioWorkspaceRegistrationSchema,
   type StudioAttentionItem,
   type StudioWorkspaceActor,
+  type StudioWorkspaceAgentSurface,
   type StudioWorkspaceDescriptor,
   type StudioWorkspaceRegistration,
 } from "@brains/sdk/internal/service-runtime";
@@ -24,6 +25,8 @@ export interface StoredStudioWorkspace extends Omit<
   badgeProvider?: StudioWorkspaceRegistration["badgeProvider"];
   attentionProvider?: StudioWorkspaceRegistration["attentionProvider"];
   paletteActions?: StudioWorkspaceRegistration["paletteActions"];
+  /** What the brain's agent reads and runs here; none when it may not. */
+  agent?: StudioWorkspaceAgentSurface;
 }
 
 /** An action a caller may run from ⌘K, with the page that offers it. */
@@ -108,6 +111,7 @@ export class StudioWorkspaceRegistry {
     const sourceActionHandler = parsed.actionHandler;
     const sourceBadgeProvider = parsed.badgeProvider;
     const sourceAttentionProvider = parsed.attentionProvider;
+    const sourceAgent = parsed.agent;
     const workspace: StoredStudioWorkspace = {
       id: parsed.id,
       pluginId: parsed.pluginId,
@@ -157,6 +161,17 @@ export class StudioWorkspaceRegistry {
             },
           }
         : {}),
+      ...(sourceAgent
+        ? {
+            agent: {
+              ...sourceAgent,
+              dataProvider: async (actor, query, signal): Promise<unknown> => {
+                assertFloor(parsed.id, actor, parsed.permission);
+                return sourceAgent.dataProvider(actor, query, signal);
+              },
+            },
+          }
+        : {}),
     };
     this.workspaces.set(workspace.id, workspace);
     return workspace;
@@ -179,6 +194,38 @@ export class StudioWorkspaceRegistry {
 
   get(id: string): StoredStudioWorkspace | undefined {
     return this.workspaces.get(id);
+  }
+
+  /**
+   * The workspaces the brain's agent may read for a caller: those with an
+   * agent surface that admit them, by priority.
+   */
+  async listForAgent(
+    actor: StudioWorkspaceActor,
+  ): Promise<
+    (StoredStudioWorkspace & { agent: StudioWorkspaceAgentSurface })[]
+  > {
+    const offered = Array.from(this.workspaces.values())
+      .filter(
+        (
+          workspace,
+        ): workspace is StoredStudioWorkspace & {
+          agent: StudioWorkspaceAgentSurface;
+        } => workspace.agent !== undefined,
+      )
+      .sort((a, b) => a.priority - b.priority || a.id.localeCompare(b.id));
+    const admitted = await Promise.all(
+      offered.map(async (workspace) =>
+        (await workspace.accessHandler(actor)) ? workspace : undefined,
+      ),
+    );
+    return admitted.filter(
+      (
+        workspace,
+      ): workspace is StoredStudioWorkspace & {
+        agent: StudioWorkspaceAgentSurface;
+      } => workspace !== undefined,
+    );
   }
 
   unregister(pluginId: string, workspaceId?: string): number {

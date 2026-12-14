@@ -1221,6 +1221,9 @@ export {
   studioWorkspaceRegistrationSchema,
   studioWorkspaceRegisterContract,
   studioWorkspaceUnregisterContract,
+  type StudioWorkspaceAgentAction,
+  type StudioWorkspaceAgentConfirmation,
+  type StudioWorkspaceAgentSurface,
 } from "./contracts/studio-workspace-contracts";
 export {
   DECLARATIVE_DASHBOARD_WIDGET_RENDERER,
@@ -1390,5 +1393,7 @@ export { renderedLinkFields, viewLinkFields } from "@brains/templates";
 export {
   ConfirmationArgsStore,
   ToolVisibilitySchema,
+  createConfirmationGate,
+  type ConfirmationGate,
   type ToolExecuteRequest,
 } from "@brains/mcp-service";

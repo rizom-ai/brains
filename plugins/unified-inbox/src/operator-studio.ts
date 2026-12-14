@@ -1,11 +1,13 @@
 import { defineEntity } from "@brains/sdk/entities";
 import {
+  SdkError,
   defineStudioWorkspace,
   defineWorkspaceAction,
   z,
   type OperatorCaller,
   type OperatorCapabilityDefinition,
   type OperatorQueryReader,
+  type OperatorReading,
   type OperatorViewBlock,
   type StudioWorkspaceDefinition,
   type WorkspaceActionDefinition,
@@ -51,7 +53,7 @@ export const runInboxAction: WorkspaceActionDefinition<
   typeof runInboxActionOutputSchema
 > = defineWorkspaceAction({
   name: "run-inbox-action",
-  label: "Run inbox action",
+  label: "Act on an Inbox item",
   catalog: true,
   permission: "admin",
   confirmation: { kind: "prepared", conditional: true },
@@ -560,19 +562,24 @@ export async function loadInboxWorkspace(
     query,
     caller,
     signal,
+    reading,
   }: {
     readonly query: OperatorQueryReader;
     readonly caller: OperatorCaller | null;
     readonly signal: AbortSignal;
+    readonly reading?: OperatorReading | undefined;
   },
 ): Promise<InboxWorkspaceData> {
   if (!caller) throw new Error("Unified inbox requires authentication");
   const normalized = query.get(declarativeInboxQuerySchema);
   const actor = { permissionLevel: caller.permission };
   const snapshot = await operator.workspace(normalized, actor);
-  const selection = normalized.selected
-    ? splitInboxRowId(normalized.selected)
-    : undefined;
+  // The agent reads what the list shows, never an item's original text,
+  // which came from outside the brain.
+  const selection =
+    normalized.selected && reading !== "agent"
+      ? splitInboxRowId(normalized.selected)
+      : undefined;
   // A source that cannot be read is answered from the snapshot, so the
   // pane opens at once instead of waiting on a fetch that will fail.
   const selectedEntry = selection
@@ -628,12 +635,17 @@ export async function runInboxActionFor(
       sourceId: input.sourceId,
       itemId: input.itemId,
       actionId: input.capability.id,
-      confirmed: true,
+      // Confirmed only by the prepared confirmation the runtime checked,
+      // which it asks for when the input says the action confirms: an input
+      // that leaves that out does not skip the source's own confirmation.
+      confirmed: input.capability.confirmation === "prepared",
     },
     { permissionLevel: caller.permission },
   );
   if (outcome.kind !== "completed") {
-    throw new Error("Inbox action did not complete");
+    throw new SdkError("invalid_input", {
+      publicMessage: "This Inbox action needs its confirmation",
+    });
   }
   return outcome;
 }

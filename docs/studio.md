@@ -138,7 +138,18 @@ Sources include:
 | Quiz results     | Quiz results whose taker left an email (with `quiz`).                                                                                                                                    | **Done**                                            |
 | Recurring checks | Alerts from the brain's scheduled checks. Each stays open until an Admin resolves it.                                                                                                    | Resolve                                             |
 
-Other plugins add their own, such as mail (`email-workflows`) and FAQs. From an item you can also open its source entry, capture it as a note, or **Discuss in chat**. A daily digest lists open items by title. Admin MCP clients read the Inbox through `chat`, or with `inbox_list` in debug mode.
+Other plugins add their own, such as mail (`email-workflows`) and FAQs. From an item you can also open its source entry, capture it as a note, or **Discuss in chat**. A daily digest lists open items by title. In chat, the brain reads and works the Inbox like any other workspace; see [Workspaces in chat](#workspaces-in-chat). On a brain without Studio, Admin MCP clients read the Inbox with `inbox_list` in debug mode.
+
+## Workspaces in chat
+
+The brain's agent reads and works the same workspaces Studio shows, for the person it is talking to and at their role, through two tools:
+
+- `workspace_read` lists the workspaces the person may open. For one workspace, it returns that workspace's data, the filters it takes and the actions the person may run on it.
+- `workspace_run` runs one action on up to 50 items, such as marking a batch of Inbox items done or moving several cards on the Board.
+
+Every run asks once for the whole batch, listing each item, even when Studio would run the action in one click. An action that confirms in Studio is checked again just before it runs, and an item that changed in the meantime is skipped and reported. One item that fails does not stop the rest. Runs go through the workspace's own actions, so its permissions, steps and confirmations hold as they do in Studio.
+
+The agent never sees an item's original text in the Inbox, only what the list shows. It is never offered an action whose result is a credential, such as a passkey setup link or the Matrix recovery key. MCP clients reach both tools through `chat`, or directly in debug mode.
 
 ## Guest Ask
 

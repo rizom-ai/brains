@@ -13,6 +13,7 @@ import {
   studioWorkspaceRegisterContract,
   studioWorkspaceUnregisterContract,
   serviceRuntime,
+  withTools,
   withWebRoutes,
 } from "@brains/sdk/internal/service-runtime";
 import {
@@ -35,6 +36,7 @@ import type { GroupingDefinitionSource } from "./grouping-definition-source";
 import type { GroupingDefinitionsSnapshot } from "./grouping-definitions-contract";
 import { groupingDefinitionsEntity } from "./entity/grouping-definitions-entity";
 import { StudioWorkspaceRegistry } from "./workspace-registry";
+import { createWorkspaceAgentTools } from "./workspace-agent-tools";
 import { studioContextOf, type StudioContext } from "./studio-context";
 
 import { STUDIO_ACCOUNT_WORKSPACE_ID } from "./account-workspace";
@@ -380,7 +382,7 @@ const studioService = defineServicePlugin({
 export function createStudioPackage(): ServicePackageDefinition<
   typeof studioPluginConfigSchema
 > {
-  return withWebRoutes<typeof studioPluginConfigSchema, StudioState>(
+  const served = withWebRoutes<typeof studioPluginConfigSchema, StudioState>(
     studioService,
     ({ config, state }) =>
       createEditorRoutes({
@@ -409,6 +411,11 @@ export function createStudioPackage(): ServicePackageDefinition<
             signal,
           ),
       }),
+  );
+  // The agent reads and runs the same workspaces, as its caller.
+  return withTools<typeof studioPluginConfigSchema, StudioState>(
+    served,
+    ({ state }) => createWorkspaceAgentTools(state.workspaceRegistry),
   );
 }
 

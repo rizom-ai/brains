@@ -229,6 +229,15 @@ describe("the Matrix workspace", () => {
     expect(await workspace.accessHandler(actor("ada"))).toBe(true);
   });
 
+  it("never offers the brain's agent the recovery key or a session-bound link", async () => {
+    const { workspace } = await fixture({});
+
+    const offered = workspace.agent?.actions.map((action) => action.name);
+
+    expect(offered).not.toContain("show-recovery-key");
+    expect(offered).not.toContain("link-account");
+  });
+
   it("shows a person their Matrix account and hands them their own recovery key", async () => {
     const state = await fixture({
       ada: HELD,

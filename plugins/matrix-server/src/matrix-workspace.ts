@@ -45,6 +45,8 @@ const recoveryKeySchema: z.ZodObject<
 const showRecoveryKey = defineWorkspaceAction({
   name: "show-recovery-key",
   label: "Show recovery key",
+  // Its output is the recovery key: shown in Studio, never to the agent.
+  agent: false,
   permission: "public",
   confirmation: {
     kind: "static",
@@ -79,6 +81,8 @@ const declineDevice = defineWorkspaceAction({
 const linkAccount = defineWorkspaceAction({
   name: "link-account",
   label: "Link a Matrix account",
+  // It binds the operator's own browser session: Studio only.
+  agent: false,
   permission: "public",
   input: z.object({ matrixUserId: z.string().trim().min(1).max(255) }),
   output: z.object({ sent: z.boolean() }),

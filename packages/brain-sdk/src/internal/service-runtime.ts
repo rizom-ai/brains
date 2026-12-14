@@ -126,6 +126,9 @@ export {
   type RuntimeStudioOperatorRegionBlock,
   type RuntimeStudioWorkspaceData,
   type StudioWorkspaceActor,
+  type StudioWorkspaceAgentAction,
+  type StudioWorkspaceAgentConfirmation,
+  type StudioWorkspaceAgentSurface,
 } from "@brains/plugins";
 export {
   assertStudioWorkspaceAdmin,
@@ -245,6 +248,8 @@ export { findRelatedEntities } from "@brains/plugins";
 export {
   ConfirmationArgsStore,
   PluginConfigValidationError,
+  createConfirmationGate,
+  type ConfirmationGate,
   SerialQueue,
   SerializedStatusStore,
   createAdminListTool,
