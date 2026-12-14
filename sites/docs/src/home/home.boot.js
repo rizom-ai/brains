@@ -95,7 +95,7 @@
     // Preserve any tabindex the author set. A font swap can change scrollWidth
     // without changing the width that ResizeObserver sees.
     var blocks = document.querySelectorAll(
-      ".docs-article__body pre:not([tabindex])",
+      ".docs-article__body pre:not([tabindex]), .guide-prose pre:not([tabindex])",
     );
     function measure() {
       if (site && bar)
@@ -116,9 +116,47 @@
     if (document.fonts) document.fonts.ready.then(measure);
   }
 
+  // On a phone the stage rail is the guide's table of contents. Move the
+  // actual links, not a second copy that can fall out of sync on rotation.
+  function placeStages() {
+    var rail = document.querySelector("[data-guide-rail]");
+    var opening = document.querySelector("[data-guide-opening]");
+    if (!rail || !opening) return;
+    var stages = rail.parentElement;
+    var narrow = window.matchMedia("(width < 1000px), (max-height: 540px)");
+    function place() {
+      if (narrow.matches) opening.appendChild(rail);
+      else if (rail.parentElement !== stages) stages.prepend(rail);
+    }
+    place();
+    narrow.addEventListener("change", place);
+  }
+
+  // The columns line up across two sections on desktop. When stacked,
+  // keep each first step with its links rather than listing the titles twice.
+  function pairDoors(wide) {
+    var grid = document.querySelector(".dh-doors__grid");
+    if (!grid) return;
+    var headings = document.querySelectorAll(".guide-sections__name");
+    var doors = Array.from(grid.children);
+    if (doors.length !== headings.length) return;
+    function pair() {
+      doors.forEach(function (door, i) {
+        var title = door.querySelector("h3");
+        title.hidden =
+          !wide.matches && title.textContent === headings[i].textContent;
+        if (!wide.matches) headings[i].after(door);
+        else if (door.parentElement !== grid) grid.appendChild(door);
+      });
+    }
+    pair();
+    wide.addEventListener("change", pair);
+  }
+
   function init() {
     linkHeadings();
     measureHandbook();
+    placeStages();
     var brain = document.getElementById("docs-home-brain");
     if (!brain) return;
 
@@ -129,6 +167,7 @@
       brain.querySelectorAll("[data-story]"),
     );
     var wide = window.matchMedia("(min-width: 1000px)");
+    pairDoors(wide);
     var still = window.matchMedia("(prefers-reduced-motion: reduce)");
     var captions = {};
     try {
@@ -137,6 +176,17 @@
       // Without captions the routes still light; the first caption stays.
       captions = {};
     }
+
+    // The caption sits between the two rows of touch targets. Size that
+    // row to the longest translation so a choice never moves the controls.
+    Object.values(captions).forEach(function (text) {
+      var measure = document.createElement("span");
+      measure.className = "dh-caption__measure";
+      measure.setAttribute("aria-hidden", "true");
+      measure.textContent = text;
+      caption.appendChild(measure);
+    });
+    brain.classList.add("is-interactive");
 
     var pinned = "draft";
     var shown = "draft";
@@ -246,9 +296,14 @@
       function pin() {
         pinned = name;
         show(name);
+        // A short landscape can show the choices but not the answer.
+        // Only a deliberate activation may scroll, never focus or hover.
+        if (!wide.matches) {
+          storyLine.scrollIntoView({ block: "nearest", behavior: "instant" });
+        }
       }
       item.addEventListener("mouseenter", function () {
-        show(name);
+        if (wide.matches) show(name);
       });
       item.addEventListener("focus", function () {
         show(name);

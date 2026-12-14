@@ -64,6 +64,11 @@ export function DocsSiteLayout({
   );
   const secondary = byPriority(siteInfo.navigation.secondary);
   const signed = signature(siteInfo);
+  const social = (siteInfo.socialLinks ?? []).map((link) => (
+    <a className="ds-social" key={link.url} href={link.url}>
+      {link.label ?? SOCIAL_LINK_PLATFORM_LABELS[link.platform]}
+    </a>
+  ));
 
   return (
     <div className="ds-site">
@@ -74,7 +79,7 @@ export function DocsSiteLayout({
             href="/"
             aria-current={path === "/" ? "page" : undefined}
           >
-            {siteInfo.title}
+            <span>{siteInfo.title}</span>
           </a>
           <nav className="ds-nav" aria-label="Site">
             {primary.map((item) => (
@@ -86,11 +91,7 @@ export function DocsSiteLayout({
                 {item.label}
               </a>
             ))}
-            {(siteInfo.socialLinks ?? []).map((link) => (
-              <a key={link.url} href={link.url}>
-                {link.label ?? SOCIAL_LINK_PLATFORM_LABELS[link.platform]}
-              </a>
-            ))}
+            {social}
           </nav>
           <div className="ds-bar__end">
             {siteInfo.cta && (
@@ -112,8 +113,9 @@ export function DocsSiteLayout({
       <main className="ds-main">{sections}</main>
       <footer className="ds-foot">
         <div className="ds-foot__inner">
-          {secondary.length > 0 && (
+          {(secondary.length > 0 || social.length > 0) && (
             <nav className="ds-foot__nav" aria-label="More">
+              {social}
               {secondary.map((item) => (
                 <a key={item.href} href={item.href}>
                   {item.label}
