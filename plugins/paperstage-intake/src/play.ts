@@ -82,7 +82,7 @@ ${PLAY_LOGIC}
     playing = false;
     playBehind();
     play();
-    goTo(ended);
+    goTo(ended, p?.position);
     fillNames();
     playOpen?.focus({ preventScroll: true });
   };
@@ -92,6 +92,7 @@ ${PLAY_LOGIC}
     closePicture();
     if (typingIn()) document.activeElement.blur();
     playFrom = current();
+    const position = stageShown() ? window.paperstage?.position : undefined;
     const drafted = draft();
     window.paperstage?.destroy?.();
     playing = true;
@@ -105,7 +106,7 @@ ${PLAY_LOGIC}
       live.render(playStage, drafted.text, drafted.options);
       inkFlat(playStage);
       const p = window.paperstage;
-      if (p?.steps) p.go(playStart(p.steps, playFrom), { animate: false });
+      if (p?.steps) p.go(p.steps[position]?.s === playFrom ? position : playStart(p.steps, playFrom), { animate: false });
     } catch (error) {
       console.warn("Paperstage: the draft could not be played.", error);
       return closePlay();

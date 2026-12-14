@@ -11,10 +11,20 @@ export const OUTLINE_LOGIC: string = String.raw`
 const ACTOR_LINE = /<!--\s*\.actor\b[\s\S]*?-->/g;
 const PLACE_WORDS = ${JSON.stringify(ANCHORS)};
 const FRONT_MATTER = /^---\n[\s\S]*?\n---(?:\n|$)/;
+// Keep offsets intact but don't mistake examples or notes for stage directions.
+function directionText(text) {
+  let fenced = false, note = false;
+  const mask = (s) => s.replaceAll('<!--', '    ');
+  return text.split('\n').map((line) => {
+    if (line.startsWith('\x60\x60\x60')) fenced = !fenced;
+    note = !fenced && (/^>\s*note:/i.test(line) || (note && line.startsWith('>')));
+    return fenced || note ? mask(line) : line.replace(/\x60[^\x60]*\x60/g, mask);
+  }).join('\n');
+}
 function actorAt(text, at) {
-  for (const m of text.matchAll(ACTOR_LINE)) {
+  for (const m of directionText(text).matchAll(ACTOR_LINE)) {
     const end = m.index + m[0].length;
-    if (at >= m.index && at <= end) return { start: m.index, end, source: m[0] };
+    if (at >= m.index && at <= end) return { start: m.index, end, source: text.slice(m.index, end) };
     if (m.index > at) break;
   }
   return null;
@@ -85,7 +95,7 @@ function screenAt(text, at) {
     } else if (screen > 0) detail += 1;
   }
   const face =
-    detail < 0 && screen > 0 && /<!--\s*\.back\s*-->/.test(text.slice(since, at)) ? 1 : 0;
+    detail < 0 && screen > 0 && /<!--\s*\.back\s*-->/.test(directionText(text.slice(since, at))) ? 1 : 0;
   return { screen, face, detail };
 }
 function screenBounds(text, screen) {
@@ -95,17 +105,13 @@ function screenBounds(text, screen) {
   if (start === undefined) return null;
   return { start, end: starts[screen] ?? text.length };
 }
-function actorInScreen(text, screen, src, nth) {
-  const bounds = screenBounds(text, screen);
-  if (!bounds) return null;
-  let seen = 0;
-  for (const m of text.matchAll(ACTOR_LINE)) {
-    if (m.index < bounds.start || m.index >= bounds.end) continue;
-    if (readActor(m[0]).src !== src) continue;
-    if (seen === nth) return { start: m.index, end: m.index + m[0].length, source: m[0] };
-    seen += 1;
-  }
-  return null;
+function actorInScreen(text, screen, src, nth, face, name) {
+  const part = face === undefined ? bodyOf(text, screen) : partAt(text, { screen, face, detail: -1 });
+  if (!part) return null;
+  const lines = actorsIn(text, part.start, part.end, null).filter((one) =>
+    name ? one.id === name : !one.id && one.src === src);
+  const line = lines[nth];
+  return line ? actorAt(text, line.start) : null;
 }
 const SCREEN_LINE = /<!--\s*\.screen\b[\s\S]*?-->/;
 const REMOVE_LINE = /<!--\s*\.remove:?\s+([^\s"'=>]+)([\s\S]*?)-->/g;
@@ -130,7 +136,7 @@ function partAt(text, where) {
     return { start: from.at, end: next ? next.at : bounds.end };
   }
   const body = bodyOf(text, where.screen);
-  const back = BACK_LINE.exec(text.slice(body.start, body.end));
+  const back = BACK_LINE.exec(directionText(text.slice(body.start, body.end)));
   if (!back) return body;
   const split = body.start + back.index;
   return where.face === 1
@@ -139,7 +145,7 @@ function partAt(text, where) {
 }
 function actorsIn(text, start, end, from) {
   const out = [];
-  for (const m of text.matchAll(ACTOR_LINE)) {
+  for (const m of directionText(text).matchAll(ACTOR_LINE)) {
     if (m.index < start || m.index >= end) continue;
     const attrs = readActor(m[0]);
     out.push({
@@ -386,28 +392,38 @@ export const INSPECTOR_SCRIPT: string = String.raw`
     return cut ? cut[1] : null;
   };
   const thumbOf = (src) => stageImages(named())[src] || "";
-  // The screen a node on stage belongs to, by the player's own count; a
-  // detail belongs to the screen it opens from.
-  const screenNode = (index) => window.paperstage?.screens?.[index]?.node ?? null;
-  const screenIndex = (node) => {
-    if (!node) return -1;
-    if (node.classList.contains("ps-detail")) return Number(node.dataset.parent);
-    return (window.paperstage?.screens ?? []).findIndex((screen) => screen.node === node);
+  // A kept layer can now be on another screen, nested under an earlier
+  // actor, or showing alternate artwork. Match the player's original face
+  // and identity, not the currently visible image or its DOM ancestors.
+  const sourceFor = (layer) => {
+    const imageId = (one) => {
+      const img = one.body.querySelector(':scope > img:not([hidden])');
+      return img && idOfUrl(img.dataset.psFlat || img.getAttribute('src'));
+    };
+    const src = layer.name ? null : imageId(layer);
+    const siblings = window.paperstage.layers.filter((one) => one.kind === 'actor' && one.screen === layer.screen &&
+      one.face === layer.face && one.name === layer.name && (layer.name || imageId(one) === src));
+    return actorInScreen(text.value, layer.screen, src, siblings.indexOf(layer), layer.face, layer.name);
+  };
+  let stagePick = null;
+  // Tap to inspect, drag to place without a panel covering the outline.
+  let justPlacing = false;
+  const pickPicture = (found, direct = false) => {
+    justPlacing = direct;
+    clearTimeout(caretTimer);
+    if (typingIn()) document.activeElement.blur();
+    stagePick = found.start;
+    if (screenAt(text.value, found.start).screen === current()) placeCaret(found.end - 3);
+    inspect();
   };
   const mark = (found) => {
     stage.querySelectorAll(".ps-actor.is-picked").forEach((el) => el.classList.remove("is-picked"));
     if (!found) return;
-    const src = readActor(found.source).src;
     const where = screenAt(text.value, found.start);
-    const screen = screenNode(where.screen);
-    if (!screen) return;
-    let nth = 0;
-    for (const m of text.value.matchAll(ACTOR_LINE)) {
-      if (m.index >= found.start) break;
-      if (screenAt(text.value, m.index).screen === where.screen && readActor(m[0]).src === src) nth += 1;
-    }
-    const same = [...screen.querySelectorAll(".ps-actor img")].filter((img) => idOfUrl(img.dataset.psFlat || img.getAttribute("src")) === src);
-    same[nth]?.closest(".ps-actor")?.classList.add("is-picked");
+    const id = readActor(found.source).id;
+    const layer = window.paperstage?.layers?.find((one) => one.kind === 'actor' && one.screen === where.screen &&
+      one.face === where.face && (one.name || '') === (id || '') && sourceFor(one)?.start === found.start);
+    layer?.node.classList.add('is-picked');
   };
   const pressed = (attr, value) =>
     inspector.querySelectorAll("[" + attr + "]").forEach((button) =>
@@ -442,7 +458,8 @@ export const INSPECTOR_SCRIPT: string = String.raw`
   const inspect = () => {
     if (!inspector) return;
     // Writing the words alone picks no picture: its line is hidden.
-    const found = wordsOn && document.activeElement === wordsField ? null : actorAt(text.value, here());
+    const found = stagePick !== null ? actorAt(text.value, stagePick)
+      : wordsOn && document.activeElement === wordsField ? null : actorAt(text.value, here());
     // The panels open one at a time: a picked picture closes them.
     if (found && !picked)
       for (const [button, panel] of drawers) {
@@ -450,7 +467,7 @@ export const INSPECTOR_SCRIPT: string = String.raw`
         button.setAttribute("aria-expanded", "false");
       }
     picked = found;
-    inspector.hidden = !found;
+    inspector.hidden = !found || (stagePick !== null && justPlacing);
     if (found) fill(found);
     mark(found);
     afterInspect.forEach((run) => run());
@@ -459,7 +476,7 @@ export const INSPECTOR_SCRIPT: string = String.raw`
   // opens the detail the caret is in.
   const follow = () => {
     const player = window.paperstage;
-    if (!player || !player.steps || (!typingIn() && !picked)) return;
+    if (stagePick !== null || !player || !player.steps || (!typingIn() && !picked)) return;
     const at = screenAt(text.value, here());
     let last = -1;
     player.steps.forEach((step, i) => { if (step.s === at.screen && step.face === at.face) last = i; });
@@ -475,7 +492,11 @@ export const INSPECTOR_SCRIPT: string = String.raw`
   document.addEventListener("selectionchange", () => {
     if (!typingIn()) return;
     clearTimeout(caretTimer);
-    caretTimer = setTimeout(() => { follow(); inspect(); }, 120);
+    caretTimer = setTimeout(() => {
+      if (!typingIn()) return;
+      stagePick = null;
+      follow(); inspect();
+    }, 120);
   });
   // Shows a place in the outline a third of the way down the field, or in
   // the words while the stage directions are hidden.
@@ -507,6 +528,7 @@ export const INSPECTOR_SCRIPT: string = String.raw`
     const button = event.target.closest("button");
     if (!button || !picked) return;
     if (button.hasAttribute("data-insp-close")) {
+      stagePick = null;
       picked = null;
       inspector.hidden = true;
       mark(null);
@@ -514,6 +536,7 @@ export const INSPECTOR_SCRIPT: string = String.raw`
       return;
     }
     if (button.hasAttribute("data-insp-remove")) {
+      stagePick = null;
       const cut = removal(text.value, picked.start, picked.end);
       edit(cut.start, cut.end, "", cut.start);
       return;
@@ -544,24 +567,5 @@ export const INSPECTOR_SCRIPT: string = String.raw`
       change({ keep: null, leave: String(at) });
     }
   });
-  // A picture on stage is picked by pointing at it: its line in the outline
-  // is found by the screen it plays in and the picture it shows.
-  const pickOnStage = (event) => {
-    const img = event.target.closest && event.target.closest(".ps-actor img");
-    if (!img) return;
-    event.stopPropagation();
-    if (event.type !== "pointerup") return;
-    const id = idOfUrl(img.dataset.psFlat || img.getAttribute("src"));
-    const screen = img.closest(".ps-screen");
-    if (!id || !screen) return;
-    const same = [...screen.querySelectorAll(".ps-actor img")].filter((other) => idOfUrl(other.dataset.psFlat || other.getAttribute("src")) === id);
-    const found = actorInScreen(text.value, screenIndex(screen), id, same.indexOf(img));
-    if (!found) return;
-    placeCaret(found.end - 3);
-    if (!coarse) text.focus({ preventScroll: true });
-    reveal(found.start);
-    inspect();
-  };
-  stage.addEventListener("pointerdown", pickOnStage, true);
-  stage.addEventListener("pointerup", pickOnStage, true);
+  // Direct stage picking is handled with the drag, before the player sees a swipe.
 `;

@@ -108,6 +108,27 @@ describe("Play in the editor", () => {
     expect(() => new Function(EDITOR_SCRIPT)).not.toThrow();
   });
 
+  it("keeps a delayed preview from replacing the active player after typing", () => {
+    const start = EDITOR_SCRIPT.indexOf("const play = () => {");
+    const end = EDITOR_SCRIPT.indexOf("const effects =", start);
+    const delayed = new Function(
+      "playing",
+      "keepDraft",
+      "paint",
+      `${EDITOR_SCRIPT.slice(start, end)}; play();`,
+    );
+    let saved = false;
+    delayed(
+      true,
+      () => {
+        saved = true;
+      },
+      () => undefined,
+    );
+    expect(saved).toBe(true);
+    expect(PLAY_SCRIPT).toContain("goTo(ended, p?.position)");
+  });
+
   it("hides the stage's own Present inside Play, keeping its other controls", () => {
     // The library's Present is the bar's one button without a class.
     expect(PLAY_CSS).toContain(

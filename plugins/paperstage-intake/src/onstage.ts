@@ -110,9 +110,7 @@ export const ONSTAGE_SCRIPT: string = String.raw`
       rewrite(done.text, done.caret);
       return;
     }
-    placeCaret(item.end - 3);
-    if (!coarse) text.focus({ preventScroll: true });
-    reveal(item.start);
-    inspect();
+    const found = actorAt(text.value, item.start);
+    if (found) pickPicture(found);
   });
 `;
