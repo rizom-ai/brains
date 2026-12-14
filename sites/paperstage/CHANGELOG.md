@@ -1,5 +1,11 @@
 # @rizom/site-storyfold
 
+## 0.2.0-alpha.20
+
+### Patch Changes
+
+- [#1457](https://github.com/rizom-ai/brains/pull/1457) [`df8ffc6`](https://github.com/rizom-ai/brains/commit/df8ffc6904fdc23f1a5d262f4675e2f2c4d7ae56) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Give optional details their own row on small screens so they don't cover playback controls or the page action.
+
 ## 0.2.0-alpha.19
 
 ### Patch Changes

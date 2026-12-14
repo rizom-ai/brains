@@ -1,5 +1,18 @@
 # @brains/storyfold
 
+## 0.2.0-alpha.1007
+
+### Patch Changes
+
+- [#1457](https://github.com/rizom-ai/brains/pull/1457) [`df8ffc6`](https://github.com/rizom-ai/brains/commit/df8ffc6904fdc23f1a5d262f4675e2f2c4d7ae56) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Open an editable copy of a published Paperstage example from a link. Show the blank writing option up front and put featured talks first in the gallery and editor.
+- Updated dependencies [[`df8ffc6`](https://github.com/rizom-ai/brains/commit/df8ffc6904fdc23f1a5d262f4675e2f2c4d7ae56)]:
+  - @brains/paperstage-format@0.2.0-alpha.1007
+  - @brains/sdk@0.2.0-alpha.1007
+  - @rizom/brain-ui@0.2.0-alpha.1007
+  - @brains/contracts@0.2.0-alpha.1007
+  - @brains/image@0.2.0-alpha.1007
+  - @brains/media-page-composer@0.2.0-alpha.1007
+
 ## 0.2.0-alpha.1006
 
 ### Patch Changes
