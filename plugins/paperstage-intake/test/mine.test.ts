@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { formDefinitionSchema } from "@brains/forms";
 import { EDITOR_SCRIPT, renderEditor } from "../src/editor";
-import { minePage } from "../src/page";
+import { OPENING_HEADERS, PAGE_HEADERS, minePage } from "../src/page";
 import { PAPER_CSS, paperBar } from "../src/paper";
 import { PASTE_FORM } from "../src";
 
@@ -66,5 +66,17 @@ describe("The editor's email for drawing", () => {
     // The served script keeps its patterns whole.
     expect(EDITOR_SCRIPT).toContain(String.raw`/^\d{6}$/.test(code)`);
     expect(EDITOR_SCRIPT).toContain(String.raw`replace(/\s/g, "")`);
+  });
+});
+
+describe("the paperstage pages' policy", () => {
+  it("lets the site's analytics beacon load and report, on every page and sample", () => {
+    for (const headers of [PAGE_HEADERS, OPENING_HEADERS]) {
+      const csp = headers["Content-Security-Policy"] ?? "";
+      expect(csp).toMatch(
+        /script-src [^;]*https:\/\/static\.cloudflareinsights\.com/,
+      );
+      expect(csp).toMatch(/connect-src [^;]*https:\/\/cloudflareinsights\.com/);
+    }
   });
 });

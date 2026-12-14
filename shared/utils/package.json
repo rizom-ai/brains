@@ -37,6 +37,7 @@
     "./effect/test": "./src/effect-test.ts",
     "./env-aliases": "./src/env-aliases.ts",
     "./env-schema": "./src/env-schema.ts",
+    "./analytics-csp": "./src/analytics-csp.ts",
     "./error": "./src/error.ts",
     "./fetch-like": "./src/fetch-like.ts",
     "./freeze": "./src/freeze.ts",
