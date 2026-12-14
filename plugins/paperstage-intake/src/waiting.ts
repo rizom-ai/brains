@@ -15,14 +15,14 @@ const clockOf = (ms) => {
   const seconds = Math.max(0, Math.floor(ms / 1000));
   return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
 };
-const waitSay = (answer, doing, since, now) => {
+const waitSay = (answer, doing, since, now, about = "about a minute") => {
   if (answer.status === "waiting") {
     const ahead = typeof answer.ahead === "number" ? answer.ahead : 0;
     return ahead > 0
       ? "Waiting for a turn: " + ahead + " ahead of yours; several are done at once."
       : "Waiting for a turn: yours is next.";
   }
-  return doing + "… " + clockOf(now - since) + ". This takes about a minute.";
+  return doing + "… " + clockOf(now - since) + ". This takes " + about + ".";
 };
 // One drawing on its way says how it stands; several say how many of each.
 const comingSay = (states, now) => {

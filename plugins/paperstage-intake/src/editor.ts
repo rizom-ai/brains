@@ -699,6 +699,8 @@ ${REDRAW_LOGIC}
   };
   const note = (say) => {
     if (drawSay) drawSay.textContent = say;
+    // Said below the Draw it card: brought into the sheet's view.
+    if (say) drawSay?.scrollIntoView({ block: "nearest" });
     noteUntil = say ? Date.now() + 6000 : 0;
   };
   const drawing = (busy, say) => {
@@ -883,6 +885,27 @@ ${ADD_SCRIPT}
   const writing = (busy, say) => {
     if (writeGo) writeGo.disabled = busy;
     if (writeSay) writeSay.textContent = say;
+    if (!busy) stopWriteClock();
+  };
+  // While it writes, the clock counts every second from the moment it was
+  // asked; the answers only say whether it is waiting for a turn.
+  let writeClock = 0;
+  let writeSince = 0;
+  let writeAnswer = { status: "writing" };
+  const tickWriting = () => {
+    if (writeGo) writeGo.disabled = true;
+    if (writeSay) writeSay.textContent = waitSay(writeAnswer, "Writing", writeSince, Date.now(), "about 15 seconds");
+  };
+  const stopWriteClock = () => {
+    clearInterval(writeClock);
+    writeClock = 0;
+  };
+  const startWriteClock = () => {
+    stopWriteClock();
+    writeSince = Date.now();
+    writeAnswer = { status: "writing" };
+    tickWriting();
+    writeClock = setInterval(tickWriting, 1000);
   };
   // A first draft asked for on the start screen that did not come goes back
   // there, saying why, with the topic still in its field.
@@ -926,7 +949,7 @@ ${ADD_SCRIPT}
     writing(false, "");
   });
   // Asks every few seconds while the job is alive, as drawing does.
-  const waitWritten = (id, since, started) =>
+  const waitWritten = (id, since) =>
     new Promise((resolve) => setTimeout(resolve, 3000))
       .then(() => fetch("${WRITE_PATH}/" + id, { cache: "no-store" }))
       .then(
@@ -940,14 +963,15 @@ ${ADD_SCRIPT}
         }
         if (answer.status === "failed" || answer.status === "written") return writeFailed(WRITE_SAYS.failed);
         if (Date.now() - since > WAIT_LIMIT_MS) return writeFailed(WRITE_SAYS.stalled);
-        const begun = answer.status === "writing" ? (started ?? Date.now()) : started;
-        if (answer.status !== "offline") writing(true, waitSay(answer, "Writing", begun ?? Date.now(), Date.now()));
-        return waitWritten(id, since, begun);
+        // Out of the queue, the clock starts again from when it began.
+        if (answer.status === "writing" && writeAnswer.status === "waiting") writeSince = Date.now();
+        if (answer.status === "waiting" || answer.status === "writing") writeAnswer = answer;
+        return waitWritten(id, since);
       });
   const askWrite = () => {
     const prompt = writeAsk?.value.trim() ?? "";
     if (prompt.length < 10) return writing(false, WRITE_SAYS.invalid);
-    writing(true, "Writing… this takes about a minute.");
+    startWriteClock();
     fetch("${WRITE_PATH}", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -1223,6 +1247,7 @@ html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
   font: 400 0.95rem/1.65 var(--font-mono, ui-monospace, monospace); tab-size: 2;
   font-variant-ligatures: none; }
 .ps-editor__write:focus-within .ps-editor__label { color: var(--color-accent, #b8410c); }
+.ps-editor__write textarea:focus-visible { outline: 2px solid var(--color-accent, #b8410c); outline-offset: -3px; }
 .ps-editor__count { margin-left: 0.6rem; font-variant-numeric: tabular-nums; letter-spacing: 0; text-transform: none; font-weight: 500; }
 .ps-editor__count[hidden] { display: none; }
 .ps-editor__count.is-over { color: var(--color-error, #8f2f2f); font-weight: 700; }

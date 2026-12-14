@@ -496,9 +496,10 @@ a.ps-menu__row { color: inherit; text-decoration: none; }
   .ps-film { margin: 0; padding: 0.15rem 0.15rem 0.4rem; }
   .ps-film button { width: 7.5rem; }
 
-  /* Popovers: each panel opens beside what opened it, set where the script measures. */
+  /* Popovers: each panel opens beside what opened it, set where the script measures,
+     and ends above the bottom of the screen however much it grows: it scrolls. */
   .ps-editor__frame :is(${SHEET_PANELS}) { grid-area: auto; position: absolute; z-index: 31; left: var(--ps-pop-x, 50%); top: var(--ps-pop-y, 5rem);
-    width: 23rem; max-height: calc(100% - 5.5rem); margin: 0; overflow: hidden auto; overscroll-behavior: contain;
+    width: 23rem; max-height: calc(100% - var(--ps-pop-y, 5rem) - 1rem); margin: 0; overflow: hidden auto; overscroll-behavior: contain;
     display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 0; padding: 0.9rem 1.1rem 1.1rem;
     background: var(--ps-sheet); border: 1px solid var(--ps-line-strong); border-radius: var(--ps-r-card); box-shadow: 0 30px 60px -12px rgb(0 0 0 / 0.75);
     animation: ps-pop 0.18s ease-out; }
