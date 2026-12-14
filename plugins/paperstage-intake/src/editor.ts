@@ -26,7 +26,7 @@ import {
   OUTLINE_LOGIC,
   inspectorPanel,
 } from "./inspector";
-import { DRAFT_LOGIC } from "./draft";
+import { DRAFT_LOGIC, LENGTH_LOGIC } from "./draft";
 import { HIGHLIGHT_CSS, HIGHLIGHT_LOGIC, HIGHLIGHT_SCRIPT } from "./highlight";
 import {
   DIRECTIONS_CSS,
@@ -109,7 +109,16 @@ ${HIGHLIGHT_LOGIC}
   const wordsMirror = form.querySelector("[data-words-mirror]");
   let wordsOn = false;
   const typingIn = () => document.activeElement === text || (wordsOn && document.activeElement === wordsField);
-${SHEET_LOGIC}${DRAFT_LOGIC}
+${SHEET_LOGIC}${DRAFT_LOGIC}${LENGTH_LOGIC}
+  // How long the outline is, beside it, once that is near the limit.
+  const lengthCount = form.querySelector("[data-length-count]");
+  const countLength = () => {
+    if (!lengthCount) return;
+    const { over, say } = lengthSay(text.value.length);
+    lengthCount.textContent = say;
+    lengthCount.hidden = !say;
+    lengthCount.classList.toggle("is-over", over);
+  };
   // What was made, opened or loaded to edit: the outline differs from it
   // once there is work to keep. The draft is kept only once the editor has
   // settled what it opens with.
@@ -263,6 +272,7 @@ ${REDRAW_LOGIC}
       console.warn("Paperstage: the preview could not be shown.", error);
     }
     keepDraft();
+    countLength();
   };
   const effects = form.querySelector("[data-effects]");
   const effectsToggle = form.querySelector("[data-effects-toggle]");
@@ -508,6 +518,15 @@ ${REDRAW_LOGIC}
     busyMaking(false);
   });
   form.addEventListener("submit", (event) => {
+    // Past the limit, Make says so here, before asking for anything.
+    const length = lengthSay(text.value.length);
+    if (length.over) {
+      event.preventDefault();
+      countLength();
+      sayEdit("This outline is too long to make: " + length.say + ".");
+      (wordsOn ? wordsField : text).focus({ preventScroll: true });
+      return;
+    }
     if (!editing) {
       const field = form.querySelector('input[name="token"]');
       if (field && !field.value) {
@@ -1107,8 +1126,10 @@ ${IMPORT_SCRIPT}
   text.addEventListener("input", () => {
     edited = true;
     if (draftBack) draftBack.hidden = true;
+    countLength();
+    // A long outline plays after a longer pause, so typing stays quick.
     clearTimeout(timer);
-    timer = setTimeout(play, 250);
+    timer = setTimeout(play, playDelay(text.value.length));
   });
 ${INSPECTOR_SCRIPT}
 ${ONSTAGE_SCRIPT}
@@ -1202,6 +1223,9 @@ html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
   font: 400 0.95rem/1.65 var(--font-mono, ui-monospace, monospace); tab-size: 2;
   font-variant-ligatures: none; }
 .ps-editor__write:focus-within .ps-editor__label { color: var(--color-accent, #b8410c); }
+.ps-editor__count { margin-left: 0.6rem; font-variant-numeric: tabular-nums; letter-spacing: 0; text-transform: none; font-weight: 500; }
+.ps-editor__count[hidden] { display: none; }
+.ps-editor__count.is-over { color: var(--color-error, #8f2f2f); font-weight: 700; }
 .ps-editor__watch { grid-area: watch; position: relative; min-height: 0; min-width: 0; }
 .ps-editor__stage { position: absolute; inset: 0; contain: strict; overflow: hidden; }
 .ps-editor__fallback { margin: 0; padding: 2rem; color: var(--color-text-muted, #443c54); }
@@ -1380,7 +1404,7 @@ export function renderEditor(
 <form class="ps-editor__frame" data-mode="write" method="post" action="${escapeHtml(form.path)}" accept-charset="UTF-8"${edit ? ` data-edit="${edit}"` : ""}>
 ${editorBar(submitLabel)}
 ${notice}<p class="ps-editor__notice" data-edit-notice role="alert" hidden></p><p class="ps-editor__copy" data-example-copy role="status" hidden>Your copy. Change a line, then choose Play. The original stays unchanged.</p><p class="ps-editor__copy" data-draft-back role="status" hidden>Your draft is back, as you left it. <button type="button" class="ps-btn ps-btn--quiet ps-btn--sm" data-draft-fresh>Start over</button></p>${text === "" && !edit ? starter() + importSheet() + tidySheet() : ""}${importOffer()}${writerDrawer()}${pictures()}${screenPanel()}${menuSheet(submitLabel)}<input type="hidden" name="token" value="${escapeHtml(options.token)}">
-${whereStrip()}${stageHead()}<label class="ps-editor__write"><span class="ps-editor__label">Your outline, in markdown<small class="ps-editor__how">: <code>##</code> starts a screen, <code>---</code> starts one without a heading, <code>###</code> puts detail behind it</small></span><div class="ps-editor__code"><pre class="ps-editor__mirror" data-mirror aria-hidden="true"></pre><textarea name="markdown" required maxlength="${PASTE_MAX_LENGTH}" spellcheck="true" autocomplete="off">${escapeHtml(text)}</textarea>${wordsPane()}<div class="ps-editor__hit" data-hit hidden></div></div></label>${inspectorPanel()}
+${whereStrip()}${stageHead()}<label class="ps-editor__write"><span class="ps-editor__label">Your outline, in markdown<small class="ps-editor__how">: <code>##</code> starts a screen, <code>---</code> starts one without a heading, <code>###</code> puts detail behind it</small><span class="ps-editor__count" data-length-count aria-live="polite" hidden></span></span><div class="ps-editor__code"><pre class="ps-editor__mirror" data-mirror aria-hidden="true"></pre><textarea name="markdown" required maxlength="${PASTE_MAX_LENGTH}" spellcheck="true" autocomplete="off">${escapeHtml(text)}</textarea>${wordsPane()}<div class="ps-editor__hit" data-hit hidden></div></div></label>${inspectorPanel()}
 <section class="ps-editor__watch" aria-label="How it plays"><div class="ps-editor__stage" data-paperstage-preview></div>${placingHandles()}<p class="ps-editor__fallback">The stage plays here as you write.</p></section>${stageInfo(onStageStrip())}${modeSwitch()}
 <div class="ps-editor__trap" aria-hidden="true"><label>Leave this empty<input name="website" tabindex="-1" autocomplete="off" value=""></label></div>
 </form>${playOverlay()}${scripts}</div>`;

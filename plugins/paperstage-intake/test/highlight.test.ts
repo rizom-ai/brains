@@ -153,9 +153,11 @@ describe("the editor's mirror", () => {
     );
   });
 
-  it("is painted on input and whenever the outline is played", () => {
+  it("is painted a frame after input and whenever the outline is played", () => {
     expect(EDITOR_SCRIPT).toContain(HIGHLIGHT_LOGIC.slice(0, 80));
-    expect(EDITOR_SCRIPT).toContain('text.addEventListener("input", paint)');
+    expect(EDITOR_SCRIPT).toContain(
+      'text.addEventListener("input", paintSoon)',
+    );
     expect(EDITOR_SCRIPT).toMatch(/const play = \(\) => \{\n\s*paint\(\);/);
     expect(() => new Function(EDITOR_SCRIPT)).not.toThrow();
   });

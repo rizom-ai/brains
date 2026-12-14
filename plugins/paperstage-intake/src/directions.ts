@@ -192,7 +192,11 @@ export const DIRECTIONS_SCRIPT: string = String.raw`
   const DIRECTIONS = "paperstage-stage-directions";
   const codeBox = form.querySelector(".ps-editor__code");
   const directionsButton = form.querySelector("[data-directions-toggle]");
+  // Painted once a frame, as the outline's own mirror is.
+  let wordsFrame = 0;
   const paintWords = () => {
+    if (wordsFrame) cancelAnimationFrame(wordsFrame);
+    wordsFrame = 0;
     if (!wordsMirror || !wordsOn) return;
     wordsMirror.innerHTML = highlight(wordsField.value);
     wordsMirror.scrollTop = wordsField.scrollTop;
@@ -207,7 +211,7 @@ export const DIRECTIONS_SCRIPT: string = String.raw`
       wordsField.selectionStart = wordsField.selectionEnd = toWords(text.value, caretKept);
       wordsField.scrollTop = top;
     }
-    paintWords();
+    if (!wordsFrame) wordsFrame = requestAnimationFrame(paintWords);
   };
   const showWords = (on) => {
     const was = wordsOn;
