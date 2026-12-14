@@ -9,7 +9,7 @@ import {
   type AccessRuntime,
 } from "../src/access";
 import { renderEditor } from "../src/editor";
-import { pastedPage } from "../src/page";
+import { NOTE_SCRIPT, pastedPage } from "../src/page";
 import { scriptSrc } from "../src/scripts";
 import { PASTE_FORM, pastePageRoute, type PageRuntime } from "../src";
 import { editRuntime, useTalkAt } from "../src/plugin";
@@ -206,5 +206,28 @@ describe("edits are counted", () => {
     written.skipped = true;
     expect(await edits.write(pasted, "h")).toBe(false);
     expect(counted).toEqual(["edited"]);
+  });
+});
+
+describe("keeping what this browser made, on a new talk's page", () => {
+  const page = (signedIn: boolean): string =>
+    pastedPage({
+      paperstage: pasted,
+      key: KEY,
+      origin: ORIGIN,
+      themeCSS: "",
+      isNew: true,
+      signedIn,
+    });
+
+  it("marks the page signed in only for a signed-in browser", () => {
+    expect(page(true)).toContain("data-signed-in");
+    expect(page(false)).not.toContain("data-signed-in");
+  });
+
+  it("asks to keep it only where the page says the browser is signed in", () => {
+    expect(NOTE_SCRIPT).toMatch(
+      /querySelector\("\[data-signed-in\]"\)[\s\S]*keepMade\(key\)/,
+    );
   });
 });
