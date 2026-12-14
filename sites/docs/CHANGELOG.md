@@ -1,5 +1,11 @@
 # @rizom/site-docs
 
+## 0.2.0-alpha.266
+
+### Patch Changes
+
+- [#1487](https://github.com/rizom-ai/brains/pull/1487) [`2aacc42`](https://github.com/rizom-ai/brains/commit/2aacc423efba4e76c3d4396890d27495857611e8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Open Getting Started directly from the Docs index, filter docs and guides, and jump to a heading or guide step from Contents. On narrow screens, show reference table values with their column labels instead of squeezing words into tiny columns.
+
 ## 0.2.0-alpha.265
 
 ### Patch Changes
