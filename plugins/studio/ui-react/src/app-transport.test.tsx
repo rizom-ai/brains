@@ -307,6 +307,11 @@ describe("System grouped field editing", () => {
 describe("Studio App transport", () => {
   it("keeps the next thought and avoids a second request while Home saves a note", async () => {
     const pending = Promise.withResolvers<Response>();
+    const home = {
+      role: "trusted",
+      onAsk: (): void => {},
+      onNavigate: (): void => {},
+    } as const;
     const api = new StudioApi({
       basePath: "/studio",
       fetch: async (input, init): Promise<Response> => {
@@ -331,7 +336,7 @@ describe("Studio App transport", () => {
       root.render(
         <QueryClientProvider client={createStudioQueryClient()}>
           <StudioApiProvider api={api}>
-            <StudioHomeView onAsk={() => {}} onNavigate={() => {}} />
+            <StudioHomeView {...home} />
           </StudioApiProvider>
         </QueryClientProvider>,
       ),
