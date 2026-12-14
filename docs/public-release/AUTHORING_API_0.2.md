@@ -391,6 +391,7 @@ Types:
 - `DashboardOperatorViewBlock`
 - `DashboardWidgetDefinition`
 - `OperatorCaller`
+- `OperatorConversation`
 - `OperatorCapabilityDefinition`
 - `OperatorCardBlock`
 - `OperatorColumnsBlock`

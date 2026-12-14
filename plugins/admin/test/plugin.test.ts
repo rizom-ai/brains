@@ -80,6 +80,7 @@ describe("administration workspace provider", () => {
       await contribution.dataProvider({
         caller: {
           actor: { id: "admin-user" },
+          ref: { kind: "user", userId: "admin-user" },
           permission: "admin",
           isAnchor: true,
         },

@@ -922,7 +922,7 @@ class DeclarativeServicePlugin<
   private operatorCall(scope: OperatorCallScope): ServiceCall {
     const caller: Caller = scope.caller
       ? {
-          actor: scope.actor ?? { kind: "user", userId: scope.caller.actor.id },
+          actor: scope.actor ?? scope.caller.ref,
           permissionLevel: scope.caller.permission,
         }
       : anonymousCaller(this.id);

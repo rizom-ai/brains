@@ -509,6 +509,86 @@ describe("the Board workspace", () => {
     ]);
   });
 
+  it("records the conversation the brain's agent was asked in, and the due date", async () => {
+    const context = await brain([]);
+    const registration = await registered(context);
+    if (!registration.actionHandler) throw new Error("Board has no actions");
+
+    await registration.actionHandler(
+      {
+        actionId: "create",
+        input: { title: "Book the venue", dueDate: "2026-12-18" },
+      },
+      {
+        ...niels,
+        interfaceType: "agent",
+        conversation: {
+          conversationId: "matrix:!room",
+          interfaceType: "matrix",
+          channelId: "!room",
+          channelName: "Team",
+        },
+      },
+    );
+
+    const [stored] = await context.entityService.listEntities(
+      {
+        entityType: "action-item",
+        options: { filter: { visibilityScope: "shared" } },
+      },
+      actionItemSchema,
+    );
+    expect(stored?.metadata).toMatchObject({
+      origin: "conversation",
+      conversationId: "matrix:!room",
+      interfaceType: "matrix",
+      channelId: "!room",
+      channelName: "Team",
+      dueDate: "2026-12-18",
+    });
+  });
+
+  it("tells the brain's agent which member its caller is, so a card can be theirs", async () => {
+    const registration = await registered(await brain([]));
+    const agent = registration.agent;
+    if (!agent) throw new Error("The Board has no agent surface");
+
+    expect(
+      await agent.dataProvider(
+        {
+          ...niels,
+          interfaceType: "agent",
+          userId: "u-alex",
+          actor: { kind: "user", userId: "u-alex" },
+        },
+        {},
+      ),
+    ).toMatchObject({ you: "u-alex" });
+    expect(
+      await agent.dataProvider({ ...niels, interfaceType: "agent" }, {}),
+    ).not.toHaveProperty("you");
+  });
+
+  it("refuses a due date that is not a calendar date", async () => {
+    const registration = await registered(await brain([]));
+    if (!registration.actionHandler) throw new Error("Board has no actions");
+
+    const outcome = await registration
+      .actionHandler(
+        {
+          actionId: "create",
+          input: { title: "Book the venue", dueDate: "2026-02-30" },
+        },
+        niels,
+      )
+      .then(
+        () => "ran",
+        () => "refused",
+      );
+
+    expect(outcome).toBe("refused");
+  });
+
   it("refuses to assign a card to someone who is not a member", async () => {
     const context = await brain([]);
     const registration = await registered(context);

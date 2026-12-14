@@ -1287,12 +1287,22 @@ describe("a first-party service's data source, template and widget", () => {
       });
     const actor = { id: "u-1" };
     expect(
-      await invites({ actor, permission: "admin", isAnchor: false }),
+      await invites({
+        actor,
+        ref: { kind: "user", userId: actor.id },
+        permission: "admin",
+        isAnchor: false,
+      }),
     ).toMatchObject({
       view: { blocks: [{ items: [{ label: "Invite", value: 1 }] }] },
     });
     expect(
-      await invites({ actor, permission: "trusted", isAnchor: false }),
+      await invites({
+        actor,
+        ref: { kind: "user", userId: actor.id },
+        permission: "trusted",
+        isAnchor: false,
+      }),
     ).toMatchObject({
       view: { blocks: [{ items: [{ label: "Invite", value: 0 }] }] },
     });

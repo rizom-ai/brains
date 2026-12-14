@@ -202,7 +202,9 @@ export function ActionFormFields(props: {
                       ? "number"
                       : field.control === "datetime"
                         ? "datetime-local"
-                        : "text"
+                        : field.control === "date"
+                          ? "date"
+                          : "text"
               }
               defaultValue={defaultValue}
               required={field.required}

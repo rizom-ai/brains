@@ -126,6 +126,7 @@ describe("ContentPipelinePlugin", () => {
       const data = await dashboardDataProvider?.({
         caller: {
           actor: { id: "user:admin" },
+          ref: { kind: "user", userId: "admin" },
           permission: "admin",
           isAnchor: true,
         },

@@ -1,4 +1,5 @@
 import type { ActorRef } from "@brains/contracts";
+import type { OperatorConversation } from "../operator/operator-context-contract";
 import type { ContentVisibility } from "@brains/entity-service";
 import type { UserPermissionLevel } from "@brains/templates";
 import { z } from "@brains/utils/zod";
@@ -20,6 +21,8 @@ export interface StudioWorkspaceActor {
   userPermissionLevel: UserPermissionLevel;
   visibilityScope: ContentVisibility;
   isAnchor: boolean;
+  /** The conversation the brain's agent acts in; none in Studio. */
+  conversation?: OperatorConversation | undefined;
 }
 
 /**

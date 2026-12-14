@@ -44,6 +44,7 @@ export type {
 } from "../operator/operator-definition-contract";
 export type {
   OperatorCaller,
+  OperatorConversation,
   OperatorQueryReader,
   OperatorReading,
 } from "../operator/operator-context-contract";

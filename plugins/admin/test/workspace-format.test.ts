@@ -24,6 +24,7 @@ describe("mutationContext", () => {
     expect(
       mutationContext({
         actor: { id: "user-1", displayName: "Ada" },
+        ref: { kind: "user", userId: "user-1" },
         permission: "admin",
         isAnchor: true,
       }),

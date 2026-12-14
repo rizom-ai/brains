@@ -147,8 +147,12 @@ function operatorCaller(actor: StudioWorkspaceActor): OperatorCaller {
       id: actor.userId,
       ...(actor.displayName ? { displayName: actor.displayName } : {}),
     }),
+    ref: actor.actor,
     permission: actor.userPermissionLevel,
     isAnchor: actor.isAnchor,
+    ...(actor.conversation
+      ? { conversation: Object.freeze({ ...actor.conversation }) }
+      : {}),
   });
 }
 

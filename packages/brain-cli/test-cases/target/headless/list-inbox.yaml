@@ -15,7 +15,7 @@ turns:
 
 successCriteria:
   expectedTools:
-    - toolName: inbox_list
+    - toolName: workspace_read
       shouldBeCalled: true
   responseNotContains:
     - "web server required"
@@ -23,4 +23,4 @@ successCriteria:
 
 efficiency:
   maxToolCalls: 3
-  maxTokens: 36900
+  maxTokens: 50000

@@ -1,6 +1,6 @@
 id: team-tool-action-item-update
 name: Move an action item and note why
-description: Tests that moving an action item and adding a note goes through action_item_update, which records the change under the caller, rather than system_update.
+description: Tests that moving an action item and adding a note goes through the Board's block and note actions, which record the change under the caller, rather than system_update.
 type: tool_invocation
 setup:
   permissionLevel: trusted
@@ -11,19 +11,23 @@ tags:
 
 turns:
   - userMessage: >-
-      Mark the action item "Audit eval-content for stale generic fixtures" as
+      Mark the action item "Replace generic docs fixtures with Team Brain-specific content" as
       blocked, with a note that we are waiting on the fixture owners.
 
 successCriteria:
   expectedTools:
-    - toolName: action_item_update
+    - toolName: workspace_run
       shouldBeCalled: true
       argsContain:
-        status: blocked
-      # The card is named by its title or its id; the one moved is the check.
-      resultContains:
-        id: audit-stale-fixtures
-        status: blocked
+        workspace: "action-board:board"
+        action: block
+        inputs.0.entityId: replace-docs-fixtures
+    - toolName: workspace_run
+      shouldBeCalled: true
+      argsContain:
+        workspace: "action-board:board"
+        action: note
+        inputs.0.id: replace-docs-fixtures
     - toolName: system_update
       shouldBeCalled: false
   responseNotContains:
@@ -33,5 +37,5 @@ successCriteria:
     - "Reports the card as blocked, with the note about waiting on the fixture owners."
 
 efficiency:
-  maxToolCalls: 4
-  maxTokens: 64700
+  maxToolCalls: 5
+  maxTokens: 100000

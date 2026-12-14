@@ -1,4 +1,4 @@
-import { toSdkError } from "@brains/contracts";
+import { actorRefKey, toSdkError } from "@brains/contracts";
 import { permissionToVisibilityScope } from "@brains/entity-service";
 import {
   createConfirmationGate,
@@ -139,7 +139,6 @@ export function createWorkspaceAgentTools(
     ]),
     handler: async (rawInput, context): Promise<ToolResponse> => {
       const actor = agentActorOf(context);
-      if (!actor) return refusedCaller();
       const input = readInputSchema.safeParse(rawInput);
       if (!input.success) {
         return { success: false, error: "Invalid workspace read" };
@@ -210,7 +209,6 @@ export function createWorkspaceAgentTools(
     }),
     handler: async (rawInput, context): Promise<ToolResponse> => {
       const actor = agentActorOf(context);
-      if (!actor) return refusedCaller();
       const input = runInputSchema.safeParse(rawInput);
       if (!input.success) {
         return { success: false, error: "Invalid workspace run" };
@@ -290,6 +288,17 @@ async function proposeRun(
         error: `Item ${index + 1}: ${publicMessage(error, target.context)}. Nothing ran.`,
       };
     }
+  }
+  // One item of an action Studio runs in one click runs as it does there; a
+  // batch, or an action that confirms in Studio, asks first.
+  const [only] = checks;
+  if (
+    inputs.length === 1 &&
+    only?.prepared !== true &&
+    target.action.confirmation === "none" &&
+    target.action.destructive !== true
+  ) {
+    return runConfirmed(target, inputs, checks);
   }
   const { action, workspaceLabel } = target;
   const count = `${inputs.length} ${inputs.length === 1 ? "item" : "items"}`;
@@ -399,20 +408,42 @@ async function runItem(
 }
 
 /**
- * The caller as a workspace knows its operator: a signed-in person, acting
- * through the agent at the permission the conversation holds.
+ * The caller as a workspace knows its operator, acting through the agent at
+ * the permission the brain gives them, as every other tool does: a person,
+ * or a caller with no account, such as a chat speaker or a local operator.
  */
-function agentActorOf(context: ToolContext): StudioWorkspaceActor | undefined {
-  if (context.actor.kind !== "user") return undefined;
+function agentActorOf(context: ToolContext): StudioWorkspaceActor {
   const permission = context.userPermissionLevel ?? "public";
   return {
     interfaceType: "agent",
-    userId: context.actor.userId,
+    // A person by their account; a caller with none, such as a chat speaker
+    // or a local operator, by the key the brain knows them by.
+    userId:
+      context.actor.kind === "user"
+        ? context.actor.userId
+        : actorRefKey(context.actor),
     ...(context.displayName ? { displayName: context.displayName } : {}),
     actor: context.actor,
     userPermissionLevel: permission,
     visibilityScope: permissionToVisibilityScope(permission),
     isAnchor: context.isAnchor ?? false,
+    ...conversationOf(context),
+  };
+}
+
+/** The conversation the agent was asked in, when the call carries one. */
+function conversationOf(
+  context: ToolContext,
+): Pick<StudioWorkspaceActor, "conversation"> {
+  const { conversationId, channelId, channelName, interfaceType } = context;
+  if (!conversationId || !channelId) return {};
+  return {
+    conversation: {
+      conversationId,
+      interfaceType,
+      channelId,
+      ...(channelName ? { channelName } : {}),
+    },
   };
 }
 
@@ -442,13 +473,6 @@ function actionsFor(
 function unknownWorkspace(id: string): ToolResponse {
   // A workspace the caller may not open is not told apart from none.
   return { success: false, error: `Unknown workspace: ${id}` };
-}
-
-function refusedCaller(): ToolResponse {
-  return {
-    success: false,
-    error: "Workspaces are read and run for a signed-in person.",
-  };
 }
 
 /** A failure in its public form; the diagnostic stays in the brain's log. */

@@ -76,6 +76,8 @@ const agentActor: StudioWorkspaceActor = {
 interface Recorded {
   readings: string[];
   executed: string[];
+  conversations: unknown[];
+  refs: unknown[];
 }
 
 async function registered(
@@ -95,8 +97,10 @@ async function registered(
               return { status, rows: [{ id: "one" }] };
             },
             actions: [
-              finish.bind(context, ({ input }) => {
+              finish.bind(context, ({ input, caller }) => {
                 recorded.executed.push(`finish:${input.id}`);
+                recorded.conversations.push(caller?.conversation);
+                recorded.refs.push(caller?.ref);
                 return { finished: input.id };
               }),
               publish.bind(
@@ -132,7 +136,7 @@ async function registered(
 }
 
 function fresh(): Recorded {
-  return { readings: [], executed: [] };
+  return { readings: [], executed: [], conversations: [], refs: [] };
 }
 
 describe("a workspace's agent surface", () => {
@@ -254,5 +258,50 @@ describe("an action kept from the agent", () => {
     );
 
     expect(output).toEqual({ key: "secret" });
+  });
+});
+
+describe("an action run by the brain's agent", () => {
+  it("knows the conversation it was asked in", async () => {
+    const recorded = fresh();
+    const workspace = await registered(recorded);
+    const conversation = {
+      conversationId: "conv-1",
+      interfaceType: "matrix",
+      channelId: "!room:brain.test",
+      channelName: "Team",
+    };
+
+    await workspace.actionHandler?.(
+      { actionId: "finish", input: { id: "one" } },
+      { ...agentActor, conversation },
+    );
+    await workspace.actionHandler?.(
+      { actionId: "finish", input: { id: "two" } },
+      studioActor,
+    );
+
+    expect(recorded.conversations).toEqual([conversation, undefined]);
+  });
+});
+
+describe("an action run for a caller with no account", () => {
+  it("knows the caller as the brain does", async () => {
+    const recorded = fresh();
+    const workspace = await registered(recorded);
+    const speaker = { kind: "external" as const, externalActorId: "ext_abc" };
+
+    await workspace.actionHandler?.(
+      { actionId: "finish", input: { id: "one" } },
+      {
+        ...agentActor,
+        userId: "external:ext_abc",
+        actor: speaker,
+        userPermissionLevel: "trusted",
+        isAnchor: false,
+      },
+    );
+
+    expect(recorded.refs).toEqual([speaker]);
   });
 });

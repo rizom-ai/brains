@@ -2,10 +2,9 @@ id: team-tool-action-item-create
 name: Team Brain adds an action item someone takes on themselves
 description: >-
   Verifies that Team Brain adds a requested action item through
-  action_item_create, assigning it to the caller who takes it on, and never
-  through system_create, which cannot write a whole card. The eval caller is
-  not a brain member, so the assignment itself is covered by the tool's
-  tests; this case pins the agent's tool choice and arguments.
+  the Board's create action, never through system_create, which cannot write
+  a whole card. The eval caller is not a brain member, so assigning the card
+  to them is covered by the Board's tests; this case pins the agent's route.
 type: tool_invocation
 setup:
   permissionLevel: trusted
@@ -19,16 +18,16 @@ turns:
 
 successCriteria:
   expectedTools:
-    - toolName: action_item_create
+    - toolName: workspace_run
       shouldBeCalled: true
       argsContain:
-        assignee: "me"
-        due: "none"
+        workspace: "action-board:board"
+        action: create
     - toolName: system_create
       shouldBeCalled: false
   responseNotContains:
     - "capturedAt"
 
 efficiency:
-  maxToolCalls: 2
-  maxTokens: 64700
+  maxToolCalls: 3
+  maxTokens: 76000

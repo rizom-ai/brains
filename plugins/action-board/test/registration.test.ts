@@ -6,7 +6,6 @@ import {
   recordStudioWorkspaces,
   registerAll,
 } from "@brains/plugins/test";
-import { z } from "@brains/utils/zod";
 import { createActionBoardPlugins } from "./board-plugins";
 
 interface Installed {
@@ -24,22 +23,14 @@ async function installed(
   return { shell, plugins, capabilities };
 }
 
-const toolSchema = z.object({
-  name: z.string(),
-  description: z.string(),
-  visibility: z.string().optional(),
-  sideEffects: z.string().optional(),
-  inputSchema: z.record(z.string(), z.unknown()),
-});
-
 /**
  * What the action board registers, pinned as the action-board plugin class
- * registered it: chat adds and moves cards through its two tools, the
- * Inbox shows blocked cards and offers to track an item as one, and Studio
+ * registered it, less its chat tools: chat adds and moves cards through the
+ * Board's workspace, which its instructions name. The Inbox shows blocked cards and offers to track an item as one, and Studio
  * shows the Board once the brain is ready.
  */
 describe("the action board's registered surface", () => {
-  it("is the action-board service, with no resources, instructions, routes, jobs, templates, data sources or types", async () => {
+  it("is the action-board service, with no resources, routes, jobs, templates, data sources or types", async () => {
     const { shell, plugins, capabilities } = await installed();
     expect(
       plugins.map(({ id, type, packageName, dependencies }) => [
@@ -50,9 +41,11 @@ describe("the action board's registered surface", () => {
       ]),
     ).toEqual([["action-board", "service", "@brains/action-board", []]]);
     expect(capabilities.flatMap(({ resources }) => resources)).toEqual([]);
-    expect(
-      capabilities.map(({ instructions }) => instructions ?? null),
-    ).toEqual([null]);
+    const [instructions] = capabilities.map(
+      ({ instructions: text }) => text ?? "",
+    );
+    expect(instructions).toContain("action-board:board");
+    expect(instructions).toContain("workspace_run");
     for (const plugin of plugins) {
       expect(plugin.getWebRoutes?.() ?? []).toEqual([]);
       expect(plugin.getApiRoutes?.() ?? []).toEqual([]);
@@ -63,32 +56,10 @@ describe("the action board's registered surface", () => {
     expect(shell.getEntityRegistry().getAllEntityTypes()).toEqual([]);
   });
 
-  it("gives chat its two trusted, writing tools, in every process", async () => {
+  it("registers no tools: chat works the Board through its workspace", async () => {
     for (const executionOnly of [false, true]) {
       const { capabilities } = await installed({ executionOnly });
-      const tools = capabilities
-        .flatMap(({ tools: list }) => list)
-        .map((tool) => toolSchema.parse(tool));
-      expect(
-        tools.map(({ name, visibility, sideEffects, inputSchema }) => [
-          name,
-          visibility,
-          sideEffects,
-          Object.keys(inputSchema),
-        ]),
-      ).toEqual([
-        [
-          "action_item_create",
-          "trusted",
-          "writes",
-          ["title", "details", "assignee", "due"],
-        ],
-        ["action_item_update", "trusted", "writes", ["id", "status", "note"]],
-      ]);
-      expect(tools.map(({ description }) => description)).toEqual([
-        "Add an action item (a card on the board) when someone asks for one, recorded as requested by the caller. Use this, not system_create, for action items.",
-        "Move an action item to open, doing, blocked, done or dropped, and/or add a note to it. The change is recorded under the caller's name. Use this, not system_update, for an action item's status or notes.",
-      ]);
+      expect(capabilities.flatMap(({ tools }) => tools)).toEqual([]);
     }
   });
 

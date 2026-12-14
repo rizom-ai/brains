@@ -1664,7 +1664,8 @@ describe("system_update tool", () => {
   describe("a type nobody may update and an admin may publish", () => {
     const refused = {
       success: false,
-      error: "Updating `social-post` is not allowed through system tools.",
+      error:
+        "Updating `social-post` is not allowed through system tools. A workspace that owns it may: find its actions with workspace_read, then use workspace_run.",
     };
     const published = (operation: Record<string, unknown>): Promise<unknown> =>
       exec(
@@ -1758,7 +1759,8 @@ describe("system_update tool", () => {
 
     expect(result).toEqual({
       success: false,
-      error: "Deleting `newsletter` is not allowed through system tools.",
+      error:
+        "Deleting `newsletter` is not allowed through system tools. A workspace that owns it may: find its actions with workspace_read, then use workspace_run.",
     });
     expect(services.getEntities().has("newsletter-1")).toBe(true);
   });

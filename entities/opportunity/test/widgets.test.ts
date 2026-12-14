@@ -12,6 +12,7 @@ interface Registration {
   dataProvider(input: {
     caller: {
       actor: { id: string };
+      ref: { kind: "user"; userId: string };
       permission: UserPermissionLevel;
       isAnchor: boolean;
     } | null;
@@ -75,6 +76,7 @@ describe("the pipeline widgets", () => {
       widget(id).dataProvider({
         caller: {
           actor: { id: "viewer" },
+          ref: { kind: "user", userId: "viewer" },
           permission: "admin",
           isAnchor: false,
         },
