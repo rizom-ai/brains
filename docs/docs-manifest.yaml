@@ -1,9 +1,10 @@
 docs:
   # Use a brain: what a brain does and how its content works.
   - id: index
-    title: Documentation
+    title: Suggested reading order
     section: Use a brain
     order: 0
+    description: Six starting points, from your first local brain to deployment
     source: docs/README.md
 
   - id: feature-overview

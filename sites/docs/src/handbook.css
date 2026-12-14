@@ -50,8 +50,88 @@
   font-family: var(--font-label);
   border-radius: var(--rizom-radius-control);
 }
-.docs-handbook .docs-article__body :is(:not(pre) > code, th, td) {
+.docs-handbook .docs-article__body :not(pre) > code {
   overflow-wrap: anywhere;
+}
+/* A plain table remains scrollable without the enhancement. A comparison
+   matrix keeps its columns; prose records read down the page on phones. */
+.ds-main :is(.docs-article__body, .guide-prose) table {
+  width: 100%;
+  font-size: 1.0625rem;
+  line-height: 1.55;
+  margin-block: 1.5rem;
+}
+.ds-main :is(.docs-article__body, .guide-prose) :is(th, td) {
+  vertical-align: top;
+  text-align: start;
+  padding: 1rem 1rem 1rem 0;
+  border-bottom: 1px solid var(--ds-rule);
+  overflow-wrap: anywhere;
+}
+/* Keep the key readable beside a long explanation, even with inline code. */
+.ds-main table:not(.ds-rows) th:first-child {
+  min-width: 10rem;
+}
+.ds-main table:not(.ds-rows) th {
+  overflow-wrap: normal;
+}
+.ds-main :is(.docs-article__body, .guide-prose) table:not(.ds-table > table),
+.ds-table {
+  display: block;
+  overflow-x: auto;
+}
+.ds-table {
+  container-type: inline-size;
+}
+.ds-cell-label {
+  display: none;
+}
+/* Preserve compact two-column tables if there is room for both columns. */
+.ds-rows thead {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+.ds-rows :is(tbody, tr, td) {
+  display: block;
+}
+.ds-main .ds-rows tbody tr {
+  border: 0;
+  border-top: 1px solid var(--ds-rule);
+  padding-block: 1.5rem;
+}
+.ds-main table.ds-rows tbody td {
+  padding: 0;
+  border: 0;
+  overflow-wrap: anywhere;
+}
+.ds-main .ds-rows td + td {
+  margin-top: 1rem;
+}
+.ds-main .ds-rows td:first-child {
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--ds-text);
+}
+.ds-rows .ds-cell-label {
+  display: block;
+  font: 500 0.9375rem/1.4 var(--ds-body);
+  color: var(--ds-muted);
+  margin-bottom: 0.25rem;
+}
+@container (min-width: 31rem) {
+  .ds-main table.ds-rows tbody td {
+    display: flow-root;
+    padding-inline-start: 11rem;
+  }
+  .ds-rows .ds-cell-label {
+    float: inline-start;
+    margin-inline-start: -11rem;
+    width: 10rem;
+  }
 }
 /* Contain the dotted backdrop, not the network links below it. */
 .ds-main .agent-list {
@@ -69,24 +149,182 @@
 .docs-handbook .docs-article__body li::marker {
   color: var(--color-accent-text);
 }
-.docs-handbook .docs-opening {
+.ds-main .docs-opening {
   position: relative;
   padding-block: clamp(2.25rem, 5vw, 4.5rem);
 }
 .docs-opening h1 {
   font-size: clamp(2.1rem, 9.4vw, 4.7rem);
 }
-.docs-opening dl {
-  margin-top: 2rem;
-  gap: clamp(0.8rem, 3vw, 3rem);
+.ds-directory {
+  border-bottom: 1px solid var(--ds-rule);
 }
-.docs-opening dd {
-  font: 500 clamp(1rem, 3vw, 1.7rem)/1.2 var(--font-display);
-  letter-spacing: -0.02em;
+.ds-directory h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: var(--rizom-display-weight);
+  line-height: 1.1;
+  overflow-wrap: anywhere;
 }
-.docs-opening a {
+.ds-directory a {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 12px;
+  font-size: 1.125rem;
+  color: var(--ds-accent);
+}
+.ds-directory .ds-filter {
+  max-width: 36rem;
+  margin-top: 24px;
+}
+.ds-site
+  :is(
+    .ds-filter,
+    .ds-cta,
+    #ds-contents,
+    #sections *,
+    .guide-home,
+    .guide-card
+  )[hidden] {
+  display: none;
+}
+.ds-filter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.ds-filter label {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-template-rows: subgrid;
+  grid-area: 1 / 1 / 3 / 2;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.ds-filter input {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  min-width: 0;
+  padding: 12px 5rem 12px 14px;
+  background: var(--ds-bg);
+  color: var(--ds-text);
+  border: 1px solid var(--ds-muted);
   border-radius: var(--rizom-radius-control);
-  min-height: var(--rizom-control-min-height);
+  font: 400 1.125rem/1.4 var(--ds-body);
+}
+.ds-filter input::-webkit-search-cancel-button {
+  display: none;
+}
+.ds-filter button {
+  grid-area: 2 / 1;
+  justify-self: end;
+  align-self: center;
+  position: relative;
+  margin: 8px 4px 0 0;
+  min-height: 44px;
+  padding-inline: 10px;
+  color: var(--ds-accent);
+  cursor: pointer;
+}
+.ds-filter p:not(:empty) {
+  margin-top: 12px;
+  color: var(--ds-muted);
+}
+.ds-filter :focus-visible,
+.ds-contents-toggle:focus-visible {
+  outline: 2px solid var(--ds-accent);
+  outline-offset: 3px;
+}
+.ds-contents-toggle {
+  cursor: pointer;
+}
+#ds-contents {
+  margin: 0;
+  inset: var(--ds-bar-height) max(12px, (100vw - 66rem) / 2) auto auto;
+  width: min(30rem, 100vw - 24px);
+  max-height: calc(100dvh - var(--ds-bar-height) - 16px);
+  padding: 0 20px 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--ds-rule);
+  background: var(--ds-bg);
+  color: var(--ds-text);
+  box-shadow: 0 12px 28px rgb(0 0 0 / 14%);
+}
+#ds-contents .ds-filter {
+  padding-block: 16px;
+  background: var(--ds-bg);
+}
+#ds-contents ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#ds-contents li a {
+  display: block;
+  padding-block: 14px;
+  border-top: 1px solid var(--ds-rule);
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+#ds-contents .ds-subheading a {
+  padding-inline-start: 16px;
+  color: var(--ds-muted);
+}
+#ds-contents li a:is(:hover, [aria-current]),
+.ds-contents-toggle:has(+ :popover-open) {
+  color: var(--ds-accent);
+}
+#ds-contents a[aria-current] {
+  font-weight: 600;
+}
+@media (min-height: 600px) {
+  #ds-contents .ds-filter {
+    position: sticky;
+    top: 0;
+  }
+  #ds-contents:has(.ds-filter:not([hidden])) {
+    scroll-padding-top: 10rem;
+  }
+}
+@media (width < 760px) {
+  .ds-contents-toggle:not([hidden]) ~ .ds-cta {
+    display: none;
+  }
+}
+/* In a filtered directory, show the matches immediately after the input,
+   not below another index or the introduction to the guide collection. */
+.ds-main.is-filtering :is(.docs-rail, .guide-home__head),
+.ds-main.is-filtering #sections:not(:has(article:not([hidden]))) {
+  display: none;
+}
+.ds-main.is-filtering #sections {
+  display: block;
+  padding-block: 24px 0;
+}
+.ds-main.is-filtering #sections article {
+  margin-bottom: 24px;
+}
+.ds-main.is-filtering #sections article header {
+  display: none;
+}
+.ds-main.is-filtering #sections article a {
+  padding-inline-start: 0;
+}
+.ds-main.is-filtering .guide-home {
+  padding-top: 0;
+}
+.ds-main.is-filtering .guide-card__for {
+  display: block;
+  margin: 0;
+}
+html:has(.ds-contents-toggle:not([hidden]), .ds-directory) {
+  scroll-behavior: auto;
+}
+.ds-main .docs-article__body :is(h2, h3) > span[id]:empty {
+  display: block;
 }
 /* The reference grid gains a column at 768px, but its rail only appears
    at 861px. Don't leave the article in the empty rail's 240px track. */
@@ -94,8 +332,26 @@
   .ds-main .grid:has(> :is(.docs-rail, .docs-detail-rail)) {
     grid-template-columns: minmax(0, 1fr);
   }
-  .ds-main .grid:has(> .docs-detail-rail),
-  .ds-main .docs-handbook > div:has(> .docs-opening) {
+  .ds-main .docs-rail {
+    display: block;
+    position: static;
+    max-height: none;
+    overflow: visible;
+  }
+  .ds-main .docs-rail li {
+    align-items: center;
+    padding: 0;
+    border-top: 1px solid var(--ds-rule);
+  }
+  .ds-main .docs-rail a {
+    display: flex;
+    align-items: center;
+    min-height: 52px;
+    font: 500 1.125rem/1.35 var(--font-display);
+    letter-spacing: normal;
+    color: var(--ds-text);
+  }
+  .ds-main .grid:has(> .docs-detail-rail) {
     padding-top: 0;
   }
   .ds-main .docs-handbook--detail > div:has(.docs-detail-rail) {

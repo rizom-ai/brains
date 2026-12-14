@@ -1,5 +1,6 @@
 /** @jsxImportSource react */
 import type { JSX } from "react";
+import { Contents } from "./reader";
 import {
   SOCIAL_LINK_PLATFORM_LABELS,
   type NavigationItem,
@@ -56,6 +57,7 @@ export function DocsSiteLayout({
   sections,
   siteInfo,
   path,
+  copy,
 }: SiteLayoutProps): JSX.Element {
   const primary = byPriority(
     siteInfo.navigation.primary.filter((item) =>
@@ -94,6 +96,9 @@ export function DocsSiteLayout({
             {social}
           </nav>
           <div className="ds-bar__end">
+            {DOCS_SECTIONS.some((base) => path.startsWith(`${base}/`)) && (
+              <Contents copy={copy} />
+            )}
             {siteInfo.cta && (
               <a className="ds-cta" href={siteInfo.cta.buttonLink}>
                 {siteInfo.cta.buttonText}

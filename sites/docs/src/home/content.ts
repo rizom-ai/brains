@@ -60,7 +60,7 @@ export const docsHomeContent: DocsHomeContent = {
         title: "Use a brain",
         who: "Someone has set one up for you, or you will.",
         firstStep: {
-          text: "Open the welcome email from your brain and set up a passkey. Then work wherever suits you: chat, Studio, or your AI tools.",
+          text: "Open the invitation link you received by email or from the person who runs the brain. Register a passkey, then open Studio to write your first note.",
           commands: [],
           steps: [],
           note: null,
@@ -70,15 +70,16 @@ export const docsHomeContent: DocsHomeContent = {
         title: "Run a brain",
         who: "For yourself, or for the people moving in.",
         firstStep: {
-          text: null,
+          text: "Start with Bun 1.4 or newer. Enter your OpenAI key when `brain init` asks for it.",
           commands: [
             "bun add -g @rizom/brain",
             "brain init my-brain --recipe personal",
             "cd my-brain",
-            "brain start",
+            "bun install",
+            "bunx brain start",
           ],
           steps: [],
-          note: "Set `OPENAI_API_KEY` in `.env` first. The brain prints a setup link for your passkey.",
+          note: "If you skip the prompt, set `OPENAI_API_KEY` in `.env` before starting. Open the one-time setup link in the terminal to register your passkey.",
         },
       },
       {

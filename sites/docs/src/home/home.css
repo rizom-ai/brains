@@ -570,6 +570,10 @@
   overflow-wrap: anywhere;
 }
 
+.dh-door p + pre {
+  margin-top: 16px;
+}
+
 .dh-door pre .dh-prompt {
   color: var(--dh-quiet);
   user-select: none;

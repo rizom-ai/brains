@@ -11,6 +11,7 @@ import {
   docsHomeSections,
 } from "./home";
 import { DocsSiteLayout } from "./layout";
+import { readerSections, startingContents, startingDirectory } from "./reader";
 import layoutCss from "./layout.css" with { type: "text" };
 import handbookCss from "./handbook.css" with { type: "text" };
 import favicon from "./favicon.svg" with { type: "text" };
@@ -28,16 +29,16 @@ const homeSections = [
   { id: "sections", template: "guides:guide-sections", dataQuery: {} },
 ];
 
-// The docs index in parts, with the guides band between the hero and the
-// sections. Without the guides plugin or any guide, there is no band.
+// References first. The optional guide band remains searchable on this page.
 const docsSections = [
-  { id: "docs-hero", template: "docs:doc-home-hero", dataQuery: docsQuery },
+  { id: "header", template: "docs:doc-home-header", dataQuery: docsQuery },
+  { id: "directory", template: "reader:directory" },
+  { id: "docs", template: "docs:doc-home-sections", dataQuery: docsQuery },
   {
     id: "guides",
     template: "guides:guide-band",
     dataQuery: { entityType: "guide", query: { limit: 100 } },
   },
-  { id: "docs", template: "docs:doc-home-sections", dataQuery: docsQuery },
 ];
 
 const docsRoutes: RouteDefinitionInput[] = [
@@ -73,8 +74,10 @@ export const docsSite: SiteDefinition = defineSite({
     default: DocsSiteLayout,
   },
   routes: docsRoutes,
-  sections: docsHomeSections,
+  sections: [docsHomeSections, readerSections],
+  layoutCopy: { template: "reader:contents", content: startingContents },
   content: {
+    reader: { directory: startingDirectory },
     "docs-home": {
       hero: docsHomeContent.hero,
       doors: docsHomeContent.doors,

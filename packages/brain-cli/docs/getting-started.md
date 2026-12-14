@@ -2,33 +2,48 @@
 
 ## What is a Brain?
 
-A brain is a private AI runtime whose durable knowledge is markdown. One canonical definition supplies the capability catalog; each instance selects explicit bundles and keeps identity, content, site, theme, permissions, and integrations visible in `brain.yaml`.
+A brain is an AI agent that works with Markdown files you control. Here you’ll run one on your computer, sign in to Studio and save your first note.
+
+**Already invited to a brain?** Open your invitation link and register a passkey. You don’t need to install anything. See [how to use Studio](../../../docs/studio.md).
 
 ## Prerequisites
 
-- Bun 1.4.0 or newer
-- an API key supported by the configured AI provider
+- [Bun](https://bun.sh/) 1.4.0 or newer. Check with `bun --version`.
+- An OpenAI API key for the default setup. For other providers or local models, see [Model keys](#model-keys).
 
 ## Quick start
+
+Run these commands one at a time in a terminal. When `brain init` asks for your OpenAI API key, enter it at the prompt. If you skip the prompt, copy `.env.example` to `.env` in `my-brain` and set `OPENAI_API_KEY` before the last command.
 
 ```bash
 bun add -g @rizom/brain
 brain init my-brain --recipe personal
 cd my-brain
 bun install
-# If you skipped the key prompt, copy .env.example to .env and set OPENAI_API_KEY
 bunx brain start
 ```
 
-`OPENAI_API_KEY` is the only required variable for the default models. A brain on other models needs the key of each model's provider (`ANTHROPIC_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY`), and `brain start` names any that is missing; a brain whose `model` and `embeddingModel` are both `local:` (see the brain.yaml reference) runs without a key. On first start the brain prints a one-time `/setup` link in the terminal; open it to register your passkey.
+Leave the terminal running. On first start, open the one-time `/setup` link it prints and register your passkey.
+
+## Save your first note
+
+1. Open Studio at `/studio` on your running brain.
+2. On Home, write a short note. For example: “The team meets on Fridays at ten.”
+3. Select **Restricted · Admins only** before saving. Open the saved note to check the text and who can read it.
+
+**The personal recipe does not make imported notes private.** Without `visibility` in the frontmatter, imported notes are `public`. Before bringing in a folder, [choose who can read the notes](../../../docs/guides/self-hosting.md#bring-a-folder).
+
+## Model keys
+
+`OPENAI_API_KEY` is the only key required for the default models. If you change providers, set the key for each provider you use (`ANTHROPIC_API_KEY` or `GOOGLE_GENERATIVE_AI_API_KEY`). `brain start` names any missing keys. You don’t need a key if both `model` and `embeddingModel` use `local:` in [brain.yaml](./brain-yaml-reference.md).
+
+## Invite other people
 
 To receive setup links and invitations by email instead, set `MAIL_TO` (the address to send the first setup link to), `MAIL_API_KEY` (a Resend API key), and `MAIL_FROM` (a verified Resend sender). The personal, professional, and team recipes wire these into `brain.yaml`. People are added in Studio under Brain → Administration → Invitations → Add a person; the invitation is emailed only once setup email is configured, and otherwise you copy the invite link and send it yourself.
 
-Before importing a folder, [choose who can read the notes](../../../docs/guides/self-hosting.md#bring-a-folder). Without `visibility` in the frontmatter, notes are `public` even in the personal recipe. For a first private note, select **Restricted · Admins only** on Studio Home before saving.
-
-`brain init` writes explicit bundle selection. Recipes are compile-time scaffolding only.
-
 ## Recipes
+
+A recipe chooses a starting set of features. `brain init` writes those bundles to `brain.yaml`. To change them later, edit that file.
 
 ```bash
 brain init headless-brain --recipe headless
