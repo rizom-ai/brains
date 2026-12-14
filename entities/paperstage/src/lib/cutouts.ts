@@ -4,25 +4,11 @@ import {
   DRAWN_PIECE_ID,
   drawnPieceUrl,
   IMAGE_ID,
-  inkedImage,
   inkedImageUrl,
   isOneInk,
-  paperstageSetMetadataSchema,
-  servedPieceUrl,
-  setPieces,
   type PaperstageModel,
 } from "@brains/paperstage-format";
 import { paperstagePiece } from "../paperstage-piece";
-import { paperstageSet } from "../paperstage-set";
-
-function base64(bytes: Uint8Array): string {
-  let binary = "";
-  const chunk = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunk) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
-  }
-  return btoa(binary);
-}
 
 /** The image ids a paperstage's actors name, across every screen and detail. */
 export function cutoutIds(model: PaperstageModel): string[] {
@@ -36,37 +22,26 @@ export function cutoutIds(model: PaperstageModel): string[] {
       for (const part of face.parts) {
         if (part.kind === "actor" && IMAGE_ID.test(part.src)) ids.add(part.src);
       }
+      for (const { src } of face.changes ?? []) {
+        if (src && IMAGE_ID.test(src)) ids.add(src);
+      }
     }
   }
   return [...ids];
 }
 
-/** The pieces published sets name: the site build serves each as a file. */
-async function servedPieceIds(entities: EntityReader): Promise<Set<string>> {
-  const sets = await entities.list(paperstageSet).catch(() => []);
-  return new Set(
-    sets.flatMap((set) => {
-      const metadata = paperstageSetMetadataSchema.safeParse(set.metadata);
-      return metadata.success && metadata.data.status === "published"
-        ? setPieces(set.content).map((piece) => piece.id)
-        : [];
-    }),
-  );
-}
-
 /**
- * Each cut-out the reader can see, keyed by its id: a piece a published set
- * names by the file the site serves for it, any other as a data URL. A
- * cut-out that is not visible, or holds no bytes yet, is left out and not
- * shown. On a one-ink stage every picture comes already in its ink: a drawn
- * piece from the intake plugin, any other inked here as a data URL.
+ * Each cut-out the reader can see, keyed by its id. A picture is named as
+ * `entity://image/<id>`, which the site build serves as an optimized file in
+ * its place, so no picture is inlined in the page. On a one-ink stage every
+ * picture comes already in its ink, as the intake plugin serves it, drawn
+ * pieces and images alike. A cut-out that is not visible is left out.
  */
 export async function readCutouts(
   model: PaperstageModel,
   entities: EntityReader,
   stage?: string | null,
 ): Promise<Record<string, string>> {
-  const served = await servedPieceIds(entities);
   const images: Record<string, string> = {};
   for (const id of cutoutIds(model)) {
     // A piece drawn for a visitor is served by the intake plugin.
@@ -78,24 +53,14 @@ export async function readCutouts(
             : drawnPieceUrl(id);
       continue;
     }
-    if (stage && isOneInk(stage)) {
-      const image = await entities.readBytes(imageShape, id);
-      // A picture that cannot be read as one is shown as it is.
-      if (image)
-        images[id] = await inkedImage(image.bytes, stage).then(
-          (inked) => `data:image/webp;base64,${base64(inked)}`,
-          () => `data:${image.mediaType};base64,${base64(image.bytes)}`,
-        );
-      continue;
-    }
-    if (served.has(id)) {
-      const image = await entities.get(imageShape, id);
-      if (image) images[id] = servedPieceUrl(id, image.metadata);
-      continue;
-    }
-    const image = await entities.readBytes(imageShape, id);
-    if (image)
-      images[id] = `data:${image.mediaType};base64,${base64(image.bytes)}`;
+    if (!(await entities.get(imageShape, id))) continue;
+    images[id] =
+      stage && isOneInk(stage) ? inkedImageUrl(stage, id) : imageReference(id);
   }
   return images;
+}
+
+/** How a page's data names an image the site build serves in its place. */
+function imageReference(id: string): string {
+  return `entity://image/${id}`;
 }

@@ -1,7 +1,7 @@
 {
   "name": "@brains/utils",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1006",
+  "version": "0.2.0-alpha.1011",
   "dependencies": {
     "@effect/platform-bun": "4.0.1",
     "effect": "4.0.1",
@@ -37,6 +37,7 @@
     "./effect/test": "./src/effect-test.ts",
     "./env-aliases": "./src/env-aliases.ts",
     "./env-schema": "./src/env-schema.ts",
+    "./analytics-csp": "./src/analytics-csp.ts",
     "./error": "./src/error.ts",
     "./fetch-like": "./src/fetch-like.ts",
     "./freeze": "./src/freeze.ts",

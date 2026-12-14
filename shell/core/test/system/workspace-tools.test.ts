@@ -230,8 +230,28 @@ describe("workspace_read", () => {
 
     expect(response).toEqual({
       success: false,
-      error: "Unknown workspace: fixture:tasks",
+      error: "Unknown workspace: fixture:tasks. You may open no workspaces.",
     });
+  });
+
+  // An agent that guesses a workspace by its label, such as "Tasks", is told
+  // the ids it may use, so it can read the one it meant.
+  it("names the workspaces the caller may open when the one asked for is unknown", async () => {
+    const { read, run } = setup(fresh());
+
+    const error =
+      "Unknown workspace: Tasks. Workspaces you may open: fixture:tasks (Tasks).";
+    expect(await read({ workspace: "Tasks" })).toEqual({
+      success: false,
+      error,
+    });
+    expect(
+      await run({
+        workspace: "Tasks",
+        action: "finish",
+        inputs: [{ id: "one" }],
+      }),
+    ).toEqual({ success: false, error });
   });
 
   // The level the brain gives a caller decides, as for every other tool: a

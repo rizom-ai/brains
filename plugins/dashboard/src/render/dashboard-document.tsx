@@ -5,6 +5,7 @@ import {
   CONSOLE_FONTS_URL,
   CONSOLE_PALETTE_SCRIPT,
   resolveConsoleThemeCSS,
+  usesConsoleWebFonts,
 } from "@brains/console-theme";
 import type { JSX } from "react";
 import {
@@ -62,13 +63,17 @@ export function DashboardDocument({
         <title>{input.title}</title>
         <link rel="icon" type="image/svg+xml" href={DEFAULT_FAVICON_HREF} />
         <script dangerouslySetInnerHTML={{ __html: CONSOLE_CLIMATE_SCRIPT }} />
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link
-          rel="preconnect"
-          href="https://fonts.gstatic.com"
-          crossOrigin="anonymous"
-        />
-        <link href={CONSOLE_FONTS_URL} rel="stylesheet" />
+        {usesConsoleWebFonts(input.themeCSS) && (
+          <>
+            <link rel="preconnect" href="https://fonts.googleapis.com" />
+            <link
+              rel="preconnect"
+              href="https://fonts.gstatic.com"
+              crossOrigin="anonymous"
+            />
+            <link href={CONSOLE_FONTS_URL} rel="stylesheet" />
+          </>
+        )}
         {input.assetUrls?.themeStyles ? (
           <link
             data-dashboard-theme

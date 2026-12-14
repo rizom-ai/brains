@@ -37,6 +37,7 @@ describe("the brain can store every section's copy", () => {
       "paperstage-site:plans",
       "paperstage-site:open-source",
       "paperstage-site:waitlist",
+      "paperstage-site:privacy",
       "paperstage-site:not-found",
     ]);
   });

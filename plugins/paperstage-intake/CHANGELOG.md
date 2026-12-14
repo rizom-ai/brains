@@ -1,5 +1,85 @@
 # @brains/storyfold-intake
 
+## 0.2.0-alpha.1011
+
+### Patch Changes
+
+- [#1467](https://github.com/rizom-ai/brains/pull/1467) [`b24008a`](https://github.com/rizom-ai/brains/commit/b24008a1acf884010a1fa03a2be270a2916ef59c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage's editor keeps the draft in this browser as it is written and brings it back after a reload, or after Back and Forward, with a line that says so and a way to start over; an edit's unsaved changes come back over the talk being edited. Leaving asks first only while the outline differs from what was made or opened. Make and Save go once: their buttons wait for the answer, so a double click makes one paperstage. A first draft asked for on the start screen that could not be written (rate-limited, budget spent, or failed) goes back to the start screen, saying why, with the topic still in its field.
+
+- [#1468](https://github.com/rizom-ai/brains/pull/1468) [`51e365c`](https://github.com/rizom-ai/brains/commit/51e365c80f8e7746d6cf8fc08a03c87c1c4d9426) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Play staged Markdown sets and per-beat changes, resolve alternate drawings under the same image policy, and offer a visual scene workshop with downloadable Markdown and art.
+
+- [#1464](https://github.com/rizom-ai/brains/pull/1464) [`ce8b0e9`](https://github.com/rizom-ai/brains/commit/ce8b0e9e6979f82d0b7d9f8db21034008c86a007) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A form can name the site's privacy page (`privacy: /privacy`), linked in the small print under it. Paperstage's claim form, the sign-in on My paperstages and the drawing sheet's email link the privacy page.
+- Updated dependencies [[`fa906e3`](https://github.com/rizom-ai/brains/commit/fa906e3317247c0d5fb5cf29533c1d24ef74f663), [`51e365c`](https://github.com/rizom-ai/brains/commit/51e365c80f8e7746d6cf8fc08a03c87c1c4d9426), [`ce8b0e9`](https://github.com/rizom-ai/brains/commit/ce8b0e9e6979f82d0b7d9f8db21034008c86a007), [`e98aa6c`](https://github.com/rizom-ai/brains/commit/e98aa6c6724196355561fb802abb6d4419844c7a)]:
+  - @brains/paperstage-format@0.2.0-alpha.1011
+  - @brains/forms@0.2.0-alpha.1011
+  - @brains/utils@0.2.0-alpha.1011
+  - @brains/sdk@0.2.0-alpha.1011
+  - @rizom/brain-ui@0.2.0-alpha.1011
+  - @brains/assets@0.2.0-alpha.1011
+  - @brains/contracts@0.2.0-alpha.1011
+  - @brains/site-composition@0.2.0-alpha.1011
+
+## 0.2.0-alpha.1010
+
+### Patch Changes
+
+- [#1461](https://github.com/rizom-ai/brains/pull/1461) [`0008a90`](https://github.com/rizom-ai/brains/commit/0008a902859c794a6803696b65cff2ddd72f3e7e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Let a site publish no pages for an entity type (`pages: false`) and name a type's index page (`index.title`, `index.description`). Describe an entry's page with its own description, give every page an absolute canonical URL and an `og:url`, home included, and answer `HEAD` on a page only a `GET` route serves. A form's thanks page now shows only after a post, and a form whose posts open a page of their own has none. Paperstage's home talk can carry the ways out its site names, the gallery leaves out the home talk, names each date once and starts a card's opening before it comes into view, and the editor's page is titled "Write a talk — Paperstage".
+- Updated dependencies [[`0008a90`](https://github.com/rizom-ai/brains/commit/0008a902859c794a6803696b65cff2ddd72f3e7e)]:
+  - @brains/site-composition@0.2.0-alpha.1010
+  - @brains/forms@0.2.0-alpha.1010
+  - @brains/sdk@0.2.0-alpha.1010
+  - @rizom/brain-ui@0.2.0-alpha.1010
+  - @brains/assets@0.2.0-alpha.1010
+  - @brains/contracts@0.2.0-alpha.1010
+  - @brains/paperstage-format@0.2.0-alpha.1010
+  - @brains/utils@0.2.0-alpha.1010
+
+## 0.2.0-alpha.1009
+
+### Patch Changes
+
+- [#1460](https://github.com/rizom-ai/brains/pull/1460) [`f0350f4`](https://github.com/rizom-ai/brains/commit/f0350f4cd30eccdacbb04fb72e34359884c1206d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep a visitor's console clean on Paperstage pages. Asking on stage tells a visitor who isn't signed in "no" without an error, a new talk's page only keeps it with an email when the browser is signed in, form and Paperstage pages let the site's Cloudflare analytics load so they're counted too, and every site build writes `/favicon.ico` from the site's icon.
+
+- [#1459](https://github.com/rizom-ai/brains/pull/1459) [`b66e3d0`](https://github.com/rizom-ai/brains/commit/b66e3d0cbd83b59c37665c89a7b377406737b2b6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage's Import a deck sheet works on a phone: it was left inert with the rest of the start screen, so Choose a file opened no picker and taps reached the sample cards behind it. While the sheet is open, the start screen behind it is inert instead, Tab stays in the sheet, and the ×, the scrim and Escape close it, giving the focus back to Import a deck. Choose another file opens the picker itself.
+- Updated dependencies [[`04ff979`](https://github.com/rizom-ai/brains/commit/04ff979c91c7d27c02f775d86623f58515f59264), [`5f8ff1c`](https://github.com/rizom-ai/brains/commit/5f8ff1c18d993ae32bb4478e8ff9e77a3202a208), [`f0350f4`](https://github.com/rizom-ai/brains/commit/f0350f4cd30eccdacbb04fb72e34359884c1206d)]:
+  - @brains/contracts@0.2.0-alpha.1009
+  - @brains/paperstage-format@0.2.0-alpha.1009
+  - @brains/forms@0.2.0-alpha.1009
+  - @brains/utils@0.2.0-alpha.1009
+  - @brains/sdk@0.2.0-alpha.1009
+  - @rizom/brain-ui@0.2.0-alpha.1009
+  - @brains/site-composition@0.2.0-alpha.1009
+  - @brains/assets@0.2.0-alpha.1009
+
+## 0.2.0-alpha.1008
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1008
+  - @rizom/brain-ui@0.2.0-alpha.1008
+  - @brains/assets@0.2.0-alpha.1008
+  - @brains/contracts@0.2.0-alpha.1008
+  - @brains/forms@0.2.0-alpha.1008
+  - @brains/paperstage-format@0.2.0-alpha.1008
+  - @brains/site-composition@0.2.0-alpha.1008
+  - @brains/utils@0.2.0-alpha.1008
+
+## 0.2.0-alpha.1007
+
+### Patch Changes
+
+- [#1457](https://github.com/rizom-ai/brains/pull/1457) [`df8ffc6`](https://github.com/rizom-ai/brains/commit/df8ffc6904fdc23f1a5d262f4675e2f2c4d7ae56) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Open an editable copy of a published Paperstage example from a link. Show the blank writing option up front and put featured talks first in the gallery and editor.
+- Updated dependencies [[`df8ffc6`](https://github.com/rizom-ai/brains/commit/df8ffc6904fdc23f1a5d262f4675e2f2c4d7ae56)]:
+  - @brains/paperstage-format@0.2.0-alpha.1007
+  - @brains/sdk@0.2.0-alpha.1007
+  - @rizom/brain-ui@0.2.0-alpha.1007
+  - @brains/assets@0.2.0-alpha.1007
+  - @brains/contracts@0.2.0-alpha.1007
+  - @brains/forms@0.2.0-alpha.1007
+  - @brains/site-composition@0.2.0-alpha.1007
+  - @brains/utils@0.2.0-alpha.1007
+
 ## 0.2.0-alpha.1006
 
 ### Patch Changes

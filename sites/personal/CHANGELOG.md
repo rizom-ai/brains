@@ -1,5 +1,75 @@
 # @brains/site-personal
 
+## 0.2.0-alpha.1011
+
+### Patch Changes
+
+- Updated dependencies [[`fa906e3`](https://github.com/rizom-ai/brains/commit/fa906e3317247c0d5fb5cf29533c1d24ef74f663), [`e98aa6c`](https://github.com/rizom-ai/brains/commit/e98aa6c6724196355561fb802abb6d4419844c7a)]:
+  - @brains/site-engine@0.2.0-alpha.1011
+  - @brains/utils@0.2.0-alpha.1011
+  - @brains/blog@0.2.0-alpha.1011
+  - @brains/sdk@0.2.0-alpha.1011
+  - @rizom/brain-ui@0.2.0-alpha.1011
+  - @brains/profile@0.2.0-alpha.1011
+  - @brains/site-info@0.2.0-alpha.1011
+  - @brains/site-composition@0.2.0-alpha.1011
+
+## 0.2.0-alpha.1010
+
+### Patch Changes
+
+- Updated dependencies [[`0008a90`](https://github.com/rizom-ai/brains/commit/0008a902859c794a6803696b65cff2ddd72f3e7e)]:
+  - @brains/site-engine@0.2.0-alpha.1010
+  - @brains/site-composition@0.2.0-alpha.1010
+  - @brains/blog@0.2.0-alpha.1010
+  - @brains/site-info@0.2.0-alpha.1010
+  - @brains/sdk@0.2.0-alpha.1010
+  - @brains/profile@0.2.0-alpha.1010
+  - @rizom/brain-ui@0.2.0-alpha.1010
+  - @brains/utils@0.2.0-alpha.1010
+
+## 0.2.0-alpha.1009
+
+### Patch Changes
+
+- Updated dependencies [[`f0350f4`](https://github.com/rizom-ai/brains/commit/f0350f4cd30eccdacbb04fb72e34359884c1206d)]:
+  - @brains/utils@0.2.0-alpha.1009
+  - @brains/blog@0.2.0-alpha.1009
+  - @brains/sdk@0.2.0-alpha.1009
+  - @rizom/brain-ui@0.2.0-alpha.1009
+  - @brains/profile@0.2.0-alpha.1009
+  - @brains/site-composition@0.2.0-alpha.1009
+  - @brains/site-engine@0.2.0-alpha.1009
+  - @brains/site-info@0.2.0-alpha.1009
+
+## 0.2.0-alpha.1008
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/blog@0.2.0-alpha.1008
+  - @brains/sdk@0.2.0-alpha.1008
+  - @rizom/brain-ui@0.2.0-alpha.1008
+  - @brains/profile@0.2.0-alpha.1008
+  - @brains/site-info@0.2.0-alpha.1008
+  - @brains/site-composition@0.2.0-alpha.1008
+  - @brains/site-engine@0.2.0-alpha.1008
+  - @brains/utils@0.2.0-alpha.1008
+
+## 0.2.0-alpha.1007
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/blog@0.2.0-alpha.1007
+  - @brains/sdk@0.2.0-alpha.1007
+  - @rizom/brain-ui@0.2.0-alpha.1007
+  - @brains/profile@0.2.0-alpha.1007
+  - @brains/site-info@0.2.0-alpha.1007
+  - @brains/site-composition@0.2.0-alpha.1007
+  - @brains/site-engine@0.2.0-alpha.1007
+  - @brains/utils@0.2.0-alpha.1007
+
 ## 0.2.0-alpha.1006
 
 ### Patch Changes

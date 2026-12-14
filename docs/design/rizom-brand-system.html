@@ -1,0 +1,1012 @@
+<!doctype html>
+<html lang="en" data-brand="rizom" data-theme="light" data-climate="paper">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Rizom’s SVG masters, social card, type, colour and semantic tokens. Edition 01."
+    />
+    <title>Rizom / Brand system review</title>
+    <link rel="stylesheet" href="rizom-pictograms.css" />
+    <script defer src="rizom-pictograms.js"></script>
+    <link
+      rel="icon"
+      href="../../shared/brand-rizom/assets/favicon.svg"
+      type="image/svg+xml"
+    />
+    <link rel="stylesheet" href="../../shared/theme-base/src/theme-base.css" />
+    <link rel="stylesheet" href="../../shared/brand-rizom/src/tokens.css" />
+    <link rel="stylesheet" href="../../shared/console-theme/src/console.css" />
+    <!-- Explicit opt-in for this standalone review only. The package's token
+         entrypoint never loads fonts. No Brain or app requests are made. -->
+    <link
+      id="web-fonts"
+      rel="stylesheet"
+      href="../../shared/brand-rizom/src/fonts.css"
+    />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--color-bg);
+        color: var(--color-text);
+        font: 18px/var(--rizom-body-leading) var(--font-body);
+        -webkit-font-smoothing: antialiased;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h1,
+      h2,
+      h3 {
+        font-family: var(--font-display);
+        font-weight: var(--rizom-display-weight);
+        letter-spacing: var(--rizom-display-tracking);
+        line-height: 1;
+      }
+      a {
+        color: inherit;
+        text-underline-offset: 4px;
+      }
+      button {
+        font: inherit;
+        cursor: pointer;
+      }
+      a:focus-visible,
+      button:focus-visible {
+        outline: 3px solid var(--color-accent);
+        outline-offset: 5px;
+      }
+      img {
+        display: block;
+        max-width: 100%;
+        height: auto;
+        /* Masters have fixed pigments, independent of document appearance. */
+        color-scheme: light;
+      }
+      code {
+        font: 11px/1.6 var(--font-mono);
+        overflow-wrap: anywhere;
+      }
+      ::selection {
+        background: var(--color-selection-bg);
+        color: var(--color-selection-text);
+      }
+      .container {
+        width: min(1320px, 100%);
+        margin: auto;
+        padding-inline: 54px;
+      }
+      .eyebrow {
+        font: 500 10px/1.6 var(--font-label);
+        letter-spacing: var(--rizom-label-tracking);
+        text-transform: uppercase;
+      }
+      .muted {
+        color: var(--color-text-muted);
+      }
+      .skip {
+        position: fixed;
+        top: -100px;
+        left: 20px;
+        z-index: 10;
+        padding: 12px;
+        background: var(--rizom-highlight);
+        color: var(--rizom-on-highlight);
+      }
+      .skip:focus {
+        top: 10px;
+      }
+      .review-header {
+        background: var(--color-bg-dark);
+        color: var(--color-text-on-dark);
+        border-bottom: 1px solid var(--color-rule);
+      }
+      .review-header .container {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 25px;
+        min-height: 88px;
+      }
+      .review-header img {
+        width: 142px;
+        height: auto;
+      }
+      .header-actions {
+        display: flex;
+        align-items: center;
+        gap: 26px;
+      }
+      .header-actions a {
+        font-size: 14px;
+      }
+      .appearance-button {
+        padding: 10px 16px;
+        background: var(--rizom-highlight);
+        color: var(--rizom-on-highlight);
+        border: 0;
+        border-radius: var(--rizom-radius-control);
+        font-size: 14px;
+        min-height: var(--rizom-control-min-height);
+      }
+      .review-header a:focus-visible,
+      .review-header button:focus-visible {
+        outline-color: var(--rizom-highlight);
+      }
+      .intro {
+        padding-block: 64px 50px;
+        display: grid;
+        grid-template-columns: 1.35fr 1fr;
+        gap: 65px;
+        align-items: end;
+      }
+      .intro h1 {
+        margin-top: 22px;
+        font-size: clamp(58px, 6vw, 88px);
+        line-height: var(--rizom-display-leading);
+      }
+      .intro h1 span {
+        color: var(--color-accent-text);
+      }
+      .intro .lead {
+        max-width: 400px;
+        font-size: 21px;
+      }
+      .intro .lead small {
+        display: block;
+        color: var(--color-text-muted);
+        font-size: 14px;
+        margin-top: 18px;
+      }
+      .section {
+        padding-block: 25px 40px;
+      }
+      .section-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 18px;
+        border-top: 1px solid var(--color-rule);
+        padding-top: 17px;
+        margin-bottom: 26px;
+      }
+      .section-head a {
+        font-size: 13px;
+        color: var(--color-text-muted);
+      }
+      .asset-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 18px;
+      }
+      .asset {
+        border: 1px solid var(--color-rule);
+        min-width: 0;
+      }
+      .asset-face {
+        min-height: 215px;
+        display: grid;
+        place-items: center;
+        padding: 32px;
+      }
+      .asset-face.light {
+        background: var(--rizom-highlight);
+      }
+      .asset-face.dark {
+        background: var(--color-bg-dark);
+      }
+      .asset-face.neutral {
+        background: var(--color-bg-card);
+      }
+      .asset-face .mark {
+        width: 116px;
+        height: 116px;
+      }
+      .asset-face .wordmark {
+        width: 230px;
+      }
+      .asset-face .mono {
+        width: 110px;
+        height: 110px;
+      }
+      .asset-caption {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px;
+        padding: 14px 16px;
+        font-size: 14px;
+        background: var(--color-bg-card);
+        border-top: 1px solid var(--color-rule);
+      }
+      .asset-caption span {
+        color: var(--color-text-muted);
+        font: 10px var(--font-mono);
+      }
+      .small-icons {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 35px;
+        min-height: 150px;
+      }
+      .icon-size {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 17px;
+        color: var(--color-text-muted);
+        font: 10px var(--font-label);
+      }
+      .masters-foot {
+        padding-top: 15px;
+        color: var(--color-text-muted);
+        font-size: 14px;
+      }
+      .social-grid {
+        display: grid;
+        grid-template-columns: 1.6fr 1fr;
+        gap: 38px;
+        align-items: center;
+      }
+      .social-card {
+        border: 1px solid var(--color-rule);
+      }
+      .social-grid h2 {
+        font-size: 40px;
+        margin-bottom: 22px;
+      }
+      .social-grid p {
+        font-size: 18px;
+        margin-bottom: 20px;
+      }
+      .social-grid a {
+        font-weight: 600;
+      }
+      .swatches {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+      .swatch {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        min-height: 135px;
+        padding: 18px;
+        border: 1px solid var(--color-rule);
+        gap: 24px;
+      }
+      .swatch strong {
+        font-size: 15px;
+        font-weight: 600;
+      }
+      .swatch.carbon {
+        background: var(--color-bg-dark);
+        color: var(--color-text-on-dark);
+      }
+      .swatch.chalk {
+        background: var(--color-bg);
+        color: var(--color-text);
+      }
+      .swatch.red {
+        background: var(--rizom-artwork);
+        color: var(--rizom-on-artwork);
+      }
+      .swatch.acid {
+        background: var(--rizom-highlight);
+        color: var(--rizom-on-highlight);
+      }
+      .token-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 35px;
+        margin-top: 35px;
+      }
+      .token-table {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+      }
+      .token-table caption {
+        font: 500 11px var(--font-label);
+        text-transform: uppercase;
+        text-align: left;
+        padding-bottom: 18px;
+        color: var(--color-text-muted);
+        letter-spacing: 0.06em;
+      }
+      .token-table th,
+      .token-table td {
+        text-align: left;
+        vertical-align: top;
+        padding: 13px 0;
+        border-top: 1px solid var(--color-rule);
+      }
+      .token-table th {
+        font-weight: 400;
+        width: 71%;
+        padding-right: 15px;
+      }
+      .token-table td {
+        text-align: right;
+      }
+      .token-table td code {
+        color: var(--color-text-muted);
+      }
+      .token-table .token-dot {
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        margin-right: 8px;
+        border: 1px solid var(--color-rule);
+      }
+      .control-proof {
+        padding: 28px;
+        background: var(--console-card);
+        border: 1px solid var(--color-rule);
+      }
+      .control-proof h3 {
+        font-size: 30px;
+        margin: 20px 0 15px;
+      }
+      .control-proof p {
+        color: var(--console-text-dim);
+        font-size: 17px;
+        max-width: 420px;
+      }
+      .control-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin: 24px 0;
+      }
+      .control {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: var(--rizom-control-min-height);
+        padding: 10px 18px;
+        border: 1px solid var(--color-rule-strong);
+        border-radius: var(--rizom-radius-control);
+        font: 600 15px var(--font-body);
+        background: transparent;
+        color: var(--console-text);
+        text-decoration: none;
+        transition: background var(--rizom-motion-duration)
+          var(--rizom-motion-easing);
+      }
+      .control.primary {
+        background: var(--console-accent);
+        color: var(--console-on-accent);
+        border-color: var(--console-accent);
+      }
+      .control.primary:hover {
+        background: var(--color-brand-hover);
+        border-color: var(--color-brand-hover);
+      }
+      .status-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        padding-top: 18px;
+        border-top: 1px solid var(--color-rule);
+      }
+      .status {
+        padding: 4px 9px;
+        font-size: 13px;
+      }
+      .status.success {
+        color: var(--color-status-success-text);
+        background: var(--color-status-success-bg);
+      }
+      .status.warning {
+        color: var(--color-status-warning-text);
+        background: var(--color-status-warning-bg);
+      }
+      .status.danger {
+        color: var(--color-status-danger-text);
+        background: var(--color-status-danger-bg);
+      }
+      .control-proof .proof-note {
+        font-size: 12px;
+        color: var(--console-text-muted);
+        margin-top: 18px;
+      }
+      .type-grid {
+        display: grid;
+        grid-template-columns: 1.3fr 1fr;
+        gap: 50px;
+      }
+      .type-grid h2 {
+        font-size: clamp(44px, 4.5vw, 66px);
+      }
+      .type-grid .body-sample {
+        font-size: 21px;
+        max-width: 410px;
+        margin-top: 27px;
+      }
+      .type-grid .type-label {
+        margin-top: 18px;
+        color: var(--color-text-muted);
+        font: 10px var(--font-label);
+      }
+      .principle {
+        padding: 26px 0 26px 27px;
+        border-left: 3px solid var(--color-accent);
+      }
+      .principle h3 {
+        font-size: 31px;
+        margin-bottom: 20px;
+      }
+      .principle p {
+        color: var(--color-text-muted);
+      }
+      .font-control {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-top: 24px;
+        font-size: 14px;
+      }
+      .font-control input {
+        width: 18px;
+        height: 18px;
+        accent-color: var(--color-accent);
+      }
+      .footer {
+        display: flex;
+        align-items: start;
+        justify-content: space-between;
+        gap: 30px;
+        border-top: 1px solid var(--color-rule);
+        margin-top: 20px;
+        padding-block: 25px 45px;
+        font-size: 14px;
+      }
+      .footer p {
+        max-width: 630px;
+        color: var(--color-text-muted);
+      }
+      .footer a {
+        white-space: nowrap;
+      }
+      @media (max-width: 850px) {
+        .container {
+          padding-inline: 30px;
+        }
+        .intro {
+          gap: 35px;
+        }
+        .intro h1 {
+          font-size: 64px;
+        }
+        .intro .lead {
+          font-size: 18px;
+        }
+        .asset-face {
+          min-height: 170px;
+          padding: 22px;
+        }
+        .asset-face .mark {
+          width: 95px;
+          height: 95px;
+        }
+        .asset-caption {
+          padding: 12px;
+          font-size: 12px;
+        }
+        .asset-caption span {
+          font-size: 9px;
+        }
+        .token-grid {
+          gap: 22px;
+        }
+        .control-proof {
+          padding: 22px;
+        }
+        .social-grid {
+          gap: 26px;
+          grid-template-columns: 1.3fr 1fr;
+        }
+        .social-grid h2 {
+          font-size: 34px;
+        }
+        .social-grid p {
+          font-size: 16px;
+        }
+        .type-grid {
+          gap: 30px;
+        }
+      }
+      @media (max-width: 600px) {
+        .container {
+          padding-inline: 22px;
+        }
+        .review-header .container {
+          flex-wrap: wrap;
+          padding-block: 18px;
+          gap: 16px;
+        }
+        .review-header img {
+          width: 120px;
+        }
+        .header-actions {
+          width: 100%;
+          justify-content: space-between;
+          gap: 18px;
+        }
+        .header-actions a {
+          font-size: 13px;
+        }
+        .appearance-button {
+          padding-inline: 12px;
+          font-size: 13px;
+        }
+        .intro {
+          grid-template-columns: minmax(0, 1fr);
+          padding-block: 38px;
+          gap: 25px;
+        }
+        .intro h1 {
+          font-size: clamp(54px, 13vw, 72px);
+        }
+        .intro .lead {
+          font-size: 20px;
+        }
+        .section {
+          padding-block: 20px 28px;
+        }
+        .asset-grid {
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+          gap: 12px;
+        }
+        .asset-face {
+          min-height: 145px;
+          padding: 16px;
+        }
+        .asset-face .mark,
+        .asset-face .mono {
+          width: 80px;
+          height: 80px;
+        }
+        .asset-caption {
+          flex-direction: column;
+          align-items: start;
+          gap: 4px;
+        }
+        .small-icons {
+          gap: 15px;
+          min-height: 110px;
+        }
+        .icon-size {
+          font-size: 9px;
+          gap: 13px;
+        }
+        .social-grid,
+        .token-grid,
+        .type-grid {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 27px;
+        }
+        .social-grid h2 {
+          font-size: 36px;
+        }
+        .swatches {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .swatch {
+          min-height: 110px;
+          padding: 15px;
+        }
+        .type-grid h2 {
+          font-size: 48px;
+        }
+        .principle {
+          padding-block: 12px;
+          padding-left: 20px;
+        }
+        .footer {
+          flex-direction: column;
+          gap: 20px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to brand system</a>
+    <header class="review-header">
+      <div class="container">
+        <a
+          href="rizom-independent-by-nature.html"
+          aria-label="Rizom — back to the concept"
+          ><img
+            src="../../shared/brand-rizom/assets/wordmark-inverse.svg"
+            width="170"
+            height="48"
+            alt=""
+        /></a>
+        <div class="header-actions">
+          <a href="rizom-independent-by-nature.html">← Identity study 02</a
+          ><button
+            type="button"
+            id="appearance"
+            class="appearance-button"
+            aria-label="Use dark appearance"
+          >
+            Night appearance ↗
+          </button>
+        </div>
+      </div>
+    </header>
+    <main class="container" id="content">
+      <div class="intro">
+        <div>
+          <p class="eyebrow">Rizom brand book / Visual standards 01</p>
+          <h1>Same spirit.<br /><span>Shared parts.</span></h1>
+        </div>
+        <p class="lead">
+          Inspect the master artwork, try both appearances and check the type
+          with web fonts off.<small
+            ><a href="rizom-brand-book.md">Read the brand book ↗</a> · Local
+            review · Web fonts enabled by default.</small
+          >
+        </p>
+      </div>
+      <section class="section" aria-label="SVG master contact sheet">
+        <div class="section-head">
+          <h2 class="eyebrow">01 / The masters</h2>
+          <a href="../../shared/brand-rizom/README.md"
+            >Usage &amp; implementation notes ↗</a
+          >
+        </div>
+        <div class="asset-grid">
+          <figure class="asset" style="margin: 0">
+            <div class="asset-face light">
+              <img
+                class="mark"
+                src="../../shared/brand-rizom/assets/mark.svg"
+                width="120"
+                height="120"
+                alt="Carbon and vermilion open joint on an acid ground"
+              />
+            </div>
+            <figcaption class="asset-caption">
+              <a href="../../shared/brand-rizom/assets/mark.svg"
+                >Positive symbol ↗</a
+              ><span>SVG / 120 × 120</span>
+            </figcaption>
+          </figure>
+          <figure class="asset" style="margin: 0">
+            <div class="asset-face dark">
+              <img
+                class="mark"
+                src="../../shared/brand-rizom/assets/mark-inverse.svg"
+                width="120"
+                height="120"
+                alt="Vermilion and acid open joint on carbon"
+              />
+            </div>
+            <figcaption class="asset-caption">
+              <a href="../../shared/brand-rizom/assets/mark-inverse.svg"
+                >Inverse symbol ↗</a
+              ><span>SVG / 120 × 120</span>
+            </figcaption>
+          </figure>
+          <figure class="asset" style="margin: 0">
+            <div class="asset-face light">
+              <img
+                class="mono"
+                src="../../shared/brand-rizom/assets/mark-mono.svg"
+                width="120"
+                height="120"
+                alt="Single-colour open joint"
+              />
+            </div>
+            <figcaption class="asset-caption">
+              <a href="../../shared/brand-rizom/assets/mark-mono.svg"
+                >Single colour ↗</a
+              ><span>INLINE / currentColor</span>
+            </figcaption>
+          </figure>
+          <figure class="asset" style="margin: 0">
+            <div class="asset-face light">
+              <img
+                class="wordmark"
+                src="../../shared/brand-rizom/assets/wordmark.svg"
+                width="170"
+                height="48"
+                alt="Rizom outlined wordmark in carbon"
+              />
+            </div>
+            <figcaption class="asset-caption">
+              <a href="../../shared/brand-rizom/assets/wordmark.svg"
+                >Positive wordmark ↗</a
+              ><span>OUTLINED / NO FONTS</span>
+            </figcaption>
+          </figure>
+          <figure class="asset" style="margin: 0">
+            <div class="asset-face dark">
+              <img
+                class="wordmark"
+                src="../../shared/brand-rizom/assets/wordmark-inverse.svg"
+                width="170"
+                height="48"
+                alt="Rizom outlined wordmark in chalk"
+              />
+            </div>
+            <figcaption class="asset-caption">
+              <a href="../../shared/brand-rizom/assets/wordmark-inverse.svg"
+                >Inverse wordmark ↗</a
+              ><span>OUTLINED / NO FONTS</span>
+            </figcaption>
+          </figure>
+          <figure class="asset" style="margin: 0">
+            <div class="asset-face neutral">
+              <div class="small-icons">
+                <div class="icon-size">
+                  <img
+                    src="../../shared/brand-rizom/assets/favicon.svg"
+                    width="16"
+                    height="16"
+                    alt="Rizom favicon at 16 pixels"
+                  /><span>16px</span>
+                </div>
+                <div class="icon-size">
+                  <img
+                    src="../../shared/brand-rizom/assets/favicon.svg"
+                    width="24"
+                    height="24"
+                    alt="Rizom favicon at 24 pixels"
+                  /><span>24px</span>
+                </div>
+                <div class="icon-size">
+                  <img
+                    src="../../shared/brand-rizom/assets/favicon.svg"
+                    width="32"
+                    height="32"
+                    alt="Rizom favicon at 32 pixels"
+                  /><span>32px</span>
+                </div>
+              </div>
+            </div>
+            <figcaption class="asset-caption">
+              <a href="../../shared/brand-rizom/assets/favicon.svg"
+                >The small test ↗</a
+              ><span>FIXED CARBON TILE</span>
+            </figcaption>
+          </figure>
+        </div>
+        <p class="masters-foot">
+          The new lettering takes its squared counter and open terminals from
+          the joint. Both wordmarks and the social card use the same five
+          hand-drawn letters, without font requests. Distinctiveness review is
+          still pending.
+        </p>
+      </section>
+      <section class="section" aria-label="Pictograms">
+        <div class="section-head">
+          <h2 class="eyebrow">01b / Open-joint pictograms</h2>
+          <button type="button" data-ink aria-pressed="false">
+            Single ink
+          </button>
+        </div>
+        <ul class="pictograms" aria-label="Ten pictograms"></ul>
+        <p class="masters-foot">
+          24 × 24 units, 2.25 stroke. The second ink picks out the action or
+          connection. Switch to one ink to check the shapes alone, or
+          <a href="rizom-independent-by-nature.html#studio"
+            >see them in Studio ↗</a
+          >.
+        </p>
+      </section>
+      <section class="section" aria-label="Social-card master">
+        <div class="section-head">
+          <h2 class="eyebrow">02 / Beyond the browser</h2>
+          <span class="eyebrow muted">1200 × 630 / Vector master</span>
+        </div>
+        <div class="social-grid">
+          <a
+            href="../../shared/brand-rizom/assets/social-card.svg"
+            aria-label="Open the social-card SVG master"
+            ><img
+              class="social-card"
+              src="../../shared/brand-rizom/assets/social-card.svg"
+              width="1200"
+              height="630"
+              alt="Rizom: Independent by nature. Connected by choice. An open-source AI agent for you or your team."
+          /></a>
+          <div>
+            <h2>Small signature.<br />Big presence.</h2>
+            <p>
+              The same parts work on a link preview, a presentation cover, or
+              the side of a workshop wall.
+            </p>
+            <p class="muted">
+              Use the PNG for link previews. The SVG is the source for print and
+              for other export sizes.
+            </p>
+            <a
+              href="../../shared/brand-rizom/assets/social-card.svg"
+              download="rizom-social-card.svg"
+              >Download the SVG master ↓</a
+            >
+            <a
+              href="../../shared/brand-rizom/assets/social-card.png"
+              download="rizom-social-card.png"
+              >Download the PNG ↓</a
+            >
+          </div>
+        </div>
+      </section>
+      <section class="section" aria-label="Semantic token proof">
+        <div class="section-head">
+          <h2 class="eyebrow">03 / Pigments are not interface colours</h2>
+          <span class="eyebrow muted" id="mode-label">Light / Paper</span>
+        </div>
+        <div class="swatches">
+          <div class="swatch carbon">
+            <strong>Carbon</strong><code>Fixed dark field</code>
+          </div>
+          <div class="swatch chalk">
+            <strong id="ground-name">Chalk</strong
+            ><code data-token="--color-bg"></code>
+          </div>
+          <div class="swatch red">
+            <strong>Vermilion</strong><code data-token="--rizom-artwork"></code>
+          </div>
+          <div class="swatch acid">
+            <strong>Acid</strong><code data-token="--rizom-highlight"></code>
+          </div>
+        </div>
+        <div class="token-grid">
+          <table class="token-table">
+            <caption>
+              Actual resolved values / Switch appearance to compare
+            </caption>
+            <tbody id="token-values"></tbody>
+          </table>
+          <div class="control-proof">
+            <p class="eyebrow">Existing console contract</p>
+            <h3>Quiet, when it counts.</h3>
+            <p>
+              These controls read the shared <code>--console-*</code> aliases.
+              No separate app palette. No brand pigment standing in for status.
+            </p>
+            <div class="control-actions">
+              <a
+                class="control primary"
+                href="../../shared/brand-rizom/README.md"
+                >Read the usage guide ↗</a
+              ><a class="control" href="rizom-independent-by-nature.html#studio"
+                >See the Studio study ↗</a
+              >
+            </div>
+            <div class="status-row" aria-label="Status colour examples">
+              <span class="status success">Saved</span
+              ><span class="status warning">Needs review</span
+              ><span class="status danger">Failed</span>
+            </div>
+            <p class="proof-note">
+              Colour examples only—not live jobs or saved product state. The
+              status palette comes from theme-base.
+            </p>
+          </div>
+        </div>
+      </section>
+      <section class="section" aria-label="Typography and fallback proof">
+        <div class="section-head">
+          <h2 class="eyebrow">04 / A voice at every size</h2>
+          <span class="eyebrow muted">Display / Everyday / Technical</span>
+        </div>
+        <div class="type-grid">
+          <div>
+            <h2>Serious tools.<br />Room to play.</h2>
+            <p class="type-label">BRICOLAGE GROTESQUE / DISPLAY</p>
+            <p class="body-sample">
+              An independent mind doesn’t need to shout all day. Give the work
+              room. Keep the words clear.
+            </p>
+            <p class="type-label">SOURCE SANS 3 / BODY</p>
+            <p class="type-label">IBM PLEX MONO / LABELS &amp; CODE</p>
+            <label class="font-control"
+              ><input id="font-loading" type="checkbox" checked />Use the
+              optional web fonts</label
+            >
+          </div>
+          <div class="principle">
+            <h3>The personality stays.<br />The noise goes.</h3>
+            <p>
+              The palette and letterforms carry the identity. Applications don’t
+              need huge display type, giant symbols, or persistent animation to
+              feel like Rizom.
+            </p>
+            <p style="margin-top: 18px">
+              The five Latin font files are embedded. Turn them off to see the
+              system fallbacks. Neither option needs a font service.
+            </p>
+          </div>
+        </div>
+      </section>
+      <footer class="footer">
+        <p>
+          Local applications: Rizom Brain, Studio, Foundation, documentation and
+          Rizom Work. These illustrate the current brand book, not a deployment.
+        </p>
+        <a href="rizom-independent-by-nature.html">Back to the direction ↗</a>
+      </footer>
+    </main>
+    <script>
+      const root = document.documentElement;
+      const appearance = document.getElementById("appearance");
+      const tokenNames = [
+        "--color-bg",
+        "--color-bg-card",
+        "--color-text",
+        "--color-text-muted",
+        "--color-accent",
+        "--color-on-accent",
+        "--color-brand-hover",
+        "--console-accent",
+        "--rizom-radius-control",
+        "--rizom-motion-duration",
+      ];
+      const table = document.getElementById("token-values");
+      for (const name of tokenNames) {
+        const row = document.createElement("tr");
+        const heading = document.createElement("th");
+        heading.scope = "row";
+        const code = document.createElement("code");
+        code.textContent = name;
+        heading.append(code);
+        const cell = document.createElement("td");
+        const value = document.createElement("code");
+        value.dataset.token = name;
+        cell.append(value);
+        row.append(heading, cell);
+        table.append(row);
+      }
+      function refreshTokens() {
+        const style = getComputedStyle(root);
+        document.querySelectorAll("[data-token]").forEach((node) => {
+          node.textContent = style.getPropertyValue(node.dataset.token).trim();
+        });
+      }
+      appearance.addEventListener("click", () => {
+        const dark = root.dataset.theme !== "dark";
+        root.dataset.theme = dark ? "dark" : "light";
+        root.dataset.climate = dark ? "instrument" : "paper";
+        appearance.textContent = dark
+          ? "Day appearance ↗"
+          : "Night appearance ↗";
+        appearance.setAttribute(
+          "aria-label",
+          `Use ${dark ? "light" : "dark"} appearance`,
+        );
+        document.getElementById("mode-label").textContent = dark
+          ? "Dark / Instrument"
+          : "Light / Paper";
+        document.getElementById("ground-name").textContent = dark
+          ? "Carbon"
+          : "Chalk";
+        refreshTokens();
+      });
+      document
+        .getElementById("font-loading")
+        .addEventListener("change", (event) => {
+          document.getElementById("web-fonts").disabled = !event.target.checked;
+        });
+      const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+      reducedMotion.addEventListener("change", refreshTokens);
+      refreshTokens();
+    </script>
+  </body>
+</html>

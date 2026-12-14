@@ -40,6 +40,16 @@ describe("EntityUrlGenerator.isCitable", () => {
     expect(urls.hasRoute("post")).toBe(true);
   });
 
+  it("links and cites nothing of a type the site publishes no pages for", () => {
+    const urls = new EntityUrlGenerator({
+      topic: { label: "Topic", pages: false },
+      post: { label: "Post" },
+    });
+    expect(urls.hasRoute("topic")).toBe(false);
+    expect(urls.isCitable("topic")).toBe(false);
+    expect(urls.hasRoute("post")).toBe(true);
+  });
+
   it("can exclude every configured type", () => {
     const urls = new EntityUrlGenerator({
       post: { label: "Post", citable: false },

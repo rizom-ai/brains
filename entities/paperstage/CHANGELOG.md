@@ -1,5 +1,70 @@
 # @brains/storyfold
 
+## 0.2.0-alpha.1011
+
+### Patch Changes
+
+- [#1466](https://github.com/rizom-ai/brains/pull/1466) [`fa906e3`](https://github.com/rizom-ai/brains/commit/fa906e3317247c0d5fb5cf29533c1d24ef74f663) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Serve a Paperstage talk's pictures as optimized WebP files instead of PNG originals or inline base64. A section's data can name an image as `entity://image/<id>`; the site build prepares it as it prepares the page and puts its largest WebP in its place. The optimizer now keeps a variant at the source's own width, so the largest loses nothing. A one-ink stage's pictures come inked from the intake plugin's picture route, and a talk's page asks for its opening screen's pictures first.
+
+- [#1468](https://github.com/rizom-ai/brains/pull/1468) [`51e365c`](https://github.com/rizom-ai/brains/commit/51e365c80f8e7746d6cf8fc08a03c87c1c4d9426) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Play staged Markdown sets and per-beat changes, resolve alternate drawings under the same image policy, and offer a visual scene workshop with downloadable Markdown and art.
+- Updated dependencies [[`fa906e3`](https://github.com/rizom-ai/brains/commit/fa906e3317247c0d5fb5cf29533c1d24ef74f663), [`51e365c`](https://github.com/rizom-ai/brains/commit/51e365c80f8e7746d6cf8fc08a03c87c1c4d9426)]:
+  - @brains/paperstage-format@0.2.0-alpha.1011
+  - @brains/media-page-composer@0.2.0-alpha.1011
+  - @brains/sdk@0.2.0-alpha.1011
+  - @rizom/brain-ui@0.2.0-alpha.1011
+  - @brains/contracts@0.2.0-alpha.1011
+  - @brains/image@0.2.0-alpha.1011
+
+## 0.2.0-alpha.1010
+
+### Patch Changes
+
+- [#1461](https://github.com/rizom-ai/brains/pull/1461) [`0008a90`](https://github.com/rizom-ai/brains/commit/0008a902859c794a6803696b65cff2ddd72f3e7e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Let a site publish no pages for an entity type (`pages: false`) and name a type's index page (`index.title`, `index.description`). Describe an entry's page with its own description, give every page an absolute canonical URL and an `og:url`, home included, and answer `HEAD` on a page only a `GET` route serves. A form's thanks page now shows only after a post, and a form whose posts open a page of their own has none. Paperstage's home talk can carry the ways out its site names, the gallery leaves out the home talk, names each date once and starts a card's opening before it comes into view, and the editor's page is titled "Write a talk — Paperstage".
+- Updated dependencies []:
+  - @brains/media-page-composer@0.2.0-alpha.1010
+  - @brains/sdk@0.2.0-alpha.1010
+  - @brains/image@0.2.0-alpha.1010
+  - @rizom/brain-ui@0.2.0-alpha.1010
+  - @brains/contracts@0.2.0-alpha.1010
+  - @brains/paperstage-format@0.2.0-alpha.1010
+
+## 0.2.0-alpha.1009
+
+### Patch Changes
+
+- Updated dependencies [[`04ff979`](https://github.com/rizom-ai/brains/commit/04ff979c91c7d27c02f775d86623f58515f59264), [`5f8ff1c`](https://github.com/rizom-ai/brains/commit/5f8ff1c18d993ae32bb4478e8ff9e77a3202a208)]:
+  - @brains/contracts@0.2.0-alpha.1009
+  - @brains/paperstage-format@0.2.0-alpha.1009
+  - @brains/sdk@0.2.0-alpha.1009
+  - @rizom/brain-ui@0.2.0-alpha.1009
+  - @brains/media-page-composer@0.2.0-alpha.1009
+  - @brains/image@0.2.0-alpha.1009
+
+## 0.2.0-alpha.1008
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1008
+  - @rizom/brain-ui@0.2.0-alpha.1008
+  - @brains/contracts@0.2.0-alpha.1008
+  - @brains/image@0.2.0-alpha.1008
+  - @brains/media-page-composer@0.2.0-alpha.1008
+  - @brains/paperstage-format@0.2.0-alpha.1008
+
+## 0.2.0-alpha.1007
+
+### Patch Changes
+
+- [#1457](https://github.com/rizom-ai/brains/pull/1457) [`df8ffc6`](https://github.com/rizom-ai/brains/commit/df8ffc6904fdc23f1a5d262f4675e2f2c4d7ae56) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Open an editable copy of a published Paperstage example from a link. Show the blank writing option up front and put featured talks first in the gallery and editor.
+- Updated dependencies [[`df8ffc6`](https://github.com/rizom-ai/brains/commit/df8ffc6904fdc23f1a5d262f4675e2f2c4d7ae56)]:
+  - @brains/paperstage-format@0.2.0-alpha.1007
+  - @brains/sdk@0.2.0-alpha.1007
+  - @rizom/brain-ui@0.2.0-alpha.1007
+  - @brains/contracts@0.2.0-alpha.1007
+  - @brains/image@0.2.0-alpha.1007
+  - @brains/media-page-composer@0.2.0-alpha.1007
+
 ## 0.2.0-alpha.1006
 
 ### Patch Changes

@@ -52,6 +52,10 @@ const reference = (
   kicker,
 });
 
+function headings(html: string): (string | undefined)[] {
+  return [...html.matchAll(/<h2>([^<]+)<\/h2>/g)].map((m) => m[1]);
+}
+
 function render(data: unknown): string {
   return renderToStaticMarkup(
     <WritingArchive {...writingSchema.parse(data)} />,
@@ -96,8 +100,7 @@ describe("the Writing archive", () => {
 
   test("puts essays and presentations on one thread, newest first", () => {
     const html = render(data);
-    const titles = [...html.matchAll(/<b>([^<]+)<\/b>/g)].map((m) => m[1]);
-    expect(titles).toEqual([
+    expect(headings(html)).toEqual([
       "Community, Collective, Core",
       "The Future of Work is Play",
       "Social contracts",
@@ -105,17 +108,26 @@ describe("the Writing archive", () => {
     ]);
   });
 
-  test("draws essays as lanterns with their excerpt and presentations as plain nodes", () => {
+  test("links each whole entry with its source, date and excerpt available immediately", () => {
     const html = render(data);
     expect(html).toContain('<ol class="thread-list">');
+    expect(html).not.toContain("animation-delay");
     expect(html).toContain(
-      '<li class="piece piece--essay" style="animation-delay:0.55s"><span class="piece__mark" aria-hidden="true"></span><a href="/essays/play"><small>Essay · 3 March 2026</small><b>The Future of Work is Play</b><span>Excerpt of The Future of Work is Play</span></a></li>',
+      '<li class="piece piece--essay"><a href="/essays/play">',
     );
     expect(html).toContain(
-      '<li class="piece piece--deck" style="animation-delay:0.4s"><span class="piece__mark" aria-hidden="true"></span><a href="/decks/core"><small>Presentation · 14 April 2026</small><b>Community, Collective, Core</b><span>Core Principles of Rizom</span></a></li>',
+      '<span>Essay</span><time dateTime="2026-03-03T00:00:00.000Z">3 March 2026</time>',
     );
-    // A presentation without a date falls back to when it was made.
-    expect(html).toContain("<small>Presentation · 1 June 2024</small>");
+    expect(html).toContain(
+      "<h2>The Future of Work is Play</h2><p>Excerpt of The Future of Work is Play</p>",
+    );
+    expect(html).toContain(
+      '<li class="piece piece--deck"><a href="/decks/core">',
+    );
+    expect(html).toContain("<p>Core Principles of Rizom</p>");
+    expect(html).toContain(
+      '<span>Presentation</span><time dateTime="2024-06-01T00:00:00.000Z">1 June 2024</time>',
+    );
   });
 
   test("is the Foundation's essays and presentations and its members' writing, on one thread", () => {
@@ -131,8 +143,7 @@ describe("the Writing archive", () => {
         reference("aside", "An Aside", "2025-12-01T00:00:00.000Z", null),
       ],
     });
-    const titles = [...html.matchAll(/<b>([^<]+)<\/b>/g)].map((m) => m[1]);
-    expect(titles).toEqual([
+    expect(headings(html)).toEqual([
       "Scale Without a Center",
       "Community, Collective, Core",
       "The Future of Work is Play",
@@ -140,8 +151,9 @@ describe("the Writing archive", () => {
       "Social contracts",
       "Kick Off 2025",
     ]);
+    expect(html).toContain("<h1>Writing</h1>");
     expect(html).toContain(
-      "<h1>Essays, presentations and members&#x27; writing.</h1>",
+      'value="member"/>Members&#x27; writing <span>2</span>',
     );
   });
 
@@ -158,10 +170,14 @@ describe("the Writing archive", () => {
       ],
     });
     expect(html).toContain(
-      '<li class="piece piece--member" style="animation-delay:0.4s"><span class="piece__mark" aria-hidden="true"></span><a href="https://yeehaa.io/essays/scale"><small>Yeehaa · New Institutions · 10 November 2026</small><b>Scale Without a Center</b><span>Summary of Scale Without a Center</span></a></li>',
+      '<li class="piece piece--member"><a href="https://yeehaa.io/essays/scale"><div class="piece__source"><span>Yeehaa · New Institutions</span>',
     );
     // A piece outside a series names its author alone.
-    expect(html).toContain("<small>Yeehaa · 1 December 2025</small>");
+    expect(html).toContain(
+      '<span>Yeehaa</span><time dateTime="2025-12-01T00:00:00.000Z">1 December 2025</time>',
+    );
+    expect(html).toContain('class="piece__arrow">↗</span>');
+    expect(html).not.toContain("<fieldset");
   });
 
   test("filters by kind without script, starting on everything", () => {
@@ -170,17 +186,15 @@ describe("the Writing archive", () => {
       '<fieldset class="archive__filter"><legend>Show</legend>',
     );
     expect(html).toContain(
-      '<label><input type="radio" name="show" checked="" value="all"/>Everything</label>',
+      '<label><input type="radio" name="show" checked="" value="all"/>Everything <span>4</span></label>',
     );
     expect(html).toContain(
-      '<label><input type="radio" name="show" value="essay"/>Essays</label>',
+      '<label><input type="radio" name="show" value="essay"/>Essays <span>2</span></label>',
     );
     expect(html).toContain(
-      '<label><input type="radio" name="show" value="deck"/>Presentations</label>',
+      '<label><input type="radio" name="show" value="deck"/>Presentations <span>2</span></label>',
     );
-    expect(html).toContain(
-      '<label><input type="radio" name="show" value="member"/>Members&#x27; writing</label>',
-    );
+    expect(html).not.toContain('value="member"');
     expect(html).not.toContain("<script");
     expect(html).toContain('href="/styles/writing.css"');
   });
@@ -190,9 +204,10 @@ describe("the Writing archive", () => {
       posts: [post("draft", "Unlinked", null)],
       decks: [],
     });
-    expect(html).toContain(
-      "<div><small>Essay · 1 January 2025</small><b>Unlinked</b>",
-    );
+    expect(html).toContain('<li class="piece piece--essay"><div>');
+    expect(html).toContain("<h2>Unlinked</h2>");
+    expect(html).not.toContain("piece__arrow");
+    expect(render({})).not.toContain("<fieldset");
     expect(render({})).toContain(
       '<p class="archive__empty">Nothing published yet.</p>',
     );

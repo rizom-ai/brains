@@ -42,6 +42,20 @@ const createDoc = (
 });
 
 describe("DocListTemplate", () => {
+  test("pairs documentation statistics with semantic definition terms and values", () => {
+    const html = render(
+      <DocListTemplate
+        baseUrl={null}
+        docs={[createDoc("one", "2026-08-30T17:20:03.000Z", 1)]}
+        pagination={null}
+      />,
+    );
+    const stats = html.match(/<dl\b[^>]*>[\s\S]*?<\/dl>/)?.[0] ?? "";
+    expect(stats).toMatch(/<dt[^>]*>Documents<\/dt><dd[^>]*>1<\/dd>/);
+    expect(stats).toMatch(/<dt[^>]*>Sections<\/dt><dd[^>]*>1<\/dd>/);
+    expect(stats).toMatch(/<dt[^>]*>Updated<\/dt><dd[^>]*>August 2026<\/dd>/);
+    expect(stats).not.toContain("<strong");
+  });
   test("shows the month of the latest documentation update", () => {
     const html = render(
       <DocListTemplate

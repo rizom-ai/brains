@@ -1,5 +1,13 @@
 # @rizom/site
 
+## 0.2.0-alpha.261
+
+### Patch Changes
+
+- [#1461](https://github.com/rizom-ai/brains/pull/1461) [`0008a90`](https://github.com/rizom-ai/brains/commit/0008a902859c794a6803696b65cff2ddd72f3e7e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Let a site publish no pages for an entity type (`pages: false`) and name a type's index page (`index.title`, `index.description`).
+
+  Publish only Paperstage's own pages: no notes, links, topics, agents, skills, summaries or newsletters. The gallery is titled "Gallery — Paperstage", the home talk offers the gallery, About, Pricing and GitHub under its ⋯, and the footer links the library on npm beside GitHub.
+
 ## 0.2.0-alpha.260
 
 ### Patch Changes

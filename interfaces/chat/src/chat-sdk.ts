@@ -1,6 +1,7 @@
 import type { ClassRuntimeState } from "@brains/sdk/internal/interface-runtime";
 import { Chat, type Adapter } from "chat";
 import { createDiscordAdapter } from "@chat-adapter/discord";
+import { OwnerDiscordAdapter } from "./owner-discord-adapter";
 import { createSlackAdapter } from "@chat-adapter/slack";
 import { createMatrixAdapter } from "@beeper/chat-adapter-matrix";
 import { createMemoryState } from "@chat-adapter/state-memory";
@@ -29,6 +30,7 @@ export interface MatrixCredentials {
 interface CreateChatSdkAppOptions {
   userName: string;
   discord: DiscordChatAdapterConfig | undefined;
+  ownerDiscordWarning?: (message: string) => void;
   slack: SlackChatAdapterConfig | undefined;
   matrix: MatrixChatAdapterConfig | undefined;
   /**
@@ -56,12 +58,14 @@ function requireConfigValue(
 export function createChatSdkApp(options: CreateChatSdkAppOptions): ChatSdkApp {
   const { discord, slack, matrix } = options;
   const discordAdapter = discord
-    ? createDiscordAdapter({
-        botToken: discord.botToken,
-        publicKey: discord.publicKey,
-        applicationId: discord.applicationId,
-        mentionRoleIds: discord.mentionRoleIds,
-      })
+    ? options.ownerDiscordWarning
+      ? new OwnerDiscordAdapter(discord, options.ownerDiscordWarning)
+      : createDiscordAdapter({
+          botToken: discord.botToken,
+          publicKey: discord.publicKey,
+          applicationId: discord.applicationId,
+          mentionRoleIds: discord.mentionRoleIds,
+        })
     : undefined;
   if (discordAdapter) options.gatewayLoop.setAdapter(discordAdapter);
   // Under exactOptionalPropertyTypes, the Chat SDK adapters' botUserId

@@ -142,6 +142,23 @@ describe("a reference stored before one address", () => {
     expect(read.metadata).not.toHaveProperty("sourceBrain");
   });
 
+  it("keeps a title-shaped source id distinct from the record key and URL", async () => {
+    const harness = await installed();
+    const adapter = harness.getEntityRegistry().getAdapter("reference");
+    const read = adapter.fromMarkdown(
+      storedBefore({
+        sourceEntityType: "post",
+        sourceEntityId: "Field Notes from May",
+        sourceBrain: "did:web:author.example",
+      }),
+    );
+    expect(read.metadata).toMatchObject({
+      address: "@author.example/post/Field Notes from May",
+      sourceUri: "at://did:plc:author/ai.rizom.brain.post/essay",
+      url: "https://author.example/essays/essay",
+    });
+  });
+
   it("reads a brain named by another DID, or by none, from the page it links to", async () => {
     const harness = await installed();
     const adapter = harness.getEntityRegistry().getAdapter("reference");

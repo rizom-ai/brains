@@ -10,8 +10,8 @@ interface Item {
   metadata: {
     title: string;
     description: null;
-    publishedAt: null;
-    event: null;
+    publishedAt: string | null;
+    event: string | null;
     stage?: string | null;
   };
 }
@@ -66,6 +66,43 @@ describe("the gallery of paperstages", () => {
     expect(html).toContain(JSON.stringify(PHONE_QUERY));
     expect(html).toContain("IntersectionObserver");
     expect(html).toContain("about:blank");
+  });
+
+  it("starts a card's opening a screen before it comes into view, so none waits as a bare title", () => {
+    const html = renderToStaticMarkup(
+      PaperstageList({ paperstage: [item("a-pitch", "A pitch")] }),
+    );
+    expect(html).toContain('rootMargin: "100% 0px"');
+  });
+
+  it("names its date once: the occasion's own when it holds it, else in words", () => {
+    const talk = item("agents", "Agents");
+    const html = renderToStaticMarkup(
+      PaperstageList({
+        paperstage: [
+          {
+            ...talk,
+            metadata: {
+              ...talk.metadata,
+              event: "Hub Hoi An, March 16, 2026",
+              publishedAt: "2026-03-16T20:00:00.000Z",
+            },
+          },
+          {
+            ...item("lesson", "Lesson"),
+            metadata: {
+              ...item("lesson", "Lesson").metadata,
+              publishedAt: "2026-12-09T00:00:00.000Z",
+            },
+          },
+        ],
+      }),
+    );
+    expect(html).toContain(
+      '<p class="ps-gallery__meta">Hub Hoi An, March 16, 2026</p>',
+    );
+    expect(html).toContain('<p class="ps-gallery__meta">December 9, 2026</p>');
+    expect(html).not.toContain("3/16/2026");
   });
 
   it("has a poster and no place for a frame for a paperstage without a page", () => {

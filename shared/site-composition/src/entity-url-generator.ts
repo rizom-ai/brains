@@ -10,6 +10,8 @@ export interface EntityDisplayMap {
     pluralName?: string | undefined;
     /** A source candidate; false always excludes it from answer citations. */
     citable?: boolean | undefined;
+    /** False: the site publishes no pages for the type. */
+    pages?: boolean | undefined;
   };
 }
 
@@ -28,10 +30,12 @@ export class EntityUrlGenerator {
   /**
    * Check if an entity type has a configured display entry (is linkable).
    * @param entityType The entity type to check
-   * @returns true if the entity type has an explicit display entry
+   * @returns true if the entity type has an explicit display entry that
+   * publishes its pages
    */
   hasRoute(entityType: string): boolean {
-    return this.entityDisplay?.[entityType] !== undefined;
+    const entry = this.entityDisplay?.[entityType];
+    return entry !== undefined && entry.pages !== false;
   }
 
   /**

@@ -300,6 +300,52 @@ exports[`ReactBuilder behavioral baseline characterizes representative routes, m
               "type": "text",
               "value": 
 "
+    "
+,
+            },
+            {
+              "attributes": [
+                [
+                  "href",
+                  "/",
+                ],
+                [
+                  "rel",
+                  "canonical",
+                ],
+              ],
+              "children": [],
+              "name": "link",
+              "namespace": "http://www.w3.org/1999/xhtml",
+              "type": "element",
+            },
+            {
+              "type": "text",
+              "value": 
+"
+    "
+,
+            },
+            {
+              "attributes": [
+                [
+                  "content",
+                  "/",
+                ],
+                [
+                  "property",
+                  "og:url",
+                ],
+              ],
+              "children": [],
+              "name": "meta",
+              "namespace": "http://www.w3.org/1999/xhtml",
+              "type": "element",
+            },
+            {
+              "type": "text",
+              "value": 
+"
     
     "
 ,
@@ -1018,6 +1064,29 @@ exports[`ReactBuilder behavioral baseline characterizes representative routes, m
               "type": "text",
               "value": 
 "
+    "
+,
+            },
+            {
+              "attributes": [
+                [
+                  "content",
+                  "/canonical-writing",
+                ],
+                [
+                  "property",
+                  "og:url",
+                ],
+              ],
+              "children": [],
+              "name": "meta",
+              "namespace": "http://www.w3.org/1999/xhtml",
+              "type": "element",
+            },
+            {
+              "type": "text",
+              "value": 
+"
     
     "
 ,
@@ -1706,6 +1775,29 @@ exports[`ReactBuilder behavioral baseline characterizes representative routes, m
               ],
               "children": [],
               "name": "link",
+              "namespace": "http://www.w3.org/1999/xhtml",
+              "type": "element",
+            },
+            {
+              "type": "text",
+              "value": 
+"
+    "
+,
+            },
+            {
+              "attributes": [
+                [
+                  "content",
+                  "/posts",
+                ],
+                [
+                  "property",
+                  "og:url",
+                ],
+              ],
+              "children": [],
+              "name": "meta",
               "namespace": "http://www.w3.org/1999/xhtml",
               "type": "element",
             },
@@ -2431,6 +2523,29 @@ exports[`ReactBuilder behavioral baseline characterizes representative routes, m
               "type": "text",
               "value": 
 "
+    "
+,
+            },
+            {
+              "attributes": [
+                [
+                  "content",
+                  "/posts/example",
+                ],
+                [
+                  "property",
+                  "og:url",
+                ],
+              ],
+              "children": [],
+              "name": "meta",
+              "namespace": "http://www.w3.org/1999/xhtml",
+              "type": "element",
+            },
+            {
+              "type": "text",
+              "value": 
+"
     
     "
 ,
@@ -3142,6 +3257,29 @@ exports[`ReactBuilder behavioral baseline characterizes representative routes, m
               ],
               "children": [],
               "name": "link",
+              "namespace": "http://www.w3.org/1999/xhtml",
+              "type": "element",
+            },
+            {
+              "type": "text",
+              "value": 
+"
+    "
+,
+            },
+            {
+              "attributes": [
+                [
+                  "content",
+                  "/prose",
+                ],
+                [
+                  "property",
+                  "og:url",
+                ],
+              ],
+              "children": [],
+              "name": "meta",
               "namespace": "http://www.w3.org/1999/xhtml",
               "type": "element",
             },
@@ -3875,6 +4013,29 @@ exports[`ReactBuilder behavioral baseline characterizes representative routes, m
               ],
               "children": [],
               "name": "link",
+              "namespace": "http://www.w3.org/1999/xhtml",
+              "type": "element",
+            },
+            {
+              "type": "text",
+              "value": 
+"
+    "
+,
+            },
+            {
+              "attributes": [
+                [
+                  "content",
+                  "/canvas",
+                ],
+                [
+                  "property",
+                  "og:url",
+                ],
+              ],
+              "children": [],
+              "name": "meta",
               "namespace": "http://www.w3.org/1999/xhtml",
               "type": "element",
             },

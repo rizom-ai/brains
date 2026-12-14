@@ -137,6 +137,12 @@ describe("renderDashboardPageHtml", () => {
 
     const html = renderDashboardPageHtml(input);
 
+    expect(html).toContain("fonts.googleapis.com");
+    const embedded = renderDashboardPageHtml({
+      ...input,
+      themeCSS: ":root { --font-source: embedded; }",
+    });
+    expect(embedded).not.toMatch(/fonts\.(googleapis|gstatic)\.com/);
     expect(html).toContain(":root { --color-accent: #c6ff00; }");
     expect(html.indexOf("--color-accent: #c6ff00")).toBeLessThan(
       html.indexOf("data-dashboard-styles"),

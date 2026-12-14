@@ -13,6 +13,7 @@ import { StudioSystemFields } from "./studio-system-fields";
 import { applyFieldChange } from "./editor-workflow";
 import { Field } from "./entity-fields";
 import { BodyEditor } from "./body-editor";
+import { StudioHomeView } from "./studio-home";
 import { SaveStateNotice } from "./editor-status";
 import { createStudioQueryClient } from "./query-client";
 import {
@@ -94,6 +95,7 @@ beforeEach(() => {
     KeyboardEvent: windowInstance.KeyboardEvent,
     NodeFilter: windowInstance.NodeFilter,
     HTMLInputElement: windowInstance.HTMLInputElement,
+    HTMLTextAreaElement: windowInstance.HTMLTextAreaElement,
     MutationObserver: windowInstance.MutationObserver,
     ResizeObserver: windowInstance.ResizeObserver,
     requestAnimationFrame:
@@ -303,6 +305,87 @@ describe("System grouped field editing", () => {
 });
 
 describe("Studio App transport", () => {
+  it("keeps the next thought and avoids a second request while Home saves a note", async () => {
+    const pending = Promise.withResolvers<Response>();
+    const home = {
+      role: "trusted",
+      onAsk: (): void => {},
+      onNavigate: (): void => {},
+    } as const;
+    const api = new StudioApi({
+      basePath: "/studio",
+      fetch: async (input, init): Promise<Response> => {
+        if (init?.method === "POST") {
+          requests.push(String(input));
+          return pending.promise;
+        }
+        return Response.json({
+          now: "2026-07-11T10:00:00Z",
+          needsYou: [],
+          drafts: [],
+          published: [],
+          status: {
+            tone: "good",
+            text: "Ready",
+            history: { label: "History", href: "/studio/history" },
+          },
+        });
+      },
+    });
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={createStudioQueryClient()}>
+          <StudioApiProvider api={api}>
+            <StudioHomeView {...home} />
+          </StudioApiProvider>
+        </QueryClientProvider>,
+      ),
+    );
+    await waitFor(
+      () => document.querySelector("[data-home-composer] textarea") !== null,
+    );
+    const field = document.querySelector<HTMLTextAreaElement>(
+      "[data-home-composer] textarea",
+    );
+    if (!field) throw new Error("Home composer missing");
+    expect(field.placeholder).not.toContain("ask");
+    const submit = async (text: string): Promise<void> => {
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(
+          HTMLTextAreaElement.prototype,
+          "value",
+        )?.set?.call(field, text);
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      await act(async () => {
+        field.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            key: "Enter",
+            shiftKey: true,
+            bubbles: true,
+          }),
+        );
+      });
+    };
+    await submit("Saturday cover");
+    await waitFor(
+      () =>
+        document.querySelector('[aria-keyshortcuts="Shift+Enter"]')
+          ?.textContent === "Saving…",
+    );
+    await submit("Ask about opening times");
+    expect(requests).toHaveLength(1);
+    pending.resolve(
+      Response.json({ entityId: "saturday-cover", jobId: "saved" }),
+    );
+    await waitFor(
+      () =>
+        document.querySelector("[data-home-composer] a")?.textContent ===
+        "Open Saturday cover",
+    );
+    expect(field.value).toBe("Ask about opening times");
+  });
+
   it("does not inherit a historical folder from a note creation URL", async () => {
     const destinations: unknown[] = [];
     const api = new StudioApi({

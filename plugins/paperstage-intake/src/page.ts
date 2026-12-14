@@ -1,5 +1,9 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import {
+  ANALYTICS_CONNECT_SRC,
+  ANALYTICS_SCRIPT_SRC,
+} from "@brains/utils/analytics-csp";
+import {
   DRAWN_PIECE_ID,
   PaperstageDetail,
   cutoutImages,
@@ -22,7 +26,7 @@ import { DRAWN_PATH } from "./draw";
 import { EDITOR_SCRIPT } from "./editor";
 import type { PaperstageModel } from "@brains/paperstage-format";
 import type { PastedPaperstage } from "./paste";
-import { GALLERY_PATH, PAPER_CSS, paperBar } from "./paper";
+import { GALLERY_PATH, PAPER_CSS, PRIVACY_LINK, paperBar } from "./paper";
 import { scriptResponse, scriptSrc } from "./scripts";
 import { SIGN_IN_CODE_PATH } from "./access";
 import { EDITOR_PAGE_PATH, MADE_PATH, PASTE_PAGE_PATH } from "./state";
@@ -68,7 +72,7 @@ const KEEP_MADE_SCRIPT = `const keepMade = (only) => {
 /** The note's script: copies the paperstage's link, and folds a new
  * paperstage's note away once the visitor presents, so it never hides the
  * words underneath it. */
-const NOTE_SCRIPT = `{
+export const NOTE_SCRIPT: string = `{
 ${KEEP_MADE_SCRIPT}const fold = (event) => {
   const note = document.querySelector(".ps-paste-note details[data-new]");
   if (!note || !note.open || (event.target.closest && event.target.closest(".ps-paste-note"))) return;
@@ -96,7 +100,8 @@ if (own && window.crypto && crypto.subtle) {
   }, () => {});
 }
 // Made while signed in: kept with that email at once, then shown as kept.
-if (new URLSearchParams(location.search).get("new") === "1")
+// A browser not signed in asks nothing: the page says which it is.
+if (new URLSearchParams(location.search).get("new") === "1" && document.querySelector("[data-signed-in]"))
   keepMade(key).then((kept) => { if (kept > 0) location.reload(); });
 document.addEventListener("click", (event) => {
   const button = event.target.closest && event.target.closest("[data-copy-link]");
@@ -160,9 +165,12 @@ const escape = (text: string): string =>
 function drawnImages(model: PaperstageModel): Record<string, string> {
   const actors = model.screens.flatMap((screen) =>
     [screen, ...screen.details].flatMap((face) =>
-      face.faces.flatMap((side) =>
-        side.parts.flatMap((part) => (part.kind === "actor" ? [part.src] : [])),
-      ),
+      face.faces.flatMap((side) => [
+        ...side.parts.flatMap((part) =>
+          part.kind === "actor" ? [part.src] : [],
+        ),
+        ...(side.changes ?? []).flatMap(({ src }) => (src ? [src] : [])),
+      ]),
     ),
   );
   return Object.fromEntries(
@@ -185,6 +193,12 @@ function withPiecesOnly(
       parts: face.parts.filter(
         (part) => part.kind !== "actor" || Object.hasOwn(pieces, part.src),
       ),
+      // Alternate drawings are preloaded even before their beat is reached.
+      ...(face.changes && {
+        changes: face.changes.filter(
+          ({ src }) => src === undefined || Object.hasOwn(pieces, src),
+        ),
+      }),
     })),
   });
   return {
@@ -245,11 +259,13 @@ function note(
   origin: string,
   isNew: boolean,
   reviewing: boolean,
+  signedIn: boolean,
 ): string {
   const saved = reviewing ? REVIEW_AGAIN : "";
+  // The note's script keeps a new talk with the email only where it says so.
+  const aside = `<aside class="ps-paste-note"${signedIn ? " data-signed-in" : ""}>`;
   const expiresAt = paperstage.metadata.expiresAt;
-  if (!expiresAt)
-    return `<aside class="ps-paste-note">${saved}${editLink(key, true)}</aside>`;
+  if (!expiresAt) return `${aside}${saved}${editLink(key, true)}</aside>`;
   const until = new Date(expiresAt).toLocaleDateString("en-GB", {
     day: "numeric",
     month: "long",
@@ -260,8 +276,8 @@ function note(
   const keep = `<a href="${PASTE_PAGE_PATH}/claim?link=${key}">Keep it</a>`;
   const body = `<p>Its link:</p><p class="ps-paste-link"><input readonly value="${escape(link)}" aria-label="The paperstage's link"><button type="button" data-copy-link>Copy</button></p><p>Kept until ${escape(until)}. ${keep} to keep it longer, or to ask to show it in the gallery.</p>`;
   return isNew
-    ? `<aside class="ps-paste-note">${saved}<details open data-new><summary><strong>Your paperstage is ready.</strong></summary><p>Present it, or send the link.</p>${body}</details>${editLink(key, false)}</aside>`
-    : `<aside class="ps-paste-note">${saved}<details><summary>Kept until ${escape(until)}</summary>${body}</details>${editLink(key, false)}</aside>`;
+    ? `${aside}${saved}<details open data-new><summary><strong>Your paperstage is ready.</strong></summary><p>Present it, or send the link.</p>${body}</details>${editLink(key, false)}</aside>`
+    : `${aside}${saved}<details><summary>Kept until ${escape(until)}</summary>${body}</details>${editLink(key, false)}</aside>`;
 }
 
 function document(
@@ -395,6 +411,8 @@ export function pastedPage(options: {
   served?: Readonly<Record<string, string>>;
   /** Each piece's drawings in other families. */
   drawings?: FamilyDrawings;
+  /** Whether the browser is signed in: a new talk is then kept with its email. */
+  signedIn?: boolean;
 }): string {
   const { paperstage, key, origin, themeCSS, isNew } = options;
   const markup = played({
@@ -410,7 +428,7 @@ export function pastedPage(options: {
   return document(
     paperstage.metadata.title,
     themeCSS,
-    `${note(paperstage, key, origin, isNew, options.reviewing === true)}${markup}<script src="${scriptSrc("use.js", USE_BEACON_SCRIPT)}" defer></script>`,
+    `${note(paperstage, key, origin, isNew, options.reviewing === true, options.signedIn === true)}${markup}<script src="${scriptSrc("use.js", USE_BEACON_SCRIPT)}" defer></script>`,
     {
       title: paperstage.metadata.title,
       url: `${origin}${PASTE_PAGE_PATH}/${key}`,
@@ -451,6 +469,8 @@ const MINE_CSS = `
 .ps-mine__code-label { display: block; margin: 1.5rem 0 0.5rem; color: var(--ps-soft); font-weight: 500; }
 .ps-mine__ask .ps-btn { height: auto; min-height: 2.9rem; }
 @media (min-width: 701px) { .ps-mine__ask { grid-template-columns: minmax(0, 1fr) auto; } }
+.ps-mine__fine { margin: 0.6rem 0 0; font-size: 0.85rem; color: var(--ps-soft, var(--color-text-muted)); }
+.ps-mine__fine a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .ps-mine__list { list-style: none; margin: 0 0 1.5rem; padding: 0; border-top: 1px solid var(--ps-line); }
 .ps-mine__list li { display: flex; align-items: center; gap: 0.5rem; min-height: 3.5rem; padding: 0.5rem 0;
   border-bottom: 1px solid var(--ps-line); }
@@ -501,7 +521,7 @@ export function minePage(options: {
             ? `<p class="ps-mine__said" role="status">${escape(CODE_SAYS[query.get("code") ?? ""] ?? "")}</p>`
             : ""
         }<label class="ps-mine__code-label" for="ps-mine-code">Or enter the code from the email</label><form class="ps-mine__ask" method="post" action="${SIGN_IN_CODE_PATH}"><input class="ps-field" id="ps-mine-code" type="text" name="code" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="123456"><button class="ps-btn ps-btn--secondary" type="submit">Sign in</button></form>`
-      : `<h1>Sign in</h1>${notice}<form class="ps-mine__ask" method="post" action="${PASTE_PAGE_PATH}/signin"><input class="ps-field" type="email" name="email" required maxlength="254" autocomplete="email" placeholder="you@example.com" aria-label="Your email">${edit ? `<input type="hidden" name="edit" value="${edit}">` : ""}<button class="ps-btn ps-btn--secondary" type="submit">Send me a link</button></form>`;
+      : `<h1>Sign in</h1>${notice}<form class="ps-mine__ask" method="post" action="${PASTE_PAGE_PATH}/signin"><input class="ps-field" type="email" name="email" required maxlength="254" autocomplete="email" placeholder="you@example.com" aria-label="Your email">${edit ? `<input type="hidden" name="edit" value="${edit}">` : ""}<button class="ps-btn ps-btn--secondary" type="submit">Send me a link</button></form><p class="ps-mine__fine">${PRIVACY_LINK}</p>`;
   return document(
     "My paperstages",
     options.themeCSS,
@@ -533,8 +553,8 @@ export const PAGE_HEADERS: Record<string, string> = {
   "Referrer-Policy": "same-origin",
   "X-Content-Type-Options": "nosniff",
   "X-Robots-Tag": "noindex, nofollow",
-  "Content-Security-Policy":
-    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https:; font-src 'self' https: data:; img-src 'self' https: data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+  // The site's analytics count these pages, as they count its own.
+  "Content-Security-Policy": `default-src 'self'; script-src 'self' ${ANALYTICS_SCRIPT_SRC}; connect-src 'self' ${ANALYTICS_CONNECT_SRC}; style-src 'self' 'unsafe-inline' https:; font-src 'self' https: data:; img-src 'self' https: data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`,
 };
 
 /** A sample's opening: a page as any other, but pictured inside this site's own editor. */

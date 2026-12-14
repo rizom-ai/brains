@@ -10,7 +10,8 @@
  */
 import {
   gathered,
-  organism,
+  nodeIcon,
+  illustratedOrganism,
   placed,
   ring,
   scatter,
@@ -104,8 +105,41 @@ const partnerLinks: Thread[] = [
   ["pc1", "PC", "K2", 20],
 ];
 
-export const workOrganism: Organism = organism({
+const workStyles = `
+#work-hero h1 { font-size: clamp(2.5rem, 5.1vw, 4.7rem); }
+#work-hero .doors-in a { text-decoration: underline; text-underline-offset: 0.25em; }
+.figure.work-org[data-stage="0"] {
+  --paper: var(--rizom-highlight);
+  --ink: var(--rizom-on-highlight);
+  --signal: var(--rizom-artwork);
+}
+@media (max-width: 60rem) and (height > 30rem), (width < 38rem) {
+  .figure.work-org[data-stage="0"] { background: var(--paper); }
+  .figure.work-org[data-stage="0"] .o-name { max-width: 145%; }
+  .figure.work-org[data-stage="6"] .o-name { font-size: 0.69rem; }
+  #work-hero h1 { font-size: clamp(2rem, 10vw, 3.6rem); }
+}
+`;
+
+export const workOrganism: Organism = illustratedOrganism({
   id: "work-org",
+  styles: workStyles,
+  artwork: {
+    ...Object.fromEntries(W.map((id) => [id, nodeIcon("person", 32)])),
+    ...Object.fromEntries(O.map((id) => [id, nodeIcon("brain", 30)])),
+    ...Object.fromEntries(D.map((id) => [id, nodeIcon("file", 36)])),
+    H0: nodeIcon("person", 69),
+    H1: nodeIcon("person", 69),
+    L: nodeIcon("brain", 68),
+    A: nodeIcon("answer", 42),
+    SPO: nodeIcon("person", 32),
+    MD: nodeIcon("terminal", 38),
+    K0: nodeIcon("network", 40),
+    K1: nodeIcon("team", 40),
+    K2: nodeIcon("site", 40),
+    PA: nodeIcon("person", 41),
+    PC: nodeIcon("team", 41),
+  },
   kinds: {
     L: "lantern",
     A: "hollow",
@@ -193,36 +227,36 @@ export const workOrganism: Organism = organism({
     names(partnerLinks),
   ],
   labels: [
-    [[C, 450, "everything runs through a few people"]],
+    [[C, 534, "everything runs through a few people"]],
     [
-      [C, 96, "who knows what"],
-      [528, 470, "whose judgment settles it", "end"],
-      [72, 470, "how knowledge moves", "start"],
+      [C, 70, "who knows what"],
+      [C, 514, "whose judgment settles it"],
+      [C, 555, "how knowledge moves"],
     ],
     [
       [505, 82, "an agent"],
       [C, C + 40, "what nobody wrote down"],
     ],
     [
-      [C, C + 46, "the hub's Brain"],
+      [C, C + 62, "the hub's Brain"],
       [C, 30, "a sponsor"],
       [C, 540, "members with a Brain of their own"],
     ],
     [
-      [C, C + 48, "the team's Brain"],
+      [C, C + 62, "the team's Brain"],
       [C, 512, "a setup at a fixed price"],
       [C, 540, "then a monthly fee, or run it yourself"],
     ],
     [
-      [255, 348, "memory it owns"],
-      [365, 270, "a small open model"],
+      [255, 374, "memory it owns"],
+      [365, 233, "a small open model"],
     ],
     [
       [150, 284, "hubs"],
       [450, 284, "teams"],
       [300, 492, "public bodies"],
-      [70, 505, "advisers"],
-      [530, 505, "certified partners"],
+      [70, 520, "advisers"],
+      [505, 544, "certified partners"],
     ],
   ],
 });

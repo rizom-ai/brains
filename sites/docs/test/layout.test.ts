@@ -16,7 +16,7 @@ const siteInfo: SiteLayoutInfo = {
   },
   navigation: {
     primary: [
-      { label: "Docs", href: "/", priority: 10 },
+      { label: "Docs", href: "/docs", priority: 10 },
       { label: "Guides", href: "/guides", priority: 20 },
       // Generated for every entity type the brain lists; not the docs'.
       { label: "Topics", href: "/topics", priority: 40 },
@@ -63,6 +63,10 @@ describe("DocsSiteLayout", () => {
   test("marks the section of the page being read", () => {
     expect(html).toMatch(/href="\/guides"[^>]*aria-current="page"/);
     expect(html).not.toMatch(/href="\/"[^>]*aria-current="page"/);
+    expect(page("/")).toContain('href="/docs">Docs</a>');
+    for (const path of ["/docs", "/docs/getting-started"]) {
+      expect(page(path)).toContain('href="/docs" aria-current="page">Docs</a>');
+    }
   });
 
   test("links the site's code and offers its call to action", () => {
@@ -95,6 +99,9 @@ describe("DocsSiteLayout", () => {
 
 describe("the docs site's navigation", () => {
   test("puts the guides beside the docs", () => {
+    expect(
+      site.routes.find((r) => r.path === "/docs")?.navigation,
+    ).toMatchObject({ show: true, label: "Docs" });
     // The generated /guides route pluralizes `label` into "Guides".
     expect(site.entityDisplay["guide"]?.label).toBe("Guide");
     expect(site.entityDisplay["guide"]?.navigation).toEqual({

@@ -583,6 +583,7 @@ export class ChatTurnController {
     if (!isEnabledChatPlatform(this.deps.config, platform)) return;
     const platformConfig = this.getPlatformConfig(thread);
     if (!platformConfig?.captureUrls) return;
+    if (thread.isDM && !platformConfig.allowDMs) return;
     if (!platformConfig.requireMention) return;
     if (!isAllowedChannel(thread, platformConfig)) return;
     if (message.author.isMe) return;

@@ -78,6 +78,23 @@ describe("a form's page", () => {
     expect(html).not.toContain("<script");
   });
 
+  it("links the site's privacy page in the small print under the form, when it names one", () => {
+    const named = formDefinitionSchema.parse({
+      ...formDefinitionSchema.parse(form),
+      privacy: "/privacy",
+    });
+    expect(renderForm(named, { token })).toContain(
+      '<button type="submit">Send note</button></form><p class="form__fine"><a href="/privacy">How we handle what you send</a></p>',
+    );
+    expect(
+      renderForm(named, {
+        token,
+        copy: { ...FORM_COPY, privacy: "How we handle your email" },
+      }),
+    ).toContain('<a href="/privacy">How we handle your email</a>');
+    expect(renderForm(form, { token })).not.toContain('class="form__fine"');
+  });
+
   it("puts back the visitor's draft, escaped, with each field's error beside it", () => {
     const html = renderForm(form, {
       token,

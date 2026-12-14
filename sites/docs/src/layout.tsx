@@ -11,7 +11,7 @@ import {
    entity type it lists (topics, links, posts); those stay unlinked here, as
    on the other sites whose layout owns the navigation. Labels still come
    from the site's navigation. */
-const DOCS_SECTIONS = ["/", "/guides"];
+const DOCS_SECTIONS = ["/docs", "/guides"];
 
 /* The site-info entity always carries a copyright, but the framework fills
    an empty one with this placeholder; the footer shows a real one or none. */
@@ -22,9 +22,8 @@ function signature(info: SiteLayoutInfo): string | null {
   return value && value !== COPYRIGHT_FALLBACK ? value : null;
 }
 
-/** The page is the item, or sits under it; home is current only on itself. */
+/** Reference pages belong to Docs; the other navigation item is Guides. */
 function isCurrent(item: NavigationItem, path: string): boolean {
-  if (item.href === "/") return path === "/";
   return path === item.href || path.startsWith(`${item.href}/`);
 }
 
@@ -70,7 +69,11 @@ export function DocsSiteLayout({
     <div className="ds-site">
       <header className="ds-bar">
         <div className="ds-bar__inner">
-          <a className="ds-brand" href="/">
+          <a
+            className="ds-brand"
+            href="/"
+            aria-current={path === "/" ? "page" : undefined}
+          >
             {siteInfo.title}
           </a>
           <nav className="ds-nav" aria-label="Site">

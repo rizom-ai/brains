@@ -30,6 +30,7 @@ import type { UserPermissionLevel } from "@brains/templates";
 import type { Channel } from "@brains/contracts";
 import type { IMCPTransport } from "@brains/mcp-service";
 import type { AuthBackend } from "../contracts/auth";
+import type { OpenOwnerSetting } from "../internal/owner-setting";
 import type { ClassRuntimeState } from "../service/service-runtime";
 import type { SchemaValue } from "../internal/schema-value";
 import {
@@ -164,6 +165,7 @@ export interface InterfaceRuntime {
    * so the records stored before the conversion are the ones it reads after.
    */
   readonly classRuntimeState: ClassRuntimeState;
+  readonly ownerSetting: OpenOwnerSetting;
   /**
    * Run once the brain is ready, where the class's onReady ran: after every
    * plugin has registered and the shell prepared its ready state. Handlers
@@ -339,6 +341,7 @@ export interface InterfaceRuntimeBinding {
   /** Whether some plugin answers a message type. */
   readonly answers: (messageType: string) => boolean;
   readonly runtimeState: Pick<IRuntimeStateNamespace, "scoped">;
+  readonly ownerSetting: OpenOwnerSetting;
   /** Keeps a release to run when the interface shuts down. */
   readonly onRelease: (release: () => void) => void;
   /** Keeps a handler to run once the brain is ready. */
@@ -472,6 +475,7 @@ function bindInterfaceRuntime(
       binding.messaging.request(contract, request),
     hasOwner: (contract) => binding.answers(contract.name),
     classRuntimeState: classRuntimeStateOf(binding.runtimeState),
+    ownerSetting: binding.ownerSetting,
     ready(handler): void {
       binding.onReady(async () => handler());
     },
