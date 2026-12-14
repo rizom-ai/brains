@@ -96,13 +96,15 @@ export const TIDY_SAYS: Readonly<Record<string, string>> = {
 
 /**
  * What tidying changes on the card and the sheet, as the editor's script
- * runs it: once tidied, the card says so with Put mine back beside it, and
- * Tidy it is no longer the primary on either; put back, both are as before.
+ * runs it: once tidied, the card says only that, with Put mine back beside
+ * it, and Tidy it is no longer the primary on the sheet; put back, both are
+ * as before.
  */
 export const TIDY_MARKS: string = String.raw`
   const tidyMarks = (parts, done) => {
     if (parts.line) parts.line.hidden = done;
     if (parts.done) parts.done.hidden = !done;
+    if (parts.acts) parts.acts.hidden = done;
     parts.open?.classList.toggle("ps-btn--primary", !done);
     parts.open?.classList.toggle("ps-import-offer__tidy", !done);
     parts.open?.classList.toggle("ps-btn--quiet", done);
@@ -181,6 +183,7 @@ export const IMPORT_CSS = `
   .ps-import-offer .ps-btn.ps-import-offer__tidy { background: var(--ps-field, #fbf6ec); color: var(--color-text, #18132a); border: 1px solid var(--ps-line-strong, rgb(24 19 42 / 0.24)); }
 }
 .ps-import-offer__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.9rem; margin-top: 0.55rem; }
+.ps-import-offer__acts[hidden] { display: none; }
 `;
 
 /**
@@ -338,6 +341,7 @@ export const IMPORT_SCRIPT: string = String.raw`
       {
         line: importOffer?.querySelector("[data-import-line]"),
         done: importOffer?.querySelector("[data-tidy-done]"),
+        acts: importOffer?.querySelector("[data-import-acts]"),
         open: importOffer?.querySelector("[data-tidy-open]"),
         go: tidyGo,
         undo: tidyUndo,
