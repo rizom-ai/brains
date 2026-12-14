@@ -1,5 +1,15 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1022
+
+### Patch Changes
+
+- [#1482](https://github.com/rizom-ai/brains/pull/1482) [`d63a55a`](https://github.com/rizom-ai/brains/commit/d63a55ab5a003e1a53b6228d1f9033dbd71078b1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The brain's agent reads the Inbox with its own tool, `unified-inbox_list`: the open and high-urgency counts per source and a page of items, each with its source and item ids and the actions its source offers, never an item's original text. Asked for the Inbox, the agent no longer has to find it among the Studio workspaces first.
+
+  A tool called over MCP or by the brain's agent now parses its input once: a transform in a tool's input schema no longer runs twice.
+
+- [#1488](https://github.com/rizom-ai/brains/pull/1488) [`dbd6fd0`](https://github.com/rizom-ai/brains/commit/dbd6fd09885ae5958c2a98ea6d0e1cd37dda4cf4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `@rizom/brain/services` exports `defineRead` and `ReadDefinition`. A service declares what the brain's agent can read about its work, binds it in the new `operations` slot, and the agent is offered it as the tool `<package id>_<name>` at the read's permission, run as the caller.
+
 ## 0.2.0-alpha.1021
 
 ### Patch Changes
