@@ -35,6 +35,8 @@ type Name =
   | "rowDetail"
   | "here"
   | "actions"
+  | "portal"
+  | "fixedControl"
   | "phoneWide"
   | "quietDanger"
   | "roleLink"
@@ -215,6 +217,8 @@ export const accountStyles: Record<Name, stylex.StyleXStyles> = stylex.create({
     fontSize: 12,
     fontWeight: 600,
   },
+  portal: { color: "var(--console-text)", textUnderlineOffset: 3 },
+  fixedControl: { flexShrink: 0 },
   form: { display: "grid", gap: 14, minWidth: 0 },
   field: { display: "grid", gap: 6, minWidth: 0 },
   formLabel: {

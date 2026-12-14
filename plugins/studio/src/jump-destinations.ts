@@ -40,7 +40,10 @@ export function studioJumpDestinations(options: {
     ...options.workspaceRegistry
       .listOffered()
       .filter((workspace) => RANK[workspace.permission] <= rank),
-    ...listBuiltInStudioWorkspaces(options.permissionLevel),
+    ...listBuiltInStudioWorkspaces(
+      options.permissionLevel,
+      options.context.hasPlugin("chat"),
+    ),
   ]
     .sort((a, b) => a.priority - b.priority || a.id.localeCompare(b.id))
     .map((workspace) => ({

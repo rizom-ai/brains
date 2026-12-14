@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1008
+
+### Patch Changes
+
+- [#1458](https://github.com/rizom-ai/brains/pull/1458) [`20b893f`](https://github.com/rizom-ai/brains/commit/20b893fd666291b53a26736d1e5fe53ee6e909f8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When the brain's agent asks `workspace_read` or `workspace_run` for a workspace that does not exist, such as "Inbox" instead of `unified-inbox:inbox`, the error names the workspaces the caller may open, so the agent reads the one it meant instead of giving up.
+
 ## 0.2.0-alpha.1007
 
 ### Patch Changes

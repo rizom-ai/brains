@@ -512,6 +512,10 @@ describe("prepareSiteBuild", () => {
     expect(bare.preparedBuild.staticAssets["/favicon.svg"]).toBe(
       DEFAULT_FAVICON_SVG,
     );
+    // Drawn as /favicon.ico too, for a page that links no icon.
+    expect(Object.keys(bare.preparedBuild.generatedAssets ?? {})).toEqual([
+      "/favicon.ico",
+    ]);
 
     const own = await prepare({ "/favicon.svg": "<svg>own</svg>" });
     expect(own.preparedBuild.staticAssets["/favicon.svg"]).toBe(
@@ -556,7 +560,12 @@ describe("prepareSiteBuild", () => {
     // PNG icons drawn from the lantern, written as files beside the pages.
     expect(
       Object.keys(installed.preparedBuild.generatedAssets ?? {}).sort(),
-    ).toEqual(["/apple-touch-icon.png", "/icon-192.png", "/icon-512.png"]);
+    ).toEqual([
+      "/apple-touch-icon.png",
+      "/favicon.ico",
+      "/icon-192.png",
+      "/icon-512.png",
+    ]);
     expect(globalHeadScripts[0]).toBe('<script id="global"></script>');
     expect(globalHeadScripts.join("\n")).toContain(
       '<link rel="manifest" href="/site.webmanifest">',
