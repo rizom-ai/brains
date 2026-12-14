@@ -1,5 +1,9 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import {
+  ANALYTICS_CONNECT_SRC,
+  ANALYTICS_SCRIPT_SRC,
+} from "@brains/utils/analytics-csp";
+import {
   DRAWN_PIECE_ID,
   PaperstageDetail,
   cutoutImages,
@@ -68,7 +72,7 @@ const KEEP_MADE_SCRIPT = `const keepMade = (only) => {
 /** The note's script: copies the paperstage's link, and folds a new
  * paperstage's note away once the visitor presents, so it never hides the
  * words underneath it. */
-const NOTE_SCRIPT = `{
+export const NOTE_SCRIPT: string = `{
 ${KEEP_MADE_SCRIPT}const fold = (event) => {
   const note = document.querySelector(".ps-paste-note details[data-new]");
   if (!note || !note.open || (event.target.closest && event.target.closest(".ps-paste-note"))) return;
@@ -96,7 +100,8 @@ if (own && window.crypto && crypto.subtle) {
   }, () => {});
 }
 // Made while signed in: kept with that email at once, then shown as kept.
-if (new URLSearchParams(location.search).get("new") === "1")
+// A browser not signed in asks nothing: the page says which it is.
+if (new URLSearchParams(location.search).get("new") === "1" && document.querySelector("[data-signed-in]"))
   keepMade(key).then((kept) => { if (kept > 0) location.reload(); });
 document.addEventListener("click", (event) => {
   const button = event.target.closest && event.target.closest("[data-copy-link]");
@@ -245,11 +250,13 @@ function note(
   origin: string,
   isNew: boolean,
   reviewing: boolean,
+  signedIn: boolean,
 ): string {
   const saved = reviewing ? REVIEW_AGAIN : "";
+  // The note's script keeps a new talk with the email only where it says so.
+  const aside = `<aside class="ps-paste-note"${signedIn ? " data-signed-in" : ""}>`;
   const expiresAt = paperstage.metadata.expiresAt;
-  if (!expiresAt)
-    return `<aside class="ps-paste-note">${saved}${editLink(key, true)}</aside>`;
+  if (!expiresAt) return `${aside}${saved}${editLink(key, true)}</aside>`;
   const until = new Date(expiresAt).toLocaleDateString("en-GB", {
     day: "numeric",
     month: "long",
@@ -260,8 +267,8 @@ function note(
   const keep = `<a href="${PASTE_PAGE_PATH}/claim?link=${key}">Keep it</a>`;
   const body = `<p>Its link:</p><p class="ps-paste-link"><input readonly value="${escape(link)}" aria-label="The paperstage's link"><button type="button" data-copy-link>Copy</button></p><p>Kept until ${escape(until)}. ${keep} to keep it longer, or to ask to show it in the gallery.</p>`;
   return isNew
-    ? `<aside class="ps-paste-note">${saved}<details open data-new><summary><strong>Your paperstage is ready.</strong></summary><p>Present it, or send the link.</p>${body}</details>${editLink(key, false)}</aside>`
-    : `<aside class="ps-paste-note">${saved}<details><summary>Kept until ${escape(until)}</summary>${body}</details>${editLink(key, false)}</aside>`;
+    ? `${aside}${saved}<details open data-new><summary><strong>Your paperstage is ready.</strong></summary><p>Present it, or send the link.</p>${body}</details>${editLink(key, false)}</aside>`
+    : `${aside}${saved}<details><summary>Kept until ${escape(until)}</summary>${body}</details>${editLink(key, false)}</aside>`;
 }
 
 function document(
@@ -395,6 +402,8 @@ export function pastedPage(options: {
   served?: Readonly<Record<string, string>>;
   /** Each piece's drawings in other families. */
   drawings?: FamilyDrawings;
+  /** Whether the browser is signed in: a new talk is then kept with its email. */
+  signedIn?: boolean;
 }): string {
   const { paperstage, key, origin, themeCSS, isNew } = options;
   const markup = played({
@@ -410,7 +419,7 @@ export function pastedPage(options: {
   return document(
     paperstage.metadata.title,
     themeCSS,
-    `${note(paperstage, key, origin, isNew, options.reviewing === true)}${markup}<script src="${scriptSrc("use.js", USE_BEACON_SCRIPT)}" defer></script>`,
+    `${note(paperstage, key, origin, isNew, options.reviewing === true, options.signedIn === true)}${markup}<script src="${scriptSrc("use.js", USE_BEACON_SCRIPT)}" defer></script>`,
     {
       title: paperstage.metadata.title,
       url: `${origin}${PASTE_PAGE_PATH}/${key}`,
@@ -533,8 +542,8 @@ export const PAGE_HEADERS: Record<string, string> = {
   "Referrer-Policy": "same-origin",
   "X-Content-Type-Options": "nosniff",
   "X-Robots-Tag": "noindex, nofollow",
-  "Content-Security-Policy":
-    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https:; font-src 'self' https: data:; img-src 'self' https: data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+  // The site's analytics count these pages, as they count its own.
+  "Content-Security-Policy": `default-src 'self'; script-src 'self' ${ANALYTICS_SCRIPT_SRC}; connect-src 'self' ${ANALYTICS_CONNECT_SRC}; style-src 'self' 'unsafe-inline' https:; font-src 'self' https: data:; img-src 'self' https: data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`,
 };
 
 /** A sample's opening: a page as any other, but pictured inside this site's own editor. */

@@ -91,17 +91,19 @@ const question = {
 };
 
 describe("answering on stage", () => {
-  it("tells the page whether its viewer may ask", async () => {
+  it("tells the page whether its viewer may ask, without an error for a visitor", async () => {
     const may = new PaperstageAnswers(deps().deps);
     expect(
       (await may.handle(new Request(`${origin}/paperstage/answer`))).status,
     ).toBe(204);
     for (const signedIn of [null, "public"] as const) {
       const mayNot = new PaperstageAnswers(deps({ signedIn }).deps);
-      expect(
-        (await mayNot.handle(new Request(`${origin}/paperstage/answer`)))
-          .status,
-      ).toBe(401);
+      const probe = await mayNot.handle(
+        new Request(`${origin}/paperstage/answer`),
+      );
+      // Every page probes: a visitor's console stays clean.
+      expect(probe.status).toBe(200);
+      expect(await probe.json()).toEqual({ ask: false });
       expect((await mayNot.handle(ask(question))).status).toBe(401);
     }
   });

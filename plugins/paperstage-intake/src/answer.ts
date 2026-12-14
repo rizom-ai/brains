@@ -7,7 +7,7 @@ import { z } from "@brains/utils/zod";
 import type { PaidCalls } from "./paid-calls";
 import { VisitorLedger } from "./visitors";
 
-/** Where a presenter asks; GET answers whether they may. */
+/** Where a presenter asks; GET answers whether they may: 204 yes, 200 no. */
 export const ANSWER_PATH = "/paperstage/answer";
 /** How many answers one showing may ask for in an hour: the cost bound. */
 export const ANSWERS_PER_SHOWING = 5;
@@ -145,10 +145,12 @@ export class PaperstageAnswers {
 
   async handle(request: Request): Promise<Response> {
     const presenter = await this.presenter(request);
+    // Every showing probes; a visitor is told no without an error, and the
+    // player asks only on 204.
     if (request.method === "GET") {
       return presenter
         ? new Response(null, { status: 204 })
-        : json({ error: "Sign in to ask" }, 401);
+        : json({ ask: false });
     }
     if (!presenter) return json({ error: "Sign in to ask" }, 401);
     const url = new URL(request.url);

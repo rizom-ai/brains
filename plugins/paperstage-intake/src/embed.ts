@@ -4,6 +4,10 @@ import {
   paperstageScript,
 } from "@brains/paperstage-format";
 import {
+  ANALYTICS_CONNECT_SRC,
+  ANALYTICS_SCRIPT_SRC,
+} from "@brains/utils/analytics-csp";
+import {
   THEME_SCRIPT,
   played,
   servedPictures,
@@ -99,8 +103,7 @@ export const EMBED_PAGE_HEADERS: Record<string, string> = {
   "Content-Type": "text/html; charset=utf-8",
   "Referrer-Policy": "same-origin",
   "X-Robots-Tag": "noindex",
-  "Content-Security-Policy":
-    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https:; font-src 'self' https: data:; img-src 'self' https: data:; form-action 'none'; base-uri 'none'; frame-ancestors *",
+  "Content-Security-Policy": `default-src 'self'; script-src 'self' ${ANALYTICS_SCRIPT_SRC}; connect-src 'self' ${ANALYTICS_CONNECT_SRC}; style-src 'self' 'unsafe-inline' https:; font-src 'self' https: data:; img-src 'self' https: data:; form-action 'none'; base-uri 'none'; frame-ancestors *`,
 };
 
 /** The markdown: any site may read it. */

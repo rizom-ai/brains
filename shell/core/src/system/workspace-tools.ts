@@ -164,7 +164,12 @@ export function createWorkspaceAgentTools(
         input.data.workspace,
         actor,
       );
-      if (!workspace) return unknownWorkspace(input.data.workspace);
+      if (!workspace) {
+        return unknownWorkspace(
+          input.data.workspace,
+          await registry.listForAgent(actor),
+        );
+      }
       try {
         const data = await workspace.agent.dataProvider(
           actor,
@@ -218,7 +223,12 @@ export function createWorkspaceAgentTools(
         input.data.workspace,
         actor,
       );
-      if (!workspace) return unknownWorkspace(input.data.workspace);
+      if (!workspace) {
+        return unknownWorkspace(
+          input.data.workspace,
+          await registry.listForAgent(actor),
+        );
+      }
       const action = actionsFor(workspace, actor).find(
         (candidate) => candidate.name === input.data.action,
       );
@@ -470,9 +480,22 @@ function actionsFor(
   );
 }
 
-function unknownWorkspace(id: string): ToolResponse {
-  // A workspace the caller may not open is not told apart from none.
-  return { success: false, error: `Unknown workspace: ${id}` };
+/**
+ * A workspace the caller may not open is not told apart from none. The ones
+ * they may open are named, so an agent that guessed an id or used a label
+ * can read the one it meant.
+ */
+function unknownWorkspace(
+  id: string,
+  open: readonly { id: string; label: string }[],
+): ToolResponse {
+  const known =
+    open.length === 0
+      ? "You may open no workspaces."
+      : `Workspaces you may open: ${open
+          .map((workspace) => `${workspace.id} (${workspace.label})`)
+          .join(", ")}.`;
+  return { success: false, error: `Unknown workspace: ${id}. ${known}` };
 }
 
 /** A failure in its public form; the diagnostic stays in the brain's log. */

@@ -199,6 +199,20 @@ describe("a form with its own page", () => {
     expect(html).not.toContain('<form method="post"');
   });
 
+  it("lets the site's analytics beacon load and report", async () => {
+    const http = await handlers(own);
+    const page = await http.handle(new Request(`${origin}/quiz`), {
+      remoteAddress: peer,
+    });
+    const policy = page.headers.get("content-security-policy") ?? "";
+    expect(policy).toMatch(
+      /script-src [^;]*https:\/\/static\.cloudflareinsights\.com/,
+    );
+    expect(policy).toMatch(
+      /connect-src [^;]*https:\/\/cloudflareinsights\.com/,
+    );
+  });
+
   it("shows it again, with the draft and why, when a post is refused", async () => {
     const http = await handlers(own);
     const page = await (
